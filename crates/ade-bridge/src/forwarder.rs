@@ -20,11 +20,12 @@ const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
 const KEEP_SECONDS: u32 = 7;
-const STALLED_SECONDS: u32 = 30;
-const REFUSES_SECONDS: u32 = 60;
-const UNHEARD_IS_FORGOTTEN: u32 = 600;
+pub(crate) const STALLED_SECONDS: u32 = 30;
+const LONGEST_SILENCE: u32 = 60;
+const LONGEST_GAP: u32 = 20;
+const SILENCE_IS_FORGOTTEN: u32 = 600;
 const CURL_TIMED_OUT: u8 = 28;
-const CURL_LOST_THE_ANSWER: u8 = 52;
+const CURL_WAS_REFUSED: u8 = 22;
 const CURL_LOST_USTA: &str = "7|52|55|56";
 const TRIES_OF_A_QUESTION: u32 = 300;
 const TRIES_OF_A_GUARD: u32 = 10;
@@ -116,6 +117,10 @@ impl Forwarder {
         self.endpoint.with_extension("unheard")
     }
 
+    pub fn rested(&self) -> PathBuf {
+        self.endpoint.with_extension("rested")
+    }
+
     pub fn command(&self, mode: &str, event: &str) -> String {
         let script = quote(&self.script.to_string_lossy());
         if event.is_empty() {
@@ -159,6 +164,7 @@ endpoint={endpoint}
 pass={pass}
 stalled="$endpoint.stalled"
 unheard="$endpoint.unheard"
+rested="$endpoint.rested"
 gone="$endpoint.gone-$1"
 pause={PAUSE_SECONDS}
 patience={TRIES_OF_A_QUESTION}
@@ -180,30 +186,49 @@ finds_usta() {{
 }}
 
 call() {{
-  exec "$curl" -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
+  exec "$curl" -q --noproxy '*' -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
 }}
 
-is_within() {{
+is_recent() {{
   [ -e "$1" ] || return 1
   since=
   {{ IFS= read -r since; }} < "$1"
   is_a_number "$since" || return 1
   age=$(($(date +%s) - since))
-  [ "$age" -ge 0 ] && [ "$age" -lt "$2" ]
+  [ "$age" -ge 0 ] && [ "$age" -lt {STALLED_SECONDS} ]
 }}
 
-is_recent() {{
-  is_within "$1" {STALLED_SECONDS}
+rests() {{
+  since="$(date +%s)"
+  echo "$since" > "$stalled"
+  echo "$since" >> "$rested"
 }}
 
-refuses() {{
-  finds_usta || return 1
-  if ! is_within "$unheard" {UNHEARD_IS_FORGOTTEN}; then
-    date +%s > "$unheard"
-  elif ! is_within "$unheard" {REFUSES_SECONDS}; then
-    date +%s > "$stalled"
-    return 1
+is_heard() {{
+  [ ! -e "$unheard" ] || rm -f "$unheard"
+  [ -e "$stalled" ] || return 0
+  since=
+  {{ IFS= read -r since; }} < "$stalled"
+  ! is_a_number "$since" || echo "$since $(date +%s)" >> "$rested"
+  rm -f "$stalled"
+}}
+
+counts_the_silence() {{
+  now="$(date +%s)" last= silence=
+  [ ! -e "$unheard" ] || {{ IFS=' ' read -r last silence; }} < "$unheard"
+  if is_a_number "$last" && is_a_number "$silence"; then
+    gap=$((now - last))
+    if [ "$gap" -lt 0 ] || [ "$gap" -ge {SILENCE_IS_FORGOTTEN} ]; then
+      silence=1
+    elif [ "$gap" -gt {LONGEST_GAP} ]; then
+      silence=$((silence + {LONGEST_GAP}))
+    else
+      silence=$((silence + gap))
+    fi
+  else
+    silence=1
   fi
+  echo "$now $silence" > "$unheard.$$" && mv -f "$unheard.$$" "$unheard"
 }}
 
 waits_for_usta() {{
@@ -226,7 +251,7 @@ watch() {{
     trap 'kill "$nap" 2>/dev/null; exit 0' TERM
     wait "$nap"
     kill -0 "$1" 2>/dev/null || exit 0
-    if "$curl" -s -f -m 3 -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
+    if "$curl" -q --noproxy '*' -s -f -m 3 -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
       silent=0
     else
       silent=$((silent + 1))
@@ -261,7 +286,7 @@ if [ "$1" = ask ]; then
   exit 0
 fi
 
-ask= route="$1" limit=5 patience={TRIES_OF_A_NOTE}
+ask= guards= route="$1" limit=5 patience={TRIES_OF_A_NOTE}
 case "$1" in
 guard) route=ask limit={GUARD_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
@@ -272,23 +297,28 @@ waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
 if [ $code = {CURL_TIMED_OUT} ]; then
-  reached="$("$curl" -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
+  reached="$("$curl" -q --noproxy '*' -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
   case "$?:$reached" in
-  {CURL_TIMED_OUT}:*[1-9]* | 22:*) date +%s > "$stalled" ;;
-  *) code={CURL_LOST_THE_ANSWER} ;;
+  {CURL_TIMED_OUT}:*[1-9]*)
+    rests
+    exit 0
+    ;;
   esac
 fi
-case "$code" in
-0) ;;
-{CURL_LOST_USTA})
-  [ "$1 ${{2:-}}" != "guard PreToolUse" ] || ! refuses || printf '%s' {refusal}
+if [ $code != 0 ]; then
+  finds_usta || exit 0
+  [ "$1 ${{2:-}}" = "guard PreToolUse" ] || guards=no
+  [ "$guards$code" != no{CURL_WAS_REFUSED} ] || exit 0
+  counts_the_silence
+  [ "$guards" != no ] || exit 0
+  if [ "$silence" -gt {LONGEST_SILENCE} ]; then
+    rests
+  else
+    printf '%s' {refusal}
+  fi
   exit 0
-  ;;
-*) exit 0 ;;
-esac
-for mark in "$stalled" "$unheard"; do
-  [ ! -e "$mark" ] || rm -f "$mark"
-done
+fi
+is_heard
 [ "$1" = notify ] || printf '%s' "$answer"
 exit 0
 "#

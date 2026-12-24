@@ -1,11 +1,13 @@
-use ade_bridge::{Address, Falls};
+use ade_bridge::{Address, Falls, Unguarded};
+use chrono::{DateTime, Local, Utc};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::watch;
 
 use super::Cockpit;
 use super::keeping::LASTS;
 use crate::fault::{
-    Fault, MISLED, STUMBLE, about_a_changed_address, about_a_stumble, about_one_unheard,
+    Fault, MISLED, STUMBLE, UNGUARDED, about_a_changed_address, about_a_stumble, about_one_unheard,
+    about_unguarded_time,
 };
 
 pub(super) struct Stumble {
@@ -14,6 +16,8 @@ pub(super) struct Stumble {
     is_misled: bool,
     misses_a_session: bool,
     was_misled: bool,
+    unguarded: Vec<Unguarded>,
+    seen_until: Option<DateTime<Utc>>,
     _follows: Task<()>,
 }
 
@@ -25,6 +29,8 @@ impl Default for Stumble {
             is_misled: false,
             misses_a_session: false,
             was_misled: false,
+            unguarded: Vec::new(),
+            seen_until: None,
             _follows: Task::ready(()),
         }
     }
@@ -42,6 +48,24 @@ impl Stumble {
     pub(super) fn misled(&self) -> Option<Fault> {
         self.is_misled.then(about_a_changed_address)
     }
+
+    pub(super) fn unguarded(&self) -> Option<Fault> {
+        let is_new = |rest: &&Unguarded| self.seen_until.is_none_or(|seen| rest.until > seen);
+        let new: Vec<&Unguarded> = self.unguarded.iter().filter(is_new).collect();
+        let (last, before) = new.split_last()?;
+        Some(about_unguarded_time(&when(last, before.len())))
+    }
+}
+
+fn when(last: &Unguarded, before: usize) -> String {
+    let clock = |at: DateTime<Utc>| at.with_timezone(&Local).format("%H:%M");
+    let (from, until) = (clock(last.from), clock(last.until));
+    let times = match before {
+        0 => String::new(),
+        1 => " and once before".to_owned(),
+        many => format!(" and {many} times before"),
+    };
+    format!("from {from} to {until}{times}")
 }
 
 impl Cockpit {
@@ -89,6 +113,13 @@ impl Cockpit {
         if is_misled_anew {
             self.keeping.stumble.is_misled = true;
             self.keeping.put_away.remove(MISLED);
+        }
+        if self.keeping.stumble.unguarded != told.unguarded() {
+            if self.keeping.put_away.remove(UNGUARDED) {
+                let seen = self.keeping.stumble.unguarded.last();
+                self.keeping.stumble.seen_until = seen.map(|rest| rest.until);
+            }
+            self.keeping.stumble.unguarded = told.unguarded().to_vec();
         }
         self.keeping.deaf = told.is_deaf().then(|| told.said().to_owned());
         if self.keeping.stumble.series != told.series() {

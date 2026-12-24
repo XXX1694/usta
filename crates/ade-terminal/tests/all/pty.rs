@@ -10,7 +10,8 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::script::script;
 
-const PATIENCE: Duration = Duration::from_secs(15);
+const PATIENCE: Duration = Duration::from_secs(60);
+const BEFORE_THE_HELPER_ENDS: Duration = Duration::from_secs(25);
 
 fn sh(script: &str) -> SpawnOptions {
     SpawnOptions::new(Command::new("/bin/sh", ["-c", script])).with_size(GridSize::new(200, 30))
@@ -240,14 +241,29 @@ fn a_login_shell_answers_a_question_line_by_line() {
     assert!(ade_terminal::ask("/usta/no/such/shell", "echo", PATIENCE).is_err());
 }
 
-#[test]
-fn a_shell_that_never_answers_is_given_up_on() {
+const GIVES_UP_AFTER: Duration = Duration::from_millis(300);
+
+fn how_long_a_silent_shell_is_asked() -> Duration {
     let folder = tempfile::tempdir().unwrap();
     let shell = stand_in_shell(folder.path(), "sleep 30");
     let started = Instant::now();
-    let answer = ade_terminal::ask(&shell, "echo here", Duration::from_millis(300)).unwrap();
+    let answer = ade_terminal::ask(&shell, "echo here", GIVES_UP_AFTER).unwrap();
     assert_eq!(answer, ade_terminal::Answer::default());
-    assert!(started.elapsed() < Duration::from_secs(5));
+    started.elapsed()
+}
+
+#[test]
+fn a_shell_that_never_answers_is_given_up_on() {
+    let took = how_long_a_silent_shell_is_asked();
+    assert!(took >= GIVES_UP_AFTER, "{took:?}");
+    assert!(took < BEFORE_THE_HELPER_ENDS, "{took:?}");
+}
+
+#[test]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+fn sharp_a_silent_shell_is_given_up_on_within_two_seconds() {
+    let took = how_long_a_silent_shell_is_asked();
+    assert!(took < Duration::from_secs(2), "{took:?}");
 }
 
 fn started_once(shell: &str) {
@@ -275,15 +291,27 @@ fn what_a_slow_shell_said_in_time_is_kept() {
     assert_eq!(answer.lines, ["here"]);
 }
 
-#[test]
-fn a_shell_whose_startup_leaves_a_helper_running_still_answers() {
+fn how_long_a_shell_with_a_helper_takes() -> Duration {
     let folder = tempfile::tempdir().unwrap();
     let shell = stand_in_shell(folder.path(), "sleep 30 &\nexec /bin/sh -c \"$4\"");
     let started = Instant::now();
     let answer = ade_terminal::ask(&shell, "echo here", PATIENCE).unwrap();
     assert!(answer.finished);
     assert_eq!(answer.lines, ["here"]);
-    assert!(started.elapsed() < Duration::from_secs(5));
+    started.elapsed()
+}
+
+#[test]
+fn a_shell_whose_startup_leaves_a_helper_running_still_answers() {
+    let took = how_long_a_shell_with_a_helper_takes();
+    assert!(took < BEFORE_THE_HELPER_ENDS, "{took:?}");
+}
+
+#[test]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+fn sharp_a_helper_of_the_shell_holds_the_answer_no_five_seconds() {
+    let took = how_long_a_shell_with_a_helper_takes();
+    assert!(took < Duration::from_secs(5), "{took:?}");
 }
 
 #[test]

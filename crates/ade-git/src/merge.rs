@@ -2,6 +2,7 @@ use crate::actions;
 use crate::error::{GitError, NotReady};
 use crate::halfway::halfway;
 use crate::join::{Joined, LIMIT, join};
+use crate::limit::Limit;
 use crate::pool::Pool;
 use crate::repo;
 use crate::run::Git;
@@ -29,7 +30,7 @@ impl Pool {
         if snapshot::ahead(&slot, &format!("refs/heads/{into}"))? == 0 {
             return Ok(MergeOutcome::UpToDate);
         }
-        match join(&self.repo, &["--no-ff"], &branch, LIMIT)? {
+        match join(&self.repo, &["--no-ff"], &branch, &Limit::of(LIMIT))? {
             Joined::Whole => Ok(MergeOutcome::Merged {
                 commit: actions::short_head(&main)?,
             }),

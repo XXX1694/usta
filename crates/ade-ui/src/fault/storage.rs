@@ -8,6 +8,7 @@ use crate::prefs::Problem;
 use crate::storage::{Opening, Shut};
 
 pub(crate) const MISLED: &str = "address-changed";
+pub(crate) const UNGUARDED: &str = "unguarded";
 pub(crate) const STUMBLE: &str = "stumble";
 pub(crate) const NEWEST: &str = "https://github.com/XXX1694/usta/releases/latest";
 
@@ -184,6 +185,16 @@ pub(crate) fn about_a_changed_address() -> Fault {
     .quiet()
 }
 
+pub(crate) fn about_unguarded_time(when: &str) -> Fault {
+    Fault::new(
+        UNGUARDED,
+        IconName::ShieldOff,
+        "What Usta forbids could pass for a while",
+        format!("Agents could not reach Usta {when}. Look at what they did then."),
+    )
+    .quiet()
+}
+
 pub(crate) fn about_a_stray(stray: &Stray) -> Fault {
     let (name, headline, advice) = match stray {
         Stray::OnItsImage(_) => (
@@ -286,6 +297,7 @@ mod tests {
             about_a_stumble("why"),
             about_a_changed_address(),
             about_one_unheard("why"),
+            about_unguarded_time("from 23:58 to 00:03 and 12 times before"),
             about_a_stray(&Stray::OnItsImage("/Volumes/Usta/Usta.app".into())),
             about_a_stray(&Stray::InACopy("/Users/dev/Downloads/Usta.app".into())),
             about_outage(StoreTrouble::Full),

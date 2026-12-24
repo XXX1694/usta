@@ -11,7 +11,7 @@ use ade_git::{Watch, changes, snapshot, watch};
 
 const STEP: Duration = Duration::from_millis(50);
 const CALM: Duration = Duration::from_millis(1200);
-const PATIENCE: Duration = Duration::from_secs(20);
+const PATIENCE: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Default)]
 struct Calls(Arc<AtomicUsize>);

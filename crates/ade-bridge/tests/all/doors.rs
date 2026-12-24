@@ -19,9 +19,19 @@ const AT_ONCE: Duration = Duration::from_secs(1);
 const MEBIBYTE: usize = 1024 * 1024;
 
 pub async fn guards(forwarder: &Forwarder, session: &TaskSession, body: String) -> String {
+    guards_with(&[], forwarder, session, body).await
+}
+
+pub async fn guards_with(
+    world: &[(&str, &str)],
+    forwarder: &Forwarder,
+    session: &TaskSession,
+    body: String,
+) -> String {
     let mut child = Command::new(&forwarder.script)
         .args(["guard", "PreToolUse"])
         .env("USTA_SESSION", session.id.to_string())
+        .envs(world.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

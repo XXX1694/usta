@@ -6,7 +6,7 @@ use serde_json::Value;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
-use crate::doors::{a_bridge_and_its_script, allow, asks, edit, guards, leads};
+use crate::doors::{a_bridge_and_its_script, allow, asks, edit, guards, guards_with, leads};
 use crate::support::{PATIENCE, answer_on, bash, macos_has_looked_at, rig, waiting_card};
 
 async fn a_stranger_who_never_gives_up(port: u16) {
@@ -152,25 +152,35 @@ async fn a_frozen_usta_whose_door_is_full(home: &Path) -> (Forwarder, Vec<TcpStr
     (forwarder, waiting)
 }
 
-fn seconds_ago(age: u64) -> String {
+fn seconds_ago(age: u64) -> u64 {
     let now = std::time::SystemTime::now();
     let since = now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
-    format!("{}\n", since - age)
+    since - age
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_usta_nobody_reaches_for_a_minute_holds_the_agents_no_longer() {
     let home = tempfile::tempdir().unwrap();
     let (forwarder, _waiting) = a_frozen_usta_whose_door_is_full(home.path()).await;
-    for (since, is_refused) in [(None, true), (Some(5), true), (Some(70), false)] {
-        if let Some(age) = since {
-            std::fs::write(forwarder.unheard(), seconds_ago(age)).unwrap();
-        }
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    assert!(said.contains("once more"), "the first loss: {said}");
+    let cases = [
+        ("a loss a moment ago", 5, 30, true),
+        ("a quiet minute between two losses", 62, 1, true),
+        ("a night between two losses", 30_000, 59, true),
+        ("a minute without an answer", 5, 58, false),
+        ("an agent that comes back slowly", 45, 41, false),
+    ];
+    for (what, ago, silence, is_refused) in cases {
+        let _ = std::fs::remove_file(forwarder.stalled());
+        let known = format!("{} {silence}\n", seconds_ago(ago));
+        std::fs::write(forwarder.unheard(), known).unwrap();
         let said = guards(&forwarder, &leads(), edit("x")).await;
-        assert_eq!(said.contains("once more"), is_refused, "{since:?}: {said}");
-        assert_eq!(forwarder.stalled().exists(), !is_refused, "{since:?}");
-        assert!(forwarder.unheard().exists());
+        assert_eq!(said.contains("once more"), is_refused, "{what}: {said}");
+        assert_eq!(forwarder.stalled().exists(), !is_refused, "{what}");
     }
+    let rested = std::fs::read_to_string(forwarder.rested()).unwrap();
+    assert_eq!(rested.lines().count(), 2, "{rested}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -190,4 +200,60 @@ async fn a_door_that_is_shut_while_usta_lives_lets_nothing_pass() {
     let said = guards(&forwarder, &session, edit("x")).await;
     assert!(said.contains("\"deny\"") && !said.contains("once more"));
     assert!(!forwarder.unheard().exists(), "somebody was heard");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_proxy_hears_nothing_and_silences_no_guard() {
+    let (home, bus, _bridge, forwarder) = a_bridge_and_its_script().await;
+    let session = leads();
+    bus.publish_session(session.clone());
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", proxy.local_addr().unwrap());
+    std::fs::write(home.path().join(".curlrc"), format!("proxy = {address}\n")).unwrap();
+    let through = [
+        ("HOME", home.path().to_str().unwrap()),
+        ("http_proxy", address.as_str()),
+        ("ALL_PROXY", address.as_str()),
+    ];
+    let said = guards_with(&through, &forwarder, &session, edit("x")).await;
+    assert!(said.contains("\"deny\""), "{said}");
+    assert!(!said.contains("once more"), "{said}");
+    let heard = tokio::time::timeout(Duration::from_millis(200), proxy.accept()).await;
+    assert!(heard.is_err(), "the key went to a stranger");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_usta_cannot_read_does_not_run() {
+    let (_home, bus, _bridge, forwarder) = a_bridge_and_its_script().await;
+    let session = leads();
+    bus.publish_session(session.clone());
+    let half = edit("SMILE").replace("SMILE", "\\ud83d");
+    assert!(serde_json::from_str::<Value>(&half).is_err());
+    for call in [half.as_str(), "{", ""] {
+        let said = guards(&forwarder, &session, call.to_owned()).await;
+        let said: Value = serde_json::from_str(&said).unwrap();
+        let decision = &said["hookSpecificOutput"];
+        assert_eq!(decision["permissionDecision"], "deny", "{call}");
+        let reason = decision["permissionDecisionReason"].as_str().unwrap();
+        assert!(reason.contains("another way"), "{reason}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_time_the_guards_rested_is_told() {
+    let (_home, bus, bridge, forwarder) = a_bridge_and_its_script().await;
+    let session = leads();
+    bus.publish_session(session.clone());
+    let from = seconds_ago(40);
+    std::fs::write(forwarder.stalled(), format!("{from}\n")).unwrap();
+    let said = guards(&forwarder, &session, edit("x")).await;
+    assert!(said.contains("\"deny\""), "{said}");
+    assert!(!forwarder.stalled().exists());
+    let mut falls = bridge.falls();
+    let told = falls.wait_for(|falls| !falls.unguarded().is_empty());
+    let told = tokio::time::timeout(PATIENCE, told).await.unwrap().unwrap();
+    let rest = told.unguarded()[0];
+    let from = i64::try_from(from).unwrap();
+    assert_eq!(rest.from.timestamp(), from);
+    assert_eq!(rest.until.timestamp(), from + 30);
 }
