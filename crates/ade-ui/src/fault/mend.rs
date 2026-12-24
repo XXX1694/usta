@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use ade_core::{ProjectId, SessionId};
+use ade_core::{ProjectId, SessionId, WayBack};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Entity, Window};
 
 use super::devices::page_label;
 use super::errand::{self, Errand};
+use super::way_back;
 use crate::cockpit::{Cockpit, FETCH_LINE, GitAction, PUSH_LINE};
 use crate::storage::Opening;
 use crate::{prefs, projects, publish};
@@ -60,6 +61,7 @@ pub(crate) enum Mend {
     Ask(SessionId, String),
     OpenSession(SessionId),
     OpenHistory(Opening),
+    GoBack(WayBack),
     ResetSettings,
     KeepAndRun(SessionId, String),
     RunApp(SessionId),
@@ -96,6 +98,8 @@ impl Mend {
             Mend::ShowTheApp(_) => "Show in Finder",
             Mend::OpenHistory(Opening::Again) => "Try again",
             Mend::OpenHistory(Opening::Anew) => "Start a new history",
+            Mend::OpenHistory(Opening::Back(_)) => way_back::GO_BACK,
+            Mend::GoBack(_) => "Use the copy…",
             Mend::Run(errand) => errand.label(),
         }
     }
@@ -189,9 +193,10 @@ impl Mend {
                 });
             }
             Mend::OpenHistory(opening) => {
-                let opening = *opening;
+                let opening = opening.clone();
                 cockpit.update(cx, |cockpit, cx| cockpit.open_history(opening, cx));
             }
+            Mend::GoBack(way) => way_back::ask(cockpit, way, window, cx),
             Mend::Run(errand) => errand::open(cockpit, errand.clone(), window, cx),
         }
     }
