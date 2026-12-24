@@ -32,7 +32,7 @@
 - **Preview.** The iOS Simulator, the Android emulator and web pages as live screens inside Usta. Touch, scroll and type in them. The agent's cursor shows what it does there; touch the screen or press Take over, and the agent waits.
 - **Device board.** What the agent checked once becomes a scenario, a readable file in your project. It runs without a model on several devices at once, in light and dark, with large text or in another language, and the report shows where they part.
 - **Checks.** Project checks run after every agent turn, and only commands you approved.
-- **Terminal.** Real terminals per session, with your Claude Code in the first one.
+- **Terminal.** Real terminals per session, for your own commands. Claude Code runs behind the chat; its own screen comes when it asks something there, or by `Agent terminal` in the palette.
 - **Tools for the agent.** A built-in MCP server for devices, web pages, checks and scenarios. The agent reads screens as text; screenshots are rationed.
 - **Trouble in plain words.** No network, a used up plan, a lost sign-in, a damaged file: Usta says what happened and offers the next step on a button. A merge that would touch your unsaved changes is refused before git starts.
 - **Quiet.** A black, flat window with few words. Turquoise is the agent, amber is what waits for you. A window where nothing happens draws no frames, and Reduce motion stills the rest.

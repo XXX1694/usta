@@ -197,9 +197,9 @@ impl Render for Panel {
                     .about(session.id)
             }),
             selected,
-            move |index: &usize, _, cx| {
+            move |index: &usize, window, cx| {
                 if let Some(tab) = pick.get(*index).copied() {
-                    tabs.update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
+                    tabs.update(cx, |cockpit, cx| cockpit.pick_panel(tab, window, cx));
                 }
             },
             cx,

@@ -184,9 +184,9 @@ impl Cockpit {
             return;
         }
         if self.panel_in_view() {
-            self.hide_panel();
+            self.hide_panel(cx);
         } else {
-            self.reveal_panel();
+            self.reveal_panel(cx);
         }
         cx.notify();
     }
@@ -195,21 +195,23 @@ impl Cockpit {
         self.panel_shown() || self.terminal_maximized()
     }
 
-    pub(super) fn hide_panel(&mut self) {
+    pub(super) fn hide_panel(&mut self, cx: &mut Context<Self>) {
         self.panel_collapsed = true;
         self.terminal_maximized = false;
-        self.panel_was_moved();
+        self.panel_was_moved(cx);
     }
 
-    pub(super) fn reveal_panel(&mut self) {
+    pub(super) fn reveal_panel(&mut self, cx: &mut Context<Self>) {
         self.panel_collapsed = false;
         self.frame.lead = Lead::Panel;
-        self.panel_was_moved();
+        self.panel_was_moved(cx);
     }
 
-    fn panel_was_moved(&mut self) {
+    fn panel_was_moved(&mut self, cx: &mut Context<Self>) {
         self.frame.panel_waits &= self.panel_tab == PanelTab::Terminal;
         self.frame.lent = None;
+        self.terminals
+            .update(cx, |terminals, cx| terminals.put_the_agents_away(cx));
     }
 
     pub fn set_window_width(&mut self, window: Pixels, cx: &mut Context<Self>) {

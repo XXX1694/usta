@@ -3,6 +3,9 @@ use gpui_kit::{Action, AnyWindowHandle, App, Entity, KeyBinding, actions};
 
 use super::{Command, in_cockpit, on};
 use crate::shell::Shell;
+use crate::toasts::{self, Toast};
+
+const NO_AGENT: &str = "No agent runs in this session";
 
 actions!(
     usta,
@@ -11,6 +14,7 @@ actions!(
         RunProject,
         StopProject,
         NewTerminal,
+        ShowAgentTerminal,
         GoToSession1,
         GoToSession2,
         GoToSession3,
@@ -54,6 +58,12 @@ pub(super) fn commands() -> Vec<Command> {
             icon: IconName::SquareTerminal,
             keywords: &["shell", "console", "tab"],
             action: || Box::new(NewTerminal),
+        },
+        Command {
+            label: "Agent terminal",
+            icon: IconName::Bot,
+            keywords: &["show", "claude", "code", "raw", "screen", "cli"],
+            action: || Box::new(ShowAgentTerminal),
         },
     ]
 }
@@ -101,6 +111,12 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     in_cockpit::<NewTerminal>(shell, handle, cx, |cockpit, window, cx| {
         cockpit.new_terminal(window, cx);
+    });
+    on::<ShowAgentTerminal>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        if !cockpit.update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx)) {
+            toasts::push(Toast::info(NO_AGENT).key(NO_AGENT), window, cx);
+        }
     });
     go_to::<GoToSession1>(shell, handle, 0, cx);
     go_to::<GoToSession2>(shell, handle, 1, cx);

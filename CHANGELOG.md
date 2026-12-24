@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The Terminal tab beside the chat holds only your own terminals, no longer a second copy of the Claude Code session. A click on it, or ``⌃` ``, opens a shell at once. Claude Code's own screen comes when it asks something there and leaves with your next message; `Agent terminal` in the palette shows it at any time.
 - Everything that opens, closes or folds moves the same way: quick at first, soft at the end, never past its place. The side bar and the panel uncover what stands in them and the chat glides to its new place; what you turn back half way goes on from where it is. Reduce motion makes all of it simply there.
 - One question is amber once in a column, on a dot or a thin line, and never in words. Before, one waiting command was amber in twelve places.
 - Home shows one question at a time, large, with its answers under it: press 1, 2 or 3 and Enter, or click. Everyone else who waits stands below in a row, then who works, then what is ready. After an answer the next question takes the place.

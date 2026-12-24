@@ -8,7 +8,8 @@ use chrono::{DateTime, Utc};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::gateways::Gateways;
-use super::{Change, Cockpit, Link, PanelTab, Watching, nothing_was_said};
+use super::side::Room;
+use super::{Change, Cockpit, Link, Watching, nothing_was_said};
 use crate::trouble::GO_ON;
 
 const LOOKS_AFTER: [Duration; 4] = [
@@ -153,14 +154,7 @@ impl Cockpit {
         let Some(id) = self.shown_session() else {
             return;
         };
-        self.panel_tab = PanelTab::Terminal;
-        self.reveal_panel();
-        self.terminals.update(cx, |terminals, cx| {
-            if let Some(tab) = terminals.agent(id).map(|tab| tab.id) {
-                terminals.select(id, tab, cx);
-            }
-            terminals.focus_active(id, window, cx);
-        });
+        self.lend_the_panel(id, Room::Beside, window, cx);
         self.links.answering = self
             .state
             .session(id)

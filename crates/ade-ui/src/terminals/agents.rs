@@ -153,8 +153,11 @@ impl Terminals {
         let Some(tab) = self.agent(session.id).map(|tab| tab.id) else {
             return Some(self.open(session.id, launch, front, window, cx));
         };
+        let in_the_chat = launch.origin.is_told_in_the_chat();
         self.relaunch(session.id, tab, launch);
-        self.select(session.id, tab, cx);
+        if !in_the_chat {
+            self.select(session.id, tab, cx);
+        }
         self.restart(session.id, tab, window, cx);
         Some(tab)
     }

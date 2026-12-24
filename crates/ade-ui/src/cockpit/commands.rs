@@ -127,7 +127,7 @@ impl Cockpit {
             self.view = CenterView::Session;
             if lives_in_a_terminal {
                 self.panel_tab = PanelTab::Terminal;
-                self.reveal_panel();
+                self.reveal_panel(cx);
             }
         }
         self.follow_git(&[], cx);
@@ -140,15 +140,39 @@ impl Cockpit {
             return;
         };
         if self.panel_in_view() && self.panel_tab == PanelTab::Terminal {
-            self.hide_panel();
+            self.hide_panel(cx);
         } else {
             self.panel_tab = PanelTab::Terminal;
-            self.reveal_panel();
+            self.reveal_panel(cx);
+            self.stand_a_terminal(session, window, cx);
             self.terminals.update(cx, |terminals, cx| {
                 terminals.focus_active(session, window, cx);
             });
         }
         cx.notify();
+    }
+
+    pub fn pick_panel(&mut self, tab: PanelTab, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_panel(tab, cx);
+        if let Some(session) = self.shown_session().filter(|_| tab == PanelTab::Terminal) {
+            self.stand_a_terminal(session, window, cx);
+        }
+    }
+
+    fn stand_a_terminal(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.state.session(session) else {
+            return;
+        };
+        self.terminals.update(cx, |terminals, cx| {
+            if terminals.active(session.id).is_none() {
+                terminals.open_preset(session, Preset::Shell, window, cx);
+            }
+        });
     }
 
     pub fn new_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -162,7 +186,7 @@ impl Cockpit {
             terminals.open_preset(session, Preset::Shell, window, cx);
         });
         self.panel_tab = PanelTab::Terminal;
-        self.reveal_panel();
+        self.reveal_panel(cx);
         cx.notify();
     }
 
@@ -171,23 +195,12 @@ impl Cockpit {
             return;
         };
         self.panel_tab = PanelTab::Terminal;
-        self.reveal_panel();
+        self.reveal_panel(cx);
         self.terminal_maximized = true;
         self.terminals.update(cx, |terminals, cx| {
             terminals.focus_active(session, window, cx);
         });
         cx.notify();
-    }
-
-    pub fn open_agent_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(session) = self.selected {
-            self.terminals.update(cx, |terminals, cx| {
-                if let Some(tab) = terminals.agent(session).map(|tab| tab.id) {
-                    terminals.select(session, tab, cx);
-                }
-            });
-        }
-        self.open_terminal(window, cx);
     }
 
     pub fn types_in_a_terminal(&self, window: &Window, cx: &App) -> bool {
@@ -197,8 +210,12 @@ impl Cockpit {
     }
 
     pub fn toggle_terminal_maximized(&mut self, cx: &mut Context<Self>) {
-        self.terminal_maximized = !self.terminal_maximized;
-        cx.notify();
+        if self.terminal_maximized() {
+            self.show_chat(cx);
+        } else {
+            self.terminal_maximized = true;
+            cx.notify();
+        }
     }
 
     pub(super) fn on_terminal_event(

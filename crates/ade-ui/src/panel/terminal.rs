@@ -27,13 +27,13 @@ pub(super) fn terminal(
     let cockpit = panel.cockpit.clone();
     let terminals = cockpit.read(cx).terminals().clone();
     let dock = terminals.read(cx);
-    let tabs = dock.tabs(session.id);
+    let tabs = dock.laid_out(session.id);
     let active = dock.active(session.id);
     let stripped = !tabs.is_empty() || cockpit.read(cx).terminal_maximized();
     v_flex()
         .size_full()
         .when(stripped, |panel| {
-            panel.child(strip(&cockpit, &terminals, session, tabs, active, cx))
+            panel.child(strip(&cockpit, &terminals, session, &tabs, active, cx))
         })
         .child(match active {
             Some(tab) => div()
@@ -51,7 +51,7 @@ fn strip(
     cockpit: &Entity<Cockpit>,
     terminals: &Entity<Terminals>,
     session: &Arc<TaskSession>,
-    tabs: &[TerminalTab],
+    tabs: &[&TerminalTab],
     active: Option<&TerminalTab>,
     cx: &App,
 ) -> AnyElement {
