@@ -2,6 +2,7 @@ use std::env;
 use std::fs;
 use std::path::{Component, Path};
 
+use crate::only_here::brought::{Folder, Moment};
 use crate::run::Git;
 
 const SHARED_CACHES: [(&str, &str); 2] =
@@ -20,13 +21,14 @@ pub fn cache_env(home: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
-pub(crate) fn seed(main: &Path, slot: &Path, names: &[String]) {
-    for name in names {
-        seed_directory(main, slot, name);
-    }
+pub(crate) fn seed(main: &Path, slot: &Path, names: &[String]) -> Vec<Folder> {
+    names
+        .iter()
+        .filter_map(|name| seed_directory(main, slot, name))
+        .collect()
 }
 
-fn seed_directory(main: &Path, slot: &Path, name: &str) -> Option<()> {
+fn seed_directory(main: &Path, slot: &Path, name: &str) -> Option<Folder> {
     let plain = Path::new(name)
         .components()
         .all(|part| matches!(part, Component::Normal(_)));
@@ -46,10 +48,12 @@ fn seed_directory(main: &Path, slot: &Path, name: &str) -> Option<()> {
     if !ignored || !clone::supported(&source, parent) {
         return None;
     }
+    let begun = Moment::now();
     if !clone::copy(&source, &target) {
         let _ = fs::remove_dir_all(&target);
+        return None;
     }
-    Some(())
+    Some(Folder::brought_since(name, begun))
 }
 
 #[cfg(target_os = "macos")]

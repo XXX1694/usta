@@ -218,8 +218,9 @@ fn removing_unused_worktrees_while_a_session_starts_leaves_its_worktree_alone(
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
     let tidy = |cx: &mut VisualTestContext| {
-        desk.cockpit
-            .update(cx, |cockpit, cx| cockpit.tidy_worktrees(desk.project, cx));
+        desk.cockpit.update(cx, |cockpit, cx| {
+            cockpit.tidy_worktrees(desk.project, cx).detach()
+        });
     };
 
     assert!(desk.start("usta/racing", cx));

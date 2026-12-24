@@ -162,3 +162,34 @@ impl Complaints {
 fn locked(text: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
     text.lock().unwrap_or_else(PoisonError::into_inner)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SHORT: Duration = Duration::from_millis(300);
+    const ENDS_ITSELF: Duration = Duration::from_secs(60);
+
+    fn takes(limit: &Limit) -> (bool, Duration) {
+        let mut sleeps = Command::new("/bin/sleep");
+        sleeps.arg(ENDS_ITSELF.as_secs().to_string());
+        let begun = Instant::now();
+        let ended = output_within(&mut sleeps, limit).unwrap();
+        (ended.is_none(), begun.elapsed())
+    }
+
+    #[test]
+    fn a_limit_ends_by_the_clock_when_nobody_ends_it() {
+        let (is_too_late, took) = takes(&Limit::of(SHORT));
+        assert!(is_too_late, "it ended itself after {took:?}");
+        assert!(took >= SHORT && took < ENDS_ITSELF, "{took:?}");
+    }
+
+    #[test]
+    fn a_limit_ends_at_once_when_somebody_ends_it() {
+        let limit = Limit::of(ENDS_ITSELF * 10);
+        limit.end();
+        let (is_too_late, took) = takes(&limit);
+        assert!(is_too_late && took < ENDS_ITSELF, "{took:?}");
+    }
+}

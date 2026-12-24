@@ -22,6 +22,8 @@ mod pool;
 mod pool_holders;
 mod pool_lifecycle;
 mod pool_names;
+mod pool_nothing_lost;
+mod pool_only_here;
 mod private_files;
 mod pull;
 mod refused_early;

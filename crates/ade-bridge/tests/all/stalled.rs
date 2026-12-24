@@ -55,8 +55,12 @@ async fn an_usta_that_accepts_and_says_nothing(home: &Path) -> Forwarder {
     forwarder
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing() {
+struct Cost {
+    first: Duration,
+    next: Duration,
+}
+
+async fn what_an_usta_that_hangs_costs() -> Cost {
     let home = tempfile::tempdir().unwrap();
     let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
     let script = &forwarder.script;
@@ -65,13 +69,13 @@ async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing(
     let (said, first) = ended(started(script, &guard, "s-1", "{}")).await;
     assert_eq!(said, "");
     assert!(first > Duration::from_millis(2_500), "{first:?}");
-    assert!(first < Duration::from_secs(9), "{first:?}");
     assert!(forwarder.stalled().exists());
 
+    let mut slowest = Duration::ZERO;
     for _ in 0..5 {
         let (said, next) = ended(started(script, &guard, "s-1", "{}")).await;
         assert_eq!(said, "");
-        assert!(next < first / 2, "{next:?}, the first took {first:?}");
+        slowest = slowest.max(next);
     }
 
     std::fs::write(forwarder.stalled(), "0\n").unwrap();
@@ -80,6 +84,25 @@ async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing(
         tried_again > Duration::from_millis(1_500),
         "{tried_again:?}"
     );
+    Cost {
+        first,
+        next: slowest,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing() {
+    let Cost { first, next } = what_an_usta_that_hangs_costs().await;
+    assert!(first < Duration::from_secs(9), "{first:?}");
+    assert!(next < first / 2, "{next:?}, the first took {first:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+async fn sharp_an_usta_that_hangs_costs_three_seconds_and_no_fourth() {
+    let Cost { first, next } = what_an_usta_that_hangs_costs().await;
+    assert!(first < Duration::from_secs(4), "{first:?}");
+    assert!(next < Duration::from_secs(1), "{next:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -113,8 +136,7 @@ fn changed(home: &Path, script: &Path, line: &str, with: &str) -> PathBuf {
     hurried
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_card_waits_for_the_person_through_many_looks_at_usta() {
+async fn how_long_an_answer_travels() -> Duration {
     let mut rig = rig().await;
     let script = hurried(rig.home.path(), &rig.bridge.forwarder().script, 1);
     let session = rig.session.id.to_string();
@@ -140,7 +162,20 @@ async fn a_card_waits_for_the_person_through_many_looks_at_usta() {
         decision["hookSpecificOutput"]["decision"]["behavior"],
         "allow"
     );
+    took
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_waits_for_the_person_through_many_looks_at_usta() {
+    let took = how_long_an_answer_travels().await;
     assert!(took < WAITED_BEFORE, "{took:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+async fn sharp_an_answer_reaches_the_agent_within_a_second() {
+    let took = how_long_an_answer_travels().await;
+    assert!(took < Duration::from_secs(1), "{took:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -60,10 +60,9 @@ impl Cockpit {
         self.slots.preparing = Some(project);
         self.slots.arriving.insert(id);
         let holder = id.to_string();
-        let hooks = self.hooks.clone();
         let title = session.title.clone();
         let job = cx.background_spawn(async move {
-            work::reclaim(&yard, index, &holder, &branch, hooks.as_ref())
+            work::reclaim(&yard, index, &holder, &branch)
                 .map_err(|error| explain(&error, &yard, Some(id)))
         });
         cx.spawn_in(window, async move |this, cx| {

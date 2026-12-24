@@ -24,7 +24,7 @@ cargo run -p ade-ui -- --smoke
 ./scripts/bundle-macos.sh
 ```
 
-`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script for every pull request into `beta` and after every merge.
+`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script for every pull request into `beta` and after every merge.
 
 `bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 
@@ -36,6 +36,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 
 - One test binary per crate: a new file goes into `crates/<crate>/tests/all/` and gets its `mod` line in `main.rs` there. Helpers live in `support/` (`common/` in `ade-core`) and are compiled once. Binaries of their own are only `perf` and what drives a real device (`live`, `*_live`). The test `whole` fails when a file is forgotten or makes one more binary.
 - All tests of a crate share one process and run at the same time. `time::hold` holds the clock of its own thread only. A test that changes the whole process or needs it for itself (`gates::stop_all`, `time::hold_for_all`, a pipe or a file lock that children inherit) begins with `ran_in_its_own_process()`. A window opened without `support::open` calls `closes_with_the_test`: GPUI keeps the windows of its tests for ever, with their terminals, watchers and databases.
+- A test that holds a speed is named `sharp_…` and `#[ignore]`d: beside hundreds of neighbours it would measure them. `scripts/check.sh` runs these at the end, one at a time.
 - A test waits for the thing itself, never for a time that was long enough here. A test that failed once is repaired, not repeated.
 
 ## Workspace

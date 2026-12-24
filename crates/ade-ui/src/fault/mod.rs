@@ -25,13 +25,15 @@ pub(crate) use storage::{
     about_outage, about_settings,
 };
 pub(crate) use strip::strip;
-pub(crate) use worktree::{FULL, about_conflict, about_neighbour, about_worktree};
+pub(crate) use worktree::{
+    FULL, about_a_changed_worktree, about_conflict, about_neighbour, about_worktree,
+};
 
 use ade_git::Passing;
 use gpui_kit::assets::IconName;
 
 use crate::trouble::Told;
-use crate::trouble::report::without_credentials;
+use ade_core::veil::without_credentials;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fault {

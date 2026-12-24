@@ -1,4 +1,4 @@
-use ade_core::Prefs;
+use ade_core::{Prefs, journal};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -7,11 +7,13 @@ use gpui_kit::{App, Div, Entity, SharedString, div};
 use super::switch;
 use crate::cockpit::Cockpit;
 use crate::page::{self, Aside, Leaf};
-use crate::tokens::space;
+use crate::tokens::{press, space};
 use crate::words::Words as _;
 use crate::{about, ids, release};
 
 const REPORT: &str = "Report a problem…";
+const SHOW_LOG: &str = "Show log";
+const HOLDS: &str = "What went wrong inside Usta. No messages, keys or folder names";
 const ASKS: &str = "Asks GitHub once a day, sends nothing about you";
 
 pub(super) fn usta(leaf: Leaf, cockpit: &Entity<Cockpit>, chosen: &Prefs, cx: &App) -> Div {
@@ -37,13 +39,17 @@ pub(super) fn usta(leaf: Leaf, cockpit: &Entity<Cockpit>, chosen: &Prefs, cx: &A
         chosen.look_for_releases,
         |prefs, on| prefs.look_for_releases = on,
     ));
-    page::section(
-        leaf,
-        "Usta",
-        [
-            page::setting("Version", Aside::default(), version, cx),
-            page::setting("Look for new versions", Aside::told(ASKS), looks, cx),
-        ],
-        cx,
-    )
+    let mut rows = vec![
+        page::setting("Version", Aside::default(), version, cx),
+        page::setting("Look for new versions", Aside::told(ASKS), looks, cx),
+    ];
+    rows.extend(journal::folder().map(|folder| {
+        let show = Button::new(ids::SETTINGS_LOG)
+            .label(SHOW_LOG)
+            .word(cx.theme().foreground, cx)
+            .mr(-press::PAD)
+            .on_click(move |_, _, cx| cx.reveal_path(&folder.join(journal::FILE)));
+        page::setting("Log", Aside::told(HOLDS), show, cx)
+    }));
+    page::section(leaf, "Usta", rows, cx)
 }

@@ -167,7 +167,7 @@ impl Cockpit {
                 let _ = changed.send(());
             });
             Some(watch.map_err(|error| {
-                tracing::warn!(%error, root = %folder.display(), "the folder is not watched for git changes");
+                tracing::warn!(kind = %error.in_short(), root = %folder.display(), "the folder is not watched for git changes");
             }))
         });
         let watched = root.clone();
@@ -271,7 +271,7 @@ impl Cockpit {
                 }
             }
             Err(error) => {
-                tracing::warn!(%error, root = %root.display(), "git status could not be read");
+                tracing::warn!(kind = %error.in_short(), root = %root.display(), "git status could not be read");
                 let doing = Doing {
                     root: root.to_owned(),
                     session: None,

@@ -6,6 +6,7 @@ use anyhow::{Context as _, Result, bail};
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
+const JOURNAL: &str = "usta-logs";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
 const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
@@ -107,6 +108,16 @@ impl Launch {
             .map(|file| file.with_file_name(ade_core::LAYOUT_FILE))
     }
 
+    pub fn journal_folder(&self) -> Option<PathBuf> {
+        if self.smoke || self.demo || self.gallery {
+            return None;
+        }
+        match &self.data {
+            Some(file) => Some(storage::home_of(file).join(JOURNAL)),
+            None => storage::default_journal(),
+        }
+    }
+
     pub fn store_path(&self) -> Option<PathBuf> {
         if self.demo || self.gallery {
             return None;
@@ -172,6 +183,18 @@ mod tests {
             Some(PathBuf::from("/tmp/usta/worktrees"))
         );
         assert_eq!(smoke.worktrees_home(), None);
+        assert_eq!(
+            own.journal_folder(),
+            Some(PathBuf::from("/tmp/usta/usta-logs"))
+        );
+        assert!(
+            plain
+                .journal_folder()
+                .is_none_or(|folder| folder.ends_with("Library/Logs/Usta"))
+        );
+        for quiet in [&smoke, &kept, &demo] {
+            assert_eq!(quiet.journal_folder(), None);
+        }
         assert!(
             plain
                 .worktrees_home()
@@ -198,6 +221,7 @@ mod tests {
         assert_eq!(alone.bridge_home(), None);
         assert_eq!(alone.prefs_file(), None);
         assert_eq!(alone.worktrees_home(), None);
+        assert_eq!(alone.journal_folder(), None);
         assert!(parse(&["--scene"]).is_err());
         assert!(parse(&["--scene", "nowhere"]).is_err());
     }
@@ -209,6 +233,7 @@ mod tests {
         assert_eq!(gallery.store_path(), None);
         assert_eq!(gallery.bridge_home(), None);
         assert_eq!(gallery.worktrees_home(), None);
+        assert_eq!(gallery.journal_folder(), None);
         assert_eq!(gallery.prefs_file(), None);
     }
 
