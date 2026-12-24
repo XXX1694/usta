@@ -5,22 +5,22 @@ use gpui_kit::component::input::{Escape, Input};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Focusable as _, Hsla, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Focusable as _, FontWeight, Hsla, SharedString, TestSupportExt,
+    Window, div, transparent_black,
 };
 
+use super::answers::{Act, Shown};
 use super::drafts::MESSAGE;
 use super::takes::what_goes_in;
-use crate::cockpit::{GitAction, GitView, Review};
+use crate::cockpit::{Cockpit, GitAction, GitView, Review};
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, size, space};
+use crate::turning::Deed;
 use crate::widgets::{Idle as _, diff_stat, dot, inline_icon};
 use crate::words::Words as _;
-use crate::{ids, publish};
+use crate::{fill, ids, publish};
 
-const PUSH: &str = "Push";
-const PUSH_SOMEWHERE: &str = "Push…";
-const OPEN_PR: &str = "Open PR";
 const PUSHES: &str = "Push and open a pull request";
 const NEEDS_A_BRANCH: &str = "Switch to a branch first";
 const NEEDS_A_COMMIT: &str = "Commit something first";
@@ -136,7 +136,7 @@ fn branch(view: &GitView, cx: &App) -> impl IntoElement {
 }
 
 struct Publishing {
-    label: &'static str,
+    deed: Deed,
     hint: String,
     step: Option<Step>,
 }
@@ -150,111 +150,158 @@ enum Step {
 
 impl Publishing {
     fn of(view: &GitView) -> Self {
-        let stands = |label, hint: &str, step| Self {
-            label,
+        let stands = |deed, hint: &str, step| Self {
+            deed,
             hint: hint.to_owned(),
             step,
         };
         let Some(branch) = &view.snapshot.branch else {
-            return stands(PUSH, NEEDS_A_BRANCH, None);
+            return stands(Deed::PUSH, NEEDS_A_BRANCH, None);
         };
         if view.snapshot.head.is_none() {
-            return stands(PUSH, NEEDS_A_COMMIT, None);
+            return stands(Deed::PUSH, NEEDS_A_COMMIT, None);
         }
         if !view.remote {
-            return stands(PUSH_SOMEWHERE, NO_SERVER, Some(Step::AddServer));
+            return stands(Deed::PUSH_SOMEWHERE, NO_SERVER, Some(Step::AddServer));
         }
         if view.base.is_some() && !view.on_base() {
             if view.unmerged == 0 {
-                return stands(OPEN_PR, NEEDS_A_COMMIT, None);
+                return stands(Deed::OPEN_PR, NEEDS_A_COMMIT, None);
             }
-            return stands(OPEN_PR, PUSHES, Some(Step::OpenPr));
+            return stands(Deed::OPEN_PR, PUSHES, Some(Step::OpenPr));
         }
         let is_there = view.snapshot.upstream.is_some() && view.snapshot.ahead == 0;
         if is_there {
-            return stands(PUSH, ALL_PUSHED, None);
+            return stands(Deed::PUSH, ALL_PUSHED, None);
         }
-        stands(PUSH, &format!("Push {branch} to origin"), Some(Step::Push))
+        let hint = format!("Push {branch} to origin");
+        stands(Deed::PUSH, &hint, Some(Step::Push))
     }
 }
 
-fn publish_button(
-    session: SessionId,
-    view: &GitView,
+struct Around<'a> {
+    panel: &'a Panel,
+    session: &'a TaskSession,
+    view: &'a GitView,
     busy: bool,
-    nothing_new: bool,
-    cx: &Context<Panel>,
-) -> Button {
-    let Publishing { label, hint, step } = Publishing::of(view);
-    let branch = view.branch_label();
-    let rests = nothing_new && step == Some(Step::AddServer);
-    Button::new(ids::CHANGES_OPEN_PR)
-        .label(label)
-        .map(|button| match rests {
-            true => button.at_rest(cx),
-            false => button.word(cx.theme().foreground, cx),
-        })
-        .tooltip(hint)
-        .idle(cx, busy || step.is_none())
-        .on_click(cx.listener(move |this, _, window, cx| {
-            let cockpit = &this.cockpit;
-            let action = match step {
-                None => return,
-                Some(Step::AddServer) => {
-                    return publish::add_server(cockpit, session, None, window, cx);
-                }
-                Some(Step::Push) => GitAction::Push,
-                Some(Step::OpenPr) => GitAction::OpenPr,
-            };
-            publish::confirm(cockpit, session, &branch, action, window, cx);
-        }))
 }
 
-fn actions(
-    panel: &Panel,
-    session: &TaskSession,
-    view: &GitView,
-    busy: bool,
-    cx: &Context<Panel>,
-) -> impl IntoElement {
-    let id = session.id;
-    let ink = cx.theme().foreground;
-    let is_named = panel.commit_message(cx).is_some();
-    let rests = busy || view.files.is_empty() || !is_named;
-    let leads = panel.review.writes || panel.written_message(cx).is_some();
-    let mergeable = panel.cockpit.read(cx).can_merge_slot(id);
-    let nothing_new = !panel.cockpit.read(cx).has_new_commits(session);
-    let base = view.base.clone().unwrap_or_default();
-    let question = format!("Merge {} into {base}?", view.branch_label());
-    h_flex()
-        .flex_none()
-        .gap(space::S1)
-        .when(session.slot.is_some(), |row| {
-            row.child(
-                Button::new(ids::CHANGES_MERGE_SLOT)
-                    .label("Merge")
-                    .word(ink, cx)
-                    .tooltip(format!("Merge into {base}"))
-                    .idle(cx, busy || !mergeable)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.confirm_merge(id, question.clone(), window, cx);
-                    })),
-            )
-        })
-        .child(publish_button(id, view, busy, nothing_new, cx))
-        .child(
-            Button::new(ids::CHANGES_COMMIT)
-                .label("Commit")
-                .map(|button| match leads || rests {
-                    true => button.commit(rests, cx),
-                    false => button.offered(ink, cx),
-                })
-                .tooltip(what_goes_in(view, is_named))
-                .on_click(cx.listener(move |this, _, _, cx| this.commit(id, cx))),
-        )
+impl Around<'_> {
+    fn publish(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let Publishing { deed, hint, step } = Publishing::of(self.view);
+        let branch = self.view.branch_label();
+        let nothing_new = !self.panel.cockpit.read(cx).has_new_commits(self.session);
+        let is_dead = self.busy || step.is_none();
+        let ink = match is_dead || nothing_new && step == Some(Step::AddServer) {
+            true => fill::off(),
+            false => cx.theme().foreground,
+        };
+        let button = Button::new(ids::CHANGES_OPEN_PR)
+            .word(ink, cx)
+            .tooltip(hint)
+            .idle(cx, is_dead)
+            .on_click(cx.listener(move |_, _, window, cx| {
+                let panel = cx.weak_entity();
+                let told = (Act::Publish, deed, transparent_black());
+                let pushes = move |action: GitAction, cx: &mut App| {
+                    let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+                        cockpit.git_act(session, action, cx)
+                    };
+                    let acts = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                        panel.act_and_answer(session, told, does, cx);
+                    };
+                    panel.update(cx, acts).ok();
+                };
+                let action = match step {
+                    None => return,
+                    Some(Step::AddServer) => {
+                        return publish::ask_for_a_server(None, window, cx, pushes);
+                    }
+                    Some(Step::Push) => GitAction::Push,
+                    Some(Step::OpenPr) => GitAction::OpenPr,
+                };
+                publish::confirm(&branch, action, window, cx, pushes);
+            }));
+        let act = Act::Publish;
+        let shown = Shown {
+            act,
+            deed,
+            button,
+            ink,
+            ground: transparent_black(),
+        };
+        self.panel.answering(session, shown, cx)
+    }
+
+    fn merge(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let base = self.view.base.clone().unwrap_or_default();
+        let question = format!("Merge {} into {base}?", self.view.branch_label());
+        let is_dead = self.busy || !self.panel.cockpit.read(cx).can_merge_slot(session);
+        let ink = match is_dead {
+            true => fill::off(),
+            false => cx.theme().foreground,
+        };
+        let button = Button::new(ids::CHANGES_MERGE_SLOT)
+            .word(ink, cx)
+            .tooltip(format!("Merge into {base}"))
+            .idle(cx, is_dead)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.confirm_merge(session, question.clone(), window, cx);
+            }));
+        let shown = Shown {
+            act: Act::Merge,
+            deed: Deed::MERGE,
+            button,
+            ink,
+            ground: transparent_black(),
+        };
+        self.panel.answering(session, shown, cx)
+    }
+
+    fn commit(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let theme = cx.theme();
+        let is_named = self.panel.commit_message(cx).is_some();
+        let rests = self.busy || self.view.files.is_empty() || !is_named;
+        let leads = self.panel.leads_with_commit(cx);
+        let button = Button::new(ids::CHANGES_COMMIT).tooltip(what_goes_in(self.view, is_named));
+        let (button, ink) = match (rests, leads) {
+            (true, _) => (button.commit(true, cx), fill::off()),
+            (false, true) => (button.commit(false, cx), theme.primary_foreground),
+            (false, false) => (button.offered(theme.foreground, cx), theme.foreground),
+        };
+        let ground = match rests {
+            true => transparent_black(),
+            false => self.panel.ground_of_commit(cx),
+        };
+        let button = button
+            .font_weight(FontWeight::MEDIUM)
+            .on_click(cx.listener(move |this, _, _, cx| this.commit(session, cx)));
+        let shown = Shown {
+            act: Act::Commit,
+            deed: Deed::COMMIT,
+            button,
+            ink,
+            ground,
+        };
+        self.panel.answering(session, shown, cx)
+    }
 }
 
 impl Panel {
+    fn leads_with_commit(&self, cx: &App) -> bool {
+        self.review.writes || self.written_message(cx).is_some()
+    }
+
+    pub(super) fn ground_of_commit(&self, cx: &App) -> Hsla {
+        match self.leads_with_commit(cx) {
+            true => cx.theme().primary,
+            false => fill::menu_row(cx),
+        }
+    }
+
     pub(super) fn commits_next(&self, view: &GitView, cx: &App) -> bool {
         self.written_message(cx).is_some() && !view.files.is_empty()
     }
@@ -272,6 +319,12 @@ pub(super) fn footer(
     busy: bool,
     cx: &Context<Panel>,
 ) -> impl IntoElement {
+    let around = Around {
+        panel,
+        session,
+        view,
+        busy,
+    };
     let stat = view.stat();
     let shown = !view.files.is_empty();
     let line = match panel.review.writes {
@@ -314,6 +367,13 @@ pub(super) fn footer(
                 .pt(space::S2)
                 .gap(space::S3)
                 .child(branch(view, cx))
-                .child(actions(panel, session, view, busy, cx)),
+                .child(
+                    h_flex()
+                        .flex_none()
+                        .gap(space::S1)
+                        .children(session.slot.map(|_| around.merge(cx)))
+                        .child(around.publish(cx))
+                        .child(around.commit(cx)),
+                ),
         )
 }

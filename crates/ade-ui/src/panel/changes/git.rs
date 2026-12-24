@@ -71,6 +71,7 @@ pub(super) fn noted(
     };
     Some(match note.fault.take() {
         Some(fault) => fault_block(session, fault, commits_next, panel, cx),
+        None if panel.review.answers.has_said(session, &note.text) => return None,
         None => note_line(session, note, cx).into_any_element(),
     })
 }
