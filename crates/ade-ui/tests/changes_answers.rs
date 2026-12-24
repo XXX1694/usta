@@ -7,14 +7,14 @@ use std::time::Duration;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Bounds, Pixels, TestAppContext, VisualTestContext};
+use support::history::wait_for_commits;
 use support::review::{Desk, desk};
 use support::settings::{click, typed};
-use support::wakeups::{let_the_toolkit_rest, live_for, pass};
+use support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, live_for, pass};
 use support::{frame, open};
 
 const COMES: Duration = Duration::from_millis(520);
 const RESTS: Duration = Duration::from_millis(1_900);
-const THE_COMMIT_LANDS_IN_THE_TREE: Duration = Duration::from_secs(2);
 
 fn says(cx: &mut VisualTestContext) -> (String, Bounds<Pixels>) {
     cx.update(|window, _| {
@@ -48,7 +48,8 @@ fn the_button_becomes_its_own_answer_on_the_same_place(cx: &mut TestAppContext) 
     live_for(RESTS, cx);
     assert_eq!(says(cx), ("Commit".to_owned(), place));
     assert!(!is_noted(cx), "and nothing comes after it");
-    live_for(THE_COMMIT_LANDS_IN_THE_TREE, cx);
+    wait_for_commits(&shell, 2, cx);
+    pass(UNTIL_IT_STANDS, cx);
     let_the_toolkit_rest(cx);
     assert_eq!(pass(30, cx), 0, "a button at rest asks for no frames");
 }
