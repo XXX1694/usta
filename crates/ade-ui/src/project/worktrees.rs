@@ -6,9 +6,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, TestSupportExt, Window, div};
 
 use super::ProjectView;
+use super::left_behind::taken_out;
 use super::limits::picked;
 use crate::choice::{Hang, Options, choice};
-use crate::cockpit::{ProjectSetup, SlotRow};
+use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow};
 use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::fault::Notice;
 use crate::folio::measure;
@@ -25,6 +26,9 @@ const LIMITS: [u8; 4] = [1, 2, 3, 4];
 fn state_of(row: &SlotRow) -> String {
     match (row.slot.dirty, row.slot.ahead) {
         (true, _) => "uncommitted changes".to_owned(),
+        (false, _) if !row.only_here.is_empty() => {
+            format!("{} only here", counted(row.only_here.files(), "file"))
+        }
         (false, 0) => "nothing to merge".to_owned(),
         (false, ahead) => format!(
             "{} to merge{}",
@@ -86,6 +90,18 @@ fn slot_row(
                     })),
             )
         })
+        .when(!row.only_here.is_empty(), |line| {
+            let left = LeftBehind::from(row);
+            line.child(
+                Button::new(ids::worktree_remove(index))
+                    .label("Remove…")
+                    .word(cx.theme().foreground, cx)
+                    .mx(-space::S2)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.decide_about(project, vec![left.clone()], window, cx);
+                    })),
+            )
+        })
         .child(
             page::hint(size, cx)
                 .tabular()
@@ -124,10 +140,9 @@ fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
             Button::new(ids::WORKTREES_TIDY)
                 .label("Remove unused")
                 .word(cx.theme().foreground, cx)
-                .tooltip("Deletes free worktrees that are clean and merged")
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.cockpit
-                        .update(cx, |cockpit, cx| cockpit.tidy_worktrees(project, cx));
+                .tooltip("Deletes free, merged worktrees and asks about files only they have")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.remove_the_unused(project, window, cx);
                 })),
         )
         .child(
@@ -180,6 +195,7 @@ pub(super) fn worktrees_tab(
         .child(page::tools(leaf, tidying(project, cx)))
         .children(problem)
         .child(page::section(leaf, "Worktrees", rows, cx))
+        .children(taken_out(&known.taken_out, leaf, cx))
         .child(page::section(leaf, "Limit", [limit], cx))
         .test_support()
         .into_any_element()

@@ -1,4 +1,5 @@
 mod arrival;
+mod clearing;
 mod merging;
 mod problem;
 mod resuming;
@@ -10,11 +11,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId, TaskSession};
-use ade_git::{CommitId, Holders, Slot};
+use ade_git::{CommitId, Holders, OnlyHere, Slot, TakenOut};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
 use self::arrival::Vantage;
+pub use self::clearing::LeftBehind;
 use self::problem::{Problem, told};
 use self::surveys::Surveys;
 use self::work::{Yard, explain};
@@ -26,6 +28,7 @@ use crate::toasts;
 pub struct SlotRow {
     pub slot: Slot,
     pub bytes: Option<u64>,
+    pub only_here: OnlyHere,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -35,6 +38,7 @@ pub struct Worktrees {
     pub base: Option<String>,
     pub free_branch: Option<String>,
     pub slots: Vec<SlotRow>,
+    pub taken_out: Vec<TakenOut>,
 }
 
 #[derive(Default)]
@@ -97,6 +101,7 @@ impl Cockpit {
                 .map_or(ade_project::DEFAULT_SLOTS, |setup| {
                     setup.config.worktrees.slots
                 }),
+            hooks: self.hooks.clone(),
         })
     }
 
@@ -205,10 +210,9 @@ impl Cockpit {
         self.slots.arriving.insert(session);
         let (branch, from) = (wanted.branch.trim().to_owned(), wanted.from);
         let in_use = self.holders(cx);
-        let hooks = self.hooks.clone();
         let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
-            work::prepare(&yard, session, (&branch, from), &in_use, hooks.as_ref())
+            work::prepare(&yard, session, (&branch, from), &in_use)
                 .map_err(|error| explain(&error, &yard, None))
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -270,33 +274,6 @@ impl Cockpit {
             self.say_it_started(id, branch, window, cx);
         }
         self.review_worktrees(wanted.project, false, cx);
-    }
-
-    pub fn tidy_worktrees(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Some(yard) = self.yard(project) else {
-            return;
-        };
-        let in_use = self.holders(cx);
-        let job = cx.background_spawn(async move {
-            work::tidy(&yard, &in_use).map_err(|error| explain(&error, &yard, None))
-        });
-        cx.spawn(async move |this, cx| {
-            let tidied = job.await;
-            this.update(cx, |this, cx| {
-                match tidied {
-                    Ok(()) => {
-                        this.slots.problems.remove(&project);
-                    }
-                    Err(fault) => {
-                        this.slots.problems.insert(project, (*fault).into());
-                    }
-                }
-                this.review_worktrees(project, true, cx);
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
     }
 
     pub fn save_slot_limit(&mut self, project: ProjectId, slots: u8, cx: &mut Context<Self>) {

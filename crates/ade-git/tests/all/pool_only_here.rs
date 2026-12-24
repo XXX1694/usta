@@ -235,6 +235,10 @@ fn ten_thousand_files_are_one_line_of_the_list() {
         .unwrap()
         .unwrap();
     assert_eq!(fs::read_dir(place.join("data")).unwrap().count(), 100);
+    let taken: Vec<_> = pool.taken_out().unwrap();
+    assert_eq!(taken.len(), 1);
+    assert_eq!(taken[0].path, place);
+    assert!(taken[0].bytes >= 40_000);
 }
 
 #[test]
@@ -266,7 +270,7 @@ fn only_what_the_person_saw_is_deleted() {
         None
     );
     assert!(!slot.path.exists());
-    assert!(!pool.home().join("kept").exists());
+    assert!(pool.taken_out().unwrap().is_empty());
 }
 
 #[test]

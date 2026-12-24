@@ -89,6 +89,16 @@ pub(crate) fn about_the_project_folder(reason: &NotReady, root: PathBuf) -> Faul
     .mended_by(Mend::Reveal(root))
 }
 
+pub(crate) fn about_a_changed_worktree() -> Fault {
+    Fault::new(
+        "worktree-changed",
+        IconName::Layers,
+        "This worktree changed while you looked",
+        "Nothing was removed. The list shows what is there now.",
+    )
+    .quiet()
+}
+
 pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
     match error {
         GitError::PoolFull => Fault::new(
@@ -171,6 +181,7 @@ mod tests {
         let mut faults = vec![
             about_conflict(&files, "main", &doing()),
             about_neighbour(&long, &files[0], SessionId::new()),
+            about_a_changed_worktree(),
         ];
         for error in [
             GitError::PoolFull,

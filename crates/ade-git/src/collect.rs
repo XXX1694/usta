@@ -4,8 +4,6 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use chrono::Local;
-
 use crate::backup;
 use crate::error::GitError;
 use crate::hidden::unseen_edits;
@@ -15,9 +13,6 @@ use crate::pool::Pool;
 use crate::repo;
 use crate::run::{Git, args};
 use crate::snapshot;
-
-const KEPT: &str = "kept";
-const STAMP: &str = "%Y-%m-%d %H-%M";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Collected {
@@ -194,25 +189,6 @@ impl Pool {
             .collect::<Result<_, _>>()?;
         Git::at(&self.repo).run(&args(&[&["worktree", "repair"], &moved]))?;
         Ok(())
-    }
-
-    fn place_for(&self, slot: &Path) -> Result<PathBuf, GitError> {
-        let branch = self.linked(slot).map(|repo| repo::branch(&repo));
-        let name = branch.transpose()?.flatten().unwrap_or_default();
-        let name = name.replace('/', "-");
-        let named = format!("{name} {}", Local::now().format(STAMP));
-        let shelf = self.home.join(KEPT);
-        fs::create_dir_all(&shelf)?;
-        let mut place = shelf.join(named.trim());
-        let mut number = 2;
-        while let Err(error) = fs::create_dir(&place) {
-            if error.kind() != std::io::ErrorKind::AlreadyExists {
-                return Err(error.into());
-            }
-            place = shelf.join(format!("{} {number}", named.trim()));
-            number += 1;
-        }
-        Ok(place)
     }
 }
 

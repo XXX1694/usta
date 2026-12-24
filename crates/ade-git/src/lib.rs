@@ -33,6 +33,7 @@ mod seed;
 mod seen;
 mod snag;
 mod snapshot;
+mod taken_out;
 mod undo;
 mod usage;
 mod watch;
@@ -72,4 +73,5 @@ pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,
     is_repository, snapshot,
 };
+pub use taken_out::TakenOut;
 pub use watch::{Watch, watch};
