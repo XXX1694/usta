@@ -54,7 +54,7 @@ fn turn(of: &TaskSession, number: usize) -> Vec<TraceEvent> {
     events
 }
 
-fn launch(of: &TaskSession, task: &str) -> TraceEvent {
+pub fn launch(of: &TaskSession, task: &str) -> TraceEvent {
     trace(of, TraceKind::Subagent, task).with_payload(TracePayload::Tool {
         tool: "Agent".to_owned(),
         input: serde_json::json!({ "subagent_type": "builder", "description": task }),

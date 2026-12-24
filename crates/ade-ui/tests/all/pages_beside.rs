@@ -2,14 +2,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, EventId, PermissionDecision, TaskSession, TraceEvent,
-    TraceKind, TracePayload, time,
+    AgentStatus, BusEvent, BusRecv, EventId, GateStatus, PermissionDecision, Standing, TaskSession,
+    TraceEvent, TraceKind, TracePayload, time,
 };
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
-use crate::pages::{Chat, chat_that, spoken};
+use crate::pages::{Chat, chat_that, launch, spoken};
 use crate::support::{feed, frame, trace};
 
 const FILES: usize = 20;
@@ -42,6 +42,15 @@ fn edit(of: &TaskSession, file: usize) -> TraceEvent {
         added: 1,
         removed: 1,
         diff: "@@ -1 +1 @@\n-one\n+two\n".to_owned(),
+    })
+}
+
+fn check(of: &TaskSession) -> TraceEvent {
+    trace(of, TraceKind::GateCheck, "tests").with_payload(TracePayload::Gate {
+        check: "tests".to_owned(),
+        command: "cargo test".to_owned(),
+        status: GateStatus::Failed,
+        output: "1 failed".to_owned(),
     })
 }
 
@@ -104,6 +113,35 @@ fn what_a_crash_left_open_stays_closed_when_it_is_read_back(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn an_agent_of_an_earlier_run_does_not_ask_again_after_a_lag(cx: &mut TestAppContext) {
+    let mut agent = None;
+    let (chat, cx) = chat_that(
+        AgentStatus::Working,
+        |of| {
+            let launched = launch(of, "Add the button");
+            agent = Some(launched.id);
+            let mut asked = card(of);
+            asked.parent_id = agent;
+            let first = spoken(of, TraceKind::Prompt, "first".to_owned());
+            vec![first, launched, asked]
+        },
+        cx,
+    );
+    let standing = |cx: &mut VisualTestContext| {
+        chat.cockpit.read_with(cx, |cockpit, _| {
+            let picture = cockpit.team().unwrap().picture(time::now());
+            let mut members = picture.members.iter();
+            let member = members.find(|member| member.key() == agent);
+            member.expect("Team knows the agent").standing()
+        })
+    };
+    let before = standing(cx);
+    assert_ne!(before, Standing::AsksYou);
+    after_a_lag(&chat, cx);
+    assert_eq!(standing(cx), before);
+}
+
+#[gpui_kit::test]
 fn what_this_run_began_still_runs_when_it_is_read_back(cx: &mut TestAppContext) {
     let (chat, cx) = chat_that(AgentStatus::Working, |_| Vec::new(), cx);
     let began = time::now();
@@ -135,7 +173,10 @@ fn what_this_run_began_still_runs_when_it_is_read_back(cx: &mut TestAppContext) 
 fn changes_without_git_know_the_files_before_the_page(cx: &mut TestAppContext) {
     let (chat, cx) = chat_that(
         AgentStatus::Done,
-        |of| (0..FILES).map(|file| edit(of, file)).collect(),
+        |of| {
+            let edits = (0..FILES).map(|file| edit(of, file));
+            edits.chain([check(of)]).collect()
+        },
         cx,
     );
     let files = |cx: &mut VisualTestContext| {
@@ -152,6 +193,14 @@ fn changes_without_git_know_the_files_before_the_page(cx: &mut TestAppContext) {
     assert_eq!(files(cx), all);
     let first = ids::changed_file(&path(0));
     assert!(cx.update(|window, _| window.try_find(first).is_some()));
+    let checks = |cx: &mut VisualTestContext| {
+        chat.cockpit.read_with(cx, |cockpit, _| {
+            let told = cockpit.state().timeline(chat.session.id).unwrap();
+            told.checks().count()
+        })
+    };
+    assert_eq!(checks(cx), 1);
     chat.goes_to_the_beginning(cx);
     assert_eq!(files(cx), all, "no file is counted twice");
+    assert_eq!(checks(cx), 1);
 }
