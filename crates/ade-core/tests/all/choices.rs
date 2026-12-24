@@ -130,6 +130,8 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  DROP INDEX trace_events_by_parent;
                  DROP INDEX trace_events_landmarks;
                  ALTER TABLE sessions DROP COLUMN packed_at;
+                 ALTER TABLE sessions DROP COLUMN freed;
+                 DROP INDEX trace_events_outputs;
                  DROP INDEX trace_events_git;
                  ALTER TABLE trace_events DROP COLUMN runs_git;
                  DROP TRIGGER deleted_session_commit;

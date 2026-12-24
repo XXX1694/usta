@@ -4,7 +4,7 @@ use miniz_oxide::inflate::decompress_to_vec_zlib_with_limit;
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ValueRef};
 use rusqlite::{Connection, OptionalExtension as _, TransactionBehavior, params};
 
-use super::codec::{bounded, millis, uncount};
+use super::codec::{bounded, count, millis, uncount};
 use super::{Store, copies};
 use crate::disk;
 use crate::error::StoreError;
@@ -23,6 +23,7 @@ const OLD: TimeDelta = TimeDelta::days(30);
 const OLD_SESSIONS: &str = "SELECT id FROM sessions WHERE updated_at < ?1";
 const NEXT_SESSION: &str = "SELECT id FROM sessions WHERE updated_at < ?1 \
      AND (packed_at IS NULL OR packed_at < updated_at) ORDER BY updated_at, id LIMIT 1";
+const FREED: &str = "SELECT COALESCE(SUM(freed), 0) FROM sessions";
 const HEAVY: &str = "SELECT started_at, id, payload FROM trace_events WHERE session_id = ?1 \
      AND (started_at, id) > (?2, ?3) AND typeof(payload) = 'text' \
      AND octet_length(payload) >= ?4 \
@@ -112,6 +113,7 @@ impl Store {
             },
         };
         let heavy = heavy_in(&transaction, &session, started_at, &id)?;
+        let saved_before = packing.saved();
         for (_, id, details) in &heavy {
             let small = packed(&details.0);
             packing.events += 1;
@@ -122,6 +124,10 @@ impl Store {
                 params![id, small, details.0.contains(GIT)],
             )?;
         }
+        transaction.execute(
+            "UPDATE sessions SET freed = freed + ?2 WHERE id = ?1",
+            params![session, count(packing.saved() - saved_before)],
+        )?;
         match heavy.into_iter().nth(AT_ONCE - 1) {
             Some((started_at, id, _)) => packing.at = Some((session, started_at, id)),
             None => {
@@ -135,10 +141,11 @@ impl Store {
         Ok(true)
     }
 
-    pub fn give_space_back(&self, packing: &Packing) -> Result<bool, StoreError> {
+    pub fn give_space_back(&self) -> Result<bool, StoreError> {
         let connection = self.lock()?;
         let whole = copies::size_of(&connection)?;
-        let free = copies::free_in(&connection)?.saturating_add(packing.saved());
+        let freed: i64 = connection.query_row(FREED, [], |row| row.get(0))?;
+        let free = copies::free_in(&connection)?.saturating_add(uncount(freed));
         let has_room = connection.path().is_none_or(|file| {
             let folder = std::path::Path::new(file).with_file_name("");
             disk::free_space(&folder).is_none_or(|room| room > whole.saturating_mul(2))
@@ -146,7 +153,10 @@ impl Store {
         if free < WORTH_GIVING_BACK.max(whole / TENTHS) || !has_room {
             return Ok(false);
         }
-        connection.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+        connection.execute_batch(
+            "VACUUM; UPDATE sessions SET freed = 0 WHERE freed > 0; \
+             PRAGMA wal_checkpoint(TRUNCATE);",
+        )?;
         Ok(true)
     }
 

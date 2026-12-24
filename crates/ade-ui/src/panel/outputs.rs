@@ -3,7 +3,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{SessionId, TaskSession, Timeline, TimelineItem, TraceEvent, TracePayload};
+use ade_core::{SessionId, TaskSession, Timeline, TraceEvent, TracePayload};
 
 use crate::detail::{DetailLine, clip, diff_lines};
 use crate::theme::layout;
@@ -79,13 +79,8 @@ fn steps(timeline: &Timeline) -> Vec<Arc<TraceEvent>> {
 fn checks(timeline: &Timeline) -> Vec<Arc<TraceEvent>> {
     let mut named = HashSet::new();
     let mut latest: Vec<Arc<TraceEvent>> = timeline
-        .items()
-        .iter()
+        .checks()
         .rev()
-        .filter_map(|item| match item {
-            TimelineItem::Gate(event) => Some(event),
-            _ => None,
-        })
         .filter(|event| match &event.payload {
             TracePayload::Gate { check, .. } => named.insert(check.clone()),
             _ => false,

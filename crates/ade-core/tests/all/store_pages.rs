@@ -2,8 +2,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, EventId, Page, PageMark, SessionId, Stage, Store, TaskSession, Teams, Timeline,
-    ToolStatus, TraceEvent, TraceKind, TracePayload,
+    BusEvent, EventId, GateStatus, Page, PageMark, SessionId, Stage, Store, TaskSession, Teams,
+    Timeline, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use serde_json::json;
@@ -65,6 +65,26 @@ impl Long {
             status: ToolStatus::Completed,
         };
         self.put(TraceKind::Subagent, payload, parent)
+    }
+
+    fn edits(&mut self, file: &str, parent: Option<EventId>) -> EventId {
+        let payload = TracePayload::FileEdit {
+            path: file.to_owned(),
+            added: 2,
+            removed: 1,
+            diff: format!("@@ -1 +1 @@ {}", self.events.len()),
+        };
+        self.put(TraceKind::FileEdit, payload, parent)
+    }
+
+    fn checks(&mut self, check: &str, status: GateStatus) -> EventId {
+        let payload = TracePayload::Gate {
+            check: check.to_owned(),
+            command: check.to_owned(),
+            status,
+            output: String::new(),
+        };
+        self.put(TraceKind::GateCheck, payload, None)
     }
 
     fn turn(&mut self, calls: usize) {
@@ -309,4 +329,65 @@ fn opening_a_long_session_reads_a_bounded_part_of_it() {
     let whole = Teams::from_events(&long.events);
     let team = |teams: &Teams| teams.latest().unwrap().picture(long.at).members.len();
     assert_eq!(team(&known), team(&whole));
+}
+
+#[test]
+fn a_page_may_begin_between_events_of_one_moment() {
+    let mut long = Long::new();
+    for _ in 0..30 {
+        let at = long.at;
+        for _ in 0..7 {
+            long.at = at;
+            long.says(TraceKind::Message);
+        }
+    }
+    long.events.sort_by_key(PageMark::of);
+    long.keep();
+    let mut pages = long.pages();
+    pages.reverse();
+    let marks = pages.iter().filter_map(|page| page.begins_at);
+    let cuts_a_moment = |mark: &PageMark| {
+        let at = long.events.iter().position(|it| PageMark::of(it) == *mark);
+        let at = at.unwrap();
+        at > 0 && long.events[at - 1].started_at == long.events[at].started_at
+    };
+    assert!(marks.filter(cuts_a_moment).count() > 2);
+    let read: Vec<_> = pages.into_iter().flat_map(|page| page.events).collect();
+    assert_eq!(read, long.events, "nothing twice, nothing missing");
+}
+
+#[test]
+fn files_and_checks_before_the_page_are_known_and_counted_once() {
+    let mut long = Long::new();
+    long.says(TraceKind::Prompt);
+    let agent = long.launches(None);
+    for round in 0..3 {
+        for file in ["cart.rs", "total.rs", "shop.rs"] {
+            long.edits(file, (round == 1).then_some(agent));
+        }
+        long.checks("tests", GateStatus::Failed);
+        long.checks("lint", GateStatus::Passed);
+    }
+    for _ in 0..12 {
+        long.turn(20);
+    }
+    long.edits("cart.rs", None);
+    long.keep();
+    let whole = long.told(&long.events);
+    let checks = |told: &Timeline| told.checks().map(|it| it.id).collect::<Vec<_>>();
+
+    let last = long.store.last_page(long.session, MOST).unwrap();
+    let mut told = long.told(&last.page.events);
+    assert_eq!(told.file_changes().len(), 1);
+    told.remember_outputs(last.outputs.into_iter().map(Arc::new).collect());
+    assert_eq!(told.file_changes(), whole.file_changes());
+    assert_eq!(checks(&told), checks(&whole));
+    for page in &long.pages()[1..] {
+        told.retell(page.events.iter().cloned());
+        assert_eq!(told.file_changes(), whole.file_changes());
+        assert_eq!(checks(&told), checks(&whole));
+    }
+    assert!(told.keep_last(50));
+    assert_eq!(told.file_changes(), whole.file_changes());
+    assert_eq!(checks(&told), checks(&whole));
 }

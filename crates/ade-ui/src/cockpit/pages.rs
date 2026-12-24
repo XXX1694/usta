@@ -174,12 +174,14 @@ pub(super) fn settled(events: Vec<TraceEvent>) -> impl Iterator<Item = Arc<Trace
 impl CockpitState {
     pub(super) fn retell(&mut self, id: SessionId, stored: LastPage) -> Option<bool> {
         let status = self.session(id).map(|session| session.agent_status)?;
+        let as_it_stands = self.as_it_stands(id);
         let timeline = self.timelines.entry(id).or_default();
         if !stored.page.events.iter().any(|event| timeline.lacks(event)) {
             return None;
         }
-        let page = stored.page.events;
-        let everyone: Vec<TraceEvent> = stored.crew.into_iter().chain(page.clone()).collect();
+        let page: Vec<_> = stored.page.events.into_iter().map(&as_it_stands).collect();
+        let crew = stored.crew.into_iter().map(&as_it_stands);
+        let everyone: Vec<TraceEvent> = crew.chain(page.clone()).collect();
         self.teams.retell(id, &everyone, timeline);
         timeline.retell(page);
         if rests(status) {
@@ -207,12 +209,14 @@ impl CockpitState {
         id: SessionId,
         crew: Vec<TraceEvent>,
         steps: Vec<TraceEvent>,
+        outputs: Vec<TraceEvent>,
     ) {
         let rested = self.session(id).is_some_and(|it| rests(it.agent_status));
         let Some(timeline) = self.timelines.get_mut(&id) else {
             return;
         };
         timeline.remember_steps(settled(steps).collect());
+        timeline.remember_outputs(settled(outputs).collect());
         if crew.is_empty() {
             return;
         }
@@ -224,17 +228,13 @@ impl CockpitState {
     }
 
     pub(super) fn put_before(&mut self, id: SessionId, events: Vec<TraceEvent>) {
-        let session = self.session(id);
-        let is_active = session.is_some_and(|session| session.is_active());
-        let rested = session.is_some_and(|session| rests(session.agent_status));
+        let rested = self.session(id).is_some_and(|it| rests(it.agent_status));
+        let as_it_stands = self.as_it_stands(id);
         let Some(timeline) = self.timelines.get_mut(&id) else {
             return;
         };
         let before = timeline.len();
-        timeline.retell(events.into_iter().map(|event| match is_active {
-            true => event,
-            false => event.settled(),
-        }));
+        timeline.retell(events.into_iter().map(as_it_stands));
         if rested {
             timeline.subagents_left();
         }

@@ -53,7 +53,7 @@ use std::sync::Arc;
 use ade_bridge::{Health, Installer};
 use ade_core::{
     AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
-    TaskSession, UserReply,
+    TaskSession, UserReply, time,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
@@ -155,7 +155,7 @@ impl Cockpit {
         let terminals = cx.new(|_| Terminals::default());
         let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
         Self {
-            state: CockpitState::default(),
+            state: CockpitState::since(time::now()),
             bus,
             terminals,
             selected: None,

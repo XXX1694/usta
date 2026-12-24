@@ -18,26 +18,27 @@ use crate::support::{cockpit, command, feed, frame, open, open_session, project,
 const TURNS: usize = 120;
 const IN_A_TURN: usize = 12;
 
-struct Chat {
-    session: TaskSession,
+pub struct Chat {
+    pub session: TaskSession,
     events: Vec<TraceEvent>,
-    store: Arc<Store>,
-    shell: Entity<Shell>,
-    cockpit: Entity<Cockpit>,
+    pub store: Arc<Store>,
+    pub shell: Entity<Shell>,
+    pub cockpit: Entity<Cockpit>,
 }
 
 fn began() -> DateTime<Utc> {
     DateTime::from_timestamp(1_790_000_000, 0).unwrap()
 }
 
-fn spoken(of: &TaskSession, kind: TraceKind, words: String) -> TraceEvent {
+pub fn spoken(of: &TaskSession, kind: TraceKind, words: String) -> TraceEvent {
     trace(of, kind, &words).with_payload(TracePayload::Text { text: words })
 }
 
 fn in_time(mut events: Vec<TraceEvent>) -> Vec<TraceEvent> {
     for (second, event) in events.iter_mut().enumerate() {
         let at = began() + TimeDelta::seconds(i64::try_from(second).unwrap());
-        *event = event.clone().with_timestamps(at, Some(at));
+        let is_left = event.awaits_user() || event.kind == TraceKind::Command && event.is_running();
+        *event = event.clone().with_timestamps(at, (!is_left).then_some(at));
     }
     events
 }
@@ -66,8 +67,16 @@ fn chat(
     first: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
     cx: &mut TestAppContext,
 ) -> (Chat, &mut VisualTestContext) {
+    chat_that(AgentStatus::Done, first, cx)
+}
+
+pub fn chat_that(
+    is: AgentStatus,
+    first: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
+    cx: &mut TestAppContext,
+) -> (Chat, &mut VisualTestContext) {
     let harbor = project("harbor_app");
-    let ended = session(&harbor, "Biometric unlock", AgentStatus::Done);
+    let ended = session(&harbor, "Biometric unlock", is);
     let turns = (0..TURNS).flat_map(|number| turn(&ended, number));
     let events = in_time(first(&ended).into_iter().chain(turns).collect());
     let known = vec![
@@ -97,15 +106,26 @@ fn chat(
 }
 
 impl Chat {
-    fn rows(&self, cx: &mut VisualTestContext) -> usize {
+    pub fn rows(&self, cx: &mut VisualTestContext) -> usize {
         self.cockpit.read_with(cx, |cockpit, _| {
             cockpit.state().timeline(self.session.id).unwrap().len()
         })
     }
 
-    fn has_earlier(&self, cx: &mut VisualTestContext) -> bool {
+    pub fn has_earlier(&self, cx: &mut VisualTestContext) -> bool {
         self.cockpit
             .read_with(cx, |cockpit, _| cockpit.has_earlier(self.session.id))
+    }
+
+    pub fn goes_to_the_beginning(&self, cx: &mut VisualTestContext) {
+        press(cx, "cmd-l");
+        while !has_focus(cx, ids::FEED_KEYS) {
+            press(cx, "shift-tab");
+        }
+        press(cx, "home");
+        frame(cx);
+        frame(cx);
+        assert!(!self.has_earlier(cx));
     }
 
     fn first(&self, words: &str) -> EventId {
@@ -218,13 +238,7 @@ fn what_leads_far_back_finds_its_place(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_home_key_goes_to_the_very_beginning(cx: &mut TestAppContext) {
     let (chat, cx) = chat(|_| Vec::new(), cx);
-    press(cx, "cmd-l");
-    while !has_focus(cx, ids::FEED_KEYS) {
-        press(cx, "shift-tab");
-    }
-    press(cx, "home");
-    frame(cx);
-    frame(cx);
+    chat.goes_to_the_beginning(cx);
     let first = chat.first("words 0.1");
     assert_eq!(chat.in_sight(cx).first().map(|(id, _)| *id), Some(first));
     assert_eq!(chat.rows(cx), whole(chat.session.id, &chat.store));
@@ -286,13 +300,7 @@ fn settings_say_what_the_history_weighs(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn what_was_missed_is_read_again_without_a_gap(cx: &mut TestAppContext) {
     let (chat, cx) = chat(|_| Vec::new(), cx);
-    press(cx, "cmd-l");
-    while !has_focus(cx, ids::FEED_KEYS) {
-        press(cx, "shift-tab");
-    }
-    press(cx, "home");
-    frame(cx);
-    frame(cx);
+    chat.goes_to_the_beginning(cx);
     let missed: Vec<_> = (0..100)
         .map(|number| {
             spoken(

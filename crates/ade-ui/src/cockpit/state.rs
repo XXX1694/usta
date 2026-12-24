@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Team, Timeline,
-    TimelineChange, time,
+    TimelineChange, TraceEvent, time,
 };
-use chrono::TimeDelta;
+use chrono::{DateTime, TimeDelta, Utc};
 
 use super::groups::HomeKey;
 use super::left_open::LeftOpen;
@@ -44,6 +44,7 @@ pub struct CockpitState {
     protected: HashSet<SessionId>,
     deleted: HashSet<SessionId>,
     pub(super) left_open: LeftOpen,
+    runs_since: DateTime<Utc>,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -55,6 +56,22 @@ fn was_cut_off(session: &TaskSession) -> bool {
 }
 
 impl CockpitState {
+    pub fn since(runs_since: DateTime<Utc>) -> Self {
+        Self {
+            runs_since,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn as_it_stands(&self, id: SessionId) -> impl Fn(TraceEvent) -> TraceEvent + use<> {
+        let is_active = self.session(id).is_some_and(|it| it.is_active());
+        let runs_since = self.runs_since;
+        move |event| match is_active && event.started_at >= runs_since {
+            true => event,
+            false => event.settled(),
+        }
+    }
+
     pub fn projects(&self) -> &[Arc<Project>] {
         &self.projects
     }

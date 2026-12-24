@@ -8,11 +8,12 @@ use super::trace::{COLUMNS, TraceRow};
 use crate::error::StoreError;
 use crate::ids::{EventId, SessionId};
 use crate::team::STILL_HERE;
-use crate::timeline::is_launch;
+use crate::timeline::{MOST_EDITS, is_launch};
 use crate::trace::{TraceEvent, TraceKind};
 
 const EARLIER_PROMPTS: usize = 200;
 const EARLIER_STEPS: usize = 200;
+const EARLIER_CHECKS: usize = 200;
 const CREW_EVENTS: usize = 3_000;
 const CREW_LANDMARKS: usize = 5_000;
 const CREW_TURNS: usize = 8;
@@ -34,6 +35,7 @@ pub struct LastPage {
     pub page: Page,
     pub crew: Vec<TraceEvent>,
     pub steps: Vec<TraceEvent>,
+    pub outputs: Vec<TraceEvent>,
     pub prompts: Vec<TraceEvent>,
 }
 
@@ -49,6 +51,7 @@ impl PageMark {
 const IN_ORDER: &str = "ORDER BY started_at, id";
 const NEWEST_FIRST: &str = "ORDER BY started_at DESC, id DESC";
 const LANDMARK: &str = "kind IN ('prompt', 'subagent', 'letter', 'device_action')";
+const OUTPUT: &str = "kind IN ('file_edit', 'gate_check')";
 const BEFORE: &str = "session_id = ?1 AND (started_at, id) < (?2, ?3)";
 
 struct Reader<'a> {
@@ -232,9 +235,9 @@ impl<'a> Reader<'a> {
                 ..LastPage::default()
             });
         };
-        let earlier = |kind: &str, most: usize| {
+        let earlier = |among: &str, kind: &str, most: usize| {
             let rest = format!(
-                "{BEFORE} AND {LANDMARK} AND kind = '{kind}' \
+                "{BEFORE} AND {among} AND kind = '{kind}' \
                  {NEWEST_FIRST} LIMIT ?4"
             );
             let with = params![self.session, from.at, from.id.to_string(), bounded(most)];
@@ -244,10 +247,13 @@ impl<'a> Reader<'a> {
                 found
             })
         };
+        let mut outputs = earlier(OUTPUT, "file_edit", MOST_EDITS)?;
+        outputs.extend(earlier(OUTPUT, "gate_check", EARLIER_CHECKS)?);
         Ok(LastPage {
             crew: self.crew_before(from)?,
-            steps: earlier("device_action", EARLIER_STEPS)?,
-            prompts: earlier("prompt", EARLIER_PROMPTS)?,
+            steps: earlier(LANDMARK, "device_action", EARLIER_STEPS)?,
+            outputs,
+            prompts: earlier(LANDMARK, "prompt", EARLIER_PROMPTS)?,
             page,
         })
     }

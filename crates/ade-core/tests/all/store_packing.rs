@@ -166,14 +166,16 @@ fn space_that_is_free_goes_back_to_the_disk() {
     let store = Store::open(&file).unwrap();
     let old = session(&store, days_ago(40), 9_000);
     let before = store.trace_events(old).unwrap();
-    let nothing = Packing::default();
-    assert!(
-        !store.give_space_back(&nothing).unwrap(),
-        "there is none yet"
-    );
-    let packing = packs_all(&store);
+    assert!(!store.give_space_back().unwrap(), "there is none yet");
+    packs_all(&store);
+    drop(store);
+    let store = Store::open(&file).unwrap();
     let whole = store.size(time::now()).unwrap().history;
-    assert!(store.give_space_back(&packing).unwrap());
+    assert!(
+        store.give_space_back().unwrap(),
+        "the next start knows of it"
+    );
+    assert!(!store.give_space_back().unwrap(), "it is done once");
     let left = store.size(time::now()).unwrap().history;
     assert!(left * 10 < whole * 6, "{whole} {left}");
     assert_eq!(file.metadata().unwrap().len(), left);

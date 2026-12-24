@@ -110,6 +110,8 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  DROP INDEX trace_events_by_parent;
                  DROP INDEX trace_events_landmarks;
                  ALTER TABLE sessions DROP COLUMN packed_at;
+                 ALTER TABLE sessions DROP COLUMN freed;
+                 DROP INDEX trace_events_outputs;
                  DROP INDEX trace_events_git;
                  ALTER TABLE trace_events DROP COLUMN runs_git;
                  DROP TRIGGER deleted_session_commit;

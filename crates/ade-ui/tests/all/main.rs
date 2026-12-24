@@ -99,6 +99,7 @@ mod one_tick;
 mod other_agents;
 mod own_terminal;
 mod pages;
+mod pages_beside;
 mod preview_follows;
 mod preview_touch;
 mod project;

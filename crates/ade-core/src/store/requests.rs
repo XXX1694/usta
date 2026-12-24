@@ -1,27 +1,46 @@
-use chrono::Utc;
-use rusqlite::params;
+use rusqlite::{Connection, Error, params};
 
 use super::Store;
 use super::codec::millis;
+use super::trace::{COLUMNS, TraceRow};
 use crate::error::StoreError;
-
-const FORGET_PERMISSIONS: &str = "UPDATE trace_events \
-     SET payload = json_set(json_remove(payload, '$.asked'), '$.decision', 'cancelled'), \
-     finished_at = COALESCE(finished_at, ?1) \
-     WHERE kind = 'permission' AND json_extract(payload, '$.decision') IS NULL";
-const FORGET_QUESTIONS: &str = "UPDATE trace_events \
-     SET payload = json_set(payload, '$.answer', 'skipped'), \
-     finished_at = COALESCE(finished_at, ?1) \
-     WHERE kind = 'question' AND json_extract(payload, '$.answer') IS NULL";
+use crate::trace::TraceEvent;
 
 impl Store {
     pub fn close_requests(&self) -> Result<usize, StoreError> {
         let mut connection = self.lock()?;
         let transaction = connection.transaction()?;
-        let at = millis(Utc::now());
-        let closed = transaction.execute(FORGET_PERMISSIONS, params![at])?
-            + transaction.execute(FORGET_QUESTIONS, params![at])?;
+        let left = left_open(&transaction)?;
+        for event in &left {
+            transaction.execute(
+                "UPDATE trace_events SET payload = ?2, finished_at = ?3 WHERE id = ?1",
+                params![
+                    event.id.to_string(),
+                    serde_json::to_string(&event.payload)?,
+                    event.finished_at.map(millis),
+                ],
+            )?;
+        }
         transaction.commit()?;
-        Ok(closed)
+        Ok(left.len())
     }
+}
+
+fn left_open(connection: &Connection) -> Result<Vec<TraceEvent>, StoreError> {
+    let mut asked = connection.prepare(&format!(
+        "SELECT {COLUMNS} FROM trace_events WHERE kind IN ('permission', 'question')"
+    ))?;
+    let mut left = Vec::new();
+    for row in asked.query_map([], TraceRow::read)? {
+        let event = match row {
+            Err(Error::FromSqlConversionFailure(..)) => continue,
+            row => row?.decode(),
+        };
+        if let Ok(event) = event
+            && event.awaits_user()
+        {
+            left.push(event.settled());
+        }
+    }
+    Ok(left)
 }

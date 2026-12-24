@@ -88,7 +88,7 @@ fn what_weighs_in_a_real_store() {
         began.elapsed()
     );
     let began = Instant::now();
-    let given = store.give_space_back(&packing).unwrap();
+    let given = store.give_space_back().unwrap();
     println!(
         "given back {given} in {:?}: {:?}",
         began.elapsed(),
@@ -188,7 +188,7 @@ fn how_long_a_long_session_takes_to_open() {
     while store.pack_old_details(time::now(), &mut packing).unwrap() {}
     let packed = began.elapsed();
     let began = Instant::now();
-    store.give_space_back(&packing).unwrap();
+    store.give_space_back().unwrap();
     println!("packed in {packed:?}, given back in {:?}", began.elapsed());
     times("packed");
 }

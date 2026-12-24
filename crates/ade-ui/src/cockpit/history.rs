@@ -78,13 +78,17 @@ impl Cockpit {
         }
         self.pages.opens(id, &last);
         let LastPage {
-            page, crew, steps, ..
+            page,
+            crew,
+            steps,
+            outputs,
+            ..
         } = last;
         let batch = settled(page.events)
             .map(|event| BusRecv::Event(BusEvent::Trace(event)))
             .collect();
         self.receive(batch, cx);
-        self.state.know_what_was_before(id, crew, steps);
+        self.state.know_what_was_before(id, crew, steps, outputs);
     }
 
     pub(super) fn resync(&mut self, cx: &mut Context<Self>) {
