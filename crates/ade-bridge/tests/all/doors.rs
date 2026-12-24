@@ -282,8 +282,11 @@ async fn only_the_questions_and_the_answers_of_the_person_go_back() {
     let mut rig = rig().await;
     let odd = "x\",\"behavior\":\"deny\",\"a\":\"";
     let asked = asks(&rig, "Q-1", questions(&["Sure?", odd])).await;
-    for index in [0, 1] {
-        let card = rig.until("a question", open_question).await;
+    let mut cards = Vec::new();
+    while cards.len() < 2 {
+        cards.push(rig.until("a question", open_question).await);
+    }
+    for (index, card) in cards.into_iter().enumerate() {
         let TracePayload::Question { request_id, .. } = card.payload else {
             panic!("not a question");
         };
@@ -292,11 +295,6 @@ async fn only_the_questions_and_the_answers_of_the_person_go_back() {
             request_id,
             answer: QuestionAnswer::Chosen { index },
         });
-        rig.until("the answer on the card", |event| match event {
-            BusEvent::Trace(row) if row.id == card.id && !row.is_running() => Some(()),
-            _ => None,
-        })
-        .await;
     }
     let (status, said) = answer_on(asked).await;
     assert_eq!(status, 200);

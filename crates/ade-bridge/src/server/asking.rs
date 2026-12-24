@@ -1,14 +1,13 @@
 use std::time::Duration;
 
 use ade_core::SessionId;
-use axum::body::Bytes;
-use axum::extract::rejection::BytesRejection;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
+use super::body::whole;
 use super::{Incoming, Looked, Shared, event, looks, session_in};
 use crate::denial::denied;
 use crate::event::{HookEvent, HookKind};
@@ -115,15 +114,16 @@ pub(super) async fn ask(
     State(shared): State<Shared>,
     Path(hook): Path<String>,
     headers: HeaderMap,
-    body: Result<Bytes, BytesRejection>,
+    request: Request,
 ) -> Response {
     let Some(session) = session_in(&headers) else {
         return StatusCode::NO_CONTENT.into_response();
     };
-    let body = match body {
-        Ok(body) => body,
-        Err(_) if hook == GUARDED => return said(Some(&denied(TOO_LARGE))),
-        Err(refused) => return refused.into_response(),
+    let Some(body) = whole(request.into_body()).await else {
+        return match hook == GUARDED {
+            true => said(Some(&denied(TOO_LARGE))),
+            false => StatusCode::PAYLOAD_TOO_LARGE.into_response(),
+        };
     };
     let asked = match event(&hook, &body) {
         Ok(asked) => asked,
