@@ -4,7 +4,7 @@ use ade_core::{PlanUsage, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
 
@@ -13,7 +13,6 @@ use super::nav::nav_row;
 use crate::cockpit::CenterView;
 use crate::fill;
 use crate::format::counted;
-use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::trouble::reset_time;
 use crate::{ids, release};
@@ -64,30 +63,28 @@ fn spent(plan: PlanUsage, now: DateTime<Utc>) -> Vec<Spent> {
     told.into_iter().flatten().collect()
 }
 
-fn share(label: &str, percent: u8, cx: &App) -> impl IntoElement {
-    div()
-        .flex_none()
-        .when(NEARLY_SPENT.contains(&percent), |share| {
-            share.text_color(fill::waiting(cx))
-        })
-        .child(SharedString::from(format!("{label} {percent}%")))
+fn fullest(limits: &[Spent]) -> Option<&Spent> {
+    limits.iter().rev().max_by_key(|limit| limit.percent)
 }
 
-fn usage(limits: &[Spent], worded: bool, cx: &App) -> impl IntoElement {
+fn usage(limits: &[Spent], cx: &App) -> impl IntoElement + use<> {
     let said = limits.iter().map(Spent::told).collect::<Vec<_>>();
     let said = SharedString::from(said.join("\n"));
-    let room = if worded { limits.len() } else { 1 };
-    let shown = limits.iter().take(room).filter(|limit| !limit.is_near());
-    let shown: Vec<_> = shown
-        .map(|limit| share(limit.label, limit.percent, cx).into_any_element())
-        .collect();
-    h_flex()
+    let is_told = limits.iter().any(Spent::is_near);
+    let shown = fullest(limits).filter(|_| !is_told);
+    let ink = match shown.is_some_and(|limit| NEARLY_SPENT.contains(&limit.percent)) {
+        true => cx.theme().foreground,
+        false => fill::idle(cx),
+    };
+    div()
         .id(ids::PLAN_USAGE)
         .flex_none()
-        .gap(space::S3)
         .type_caption()
-        .text_color(cx.theme().muted_foreground)
-        .children(shown)
+        .tabular()
+        .text_color(ink)
+        .children(
+            shown.map(|limit| SharedString::from(format!("{} {}%", limit.label, limit.percent))),
+        )
         .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
         .test_support()
 }
@@ -110,7 +107,7 @@ fn nearly_spent(limits: &[Spent], cx: &App) -> Option<impl IntoElement> {
             .w_full()
             .px(space::S3)
             .type_caption()
-            .text_color(fill::waiting(cx))
+            .text_color(cx.theme().foreground)
             .children(near.into_iter().map(|said| div().truncate().child(said)))
             .test_support()
     })
@@ -122,7 +119,6 @@ impl Sidebar {
         let open = view.view() == CenterView::Settings;
         let limits = view.state().plan().map(|plan| spent(plan, time::now()));
         let missed = usize::try_from(view.skipped_events()).unwrap_or(usize::MAX);
-        let worded = view.fit_widths().sidebar >= layout::SIDEBAR_WORDED;
         let settings = nav_row(
             ids::SIDEBAR_SETTINGS,
             IconName::Settings,
@@ -171,7 +167,7 @@ impl Sidebar {
             .children(limits.as_ref().and_then(|limits| nearly_spent(limits, cx)))
             .child(
                 settings
-                    .children(limits.as_ref().map(|limits| usage(limits, worded, cx)))
+                    .children(limits.as_ref().map(|limits| usage(limits, cx)))
                     .on_click(move |_, _, cx| {
                         opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
                     })
@@ -209,6 +205,22 @@ mod tests {
         assert_eq!(weekly.told(), "41% of the weekly limit");
         let later = spent(plan, now + TimeDelta::minutes(90));
         assert_eq!((later[0].percent, later[0].is_near()), (0, false));
+    }
+
+    #[test]
+    fn the_foot_shows_the_limit_that_is_nearest_to_its_end() {
+        let shown = |five_hour, weekly| {
+            let plan = PlanUsage {
+                five_hour_percent: five_hour,
+                weekly_percent: weekly,
+                ..PlanUsage::default()
+            };
+            fullest(&spent(plan, Utc::now())).map(|limit| limit.label)
+        };
+        assert_eq!(shown(Some(41), Some(18)), Some("5h"));
+        assert_eq!(shown(Some(12), Some(18)), Some("Week"));
+        assert_eq!(shown(Some(18), Some(18)), Some("5h"));
+        assert_eq!(shown(None, None), None);
     }
 
     #[test]

@@ -6,6 +6,7 @@ pub const REST: Duration = Duration::from_millis(300);
 pub const REPEAT: Duration = Duration::from_secs(2);
 pub const SERIES: Duration = Duration::from_secs(1);
 pub const DEVELOP: Duration = Duration::from_millis(420);
+pub const TURN: Duration = Duration::from_millis(240);
 pub const STAGGER: Duration = Duration::from_millis(70);
 pub const WORDS: Duration = Duration::from_millis(420);
 pub const WORD_STEP: Duration = Duration::from_millis(28);

@@ -97,8 +97,8 @@ fn first_question(
                     .w_full()
                     .text_center()
                     .map(|asked| match look.is_roomy {
-                        true => asked.type_question(),
-                        false => asked.type_question().text_size(face::CHAPTER),
+                        true => asked.type_opening(),
+                        false => asked.type_opening().text_size(face::CHAPTER),
                     })
                     .text_color(look.ink(cx.theme().foreground, cx))
                     .child(ASK),

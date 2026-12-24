@@ -14,6 +14,7 @@ use gpui_kit::{
 };
 use support::keys::bind;
 use support::mac::{Mac, SIGNED_IN, until};
+use support::wakeups::pass;
 use support::{cockpit, feed, frame, open, open_session, project, session};
 
 const HEAD: f32 = 52.;
@@ -185,12 +186,15 @@ fn long_names_never_push_the_figures_and_actions_out_of_a_row(cx: &mut TestAppCo
             "Answer fits at {width}"
         );
         assert_eq!(answer.1, review.1, "actions end on one line at {width}");
-        let steps = [crowd.asking.id, crowd.ready.id, crowd.idle.id]
-            .map(|id| span(cx, ids::home_steps(id)).0);
+        cx.update(|window, cx| window.hover(ids::home_card(crowd.asking.id), cx));
+        frame(cx);
+        let steps = span(cx, ids::home_steps(crowd.asking.id));
+        let moved = span(cx, ids::home_answer(crowd.asking.id));
         assert!(
-            steps.iter().all(|left| *left == steps[0]),
-            "steps start on one line at {width}"
+            left < steps.0 && steps.1 < moved.0,
+            "figures fit at {width}"
         );
+        assert_eq!(moved, answer, "the figures come beside the action");
     }
 }
 
@@ -230,6 +234,7 @@ fn a_quiet_project_opens_its_page_from_the_sidebar(cx: &mut TestAppContext) {
     let infra = project("infra");
     let crowd = crowd(&shell, cx);
     feed(&shell, cx, vec![BusEvent::Project(Arc::new(infra.clone()))]);
+    pass(30, cx);
     let cockpit = cockpit(&shell, cx);
     cx.update(|window, cx| {
         window.click(ids::sidebar_group(GroupKey::Project(infra.id)), cx);

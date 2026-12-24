@@ -7,12 +7,13 @@ use gpui_kit::{
     transparent_black,
 };
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{CenterView, Cockpit};
 use crate::fill;
 use crate::ids;
 use crate::shortcuts::{NextNeedsYou, ToggleSidebar};
 use crate::theme::layout;
 use crate::tokens::{size, space};
+use crate::widgets::dot;
 use crate::words::Words as _;
 
 const HIDE_SIDEBAR: &str = "Hide sidebar";
@@ -73,8 +74,13 @@ pub fn row(
     if cockpit.read(cx).stands_alone() {
         return row;
     }
+    let on_home = cockpit.read(cx).view() == CenterView::Home;
+    let sign = match on_home {
+        true => Sign::None,
+        false => Sign::Dot,
+    };
     row.child(sidebar_toggle(cockpit, cx))
-        .children(waiting_button(cockpit, worded, cx))
+        .children(waiting_button(cockpit, sign, worded, cx))
 }
 
 pub fn sidebar_row(cockpit: &Entity<Cockpit>, window: &Window, cx: &App) -> Div {
@@ -84,7 +90,7 @@ pub fn sidebar_row(cockpit: &Entity<Cockpit>, window: &Window, cx: &App) -> Div 
         .pr(space::S2)
         .child(sidebar_toggle(cockpit, cx))
         .child(div().flex_1())
-        .children(waiting_button(cockpit, worded, cx))
+        .children(waiting_button(cockpit, Sign::None, worded, cx))
 }
 
 pub fn edge(cx: &App) -> Div {
@@ -122,19 +128,36 @@ fn sidebar_toggle(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
         })
 }
 
-fn waiting_button(cockpit: &Entity<Cockpit>, worded: bool, cx: &App) -> Option<Button> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sign {
+    Dot,
+    None,
+}
+
+fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App) -> Option<Button> {
     let count = cockpit.read(cx).state().needs_you_count();
     if count == 0 {
         return None;
     }
+    let told = waiting_label(count);
+    let shown = match worded {
+        true => told.clone(),
+        false => count.to_string(),
+    };
     let button = Button::new(ids::TITLE_WAITING)
-        .word(fill::waiting(cx), cx)
+        .word(cx.theme().foreground, cx)
+        .accessibility_label(told)
         .tooltip_with_action(NEXT_WAITING, &NextNeedsYou, None)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(NextNeedsYou), cx));
-    Some(if worded {
-        button.label(waiting_label(count))
-    } else {
-        button.icon(IconName::Bell).label(count.to_string())
+    Some(match sign {
+        Sign::None if worded => button.label(shown),
+        Sign::None => button.icon(IconName::Bell).label(shown),
+        Sign::Dot => button.child(
+            h_flex()
+                .gap(space::S2)
+                .child(dot(fill::waiting(cx)))
+                .child(shown),
+        ),
     })
 }
 

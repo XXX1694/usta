@@ -24,10 +24,28 @@ pub fn sidebar_project(id: ProjectId) -> ElementId {
     scoped("sidebar-project", id.to_string())
 }
 
+pub fn session_words(place: &'static str, id: SessionId) -> ElementId {
+    ElementId::from((scoped("session-words", id.to_string()), place))
+}
+
 pub fn home_answer(id: SessionId) -> ElementId {
     scoped("home-answer", id.to_string())
 }
 
 pub fn home_begin(id: ProjectId) -> ElementId {
     scoped("home-begin", id.to_string())
+}
+
+pub const HOME_HEADLINE: &str = "home-headline";
+pub const HOME_HEADLINE_REST: &str = "home-headline-rest";
+pub const HOME_ROOMS: &str = "home-rooms";
+pub const HOME_SHELF: &str = "home-shelf";
+pub const HOME_QUIET: &str = "home-quiet";
+pub const HOME_QUIET_LINE: &str = "home-quiet-line";
+pub const HOME_ASK: &str = "home-ask";
+pub const HOME_ASK_NEXT: &str = "home-ask-next";
+pub const HOME_ASK_REST: &str = "home-ask-rest";
+
+pub fn home_option(id: SessionId, index: usize) -> ElementId {
+    ElementId::from((scoped("home-option", id.to_string()), index.to_string()))
 }
