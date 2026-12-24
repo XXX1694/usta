@@ -77,6 +77,10 @@ impl Forwarder {
         is_so(&self.endpoint, announcement(port)) && is_so(&self.pass, pass_of(token))
     }
 
+    pub(crate) fn is_gone(&self) -> bool {
+        !self.endpoint.exists() || !self.pass.exists()
+    }
+
     pub fn retire(&self, port: u16) {
         if fs::read_to_string(&self.endpoint).is_ok_and(|text| text == announcement(port)) {
             let _ = fs::remove_file(&self.endpoint);

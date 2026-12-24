@@ -4,12 +4,13 @@ use tokio::sync::watch;
 
 use super::Cockpit;
 use super::keeping::LASTS;
-use crate::fault::{Fault, STUMBLE, about_a_changed_address, about_a_stumble};
+use crate::fault::{Fault, MISLED, STUMBLE, about_a_changed_address, about_a_stumble};
 
 pub(super) struct Stumble {
     series: u32,
     said: Option<String>,
     is_misled: bool,
+    was_misled: bool,
     _follows: Task<()>,
 }
 
@@ -19,6 +20,7 @@ impl Default for Stumble {
             series: 0,
             said: None,
             is_misled: false,
+            was_misled: false,
             _follows: Task::ready(()),
         }
     }
@@ -72,7 +74,12 @@ impl Cockpit {
     }
 
     fn learn_of_a_fall(&mut self, told: &Falls, cx: &mut Context<Self>) {
-        self.keeping.stumble.is_misled = told.is_misled();
+        let is_misled_anew = told.is_misled() && !self.keeping.stumble.was_misled;
+        self.keeping.stumble.was_misled = told.is_misled();
+        if is_misled_anew {
+            self.keeping.stumble.is_misled = true;
+            self.keeping.put_away.remove(MISLED);
+        }
         self.keeping.deaf = told.is_deaf().then(|| told.said().to_owned());
         if self.keeping.stumble.series != told.series() {
             self.keeping.stumble.series = told.series();
