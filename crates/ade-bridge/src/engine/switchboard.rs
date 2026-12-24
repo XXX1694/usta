@@ -116,7 +116,7 @@ impl Engine {
             Incoming::Fall(None) => panic!("a test dropped the engine"),
             message => {
                 if let Some(session) = message.session() {
-                    self.give(session, Errand::Hook(message));
+                    self.give(session, Errand::Hook(Box::new(message)));
                 }
             }
         }

@@ -22,7 +22,7 @@ pub(super) struct Desk {
 }
 
 pub(super) enum Errand {
-    Hook(Incoming),
+    Hook(Box<Incoming>),
     Window(Arc<TaskSession>),
     Reply(Arc<UserReply>),
     GoBack(Arc<GoBack>, Vec<PathBuf>),
@@ -34,7 +34,10 @@ pub(super) enum Errand {
 
 impl Errand {
     fn begins_work(&self) -> bool {
-        let Errand::Hook(Incoming::Event { event, .. } | Incoming::Ask { event, .. }) = self else {
+        let Errand::Hook(message) = self else {
+            return false;
+        };
+        let (Incoming::Event { event, .. } | Incoming::Ask { event, .. }) = &**message else {
             return false;
         };
         matches!(
@@ -169,7 +172,7 @@ impl Live {
         let bus = &desk.bus;
         self.at_hand = Some(self.session.clone());
         match errand {
-            Errand::Hook(message) => self.take(message, &desk.checks, bus).await,
+            Errand::Hook(message) => self.take(*message, &desk.checks, bus).await,
             Errand::Window(told) => {
                 self.learn(&told, bus);
                 self.leave_if_ended(bus);
