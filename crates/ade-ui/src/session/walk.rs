@@ -9,6 +9,7 @@ use gpui_kit::{
 use super::SessionView;
 use super::crew::Part;
 use super::items::body_of;
+use super::pages::Place;
 use super::prompt;
 use crate::detail::has_detail;
 use crate::ids;
@@ -211,7 +212,12 @@ impl SessionView {
                 Some(stop) => self.go_to_block(stop, &stops),
                 None => {}
             },
-            key @ ("up" | "down" | "home" | "end") => self.step_to(key, here, &stops),
+            key @ ("up" | "down" | "home" | "end") => {
+                self.step_to(key, here, &stops);
+                if key == "home" {
+                    self.seek(Place::Beginning, cx);
+                }
+            }
             _ => return false,
         }
         true
@@ -229,6 +235,16 @@ impl SessionView {
             }
             self.toggle(key, ix, cx);
             self.walk.go(spot);
+        }
+    }
+
+    pub(super) fn stand_on_the_first_stop(&mut self, cx: &App) {
+        let stops = self.feed_stops(cx);
+        let order: Vec<Spot> = stops.iter().map(|stop| stop.key).collect();
+        let first = order.first().copied();
+        self.walk.lay(order, None, true);
+        if let Some(first) = first {
+            self.walk.go(first);
         }
     }
 

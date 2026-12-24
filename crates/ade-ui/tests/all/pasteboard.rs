@@ -1,5 +1,6 @@
 use std::io::Read as _;
 use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -22,7 +23,9 @@ use crate::support::wait_until;
 const HOLDS: &str = "USTA_TEST_HOLDS_A_BOARD";
 const READY: &str = "USTA_TEST_SAYS_READY_IN";
 const PNG: &str = "public.png";
+const SEVERAL: [&str; 3] = [PNG, "public.jpeg", "com.compuserve.gif"];
 const WORDS: &str = "public.utf8-plain-text";
+const MACOS_ALONE_WOULD_WAIT: Duration = Duration::from_secs(60);
 const HANGS_FOR: Duration = Duration::from_secs(120);
 
 struct Hung(Child);
@@ -84,7 +87,7 @@ fn an_app_that_promised_a_picture_and_hangs() {
     };
     let board = NSPasteboard::pasteboardWithName(&NSString::from_str(&name));
     let owner = NSObject::new();
-    let kinds = NSArray::from_retained_slice(&[NSString::from_str(PNG)]);
+    let kinds = NSArray::from_retained_slice(&SEVERAL.map(NSString::from_str));
     unsafe { board.declareTypes_owner(&kinds, Some(&owner)) };
     std::fs::write(std::env::var_os(READY).unwrap(), "").unwrap();
     std::thread::sleep(HANGS_FOR);
@@ -141,8 +144,13 @@ fn a_reader_nobody_waits_for_ends_by_itself() {
     told.read_exact(&mut said).unwrap();
     assert_eq!(&said, b"reads\n");
     let begun = Instant::now();
-    assert!(!reader.wait().unwrap().success());
-    assert!(begun.elapsed() < HANGS_FOR / 4, "{:?}", begun.elapsed());
+    let ended = reader.wait().unwrap();
+    assert_eq!(ended.signal(), Some(libc::SIGALRM), "{:?}", begun.elapsed());
+    assert!(
+        begun.elapsed() < MACOS_ALONE_WOULD_WAIT,
+        "{:?}",
+        begun.elapsed()
+    );
 }
 
 fn says(chat: &mut Chat<'_>, words: &str) {

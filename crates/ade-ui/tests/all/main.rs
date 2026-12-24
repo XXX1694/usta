@@ -101,6 +101,8 @@ mod notice_above_a_feed;
 mod one_tick;
 mod other_agents;
 mod own_terminal;
+mod pages;
+mod pages_beside;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod preview_follows;

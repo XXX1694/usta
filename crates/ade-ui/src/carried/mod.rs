@@ -21,10 +21,11 @@ use crate::offscreen;
 
 pub use arrival::{Came, offer, taken};
 pub(crate) use arrival::{claim, is_offered};
+pub(crate) use aside::Guard;
 pub use aside::{Board, DOOR, LIMIT, fetch, read_with, serve};
 pub(crate) use delivery::{Delivery, News};
 pub use picture::Failed;
-pub(crate) use picture::{has_to_be_turned, settle, turned};
+pub(crate) use picture::{has_to_be_turned, settle, settle_guarded, turned};
 pub(crate) use seen::{Kind, Seen, is_a_picture, look};
 
 pub(crate) const SILENT: &str = "The other app didn't answer";
@@ -98,17 +99,23 @@ fn picture_alone(cx: &App) -> Option<Board> {
     }
 }
 
-pub(crate) fn told_why(why: Failed, cx: &App) -> Failed {
+pub(crate) fn is_guarded(cx: &App) -> bool {
     #[cfg(target_os = "macos")]
-    if matches!(why, Failed::Silent | Failed::NotCome)
-        && let Some(Clipboard(name)) = cx.try_global()
-        && board::is_guarded(name)
-    {
-        return Failed::Forbidden;
-    }
+    return cx
+        .try_global::<Clipboard>()
+        .is_some_and(|Clipboard(name)| board::is_guarded(name));
     #[cfg(not(target_os = "macos"))]
-    let _ = cx;
-    why
+    {
+        let _ = cx;
+        false
+    }
+}
+
+pub(crate) fn told_why(why: Failed, cx: &App) -> Failed {
+    match why {
+        Failed::Silent | Failed::NotCome if is_guarded(cx) => Failed::Forbidden,
+        why => why,
+    }
 }
 
 pub fn words_to_paste(cx: &App) -> Option<String> {

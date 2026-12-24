@@ -6,14 +6,14 @@ use ade_core::{
     AgentStatus, BusEvent, PlanUsage, Project, ProjectId, SessionId, TaskSession, Team, Timeline,
     TimelineChange, TraceEvent, time,
 };
-use chrono::TimeDelta;
+use chrono::{DateTime, TimeDelta, Utc};
 
 use super::groups::HomeKey;
 use super::left_open::LeftOpen;
 use super::teams::TeamsOf;
 
 const ENDED_LIMIT: usize = 8;
-const TIMELINE_LIMIT: usize = 1_500;
+pub(super) const TIMELINE_LIMIT: usize = 1_500;
 const CUT_NEEDS_YOU_FOR: TimeDelta = TimeDelta::days(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +27,7 @@ pub enum Change {
         trimmed_before: u64,
     },
     TimelineTrimmed(SessionId),
+    EarlierRead(SessionId),
     SubagentsLeft(SessionId),
     Draft(SessionId),
     Committed(SessionId),
@@ -37,11 +38,13 @@ pub enum Change {
 pub struct CockpitState {
     projects: Vec<Arc<Project>>,
     sessions: Vec<Arc<TaskSession>>,
-    timelines: HashMap<SessionId, Timeline>,
+    pub(super) timelines: HashMap<SessionId, Timeline>,
+    pub(super) read_back: HashMap<SessionId, usize>,
     pub(super) teams: TeamsOf,
     protected: HashSet<SessionId>,
     deleted: HashSet<SessionId>,
     pub(super) left_open: LeftOpen,
+    runs_since: DateTime<Utc>,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -53,6 +56,22 @@ fn was_cut_off(session: &TaskSession) -> bool {
 }
 
 impl CockpitState {
+    pub fn since(runs_since: DateTime<Utc>) -> Self {
+        Self {
+            runs_since,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn as_it_stands(&self, id: SessionId) -> impl Fn(TraceEvent) -> TraceEvent + use<> {
+        let is_active = self.session(id).is_some_and(|it| it.is_active());
+        let runs_since = self.runs_since;
+        move |event| match is_active && event.started_at >= runs_since {
+            true => event,
+            false => event.settled(),
+        }
+    }
+
     pub fn projects(&self) -> &[Arc<Project>] {
         &self.projects
     }
@@ -219,33 +238,12 @@ impl CockpitState {
                     change,
                     trimmed_before: timeline.trimmed(),
                 });
-                if timeline.len() > TIMELINE_LIMIT {
-                    timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
+                if self.cut_the_beginning(session) {
                     changes.push(Change::TimelineTrimmed(session));
                 }
             }
             _ => {}
         }
-    }
-
-    pub(super) fn retell(&mut self, id: SessionId, stored: Vec<TraceEvent>) -> bool {
-        let Some(status) = self.session(id).map(|session| session.agent_status) else {
-            return false;
-        };
-        let timeline = self.timelines.entry(id).or_default();
-        if !stored.iter().any(|event| timeline.lacks(event)) {
-            return false;
-        }
-        self.teams.retell(id, &stored, timeline);
-        timeline.retell(stored);
-        if rests(status) {
-            timeline.subagents_left();
-            self.teams.rests(id);
-        }
-        if timeline.len() > TIMELINE_LIMIT {
-            timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
-        }
-        true
     }
 
     fn remove_project(&mut self, id: ProjectId, changes: &mut Vec<Change>) {
@@ -257,6 +255,7 @@ impl CockpitState {
         self.sessions = kept;
         for session in gone {
             self.timelines.remove(&session.id);
+            self.read_back.remove(&session.id);
             self.teams.forget(session.id);
             changes.push(Change::SessionRemoved(session.id));
         }
@@ -274,6 +273,7 @@ impl CockpitState {
     fn delete_session(&mut self, id: SessionId, changes: &mut Vec<Change>) {
         self.deleted.insert(id);
         self.timelines.remove(&id);
+        self.read_back.remove(&id);
         self.teams.forget(id);
         let before = self.sessions.len();
         self.sessions.retain(|session| session.id != id);
@@ -321,6 +321,7 @@ impl CockpitState {
             };
             let removed = self.sessions.remove(oldest);
             self.timelines.remove(&removed.id);
+            self.read_back.remove(&removed.id);
             self.teams.forget(removed.id);
             changes.push(Change::SessionRemoved(removed.id));
         }

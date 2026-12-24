@@ -1,5 +1,6 @@
 mod item;
 mod label;
+mod outputs;
 mod row;
 mod rows;
 mod subagent;
@@ -11,12 +12,15 @@ use chrono::{DateTime, Utc};
 
 pub use item::TimelineItem;
 pub use label::{event_label, file_name, target_of};
+pub(crate) use outputs::MOST_EDITS;
+pub use outputs::{EditedFile, FileChange, diff_of};
 pub use row::{RowKind, RowLabel, ToolRow};
 pub use subagent::{Subagent, SubagentState};
 pub(crate) use subagent::{failed_by_its_report, is_launch};
 
 use crate::ids::EventId;
-use crate::trace::{TraceEvent, TraceKind, TracePayload};
+use crate::trace::{TraceEvent, TraceKind};
+use outputs::Earlier;
 use rows::Rows;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,20 +48,11 @@ impl TimelineChange {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct FileChange {
-    pub path: String,
-    pub added: u32,
-    pub removed: u32,
-    pub hunks: Vec<String>,
-}
-
-const MOST_STEPS: usize = 200;
-
 #[derive(Clone, Debug, Default)]
 pub struct Timeline {
     rows: Rows,
     steps: Vec<Arc<TraceEvent>>,
+    earlier: Earlier,
     tells_its_calls: bool,
     outputs_revision: u64,
 }
@@ -83,10 +78,6 @@ impl Timeline {
         self.items().is_empty()
     }
 
-    pub fn outputs_revision(&self) -> u64 {
-        self.outputs_revision
-    }
-
     pub fn trimmed(&self) -> u64 {
         self.rows.trimmed()
     }
@@ -96,8 +87,8 @@ impl Timeline {
         self.rows.event(id).or_else(step)
     }
 
-    pub fn device_steps(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
-        self.steps.iter()
+    pub fn row_of(&self, event: EventId) -> Option<usize> {
+        self.rows.position(event)
     }
 
     pub fn told_events(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
@@ -111,9 +102,13 @@ impl Timeline {
         })
     }
 
-    fn starts_at(&self) -> Option<DateTime<Utc>> {
+    pub fn begins_with(&self) -> Option<&Arc<TraceEvent>> {
         let first = self.items().iter().find(|item| !item.is_pinned())?;
-        first.event(first.key()).map(|event| event.started_at)
+        first.event(first.key())
+    }
+
+    fn starts_at(&self) -> Option<DateTime<Utc>> {
+        self.begins_with().map(|event| event.started_at)
     }
 
     pub fn lacks(&self, stored: &TraceEvent) -> bool {
@@ -140,6 +135,7 @@ impl Timeline {
         }
         let mut told = Self::from_events(events.into_values());
         told.outputs_revision += self.outputs_revision + 1;
+        told.earlier = std::mem::take(&mut self.earlier);
         told.rows.replace(&self.rows);
         *self = told;
     }
@@ -156,23 +152,12 @@ impl Timeline {
                 self.tells_its_calls = true;
             }
         }
-        let output = event.kind == TraceKind::GateCheck || kind == Some(RowKind::Edit);
+        let output = outputs::is_output(&event);
         let change = self.place(event)?;
         if output {
             self.outputs_revision += 1;
         }
         Some(change)
-    }
-
-    fn step(&mut self, event: &Arc<TraceEvent>) {
-        match self.steps.iter_mut().find(|known| known.id == event.id) {
-            Some(known) => *known = Arc::clone(event),
-            None => self.steps.push(Arc::clone(event)),
-        }
-        if self.steps.len() > MOST_STEPS {
-            self.steps.remove(0);
-        }
-        self.outputs_revision += 1;
     }
 
     fn place(&mut self, event: Arc<TraceEvent>) -> Option<TimelineChange> {
@@ -272,14 +257,6 @@ impl Timeline {
         gone > 0
     }
 
-    pub fn keep_last(&mut self, limit: usize) -> bool {
-        let trimmed = self.rows.keep_last(limit);
-        if trimmed {
-            self.outputs_revision += 1;
-        }
-        trimmed
-    }
-
     pub fn awaiting_user(&self) -> Option<&TimelineItem> {
         self.items().iter().rev().find(|item| item.awaits_user())
     }
@@ -299,34 +276,5 @@ impl Timeline {
             .collect();
         found.sort_by_key(|event| event.started_at);
         found.into_iter()
-    }
-
-    pub fn file_changes(&self) -> Vec<FileChange> {
-        let mut changes: Vec<FileChange> = Vec::new();
-        for event in self.events_of(RowKind::Edit) {
-            let TracePayload::FileEdit {
-                path,
-                added,
-                removed,
-                diff,
-            } = &event.payload
-            else {
-                continue;
-            };
-            match changes.iter_mut().find(|change| change.path == *path) {
-                Some(change) => {
-                    change.added += added;
-                    change.removed += removed;
-                    change.hunks.push(diff.clone());
-                }
-                None => changes.push(FileChange {
-                    path: path.clone(),
-                    added: *added,
-                    removed: *removed,
-                    hunks: vec![diff.clone()],
-                }),
-            }
-        }
-        changes
     }
 }

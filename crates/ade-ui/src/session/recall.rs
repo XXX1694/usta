@@ -81,6 +81,9 @@ impl SessionView {
                 _ => None,
             })
             .collect();
+        let session = self.shown.into_iter();
+        let earlier = session.flat_map(|session| self.cockpit.read(cx).earlier_prompts(session));
+        prompts.extend(earlier.map(str::to_owned));
         prompts.dedup();
         prompts
     }

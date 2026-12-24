@@ -131,7 +131,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
             git::review(panel, session, &view, cx)
         }
         None => {
-            let files = panel.edited_files();
+            let files = panel.edited_files(session, cx);
             panel.follow_files(session.id, Shown::Edits(files.clone()));
             timeline::changes(panel, session, &files, cx)
         }

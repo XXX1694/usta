@@ -48,6 +48,7 @@ http = "1.6.0"
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
 mach2 = "0.8.1"
+miniz_oxide = "0.9.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSFilePromiseReceiver", "NSPasteboard", "NSResponder", "NSWindow", "block2"] }

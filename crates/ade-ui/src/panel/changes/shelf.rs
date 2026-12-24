@@ -16,7 +16,7 @@ use crate::tokens::size;
 #[derive(Clone)]
 pub(in crate::panel) enum Shown {
     Review(Arc<GitView>),
-    Edits(Rc<Vec<FileView>>),
+    Edits(Rc<Vec<Rc<FileView>>>),
 }
 
 impl Shown {
@@ -41,7 +41,7 @@ impl Shown {
                 .collect(),
             Shown::Edits(files) => files
                 .iter()
-                .map(|file| content_mark((file.added, file.removed, file.lines.len())))
+                .map(|file| content_mark(file.weight()))
                 .collect(),
         }
     }
