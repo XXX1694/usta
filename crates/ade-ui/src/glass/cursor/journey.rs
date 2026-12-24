@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use ade_devices::live::Place;
 
-use crate::agent_look::time;
+use crate::tokens::cursor::time;
 
 const WIDE: f32 = 0.5;
 const FARTHEST: f32 = 0.8;

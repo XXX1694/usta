@@ -12,7 +12,7 @@ use super::tile::{
 use super::{Piece, Stands};
 use crate::carried::{Failed, Kind, SILENT};
 use crate::pulse::in_time;
-use crate::tokens::motion as timing;
+use crate::tokens::{motion as timing, share};
 use crate::widgets::row_icon;
 
 const COMING: &str = "Coming";
@@ -29,7 +29,6 @@ const CHANGE_IT: &str = "Save it as PNG or JPEG";
 const NOT_SENT: &str = "Not sent.";
 const REVEAL: &str = "Show in Finder";
 const GONE: &str = "Not there any more";
-const BREATHES: f32 = 0.45;
 
 pub(super) struct Shown {
     pub square: AnyElement,
@@ -74,7 +73,7 @@ fn breathing(ink: Hsla) -> AnyElement {
             .items_center()
             .justify_center()
             .text_color(ink)
-            .opacity(1.0 - share / 2.0 * BREATHES)
+            .opacity(1.0 - share / 2.0 * share::BREATHES)
             .child(row_icon(IconName::Image))
             .into_any_element()
     })

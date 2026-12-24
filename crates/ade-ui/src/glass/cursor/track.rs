@@ -8,7 +8,8 @@ use super::journey::Journey;
 use super::marks::{Drawn, Mark, Said, Tone, reason};
 use super::pace::{Next, share};
 use super::steps::Steps;
-use crate::agent_look::{Sign, sign_of, size, time};
+use crate::agent_look::{Sign, sign_of};
+use crate::tokens::cursor::{size, time};
 
 #[derive(Clone, Debug)]
 pub(super) struct Track {

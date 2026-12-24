@@ -6,12 +6,12 @@ use ade_draw::{Body, Drawing, Figure};
 use gpui_kit::{App, AppContext as _, Global, Pixels, SharedString, Task, px};
 
 use super::ruler::{Faces, Measured};
-use crate::tokens::drawing::{ROOM_STEP, ROOMS};
+use crate::tokens::drawing::{
+    GUESSED_CHART, GUESSED_MESSAGE, GUESSED_MOMENT, GUESSED_ROW, ROOM_STEP, ROOMS,
+};
 
 const KEPT: usize = 240;
 const QUICK: usize = 14;
-const ROW: f32 = 74.0;
-const CHART: f32 = 260.0;
 
 #[derive(Clone)]
 pub(crate) struct Sheet {
@@ -60,10 +60,12 @@ impl Sheet {
 
     pub(super) fn guess(&self, room: f32) -> Pixels {
         px(match &self.drawing.body {
-            Body::Diagram(diagram) => (diagram.nodes.len() as f32).sqrt() * ROW + ROW,
-            Body::Sequence(sequence) => sequence.steps.len() as f32 * 34.0 + ROW,
-            Body::Timeline(timeline) => timeline.moments.len() as f32 * 56.0,
-            Body::Chart(_) => CHART,
+            Body::Diagram(diagram) => {
+                (diagram.nodes.len() as f32).sqrt() * GUESSED_ROW + GUESSED_ROW
+            }
+            Body::Sequence(sequence) => sequence.steps.len() as f32 * GUESSED_MESSAGE + GUESSED_ROW,
+            Body::Timeline(timeline) => timeline.moments.len() as f32 * GUESSED_MOMENT,
+            Body::Chart(_) => GUESSED_CHART,
             Body::Picture(picture) => picture.height * (room / picture.width).min(1.0),
         })
     }

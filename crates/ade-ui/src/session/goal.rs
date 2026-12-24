@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use ade_core::enclosed;
 use chrono::{DateTime, Utc};
@@ -65,10 +65,10 @@ pub fn elapsed(since: Instant, now: Instant) -> String {
     }
 }
 
-pub const CLOCK: Duration = Duration::from_secs(30);
-
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     #[test]

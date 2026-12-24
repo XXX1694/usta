@@ -5,7 +5,7 @@ use ade_core::{TraceEvent, TracePayload, deeds};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, SharedString, TestSupportExt, div, image_cache, img, px, retain_all,
+    AnyElement, App, Div, SharedString, TestSupportExt, div, image_cache, img, retain_all,
 };
 
 use crate::emblem::{device_icon, emblem};
@@ -19,8 +19,6 @@ const FAILED: &str = "Failed";
 const RUN_BEGAN: &str = "verify_begin";
 const CHECK_PASSED: &str = "check_passed";
 const CHECK_FAILED: &str = "check_failed";
-const CAPTURE_HEIGHT: f32 = 96.;
-const CAPTURE_WIDTH: f32 = 154.;
 
 fn step_of(step: &TraceEvent) -> (&str, &str, Option<&str>) {
     match &step.payload {
@@ -86,8 +84,8 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
             div()
                 .id(ids::qa_capture(step.id))
                 .my(space::S1)
-                .w(px(CAPTURE_WIDTH))
-                .h(px(CAPTURE_HEIGHT))
+                .w(phone::CAPTURE_WIDTH)
+                .h(phone::CAPTURE_HEIGHT)
                 .rounded(radius::MD)
                 .overflow_hidden()
                 .child(

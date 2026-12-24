@@ -6,18 +6,26 @@ use std::process::Stdio;
 use ade_project::safe::{private_folder, replace_as};
 use tokio::process::Command;
 
+use crate::denial::denied;
+
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
 pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_HEADER: &str = "x-usta-ask";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
+const NOT_CHECKED: &str = "Usta could not finish checking this call, so the call did not run. \
+Do the same once more.";
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
 const KEEP_SECONDS: u32 = 7;
-const STALLED_SECONDS: u32 = 30;
+pub(crate) const STALLED_SECONDS: u32 = 30;
+const LONGEST_SILENCE: u32 = 60;
+const LONGEST_GAP: u32 = 20;
+const SILENCE_IS_FORGOTTEN: u32 = 600;
 const CURL_TIMED_OUT: u8 = 28;
+const CURL_WAS_REFUSED: u8 = 22;
 const CURL_LOST_USTA: &str = "7|52|55|56";
 const TRIES_OF_A_QUESTION: u32 = 300;
 const TRIES_OF_A_GUARD: u32 = 10;
@@ -91,6 +99,7 @@ impl Forwarder {
 
     fn forget_marks(&self) {
         let _ = fs::remove_file(self.stalled());
+        let _ = fs::remove_file(self.unheard());
         for mode in MODES {
             let _ = fs::remove_file(self.gone(mode));
         }
@@ -102,6 +111,14 @@ impl Forwarder {
 
     pub fn stalled(&self) -> PathBuf {
         self.endpoint.with_extension("stalled")
+    }
+
+    pub fn unheard(&self) -> PathBuf {
+        self.endpoint.with_extension("unheard")
+    }
+
+    pub fn rested(&self) -> PathBuf {
+        self.endpoint.with_extension("rested")
     }
 
     pub fn command(&self, mode: &str, event: &str) -> String {
@@ -139,12 +156,15 @@ pub fn quote(text: &str) -> String {
 fn script(endpoint: &Path, pass: &Path) -> String {
     let endpoint = quote(&endpoint.to_string_lossy());
     let pass = quote(&pass.to_string_lossy());
+    let refusal = quote(&denied(NOT_CHECKED).to_string());
     format!(
         r#"#!/bin/sh
 [ -n "${{{SESSION_VARIABLE}:-}}" ] || exit 0
 endpoint={endpoint}
 pass={pass}
 stalled="$endpoint.stalled"
+unheard="$endpoint.unheard"
+rested="$endpoint.rested"
 gone="$endpoint.gone-$1"
 pause={PAUSE_SECONDS}
 patience={TRIES_OF_A_QUESTION}
@@ -166,7 +186,7 @@ finds_usta() {{
 }}
 
 call() {{
-  exec "$curl" -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
+  exec "$curl" -q --noproxy '*' -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
 }}
 
 is_recent() {{
@@ -176,6 +196,39 @@ is_recent() {{
   is_a_number "$since" || return 1
   age=$(($(date +%s) - since))
   [ "$age" -ge 0 ] && [ "$age" -lt {STALLED_SECONDS} ]
+}}
+
+rests() {{
+  since="$(date +%s)"
+  echo "$since" > "$stalled"
+  echo "$since" >> "$rested"
+}}
+
+is_heard() {{
+  [ ! -e "$unheard" ] || rm -f "$unheard"
+  [ -e "$stalled" ] || return 0
+  since=
+  {{ IFS= read -r since; }} < "$stalled"
+  ! is_a_number "$since" || echo "$since $(date +%s)" >> "$rested"
+  rm -f "$stalled"
+}}
+
+counts_the_silence() {{
+  now="$(date +%s)" last= silence=
+  [ ! -e "$unheard" ] || {{ IFS=' ' read -r last silence; }} < "$unheard"
+  if is_a_number "$last" && is_a_number "$silence"; then
+    gap=$((now - last))
+    if [ "$gap" -lt 0 ] || [ "$gap" -ge {SILENCE_IS_FORGOTTEN} ]; then
+      silence=1
+    elif [ "$gap" -gt {LONGEST_GAP} ]; then
+      silence=$((silence + {LONGEST_GAP}))
+    else
+      silence=$((silence + gap))
+    fi
+  else
+    silence=1
+  fi
+  echo "$now $silence" > "$unheard.$$" && mv -f "$unheard.$$" "$unheard"
 }}
 
 waits_for_usta() {{
@@ -198,7 +251,7 @@ watch() {{
     trap 'kill "$nap" 2>/dev/null; exit 0' TERM
     wait "$nap"
     kill -0 "$1" 2>/dev/null || exit 0
-    if "$curl" -s -f -m 3 -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
+    if "$curl" -q --noproxy '*' -s -f -m 3 -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
       silent=0
     else
       silent=$((silent + 1))
@@ -233,7 +286,7 @@ if [ "$1" = ask ]; then
   exit 0
 fi
 
-ask= route="$1" limit=5 patience={TRIES_OF_A_NOTE}
+ask= guards= route="$1" limit=5 patience={TRIES_OF_A_NOTE}
 case "$1" in
 guard) route=ask limit={GUARD_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
@@ -243,11 +296,29 @@ esac
 waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
-if [ $code = {CURL_TIMED_OUT} ] && ! "$curl" -s -m 1 -H "@$pass" "$usta/alive"; then
-  date +%s > "$stalled"
+if [ $code = {CURL_TIMED_OUT} ]; then
+  reached="$("$curl" -q --noproxy '*' -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
+  case "$?:$reached" in
+  {CURL_TIMED_OUT}:*[1-9]*)
+    rests
+    exit 0
+    ;;
+  esac
 fi
-[ $code = 0 ] || exit 0
-[ ! -e "$stalled" ] || rm -f "$stalled"
+if [ $code != 0 ]; then
+  finds_usta || exit 0
+  [ "$1 ${{2:-}}" = "guard PreToolUse" ] || guards=no
+  [ "$guards$code" != no{CURL_WAS_REFUSED} ] || exit 0
+  counts_the_silence
+  [ "$guards" != no ] || exit 0
+  if [ "$silence" -gt {LONGEST_SILENCE} ]; then
+    rests
+  else
+    printf '%s' {refusal}
+  fi
+  exit 0
+fi
+is_heard
 [ "$1" = notify ] || printf '%s' "$answer"
 exit 0
 "#

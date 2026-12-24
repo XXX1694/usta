@@ -15,6 +15,7 @@ use gpui_kit::{
 };
 
 use crate::ids;
+use crate::look::ActiveLook as _;
 use crate::motion::now;
 use crate::pulse;
 use crate::tokens::{field, mix, size};
@@ -78,6 +79,7 @@ struct Scene {
     accent: Hsla,
     face: Font,
     strength: f32,
+    glow: f32,
 }
 
 struct Row {
@@ -100,6 +102,7 @@ pub fn whole_lines(height: Pixels, foot: Pixels) -> Range<usize> {
 
 fn set(zones: Vec<Zone>, foot: Pixels, live: bool, epoch: Instant, cx: &App) -> Scene {
     let theme = cx.theme();
+    let look = &cx.look().field;
     let mut face = font(theme.mono_font_family.clone());
     face.features = FontFeatures::disable_ligatures();
     Scene {
@@ -112,7 +115,8 @@ fn set(zones: Vec<Zone>, foot: Pixels, live: bool, epoch: Instant, cx: &App) -> 
         muted: theme.muted_foreground,
         accent: theme.ring,
         face,
-        strength: field::OPACITY,
+        strength: look.strength,
+        glow: look.glow,
     }
 }
 
@@ -275,7 +279,7 @@ impl Scene {
             1.0 - field::PULSE * HALF
         };
         let alpha =
-            (self.strength * glyph.base * wave + heat * field::GLOW).min(field::CEILING) * fade;
+            (self.strength * glyph.base * wave + heat * self.glow).min(field::CEILING) * fade;
         if alpha < VISIBLE {
             return (glyph.ch, transparent_black());
         }

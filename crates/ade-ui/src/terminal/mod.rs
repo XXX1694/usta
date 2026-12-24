@@ -237,7 +237,7 @@ impl TerminalView {
         let Link::Live(terminal) = &self.link else {
             return;
         };
-        let option_as_meta = prefs::current(cx).option_as_meta;
+        let option_as_meta = prefs::read(cx).option_as_meta;
         let Some(press) = keys::key_press(&event.keystroke, option_as_meta) else {
             return;
         };

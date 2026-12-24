@@ -21,6 +21,7 @@ use super::ruler::Faces;
 use super::view::View;
 use super::{menu, raster};
 use crate::ids;
+use crate::look::ActiveLook as _;
 use crate::tokens::{Type, drawing, radius, size, space};
 
 const ROOM: f32 = 600.0;
@@ -321,8 +322,9 @@ impl Render for Large {
                     easel.cross(stop, window, cx);
                 }
                 let lit = Lit::around(figure, *part);
+                let back = cx.look().shares.back;
                 let show = |part| Show {
-                    ink: lit.share(part),
+                    ink: lit.share(part, back),
                     drawn: 1.0,
                 };
                 easel.paint(figure, show, window, cx);

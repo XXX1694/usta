@@ -88,12 +88,12 @@ impl Render for Touches {
         let laid = self.laid.clone();
         canvas(
             |_, _, _| {},
-            move |_, (), window, _| {
+            move |_, (), window, cx| {
                 let Some(laid) = laid.get() else {
                     return;
                 };
                 for (at, left) in dots {
-                    let (paint, edge) = (fill::finger(), fill::finger_edge());
+                    let (paint, edge) = (fill::finger(cx), fill::finger_edge(cx));
                     let at = laid.point_of(at);
                     window.paint_quad(dot(at, paint.opacity(left), edge.opacity(left)));
                 }

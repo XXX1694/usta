@@ -1,9 +1,9 @@
 use ade_draw::Ink;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, Hsla, Rgba, rgb};
+use gpui_kit::{App, Hsla, Rgba};
 
 use crate::fill;
-use crate::theme::drawn;
+use crate::look::ActiveLook as _;
 
 pub(crate) fn ink(ink: Ink, cx: &App) -> Hsla {
     let theme = cx.theme();
@@ -11,14 +11,14 @@ pub(crate) fn ink(ink: Ink, cx: &App) -> Hsla {
         Ink::Ground => theme.background,
         Ink::Inset => fill::inset(cx),
         Ink::Hairline => theme.border,
-        Ink::Edge => rgb(drawn::EDGE).into(),
+        Ink::Edge => cx.look().drawn.edge,
         Ink::Line | Ink::Idle => fill::idle(cx),
         Ink::Text => theme.foreground,
         Ink::Quiet => theme.muted_foreground,
-        Ink::Accent => theme.primary,
+        Ink::Accent => theme.ring,
         Ink::Series(at) => {
-            let last = drawn::SERIES.len() - 1;
-            rgb(drawn::SERIES[usize::from(at).min(last)]).into()
+            let series = cx.look().drawn.series;
+            series[usize::from(at).min(series.len() - 1)]
         }
     }
 }
