@@ -74,13 +74,8 @@ pub fn row(
     if cockpit.read(cx).stands_alone() {
         return row;
     }
-    let on_home = cockpit.read(cx).view() == CenterView::Home;
-    let sign = match on_home {
-        true => Sign::None,
-        false => Sign::Dot,
-    };
     row.child(sidebar_toggle(cockpit, cx))
-        .children(waiting_button(cockpit, sign, worded, cx))
+        .children(waiting_button(cockpit, Sign::Dot, worded, cx))
 }
 
 pub fn sidebar_row(cockpit: &Entity<Cockpit>, window: &Window, cx: &App) -> Div {
@@ -90,7 +85,7 @@ pub fn sidebar_row(cockpit: &Entity<Cockpit>, window: &Window, cx: &App) -> Div 
         .pr(space::S2)
         .child(sidebar_toggle(cockpit, cx))
         .child(div().flex_1())
-        .children(waiting_button(cockpit, Sign::None, worded, cx))
+        .children(waiting_button(cockpit, Sign::Bell, worded, cx))
 }
 
 pub fn edge(cx: &App) -> Div {
@@ -131,12 +126,13 @@ fn sidebar_toggle(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sign {
     Dot,
-    None,
+    Bell,
 }
 
 fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App) -> Option<Button> {
-    let count = cockpit.read(cx).state().needs_you_count();
-    if count == 0 {
+    let view = cockpit.read(cx);
+    let count = view.state().needs_you_count();
+    if count == 0 || view.view() == CenterView::Home {
         return None;
     }
     let told = waiting_label(count);
@@ -150,8 +146,8 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
         .tooltip_with_action(NEXT_WAITING, &NextNeedsYou, None)
         .on_click(|_, window, cx| window.dispatch_action(Box::new(NextNeedsYou), cx));
     Some(match sign {
-        Sign::None if worded => button.label(shown),
-        Sign::None => button.icon(IconName::Bell).label(shown),
+        Sign::Bell if worded => button.label(shown),
+        Sign::Bell => button.icon(IconName::Bell).label(shown),
         Sign::Dot => button.child(
             h_flex()
                 .gap(space::S2)

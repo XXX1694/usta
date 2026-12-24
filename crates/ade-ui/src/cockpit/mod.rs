@@ -104,7 +104,6 @@ pub struct Cockpit {
     selected: Option<SessionId>,
     view: CenterView,
     pinned: Vec<SessionId>,
-    pending_only: bool,
     panel_tab: PanelTab,
     panel_collapsed: bool,
     frame: frame::Frame,
@@ -158,7 +157,6 @@ impl Cockpit {
             selected: None,
             view: CenterView::Home,
             pinned: Vec::new(),
-            pending_only: false,
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,
             frame: frame::Frame::default(),
@@ -238,10 +236,6 @@ impl Cockpit {
 
     pub fn is_pinned(&self, id: SessionId) -> bool {
         self.pinned.contains(&id)
-    }
-
-    pub fn pending_only(&self) -> bool {
-        self.pending_only
     }
 
     pub fn skipped_events(&self) -> u64 {

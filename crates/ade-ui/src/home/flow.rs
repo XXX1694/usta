@@ -1,40 +1,51 @@
 use ade_core::SessionId;
-use chrono::{DateTime, Utc};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Pixels, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Entity, Pixels, Window, div};
 
 use super::Entry;
+use super::held::Held;
 use super::keys::Keys;
-use super::leaf::{Leaf, heading};
-use super::line::session_line;
-use super::look::Look;
-use super::rows::session_row;
+use super::leaf::Columns;
+use super::line::{height, session_line};
+use super::waiting::Waiting;
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::fill;
 use crate::ids;
 use crate::motion::{Reveal, now};
 use crate::sidebar::{Block, Placed, Rooms, Stay};
-use crate::theme::layout;
-use crate::tokens::{home, leaf as paper, size, space};
+use crate::tokens::{home, leaf as paper, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
-    Section(HomeKey),
     Session(SessionId, HomeKey),
+    Air,
 }
 
 #[derive(Clone)]
 pub(super) enum Item {
-    Section(HomeKey),
-    Session(Entry, Option<&'static str>),
+    Waiting(Waiting),
+    Line(Entry, Pixels),
+    Air,
 }
 
 impl Item {
-    fn session(&self) -> Option<SessionId> {
+    fn entry(&self) -> Option<&Entry> {
         match self {
-            Self::Section(_) => None,
-            Self::Session(entry, _) => Some(entry.session.id),
+            Self::Waiting(waiting) => Some(&waiting.entry),
+            Self::Line(entry, _) => Some(entry),
+            Self::Air => None,
+        }
+    }
+
+    fn session(&self) -> Option<SessionId> {
+        self.entry().map(|entry| entry.session.id)
+    }
+
+    fn height(&self) -> Pixels {
+        match self {
+            Self::Waiting(waiting) => waiting.height(),
+            Self::Line(_, height) => *height,
+            Self::Air => home::APART,
         }
     }
 }
@@ -43,73 +54,51 @@ impl Placed for Item {
     type Place = Place;
 
     fn place(&self) -> Place {
-        match self {
-            Self::Section(key) => Place::Section(*key),
-            Self::Session(entry, _) => Place::Session(entry.session.id, entry.section),
-        }
+        self.entry().map_or(Place::Air, |entry| {
+            Place::Session(entry.session.id, entry.section)
+        })
     }
 }
 
 pub(super) struct Flow<'a> {
     pub(super) cockpit: &'a Entity<Cockpit>,
+    pub(super) held: &'a Entity<Held>,
     pub(super) keys: &'a Keys,
-    pub(super) look: Look,
-    pub(super) leaf: Leaf,
-    pub(super) now: DateTime<Utc>,
-}
-
-fn items(entries: Vec<Entry>, look: Look) -> Vec<Item> {
-    if look != Look::Calm {
-        let lines = entries.into_iter().map(|entry| Item::Session(entry, None));
-        return lines.collect();
-    }
-    let mut items = Vec::new();
-    let mut last = None;
-    for entry in entries {
-        let key = entry.section;
-        let opens = last.replace(key) != Some(key);
-        if opens {
-            items.push(Item::Section(key));
-        }
-        items.push(Item::Session(entry, opens.then(|| key.title())));
-    }
-    items
+    pub(super) columns: Columns,
 }
 
 impl Flow<'_> {
-    fn height(&self, item: &Item) -> Pixels {
-        match item {
-            Item::Section(_) if self.leaf.annotated() => paper::SECTION,
-            Item::Section(_) => paper::SECTION + size::HEADLINE,
-            Item::Session(..) if self.look == Look::Calm => paper::HEIGHT + layout::HAIRLINE,
-            Item::Session(..) => size::ROW_LG,
-        }
+    fn items(&self, entries: Vec<Entry>, window: &Window, cx: &App) -> Vec<Item> {
+        let waits = |entry: &Entry| entry.section == HomeKey::NeedsYou;
+        let Columns { leaf, text, .. } = self.columns;
+        let (waiting, others): (Vec<_>, Vec<_>) = entries.into_iter().partition(waits);
+        let has_both = !waiting.is_empty() && !others.is_empty();
+        let waiting = waiting
+            .into_iter()
+            .map(|entry| Item::Waiting(Waiting::of(entry, self.cockpit, text, window, cx)));
+        let state = self.cockpit.read(cx).state();
+        let lines = others.into_iter().map(|entry| {
+            let height = height(&entry.session, state, leaf);
+            Item::Line(entry, height)
+        });
+        waiting
+            .chain(has_both.then_some(Item::Air))
+            .chain(lines)
+            .collect()
     }
 
     fn drawn(&self, item: &Item, window: &mut Window, cx: &mut App) -> AnyElement {
-        let Self {
-            cockpit,
-            keys,
-            look,
-            leaf,
-            now,
-        } = self;
+        let (cockpit, keys) = (self.cockpit, self.keys);
         match item {
-            Item::Section(key) => div()
-                .id(ids::home_section(*key))
-                .w_full()
-                .flex_none()
-                .pt(paper::SECTION)
-                .when(!leaf.annotated(), |section| {
-                    section.child(heading(key.title(), fill::soft(cx)))
-                })
-                .test_support()
-                .into_any_element(),
-            Item::Session(entry, title) if *look == Look::Calm => {
-                session_row(cockpit, (entry, *title), keys, *leaf, *now, window, cx)
-                    .into_any_element()
+            Item::Waiting(waiting) => waiting.drawn(cockpit, self.held, keys, window, cx),
+            Item::Line(entry, height) => {
+                session_line(cockpit, entry, *height, keys, self.columns, cx).into_any_element()
             }
-            Item::Session(entry, _) => session_line(cockpit, entry, keys, cx).into_any_element(),
+            Item::Air => div()
+                .flex_none()
+                .w_full()
+                .h(item.height())
+                .into_any_element(),
         }
     }
 
@@ -124,10 +113,11 @@ impl Flow<'_> {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
+        let items = self.items(entries, window, cx);
         let rooms = window.use_keyed_state(ids::HOME_ROOMS, cx, |_, _| Rooms::<Item>::default());
         let (moves, at) = (!cx.reduce_motion(), now(cx));
         let blocks = rooms.update(cx, |rooms, _| {
-            rooms.settle(items(entries, self.look), moves, at);
+            rooms.settle(items, moves, at);
             let blocks = rooms.blocks().into_iter().map(|block| {
                 let goes_on = |item: &Item| {
                     let session = item.session();
@@ -149,8 +139,7 @@ impl Flow<'_> {
                 Stay::Comes(since) => (true, since),
                 Stay::Leaves(since) => (false, since),
             };
-            window.request_animation_frame();
-            let heights = block.lines.iter().map(|item| self.height(item));
+            let heights = block.lines.iter().map(Item::height);
             let natural = heights.fold(Pixels::ZERO, |total, height| total + height);
             let reveal = Reveal::new(&ids::HOME_ROOMS.into(), open, Some(since), window, cx);
             let body = match moved {
@@ -163,10 +152,7 @@ impl Flow<'_> {
     }
 }
 
-pub(super) fn hanging(
-    clip: impl FnOnce(gpui_kit::Div) -> AnyElement,
-    rows: Vec<AnyElement>,
-) -> AnyElement {
+pub(super) fn hanging(clip: impl FnOnce(Div) -> AnyElement, rows: Vec<AnyElement>) -> AnyElement {
     let lane = home::SIGNS + space::S2;
     let body = v_flex().w_full().pl(lane).pr(paper::REACH).children(rows);
     div()

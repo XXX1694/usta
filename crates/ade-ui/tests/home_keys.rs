@@ -107,16 +107,6 @@ fn the_menu_of_a_row_opens_from_the_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_steps_of_a_row_unfold_from_the_keyboard(cx: &mut TestAppContext) {
-    let (shell, cx) = home(2, cx);
-    let id = into_the_rows(&shell, cx);
-    press(cx, "tab");
-    press(cx, "enter");
-    assert!(bounds(cx, ids::home_steps_list(id)).is_some());
-    cockpit(&shell, cx).read_with(cx, |view, _| assert_eq!(view.view(), CenterView::Home));
-}
-
-#[gpui_kit::test]
 fn a_project_without_sessions_begins_one_from_its_row(cx: &mut TestAppContext) {
     let (shell, cx) = home(2, cx);
     into_the_rows(&shell, cx);

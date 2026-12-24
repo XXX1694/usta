@@ -133,7 +133,7 @@ fn a_turn_that_was_cut_needs_the_person_until_it_goes_on_or_is_archived(cx: &mut
     let needs = |cx: &mut VisualTestContext| {
         cockpit.read_with(cx, |cockpit, _| {
             let state = cockpit.state();
-            let listed: Vec<String> = home_sections(state, false)
+            let listed: Vec<String> = home_sections(state)
                 .iter()
                 .filter(|section| section.key == HomeKey::NeedsYou)
                 .flat_map(|section| &section.sessions)

@@ -2,7 +2,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use ade_core::{EventId, SessionId};
-use gpui_kit::Pixels;
+use gpui_kit::{App, FocusHandle, Pixels};
 
 use super::Entry;
 use super::wants::Wants;
@@ -18,6 +18,13 @@ pub(super) struct Sent {
 }
 
 #[derive(Default)]
+struct Guard {
+    card: Option<EventId>,
+    rest: Rc<Rest>,
+    options: Vec<FocusHandle>,
+}
+
+#[derive(Default)]
 pub(super) struct Held {
     pub(super) chosen: Option<SessionId>,
     pub(super) sent: Option<Sent>,
@@ -26,24 +33,32 @@ pub(super) struct Held {
     shown: Option<SessionId>,
     height: Option<Pixels>,
     from: Pixels,
-    guard: Option<(EventId, Rc<Rest>)>,
+    guard: Guard,
 }
 
 impl Held {
-    pub(super) fn show(&mut self, asked: Option<(Entry, Wants)>, at: Instant) {
+    pub(super) fn show(&mut self, asked: Option<(Entry, Wants)>, grows: Pixels, at: Instant) {
         let shown = asked.as_ref().map(|(entry, _)| entry.session.id);
         self.last = asked;
         if self.shown == shown {
             return;
         }
-        if self.shown.is_some() || self.since.is_some() {
-            self.since = Some(at);
-            self.from = self.height.unwrap_or_default();
-        }
+        let stood = self.height.filter(|_| self.shown.is_some());
+        self.since = Some(at);
+        self.from = match (stood, shown) {
+            (Some(height), Some(_)) => height,
+            (Some(height), None) => height - grows,
+            (None, _) => grows,
+        };
         self.shown = shown;
         if shown.is_none() {
             self.height = Some(Pixels::ZERO);
         }
+    }
+
+    pub(super) fn begins_with(&mut self, asked: Option<(Entry, Wants)>) {
+        self.shown = asked.as_ref().map(|(entry, _)| entry.session.id);
+        self.last = asked;
     }
 
     pub(super) fn just_answered(&self, at: Instant) -> Option<(Entry, Wants)> {
@@ -65,15 +80,28 @@ impl Held {
         is_new && self.since.is_some()
     }
 
-    pub(super) fn rest(&mut self, card: EventId) -> Rc<Rest> {
-        if let Some((known, rest)) = &self.guard
-            && *known == card
-        {
-            return Rc::clone(rest);
+    fn guard(&mut self, card: EventId) -> &mut Guard {
+        if self.guard.card != Some(card) {
+            self.guard = Guard {
+                card: Some(card),
+                ..Guard::default()
+            };
         }
-        let rest = Rc::default();
-        self.guard = Some((card, Rc::clone(&rest)));
-        rest
+        &mut self.guard
+    }
+
+    pub(super) fn rest(&mut self, card: EventId) -> Rc<Rest> {
+        Rc::clone(&self.guard(card).rest)
+    }
+
+    pub(super) fn options(&mut self, card: EventId, count: usize, cx: &App) -> Vec<FocusHandle> {
+        let options = &mut self.guard(card).options;
+        options.resize_with(count, || cx.focus_handle().tab_stop(true));
+        options.clone()
+    }
+
+    pub(super) fn focuses(&self) -> &[FocusHandle] {
+        &self.guard.options
     }
 
     pub(super) fn room(&self, at: Instant) -> Option<Pixels> {

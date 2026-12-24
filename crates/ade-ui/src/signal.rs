@@ -112,13 +112,16 @@ fn sign(session: &TaskSession, lit: bool, cx: &App) -> AnyElement {
     }
 }
 
-pub fn mark(
-    session: &TaskSession,
-    lit: bool,
-    _: bool,
-    place: &'static str,
-    cx: &App,
-) -> AnyElement {
+pub fn ended(agent: AgentKind, cx: &App) -> AnyElement {
+    let place = h_flex().flex_none().size(size::ICON).justify_center();
+    match agent {
+        AgentKind::Shell => place.child(glyph(SHELL_ICON, size::ICON, false, cx)),
+        _ => place,
+    }
+    .into_any_element()
+}
+
+pub fn mark(session: &TaskSession, lit: bool, place: &'static str, cx: &App) -> AnyElement {
     h_flex()
         .id(ids::flag(place, session.id))
         .flex_none()
@@ -155,9 +158,12 @@ fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
     Some(words).filter(|words| !words.is_empty())
 }
 
-fn does_now(session: &TaskSession) -> Option<String> {
+fn does_now(session: &TaskSession, state: &CockpitState) -> Option<String> {
     let word = status_label(session.agent_status);
     let activity = session.activity.as_deref()?;
+    if let Some(crew) = state.counted_crew(session, activity) {
+        return Some(crew);
+    }
     let is_news = !activity.trim().is_empty() && !activity.eq_ignore_ascii_case(word);
     is_news.then(|| activity.to_owned())
 }
@@ -172,8 +178,8 @@ pub fn line(session: &TaskSession, state: &CockpitState, now: DateTime<Utc>) -> 
             Some(asked.unwrap_or_else(|| NEEDS_YOU.to_owned()))
         }
         (_, Some(flag @ Flag::ChecksFailed)) => Some(flag.word().to_owned()),
-        (AgentStatus::Working, _) => does_now(session),
-        _ => came_out(session, state).or_else(|| does_now(session)),
+        (AgentStatus::Working, _) => does_now(session, state),
+        _ => came_out(session, state).or_else(|| does_now(session, state)),
     }
 }
 

@@ -53,7 +53,7 @@ fn home_puts_what_needs_you_first() {
     let sessions = every_status(&harbor);
     let state = state_of(&harbor, &sessions);
 
-    let layout: Vec<(HomeKey, Vec<String>)> = home_sections(&state, false)
+    let layout: Vec<(HomeKey, Vec<String>)> = home_sections(&state)
         .into_iter()
         .map(|section| {
             let titles = section
@@ -76,12 +76,6 @@ fn home_puts_what_needs_you_first() {
             (HomeKey::Idle, vec!["Idle tidy-up".to_owned()]),
         ]
     );
-
-    let pending: Vec<HomeKey> = home_sections(&state, true)
-        .into_iter()
-        .map(|section| section.key)
-        .collect();
-    assert_eq!(pending, [HomeKey::NeedsYou, HomeKey::Review]);
 }
 
 #[test]
@@ -139,31 +133,26 @@ fn plan_usage_comes_from_the_session_heard_last() {
 }
 
 #[gpui_kit::test]
-fn home_draws_its_sections_in_attention_order(cx: &mut TestAppContext) {
+fn home_draws_its_sessions_in_attention_order(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let quiet = project("ledger-api");
+    let [idle, ready, busy, failed, asking] = every_status(&harbor).try_into().unwrap();
     let mut events = vec![
-        BusEvent::Project(Arc::new(harbor.clone())),
+        BusEvent::Project(Arc::new(harbor)),
         BusEvent::Project(Arc::new(quiet)),
     ];
-    events.extend(
-        every_status(&harbor)
-            .into_iter()
-            .map(|session| BusEvent::Session(Arc::new(session))),
-    );
+    let sessions = [&idle, &ready, &busy, &failed, &asking];
+    events.extend(sessions.map(|session| BusEvent::Session(Arc::new(session.clone()))));
     feed(&shell, cx, events);
 
-    assert!(in_order(
-        cx,
-        vec![
-            ids::home_section(HomeKey::NeedsYou),
-            ids::home_section(HomeKey::Working),
-            ids::home_section(HomeKey::Review),
-            ids::home_section(HomeKey::Idle),
-            ids::HOME_PROJECTS.into(),
-        ]
-    ));
+    let rows = [&failed, &asking, &busy, &ready, &idle];
+    let mut order: Vec<ElementId> = rows
+        .iter()
+        .map(|session| ids::session_menu("home", session.id))
+        .collect();
+    order.push(ids::HOME_PROJECTS.into());
+    assert!(in_order(cx, order));
 }
 
 #[gpui_kit::test]
@@ -258,7 +247,7 @@ fn failed_checks_are_told_the_same_way_everywhere() {
         sessions.into_iter().map(|session| session.id).collect()
     };
 
-    let home = home_sections(&state, true).remove(0);
+    let home = home_sections(&state).remove(0);
     assert_eq!(
         (home.key, ids(home.sessions)),
         (HomeKey::NeedsYou, failing.to_vec())
