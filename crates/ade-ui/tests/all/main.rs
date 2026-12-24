@@ -1,5 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
+
 mod about;
 mod after_lag;
 mod app_run;

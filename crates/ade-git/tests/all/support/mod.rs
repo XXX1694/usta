@@ -1,12 +1,16 @@
 pub mod log;
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
 
+use crate::script::script;
+
+pub const LONG: Duration = Duration::from_secs(60);
 const GIT: &str = "/usr/bin/git";
 
 const IDENTITY: [&str; 12] = [
@@ -94,10 +98,7 @@ impl Repo {
     }
 
     pub fn hook(&self, name: &str, body: &str) {
-        let path = self.path(".git/hooks").join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        script(&self.path(".git/hooks").join(name), body);
     }
 
     pub fn worktree(&self, name: &str, branch: &str) -> PathBuf {
@@ -177,4 +178,12 @@ pub fn files_of_point(repo: &Repo, session: &str, id: &str) -> String {
         .unwrap();
     assert!(output.status.success());
     String::from_utf8(output.stdout).unwrap()
+}
+
+pub fn wait_for(file: &Path) {
+    let patience = Instant::now() + LONG;
+    while !file.exists() {
+        assert!(Instant::now() < patience, "{} never came", file.display());
+        thread::sleep(Duration::from_millis(10));
+    }
 }

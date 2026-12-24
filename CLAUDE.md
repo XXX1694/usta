@@ -27,7 +27,7 @@ cargo run -p ade-ui -- --smoke
 
 `--smoke` opens the main window, renders the first frame, prints `SMOKE_OK` and exits with code 0. It is the only way an agent verifies the GUI launches. Run it under `timeout 60`.
 
-The dev profile keeps no debug information, so a full run fits into 10 GB. For a debugger or a backtrace with lines: `cargo test --profile debugger`.
+The dev profile keeps no debug information and no incremental state, so a full run takes 3 to 4 GB. For a debugger or a backtrace with lines: `cargo test --profile debugger`. Whoever edits one crate for hours and has the space sets `CARGO_INCREMENTAL=1`: an edit costs 11 s instead of 17 s, the folder grows by 5 GB.
 
 ## Tests
 

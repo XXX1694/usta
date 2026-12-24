@@ -45,13 +45,15 @@ fn enter_is_not_typed_into_a_card_that_opened_after_the_paste(cx: &mut TestAppCo
     frame(cx);
     permission(&shell, id, cx);
     settle(cx);
+    wait_until(cx, "the paste to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("run the build")
+    });
     for _ in 0..15 {
         std::thread::sleep(std::time::Duration::from_millis(20));
         frame(cx);
     }
 
     let screen = agent_screen(&shell, id, cx);
-    assert!(screen.contains("run the build"), "{screen}");
     assert!(!screen.contains("^M"), "{screen}");
     cx.update(|_, cx| assert_eq!(toasts::shown(cx).len(), 1));
 }

@@ -8,6 +8,8 @@ use ade_terminal::{
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use crate::script::script;
+
 const PATIENCE: Duration = Duration::from_secs(15);
 
 fn sh(script: &str) -> SpawnOptions {
@@ -221,12 +223,9 @@ async fn a_variable_given_to_a_terminal_reaches_its_program() {
     .await;
 }
 
-fn stand_in_shell(folder: &std::path::Path, script: &str) -> String {
-    use std::os::unix::fs::PermissionsExt;
-
+fn stand_in_shell(folder: &std::path::Path, does: &str) -> String {
     let path = folder.join("shell");
-    std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&path, does);
     path.to_string_lossy().into_owned()
 }
 

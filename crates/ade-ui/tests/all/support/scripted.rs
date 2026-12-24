@@ -1,8 +1,9 @@
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use ade_bridge::Forwarder;
 use serde_json::{Value, json};
+
+use crate::script::script;
 
 pub const AGENT_SESSION: &str = "5f0c2d0e-8a57-4f0e-9a43-6d1b2f1f7c11";
 const TOOL_USE: &str = "toolu_01UstaScriptedEdit";
@@ -136,10 +137,9 @@ pub fn scripted_agent(home: &Path, stage: &Path, task: &Task<'_>) -> ScriptedAge
     );
     std::fs::write(stage.join("edited"), task.after).unwrap();
 
-    let script = stage.join("scripted-agent");
-    let body = format!(
+    let program = stage.join("scripted-agent");
+    let does = format!(
         concat!(
-            "#!/bin/sh\n",
             "stage={stage}\n",
             "hook={hook}\n",
             "\"$hook\" notify SessionStart < \"$stage/start.json\"\n",
@@ -158,16 +158,15 @@ pub fn scripted_agent(home: &Path, stage: &Path, task: &Task<'_>) -> ScriptedAge
             "esac\n",
             "\"$hook\" notify Stop < \"$stage/stop.json\"\n",
             "printf 'finished\\n'\n",
-            "exec cat\n",
+            "exec cat",
         ),
         stage = quoted(stage),
         hook = quoted(&Forwarder::at(home).script),
         target = quoted(&target),
     );
-    std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&program, &does);
     ScriptedAgent {
         stage: stage.to_owned(),
-        program: script.to_string_lossy().into_owned(),
+        program: program.to_string_lossy().into_owned(),
     }
 }

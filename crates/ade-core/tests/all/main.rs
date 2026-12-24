@@ -1,5 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../shared/own_process.rs"]
+mod own_process;
+
 mod alone;
 mod asked;
 mod bus;
