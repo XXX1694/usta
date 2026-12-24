@@ -3,10 +3,9 @@ name: check
 on:
   pull_request:
     branches: [beta]
-    paths-ignore: ["**.md", "docs/**", "promo/**", "assets/social/**"]
   push:
     branches: [beta]
-    paths-ignore: ["**.md", "docs/**", "promo/**", "assets/social/**"]
+    paths-ignore: ["*.md", "docs/**", "promo/**", "assets/social/**"]
   workflow_call:
   workflow_dispatch:
 
