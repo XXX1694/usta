@@ -1,0 +1,24 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod acts;
+mod acts_order;
+mod allowed;
+mod answers;
+mod demo_board;
+mod demo_phone;
+mod drawings;
+mod gatekeeper;
+mod limits;
+mod private;
+mod proxy;
+mod quitting;
+mod restart;
+mod scenarios;
+mod several;
+mod steps;
+mod support;
+mod sweep;
+mod together;
+mod toolbox;
+mod unhurried;
+mod words;

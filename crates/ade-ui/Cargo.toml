@@ -11,11 +11,12 @@ publish.workspace = true
 workspace = true
 
 [lib]
-path = "src/lib.rs"
+doctest = false
 
 [[bin]]
 name = "ade-ui"
 path = "src/main.rs"
+test = false
 
 [features]
 driver = [

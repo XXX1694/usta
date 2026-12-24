@@ -1,0 +1,35 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
+
+mod actions;
+mod after_the_merge;
+mod checkpoint;
+mod checkpoint_safe;
+mod commit_hooks;
+mod commit_seen;
+mod diff;
+mod history;
+mod history_edges;
+mod history_lines;
+mod history_names;
+mod history_seen;
+mod meanwhile;
+mod pool;
+mod pool_holders;
+mod pool_lifecycle;
+mod pool_names;
+mod private_files;
+mod pull;
+mod refused_early;
+mod rehouse;
+mod remote;
+mod restore;
+mod revert;
+mod revert_shelf;
+mod revert_staged;
+mod snapshot;
+mod support;
+mod unfinished;
+mod watch;

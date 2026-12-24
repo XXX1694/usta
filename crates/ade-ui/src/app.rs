@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use ade_bridge::Bridge;
-use ade_core::{BusSubscription, DemoFeed, EventBus, Layout, Scene, time};
+use ade_core::{BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, time};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -49,8 +49,11 @@ pub fn run(launch: Launch) -> Result<()> {
     }
     offscreen::check()?;
     init_tracing();
+    if let Err(error) = allow_many_files() {
+        tracing::warn!(%error, "the limit of open files stays as it was");
+    }
     if launch.scene.is_some() {
-        time::hold(Scene::held_at());
+        time::hold_for_all(Scene::held_at());
     }
     let claimed = match launch.bridge_home() {
         Some(home) => match instance::claim(&home) {

@@ -1,0 +1,46 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "../shared/own_process.rs"]
+mod own_process;
+
+mod alone;
+mod asked;
+mod bus;
+mod child_output;
+mod choices;
+mod cockpit_models;
+mod common;
+mod deeds;
+mod demo;
+mod demo_replies;
+mod drawings;
+mod held_time;
+mod letters;
+mod open_files;
+mod phone_scenes;
+mod prefs;
+mod proof;
+mod scenes;
+mod serialization;
+mod store;
+mod store_cockpit;
+mod store_history;
+mod store_made;
+mod store_projects;
+mod store_requests;
+mod store_roots;
+mod store_trouble;
+mod store_unsent;
+mod team;
+mod team_bars;
+mod team_faults;
+mod team_kept;
+mod team_scenes;
+mod timeline;
+mod timeline_agents;
+mod timeline_answers;
+mod timeline_kept;
+mod timeline_labels;
+mod timeline_outputs;
+mod trouble;
+mod whole;

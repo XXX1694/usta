@@ -1,6 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-#[path = "../support/mod.rs"]
+#[allow(dead_code)]
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
+#[allow(dead_code)]
+#[path = "../all/support/mod.rs"]
 mod support;
 
 mod beside;

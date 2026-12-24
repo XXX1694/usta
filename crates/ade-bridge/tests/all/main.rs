@@ -1,0 +1,44 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
+
+mod asks;
+mod attention;
+mod brief;
+mod checkpoints;
+mod compact;
+mod crew;
+mod crowd;
+mod ended;
+mod endings;
+mod events;
+mod expired;
+mod forwarder;
+mod gate_memory;
+mod gates;
+mod git;
+mod in_terminal;
+mod install;
+mod killed;
+mod known_results;
+mod leftovers;
+mod messages;
+mod newer;
+mod orchestrator;
+mod private;
+mod prompts;
+mod readiness;
+mod replay;
+mod rough;
+mod spent;
+mod stalled;
+mod subagent_asks;
+mod support;
+mod talk;
+mod tasks;
+mod team_ends;
+mod tools;
+mod transcript;
+mod troubles;
+mod words;
