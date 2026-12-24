@@ -26,6 +26,10 @@ fn is_full_rule(line: &str) -> bool {
     ruled.count() >= LEAST_RULE
 }
 
+fn closes_a_box(line: &str) -> bool {
+    line.trim_start().starts_with(['╰', '└'])
+}
+
 fn length(line: &str) -> usize {
     line.trim_end().chars().count()
 }
@@ -120,6 +124,7 @@ fn takes_a_message(lines: &[String]) -> bool {
 pub(crate) struct Screen {
     lines: Vec<String>,
     rules: Vec<usize>,
+    is_a_box: bool,
 }
 
 impl Screen {
@@ -127,6 +132,7 @@ impl Screen {
         let rules = rules(lines);
         Self {
             lines: lines.iter().map(|line| unboxed(line)).collect(),
+            is_a_box: rules.last().is_some_and(|last| closes_a_box(&lines[*last])),
             rules,
         }
     }
@@ -141,6 +147,7 @@ impl Screen {
     fn between(&self) -> &[String] {
         match self.rules.as_slice() {
             [.., first, last] => &self.lines[first + 1..*last],
+            [only] if self.is_a_box => &self.lines[..*only],
             _ => &[],
         }
     }
@@ -220,11 +227,13 @@ mod tests {
     }
 
     fn without_its_top(lines: &[String]) -> Vec<String> {
-        let last = rules(lines).last().map_or(0, |last| last + 1);
-        lines[last..].to_vec()
+        let mut rules = rules(lines);
+        rules.pop_if(|last| closes_a_box(&lines[*last]));
+        let begin = rules.last().map_or(0, |last| last + 1);
+        lines[begin..].to_vec()
     }
 
-    const TOO_LONG_A_TAIL: [&str; 0] = [];
+    const TOO_LONG_A_TAIL: [&str; 2] = ["2.1.351-theme", "2.1.358-theme"];
 
     #[test]
     fn a_question_whose_top_is_out_of_sight_is_known_by_its_list() {
