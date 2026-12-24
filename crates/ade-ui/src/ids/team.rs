@@ -12,6 +12,8 @@ pub const TEAM_FIGURES: &str = "team-figures";
 pub const TEAM_FEED: &str = "team-feed";
 pub const TEAM_LAST: &str = "team-last";
 pub const TEAM_FILTER: &str = "team-filter";
+pub const TEAM_VIEW: &str = "team-view";
+pub const TEAM_PLATE: &str = "team-plate";
 pub const TEAM_REPLAY: &str = "team-replay";
 pub const TEAM_FILM_PLAY: &str = "team-film-play";
 pub const TEAM_FILM_CLOSE: &str = "team-film-close";
@@ -47,12 +49,12 @@ pub fn team_runs(key: Option<EventId>) -> ElementId {
     scoped("team-runs", of(key))
 }
 
-pub fn team_state(key: Option<EventId>) -> ElementId {
-    scoped("team-state", of(key))
+pub(crate) fn team_told(key: Option<EventId>, part: &str) -> ElementId {
+    scoped("team-told", format!("{}-{part}", of(key)))
 }
 
-pub fn team_said(word: EventId) -> ElementId {
-    scoped("team-said", word.to_string())
+pub fn team_state(key: Option<EventId>) -> ElementId {
+    scoped("team-state", of(key))
 }
 
 pub fn team_word(word: EventId, place: usize) -> ElementId {

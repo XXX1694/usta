@@ -3,12 +3,12 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Hsla, SharedString, Stateful, TestSupportExt, Window, div,
-    relative,
+    AnyElement, App, Context, Div, HighlightStyle, Hsla, SharedString, Stateful, StyledText,
+    TestSupportExt, Window, div, relative,
 };
 
 use super::around::Around;
-use super::plan::{Place, Talk};
+use super::plan::Place;
 use super::who::Cast;
 use super::words::{NOT_DELIVERED, answered, is_said, parties, since, told};
 use super::{Only, TeamView};
@@ -16,11 +16,12 @@ use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::format::counted;
 use crate::ids;
-use crate::tokens::{Type, radius, space, team};
+use crate::tokens::{Type, motion, radius, space, team};
 use crate::widgets::inline_icon;
 
-const ARROW: &str = "→";
+const TO: &str = "to";
 const SHOW_ALL: &str = "Show all";
+const BETWEEN: &str = "between them";
 
 pub(super) fn told_ink(word: &Word, cx: &App) -> Hsla {
     match word.kind {
@@ -50,7 +51,7 @@ pub(super) fn names(word: &Word, cast: &Cast, cx: &App) -> Div {
             div()
                 .min_w_0()
                 .truncate()
-                .child(SharedString::from(format!("{ARROW} {to}")))
+                .child(SharedString::from(format!("{TO} {to}")))
         }))
         .when(word.is_lost(), |names| {
             names.child(
@@ -94,27 +95,6 @@ fn is_told_above(word: &Word, picture: &Picture) -> bool {
         (WordKind::Fault, Party::Member(key)) => is_failed_now(key),
         _ => false,
     }
-}
-
-fn said_shortly(word: &Word, is_a_line: bool, cast: &Cast, cx: &App) -> Div {
-    let line = div()
-        .min_w_0()
-        .truncate()
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
-        .child(SharedString::from(told(word, cast)));
-    if !is_a_line {
-        return v_flex().child(names(word, cast, cx)).child(line);
-    }
-    let (from, _) = parties(word, cast);
-    let from = div()
-        .flex_none()
-        .max_w(relative(team::FROM_SHARE))
-        .truncate()
-        .type_meta()
-        .text_color(fill::soft(cx))
-        .child(SharedString::from(from));
-    h_flex().gap(space::S2).child(from).child(line)
 }
 
 impl TeamView {
@@ -190,51 +170,90 @@ impl TeamView {
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let picture = around.picture;
-        let said: Vec<&Word> = picture
-            .words
-            .iter()
-            .filter(|word| is_said(word, picture))
-            .collect();
-        let all = counted(said.len(), "message");
-        let word = said.last().filter(|word| !is_told_above(word, picture));
-        let ends = h_flex()
-            .flex_none()
-            .gap(space::S1)
-            .children(word.map(|word| time_of(word, picture, cx)))
-            .child(
-                h_flex()
-                    .size(team::SLOT)
-                    .justify_center()
-                    .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx))),
-            );
-        let is_a_line = around.plan.talk == Talk::InALine;
-        let body = match word {
-            Some(word) => said_shortly(word, is_a_line, around.cast, cx),
-            None => div()
-                .type_meta()
-                .text_color(cx.theme().muted_foreground)
-                .child(SharedString::from(all.clone())),
+        let said = picture.words.iter().filter(|word| is_said(word, picture));
+        let said: Vec<&Word> = said.collect();
+        let line = div().flex_none().w_full().h(team::NEWEST);
+        let Some(last) = said.last().filter(|_| around.rewinds.is_none()) else {
+            return Some(line.into_any_element());
         };
-        let label = format!("{SHOW_ALL} {all}");
-        let id = said.last()?.id();
+        let is_a_film = around.eye.is_a_film();
+        let word = Some(last).filter(|word| is_a_film || !is_told_above(word, picture));
+        let all = counted(said.len(), "message");
+        let theme = cx.theme();
+        let came = around.eye.share(last.id(), last.at, motion::WORDS_COME);
+        let body = div().flex_1().min_w_0().truncate();
+        let body = match word {
+            Some(word) => {
+                let (from, to) = parties(word, around.cast);
+                let to = to.map(|to| format!(" {TO} {to}")).unwrap_or_default();
+                let whose = format!("{from}{to}: ");
+                let line = format!("{whose}{}", told(word, around.cast)).replace('\n', " ");
+                let ink = HighlightStyle {
+                    color: Some(fill::soft(cx)),
+                    ..HighlightStyle::default()
+                };
+                let bright = [(whose.len()..line.len(), ink)];
+                body.child(StyledText::new(line).with_highlights(bright))
+            }
+            None => body.child(SharedString::from(format!("{all} {BETWEEN}"))),
+        };
+        let more =
+            (word.is_some() && said.len() > 1).then(|| match around.plan.width < team::TALK_WIDE {
+                true => SharedString::from(said.len().to_string()),
+                false => SharedString::from(format!("{} {BETWEEN}", said.len())),
+            });
+        let hover = fill::hover(cx);
+        let id = last.id();
+        let icon = |icon: IconName| {
+            h_flex()
+                .flex_none()
+                .w(team::SLOT)
+                .justify_center()
+                .child(inline_icon(icon).text_color(fill::idle(cx)))
+        };
         let row = self
-            .framed(ids::TEAM_LAST, Place::Talk, label, window, cx)
+            .framed(
+                ids::TEAM_LAST,
+                Place::Talk,
+                format!("{SHOW_ALL} {all}"),
+                window,
+                cx,
+            )
+            .h(team::NEWEST)
+            .justify_center()
+            .px(space::S2)
+            .hover(move |row| row.bg(hover))
             .on_hover(cx.listener(move |this, over: &bool, _, cx| this.light_up(id, *over, cx)))
             .on_click(cx.listener(|this, _, _, cx| this.turn_the_talk(cx)))
-            .pl(space::S2)
             .child(
                 h_flex()
                     .w_full()
-                    .items_start()
-                    .gap(space::S3)
-                    .child(body.flex_1().min_w_0())
-                    .child(ends),
+                    .gap(space::S2)
+                    .type_body()
+                    .text_color(theme.muted_foreground)
+                    .child(icon(IconName::Mail))
+                    .child(body.relative().top(space::S1 * (1.0 - came)).opacity(came))
+                    .children(more.map(|more| {
+                        div()
+                            .flex_none()
+                            .ml(space::S2)
+                            .text_color(fill::idle(cx))
+                            .child(more)
+                    }))
+                    .child(icon(IconName::ChevronRight)),
             );
-        let row = match is_a_line {
-            true => row.h(team::NEWEST).justify_center(),
-            false => row.mt(space::S3).py(space::S1),
-        };
         Some(row.test_support().into_any_element())
+    }
+
+    pub(super) fn light_up(&mut self, word: EventId, over: bool, cx: &mut Context<Self>) {
+        let lit = match over {
+            true => Some(word),
+            false => self.lit.filter(|lit| *lit != word),
+        };
+        if self.lit != lit {
+            self.lit = lit;
+            cx.notify();
+        }
     }
 
     pub(super) fn feed(&self, around: &Around<'_>, cx: &Context<Self>) -> Div {

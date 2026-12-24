@@ -1,4 +1,4 @@
-use crate::support::wakeups::pass;
+use crate::support::wakeups::{live_for, pass};
 use crate::support::{feed, frame, keys, open_on, trace};
 use ade_core::{
     AgentStatus, BusEvent, EventBus, EventId, Scene, SessionId, Standing, TaskSession,
@@ -16,6 +16,7 @@ use gpui_kit::{
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 const SETTLED: usize = 90;
 const MOST_TABS: usize = 120;
@@ -90,6 +91,20 @@ impl Set<'_> {
         let id = id.into();
         self.cx.update(|window, cx| window.click(id, cx));
         self.rest();
+    }
+
+    pub fn hover(&mut self, id: impl Into<ElementId>) {
+        let id = id.into();
+        self.cx.update(|window, cx| window.hover(id, cx));
+        frame(self.cx);
+        frame(self.cx);
+    }
+
+    pub fn told_time(&mut self, at: usize) -> String {
+        let key = self.key(at);
+        self.hover(ids::team_member(Some(key)));
+        live_for(Duration::from_millis(700), self.cx);
+        self.label(ids::team_spent(Some(key)))
     }
 
     pub fn press(&mut self, key: &str) {

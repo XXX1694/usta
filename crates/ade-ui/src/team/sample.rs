@@ -6,8 +6,9 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, SharedString, div};
 
-use super::act::{doing, state};
-use super::who::{Cast, mark};
+use super::ring::{state, worn};
+use super::who::{Cast, ink, mark};
+use super::words;
 use crate::tokens::{Type, size, space, width};
 
 const TO_THE_QUESTION: usize = 2;
@@ -42,8 +43,17 @@ fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
                 .text_color(cx.theme().foreground)
                 .child(SharedString::from(cast.name(member.key()))),
         )
-        .child(doing(member, cast, cx).flex_1())
-        .child(state(member, cx))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .type_body()
+                .text_color(cx.theme().muted_foreground)
+                .child(SharedString::from(words::now(member, cast))),
+        )
+        .child(state(member, false, cx))
+        .child(worn(member, false, ink(member.standing(), cx), cx))
         .into_any_element()
 }
 
