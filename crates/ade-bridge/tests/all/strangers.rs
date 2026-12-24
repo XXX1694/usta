@@ -51,7 +51,7 @@ async fn four_hundred_strangers_silence_no_guard() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn more_strangers_than_there_are_places_silence_no_guard() {
-    guards_hold_against(900).await;
+    guards_hold_against(1_500).await;
 }
 
 #[derive(Clone, Copy)]
@@ -152,17 +152,42 @@ async fn a_frozen_usta_whose_door_is_full(home: &Path) -> (Forwarder, Vec<TcpStr
     (forwarder, waiting)
 }
 
+fn seconds_ago(age: u64) -> String {
+    let now = std::time::SystemTime::now();
+    let since = now.duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    format!("{}\n", since - age)
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_frozen_usta_whose_door_is_full_holds_nobody_for_ever() {
+async fn an_usta_nobody_reaches_for_a_minute_holds_the_agents_no_longer() {
     let home = tempfile::tempdir().unwrap();
     let (forwarder, _waiting) = a_frozen_usta_whose_door_is_full(home.path()).await;
-    let said = guards(&forwarder, &leads(), edit("x")).await;
-    assert!(said.contains("once more"), "it may be a crowd: {said}");
-    assert!(!forwarder.stalled().exists());
+    for (since, is_refused) in [(None, true), (Some(5), true), (Some(70), false)] {
+        if let Some(age) = since {
+            std::fs::write(forwarder.unheard(), seconds_ago(age)).unwrap();
+        }
+        let said = guards(&forwarder, &leads(), edit("x")).await;
+        assert_eq!(said.contains("once more"), is_refused, "{since:?}: {said}");
+        assert_eq!(forwarder.stalled().exists(), !is_refused, "{since:?}");
+        assert!(forwarder.unheard().exists());
+    }
+}
 
-    std::fs::write(forwarder.stalled(), "1\n").unwrap();
-    let said = guards(&forwarder, &leads(), edit("x")).await;
-    assert_eq!(said, "", "it was frozen before and nobody was heard since");
-    let mark = std::fs::read_to_string(forwarder.stalled()).unwrap();
-    assert_ne!(mark, "1\n", "the next calls do not wait for it");
+#[tokio::test(flavor = "multi_thread")]
+async fn a_door_that_is_shut_while_usta_lives_lets_nothing_pass() {
+    let (_home, bus, bridge, forwarder) = a_bridge_and_its_script().await;
+    let session = leads();
+    bus.publish_session(session.clone());
+    let ours = std::fs::read_to_string(&forwarder.endpoint).unwrap();
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let shut = nobody.local_addr().unwrap().port();
+    drop(nobody);
+    let theirs = ours.replace(&bridge.port().to_string(), &shut.to_string());
+    std::fs::write(&forwarder.endpoint, theirs).unwrap();
+    let said = guards(&forwarder, &session, edit("x")).await;
+    assert!(said.contains("once more"), "{said}");
+    std::fs::write(&forwarder.endpoint, ours).unwrap();
+    let said = guards(&forwarder, &session, edit("x")).await;
+    assert!(said.contains("\"deny\"") && !said.contains("once more"));
+    assert!(!forwarder.unheard().exists(), "somebody was heard");
 }
