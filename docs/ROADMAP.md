@@ -99,7 +99,7 @@ From `docs/research/agent-ide-review.md`; not part of any phase yet.
 
 In this order. Each item says what a person gains, where it comes from and when it is done.
 
-1. **Less noise, one motion.** Done on 2026-12-24, see `docs/PROGRESS.md`; in a pull request into `beta` until the owner has looked at it.
+1. **Less noise, one motion.** Done, released as 0.4.0-beta.21 on 2026-12-24, see `docs/PROGRESS.md`.
 2. **The team only where it pays.** On hard tasks Usta was as right as bare Claude Code but took 126 minutes instead of 72, and a fix of two lines cost 3.58 instead of 1.31 dollars (`docs/HARNESS.md`). The lead makes small fixes itself, workers come for large ones. Done when the hard tasks, two runs each, are not slower than bare Claude Code by more than a quarter and not dearer.
 3. **An install without a warning.** A Developer ID certificate and notarization take away the Privacy & Security step, which every new person meets first. Needs the owner's Apple Developer account. After that Usta can bring its new version by itself instead of leading to the download.
 4. **A second Mac.** Nobody has installed Usta on a clean Mac yet: Gatekeeper, folders macOS asks about, no developer tools, Intel. Eleven steps are written down. Done when the rows "not checked" of `docs/SCENARIOS.md` that name a second Mac are settled.
