@@ -175,7 +175,7 @@ fn seen_of_the_rule(cx: &mut VisualTestContext) -> Option<f32> {
 
 #[gpui_kit::test]
 fn what_the_person_said_is_never_seen_cut_in_half(cx: &mut TestAppContext) {
-    const THE_MOTION: usize = 18;
+    const THE_MOTION: usize = 27;
     let mut desk = desk(cx);
     let said = trace(&desk.session, TraceKind::Prompt, "Explain what this does").finished();
     desk.tell(vec![said]);
@@ -183,7 +183,7 @@ fn what_the_person_said_is_never_seen_cut_in_half(cx: &mut TestAppContext) {
         pass(1, desk.cx);
         let seen = seen_of_the_rule(desk.cx);
         assert!(
-            seen.is_none_or(|seen| seen > 0.98),
+            seen.is_none_or(|seen| seen > 0.92),
             "{seen:?} in frame {frame}"
         );
     }

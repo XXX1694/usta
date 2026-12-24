@@ -11,7 +11,7 @@ use crate::berkut::{self, Ink, Mood, berkut};
 use crate::fill;
 use crate::marks::SHELL_ICON;
 use crate::pulse::in_time;
-use crate::status::{Tone, gate_word, status_label};
+use crate::status::gate_word;
 use crate::tokens::{Type, mix, motion, size, space, width};
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
@@ -39,11 +39,6 @@ fn ink(body: Hsla, cx: &App) -> Ink {
 
 pub fn brand_mark(side: Pixels, cx: &App) -> AnyElement {
     berkut(side, ink(cx.theme().ring, cx), Mood::Still).into_any_element()
-}
-
-pub fn maker_mark(side: Pixels, share: f32, cx: &App) -> AnyElement {
-    let quiet = fill::idle(cx).opacity(share);
-    berkut(side, ink(quiet, cx), Mood::Still).into_any_element()
 }
 
 pub fn agent_mark(
@@ -114,35 +109,6 @@ pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -
         _ => (theme.muted_foreground, Mood::Still),
     };
     berkut(size::ICON, ink(color, cx), mood).into_any_element()
-}
-
-pub fn status_chip(status: AgentStatus, cx: &App) -> Div {
-    let tone = Tone::from(status);
-    let label = match tone {
-        Tone::Neutral | Tone::Active => cx.theme().muted_foreground,
-        other => other.color(cx),
-    };
-    h_flex()
-        .flex_none()
-        .gap(space::S1)
-        .type_meta()
-        .text_color(label)
-        .when(tone != Tone::Active, |chip| chip.child(dot(tone.color(cx))))
-        .child(status_label(status))
-}
-
-pub fn gate_chip(status: GateStatus, worded: bool, cx: &App) -> Option<Div> {
-    (status != GateStatus::NotRun).then(|| {
-        h_flex()
-            .flex_none()
-            .gap(space::S1)
-            .type_meta()
-            .text_color(cx.theme().muted_foreground)
-            .child(dot(Tone::from(status).color(cx)))
-            .when(worded, |chip| {
-                chip.child(SharedString::from(gate_label(status)))
-            })
-    })
 }
 
 pub fn gate_label(status: GateStatus) -> String {
@@ -248,15 +214,6 @@ pub fn glyph(icon: IconName, size: Pixels, lit: bool, cx: &App) -> Svg {
         .flex_none()
         .text_color(if lit { bright } else { theme.muted_foreground })
         .group_hover(ROW_GROUP, move |style| style.text_color(bright))
-}
-
-pub fn waiting_border(waiting: bool, cx: &App) -> Hsla {
-    let theme = cx.theme();
-    if waiting {
-        fill::waiting_ring(cx)
-    } else {
-        theme.border
-    }
 }
 
 pub trait Idle: Sized {

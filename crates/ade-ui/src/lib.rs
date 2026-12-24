@@ -16,6 +16,7 @@ pub mod commits;
 #[cfg(test)]
 mod contrast;
 pub mod craft;
+pub mod crew;
 pub mod demo;
 pub mod detail;
 mod dialogs;
@@ -23,6 +24,7 @@ mod drawing;
 mod emblem;
 pub mod fault;
 pub mod field;
+pub(crate) mod figures;
 mod fill;
 pub(crate) mod first_tasks;
 mod focus;
@@ -83,6 +85,7 @@ pub mod toasts;
 mod tokens;
 mod tools;
 mod trouble;
+pub(crate) mod turning;
 mod widgets;
 mod words;
 

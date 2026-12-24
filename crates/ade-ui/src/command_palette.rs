@@ -3,7 +3,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{AgentKind, AgentStatus, Project, ProjectId, SessionId, TaskSession, time};
+use ade_core::{AgentKind, Project, ProjectId, SessionId, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::IndexPath;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
@@ -11,16 +11,16 @@ use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Action, App, Div, Entity, SharedString, TestSupportExt, Window, div};
 
-use crate::brands::stack_mark;
 use crate::cockpit::{Cockpit, sidebar_groups};
 use crate::format::{age, home_path};
 use crate::ids;
 use crate::key_caps::key_caps;
 use crate::shortcuts;
+use crate::sidebar::quiet_logo;
 use crate::signal::{self, Flag};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, width};
-use crate::widgets::{agent_mark, row_icon};
+use crate::widgets::row_icon;
 
 const PLACE: &str = "palette";
 const EARLIER: &str = "Earlier";
@@ -38,7 +38,6 @@ enum Face {
         project: Option<SharedString>,
     },
     Earlier {
-        id: SessionId,
         agent: AgentKind,
         project: Option<SharedString>,
         age: SharedString,
@@ -227,7 +226,6 @@ fn read_earlier(cockpit: &Entity<Cockpit>, found: Found, window: &mut Window, cx
                             keywords: project.iter().cloned().collect(),
                             target: Target::Session(earlier.id),
                             face: Face::Earlier {
-                                id: earlier.id,
                                 agent: earlier.agent,
                                 project,
                                 age: age(earlier.updated_at, now).into(),
@@ -256,7 +254,9 @@ fn item(row: &Row) -> CommandItem {
 fn state_of(session: &TaskSession, cx: &App) -> Div {
     let lane = div().flex_none().w(width::LANE_STATE).text_right();
     match Flag::of(session) {
-        Some(flag) => lane.text_color(flag.color(cx)).child(flag.word()),
+        Some(flag) => lane
+            .text_color(cx.theme().muted_foreground)
+            .child(flag.word()),
         None => lane,
     }
 }
@@ -274,24 +274,17 @@ impl Face {
         };
         let (mark, end) = match self {
             Face::Session { session, project } => (
-                signal::mark(session, true, false, PLACE, cx),
+                signal::mark(session, true, PLACE, cx),
                 h_flex()
                     .children(project.clone().map(aside))
                     .child(state_of(session, cx)),
             ),
             Face::Earlier {
-                id,
                 agent,
                 project,
                 age,
             } => (
-                agent_mark(
-                    *agent,
-                    AgentStatus::Done,
-                    false,
-                    ids::palette_earlier(*id),
-                    cx,
-                ),
+                signal::ended(*agent, cx),
                 h_flex().children(project.clone().map(aside)).child(
                     div()
                         .flex_none()
@@ -302,7 +295,7 @@ impl Face {
                 ),
             ),
             Face::Project { stack, folder } => (
-                stack_mark(stack.as_deref(), size::ICON, cx),
+                quiet_logo(stack.as_deref(), cx).into_any_element(),
                 h_flex().child(aside(folder.clone())),
             ),
             Face::Command { icon, action } => (

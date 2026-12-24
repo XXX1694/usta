@@ -13,7 +13,7 @@ use gpui_kit::test::TestWindowExt;
 use support::wakeups::pass;
 use support::{feed, frame, open, open_session, trace, world};
 
-const UNFOLDED: usize = 20;
+const UNFOLDED: usize = 30;
 
 #[gpui_kit::test]
 fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext) {
@@ -49,43 +49,6 @@ fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn the_steps_of_a_home_card_unfold_without_opening_the_session(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let (_, running, _, events) = world();
-    feed(&shell, cx, events);
-    cx.update(|window, _| assert!(window.try_find(ids::home_steps_list(running.id)).is_none()));
-
-    cx.update(|window, cx| window.click(ids::home_steps(running.id), cx));
-    pass(UNFOLDED, cx);
-    shell.read_with(cx, |shell, cx| {
-        assert_eq!(shell.cockpit().read(cx).view(), CenterView::Home);
-    });
-    cx.update(|window, cx| {
-        assert!(window.find(ids::home_steps_list(running.id)).visible());
-        window.click(ids::home_steps(running.id), cx);
-    });
-    pass(UNFOLDED, cx);
-    cx.update(|window, _| assert!(window.try_find(ids::home_steps_list(running.id)).is_none()));
-}
-
-#[gpui_kit::test]
-fn the_waiting_filter_keeps_only_sessions_that_wait_for_the_user(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let (_, running, ready, events) = world();
-    feed(&shell, cx, events);
-
-    cx.update(|window, cx| window.within(ids::HOME_PENDING).click(1usize, cx));
-    frame(cx);
-    shell.read_with(cx, |shell, cx| {
-        assert!(shell.cockpit().read(cx).pending_only());
-    });
-    cx.update(|window, _| {
-        assert!(window.try_find(ids::home_card(running.id)).is_none());
-        assert!(window.find(ids::home_card(ready.id)).visible());
-    });
-}
-
-#[gpui_kit::test]
 fn review_opens_the_session_with_the_changes_panel(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (_, _, ready, mut events) = world();
@@ -100,6 +63,8 @@ fn review_opens_the_session_with_the_changes_panel(cx: &mut TestAppContext) {
     events.push(BusEvent::Trace(Arc::new(edit)));
     feed(&shell, cx, events);
 
+    cx.update(|window, cx| window.hover(ids::home_card(ready.id), cx));
+    frame(cx);
     cx.update(|window, cx| window.click(ids::home_review(ready.id), cx));
     frame(cx);
     shell.read_with(cx, |shell, cx| {
@@ -220,7 +185,7 @@ fn the_sidebar_groups_sessions_collapses_groups_and_pins(cx: &mut TestAppContext
     frame(cx);
 
     cx.update(|window, cx| window.click(ids::SESSION_PIN, cx));
-    frame(cx);
+    pass(UNFOLDED, cx);
     shell.read_with(cx, |shell, cx| {
         assert!(shell.cockpit().read(cx).is_pinned(ready.id));
     });

@@ -117,6 +117,14 @@ impl Log {
         at.map_or_else(Standing::default, |at| self.reached.standing(at))
     }
 
+    pub fn has_server(&self) -> bool {
+        self.refs.has_server()
+    }
+
+    pub fn has_only_origin(&self) -> bool {
+        self.refs.has_only_origin()
+    }
+
     pub fn is_on_origin(&self, id: CommitId) -> bool {
         self.place_of(id)
             .is_some_and(|at| self.reached.is_on_origin(at))

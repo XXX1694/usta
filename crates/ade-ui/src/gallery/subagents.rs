@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, EventId, PermissionDecision, SessionId, Stage, Subagent, Timeline, TimelineItem,
-    ToolStatus, TraceEvent, TraceKind, TracePayload,
+    AgentStatus, EventId, PermissionDecision, SessionId, Stage, Standing, Subagent, SubagentState,
+    Timeline, TimelineItem, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div};
+use gpui_kit::{AnyElement, App, Div, ElementId, Stateful};
 
 use super::components::{gallery_id, labelled};
-use crate::session::controls::Room;
-use crate::session::subagent::{Glance, header, nested, report, state_of};
+use crate::session::crew::row::{Shown, face};
+use crate::session::subagent::{nested, report, state_of};
 use crate::tokens::{size, space, width};
 
 const KIND: &str = "general-purpose";
@@ -130,59 +130,51 @@ fn members(timeline: &Timeline) -> Vec<Arc<Subagent>> {
         .collect()
 }
 
-fn glance(subagent: &Subagent, open: bool, room: Room) -> Glance<'_> {
-    Glance {
-        subagent,
-        state: state_of(subagent, AgentStatus::Working),
-        open,
-        unfolded: if open { 1.0 } else { 0.0 },
-        turned: 1.0,
-        named_beside: false,
-        keeps_its_height: true,
-        room,
-        worked: None,
+fn line(id: ElementId, at: usize, member: &Subagent, cx: &App) -> Stateful<Div> {
+    let shown = Shown {
+        ix: at,
+        name: format!("Builder {}", at + 1),
+        standing: match state_of(member, AgentStatus::Working) {
+            SubagentState::Working => Standing::Works,
+            SubagentState::Waiting => Standing::AsksYou,
+            SubagentState::Done => Standing::Done,
+            SubagentState::Failed => Standing::Failed,
+            SubagentState::Stopped => Standing::Stopped,
+            SubagentState::Left => Standing::Left,
+        },
+        worked: Some(TimeDelta::seconds(83)),
         root: std::path::PathBuf::new(),
-        now: subagent.started_at() + TimeDelta::seconds(83),
-        sign: None,
-    }
+    };
+    face(id, member, &shown, None, cx)
 }
 
-fn stack(name: &str, members: &[Arc<Subagent>], room: Room, cx: &App) -> Div {
-    v_flex().w_full().children(
-        members
-            .iter()
-            .enumerate()
-            .map(|(at, subagent)| header(gallery_id(name, at), &glance(subagent, false, room), cx)),
-    )
+fn stack(name: &str, members: &[Arc<Subagent>], cx: &App) -> Div {
+    let lines = members.iter().enumerate();
+    v_flex()
+        .w_full()
+        .children(lines.map(|(at, member)| line(gallery_id(name, at), at, member, cx)))
 }
 
 pub fn subagents(cx: &App) -> AnyElement {
     let members = crew();
-    let unfolded = members.first().map(|subagent| {
-        let head = header(
-            gallery_id("subagent", "open"),
-            &glance(subagent, true, Room::Roomy),
-            cx,
-        );
-        v_flex().w_full().child(head).child(
-            nested().child(v_flex().flex_1().min_w_0().children(report(
-                subagent,
-                None,
-                size::PLAN,
-                cx,
-            ))),
-        )
+    let unfolded = members.first().map(|member| {
+        let head = line(gallery_id("subagent", "open"), 0, member, cx);
+        let told = report(member, None, size::PLAN, cx);
+        v_flex()
+            .w_full()
+            .child(head)
+            .child(nested().child(v_flex().flex_1().min_w_0().children(told)))
     });
     v_flex()
         .gap(space::S6)
         .child(labelled(
             "done, working after a denial, waits for you, failed, ended without a report",
-            stack("subagent", &members, Room::Roomy, cx).w(width::CARD_SAMPLE),
+            stack("subagent", &members, cx).w(width::CARD_SAMPLE),
             cx,
         ))
         .child(labelled(
             "in a narrow column",
-            stack("subagent-narrow", &members, Room::Tight, cx).w(width::COMPOSER_TIGHT),
+            stack("subagent-narrow", &members, cx).w(width::COMPOSER_TIGHT),
             cx,
         ))
         .children(

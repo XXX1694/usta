@@ -1,11 +1,14 @@
+use std::collections::HashMap;
+
 use super::graph::{BEYOND, Graph, place, row};
 use super::seen::MOST_OPEN;
 
 const NONE: u32 = u32::MAX;
+const SPINE: usize = 0;
 const SIDE_BY_SIDE: usize = 3;
 const IN_SIGHT: u32 = 60;
 
-pub(super) type RanDown<'a> = &'a dyn Fn(u32) -> Option<bool>;
+pub(super) type RanDown<'a> = &'a dyn Fn(u32, Option<u32>) -> Option<bool>;
 
 #[derive(Clone, Copy)]
 pub(super) struct Edge {
@@ -138,70 +141,75 @@ impl Strands {
     fn tie_loose_ends(&mut self, rows: u32, ran_down: RanDown<'_>) {
         let mut loose = std::mem::take(&mut self.loose);
         loose.sort_by_key(|end| (end.to, end.from));
-        self.reach_up_from_the_spine(&mut loose);
+        let reached = self.reach_up_from_the_spine(&mut loose);
         let mut beside: Vec<usize> = Vec::new();
         let mut parent = NONE;
-        let mut leaving = Vec::new();
+        let mut passed = Vec::new();
         for end in loose {
             if end.to != parent || end.to == BEYOND {
                 parent = end.to;
                 beside.clear();
             }
-            if let Some(carrier) = self.carrier(end, &beside) {
-                match end.strand {
-                    Some(strand) => leaving.push((end, strand, carrier)),
-                    None => self.joins.push((end.from, carrier)),
-                }
-                continue;
+            match self.carrier(end, &beside) {
+                Some(carrier) => passed.push((end, carrier)),
+                None => beside.push(self.run(end, rows)),
             }
-            let ends = upper(end.to.min(rows));
-            let strand = match end.strand {
-                Some(strand) => {
-                    self.all[strand].ends = ends;
-                    strand
-                }
-                None => {
-                    self.all.push(Strand {
-                        first: None,
-                        begins: lower(end.from),
-                        ends,
-                    });
-                    self.all.len() - 1
-                }
-            };
-            beside.push(strand);
-            self.edges.push(Edge {
-                from: end.from,
-                to: end.to,
-                strand,
-            });
         }
-        self.let_them_run_down(leaving, rows, ran_down);
+        self.let_them_run_down(passed, reached, rows, ran_down);
+    }
+
+    fn run(&mut self, end: Loose, rows: u32) -> usize {
+        let Loose { from, to, strand } = end;
+        let ends = upper(to.min(rows));
+        let strand = match strand {
+            Some(strand) => {
+                self.all[strand].ends = ends;
+                strand
+            }
+            None => {
+                self.all.push(Strand {
+                    first: None,
+                    begins: lower(from),
+                    ends,
+                });
+                self.all.len() - 1
+            }
+        };
+        self.edges.push(Edge { from, to, strand });
+        strand
     }
 
     fn let_them_run_down(
         &mut self,
-        mut leaving: Vec<(Loose, usize, usize)>,
+        mut passed: Vec<(Loose, usize)>,
+        reached: Option<u32>,
         rows: u32,
         ran_down: RanDown<'_>,
     ) {
-        leaving.sort_by_key(|(end, ..)| end.from);
+        passed.sort_by_key(|(end, _)| (end.from, end.to));
         let mut crowd = self.crowd(rows);
-        for (end, strand, carrier) in leaving {
-            let way = place(lower(end.from)) + 1..place(upper(end.to)) + 1;
-            let is_near = end.to - end.from <= IN_SIGHT;
+        let mut on_the_way: HashMap<u32, usize> =
+            reached.map(|to| (to, SPINE)).into_iter().collect();
+        for (end, carrier) in passed {
+            let Loose { from, to, strand } = end;
+            let way = place(lower(from)) + 1..place(upper(to)) + 1;
+            let shared = on_the_way.get(&to).copied();
+            if to - from > IN_SIGHT {
+                self.joins.push((from, shared.unwrap_or(carrier)));
+                continue;
+            }
             let has_room = || crowd[way.clone()].iter().all(|lines| *lines < MOST_OPEN);
-            if !(is_near && ran_down(end.from).unwrap_or_else(has_room)) {
-                self.joins.push((end.from, carrier));
+            let runs = match strand {
+                Some(_) => ran_down(from, None).unwrap_or_else(has_room),
+                None => ran_down(from, Some(to)).unwrap_or(shared.is_none()),
+            };
+            if !runs {
+                self.joins.push((from, shared.unwrap_or(carrier)));
                 continue;
             }
             crowd[way].iter_mut().for_each(|lines| *lines += 1);
-            self.all[strand].ends = upper(end.to);
-            self.edges.push(Edge {
-                from: end.from,
-                to: end.to,
-                strand,
-            });
+            let own = self.run(end, rows);
+            on_the_way.entry(to).or_insert(own);
         }
     }
 
@@ -223,20 +231,18 @@ impl Strands {
         crowd
     }
 
-    fn reach_up_from_the_spine(&mut self, loose: &mut Vec<Loose>) {
-        let Some(top) = self.all.first().and_then(|spine| spine.first) else {
-            return;
-        };
+    fn reach_up_from_the_spine(&mut self, loose: &mut Vec<Loose>) -> Option<u32> {
+        let top = self.all.first()?.first?;
         let merged = |end: &Loose| end.to == top && end.strand.is_none();
-        if let Some(at) = loose.iter().position(merged) {
-            let Loose { from, to, .. } = loose.remove(at);
-            self.above[place(top)] = from;
-            self.edges.push(Edge {
-                from,
-                to,
-                strand: 0,
-            });
-        }
+        let at = loose.iter().position(merged)?;
+        let Loose { from, to, .. } = loose.remove(at);
+        self.above[place(top)] = from;
+        self.edges.push(Edge {
+            from,
+            to,
+            strand: SPINE,
+        });
+        Some(top)
     }
 
     fn carrier(&self, end: Loose, beside: &[usize]) -> Option<usize> {

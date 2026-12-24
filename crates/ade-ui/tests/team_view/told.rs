@@ -46,9 +46,9 @@ fn what_the_check_found_stands_in_for_a_silent_main_agent(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn whoever_has_a_turning_ring_is_counted(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
-    assert_eq!(set.glance(), (3, false), "the main agent waits");
+    assert_eq!(set.at_work(), 3, "the main agent waits");
     set.main_runs("cargo test");
-    assert_eq!(set.glance(), (4, false));
+    assert_eq!(set.at_work(), 4);
 }
 
 #[gpui_kit::test]
@@ -56,6 +56,8 @@ fn a_second_job_is_still_told_when_all_is_done(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     play_to_the_end(&mut set);
     let (once, twice) = (set.key(0), set.key(2));
+    set.told_time(0);
     assert!(!set.sees(ids::team_runs(Some(once))));
+    set.told_time(2);
     assert_eq!(set.label(ids::team_runs(Some(twice))), "2 runs");
 }

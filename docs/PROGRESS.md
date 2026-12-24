@@ -31,12 +31,13 @@ Source of truth for the state of the build. Update after every milestone. Keep i
 | After the live run | Done, on the same branch | merges `22cf5ab`, `313ab71`, then `4ed071c`, `6a4efc9` | The live picture comes back by itself, a swipe on a slow Android stays a swipe, simulators go off with Usta, tools speak like a person, Preview goes with the agent, the chat is as fast as before. |
 | First day, part 1: first run and failures | Done, released as 0.2.0-beta.15 | `git log --oneline 798ee1d..` | One step in the middle leads from the download to the first answer; every failure of an agent, a project, git, the history file and devices says what happened and offers one button. The map is `docs/SCENARIOS.md`. Six strangers who saw only pictures got their first answer from three starts. Two independent reviews with a second look at the repairs. |
 | First day, part 2: every day, the team, the tree | Done, released as 0.3.0-beta.18 | `git log --oneline 7afb18c..7d275b6` | Ten frictions of a working day less, counted in clicks before and after. A team of agents as one list: who called whom, a bar of time under every name, a replay. The tree of commits in the sidebar, compared with `git log --graph` on random histories. Every part was reviewed by somebody who had not written it and looked at again after the repairs; two strangers read the film of a real team and the tree without a word of explanation. The hard tasks of the bench came in with the branch `harness-hard`, a new edit of the teaser with `claude/gracious-payne-334ac7`. |
+| Less noise, one motion | Done, waits for the owner's word to merge into `beta` | `git log --oneline 70b60c7..` | After the owner's own references. One spring for everything that opens, closes or folds; one question amber once in a column; one eagle on the screen; a team is one line in the chat, a tree and bars over time in the panel; Home asks one large question and takes the answer; a grey tree of commits that says what is on GitHub; buttons that answer on their own place. Counted on the same scenes before and after, two reviews with a second look, two strangers. See Less noise, one motion below. |
 
 Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-The first day of a stranger (task `.ade/runtime/first-day-prompt.md`, 2026-12-23 and 24) is done in two parts: part 1 (first run, failures) is out as 0.2.0-beta.15, part 2 (every day, the team at work, the tree of commits) as 0.3.0-beta.18, which GitHub built and which was put into the owner's `/Applications` on 2026-12-24 after a check of his store on a copy (schema 7 to 9, 8 sessions, 2,183 events). What comes next stands in `docs/ROADMAP.md`, "Next — after the first day"; first of all the pass "less noise, one motion" after the owner's own references, which are measured frame by frame in `.ade/runtime/design-noise/STUDY.md`.
+The first day of a stranger (task `.ade/runtime/first-day-prompt.md`, 2026-12-23 and 24) is done in two parts: part 1 (first run, failures) is out as 0.2.0-beta.15, part 2 (every day, the team at work, the tree of commits) as 0.3.0-beta.18, which GitHub built and which was put into the owner's `/Applications` on 2026-12-24 after a check of his store on a copy (schema 7 to 9, 8 sessions, 2,183 events). What comes next stands in `docs/ROADMAP.md`, "Next — after the first day"; the pass "less noise, one motion" after the owner's own references (measured frame by frame in `.ade/runtime/design-noise/STUDY.md`) is done and stands in a pull request into `beta`; merging and the release wait for the owner's word.
 
 The map of everything a person can meet is `docs/SCENARIOS.md`: 207 rows, none open, 18 not checked with the reason (a second Mac, a real server, permissions of macOS). What is known and not repaired stands in Known issues.
 
@@ -632,8 +633,25 @@ Not seen: a run that a real Claude Code session starts, Take over on a real devi
 
 Scenes: `--scene board` (six lanes on three demo devices, three at once, the Pixel with large text loses a button) and `--scene board-report`. Both run the real engine on demo devices.
 
+## Less noise, one motion (2026-12-24)
+
+Asked for by the owner after his bookmarks; the brief, the study, the pictures, the films, the looks that were not chosen and the reports are in `.ade/runtime/design-noise/` (local).
+
+- **What was chosen how.** Home and the Team panel were built in three looks each, as real windows. Two designers who had not made them chose from neutral pictures, both the same: Home as the question itself, the quietest team. The others are kept as patches (`variants/home/rejected.patch`, `variants/team/rejected.patch`).
+- **The living code stays,** the owner's word on 2026-12-24 after seeing Home and an empty chat with and without it.
+- **Counted at 1440x900, before and after** (`bin/noise.py`, groups of coloured cells): a command waits, amber 19 and 5, hues 7 and 2; Home, amber 8 and 4, hues 6 and 2; a crowd of fifteen agents, turquoise 32 and 12, hues 7 and 3; everything done, hues 7 and 4. Eagles in the chat of the demo: 9 and 1.
+- **Read by strangers.** Two fresh agents who saw only five pictures named at once what waits and where to answer it. They took the tick of passed checks for "finished" while the agent still worked, and did not understand "2 between them"; both are repaired. They were agents and not people, and one of them had this repository's rules in its context.
+- **Reviewed** by two who had not written it, by reading, and looked at again after the repairs: no blocker. What mattered: a button said "Always allow" for less than it granted, "Merged" when there was nothing to merge, the words of a refusal could be lost, Home lost the keyboard after an answer.
+- **Speed,** old (`70b60c7`) and new (`dcc1951`) in turns, three times each, load 10 falling to 2, medians in ms: overview with 48 sessions 5.71 and 4.70, under accessibility 11.23 and 8.43; fifteen agents at work 2.66 and 2.04, their replay 1.24 and 0.92; the chat with one new event a frame 1.92 and 1.97, scrolling 1.83 and 1.81; review of 40 files 2.98 and 2.98; the tree with 50,000 commits 2.08 and 1.99. A window at rest is woken 0 times and asks for 0 frames, one with a working agent is woken 50 times in 2 s, as before.
+- **Checks:** fmt, clippy of the workspace with `-D warnings`, 2,742 tests, `--smoke`. The last run had four failures, tests that expected the old look (the counter on Home, a toast that is there at once); they were changed and pass.
+- **Not done:** no run with the real `claude` on this build, VoiceOver was not tried, nobody looked at it on a second Mac.
+
 ## Known issues
 
+- **Numbers of a team are counted in two ways** (two strangers, 2026-12-24). The line in the chat counts the agents that were started, "3 agents"; the tab and the headline of the panel count who works, the main agent too, "4 at work".
+- **An agent that failed offers no way on.** The team says why it stopped; the main agent decides whether to start it again, and the panel does not say so.
+- **A menu goes at once.** The kit draws nothing after a menu has closed, so it comes softly and cannot leave softly.
+- **A history with more than five lines at once stays hard to read.** The tree is grey and lines rest before a lane is taken again, but the lines beyond the fifth share one.
 - **Which of several agents has which task is not known while the turn waits for them** (independent review of the team, G4). Claude Code names an agent and its launch together only when the agent is back. Until then the team shows each task once and says "Working"; an agent of the group that asks or has ended stands in a row of its own.
 - **One message can be told twice** (G12, seen only with made-up events). A subagent that writes to `main` with `SendMessage`, and the prompt that brings the message, are two messages. How a subagent writes to the main agent is not documented.
 - **After a restart of Usta an agent that is woken is a stranger** (G14). It has its kind but no task, and its old team does not come back. Its id is known, so it could be found by it.

@@ -11,20 +11,23 @@ use crate::session::first_words;
 use crate::tokens::team;
 use crate::trouble::told as told_as;
 
-pub(super) const STARTING: &str = "Starting";
-pub(super) const WORKING: &str = "Working";
-pub(super) const THINKING: &str = "Thinking";
+const STARTING: &str = "Starting";
+const WORKING: &str = "Working";
+const THINKING: &str = "Thinking";
 pub(super) const DONE: &str = "Done";
-pub(super) const NO_REPORT: &str = "Ended without a report";
-pub(super) const STOPPED: &str = "Stopped";
+const MOST_WAITED: usize = 2;
+const NO_REPORT: &str = "Ended without a report";
+const STOPPED: &str = "Stopped";
 pub(super) const NO_REASON: &str = "Stopped without saying why";
 pub(super) const MAIN: &str = "Main agent";
-pub(super) const LEAD_WORKS: &str = "Main agent at work";
+const LEAD_WORKS: &str = "Main agent at work";
 pub(super) const YOU: &str = "You";
 pub(super) const AN_AGENT: &str = "An agent";
 pub(super) const EVERYONE: &str = "Everyone";
 pub(super) const REPLAY: &str = "Replay";
 pub(super) const PLAY_AGAIN: &str = "See how the work went, from the start";
+pub(super) const TREE: &str = "Tree";
+pub(super) const IN_TIME: &str = "Time";
 pub(super) const BACK_TO_NOW: &str = "Back to now";
 pub(super) const NEEDS_YOU: &str = "Needs you";
 const LEAD_DECIDES: &str = "The main agent decides what to do next.";
@@ -32,46 +35,6 @@ const OUTER_DECIDES: &str = "The agent above it decides what to do next.";
 const GLYPH: f32 = 7.4;
 pub(super) const FOUND: &str = "What the check found";
 pub(super) const NOT_DELIVERED: &str = "not delivered";
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Said {
-    pub(super) text: String,
-    pub(super) code: Option<String>,
-}
-
-impl Said {
-    fn plain(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            code: None,
-        }
-    }
-
-    fn step(label: &RowLabel) -> Self {
-        match (&label.code, &label.note) {
-            (Some(code), _) => Self {
-                text: label.text.clone(),
-                code: Some(code.clone()),
-            },
-            (None, Some(note)) => Self::plain(format!("{} · {note}", label.text)),
-            (None, None) => Self::plain(label.text.clone()),
-        }
-    }
-
-    fn near(self, cast: &Cast) -> Self {
-        Self {
-            text: cast.near(&self.text),
-            code: self.code.map(|code| cast.near(&code)),
-        }
-    }
-
-    pub(super) fn whole(&self) -> String {
-        match &self.code {
-            Some(code) => format!("{} {code}", self.text),
-            None => self.text.clone(),
-        }
-    }
-}
 
 pub(super) fn standing(member: &Member) -> &'static str {
     match member.standing() {
@@ -86,63 +49,80 @@ pub(super) fn standing(member: &Member) -> &'static str {
 }
 
 fn waits(member: &Member, cast: &Cast) -> String {
-    match member.waits_for() {
-        [only] => format!("Waits for: {}", cast.name(Some(*only))),
-        many => format!("Waits for {}", counted(many.len(), "agent")),
+    let own: Vec<_> = member.waits_for().iter().copied().map(Some).collect();
+    match own.len() {
+        0..=MOST_WAITED => format!("Waits for {}", cast.together(&own)),
+        many => format!("Waits for {}", counted(many, "agent")),
     }
 }
 
-pub(super) fn now(member: &Member, cast: &Cast) -> Said {
-    does(member, cast).near(cast)
-}
-
-pub(super) fn last_act(member: &Member, cast: &Cast) -> Option<Said> {
-    let (label, _) = member.doing()?;
-    Some(Said::step(label).near(cast))
+pub(super) fn now(member: &Member, cast: &Cast) -> String {
+    cast.near(&does(member, cast))
 }
 
 pub(super) fn spoken(member: &Member, cast: &Cast) -> String {
-    let (word, act) = (standing(member), now(member, cast).whole());
-    match member.standing() {
+    let (word, act) = (standing(member), now(member, cast));
+    let state = match member.standing() {
         Standing::Done | Standing::Failed if act != word => format!("{word}: {act}"),
         _ => act,
+    };
+    match member.task() {
+        "" => state,
+        task => format!("{task}, {state}"),
     }
 }
 
-fn does(member: &Member, cast: &Cast) -> Said {
-    let report = || {
-        let report = member.report().map(|(_, text)| text);
-        report.or(member.said()).map(first_words)
-    };
+fn step(label: &RowLabel) -> String {
+    let more = label.code.as_ref().map(|code| format!(" {code}"));
+    let more = more.or(label.note.as_ref().map(|note| format!(" · {note}")));
+    format!("{}{}", label.text, more.unwrap_or_default())
+}
+
+pub(super) fn report(member: &Member) -> Option<String> {
+    let report = member.report().map(|(_, text)| text);
+    let told = report.or(member.said()).map(first_words);
+    told.filter(|told| !told.is_empty())
+}
+
+fn does(member: &Member, cast: &Cast) -> String {
     match member.standing() {
-        Standing::Starts => Said::plain(STARTING),
-        Standing::Works if member.is_one_of_several() => Said::plain(WORKING),
+        Standing::Starts => STARTING.to_owned(),
+        Standing::Works if member.is_one_of_several() => WORKING.to_owned(),
         Standing::Works => match (member.doing(), member.said()) {
-            (Some((label, _)), _) => Said::step(label),
-            (None, Some(said)) => Said::plain(first_words(said)),
-            (None, None) => Said::plain(THINKING),
+            (Some((label, _)), _) => step(label),
+            (None, Some(said)) => first_words(said),
+            (None, None) => THINKING.to_owned(),
         },
         Standing::AsksYou => match member.asks().first().map(|ask| &ask.what) {
-            Some(What::Ask(ask)) => Said {
-                text: format!("{NEEDS_YOU}:"),
-                code: Some(ask.what.clone()),
-            },
-            _ => Said::plain(NEEDS_YOU),
+            Some(What::Ask(ask)) => format!("{NEEDS_YOU}: {}", ask.what),
+            _ => NEEDS_YOU.to_owned(),
         },
-        Standing::Waits => Said::plain(waits(member, cast)),
-        Standing::Done => Said::plain(report().unwrap_or_else(|| DONE.to_owned())),
+        Standing::Waits => waits(member, cast),
+        Standing::Done => report(member).unwrap_or_else(|| DONE.to_owned()),
         Standing::Failed => {
-            let why = member.fault().map(first_words).or_else(report);
-            Said::plain(why.unwrap_or_else(|| NO_REASON.to_owned()))
+            let why = member.fault().map(first_words).or_else(|| report(member));
+            why.unwrap_or_else(|| NO_REASON.to_owned())
         }
-        Standing::Stopped => Said::plain(STOPPED),
-        Standing::Left => Said::plain(NO_REPORT),
+        Standing::Stopped => STOPPED.to_owned(),
+        Standing::Left => NO_REPORT.to_owned(),
     }
 }
 
 pub(super) fn span(length: TimeDelta) -> String {
     let seconds = length.num_seconds().max(0).unsigned_abs();
     clock(Duration::from_secs(seconds))
+}
+
+pub(super) fn tick(length: TimeDelta) -> String {
+    let seconds = length.num_seconds();
+    let (hours, minutes) = (seconds / 3_600, seconds / 60 % 60);
+    match (hours, minutes, seconds % 60) {
+        (0, 0, seconds) => format!("{seconds}s"),
+        (0, minutes, 0) => format!("{minutes}m"),
+        (0, minutes, seconds) => format!("{minutes}m {seconds}s"),
+        (hours, 0, _) => format!("{hours}h"),
+        (hours, minutes, _) => format!("{hours}h {minutes}m"),
+    }
 }
 
 pub(super) fn runs(member: &Member) -> Option<String> {
@@ -172,10 +152,8 @@ pub(super) fn price(dollars: f64) -> String {
 }
 
 pub(super) struct Headline {
-    pub(super) bright: String,
-    pub(super) quiet: String,
-    pub(super) failed: Option<String>,
-    pub(super) waits_for_you: bool,
+    pub(super) first: String,
+    pub(super) rest: Vec<String>,
 }
 
 pub(super) fn count(picture: &Picture, wanted: fn(Standing) -> bool) -> usize {
@@ -190,92 +168,137 @@ pub(super) fn who_asks(picture: &Picture) -> usize {
 
 pub(super) fn headline(picture: &Picture) -> Headline {
     let part = |count: usize, what: &str| (count > 0).then(|| format!("{count} {what}"));
+    let of = |standing: fn(Standing) -> bool, what: &str| part(count(picture, standing), what);
     let asks = who_asks(picture);
     let verb = if asks == 1 { "needs you" } else { "need you" };
-    let done = part(count(picture, |it| it == Standing::Done), "done");
-    let left = part(
-        count(picture, |it| it == Standing::Left),
-        "without a report",
-    );
+    let done = of(|it| it == Standing::Done, "done");
+    let left = of(|it| it == Standing::Left, "without a report");
     let stopped = part(picture.stopped(), "stopped");
-    let failed = part(count(picture, |it| it == Standing::Failed), "failed");
-    let joined = |parts: Vec<Option<String>>| -> String {
-        let told: Vec<String> = parts.into_iter().flatten().collect();
-        told.join(", ")
-    };
+    let failed = of(|it| it == Standing::Failed, "failed");
     if picture.is_over() {
         let lead = picture.main.standing();
         let is_broken = failed.is_some() || left.is_some() || lead == Standing::Failed;
         let was_stopped = stopped.is_some() || lead == Standing::Stopped;
-        let is_whole = !is_broken && !was_stopped;
         let word = match (is_broken, was_stopped) {
             (true, _) => "Ended in",
             (false, true) => "Stopped after",
             (false, false) => "All done in",
         };
+        let done = done.filter(|_| is_broken || was_stopped);
         return Headline {
-            bright: format!("{word} {}", span(picture.took())),
-            quiet: joined(vec![done.filter(|_| !is_whole), stopped, left]),
-            failed,
-            waits_for_you: false,
+            first: format!("{word} {}", span(picture.took())),
+            rest: [failed, left, stopped, done]
+                .into_iter()
+                .flatten()
+                .collect(),
         };
     }
-    let mut open = vec![
+    let open = [
         part(asks, verb),
         part(picture.busy(), "at work"),
-        part(count(picture, |it| it == Standing::Waits), "waiting"),
+        of(|it| it == Standing::Waits, "waiting"),
     ];
-    let first = open.iter_mut().find_map(Option::take);
-    open.extend([done, stopped, left]);
+    let mut open = open.into_iter().flatten();
+    let first = open.next().unwrap_or_else(|| LEAD_WORKS.to_owned());
+    let over = [failed, left, stopped, done].into_iter().flatten();
     Headline {
-        bright: first.unwrap_or_else(|| LEAD_WORKS.to_owned()),
-        quiet: joined(open),
-        failed,
-        waits_for_you: asks > 0,
+        first,
+        rest: open.chain(over).collect(),
     }
 }
 
-pub(super) enum Urgent {
-    Asks(String),
-    Failed { why: String, next: String },
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Urgent {
+    pub(super) told: String,
+    pub(super) command: Option<String>,
+    pub(super) next: Option<String>,
+    pub(super) is_asked: bool,
 }
 
 impl Urgent {
+    fn told(told: impl Into<String>) -> Self {
+        Self {
+            told: told.into(),
+            command: None,
+            next: None,
+            is_asked: false,
+        }
+    }
+
     pub(super) fn near(self, cast: &Cast) -> Self {
-        match self {
-            Urgent::Asks(what) => Urgent::Asks(cast.near(&what)),
-            Urgent::Failed { why, next } => Urgent::Failed {
-                why: cast.near(&why),
-                next,
-            },
+        Self {
+            told: cast.near(&self.told),
+            command: self.command.map(|command| cast.near(&command)),
+            ..self
+        }
+    }
+
+    pub(super) fn whole(&self) -> String {
+        match &self.command {
+            Some(command) => format!("{} {command}", self.told),
+            None => self.told.clone(),
         }
     }
 }
 
-pub(super) fn urgent(member: &Member, picture: &Picture) -> Option<Urgent> {
+fn wish(tool: Option<&str>, what: &str, is_question: bool) -> Urgent {
+    let wants = |verb: &str| Urgent::told(format!("Wants to {verb} {what}"));
+    match tool {
+        _ if what.is_empty() => Urgent::told(NEEDS_YOU),
+        _ if is_question => Urgent::told(what),
+        Some("Bash") => Urgent {
+            command: Some(what.to_owned()),
+            ..Urgent::told("Wants to run")
+        },
+        Some("Edit" | "MultiEdit" | "NotebookEdit") => wants("edit"),
+        Some("Write") => wants("write"),
+        Some("WebFetch") => wants("open"),
+        Some("WebSearch") => wants("search the web for"),
+        Some(tool) => Urgent::told(format!("Wants to use {tool}: {what}")),
+        None => Urgent::told(format!("{NEEDS_YOU}: {what}")),
+    }
+}
+
+fn asked(wish: Urgent) -> Urgent {
+    Urgent {
+        is_asked: true,
+        ..wish
+    }
+}
+
+pub(super) fn in_the_row(member: &Member, cast: &Cast) -> String {
+    match member.standing() {
+        Standing::Waits => format!("Waits for {}", counted(member.waits_for().len(), "agent")),
+        _ => now(member, cast),
+    }
+}
+
+fn failure(member: &Member, picture: &Picture) -> Urgent {
+    let said = member.fault().map(first_words);
+    let cause = said.as_deref().and_then(Cause::told_by);
+    let words = cause.map(|cause| told_as(&Trouble::new(cause), picture.at));
+    let outer = member.launched_by();
+    let is_led = picture.who(outer).is_some_and(Member::is_open);
+    let next = match (&words, is_led) {
+        (_, true) if outer.is_some() => Some(OUTER_DECIDES.to_owned()),
+        (_, true) => Some(LEAD_DECIDES.to_owned()),
+        (Some(words), false) => Some(words.advice.clone()),
+        (None, false) => None,
+    };
+    let why = words.map(|words| words.headline).or(said);
+    Urgent {
+        next: next.filter(|next| !next.is_empty()),
+        ..Urgent::told(why.unwrap_or_else(|| NO_REASON.to_owned()))
+    }
+}
+
+pub(super) fn urgent(member: &Member, picture: &Picture, tool: Option<&str>) -> Option<Urgent> {
     match member.standing() {
         Standing::AsksYou => match member.asks().first().map(|ask| &ask.what) {
-            Some(What::Ask(ask)) => Some(Urgent::Asks(ask.what.clone())),
-            _ => Some(Urgent::Asks(String::new())),
+            Some(What::Ask(ask)) => Some(asked(wish(tool, &ask.what, ask.is_question))),
+            _ => Some(asked(Urgent::told(NEEDS_YOU))),
         },
-        Standing::Failed => {
-            let said = member.fault().map(first_words);
-            let cause = said.as_deref().and_then(Cause::told_by);
-            let words = cause.map(|cause| told_as(&Trouble::new(cause), picture.at));
-            let outer = member.launched_by();
-            let is_led = picture.who(outer).is_some_and(Member::is_open);
-            let next = match (&words, is_led) {
-                (_, true) if outer.is_some() => OUTER_DECIDES.to_owned(),
-                (_, true) => LEAD_DECIDES.to_owned(),
-                (Some(words), false) => words.advice.clone(),
-                (None, false) => String::new(),
-            };
-            let why = words.map(|words| words.headline).or(said);
-            Some(Urgent::Failed {
-                why: why.unwrap_or_else(|| NO_REASON.to_owned()),
-                next,
-            })
-        }
+        Standing::Failed => Some(failure(member, picture)),
         _ => None,
     }
 }
@@ -286,14 +309,10 @@ fn lines(text: &str, width: f32) -> usize {
 }
 
 pub(super) fn urgent_lines(member: &Member, picture: &Picture, width: f32) -> usize {
-    let most = team::URGENT_LINES;
-    match urgent(member, picture) {
-        Some(Urgent::Asks(what)) => lines(&format!("{NEEDS_YOU}: {what}"), width).clamp(1, most),
-        Some(Urgent::Failed { why, next }) => {
-            (lines(&why, width).max(1) + lines(&next, width)).min(most + 1)
-        }
-        None => 0,
-    }
+    let told = urgent(member, picture, Some("Bash"));
+    told.map_or(0, |told| {
+        lines(&told.whole(), width).clamp(1, team::URGENT_LINES)
+    })
 }
 
 pub(super) fn parties(word: &Word, cast: &Cast) -> (String, Option<String>) {

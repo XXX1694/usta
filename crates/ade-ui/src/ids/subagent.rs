@@ -7,6 +7,14 @@ pub fn subagent_spent(key: EventId) -> ElementId {
     scoped("subagent-spent", key.to_string())
 }
 
+pub fn crew(lead: EventId) -> ElementId {
+    scoped("crew", lead.to_string())
+}
+
+pub fn crew_rows(lead: EventId) -> ElementId {
+    scoped("crew-rows", lead.to_string())
+}
+
 pub fn subagent(id: EventId) -> ElementId {
     scoped("subagent", id.to_string())
 }

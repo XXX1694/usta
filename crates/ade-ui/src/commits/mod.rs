@@ -15,6 +15,7 @@ mod paint;
 mod reader;
 mod row;
 pub(crate) mod sample;
+mod server;
 mod shape;
 mod show;
 mod state;

@@ -9,6 +9,7 @@ use gpui_kit::{AppContext as _, Context};
 
 use super::chronicle::Chronicle;
 use super::demo_story::story_of;
+use super::server::Server;
 
 pub(crate) type Makers = HashMap<CommitId, SessionId>;
 
@@ -17,6 +18,7 @@ pub(super) struct Known {
     commands: Vec<GitCommand>,
     kept: Vec<(String, SessionId)>,
     pub(super) on_github: bool,
+    pub(super) server: Server,
 }
 
 fn makers(history: &Log, commands: &[GitCommand], kept: &[(String, SessionId)]) -> Makers {
@@ -74,6 +76,7 @@ impl Chronicle {
         let kept = story.by_agents.iter().map(|id| (id.to_string(), agent));
         let known = Known {
             kept: kept.collect(),
+            server: Server::GITHUB,
             ..Known::default()
         };
         if let Some(book) = self.book_mut(project) {
@@ -89,6 +92,8 @@ impl Chronicle {
         let store = self.cockpit.read(cx).kept_history();
         let read = cx.background_spawn(async move {
             let on_github = ade_git::home_page(&root).is_some();
+            let server = ade_git::origin_address(&root);
+            let server = server.map_or_else(Server::default, |address| Server::at(&address));
             let (commands, kept) = match store {
                 Some(store) => (store.git_commands(project)?, store.commits_made(project)?),
                 None => Default::default(),
@@ -97,6 +102,7 @@ impl Chronicle {
                 commands,
                 kept,
                 on_github,
+                server,
             })
         });
         cx.spawn(async move |this, cx| {
@@ -105,6 +111,7 @@ impl Chronicle {
                 Ok(known) => {
                     if let Some(book) = this.book_mut(project) {
                         book.known = Arc::new(known);
+                        cx.notify();
                     }
                     this.find_makers(project, cx);
                 }

@@ -115,7 +115,11 @@ fn an_answered_card_goes_from_the_main_flow_into_its_block() {
     let allowed = answered(&asks, PermissionDecision::AllowOnce);
     assert_eq!(
         turn.push(allowed.clone()),
-        Some(TimelineChange::Moved { from: 2, to: 0 })
+        Some(TimelineChange::Moved {
+            item: asks.id,
+            from: 2,
+            to: 0
+        })
     );
 
     assert_eq!(turn.timeline.len(), 4);

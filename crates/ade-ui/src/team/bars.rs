@@ -1,171 +1,164 @@
-use ade_core::team::{Member, SpanKind};
-use ade_core::{EventId, Standing, Word, WordKind};
+use ade_core::Standing;
+use ade_core::team::{Member, Span, SpanKind};
 use ade_draw::Area;
+use chrono::{DateTime, Utc};
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Hsla, TestSupportExt, div, px, relative, rgb};
+use gpui_kit::{App, Corners, Hsla, px, rgb};
 
-use super::TeamView;
-use super::around::Around;
-use super::paint::{Mark, sketch};
-use super::words::is_said;
-use crate::fill;
-use crate::ids;
-use crate::theme::drawn;
-use crate::tokens::{size, space, team};
+use super::paint::{Mark, bar};
+use super::scale::{Lanes, Scale};
+use crate::tokens::{mix, team};
 
-const LEAST_BAR: f32 = 3.0;
-const OVER: f32 = 2.0;
-const MOST_DOTS: usize = 40;
+const TICK_CORNER: f32 = 1.0;
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Piece {
     from: f32,
     to: f32,
     ink: Hsla,
 }
 
-pub(super) fn came_back() -> Hsla {
-    rgb(drawn::EDGE).into()
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Bar {
+    runs: Vec<Vec<Piece>>,
+    failures: Vec<f32>,
+    goes_on: bool,
 }
 
-fn ink_of(kind: SpanKind, is_now: bool, cx: &App) -> Hsla {
-    match kind {
-        SpanKind::Asks => fill::waiting(cx),
-        SpanKind::Work if is_now => cx.theme().ring,
-        SpanKind::Waits if is_now => cx.theme().ring.opacity(team::WAITS_SHARE),
-        SpanKind::Work => came_back(),
-        SpanKind::Waits => came_back().opacity(team::WAITED_SHARE),
+#[derive(Clone, Copy)]
+pub(super) struct Lane {
+    pub(super) lanes: Lanes,
+    pub(super) middle: f32,
+    pub(super) height: f32,
+    pub(super) radius: f32,
+}
+
+fn is_apart(before: &Span, after: &Span) -> bool {
+    before.until != Some(after.from)
+}
+
+fn runs(spans: &[Span]) -> Vec<&[Span]> {
+    spans
+        .chunk_by(|before, after| !is_apart(before, after))
+        .collect()
+}
+
+pub(super) fn stretches(member: &Member, scale: Scale, at: DateTime<Utc>) -> Vec<(f32, f32)> {
+    let runs = runs(member.spans()).into_iter();
+    let ends = |span: &Span| scale.share(span.until.unwrap_or(at));
+    let ends = runs.filter_map(|run| Some((scale.share(run.first()?.from), ends(run.last()?))));
+    ends.collect()
+}
+
+fn ink_of(kind: SpanKind, now: Option<Standing>, cx: &App) -> Hsla {
+    let theme = cx.theme();
+    match (now, kind) {
+        (Some(Standing::Starts | Standing::Works), SpanKind::Work) => {
+            mix(theme.background, theme.ring, team::WORKS_SHARE)
+        }
+        (Some(_), _) => rgb(team::HELD).into(),
+        (None, SpanKind::Work) => rgb(team::DONE).into(),
+        (None, SpanKind::Waits | SpanKind::Asks) => rgb(team::WAITED).into(),
     }
 }
 
-fn round_began(member: &Member) -> usize {
-    let spans = member.spans();
-    let is_apart = |at: &usize| spans[*at - 1].until != Some(spans[*at].from);
-    (1..spans.len()).rev().find(is_apart).unwrap_or_default()
-}
-
-fn pieces(member: &Member, around: &Around<'_>, cx: &App) -> Vec<Piece> {
-    let round = round_began(member);
-    let mut pieces: Vec<Piece> = Vec::new();
-    for (at, span) in member.spans().iter().enumerate() {
-        let piece = Piece {
-            from: around.scale.share(span.from),
-            to: around.scale.share(span.until.unwrap_or(around.eye.at)),
-            ink: ink_of(span.kind, member.is_open() && at >= round, cx),
+impl Bar {
+    pub(super) fn of(member: &Member, scale: Scale, at: DateTime<Utc>, cx: &App) -> Self {
+        let all = runs(member.spans());
+        let last = all.len().saturating_sub(1);
+        let piece = |span: &Span, now: Option<Standing>| Piece {
+            from: scale.share(span.from),
+            to: scale.share(span.until.unwrap_or(at)),
+            ink: ink_of(span.kind, now, cx),
         };
-        match pieces.last_mut() {
-            Some(last) if last.ink == piece.ink && last.to >= piece.from => last.to = piece.to,
-            _ => pieces.push(piece),
+        let runs = all.iter().enumerate().map(|(place, run)| {
+            let is_now = member.is_open() && place == last;
+            let now = is_now.then(|| member.standing());
+            let mut pieces: Vec<Piece> = Vec::new();
+            for span in *run {
+                let next = piece(span, now);
+                match pieces.last_mut() {
+                    Some(before) if before.ink == next.ink => before.to = next.to,
+                    _ => pieces.push(next),
+                }
+            }
+            pieces
+        });
+        let failures = member.failures().iter().map(|at| scale.share(*at));
+        Self {
+            runs: runs.collect(),
+            failures: failures.collect(),
+            goes_on: member.is_open(),
         }
     }
-    pieces
-}
 
-fn marks(pieces: &[Piece], failures: &[f32], (width, height): (f32, f32), red: Hsla) -> Vec<Mark> {
-    let bars = pieces.iter().map(|piece| Mark::Bar {
-        area: Area::new(
-            (piece.from * width).min(width - LEAST_BAR),
-            0.0,
-            ((piece.to - piece.from) * width).max(LEAST_BAR),
-            height,
-        ),
-        ink: piece.ink,
-    });
-    let stripe = f32::from(size::STRIPE);
-    let ticks = failures.iter().map(|at| Mark::Bar {
-        area: Area::new(
-            (at * width - stripe).max(0.0),
-            -OVER,
-            stripe,
-            height + OVER * 2.0,
-        ),
-        ink: red,
-    });
-    bars.chain(ticks).collect()
-}
-
-fn is_dotted(word: &Word, member: &Member, around: &Around<'_>) -> bool {
-    let is_talk = matches!(word.kind, WordKind::Message | WordKind::Report);
-    is_talk && word.from.is(member.key()) && is_said(word, around.picture)
-}
-
-impl TeamView {
-    fn dot(&self, word: &Word, around: &Around<'_>, cx: &Context<Self>) -> AnyElement {
-        let id = word.id();
-        let is_lit = self.lit == Some(id);
-        let side = if is_lit { team::SAID_LIT } else { team::SAID };
-        let ink = match (is_lit, word.is_lost()) {
-            (_, true) => cx.theme().danger,
-            (true, false) => cx.theme().foreground,
-            (false, false) => fill::soft(cx),
-        };
-        div()
-            .id(ids::team_said(id))
-            .absolute()
-            .left(relative(around.scale.share(word.at)))
-            .top(relative(0.5))
-            .mt(-team::REACH / 2.)
-            .ml(-team::REACH / 2.)
-            .size(team::REACH)
-            .flex()
-            .items_center()
-            .justify_center()
-            .on_hover(cx.listener(move |this, over: &bool, _, cx| this.light_up(id, *over, cx)))
-            .child(div().size(px(side)).rounded_full().bg(ink))
-            .test_support()
-            .into_any_element()
-    }
-
-    pub(super) fn bar(&self, member: &Member, around: &Around<'_>, cx: &Context<Self>) -> Div {
-        let between =
-            |open: f32, folded: f32| open + (folded - open) * around.eye.folded(member).share();
-        let (height, under) = match around.plan.is_tight {
-            true => (team::BAR_TIGHT, team::UNDER_BAR_TIGHT),
-            false => (
-                between(team::BAR, team::BAR_TIGHT),
-                between(team::UNDER_BAR, team::UNDER_BAR_FOLDED),
-            ),
-        };
-        let pieces = pieces(member, around, cx);
-        let failures = member.failures().iter().map(|at| around.scale.share(*at));
-        let failures: Vec<f32> = failures.collect();
-        let red = cx.theme().danger;
-        let own = |word: &&Word| is_dotted(word, member, around);
-        let said: Vec<&Word> = around.picture.words.iter().filter(own).collect();
-        let hidden = said.len().saturating_sub(MOST_DOTS);
-        let dots = said[hidden..].iter().map(|word| self.dot(word, around, cx));
-        div()
-            .absolute()
-            .left(px(around.plan.left))
-            .right(space::S2)
-            .bottom(px(under))
-            .h(px(height))
-            .child(sketch(move |bounds| {
-                let width = f32::from(bounds.size.width);
-                marks(&pieces, &failures, (width, height), red)
-            }))
-            .children(dots)
-    }
-
-    pub(super) fn light_up(&mut self, word: EventId, over: bool, cx: &mut Context<Self>) {
-        let lit = match over {
-            true => Some(word),
-            false => self.lit.filter(|lit| *lit != word),
-        };
-        if self.lit != lit {
-            self.lit = lit;
-            cx.notify();
+    pub(super) fn to_come(member: &Member, scale: Scale, at: DateTime<Utc>) -> Self {
+        let runs = stretches(member, scale, at).into_iter();
+        let runs = runs.map(|(from, to)| {
+            vec![Piece {
+                from,
+                to,
+                ink: rgb(team::FUTURE).into(),
+            }]
+        });
+        Self {
+            runs: runs.collect(),
+            failures: Vec::new(),
+            goes_on: false,
         }
     }
+
+    pub(super) fn marks(&self, lane: Lane, share: f32, red: Hsla) -> Vec<Mark> {
+        let mut marks = Vec::new();
+        let last = self.runs.len().saturating_sub(1);
+        for (place, run) in self.runs.iter().enumerate() {
+            let goes_on = self.goes_on && place == last;
+            marks.extend(run_marks(run, goes_on, lane, share));
+        }
+        let tick = team::TICK;
+        let failures = self.failures.iter().map(|at| {
+            let x = (lane.lanes.at(*at) - tick).max(lane.lanes.left);
+            let area = Area::new(x, lane.middle - lane.height / 2.0, tick, lane.height);
+            bar(area, TICK_CORNER, red.opacity(share))
+        });
+        marks.extend(failures);
+        marks
+    }
 }
 
-pub(super) fn bend_ink(standing: Standing, cx: &App) -> Hsla {
-    match standing {
-        Standing::Starts | Standing::Works => cx.theme().ring,
-        Standing::Waits => cx.theme().ring.opacity(team::WAITS_SHARE),
-        Standing::AsksYou => fill::waiting(cx),
-        Standing::Failed => cx.theme().danger,
-        Standing::Done | Standing::Stopped | Standing::Left => came_back(),
-    }
+fn run_marks(run: &[Piece], goes_on: bool, lane: Lane, share: f32) -> Vec<Mark> {
+    let Lane {
+        lanes,
+        middle,
+        height,
+        radius,
+    } = lane;
+    let pieces = run.iter().enumerate().map(|(place, piece)| {
+        let ink = piece.ink.opacity(share);
+        let (from, to) = (lanes.at(piece.from), lanes.at(piece.to));
+        let is_first = place == 0;
+        let is_last = place + 1 == run.len();
+        let long = (to - from).max(team::BAR_LEAST);
+        let from = match is_first && is_last {
+            true => from.min(lanes.right - long),
+            false => from,
+        };
+        let round = |is_round: bool| {
+            let radius = radius.min(long / 2.0);
+            px(if is_round { radius } else { 0.0 })
+        };
+        let starts = round(is_first);
+        let ends = round(is_last && !goes_on);
+        Mark::Bar {
+            area: Area::new(from, middle - height / 2.0, long, height),
+            corners: Corners {
+                top_left: starts,
+                bottom_left: starts,
+                top_right: ends,
+                bottom_right: ends,
+            },
+            ink,
+        }
+    });
+    pieces.collect()
 }

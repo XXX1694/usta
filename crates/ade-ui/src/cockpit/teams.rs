@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use ade_core::team::Member;
@@ -10,7 +10,8 @@ use ade_core::{
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
-use super::{Cockpit, PanelTab, rests};
+use super::{Cockpit, CockpitState, PanelTab, rests};
+use crate::crew::Names;
 use crate::format::counted;
 
 const ONE_WORKS: &str = "subagent working";
@@ -53,7 +54,7 @@ struct Known {
     second: i64,
     repose: Repose,
     pictures: Vec<Rc<Picture>>,
-    marked: HashSet<EventId>,
+    names: Vec<Names>,
 }
 
 impl Known {
@@ -73,7 +74,7 @@ impl Known {
             revision: teams.revision(),
             second: at.timestamp(),
             repose,
-            marked: pictures.iter().flat_map(|it| it.marked()).collect(),
+            names: pictures.iter().map(|picture| Names::of(picture)).collect(),
             pictures,
         }
     }
@@ -142,6 +143,23 @@ impl TeamsOf {
     }
 }
 
+impl CockpitState {
+    pub(crate) fn counted_crew(&self, session: &TaskSession, told: &str) -> Option<String> {
+        if !told.ends_with(ONE_WORKS) && !told.ends_with(MANY_WORK) {
+            return None;
+        }
+        self.team(session.id)?;
+        let known = self.teams.known(session.id, Repose::of(session))?;
+        let picture = known.pictures.last()?;
+        let open = picture.members.iter().filter(|member| member.is_open());
+        let own = picture.main.waits_for().len();
+        match (own, open.count()) {
+            (_, 0) => None,
+            (0, count) | (count, _) => Some(format!("Waiting for {}", counted(count, "agent"))),
+        }
+    }
+}
+
 impl Cockpit {
     pub fn team(&self) -> Option<&Team> {
         self.state().team(self.selected()?)
@@ -163,36 +181,28 @@ impl Cockpit {
         Some(known.member(member)?.worked(at))
     }
 
-    pub(crate) fn name_of(&self, member: EventId) -> Option<String> {
+    pub(crate) fn short_name_of(&self, member: EventId) -> Option<String> {
         let known = self.known_team()?;
-        let task = known.member(member)?.task();
-        (!task.is_empty()).then(|| task.to_owned())
+        let mut names = known.names.iter().rev();
+        let short = names.find_map(|names| names.short(member));
+        short.map(str::to_owned)
+    }
+
+    pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {
+        Some(self.known_team()?.member(member)?.standing())
+    }
+
+    pub(crate) fn depth_of(&self, member: EventId) -> usize {
+        let known = self.known_team();
+        let pictures = known.iter().flat_map(|known| &known.pictures);
+        let mut depths = pictures
+            .filter(|picture| picture.member(member).is_some())
+            .map(|picture| picture.depth(member));
+        depths.next_back().unwrap_or_default()
     }
 
     pub(crate) fn counted_crew(&self, told: &str) -> Option<String> {
-        if !told.ends_with(ONE_WORKS) && !told.ends_with(MANY_WORK) {
-            return None;
-        }
-        let picture = self.picture_of_the_team()?;
-        let count = |wanted: fn(Standing) -> bool| {
-            let all = picture.members.iter().map(Member::standing);
-            all.filter(|standing| wanted(*standing)).count()
-        };
-        let at_work = picture.at_work();
-        let waiting = count(|it| matches!(it, Standing::Waits | Standing::AsksYou));
-        Some(match (at_work, waiting) {
-            (0, 0) => return None,
-            (1, 0) => format!("1 {ONE_WORKS}"),
-            (_, 0) => format!("{at_work} {MANY_WORK}"),
-            (0, _) => format!("{} waiting", counted(waiting, "subagent")),
-            (1, _) => format!("1 {ONE_WORKS}, {waiting} waiting"),
-            _ => format!("{at_work} {MANY_WORK}, {waiting} waiting"),
-        })
-    }
-
-    pub(crate) fn needs_a_sign(&self, member: EventId) -> bool {
-        self.known_team()
-            .is_some_and(|known| known.marked.contains(&member))
+        self.state().counted_crew(self.selected_session()?, told)
     }
 
     pub(crate) fn steps_back(&mut self, replays: bool, cx: &mut Context<Self>) {

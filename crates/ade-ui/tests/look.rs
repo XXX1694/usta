@@ -14,6 +14,7 @@ use gpui_kit::{
 };
 use support::keys::bind;
 use support::mac::{Mac, SIGNED_IN, until};
+use support::wakeups::pass;
 use support::{cockpit, feed, frame, open, open_session, project, session};
 
 const HEAD: f32 = 52.;
@@ -144,7 +145,7 @@ fn a_press_on_a_button_in_a_head_never_moves_the_window(cx: &mut TestAppContext)
         shows(cx, ids::SIDEBAR_TOGGLE),
         "the button moves to the page head"
     );
-    assert!(shows(cx, ids::TITLE_WAITING));
+    assert!(!shows(cx, ids::TITLE_WAITING), "Home says it itself");
 }
 
 #[gpui_kit::test]
@@ -170,26 +171,25 @@ fn the_counter_opens_a_session_that_needs_the_person(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn long_names_never_push_the_figures_and_actions_out_of_a_row(cx: &mut TestAppContext) {
+fn long_names_never_push_the_actions_out_of_a_row(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let crowd = crowd(&shell, cx);
     for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
         resize(cx, width, height);
-        let (left, right) = span(cx, ids::home_card(crowd.asking.id));
         let (_, page) = span(cx, ids::PAGE_HEAD);
-        assert!(right <= page, "the card fits at {width}");
         let answer = span(cx, ids::home_answer(crowd.asking.id));
-        let review = span(cx, ids::home_review(crowd.ready.id));
         assert!(
-            left < answer.0 && answer.1 < right,
+            answer.0 < answer.1 && answer.1 < page,
             "Answer fits at {width}"
         );
-        assert_eq!(answer.1, review.1, "actions end on one line at {width}");
-        let steps = [crowd.asking.id, crowd.ready.id, crowd.idle.id]
-            .map(|id| span(cx, ids::home_steps(id)).0);
+        cx.update(|window, cx| window.hover(ids::home_card(crowd.ready.id), cx));
+        frame(cx);
+        let (left, right) = span(cx, ids::home_card(crowd.ready.id));
+        let review = span(cx, ids::home_review(crowd.ready.id));
+        assert!(right <= page, "the row fits at {width}");
         assert!(
-            steps.iter().all(|left| *left == steps[0]),
-            "steps start on one line at {width}"
+            left < review.0 && review.1 < right,
+            "Review fits at {width}"
         );
     }
 }
@@ -230,6 +230,7 @@ fn a_quiet_project_opens_its_page_from_the_sidebar(cx: &mut TestAppContext) {
     let infra = project("infra");
     let crowd = crowd(&shell, cx);
     feed(&shell, cx, vec![BusEvent::Project(Arc::new(infra.clone()))]);
+    pass(30, cx);
     let cockpit = cockpit(&shell, cx);
     cx.update(|window, cx| {
         window.click(ids::sidebar_group(GroupKey::Project(infra.id)), cx);

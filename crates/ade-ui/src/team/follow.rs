@@ -5,9 +5,9 @@ use ade_core::Picture;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Pixels, Window, canvas, point, px};
 
-use super::film::Film;
+use super::film::{Film, Line};
 use super::plan::{Place, Room};
-use super::words::who_asks;
+use super::view::View;
 use super::{Only, TeamView};
 use crate::motion::now;
 use crate::tokens::{motion, space, team};
@@ -44,6 +44,12 @@ impl TeamView {
             self.lit = None;
             self.kept_open.clear();
             self.places.borrow_mut().clear();
+            self.leads.forget();
+            self.told.forget();
+            self.result = None;
+            self.before = None;
+            self.line = Line::default();
+            self.put_the_plate_away();
             self.tell_the_chat(cx);
         }
         let team = self.live(cx).map(|picture| picture.began);
@@ -59,15 +65,8 @@ impl TeamView {
         self.cockpit.read(cx).picture_of_the_team()
     }
 
-    pub fn at_a_glance(&self, cx: &App) -> (usize, bool) {
-        let Some(picture) = self.live(cx) else {
-            return (0, false);
-        };
-        let asks = who_asks(&picture);
-        match asks {
-            0 => (picture.busy(), false),
-            _ => (asks, true),
-        }
+    pub fn at_work(&self, cx: &App) -> usize {
+        self.live(cx).map_or(0, |picture| picture.busy())
     }
 
     pub(super) fn lay_the_walk(&mut self, order: Vec<Place>, window: &Window, cx: &App) {
@@ -162,8 +161,12 @@ impl TeamView {
         let Some(team) = self.cockpit.read(cx).team() else {
             return;
         };
-        let film = Film::of(team);
+        let film = Film::of(team, self.view());
+        let at = now(cx);
         self.film = Some(film);
+        self.line = Line::leaves(1.0, at + team::REWIND_WAITS);
+        self.before = None;
+        self.turn_to(View::Time, cx);
         self.member = None;
         self.end.set(End::default());
         self.tell_the_chat(cx);
@@ -172,7 +175,13 @@ impl TeamView {
     }
 
     pub fn close_film(&mut self, cx: &mut Context<Self>) {
-        self.film = None;
+        if let Some(film) = self.film.take() {
+            let at = now(cx);
+            let stood = film.share_of_the_whole(at);
+            self.before = film.reel.picture(film.at(at)).map(Rc::new);
+            self.line = Line::leaves(self.line.towards(stood, at), at);
+            self.turn_to(film.comes_back_to, cx);
+        }
         self.stepping = None;
         self.seen.forget();
         self.end.set(End::default());
@@ -219,7 +228,7 @@ impl TeamView {
             }
             self.walk_the_stops(cx);
         } else {
-            film.play(at);
+            film.play(self.line.rests().map_or(at, |rests| rests.max(at)));
         }
         cx.notify();
     }

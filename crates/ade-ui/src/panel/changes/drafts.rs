@@ -2,8 +2,10 @@ use ade_core::SessionId;
 use gpui_kit::{App, Context, Window};
 
 use super::Target;
-use crate::cockpit::GitAction;
+use super::answers::Act;
+use crate::cockpit::{Cockpit, GitAction};
 use crate::panel::Panel;
+use crate::turning::Deed;
 
 pub(super) const MESSAGE: &str = "Commit message";
 
@@ -105,9 +107,11 @@ impl Panel {
         let Some(message) = self.commit_message(cx) else {
             return;
         };
-        let started = self.cockpit.update(cx, |cockpit, cx| {
+        let told = (Act::Commit, Deed::COMMIT, self.ground_of_commit(cx));
+        let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
             cockpit.git_act(session, GitAction::Commit(message), cx)
-        });
+        };
+        let started = self.act_and_answer(session, told, does, cx);
         if started {
             self.review.committing.insert(session, written);
         }

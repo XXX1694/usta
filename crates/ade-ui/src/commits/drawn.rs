@@ -108,11 +108,18 @@ impl Chronicle {
     }
 
     pub(super) fn read(&mut self, project: ProjectId, log: Arc<Log>, cx: &mut Context<Self>) {
-        if let Some(book) = self.book_mut(project) {
-            book.log = Some(log);
-            self.find_makers(project, cx);
-            self.draw(project, cx);
+        let Some(book) = self.book_mut(project) else {
+            return;
+        };
+        let had_a_server = book.log.as_deref().is_none_or(Log::has_server);
+        book.only_origin = log.has_only_origin();
+        let is_new = log.has_server() && !had_a_server;
+        book.log = Some(log);
+        if is_new {
+            self.learn(project, cx);
         }
+        self.find_makers(project, cx);
+        self.draw(project, cx);
     }
 
     fn drawing(
@@ -180,6 +187,7 @@ impl Chronicle {
         }
         self.project = Some(project);
         if let Some(book) = self.book_mut(project) {
+            book.only_origin = log.has_only_origin();
             book.log = Some(Arc::new(log));
         }
         self.find_makers(project, cx);

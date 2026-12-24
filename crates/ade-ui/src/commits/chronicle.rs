@@ -9,6 +9,7 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Subscription, Task};
 use super::book::{listen, trouble};
 use super::makers::{Known, Makers};
 use super::opened::Opened;
+use super::server::Server;
 use crate::cockpit::{CenterView, Cockpit};
 use crate::demo;
 use crate::fault::Fault;
@@ -40,6 +41,7 @@ pub(super) struct Book {
     pub(super) page: Page,
     pub(super) makers: Arc<Makers>,
     pub(super) known: Arc<Known>,
+    pub(super) only_origin: bool,
     pub(super) arrived: Option<Arrived>,
     pub(super) turn: u64,
     watch: Option<Watch>,
@@ -149,6 +151,11 @@ impl Chronicle {
         self.shown().is_some_and(|book| book.known.on_github)
     }
 
+    pub(super) fn server(&self) -> Server {
+        let known = self.shown().filter(|book| book.only_origin);
+        known.map_or_else(Server::default, |book| book.known.server)
+    }
+
     pub(super) fn root(&self, cx: &App) -> Option<PathBuf> {
         self.root_of(self.project?, cx)
     }
@@ -242,6 +249,7 @@ impl Chronicle {
             page: Page::Reading,
             makers: Arc::default(),
             known: Arc::default(),
+            only_origin: false,
             arrived: None,
             turn: 0,
             watch: None,

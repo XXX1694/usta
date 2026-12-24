@@ -2,6 +2,7 @@ use ade_core::{EventId, UserReply};
 use gpui_kit::{Context, Window};
 
 use super::SessionView;
+use crate::motion::{now, turned_at};
 
 impl SessionView {
     pub fn is_expanded(&self, key: EventId) -> bool {
@@ -9,11 +10,12 @@ impl SessionView {
     }
 
     pub(super) fn toggle(&mut self, key: EventId, ix: usize, cx: &mut Context<Self>) {
-        if !self.expanded.remove(&key) {
+        let opens = !self.expanded.remove(&key);
+        if opens {
             self.expanded.insert(key);
         }
-        self.walk.stand(key);
-        self.folds.mark(key, cx);
+        self.walk.stand(key.into());
+        self.folds.turn(key, opens, cx);
         self.list.pause_following_tail();
         self.list.remeasure_items(ix..ix + 1);
         cx.notify();
@@ -32,7 +34,10 @@ impl SessionView {
     }
 
     pub(super) fn toggle_tasks(&mut self, cx: &mut Context<Self>) {
-        self.tasks_open = Some(!self.tasks_open());
+        let open = !self.tasks_open();
+        let at = now(cx);
+        self.tasks_since = Some(turned_at(open, self.tasks_since, at));
+        self.tasks_open = Some(open);
         cx.notify();
     }
 

@@ -13,7 +13,10 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 use support::kept::MENU;
 use support::keys::{bind, has_focus, press};
 use support::pointer::bounds;
+use support::wakeups::pass;
 use support::{cockpit, feed, frame, open, project, session};
+
+const UNFOLDED: usize = 30;
 
 fn home(count: usize, cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
@@ -104,22 +107,15 @@ fn the_menu_of_a_row_opens_from_the_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_steps_of_a_row_unfold_from_the_keyboard(cx: &mut TestAppContext) {
-    let (shell, cx) = home(2, cx);
-    let id = into_the_rows(&shell, cx);
-    tab_to(ids::home_answer(id), cx);
-    press(cx, "tab");
-    press(cx, "enter");
-    assert!(bounds(cx, ids::home_steps_list(id)).is_some());
-    cockpit(&shell, cx).read_with(cx, |view, _| assert_eq!(view.view(), CenterView::Home));
-}
-
-#[gpui_kit::test]
 fn a_project_without_sessions_begins_one_from_its_row(cx: &mut TestAppContext) {
     let (shell, cx) = home(2, cx);
     into_the_rows(&shell, cx);
     press(cx, "end");
     assert_eq!(on_a_row(&shell, cx), None);
+    assert!(has_focus(cx, ids::HOME_QUIET), "one line for all of them");
+    press(cx, "enter");
+    pass(UNFOLDED, cx);
+    press(cx, "end");
     press(cx, "enter");
     cx.update(|window, cx| assert!(window.has_active_dialog(cx)));
     press(cx, "escape");

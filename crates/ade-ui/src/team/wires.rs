@@ -6,21 +6,20 @@ use ade_core::{Party, Word, WordKind};
 use ade_draw::Point as Spot;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Bounds, Hsla, Pixels};
+use gpui_kit::{App, Bounds, Hsla, Pixels, div};
 
 use super::around::Around;
-use super::bars::{bend_ink, came_back};
-use super::paint::{Mark, line, on_the_way, sketch};
+use super::paint::{Mark, line, sketch};
 use super::plan::{Key, Place, Row};
+use super::who::wire;
 use crate::drawing::trimmed;
-use crate::tokens::{size, space, team};
+use crate::tokens::{space, team};
 
-const UNDER_A_SIGN: f32 = 11.0;
-const HALF_A_SIGN: f32 = 9.0;
+const AIR: f32 = 3.0;
 
 pub(super) type Places = Rc<RefCell<HashMap<Place, Bounds<Pixels>>>>;
 
-pub(super) fn travels(word: &Word) -> Option<(Key, Key)> {
+fn travels(word: &Word) -> Option<(Key, Key)> {
     let key = |party: &Party| match party {
         Party::Main => Some(None),
         Party::Member(key) => Some(Some(*key)),
@@ -34,7 +33,6 @@ struct Knot {
     place: Place,
     outer: Option<Place>,
     depth: usize,
-    ink: Hsla,
     came: f32,
 }
 
@@ -48,18 +46,22 @@ struct Net {
     knots: Vec<Knot>,
     flights: Vec<Flight>,
     places: Places,
-    middle: f32,
-    trunk: Hsla,
+    half: f32,
+    root: f32,
+    quiet: Hsla,
     bright: Hsla,
 }
 
+type Spots = HashMap<Place, Spot>;
+
 impl Net {
-    fn spots(&self, within: Bounds<Pixels>) -> HashMap<Place, Spot> {
+    fn spots(&self, within: Bounds<Pixels>) -> Spots {
         let places = self.places.borrow();
         let spots = self.knots.iter().filter_map(|knot| {
             let row = places.get(&knot.place)?;
             let x = f32::from(space::S2 + team::SLOT / 2.) + knot.depth as f32 * team::LANE;
-            let y = f32::from(row.top() - within.top()) + self.middle;
+            let middle = team::ROW.min(f32::from(row.size.height)) / 2.0;
+            let y = f32::from(row.top() - within.top()) + middle;
             Some((knot.place, Spot::new(x, y)))
         });
         spots.collect()
@@ -69,94 +71,116 @@ impl Net {
         self.knots.iter().find(|knot| knot.place == place)?.outer
     }
 
-    fn way(&self, flight: &Flight, spots: &HashMap<Place, Spot>) -> Option<Vec<Spot>> {
-        let branch = |outer: Place, inner: Place| -> Option<Vec<Spot>> {
-            let (from, to) = (*spots.get(&outer)?, *spots.get(&inner)?);
-            Some(vec![
-                Spot::new(from.x, from.y + UNDER_A_SIGN),
-                Spot::new(from.x, to.y),
-                Spot::new(to.x - HALF_A_SIGN, to.y),
-            ])
+    fn below(&self, place: Place, spot: Spot) -> Spot {
+        let half = match place {
+            Place::Member(None) => self.root,
+            _ => self.half,
         };
+        Spot::new(spot.x, spot.y + half + AIR)
+    }
+
+    fn branch(&self, outer: Place, inner: Place, spots: &Spots) -> Option<Vec<Spot>> {
+        let (from, to) = (*spots.get(&outer)?, *spots.get(&inner)?);
+        Some(vec![
+            self.below(outer, from),
+            Spot::new(from.x, to.y),
+            Spot::new(to.x - self.half - AIR, to.y),
+        ])
+    }
+
+    fn way(&self, flight: &Flight, spots: &Spots) -> Option<Vec<Spot>> {
         if self.outer(flight.to) == Some(flight.from) {
-            return branch(flight.from, flight.to);
+            return self.branch(flight.from, flight.to, spots);
         }
-        let mut out = branch(self.outer(flight.from)?, flight.from)?;
+        let mut out = self.branch(self.outer(flight.from)?, flight.from, spots)?;
         out.reverse();
         if self.outer(flight.from) == Some(flight.to) {
             return Some(out);
         }
         out.truncate(2);
-        let inward = branch(self.outer(flight.to)?, flight.to)?;
+        let inward = self.branch(self.outer(flight.to)?, flight.to, spots)?;
         out.extend(inward.into_iter().skip(1));
         Some(out)
     }
 
-    fn grows(&self, starts: f32, bend: Vec<Spot>, knot: &Knot) -> Vec<Mark> {
-        let down = (bend[0].y - starts).max(0.0);
-        let across = bend[0].from(bend[1]) + bend[1].from(bend[2]);
-        let drawn = (down + across) * knot.came;
-        let trunk = vec![
-            Spot::new(bend[0].x, starts),
-            Spot::new(bend[0].x, starts + down.min(drawn)),
-        ];
-        let share = ((drawn - down) / across).max(0.0);
-        let mut marks = vec![line(trunk, self.trunk)];
-        if share > 0.0 {
-            marks.push(line(trimmed(&bend, share), knot.ink));
+    fn bend(&self, across: f32) -> f32 {
+        (team::ROW * team::WIRE_BEND).min(across)
+    }
+
+    fn family(&self, outer: Place, spots: &Spots) -> Vec<Mark> {
+        let Some(from) = spots.get(&outer) else {
+            return Vec::new();
+        };
+        let start = self.below(outer, *from);
+        let own = self.knots.iter().filter(|knot| knot.outer == Some(outer));
+        let own = own.filter_map(|knot| Some((knot, *spots.get(&knot.place)?)));
+        let (settled, coming): (Vec<_>, Vec<_>) = own.partition(|(knot, _)| knot.came >= 1.0);
+        let reach = |to: &Spot| to.x - self.half - AIR;
+        let turns_at = |to: &Spot| to.y - self.bend(reach(to) - start.x);
+        let ends = settled.iter().map(|(_, to)| turns_at(to));
+        let ends = ends.reduce(f32::max).unwrap_or(start.y);
+        let mut marks = Vec::new();
+        if ends > start.y {
+            let trunk = vec![start, Spot::new(start.x, ends)];
+            marks.push(line(trunk, 0.0, self.quiet));
+        }
+        for (_, to) in &settled {
+            let bend = self.bend(reach(to) - start.x);
+            let points = vec![
+                Spot::new(start.x, to.y - bend),
+                Spot::new(start.x, to.y),
+                Spot::new(reach(to), to.y),
+            ];
+            marks.push(line(points, bend, self.quiet));
+        }
+        for (knot, to) in coming.iter().filter(|(knot, _)| knot.came > 0.0) {
+            let whole = [
+                Spot::new(start.x, ends.min(to.y)),
+                Spot::new(start.x, to.y),
+                Spot::new(reach(to), to.y),
+            ];
+            let bend = self.bend(reach(to) - start.x);
+            marks.push(line(trimmed(&whole, knot.came), bend, self.quiet));
         }
         marks
+    }
+
+    fn light(&self, flight: &Flight, spots: &Spots) -> Option<Mark> {
+        let way = self.way(flight, spots)?;
+        let ahead = flight.share * (1.0 + team::LIGHT_SHARE);
+        let mut lit = trimmed(&way, ahead.min(1.0));
+        let whole: f32 = lit.windows(2).map(|pair| pair[0].from(pair[1])).sum();
+        let behind = (ahead - team::LIGHT_SHARE).max(0.0) / ahead.clamp(f32::EPSILON, 1.0);
+        lit.reverse();
+        let kept = trimmed(&lit, 1.0 - behind.min(1.0));
+        let across = self.bend(team::LANE);
+        (whole > 1.0).then(|| line(kept, across, self.bright))
     }
 
     fn marks(&self, within: Bounds<Pixels>) -> Vec<Mark> {
         let spots = self.spots(within);
-        let mut ends: HashMap<Place, f32> = HashMap::new();
-        for knot in &self.knots {
-            let settled = knot.outer.filter(|_| knot.came >= 1.0);
-            if let Some((outer, spot)) = settled.zip(spots.get(&knot.place)) {
-                let end = ends.entry(outer).or_insert(spot.y);
-                *end = end.max(spot.y);
+        let mut outers: Vec<Place> = Vec::new();
+        for outer in self.knots.iter().filter_map(|knot| knot.outer) {
+            if !outers.contains(&outer) {
+                outers.push(outer);
             }
         }
-        let mut marks = Vec::new();
-        for (outer, end) in &ends {
-            if let Some(from) = spots.get(outer) {
-                let trunk = vec![
-                    Spot::new(from.x, from.y + UNDER_A_SIGN),
-                    Spot::new(from.x, end - team::CORNER),
-                ];
-                marks.push(line(trunk, self.trunk));
-            }
-        }
-        for knot in &self.knots {
-            let outer = knot.outer.and_then(|outer| spots.get(&outer));
-            if let Some((from, to)) = outer.zip(spots.get(&knot.place)) {
-                let bend = vec![
-                    Spot::new(from.x, to.y - team::CORNER),
-                    Spot::new(from.x, to.y),
-                    Spot::new(to.x - HALF_A_SIGN, to.y),
-                ];
-                if knot.came >= 1.0 {
-                    marks.push(line(bend, knot.ink));
-                    continue;
-                }
-                let settled = knot.outer.and_then(|outer| ends.get(&outer));
-                let starts = settled.copied().unwrap_or(from.y + UNDER_A_SIGN);
-                marks.extend(self.grows(starts, bend, knot));
-            }
-        }
-        for flight in &self.flights {
-            if let Some(way) = self.way(flight, &spots) {
-                marks.extend(on_the_way(&way, flight.share, self.bright));
-            }
-        }
+        let families = outers.into_iter();
+        let mut marks: Vec<Mark> = families
+            .flat_map(|outer| self.family(outer, &spots))
+            .collect();
+        let flights = self.flights.iter();
+        marks.extend(flights.filter_map(|flight| self.light(flight, &spots)));
         marks
     }
 }
 
-pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> impl IntoElement + use<> {
+pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> Option<impl IntoElement> {
+    if around.turn.tree <= 0.0 {
+        return None;
+    }
     let rows = &around.plan.rows;
-    let seen: Vec<Place> = around.plan.order();
+    let seen: Vec<Place> = rows.iter().map(Row::place).collect();
     let stands_for = |key: Key| {
         let own = Place::Member(key);
         if seen.contains(&own) {
@@ -174,18 +198,14 @@ pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> impl Into
             Row::More { .. } => None,
         },
         depth: row.depth(),
-        ink: match row {
-            Row::Member { member, .. } => bend_ink(member.standing(), cx),
-            _ => came_back(),
-        },
         came: match row {
-            Row::Member { member, .. } => around.eye.came(member).opened,
+            Row::Member { member, .. } => around.eye.came(member).line,
             _ => 1.0,
         },
     });
     let flights = around.picture.words.iter().filter_map(|word| {
         let (from, to) = travels(word)?;
-        let share = around.eye.share(word.id(), word.at, team::TRAVEL);
+        let share = around.eye.run(word.id(), word.at, team::TRAVEL);
         (share < 1.0).then_some(())?;
         Some(Flight {
             from: stands_for(from)?,
@@ -193,17 +213,23 @@ pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> impl Into
             share,
         })
     });
-    let line = f32::from(size::TITLE_LINE) / 2.0;
+    let theme = cx.theme();
+    let (half, root) = (team::SLOT / 2., team::ROOT / 2.);
     let net = Net {
         knots: knots.collect(),
         flights: flights.collect(),
         places: Rc::clone(places),
-        middle: match around.plan.is_tight {
-            true => line,
-            false => line + f32::from(space::S0_5),
-        },
-        trunk: came_back(),
-        bright: cx.theme().foreground,
+        half: f32::from(half),
+        root: f32::from(root),
+        quiet: wire(),
+        bright: theme.foreground,
     };
-    sketch(move |bounds| net.marks(bounds))
+    let drawn = sketch(move |bounds| net.marks(bounds));
+    Some(
+        div()
+            .absolute()
+            .inset_0()
+            .opacity(around.turn.tree)
+            .child(drawn),
+    )
 }

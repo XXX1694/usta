@@ -26,9 +26,9 @@ use super::shape::{Shape, uncut};
 use super::{state, words};
 use crate::cockpit::Cockpit;
 use crate::ids;
-use crate::motion;
+use crate::motion::Edge;
 use crate::page::rolled;
-use crate::tokens::{commits as token, motion as time, space};
+use crate::tokens::{commits as token, space};
 
 pub(super) struct Laid {
     turn: (Option<ProjectId>, u64),
@@ -227,6 +227,7 @@ impl Tree {
                 .map(home),
             pointed: self.pointed.clone().map(home),
             places: Arc::clone(&laid.places),
+            server: chronicle.server(),
             history: Arc::clone(history),
             shape: Arc::clone(&laid.shape),
         }))
@@ -239,8 +240,8 @@ impl Tree {
         let Some((arrived, stood)) = arrived.zip(stood) else {
             return Arriving::NOTHING;
         };
-        let share = motion::progress(true, Some(arrived.at), time::ROOM, window, cx);
-        Arriving::new(arrived.rows, share, stood)
+        let edge = Edge::shown(true, Some(arrived.at), window, cx);
+        Arriving::new(arrived.rows, edge, stood)
     }
 
     fn rows(&self, look: Rc<Look>, window: &Window, cx: &Context<Self>) -> impl IntoElement {
@@ -281,7 +282,7 @@ impl Tree {
         };
         let below = look.shape.whole() + foot - hidden - room;
         let ends = ends.map(|said| the_end(said, look.edge(), cx));
-        let here = where_i_am(&history, cx).map(|row| {
+        let here = where_i_am(&look, cx).map(|row| {
             row.on_click(cx.listener(|this, _, _, cx| this.go_home(cx)))
                 .test_support()
         });

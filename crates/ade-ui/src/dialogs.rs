@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
-use gpui_kit::component::dialog::Dialog;
+use gpui_kit::component::dialog::{Dialog, DialogEntrance};
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -190,6 +190,7 @@ fn open<B: IntoElement + 'static>(
         let (confirmed, refused) = (Rc::clone(&choice.answered), choice.no.clone());
         let other = choice.other.clone();
         alert
+            .entrance(DialogEntrance::Fade)
             .rounded(radius::LG)
             .bg(cx.theme().popover)
             .px(space::S6)
@@ -258,6 +259,7 @@ pub fn form(dialog: Dialog, title: &'static str, cx: &App) -> Dialog {
         .type_title()
         .child(title);
     dialog
+        .entrance(DialogEntrance::Fade)
         .rounded(radius::LG)
         .bg(cx.theme().popover)
         .px(space::S6)

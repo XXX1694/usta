@@ -177,7 +177,7 @@ pub(super) fn merge(
     let base = base_of(&yard.root).map_err(stopped)?;
     match pool.merge(index, &base).map_err(stopped)? {
         MergeOutcome::Merged { commit } => {
-            Ok(GitNote::said(format!("Merged into {base} as {commit}.")))
+            Ok(GitNote::done(format!("Merged into {base} as {commit}.")))
         }
         MergeOutcome::UpToDate => Ok(GitNote::said(format!(
             "{base} already has everything from this worktree."

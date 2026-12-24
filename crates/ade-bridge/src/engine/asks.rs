@@ -190,6 +190,9 @@ impl Live {
                 } else {
                     always::meaning(&permission_suggestions)
                 };
+                if tool_name != PLAN_TOOL {
+                    asked.lasting = always::brief(&permission_suggestions);
+                }
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
                     (PLAN_READY.to_owned(), PLAN_READY.to_owned())

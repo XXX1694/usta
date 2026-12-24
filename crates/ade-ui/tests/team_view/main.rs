@@ -10,3 +10,4 @@ mod list;
 mod motion;
 mod stage;
 mod told;
+mod view;

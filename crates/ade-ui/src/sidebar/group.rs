@@ -3,7 +3,7 @@ use std::sync::Arc;
 use ade_core::{Project, ProjectId};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, Size, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, MouseButton, SharedString, TestSupportExt, Window, div,
@@ -11,48 +11,90 @@ use gpui_kit::{
 
 use super::Sidebar;
 use super::keys::Spot;
-use crate::brands::stack_mark;
-use crate::cockpit::GroupKey;
+use super::lines::Holds;
+use crate::brands::{command_icon, stack_mark};
+use crate::cockpit::{CenterView, GroupKey};
 use crate::fault::sign_in_a_list;
 use crate::fill;
 use crate::shortcuts::AddProject;
 use crate::surface::list_row;
 use crate::tokens::{Type, radius, size, space, toc};
 use crate::widgets::{ROW_GROUP, inline_icon};
+use crate::words::Words as _;
 use crate::{ids, projects};
 
 const PROJECTS: &str = "Projects";
 const ADD_PROJECT: &str = "Add project";
+const EARLIER: &str = "Earlier sessions";
+
+pub(crate) fn quiet_logo(stack: Option<&str>, cx: &App) -> Div {
+    let grey = command_icon(stack)
+        .with_size(Size::Size(size::ICON))
+        .text_color(fill::idle(cx).opacity(toc::LOGO));
+    div()
+        .relative()
+        .flex_none()
+        .size(size::ICON)
+        .child(
+            div()
+                .group_hover(ROW_GROUP, |logo| logo.invisible())
+                .child(grey),
+        )
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .invisible()
+                .group_hover(ROW_GROUP, |logo| logo.visible())
+                .child(stack_mark(stack, size::ICON, cx)),
+        )
+}
+
+fn chevron(open: bool, always: bool, cx: &App) -> Div {
+    let sign = inline_icon(match open {
+        true => IconName::ChevronDown,
+        false => IconName::ChevronRight,
+    });
+    div()
+        .flex_none()
+        .text_color(fill::idle(cx))
+        .when(!always, |sign| {
+            sign.invisible()
+                .group_hover(ROW_GROUP, |sign| sign.visible())
+        })
+        .child(sign)
+}
 
 impl Sidebar {
-    fn chevron(&self, key: GroupKey, cx: &Context<Self>) -> impl IntoElement {
-        inline_icon(if self.is_collapsed(key) {
-            IconName::ChevronRight
-        } else {
-            IconName::ChevronDown
-        })
-        .text_color(fill::idle(cx))
-    }
-
-    pub(super) fn label_row(&self, key: GroupKey, title: &str, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn label_row(
+        &self,
+        key: GroupKey,
+        title: &str,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let spot = Spot::Group(key);
         let title = SharedString::from(title.to_owned());
+        let is_folded = self.is_collapsed(key);
+        let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
         let row = caption_row(cx)
             .id(ids::sidebar_group(key))
+            .group(ROW_GROUP)
             .rounded(radius::MD)
             .cursor_pointer();
-        self.walkable(row, spot, title.clone(), cx)
-            .aria_expanded(!self.is_collapsed(key))
+        let row = self
+            .walkable(row, spot, title.clone(), cx)
+            .aria_expanded(!is_folded)
             .child(title)
-            .child(self.chevron(key, cx))
+            .child(chevron(!is_folded, is_folded || near, cx))
             .test_support()
-            .map(|row| self.walk.stop(spot, row))
-            .into_any_element()
+            .map(|row| self.walk.stop(spot, row));
+        under_air(row)
     }
 
     pub(super) fn projects_label(&self, cx: &Context<Self>) -> AnyElement {
         let adder = self.cockpit.clone();
-        caption_row(cx)
+        let row = caption_row(cx)
             .id(ids::SIDEBAR_PROJECTS)
             .pr(space::ICON_EDGE)
             .child(div().flex_1().child(PROJECTS))
@@ -66,44 +108,58 @@ impl Sidebar {
                         projects::pick_to_begin(&adder, window, cx);
                     }),
             )
-            .test_support()
-            .into_any_element()
+            .test_support();
+        under_air(row)
     }
 
     fn mark_of(&self, project: &Project, cx: &App) -> AnyElement {
         match self.cockpit.read(cx).fault_of_project(project.id) {
             Some(fault) if fault.waits => sign_in_a_list(ids::GROUND_IN_LIST, &fault, cx),
-            _ => div()
-                .opacity(toc::LOGO)
-                .child(stack_mark(project.stack.as_deref(), size::ICON, cx))
-                .into_any_element(),
+            _ => quiet_logo(project.stack.as_deref(), cx).into_any_element(),
         }
     }
 
-    pub(super) fn project_header(
+    fn way_to_earlier(&self, project: ProjectId, count: usize, stop: bool, cx: &App) -> Button {
+        let cockpit = self.cockpit.clone();
+        Button::new(ids::earlier(project, false))
+            .xsmall()
+            .label(format!("{count} earlier"))
+            .word(cx.theme().muted_foreground, cx)
+            .accessibility_label(EARLIER)
+            .tab_stop(stop)
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.toggle_earlier(project, false, cx));
+            })
+    }
+
+    pub(super) fn project_line(
         &self,
         project: &Arc<Project>,
-        empty: bool,
-        selected: bool,
+        holds: Holds,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id: ProjectId = project.id;
         let key = GroupKey::Project(id);
         let spot = Spot::Group(key);
+        let selected = self.cockpit.read(cx).view() == CenterView::Project(id);
         let row = list_row(ids::sidebar_project(id), selected, window, cx);
-        let menu = self.project_menu(id, self.walk.is_here(spot), cx);
-        let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
+        let here = self.walk.is_here(spot);
+        let near = here && self.walk.holds(window, cx);
+        let menu = self.project_menu(id, here, cx);
+        let earlier = (holds.live && holds.open && !holds.all && holds.earlier > 0)
+            .then(|| self.way_to_earlier(id, holds.earlier, here, cx));
+        let ink = match selected {
+            true => cx.theme().foreground,
+            false => cx.theme().muted_foreground,
+        };
         self.walkable(row, spot, project.name.clone().into(), cx)
             .group(ROW_GROUP)
+            .h(size::ROW_SM)
             .type_meta()
-            .text_color(if selected {
-                cx.theme().foreground
-            } else {
-                cx.theme().muted_foreground
-            })
-            .when(selected, |row| row.font_semibold())
-            .when(!empty, |row| row.aria_expanded(!self.is_collapsed(key)))
+            .text_color(ink)
+            .when(selected, |row| row.font_medium())
+            .when(holds.anything(), |row| row.aria_expanded(holds.open))
             .pr(space::ICON_EDGE)
             .child(
                 h_flex()
@@ -119,19 +175,20 @@ impl Sidebar {
                             .truncate()
                             .child(SharedString::from(project.name.clone())),
                     )
-                    .when(!empty, |title| {
-                        title.child(div().flex_none().child(self.chevron(key, cx)))
+                    .when(holds.anything(), |title| {
+                        title.child(chevron(holds.open, near, cx))
                     })
                     .test_support(),
             )
             .child(
-                div()
+                h_flex()
                     .flex_none()
-                    .when(!near, |more| {
-                        more.invisible()
-                            .group_hover(ROW_GROUP, |more| more.visible())
+                    .when(!near, |acts| {
+                        acts.invisible()
+                            .group_hover(ROW_GROUP, |acts| acts.visible())
                     })
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .children(earlier)
                     .child(menu),
             )
             .test_support()
@@ -140,12 +197,20 @@ impl Sidebar {
     }
 }
 
+fn under_air(row: impl IntoElement) -> AnyElement {
+    div()
+        .w_full()
+        .flex_none()
+        .pt(toc::OVER_A_CAPTION)
+        .child(row)
+        .into_any_element()
+}
+
 fn caption_row(cx: &Context<Sidebar>) -> Div {
     h_flex()
         .h(size::ROW_SM)
         .px(space::S3)
         .gap(space::S1)
         .type_caption()
-        .font_medium()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(fill::idle(cx))
 }

@@ -8,6 +8,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, Entity, Subscription, VisualTestContext};
 
 const UNTIL_CARDS_REST: usize = 40;
+pub const UNTIL_IT_STANDS: usize = 28;
 const LONGEST_FADE: Duration = Duration::from_secs(5);
 pub const TICK: Duration = Duration::from_micros(16_667);
 

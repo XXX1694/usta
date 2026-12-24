@@ -49,7 +49,7 @@ pub fn fold_commits(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
 fn set_commits(shell: &Entity<Shell>, shown: bool, cx: &mut VisualTestContext) {
     let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
     sidebar.update(cx, |sidebar, cx| sidebar.show_commits(shown, cx));
-    frame(cx);
+    settle(cx);
 }
 
 pub fn history(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Option<Arc<History>> {
@@ -69,7 +69,7 @@ pub fn wait_for_commits(
 }
 
 pub fn settle(cx: &mut VisualTestContext) {
-    cx.executor().advance_clock(Duration::from_millis(400));
+    cx.executor().advance_clock(Duration::from_millis(450));
     frame(cx);
 }
 

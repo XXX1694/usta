@@ -23,6 +23,7 @@ use crate::words::Words as _;
 
 const SHELL_TOOL: &str = "Bash";
 const LESS: &str = "Show less";
+const PROBES: [f32; 4] = [0.02, 0.1, 0.25, 0.5];
 
 fn gap_note(hidden: u64) -> String {
     format!("⋯ {hidden} characters hidden here ⋯")
@@ -114,12 +115,15 @@ fn whole_last_line(plan: &Entity<TextViewState>, surface: Hsla) -> impl IntoElem
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
-            let at = point(bounds.left() + space::S1, bounds.bottom() - px(1.));
+            let foot = bounds.bottom() - px(1.);
             let plan = plan.read(cx);
-            let line = plan
-                .source_offset_for_point(at)
-                .and_then(|hit| plan.bounds_for_source_offset(hit.offset(), hit.affinity()));
-            let Some(line) = line.filter(|line| line.top() < at.y && line.bottom() > at.y) else {
+            let line_at = |share: f32| {
+                let at = point(bounds.left() + bounds.size.width * share, foot);
+                let hit = plan.source_offset_for_point(at)?;
+                let line = plan.bounds_for_source_offset(hit.offset(), hit.affinity())?;
+                (line.top() < foot && line.bottom() > foot).then_some(line)
+            };
+            let Some(line) = PROBES.into_iter().find_map(line_at) else {
                 return;
             };
             let from = point(bounds.left(), line.top());
@@ -164,7 +168,7 @@ pub(super) fn body(
         None => {
             let lang = match asked.kind {
                 AskedKind::Change => asked.path.as_deref().and_then(Lang::of_path),
-                _ => (tool == SHELL_TOOL).then_some(Lang::Shell),
+                _ => (tool == SHELL_TOOL && lines.len() > 1).then_some(Lang::Shell),
             };
             code_block(&lines, lang, cx)
                 .rounded(Pixels::ZERO)
@@ -184,7 +188,7 @@ pub(super) fn body(
         (false, true) if plan => held.room - size::ROW_XL,
         (false, true) => whole_lines(held.room - size::ROW_XL),
     };
-    let line = if plan && !cut {
+    let line = if !cut && !held.whole {
         ground
     } else {
         theme.input.opacity(DIM_ALPHA)

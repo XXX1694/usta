@@ -4,6 +4,7 @@ mod support;
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, TaskSession};
 use ade_ui::shortcuts::ToggleCommits;
@@ -17,6 +18,7 @@ use support::history::{Told, history, id, settle, show_commits, told, wait_for_c
 use support::keys::{bind, has_focus};
 use support::pointer::bounds;
 use support::repo::{Repo, commit_all, git, write};
+use support::wakeups::pass;
 use support::{feed, frame, open, open_session, wait_until};
 
 const LEAST: Pixels = px(160.);
@@ -145,7 +147,7 @@ fn arrows_stand_beside_the_branch_and_move_to_the_head_when_folded(cx: &mut Test
     wait_until(cx, "the arrow", |cx| bounds(cx, arrows()).is_some());
     assert!(bounds(cx, ids::COMMITS_DISTANCE).is_none(), "said once");
     cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
-    frame(cx);
+    settle(cx);
     assert!(bounds(cx, ids::COMMITS_HERE).is_none());
     assert!(
         bounds(cx, ids::COMMITS_DISTANCE).is_some(),
@@ -209,7 +211,7 @@ fn sessions_get_their_room_first_and_the_tree_the_rest(cx: &mut TestAppContext) 
         BusEvent::Session(Arc::new(session))
     });
     feed(&shell, cx, more.collect());
-    frame(cx);
+    pass(30, cx);
     assert_eq!(floor(cx).size.height, LEAST, "the list needs the room");
 }
 
@@ -266,12 +268,42 @@ fn the_border_is_dragged_kept_and_put_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_tree_folds_by_its_edge_and_its_rows_stand(cx: &mut TestAppContext) {
+    let (shell, _told, cx) = desk(cx);
+    let row = ids::commit(id(&history(&shell, cx).unwrap(), 0));
+    let rests = |cx: &mut VisualTestContext| bounds(cx, row.clone()).map(|row| row.top());
+    let (whole, stood) = (place(cx, ids::COMMITS_FLOOR), rests(cx));
+    cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
+    let begins = place(cx, ids::COMMITS_FLOOR);
+    assert!(
+        (begins.top() - whole.top()).abs() < px(1.),
+        "it does not jump"
+    );
+    cx.executor().advance_clock(Duration::from_millis(16));
+    frame(cx);
+    assert_eq!(rests(cx), stood, "the rows stand");
+    cx.executor().advance_clock(Duration::from_millis(40));
+    frame(cx);
+    let half_way = place(cx, ids::COMMITS_FLOOR);
+    assert!(half_way.top() > whole.top() + px(20.));
+    assert_eq!(half_way.bottom(), whole.bottom(), "only the edge moves");
+    cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
+    let turned = place(cx, ids::COMMITS_FLOOR);
+    assert!(
+        (turned.top() - half_way.top()).abs() < px(4.),
+        "it turns round"
+    );
+    settle(cx);
+    assert_eq!(place(cx, ids::COMMITS_FLOOR), whole);
+}
+
+#[gpui_kit::test]
 fn the_palette_shows_the_tree_and_hides_it(cx: &mut TestAppContext) {
     let (shell, told, cx) = desk(cx);
     bind(&shell, cx);
     let toggle = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| window.dispatch_action(Box::new(ToggleCommits), cx));
-        frame(cx);
+        settle(cx);
     };
     toggle(cx);
     assert!(bounds(cx, ids::COMMITS_FLOOR).is_none());

@@ -1,89 +1,23 @@
 mod face;
 
-pub(crate) use face::{Glance, header, nested, report, state_of, who};
+pub(crate) use face::{nested, report, spent, state_of};
 
-use ade_core::{Subagent, time};
+use ade_core::Subagent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
 
-use super::arrivals::in_its_turn;
+use super::SessionView;
 use super::items::{Shape, step};
 use super::sheet::Sheet;
-use super::{SessionView, composer};
-use crate::agent_look::{Sign, sign_of};
-use crate::fill;
 use crate::format::counted;
 use crate::ids;
-use crate::tokens::{Type, entry, inner_ring, size, space};
+use crate::tokens::{Type, space};
 use face::STARTING;
 
 const NO_STEPS: &str = "No steps seen";
 
-impl SessionView {
-    fn sign_where_needed(&self, subagent: &Subagent, cx: &App) -> Option<Sign> {
-        let is_needed = self.cockpit.read(cx).needs_a_sign(subagent.key());
-        let own = subagent.agent_id().filter(|_| is_needed)?;
-        Some(sign_of(Some(own)))
-    }
-}
-
-pub(super) fn block(
-    view: &SessionView,
-    ix: usize,
-    subagent: &Subagent,
-    window: &Window,
-    cx: &Context<SessionView>,
-) -> AnyElement {
-    let key = subagent.key();
-    let sheet = view.sheet();
-    let reveal = view.reveal(key, window, cx);
-    let glance = Glance {
-        subagent,
-        state: state_of(subagent, view.shown_status(cx)),
-        open: view.is_expanded(key),
-        unfolded: reveal.progress(),
-        turned: view.rested(window, cx),
-        named_beside: sheet.has_a_lane(),
-        keeps_its_height: in_its_turn(view.shown_status(cx)),
-        room: composer::room(view.composer_width.get()),
-        now: time::now(),
-        worked: view.cockpit.read(cx).worked(key, time::now()),
-        root: view
-            .cockpit
-            .read(cx)
-            .selected_session()
-            .map(|session| session.project_root.clone())
-            .unwrap_or_default(),
-        sign: view.sign_where_needed(subagent, cx),
-    };
-    let hover = fill::hover(cx);
-    let ring = inner_ring(cx.theme().ring);
-    let who = glance.named_beside.then(|| {
-        let line = size::HEADLINE + entry::OVER * 2.;
-        who(subagent, glance.sign, line, cx).into_any_element()
-    });
-    let row = header(ids::subagent(key), &glance, cx)
-        .role(Aria::Button)
-        .aria_label(subagent.task().unwrap_or(subagent.kind()).to_owned())
-        .aria_expanded(glance.open)
-        .hover(move |style| style.bg(hover))
-        .when(view.rings(key, window), |head| head.shadow(ring))
-        .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
-        .children(view.sighted(key))
-        .test_support();
-    v_flex()
-        .w_full()
-        .child(sheet.row(who, row))
-        .when(reveal.shown(), |frame| {
-            frame.child(sheet.row(None, reveal.wrap(inside(view, ix, subagent, window, cx))))
-        })
-        .into_any_element()
-}
-
-fn inside(
+pub(super) fn inside(
     view: &SessionView,
     ix: usize,
     subagent: &Subagent,

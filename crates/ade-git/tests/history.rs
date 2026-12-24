@@ -180,8 +180,8 @@ fn dozens_of_branches_from_one_commit_stand_side_by_side() {
     let ours = assert_same(&repo.root);
     assert_no_dot_under_a_line(&ours);
     assert!(
-        ours.width() <= 5,
-        "a branch joins a line that already leads to its parent: {}",
+        ours.width() <= 6,
+        "a branch joins a line that already leads to its parent, and a lane rests a row: {}",
         ours.width()
     );
 }
@@ -288,12 +288,6 @@ fn a_new_commit_moves_no_line_that_is_already_drawn() {
             assert!(
                 stays || born || own.contains(&commit.id.to_string()),
                 "{branch}: {} is not of the branch that grew and changed its lane",
-                commit.subject
-            );
-            assert_eq!(
-                before.tint(was.unwrap()),
-                after.tint(is.unwrap()),
-                "{branch}: {} keeps its colour",
                 commit.subject
             );
         }

@@ -2,10 +2,16 @@ use std::rc::Rc;
 
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::component::popover::{Popover, PopoverState};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, App, ElementId, IntoElement, SharedString};
+use gpui_kit::{
+    Anchor, App, Context, DismissEvent, ElementId, Entity, Focusable as _, IntoElement,
+    SharedString, Window, div,
+};
 
+use crate::motion::entering_in;
+use crate::tokens::motion::FAST;
 use crate::tokens::press;
 use crate::words::Words as _;
 
@@ -54,6 +60,54 @@ impl<T: Copy + PartialEq> Options<T> {
     }
 }
 
+fn child(id: &ElementId, name: &'static str) -> ElementId {
+    ElementId::NamedChild(id.clone().into(), name.into())
+}
+
+fn opened(
+    id: &ElementId,
+    build: &Rc<impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static>,
+    window: &mut Window,
+    cx: &mut Context<PopoverState>,
+) -> Entity<PopupMenu> {
+    let kept = window.use_keyed_state(child(id, "menu"), cx, |_, _| None::<Entity<PopupMenu>>);
+    if let Some(menu) = kept.read(cx).clone() {
+        return menu;
+    }
+    let build = Rc::clone(build);
+    let menu = PopupMenu::build(window, cx, move |menu, window, cx| build(menu, window, cx));
+    kept.update(cx, |kept, _| *kept = Some(menu.clone()));
+    menu.focus_handle(cx).focus(window, cx);
+    let (popover, kept) = (cx.weak_entity(), kept.downgrade());
+    let left = move |_, _: &DismissEvent, window: &mut Window, cx: &mut App| {
+        popover
+            .update(cx, |popover, cx| popover.dismiss(window, cx))
+            .ok();
+        kept.update(cx, |kept, _| *kept = None).ok();
+    };
+    window.subscribe(&menu, cx, left).detach();
+    menu
+}
+
+pub fn menu_of(
+    id: impl Into<ElementId>,
+    button: Button,
+    anchor: Anchor,
+    build: impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static,
+) -> Popover {
+    let id = child(&id.into(), "opens");
+    let build = Rc::new(build);
+    Popover::new(id.clone())
+        .appearance(false)
+        .overlay_closable(false)
+        .trigger(button)
+        .anchor(anchor)
+        .content(move |_, window, cx| {
+            let menu = opened(&id, &build, window, cx);
+            entering_in(FAST, div().child(menu), child(&id, "comes"), cx)
+        })
+}
+
 pub fn choice<T: Copy + PartialEq + 'static>(
     id: impl Into<ElementId>,
     hang: Hang,
@@ -67,23 +121,24 @@ pub fn choice<T: Copy + PartialEq + 'static>(
     } else {
         cx.theme().foreground
     };
-    Button::new(id)
+    let id = id.into();
+    let button = Button::new(id.clone())
         .label(options.shown.clone())
         .word(ink, cx)
         .opens(cx)
         .map(|button| match hang {
             Hang::Start => button.ml(-press::PAD),
             Hang::End => button.mr(-press::PAD),
+        });
+    menu_of(id, button, hang.anchor(), move |menu, _, _| {
+        options.all.iter().fold(menu, |menu, (option, label)| {
+            let option = *option;
+            let pick = Rc::clone(&pick);
+            menu.item(
+                PopupMenuItem::new(label.clone())
+                    .checked(option == options.current)
+                    .on_click(move |_, _, cx| pick(option, cx)),
+            )
         })
-        .dropdown_menu_with_anchor(hang.anchor(), move |menu, _, _| {
-            options.all.iter().fold(menu, |menu, (option, label)| {
-                let option = *option;
-                let pick = Rc::clone(&pick);
-                menu.item(
-                    PopupMenuItem::new(label.clone())
-                        .checked(option == options.current)
-                        .on_click(move |_, _, cx| pick(option, cx)),
-                )
-            })
-        })
+    })
 }

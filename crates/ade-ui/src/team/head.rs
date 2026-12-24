@@ -1,30 +1,36 @@
 use ade_core::team::Member;
+use ade_core::timeline::file_name;
 use ade_core::{EventId, Picture, Standing};
 use gpui_kit::assets::IconName;
+use gpui_kit::base::MotionReveal;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Role as Aria, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div};
 
-use super::eye::Eye;
+use super::around::Around;
+use super::measure::{as_many_as_fit, at_its_widest, width_of};
 use super::plan::{Place, Plan};
-use super::who::{Cast, mark, role_of, sign};
-use super::words::{EVERYONE, FOUND, PLAY_AGAIN, REPLAY, headline, price, span};
+use super::telling::telling;
+use super::who::{Cast, mark};
+use super::words::{EVERYONE, FOUND, PLAY_AGAIN, REPLAY, headline, price, span, who_asks};
 use super::{Only, TeamView};
 use crate::choice::{Hang, Options, choice};
+use crate::crew::role_of;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::role::Role;
 use crate::session::{first_sentences, first_words};
-use crate::tokens::{Type, radius, size, space, team};
-use crate::widgets::{inline_icon, mono};
+use crate::tokens::{Type, face, radius, size, space, team};
+use crate::widgets::{dot, inline_icon};
 use crate::words::Words as _;
-use ade_core::timeline::file_name;
 
 const TALK: &str = "Messages";
-const CHANGED_BY_SEVERAL: &str = "changed by";
+const CHANGED_BY: &str = "changed by";
+const SO_FAR: &str = "so far";
+const CONTROLS: f32 = 200.;
 
 fn is_a_check(member: &Member) -> bool {
     matches!(
@@ -55,94 +61,118 @@ pub(super) fn who_concludes(picture: &Picture) -> Option<Option<EventId>> {
 }
 
 impl TeamView {
-    fn figures(&self, picture: &Picture, cx: &Context<Self>) -> Option<AnyElement> {
-        let is_told = !picture.is_over() && !cx.reduce_motion();
-        let took = is_told.then(|| span(picture.took()))?;
+    fn is_in_sight(&self, place: Place) -> bool {
+        let view = self.rows.bounds();
+        let row = self.places.borrow().get(&place).copied();
+        row.is_none_or(|row| row.top() >= view.top() && row.bottom() <= view.bottom())
+    }
+
+    fn is_seen_elsewhere(&self, around: &Around<'_>) -> bool {
+        let everyone = around.picture.members.iter().chain([&around.picture.main]);
+        let mut asking = everyone.filter(|member| member.standing() == Standing::AsksYou);
+        let listed = around.plan.order();
+        around.beside.is_some()
+            || asking.any(|member| {
+                let place = Place::Member(member.key());
+                listed.contains(&place) && self.is_in_sight(place)
+            })
+    }
+
+    fn whole_price(&self, picture: &Picture, cx: &Context<Self>) -> SharedString {
+        let took = span(picture.took());
+        let took = match picture.is_over() {
+            true => took,
+            false => format!("{took} {SO_FAR}"),
+        };
         let session = self.cockpit.read(cx).selected_session();
         let spent = session.and_then(|session| session.spent.as_ref());
         let paid = spent.filter(|spent| spent.dollars > 0.0);
-        let paid = paid.map(|spent| price(spent.dollars));
-        let figures = div()
-            .id(ids::TEAM_FIGURES)
-            .flex_none()
-            .type_note()
-            .text_color(cx.theme().muted_foreground)
-            .child(SharedString::from(took))
-            .when_some(paid, |figures, paid| {
-                let paid = SharedString::from(paid);
-                figures.tooltip(move |window, cx| Tooltip::new(paid.clone()).build(window, cx))
-            });
-        Some(figures.into_any_element())
+        match paid {
+            Some(spent) => format!("{took}. {}", price(spent.dollars)).into(),
+            None => took.into(),
+        }
     }
 
-    pub(super) fn head(&self, picture: &Picture, eye: &Eye<'_>, cx: &Context<Self>) -> Div {
+    pub(super) fn head(
+        &self,
+        around: &Around<'_>,
+        live: &Picture,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Div {
         let theme = cx.theme();
-        let told = headline(picture);
-        let bright = match told.waits_for_you {
-            true => fill::waiting(cx),
-            false => theme.foreground,
+        let picture = match around.rewinds {
+            Some(_) => live,
+            None => around.picture,
         };
+        let is_a_film = around.eye.is_a_film();
+        let told = headline(picture);
+        let is_out_of_sight =
+            !is_a_film && who_asks(picture) > 0 && !self.is_seen_elsewhere(around);
+        let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
+        let first = width_of(&at_its_widest(&told.first), face::TITLE, bold, window, cx);
+        let room = around.plan.width - first - CONTROLS;
+        let rest = as_many_as_fit(&told.rest, room, (regular, window, cx));
+        let hint = self.whole_price(picture, cx);
         let has_a_story = picture.words.len() > 1;
-        let replay = (!eye.is_a_film() && has_a_story).then(|| {
+        let replay = (!is_a_film && has_a_story).then(|| {
             Button::new(ids::TEAM_REPLAY)
                 .label(REPLAY)
-                .word(theme.muted_foreground, cx)
+                .control(cx)
+                .text_color(theme.muted_foreground)
+                .px(space::S2)
+                .mr(-space::S1)
                 .tooltip(PLAY_AGAIN)
                 .on_click(cx.listener(|this, _, window, cx| this.open_film(window, cx)))
         });
-        let comma = if told.quiet.is_empty() { "" } else { "," };
+        let headline = h_flex()
+            .id(ids::TEAM_FIGURES)
+            .flex_1()
+            .min_w_0()
+            .items_baseline()
+            .gap(space::S2)
+            .child(
+                h_flex()
+                    .flex_none()
+                    .gap(space::S2)
+                    .children(is_out_of_sight.then(|| dot(fill::waiting(cx))))
+                    .type_title()
+                    .text_color(theme.foreground)
+                    .child(telling(ids::TEAM_HEADLINE, told.first)),
+            )
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .type_body()
+                    .text_color(theme.muted_foreground)
+                    .child(telling(ids::TEAM_REST, rest)),
+            )
+            .when(!is_a_film, |headline| {
+                headline.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            });
         h_flex()
             .flex_none()
             .w_full()
             .min_h(size::SUBBAR)
             .px(space::S2)
             .gap(space::S3)
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap(space::S2)
-                    .child(
-                        div()
-                            .flex_none()
-                            .type_title()
-                            .text_color(bright)
-                            .child(SharedString::from(told.bright)),
-                    )
-                    .child(
-                        h_flex()
-                            .min_w_0()
-                            .gap(space::S1)
-                            .type_body()
-                            .text_color(theme.muted_foreground)
-                            .child(div().min_w_0().truncate().child(SharedString::from(
-                                match &told.failed {
-                                    Some(_) => format!("{}{comma}", told.quiet),
-                                    None => told.quiet,
-                                },
-                            )))
-                            .children(told.failed.map(|failed| {
-                                div()
-                                    .flex_none()
-                                    .text_color(theme.danger)
-                                    .child(SharedString::from(failed))
-                            })),
-                    ),
-            )
-            .children(
-                (!eye.is_a_film())
-                    .then(|| self.figures(picture, cx))
-                    .flatten(),
-            )
+            .child(headline)
+            .children((!is_a_film).then(|| self.choice_of_view(cx)))
             .children(replay)
-            .children(self.film_keys(picture, cx))
+            .children(self.film_keys(cx))
     }
 
     pub(super) fn found(
         &self,
         (picture, cast): (&Picture, &Cast),
+        window: &Window,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
+        let edge = self.result?.edge(window, cx);
+        if edge.opened <= 0.0 {
+            return None;
+        }
         let key = who_concludes(picture)?;
         let member = picture.who(key)?;
         let told = match key {
@@ -185,7 +215,9 @@ impl TeamView {
                     .child(told),
             )
             .test_support();
-        Some(block.into_any_element())
+        let block = div().w_full().opacity(edge.words).child(block);
+        let id = ids::team_told(None, "found");
+        Some(MotionReveal::new(id, edge.opened, block.into_any_element()).into_any_element())
     }
 
     pub(super) fn feed_head(&self, picture: &Picture, cast: &Cast, cx: &Context<Self>) -> Div {
@@ -238,14 +270,17 @@ impl TeamView {
             .children(filter)
     }
 
-    pub(super) fn shared_files(&self, picture: &Picture, cx: &Context<Self>) -> Option<Div> {
-        let rows: Vec<AnyElement> = picture
+    pub(super) fn shared_files(
+        &self,
+        around: &Around<'_>,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let rows: Vec<AnyElement> = around
+            .picture
             .shared_files()
             .map(|file| {
-                let signs = file.by.iter().filter_map(|key| {
-                    let member = picture.who(*key).filter(|member| !member.is_main())?;
-                    Some(sign(member)?.mark(team::SIGN).into_any_element())
-                });
+                let name = file_name(&file.path).to_owned();
+                let whose = around.cast.together(&file.by);
                 let path = file.path.clone();
                 let hover = fill::hover(cx);
                 h_flex()
@@ -255,34 +290,39 @@ impl TeamView {
                     .px(space::S2)
                     .gap(space::S2)
                     .rounded(radius::MD)
-                    .type_meta()
+                    .type_body()
+                    .text_color(cx.theme().muted_foreground)
                     .cursor_pointer()
                     .hover(move |row| row.bg(hover))
                     .role(Aria::Button)
-                    .aria_label(file_name(&file.path).to_owned())
+                    .aria_label(format!("{name}, {CHANGED_BY} {whose}"))
                     .keyboard_stop(cx)
-                    .child(inline_icon(IconName::Files).text_color(cx.theme().foreground))
                     .child(
-                        mono(file_name(&file.path).to_owned(), cx)
-                            .min_w_0()
-                            .truncate()
-                            .text_color(cx.theme().foreground),
+                        h_flex()
+                            .flex_none()
+                            .w(team::SLOT)
+                            .justify_center()
+                            .child(inline_icon(IconName::Files).text_color(fill::idle(cx))),
                     )
                     .child(
                         div()
                             .flex_none()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(SharedString::from(format!(
-                                "{CHANGED_BY_SEVERAL} {}",
-                                file.by.len()
-                            ))),
+                            .text_color(fill::soft(cx))
+                            .child(SharedString::from(name)),
                     )
-                    .children(signs)
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .ml(space::S1)
+                            .child(SharedString::from(format!("{CHANGED_BY} {whose}"))),
+                    )
                     .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))
                     .test_support()
                     .into_any_element()
             })
             .collect();
-        (!rows.is_empty()).then(|| v_flex().flex_none().w_full().pt(space::S2).children(rows))
+        let list = v_flex().flex_none().w_full();
+        (!rows.is_empty()).then(|| list.children(rows).into_any_element())
     }
 }

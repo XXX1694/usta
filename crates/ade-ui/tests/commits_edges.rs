@@ -10,7 +10,7 @@ use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::snapshots;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, Role, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Entity, Modifiers, Role, TestAppContext, VisualTestContext, px, size};
 use support::history::{Told, history, id, settle, told, wait_for_commits};
 use support::keys::{bind, press};
 use support::pointer::bounds;
@@ -111,6 +111,7 @@ fn a_branch_made_in_the_tree_is_seen_there(cx: &mut TestAppContext) {
     wait_until(cx, "the page of the commit", |cx| {
         bounds(cx, ids::COMMIT_BRANCH).is_some()
     });
+    settle(cx);
     assert!(bounds(cx, ids::commit_names(first)).is_none());
     cx.update(|window, cx| window.click(ids::COMMIT_BRANCH, cx));
     frame(cx);
@@ -184,19 +185,57 @@ fn a_screen_reader_hears_the_row_under_the_ring(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_branch_that_is_only_here_says_so(cx: &mut TestAppContext) {
+fn my_branch_says_in_words_what_the_server_has(cx: &mut TestAppContext) {
     let (shell, told, cx) = desk(Repo::new(), cx);
     wait_for_commits(&shell, 1, cx);
     frame(cx);
-    let says = |cx: &mut VisualTestContext| bounds(cx, ids::COMMITS_ONLY_HERE).is_some();
-    assert!(!says(cx), "without a server there is nothing to say");
+    let says = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            let row = window.try_find(ids::COMMITS_HERE);
+            row.and_then(|row| row.label().map(str::to_owned))
+        })
+    };
+    let alone = says(cx).unwrap();
+    assert_eq!(alone, "main", "without a server there is nothing to say");
     let server = told.repo.base.join("server.git");
     let there = server.to_str().unwrap();
     git(&told.repo.base, &["init", "--quiet", "--bare", there]);
     told.repo.git(&["remote", "add", "origin", there]);
     told.repo.git(&["push", "--quiet", "origin", "main"]);
+    wait_until(cx, "it is there", |cx| {
+        says(cx).as_deref() == Some("main, on the server")
+    });
     told.repo.git(&["checkout", "--quiet", "-b", "mine"]);
-    wait_until(cx, "my branch is only here", says);
+    told.repo.write("mine.txt", "mine\n");
+    told.repo.commit_all("mine");
+    wait_until(cx, "it is not there", |cx| {
+        says(cx).as_deref() == Some("mine, not on the server")
+    });
+    let served = |cx: &mut VisualTestContext| bounds(cx, ids::COMMITS_SERVED).is_some();
+    wait_until(cx, "the line says where the server begins", served);
     told.repo.git(&["push", "--quiet", "origin", "mine"]);
-    wait_until(cx, "it is on the server", |cx| !says(cx));
+    wait_until(cx, "all of it is there", |cx| {
+        says(cx).as_deref() == Some("mine, on the server") && !served(cx)
+    });
+}
+
+#[gpui_kit::test]
+fn a_branch_says_where_it_is_open_under_the_pointer(cx: &mut TestAppContext) {
+    let (shell, told, cx) = desk(Repo::new(), cx);
+    slot(&told, "slot-3");
+    let read = wait_for_commits(&shell, 2, cx);
+    settle(cx);
+    let (row, place) = (id(&read, 0), ids::commit_place(id(&read, 0)));
+    let is_seen =
+        |cx: &mut VisualTestContext| cx.update(|window, _| window.find(place.clone()).visible());
+    assert!(!is_seen(cx), "at rest it is quiet");
+    let middle = bounds(cx, ids::commit(row)).unwrap().center();
+    cx.simulate_mouse_move(middle, None, Modifiers::none());
+    frame(cx);
+    assert!(is_seen(cx));
+    let said = cx.update(|window, _| {
+        let row = window.find(ids::commit(row));
+        row.label().map(str::to_owned)
+    });
+    assert!(said.unwrap().contains("usta/slot-3, "), "and its folder");
 }

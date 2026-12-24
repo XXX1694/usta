@@ -46,6 +46,7 @@ pub struct GitNote {
     pub text: String,
     pub undo: Option<Reverted>,
     pub fault: Option<Fault>,
+    pub is_done: bool,
     pub(super) mark: Option<Mark>,
 }
 
@@ -54,6 +55,13 @@ impl GitNote {
         Self {
             text: text.into(),
             ..Self::default()
+        }
+    }
+
+    pub(super) fn done(text: impl Into<String>) -> Self {
+        Self {
+            is_done: true,
+            ..Self::said(text)
         }
     }
 
@@ -80,6 +88,7 @@ struct Done {
     open: Option<String>,
     undo: Option<Reverted>,
     committed: bool,
+    is_whole: bool,
     made: Option<CommitId>,
 }
 
@@ -87,6 +96,7 @@ impl Done {
     fn told(note: &str) -> Self {
         Self {
             note: Some(note.to_owned()),
+            is_whole: true,
             ..Self::default()
         }
     }
@@ -153,6 +163,7 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
             .map(|done| Done {
                 note: Some(told_of(&done)),
                 committed: true,
+                is_whole: done.left_out.is_empty(),
                 made: ade_git::find_commit(root, HEAD).ok(),
                 ..Done::default()
             })
@@ -339,6 +350,7 @@ impl Cockpit {
                 }
                 done.note.map(|text| GitNote {
                     undo: done.undo,
+                    is_done: done.is_whole,
                     ..GitNote::said(text)
                 })
             }

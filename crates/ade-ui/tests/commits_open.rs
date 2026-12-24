@@ -8,7 +8,7 @@ use ade_core::BusEvent;
 use ade_ui::{ids, layout_memory};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
-use support::history::told;
+use support::history::{settle, told};
 use support::pointer::bounds;
 use support::repo::{Repo, git};
 use support::{feed, frame, open, wait_until};
@@ -31,7 +31,7 @@ fn the_tree_is_open_by_itself_until_somebody_folds_it(cx: &mut TestAppContext) {
         |cx: &mut VisualTestContext| cx.update(|_, cx| layout_memory::current(cx).commits_hidden);
     assert!(!hidden(cx));
     cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
-    frame(cx);
+    settle(cx);
     assert!(!is_open(cx) && hidden(cx), "folded by hand");
     let other = Repo::new();
     let atlas = ade_core::Project::new("atlas", &other.root);
@@ -41,7 +41,7 @@ fn the_tree_is_open_by_itself_until_somebody_folds_it(cx: &mut TestAppContext) {
     frame(cx);
     assert!(!is_open(cx), "in every project");
     cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
-    frame(cx);
+    settle(cx);
     assert!(is_open(cx) && !hidden(cx));
 }
 
@@ -83,7 +83,7 @@ fn a_folded_line_opens_also_where_there_is_nothing_yet(cx: &mut TestAppContext) 
         bounds(cx, ids::COMMITS_SET_UP_GIT).is_some()
     });
     cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
-    frame(cx);
+    settle(cx);
     assert!(!is_open(cx));
     let kept = cx.update(|_, cx| layout_memory::current(cx));
     assert!(!kept.commits_hidden, "it was about this folder only");

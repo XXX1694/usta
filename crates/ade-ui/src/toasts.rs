@@ -1,3 +1,5 @@
+mod stack;
+
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -7,19 +9,19 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, FontWeight, Global, Hsla, SharedString, Stateful,
-    TestSupportExt, Window, div,
+    AnyElement, App, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, TestSupportExt,
+    ViewElement, Window, div,
 };
 
+use self::stack::{Item, Stack};
 use crate::ids;
-use crate::motion::entering;
+use crate::motion::{Reveal, entering, now};
 use crate::surface::Card as _;
 use crate::theme::layout;
+use crate::tokens::motion::LEAVES;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::row_icon;
 
-const SHOWN: usize = 3;
-const KEPT: usize = 12;
 const PASSING: Duration = Duration::from_secs(6);
 pub(crate) const SESSION_NOTE: Duration = Duration::from_secs(10);
 const CLOSE_HINT: &str = "Dismiss";
@@ -100,26 +102,10 @@ impl Toast {
     }
 }
 
-#[derive(Default)]
-struct Toasts {
-    items: Vec<(u64, Toast)>,
-    next: u64,
-}
-
-impl Global for Toasts {}
-
 pub fn push(toast: Toast, window: &mut Window, cx: &mut App) {
     let leaves_after = toast.leaves_after;
-    let toasts = cx.default_global::<Toasts>();
-    toasts.next += 1;
-    let id = toasts.next;
-    if let Some(key) = &toast.key {
-        toasts
-            .items
-            .retain(|(_, kept)| kept.key.as_ref() != Some(key));
-    }
-    toasts.items.insert(0, (id, toast));
-    toasts.items.truncate(KEPT);
+    let now = now(cx);
+    let id = cx.default_global::<Stack>().push(toast, now);
     if let Some(after) = leaves_after {
         cx.spawn(async move |cx| {
             cx.background_executor().timer(after).await;
@@ -151,28 +137,25 @@ pub fn of_session(session: SessionId) -> String {
 }
 
 fn drop_where(gone: impl Fn(u64, &Toast) -> bool, cx: &mut App) {
-    let known = cx
-        .try_global::<Toasts>()
-        .is_some_and(|toasts| toasts.items.iter().any(|(id, toast)| gone(*id, toast)));
-    if known {
-        cx.global_mut::<Toasts>()
-            .items
-            .retain(|(id, toast)| !gone(*id, toast));
-        cx.refresh_windows();
+    let now = now(cx);
+    if cx.try_global::<Stack>().is_none() || !cx.global_mut::<Stack>().dismiss(gone, now) {
+        return;
     }
+    cx.refresh_windows();
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(LEAVES).await;
+        cx.update(|cx| {
+            cx.global_mut::<Stack>().sweep(now + LEAVES);
+            cx.refresh_windows();
+        });
+    })
+    .detach();
 }
 
 pub fn shown(cx: &App) -> Vec<Toast> {
-    cx.try_global::<Toasts>()
-        .map(|toasts| {
-            toasts
-                .items
-                .iter()
-                .take(SHOWN)
-                .map(|(_, toast)| toast.clone())
-                .collect()
-        })
-        .unwrap_or_default()
+    let stack = cx.try_global::<Stack>();
+    let shown = stack.into_iter().flat_map(Stack::shown);
+    shown.map(|item| item.toast.clone()).collect()
 }
 
 fn tint(tone: Tone, cx: &App) -> Hsla {
@@ -246,45 +229,61 @@ fn message(titled: bool, cx: &App) -> Div {
     }
 }
 
-pub fn layer(cx: &App) -> Option<AnyElement> {
-    let items: Vec<(u64, Toast)> = cx
-        .try_global::<Toasts>()?
-        .items
-        .iter()
-        .take(SHOWN)
-        .cloned()
-        .collect();
-    if items.is_empty() {
-        return None;
+struct Layer(Vec<Item>);
+
+impl IntoElement for Layer {
+    type Element = ViewElement<Self>;
+
+    fn into_element(self) -> Self::Element {
+        ViewElement::new(self)
     }
-    let cards = items.into_iter().map(|(id, toast)| {
-        let close = Button::new(ids::toast_close(id))
-            .ghost()
-            .icon(IconName::X)
-            .tooltip(CLOSE_HINT)
-            .on_click(move |_, _, cx| {
-                cx.stop_propagation();
-                dismiss(id, cx);
-            });
-        let clicked = toast.on_click.clone();
-        let shown = card(ids::toast(id), &toast, close, cx)
-            .when(clicked.is_some(), |card| card.cursor_pointer())
-            .on_click(move |_, window, cx| {
-                if let Some(clicked) = &clicked {
-                    clicked(window, cx);
-                }
-                dismiss(id, cx);
-            })
-            .test_support();
-        entering(shown, ids::toast_entered(id), cx)
-    });
-    let column = v_flex()
-        .id(ids::TOASTS)
-        .max_w_full()
-        .gap(space::S2)
-        .children(cards)
+}
+
+pub fn layer(cx: &App) -> Option<AnyElement> {
+    let drawn = cx.try_global::<Stack>()?.drawn();
+    (!drawn.is_empty()).then(|| Layer(drawn).into_any_element())
+}
+
+fn standing(id: u64, toast: &Toast, cx: &App) -> impl IntoElement + use<> {
+    let close = Button::new(ids::toast_close(id))
+        .ghost()
+        .icon(IconName::X)
+        .tooltip(CLOSE_HINT)
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            dismiss(id, cx);
+        });
+    let clicked = toast.on_click.clone();
+    let shown = card(ids::toast(id), toast, close, cx)
+        .when(clicked.is_some(), |card| card.cursor_pointer())
+        .on_click(move |_, window, cx| {
+            if let Some(clicked) = &clicked {
+                clicked(window, cx);
+            }
+            dismiss(id, cx);
+        })
         .test_support();
-    Some(
+    entering(shown, ids::toast_entered(id), cx)
+}
+
+impl RenderOnce for Layer {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let cards: Vec<AnyElement> = self
+            .0
+            .into_iter()
+            .map(|item| {
+                let frame = ids::toast_place(item.place);
+                let edge = Reveal::new(&frame, item.stays(), item.since(), window, cx);
+                let card = standing(item.id, &item.toast, cx);
+                edge.wrap(div().w_full().pb(space::S2).child(card))
+            })
+            .collect();
+        let column = v_flex()
+            .id(ids::TOASTS)
+            .w(width::TOAST)
+            .max_w_full()
+            .children(cards)
+            .test_support();
         h_flex()
             .absolute()
             .top(size::HEAD + space::S2)
@@ -293,6 +292,5 @@ pub fn layer(cx: &App) -> Option<AnyElement> {
             .items_start()
             .justify_center()
             .child(column)
-            .into_any_element(),
-    )
+    }
 }

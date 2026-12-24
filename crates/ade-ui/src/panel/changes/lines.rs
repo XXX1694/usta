@@ -2,9 +2,7 @@ use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff, Hunk, LineKind};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, Div, Pixels, Stateful, TestSupportExt, div, transparent_black,
-};
+use gpui_kit::{AnyElement, Context, Div, Pixels, Stateful, TestSupportExt, div};
 
 use super::comment::{comment_box, targeted};
 use super::walk::Stop;
@@ -13,7 +11,7 @@ use crate::fill;
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::Lang;
-use crate::tokens::{inner_ring, size};
+use crate::tokens::inner_ring;
 
 pub(crate) fn side_of(kind: LineKind) -> Side {
     match kind {
@@ -91,10 +89,7 @@ impl Shown<'_> {
     ) -> Div {
         match line {
             Some(line) => self.cell(line, number(line), cx),
-            None => div()
-                .border_l(size::STRIPE)
-                .border_color(transparent_black())
-                .bg(fill::card(cx)),
+            None => div().bg(fill::card(cx)),
         }
         .flex_1()
         .min_w_0()
@@ -140,14 +135,10 @@ impl Shown<'_> {
         cx: &Context<Panel>,
     ) -> AnyElement {
         let line = cx.theme().border;
-        let changed = new.is_some_and(|line| line.kind == LineKind::Added);
         let row = h_flex()
             .items_stretch()
             .child(self.half(old, |line| line.old_line, cx))
-            .child(
-                self.half(new, |line| line.new_line, cx)
-                    .when(!changed, |half| half.border_color(line)),
-            );
+            .child(self.half(new, |line| line.new_line, cx).border_color(line));
         self.commented(at, row, &[old, new], cx)
     }
 }

@@ -1,21 +1,21 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession, time};
+use ade_core::{AgentStatus, GateStatus, Project, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
+use crate::figures::quiet_stat;
 use crate::ids;
-use crate::motion::progress;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, motion, sheet, size, space};
-use crate::widgets::{diff_stat, dot, gate_label, status_chip, still_mark};
+use crate::tokens::{Type, sheet, size, space};
+use crate::widgets::{dot, gate_label};
 
 impl SessionView {
     pub(super) fn header(
@@ -50,9 +50,6 @@ impl SessionView {
             false => session.agent_status,
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
-        let since = self.finished.get(&id).copied();
-        let proud = progress(true, since, motion::PRIDE, window, cx);
-        let mark = || status_mark(session.agent, status, proud, cx);
         let tight = room == Room::Tight;
         let title = v_flex()
             .id(ids::SESSION_NAME)
@@ -79,21 +76,16 @@ impl SessionView {
             .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
             .test_support();
         let diff = session.diff;
-        let changed = (diff.files > 0 && collapsed)
-            .then(|| diff_stat(diff.added, diff.removed, false, cx).px(space::S2));
+        let changed = (diff.files > 0 && collapsed).then(|| {
+            quiet_stat(&ids::session_figures(id), diff.added, diff.removed, cx).px(space::S2)
+        });
         let row = if beside {
             let margin = self.sheet().text_left(wide) - sheet::GAP;
             let notes = v_flex()
                 .flex_none()
                 .w(margin)
                 .items_end()
-                .child(h_flex().h(size::KEY).child(match status {
-                    AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::ReadyForReview => {
-                        mark().into_any_element()
-                    }
-                    _ => status_dot(status, cx).into_any_element(),
-                }))
-                .children(checks_sign(session.gate_status, cx));
+                .children(checks_sign(session, cx));
             column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
                 .gap(sheet::GAP)
                 .child(notes)
@@ -101,7 +93,6 @@ impl SessionView {
                 .children(changed)
         } else {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
-                .children((room > Room::Tight || status == AgentStatus::Working).then(mark))
                 .child(title)
                 .children(changed)
                 .child(
@@ -109,8 +100,11 @@ impl SessionView {
                         .flex_none()
                         .px(space::S1)
                         .gap(space::S3)
-                        .children(checks_sign(session.gate_status, cx))
-                        .children(standing(status, room, cx)),
+                        .children(checks_sign(session, cx))
+                        .children(
+                            (!view.sidebar_shown() && tells(status))
+                                .then(|| status_dot(status, cx)),
+                        ),
                 )
         };
         let quiet = theme.muted_foreground;
@@ -156,6 +150,13 @@ impl SessionView {
     }
 }
 
+fn tells(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::GateFailed | AgentStatus::Failed | AgentStatus::ReadyForReview
+    )
+}
+
 fn place(session: &TaskSession, project: Option<&Project>) -> String {
     [
         project.map(|project| project.name.clone()),
@@ -166,15 +167,6 @@ fn place(session: &TaskSession, project: Option<&Project>) -> String {
     .flatten()
     .collect::<Vec<_>>()
     .join(" · ")
-}
-
-fn status_mark(
-    agent: AgentKind,
-    status: AgentStatus,
-    proud: f32,
-    cx: &App,
-) -> impl IntoElement + use<> {
-    status_sign(status, still_mark(agent, status, proud, cx))
 }
 
 fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
@@ -194,22 +186,14 @@ fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement 
         .test_support()
 }
 
-fn checks_sign(status: GateStatus, cx: &App) -> Option<impl IntoElement + use<>> {
-    if status == GateStatus::NotRun {
+fn checks_sign(session: &TaskSession, cx: &App) -> Option<impl IntoElement + use<>> {
+    let status = session.gate_status;
+    let is_old = status == GateStatus::Passed && session.agent_status == AgentStatus::Working;
+    if status == GateStatus::NotRun || is_old {
         return None;
     }
     let (icon, tint) = gate_sign(status, cx);
     let ink = tint.unwrap_or(cx.theme().muted_foreground);
     let id = ids::SESSION_CHECKS.into();
-    Some(emblem(id, icon, gate_label(status), size::CAPTION_LINE, ink).test_support())
-}
-
-fn standing(status: AgentStatus, room: Room, cx: &App) -> Option<AnyElement> {
-    if status == AgentStatus::Working {
-        return None;
-    }
-    if room > Room::Tight {
-        return Some(status_chip(status, cx).into_any_element());
-    }
-    Some(status_dot(status, cx).into_any_element())
+    Some(emblem(id, icon, gate_label(status), size::KEY, ink).test_support())
 }

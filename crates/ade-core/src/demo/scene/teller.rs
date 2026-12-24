@@ -258,6 +258,7 @@ impl Teller {
         let mut asked = Asked::new(request.kind, request.text.trim_end());
         asked.path = request.path.map(str::to_owned);
         asked.always = vec![request.always.to_owned()];
+        asked.lasting = quoted(request.always);
         let event = self
             .asked_by(author, TraceKind::Permission, request.detail)
             .with_payload(TracePayload::Permission {
@@ -359,4 +360,10 @@ fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
         ..PlanUsage::default()
     });
     session
+}
+
+fn quoted(rule: &str) -> Option<String> {
+    let (_, said) = rule.split_once("start with \"")?;
+    let (short, reach) = said.split_once("\" without asking ")?;
+    Some(format!("\"{short} …\" {reach}"))
 }

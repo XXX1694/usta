@@ -5,7 +5,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Selectable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, Hsla, Window, div};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, FontWeight, Hsla, Window, div};
 
 use super::SessionView;
 use super::slash::{self, CLEAR, COMMANDS, Command};
@@ -45,7 +45,8 @@ impl Controls<'_> {
 
     pub fn set(&self, button: Button, cx: &App) -> Button {
         button
-            .control(cx)
+            .word(cx.theme().muted_foreground, cx)
+            .font_weight(FontWeight::NORMAL)
             .when(self.room == Room::Tight, |button| button.px(press::TIGHT))
     }
 

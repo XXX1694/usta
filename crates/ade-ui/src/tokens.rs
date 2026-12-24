@@ -3,7 +3,10 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod commits;
+pub mod crew;
 pub mod drawing;
+pub mod home;
+pub mod motion;
 pub mod team;
 pub mod toc;
 pub mod welcome;
@@ -33,14 +36,12 @@ pub mod size {
     pub const MARK: Pixels = px(20.);
     pub const DOT: Pixels = px(8.);
     pub const ROW_SM: Pixels = px(28.);
-    pub const NOW_LINE: Pixels = px(18.);
     pub const ROW: Pixels = px(32.);
     pub const ROW_LG: Pixels = px(36.);
     pub const ROW_XL: Pixels = px(40.);
     pub const SUBBAR: Pixels = px(44.);
     pub const HEAD: Pixels = px(52.);
     pub const ROW_TWO: Pixels = px(48.);
-    pub const ROW_INBOX: Pixels = px(64.);
     pub const KEY: Pixels = px(20.);
     pub const FIELD_INSET: Pixels = px(10.);
     pub const DIGIT: Pixels = px(8.);
@@ -48,7 +49,7 @@ pub mod size {
     pub const SIGN: Pixels = px(16.);
     pub const CODE_LINE: Pixels = px(20.);
     pub const META_LINE: Pixels = px(18.);
-    pub const CAPTION_LINE: Pixels = px(16.);
+    pub const QUESTION_LINE: Pixels = px(34.);
     pub const TITLE_LINE: Pixels = px(22.);
     pub const HEADLINE: Pixels = px(24.);
     pub const LIVING_LINE: Pixels = px(24.);
@@ -111,7 +112,6 @@ pub mod face {
     pub const NOTE: Pixels = px(12.);
     pub const META: Pixels = px(13.);
     pub const BODY: Pixels = px(14.);
-    pub const LIVING: Pixels = px(15.);
     pub const PROSE: Pixels = px(16.);
     pub const TITLE: Pixels = px(17.);
     pub const CHAPTER: Pixels = px(20.);
@@ -168,6 +168,10 @@ pub trait Type: Styled + Sized {
         self.set_in(28., 36., FontWeight::SEMIBOLD)
     }
 
+    fn type_opening(self) -> Self {
+        self.set_in(26., 34., FontWeight::NORMAL)
+    }
+
     fn type_display(self) -> Self {
         self.set_in(34., 42., FontWeight::SEMIBOLD)
     }
@@ -178,31 +182,6 @@ pub trait Type: Styled + Sized {
 }
 
 impl<T: Styled> Type for T {}
-
-pub mod motion {
-    use std::time::Duration;
-
-    pub const FAST: Duration = Duration::from_millis(120);
-    pub const BASE: Duration = Duration::from_millis(160);
-    pub const ROOM: Duration = Duration::from_millis(300);
-    pub const REST: Duration = Duration::from_millis(300);
-    pub const REPEAT: Duration = Duration::from_secs(2);
-    pub const SERIES: Duration = Duration::from_secs(1);
-    pub const DEVELOP: Duration = Duration::from_millis(420);
-    pub const TURN: Duration = Duration::from_millis(240);
-    pub const STAGGER: Duration = Duration::from_millis(70);
-    pub const WORDS: Duration = Duration::from_millis(420);
-    pub const WORD_STEP: Duration = Duration::from_millis(28);
-    pub const STEP: Duration = Duration::from_millis(40);
-    pub const MARK: Duration = Duration::from_millis(2_400);
-    pub const PRIDE: Duration = Duration::from_millis(1_400);
-    pub const SHIMMER: Duration = Duration::from_millis(2_400);
-    pub const VERB: Duration = Duration::from_millis(3_200);
-    pub const FRESH: Duration = Duration::from_millis(600);
-    pub const SECOND: Duration = Duration::from_secs(1);
-    pub const LONG_STEP: Duration = Duration::from_secs(5);
-    pub const AGES: Duration = Duration::from_secs(20);
-}
 
 pub fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
     let (from, to): (Rgba, Rgba) = (from.into(), to.into());
@@ -293,10 +272,8 @@ pub mod leaf {
     pub const SECTION: Pixels = px(30.);
     pub const REACH: Pixels = px(24.);
     pub const ANNOTATED: Pixels = px(760.);
-    pub const ENTRY: Pixels = px(14.);
     pub const HEIGHT: Pixels = px(77.);
     pub const ACTION: Pixels = px(76.);
-    pub const HOVER: f32 = 0.6;
 }
 
 pub mod board {
@@ -334,17 +311,8 @@ pub mod press {
     pub const NOT_YET: f32 = 0.35;
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Pixels = px(52.);
-    pub const ANSWER: Pixels = px(76.);
+    pub const ANSWER: Pixels = px(68.);
     pub const SIGNS: Pixels = px(42.);
-}
-
-pub mod entry {
-    use gpui_kit::{Pixels, px};
-
-    pub const OVER: Pixels = px(2.);
-    pub const UNDER: Pixels = px(2.);
-    pub const APART: Pixels = px(6.);
-    pub const SIGN: Pixels = px(7.);
 }
 
 pub mod width {
@@ -352,11 +320,9 @@ pub mod width {
 
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
-    pub const SPENT: Pixels = px(32.);
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
-    pub const LANE_DIFF: Pixels = px(96.);
     pub const LANE_ACTION: Pixels = px(72.);
     pub const LANE_STATE: Pixels = px(116.);
     pub const NOTE: Pixels = px(312.);

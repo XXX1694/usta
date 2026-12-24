@@ -1,9 +1,9 @@
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Hsla, Pixels, SharedString, div, relative};
+use gpui_kit::{App, Div, Pixels, div, relative};
 
 use crate::theme::layout;
-use crate::tokens::{DIM_ALPHA, Type, drop_to_baseline, face, leaf, sheet, size, space};
+use crate::tokens::{DIM_ALPHA, home, leaf, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {
@@ -53,16 +53,22 @@ impl Leaf {
     }
 }
 
-pub(crate) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
-    div()
-        .max_w_full()
-        .truncate()
-        .type_note()
-        .h(line)
-        .line_height(line)
-        .top(drop_to_baseline(face::NOTE, beside))
-        .text_color(ink)
-        .child(text.into())
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Columns {
+    pub(super) leaf: Leaf,
+    pub(super) text: Pixels,
+    pub(super) title: Pixels,
+}
+
+impl Columns {
+    pub(super) fn of(center: Pixels) -> Self {
+        let text = center.min(leaf::PAGE) - space::S8 * 2.;
+        Self {
+            leaf: Leaf::of(center),
+            text,
+            title: (text - home::AGE - space::S4) * home::TITLE_SHARE,
+        }
+    }
 }
 
 pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
@@ -86,13 +92,4 @@ pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
                 .w(relative(done.clamp(0.0, 1.0)))
                 .bg(lit)
         }))
-}
-
-pub(crate) fn heading(title: &'static str, ink: Hsla) -> Div {
-    div()
-        .type_note()
-        .h(size::HEADLINE)
-        .pt(sheet::HALF)
-        .text_color(ink)
-        .child(title)
 }

@@ -1,4 +1,4 @@
-use ade_core::{ProjectId, SessionId, time};
+use ade_core::ProjectId;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
@@ -18,69 +18,25 @@ const ARCHIVED: &str = "Archived";
 const MORE: &str = "Show more";
 
 impl Sidebar {
-    pub(super) fn earlier(
-        &self,
-        project: ProjectId,
-        shown: Option<SessionId>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let view = self.cockpit.read(cx);
-        let ended = view.earlier_count(project, false);
-        let archived = view.earlier_count(project, true);
-        if ended + archived == 0 {
-            return Vec::new();
-        }
-        let unfolded = view.earlier_unfolded(project, false);
-        let mut lines = vec![self.fold_line(project, false, ended, window, cx)];
-        if !unfolded {
-            return lines;
-        }
-        lines.extend(self.shelf(project, false, ended, shown, window, cx));
-        if archived > 0 {
-            lines.push(self.fold_line(project, true, archived, window, cx));
-            if self.cockpit.read(cx).earlier_unfolded(project, true) {
-                lines.extend(self.shelf(project, true, archived, shown, window, cx));
-            }
-        }
-        lines
-    }
-
-    fn shelf(
+    pub(super) fn more_line(
         &self,
         project: ProjectId,
         archived: bool,
-        count: usize,
-        shown: Option<SessionId>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let now = time::now();
-        let sessions = self.cockpit.read(cx).earlier_sessions(project, archived);
-        let more = !sessions.is_empty() && sessions.len() < count;
-        let mut lines: Vec<AnyElement> = sessions
-            .iter()
-            .map(|session| self.late_row(session, shown == Some(session.id), now, cx))
-            .collect();
-        if more {
-            let spot = Spot::More(project, archived);
-            let line = quiet_line(ids::earlier_more(project, archived), window, cx);
-            lines.push(
-                self.walkable(line, spot, MORE.into(), cx)
-                    .child(MORE)
-                    .test_support()
-                    .map(|line| self.walk.stop(spot, line))
-                    .into_any_element(),
-            );
-        }
-        lines
+    ) -> AnyElement {
+        let spot = Spot::More(project, archived);
+        let line = quiet_line(ids::earlier_more(project, archived), window, cx);
+        self.walkable(line, spot, MORE.into(), cx)
+            .child(MORE)
+            .test_support()
+            .map(|line| self.walk.stop(spot, line))
+            .into_any_element()
     }
 
-    fn fold_line(
+    pub(super) fn earlier_line(
         &self,
-        project: ProjectId,
-        archived: bool,
-        count: usize,
+        (project, archived, count): (ProjectId, bool, usize),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -99,7 +55,7 @@ impl Sidebar {
             .child(name)
             .child(chevron)
             .child(div().flex_1())
-            .when(count > 0, |line| {
+            .when(!unfolded && count > 0, |line| {
                 line.child(SharedString::from(count.to_string()))
             })
             .test_support()
@@ -114,6 +70,6 @@ fn quiet_line(id: ElementId, window: &mut Window, cx: &mut Context<Sidebar>) -> 
         .h(size::ROW_SM)
         .pl(space::S3 + size::ICON + space::S2)
         .gap(space::S1)
-        .type_caption()
+        .type_meta()
         .text_color(muted)
 }

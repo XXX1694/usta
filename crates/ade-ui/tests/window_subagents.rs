@@ -95,7 +95,7 @@ fn span(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> (f32, f32) {
 fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
     let id = id.into();
     cx.update(|window, cx| window.click(id, cx));
-    for _ in 0..8 {
+    for _ in 0..12 {
         frame(cx);
         cx.executor().advance_clock(Duration::from_millis(40));
     }
@@ -121,6 +121,10 @@ fn parallel_subagents_read_as_one_stack_and_not_as_a_log(cx: &mut TestAppContext
     tell(&shell, cx, events);
 
     assert_eq!(rows(&shell, cx), 4);
+    assert!(shows(cx, ids::crew(first)), "one line for both");
+    assert!(!shows(cx, ids::subagent(first)));
+    assert!(!shows(cx, ids::subagent(second)));
+    click(cx, ids::crew(first));
     let (above, below) = (
         span(cx, ids::subagent(first)),
         span(cx, ids::subagent(second)),
@@ -149,6 +153,7 @@ fn a_click_unfolds_the_steps_and_the_report_of_one_subagent(cx: &mut TestAppCont
     let after = last.id;
     tell(&shell, cx, vec![one, two, step, back, last]);
 
+    click(cx, ids::crew(first));
     let folded = span(cx, ids::subagent(second));
     click(cx, ids::subagent(first));
     assert!(shows(cx, ids::timeline_row(own)));
@@ -164,6 +169,54 @@ fn a_click_unfolds_the_steps_and_the_report_of_one_subagent(cx: &mut TestAppCont
     assert!(!shows(cx, ids::subagent_steps(first)));
     assert_eq!(span(cx, ids::subagent(second)), folded);
     assert!(shows(cx, ids::timeline_event(after)));
+}
+
+#[gpui_kit::test]
+fn a_crew_opens_and_closes_in_place_and_turns_back_half_way(cx: &mut TestAppContext) {
+    let (shell, running, cx) = start(cx, AgentStatus::Working);
+    let (one, two) = (launch(&running, "Add sub"), launch(&running, "Add tests"));
+    let (lead, second) = (one.id, two.id);
+    let after = note(&running, 1);
+    let below = after.id;
+    tell(&shell, cx, vec![one, two, after]);
+    let head = span(cx, ids::crew(lead));
+    let closed = span(cx, ids::timeline_event(below));
+
+    cx.update(|window, cx| window.click(ids::crew(lead), cx));
+    pass(6, cx);
+    let half = span(cx, ids::timeline_event(below));
+    assert!(half.0 > closed.0, "its frame grows");
+    assert_eq!(span(cx, ids::crew(lead)).0, head.0, "its head stands");
+    cx.update(|window, cx| window.click(ids::crew(lead), cx));
+    pass(1, cx);
+    let back = span(cx, ids::timeline_event(below));
+    assert!((back.0 - half.0).abs() < 14., "{half:?} {back:?}");
+    pass(ARRIVED, cx);
+    assert_eq!(span(cx, ids::timeline_event(below)), closed);
+    assert!(!shows(cx, ids::subagent(second)));
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    cx.update(|window, cx| window.click(ids::crew(lead), cx));
+    frame(cx);
+    let open = span(cx, ids::timeline_event(below));
+    pass(ARRIVED, cx);
+    assert_eq!(span(cx, ids::timeline_event(below)), open, "at once");
+    assert!(shows(cx, ids::subagent(second)));
+}
+
+#[gpui_kit::test]
+fn what_leads_to_an_agent_opens_its_crew(cx: &mut TestAppContext) {
+    let (shell, running, cx) = start(cx, AgentStatus::Working);
+    let (one, two) = (launch(&running, "Add sub"), launch(&running, "Add tests"));
+    let (lead, second) = (one.id, two.id);
+    let step = by(second, command(&running, "make"));
+    tell(&shell, cx, vec![one, two, step]);
+    let view = shell.read_with(cx, |shell, _| shell.session().clone());
+    assert!(!shows(cx, ids::subagent(second)));
+    view.update(cx, |view, cx| assert!(view.go_to(second, cx)));
+    pass(ARRIVED, cx);
+    assert!(view.read_with(cx, |view, _| view.is_crew_open(lead)));
+    assert!(shows(cx, ids::subagent_steps(second)));
 }
 
 fn at_the_end(cx: &mut VisualTestContext, last: EventId) -> bool {

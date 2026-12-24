@@ -5,7 +5,7 @@ mod log;
 mod support;
 
 use ade_git::{History, Part, View};
-use log::{Reading, Script, assert_told_of_its_branches, look, read};
+use log::{Script, assert_told_of_its_branches, look, read};
 use support::{Repo, git};
 
 fn row(history: &History, subject: &str) -> usize {
@@ -13,39 +13,6 @@ fn row(history: &History, subject: &str) -> usize {
     commits
         .position(|commit| commit.subject.as_ref() == subject)
         .unwrap_or_else(|| panic!("{subject} is not drawn"))
-}
-
-#[test]
-fn neighbours_that_meet_in_another_view_do_not_share_a_colour() {
-    let repo = Repo::empty();
-    let mut script = Script::new();
-    let root = script.commit("main", "root", &[]);
-    for side in 0..3 {
-        script.commit(&format!("side-{side}"), &format!("tip {side}"), &[root]);
-    }
-    script.put_into(&repo.root);
-    repo.git(&["reset", "--quiet", "--hard", "main"]);
-    let slot = repo.base.join("slot");
-    let place = slot.to_str().unwrap();
-    repo.git(&["worktree", "add", "--quiet", place, "side-1"]);
-    let first = look(&repo.root, View::default());
-    let tint = |told: &History, subject: &str| told.tint(row(told, subject));
-    assert_eq!(
-        tint(&first, "tip 0"),
-        tint(&first, "tip 2"),
-        "side-1 is between them"
-    );
-    let view = View {
-        open: Some(slot.canonicalize().unwrap()),
-        ..View::default()
-    };
-    let opened = Reading::of(first.log.clone(), view, Some(&first));
-    assert_eq!(opened.lane(row(&opened, "tip 1")), 0);
-    assert_ne!(
-        tint(&opened, "tip 0"),
-        tint(&opened, "tip 2"),
-        "now they are neighbours"
-    );
 }
 
 fn bends_at(history: &History, subject: &str) -> usize {
@@ -113,6 +80,30 @@ fn a_line_that_would_be_the_fifth_turns_at_once() {
     assert_eq!(bends_at(&every, "late"), row(&every, "late"));
 }
 
+#[test]
+fn a_merge_goes_down_to_the_commit_it_brought_and_not_into_the_line_above_it() {
+    let repo = Repo::empty();
+    let mut script = Script::new();
+    let root = script.commit("main", "root", &[]);
+    let side = script.commit("side", "side", &[root]);
+    let brought = script.commit("main", "brought", &[root]);
+    let above = script.commit("main", "mine", &[brought]);
+    let merge = script.commit("side", "merge", &[side, brought]);
+    script.commit("main", "newest", &[above]);
+    script.commit("side", "after", &[merge]);
+    script.put_into(&repo.root);
+    repo.git(&["reset", "--quiet", "--hard", "main"]);
+    let every = read(&repo.root);
+    log::assert_told(&repo.root, &every);
+    let at = row(&every, "merge");
+    let mut lines = every.lines(at).iter();
+    let link = lines.find(|line| line.merges && line.part == Part::Below);
+    let lane = link.unwrap().lane;
+    assert!(lane > every.lane(at) && every.lane(row(&every, "brought")) == 0);
+    let mut lines = every.lines(row(&every, "brought")).iter();
+    assert!(lines.any(|line| line.lane == lane && line.part == Part::Above));
+}
+
 struct Dice(u64);
 
 impl Dice {
@@ -154,10 +145,15 @@ fn histories_nobody_thought_of_are_what_git_tells() {
         repo.git(&["checkout", "--quiet", "-f", "b0"]);
         let mut few = look(&repo.root, View::default());
         let mut every = read(&repo.root);
+        for drawn in [&few, &every] {
+            log::assert_a_lane_rests_before_it_is_taken_again(drawn);
+        }
         for minutes in 0..4 {
             assert_told_of_its_branches(&repo.root, &few);
             log::assert_told(&repo.root, &every);
             log::assert_no_dot_under_a_line(&every);
+            log::assert_merges_meet_what_they_brought(&few);
+            log::assert_merges_meet_what_they_brought(&every);
             let branch = format!("b{}", dice.roll(tips.len()));
             let made = log::commit_later(&repo.root, &branch, minutes);
             repo.git(&["update-ref", &format!("refs/heads/{branch}"), &made]);

@@ -64,7 +64,15 @@ fn a_session_works_in_its_own_worktree_and_the_merged_one_is_used_again(cx: &mut
         desk.cockpit.read_with(cx, |cockpit, _| {
             cockpit
                 .git_note(first)
-                .is_some_and(|note| !note.failed() && note.text.starts_with("Merged into main"))
+                .is_some_and(|note| note.is_done && note.text.starts_with("Merged into main"))
+        })
+    });
+    desk.cockpit
+        .update(cx, |cockpit, cx| assert!(cockpit.merge_slot(first, cx)));
+    wait_until(cx, "the second merge to find nothing", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let note = cockpit.git_note(first);
+            note.is_some_and(|note| note.text.contains("already has") && !note.is_done)
         })
     });
 

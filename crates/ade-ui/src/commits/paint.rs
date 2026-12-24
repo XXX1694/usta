@@ -9,7 +9,6 @@ use gpui_kit::{
 
 use super::arriving::Arriving;
 use super::look::{Inks, Look, dot_side, middle};
-use crate::berkut;
 use crate::tokens::commits as token;
 
 pub(super) struct Rows<'a> {
@@ -23,7 +22,6 @@ pub(super) struct Rows<'a> {
 struct Run {
     from: Pixels,
     to: Pixels,
-    thick: Pixels,
     ink: Hsla,
 }
 
@@ -31,13 +29,12 @@ struct Bend {
     dot: Point<Pixels>,
     lane: Pixels,
     end: Pixels,
-    thick: Pixels,
 }
 
 type Shade = [u32; 4];
 
-fn centred(at: Pixels, thick: Pixels) -> Pixels {
-    let odd = (f32::from(thick) * 2.).rem_euclid(2.) != 0.;
+fn centred(at: Pixels) -> Pixels {
+    let odd = (f32::from(token::LINE) * 2.).rem_euclid(2.) != 0.;
     if odd { at + px(0.25) } else { at }
 }
 
@@ -82,13 +79,7 @@ impl Rows<'_> {
                     if packed && !is_live && lane == self.look.lanes.most {
                         continue;
                     }
-                    let thick = self.look.thickness(at, line);
-                    let run = Run {
-                        from,
-                        to,
-                        thick,
-                        ink,
-                    };
+                    let run = Run { from, to, ink };
                     stretch(&mut runs, &mut open, lane, run);
                     continue;
                 }
@@ -101,7 +92,6 @@ impl Rows<'_> {
                         dot,
                         lane: self.x(lane),
                         end,
-                        thick: token::LINE,
                     });
             }
         }
@@ -109,9 +99,6 @@ impl Rows<'_> {
             bent(&bends, ink, window);
         }
         runs.extend(open);
-        if self.look.passes_under() {
-            self.under_the_lines(&inks, window);
-        }
         for (lane, run) in runs {
             self.straight(lane, run, window);
         }
@@ -138,40 +125,12 @@ impl Rows<'_> {
         };
         let corner = point(self.x(most) - token::BAND / 2., from);
         let bar = Bounds::new(corner, size(token::BAND, to - from));
-        window.paint_quad(fill(bar, inks.band.opacity(shown)));
-    }
-
-    fn under_the_lines(&self, inks: &Inks, window: &mut Window) {
-        for at in self.seen.clone() {
-            let history = &self.look.history;
-            let drawn = |lane: u16| self.look.lanes.drawn(lane);
-            let dot = drawn(history.lane(at));
-            let reach = history
-                .lines(at)
-                .iter()
-                .filter(|line| line.part != Part::Through)
-                .map(|line| drawn(line.lane))
-                .fold((dot, dot), |(low, high), lane| {
-                    (low.min(lane), high.max(lane))
-                });
-            let y = self.top(at) + middle();
-            for line in history.lines(at) {
-                let lane = drawn(line.lane);
-                let crossed = line.part == Part::Through && reach.0 < lane;
-                if crossed && lane < reach.1 {
-                    let wide = self.look.thickness(at, line) + token::UNDER * 2.;
-                    let tall = token::SPINE + px(1.);
-                    let corner = point(self.x(lane) - wide / 2., y - tall / 2.);
-                    let gap = Bounds::new(corner, size(wide, tall));
-                    window.paint_quad(fill(gap, self.look.ground(at, inks)));
-                }
-            }
-        }
+        window.paint_quad(fill(bar, inks.branch.opacity(shown)));
     }
 
     fn straight(&self, lane: u16, run: Run, window: &mut Window) {
-        let left = centred(self.x(lane), run.thick) - run.thick / 2.;
-        let bar = Bounds::new(point(left, run.from), size(run.thick, run.to - run.from));
+        let left = centred(self.x(lane)) - token::LINE / 2.;
+        let bar = Bounds::new(point(left, run.from), size(token::LINE, run.to - run.from));
         window.paint_quad(fill(bar, run.ink));
     }
 
@@ -185,19 +144,10 @@ impl Rows<'_> {
         let ground = self.look.ground(at, inks);
         let is_here = self.look.here == Some(at);
         let here = inks.here.opacity(shown);
-        if self.look.is_perch(at) {
-            let ring = is_here.then_some(here);
-            let room = if is_here { token::RING } else { token::PERCH };
-            disc(middle, room, ground, ring, window);
-            let half = token::MARK / 2.;
-            let corner = point(middle.x - half, middle.y - half);
-            berkut::stand(corner, token::MARK, ink, window);
-            return;
-        }
         if is_here {
             disc(middle, token::HERE + token::GAP * 2., ground, None, window);
             disc(middle, token::HERE, ground, Some(here), window);
-            disc(middle, token::DOT, here, None, window);
+            disc(middle, token::DOT, ink, None, window);
             return;
         }
         disc(middle, side + token::GAP * 2., ground, None, window);
@@ -215,10 +165,7 @@ impl Rows<'_> {
 
 fn stretch(runs: &mut Vec<(u16, Run)>, open: &mut HashMap<u16, Run>, lane: u16, next: Run) {
     if let Some(run) = open.get_mut(&lane) {
-        if (run.to - next.from).abs() < px(0.5)
-            && run.thick == next.thick
-            && shade(run.ink) == shade(next.ink)
-        {
+        if (run.to - next.from).abs() < px(0.5) && shade(run.ink) == shade(next.ink) {
             run.to = next.to;
             return;
         }
@@ -228,17 +175,14 @@ fn stretch(runs: &mut Vec<(u16, Run)>, open: &mut HashMap<u16, Run>, lane: u16, 
 }
 
 fn bent(bends: &[Bend], ink: Hsla, window: &mut Window) {
-    let Some(thick) = bends.first().map(|bend| bend.thick) else {
-        return;
-    };
-    let mut path = PathBuilder::stroke(thick);
+    let mut path = PathBuilder::stroke(token::LINE);
     for bend in bends {
         let aside = if bend.lane > bend.dot.x { 1. } else { -1. };
         let along = if bend.end > bend.dot.y { 1. } else { -1. };
         let round = token::BEND
             .min((bend.lane - bend.dot.x).abs())
             .min((bend.end - bend.dot.y).abs());
-        let (x, y) = (centred(bend.lane, thick), centred(bend.dot.y, thick));
+        let (x, y) = (centred(bend.lane), centred(bend.dot.y));
         let corner = point(x, y);
         path.move_to(point(bend.dot.x, y));
         path.line_to(point(x - round * aside, y));

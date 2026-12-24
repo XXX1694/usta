@@ -2,11 +2,12 @@ use ade_core::{EventId, UserReply};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, EventEmitter, ListOffset, Pixels, Window, px};
+use gpui_kit::{AnyElement, App, Context, EventEmitter, ListOffset, Pixels, Window, div, px};
 
 use super::SessionView;
 use crate::cockpit::PanelTab;
 use crate::ids;
+use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 
 const SHOW_THE_TEAM: &str = "Show the team";
@@ -17,7 +18,7 @@ pub struct CardsMoved;
 impl EventEmitter<CardsMoved> for SessionView {}
 
 impl SessionView {
-    pub(super) fn way_to_the_team(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn way_to_the_team(&self, open: bool, cx: &Context<Self>) -> Option<AnyElement> {
         let cockpit = self.cockpit.read(cx);
         let is_in_sight = cockpit.panel_shown() && cockpit.panel_tab() == PanelTab::Team;
         cockpit.team().filter(|_| !is_in_sight)?;
@@ -25,11 +26,13 @@ impl SessionView {
             .label(SHOW_THE_TEAM)
             .word(cx.theme().muted_foreground, cx)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.cockpit.update(cx, |cockpit, cx| {
-                    cockpit.show_team(cx);
-                });
+                cx.stop_propagation();
+                this.cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx));
             }));
-        Some(button.into_any_element())
+        let way = div().flex_none().child(button).when(!open, |way| {
+            way.invisible().group_hover(ROW_GROUP, |way| way.visible())
+        });
+        Some(way.into_any_element())
     }
 
     pub fn go_to(&mut self, key: EventId, cx: &mut Context<Self>) -> bool {
@@ -43,15 +46,16 @@ impl SessionView {
             return false;
         };
         if self.expanded.insert(key) {
-            self.folds.mark(key, cx);
+            self.folds.turn(key, true, cx);
         }
+        let ix = self.unfold_to(ix, cx);
         self.list.pause_following_tail();
         self.list.remeasure_items(ix..ix + 1);
         self.list.scroll_to(ListOffset {
             item_ix: ix,
             offset_in_item: Pixels::ZERO,
         });
-        self.walk.go(key);
+        self.walk.go(key.into());
         cx.notify();
         true
     }

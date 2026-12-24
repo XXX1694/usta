@@ -2,11 +2,12 @@ use ade_core::{ProjectId, SessionId};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, KeyDownEvent, Role, SharedString, Stateful, Window};
 
-use super::{Group, Sidebar};
+use super::Sidebar;
+use super::lines::Line;
 use crate::cockpit::GroupKey;
 use crate::focus::Keyboard as _;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Spot {
     Group(GroupKey),
     Session(SessionId),
@@ -21,11 +22,8 @@ impl Spot {
 }
 
 impl Sidebar {
-    pub(super) fn lay_stops(&mut self, groups: &[Group], query: &str, window: &Window, cx: &App) {
-        let order = groups
-            .iter()
-            .flat_map(|group| self.spots_of(group, query, cx))
-            .collect();
+    pub(super) fn walk_along(&mut self, lines: &[Line], window: &Window, cx: &App) {
+        let order = lines.iter().filter_map(Line::spot).collect();
         let open = self.cockpit.read(cx).shown_session().map(Spot::Session);
         let held = self.walk.holds(window, cx);
         self.walk.lay(order, open, held);
@@ -52,50 +50,12 @@ impl Sidebar {
             })
     }
 
-    fn spots_of(&self, group: &Group, query: &str, cx: &App) -> Vec<Spot> {
-        let mut spots = vec![Spot::Group(group.key)];
-        if !self.is_collapsed(group.key) {
-            let sessions = group.sessions.iter();
-            spots.extend(sessions.map(|session| Spot::Session(session.id)));
-        }
-        if let Some(project) = self.with_earlier(group, query) {
-            spots.extend(self.earlier_spots(project, cx));
-        }
-        spots
-    }
-
-    fn earlier_spots(&self, project: ProjectId, cx: &App) -> Vec<Spot> {
-        let view = self.cockpit.read(cx);
-        let counts = [false, true].map(|archived| view.earlier_count(project, archived));
-        if counts == [0, 0] {
-            return Vec::new();
-        }
-        let shelf = |archived: bool, count: usize| {
-            let sessions = view.earlier_sessions(project, archived);
-            let more = !sessions.is_empty() && sessions.len() < count;
-            let rows: Vec<Spot> = sessions
-                .iter()
-                .map(|session| Spot::Session(session.id))
-                .chain(more.then_some(Spot::More(project, archived)))
-                .collect();
-            rows
-        };
-        let mut spots = vec![Spot::Earlier(project, false)];
-        if !view.earlier_unfolded(project, false) {
-            return spots;
-        }
-        spots.extend(shelf(false, counts[0]));
-        if counts[1] > 0 {
-            spots.push(Spot::Earlier(project, true));
-            if view.earlier_unfolded(project, true) {
-                spots.extend(shelf(true, counts[1]));
-            }
-        }
-        spots
-    }
-
     fn is_unfolded(&self, spot: Spot, cx: &App) -> bool {
         match spot {
+            Spot::Group(GroupKey::Project(project)) => {
+                let live = self.has_live(project, cx);
+                self.holds(project, live, cx).open
+            }
             Spot::Group(key) => !self.is_collapsed(key),
             Spot::Earlier(project, archived) => {
                 self.cockpit.read(cx).earlier_unfolded(project, archived)
@@ -106,9 +66,12 @@ impl Sidebar {
 
     pub(super) fn press(&mut self, spot: Spot, cx: &mut Context<Self>) {
         match spot {
-            Spot::Group(GroupKey::Project(project)) if self.is_empty(project, cx) => {
-                self.cockpit
-                    .update(cx, |cockpit, cx| cockpit.open_project(project, cx));
+            Spot::Group(GroupKey::Project(project)) if !self.has_live(project, cx) => {
+                let holds = self.holds(project, false, cx);
+                self.cockpit.update(cx, |cockpit, cx| match holds.earlier {
+                    0 => cockpit.open_project(project, cx),
+                    _ => cockpit.toggle_earlier(project, false, cx),
+                });
             }
             Spot::Group(key) => self.toggle(key, cx),
             Spot::Session(id) => self
@@ -123,10 +86,23 @@ impl Sidebar {
         }
     }
 
-    fn is_empty(&self, project: ProjectId, cx: &App) -> bool {
-        self.groups(&self.query(cx), cx)
-            .iter()
-            .any(|group| group.key == GroupKey::Project(project) && group.sessions.is_empty())
+    fn turned(&self, key: &str, here: Spot, cx: &App) -> Option<Spot> {
+        let project = match here {
+            Spot::Group(GroupKey::Project(project)) => Some(project),
+            _ => None,
+        };
+        let holds = project.map(|id| self.holds(id, self.has_live(id, cx), cx));
+        let is_empty = holds.is_some_and(|holds| !holds.anything());
+        let earlier = holds.filter(|holds| holds.live && !holds.all && holds.earlier > 0);
+        match (key, self.is_unfolded(here, cx)) {
+            _ if is_empty => None,
+            ("right", false) if here.folds() => Some(here),
+            ("right", true) => earlier
+                .and(project)
+                .map(|project| Spot::Earlier(project, false)),
+            ("left", true) => Some(here),
+            _ => None,
+        }
     }
 
     pub(super) fn walked(
@@ -142,23 +118,17 @@ impl Sidebar {
             return;
         };
         let key = event.keystroke.key.as_str();
-        let unfolded = self.is_unfolded(here, cx);
-        let moved = match key {
-            "right" if here.folds() && !unfolded => {
-                self.press(here, cx);
+        let turned = self.turned(key, here, cx);
+        let above = || self.walk.before(Spot::folds);
+        let moved = match (turned, key) {
+            (Some(spot), _) => {
+                self.press(spot, cx);
                 true
             }
-            "left" if unfolded => {
-                self.press(here, cx);
-                true
+            (None, "left") => {
+                let above = above();
+                above.inspect(|above| self.walk.go(*above)).is_some()
             }
-            "left" => match self.walk.before(Spot::folds) {
-                Some(above) => {
-                    self.walk.go(above);
-                    true
-                }
-                None => false,
-            },
             _ => self.walk.step(key),
         };
         if moved {

@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, RowKind, Toil};
+use ade_core::{AgentKind, AgentStatus, RowKind, TaskSession, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -11,12 +11,13 @@ use crate::detail::{DetailLine, diff_lines};
 use crate::fill;
 use crate::marks::tool_icon;
 use crate::session::cards::{slip, waits};
+use crate::signal;
 use crate::surface::row_frame;
 use crate::syntax::Lang;
 use crate::tokens::{Type, inner_ring, radius, size, space, width};
 use crate::widgets::{
-    Idle as _, agent_mark, brand_mark, diff_stat, empty_state, gate_chip, mono, row_icon,
-    section_label, status_chip, still_mark, toiling_mark,
+    Idle as _, agent_mark, brand_mark, empty_state, mono, row_icon, section_label, still_mark,
+    toiling_mark,
 };
 use crate::words::Words as _;
 
@@ -111,11 +112,6 @@ pub fn buttons(cx: &App) -> AnyElement {
             cx,
         ),
         labelled(
-            "offered · waits for you",
-            button("answer", "Answer").offered(fill::waiting(cx), cx),
-            cx,
-        ),
-        labelled(
             "offered",
             button("review", "Review").offered(theme.foreground, cx),
             cx,
@@ -154,30 +150,14 @@ pub fn buttons(cx: &App) -> AnyElement {
     .into_any_element()
 }
 
-pub fn statuses(cx: &App) -> AnyElement {
-    let gates = [GateStatus::Running, GateStatus::Passed, GateStatus::Failed];
-    v_flex()
-        .gap(space::S4)
-        .child(
-            h_flex()
-                .flex_wrap()
-                .gap(space::S6)
-                .children(STATUSES.into_iter().map(|status| status_chip(status, cx))),
-        )
-        .child(
-            h_flex()
-                .flex_wrap()
-                .gap(space::S6)
-                .children(
-                    gates
-                        .into_iter()
-                        .filter_map(|gate| gate_chip(gate, true, cx)),
-                )
-                .children(gate_chip(GateStatus::Failed, false, cx))
-                .child(diff_stat(42, 7, true, cx))
-                .child(diff_stat(42, 7, false, cx)),
-        )
-        .into_any_element()
+pub fn signs(cx: &App) -> AnyElement {
+    let sign = |status| {
+        let mut session = TaskSession::new("Sample", "", "/work/sample");
+        session.agent_status = status;
+        let word = signal::state_word(&session);
+        labelled(word, signal::sign(&session, false, cx), cx)
+    };
+    row(STATUSES.map(sign)).into_any_element()
 }
 
 pub fn agents(cx: &App) -> AnyElement {
