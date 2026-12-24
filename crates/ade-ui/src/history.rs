@@ -10,7 +10,7 @@ use crate::quit;
 use crate::storage::{Keeper, Opening, Shut, Stored};
 use crate::toasts::{self, Toast};
 
-const KEPT_ASIDE: &str = "Your old history is kept";
+const KEPT_ASIDE: &str = "The history from before is kept";
 
 pub type Kept = Rc<RefCell<Option<Arc<Stored>>>>;
 
@@ -84,6 +84,7 @@ impl Gate {
         let opened = match opening {
             Opening::Again => self.keeper.open().await,
             Opening::Anew => self.keeper.begin_anew().await,
+            Opening::Back(copy) => self.keeper.go_back(copy).await,
         };
         let Gate {
             cockpit,
