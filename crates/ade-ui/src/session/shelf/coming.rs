@@ -38,10 +38,7 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let pasted = cx
-            .read_from_clipboard()
-            .and_then(|clipboard| carried::pasted(clipboard, cx));
-        let Some((session, pasted)) = self.shown.zip(pasted) else {
+        let Some((session, pasted)) = self.shown.zip(carried::to_paste(cx)) else {
             return;
         };
         cx.stop_propagation();
@@ -180,12 +177,12 @@ impl Waiting {
                 let piece = self.pending.pop_front().or(self.lost.pop_front());
                 self.put(piece, path, cx);
             }
-            News::Over => {
+            News::Over(why) => {
                 self.lost = std::mem::take(&mut self.pending);
                 self.view
                     .update_in(cx, |view, window, cx| {
                         for piece in &self.lost {
-                            view.landed(session, *piece, Err(Failed::NotCome), window, cx);
+                            view.landed(session, *piece, Err(why), window, cx);
                         }
                     })
                     .ok();

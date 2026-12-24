@@ -54,6 +54,9 @@ pub fn run(launch: Launch) -> Result<()> {
         return ade_devices::ios::serve_screen(&screening.simulator, &screening.port)
             .context("showing the simulator's screen");
     }
+    if let Some(board) = &launch.fetch {
+        return carried::serve(board).context("reading the pasteboard");
+    }
     offscreen::check()?;
     init_tracing();
     if let Err(error) = allow_many_files() {

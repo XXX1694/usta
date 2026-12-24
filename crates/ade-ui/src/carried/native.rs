@@ -20,19 +20,11 @@ use objc2_foundation::{NSArray, NSDictionary, NSError, NSOperationQueue, NSStrin
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tokio::sync::mpsc::UnboundedSender;
 
+use super::Board;
 use super::arrival::{self, Came};
+use super::board::{FILES, PICTURES, holds, holds_a_picture, told_of};
 use super::fresh_folder;
 
-const FILES: &str = "NSFilenamesPboardType";
-const PICTURES: [(&str, &str); 7] = [
-    ("public.png", "png"),
-    ("public.jpeg", "jpg"),
-    ("com.compuserve.gif", "gif"),
-    ("org.webmproject.webp", "webp"),
-    ("public.heic", "heic"),
-    ("public.avif", "avif"),
-    ("public.tiff", "tiff"),
-];
 const REFUSED: usize = 0;
 const MOST_HELD: usize = 16;
 
@@ -148,17 +140,12 @@ fn every_type() -> Vec<Retained<NSString>> {
         .collect()
 }
 
-fn holds(board: &NSPasteboard, kinds: &[&NSString]) -> bool {
-    let kinds = NSArray::from_slice(kinds);
-    board.availableTypeFromArray(&kinds).is_some()
-}
-
 fn load_of(board: &NSPasteboard) -> Load {
-    if holds(board, &[&NSString::from_str(FILES)]) {
+    if holds(board, &[FILES]) {
         return Load::Files;
     }
-    let types = every_type();
-    let types: Vec<&NSString> = types.iter().map(|kind| &**kind).collect();
+    let types: Vec<String> = every_type().iter().map(|kind| kind.to_string()).collect();
+    let types: Vec<&str> = types.iter().map(String::as_str).collect();
     match holds(board, &types) {
         true => Load::Gift,
         false => Load::Strange,
@@ -273,7 +260,7 @@ fn receive(board: &Retained<NSPasteboard>, folder: &Path, sender: &UnboundedSend
     });
     if count == 0 {
         sender
-            .send(picture_on(board, folder).unwrap_or(Came::Nothing))
+            .send(Came::OnBoard(told_of(board, folder.to_path_buf())))
             .ok();
     }
 }
@@ -325,28 +312,8 @@ fn ask_for_files(board: &NSPasteboard, folder: &Path, sender: &UnboundedSender<C
     count
 }
 
-fn picture_on(board: &NSPasteboard, folder: &Path) -> Option<Came> {
-    let read = catch(AssertUnwindSafe(|| read_a_picture(board, folder)));
-    read.unwrap_or_else(|error| {
-        tracing::warn!(?error, "the pasteboard gave no picture");
-        None
-    })
-}
-
-fn read_a_picture(board: &NSPasteboard, folder: &Path) -> Option<Came> {
-    PICTURES.iter().find_map(|(name, kind)| {
-        let bytes = board.dataForType(&NSString::from_str(name))?.to_vec();
-        (!bytes.is_empty()).then(|| Came::Picture {
-            folder: folder.to_path_buf(),
-            kind,
-            bytes,
-        })
-    })
-}
-
-pub(super) fn still_there(folder: &Path) -> Option<Came> {
+pub(super) fn still_there(folder: &Path) -> Option<Board> {
     let left = LEFT.with_borrow_mut(|left| left.take_if(|left| left.folder == folder))?;
-    (left.board.changeCount() == left.written)
-        .then(|| picture_on(&left.board, folder))
-        .flatten()
+    let is_the_same = left.board.changeCount() == left.written;
+    (is_the_same && holds_a_picture(&left.board)).then(|| told_of(&left.board, left.folder))
 }

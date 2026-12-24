@@ -10,7 +10,7 @@ use super::tile::{
     developed, longest_note, name_of, note_of, room_for, short, signed, still, whole_room_for,
 };
 use super::{Piece, Stands};
-use crate::carried::{Failed, Kind};
+use crate::carried::{Failed, Kind, SILENT};
 use crate::pulse::in_time;
 use crate::tokens::motion as timing;
 use crate::widgets::row_icon;
@@ -93,6 +93,7 @@ fn coming(is_promised: bool, is_late: bool, window: &Window, cx: &App) -> Shown 
 fn lost(why: Failed, holds_the_message: bool, window: &Window, cx: &App) -> Shown {
     let (title, way_on) = match why {
         Failed::NotCome => (LOST, SAVE_IT),
+        Failed::Silent => (SILENT, SAVE_IT),
         Failed::NotReadable => (UNREADABLE, CHANGE_IT),
     };
     let note = match holds_the_message {

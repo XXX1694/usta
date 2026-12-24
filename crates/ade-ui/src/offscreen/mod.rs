@@ -20,6 +20,7 @@ use gpui_kit::{App, Application, Window};
 pub use script::Script;
 
 const ASKED: &str = "GPUI_KIT_DRIVER";
+const BOARD: &str = "USTA_DRIVER_BOARD";
 const SCRIPT: &str = "USTA_SCRIPT";
 const RELEASE: &str = "USTA_DRIVER_RELEASE";
 #[cfg(all(feature = "driver", debug_assertions))]
@@ -90,6 +91,13 @@ pub fn pretended_release() -> Option<String> {
 
 pub fn is_scripted() -> bool {
     is_driven() && std::env::var_os(SCRIPT).is_some_and(|script| !script.is_empty())
+}
+
+pub fn pasteboard(general: impl FnOnce() -> String) -> Option<String> {
+    match is_driven() {
+        true => std::env::var(BOARD).ok(),
+        false => Some(general()),
+    }
 }
 
 pub fn put_the_pointer_aside(window: &mut Window, cx: &mut App) {

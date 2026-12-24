@@ -3,6 +3,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use super::Came;
+use super::aside::fetch;
 use super::seen::runs;
 
 const NAME: &str = "picture";
@@ -20,8 +21,9 @@ const UNREADABLE: [(&str, &str, &str); 6] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Failed {
+pub enum Failed {
     NotCome,
+    Silent,
     NotReadable,
 }
 
@@ -38,6 +40,7 @@ pub(crate) fn settle(came: Came) -> Result<PathBuf, Failed> {
             std::fs::write(&file, bytes).map_err(|_| Failed::NotCome)?;
             file
         }
+        Came::OnBoard(board) => fetch(&board)?,
         Came::Promised(_) | Came::Nothing => return Err(Failed::NotCome),
     };
     let folder = file.parent().ok_or(Failed::NotCome)?;
