@@ -165,11 +165,13 @@ fn overflow(backlog: &mut Backlog, session: SessionId) {
 }
 
 fn titles(batch: &[BusEvent]) -> Vec<&str> {
-    let title = |event| match event {
-        &BusEvent::Session(ref session) => Some(session.title.as_str()),
-        _ => None,
-    };
-    batch.iter().filter_map(title).collect()
+    batch
+        .iter()
+        .filter_map(|event| match event {
+            BusEvent::Session(session) => Some(session.title.as_str()),
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
