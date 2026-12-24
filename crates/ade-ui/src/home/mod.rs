@@ -18,9 +18,9 @@ pub(crate) mod welcome;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, TaskSession, time};
-use gpui_kit::component::h_flex;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Window, div};
+use gpui_kit::{AnyElement, App, Entity, TestSupportExt, Window, div};
 
 use self::ask::Ask;
 use self::flow::Flow;
@@ -28,12 +28,13 @@ use self::keys::{Keys, Spot};
 use self::leaf::Columns;
 use self::quiet::Quiet;
 use crate::cockpit::{Cockpit, HomeKey, home_sections};
-use crate::tokens::{home as measure, space};
+use crate::tokens::{Type, home as measure, size, space};
 use crate::{ids, page};
 
 pub use crate::tokens::leaf::PAGE;
 
 const PLACE: &str = "home";
+const COPYING: &str = "Copying your session history";
 
 #[derive(Clone)]
 struct Entry {
@@ -47,9 +48,24 @@ impl Entry {
     }
 }
 
+fn still_reading(is_copying: bool, cx: &App) -> AnyElement {
+    let words = div()
+        .id(ids::HISTORY_COPIED)
+        .type_prose()
+        .text_color(cx.theme().muted_foreground)
+        .child(COPYING)
+        .test_support();
+    h_flex()
+        .size_full()
+        .justify_center()
+        .pb(size::HEAD)
+        .when(is_copying, |page| page.child(words))
+        .into_any_element()
+}
+
 pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
     if cockpit.read(cx).is_reading_the_store() {
-        return div().into_any_element();
+        return still_reading(cockpit.read(cx).is_copying_the_store(), cx);
     }
     if cockpit.read(cx).is_arriving() {
         return welcome::welcome(cockpit, window, cx);

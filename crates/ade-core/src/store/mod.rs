@@ -1,6 +1,7 @@
 mod activity;
 mod aside;
 mod codec;
+mod copies;
 mod handoff;
 mod made;
 mod manage;
@@ -18,13 +19,17 @@ use std::sync::{Mutex, MutexGuard};
 use rusqlite::Connection;
 
 use crate::bus::BusEvent;
+use crate::disk;
 use crate::error::StoreError;
 use crate::project::Project;
+use crate::time;
 
 pub use aside::set_aside;
+use aside::{BESIDE, with};
+pub use copies::{Since, StoreCopy, WayBack, way_back};
 pub use manage::{EarlierCount, EarlierTitle};
 pub use project::projects_left_in;
-pub use renew::{Held, left_aside, renew};
+pub use renew::{Held, go_back, left_aside, renew};
 
 #[derive(Debug)]
 pub struct Store {
@@ -56,16 +61,63 @@ fn naming(path: &Path, error: StoreError) -> StoreError {
     StoreError::Sqlite(rusqlite::Error::SqliteFailure(code, Some(said)))
 }
 
+fn keep_to_the_person(file: &Path) {
+    let closed = disk::create_own_file(file).and_then(|()| {
+        let beside = BESIDE.map(|ending| with(file, ending));
+        let mut there = beside.iter().filter(|file| file.exists());
+        there.try_for_each(|file| disk::close_file(file))
+    });
+    if let Err(error) = closed {
+        tracing::warn!(%error, "the history could not be closed to the others on this Mac");
+    }
+}
+
+fn opened(file: &Path) -> Result<Connection, StoreError> {
+    keep_to_the_person(file);
+    dressed(Connection::open(file)?)
+}
+
+fn dressed(connection: Connection) -> Result<Connection, StoreError> {
+    connection.pragma_update(None, "journal_mode", "WAL")?;
+    connection.pragma_update(None, "foreign_keys", true)?;
+    Ok(connection)
+}
+
+fn updated(file: &Path, copy_begins: &mut dyn FnMut()) -> Result<Connection, StoreError> {
+    let connection = opened(file)?;
+    let mut connection = copies::before_the_update(connection, file, time::now(), copy_begins)?;
+    migrations::migrate(&mut connection)?;
+    Ok(connection)
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        Connection::open(path)
-            .map_err(StoreError::from)
-            .and_then(Self::prepare)
+        Self::open_telling(path, &mut || {})
+    }
+
+    pub fn open_telling(path: &Path, copy_begins: &mut dyn FnMut()) -> Result<Self, StoreError> {
+        updated(path, copy_begins)
+            .map(Self::on)
             .map_err(|error| naming(path, error))
     }
 
+    fn open_without_a_copy(path: &Path) -> Result<Self, StoreError> {
+        let mut connection = opened(path)?;
+        migrations::migrate(&mut connection)?;
+        Ok(Self::on(connection))
+    }
+
+    fn on(connection: Connection) -> Self {
+        Self {
+            connection: Mutex::new(connection),
+            not_open: Mutex::new(None),
+        }
+    }
+
     pub fn open_in_memory() -> Result<Self, StoreError> {
-        Self::prepare(Connection::open_in_memory()?)
+        let mut connection = dressed(Connection::open_in_memory()?)?;
+        migrations::migrate(&mut connection)?;
+        Ok(Self::on(connection))
     }
 
     pub fn schema_version(&self) -> Result<u32, StoreError> {
@@ -96,25 +148,11 @@ impl Store {
         Ok(())
     }
 
-    fn prepare(connection: Connection) -> Result<Self, StoreError> {
-        Ok(Self {
-            connection: Mutex::new(Self::ready(connection)?),
-            not_open: Mutex::new(None),
-        })
-    }
-
-    fn ready(mut connection: Connection) -> Result<Connection, StoreError> {
-        connection.pragma_update(None, "journal_mode", "WAL")?;
-        connection.pragma_update(None, "foreign_keys", true)?;
-        migrations::migrate(&mut connection)?;
-        Ok(connection)
-    }
-
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, StoreError> {
         let mut connection = self.connection.lock().map_err(|_| StoreError::Poisoned)?;
         let mut not_open = self.not_open.lock().map_err(|_| StoreError::Poisoned)?;
         if let Some(file) = not_open.as_deref() {
-            *connection = Self::ready(Connection::open(file)?)?;
+            *connection = updated(file, &mut || {})?;
             *not_open = None;
         }
         Ok(connection)
