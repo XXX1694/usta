@@ -185,7 +185,7 @@ impl Ask {
         };
         v_flex()
             .w_full()
-            .child(head(cockpit, entry, keys, cx))
+            .child(head(cockpit, &self.held, entry, keys, cx))
             .child(question)
             .children(command)
             .children(options)
@@ -193,13 +193,22 @@ impl Ask {
     }
 }
 
-fn head(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Div {
+fn head(
+    cockpit: &Entity<Cockpit>,
+    held: &Entity<Held>,
+    entry: &Entry,
+    keys: &Keys,
+    cx: &App,
+) -> Div {
     let session = &entry.session;
     let id = session.id;
     let told = Told::of(session, cockpit.read(cx).state(), time::now());
     let spot = Spot::Session(id);
-    let entered = cockpit.clone();
+    let (entered, held) = (cockpit.clone(), held.clone());
     let press = move |_: &mut Window, cx: &mut App| {
+        if held.read(cx).is_spent(now(cx)) {
+            return;
+        }
         entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
     };
     let quiet = cx.theme().muted_foreground;

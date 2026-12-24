@@ -6,7 +6,7 @@ use ade_core::deeds;
 use crate::describe::shorten;
 
 const CONTENT: usize = 160;
-const BRIEF: usize = 28;
+const BRIEF: usize = 16;
 const ONCE: &str = "allows this once, Claude Code offers nothing to remember here";
 
 const UNKNOWN: &str = "changes a permission setting Usta does not know";

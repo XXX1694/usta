@@ -135,9 +135,10 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
     if count == 0 || view.view() == CenterView::Home {
         return None;
     }
-    let in_sight = view.selected_session().is_some_and(|session| {
-        view.view() == CenterView::Session && HomeKey::of(session) == HomeKey::NeedsYou
-    });
+    let chat = view.shown_session();
+    let chat = chat.filter(|_| view.commit_read().is_none() && !view.terminal_maximized());
+    let open = chat.and_then(|id| view.state().session(id));
+    let in_sight = open.is_some_and(|session| HomeKey::of(session) == HomeKey::NeedsYou);
     let others = count > usize::from(in_sight);
     let told = waiting_label(count);
     let shown = match worded {

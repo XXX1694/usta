@@ -6,7 +6,7 @@ use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, FontWeight, Hsla};
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, PanelTab};
 use crate::motion::now;
 use crate::panel::Panel;
 use crate::tokens::ease_out;
@@ -121,7 +121,8 @@ impl Panel {
 
     pub(in crate::panel) fn follow_the_acts(&mut self, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.read(cx);
-        let open_session = cockpit.selected_session().map(|session| session.id);
+        let is_open = cockpit.panel_shown() && cockpit.panel_tab() == PanelTab::Changes;
+        let open_session = cockpit.shown_session().filter(|_| is_open);
         let open = self.review.answers.acting.iter();
         let ended: Vec<(SessionId, bool, Option<String>)> = open
             .filter(|(session, own)| own.answer.is_open() && !cockpit.git_busy(**session))

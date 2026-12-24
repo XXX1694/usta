@@ -204,6 +204,8 @@ fn a_number_goes_to_its_answer_and_enter_gives_it(cx: &mut TestAppContext) {
     assert_eq!(desk.told(), None);
     desk.press("enter");
     assert_eq!(chosen(desk.told()), Some((port.id, 1)));
+    desk.press("enter");
+    assert!(desk.sees(ids::home_option(port.id, 1)), "it is still Home");
 
     let mut goes_on = port.clone();
     goes_on.agent_status = AgentStatus::Working;
@@ -215,6 +217,36 @@ fn a_number_goes_to_its_answer_and_enter_gives_it(cx: &mut TestAppContext) {
     assert!(desk.is_on(row(&install)), "it has no answers to walk");
     desk.press("down");
     assert!(desk.is_on(row(&port)));
+}
+
+#[gpui_kit::test]
+fn a_question_that_comes_much_later_does_not_take_the_keyboard(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let port = desk.session("Choose a port", AgentStatus::NeedsYou);
+    let install = desk.session("Install it", AgentStatus::Working);
+    desk.hears(vec![told(&port), question(&port), told(&install)]);
+    desk.pass(RESTED);
+    for _ in 0..LONGEST_WALK {
+        if desk.is_on(ids::home_option(port.id, 0)) {
+            break;
+        }
+        desk.press("tab");
+    }
+    desk.press("enter");
+    assert_eq!(chosen(desk.told()), Some((port.id, 0)));
+    let mut goes_on = port.clone();
+    goes_on.agent_status = AgentStatus::Working;
+    desk.hears(vec![told(&goes_on)]);
+    desk.pass(RESTED);
+    let row = ids::session_menu("home", port.id);
+    assert!(desk.is_on(row.clone()));
+
+    let mut asks = install.clone();
+    asks.agent_status = AgentStatus::NeedsYou;
+    desk.hears(vec![told(&asks), request(&asks)]);
+    desk.pass(RESTED);
+    assert!(desk.sees(ids::home_answer(install.id)));
+    assert!(desk.is_on(row), "it stays where the person left it");
 }
 
 #[gpui_kit::test]

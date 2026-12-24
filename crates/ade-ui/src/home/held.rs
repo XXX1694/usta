@@ -8,7 +8,7 @@ use super::Entry;
 use super::wants::Wants;
 use crate::motion::opened;
 use crate::session::cards::Rest;
-use crate::tokens::motion::{OPENS, TURN};
+use crate::tokens::motion::{OPENS, REST, TURN};
 
 #[derive(Clone, Copy)]
 pub(super) struct Sent {
@@ -46,9 +46,12 @@ impl Held {
         &mut self,
         asked: Option<SessionId>,
     ) -> Option<(SessionId, SessionId)> {
-        let (from, to) = self.follows.zip(asked).filter(|(from, to)| from != to)?;
+        let from = self.follows?;
+        if asked == Some(from) {
+            return None;
+        }
         self.follows = None;
-        Some((from, to))
+        asked.map(|to| (from, to))
     }
 
     pub(super) fn show(&mut self, asked: Option<(Entry, Wants)>, grows: Pixels, at: Instant) {
@@ -63,7 +66,7 @@ impl Held {
         self.from = match (stood, shown) {
             (Some(height), Some(_)) => height,
             (Some(height), None) => height - grows,
-            (None, _) => grows,
+            (None, _) => self.room(at).unwrap_or_default() + grows,
         };
         self.shown = shown;
         if shown.is_none() {
@@ -74,6 +77,11 @@ impl Held {
     pub(super) fn begins_with(&mut self, asked: Option<(Entry, Wants)>) {
         self.shown = asked.as_ref().map(|(entry, _)| entry.session.id);
         self.last = asked;
+    }
+
+    pub(super) fn is_spent(&self, at: Instant) -> bool {
+        let passed = self.sent.map(|sent| at.saturating_duration_since(sent.at));
+        passed.is_some_and(|passed| passed < REST)
     }
 
     pub(super) fn just_answered(&self, at: Instant) -> Option<(Entry, Wants)> {

@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 
+use ade_core::asked::revealed;
 use ade_core::team::Member;
 use ade_core::{EventId, Picture};
 
 use crate::role::Role;
 
 const COMMON: [&str; 3] = ["", "claude", "general-purpose"];
+const THE_LEAD: [&str; 2] = ["main agent", "claude code"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Names {
@@ -33,10 +35,16 @@ fn noun(member: &Member) -> String {
     }
 }
 
+fn given(member: &Member) -> Option<String> {
+    let name = capitalized(&revealed(member.name()?));
+    let is_the_lead = THE_LEAD.contains(&name.to_lowercase().as_str());
+    (!is_the_lead).then_some(name)
+}
+
 impl Names {
     pub fn of(picture: &Picture) -> Self {
         let mut alike: HashMap<String, usize> = HashMap::new();
-        let nameless = || picture.members.iter().filter(|it| it.name().is_none());
+        let nameless = || picture.members.iter().filter(|it| given(it).is_none());
         for member in nameless() {
             *alike.entry(noun(member)).or_default() += 1;
         }
@@ -50,10 +58,7 @@ impl Names {
             }
         };
         let short = picture.members.iter().filter_map(|member| {
-            let name = match member.name() {
-                Some(given) => capitalized(given),
-                None => numbered(noun(member)),
-            };
+            let name = given(member).unwrap_or_else(|| numbered(noun(member)));
             Some((member.key()?, name))
         });
         Self {
@@ -68,7 +73,11 @@ impl Names {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{BusEvent, Scene, Teams};
+    use ade_core::{
+        BusEvent, Scene, SessionId, Stage, Teams, ToolStatus, TraceEvent, TraceKind, TracePayload,
+        time,
+    };
+    use serde_json::json;
 
     use super::*;
 
@@ -104,6 +113,34 @@ mod tests {
             given.iter().all(|name| !name.contains("Builder")),
             "{given:?}"
         );
+    }
+
+    #[test]
+    fn nobody_is_called_like_the_main_agent() {
+        for (name, shown) in [
+            ("parser", "Parser"),
+            ("main-agent", "Tester"),
+            ("Claude Code", "Tester"),
+            ("a\u{202E}b", "A⟨U+202E⟩b"),
+        ] {
+            let launch = TraceEvent::new(
+                SessionId::new(),
+                Stage::Direct,
+                "claude",
+                TraceKind::Subagent,
+                "Run the tests",
+            )
+            .with_payload(TracePayload::Tool {
+                tool: "Agent".to_owned(),
+                input: json!({ "name": name, "subagent_type": "tester" }),
+                output: None,
+                status: ToolStatus::Running,
+            });
+            let teams = Teams::from_events([&launch]);
+            let picture = teams.latest().unwrap().picture(time::now());
+            let names = Names::of(&picture);
+            assert_eq!(names.short(launch.id), Some(shown), "{name}");
+        }
     }
 
     #[test]

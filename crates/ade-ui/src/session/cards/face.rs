@@ -73,14 +73,16 @@ pub(crate) fn actions(
             button("accept").label(WIDER_PLAN),
         )
     } else {
-        let always = button("always").label(always(asked));
+        let label = always(asked);
         let whole = asked.filter(|asked| asked.lasting.is_some());
-        let whole = whole.map(|asked| format!("{ALWAYS} {}", asked.always.join("; ")));
+        let whole = whole.map(|asked| sentence(&asked.always.join("; ")));
+        let spoken = whole.as_ref().map(|whole| format!("{label}. {whole}"));
+        let always = button("always").label(label);
         (
             PermissionDecision::AllowAlways,
-            always.when_some(whole, |always, whole| {
-                always.accessibility_label(whole.clone()).tooltip(whole)
-            }),
+            always
+                .when_some(spoken, |always, spoken| always.accessibility_label(spoken))
+                .when_some(whole, |always, whole| always.tooltip(whole)),
         )
     };
     let once = button("allow")
@@ -92,6 +94,12 @@ pub(crate) fn actions(
         (wider, wider_button.word(ink, cx).idle(cx, sent)),
         (PermissionDecision::Deny, deny),
     ]
+}
+
+fn sentence(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next().map(char::to_uppercase);
+    first.into_iter().flatten().chain(letters).collect()
 }
 
 fn always(asked: Option<&Asked>) -> String {

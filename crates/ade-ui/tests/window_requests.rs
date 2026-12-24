@@ -193,7 +193,9 @@ fn a_short_rule_stands_on_the_button_and_is_read_out_whole(cx: &mut TestAppConte
         let action = |action| ids::permission_action(stage.card, action);
         let always = window.find(action("always"));
         let spoken = always.label().unwrap_or_default().to_owned();
-        assert!(spoken.ends_with(whole), "{spoken}");
+        let expected = "Always allow \"npm test …\" in this project. Allows commands that start \
+                        with \"npm test\" without asking in this project";
+        assert_eq!(spoken, expected);
         assert!(window.try_find(action("lasting")).is_none());
     });
 }
