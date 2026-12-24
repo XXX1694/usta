@@ -5,7 +5,7 @@ use crate::error::GitError;
 use crate::foresight::{Foresight, foresee};
 use crate::halfway::halfway;
 use crate::hidden;
-use crate::limit::Ended;
+use crate::limit::{Ended, Limit};
 use crate::quiet::Quiet;
 use crate::repo;
 use crate::run::{Git, args, failure};
@@ -31,7 +31,7 @@ pub(crate) fn join(
     root: &Path,
     options: &[&str],
     theirs: &str,
-    limit: Duration,
+    limit: &Limit,
 ) -> Result<Joined, GitError> {
     if let Some(begun) = halfway(&repo::open(root)?) {
         return Err(GitError::Unfinished(begun));
@@ -44,7 +44,7 @@ fn join_foreseen(
     root: &Path,
     options: &[&str],
     theirs: &str,
-    limit: Duration,
+    limit: &Limit,
     foresight: Foresight,
 ) -> Result<Joined, GitError> {
     let git = Git::at(root);
@@ -64,7 +64,7 @@ fn join_foreseen(
     let stopped = match git.output_while(&merge, limit, || quiet.lasts(&git, is_there))? {
         Ended::Itself(output) if output.status.success() => return before.arrives(&git),
         Ended::Itself(output) => failure(&merge, &output),
-        Ended::TooLate => GitError::MergeStopped(limit),
+        Ended::TooLate => GitError::MergeStopped(limit.length()),
         Ended::Disturbed => GitError::Disturbed,
     };
     before.restore(root, stopped)

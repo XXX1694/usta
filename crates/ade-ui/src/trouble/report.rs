@@ -67,7 +67,7 @@ impl Versions {
     }
 }
 
-fn plist_value(text: &str, key: &str) -> Option<String> {
+pub(crate) fn plist_value(text: &str, key: &str) -> Option<String> {
     let (_, after) = text.split_once(&format!("<key>{key}</key>"))?;
     let (_, after) = after.split_once("<string>")?;
     let (value, _) = after.split_once("</string>")?;

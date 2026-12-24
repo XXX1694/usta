@@ -2,12 +2,11 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
 
 use ade_core::output_of;
 
 use crate::error::GitError;
-use crate::limit::{Ended, output_while, output_within};
+use crate::limit::{Ended, Limit, output_while, output_within};
 
 static ISOLATED: AtomicBool = AtomicBool::new(false);
 
@@ -104,11 +103,11 @@ impl<'a> Git<'a> {
         }
     }
 
-    pub(crate) fn finishes_within(&self, args: &[&str], limit: Duration) -> Result<bool, GitError> {
+    pub(crate) fn finishes_within(&self, args: &[&str], limit: &Limit) -> Result<bool, GitError> {
         Ok(self.output_within(args, limit)?.status.success())
     }
 
-    pub(crate) fn runs_within(&self, args: &[&str], limit: Duration) -> Result<(), GitError> {
+    pub(crate) fn runs_within(&self, args: &[&str], limit: &Limit) -> Result<(), GitError> {
         let output = self.output_within(args, limit)?;
         if output.status.success() {
             Ok(())
@@ -117,7 +116,7 @@ impl<'a> Git<'a> {
         }
     }
 
-    pub(crate) fn output_within(&self, args: &[&str], limit: Duration) -> Result<Output, GitError> {
+    pub(crate) fn output_within(&self, args: &[&str], limit: &Limit) -> Result<Output, GitError> {
         output_within(&mut self.command(args), limit)?
             .ok_or_else(|| GitError::TimedOut(args.join(" ")))
     }
@@ -129,7 +128,7 @@ impl<'a> Git<'a> {
     pub(crate) fn output_while(
         &self,
         args: &[&str],
-        limit: Duration,
+        limit: &Limit,
         is_alone: impl FnMut() -> bool,
     ) -> Result<Ended, GitError> {
         Ok(output_while(&mut self.command(args), limit, is_alone)?)
@@ -177,7 +176,7 @@ pub(crate) fn args<'a>(parts: &[&[&'a str]]) -> Vec<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     use super::*;
 

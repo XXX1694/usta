@@ -2,6 +2,8 @@
 
 #[path = "../../../ade-core/tests/shared/many_files.rs"]
 mod many_files;
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
 
 mod android_boot;
 mod android_browser;
