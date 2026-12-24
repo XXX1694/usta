@@ -10,7 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div};
 
 use super::around::Around;
-use super::measure::{as_many_as_fit, width_of};
+use super::measure::{as_many_as_fit, at_its_widest, width_of};
 use super::plan::{Place, Plan};
 use super::telling::telling;
 use super::who::{Cast, mark};
@@ -110,7 +110,7 @@ impl TeamView {
         let is_out_of_sight =
             !is_a_film && who_asks(picture) > 0 && !self.is_seen_elsewhere(around);
         let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
-        let first = width_of(&told.first, face::TITLE, bold, window, cx);
+        let first = width_of(&at_its_widest(&told.first), face::TITLE, bold, window, cx);
         let room = around.plan.width - first - CONTROLS;
         let rest = as_many_as_fit(&told.rest, room, (regular, window, cx));
         let hint = self.whole_price(picture, cx);
@@ -315,7 +315,7 @@ impl TeamView {
                             .min_w_0()
                             .truncate()
                             .ml(space::S1)
-                            .child(SharedString::from(whose)),
+                            .child(SharedString::from(format!("{CHANGED_BY} {whose}"))),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))
                     .test_support()

@@ -39,11 +39,11 @@
 
 Usta is open source and needs no paid service of its own. What a model is not needed for runs without one.
 
-![A team at work: who called whom, how long, who is done](docs/screens/team.png)
+![A team at work: who called whom, who works, who waits, who is done](docs/screens/team.png)
 
 ![A session at work, with a live phone in Preview](docs/screens/session.png)
 
-<p align="center"><img src="docs/screens/commits.png" width="264" alt="The tree of commits: my branch on top, an eagle where an agent works"></p>
+<p align="center"><img src="docs/screens/commits.png" width="264" alt="The tree of commits: my branch on top, turquoise where an agent works"></p>
 
 ## Download
 

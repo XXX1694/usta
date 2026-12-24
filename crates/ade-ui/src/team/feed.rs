@@ -22,7 +22,6 @@ use crate::widgets::inline_icon;
 const FAILED: &str = "failed";
 const TO: &str = "to";
 const SHOW_ALL: &str = "Show all";
-const BETWEEN: &str = "between them";
 
 pub(super) fn told_ink(word: &Word, cx: &App) -> Hsla {
     match word.kind {
@@ -197,12 +196,12 @@ impl TeamView {
                 let bright = [(whose.len()..line.len(), ink)];
                 body.child(StyledText::new(line).with_highlights(bright))
             }
-            None => body.child(SharedString::from(format!("{all} {BETWEEN}"))),
+            None => body.child(SharedString::from(all.clone())),
         };
         let more =
             (word.is_some() && said.len() > 1).then(|| match around.plan.width < team::TALK_WIDE {
                 true => SharedString::from(said.len().to_string()),
-                false => SharedString::from(format!("{} {BETWEEN}", said.len())),
+                false => SharedString::from(all.clone()),
             });
         let hover = fill::hover(cx);
         let id = last.id();

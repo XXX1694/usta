@@ -85,7 +85,7 @@ impl SessionView {
                 .flex_none()
                 .w(margin)
                 .items_end()
-                .children(checks_sign(session.gate_status, cx));
+                .children(checks_sign(session, cx));
             column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
                 .gap(sheet::GAP)
                 .child(notes)
@@ -100,7 +100,7 @@ impl SessionView {
                         .flex_none()
                         .px(space::S1)
                         .gap(space::S3)
-                        .children(checks_sign(session.gate_status, cx))
+                        .children(checks_sign(session, cx))
                         .children(
                             (!view.sidebar_shown() && tells(status))
                                 .then(|| status_dot(status, cx)),
@@ -186,8 +186,10 @@ fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement 
         .test_support()
 }
 
-fn checks_sign(status: GateStatus, cx: &App) -> Option<impl IntoElement + use<>> {
-    if status == GateStatus::NotRun {
+fn checks_sign(session: &TaskSession, cx: &App) -> Option<impl IntoElement + use<>> {
+    let status = session.gate_status;
+    let is_old = status == GateStatus::Passed && session.agent_status == AgentStatus::Working;
+    if status == GateStatus::NotRun || is_old {
         return None;
     }
     let (icon, tint) = gate_sign(status, cx);

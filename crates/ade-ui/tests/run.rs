@@ -6,8 +6,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, BusEvent, GateStatus, Project, ProjectId, SessionId, Surface, TaskSession,
-    TraceKind, TracePayload,
+    AgentKind, AgentStatus, BusEvent, GateStatus, Project, ProjectId, SessionId, Surface,
+    TaskSession, TraceKind, TracePayload,
 };
 use ade_project::{Config, Run};
 use ade_ui::cockpit::{CenterView, Choices, Cockpit, PanelTab, RunState};
@@ -190,11 +190,29 @@ fn check_results_show_on_the_session_and_in_the_sidebar(cx: &mut TestAppContext)
     });
     checked.gate_status = GateStatus::Failed;
     checked.touch();
-    feed(&shell, cx, vec![BusEvent::Session(Arc::new(checked))]);
+    feed(
+        &shell,
+        cx,
+        vec![BusEvent::Session(Arc::new(checked.clone()))],
+    );
     cx.update(|window, _| {
         assert!(window.try_find(ids::SESSION_CHECKS).is_some());
         assert!(window.try_find(ids::sidebar_checks(desk.session)).is_some());
     });
+    checked.gate_status = GateStatus::Passed;
+    for (status, is_said) in [(AgentStatus::Working, false), (AgentStatus::Idle, true)] {
+        checked.agent_status = status;
+        checked.touch();
+        feed(
+            &shell,
+            cx,
+            vec![BusEvent::Session(Arc::new(checked.clone()))],
+        );
+        cx.update(|window, _| {
+            let sign = window.try_find(ids::SESSION_CHECKS);
+            assert_eq!(sign.is_some(), is_said, "{status:?}");
+        });
+    }
 }
 
 #[gpui_kit::test]

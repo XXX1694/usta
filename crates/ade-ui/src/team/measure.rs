@@ -3,8 +3,8 @@ use gpui_kit::{App, FontWeight, Pixels, Window};
 
 const WIDEST: &str = "0";
 
-fn is_a_digit(letter: char) -> bool {
-    letter.is_ascii_digit()
+pub(super) fn at_its_widest(told: &str) -> String {
+    told.replace(|letter: char| letter.is_ascii_digit(), WIDEST)
 }
 
 pub(super) fn width_of(
@@ -14,7 +14,7 @@ pub(super) fn width_of(
     window: &Window,
     cx: &App,
 ) -> f32 {
-    let text = text.replace('\n', " ").replace(is_a_digit, WIDEST);
+    let text = text.replace('\n', " ");
     let mut style = window.text_style();
     style.font_family = cx.theme().font_family.clone();
     style.font_weight = weight;
@@ -30,7 +30,10 @@ pub(super) fn as_many_as_fit(
     (size, window, cx): (Pixels, &Window, &App),
 ) -> String {
     let told = |count: usize| parts[..count].join(", ");
-    let fits = |told: &String| width_of(told, size, FontWeight::NORMAL, window, cx) <= room;
+    let fits = |told: &String| {
+        let told = at_its_widest(told);
+        width_of(&told, size, FontWeight::NORMAL, window, cx) <= room
+    };
     let counts = (1..=parts.len()).rev();
     counts.map(told).find(fits).unwrap_or_default()
 }
