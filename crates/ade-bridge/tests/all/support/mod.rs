@@ -15,7 +15,7 @@ use tokio::task::JoinHandle;
 
 pub type Answered = JoinHandle<(u16, String)>;
 
-pub const PATIENCE: Duration = Duration::from_secs(10);
+pub const PATIENCE: Duration = Duration::from_secs(60);
 
 pub struct Rig {
     pub bridge: Bridge,

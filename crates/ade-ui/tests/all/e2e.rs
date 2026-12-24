@@ -238,8 +238,14 @@ fn asked_before_the_edit(
         "nothing is edited before the answer"
     );
     assert_eq!(status(&cockpit, session, cx), Some(AgentStatus::NeedsYou));
-    frame(cx);
-    cx.update(|window, _| assert!(window.find(ids::permission_card(card)).visible()));
+    wait_until(cx, "the card to come into sight", |cx| {
+        later(cx);
+        frame(cx);
+        cx.update(|window, _| {
+            let card = window.try_find(ids::permission_card(card));
+            card.is_some_and(|card| card.visible())
+        })
+    });
     let run = Run {
         cockpit,
         project,

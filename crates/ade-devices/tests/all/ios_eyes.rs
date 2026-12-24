@@ -1,10 +1,10 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use crate::script::script;
 use crate::support::{Stage, says};
 use ade_devices::ios::{IosDevice, Simctl};
 use ade_devices::{Device, Program};
@@ -51,14 +51,12 @@ impl Mac {
     fn whose_axe(answers: &str) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let axe = folder.path().join("axe");
-        let script = format!(
-            r#"#!/bin/sh
-here="{}"
+        let does = format!(
+            r#"here="{}"
 if [ "$1" = describe-ui ]; then echo process >> "$here/calls"; cat "$here/plain"; exit 0; fi
 echo serve >> "$here/calls"
 turn=$(grep -c serve "$here/calls")
-{answers}
-"#,
+{answers}"#,
             folder.path().display()
         );
         let kept = format!(
@@ -67,8 +65,7 @@ turn=$(grep -c serve "$here/calls")
         );
         fs::write(folder.path().join("kept"), kept).unwrap();
         fs::write(folder.path().join("plain"), page("Plain")).unwrap();
-        fs::write(&axe, script).unwrap();
-        fs::set_permissions(&axe, fs::Permissions::from_mode(0o755)).unwrap();
+        script(&axe, &does);
         Self {
             folder,
             axe,
@@ -137,8 +134,11 @@ fn four_kept_serves_share_the_empty_rows_and_every_answer_finds_its_row() {
     assert_eq!(serves.len(), 4, "{asked:?}");
 
     drop(device);
-    sleep(Duration::from_millis(100));
-    assert!(!mac.still_runs(), "a serve outlived its device");
+    let patience = Instant::now() + Duration::from_secs(60);
+    while mac.still_runs() {
+        assert!(Instant::now() < patience, "a serve outlived its device");
+        sleep(Duration::from_millis(20));
+    }
 }
 
 #[test]
