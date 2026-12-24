@@ -12,7 +12,7 @@ use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
 
-use support::wakeups::let_cards_rest;
+use support::wakeups::{UNTIL_IT_STANDS, let_cards_rest, pass};
 use support::{feed, frame, next_reply, open, open_session, trace, world};
 
 struct Card {
@@ -134,6 +134,7 @@ fn a_wheel_over_the_command_scrolls_it_and_not_the_feed(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn the_answers_stand_in_one_row_and_the_words_belong_to_the_refusal(cx: &mut TestAppContext) {
     let (card, cx) = shown(cx, "Bash", command());
+    says(cx, card.id);
     cx.update(|window, _| {
         let of = |action| {
             window
@@ -149,10 +150,20 @@ fn the_answers_stand_in_one_row_and_the_words_belong_to_the_refusal(cx: &mut Tes
     });
 }
 
+fn is_shown(cx: &mut VisualTestContext, id: gpui_kit::ElementId) -> bool {
+    cx.update(|window, _| window.try_find(id).is_some())
+}
+
+fn says(cx: &mut VisualTestContext, card: EventId) {
+    click(cx, ids::permission_action(card, "says"));
+    pass(UNTIL_IT_STANDS, cx);
+    let_cards_rest(cx);
+}
+
 #[gpui_kit::test]
 fn enter_in_the_field_denies_with_what_was_written(cx: &mut TestAppContext) {
     let (mut card, cx) = shown(cx, "Bash", command());
-    click(cx, ids::permission_reason(card.id));
+    says(cx, card.id);
     press(cx, "enter");
     assert!(card.replies.try_recv().is_none());
 
@@ -165,9 +176,24 @@ fn enter_in_the_field_denies_with_what_was_written(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn words_that_were_folded_away_are_not_sent(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    assert!(!is_shown(cx, ids::permission_reason(card.id)));
+    says(cx, card.id);
+    write(cx, "use pnpm");
+    says(cx, card.id);
+    assert!(!is_shown(cx, ids::permission_reason(card.id)));
+    click(cx, ids::permission_action(card.id, "deny"));
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::Deny, None)
+    );
+}
+
+#[gpui_kit::test]
 fn the_deny_button_takes_the_words_along(cx: &mut TestAppContext) {
     let (mut card, cx) = shown(cx, "Bash", command());
-    click(cx, ids::permission_reason(card.id));
+    says(cx, card.id);
     write(cx, "use pnpm");
     click(cx, ids::permission_action(card.id, "deny"));
     assert_eq!(
@@ -179,7 +205,7 @@ fn the_deny_button_takes_the_words_along(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn allow_does_not_send_the_words(cx: &mut TestAppContext) {
     let (mut card, cx) = shown(cx, "Bash", command());
-    click(cx, ids::permission_reason(card.id));
+    says(cx, card.id);
     write(cx, "use pnpm");
     click(cx, ids::permission_action(card.id, "allow"));
     assert_eq!(
@@ -191,7 +217,7 @@ fn allow_does_not_send_the_words(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn escape_leaves_the_field_and_tab_goes_on_to_the_buttons(cx: &mut TestAppContext) {
     let (mut card, cx) = shown(cx, "Bash", command());
-    click(cx, ids::permission_reason(card.id));
+    says(cx, card.id);
     write(cx, "use");
     press(cx, "escape");
     write(cx, " nothing more");
@@ -199,6 +225,7 @@ fn escape_leaves_the_field_and_tab_goes_on_to_the_buttons(cx: &mut TestAppContex
     assert!(card.replies.try_recv().is_none());
 
     click(cx, ids::permission_reason(card.id));
+    press(cx, "shift-tab");
     press(cx, "shift-tab");
     press(cx, "enter");
     assert_eq!(

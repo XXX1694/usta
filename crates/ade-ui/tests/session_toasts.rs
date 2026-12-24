@@ -10,6 +10,7 @@ use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px};
 
+use support::wakeups::{UNTIL_IT_STANDS, pass};
 use support::{cockpit, feed, frame, open, open_session, world};
 
 fn said(cx: &mut VisualTestContext) -> Vec<String> {
@@ -32,7 +33,7 @@ fn now(session: &TaskSession, status: AgentStatus) -> TaskSession {
 fn fold_the_sidebar(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     let cockpit = cockpit(shell, cx);
     cockpit.update(cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
-    frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
     assert!(cockpit.read_with(cx, |cockpit, _| !cockpit.sidebar_shown()));
 }
 

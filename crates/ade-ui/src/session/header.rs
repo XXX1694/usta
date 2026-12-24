@@ -1,21 +1,20 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, Project, TaskSession, time};
+use ade_core::{AgentStatus, GateStatus, Project, TaskSession, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
 use crate::ids;
-use crate::motion::progress;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, motion, sheet, size, space};
-use crate::widgets::{diff_stat, dot, gate_label, status_chip, still_mark};
+use crate::tokens::{Type, sheet, size, space};
+use crate::widgets::{diff_stat, dot, gate_label};
 
 impl SessionView {
     pub(super) fn header(
@@ -50,9 +49,6 @@ impl SessionView {
             false => session.agent_status,
         };
         let beside = self.sheet().annotated() && view.sidebar_shown();
-        let since = self.finished.get(&id).copied();
-        let proud = progress(true, since, motion::PRIDE, window, cx);
-        let mark = || status_mark(session.agent, status, proud, cx);
         let tight = room == Room::Tight;
         let title = v_flex()
             .id(ids::SESSION_NAME)
@@ -87,12 +83,6 @@ impl SessionView {
                 .flex_none()
                 .w(margin)
                 .items_end()
-                .child(h_flex().h(size::KEY).child(match status {
-                    AgentStatus::Working | AgentStatus::NeedsYou | AgentStatus::ReadyForReview => {
-                        mark().into_any_element()
-                    }
-                    _ => status_dot(status, cx).into_any_element(),
-                }))
                 .children(checks_sign(session.gate_status, cx));
             column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
                 .gap(sheet::GAP)
@@ -101,7 +91,6 @@ impl SessionView {
                 .children(changed)
         } else {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
-                .children((room > Room::Tight || status == AgentStatus::Working).then(mark))
                 .child(title)
                 .children(changed)
                 .child(
@@ -110,7 +99,7 @@ impl SessionView {
                         .px(space::S1)
                         .gap(space::S3)
                         .children(checks_sign(session.gate_status, cx))
-                        .children(standing(status, room, cx)),
+                        .children((!view.sidebar_shown()).then(|| status_dot(status, cx))),
                 )
         };
         let quiet = theme.muted_foreground;
@@ -168,15 +157,6 @@ fn place(session: &TaskSession, project: Option<&Project>) -> String {
     .join(" · ")
 }
 
-fn status_mark(
-    agent: AgentKind,
-    status: AgentStatus,
-    proud: f32,
-    cx: &App,
-) -> impl IntoElement + use<> {
-    status_sign(status, still_mark(agent, status, proud, cx))
-}
-
 fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
     status_sign(status, dot(Tone::from(status).color(cx)))
 }
@@ -201,15 +181,5 @@ fn checks_sign(status: GateStatus, cx: &App) -> Option<impl IntoElement + use<>>
     let (icon, tint) = gate_sign(status, cx);
     let ink = tint.unwrap_or(cx.theme().muted_foreground);
     let id = ids::SESSION_CHECKS.into();
-    Some(emblem(id, icon, gate_label(status), size::CAPTION_LINE, ink).test_support())
-}
-
-fn standing(status: AgentStatus, room: Room, cx: &App) -> Option<AnyElement> {
-    if status == AgentStatus::Working {
-        return None;
-    }
-    if room > Room::Tight {
-        return Some(status_chip(status, cx).into_any_element());
-    }
-    Some(status_dot(status, cx).into_any_element())
+    Some(emblem(id, icon, gate_label(status), size::KEY, ink).test_support())
 }

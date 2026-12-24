@@ -164,7 +164,7 @@ pub(super) fn body(
         None => {
             let lang = match asked.kind {
                 AskedKind::Change => asked.path.as_deref().and_then(Lang::of_path),
-                _ => (tool == SHELL_TOOL).then_some(Lang::Shell),
+                _ => (tool == SHELL_TOOL && lines.len() > 1).then_some(Lang::Shell),
             };
             code_block(&lines, lang, cx)
                 .rounded(Pixels::ZERO)
@@ -184,7 +184,7 @@ pub(super) fn body(
         (false, true) if plan => held.room - size::ROW_XL,
         (false, true) => whole_lines(held.room - size::ROW_XL),
     };
-    let line = if plan && !cut {
+    let line = if !cut && !held.whole {
         ground
     } else {
         theme.input.opacity(DIM_ALPHA)

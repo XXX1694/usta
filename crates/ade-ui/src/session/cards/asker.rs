@@ -10,10 +10,15 @@ pub(super) struct Asker {
 }
 
 impl Asker {
-    pub(super) fn of(event: &TraceEvent, main: &str, launch: Option<&TraceEvent>) -> Self {
+    pub(super) fn of(
+        event: &TraceEvent,
+        main: &str,
+        launch: Option<&TraceEvent>,
+        short: Option<String>,
+    ) -> Self {
         match event.subagent() {
             Some(kind) => Self {
-                name: SUBAGENT.to_owned(),
+                name: short.unwrap_or_else(|| SUBAGENT.to_owned()),
                 kind: Some(kind.to_owned()),
                 task: launch.map(|launch| launch.summary.clone()),
             },
@@ -42,7 +47,7 @@ mod tests {
         let theirs = row("Explore", TraceKind::Permission, "Bash").with_parent(launch.id);
         let lost = row("Explore", TraceKind::Permission, "Bash").with_parent(EventId::new());
         let asker = |event: &TraceEvent, launch| {
-            let Asker { name, kind, task } = Asker::of(event, "Claude Code", launch);
+            let Asker { name, kind, task } = Asker::of(event, "Claude Code", launch, None);
             [Some(name), kind, task].map(Option::unwrap_or_default)
         };
         assert_eq!(asker(&own, None), ["Claude Code", "", ""]);

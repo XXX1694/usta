@@ -37,13 +37,13 @@ impl SessionView {
         &mut self,
         session: &TaskSession,
         since: Option<Instant>,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> Div {
         let sheet = self.sheet();
-        let way = self.way_to_the_team(cx);
         let told = session.activity.as_deref();
         let counted = told.and_then(|told| self.cockpit.read(cx).counted_crew(told));
-        let at_work = thinking::thinking_bar(session, since, counted, way, sheet, cx);
+        let at_work = thinking::thinking_bar(session, since, counted, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let quiet = match (&at_work, &notice) {
             (None, None) => line(self.cockpit.read(cx), session, cx),
@@ -55,6 +55,11 @@ impl SessionView {
         if at_work.is_some() && notice.is_none() {
             self.wait_for_news(session, cx);
         }
+        let done = match (&at_work, &notice, &quiet) {
+            (None, None, None) => self.finished(session),
+            _ => None,
+        };
+        let done = done.map(|done| thinking::done_line(session, done, sheet, window, cx));
         let quiet = quiet.map(|line| {
             let starts = matches!(line, Line::Starting | Line::StillStarting(_));
             let alive = starts.then(|| thinking::sign_of_life(session, cx));
@@ -70,7 +75,8 @@ impl SessionView {
                     .gap(space::S2)
                     .children(at_work)
                     .children(notice)
-                    .children(quiet),
+                    .children(quiet)
+                    .children(done),
             )
             .children(jump::jump(self, cx))
     }

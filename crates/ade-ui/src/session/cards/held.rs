@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::time::Instant;
 
 use ade_core::{
     Asked, AskedKind, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent,
@@ -14,6 +15,7 @@ use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, 
 use super::super::SessionView;
 use super::body::markdown;
 use super::rest::Rest;
+use crate::motion::{now, turned_at};
 use crate::session::reader::Reading;
 use crate::tokens::{size, space};
 
@@ -27,6 +29,8 @@ pub(crate) struct Held {
     pub room: Pixels,
     pub plan: Option<Entity<TextViewState>>,
     pub whole: bool,
+    pub says: bool,
+    pub said_since: Option<Instant>,
     pub measured: Rc<Cell<Measured>>,
 }
 
@@ -49,6 +53,8 @@ impl Held {
             room: size::ASKED,
             plan: None,
             whole: false,
+            says: false,
+            said_since: None,
             measured: Rc::default(),
         }
     }
@@ -89,7 +95,7 @@ impl Held {
 
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
-        (!words.is_empty()).then_some(words)
+        (self.says && !words.is_empty()).then_some(words)
     }
 }
 
@@ -172,6 +178,16 @@ impl HeldCards {
         };
         held.whole = !held.whole;
         held.whole
+    }
+
+    pub(super) fn turn_the_words(&mut self, id: EventId, cx: &App) -> Option<bool> {
+        let hands = &mut self.0.get_mut(&id)?.hands;
+        let Hands::Permission { held, .. } = hands else {
+            return None;
+        };
+        held.says = !held.says;
+        held.said_since = Some(turned_at(held.says, held.said_since, now(cx)));
+        Some(held.says)
     }
 
     pub(super) fn options(&self, id: EventId) -> Option<&Options> {

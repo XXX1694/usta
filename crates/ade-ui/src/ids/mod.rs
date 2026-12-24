@@ -90,6 +90,7 @@ pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
 pub const SESSION_BLANK: &str = "session-blank";
+pub const SESSION_DONE: &str = "session-done";
 pub const SESSION_THINKING: &str = "session-thinking";
 pub const FIELD: &str = "field";
 pub const FIELD_TRAIL: &str = "field-trail";

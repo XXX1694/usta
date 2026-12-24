@@ -46,7 +46,7 @@ pub(super) fn jump(view: &SessionView, cx: &Context<SessionView>) -> Option<Div>
 
 pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> AnyElement {
     let following = view.list.is_following_tail();
-    let settled = !view.folds.moving(cx);
+    let settled = !view.folds.moving(cx) && !view.crews_move(cx);
     let list = view.list.clone();
     let entity = cx.entity();
     canvas(

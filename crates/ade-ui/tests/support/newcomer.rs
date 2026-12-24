@@ -7,6 +7,7 @@ use gpui_kit::{Background, Bounds, Pixels, TestAppContext, VisualTestContext, px
 use super::failing::{Desk, Stage, headline};
 use super::mac::until;
 use super::pointer::bounds;
+use super::wakeups::{UNTIL_IT_STANDS, pass};
 use super::{agent_screen, frame, wait_until};
 
 pub const ASKS_TWICE: &str = "echo 'Choose a look'; hear; echo 'Trust this folder?'; hear
@@ -33,7 +34,7 @@ impl<'a> Newcomer<'a> {
         if !panel {
             desk.cockpit
                 .update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
-            frame(cx);
+            pass(UNTIL_IT_STANDS, cx);
         }
         wait_until(cx, "the first question", |cx| {
             agent_screen(&desk.shell, id, cx).contains("Choose a look")

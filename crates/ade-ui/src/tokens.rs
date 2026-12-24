@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod commits;
+pub mod crew;
 pub mod drawing;
 pub mod motion;
 pub mod team;
@@ -34,7 +35,6 @@ pub mod size {
     pub const MARK: Pixels = px(20.);
     pub const DOT: Pixels = px(8.);
     pub const ROW_SM: Pixels = px(28.);
-    pub const NOW_LINE: Pixels = px(18.);
     pub const ROW: Pixels = px(32.);
     pub const ROW_LG: Pixels = px(36.);
     pub const ROW_XL: Pixels = px(40.);
@@ -50,6 +50,7 @@ pub mod size {
     pub const CODE_LINE: Pixels = px(20.);
     pub const META_LINE: Pixels = px(18.);
     pub const CAPTION_LINE: Pixels = px(16.);
+    pub const QUESTION_LINE: Pixels = px(34.);
     pub const TITLE_LINE: Pixels = px(22.);
     pub const HEADLINE: Pixels = px(24.);
     pub const LIVING_LINE: Pixels = px(24.);
@@ -167,6 +168,10 @@ pub trait Type: Styled + Sized {
 
     fn type_heading(self) -> Self {
         self.set_in(28., 36., FontWeight::SEMIBOLD)
+    }
+
+    fn type_question(self) -> Self {
+        self.set_in(26., 34., FontWeight::NORMAL)
     }
 
     fn type_display(self) -> Self {
@@ -314,21 +319,11 @@ pub mod press {
     pub const SIGNS: Pixels = px(42.);
 }
 
-pub mod entry {
-    use gpui_kit::{Pixels, px};
-
-    pub const OVER: Pixels = px(2.);
-    pub const UNDER: Pixels = px(2.);
-    pub const APART: Pixels = px(6.);
-    pub const SIGN: Pixels = px(7.);
-}
-
 pub mod width {
     use gpui_kit::{Pixels, px};
 
     pub const TAG: Pixels = px(40.);
     pub const FIGURE: Pixels = px(52.);
-    pub const SPENT: Pixels = px(32.);
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);

@@ -92,7 +92,7 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
     (named.to_owned(), label)
 }
 
-fn named_by_its_task(label: RowLabel, events: &[Arc<TraceEvent>], cockpit: &Cockpit) -> RowLabel {
+fn to_whom(label: RowLabel, events: &[Arc<TraceEvent>], cockpit: &Cockpit) -> RowLabel {
     let sent = events.last().map(|event| &event.payload);
     let Some(TracePayload::Letter {
         to,
@@ -103,11 +103,11 @@ fn named_by_its_task(label: RowLabel, events: &[Arc<TraceEvent>], cockpit: &Cock
         return label;
     };
     let verb = label.text.strip_suffix(to.as_str());
-    let Some((verb, task)) = verb.zip(cockpit.name_of(*member)) else {
+    let Some((verb, name)) = verb.zip(cockpit.short_name_of(*member)) else {
         return label;
     };
     RowLabel {
-        text: format!("{verb}{task}"),
+        text: format!("{verb}{name}"),
         ..label
     }
 }
@@ -142,7 +142,7 @@ pub(super) fn tools(
             .into_any_element()
     });
     let (kind, events) = (row.kind(), row.events());
-    let own = named_by_its_task(row.label(), events, view.cockpit.read(cx));
+    let own = to_whom(row.label(), events, view.cockpit.read(cx));
     let (named, label) = said_by_the_sign(kind, own);
     let line = Line {
         id: ids::timeline_row(row.key()),

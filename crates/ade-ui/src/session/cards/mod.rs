@@ -75,7 +75,7 @@ pub(crate) fn waits(waiting: bool, cx: &App) -> Div {
 
 pub(super) fn beside(
     event: &TraceEvent,
-    sign: AnyElement,
+    sign: impl Into<Option<AnyElement>>,
     sheet: Sheet,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -84,7 +84,7 @@ pub(super) fn beside(
             .pt(space::S4)
             .pr(space::S3)
             .items_end()
-            .child(sign)
+            .children(sign.into())
             .when(sheet.annotated(), |lane| {
                 lane.child(hour(event, size::META_LINE, letter::NOTE, cx))
             })

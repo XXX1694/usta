@@ -13,7 +13,7 @@ use gpui_kit::test::TestWindowExt;
 use support::wakeups::pass;
 use support::{feed, frame, open, open_session, trace, world};
 
-const UNFOLDED: usize = 20;
+const UNFOLDED: usize = 28;
 
 #[gpui_kit::test]
 fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext) {

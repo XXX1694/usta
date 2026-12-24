@@ -13,7 +13,7 @@ impl SessionView {
         if opens {
             self.expanded.insert(key);
         }
-        self.walk.stand(key);
+        self.walk.stand(key.into());
         self.folds.turn(key, opens, cx);
         self.list.pause_following_tail();
         self.list.remeasure_items(ix..ix + 1);

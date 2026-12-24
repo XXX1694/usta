@@ -13,7 +13,7 @@ use super::SessionView;
 use super::items::{Place, Shape};
 use super::sheet::Sheet;
 use crate::ids;
-use crate::motion::{self, Edge, progress};
+use crate::motion::{self, Edge};
 use crate::surface::Card as _;
 use crate::tokens::motion as timing;
 use crate::tokens::sheet as paper;
@@ -33,7 +33,6 @@ pub(super) struct Arrivals {
     silent: HashSet<EventId>,
     told: HashSet<EventId>,
     at_work: bool,
-    rested: Option<Instant>,
 }
 
 impl Arrivals {
@@ -102,7 +101,7 @@ impl SessionView {
         self.arrivals.fresh.insert(item.key(), begins);
     }
 
-    fn fresh_since(&self, key: EventId, cx: &App) -> Option<Instant> {
+    pub(super) fn fresh_since(&self, key: EventId, cx: &App) -> Option<Instant> {
         let now = motion::now(cx);
         let since = self.arrivals.fresh.get(&key).copied()?;
         (now.saturating_duration_since(since) < timing::FRESH).then_some(since)
@@ -125,20 +124,12 @@ impl SessionView {
         self.arrivals.speaks == Some(text)
     }
 
-    pub(super) fn note_the_turn(&mut self, status: AgentStatus, cx: &App) {
+    pub(super) fn note_the_turn(&mut self, status: AgentStatus) {
         let working = in_its_turn(status);
         if self.arrivals.at_work && !working {
-            self.arrivals.rested = Some(motion::now(cx));
             self.hold_the_text();
         }
-        if working {
-            self.arrivals.rested = None;
-        }
         self.arrivals.at_work = working;
-    }
-
-    pub(super) fn rested(&self, window: &Window, cx: &App) -> f32 {
-        progress(true, self.arrivals.rested, timing::TURN, window, cx)
     }
 
     pub(super) fn is_silent(&mut self, item: &TimelineItem, cx: &Context<Self>) -> bool {

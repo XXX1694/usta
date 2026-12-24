@@ -6,7 +6,6 @@ pub const REST: Duration = Duration::from_millis(300);
 pub const REPEAT: Duration = Duration::from_secs(2);
 pub const SERIES: Duration = Duration::from_secs(1);
 pub const DEVELOP: Duration = Duration::from_millis(420);
-pub const TURN: Duration = Duration::from_millis(240);
 pub const STAGGER: Duration = Duration::from_millis(70);
 pub const WORDS: Duration = Duration::from_millis(420);
 pub const WORD_STEP: Duration = Duration::from_millis(28);
@@ -14,6 +13,8 @@ pub const STEP: Duration = Duration::from_millis(40);
 pub const MARK: Duration = Duration::from_millis(2_400);
 pub const PRIDE: Duration = Duration::from_millis(1_400);
 pub const SHIMMER: Duration = Duration::from_millis(2_400);
+pub const LIGHT: Duration = Duration::from_millis(1_800);
+pub const LIGHT_SHARE: f32 = 1.4 / 1.8;
 pub const VERB: Duration = Duration::from_millis(3_200);
 pub const FRESH: Duration = Duration::from_millis(600);
 pub const SECOND: Duration = Duration::from_secs(1);
@@ -30,3 +31,7 @@ pub const WORDS_COME: Duration = Duration::from_millis(170);
 pub const WORDS_GO: Duration = Duration::from_millis(60);
 pub const SPRING: f32 = 20.9;
 pub const SPRING_LEAVES: f32 = 24.9;
+
+pub fn lit(at: f32) -> f32 {
+    (at / LIGHT_SHARE).min(1.0)
+}

@@ -191,7 +191,7 @@ fn opening_a_step_near_the_end_does_not_lose_the_end_for_good(cx: &mut TestAppCo
     pass(ARRIVED, desk.cx);
     desk.cx
         .update(|window, cx| window.click(ids::timeline_row(row), cx));
-    for _ in 0..8 {
+    for _ in 0..12 {
         frame(desk.cx);
         desk.cx
             .executor()

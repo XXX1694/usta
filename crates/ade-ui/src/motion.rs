@@ -120,10 +120,6 @@ impl Reveal {
         }
     }
 
-    pub fn progress(&self) -> f32 {
-        self.edge.opened
-    }
-
     pub fn shown(&self) -> bool {
         self.open || self.edge.opened > 0.0
     }

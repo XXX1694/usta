@@ -152,7 +152,6 @@ pub mod layout {
     pub const LIST_OVERDRAW: Pixels = px(640.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
-    pub const TITLE_SHARE: f32 = 0.62;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;

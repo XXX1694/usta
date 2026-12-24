@@ -30,6 +30,8 @@ pub struct Asked {
     pub notes: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub always: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lasting: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_terminal: bool,
     #[serde(skip)]
@@ -52,6 +54,7 @@ impl Asked {
             path: None,
             notes: Vec::new(),
             always: Vec::new(),
+            lasting: None,
             in_terminal: false,
             unsaved: None,
         }
