@@ -5,6 +5,7 @@ use std::io::ErrorKind;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
+use super::back::lets_go;
 use crate::error::GitError;
 use crate::foresight::{as_lines, changed, written};
 use crate::repo;
@@ -17,7 +18,7 @@ const RUNNER: &str = ".run";
 const LAST: &str = "reference-transaction";
 const HOOKS: &str = "usta/hooks";
 const STATE: &str = "usta/gate";
-const HELD: &str = "held";
+const MARK: &str = "mark";
 const REFUSED: &str = "refused";
 
 pub(super) struct Gate {
@@ -39,6 +40,7 @@ impl Gate {
         gate.lets_go();
         gate.stands()?;
         gate.knows(root, before)?;
+        fs::write(gate.state.join(MARK), "held by Usta\n")?;
         Ok(gate)
     }
 
@@ -55,9 +57,7 @@ impl Gate {
     }
 
     fn lets_go(&self) {
-        if fs::remove_file(self.state.join(HELD)).is_ok() {
-            let _ = fs::remove_file(&self.lock);
-        }
+        lets_go(&self.lock, &self.state.join(MARK));
     }
 
     fn knows(&self, root: &Path, before: &Before) -> Result<(), GitError> {

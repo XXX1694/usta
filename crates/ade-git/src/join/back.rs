@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use super::LIMIT;
@@ -30,12 +31,27 @@ pub(crate) fn takes_back(
     let outside = kept_as(git, "back.outside", &listed(&outside))?;
     let brought = kept_as(git, "back.brought", brought.as_bytes())?;
     let merging = merging.unwrap_or_default();
-    let given = [merged, &bridge, head, merging, &new, &outside, &brought];
-    let output = git.script(SCRIPT, &given, &Limit::of(LIMIT))?;
+    let mark = kept_as(git, "back.mark", b"held by Usta\n")?;
+    let given = [
+        merged, &bridge, head, merging, &new, &outside, &brought, &mark,
+    ];
+    let output = git.script(SCRIPT, &given, &Limit::of(LIMIT));
+    lets_go(&own_file(git, "../index.lock")?, Path::new(&mark));
+    let output = output?;
     match output.status.code() {
         Some(0) => Ok(true),
         code if NOT_NOW.contains(&code) => Ok(false),
         _ => Err(crate::run::failure(&["merge", "--abort"], &output)),
+    }
+}
+
+pub(super) fn lets_go(lock: &Path, mark: &Path) {
+    let same = |path: &Path| {
+        let found = fs::symlink_metadata(path).ok()?;
+        Some((found.dev(), found.ino()))
+    };
+    if same(mark).is_some() && same(lock) == same(mark) {
+        let _ = fs::remove_file(lock);
     }
 }
 

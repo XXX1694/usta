@@ -441,3 +441,20 @@ fn what_follows_a_merge_runs_once_and_sees_it_made() {
         assert_eq!(fs::read_to_string(&told).unwrap(), "0 2\n");
     }
 }
+
+#[test]
+fn a_lock_of_usta_left_by_a_killed_git_goes_with_the_next_merge_and_that_of_others_stays() {
+    for is_ours in [true, false] {
+        let repo = plain();
+        let state = repo.path(".git/usta/gate");
+        fs::create_dir_all(&state).unwrap();
+        fs::write(state.join("mark"), "held by Usta\n").unwrap();
+        let lock = repo.path(".git/index.lock");
+        match is_ours {
+            true => fs::hard_link(state.join("mark"), &lock).unwrap(),
+            false => fs::write(&lock, "").unwrap(),
+        }
+        assert_eq!(bring_in(&repo.root).is_ok(), is_ours);
+        assert_eq!(lock.exists(), !is_ours);
+    }
+}

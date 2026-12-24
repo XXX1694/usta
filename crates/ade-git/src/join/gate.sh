@@ -27,16 +27,15 @@ tell_the_project() {
 
 takes_the_lock() {
     tries=0
-    until (set -C && : >"$lock") 2>/dev/null; do
+    until ln "$USTA_GATE/mark" "$lock" 2>/dev/null; do
         tries=$((tries + 1))
         [ "$tries" -lt 100 ] || return 1
         sleep 0.05
     done
-    : >"$USTA_GATE/held"
 }
 
 lets_go() {
-    [ ! -e "$USTA_GATE/held" ] || rm -f "$lock" "$USTA_GATE/held"
+    [ ! "$lock" -ef "$USTA_GATE/mark" ] || rm -f "$lock"
 }
 
 among() {
