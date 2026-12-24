@@ -134,7 +134,7 @@ impl Store {
         let transaction = connection.transaction()?;
         for event in events {
             match event {
-                BusEvent::Trace(event) => trace::upsert(&transaction, event)?,
+                BusEvent::Trace(event) => details::row::upsert(&transaction, event)?,
                 BusEvent::Session(session) => session::upsert(&transaction, session)?,
                 BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
                 BusEvent::Project(project) => keep_project(&transaction, project)?,

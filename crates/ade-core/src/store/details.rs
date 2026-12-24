@@ -1,3 +1,5 @@
+pub(super) mod row;
+
 use chrono::{DateTime, TimeDelta, Utc};
 use miniz_oxide::deflate::compress_to_vec_zlib;
 use miniz_oxide::inflate::decompress_to_vec_zlib_with_limit;
@@ -126,7 +128,7 @@ impl Store {
         }
         transaction.execute(
             "UPDATE sessions SET freed = freed + ?2 WHERE id = ?1",
-            params![session, count(packing.saved() - saved_before)],
+            params![session, count(packing.saved().saturating_sub(saved_before))],
         )?;
         match heavy.into_iter().nth(AT_ONCE - 1) {
             Some((started_at, id, _)) => packing.at = Some((session, started_at, id)),

@@ -12,8 +12,8 @@ use chrono::{DateTime, Utc};
 
 pub use item::TimelineItem;
 pub use label::{event_label, file_name, target_of};
-pub use outputs::FileChange;
 pub(crate) use outputs::MOST_EDITS;
+pub use outputs::{EditedFile, FileChange, diff_of};
 pub use row::{RowKind, RowLabel, ToolRow};
 pub use subagent::{Subagent, SubagentState};
 pub(crate) use subagent::{failed_by_its_report, is_launch};

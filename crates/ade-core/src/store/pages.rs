@@ -4,7 +4,7 @@ use rusqlite::{Connection, OptionalExtension as _, Params, params};
 
 use super::Store;
 use super::codec::{bounded, millis, parse_id};
-use super::trace::{COLUMNS, TraceRow};
+use super::details::row;
 use crate::error::StoreError;
 use crate::ids::{EventId, SessionId};
 use crate::team::STILL_HERE;
@@ -114,12 +114,7 @@ impl<'a> Reader<'a> {
     }
 
     fn events(&self, rest: &str, with: impl Params) -> Result<Vec<TraceEvent>, StoreError> {
-        let asked = format!("SELECT {COLUMNS} FROM trace_events WHERE {rest}");
-        let mut asked = self.connection.prepare_cached(&asked)?;
-        let rows = asked
-            .query_map(with, TraceRow::read)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        rows.into_iter().map(TraceRow::decode).collect()
+        row::events(self.connection, &format!("WHERE {rest}"), with)
     }
 
     fn place(&self, rest: &str, with: impl Params) -> Result<Option<PageMark>, StoreError> {

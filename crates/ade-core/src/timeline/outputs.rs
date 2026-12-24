@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::{RowKind, Timeline, TimelineItem};
@@ -14,6 +15,36 @@ pub struct FileChange {
     pub added: u32,
     pub removed: u32,
     pub hunks: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct EditedFile<'a> {
+    pub path: &'a str,
+    pub added: u32,
+    pub removed: u32,
+    pub edits: Vec<&'a Arc<TraceEvent>>,
+}
+
+pub fn diff_of(edit: &TraceEvent) -> Option<&str> {
+    match &edit.payload {
+        TracePayload::FileEdit { diff, .. } => Some(diff),
+        _ => None,
+    }
+}
+
+impl<'a> EditedFile<'a> {
+    fn new(path: &'a str) -> Self {
+        Self {
+            path,
+            added: 0,
+            removed: 0,
+            edits: Vec::new(),
+        }
+    }
+
+    pub fn diffs(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.edits.iter().filter_map(|edit| diff_of(edit))
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -93,35 +124,44 @@ impl Timeline {
         earlier.into_iter().chain(here)
     }
 
-    pub fn file_changes(&self) -> Vec<FileChange> {
+    pub fn edited_files(&self) -> Vec<EditedFile<'_>> {
         let mut edits: Vec<_> = self.earlier_outputs(TraceKind::FileEdit).collect();
         edits.extend(self.events_of(RowKind::Edit));
         edits.sort_by_key(|event| event.started_at);
-        let mut changes: Vec<FileChange> = Vec::new();
+        let mut places: HashMap<&str, usize> = HashMap::new();
+        let mut files: Vec<EditedFile<'_>> = Vec::new();
         for event in edits {
             let TracePayload::FileEdit {
                 path,
                 added,
                 removed,
-                diff,
+                ..
             } = &event.payload
             else {
                 continue;
             };
-            match changes.iter_mut().find(|change| change.path == *path) {
-                Some(change) => {
-                    change.added += added;
-                    change.removed += removed;
-                    change.hunks.push(diff.clone());
-                }
-                None => changes.push(FileChange {
-                    path: path.clone(),
-                    added: *added,
-                    removed: *removed,
-                    hunks: vec![diff.clone()],
-                }),
+            let place = *places.entry(path).or_insert(files.len());
+            if place == files.len() {
+                files.push(EditedFile::new(path));
+            }
+            if let Some(file) = files.get_mut(place) {
+                file.added += added;
+                file.removed += removed;
+                file.edits.push(event);
             }
         }
-        changes
+        files
+    }
+
+    pub fn file_changes(&self) -> Vec<FileChange> {
+        let files = self.edited_files().into_iter();
+        files
+            .map(|file| FileChange {
+                path: file.path.to_owned(),
+                added: file.added,
+                removed: file.removed,
+                hunks: file.diffs().map(str::to_owned).collect(),
+            })
+            .collect()
     }
 }
