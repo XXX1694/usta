@@ -171,7 +171,7 @@ impl Reader {
                 words.child(
                     div()
                         .type_body()
-                        .text_color(fill::control())
+                        .text_color(fill::control(cx))
                         .child(SharedString::from(detail.body.clone())),
                 )
             })
@@ -306,7 +306,7 @@ fn hunks(file: &FileDiff, cx: &App) -> Div {
             .child(quiet_line(title, code_column(Some(gutter)), cx))
             .children(hunk.lines[..shown].iter().map(|line| {
                 let number = numbering.number(line.old_line, line.new_line);
-                let text = source_text(&line.text, lang);
+                let text = source_text(&line.text, lang, cx);
                 diff_cell(side_of(line.kind), number, Some(gutter), text, cx)
                     .border_color(transparent_black())
                     .w_full()

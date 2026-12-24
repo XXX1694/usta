@@ -48,7 +48,7 @@ impl Shell {
         if !listed && !open {
             self.toast(&note, id, window, cx);
         }
-        if prefs::current(cx).system_notifications {
+        if prefs::read(cx).system_notifications {
             if note.urgent {
                 window.request_attention();
             }

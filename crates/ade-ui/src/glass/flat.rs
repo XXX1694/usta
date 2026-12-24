@@ -41,7 +41,7 @@ pub fn flat(
     let body = family.body(size);
     let paints = Paints {
         behind: theme.background,
-        bezel: fill::bezel(),
+        bezel: fill::bezel(cx),
         mark: theme.input,
         outline: theme.input,
         thick: device::OUTLINE,

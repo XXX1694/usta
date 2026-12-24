@@ -5,11 +5,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, FontWeight, Hsla, div, transparent_black};
 
 use crate::fill;
-use crate::tokens::press;
+use crate::look::ActiveLook as _;
+use crate::tokens::{kit, press};
 use crate::widgets::{Idle as _, inline_icon};
-
-const KIT_SHARE: f32 = 0.2;
-const OFFERED: f32 = 0.11;
 
 pub trait Words: Sized {
     fn word(self, ink: Hsla, cx: &App) -> Self;
@@ -22,7 +20,7 @@ pub trait Words: Sized {
 }
 
 fn ground(share: f32, cx: &App) -> Hsla {
-    cx.theme().foreground.opacity(share / KIT_SHARE)
+    cx.theme().foreground.opacity(share / kit::BUTTON_SHARE)
 }
 
 impl Words for Button {
@@ -60,18 +58,18 @@ impl Words for Button {
     }
 
     fn at_rest(self, cx: &App) -> Self {
-        self.word(fill::off(), cx)
+        self.word(fill::off(cx), cx)
     }
 
     fn control(self, cx: &App) -> Self {
-        self.word(fill::control(), cx)
+        self.word(fill::control(cx), cx)
             .font_weight(FontWeight::NORMAL)
     }
 
     fn offered(self, ink: Hsla, cx: &App) -> Self {
         self.custom(
             ButtonCustomVariant::new(cx)
-                .color(ground(OFFERED, cx))
+                .color(ground(cx.look().shares.offered, cx))
                 .foreground(ink)
                 .hover_foreground(ink)
                 .hover(fill::menu_row(cx))

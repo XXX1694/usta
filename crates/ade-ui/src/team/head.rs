@@ -30,7 +30,6 @@ use crate::words::Words as _;
 const TALK: &str = "Messages";
 const CHANGED_BY: &str = "changed by";
 const SO_FAR: &str = "so far";
-const CONTROLS: f32 = 200.;
 
 fn is_a_check(member: &Member) -> bool {
     matches!(
@@ -111,7 +110,7 @@ impl TeamView {
             !is_a_film && who_asks(picture) > 0 && !self.is_seen_elsewhere(around);
         let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
         let first = width_of(&at_its_widest(&told.first), face::TITLE, bold, window, cx);
-        let room = around.plan.width - first - CONTROLS;
+        let room = around.plan.width - first - team::CONTROLS;
         let rest = as_many_as_fit(&told.rest, room, (regular, window, cx));
         let hint = self.whole_price(picture, cx);
         let has_a_story = picture.words.len() > 1;

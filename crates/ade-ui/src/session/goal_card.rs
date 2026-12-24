@@ -12,7 +12,7 @@ use crate::emblem::emblem;
 use crate::ids;
 use crate::motion;
 use crate::theme::layout;
-use crate::tokens::{Type, press, sheet, space};
+use crate::tokens::{Type, press, sheet, space, waits};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
@@ -71,7 +71,7 @@ impl SessionView {
         }
         self.goal.clock = Some(cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(goal::CLOCK).await;
+                cx.background_executor().timer(waits::GOAL_CLOCK).await;
                 let going = this
                     .update(cx, |view, cx| {
                         cx.notify();
@@ -174,7 +174,7 @@ pub(super) fn card(
 }
 
 pub fn sign(cx: &App) -> AnyElement {
-    let ink = cx.theme().primary;
+    let ink = cx.theme().ring;
     emblem(
         ids::GOAL_SIGN.into(),
         IconName::Target,

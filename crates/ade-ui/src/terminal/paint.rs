@@ -27,7 +27,7 @@ impl Metrics {
         };
         let mut face = font(family);
         face.features = FontFeatures::disable_ligatures();
-        let font_size = px(prefs::current(cx).terminal_font_size);
+        let font_size = px(prefs::read(cx).terminal_font_size);
         let text = window.text_system();
         let advance = text
             .advance(text.resolve_font(&face), font_size, 'm')

@@ -37,7 +37,7 @@ pub(super) fn disc(icon: IconName, cx: &App) -> Div {
         .border_2()
         .border_color(cx.theme().background)
         .bg(fill::hover(cx))
-        .text_color(fill::control())
+        .text_color(fill::control(cx))
         .child(inline_icon(icon))
 }
 

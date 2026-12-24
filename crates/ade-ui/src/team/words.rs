@@ -32,7 +32,6 @@ pub(super) const BACK_TO_NOW: &str = "Back to now";
 pub(super) const NEEDS_YOU: &str = "Needs you";
 const LEAD_DECIDES: &str = "The main agent decides what to do next.";
 const OUTER_DECIDES: &str = "The agent above it decides what to do next.";
-const GLYPH: f32 = 7.4;
 pub(super) const FOUND: &str = "What the check found";
 pub(super) const NOT_DELIVERED: &str = "not delivered";
 
@@ -304,7 +303,7 @@ pub(super) fn urgent(member: &Member, picture: &Picture, tool: Option<&str>) -> 
 }
 
 fn lines(text: &str, width: f32) -> usize {
-    let row = (width / GLYPH).max(8.0);
+    let row = (width / team::GLYPH).max(8.0);
     (text.chars().count() as f32 / row).ceil() as usize
 }
 

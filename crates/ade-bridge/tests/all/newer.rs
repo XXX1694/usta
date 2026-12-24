@@ -117,17 +117,19 @@ async fn events_nobody_knows_yet_pass_in_silence() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_body_that_is_empty_or_no_json_is_refused_without_a_word() {
+async fn a_body_that_is_empty_or_no_json_is_refused_and_a_call_in_it_does_not_run() {
     let mut rig = rig().await;
     let deep = "[".repeat(100_000);
     let bodies = [
         "", " ", "not json", "7", "null", "\"text\"", "{\"a\":", &deep,
     ];
-    for path in ["/notify/Stop", "/ask/PreToolUse", "/ask/Stop", "/status/"] {
-        for body in bodies {
+    for body in bodies {
+        for path in ["/notify/Stop", "/ask/Stop", "/status/"] {
             let told = rig.send(path, body).await;
             assert_eq!(told, (400, String::new()), "{path} {body:.20}");
         }
+        let (status, said) = rig.send("/ask/PreToolUse", body).await;
+        assert!(status == 200 && said.contains("\"deny\""), "{body:.20}");
     }
     still_works(&mut rig).await;
 }

@@ -4,6 +4,8 @@ mod clock;
 mod film;
 #[cfg(all(feature = "driver", debug_assertions, target_os = "macos"))]
 mod gift;
+#[cfg(all(feature = "driver", debug_assertions, target_os = "macos"))]
+mod leave;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod order;
 #[cfg(all(feature = "driver", debug_assertions))]
@@ -68,6 +70,8 @@ pub fn application() -> Result<(Application, Option<Script>)> {
     if !is_driven() {
         return Ok((gpui_kit::application(), None));
     }
+    #[cfg(target_os = "macos")]
+    leave::as_told();
     let real = gpui_kit::platform::current_platform(false);
     let Some(from) = std::env::var(SCRIPT).ok().filter(|from| !from.is_empty()) else {
         let platform = platform::Unseen::over(real);
@@ -90,6 +94,13 @@ pub fn pretended_release() -> Option<String> {
 
 pub fn is_scripted() -> bool {
     is_driven() && std::env::var_os(SCRIPT).is_some_and(|script| !script.is_empty())
+}
+
+pub fn bring_forward(window: &Window, cx: &App) {
+    cx.activate(true);
+    if !is_driven() {
+        window.activate_window();
+    }
 }
 
 pub fn put_the_pointer_aside(window: &mut Window, cx: &mut App) {

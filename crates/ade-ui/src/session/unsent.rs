@@ -1,14 +1,12 @@
-use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
-use std::time::Duration;
-
 use ade_core::enclosed::{self, Opened};
 use ade_core::{SessionId, Store, Unsent};
 use gpui_kit::{AppContext as _, Context, Task, Window};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use super::SessionView;
 
-const REST_OF_THE_HANDS: Duration = Duration::from_millis(400);
+use crate::tokens::waits;
 
 #[derive(Default)]
 pub(super) struct Keeping {
@@ -62,7 +60,7 @@ impl SessionView {
         self.keeping.writes = true;
         self.keeping._writer = Some(cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(REST_OF_THE_HANDS).await;
+                cx.background_executor().timer(waits::HANDS_REST).await;
                 let taken = this.update(cx, |view, cx| {
                     let taken = view.taken_down(cx);
                     view.keeping.writes = taken.is_some();

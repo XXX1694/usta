@@ -107,7 +107,7 @@ pub fn sign(session: &TaskSession, lit: bool, cx: &App) -> AnyElement {
             glyph(SHELL_ICON, size::ICON, lit || works, cx).into_any_element()
         }
         None if works => ring(theme.ring).into_any_element(),
-        None if session.is_active() => dot(fill::off()).into_any_element(),
+        None if session.is_active() => dot(fill::off(cx)).into_any_element(),
         None => div().into_any_element(),
     }
 }

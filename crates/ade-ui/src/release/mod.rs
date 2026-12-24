@@ -107,7 +107,7 @@ fn is_due(cx: &App) -> bool {
     let asked = layout_memory::current(cx).release_asked_at;
     let now = time::now().timestamp();
     let is_old = asked.is_none_or(|asked| !(0..A_DAY).contains(&(now - asked)));
-    prefs::current(cx).look_for_releases && is_old
+    prefs::read(cx).look_for_releases && is_old
 }
 
 fn note(heard: Heard, cx: &mut App) {
@@ -128,7 +128,7 @@ pub(crate) fn newer(cx: &App) -> Option<Release> {
     let here = cx.try_global::<Watch>()?.here.as_ref()?;
     let tag = layout_memory::current(cx).release?;
     let there = Release::tagged(&tag)?;
-    (prefs::current(cx).look_for_releases && there.is_newer_than(here)).then_some(there)
+    (prefs::read(cx).look_for_releases && there.is_newer_than(here)).then_some(there)
 }
 
 pub(crate) fn unread(cx: &App) -> Option<Release> {

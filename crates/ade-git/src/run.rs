@@ -19,6 +19,7 @@ const ISOLATED_CONFIG: [(&str, &str); 6] = [
     ("core.attributesFile", "/dev/null"),
 ];
 
+const SHELL: &str = "/bin/sh";
 const REPOSITORY_OVERRIDES: [&str; 8] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -41,6 +42,8 @@ pub(crate) fn isolated() -> bool {
 pub(crate) struct Git<'a> {
     dir: &'a Path,
     literal: bool,
+    set: Option<String>,
+    told: Vec<(&'static str, String)>,
 }
 
 impl<'a> Git<'a> {
@@ -48,7 +51,23 @@ impl<'a> Git<'a> {
         Git {
             dir,
             literal: false,
+            set: None,
+            told: Vec::new(),
         }
+    }
+
+    pub(crate) fn dir(&self) -> &'a Path {
+        self.dir
+    }
+
+    pub(crate) fn with(mut self, name: &'static str, value: &str) -> Self {
+        self.told.push((name, value.to_owned()));
+        self
+    }
+
+    pub(crate) fn set(mut self, name: &str, value: &str) -> Self {
+        self.set = Some(format!("{name}={value}"));
+        self
     }
 
     pub(crate) fn literal(mut self) -> Self {
@@ -80,6 +99,41 @@ impl<'a> Git<'a> {
             pipe.write_all(input)?;
         }
         Ok(child.wait()?.success())
+    }
+
+    pub(crate) fn answer(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        if let Some(mut pipe) = child.stdin.take() {
+            pipe.write_all(input)?;
+        }
+        let output = child.wait_with_output()?;
+        match output.status.success() {
+            true => Ok(output.stdout),
+            false => Err(failure(args, &output)),
+        }
+    }
+
+    pub(crate) fn is_on(&self, setting: &str) -> Result<bool, GitError> {
+        let output = self.output(&["config", "--type=bool", "--get", setting])?;
+        Ok(output.stdout.trim_ascii() == b"true")
+    }
+
+    pub(crate) fn script(
+        &self,
+        script: &str,
+        given: &[&str],
+        limit: &Limit,
+    ) -> Result<Output, GitError> {
+        let mut command = Command::new(SHELL);
+        command.args(["-c", script, "usta"]).args(given);
+        command.current_dir(self.dir);
+        self.dress(&mut command);
+        output_within(&mut command, limit)?.ok_or_else(|| GitError::TimedOut("script".to_owned()))
     }
 
     pub(crate) fn text(&self, args: &[&str]) -> Result<String, GitError> {
@@ -140,14 +194,24 @@ impl<'a> Git<'a> {
         if self.literal {
             command.arg("--literal-pathspecs");
         }
-        command.args(args).stdin(Stdio::null());
+        if let Some(set) = &self.set {
+            command.args(["-c", set]);
+        }
+        command.args(args);
+        self.dress(&mut command);
+        command
+    }
+
+    fn dress(&self, command: &mut Command) {
+        command.stdin(Stdio::null());
         for name in REPOSITORY_OVERRIDES {
             command.env_remove(name);
         }
         command
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_OPTIONAL_LOCKS", "0")
-            .env("LANGUAGE", "en");
+            .env("LANGUAGE", "en")
+            .envs(self.told.iter().map(|(name, value)| (name, value)));
         if isolated() {
             command
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -159,7 +223,6 @@ impl<'a> Git<'a> {
                     .env(format!("GIT_CONFIG_VALUE_{index}"), value);
             }
         }
-        command
     }
 }
 

@@ -183,7 +183,7 @@ pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {
             h_flex()
                 .flex_none()
                 .h(size::PROSE_LINE)
-                .child(row_icon(IconName::Check).text_color(theme.primary))
+                .child(row_icon(IconName::Check).text_color(theme.ring))
         }))
         .child(
             h_flex()

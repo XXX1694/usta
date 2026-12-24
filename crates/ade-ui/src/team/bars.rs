@@ -3,13 +3,12 @@ use ade_core::team::{Member, Span, SpanKind};
 use ade_draw::Area;
 use chrono::{DateTime, Utc};
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, Corners, Hsla, px, rgb};
+use gpui_kit::{App, Corners, Hsla, px};
 
 use super::paint::{Mark, bar};
 use super::scale::{Lanes, Scale};
+use crate::look::ActiveLook as _;
 use crate::tokens::{mix, team};
-
-const TICK_CORNER: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Piece {
@@ -52,13 +51,14 @@ pub(super) fn stretches(member: &Member, scale: Scale, at: DateTime<Utc>) -> Vec
 
 fn ink_of(kind: SpanKind, now: Option<Standing>, cx: &App) -> Hsla {
     let theme = cx.theme();
+    let ground = &cx.look().team;
     match (now, kind) {
         (Some(Standing::Starts | Standing::Works), SpanKind::Work) => {
-            mix(theme.background, theme.ring, team::WORKS_SHARE)
+            mix(theme.background, theme.ring, ground.works_share)
         }
-        (Some(_), _) => rgb(team::HELD).into(),
-        (None, SpanKind::Work) => rgb(team::DONE).into(),
-        (None, SpanKind::Waits | SpanKind::Asks) => rgb(team::WAITED).into(),
+        (Some(_), _) => ground.held,
+        (None, SpanKind::Work) => ground.done,
+        (None, SpanKind::Waits | SpanKind::Asks) => ground.waited,
     }
 }
 
@@ -92,15 +92,10 @@ impl Bar {
         }
     }
 
-    pub(super) fn to_come(member: &Member, scale: Scale, at: DateTime<Utc>) -> Self {
+    pub(super) fn to_come(member: &Member, scale: Scale, at: DateTime<Utc>, cx: &App) -> Self {
+        let ink = cx.look().team.future;
         let runs = stretches(member, scale, at).into_iter();
-        let runs = runs.map(|(from, to)| {
-            vec![Piece {
-                from,
-                to,
-                ink: rgb(team::FUTURE).into(),
-            }]
-        });
+        let runs = runs.map(|(from, to)| vec![Piece { from, to, ink }]);
         Self {
             runs: runs.collect(),
             failures: Vec::new(),
@@ -119,7 +114,7 @@ impl Bar {
         let failures = self.failures.iter().map(|at| {
             let x = (lane.lanes.at(*at) - tick).max(lane.lanes.left);
             let area = Area::new(x, lane.middle - lane.height / 2.0, tick, lane.height);
-            bar(area, TICK_CORNER, red.opacity(share))
+            bar(area, team::TICK_CORNER, red.opacity(share))
         });
         marks.extend(failures);
         marks

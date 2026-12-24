@@ -1,9 +1,6 @@
-use gpui_kit::{Bounds, Pixels, Point, Size, point, px};
+use gpui_kit::{Bounds, Pixels, Point, Size, point};
 
-use crate::agent_look::size;
-
-const BESIDE: Pixels = px(12.);
-const BELOW: Pixels = px(14.);
+use crate::tokens::cursor::size;
 
 fn overlap(one: Bounds<Pixels>, other: Bounds<Pixels>) -> f32 {
     let shared = one.intersect(&other).size;
@@ -34,8 +31,11 @@ pub(super) fn place(
     taken: &[Bounds<Pixels>],
     within: Bounds<Pixels>,
 ) -> Bounds<Pixels> {
-    let (right, left) = (tip.x + BESIDE, tip.x - BESIDE - label.width);
-    let (below, above) = (tip.y + BELOW, tip.y - size::AWAY - label.height);
+    let (right, left) = (
+        tip.x + size::LABEL_BESIDE,
+        tip.x - size::LABEL_BESIDE - label.width,
+    );
+    let (below, above) = (tip.y + size::LABEL_BELOW, tip.y - size::AWAY - label.height);
     let mut wanted = vec![
         point(right, below),
         point(left, below),
@@ -80,6 +80,8 @@ pub(super) fn place(
 #[cfg(test)]
 mod tests {
     use gpui_kit::size as area;
+
+    use gpui_kit::px;
 
     use super::*;
 
