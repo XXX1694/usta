@@ -7,6 +7,8 @@ refuse() { echo "$tag is not published: $1" >&2; exit 1; }
 build="$(sh scripts/release/build-of.sh "$tag")"
 named="$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}")" || refuse "there is no such tag here"
 [ "$named" = "$(git rev-parse HEAD)" ] || refuse "it names another commit than the one that is checked out"
+there="$(gh api "repos/{owner}/{repo}/commits/tags/$tag" --jq .sha 2>/dev/null)" || refuse "the tag is not on GitHub"
+[ "$there" = "$named" ] || refuse "the tag on GitHub names another commit"
 git merge-base --is-ancestor HEAD refs/remotes/origin/beta || refuse "its commit is not in beta"
 
 out="$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')" || refuse "the releases cannot be read"

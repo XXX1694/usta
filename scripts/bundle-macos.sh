@@ -11,6 +11,7 @@ dmg="$out/Usta-$version.dmg"
 draft="$out/draft.dmg"
 volume="$out/volume"
 
+export CARGO_TARGET_DIR="$root/target"
 cut="$(printf '\037')"
 registry="${CARGO_HOME:-$HOME/.cargo}"
 CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home$cut--remap-path-prefix=$registry=/cargo$cut--remap-path-prefix=$root=/usta"
