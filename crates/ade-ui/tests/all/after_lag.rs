@@ -172,7 +172,7 @@ fn a_card_the_disk_has_not_taken_yet_still_comes_to_the_screen(cx: &mut TestAppC
     let store = Arc::clone(&scene.stored.store);
     let (stage, cx) = stage(cx, session, &store, &[]);
     stage.cockpit.update(cx, |cockpit, _| {
-        cockpit.waits_for(scene.stored.recorder.writes());
+        cockpit.reads_after(scene.stored.recorder.writes());
     });
     let mut other = holds_the_database(scene.folder.path());
     let missed = trace(&stage.session, TraceKind::Message, "note 0").finished();

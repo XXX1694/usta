@@ -73,7 +73,7 @@ impl Cockpit {
         self.receive(batch, cx);
     }
 
-    pub fn waits_for(&mut self, writes: Writes) {
+    pub fn reads_after(&mut self, writes: Writes) {
         self.resync.writes = Some(writes);
     }
 
