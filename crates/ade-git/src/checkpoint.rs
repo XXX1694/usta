@@ -1,5 +1,6 @@
 mod files;
 mod going;
+mod heirs;
 mod points;
 mod shadow;
 
@@ -16,6 +17,8 @@ use files::{Seen, ignored_by_git, seen_by_git};
 use going::Going;
 use points::About;
 use shadow::Shadow;
+
+pub(crate) use heirs::hand_over;
 
 const KEPT_DAYS: i64 = 7;
 const KEPT_IN_A_SESSION: usize = 50;

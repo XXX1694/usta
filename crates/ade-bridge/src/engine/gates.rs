@@ -2,6 +2,7 @@ mod rows;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use ade_core::{
     AgentStatus, EventBus, EventId, GateStatus, ProjectId, SessionId, TraceEvent, TraceKind,
@@ -19,12 +20,14 @@ use super::turn::Turn;
 use crate::agent::Agent;
 use crate::describe::said_line;
 use crate::server::Incoming;
+use crate::visit::Visit;
 use rows::{could_not_run, not_run_again, settled, still_failing};
 
 const SUMMARY: usize = 120;
 const FINISHED: &str = "Finished";
 const FIXING: &str = "Fixing what the checks found";
 const STOPPED: &str = "Checks stopped";
+const ANSWERED_ELSEWHERE_WITHIN: Duration = Duration::from_secs(1);
 const TRIES_BEFORE_THINKING: u32 = 3;
 const LOGS: &str = "usta-checks";
 const THINK_AGAIN: &str = "This is the second fix in a row that did not make the same check pass. \
@@ -92,10 +95,22 @@ impl Checks {
         loaded.await.ok()?.ok()?
     }
 
+    pub(super) fn look_again(&self, session: SessionId, visit: Visit) {
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(ANSWERED_ELSEWHERE_WITHIN).await;
+            let _ = own.send(Incoming::Abandoned {
+                session,
+                visit,
+                expired: true,
+            });
+        });
+    }
+
     fn start(
         &self,
         session: SessionId,
-        ask: u64,
+        run: u64,
         project: ProjectId,
         folder: PathBuf,
         memory: GateMemory,
@@ -107,7 +122,7 @@ impl Checks {
         } = self.clone();
         tokio::spawn(async move {
             let tell = |step: Step| {
-                let _ = own.send(Incoming::Checked { session, ask, step });
+                let _ = own.send(Incoming::Checked { session, run, step });
             };
             let approved = tokio::task::spawn_blocking(move || approvals.load(project)).await;
             let plan = match approved {
@@ -151,7 +166,8 @@ impl Checks {
 }
 
 pub(super) struct GateRun {
-    ask: u64,
+    visit: Visit,
+    number: u64,
     answer: Option<Answer>,
     task: JoinHandle<()>,
     looked: TraceEvent,
@@ -162,7 +178,7 @@ pub(super) struct GateRun {
 impl Live {
     pub(super) fn stop_asked(
         &mut self,
-        ask: u64,
+        visit: Visit,
         last: Option<&str>,
         answer: Answer,
         checks: &Checks,
@@ -190,13 +206,15 @@ impl Live {
             return;
         };
         let folder = self.session.project_root.clone();
+        let number = visit.number;
         self.gate = Some(GateRun {
-            ask,
+            visit,
+            number,
             answer: Some(answer),
             looked: self.trace(TraceKind::GateCheck, ""),
             task: checks.start(
                 self.session.id,
-                ask,
+                number,
                 project,
                 folder,
                 self.gate_memory.clone(),
@@ -206,8 +224,8 @@ impl Live {
         });
     }
 
-    pub(super) fn checked(&mut self, ask: u64, step: Step, bus: &EventBus) {
-        if self.gate.as_ref().is_none_or(|run| run.ask != ask) {
+    pub(super) fn checked(&mut self, number: u64, step: Step, bus: &EventBus) {
+        if self.gate.as_ref().is_none_or(|run| run.number != number) {
             return;
         }
         match step {
@@ -301,8 +319,8 @@ impl Live {
         }
     }
 
-    pub(super) fn checks_abandoned(&mut self, ask: u64, bus: &EventBus) {
-        if self.gate.as_ref().is_some_and(|run| run.ask == ask) {
+    pub(super) fn checks_abandoned(&mut self, visit: &Visit, bus: &EventBus) {
+        if self.gate.as_ref().is_some_and(|run| run.visit == *visit) {
             self.drop_checks(bus);
             self.end_turn(STOPPED);
         }
@@ -342,6 +360,17 @@ impl Live {
 }
 
 impl GateRun {
+    pub(super) fn is_asked_again(&mut self, visit: &Visit, answer: Answer) -> Option<Answer> {
+        if !self.visit.is_about(visit) {
+            return Some(answer);
+        }
+        self.visit = visit.clone();
+        if let Some(gone) = self.answer.replace(answer) {
+            let _ = gone.send(None);
+        }
+        None
+    }
+
     fn stop(&mut self) {
         self.task.abort();
         release(self, None);

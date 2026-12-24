@@ -229,7 +229,10 @@ async fn known_fields_of_another_type_break_neither_the_session_nor_the_endpoint
             json!({ "questions": [other] }),
         ] {
             let body = json!({ "tool_name": "AskUserQuestion", "tool_input": input });
-            held.push(rig.open("/ask/PreToolUse", &hook("PreToolUse", body)).await);
+            held.push(
+                rig.open("/ask/PermissionRequest", &hook("PermissionRequest", body))
+                    .await,
+            );
         }
     }
     rig.quiet().await;

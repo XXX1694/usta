@@ -3,6 +3,7 @@
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 
+mod again;
 mod asks;
 mod attention;
 mod brief;
