@@ -2,7 +2,7 @@ use ade_core::SessionId;
 use ade_git::{ChangeKind, FileDiff, Hunk};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
+use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::component::{ActiveTheme, Sizable as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels, Svg, svg};
@@ -11,6 +11,7 @@ use super::comment::{left_behind, targeted};
 use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
+use crate::choice::menu_of;
 use crate::cockpit::GitAction;
 use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::format::counted;
@@ -107,45 +108,46 @@ fn file_menu(
     let panel = cx.weak_entity();
     let (session, staged) = (file.session, file.staged);
     let (path, drawn) = (file.path.to_owned(), drawn.clone());
-    Button::new(file.id(ids::changed_file_menu(file.path)))
+    let id = file.id(ids::changed_file_menu(file.path));
+    let button = Button::new(id.clone())
         .ghost()
         .flex_none()
         .child(tool(IconName::Ellipsis, cx))
         .tooltip("Stage or discard")
         .tab_stop(shown_in.walks_in(file.place))
-        .idle(cx, busy)
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-            let (staging, dropping) = (panel.clone(), panel.clone());
-            let (path, drawn) = (path.clone(), drawn.clone());
-            menu.item(
-                PopupMenuItem::new(if staged { "Unstage" } else { "Stage" }).on_click(
-                    move |_, _, cx| {
-                        let action = if staged {
-                            GitAction::Unstage(path.clone())
-                        } else {
-                            GitAction::Stage(path.clone())
-                        };
-                        staging
-                            .update(cx, |panel, cx| panel.act(session, action, cx))
+        .idle(cx, busy);
+    menu_of(id, button, Anchor::TopRight, move |menu, _, _| {
+        let (staging, dropping) = (panel.clone(), panel.clone());
+        let (path, drawn) = (path.clone(), drawn.clone());
+        menu.item(
+            PopupMenuItem::new(if staged { "Unstage" } else { "Stage" }).on_click(
+                move |_, _, cx| {
+                    let action = if staged {
+                        GitAction::Unstage(path.clone())
+                    } else {
+                        GitAction::Stage(path.clone())
+                    };
+                    staging
+                        .update(cx, |panel, cx| panel.act(session, action, cx))
+                        .ok();
+                },
+            ),
+        )
+        .separator()
+        .item(
+            PopupMenuItem::new("Discard changes…")
+                .danger()
+                .on_click(move |_, window, cx| {
+                    if let Some(file) = drawn.file() {
+                        dropping
+                            .update(cx, |panel, cx| {
+                                panel.confirm_discard(session, file, window, cx);
+                            })
                             .ok();
-                    },
-                ),
-            )
-            .separator()
-            .item(
-                PopupMenuItem::new("Discard changes…")
-                    .danger()
-                    .on_click(move |_, window, cx| {
-                        if let Some(file) = drawn.file() {
-                            dropping
-                                .update(cx, |panel, cx| {
-                                    panel.confirm_discard(session, file, window, cx);
-                                })
-                                .ok();
-                        }
-                    }),
-            )
-        })
+                    }
+                }),
+        )
+    })
 }
 
 fn hunks(
