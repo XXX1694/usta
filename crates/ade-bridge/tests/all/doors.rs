@@ -213,11 +213,14 @@ async fn guards_hold_against(strangers: usize) {
         crowd.spawn(a_stranger_who_never_gives_up(bridge.port()));
     }
     tokio::time::sleep(Duration::from_millis(700)).await;
+    let mut broken_off = 0;
     for number in 0..10 {
         let said = guards(&forwarder, &session, edit("x")).await;
         assert!(said.contains("\"deny\""), "{number}: {said}");
         assert!(!forwarder.stalled().exists(), "{number}");
+        broken_off += u32::from(said.contains("broke off"));
     }
+    println!("{broken_off} of 10 calls were refused because the way broke off");
     crowd.shutdown().await;
 }
 
