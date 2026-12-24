@@ -3,7 +3,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Hsla, Pixels, SharedString, div, relative};
 
 use crate::theme::layout;
-use crate::tokens::{DIM_ALPHA, Type, drop_to_baseline, face, leaf, sheet, size, space};
+use crate::tokens::{DIM_ALPHA, Type, drop_to_baseline, face, leaf, size, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {
@@ -88,11 +88,11 @@ pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
         }))
 }
 
-pub(crate) fn heading(title: &'static str, ink: Hsla) -> Div {
-    div()
+pub(super) fn heading(title: &'static str, ink: Hsla) -> Div {
+    h_flex()
+        .items_end()
         .type_note()
         .h(size::HEADLINE)
-        .pt(sheet::HALF)
         .text_color(ink)
         .child(title)
 }
