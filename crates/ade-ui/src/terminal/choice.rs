@@ -45,9 +45,8 @@ impl<'a> Row<'a> {
         (!text.is_empty()).then_some(Self { indent, text })
     }
 
-    fn pointed(&self) -> Option<Self> {
-        let text = self.text.strip_prefix(POINTERS)?;
-        let text = text.strip_prefix(' ')?;
+    fn pointed_by(&self, pointer: char) -> Option<Self> {
+        let text = self.text.strip_prefix(pointer)?.strip_prefix(' ')?;
         let inner = Row::of(text)?;
         Some(Self {
             indent: self.indent + 2 + inner.indent,
@@ -55,22 +54,23 @@ impl<'a> Row<'a> {
         })
     }
 
-    fn begins_beside(&self, pointed: &Self) -> bool {
+    fn begins_beside(&self, pointed: &Self, pointer: char) -> bool {
         let is_marked = pointed.text.starts_with(MARKS);
-        let is_pointed_too = self.text.starts_with(POINTERS);
         let beside =
             self.indent == pointed.indent || is_marked && self.indent == pointed.indent + 2;
-        beside && !is_pointed_too
+        beside && !self.text.starts_with(pointer)
     }
 }
 
 fn holds_a_list(lines: &[String]) -> bool {
     let rows: Vec<Row<'_>> = lines.iter().filter_map(|line| Row::of(line)).collect();
-    let mut pointed = rows.iter().filter_map(Row::pointed);
-    let (Some(only), None) = (pointed.next(), pointed.next()) else {
-        return false;
-    };
-    rows.iter().any(|row| row.begins_beside(&only))
+    POINTERS.iter().any(|pointer| {
+        let mut pointed = rows.iter().filter_map(|row| row.pointed_by(*pointer));
+        match (pointed.next(), pointed.next()) {
+            (Some(only), None) => rows.iter().any(|row| row.begins_beside(&only, *pointer)),
+            _ => false,
+        }
+    })
 }
 
 fn names_a_way_out(lines: &[String]) -> bool {

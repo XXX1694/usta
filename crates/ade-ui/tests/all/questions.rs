@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use ade_core::{AgentStatus, Effort, PermissionMode, SessionId};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -178,6 +179,16 @@ fn a_question_in_words_nobody_knows_calls_the_person(cx: &mut TestAppContext) {
     until(cx, "the choice", |cx| {
         agent_screen(&desk.shell, id, cx).contains("Weiter?")
     });
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Terminal, cx));
+    passes(Duration::from_secs(8), cx);
+    assert_eq!(
+        desk.session(id, cx).agent_status,
+        AgentStatus::Idle,
+        "the person has it before them"
+    );
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
     until(cx, "the person to be called", |cx| {
         desk.session(id, cx).agent_status == AgentStatus::NeedsYou
     });

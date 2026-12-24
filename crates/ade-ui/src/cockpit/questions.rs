@@ -136,7 +136,7 @@ impl Cockpit {
         let is_covered = self.has_open_card(id)
             || session.trouble.is_some()
             || session.asks_in_its_terminal()
-            || self.sees_the_agent(id, cx);
+            || self.sees_the_agent(id, cx) && cx.active_window().is_some();
         let patience = match session.main_agent_works() {
             true => STANDS_WHILE_AT_WORK,
             false => STANDS_AT_REST,
