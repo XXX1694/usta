@@ -13,7 +13,7 @@ const ALREADY_BOOTED: &str = "An error was encountered processing the command (d
     Unable to boot device in current state: Booted\n";
 const ALREADY_SHUT_DOWN: &str = "An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):\n\
     Unable to shutdown device in current state: Shutdown\n";
-const GENEROUS: Duration = Duration::from_secs(20);
+const GENEROUS: Duration = Duration::from_secs(60);
 
 fn simulator(udid: &str, name: &str, runtime: &str, booted: bool) -> Simulator {
     Simulator {

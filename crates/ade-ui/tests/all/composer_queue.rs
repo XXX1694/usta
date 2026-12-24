@@ -54,8 +54,9 @@ fn a_queue_goes_on_after_a_command_that_starts_no_turn(cx: &mut TestAppContext) 
     });
     cx.executor().advance_clock(Duration::from_secs(4));
     settle(cx);
-    drain(cx);
-    assert!(agent_screen(&shell, id, cx).contains("then add tests"));
+    wait_until(cx, "the queued message to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("then add tests")
+    });
 }
 
 #[gpui_kit::test]

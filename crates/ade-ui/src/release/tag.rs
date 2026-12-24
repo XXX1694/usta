@@ -78,7 +78,11 @@ pub(super) fn tag_in(answer: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+    use std::process::Command;
+
     use super::*;
+    use crate::trouble::report::plist_value;
 
     fn is_newer(tag: &str, version: &str, build: Option<&str>) -> bool {
         let here = Release::installed(version, build).unwrap();
@@ -104,6 +108,51 @@ mod tests {
         ] {
             assert_eq!(is_newer(tag, version, build), newer, "{tag} over {version}");
         }
+    }
+
+    fn told_by(script: &str, args: &[&str]) -> Option<String> {
+        let scripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/release");
+        let told = Command::new("/bin/sh")
+            .arg(scripts.join(script))
+            .args(args)
+            .output()
+            .unwrap();
+        let text = String::from_utf8(told.stdout).unwrap();
+        told.status.success().then(|| text.trim().to_owned())
+    }
+
+    fn installed_from(tag: &str) -> Release {
+        let version = env!("CARGO_PKG_VERSION");
+        let build = told_by("build-of.sh", &[tag]).unwrap();
+        let info = told_by("info-plist.sh", &[version, &build]).unwrap();
+        let shown = plist_value(&info, "CFBundleShortVersionString").unwrap();
+        let build = plist_value(&info, "CFBundleVersion");
+        Release::installed(&shown, build.as_deref()).unwrap()
+    }
+
+    #[test]
+    fn an_installed_version_is_never_offered_its_own_release() {
+        let version = env!("CARGO_PKG_VERSION");
+        for number in [1_u64, 28, 4_000_000_000] {
+            let named = |number: u64| format!("v{version}-beta.{number}");
+            let here = installed_from(&named(number));
+            let offers = |tag: &str| Release::tagged(tag).unwrap().is_newer_than(&here);
+            assert!(!offers(&named(number)), "its own release");
+            assert!(offers(&named(number + 1)), "the next one");
+            assert!(offers(&format!("v{version}")), "a tag without a number");
+        }
+    }
+
+    #[test]
+    fn a_tag_that_would_count_as_newer_than_every_build_is_not_published() {
+        let version = env!("CARGO_PKG_VERSION");
+        for rest in [
+            "", "-beta", "-beta.", "-beta.0", "-beta.07", "-beta.2x", "-rc.1",
+        ] {
+            let tag = format!("v{version}{rest}");
+            assert_eq!(told_by("build-of.sh", &[&tag]), None, "{tag}");
+        }
+        assert_eq!(told_by("build-of.sh", &["v0.0.1-beta.3"]), None);
     }
 
     #[test]
