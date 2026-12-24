@@ -121,6 +121,33 @@ async fn a_shell_or_a_monitor_left_running_does_not_hold_the_session() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_command_left_running_is_known_without_a_stop() {
+    let ends = [
+        ("Interrupt", json!({ "source": "user" })),
+        ("StopFailure", json!({ "error": "rate_limit" })),
+    ];
+    for (event, extra) in ends {
+        let mut rig = rig().await;
+        rig.told("UserPromptSubmit", json!({ "prompt": "Start the server" }))
+            .await;
+        for (id, task) in [("toolu_1", json!("b1")), ("toolu_2", json!(null))] {
+            let mut call = bash(id, "npm run dev");
+            rig.told("PreToolUse", call.clone()).await;
+            call["tool_response"] = json!({ "stdout": "", "backgroundTaskId": task });
+            rig.told("PostToolUse", call).await;
+        }
+        let rests = rig.told(event, extra).await;
+        assert_ne!(rests.agent_status, AgentStatus::Working, "{event}");
+        assert_eq!(rests.commands_left_running, 1, "{event}");
+        let gone = rig.told("SessionEnd", json!({ "reason": "other" })).await;
+        assert_eq!(
+            gone.commands_left_running, 0,
+            "{event}: it went with Claude"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_subagent_that_vanished_is_forgotten_at_the_next_stop() {
     let mut rig = rig().await;
     rig.told("UserPromptSubmit", json!({ "prompt": "Split the work" }))

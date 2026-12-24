@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use super::screen::Screen;
+use crate::carried;
 use crate::shortcuts::FocusComposer;
 
 impl Screen {
@@ -28,7 +29,7 @@ impl Screen {
         }
         if stroke.modifiers.platform && stroke.key == "v" {
             cx.stop_propagation();
-            let pasted = cx.read_from_clipboard().and_then(|item| item.text());
+            let pasted = carried::words_to_paste(cx);
             if let Some(text) = pasted.filter(|text| !text.is_empty()) {
                 self.live.hand().send(Act::Text(text));
             }

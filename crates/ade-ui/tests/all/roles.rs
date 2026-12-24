@@ -52,7 +52,8 @@ const CURVES: [&str; 9] = [
     "pulsating_between",
 ];
 const BEGINNINGS: [&str; 5] = ["const", "static", "let", "fn", "{"];
-const CLOCKS: [&str; 30] = [
+const CLOCKS: [&str; 31] = [
+    "carried/aside.rs",
     "carried/mod.rs",
     "carried/picture.rs",
     "carried/seen.rs",
