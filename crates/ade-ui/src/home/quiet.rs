@@ -12,7 +12,7 @@ use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Windo
 
 use super::flow::hanging;
 use super::keys::{Keys, Spot};
-use super::line::{beside, last_place, line_frame, logo, named, sign};
+use super::line::{beside, last_place, line_frame, logo, named, sign, under_the_pointer};
 use super::turn::goes_on;
 use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::fault::sign_in_a_list;
@@ -21,7 +21,7 @@ use crate::format::{age, counted};
 use crate::motion::{self, Reveal};
 use crate::status::status_label;
 use crate::tokens::{Type, home, size, space};
-use crate::widgets::{ROW_GROUP, inline_icon};
+use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, new_session, session_menu};
 
@@ -198,7 +198,7 @@ fn project_line(
     let id = project.id;
     let spot = Spot::Project(id);
     let here = keys.is_here(spot, cx);
-    let near = keys.is_near(spot, window, cx);
+    let acts = keys.acts(spot, window, cx);
     let fault = cockpit
         .read(cx)
         .fault_of_project(id)
@@ -213,16 +213,6 @@ fn project_line(
     let resumable = shown
         .filter(|_| fault.is_none())
         .filter(|last| cockpit.read(cx).can_resume(*last, cx));
-    let under_the_pointer = |button: Button| {
-        div()
-            .flex_none()
-            .when(!near, |button| {
-                button
-                    .invisible()
-                    .group_hover(ROW_GROUP, |button| button.visible())
-            })
-            .child(button)
-    };
     let resume = resumable.map(|last| {
         let resume = cockpit.clone();
         let button = Button::new(ids::home_resume(last))
@@ -233,7 +223,7 @@ fn project_line(
                 cx.stop_propagation();
                 resume.update(cx, |cockpit, cx| cockpit.resume_session(last, window, cx));
             });
-        under_the_pointer(button)
+        under_the_pointer(acts, button)
     });
     let mend = fault.is_some().then(|| {
         let mender = cockpit.clone();
@@ -254,14 +244,13 @@ fn project_line(
             .on_click(move |_, window, cx| {
                 new_session::open(&begin, Some(id), window, cx);
             });
-        under_the_pointer(keys.button(spot, button, cx))
+        under_the_pointer(acts, keys.button(spot, button, cx))
     });
     let mark = match &fault {
         Some(fault) => sign_in_a_list(ids::GROUND_ON_HOME, fault, cx),
         None => logo(project, cx).into_any_element(),
     };
     let when = last.map(|last| quiet_clock(ended(last, now), cx));
-    let acts = keys.acts(spot, window, cx);
     let inside = h_flex()
         .flex_1()
         .min_w_0()

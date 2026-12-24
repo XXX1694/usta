@@ -139,31 +139,26 @@ fn plan_usage_comes_from_the_session_heard_last() {
 }
 
 #[gpui_kit::test]
-fn home_draws_its_sections_in_attention_order(cx: &mut TestAppContext) {
+fn home_draws_its_sessions_in_attention_order(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let quiet = project("ledger-api");
+    let [idle, ready, busy, failed, asking] = every_status(&harbor).try_into().unwrap();
     let mut events = vec![
-        BusEvent::Project(Arc::new(harbor.clone())),
+        BusEvent::Project(Arc::new(harbor)),
         BusEvent::Project(Arc::new(quiet)),
     ];
-    events.extend(
-        every_status(&harbor)
-            .into_iter()
-            .map(|session| BusEvent::Session(Arc::new(session))),
-    );
+    let sessions = [&idle, &ready, &busy, &failed, &asking];
+    events.extend(sessions.map(|session| BusEvent::Session(Arc::new(session.clone()))));
     feed(&shell, cx, events);
 
-    assert!(in_order(
-        cx,
-        vec![
-            ids::home_section(HomeKey::NeedsYou),
-            ids::home_section(HomeKey::Working),
-            ids::home_section(HomeKey::Review),
-            ids::home_section(HomeKey::Idle),
-            ids::HOME_PROJECTS.into(),
-        ]
-    ));
+    let rows = [&failed, &asking, &busy, &ready, &idle];
+    let mut order: Vec<ElementId> = rows
+        .iter()
+        .map(|session| ids::session_menu("home", session.id))
+        .collect();
+    order.push(ids::HOME_PROJECTS.into());
+    assert!(in_order(cx, order));
 }
 
 #[gpui_kit::test]

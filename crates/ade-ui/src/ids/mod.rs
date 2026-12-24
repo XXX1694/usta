@@ -1,7 +1,7 @@
 use ade_core::{EventId, ProjectId, SessionId};
 use gpui_kit::{ElementId, SharedString};
 
-use crate::cockpit::{GroupKey, HomeKey};
+use crate::cockpit::GroupKey;
 
 mod board;
 mod changes;
@@ -139,30 +139,8 @@ pub fn pulse(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("pulse", id.to_string()), place))
 }
 
-pub fn home_section(key: HomeKey) -> ElementId {
-    let name = match key {
-        HomeKey::NeedsYou => "needs-you",
-        HomeKey::Working => "working",
-        HomeKey::Review => "review",
-        HomeKey::Idle => "idle",
-    };
-    scoped("home-section", name.to_owned())
-}
-
 pub fn home_card(id: SessionId) -> ElementId {
     scoped("home-card", id.to_string())
-}
-
-pub fn home_steps(id: SessionId) -> ElementId {
-    scoped("home-steps", id.to_string())
-}
-
-pub fn home_steps_list(id: SessionId) -> ElementId {
-    scoped("home-steps-list", id.to_string())
-}
-
-pub fn task_meter(id: SessionId) -> ElementId {
-    scoped("task-meter", id.to_string())
 }
 
 pub fn home_review(id: SessionId) -> ElementId {

@@ -1,9 +1,9 @@
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Hsla, Pixels, SharedString, div, relative};
+use gpui_kit::{App, Div, Pixels, div, relative};
 
 use crate::theme::layout;
-use crate::tokens::{DIM_ALPHA, Type, drop_to_baseline, face, leaf, size, space};
+use crate::tokens::{DIM_ALPHA, leaf, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Leaf {
@@ -53,18 +53,6 @@ impl Leaf {
     }
 }
 
-pub(crate) fn note(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
-    div()
-        .max_w_full()
-        .truncate()
-        .type_note()
-        .h(line)
-        .line_height(line)
-        .top(drop_to_baseline(face::NOTE, beside))
-        .text_color(ink)
-        .child(text.into())
-}
-
 pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let lit = if live {
@@ -86,13 +74,4 @@ pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
                 .w(relative(done.clamp(0.0, 1.0)))
                 .bg(lit)
         }))
-}
-
-pub(super) fn heading(title: &'static str, ink: Hsla) -> Div {
-    h_flex()
-        .items_end()
-        .type_note()
-        .h(size::HEADLINE)
-        .text_color(ink)
-        .child(title)
 }

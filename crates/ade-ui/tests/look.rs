@@ -171,30 +171,26 @@ fn the_counter_opens_a_session_that_needs_the_person(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn long_names_never_push_the_figures_and_actions_out_of_a_row(cx: &mut TestAppContext) {
+fn long_names_never_push_the_actions_out_of_a_row(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let crowd = crowd(&shell, cx);
     for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
         resize(cx, width, height);
-        let (left, right) = span(cx, ids::home_card(crowd.asking.id));
         let (_, page) = span(cx, ids::PAGE_HEAD);
-        assert!(right <= page, "the card fits at {width}");
         let answer = span(cx, ids::home_answer(crowd.asking.id));
-        let review = span(cx, ids::home_review(crowd.ready.id));
         assert!(
-            left < answer.0 && answer.1 < right,
+            answer.0 < answer.1 && answer.1 < page,
             "Answer fits at {width}"
         );
-        assert_eq!(answer.1, review.1, "actions end on one line at {width}");
-        cx.update(|window, cx| window.hover(ids::home_card(crowd.asking.id), cx));
+        cx.update(|window, cx| window.hover(ids::home_card(crowd.ready.id), cx));
         frame(cx);
-        let steps = span(cx, ids::home_steps(crowd.asking.id));
-        let moved = span(cx, ids::home_answer(crowd.asking.id));
+        let (left, right) = span(cx, ids::home_card(crowd.ready.id));
+        let review = span(cx, ids::home_review(crowd.ready.id));
+        assert!(right <= page, "the row fits at {width}");
         assert!(
-            left < steps.0 && steps.1 < moved.0,
-            "figures fit at {width}"
+            left < review.0 && review.1 < right,
+            "Review fits at {width}"
         );
-        assert_eq!(moved, answer, "the figures come beside the action");
     }
 }
 

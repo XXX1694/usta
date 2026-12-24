@@ -114,7 +114,6 @@ pub mod face {
     pub const NOTE: Pixels = px(12.);
     pub const META: Pixels = px(13.);
     pub const BODY: Pixels = px(14.);
-    pub const LIVING: Pixels = px(15.);
     pub const PROSE: Pixels = px(16.);
     pub const TITLE: Pixels = px(17.);
     pub const CHAPTER: Pixels = px(20.);
@@ -279,10 +278,8 @@ pub mod leaf {
     pub const SECTION: Pixels = px(30.);
     pub const REACH: Pixels = px(24.);
     pub const ANNOTATED: Pixels = px(760.);
-    pub const ENTRY: Pixels = px(14.);
     pub const HEIGHT: Pixels = px(77.);
     pub const ACTION: Pixels = px(76.);
-    pub const HOVER: f32 = 0.6;
 }
 
 pub mod board {

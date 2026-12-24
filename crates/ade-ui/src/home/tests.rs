@@ -13,7 +13,6 @@ use gpui_kit::{
     AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, px, size as sized,
 };
 
-use super::look::Look;
 use crate::cockpit::CenterView;
 use crate::tokens::size;
 use crate::{Shell, ids};
@@ -28,9 +27,8 @@ struct Desk<'a> {
     cx: &'a mut VisualTestContext,
 }
 
-fn desk(look: Look, cx: &mut TestAppContext) -> Desk<'_> {
+fn desk(cx: &mut TestAppContext) -> Desk<'_> {
     cx.update(gpui_kit::init);
-    cx.update(|cx| look.show(cx));
     let bus = EventBus::new(64);
     let replies = bus.subscribe();
     let built = Rc::new(RefCell::new(None));
@@ -127,7 +125,7 @@ fn request(session: &TaskSession) -> BusEvent {
 
 #[gpui_kit::test]
 fn a_question_is_answered_on_home_once_it_has_stood_for_a_moment(cx: &mut TestAppContext) {
-    let mut desk = desk(Look::Question, cx);
+    let mut desk = desk(cx);
     let port = desk.session("Choose a port", AgentStatus::NeedsYou);
     let install = desk.session("Install it", AgentStatus::NeedsYou);
     desk.hears(vec![
@@ -169,7 +167,7 @@ fn a_question_is_answered_on_home_once_it_has_stood_for_a_moment(cx: &mut TestAp
 
 #[gpui_kit::test]
 fn a_request_is_read_in_the_chat(cx: &mut TestAppContext) {
-    let mut desk = desk(Look::Question, cx);
+    let mut desk = desk(cx);
     let install = desk.session("Install it", AgentStatus::NeedsYou);
     desk.hears(vec![told(&install), request(&install)]);
     desk.pass(RESTED);
@@ -183,18 +181,23 @@ fn a_request_is_read_in_the_chat(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn every_session_is_one_line_and_what_waits_stands_first(cx: &mut TestAppContext) {
-    let mut desk = desk(Look::Lines, cx);
+fn who_does_not_ask_is_one_line_and_what_waits_stands_first(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
     let works = desk.session("Write the test", AgentStatus::Working);
     let ready = desk.session("Rename it", AgentStatus::ReadyForReview);
     let waits = desk.session("Choose a port", AgentStatus::NeedsYou);
     desk.hears(vec![told(&works), told(&ready), told(&waits)]);
     let places = [waits.id, works.id, ready.id].map(|id| {
-        desk.cx
-            .update(|window, _| window.find(ids::home_card(id)).bounds())
+        let row = ids::session_menu("home", id);
+        desk.cx.update(|window, _| window.find(row).bounds())
     });
     assert!(places.is_sorted_by(|one, next| one.bottom() <= next.top()));
-    assert!(places.iter().all(|it| it.size.height == size::ROW_LG));
+    for id in [works.id, ready.id] {
+        let line = desk
+            .cx
+            .update(|window, _| window.find(ids::home_card(id)).bounds());
+        assert_eq!(line.size.height, size::ROW_LG);
+    }
     desk.click(ids::home_card(works.id));
     desk.shell.read_with(desk.cx, |shell, cx| {
         assert_eq!(shell.cockpit().read(cx).shown_session(), Some(works.id));

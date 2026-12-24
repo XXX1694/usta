@@ -1,5 +1,7 @@
 use ade_core::{Project, SessionId, TaskSession, time};
 use chrono::{DateTime, Utc};
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
@@ -9,17 +11,21 @@ use gpui_kit::{
 };
 
 use super::keys::{Acts, Keys, Spot};
-use super::rows::{clock, first_of};
 use super::{Entry, PLACE};
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
+use crate::format::age;
 use crate::lazy::{Lazy, lazy};
 use crate::motion::hover_fill;
 use crate::session_menu;
 use crate::signal::{Flag, Told, mark, spoken};
 use crate::tokens::{Type, home, radius, size, space};
 use crate::widgets::ROW_GROUP;
+use crate::words::Words as _;
 use crate::{ids, sidebar::quiet_logo};
+
+const JUST_NOW: &str = "now";
+const REVIEW: &str = "Review";
 
 pub(super) fn line_frame(
     id: ElementId,
@@ -114,6 +120,30 @@ pub(super) fn last_place(
         }))
 }
 
+fn first_of(prompt: &str) -> Option<SharedString> {
+    let mut lines = prompt.lines().map(str::trim);
+    let first = lines.find(|line| !line.is_empty())?;
+    Some(SharedString::from(first.to_owned()))
+}
+
+fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
+    let works = HomeKey::of(session) == HomeKey::Working;
+    let since = session.turn_started_at.filter(|_| works);
+    let said = age(since.unwrap_or(session.updated_at), now);
+    (!works || said != JUST_NOW).then(|| SharedString::from(said))
+}
+
+fn clock(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> Option<AnyElement> {
+    let said = when(session, now)?;
+    let clock = div()
+        .type_meta()
+        .tabular()
+        .text_color(fill::idle(cx))
+        .child(said.clone())
+        .test_text(said);
+    Some(clock.into_any_element())
+}
+
 pub(super) fn session_line(
     cockpit: &Entity<Cockpit>,
     entry: &Entry,
@@ -162,6 +192,7 @@ fn whole_line(
                 .child(beside(said, cx).when(asks, |said| said.text_color(bright)))
                 .tooltip(told.card()),
         )
+        .children(review(cockpit, session, keys, acts, cx))
         .child(last_place(
             cockpit,
             (id, PLACE),
@@ -179,6 +210,41 @@ fn whole_line(
         .child(row)
         .test_support()
         .into_any_element()
+}
+
+fn review(
+    cockpit: &Entity<Cockpit>,
+    session: &TaskSession,
+    keys: &Keys,
+    acts: Acts,
+    cx: &App,
+) -> Option<Div> {
+    let id = session.id;
+    let is_ready = Flag::of(session) == Some(Flag::Ready);
+    if !is_ready || acts == Acts::Unasked {
+        return None;
+    }
+    let reviewer = cockpit.clone();
+    let button = Button::new(ids::home_review(id))
+        .label(REVIEW)
+        .word(cx.theme().foreground, cx)
+        .tab_stop(keys.is_here(Spot::Session(id), cx))
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            reviewer.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+        });
+    Some(under_the_pointer(acts, button))
+}
+
+pub(super) fn under_the_pointer(acts: Acts, button: Button) -> Div {
+    div()
+        .flex_none()
+        .when(acts != Acts::Shown, |button| {
+            button
+                .invisible()
+                .group_hover(ROW_GROUP, |button| button.visible())
+        })
+        .child(button)
 }
 
 pub(super) fn logo(project: &Project, cx: &App) -> Div {

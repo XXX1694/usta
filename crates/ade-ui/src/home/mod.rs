@@ -1,15 +1,12 @@
 mod ask;
 mod choice;
 mod flow;
-mod fold;
 mod held;
 mod keys;
 pub(crate) mod leaf;
 mod line;
-mod look;
 mod opening;
 mod quiet;
-mod rows;
 #[cfg(test)]
 mod tests;
 mod turn;
@@ -27,10 +24,9 @@ use self::ask::Ask;
 use self::flow::Flow;
 use self::keys::{Keys, Spot};
 use self::leaf::Leaf;
-use self::look::Look;
 use self::quiet::Quiet;
 use crate::cockpit::{Cockpit, HomeKey, home_sections};
-use crate::tokens::{home as measure, leaf as paper, space};
+use crate::tokens::{home as measure, space};
 use crate::{ids, page};
 
 pub use crate::tokens::leaf::PAGE;
@@ -57,46 +53,36 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         return welcome::welcome(cockpit, window, cx);
     }
     let now = time::now();
-    let look = Look::current(cx);
     let leaf = Leaf::of(center_width(cockpit, cx));
     let entries = entries(cockpit, cx);
     let is_empty = entries.is_empty();
     let quiet = Quiet::of(cockpit, is_empty, window, cx);
-    let (asks, entries) = asked_first(cockpit, entries, look, window, cx);
-    let asked = asks.as_ref().and_then(Ask::session);
+    let (asks, entries) = asked_first(cockpit, entries, window, cx);
+    let asked = asks.session();
     let listed = entries.iter().map(|entry| entry.session.id);
     let order = asked.into_iter().chain(listed).map(Spot::Session);
     let order = order.chain(quiet.spots(cx)).collect();
     let keys = Keys::of(order, window, cx);
     let sentence = opening::headline(cockpit, leaf, window, cx);
     let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
-    let question = asks.and_then(|asks| asks.drawn(cockpit, &keys, window, cx));
+    let question = asks.drawn(cockpit, &keys, window, cx);
     let flow = Flow {
         cockpit,
         keys: &keys,
-        look,
-        leaf,
-        now,
     };
     let rows = flow.rows(entries, window, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
-    let above = match look {
-        Look::Calm => paper::SECTION,
-        Look::Question | Look::Lines => measure::OVER_THE_LINES,
-    };
-    let body = match look {
-        Look::Calm => leaf
-            .column()
-            .child(leaf.row(None, div().w_full().child(sentence).children(begin)))
-            .children(rows)
-            .children(projects.map(|rows| leaf.row(None, div().pt(above).child(rows)))),
-        Look::Question | Look::Lines => leaf
-            .column()
-            .child(sentence)
-            .children(begin)
-            .children(question)
-            .child(div().w_full().pt(above).children(rows).children(projects)),
-    };
+    let rows = div()
+        .w_full()
+        .pt(measure::OVER_THE_LINES)
+        .children(rows)
+        .children(projects);
+    let body = leaf
+        .column()
+        .child(sentence)
+        .children(begin)
+        .children(question)
+        .child(rows);
     let scroll = keys.scroll(cx);
     div()
         .size_full()
@@ -108,13 +94,9 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
 fn asked_first(
     cockpit: &Entity<Cockpit>,
     entries: Vec<Entry>,
-    look: Look,
     window: &mut Window,
     cx: &mut App,
-) -> (Option<Ask>, Vec<Entry>) {
-    if look != Look::Question {
-        return (None, entries);
-    }
+) -> (Ask, Vec<Entry>) {
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
     let asks = Ask::of(cockpit, &waiting, window, cx);
@@ -122,7 +104,7 @@ fn asked_first(
     let others = entries
         .into_iter()
         .filter(|entry| Some(entry.session.id) != shown);
-    (Some(asks), others.collect())
+    (asks, others.collect())
 }
 
 pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {
