@@ -1,36 +1,37 @@
 use std::env;
 use std::sync::OnceLock;
 
-use super::scrubbed;
+use super::NAME;
+use super::scan::{Care, clean, closing};
 
 const LONGEST: usize = 240;
-const LONGEST_NAME: usize = 40;
 const SHORTEST_PERSON: usize = 3;
 const HIDDEN: &str = "…";
-const PLACE: &str = "<path>";
-const PERSON: &str = "<name>";
-const BRANCH: &str = "<branch>";
-const ARROW: &str = " -> ";
+const FILE: &str = "<file>";
+const GIT: &str = "git";
+const LONGEST_COMMAND: usize = 16;
+const LONGEST_ENDING: usize = 5;
 const QUOTES: [char; 3] = ['"', '\'', '`'];
-const BEFORE_A_QUOTE: [char; 8] = ['(', '[', '{', '<', '=', ':', ',', '|'];
-const ENDS_OF_A_PLACE: [&str; 3] = [": ", ", ", " ("];
-const WORDS_OF_RUST: [&str; 4] = ["Err", "Ok", "None", "Some"];
+const BEFORE_A_QUOTE: [char; 9] = ['(', '[', '{', '<', '=', ':', ',', '|', '/'];
+const BODIES: [&str; 4] = ["{\"", "[{", "<html", "<!"];
+const BEFORE_A_NAME: [&str; 8] = [
+    "branch", "branches", "named", "called", "remote", "tag", "project", "->",
+];
+const TABLES: [&str; 6] = [
+    "sessions",
+    "projects",
+    "trace_events",
+    "activity_items",
+    "handoff_packets",
+    "session_commits",
+];
 
 pub fn noted(text: &str) -> String {
-    clean(text, is_a_plain_name)
-}
-
-pub fn panicked(text: &str) -> String {
-    clean(text, is_of_rust)
-}
-
-fn clean(text: &str, may_stay: fn(&str) -> bool) -> String {
     let mut lines = text.lines().filter(|line| !line.trim().is_empty());
     let first = lines.next().unwrap_or_default();
     let first = first.replace(char::is_control, " ");
-    let quiet = without_quotes(without_a_body(&first), may_stay);
-    let quiet = without_branches(&without_places(&quiet));
-    let quiet = without_people(&scrubbed(&quiet), people());
+    let quiet = without_names(&without_quotes(without_a_body(&first)));
+    let quiet = without_people(&clean(&quiet, Care::Journal), people());
     let mut told: String = quiet.chars().take(LONGEST).collect();
     if told.len() < quiet.len() {
         told.push_str(HIDDEN);
@@ -42,28 +43,18 @@ fn clean(text: &str, may_stay: fn(&str) -> bool) -> String {
     }
 }
 
-fn is_of_rust(quoted: &str) -> bool {
-    WORDS_OF_RUST.contains(&quoted) || (quoted.contains("::") && is_a_plain_name(quoted))
-}
-
-fn is_a_plain_name(quoted: &str) -> bool {
-    let is_plain = |letter: char| letter.is_ascii_alphanumeric() || "_.:<>()-".contains(letter);
-    quoted.len() <= LONGEST_NAME && quoted.chars().all(is_plain)
-}
-
 fn without_a_body(line: &str) -> &str {
-    let body = ["{\"", "[{", "<html", "<!"];
-    let starts = body.iter().filter_map(|start| line.find(start)).min();
+    let starts = BODIES.iter().filter_map(|start| line.find(start)).min();
     starts.map_or(line, |at| &line[..at])
 }
 
-fn without_quotes(line: &str, may_stay: fn(&str) -> bool) -> String {
+fn without_quotes(line: &str) -> String {
     let mut told = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(at) = rest.find(QUOTES) {
         let before = rest[..at].chars().last().or(told.chars().last());
         let opens = before.is_none_or(|it| it.is_whitespace() || BEFORE_A_QUOTE.contains(&it));
-        let quote = &rest[at..=at];
+        let quote = rest[at..].chars().next().unwrap_or('"');
         let inside = &rest[at + 1..];
         told.push_str(&rest[..=at]);
         rest = inside;
@@ -72,62 +63,53 @@ fn without_quotes(line: &str, may_stay: fn(&str) -> bool) -> String {
         }
         let end = closing(inside, quote);
         let quoted = &inside[..end.unwrap_or(inside.len())];
-        let is_a_value = before.is_some_and(|it| it == '=' || it == ':');
-        told.push_str(match may_stay(quoted) && !is_a_value {
-            true => quoted,
-            false => HIDDEN,
-        });
-        told.push_str(if end.is_some() { quote } else { "" });
+        let is_a_sign = !quoted.chars().any(char::is_alphanumeric);
+        told.push_str(if is_a_sign { quoted } else { HIDDEN });
+        if end.is_some() {
+            told.push(quote);
+        }
         rest = end.map_or("", |end| &inside[end + 1..]);
     }
     told.push_str(rest);
     told
 }
 
-fn closing(inside: &str, quote: &str) -> Option<usize> {
-    let mut found = inside.match_indices(quote).map(|(at, _)| at);
-    found.find(|at| !inside[..*at].ends_with('\\'))
-}
-
-fn without_places(line: &str) -> String {
+fn without_names(line: &str) -> String {
     let mut told = String::with_capacity(line.len());
-    let mut rest = line;
-    while let Some(at) = starts_a_place(rest, told.chars().last()) {
-        told.push_str(&rest[..at]);
-        told.push_str(PLACE);
-        let place = &rest[at..];
-        let ends = ENDS_OF_A_PLACE.iter().filter_map(|end| place.find(end));
-        rest = ends.min().map_or("", |end| &place[end..]);
+    let mut after_git = false;
+    for piece in line.split_inclusive(char::is_whitespace) {
+        let word = piece.trim_end();
+        let bare = word.trim_matches(|it: char| !it.is_alphanumeric() && it != '>');
+        if after_git {
+            let is_a_command = bare.len() <= LONGEST_COMMAND
+                && bare.chars().all(|it| it.is_ascii_lowercase() || it == '-');
+            told.push_str(if is_a_command { piece } else { "" });
+            told.push_str(HIDDEN);
+            return told;
+        }
+        after_git = bare == GIT;
+        if is_a_file(bare) {
+            told.push_str(&piece.replace(bare, FILE));
+            continue;
+        }
+        told.push_str(piece);
+        if BEFORE_A_NAME.contains(&bare) && piece.len() > word.len() {
+            told.push_str(HIDDEN);
+            return told;
+        }
     }
-    told.push_str(rest);
     told
 }
 
-fn starts_a_place(line: &str, before: Option<char>) -> Option<usize> {
-    let is_apart = |it: char| it.is_whitespace() || QUOTES.contains(&it) || "(=[".contains(it);
-    line.match_indices('/').find_map(|(slash, _)| {
-        let at = match line[..slash].ends_with('~') {
-            true => slash - 1,
-            false => slash,
-        };
-        let word = line[at..].split(char::is_whitespace).next()?;
-        let deep = word.matches('/').count() > 1 || at < slash;
-        let before = line[..at].chars().last().or(before);
-        (deep && before.is_none_or(is_apart)).then_some(at)
-    })
-}
-
-fn without_branches(line: &str) -> String {
-    let Some((before, after)) = line.split_once(ARROW) else {
-        return line.to_owned();
+fn is_a_file(word: &str) -> bool {
+    let Some((stem, ending)) = word.rsplit_once('.') else {
+        return false;
     };
-    let kept = before.trim_end().rsplit_once(char::is_whitespace);
-    let rest = after.trim_start().split_once(char::is_whitespace);
-    format!(
-        "{} {BRANCH}{ARROW}{BRANCH} {}",
-        kept.map_or("", |found| found.0),
-        rest.map_or("", |found| found.1)
-    )
+    let is_an_ending = (1..=LONGEST_ENDING).contains(&ending.len())
+        && ending.starts_with(|it: char| it.is_ascii_alphabetic())
+        && ending.chars().all(|it| it.is_ascii_alphanumeric());
+    let names_something = stem.chars().any(char::is_alphanumeric);
+    is_an_ending && names_something && !TABLES.contains(&stem) && !word.contains("://")
 }
 
 fn people() -> &'static [String] {
@@ -166,7 +148,7 @@ fn without_people(line: &str, people: &[String]) -> String {
             let is_a_word = !before.ends_with(char::is_alphanumeric)
                 && !after.starts_with(char::is_alphanumeric);
             told.push_str(before);
-            told.push_str(if is_a_word { PERSON } else { name });
+            told.push_str(if is_a_word { NAME } else { name });
             rest = after;
         }
         told.push_str(rest);
@@ -174,76 +156,126 @@ fn without_people(line: &str, people: &[String]) -> String {
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+const NUMBERS: [char; 3] = ['.', ',', '-'];
+const SIGNS: [char; 7] = ['`', '(', ')', ':', ',', ';', '.'];
+const SAID_BY_RUST: [&str; 96] = [
+    "Option::unwrap",
+    "Result::unwrap",
+    "Result::expect",
+    "Option::expect",
+    "Result::unwrap_err",
+    "Result::expect_err",
+    "None",
+    "Err",
+    "Ok",
+    "RefCell",
+    "TLS",
+    "Thread",
+    "Local",
+    "Storage",
+    "UTF-8",
+    "left",
+    "right",
+    "==",
+    "!=",
+    "async",
+    "fn",
+    "a",
+    "add",
+    "allocation",
+    "already",
+    "after",
+    "an",
+    "and",
+    "assertion",
+    "at",
+    "attempt",
+    "before",
+    "borrowed",
+    "boundary",
+    "bounds",
+    "but",
+    "byte",
+    "bytes",
+    "called",
+    "calculate",
+    "cannot",
+    "capacity",
+    "char",
+    "code",
+    "completion",
+    "destruction",
+    "divide",
+    "does",
+    "during",
+    "end",
+    "ends",
+    "entered",
+    "error",
+    "explicit",
+    "failed",
+    "for",
+    "greater",
+    "implemented",
+    "in",
+    "index",
+    "internal",
+    "into",
+    "is",
+    "len",
+    "length",
+    "match",
+    "memory",
+    "multiply",
+    "mutably",
+    "negate",
+    "not",
+    "of",
+    "on",
+    "or",
+    "out",
+    "overflow",
+    "panic",
+    "range",
+    "remainder",
+    "resumed",
+    "shift",
+    "should",
+    "slice",
+    "start",
+    "starts",
+    "string",
+    "subtract",
+    "than",
+    "the",
+    "to",
+    "unreachable",
+    "value",
+    "with",
+    "yet",
+    "zero",
+    "by",
+];
 
-    #[test]
-    fn a_line_of_the_journal_keeps_what_happened_and_nothing_of_the_person() {
-        for (said, clean) in [
-            (
-                "opening /Users/anna/My Secret Shop/usta.db: sqlite: disk I/O error",
-                "opening <path>: sqlite: disk I/O error",
-            ),
-            ("/Volumes/work/Тайный проект", "<path>"),
-            ("~/shop", "<path>"),
-            (
-                "Os { code: 2, kind: NotFound, message: \"No such file\" }",
-                "Os { code: 2, kind: NotFound, message: \"…\" }",
-            ),
-            (
-                "error: pathspec 'plan for anna.md' did not match",
-                "error: pathspec '…' did not match",
-            ),
-            ("unknown field `colour`", "unknown field `colour`"),
-            (
-                "the server said {\"text\":\"my words\"}",
-                "the server said ",
-            ),
-            ("it's the agents' turn", "it's the agents' turn"),
-            ("an open 'quote of my words", "an open '…"),
-            (
-                "! [rejected] payroll -> payroll (fetch first)",
-                "! [rejected] <branch> -> <branch> (fetch first)",
-            ),
-            ("red \u{1b}[31mwords\u{7}", "red  [31mwords "),
-            ("first\nlet total = 42;\nlet b = 1;", "first (2 more lines)"),
-            (
-                "/compact or /clear, 3/4 done",
-                "/compact or /clear, 3/4 done",
-            ),
-        ] {
-            assert_eq!(noted(said), clean);
+pub fn panicked(text: &str) -> Option<String> {
+    let first = text.lines().next().unwrap_or_default();
+    let is_of_rust = |word: &str| {
+        let bare = word.trim_matches(SIGNS);
+        let is_a_number = |it: char| it.is_ascii_digit() || NUMBERS.contains(&it);
+        SAID_BY_RUST.contains(&bare) || bare.is_empty() || bare.chars().all(is_a_number)
+    };
+    let mut told: Vec<&str> = Vec::new();
+    let mut is_whole = true;
+    for word in first.split_whitespace() {
+        if !is_of_rust(word) {
+            is_whole = false;
+            break;
         }
-        assert_eq!(noted(&"я ".repeat(400)).chars().count(), LONGEST + 1);
+        told.push(word);
     }
-
-    #[test]
-    fn a_panic_does_not_quote_the_text_it_was_about() {
-        for (said, clean) in [
-            (
-                "called `Option::unwrap()` on a `None` value",
-                "called `Option::unwrap()` on a `None` value",
-            ),
-            (
-                "byte index 3 is out of bounds of `hunter2`",
-                "byte index 3 is out of bounds of `…`",
-            ),
-            (
-                "end byte index 5 is not a char boundary; it is inside 'я' (bytes 4..6) of `моё слово`",
-                "end byte index 5 is not a char boundary; it is inside '…' (bytes 4..6) of `…`",
-            ),
-        ] {
-            assert_eq!(panicked(said), clean);
-        }
-    }
-
-    #[test]
-    fn the_name_of_the_person_is_hidden_only_as_a_word() {
-        let people = ["dev".to_owned(), "Annas-Mac".to_owned()];
-        assert_eq!(
-            without_people("dev on Annas-Mac started a device", &people),
-            "<name> on <name> started a device"
-        );
-    }
+    let says_much = told.len() > 2 || (is_whole && !told.is_empty());
+    says_much.then(|| match is_whole {
+        true => told.join(" "),
+        false => format!("{} {HIDDEN}", told.join(" ")),
+    })
 }

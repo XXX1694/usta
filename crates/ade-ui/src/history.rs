@@ -44,7 +44,7 @@ pub fn settle(
             kept.replace(Some(stored));
         }
         Err(shut) => {
-            tracing::error!(said = %shut.said, "the store is not available");
+            tracing::error!(kind = ?shut.trouble, "the store is not available");
             cockpit.update(cx, |cockpit, cx| cockpit.history_is_shut(shut, door, cx));
         }
     }
@@ -121,7 +121,7 @@ impl Gate {
                         }
                     }
                     Err(shut) => {
-                        tracing::error!(said = %shut.said, "a new history could not begin");
+                        tracing::error!(kind = ?shut.trouble, "a new history could not begin");
                         cockpit.update(cx, |cockpit, cx| {
                             cockpit.history_stays_as_it_is(shut.trouble, cx);
                         });

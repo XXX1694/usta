@@ -3,7 +3,7 @@ use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
-use crate::support::own_process::ran_in_its_own_process;
+use crate::own_process::ran_in_its_own_process;
 use crate::support::{cockpit, frame, open};
 
 #[gpui_kit::test]

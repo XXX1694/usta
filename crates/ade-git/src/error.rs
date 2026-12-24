@@ -103,6 +103,30 @@ impl From<gix::Error> for GitError {
     }
 }
 
+impl GitError {
+    pub fn in_short(&self) -> String {
+        let whole = format!("{self:?}");
+        let ends = whole.find(|letter: char| !letter.is_ascii_alphanumeric());
+        let kind = &whole[..ends.unwrap_or(whole.len())];
+        match self {
+            GitError::Command { args, .. } => match args.first().filter(|word| is_plain(word)) {
+                Some(word) => format!("{kind} {word}"),
+                None => kind.to_owned(),
+            },
+            GitError::LeftStanding(inner) | GitError::PartlyThere(inner) => {
+                format!("{kind} {}", inner.in_short())
+            }
+            GitError::Io(error) => format!("{kind} {:?}", error.kind()),
+            _ => kind.to_owned(),
+        }
+    }
+}
+
+fn is_plain(word: &str) -> bool {
+    word.chars()
+        .all(|letter| letter.is_ascii_lowercase() || letter == '-')
+}
+
 fn reason(stderr: &str) -> String {
     if stderr.is_empty() {
         String::new()
@@ -115,5 +139,46 @@ fn minutes(limit: Duration) -> String {
     match limit.as_secs().div_ceil(60) {
         0 | 1 => "a minute".to_owned(),
         many => format!("{many} minutes"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn in_short_it_names_the_fault_and_nothing_of_the_person() {
+        let command = GitError::Command {
+            args: vec!["branch".to_owned(), "payroll-anna".to_owned()],
+            stderr: "fatal: a branch named 'payroll-anna' already exists".to_owned(),
+        };
+        let option = GitError::Command {
+            args: vec!["user.name=Anna".to_owned()],
+            stderr: String::new(),
+        };
+        let missing = std::io::Error::from(std::io::ErrorKind::NotFound);
+        for (error, said) in [
+            (
+                GitError::BranchExists("payroll-anna".to_owned()),
+                "BranchExists",
+            ),
+            (
+                GitError::EditsInTheWay(vec!["salaries.csv".to_owned()]),
+                "EditsInTheWay",
+            ),
+            (
+                GitError::NotARepository("/Users/anna/shop".into()),
+                "NotARepository",
+            ),
+            (
+                GitError::LeftStanding(Box::new(command)),
+                "LeftStanding Command branch",
+            ),
+            (option, "Command"),
+            (GitError::Io(missing), "Io NotFound"),
+            (GitError::PoolFull, "PoolFull"),
+        ] {
+            assert_eq!(error.in_short(), said);
+        }
     }
 }

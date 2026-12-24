@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use ade_core::veil::scrubbed;
+use ade_core::veil::scrubbed_lines;
 use ade_core::{Cause, Trouble};
 
 const SYSTEM: &str = "/System/Library/CoreServices/SystemVersion.plist";
@@ -88,7 +88,7 @@ pub fn report(trouble: &Trouble, versions: &Versions) -> String {
         Some(_) if shows_the_work(&trouble.cause) => lines.push(LEFT_OUT.to_owned()),
         Some(said) => {
             lines.push("Claude Code said:".to_owned());
-            lines.extend(said.lines().map(|line| format!("> {}", scrubbed(line))));
+            lines.extend(scrubbed_lines(said).iter().map(|line| format!("> {line}")));
         }
         None => {}
     }

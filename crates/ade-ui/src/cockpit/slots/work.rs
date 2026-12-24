@@ -74,7 +74,7 @@ fn equip(slot: Slot, hooks: Option<&Installer>) -> Equipped {
             )
         });
         if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
-            tracing::warn!(%error, "the hook settings are not excluded from git in the worktree");
+            tracing::warn!(kind = %error.in_short(), "the hook settings are not excluded from git in the worktree");
         }
         failed
     });

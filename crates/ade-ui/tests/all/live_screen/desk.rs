@@ -12,6 +12,8 @@ use gpui_kit::{
     size,
 };
 
+use crate::support::closing::closes_with_the_test;
+
 pub const KEY: &str = "phone";
 pub const PHONE: (u32, u32) = (120, 260);
 
@@ -67,6 +69,7 @@ pub fn set(cx: &mut TestAppContext, source: Source, way: Way) -> Set<'_> {
         *slot.borrow_mut() = Some(screen.clone());
         Root::new(screen, window, cx)
     });
+    closes_with_the_test(cx);
     let screen = built.borrow_mut().take().unwrap();
     cx.simulate_resize(size(px(400.), px(700.)));
     Set {

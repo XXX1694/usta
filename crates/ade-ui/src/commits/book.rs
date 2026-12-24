@@ -34,7 +34,7 @@ pub(super) fn trouble(error: &GitError, root: &Path) -> Page {
     if is_without_git(error) {
         return Page::NoGit;
     }
-    tracing::warn!(%error, root = %root.display(), "the history could not be read");
+    tracing::warn!(kind = %error.in_short(), root = %root.display(), "the history could not be read");
     Page::Failed(Box::new(about_git(error, &doing(root))))
 }
 
@@ -124,7 +124,7 @@ async fn keep_watch(
             let _ = tell.send(Told::Moved);
         }
         Err(error) => {
-            tracing::warn!(%error, root = %root.display(), "the history is not watched");
+            tracing::warn!(kind = %error.in_short(), root = %root.display(), "the history is not watched");
         }
     }
 }

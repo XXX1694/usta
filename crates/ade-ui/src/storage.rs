@@ -134,8 +134,13 @@ impl Shut {
     }
 
     fn because(self, hindrance: &anyhow::Error) -> Self {
-        let Self { said, needs, .. } = Self::new(hindrance, &self.file);
-        tracing::error!(%said, "the way back is closed");
+        let Self {
+            trouble,
+            said,
+            needs,
+            ..
+        } = Self::new(hindrance, &self.file);
+        tracing::error!(kind = ?trouble, "the way back is closed");
         Self {
             said,
             needs,
