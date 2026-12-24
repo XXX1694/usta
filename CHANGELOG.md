@@ -12,6 +12,7 @@
 - Commit, Push, Open PR and Merge answer on their own place: "Commit", "Committing", "Committed". Changed figures roll, notifications leave without a jump, and dialogs only fade.
 - There is one eagle on the screen, in the line above the message box. That line says what is done now, with light running through its words, and "Done in 2m 36s" when the turn is over. Its clock counts the whole turn, also across a question you answered.
 - Several agents stand in the chat as one line, "4 agents, 1 needs you, 1 done". A click opens them in place, one line an agent.
+- The Team panel has two views: a calm tree of who does what, and the same agents as bars over time, where a replay runs. Only who works is turquoise, and what an agent is about comes in a plate beside its row.
 - Agents are called by what they are, "Builder 2" or "Tester", with their task beside it: in the chat, in the Team panel, in messages and in questions.
 - A question has one filled answer. "Always allow" says on the button for what, and "Reply" opens the field for your words. After an answer the card says "Allowed" and folds.
 - The pinned tasks are one line until you open them, and an empty chat has a calmer question.

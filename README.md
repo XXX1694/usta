@@ -24,11 +24,11 @@
 ## What you get
 
 - **A first start that ends in an answer.** Usta finds Claude Code and your account. What is missing it installs or opens with one click, in a terminal you can watch. Choose a folder, and the chat is open with three first tasks.
-- **Home.** One sentence says how many sessions need you. Under it is every session across your projects in the order of attention: *Needs you*, *Working*, *Ready for review*, *Idle*.
+- **Home.** One sentence says how many sessions need you. Under it stands the first question, large, and you answer it there with a key or a click. Below are the others who wait, then who works, then what is ready, across all your projects.
 - **Session.** A page to read: what you said, what the agent answered, and between them quiet lines of what it did. Several agents are one line that opens in place, each called by what it is: *Builder 2*, *Tester*. Permission, question and plan cards show the whole request and are answered right there.
-- **Team.** When an agent starts others, one list shows who started whom, who works, who waits and why one stopped, with a bar of time under every name. Replay plays the whole work again.
-- **Commits.** The tree of branches and merges in the sidebar, live. The branch you are on is always in sight, and an eagle sits on the newest commit of an agent at work.
-- **Changes.** Git status and per-file diffs, unified or side by side. Commit in one click under the name of the task, stage, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
+- **Team.** When an agent starts others, a tree shows who started whom, who works, who waits and why one stopped, and the same agents as bars show when. Replay plays the whole work again.
+- **Commits.** The tree of branches and merges in the sidebar, live. The branch you are on is always in sight, the commits of an agent at work are turquoise, and it says in words what is on GitHub.
+- **Changes.** Git status and per-file diffs, unified or side by side. Commit in one click under the name of the task, and the button itself says when it is done; stage, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
 - **Preview.** The iOS Simulator, the Android emulator and web pages as live screens inside Usta. Touch, scroll and type in them. The agent's cursor shows what it does there; touch the screen or press Take over, and the agent waits.
 - **Device board.** What the agent checked once becomes a scenario, a readable file in your project. It runs without a model on several devices at once, in light and dark, with large text or in another language, and the report shows where they part.
 - **Checks.** Project checks run after every agent turn, and only commands you approved.
