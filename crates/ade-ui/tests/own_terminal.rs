@@ -104,6 +104,34 @@ fn the_terminal_tab_holds_a_shell_and_not_the_chats_agent(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn a_new_session_never_begins_beside_an_empty_terminal(cx: &mut TestAppContext) {
+    let stage = Stage::new(RESTS);
+    let (desk, first, cx) = in_a_chat(&stage, cx);
+    with_keys(&desk.shell, cx);
+    picks_the_terminal(cx);
+    assert_eq!(place(&desk, cx).1, PanelTab::Terminal);
+
+    let second = desk.begins(stage.folder.path(), cx);
+    frame(cx);
+    assert_eq!(place(&desk, cx), (true, PanelTab::Changes, false));
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.toggle_panel(cx);
+        cockpit.toggle_panel(cx);
+    });
+    assert_eq!(place(&desk, cx).1, PanelTab::Changes);
+
+    support::open_session(&desk.shell, cx, first);
+    assert_eq!(place(&desk, cx).1, PanelTab::Terminal, "his shell is there");
+    support::open_session(&desk.shell, cx, second);
+    assert_eq!(place(&desk, cx).1, PanelTab::Changes);
+
+    cx.simulate_keystrokes("ctrl-`");
+    frame(cx);
+    assert_eq!(place(&desk, cx), (true, PanelTab::Terminal, false));
+    assert_eq!(laid_out(&desk, second, cx), ["Shell"]);
+}
+
+#[gpui_kit::test]
 fn the_key_of_the_terminal_opens_a_shell_to_type_in(cx: &mut TestAppContext) {
     let stage = Stage::new(RESTS);
     let (desk, id, cx) = in_a_chat(&stage, cx);

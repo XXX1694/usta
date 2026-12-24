@@ -125,8 +125,9 @@ impl Cockpit {
             self.selected = Some(id);
             self.terminal_maximized = false;
             self.view = CenterView::Session;
+            self.look_for_a_terminal(id, cx);
             if lives_in_a_terminal {
-                self.panel_tab = PanelTab::Terminal;
+                self.turn_the_panel_to(PanelTab::Terminal);
                 self.reveal_panel(cx);
             }
         }
@@ -139,10 +140,10 @@ impl Cockpit {
         let Some(session) = self.selected.filter(|_| self.view == CenterView::Session) else {
             return;
         };
-        if self.panel_in_view() && self.panel_tab == PanelTab::Terminal {
+        if self.panel_in_view() && self.panel_tab() == PanelTab::Terminal {
             self.hide_panel(cx);
         } else {
-            self.panel_tab = PanelTab::Terminal;
+            self.turn_the_panel_to(PanelTab::Terminal);
             self.reveal_panel(cx);
             self.stand_a_terminal(session, window, cx);
             self.terminals.update(cx, |terminals, cx| {
@@ -185,7 +186,7 @@ impl Cockpit {
         self.terminals.update(cx, |terminals, cx| {
             terminals.open_preset(session, Preset::Shell, window, cx);
         });
-        self.panel_tab = PanelTab::Terminal;
+        self.turn_the_panel_to(PanelTab::Terminal);
         self.reveal_panel(cx);
         cx.notify();
     }
@@ -194,7 +195,7 @@ impl Cockpit {
         let Some(session) = self.selected.filter(|_| self.view == CenterView::Session) else {
             return;
         };
-        self.panel_tab = PanelTab::Terminal;
+        self.turn_the_panel_to(PanelTab::Terminal);
         self.reveal_panel(cx);
         self.terminal_maximized = true;
         self.terminals.update(cx, |terminals, cx| {

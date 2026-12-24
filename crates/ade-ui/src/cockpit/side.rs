@@ -25,15 +25,25 @@ impl Cockpit {
     pub fn terminal_maximized(&self) -> bool {
         self.terminal_maximized
             && !self.panel_collapsed
-            && self.panel_tab == PanelTab::Terminal
+            && self.panel_tab() == PanelTab::Terminal
             && self.view == CenterView::Session
     }
 
     pub fn panel_tab(&self) -> PanelTab {
         match self.panel_tab {
             PanelTab::Team if self.team().is_none() => PanelTab::Changes,
+            PanelTab::Terminal if self.frame.has_no_terminal => PanelTab::Changes,
             tab => tab,
         }
+    }
+
+    pub(super) fn turn_the_panel_to(&mut self, tab: PanelTab) {
+        self.panel_tab = tab;
+        self.frame.has_no_terminal = false;
+    }
+
+    pub(super) fn look_for_a_terminal(&mut self, session: SessionId, cx: &App) {
+        self.frame.has_no_terminal = self.terminals.read(cx).active(session).is_none();
     }
 
     pub fn active_surface(&self) -> Option<Surface> {
@@ -52,7 +62,7 @@ impl Cockpit {
 
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
         self.turn_from_commit();
-        self.panel_tab = tab;
+        self.turn_the_panel_to(tab);
         self.reveal_panel(cx);
         if tab != PanelTab::Terminal {
             self.terminal_maximized = false;
@@ -145,7 +155,7 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) {
         let lent = self.lent_to(session, room);
-        self.panel_tab = PanelTab::Terminal;
+        self.turn_the_panel_to(PanelTab::Terminal);
         self.reveal_panel(cx);
         self.terminal_maximized |= room == Room::Whole;
         self.frame.lent = Some(lent);
@@ -159,11 +169,11 @@ impl Cockpit {
     }
 
     fn lent_to(&self, session: SessionId, room: Room) -> Lent {
-        let is_there = self.panel_in_view() && self.panel_tab == PanelTab::Terminal;
+        let is_there = self.panel_in_view() && self.panel_tab() == PanelTab::Terminal;
         let before = self.frame.lent.filter(|_| is_there).unwrap_or(Lent {
             session,
             room,
-            tab: self.panel_tab,
+            tab: self.panel_tab(),
             hidden: self.panel_collapsed,
             lead: self.frame.lead,
         });
@@ -185,7 +195,7 @@ impl Cockpit {
         let Some(lent) = lent.filter(|_| was_open) else {
             return;
         };
-        self.panel_tab = lent.tab;
+        self.turn_the_panel_to(lent.tab);
         self.panel_collapsed = lent.hidden;
         self.terminal_maximized = false;
         self.frame.lead = lent.lead;
