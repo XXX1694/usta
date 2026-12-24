@@ -18,7 +18,7 @@ use crate::support::{
 const AT_ONCE: Duration = Duration::from_secs(1);
 const MEBIBYTE: usize = 1024 * 1024;
 
-async fn guards(forwarder: &Forwarder, session: &TaskSession, body: String) -> String {
+pub async fn guards(forwarder: &Forwarder, session: &TaskSession, body: String) -> String {
     let mut child = Command::new(&forwarder.script)
         .args(["guard", "PreToolUse"])
         .env("USTA_SESSION", session.id.to_string())
@@ -35,7 +35,7 @@ async fn guards(forwarder: &Forwarder, session: &TaskSession, body: String) -> S
     String::from_utf8(said.await.unwrap().stdout).unwrap()
 }
 
-fn edit(content: &str) -> String {
+pub fn edit(content: &str) -> String {
     let input = json!({ "file_path": "/work/src/lib.rs", "content": content });
     hook(
         "PreToolUse",
@@ -43,11 +43,11 @@ fn edit(content: &str) -> String {
     )
 }
 
-fn leads() -> TaskSession {
+pub fn leads() -> TaskSession {
     TaskSession::new("Leads", "", "/Users/dev/work/harbor").orchestrating(true)
 }
 
-async fn a_bridge_and_its_script() -> (tempfile::TempDir, EventBus, Bridge, Forwarder) {
+pub async fn a_bridge_and_its_script() -> (tempfile::TempDir, EventBus, Bridge, Forwarder) {
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(4096);
     let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh")
@@ -104,7 +104,7 @@ async fn a_call_too_large_to_check_does_not_run() {
     );
 }
 
-async fn asks(rig: &Rig, ask: &str, body: Value) -> TcpStream {
+pub async fn asks(rig: &Rig, ask: &str, body: Value) -> TcpStream {
     let bearer = format!("Bearer {}", rig.bridge.token());
     let session = rig.session.id.to_string();
     let headers = [
@@ -116,7 +116,7 @@ async fn asks(rig: &Rig, ask: &str, body: Value) -> TcpStream {
     open_with(rig.bridge.port(), "/ask/PermissionRequest", &headers, &body).await
 }
 
-fn allow(rig: &Rig, card: &TraceEvent) {
+pub fn allow(rig: &Rig, card: &TraceEvent) {
     let TracePayload::Permission { request_id, .. } = &card.payload else {
         panic!("not a permission card");
     };
@@ -192,90 +192,6 @@ async fn nobody_without_the_key_is_told_or_read_anything() {
     );
     let said = status_without_a_body(port, &large).await;
     assert!(said.starts_with("HTTP/1.1 401"), "{said}");
-}
-
-async fn a_stranger_who_never_gives_up(port: u16) {
-    loop {
-        if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)).await {
-            let mut nothing = [0_u8; 1];
-            let _ = stream.read(&mut nothing).await;
-        }
-    }
-}
-
-async fn guards_hold_against(strangers: usize) {
-    ade_core::allow_many_files().unwrap();
-    let (_home, bus, bridge, forwarder) = a_bridge_and_its_script().await;
-    let session = leads();
-    bus.publish_session(session.clone());
-    let mut crowd = tokio::task::JoinSet::new();
-    for _ in 0..strangers {
-        crowd.spawn(a_stranger_who_never_gives_up(bridge.port()));
-    }
-    tokio::time::sleep(Duration::from_millis(700)).await;
-    let mut broken_off = 0;
-    for number in 0..10 {
-        let said = guards(&forwarder, &session, edit("x")).await;
-        assert!(said.contains("\"deny\""), "{number}: {said}");
-        assert!(!forwarder.stalled().exists(), "{number}");
-        broken_off += u32::from(said.contains("broke off"));
-    }
-    println!("{broken_off} of 10 calls were refused because the way broke off");
-    crowd.shutdown().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn strangers_who_hold_every_place_silence_no_guard() {
-    guards_hold_against(200).await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn more_strangers_than_there_are_places_silence_no_guard() {
-    guards_hold_against(900).await;
-}
-
-async fn an_usta_that_breaks_off(home: &std::path::Path, owner: u32) -> Forwarder {
-    let forwarder = Forwarder::at(home);
-    forwarder.write_script().unwrap();
-    macos_has_looked_at(&forwarder.script);
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port();
-    forwarder.publish(port, "token").unwrap();
-    std::fs::write(&forwarder.endpoint, format!("{port}\n{owner}\n")).unwrap();
-    tokio::spawn(async move { while listener.accept().await.is_ok() {} });
-    forwarder
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_call_whose_way_to_usta_broke_off_is_refused_while_usta_lives_and_only_then() {
-    let home = tempfile::tempdir().unwrap();
-    let forwarder = an_usta_that_breaks_off(home.path(), std::process::id()).await;
-    let said = guards(&forwarder, &leads(), edit("x")).await;
-    let said: Value = serde_json::from_str(&said).unwrap();
-    let decision = &said["hookSpecificOutput"];
-    assert_eq!(decision["permissionDecision"], "deny");
-    let reason = decision["permissionDecisionReason"].as_str().unwrap();
-    assert!(reason.contains("once more"), "{reason}");
-
-    let gone = tempfile::tempdir().unwrap();
-    let forwarder = an_usta_that_breaks_off(gone.path(), 999_999).await;
-    let said = guards(&forwarder, &leads(), edit("x")).await;
-    assert_eq!(said, "", "nobody is there to forbid anything");
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn who_shows_no_key_is_put_out_and_who_has_one_may_wait() {
-    let mut rig = rig().await;
-    let waits = asks(&rig, "N-1", bash("toolu_1", "make")).await;
-    let card = rig.until("the card", waiting_card).await;
-    let port = rig.bridge.port();
-    let mut stranger = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    let mut nothing = [0_u8; 1];
-    let closed = tokio::time::timeout(PATIENCE, stranger.read(&mut nothing)).await;
-    assert!(matches!(closed.unwrap(), Ok(0) | Err(_)), "shown out");
-    allow(&rig, &card);
-    let answered = tokio::time::timeout(PATIENCE, answer_on(waits)).await;
-    assert_eq!(answered.unwrap().0, 200);
 }
 
 #[tokio::test(flavor = "multi_thread")]
