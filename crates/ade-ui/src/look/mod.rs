@@ -20,6 +20,7 @@ use crate::tokens::mix;
 
 const SOFT_MIX: f32 = 0.55;
 const IDLE_MIX: f32 = 0.81;
+const AT_REST_MIX: f32 = 0.6;
 const DARK: &str = "dark";
 const BLACK: &str = include_str!("ready/black.toml");
 
@@ -135,11 +136,13 @@ impl Ink {
         let quiet = from.value("ink", "quiet", base.map(|base| base.quiet))?;
         let soft = from.maybe("ink", "soft")?;
         let idle = from.maybe("ink", "idle")?;
+        let at_rest = from.maybe("ink", "at_rest")?;
         Ok(Self {
             text,
             quiet,
             soft: soft.unwrap_or_else(|| mix(quiet, text, SOFT_MIX)),
             idle: idle.unwrap_or_else(|| mix(ground.page, quiet, IDLE_MIX)),
+            at_rest: at_rest.unwrap_or_else(|| mix(ground.page, quiet, AT_REST_MIX)),
             control: from.value("ink", "control", base.map(|base| base.control))?,
             off: from.value("ink", "off", base.map(|base| base.off))?,
         })

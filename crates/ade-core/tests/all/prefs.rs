@@ -45,6 +45,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         text_size: TextSize::nearest(120),
         density: Density::Roomy,
         tongue: Some(Tongue::Russian),
+        ..Prefs::default()
     };
 
     chosen.save(&file).unwrap();
@@ -209,4 +210,28 @@ fn the_text_grows_and_shrinks_by_the_steps_it_has() {
     assert_eq!(seen, TEXT_SIZES);
     assert_eq!(TextSize::default().scale(), 1.0);
     assert_eq!(size.scale(), 1.3);
+}
+
+#[test]
+fn what_this_usta_does_not_understand_is_written_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    let text = r#"{ "tongue": "tr", "density": "airy", "terminal_font_size": 14, "from_later": { "a": 1 } }"#;
+    fs::write(&file, text).unwrap();
+
+    let mut read = Prefs::load(&file).unwrap();
+    let strange: Vec<&str> = read.not_understood.names().collect();
+    assert_eq!(strange, ["tongue", "density", "from_later"]);
+    let before = read.clone();
+    read.orchestrator = false;
+    read.density = Density::Roomy;
+    read.forget_what_was_chosen_since(&before);
+    read.save(&file).unwrap();
+
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(kept["tongue"], "tr");
+    assert_eq!(kept["from_later"]["a"], 1);
+    assert_eq!(kept["density"], "roomy", "a choice made here wins");
+    assert_eq!(kept["orchestrator"], false);
 }

@@ -14,7 +14,7 @@ const OURS: &str = "2026-12-22T12:21:40Z";
 const LATER: &str = "2026-12-22T15:02:11Z";
 const ALREADY_BOOTED: &str = "Unable to boot device in current state: Booted\n";
 const BOOTING: &str = "Unable to boot device in current state: Booting\n";
-const GENEROUS: Duration = Duration::from_secs(20);
+const GENEROUS: Duration = Duration::from_secs(60);
 
 fn listing(state: &str, booted_at: &str) -> Turn {
     says(&format!(

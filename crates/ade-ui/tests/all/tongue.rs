@@ -44,12 +44,7 @@ fn the_tongue_changes_in_an_open_window() {
     ] {
         assert!(told.iter().any(|line| line == word), "{word}: {told:#?}");
     }
-    for gone in [
-        "New sessions",
-        "Orchestrator",
-        "Reduce motion",
-        "Font size",
-    ] {
+    for gone in ["New sessions", "Orchestrator", "Reduce motion", "Font size"] {
         assert!(!told.iter().any(|line| line == gone), "{gone}: {told:#?}");
     }
     let menus = cx.update(|_, cx| cx.get_menus());

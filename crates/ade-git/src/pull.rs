@@ -4,6 +4,7 @@ use std::time::Duration;
 use crate::error::GitError;
 use crate::halfway::halfway;
 use crate::join::{Joined, LIMIT, join};
+use crate::limit::Limit;
 use crate::remote::origin;
 use crate::repo;
 use crate::run::Git;
@@ -18,15 +19,15 @@ pub enum Brought {
 }
 
 pub fn bring_in(root: &Path) -> Result<Brought, GitError> {
-    bring(root, Kin::Known, LIMIT)
+    bring(root, Kin::Known, &Limit::of(LIMIT))
 }
 
-pub fn bring_in_within(root: &Path, limit: Duration) -> Result<Brought, GitError> {
+pub fn bring_in_within(root: &Path, limit: &Limit) -> Result<Brought, GitError> {
     bring(root, Kin::Known, limit)
 }
 
 pub fn bring_in_a_stranger(root: &Path) -> Result<Brought, GitError> {
-    bring(root, Kin::Stranger, LIMIT)
+    bring(root, Kin::Stranger, &Limit::of(LIMIT))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,7 +36,7 @@ enum Kin {
     Stranger,
 }
 
-fn bring(root: &Path, kin: Kin, limit: Duration) -> Result<Brought, GitError> {
+fn bring(root: &Path, kin: Kin, limit: &Limit) -> Result<Brought, GitError> {
     let repo = repo::open(root)?;
     if let Some(begun) = halfway(&repo) {
         return Err(GitError::Unfinished(begun));
@@ -48,7 +49,10 @@ fn bring(root: &Path, kin: Kin, limit: Duration) -> Result<Brought, GitError> {
     let git = Git::at(&root);
     let theirs = format!("refs/remotes/origin/{branch}");
     let refspec = format!("+refs/heads/{branch}:{theirs}");
-    git.runs_within(&["fetch", "--quiet", "origin", &refspec], FETCH_LIMIT)?;
+    git.runs_within(
+        &["fetch", "--quiet", "origin", &refspec],
+        &Limit::of(FETCH_LIMIT),
+    )?;
     let missing = git.text(&["rev-list", "--count", &format!("HEAD..{theirs}")])?;
     let missing: u32 = missing.parse().unwrap_or_default();
     if missing == 0 {

@@ -1,22 +1,13 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::support::Repo;
-use ade_git::{GitError, commit, commit_within, stage};
+use ade_git::{GitError, Limit, commit, commit_within, stage};
 
-const LIMITS: [u64; 4] = [1, 4, 12, 30];
 const PATIENCE: Duration = Duration::from_secs(30);
-
-fn hook(repo: &Repo, name: &str, body: &str) {
-    let path = repo.path(".git/hooks").join(name);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-}
 
 fn edited() -> Repo {
     let repo = Repo::new();
@@ -49,33 +40,31 @@ fn written(path: &Path) -> String {
     }
 }
 
-fn within_a_limit_the_hook_starts_in(
+fn stopped_once_the_hook_has_started(
     repo: &Repo,
     sign: &Path,
 ) -> (Result<String, GitError>, Duration) {
-    for limit in LIMITS.map(Duration::from_secs) {
-        repo.write("notes.txt", &format!("{limit:?}\n"));
-        let started = Instant::now();
-        let answer = commit_within(&repo.root, "Never", limit);
-        if sign.exists() {
-            return (answer, started.elapsed().saturating_sub(limit));
-        }
-    }
-    panic!("the hook never started");
+    let limit = Limit::of(PATIENCE * 2);
+    thread::scope(|scope| {
+        let commits = scope.spawn(|| commit_within(&repo.root, "Never", &limit));
+        written(sign);
+        limit.end();
+        let ended = Instant::now();
+        (commits.join().unwrap(), ended.elapsed())
+    })
 }
 
 #[test]
 fn a_hook_that_never_ends_is_stopped_with_everything_it_started() {
     let repo = edited();
     let child = repo.base.join("child.pid");
-    hook(
-        &repo,
+    repo.hook(
         "pre-commit",
         &format!("sleep 600 &\necho $! > '{}'\nwait", child.display()),
     );
     let before = repo.git(&["rev-parse", "HEAD"]);
 
-    let (refused, stopping) = within_a_limit_the_hook_starts_in(&repo, &child);
+    let (refused, stopping) = stopped_once_the_hook_has_started(&repo, &child);
 
     assert!(
         matches!(refused, Err(GitError::CommitStopped(_))),
@@ -92,9 +81,7 @@ fn a_stopped_hook_gets_time_to_put_back_what_it_moved_away() {
     let repo = edited();
     let restored = repo.base.join("restored");
     let sign = repo.base.join("started");
-    hook(
-        &repo,
-        "pre-commit",
+    repo.hook("pre-commit",
         &format!(
             "trap 'sleep 1; echo back > \"{}\"; exit 1' INT\necho > '{}'\nwhile true; do sleep 0.1; done",
             restored.display(),
@@ -102,7 +89,7 @@ fn a_stopped_hook_gets_time_to_put_back_what_it_moved_away() {
         ),
     );
 
-    let (refused, _) = within_a_limit_the_hook_starts_in(&repo, &sign);
+    let (refused, _) = stopped_once_the_hook_has_started(&repo, &sign);
 
     assert!(matches!(refused, Err(GitError::CommitStopped(_))));
     assert_eq!(
@@ -115,8 +102,7 @@ fn a_stopped_hook_gets_time_to_put_back_what_it_moved_away() {
 fn a_hook_that_ignores_the_interrupt_is_killed() {
     let repo = edited();
     let own = repo.base.join("own.pid");
-    hook(
-        &repo,
+    repo.hook(
         "pre-commit",
         &format!(
             "trap '' INT TERM\necho $$ > '{}'\nwhile true; do sleep 0.1; done",
@@ -124,7 +110,7 @@ fn a_hook_that_ignores_the_interrupt_is_killed() {
         ),
     );
 
-    let (refused, stopping) = within_a_limit_the_hook_starts_in(&repo, &own);
+    let (refused, stopping) = stopped_once_the_hook_has_started(&repo, &own);
 
     assert!(matches!(refused, Err(GitError::CommitStopped(_))));
     assert!(stopping < PATIENCE);
@@ -134,7 +120,7 @@ fn a_hook_that_ignores_the_interrupt_is_killed() {
 #[test]
 fn a_refusing_hook_is_quoted_without_the_message_of_the_commit() {
     let repo = edited();
-    hook(&repo, "pre-commit", "echo 'lint: 3 problems' >&2\nexit 1");
+    repo.hook("pre-commit", "echo 'lint: 3 problems' >&2\nexit 1");
 
     let refused = commit(&repo.root, "A long message\n\nWith a body.").unwrap_err();
 
@@ -142,7 +128,7 @@ fn a_refusing_hook_is_quoted_without_the_message_of_the_commit() {
     assert!(said.contains("lint: 3 problems"), "{said}");
     assert!(!said.contains("A long message"), "{said}");
 
-    hook(&repo, "pre-commit", "exit 1");
+    repo.hook("pre-commit", "exit 1");
     let silent = commit(&repo.root, "Again").unwrap_err().to_string();
     assert_eq!(silent, "git commit failed");
 }
@@ -151,8 +137,7 @@ fn a_refusing_hook_is_quoted_without_the_message_of_the_commit() {
 fn a_hook_that_leaves_something_running_does_not_hold_the_commit() {
     let repo = edited();
     let child = repo.base.join("child.pid");
-    hook(
-        &repo,
+    repo.hook(
         "post-commit",
         &format!("sleep 600 &\necho $! > '{}'", child.display()),
     );
@@ -167,8 +152,7 @@ fn a_hook_that_leaves_something_running_does_not_hold_the_commit() {
     Command::new("/bin/kill").arg(&left).status().unwrap();
 
     repo.write("notes.txt", "two\n");
-    hook(
-        &repo,
+    repo.hook(
         "pre-commit",
         &format!(
             "sleep 600 &\necho $! > '{}'\necho 'no' >&2\nexit 1",
@@ -189,14 +173,13 @@ fn a_hook_that_leaves_something_running_does_not_hold_the_commit() {
 fn a_commit_that_was_made_counts_even_when_the_hook_after_it_never_ends() {
     let repo = edited();
     let sign = repo.base.join("started");
-    hook(
-        &repo,
+    repo.hook(
         "post-commit",
         &format!("echo > '{}'\nsleep 600", sign.display()),
     );
     let before = repo.git(&["rev-parse", "--short=7", "HEAD"]);
 
-    let (made, _) = within_a_limit_the_hook_starts_in(&repo, &sign);
+    let (made, _) = stopped_once_the_hook_has_started(&repo, &sign);
 
     assert_ne!(made.unwrap(), before);
     assert_eq!(repo.git(&["log", "-1", "--format=%s"]), "Never");

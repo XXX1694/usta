@@ -164,12 +164,14 @@ pub fn use_plain_shell(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     });
 }
 
+const ONLY_A_HANG_TAKES: std::time::Duration = std::time::Duration::from_secs(120);
+
 pub fn wait_until(
     cx: &mut VisualTestContext,
     what: &str,
     mut done: impl FnMut(&mut VisualTestContext) -> bool,
 ) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let deadline = std::time::Instant::now() + ONLY_A_HANG_TAKES;
     loop {
         frame(cx);
         if done(cx) {

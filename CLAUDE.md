@@ -20,19 +20,23 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all
 cargo run -p ade-ui
 cargo run -p ade-ui -- --smoke
+./scripts/check.sh
 ./scripts/bundle-macos.sh
 ```
+
+`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script for every pull request into `beta` and after every merge.
 
 `bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 
 `--smoke` opens the main window, renders the first frame, prints `SMOKE_OK` and exits with code 0. It is the only way an agent verifies the GUI launches. Run it under `timeout 60`.
 
-The dev profile keeps no debug information, so a full run fits into 10 GB. For a debugger, a backtrace with lines or a crash report with names: `cargo test --profile debugger`.
+The dev profile keeps no debug information and no incremental state, so a full run takes 3 to 4 GB. For a debugger, a backtrace with lines or a crash report with names: `cargo test --profile debugger`. Whoever edits one crate for hours and has the space sets `CARGO_INCREMENTAL=1`: an edit costs 11 s instead of 17 s, the folder grows by 5 GB.
 
 ## Tests
 
 - One test binary per crate: a new file goes into `crates/<crate>/tests/all/` and gets its `mod` line in `main.rs` there. Helpers live in `support/` (`common/` in `ade-core`) and are compiled once. Binaries of their own are only `perf` and what drives a real device (`live`, `*_live`). The test `whole` fails when a file is forgotten or makes one more binary.
 - All tests of a crate share one process and run at the same time. `time::hold` holds the clock of its own thread only. A test that changes the whole process or needs it for itself (`gates::stop_all`, `time::hold_for_all`, a pipe or a file lock that children inherit) begins with `ran_in_its_own_process()`. A window opened without `support::open` calls `closes_with_the_test`: GPUI keeps the windows of its tests for ever, with their terminals, watchers and databases.
+- A test that holds a speed is named `sharp_…` and `#[ignore]`d: beside hundreds of neighbours it would measure them. `scripts/check.sh` runs these at the end, one at a time.
 - A test waits for the thing itself, never for a time that was long enough here. A test that failed once is repaired, not repeated.
 
 ## Workspace
@@ -48,6 +52,7 @@ The dev profile keeps no debug information, so a full run fits into 10 GB. For a
 | `ade-board` | Scenarios as TOML, the runner without a model, variants, the limit, reports and films; knows devices, not agents |
 | `ade-mcp` | Built-in MCP server, screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web preview |
+| `ade-words` | Every word a person reads, in all languages side by side (`words/*.toml`), and numbers, dates and sizes in words |
 | `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
 | `ade-bench` | Tasks with a hidden check that measure the harness; not part of the app |
 
@@ -57,6 +62,7 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 - The UI must stay light, calm and minimal as described in `docs/VISION.md` → Visual design. Look at `.ade/design-refs/` before UI work. One outline icon set, one accent color, hairline borders, no clutter; when in doubt, remove.
 - Never write comments in code: no `//`, no `///`, no `//!`, no block comments. Code explains itself through names, types and small functions.
+- A word that a person reads is a key in `crates/ade-words/words/*.toml`, in English and in Russian, and is called as `say::area::key()`. No text in a view. The journal, errors under Details and what goes to an agent stay English in the code.
 - Never add AI attribution to commits or PRs: no `Co-Authored-By`, no "Generated with".
 - Depend on the `gpui-kit` facade only, never on `gpui-component` or `gpui` directly. Call `gpui_kit::init(cx)` first.
 - Never guess GPUI Kit APIs from React, CSS, or older GPUI / gpui-component versions. Verify every type and method in the installed crate source under `~/.cargo/registry/src` or at `https://gpui-kit.com/component/<name>.md` before using it. Use the `gpui-researcher` subagent for lookups.
@@ -90,8 +96,8 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 A push to `beta` publishes nothing. A tag does.
 
 1. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the README is true, and all of it is merged into `beta`.
-2. The full check is green on exactly that commit.
+2. `./scripts/check.sh` is green on exactly that commit.
 3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app. A tag without a number counts as newer than every numbered build of its version, so an installed Usta would be offered its own release. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
-4. GitHub builds the image and publishes it. When it has no free Mac, `USTA_BUILD=<number> ./scripts/bundle-macos.sh` builds the same image here. Rename it to `Usta.dmg`, because the download link of the README has that name, and publish it with `gh release create <tag> Usta.dmg --verify-tag --latest`; the workflow leaves a release that exists alone.
+4. GitHub checks that commit, builds the image and publishes it, and publishes nothing when a test is red. When it has no free Mac, `./scripts/publish.sh <tag>` does the same here; it wants the green report of `check.sh` for the commit. Both refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is `scripts/release/notes.md`.
 5. Download the image, compare its hash, check the signature and the build number, run it with `--smoke`.
 6. A bad release is not deleted: `gh release edit <the one before> --latest`, then a new version.
