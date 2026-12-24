@@ -1,12 +1,19 @@
 use std::path::PathBuf;
 
 use ade_bridge::Bridge;
-use ade_core::{BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, time};
+use ade_core::journal::Pen;
+use ade_core::{
+    BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
+};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
     App, AppContext as _, Bounds, Entity, TaskExt as _, Window, WindowBounds, WindowOptions, size,
 };
+
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
+use tracing_subscriber::util::SubscriberInitExt as _;
 
 use crate::cockpit::Cockpit;
 use crate::column_head;
@@ -65,6 +72,7 @@ pub fn run(launch: Launch) -> Result<()> {
         },
         None => None,
     };
+    begin_the_journal(launch.journal_folder());
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)
         .thread_name("usta-background")
@@ -123,11 +131,28 @@ pub fn run(launch: Launch) -> Result<()> {
 }
 
 fn init_tracing() {
-    let installed = tracing_subscriber::fmt()
+    let to_the_terminal = tracing_subscriber::fmt::layer()
         .with_writer(std::io::stderr)
+        .with_filter(LevelFilter::INFO);
+    let installed = tracing_subscriber::registry()
+        .with(to_the_terminal)
+        .with(Pen::layer())
         .try_init();
     if let Err(error) = installed {
         eprintln!("usta: logging is off: {error}");
+    }
+}
+
+fn begin_the_journal(folder: Option<PathBuf>) {
+    let Some(folder) = folder else {
+        return;
+    };
+    let begun = journal::begin(
+        &folder,
+        &format!("Usta {} starts", env!("CARGO_PKG_VERSION")),
+    );
+    if let Err(error) = begun {
+        tracing::warn!(%error, "there is no journal");
     }
 }
 
@@ -143,6 +168,8 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         }
     };
     theme::apply(cx, bundled_fonts);
+    cx.on_app_quit(|_| async { journal::tell("Usta quits") })
+        .detach();
     terminal::bind_keys(cx);
     glass::bind_keys(cx);
     shortcuts::bind_keys(cx);
@@ -173,6 +200,7 @@ fn learn_the_version(may_ask: bool, cx: &App) {
     cx.spawn(async move |cx| {
         let versions = read.await;
         cx.update(|cx| {
+            journal::tell(&versions.line());
             if let Some(door) = door {
                 release::watch(&versions.usta, versions.build.as_deref(), door, cx);
             }

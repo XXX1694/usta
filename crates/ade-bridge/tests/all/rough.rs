@@ -149,7 +149,8 @@ fn a_hundred_megabytes(path: &Path) {
     file.flush().unwrap();
 }
 
-async fn guarded(rig: &Rig, session: &TaskSession) {
+async fn guarded(rig: &Rig, session: &TaskSession) -> Duration {
+    let began = Instant::now();
     let (status, _) = support::post(
         rig.bridge.port(),
         "/ask/PreToolUse",
@@ -159,10 +160,15 @@ async fn guarded(rig: &Rig, session: &TaskSession) {
     )
     .await;
     assert_eq!(status, 204);
+    began.elapsed()
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody() {
+struct Read {
+    answered_meanwhile: usize,
+    slowest: Duration,
+}
+
+async fn a_hundred_megabytes_are_read() -> Read {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("session.jsonl");
     a_hundred_megabytes(&path);
@@ -184,10 +190,11 @@ async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody(
     let start = json!({ "source": "startup", "transcript_path": path });
     rig.told("SessionStart", start).await;
     let mut answered_meanwhile = 0;
+    let mut slowest = Duration::ZERO;
     for number in 0..100 {
         let call = hook("PreToolUse", bash(&format!("toolu_{number}"), "ls"));
         assert_eq!(rig.send("/notify/PreToolUse", &call).await.0, 204);
-        guarded(&rig, &other).await;
+        slowest = slowest.max(guarded(&rig, &other).await);
         while let Some(received) = rig.heard.try_recv() {
             if let BusRecv::Event(event) = received {
                 rig.seen.push(event);
@@ -198,15 +205,37 @@ async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody(
         }
         answered_meanwhile += 1;
     }
-    assert!(answered_meanwhile >= 3, "only {answered_meanwhile} answers");
+    if rig.rows().iter().all(|row| row.summary != words[2]) {
+        let is_last = |event: &BusEvent| match event {
+            BusEvent::Trace(row) => (row.summary == words[2]).then_some(()),
+            _ => None,
+        };
+        rig.until("the words after the picture", is_last).await;
+    }
     let mut rows = rig.rows();
     rows.retain(|row| row.kind == TraceKind::Message);
     let told: Vec<&str> = rows.iter().map(|row| row.summary.as_str()).collect();
     assert_eq!(told, words);
+    Read {
+        answered_meanwhile,
+        slowest,
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_database_that_breaks_does_not_silence_the_bridge() {
+async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody() {
+    let answers = a_hundred_megabytes_are_read().await.answered_meanwhile;
+    assert!(answers >= 3, "only {answers} answers");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+async fn sharp_no_answer_waits_a_second_for_a_hundred_megabytes() {
+    let slowest = a_hundred_megabytes_are_read().await.slowest;
+    assert!(slowest < A_MOMENT, "{slowest:?}");
+}
+
+async fn answers_with_a_broken_database() -> Vec<Duration> {
     let mut rig = rig().await;
     let path = rig.home.path().join("usta.db");
     let filling: Vec<BusEvent> = (0..50)
@@ -235,10 +264,23 @@ async fn a_database_that_breaks_does_not_silence_the_bridge() {
         took.push(began.elapsed());
     }
     took.sort_unstable();
-    assert!(took[took.len() / 2] < A_MOMENT, "{took:?}");
     assert!(!recorder.flush().await, "the database is broken for real");
     rig.quiet().await;
     let commands = rig.rows();
     let commands = commands.iter().filter(|row| row.kind == TraceKind::Command);
     assert_eq!(commands.count(), 40);
+    took
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_database_that_breaks_does_not_silence_the_bridge() {
+    let took = answers_with_a_broken_database().await;
+    assert!(took[took.len() / 2] < A_MOMENT, "{took:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+async fn sharp_no_answer_waits_a_second_for_a_broken_database() {
+    let took = answers_with_a_broken_database().await;
+    assert!(took[took.len() - 1] < A_MOMENT, "{took:?}");
 }

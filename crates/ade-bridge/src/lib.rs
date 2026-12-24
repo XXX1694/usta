@@ -1,6 +1,7 @@
 #[cfg(test)]
 extern crate self as ade_bridge;
 
+mod address;
 mod agent;
 mod always;
 mod asked;
@@ -50,14 +51,14 @@ use std::time::Duration;
 use ade_core::EventBus;
 use ade_project::Approvals;
 use tokio::sync::{Mutex, mpsc, watch};
-use tokio::task::JoinHandle;
 
 use engine::{Checks, Engine};
 use guards::Guards;
 use proofs::Proofs;
-use server::{Door, Shared};
-use supervisor::{News, keep_up};
+use server::{Door, Shared, is_there};
+use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
+pub use address::Address;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
@@ -76,8 +77,9 @@ pub struct Bridge {
     port: u16,
     token: String,
     forwarder: Forwarder,
+    address: Address,
     news: News,
-    tasks: Vec<JoinHandle<()>>,
+    parts: Vec<Kept>,
     #[cfg(test)]
     door: mpsc::UnboundedSender<server::Incoming>,
 }
@@ -101,10 +103,22 @@ impl Bridge {
         shell: &str,
         patience: Duration,
     ) -> Result<Self, BridgeError> {
-        Self::open(home, bus, shell, None, patience).await
+        let bridge = Self::open(home, bus, shell, None, patience).await?;
+        bridge.address.announce()?;
+        Ok(bridge)
     }
 
     pub async fn start_serving(
+        home: &Path,
+        bus: EventBus,
+        tools: Arc<dyn Tools>,
+    ) -> Result<Self, BridgeError> {
+        let bridge = Self::start_unannounced(home, bus, tools).await?;
+        bridge.address.announce()?;
+        Ok(bridge)
+    }
+
+    pub async fn start_unannounced(
         home: &Path,
         bus: EventBus,
         tools: Arc<dyn Tools>,
@@ -135,31 +149,60 @@ impl Bridge {
             own: incoming.clone(),
         };
         let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
-        let engine = Arc::new(Mutex::new(Engine::new(bus.clone(), checks, received)));
+        let news = News::default();
+        let engine = Engine::new(bus.clone(), checks, news.clone(), received);
+        let engine = Arc::new(Mutex::new(engine));
+        let engine_door = incoming.clone();
         #[cfg(test)]
         let door = incoming.clone();
         let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
         let hatch = Door::open(served)?;
         let port = hatch.port()?;
-        let news = News::default();
-        let tasks = vec![
-            keep_up(Part::Door, news.clone(), move || hatch.serve()),
-            keep_up(Part::Engine, news.clone(), move || {
-                let engine = Arc::clone(&engine);
-                async move { engine.lock().await.run().await }
+        let address = Address::new(&forwarder, port, &token);
+        let (watched, told) = (address.clone(), news.clone());
+        let hears = engine_door.clone();
+        let parts = vec![
+            keep_up(Part::Address, news.clone(), always_beats, move || {
+                let (watched, told) = (watched.clone(), told.clone());
+                async move {
+                    watched.watch(&told).await;
+                    Ended::Broken
+                }
             }),
-            keep_up(Part::Proofs, news.clone(), move || {
+            keep_up(Part::Door, news.clone(), always_beats, move || {
+                let served = hatch.serve();
+                async move {
+                    served.await;
+                    Ended::Broken
+                }
+            }),
+            keep_up(
+                Part::Engine,
+                news.clone(),
+                move || is_there(hears.clone()),
+                move || {
+                    let engine = Arc::clone(&engine);
+                    async move {
+                        engine.lock().await.run().await;
+                        Ended::Broken
+                    }
+                },
+            ),
+            keep_up(Part::Proofs, news.clone(), always_beats, move || {
                 let proofs = Arc::clone(&proofs);
-                async move { proofs.lock().await.collect().await }
+                async move {
+                    proofs.lock().await.collect().await;
+                    Ended::Broken
+                }
             }),
         ];
-        forwarder.publish(port, &token)?;
         Ok(Self {
             port,
             token,
             forwarder,
+            address,
             news,
-            tasks,
+            parts,
             #[cfg(test)]
             door,
         })
@@ -167,6 +210,10 @@ impl Bridge {
 
     pub fn falls(&self) -> watch::Receiver<Falls> {
         self.news.subscribe()
+    }
+
+    pub fn address(&self) -> Address {
+        self.address.clone()
     }
 
     pub fn port(&self) -> u16 {
@@ -188,9 +235,7 @@ impl Bridge {
 
 impl Drop for Bridge {
     fn drop(&mut self) {
-        self.forwarder.retire(self.port);
-        for task in &self.tasks {
-            task.abort();
-        }
+        self.address.withdraw();
+        self.parts.clear();
     }
 }

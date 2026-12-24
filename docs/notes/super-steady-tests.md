@@ -9,4 +9,6 @@
 - 2026-12-25. **A locked index was not always told first.** `commit_seen` found the lock only when git had something to refresh, that is when a file was as young as the index. With older files the person read "changed meanwhile" instead of "git is busy". `update-index --force-write-index` asks for the lock every time.
 - 2026-12-25. Limits in tests stand for a hang (60 to 120 s) or for the thing they are named after: less than the first wait of the hook, less than the life of the helper, at least three answers while a hundred megabytes are read. `web_live` finds the profile of its own browser by the process and not by what is new in the shared temporary folder.
 
+- 2026-12-25. What a limit says about speed is held by tests of its own: `sharp_…`, ignored in the shared run, one at a time at the end of `scripts/check.sh`. Three seconds for an Usta that hangs, one second for an answer, two for a silent shell.
+
 Known issues that went: the two flaky tests of `ade-git`, `composer_queue` hung once.

@@ -1,5 +1,6 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
+use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity};
 
 use crate::cockpit::Cockpit;
@@ -7,6 +8,7 @@ use crate::dialogs::{Question, Weight, ask};
 use crate::format::counted;
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
+use crate::tokens::press;
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
@@ -21,6 +23,7 @@ pub(super) fn projects(leaf: Leaf, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
     let leave = Button::new(ids::SETTINGS_LEAVE)
         .label(if count == 0 { NOWHERE } else { REMOVE })
         .word(cx.theme().foreground, cx)
+        .mr(-press::PAD)
         .idle(cx, count == 0)
         .on_click(move |_, window, cx| {
             let cockpit = target.clone();

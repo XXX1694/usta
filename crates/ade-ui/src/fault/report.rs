@@ -1,5 +1,6 @@
 use super::Fault;
-use crate::trouble::report::{Versions, scrubbed};
+use crate::trouble::report::Versions;
+use ade_core::veil::{scrubbed, scrubbed_lines};
 
 const LEFT_OUT: &str = "What the project itself printed is left out, it may hold your work.";
 const BRANCH: &str = "<branch>";
@@ -9,15 +10,18 @@ pub(super) fn report(fault: &Fault, versions: &Versions) -> String {
     let mut lines = vec![versions.line(), format!("Trouble: {}", fault.name)];
     match &fault.raw {
         Some(_) if fault.is_private => lines.push(LEFT_OUT.to_owned()),
-        Some(raw) => lines.extend(raw.lines().map(|line| format!("> {}", without_names(line)))),
+        Some(raw) => {
+            let clean = raw.lines().zip(scrubbed_lines(raw));
+            lines.extend(clean.map(|(line, clean)| format!("> {}", without_names(line, clean))));
+        }
         None => {}
     }
     lines.join("\n")
 }
 
-fn without_names(line: &str) -> String {
+fn without_names(line: &str, clean: String) -> String {
     let Some((before, after)) = line.split_once(ARROW) else {
-        return scrubbed(line);
+        return clean;
     };
     let kept = before.trim_end().rsplit_once(char::is_whitespace);
     let rest = after.trim_start().split_once(char::is_whitespace);

@@ -3,7 +3,6 @@ use std::time::Instant;
 use ade_core::EventBus;
 
 use super::gates::Checks;
-use super::keeper::Teller;
 use super::{Live, brief, keeper, transcript};
 use crate::event::HookKind;
 use crate::server::Incoming;
@@ -31,13 +30,7 @@ impl Live {
         }
     }
 
-    pub(super) async fn take(
-        &mut self,
-        message: Incoming,
-        checks: &Checks,
-        teller: &Teller,
-        bus: &EventBus,
-    ) {
+    pub(super) async fn take(&mut self, message: Incoming, checks: &Checks, bus: &EventBus) {
         self.stirs(&message);
         match message {
             Incoming::Checked { run, step, .. } => self.checked(run, step, bus),
@@ -66,7 +59,7 @@ impl Live {
                     }
                     HookKind::UserPromptSubmit { prompt } => {
                         self.absorb(&event.common);
-                        self.keep_files(&prompt, answer, bus, teller.clone());
+                        self.keep_files(&prompt, answer, checks, bus);
                     }
                     HookKind::SessionStart { source } => {
                         self.absorb(&event.common);
@@ -102,9 +95,11 @@ impl Live {
                 self.status(&status);
                 let _ = line.send(status.line());
             }
-            Incoming::AreYouThere(_) => {}
+            Incoming::AreYouThere { .. } | Incoming::Files { .. } => {}
             #[cfg(test)]
             Incoming::Fall(_) => panic!("a test dropped the engine"),
+            #[cfg(test)]
+            Incoming::Hang(_) => std::future::pending().await,
         }
     }
 }

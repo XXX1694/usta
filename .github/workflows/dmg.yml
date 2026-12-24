@@ -5,7 +5,13 @@ on:
     tags: ["v*"]
   pull_request:
     branches: [beta]
-    paths-ignore: ["**.md", "docs/**", "promo/**", "assets/social/**"]
+    paths:
+      - ".github/workflows/dmg.yml"
+      - "scripts/bundle-macos.sh"
+      - "scripts/release/**"
+      - "assets/dmg/**"
+      - "assets/icon/**"
+      - "Cargo.toml"
   workflow_dispatch:
 
 permissions:
@@ -13,20 +19,47 @@ permissions:
 
 concurrency:
   group: dmg-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  build:
+  tag:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.tag.outputs.build }}
+      published: ${{ steps.tag.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: The tag may be published
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: ./scripts/release/tag.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: tag
+    if: needs.tag.outputs.published == 'false'
+    uses: ./.github/workflows/check.yml
+
+  image:
+    needs: tag
+    if: ${{ !cancelled() && (github.ref_type != 'tag' || needs.tag.outputs.published == 'false') }}
     runs-on: macos-26
     timeout-minutes: 90
-    outputs:
-      version: ${{ steps.bundle.outputs.version }}
+    env:
+      USTA_BUILD: ${{ needs.tag.outputs.build || github.run_number }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: cache
         with:
           path: |
             ~/.cargo/registry
@@ -35,34 +68,15 @@ jobs:
           key: dmg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: dmg-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: The tag names this version
-        if: github.ref_type == 'tag'
-        run: |
-          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-          build="${GITHUB_REF_NAME#"v$version-beta."}"
-          case "$build" in
-            "" | *[!0-9]*) echo "$GITHUB_REF_NAME is not v$version-beta.<number>" >&2; exit 1 ;;
-          esac
-          echo "USTA_BUILD=$build" >> "$GITHUB_ENV"
-
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Build the disk image
-        id: bundle
         run: |
-          export USTA_BUILD="${USTA_BUILD:-$GITHUB_RUN_NUMBER}"
           ./scripts/bundle-macos.sh
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
           mv "target/bundle/Usta-$version.dmg" target/bundle/Usta.dmg
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Open the app from the disk image
-        run: |
-          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/usta" target/bundle/Usta.dmg
-          codesign --verify --deep --strict "$RUNNER_TEMP/usta/Usta.app"
-          "$RUNNER_TEMP/usta/Usta.app/Contents/MacOS/Usta" --smoke --data "$RUNNER_TEMP/smoke.db"
-          hdiutil detach "$RUNNER_TEMP/usta"
+          ./scripts/release/image.sh target/bundle/Usta.dmg "$version" "$USTA_BUILD"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -70,13 +84,27 @@ jobs:
           path: target/bundle/Usta.dmg
           if-no-files-found: error
 
+      - uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/beta' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
   publish:
-    needs: build
+    needs: [tag, check, image]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
       - uses: actions/download-artifact@v8
         with:
           name: Usta
@@ -85,17 +113,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "$TAG is published already"
-            exit 0
-          fi
-          cat > notes.md <<'NOTES'
-          For macOS 13 or newer on Apple Silicon. Rust is not needed.
-
-          1. Download `Usta.dmg`, open it and drag Usta into Applications.
-          2. Open Usta. The first time macOS says that it cannot check the app, because Usta has no paid Apple certificate.
-          3. Open System Settings → Privacy & Security, find Usta at the bottom and press Open Anyway.
-          NOTES
-          gh release create "$TAG" Usta.dmg --verify-tag --title "Usta ${TAG#v}" --notes-file notes.md --generate-notes --latest
+        run: ./scripts/release/upload.sh "$GITHUB_REF_NAME" Usta.dmg

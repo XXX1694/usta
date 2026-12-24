@@ -1,14 +1,16 @@
-use ade_bridge::Falls;
-use gpui_kit::{Context, Task};
+use ade_bridge::{Address, Falls};
+use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::watch;
 
 use super::Cockpit;
 use super::keeping::LASTS;
-use crate::fault::{Fault, STUMBLE, about_a_stumble};
+use crate::fault::{Fault, MISLED, STUMBLE, about_a_changed_address, about_a_stumble};
 
 pub(super) struct Stumble {
     series: u32,
     said: Option<String>,
+    is_misled: bool,
+    was_misled: bool,
     _follows: Task<()>,
 }
 
@@ -17,6 +19,8 @@ impl Default for Stumble {
         Self {
             series: 0,
             said: None,
+            is_misled: false,
+            was_misled: false,
             _follows: Task::ready(()),
         }
     }
@@ -25,6 +29,10 @@ impl Default for Stumble {
 impl Stumble {
     pub(super) fn fault(&self) -> Option<Fault> {
         self.said.as_deref().map(about_a_stumble)
+    }
+
+    pub(super) fn misled(&self) -> Option<Fault> {
+        self.is_misled.then(about_a_changed_address)
     }
 }
 
@@ -53,7 +61,25 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub fn lets_agents_in(&mut self, address: Address, cx: &mut Context<Self>) {
+        let announced = cx.background_spawn(async move { address.announce() });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = announced.await {
+                tracing::error!(%error, "the agents cannot learn where Usta is");
+                this.update(cx, |this, cx| this.hears_nothing(error.to_string(), cx))
+                    .ok();
+            }
+        })
+        .detach();
+    }
+
     fn learn_of_a_fall(&mut self, told: &Falls, cx: &mut Context<Self>) {
+        let is_misled_anew = told.is_misled() && !self.keeping.stumble.was_misled;
+        self.keeping.stumble.was_misled = told.is_misled();
+        if is_misled_anew {
+            self.keeping.stumble.is_misled = true;
+            self.keeping.put_away.remove(MISLED);
+        }
         self.keeping.deaf = told.is_deaf().then(|| told.said().to_owned());
         if self.keeping.stumble.series != told.series() {
             self.keeping.stumble.series = told.series();

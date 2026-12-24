@@ -1,3 +1,4 @@
+pub mod line;
 pub mod team;
 
 use std::path::{Path, PathBuf};
@@ -110,6 +111,25 @@ pub fn macos_has_looked_at(script: &Path) {
     let mut first = Command::new(script);
     let looked = first.env_remove("USTA_SESSION").stdin(Stdio::null());
     assert!(looked.status().unwrap().success());
+}
+
+pub fn pending_card(event: &BusEvent) -> Option<String> {
+    let BusEvent::Trace(trace) = event else {
+        return None;
+    };
+    match &trace.payload {
+        TracePayload::Permission {
+            request_id,
+            decision: None,
+            ..
+        } => Some(request_id.clone()),
+        TracePayload::Question {
+            request_id,
+            answer: None,
+            ..
+        } => Some(request_id.clone()),
+        _ => None,
+    }
 }
 
 pub fn waiting_card(event: &BusEvent) -> Option<TraceEvent> {
