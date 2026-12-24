@@ -25,7 +25,9 @@ pub(crate) use storage::{
     about_deafness, about_history, about_outage, about_settings,
 };
 pub(crate) use strip::strip;
-pub(crate) use worktree::{FULL, about_conflict, about_neighbour, about_worktree};
+pub(crate) use worktree::{
+    FULL, about_a_changed_worktree, about_conflict, about_neighbour, about_worktree,
+};
 
 use ade_git::Passing;
 use gpui_kit::assets::IconName;

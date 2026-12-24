@@ -143,6 +143,7 @@ mod window_feed;
 mod window_requests;
 mod window_subagents;
 mod worktree_arrival;
+mod worktree_files;
 mod worktree_names;
 mod worktree_queue;
 mod worktree_resume;
