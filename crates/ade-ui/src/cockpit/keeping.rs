@@ -200,6 +200,7 @@ impl Cockpit {
         let stray = self.keeping.stray.as_ref().map(about_a_stray);
         self.fault_of_saving()
             .into_iter()
+            .chain(self.keeping.stumble.misled())
             .chain(deaf)
             .chain(prefs::fault(cx).filter(|_| self.view != CenterView::Settings))
             .chain(stray)
