@@ -3,6 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::error::GitError;
+use crate::limit::Limit;
 use crate::repo;
 use crate::run::Git;
 
@@ -17,7 +18,7 @@ pub fn push(root: &Path) -> Result<(), GitError> {
     let root = repo::root(&repo)?;
     let refspec = format!("refs/heads/{branch}:refs/heads/{branch}");
     let push = ["push", "--quiet", "--set-upstream", "origin", &refspec];
-    Git::at(&root).runs_within(&push, PUSH_LIMIT)
+    Git::at(&root).runs_within(&push, &Limit::of(PUSH_LIMIT))
 }
 
 pub fn has_origin(root: &Path) -> Result<bool, GitError> {

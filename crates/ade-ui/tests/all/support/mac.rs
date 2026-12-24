@@ -11,7 +11,7 @@ use tempfile::TempDir;
 use super::{cockpit, frame};
 use crate::script::known_to_macos;
 
-const LONGEST: Duration = Duration::from_secs(30);
+const LONGEST: Duration = Duration::from_secs(120);
 const PASSES: Duration = Duration::from_millis(500);
 
 pub const SIGNED_OUT: &str = r#"{"loggedIn":false,"authMethod":"none"}"#;

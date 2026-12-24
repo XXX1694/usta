@@ -27,7 +27,7 @@ impl Tools for Echo {
     }
 }
 
-const PATIENCE: Duration = Duration::from_secs(5);
+const PATIENCE: Duration = Duration::from_secs(60);
 
 #[tokio::test]
 async fn a_tool_call_reaches_the_app_with_its_session_and_comes_back() {

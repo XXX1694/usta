@@ -1,6 +1,7 @@
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStderr, Command, Output, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -11,13 +12,40 @@ const GRACE: Duration = Duration::from_secs(5);
 const DRAIN: Duration = Duration::from_secs(1);
 const PROBE: i32 = 0;
 
+#[derive(Clone, Debug)]
+pub struct Limit {
+    length: Duration,
+    is_ended: Arc<AtomicBool>,
+}
+
+impl Limit {
+    pub fn of(length: Duration) -> Self {
+        Self {
+            length,
+            is_ended: Arc::default(),
+        }
+    }
+
+    pub fn end(&self) {
+        self.is_ended.store(true, Ordering::SeqCst);
+    }
+
+    pub(crate) fn length(&self) -> Duration {
+        self.length
+    }
+
+    fn is_over(&self, begun: Instant) -> bool {
+        self.is_ended.load(Ordering::SeqCst) || begun.elapsed() >= self.length
+    }
+}
+
 pub(crate) enum Ended {
     Itself(Output),
     TooLate,
     Disturbed,
 }
 
-pub(crate) fn output_within(command: &mut Command, limit: Duration) -> io::Result<Option<Output>> {
+pub(crate) fn output_within(command: &mut Command, limit: &Limit) -> io::Result<Option<Output>> {
     Ok(match output_while(command, limit, || true)? {
         Ended::Itself(output) => Some(output),
         Ended::TooLate | Ended::Disturbed => None,
@@ -26,16 +54,16 @@ pub(crate) fn output_within(command: &mut Command, limit: Duration) -> io::Resul
 
 pub(crate) fn output_while(
     command: &mut Command,
-    limit: Duration,
+    limit: &Limit,
     mut is_alone: impl FnMut() -> bool,
 ) -> io::Result<Ended> {
-    lead_a_session(command);
+    lead_a_session_that_can_be_interrupted(command);
     let mut child = command
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()?;
     let complaints = child.stderr.take().map(Complaints::gather);
-    let deadline = Instant::now() + limit;
+    let begun = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
@@ -45,7 +73,7 @@ pub(crate) fn output_while(
             stop(&mut child)?;
             return Ok(Ended::Disturbed);
         }
-        if Instant::now() >= deadline {
+        if limit.is_over(begun) {
             stop(&mut child)?;
             return Ok(Ended::TooLate);
         }
@@ -62,10 +90,13 @@ pub(crate) fn output_while(
     }))
 }
 
-fn lead_a_session(command: &mut Command) {
+fn lead_a_session_that_can_be_interrupted(command: &mut Command) {
     unsafe {
         command.pre_exec(|| {
             if libc::setsid() == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            if libc::signal(libc::SIGINT, libc::SIG_DFL) == libc::SIG_ERR {
                 return Err(io::Error::last_os_error());
             }
             Ok(())
@@ -130,4 +161,35 @@ impl Complaints {
 
 fn locked(text: &Mutex<Vec<u8>>) -> MutexGuard<'_, Vec<u8>> {
     text.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SHORT: Duration = Duration::from_millis(300);
+    const ENDS_ITSELF: Duration = Duration::from_secs(60);
+
+    fn takes(limit: &Limit) -> (bool, Duration) {
+        let mut sleeps = Command::new("/bin/sleep");
+        sleeps.arg(ENDS_ITSELF.as_secs().to_string());
+        let begun = Instant::now();
+        let ended = output_within(&mut sleeps, limit).unwrap();
+        (ended.is_none(), begun.elapsed())
+    }
+
+    #[test]
+    fn a_limit_ends_by_the_clock_when_nobody_ends_it() {
+        let (is_too_late, took) = takes(&Limit::of(SHORT));
+        assert!(is_too_late, "it ended itself after {took:?}");
+        assert!(took >= SHORT && took < ENDS_ITSELF, "{took:?}");
+    }
+
+    #[test]
+    fn a_limit_ends_at_once_when_somebody_ends_it() {
+        let limit = Limit::of(ENDS_ITSELF * 10);
+        limit.end();
+        let (is_too_late, took) = takes(&limit);
+        assert!(is_too_late && took < ENDS_ITSELF, "{took:?}");
+    }
 }
