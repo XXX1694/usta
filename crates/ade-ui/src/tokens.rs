@@ -4,6 +4,7 @@ use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, 
 
 pub mod commits;
 pub mod drawing;
+pub mod home;
 pub mod motion;
 pub mod team;
 pub mod toc;
@@ -163,6 +164,10 @@ pub trait Type: Styled + Sized {
 
     fn type_chapter(self) -> Self {
         self.set_in(20., 30., FontWeight::MEDIUM)
+    }
+
+    fn type_question(self) -> Self {
+        self.set_in(22., 30., FontWeight::MEDIUM)
     }
 
     fn type_heading(self) -> Self {

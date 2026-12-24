@@ -4,6 +4,7 @@ mod zones;
 use std::collections::VecDeque;
 use std::f32::consts::TAU;
 use std::ops::Range;
+use std::sync::LazyLock;
 use std::time::Instant;
 
 use gpui_kit::component::ActiveTheme;
@@ -21,10 +22,15 @@ use crate::tokens::{field, mix, size};
 pub use rows::{Glyph, Side, row, scrambled};
 pub use zones::{Columns, Zone, beside_nothing, beside_page, beside_text};
 
+const SWITCH: &str = "USTA_FIELD";
+const OFF: &str = "0";
 const TRAIL_POINTS: usize = 12;
 const CELL_ASPECT: f32 = 0.6;
 const HALF: f32 = 0.5;
 const VISIBLE: f32 = 0.004;
+
+static IS_ON: LazyLock<bool> =
+    LazyLock::new(|| std::env::var(SWITCH).map_or(true, |switch| switch != OFF));
 
 #[derive(Default)]
 pub struct Trail {
@@ -123,6 +129,9 @@ pub fn field(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
+    if !*IS_ON {
+        return div().into_any_element();
+    }
     let calm = cx.reduce_motion();
     let trail = window.use_keyed_state(ids::FIELD_TRAIL, cx, |_, _| Trail::default());
     let at = now(cx);
