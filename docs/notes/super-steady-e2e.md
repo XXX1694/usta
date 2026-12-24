@@ -1,0 +1,3 @@
+## Progress
+
+- 2026-12-25. **Why `e2e::a_denied_edit_never_reaches_the_file` failed now and then**, two causes, both in the test. Once in 30 to 120 runs the card arrived while the test moved its clock and was looked at in the same instant: it stood in its place and was still clear, because a card fades in. 100 ms of the test's clock later it was there. The test lets the clock go on until the card is seen. And 20 s without a word from the agent was macOS looking at two new programs, the stand-in agent and the hook, one after another; the agent is a known script now, and the hook is looked at before the clock starts.

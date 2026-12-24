@@ -238,7 +238,7 @@ fn asked_before_the_edit(
         "nothing is edited before the answer"
     );
     assert_eq!(status(&cockpit, session, cx), Some(AgentStatus::NeedsYou));
-    wait_until(cx, "the card to come into sight", |cx| {
+    wait_until(cx, "the card to fade in", |cx| {
         later(cx);
         frame(cx);
         cx.update(|window, _| {
