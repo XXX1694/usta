@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0-beta, 2026-12-24
+## 0.5.0-beta, 2026-12-24
 
 ### Added
 
@@ -15,6 +15,15 @@
 - Your own messages in the chat are smaller, in the size you write them in.
 - The Terminal tab beside the chat holds only your own terminals, no longer a second copy of the Claude Code session. A click on it, or ``⌃` ``, opens a shell at once. Claude Code's own screen comes when it asks something there and leaves with your next message; `Agent terminal` in the palette shows it at any time.
 - A new session starts beside Changes, never beside an empty terminal. A session where you opened a terminal keeps it when you come back.
+
+### Fixed
+
+- A photo or a file dragged into the chat right after typing was lost without a word. Now it lands in the message box whatever you did before.
+
+## 0.4.0-beta, 2026-12-24
+
+### Changed
+
 - Everything that opens, closes or folds moves the same way: quick at first, soft at the end, never past its place. The side bar and the panel uncover what stands in them and the chat glides to its new place; what you turn back half way goes on from where it is. Reduce motion makes all of it simply there.
 - One question is amber once in a column, on a dot or a thin line, and never in words. Before, one waiting command was amber in twelve places.
 - Home shows one question at a time, large, with its answers under it: press 1, 2 or 3 and Enter, or click. Everyone else who waits stands below in a row, then who works, then what is ready. After an answer the next question takes the place.
@@ -30,7 +39,6 @@
 
 ### Fixed
 
-- A photo or a file dragged into the chat right after typing was lost without a word. Now it lands in the message box whatever you did before.
 - The way to a question that stands far above the end of the chat no longer jumps back to the end.
 - A long plan that is cut never shows half a line at its foot.
 
