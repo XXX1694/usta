@@ -268,11 +268,6 @@ fn standing(id: u64, toast: &Toast, cx: &App) -> impl IntoElement + use<> {
 
 impl RenderOnce for Layer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let now = now(cx);
-        let is_fresh = |item: &Item| item.since().is_some_and(|since| now <= since);
-        if !cx.reduce_motion() && self.0.iter().any(is_fresh) {
-            window.request_animation_frame();
-        }
         let cards: Vec<AnyElement> = self
             .0
             .into_iter()

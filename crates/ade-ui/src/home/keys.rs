@@ -49,6 +49,21 @@ impl Keys {
         self.0.read(cx).scroll.clone()
     }
 
+    pub(super) fn take(&self, spot: Spot, window: &mut Window, cx: &mut App) {
+        let focus = self.0.update(cx, |state, cx| {
+            state.walk.go(spot);
+            cx.notify();
+            state.walk.focus().clone()
+        });
+        window.focus(&focus, cx);
+    }
+
+    pub(super) fn go_on(&self, from: Spot, to: Spot, cx: &mut App) {
+        if self.is_here(from, cx) {
+            self.0.update(cx, |state, _| state.walk.go(to));
+        }
+    }
+
     pub(super) fn is_here(&self, spot: Spot, cx: &App) -> bool {
         self.0.read(cx).walk.is_here(spot)
     }

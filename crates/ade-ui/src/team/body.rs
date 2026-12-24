@@ -65,10 +65,7 @@ fn spots(leads: &mut Leads, laid: &Laid<'_>, window: &Window, cx: &App) -> HashM
         let began = laid.scale.share(first.unwrap_or(member.began()));
         let bar_starts = laid.lanes.at(began);
         let is_seen = laid.turn.share > 0.0;
-        let (spot, moves) = leads.spot(&named, bar_starts, laid.lanes, is_seen, cx);
-        if moves {
-            window.request_animation_frame();
-        }
+        let spot = leads.spot(&named, bar_starts, laid.lanes, is_seen, window, cx);
         spots.insert(member.key(), spot);
     }
     spots

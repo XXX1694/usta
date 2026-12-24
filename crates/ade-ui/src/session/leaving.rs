@@ -20,8 +20,8 @@ pub(super) struct Leaving {
 }
 
 impl SessionView {
-    pub(super) fn leaves_after(&mut self, row: usize, cx: &App) {
-        let Some((card, since, tall)) = self.arrivals.last_closed() else {
+    pub(super) fn leaves_after(&mut self, card: EventId, row: usize, cx: &App) {
+        let Some((since, tall)) = self.arrivals.closed(card) else {
             return;
         };
         let is_fresh = now(cx).saturating_duration_since(since) < motion::OPENS;

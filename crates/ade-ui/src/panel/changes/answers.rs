@@ -121,13 +121,16 @@ impl Panel {
 
     pub(in crate::panel) fn follow_the_acts(&mut self, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.read(cx);
+        let open_session = cockpit.selected_session().map(|session| session.id);
         let open = self.review.answers.acting.iter();
         let ended: Vec<(SessionId, bool, Option<String>)> = open
             .filter(|(session, own)| own.answer.is_open() && !cockpit.git_busy(**session))
             .map(|(session, own)| {
                 let note = cockpit.git_note(*session);
-                let went_well = note.is_none_or(|note| !note.failed());
-                let said = note.filter(|note| went_well && own.deed.says_it_all(&note.text));
+                let went_well = note.is_some_and(|note| note.is_done);
+                let is_seen = Some(*session) == open_session;
+                let told = note.filter(|_| went_well && is_seen);
+                let said = told.filter(|note| own.deed.says_it_all(&note.text));
                 (*session, went_well, said.map(|note| note.text.clone()))
             })
             .collect();

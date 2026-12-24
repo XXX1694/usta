@@ -234,10 +234,14 @@ fn is_the_call(item: &TimelineItem, allowed: &str) -> bool {
 impl SessionView {
     fn say_instead(&mut self, id: EventId, window: &mut Window, cx: &mut Context<Self>) {
         let says = self.cards.turn_the_words(id, cx);
-        if let Some(held) = self.cards.get(id).filter(|_| says == Some(true)) {
-            held.reason
-                .clone()
-                .update(cx, |reason, cx| reason.focus(window, cx));
+        let Some(held) = self.cards.get(id) else {
+            return;
+        };
+        if says == Some(true) {
+            let reason = held.reason.clone();
+            reason.update(cx, |reason, cx| reason.focus(window, cx));
+        } else if held.field.contains_focused(window, cx) {
+            window.focus(&held.card.clone(), cx);
         }
         cx.notify();
     }

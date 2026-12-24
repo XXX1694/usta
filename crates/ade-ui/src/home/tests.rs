@@ -188,7 +188,7 @@ fn a_question_is_answered_on_home_once_it_has_stood_for_a_moment(cx: &mut TestAp
 
 #[gpui_kit::test]
 fn a_number_goes_to_its_answer_and_enter_gives_it(cx: &mut TestAppContext) {
-    let (mut desk, port, _) = two_who_wait(cx);
+    let (mut desk, port, install) = two_who_wait(cx);
     desk.pass(RESTED);
     for _ in 0..LONGEST_WALK {
         if desk.is_on(ids::home_option(port.id, 0)) {
@@ -204,6 +204,17 @@ fn a_number_goes_to_its_answer_and_enter_gives_it(cx: &mut TestAppContext) {
     assert_eq!(desk.told(), None);
     desk.press("enter");
     assert_eq!(chosen(desk.told()), Some((port.id, 1)));
+
+    let mut goes_on = port.clone();
+    goes_on.agent_status = AgentStatus::Working;
+    desk.hears(vec![told(&goes_on)]);
+    desk.pass(RESTED);
+    let row = |session: &TaskSession| ids::session_menu("home", session.id);
+    assert!(desk.is_on(row(&install)), "the keyboard is on the next one");
+    desk.press("1");
+    assert!(desk.is_on(row(&install)), "it has no answers to walk");
+    desk.press("down");
+    assert!(desk.is_on(row(&port)));
 }
 
 #[gpui_kit::test]

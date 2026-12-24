@@ -363,7 +363,7 @@ fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
 }
 
 fn quoted(rule: &str) -> Option<String> {
-    let (_, said) = rule.split_once("start with ")?;
-    let (short, _) = said.split_once(" without asking")?;
-    Some(short.to_owned())
+    let (_, said) = rule.split_once("start with \"")?;
+    let (short, reach) = said.split_once("\" without asking ")?;
+    Some(format!("\"{short} …\" {reach}"))
 }

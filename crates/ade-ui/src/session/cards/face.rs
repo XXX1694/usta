@@ -78,7 +78,9 @@ pub(crate) fn actions(
         let whole = whole.map(|asked| format!("{ALWAYS} {}", asked.always.join("; ")));
         (
             PermissionDecision::AllowAlways,
-            always.when_some(whole, |always, whole| always.tooltip(whole)),
+            always.when_some(whole, |always, whole| {
+                always.accessibility_label(whole.clone()).tooltip(whole)
+            }),
         )
     };
     let once = button("allow")

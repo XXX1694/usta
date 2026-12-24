@@ -176,18 +176,32 @@ fn enter_in_the_field_denies_with_what_was_written(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn words_that_were_folded_away_are_not_sent(cx: &mut TestAppContext) {
+fn written_words_are_never_folded_away(cx: &mut TestAppContext) {
     let (mut card, cx) = shown(cx, "Bash", command());
     assert!(!is_shown(cx, ids::permission_reason(card.id)));
     says(cx, card.id);
     write(cx, "use pnpm");
     says(cx, card.id);
-    assert!(!is_shown(cx, ids::permission_reason(card.id)));
+    assert!(is_shown(cx, ids::permission_reason(card.id)));
     click(cx, ids::permission_action(card.id, "deny"));
     assert_eq!(
         next_reply(&mut card.replies),
-        reply(&card, PermissionDecision::Deny, None)
+        reply(&card, PermissionDecision::Deny, Some("use pnpm"))
     );
+}
+
+#[gpui_kit::test]
+fn an_empty_field_folds_and_the_keyboard_goes_back_to_the_card(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    says(cx, card.id);
+    says(cx, card.id);
+    assert!(!is_shown(cx, ids::permission_reason(card.id)));
+    cx.update(|window, _| {
+        let focused = window.find(ids::permission_card(card.id)).focused();
+        assert_eq!(focused, Some(true));
+    });
+    press(cx, "enter");
+    assert!(card.replies.try_recv().is_none(), "nothing is sent");
 }
 
 #[gpui_kit::test]

@@ -23,6 +23,7 @@ pub(crate) mod goal_card;
 mod header;
 mod hold;
 mod input;
+mod item;
 mod items;
 mod jump;
 mod keys;
@@ -67,7 +68,7 @@ use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState, Pixels,
+    App, Context, Entity, ExternalPaths, FollowMode, ListAlignment, ListState, Pixels,
     Subscription, TestSupportExt, Window, div, list,
 };
 
@@ -80,7 +81,7 @@ use crate::motion::{Edge, Reveal, Toggles};
 use crate::theme::layout;
 use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::quiet;
-use crew::{Crews, Part};
+use crew::Crews;
 
 pub struct SessionView {
     cockpit: Entity<Cockpit>,
@@ -272,50 +273,6 @@ impl SessionView {
             window,
             cx,
         )
-    }
-
-    fn render_item(
-        &mut self,
-        ix: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some((item, place)) = self.item_at(ix, cx) else {
-            return div().into_any_element();
-        };
-        let key = item.key();
-        self.hold(&item, window, cx);
-        self.wake_until_ready(key, window, cx);
-        self.count_along(&item, cx);
-        if let TimelineItem::Prompt(event) = &item {
-            self.keep_paste(event);
-        }
-        if let Some(Part::Leads(crew)) = self.crew_at(ix, cx) {
-            for member in crew.iter().map(|member| member.key()) {
-                if self.is_expanded(member) {
-                    self.readings
-                        .entry(member)
-                        .or_insert_with(|| Reading::new(cx));
-                    self.page_room = cards::room(true, window);
-                }
-            }
-        }
-        let is_twice = self.is_told_below(&item, cx) || self.is_told_by_its_call(ix, &item, cx);
-        let follows = matches!(self.crew_at(ix, cx), Some(Part::Follows));
-        if self.is_silent(&item, cx) || is_twice || follows {
-            let left = self.left_after(key, window, cx);
-            let nothing = left.unwrap_or_else(|| div().into_any_element());
-            return self.held(ix, &item, nothing, cx).into_any_element();
-        }
-        self.keep_text(&item, cx);
-        self.keep_figure(&item, cx);
-        let body = items::item(self, ix, &item, place, window, cx);
-        let body = self.placed(&item, place, body, window, cx);
-        let body = match self.left_after(key, window, cx) {
-            Some(left) => v_flex().w_full().child(body).child(left).into_any_element(),
-            None => body,
-        };
-        self.held(ix, &item, body, cx).into_any_element()
     }
 }
 

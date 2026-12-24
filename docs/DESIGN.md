@@ -195,7 +195,7 @@ There is no title strip. Each column starts with a `column_head::column_head` of
 
 The traffic lights sit in the leftmost head at 19, 19 (`layout::TRAFFIC_LIGHTS`), with `LIGHTS_ROOM` 86 px kept free (12 in full screen). `column_head::sidebar_row` puts the sidebar toggle after them and the counter at the right edge. When the sidebar is hidden, `column_head::row` gives the centre head the same room, the toggle and the counter.
 
-The counter "N need you" is a word in full ink with the same number as the sentence of Home, where it does not stand: the sentence says it. While the sidebar is hidden it has the amber dot before it, because no row shows one then. It runs `NextNeedsYou` (⌘⇧A): the next session that asks or has failed checks, and only when there is none, the next one ready for review. In a narrow sidebar it shrinks to a bell and the number, in a narrow session header to the number.
+The counter "N need you" is a word in full ink with the same number as the sentence of Home, where it does not stand: the sentence says it. While the sidebar is hidden it has the amber dot before it when somebody else than the open session waits: then nothing else on the screen shows one. It runs `NextNeedsYou` (⌘⇧A): the next session that asks or has failed checks, and only when there is none, the next one ready for review. In a narrow sidebar it shrinks to a bell and the number, in a narrow session header to the number.
 
 ## Adapting to the window
 
@@ -242,7 +242,7 @@ Motion says that something came, changed or left. Nothing moves to be noticed, a
 | What | How |
 | - | - |
 | The pointer over a row | the fill fades in over `FAST` 120 ms (`motion::hover_fill`) |
-| A new entry | opens its room by the spring, its ink follows as above. What the person said waits `LARGE_WORDS_WAIT` 205 ms, so its large letters are never seen cut in half |
+| A new entry | opens its room by the spring, its ink follows as above. What the person said waits `LARGE_WORDS_WAIT` 205 ms, so its large letters are never seen cut in half: when they show, at least 92 % of their line is open |
 | Subagents that start together | one after another, `STAGGER` 70 ms apart; in the closed line of a team each new sign slides out from under the one before |
 | A new reply | its words follow each other by `WORD_STEP` 28 ms, 420 ms in all |
 | An answered card | one line: what was asked, then the decision as a word (Allowed, Always allowed, Denied, Approved), never the sign alone. How it gets there is under Motion |

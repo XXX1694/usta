@@ -194,12 +194,16 @@ impl Strands {
             let Loose { from, to, strand } = end;
             let way = place(lower(from)) + 1..place(upper(to)) + 1;
             let shared = on_the_way.get(&to).copied();
+            if to - from > IN_SIGHT {
+                self.joins.push((from, shared.unwrap_or(carrier)));
+                continue;
+            }
             let has_room = || crowd[way.clone()].iter().all(|lines| *lines < MOST_OPEN);
             let runs = match strand {
                 Some(_) => ran_down(from, None).unwrap_or_else(has_room),
                 None => ran_down(from, Some(to)).unwrap_or(shared.is_none()),
             };
-            if !runs || to - from > IN_SIGHT {
+            if !runs {
                 self.joins.push((from, shared.unwrap_or(carrier)));
                 continue;
             }

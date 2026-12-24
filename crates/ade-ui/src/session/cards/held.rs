@@ -185,6 +185,9 @@ impl HeldCards {
         let Hands::Permission { held, .. } = hands else {
             return None;
         };
+        if held.words(cx).is_some() {
+            return Some(true);
+        }
         held.says = !held.says;
         held.said_since = Some(turned_at(held.says, held.said_since, now(cx)));
         Some(held.says)
@@ -290,14 +293,13 @@ impl SessionView {
         let subscription = cx.subscribe_in(
             &held.reason,
             window,
-            move |this, reason, event: &InputEvent, window, cx| {
+            move |this, _, event: &InputEvent, window, cx| {
                 if !matches!(event, InputEvent::PressEnter { .. }) {
                     return;
                 }
-                let words = reason.read(cx).value().trim().to_owned();
-                if words.is_empty() {
+                let Some(words) = this.cards.get(id).and_then(|held| held.words(cx)) else {
                     return;
-                }
+                };
                 let denied = UserReply::Permission {
                     session_id,
                     request_id: request_id.clone(),

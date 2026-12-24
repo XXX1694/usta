@@ -3,6 +3,7 @@ use std::time::Instant;
 use gpui_kit::Global;
 
 use super::Toast;
+use crate::motion::turned_at;
 use crate::tokens::motion::LEAVES;
 
 pub(super) const SHOWN: usize = 3;
@@ -64,7 +65,7 @@ impl Stack {
         let mut found = false;
         for item in &mut self.items {
             if item.stays() && gone(item.id, &item.toast) {
-                item.left = Some(now);
+                item.left = Some(turned_at(false, item.came, now));
                 found = true;
             }
         }
@@ -81,8 +82,11 @@ impl Stack {
 
     fn let_them_in(&mut self, now: Instant) {
         let staying = self.items.iter_mut().filter(|item| item.stays());
-        for item in staying.take(SHOWN) {
-            item.came.get_or_insert(now);
+        for (place, item) in staying.enumerate() {
+            match place < SHOWN {
+                true => _ = item.came.get_or_insert(now),
+                false => item.came = None,
+            }
         }
     }
 
@@ -151,8 +155,6 @@ mod tests {
             stack.push(Toast::error(text), start);
         }
         assert_eq!(stack.shown().count(), SHOWN);
-        stack.items.iter_mut().for_each(|item| item.came = None);
-        stack.let_them_in(start);
         stack.dismiss(|_, toast| toast.message.as_ref() == "four", later);
         let last = stack.shown().last();
         assert_eq!(last.and_then(Item::since), Some(later), "it comes only now");

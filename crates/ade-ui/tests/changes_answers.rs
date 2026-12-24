@@ -8,10 +8,10 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Bounds, Pixels, TestAppContext, VisualTestContext};
 use support::history::wait_for_commits;
+use support::open;
 use support::review::{Desk, desk};
 use support::settings::{click, typed};
 use support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, live_for, pass};
-use support::{frame, open};
 
 const COMES: Duration = Duration::from_millis(520);
 const RESTS: Duration = Duration::from_millis(1_900);
@@ -82,7 +82,8 @@ fn what_the_word_does_not_say_is_still_told(cx: &mut TestAppContext) {
     desk.repo.write("src/extra.txt", "one and more\n");
     click(ids::CHANGES_COMMIT, cx);
     desk.wait_for_git(cx);
-    frame(cx);
+    live_for(COMES, cx);
+    assert_ne!(says(cx).0, "Committed", "a part is not the whole");
     assert!(desk.said(cx).contains("without"), "{}", desk.said(cx));
     assert!(is_noted(cx));
 }
@@ -92,10 +93,13 @@ fn with_reduce_motion_the_words_change_and_nothing_moves(cx: &mut TestAppContext
     let (shell, cx) = open(cx, None);
     cx.update(|_, cx| cx.set_reduce_motion(true));
     let desk = desk(&shell, cx);
+    let place = says(cx).1;
     commits(&desk, cx);
     desk.wait_for_git(cx);
     live_for(COMES, cx);
-    assert_eq!(says(cx).0, "Committed");
+    assert_eq!(says(cx), ("Committed".to_owned(), place));
+    let_the_toolkit_rest(cx);
+    assert_eq!(pass(6, cx), 0, "nothing asks for a frame");
     live_for(RESTS, cx);
-    assert_eq!(says(cx).0, "Commit");
+    assert_eq!(says(cx), ("Commit".to_owned(), place));
 }

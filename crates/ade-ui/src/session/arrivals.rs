@@ -36,11 +36,8 @@ pub(super) struct Arrivals {
 }
 
 impl Arrivals {
-    pub(super) fn last_closed(&self) -> Option<(EventId, Instant, Pixels)> {
-        let closed = self.closed.iter();
-        let last = closed.max_by_key(|(_, (since, _))| *since)?;
-        let (card, (since, tall)) = last;
-        Some((*card, *since, *tall))
+    pub(super) fn closed(&self, card: EventId) -> Option<(Instant, Pixels)> {
+        self.closed.get(&card).copied()
     }
 
     fn has_room_for(&mut self, row: EventId, now: Instant) -> bool {

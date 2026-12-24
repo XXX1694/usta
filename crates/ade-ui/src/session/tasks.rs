@@ -36,7 +36,7 @@ pub(super) fn checklist(
     let toggle = h_flex()
         .id(ids::TASKS_TOGGLE)
         .role(Role::Button)
-        .aria_label(TITLE)
+        .aria_label(whole.clone())
         .aria_expanded(open)
         .keyboard_stop(cx)
         .group(ROW_GROUP)

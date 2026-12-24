@@ -7,7 +7,7 @@ use gpui_kit::{
     transparent_black,
 };
 
-use crate::cockpit::{CenterView, Cockpit};
+use crate::cockpit::{CenterView, Cockpit, HomeKey};
 use crate::fill;
 use crate::ids;
 use crate::shortcuts::{NextNeedsYou, ToggleSidebar};
@@ -135,6 +135,10 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
     if count == 0 || view.view() == CenterView::Home {
         return None;
     }
+    let in_sight = view.selected_session().is_some_and(|session| {
+        view.view() == CenterView::Session && HomeKey::of(session) == HomeKey::NeedsYou
+    });
+    let others = count > usize::from(in_sight);
     let told = waiting_label(count);
     let shown = match worded {
         true => told.clone(),
@@ -151,7 +155,7 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
         Sign::Dot => button.child(
             h_flex()
                 .gap(space::S2)
-                .child(dot(fill::waiting(cx)))
+                .children(others.then(|| dot(fill::waiting(cx))))
                 .child(shown),
         ),
     })

@@ -6,12 +6,13 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::{Popover, PopoverState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, Context, DismissEvent, ElementId,
-    Entity, Focusable as _, IntoElement, SharedString, Window, div,
+    Anchor, App, Context, DismissEvent, ElementId, Entity, Focusable as _, IntoElement,
+    SharedString, Window, div,
 };
 
+use crate::motion::entering_in;
 use crate::tokens::motion::FAST;
-use crate::tokens::{ease_out, press, space};
+use crate::tokens::press;
 use crate::words::Words as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,19 +89,6 @@ fn opened(
     menu
 }
 
-fn coming(menu: Entity<PopupMenu>, id: ElementId, cx: &App) -> AnyElement {
-    let body = div().relative().child(menu);
-    if cx.reduce_motion() {
-        return body.into_any_element();
-    }
-    body.with_animation(
-        id,
-        Animation::new(FAST).with_easing(ease_out),
-        |body, shown| body.opacity(shown).top(space::S1 * (1.0 - shown)),
-    )
-    .into_any_element()
-}
-
 pub fn menu_of(
     id: impl Into<ElementId>,
     button: Button,
@@ -116,7 +104,7 @@ pub fn menu_of(
         .anchor(anchor)
         .content(move |_, window, cx| {
             let menu = opened(&id, &build, window, cx);
-            coming(menu, child(&id, "comes"), cx)
+            entering_in(FAST, div().child(menu), child(&id, "comes"), cx)
         })
 }
 

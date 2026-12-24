@@ -34,16 +34,31 @@ pub(super) struct Held {
     height: Option<Pixels>,
     from: Pixels,
     guard: Guard,
+    follows: Option<SessionId>,
 }
 
 impl Held {
+    pub(super) fn goes_on_from(&mut self, answered: SessionId) {
+        self.follows = Some(answered);
+    }
+
+    pub(super) fn goes_on_to(
+        &mut self,
+        asked: Option<SessionId>,
+    ) -> Option<(SessionId, SessionId)> {
+        let (from, to) = self.follows.zip(asked).filter(|(from, to)| from != to)?;
+        self.follows = None;
+        Some((from, to))
+    }
+
     pub(super) fn show(&mut self, asked: Option<(Entry, Wants)>, grows: Pixels, at: Instant) {
         let shown = asked.as_ref().map(|(entry, _)| entry.session.id);
         self.last = asked;
         if self.shown == shown {
             return;
         }
-        let stood = self.height.filter(|_| self.shown.is_some());
+        let drawn = self.room(at).or(self.height);
+        let stood = drawn.filter(|_| self.shown.is_some());
         self.since = Some(at);
         self.from = match (stood, shown) {
             (Some(height), Some(_)) => height,
@@ -101,7 +116,16 @@ impl Held {
     }
 
     pub(super) fn focuses(&self) -> &[FocusHandle] {
-        &self.guard.options
+        let choice = self
+            .last
+            .as_ref()
+            .and_then(|(_, wants)| wants.choice.as_ref());
+        let asked = choice.map(|choice| choice.card);
+        let is_answered = asked.is_some() && self.sent.map(|sent| sent.card) == asked;
+        match asked == self.guard.card && !is_answered {
+            true => &self.guard.options,
+            false => &[],
+        }
     }
 
     pub(super) fn room(&self, at: Instant) -> Option<Pixels> {

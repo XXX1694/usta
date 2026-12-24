@@ -9,7 +9,9 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::base::{MotionReveal, Transition};
 use gpui_kit::prelude::*;
-use gpui_kit::{Animation, AnimationExt, AnyElement, App, ElementId, Hsla, Pixels, Window, div};
+use gpui_kit::{
+    Animation, AnimationExt, AnyElement, App, Div, ElementId, Hsla, Pixels, Window, div,
+};
 
 use crate::tokens::motion::{self, OPENS};
 use crate::tokens::{ease_out, space};
@@ -85,17 +87,24 @@ pub fn glides() -> Transition {
     Transition::new(OPENS).ease(|share| opened(OPENS.mul_f32(share)))
 }
 
+pub fn risen<E: Styled>(element: E, shown: f32) -> E {
+    element
+        .relative()
+        .opacity(shown)
+        .top(space::S1 * (1.0 - shown))
+}
+
 pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElement {
-    let body = div().w_full().relative().child(element);
+    let body = div().w_full().child(element);
+    entering_in(motion::WORDS_COME, body, id, cx)
+}
+
+pub fn entering_in(length: Duration, body: Div, id: ElementId, cx: &App) -> AnyElement {
     if cx.reduce_motion() {
-        return body.into_any_element();
+        return body.relative().into_any_element();
     }
-    body.with_animation(
-        id,
-        Animation::new(motion::WORDS_COME).with_easing(ease_out),
-        |body, shown| body.opacity(shown).top(space::S1 * (1.0 - shown)),
-    )
-    .into_any_element()
+    let comes = Animation::new(length).with_easing(ease_out);
+    body.with_animation(id, comes, risen).into_any_element()
 }
 
 #[derive(Clone)]

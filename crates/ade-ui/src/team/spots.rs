@@ -1,12 +1,11 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use gpui_kit::App;
+use gpui_kit::{App, Window};
 
 use super::plan::Key;
 use super::scale::Lanes;
-use crate::motion::{now, opened};
-use crate::tokens::motion::OPENS;
+use crate::motion::{Edge, now, turned_at};
 use crate::tokens::{size, team};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,8 +63,9 @@ impl Leads {
         bar_starts: f32,
         lanes: Lanes,
         is_seen: bool,
+        window: &Window,
         cx: &App,
-    ) -> (Spot, bool) {
+    ) -> Spot {
         let at = now(cx);
         let asks = named.asks;
         let settled = Lead { asks, since: None };
@@ -74,15 +74,11 @@ impl Leads {
             let moves = is_seen && !cx.reduce_motion();
             *lead = Lead {
                 asks,
-                since: moves.then_some(at),
+                since: moves.then(|| turned_at(asks, lead.since, at)),
             };
         }
-        let passed = lead.since.map(|since| at.saturating_duration_since(since));
-        let passed = passed.filter(|passed| *passed < OPENS);
-        let share = passed.map_or(1.0, opened);
-        let share = if asks { share } else { 1.0 - share };
-        let spot = place(bar_starts, named.wide, share, lanes);
-        (spot, passed.is_some())
+        let edge = Edge::shown(asks, lead.since, window, cx);
+        place(bar_starts, named.wide, edge.opened, lanes)
     }
 }
 

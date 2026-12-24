@@ -8,6 +8,7 @@ use gpui_kit::{
 };
 
 use super::held::{Held, Sent};
+use super::keys::{Keys, Spot};
 use super::wants::Choice;
 use crate::cockpit::Cockpit;
 use crate::fill;
@@ -23,6 +24,8 @@ pub(super) struct Options<'a> {
     pub(super) cockpit: &'a Entity<Cockpit>,
     pub(super) session: SessionId,
     pub(super) choice: &'a Choice,
+    pub(super) question: &'a str,
+    pub(super) keys: &'a Keys,
 }
 
 impl Options<'_> {
@@ -35,7 +38,8 @@ impl Options<'_> {
         let rest = self.held.update(cx, |held, _| held.rest(card));
         let (held, cockpit) = (self.held.clone(), self.cockpit.clone());
         let (session, request) = (self.session, self.choice.request.clone());
-        move |click, _, cx| {
+        let keys = self.keys.clone();
+        move |click, window, cx| {
             let at = now(cx);
             let is_new = held.read(cx).sent.is_none_or(|sent| sent.card != card);
             if !is_new || !rest.is_meant(Some(click), at) {
@@ -50,14 +54,22 @@ impl Options<'_> {
                 cockpit.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
                 return;
             }
+            let options = held.read(cx).focuses().iter();
+            let has_the_keyboard = options.clone().any(|option| option.is_focused(window));
             held.update(cx, |held, cx| {
                 held.sent = Some(Sent { card, index, at });
+                if has_the_keyboard {
+                    held.goes_on_from(session);
+                }
                 cx.notify();
             });
+            if has_the_keyboard {
+                keys.take(Spot::Session(session), window, cx);
+            }
         }
     }
 
-    pub(super) fn drawn(&self, window: &mut Window, cx: &mut App) -> Div {
+    pub(super) fn drawn(&self, window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
         let Choice { card, options, .. } = self.choice;
         let count = options.len();
         let rest = self.held.update(cx, |held, _| held.rest(*card));
@@ -79,6 +91,7 @@ impl Options<'_> {
                 .aria_label(SharedString::from(label.clone()))
                 .aria_position_in_set(index + 1)
                 .aria_size_of_set(count)
+                .aria_selected(sent.is_some_and(|sent| sent.index == index))
                 .when(sent.is_none(), |row| {
                     row.cursor_pointer()
                         .hover(move |row| row.bg(hover))
@@ -91,6 +104,9 @@ impl Options<'_> {
         });
         let rows: Vec<AnyElement> = rows.collect();
         v_flex()
+            .id(ids::HOME_OPTIONS)
+            .role(Role::Group)
+            .aria_label(SharedString::from(self.question.to_owned()))
             .relative()
             .mx(-space::S3)
             .pt(space::S4)

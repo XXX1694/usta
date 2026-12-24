@@ -162,6 +162,8 @@ impl Ask {
                 cockpit,
                 session: id,
                 choice,
+                question: &wants.title,
+                keys,
             };
             options.drawn(window, cx)
         });

@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, SessionId, Timeline, TimelineChange};
+use ade_core::{AgentStatus, EventId, SessionId, Timeline, TimelineChange};
 use gpui_kit::{App, Context, FollowMode, Window};
 
 use super::SessionView;
@@ -69,14 +69,14 @@ impl SessionView {
         }
     }
 
-    fn take_out(&mut self, from: usize, trimmed_before: u64, cx: &App) {
+    fn take_out(&mut self, item: EventId, from: usize, trimmed_before: u64, cx: &App) {
         let Some(row) = self.row_now(from, trimmed_before) else {
             return;
         };
         if self.list.item_count() > self.timeline_extent(cx).0 {
             self.hold_the_text();
             self.list.splice(row..row + 1, 0);
-            self.leaves_after(row, cx);
+            self.leaves_after(item, row, cx);
         }
         self.remeasure(row.saturating_sub(1), usize::MAX);
     }
@@ -97,8 +97,8 @@ impl SessionView {
                 change,
                 trimmed_before,
             } if Some(session) == self.shown => {
-                if let TimelineChange::Moved { from, .. } = change {
-                    self.take_out(from, trimmed_before, cx);
+                if let TimelineChange::Moved { item, from, .. } = change {
+                    self.take_out(item, from, trimmed_before, cx);
                 }
                 self.sync_list(cx);
                 if let Some(row) = self.row_now(change.at(), trimmed_before) {

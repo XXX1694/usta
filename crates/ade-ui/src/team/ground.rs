@@ -144,13 +144,16 @@ fn on_the_axis(x: f32, lanes: Lanes, text: String) -> Div {
 }
 
 impl TeamView {
-    pub(super) fn line_of_now(&self, around: &Around<'_>) -> Option<f32> {
+    pub(super) fn line_of_now(&self, around: &Around<'_>, cx: &App) -> Option<f32> {
         if around.rewinds.is_some() {
             return around.rewinds;
         }
         let is_open = around.eye.is_a_film() || !around.picture.is_over();
         let to = around.scale.share(around.eye.at);
-        is_open.then(|| self.line.towards(to, around.eye.now))
+        is_open.then(|| match cx.reduce_motion() {
+            true => to,
+            false => self.line.towards(to, around.eye.now),
+        })
     }
 
     pub(super) fn axis(&self, around: &Around<'_>, cx: &App) -> Option<AnyElement> {
@@ -158,7 +161,7 @@ impl TeamView {
         if turn.share <= 0.0 {
             return None;
         }
-        let line = self.line_of_now(around);
+        let line = self.line_of_now(around, cx);
         let lanes = around.lanes;
         let ticks = around.scale.ticks(lanes.wide()).into_iter();
         let end = line.or(Some(1.0));
@@ -226,7 +229,7 @@ impl TeamView {
             strips: strips.collect(),
             places: std::rc::Rc::clone(&self.places),
             lanes,
-            line: self.line_of_now(around),
+            line: self.line_of_now(around, cx),
             share: around.turn.time,
             pointer: window.mouse_position(),
             lit: fill::hover(cx),

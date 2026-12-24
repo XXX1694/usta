@@ -72,6 +72,10 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let order = asked.into_iter().chain(listed).map(Spot::Session);
     let order = order.chain(quiet.spots(cx)).collect();
     let keys = Keys::of(order, window, cx);
+    let next = ask.held.update(cx, |held, _| held.goes_on_to(asked));
+    if let Some((from, to)) = next {
+        keys.go_on(Spot::Session(from), Spot::Session(to), cx);
+    }
     let sentence = opening::headline(cockpit, leaf, &ask, window, cx);
     let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
     let question = ask.drawn(cockpit, &keys, columns.text, window, cx);

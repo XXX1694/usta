@@ -1,4 +1,5 @@
 use ade_core::TraceEvent;
+use ade_core::asked::revealed;
 
 const SUBAGENT: &str = "A subagent";
 
@@ -18,7 +19,10 @@ impl Asker {
     ) -> Self {
         match event.subagent() {
             Some(kind) => Self {
-                name: short.unwrap_or_else(|| SUBAGENT.to_owned()),
+                name: short
+                    .map(|short| revealed(&short).into_owned())
+                    .filter(|short| !short.eq_ignore_ascii_case(main))
+                    .unwrap_or_else(|| SUBAGENT.to_owned()),
                 kind: Some(kind.to_owned()),
                 task: launch.map(|launch| launch.summary.clone()),
             },
@@ -56,5 +60,13 @@ mod tests {
             ["A subagent", "Explore", "Add the sub function"]
         );
         assert_eq!(asker(&lost, None), ["A subagent", "Explore", ""]);
+        let called = |name: &str| Asker::of(&theirs, "Claude Code", None, Some(name.into())).name;
+        assert_eq!(called("Explorer 2"), "Explorer 2");
+        assert_eq!(
+            called("claude code"),
+            "A subagent",
+            "it is not the main one"
+        );
+        assert_eq!(called("a\u{202E}b"), "a⟨U+202E⟩b");
     }
 }

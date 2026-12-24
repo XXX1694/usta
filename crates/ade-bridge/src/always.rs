@@ -22,12 +22,13 @@ pub fn brief(suggestions: &[Value]) -> Option<String> {
     let [only] = suggestions else {
         return None;
     };
-    let is_near = matches!(
-        field(only, "destination"),
-        "session" | "cliArg" | "localSettings"
-    );
+    let reach = match field(only, "destination") {
+        "session" | "cliArg" => "for this session",
+        "localSettings" => "in this project",
+        _ => return None,
+    };
     let is_allowed = matches!(field(only, "behavior"), "allow" | "");
-    if !is_near || !is_allowed || field(only, "type") != "addRules" {
+    if !is_allowed || field(only, "type") != "addRules" {
         return None;
     }
     let [rule] = only.get("rules")?.as_array()?.as_slice() else {
@@ -36,9 +37,10 @@ pub fn brief(suggestions: &[Value]) -> Option<String> {
     let content = field(rule, "ruleContent");
     let prefix = content.strip_suffix(":*").or(content.strip_suffix(" *"))?;
     let is_a_command = field(rule, "toolName") == "Bash" && !prefix.trim().is_empty();
-    let said = revealed(prefix);
-    (is_a_command && said == prefix && prefix.chars().count() <= BRIEF)
-        .then(|| format!("\"{prefix}\""))
+    let is_plain = |letter: char| letter != '*' && !letter.is_control();
+    let is_plain = prefix.chars().all(is_plain) && revealed(prefix) == prefix;
+    (is_a_command && is_plain && prefix.chars().count() <= BRIEF)
+        .then(|| format!("\"{prefix} …\" {reach}"))
 }
 
 fn one(suggestion: &Value) -> String {
@@ -167,15 +169,19 @@ mod tests {
                 "destination": destination,
             })])
         };
-        let short = Some("\"npm test\"".to_owned());
-        assert_eq!(rule("Bash", "npm test:*", "localSettings"), short);
-        assert_eq!(rule("Bash", "npm test *", "session"), short);
+        let short = |reach: &str| Some(format!("\"npm test …\" {reach}"));
+        let here = short("in this project");
+        assert_eq!(rule("Bash", "npm test:*", "localSettings"), here);
+        let now = short("for this session");
+        assert_eq!(rule("Bash", "npm test *", "session"), now);
         assert_eq!(rule("Bash", "npm test:*", "userSettings"), None);
         assert_eq!(rule("Bash", "npm test:*", "projectSettings"), None);
         assert_eq!(rule("Bash", ":*", "session"), None, "everything");
         assert_eq!(rule("Bash", "ls -la", "session"), None);
         assert_eq!(rule("Read", "//etc/**", "session"), None);
         assert_eq!(rule("Bash", "a\u{202E}b:*", "session"), None);
+        assert_eq!(rule("Bash", "git * push:*", "session"), None);
+        assert_eq!(rule("Bash", "npm test\nrm:*", "session"), None);
         let long = format!("{}:*", "word ".repeat(12));
         assert_eq!(rule("Bash", &long, "session"), None);
         let two = json!({ "type": "addRules", "rules": [

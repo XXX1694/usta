@@ -21,9 +21,17 @@ use rows::Rows;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimelineChange {
-    Added { at: usize },
-    Changed { at: usize },
-    Moved { from: usize, to: usize },
+    Added {
+        at: usize,
+    },
+    Changed {
+        at: usize,
+    },
+    Moved {
+        item: EventId,
+        from: usize,
+        to: usize,
+    },
 }
 
 impl TimelineChange {
@@ -200,7 +208,7 @@ impl Timeline {
         let to = change.at();
         self.rows.learn(id, to);
         Some(match left {
-            Some(from) => TimelineChange::Moved { from, to },
+            Some(from) => TimelineChange::Moved { item: id, from, to },
             None => change,
         })
     }

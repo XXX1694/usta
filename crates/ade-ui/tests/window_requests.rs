@@ -183,6 +183,22 @@ fn a_card_says_what_allow_always_will_do_under_that_button(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn a_short_rule_stands_on_the_button_and_is_read_out_whole(cx: &mut TestAppContext) {
+    let whole = "allows commands that start with \"npm test\" without asking in this project";
+    let mut asked = Asked::new(AskedKind::Command, "npm test");
+    asked.always = vec![whole.to_owned()];
+    asked.lasting = Some("\"npm test …\" in this project".to_owned());
+    let (stage, cx) = stage(cx, permission(asked));
+    cx.update(|window, _| {
+        let action = |action| ids::permission_action(stage.card, action);
+        let always = window.find(action("always"));
+        let spoken = always.label().unwrap_or_default().to_owned();
+        assert!(spoken.ends_with(whole), "{spoken}");
+        assert!(window.try_find(action("lasting")).is_none());
+    });
+}
+
+#[gpui_kit::test]
 fn a_card_without_a_lasting_rule_has_no_line_about_it(cx: &mut TestAppContext) {
     let asked = Asked::new(AskedKind::Command, "rm -r build");
     let (stage, cx) = stage(cx, permission(asked));

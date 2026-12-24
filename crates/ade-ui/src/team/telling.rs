@@ -5,9 +5,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, ElementId, IntoElement, SharedString, Window, div};
 
 use crate::figures::figures;
-use crate::motion::{now, progress};
+use crate::motion::{now, progress, risen};
+use crate::tokens::Type;
 use crate::tokens::motion::WORDS_COME;
-use crate::tokens::{Type, space};
 
 const A_DIGIT: char = '#';
 
@@ -86,10 +86,7 @@ impl RenderOnce for Telling {
                 words.into_any_element()
             }
         });
-        div()
-            .relative()
-            .top(space::S1 * (1.0 - share))
-            .opacity(share)
+        risen(div(), share)
             .flex()
             .flex_none()
             .whitespace_nowrap()

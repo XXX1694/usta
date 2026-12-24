@@ -181,8 +181,13 @@ fn a_card_of_a_subagent_waits_in_the_main_flow_and_its_block_waits() {
     assert!(turn.timeline.awaiting_user().is_some());
     assert_eq!(turn.subagent(0).state(), SubagentState::Waiting);
 
+    let item = card.id;
     let answered = permission(card, "r1", Some(PermissionDecision::AllowOnce));
-    let moved = TimelineChange::Moved { from: 1, to: 0 };
+    let moved = TimelineChange::Moved {
+        item,
+        from: 1,
+        to: 0,
+    };
     assert_eq!(turn.push(answered), Some(moved));
     assert_eq!(turn.subagent(0).state(), SubagentState::Working);
 

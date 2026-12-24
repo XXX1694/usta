@@ -3,9 +3,8 @@ use std::time::Instant;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, Window, div};
 
-use crate::motion::{now, progress};
+use crate::motion::{now, progress, risen};
 use crate::tokens::motion::WORDS_COME;
-use crate::tokens::space;
 
 struct Said<T> {
     value: T,
@@ -38,7 +37,9 @@ pub(super) fn words(since: Option<Instant>, window: &Window, cx: &App) -> f32 {
 }
 
 pub(super) fn coming(shown: f32) -> Div {
-    div().w_full().relative().when(shown < 1.0, |body| {
-        body.opacity(shown).top(space::S1 * (1.0 - shown))
-    })
+    let body = div().w_full();
+    match shown < 1.0 {
+        true => risen(body, shown),
+        false => body.relative(),
+    }
 }
