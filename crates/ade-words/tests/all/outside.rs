@@ -5,7 +5,8 @@ use crate::source::{self, Kind, Token, told};
 
 const NOT_WORDS: &str = include_str!("../../words/not-words.txt");
 const ENGLISH_ON_PURPOSE: [&str; 2] = ["# english on purpose", "# not moved yet"];
-const SAID_TO_NOBODY: [&str; 17] = [
+const SAID_TO_NOBODY: [&str; 18] = [
+    "custom",
     "trace!",
     "debug!",
     "info!",

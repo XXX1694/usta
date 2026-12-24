@@ -311,23 +311,19 @@ fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
 pub fn rested(mut session: TaskSession) -> TaskSession {
     if session.is_active() {
         let cut = cut_with_usta(&session);
-        let last_words = (session.activity.take(), session.activity_fact.take());
-        let last_words = Some(last_words).filter(|_| {
-            let status = session.agent_status;
-            !session.prompt.is_empty()
-                && matches!(status, AgentStatus::Idle | AgentStatus::ReadyForReview)
-        });
+        let rested = matches!(
+            session.agent_status,
+            AgentStatus::Idle | AgentStatus::ReadyForReview
+        );
+        let keeps_its_words = rested && !session.prompt.is_empty() && session.activity.is_some();
         session.agent_status = match cut {
             Some(_) => AgentStatus::Failed,
             None => AgentStatus::Done,
         };
-        match (&cut, last_words) {
-            (Some(trouble), _) => session.does(trouble.cause.told()),
-            (None, Some((Some(text), fact))) => {
-                session.activity = Some(text);
-                session.activity_fact = fact;
-            }
-            (None, _) => session.does(Told::EndedWhenUstaQuit),
+        match &cut {
+            Some(trouble) => session.does(trouble.cause.told()),
+            None if keeps_its_words => {}
+            None => session.does(Told::EndedWhenUstaQuit),
         }
         session.trouble = cut;
         session.asks_for_nothing();

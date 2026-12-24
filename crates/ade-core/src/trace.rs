@@ -320,6 +320,11 @@ impl TraceEvent {
     fn memory(&self) -> Memory {
         match self.kind {
             TraceKind::Permission | TraceKind::GateCheck | TraceKind::Error => Memory::AnySentence,
+            TraceKind::Prompt
+            | TraceKind::Message
+            | TraceKind::Thought
+            | TraceKind::Question
+            | TraceKind::Letter => Memory::Nothing,
             _ => Memory::WholeSentences,
         }
     }

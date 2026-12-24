@@ -197,6 +197,7 @@ impl From<&String> for Line {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Memory {
+    Nothing,
     WholeSentences,
     AnySentence,
 }
@@ -206,6 +207,7 @@ pub(crate) fn fact_of(text: &str, fact: Option<&Fact>, memory: Memory) -> Option
         return Some(fact.clone());
     }
     match memory {
+        Memory::Nothing => None,
         Memory::WholeSentences => Told::exactly(text).map(Fact::Told),
         Memory::AnySentence => Fact::recalled(text),
     }

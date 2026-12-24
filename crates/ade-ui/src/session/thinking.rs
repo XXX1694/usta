@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, SessionId, TaskSession, TimelineItem, Toil, time};
+use ade_core::{AgentStatus, SessionId, TaskSession, TimelineItem, time};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
