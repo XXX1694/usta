@@ -51,13 +51,12 @@ use std::time::Duration;
 use ade_core::EventBus;
 use ade_project::Approvals;
 use tokio::sync::{Mutex, mpsc, watch};
-use tokio::task::JoinHandle;
 
 use engine::{Checks, Engine};
 use guards::Guards;
 use proofs::Proofs;
-use server::{Door, Shared};
-use supervisor::{Ended, News, keep_up};
+use server::{Door, Shared, is_there};
+use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
 pub use error::BridgeError;
@@ -80,7 +79,7 @@ pub struct Bridge {
     forwarder: Forwarder,
     address: Address,
     news: News,
-    tasks: Vec<JoinHandle<()>>,
+    parts: Vec<Kept>,
     #[cfg(test)]
     door: mpsc::UnboundedSender<server::Incoming>,
 }
@@ -153,6 +152,7 @@ impl Bridge {
         let news = News::default();
         let engine = Engine::new(bus.clone(), checks, news.clone(), received);
         let engine = Arc::new(Mutex::new(engine));
+        let engine_door = incoming.clone();
         #[cfg(test)]
         let door = incoming.clone();
         let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
@@ -160,29 +160,35 @@ impl Bridge {
         let port = hatch.port()?;
         let address = Address::new(&forwarder, port, &token);
         let (watched, told) = (address.clone(), news.clone());
-        let tasks = vec![
-            keep_up(Part::Address, news.clone(), move || {
+        let hears = engine_door.clone();
+        let parts = vec![
+            keep_up(Part::Address, news.clone(), always_beats, move || {
                 let (watched, told) = (watched.clone(), told.clone());
                 async move {
                     watched.watch(&told).await;
                     Ended::Broken
                 }
             }),
-            keep_up(Part::Door, news.clone(), move || {
+            keep_up(Part::Door, news.clone(), always_beats, move || {
                 let served = hatch.serve();
                 async move {
                     served.await;
                     Ended::Broken
                 }
             }),
-            keep_up(Part::Engine, news.clone(), move || {
-                let engine = Arc::clone(&engine);
-                async move {
-                    engine.lock().await.run().await;
-                    Ended::Broken
-                }
-            }),
-            keep_up(Part::Proofs, news.clone(), move || {
+            keep_up(
+                Part::Engine,
+                news.clone(),
+                move || is_there(hears.clone()),
+                move || {
+                    let engine = Arc::clone(&engine);
+                    async move {
+                        engine.lock().await.run().await;
+                        Ended::Broken
+                    }
+                },
+            ),
+            keep_up(Part::Proofs, news.clone(), always_beats, move || {
                 let proofs = Arc::clone(&proofs);
                 async move {
                     proofs.lock().await.collect().await;
@@ -196,7 +202,7 @@ impl Bridge {
             forwarder,
             address,
             news,
-            tasks,
+            parts,
             #[cfg(test)]
             door,
         })
@@ -230,8 +236,6 @@ impl Bridge {
 impl Drop for Bridge {
     fn drop(&mut self) {
         self.forwarder.retire(self.port);
-        for task in &self.tasks {
-            task.abort();
-        }
+        self.parts.clear();
     }
 }

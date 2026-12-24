@@ -82,6 +82,8 @@ pub(crate) enum Incoming {
     },
     #[cfg(test)]
     Fall(Option<SessionId>),
+    #[cfg(test)]
+    Hang(Option<SessionId>),
 }
 
 impl Incoming {
@@ -95,7 +97,7 @@ impl Incoming {
             | Incoming::Files { session, .. } => Some(*session),
             Incoming::AreYouThere { session, .. } => *session,
             #[cfg(test)]
-            Incoming::Fall(session) => *session,
+            Incoming::Fall(session) | Incoming::Hang(session) => *session,
         }
     }
 }
@@ -153,7 +155,13 @@ pub(crate) struct Door {
 
 impl Door {
     pub(crate) fn open(shared: Shared) -> io::Result<Self> {
-        let bound = Bound::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+        Self::over(
+            Bound::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?,
+            shared,
+        )
+    }
+
+    pub(crate) fn over(bound: Bound, shared: Shared) -> io::Result<Self> {
         bound.set_nonblocking(true)?;
         Ok(Self { bound, shared })
     }
@@ -199,6 +207,7 @@ async fn only_with_the_key(
     next: Next,
 ) -> Response {
     if !has_the_key(&shared, request.headers()) {
+        body::let_it_finish(request.into_body()).await;
         return (StatusCode::UNAUTHORIZED, [(header::CONNECTION, "close")]).into_response();
     }
     shown.has_the_key();
@@ -293,15 +302,21 @@ async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut 
 }
 
 async fn alive(State(shared): State<Shared>, headers: HeaderMap) -> StatusCode {
-    let (answer, heard) = oneshot::channel();
-    let session = session_in(&headers);
-    let _ = shared
-        .incoming
-        .send(Incoming::AreYouThere { session, answer });
-    match tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await {
-        Ok(Ok(())) => StatusCode::NO_CONTENT,
-        _ => StatusCode::SERVICE_UNAVAILABLE,
+    match answers(&shared.incoming, session_in(&headers)).await {
+        true => StatusCode::NO_CONTENT,
+        false => StatusCode::SERVICE_UNAVAILABLE,
     }
+}
+
+pub(crate) async fn is_there(engine: mpsc::UnboundedSender<Incoming>) -> bool {
+    answers(&engine, None).await
+}
+
+async fn answers(engine: &mpsc::UnboundedSender<Incoming>, session: Option<SessionId>) -> bool {
+    let (answer, heard) = oneshot::channel();
+    let _ = engine.send(Incoming::AreYouThere { session, answer });
+    let told = tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await;
+    matches!(told, Ok(Ok(())))
 }
 
 async fn status(State(shared): State<Shared>, headers: HeaderMap, body: Bytes) -> Response {

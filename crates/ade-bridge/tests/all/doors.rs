@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use ade_bridge::{Bridge, Forwarder, Tools};
 use ade_core::{
-    BusEvent, EventBus, PermissionDecision, QuestionAnswer, TaskSession, TraceEvent, TracePayload,
-    UserReply,
+    AgentStatus, BusEvent, EventBus, PermissionDecision, QuestionAnswer, TaskSession, TraceEvent,
+    TracePayload, UserReply,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -229,6 +229,23 @@ async fn a_changed_address_is_noticed_and_so_is_its_return() {
         let settled = falls.wait_for(|falls| !falls.is_misled());
         drop(tokio::time::timeout(PATIENCE, settled).await.unwrap());
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_that_was_cut_and_asks_calls_the_person() {
+    let mut rig = rig().await;
+    let mut cut = rig.session.clone();
+    cut.agent_status = AgentStatus::Failed;
+    cut.touch();
+    cut.updated_at += Duration::from_millis(5);
+    rig.bus.publish_session(cut);
+    rig.quiet().await;
+    let (request, card) = rig.asks(bash("toolu_1", "make")).await;
+    let waiting = rig.latest_session();
+    assert_eq!(waiting.agent_status, AgentStatus::NeedsYou);
+    assert!(waiting.attention.is_some());
+    allow(&rig, &card);
+    assert_eq!(request.await.unwrap().0, 200);
 }
 
 struct Nothing;
