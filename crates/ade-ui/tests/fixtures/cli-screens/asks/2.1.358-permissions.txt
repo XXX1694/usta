@@ -27,14 +27,14 @@
   ⌕ type to search
 
   ❯ Add a new rule…
-    Bash(adb *)
-    Bash(axe *)
-    Bash(cargo *)
-    Bash(claude --version)
-    Bash(curl -sL https://gpui-kit.com/*)
-    Bash(du *)
-    Bash(emulator *)
-    Bash(gh pr diff:*)
-    ↓ 70 more
+    Bash(ls *)
+    Bash(cat *)
+    Bash(npm run *)
+    Bash(npm test)
+    Bash(git status)
+    Bash(git diff *)
+    Bash(wc *)
+    Bash(head *)
+    ↓ 12 more
 
   ↓ to navigate · ←/→ to switch · / to search · esc to close
