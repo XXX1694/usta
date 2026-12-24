@@ -139,9 +139,9 @@ mod tests {
         at_work(sample)
     }
 
-    fn by_agents(places: &Places) -> Vec<Range<usize>> {
+    fn by_agents(places: &Places) -> Vec<(usize, usize)> {
         let lines = places.lines.iter().filter(|line| line.by_agent);
-        lines.map(|line| line.rows.clone()).collect()
+        lines.map(|line| (line.rows.start, line.rows.end)).collect()
     }
 
     #[test]
@@ -149,7 +149,7 @@ mod tests {
         let history = login();
         let busy = [agent("/work/slot-1", true)];
         let found = places(&history, &busy, &made(&history, &[0, 1, 3]));
-        assert_eq!(by_agents(&found), [0..4]);
+        assert_eq!(by_agents(&found), [(0, 4)]);
         assert_eq!(found.lines[0].lane, 1);
     }
 
@@ -160,7 +160,7 @@ mod tests {
         let nobody = places(&history, &busy, &Makers::new());
         assert!(by_agents(&nobody).is_empty());
         let between = places(&history, &busy, &made(&history, &[1]));
-        assert_eq!(by_agents(&between), [1..2], "only that is lit");
+        assert_eq!(by_agents(&between), [(1, 2)], "only that is lit");
     }
 
     #[test]
@@ -178,8 +178,8 @@ mod tests {
         let told = |pushed: usize| {
             let mut sample = Sample::by("Usta");
             let mut line = vec![sample.commit("root", 1, &[])];
-            for at in 2..6 {
-                line.push(sample.commit("more", at, &line[line.len() - 1..].to_vec()));
+            for (before, seconds) in (2..6).enumerate() {
+                line.push(sample.commit("more", seconds, &[line[before]]));
             }
             sample.here("main", line[4], "/work/app");
             if let Some(tip) = line.get(pushed) {
