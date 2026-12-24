@@ -235,6 +235,17 @@ fn no_word_outside_the_catalogue() {
     );
 }
 
+fn as_it_is_called(name: &str) -> String {
+    let Some(fact) = name.strip_prefix("facts::") else {
+        return name.to_owned();
+    };
+    let parts = fact.split('_').map(|part| {
+        let (first, rest) = part.split_at(1);
+        first.to_uppercase() + rest
+    });
+    format!("Told::{}", parts.collect::<String>())
+}
+
 #[test]
 fn every_word_is_said() {
     let mut read = String::new();
@@ -251,7 +262,8 @@ fn every_word_is_said() {
         .iter()
         .map(|entry| entry.name)
         .filter(|name| {
-            let mut found = read.match_indices(name);
+            let name = as_it_is_called(name);
+            let mut found = read.match_indices(&name);
             !found.any(|(at, _)| {
                 let next = read[at + name.len()..].chars().next();
                 !next.is_some_and(|next| next.is_alphanumeric() || next == '_')

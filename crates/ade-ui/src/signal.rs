@@ -1,4 +1,6 @@
+use ade_core::Fact;
 use ade_core::{AgentKind, AgentStatus, GateStatus, TaskSession, TimelineItem, TracePayload, time};
+use ade_words::Told as Asked;
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -21,7 +23,6 @@ const NEEDS_YOU: &str = "Needs you";
 const CHECKS_FAILED: &str = "Checks failed";
 const STOPPED: &str = "Failed";
 const READY: &str = "Ready for review";
-const ALLOW: &str = "Allow ";
 const WISHES: [(&str, &str); 7] = [
     ("Bash", "Wants to run"),
     ("Edit", "Wants to edit"),
@@ -132,15 +133,15 @@ pub fn mark(session: &TaskSession, lit: bool, place: &'static str, cx: &App) -> 
         .into_any_element()
 }
 
-fn wish(attention: &str) -> String {
-    let asked = attention
-        .strip_prefix(ALLOW)
-        .and_then(|rest| rest.split_once(": "));
-    let told = asked.and_then(|(tool, what)| {
-        let (_, wish) = WISHES.iter().find(|(name, _)| *name == tool)?;
-        Some(format!("{wish} {what}"))
+fn wish(session: &TaskSession) -> Option<String> {
+    let known = session.asking().and_then(|fact| match fact {
+        Fact::Told(Asked::AllowTool { tool, what }) => {
+            let (_, wish) = WISHES.iter().find(|(name, _)| *name == tool)?;
+            Some(format!("{wish} {what}"))
+        }
+        _ => None,
     });
-    told.unwrap_or_else(|| attention.to_owned())
+    known.or_else(|| session.attention_said())
 }
 
 fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
@@ -153,19 +154,19 @@ fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
         })?;
     let words = match &last.payload {
         TracePayload::Text { text } => first_words(text),
-        _ => first_words(&last.summary),
+        _ => first_words(&last.said()),
     };
     Some(words).filter(|words| !words.is_empty())
 }
 
 fn does_now(session: &TaskSession, state: &CockpitState) -> Option<String> {
-    let word = status_label(session.agent_status);
-    let activity = session.activity.as_deref()?;
-    if let Some(crew) = state.counted_crew(session, activity) {
+    if let Some(crew) = state.counted_crew(session) {
         return Some(crew);
     }
+    let word = status_label(session.agent_status);
+    let activity = session.activity.as_deref()?;
     let is_news = !activity.trim().is_empty() && !activity.eq_ignore_ascii_case(word);
-    is_news.then(|| activity.to_owned())
+    session.activity_said().filter(|_| is_news)
 }
 
 pub fn line(session: &TaskSession, state: &CockpitState, now: DateTime<Utc>) -> Option<String> {
@@ -173,10 +174,7 @@ pub fn line(session: &TaskSession, state: &CockpitState, now: DateTime<Utc>) -> 
         return Some(told);
     }
     match (session.agent_status, Flag::of(session)) {
-        (AgentStatus::NeedsYou, _) => {
-            let asked = session.attention.as_deref().map(wish);
-            Some(asked.unwrap_or_else(|| NEEDS_YOU.to_owned()))
-        }
+        (AgentStatus::NeedsYou, _) => Some(wish(session).unwrap_or_else(|| NEEDS_YOU.to_owned())),
         (_, Some(flag @ Flag::ChecksFailed)) => Some(flag.word().to_owned()),
         (AgentStatus::Working, _) => does_now(session, state),
         _ => came_out(session, state).or_else(|| does_now(session, state)),
@@ -273,6 +271,11 @@ mod tests {
     }
     #[test]
     fn a_request_is_told_as_a_wish_in_plain_words() {
+        let wish = |attention: &str| {
+            let mut session = TaskSession::new("Sticky header", "", "/work/atlas");
+            session.attention = Some(attention.to_owned());
+            super::wish(&session).unwrap_or_default()
+        };
         assert_eq!(wish("Allow Bash: npm test"), "Wants to run npm test");
         assert_eq!(
             wish("Allow Edit: lib/app.dart"),

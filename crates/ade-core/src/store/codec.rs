@@ -6,6 +6,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::error::StoreError;
+use crate::fact::Fact;
 
 pub(super) fn encode_tag<T: Serialize>(value: &T) -> Result<String, StoreError> {
     match serde_json::to_value(value)? {
@@ -36,6 +37,10 @@ where
     text.map(|text| parse_id(column, text)).transpose()
 }
 
+pub(super) fn bounded(limit: usize) -> i64 {
+    i64::try_from(limit).unwrap_or(i64::MAX)
+}
+
 pub(super) fn count(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
@@ -50,4 +55,12 @@ where
 {
     text.parse()
         .map_err(|source| StoreError::InvalidId { column, source })
+}
+
+pub(super) fn encode_fact(fact: Option<&Fact>) -> Result<Option<String>, StoreError> {
+    Ok(fact.map(serde_json::to_string).transpose()?)
+}
+
+pub(super) fn decode_fact(written: Option<&str>) -> Option<Fact> {
+    written.and_then(|written| serde_json::from_str(written).ok())
 }

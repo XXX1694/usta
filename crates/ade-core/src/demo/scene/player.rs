@@ -3,6 +3,7 @@ use std::time::Duration;
 use super::beat::{Call, Cue, Move, Who};
 use super::teller::Teller;
 use crate::bus::BusEvent;
+use crate::fact::Line;
 use crate::ids::SessionId;
 use crate::reply::UserReply;
 use crate::session::AgentStatus;
@@ -117,7 +118,7 @@ impl Player {
 impl Teller {
     fn works(&mut self, activity: &str) {
         self.session.agent_status = AgentStatus::Working;
-        self.session.activity = Some(activity.to_owned());
+        self.session.does(Line::recalled(activity));
         self.session.attention = None;
     }
 }

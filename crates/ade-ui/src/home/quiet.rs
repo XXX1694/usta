@@ -181,9 +181,9 @@ fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
     let is_now = age == "now";
     match &last.trouble {
         Some(trouble) if last.agent_status == AgentStatus::Failed => {
-            let brief = trouble.cause.brief();
+            let brief = trouble.cause.said();
             return match is_now {
-                true => brief.to_owned(),
+                true => brief,
                 false => format!("{brief}, {age} ago"),
             };
         }

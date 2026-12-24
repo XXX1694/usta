@@ -183,3 +183,21 @@ ru = "Показать журнал"
 [log_holds]
 en = "What went wrong inside Usta. No messages, keys or folder names"
 ru = "Что сломалось внутри Usta. Без сообщений, ключей и имён папок"
+
+[history]
+en = "Session history"
+ru = "История сессий"
+
+[nothing_is_lost]
+en = "Details older than 30 days are packed, nothing is deleted."
+ru = "Подробности старше 30 дней сжаты, ничего не удалено."
+
+[old_details]
+with = ["size"]
+en = "{size} older than 30 days"
+ru = "{size} старше 30 дней"
+
+[copies_take]
+with = ["size"]
+en = "Copies from before updates take {size} more."
+ru = "Копии перед обновлениями занимают ещё {size}."

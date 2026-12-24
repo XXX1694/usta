@@ -1,3 +1,5 @@
+use crate::toil::Toil;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tense {
     Asked,
@@ -99,6 +101,15 @@ pub(super) const CLAUDES: [Deed; 9] = [
 ];
 
 impl Deed {
+    pub(super) fn toil(&self) -> Toil {
+        match [self.asked, self.running, self.done] {
+            READ | LOOK_AT | LOOK_FOR | OPEN => Toil::Reads,
+            CHECK => Toil::Checks,
+            WRITE_TO => Toil::Writes,
+            _ => Toil::Thinks,
+        }
+    }
+
     pub fn verb(&self, tense: Tense) -> &'static str {
         match tense {
             Tense::Asked => self.asked,

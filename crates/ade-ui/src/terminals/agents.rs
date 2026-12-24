@@ -5,6 +5,7 @@ use gpui_kit::{App, Context, Entity, Window};
 use ade_bridge::readiness::{CliVersion, Installed};
 
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
+use super::run::PUSH_TAB;
 use super::version::pinned_models;
 use super::{Launch, TabId, Terminals};
 use crate::prefs;
@@ -32,6 +33,10 @@ impl Origin {
             Origin::Preset(preset) => preset.tab_name(),
             Origin::Line(name) => name,
         }
+    }
+
+    pub(super) fn may_be_repeated(&self) -> bool {
+        !matches!(self, Origin::Line(PUSH_TAB))
     }
 
     pub(super) fn is_told_in_the_chat(&self) -> bool {

@@ -132,8 +132,8 @@ pub fn berkut(extent: Pixels, ink: Ink, mood: Mood) -> Canvas<()> {
 fn paint(origin: Point<Pixels>, side: Pixels, ink: Ink, mood: Mood, window: &mut Window) {
     match mood {
         Mood::Still => body(&frame(origin, side, Stance::default()), ink.body, window),
-        Mood::At(Toil::Thinks, at) => thinks(origin, side, ink, at, window),
-        Mood::At(Toil::Reads, at) => reads(origin, side, ink, at, window),
+        Mood::At(Toil::Thinks | Toil::Waits, at) => thinks(origin, side, ink, at, window),
+        Mood::At(Toil::Reads | Toil::Checks, at) => reads(origin, side, ink, at, window),
         Mood::At(Toil::Writes, at) => writes(origin, side, ink, at, window),
         Mood::Proud(at) => proud(origin, side, ink, at, window),
     }

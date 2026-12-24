@@ -1,4 +1,6 @@
+use ade_core::Line;
 use ade_core::{EventBus, QuestionAnswer, TraceKind, TracePayload};
+use ade_words::Told;
 use serde_json::{Map, Value, json};
 
 use super::Live;
@@ -6,8 +8,6 @@ use super::asks::{Answer, Ask, Question, answered, asked_as, decided_as};
 use crate::agent::Agent;
 use crate::describe::shorten;
 use crate::visit::Visit;
-
-pub(super) const QUESTION_IN_TERMINAL: &str = "Waiting in the terminal";
 
 impl Live {
     pub(super) fn questions(
@@ -78,9 +78,9 @@ impl Live {
         };
         let first = items.first().map(|item| item.text.clone());
         self.needs_you(match (pickable, first) {
-            (true, Some(first)) => first,
-            (true, None) => "Claude has a question".to_owned(),
-            (false, _) => QUESTION_IN_TERMINAL.to_owned(),
+            (true, Some(first)) => Line::from(first),
+            (true, None) => Told::HasAQuestion.into(),
+            (false, _) => Told::WaitsInTheTerminal.into(),
         });
         self.asks.push(Ask::Questions {
             visit,
@@ -126,7 +126,7 @@ impl Live {
                 hand_over(item);
                 bus.publish_trace(item.event.clone());
             }
-            self.session.attention = Some(QUESTION_IN_TERMINAL.to_owned());
+            self.session.asks_for(Told::WaitsInTheTerminal);
             return;
         }
         for item in items.iter_mut() {

@@ -1,5 +1,7 @@
 use ade_core::asked::revealed;
 use ade_core::deeds::{self, Tense};
+use ade_core::{Fact, Line};
+use ade_words::Told;
 use serde_json::Value;
 
 use crate::asked::PLAN_TOOL;
@@ -8,7 +10,6 @@ use crate::private::kept;
 const SUMMARY_LIMIT: usize = 96;
 const DETAIL_LIMIT: usize = 400;
 const LINE_BREAK: &str = " ↵ ";
-pub const PLAN_READY: &str = "Plan ready for review";
 
 pub fn file_name(path: &str) -> &str {
     path.rsplit('/')
@@ -194,7 +195,7 @@ pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> String {
         "WebSearch" => text(input, "query").map(|query| format!("Search the web for {query}")),
         "Skill" => text(input, "skill").map(|skill| format!("Use the {skill} skill")),
         "Agent" | "Task" => text(input, "description").map(str::to_owned),
-        PLAN_TOOL => Some(PLAN_READY.to_owned()),
+        PLAN_TOOL => Some(Told::PlanReady.in_english()),
         _ => [
             "description",
             "query",
@@ -210,32 +211,49 @@ pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> String {
     shorten(&revealed(&line.unwrap_or(words)), SUMMARY_LIMIT)
 }
 
-pub fn activity(tool: &str, input: &Value, named: Option<&str>) -> String {
+fn shown(text: &str) -> String {
+    revealed(text).into_owned()
+}
+
+pub fn activity(tool: &str, input: &Value, named: Option<&str>) -> Line {
+    let file = || path_name(input).map(shown);
+    let told = |told: Told| Some(Line::from(told));
     let line = match tool {
-        "Read" => path_name(input).map(|name| format!("Reading {name}")),
+        "Read" => file().and_then(|file| told(Told::Reading { file })),
         "Edit" | "MultiEdit" | "NotebookEdit" => {
-            path_name(input).map(|name| format!("Editing {name}"))
+            file().and_then(|file| told(Told::Editing { file }))
         }
-        "Write" => path_name(input).map(|name| format!("Writing {name}")),
-        "Glob" | "Grep" => Some("Searching the project".to_owned()),
+        "Write" => file().and_then(|file| told(Told::Writing { file })),
+        "Glob" | "Grep" => told(Told::SearchingTheProject),
         "Bash" => text(input, "description")
-            .map(|what| first_line(what, SUMMARY_LIMIT))
+            .map(|what| Line::from(first_line(what, SUMMARY_LIMIT)))
             .or_else(|| {
-                let command = first_line(text(input, "command")?, 72);
-                Some(format!("Running {command}"))
+                let command = shown(&first_line(text(input, "command")?, 72));
+                told(Told::Running { command })
             }),
-        "WebFetch" | "WebSearch" => Some("Searching the web".to_owned()),
-        "Agent" | "Task" => text(input, "description").map(|what| format!("Subagent: {what}")),
-        "AskUserQuestion" => Some("Asking you a question".to_owned()),
-        PLAN_TOOL => Some(PLAN_READY.to_owned()),
-        "TodoWrite" | "TaskCreate" | "TaskUpdate" => Some("Updating tasks".to_owned()),
-        "ToolSearch" => Some("Getting its tools ready".to_owned()),
-        _ => deed(tool, Tense::Running, input, named),
+        "WebFetch" | "WebSearch" => told(Told::SearchingTheWeb),
+        "Agent" | "Task" => text(input, "description")
+            .map(shown)
+            .and_then(|task| told(Told::SentASubagent { task })),
+        "AskUserQuestion" => told(Told::AskingYou),
+        PLAN_TOOL => told(Told::PlanReady),
+        "TodoWrite" | "TaskCreate" | "TaskUpdate" => told(Told::UpdatingTasks),
+        "ToolSearch" => told(Told::GettingTools),
+        _ => deeds::of(tool).map(|_| {
+            let own = named.is_none().then(|| deeds::named(tool, input)).flatten();
+            let named = named.map(str::to_owned).or(own).map(|named| shown(&named));
+            Line::from(Fact::Deed {
+                tool: tool.to_owned(),
+                named,
+            })
+        }),
     };
-    shorten(
-        &revealed(&line.unwrap_or_else(|| deeds::say(tool, Tense::Running, None))),
-        SUMMARY_LIMIT,
-    )
+    let unknown = || Fact::Deed {
+        tool: tool.to_owned(),
+        named: None,
+    };
+    line.unwrap_or_else(|| unknown().into())
+        .map(|text| shorten(&revealed(text), SUMMARY_LIMIT))
 }
 
 pub fn detail(tool: &str, input: &Value) -> String {

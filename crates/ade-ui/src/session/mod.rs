@@ -29,6 +29,7 @@ mod jump;
 mod keys;
 mod leaving;
 pub(crate) mod notice;
+mod pages;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
@@ -95,6 +96,7 @@ pub struct SessionView {
     pastes: HashMap<EventId, prompt::Paste>,
     page_room: Pixels,
     trimmed: u64,
+    sought: Option<pages::Sought>,
     working: HashMap<SessionId, Instant>,
     finished: HashMap<SessionId, thinking::Finished>,
     folds: Toggles<EventId>,
@@ -199,6 +201,7 @@ impl SessionView {
             pastes: HashMap::new(),
             page_room: size::PLAN,
             trimmed: 0,
+            sought: None,
             working: HashMap::new(),
             finished: HashMap::new(),
             folds: Toggles::default(),

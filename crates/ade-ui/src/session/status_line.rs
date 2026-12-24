@@ -44,8 +44,7 @@ impl SessionView {
         let sheet = self.sheet();
         let since = since.map(|since| now(cx).saturating_duration_since(since));
         let elapsed = self.turn_took(session.id, cx).or(since).unwrap_or_default();
-        let told = session.activity.as_deref();
-        let counted = told.and_then(|told| self.cockpit.read(cx).counted_crew(told));
+        let counted = self.cockpit.read(cx).counted_crew();
         let at_work = thinking::thinking_bar(session, elapsed, counted, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let quiet = match (&at_work, &notice) {

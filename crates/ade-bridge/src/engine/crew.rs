@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
+use ade_core::Line;
 use ade_core::{EventId, TraceEvent, TraceKind};
+use ade_words::Told;
 
 use super::Live;
 use crate::agent::Agent;
@@ -242,16 +244,15 @@ impl Crew {
             .collect()
     }
 
-    pub(super) fn line(&self) -> Option<String> {
+    pub(super) fn line(&self) -> Option<Line> {
         let working = || {
             self.members
                 .values()
                 .filter(|member| member.duty != Duty::Off)
         };
         match working().filter(|member| member.kind != WORKFLOW).count() {
-            0 => working().next().map(|_| "Workflow working".to_owned()),
-            1 => Some("1 subagent working".to_owned()),
-            many => Some(format!("{many} subagents working")),
+            0 => working().next().map(|_| Told::WorkflowWorking.into()),
+            n => Some(Told::SubagentsWorking { n }.into()),
         }
     }
 }
@@ -261,7 +262,7 @@ impl Live {
         &self,
         by: &Agent,
         kind: TraceKind,
-        summary: impl Into<String>,
+        summary: impl Into<Line>,
     ) -> TraceEvent {
         let mut event = self.trace(kind, summary);
         if let Agent::Sub(id) = by {
@@ -297,10 +298,16 @@ mod tests {
         let asking = [Agent::Sub("c".to_owned())];
         let vanished = crew.listed(&[task("a", SUBAGENT), task("sh", "shell")], &asking);
         assert_eq!(vanished, [Agent::Sub("b".to_owned())]);
-        assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
+        assert_eq!(
+            crew.line().as_ref().map(Line::text),
+            Some("2 subagents working")
+        );
         assert!(!crew.knows("sh"));
         crew.listed(&[task("w", WORKFLOW)], &[]);
-        assert_eq!(crew.line().as_deref(), Some("Workflow working"));
+        assert_eq!(
+            crew.line().as_ref().map(Line::text),
+            Some("Workflow working")
+        );
         crew.listed(&[], &[]);
         assert_eq!(crew.line(), None);
     }
@@ -310,15 +317,24 @@ mod tests {
         let mut crew = Crew::default();
         let team = [task("t", TEAMMATE), task("s", SUBAGENT)];
         crew.listed(&team, &[]);
-        assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
+        assert_eq!(
+            crew.line().as_ref().map(Line::text),
+            Some("2 subagents working")
+        );
 
         let later = Instant::now() + TEAMMATE_AWAY;
         crew.listed_at(later, &team, &[]);
-        assert_eq!(crew.line().as_deref(), Some("1 subagent working"));
+        assert_eq!(
+            crew.line().as_ref().map(Line::text),
+            Some("1 subagent working")
+        );
 
         crew.member("t").heard = later;
         crew.listed_at(later, &team, &[]);
-        assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
+        assert_eq!(
+            crew.line().as_ref().map(Line::text),
+            Some("2 subagents working")
+        );
     }
 
     #[test]
@@ -342,7 +358,10 @@ mod tests {
         crew.meet("apart", Some("Explore"));
         crew.launched("apart", EventId::new(), true);
         assert_eq!(crew.turn_interrupted(), [Agent::Sub("waited".to_owned())]);
-        assert_eq!(crew.line().as_deref(), Some("1 subagent working"));
+        assert_eq!(
+            crew.line().as_ref().map(Line::text),
+            Some("1 subagent working")
+        );
     }
 
     #[test]

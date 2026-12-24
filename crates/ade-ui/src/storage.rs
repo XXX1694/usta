@@ -7,6 +7,7 @@ use ade_core::{
     StoreTrouble, TaskSession, Trouble, WayBack, disk, go_back, left_aside, renew, spawn_recorder,
     time, way_back,
 };
+use ade_words::Told;
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -16,7 +17,6 @@ const FILE_NAME: &str = "usta.db";
 const KEEPING: &str = "keeping the old history";
 const GOING_BACK: &str = "going back to the copy";
 const RESTORED_SESSIONS: usize = 48;
-const ENDED_WITH_USTA: &str = "Ended when Usta quit";
 
 pub fn default_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
@@ -51,10 +51,15 @@ fn data_directory(home: &Path) -> PathBuf {
         .join("usta")
 }
 
+mod tidy;
+
+use tidy::Tidies;
+
 pub struct Stored {
     pub store: Arc<Store>,
     pub recorder: Recorder,
     pub aside: Option<PathBuf>,
+    _tidies: Tidies,
 }
 
 pub fn home_of(store: &Path) -> PathBuf {
@@ -81,10 +86,12 @@ fn start_telling(
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
         let aside = left_aside(&path);
+        let tidies = Tidies::over(&store);
         Ok(Stored {
             store,
             recorder,
             aside,
+            _tidies: tidies,
         })
     })
 }
@@ -304,7 +311,8 @@ fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
 pub fn rested(mut session: TaskSession) -> TaskSession {
     if session.is_active() {
         let cut = cut_with_usta(&session);
-        let last_words = session.activity.take().filter(|_| {
+        let last_words = (session.activity.take(), session.activity_fact.take());
+        let last_words = Some(last_words).filter(|_| {
             let status = session.agent_status;
             !session.prompt.is_empty()
                 && matches!(status, AgentStatus::Idle | AgentStatus::ReadyForReview)
@@ -313,12 +321,16 @@ pub fn rested(mut session: TaskSession) -> TaskSession {
             Some(_) => AgentStatus::Failed,
             None => AgentStatus::Done,
         };
-        session.activity = Some(match &cut {
-            Some(trouble) => trouble.cause.brief().to_owned(),
-            None => last_words.unwrap_or_else(|| ENDED_WITH_USTA.to_owned()),
-        });
+        match (&cut, last_words) {
+            (Some(trouble), _) => session.does(trouble.cause.told()),
+            (None, Some((Some(text), fact))) => {
+                session.activity = Some(text);
+                session.activity_fact = fact;
+            }
+            (None, _) => session.does(Told::EndedWhenUstaQuit),
+        }
         session.trouble = cut;
-        session.attention = None;
+        session.asks_for_nothing();
     }
     if session.gate_status == GateStatus::Running {
         session.gate_status = GateStatus::NotRun;

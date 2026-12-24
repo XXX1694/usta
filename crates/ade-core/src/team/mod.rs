@@ -32,7 +32,7 @@ use rest::Break;
 
 const MOST_ENTRIES: usize = 3_000;
 const MOST_TEAMS: usize = 4;
-const STILL_HERE: TimeDelta = TimeDelta::minutes(15);
+pub(crate) const STILL_HERE: TimeDelta = TimeDelta::minutes(15);
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Team {

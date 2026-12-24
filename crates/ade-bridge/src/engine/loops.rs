@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Instant;
 
 use ade_core::{EventBus, TraceKind, TracePayload};
+use ade_words::Told;
 use serde_json::Value;
 
 use super::Live;
@@ -12,8 +13,6 @@ const TOO_OFTEN: u32 = 3;
 const REMEMBERED: usize = 64;
 const COMPARED: usize = 2_000;
 const NAMED: usize = 100;
-const CIRCLES: &str = "The agent goes round in circles";
-const SILENT: &str = "A subagent has gone silent";
 
 struct Failure {
     output: String,
@@ -130,7 +129,7 @@ impl Live {
         if let Some(fact) = self.loops.failed(by, command, &said)
             && self.loops.is_news(by, Circle::Command(command.to_owned()))
         {
-            self.warn(by, CIRCLES, fact, bus);
+            self.warn(by, Told::GoesInCircles, fact, bus);
         }
     }
 
@@ -145,7 +144,7 @@ impl Live {
                 if let Some(fact) = self.loops.edited(path, before, after)
                     && self.loops.is_news(by, Circle::File(path.to_owned()))
                 {
-                    self.warn(by, CIRCLES, fact, bus);
+                    self.warn(by, Told::GoesInCircles, fact, bus);
                 }
             }
             _ => {}
@@ -162,11 +161,11 @@ impl Live {
                 continue;
             }
             let fact = format!("The subagent {name} has sent nothing for {minutes} minutes.");
-            self.warn(&Agent::Main, SILENT, fact, bus);
+            self.warn(&Agent::Main, Told::SubagentWentSilent, fact, bus);
         }
     }
 
-    fn warn(&mut self, by: &Agent, what: &str, fact: String, bus: &EventBus) {
+    fn warn(&mut self, by: &Agent, what: Told, fact: String, bus: &EventBus) {
         let row = self
             .trace_by(by, TraceKind::Error, what)
             .with_payload(TracePayload::Text { text: fact.clone() });

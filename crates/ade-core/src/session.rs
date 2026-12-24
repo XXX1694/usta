@@ -5,11 +5,13 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::fact::{self, Fact, Line, Memory};
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
 use crate::spent::Spent;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
+use crate::toil::Toil;
 use crate::trouble::Trouble;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -188,8 +190,20 @@ pub struct TaskSession {
     pub team_by_size: bool,
     #[serde(default)]
     pub activity: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "fact::if_known"
+    )]
+    pub activity_fact: Option<Fact>,
     #[serde(default)]
     pub attention: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "fact::if_known"
+    )]
+    pub attention_fact: Option<Fact>,
     #[serde(default)]
     pub trouble: Option<Trouble>,
     #[serde(default)]
@@ -248,7 +262,9 @@ impl TaskSession {
             orchestrates: false,
             team_by_size: false,
             activity: None,
+            activity_fact: None,
             attention: None,
+            attention_fact: None,
             trouble: None,
             tasks: Vec::new(),
             context: None,
@@ -284,11 +300,55 @@ impl TaskSession {
     }
 
     pub fn asks_in_its_terminal(&self) -> bool {
-        let told = self.trouble.as_ref().map(|trouble| trouble.cause.brief());
+        let told = self.trouble.as_ref().map(|trouble| trouble.cause.told());
+        let asks = self.asking();
         self.agent == AgentKind::Claude
             && self.agent_status == AgentStatus::NeedsYou
             && self.attention.is_some()
-            && self.attention.as_deref() != told
+            && !told.is_some_and(|told| asks.is_some_and(|asks| asks.is(&told)))
+    }
+
+    pub fn does(&mut self, activity: impl Into<Line>) {
+        let Line { text, fact } = activity.into();
+        self.activity = Some(text);
+        self.activity_fact = fact;
+    }
+
+    pub fn asks_for(&mut self, attention: impl Into<Line>) {
+        let Line { text, fact } = attention.into();
+        self.attention = Some(text);
+        self.attention_fact = fact;
+    }
+
+    pub fn asks_for_nothing(&mut self) {
+        self.attention = None;
+        self.attention_fact = None;
+    }
+
+    pub fn doing(&self) -> Option<Fact> {
+        let text = self.activity.as_deref()?;
+        fact::fact_of(text, self.activity_fact.as_ref(), Memory::AnySentence)
+    }
+
+    pub fn asking(&self) -> Option<Fact> {
+        let text = self.attention.as_deref()?;
+        fact::fact_of(text, self.attention_fact.as_ref(), Memory::AnySentence)
+    }
+
+    pub fn toil(&self) -> Toil {
+        self.doing().map(|fact| fact.toil()).unwrap_or_default()
+    }
+
+    pub fn activity_said(&self) -> Option<String> {
+        let text = self.activity.as_deref()?;
+        let fact = self.activity_fact.as_ref();
+        Some(fact::said(text, fact, Memory::WholeSentences))
+    }
+
+    pub fn attention_said(&self) -> Option<String> {
+        let text = self.attention.as_deref()?;
+        let fact = self.attention_fact.as_ref();
+        Some(fact::said(text, fact, Memory::AnySentence))
     }
 
     pub fn waits_for_time(&self, now: DateTime<Utc>) -> bool {

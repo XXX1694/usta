@@ -1,3 +1,4 @@
+mod again;
 mod ime;
 mod keys;
 mod mouse;
@@ -81,6 +82,7 @@ pub struct TerminalView {
     hovered: Option<(usize, usize)>,
     marked: String,
     wheel: f32,
+    spare: Option<SpawnOptions>,
     _pump: Task<()>,
     _focus: [Subscription; 2],
 }
@@ -102,32 +104,8 @@ impl TerminalView {
     ) -> Self {
         let focus = cx.focus_handle();
         let launched_at = time::now();
-        let spawn = cx.background_spawn(async move { Terminal::spawn(options) });
-        let pump = cx.spawn(async move |this, cx| {
-            let (terminal, mut events) = match spawn.await {
-                Ok(started) => started,
-                Err(error) => {
-                    this.update(cx, |this, cx| this.fail(error.to_string(), cx))
-                        .ok();
-                    return;
-                }
-            };
-            if this
-                .update(cx, |this, cx| this.attach(terminal, cx))
-                .is_err()
-            {
-                return;
-            }
-            while let Some(first) = events.recv().await {
-                let mut batch = vec![first];
-                while let Ok(next) = events.try_recv() {
-                    batch.push(next);
-                }
-                if this.update(cx, |this, cx| this.receive(batch, cx)).is_err() {
-                    break;
-                }
-            }
-        });
+        let spare = Some(options.clone());
+        let pump = Self::pump(options, cx);
         let focus_changes = [
             cx.on_focus(&focus, window, |this, _, cx| this.focus_changed(true, cx)),
             cx.on_blur(&focus, window, |this, _, cx| this.focus_changed(false, cx)),
@@ -150,6 +128,7 @@ impl TerminalView {
             hovered: None,
             marked: String::new(),
             wheel: 0.,
+            spare,
             _pump: pump,
             _focus: focus_changes,
         }

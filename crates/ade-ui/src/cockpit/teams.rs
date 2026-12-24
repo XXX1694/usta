@@ -4,18 +4,16 @@ use std::rc::Rc;
 
 use ade_core::team::Member;
 use ade_core::{
-    AgentStatus, EventId, Picture, STOPPED_BY_THE_PERSON, SessionId, Standing, TaskSession, Team,
-    Teams, Timeline, TraceEvent, time,
+    AgentStatus, EventId, Fact, Picture, SessionId, Standing, TaskSession, Team, Teams, Timeline,
+    TraceEvent, time,
 };
+use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
 use super::{Cockpit, CockpitState, PanelTab, rests};
 use crate::crew::Names;
 use crate::format::counted;
-
-const ONE_WORKS: &str = "subagent working";
-const MANY_WORK: &str = "subagents working";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Repose {
@@ -31,10 +29,12 @@ impl Repose {
         let status = session.agent_status;
         let trouble = session.trouble.as_ref();
         let why = match (status, trouble) {
-            (AgentStatus::GateFailed, _) => session.attention.clone().unwrap_or_default(),
-            (AgentStatus::NeedsYou, Some(trouble)) => trouble.cause.brief().to_owned(),
+            (AgentStatus::GateFailed, _) => session.attention_said().unwrap_or_default(),
+            (AgentStatus::NeedsYou, Some(trouble)) => trouble.cause.said(),
             (AgentStatus::Idle | AgentStatus::ReadyForReview, _)
-                if session.activity.as_deref() == Some(STOPPED_BY_THE_PERSON) =>
+                if session
+                    .doing()
+                    .is_some_and(|fact| fact.is(&Told::Interrupted)) =>
             {
                 return Repose::Stopped;
             }
@@ -144,10 +144,10 @@ impl TeamsOf {
 }
 
 impl CockpitState {
-    pub(crate) fn counted_crew(&self, session: &TaskSession, told: &str) -> Option<String> {
-        if !told.ends_with(ONE_WORKS) && !told.ends_with(MANY_WORK) {
+    pub(crate) fn counted_crew(&self, session: &TaskSession) -> Option<String> {
+        let Some(Fact::Told(Told::SubagentsWorking { .. })) = session.doing() else {
             return None;
-        }
+        };
         self.team(session.id)?;
         let known = self.teams.known(session.id, Repose::of(session))?;
         let picture = known.pictures.last()?;
@@ -201,8 +201,8 @@ impl Cockpit {
         depths.next_back().unwrap_or_default()
     }
 
-    pub(crate) fn counted_crew(&self, told: &str) -> Option<String> {
-        self.state().counted_crew(self.selected_session()?, told)
+    pub(crate) fn counted_crew(&self) -> Option<String> {
+        self.state().counted_crew(self.selected_session()?)
     }
 
     pub(crate) fn steps_back(&mut self, replays: bool, cx: &mut Context<Self>) {

@@ -1,7 +1,9 @@
+use ade_core::Line;
 use ade_core::deeds::{self, Tense};
 use ade_core::{
     EventBus, PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload, UserReply,
 };
+use ade_words::Told;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
@@ -10,7 +12,7 @@ use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::always;
 use crate::asked::{PLAN_TOOL, QUESTION_TOOL, asked};
-use crate::describe::{PLAN_READY, deed, detail, shorten, uncapitalized};
+use crate::describe::{deed, detail, shorten, uncapitalized};
 use crate::event::{HookEvent, HookKind};
 use crate::server::Looked;
 use crate::visit::Visit;
@@ -19,7 +21,6 @@ const DENIED: &str = "Denied in Usta";
 const REPLACES: &str = "Replaces the existing file";
 
 pub(super) const NOT_ALLOWED: &str = "Not allowed";
-pub(super) const NEEDS_THE_TERMINAL: &str = "Waiting in the terminal";
 
 pub(super) type Answer = oneshot::Sender<Option<Value>>;
 
@@ -49,6 +50,10 @@ pub(super) struct Question {
     pub(super) labels: Vec<String>,
     pub(super) event: TraceEvent,
     pub(super) chosen: Option<QuestionAnswer>,
+}
+
+pub(super) fn in_brief(told: Told) -> Line {
+    Line::from(told).map(|text| shorten(text, 160))
 }
 
 impl Ask {
@@ -207,22 +212,26 @@ impl Live {
                 }
                 self.starts_to_ask(&by, bus);
                 let (summary, attention) = if tool_name == PLAN_TOOL {
-                    (PLAN_READY.to_owned(), PLAN_READY.to_owned())
+                    (Told::PlanReady, Told::PlanReady)
                 } else if let Some(act) = deed(&tool_name, Tense::Asked, &tool_input, None) {
                     let act = uncapitalized(&act);
                     (
-                        format!("Usta asks to {act}"),
-                        format!("Allow Usta to {act}"),
+                        Told::UstaAsksTo { act: act.clone() },
+                        Told::AllowUstaTo { act },
                     )
                 } else {
+                    let (tool, what) = (tool.clone(), what.clone());
                     (
-                        format!("{tool} asks to use {what}"),
-                        format!("Allow {tool}: {what}"),
+                        Told::AsksToUse {
+                            tool: tool.clone(),
+                            what: what.clone(),
+                        },
+                        Told::AllowTool { tool, what },
                     )
                 };
                 let (request_id, row) = visit.ask.card(self.session.id, "permission");
                 let event = self
-                    .trace_by(&by, TraceKind::Permission, shorten(&summary, 160))
+                    .trace_by(&by, TraceKind::Permission, in_brief(summary))
                     .with_id(row)
                     .with_payload(TracePayload::Permission {
                         request_id,
@@ -232,7 +241,7 @@ impl Live {
                         decision: None,
                     });
                 bus.publish_trace(event.clone());
-                self.needs_you(shorten(&attention, 160));
+                self.needs_you(in_brief(attention));
                 self.asks.push(Ask::Permission {
                     visit,
                     by,

@@ -30,6 +30,7 @@ use ade_core::{
     Stage, Surface, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use ade_ui::Shell;
+use ade_ui::terminal::TerminalView;
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
@@ -180,6 +181,39 @@ pub fn wait_until(
         assert!(
             std::time::Instant::now() < deadline,
             "timed out waiting for {what}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+pub fn wait_for_words(
+    cx: &mut VisualTestContext,
+    wanted: &str,
+    mut terminal: impl FnMut(&mut VisualTestContext) -> Option<Entity<TerminalView>>,
+) {
+    let deadline = std::time::Instant::now() + ONLY_A_HANG_TAKES;
+    loop {
+        frame(cx);
+        let terminal = terminal(cx);
+        let told = |view: &TerminalView| {
+            let shown = view.screen_text().unwrap_or_default();
+            let state = format!(
+                "running {}, ended {}, signal {:?}, failure {:?}, grid {:?}, screen {shown:?}",
+                view.is_running(),
+                view.has_ended(),
+                view.signal(),
+                view.failure(),
+                view.grid()
+            );
+            (shown.contains(wanted), state)
+        };
+        let told = terminal.map(|view| view.read_with(cx, |view, _| told(view)));
+        if told.as_ref().is_some_and(|(has_come, _)| *has_come) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "\"{wanted}\" never came, the terminal: {told:?}"
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }

@@ -1,5 +1,7 @@
+use ade_core::Line;
 use ade_core::enclosed::told;
 use ade_core::{AgentStatus, EventBus, SessionTask, TaskState, TraceKind, TracePayload};
+use ade_words::Told;
 use serde_json::Value;
 
 use super::Live;
@@ -13,7 +15,6 @@ use crate::trouble::Failure;
 
 const TITLE: usize = 72;
 const SUMMARY: usize = 120;
-const CLOSED: &str = "Conversation closed";
 
 impl Live {
     pub(super) fn handle(&mut self, event: HookEvent, bus: &EventBus) {
@@ -31,10 +32,10 @@ impl Live {
                     && !self.session.agent_status.is_ended()
                     && self.session.agent_status != AgentStatus::Working
                 {
-                    self.session.activity = Some(match source.as_str() {
-                        "resume" => "Resumed".to_owned(),
-                        "clear" => "Conversation cleared".to_owned(),
-                        _ => "No messages yet".to_owned(),
+                    self.session.does(match source.as_str() {
+                        "resume" => Told::Resumed,
+                        "clear" => Told::ConversationCleared,
+                        _ => Told::NoMessagesYet,
                     });
                 }
             }
@@ -152,7 +153,7 @@ impl Live {
                     self.session.agent_status,
                     AgentStatus::Working | AgentStatus::NeedsYou
                 ) {
-                    self.rest(CLOSED);
+                    self.rest(Told::ConversationClosed);
                 }
             }
             HookKind::TaskCreated { .. }
@@ -248,7 +249,7 @@ impl Live {
         let said = last.map(|last| said_line(last, SUMMARY));
         self.end_turn(
             said.filter(|said| !said.is_empty())
-                .unwrap_or_else(|| "Finished".to_owned()),
+                .map_or_else(|| Told::Finished.into(), Line::from),
         );
     }
 

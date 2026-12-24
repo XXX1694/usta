@@ -127,7 +127,13 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  ALTER TABLE sessions DROP COLUMN trouble;
                  ALTER TABLE sessions DROP COLUMN plan_five_hour_resets;
                  ALTER TABLE sessions DROP COLUMN plan_weekly_resets;
+                 DROP INDEX trace_events_by_parent;
+                 DROP INDEX trace_events_landmarks;
+                 ALTER TABLE sessions DROP COLUMN packed_at;
+                 ALTER TABLE sessions DROP COLUMN freed;
+                 DROP INDEX trace_events_outputs;
                  DROP INDEX trace_events_git;
+                 ALTER TABLE trace_events DROP COLUMN runs_git;
                  DROP TRIGGER deleted_session_commit;
                  DROP TABLE session_commits;
                  DROP TRIGGER deleted_session_unsent;
@@ -144,7 +150,7 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 9);
+    assert_eq!(store.schema_version().unwrap(), 10);
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept, session);
     assert_eq!(kept.effort, None);

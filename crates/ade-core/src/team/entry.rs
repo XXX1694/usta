@@ -1,3 +1,4 @@
+use ade_words::Told;
 use chrono::{DateTime, SubsecRound, Utc};
 use serde_json::Value;
 
@@ -8,8 +9,7 @@ use crate::session::GateStatus;
 use crate::timeline::{RowKind, RowLabel, event_label, failed_by_its_report, is_launch};
 use crate::toll::Toll;
 use crate::trace::{
-    PermissionDecision, QuestionAnswer, STOPPED_BY_THE_PERSON, SUBAGENT_LEFT, ToolStatus,
-    TraceEvent, TraceKind, TracePayload,
+    PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
 
 const APART: &str = "async_launched";
@@ -220,7 +220,9 @@ fn launch(event: &TraceEvent) -> Launch {
     let went_apart = said.starts_with('{') && said.contains(APART);
     let back = match (event.finished_at, status) {
         (None, _) => Back::NotYet,
-        (_, ToolStatus::Failed) if said.trim() == STOPPED_BY_THE_PERSON => Back::Stopped,
+        (_, ToolStatus::Failed) if Told::exactly(said.trim()) == Some(Told::Interrupted) => {
+            Back::Stopped
+        }
         (_, ToolStatus::Failed) => Back::Failed(said.trim().to_owned()),
         _ if went_apart => Back::Apart,
         _ => Back::With(said.trim().to_owned()),
@@ -243,7 +245,7 @@ fn launch(event: &TraceEvent) -> Launch {
 
 fn report(event: &TraceEvent) -> Report {
     let failed = failed_by_its_report(&event.summary);
-    let left = event.summary == SUBAGENT_LEFT;
+    let left = event.is_about(&Told::EndedWithoutAReport);
     match &event.payload {
         TracePayload::Report {
             agent,

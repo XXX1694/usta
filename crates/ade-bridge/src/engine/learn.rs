@@ -1,4 +1,5 @@
 use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
+use ade_words::Told;
 
 use super::trouble::known_to_both;
 use super::{Live, MODE_GRACE};
@@ -6,7 +7,7 @@ use crate::agent::Agent;
 use crate::event::Common;
 
 impl Live {
-    pub(super) fn absorb(&mut self, common: &Common) -> Option<String> {
+    pub(super) fn absorb(&mut self, common: &Common) -> Option<Told> {
         if let Agent::Sub(id) = Agent::of(common) {
             self.crew.meet(&id, common.agent_type.as_deref());
             return None;
@@ -46,11 +47,10 @@ impl Live {
         self.session.permission_mode = mode;
         self.session.agent_mode = Some(mode);
         let asked = self.asked_mode.take().filter(|asked| *asked != mode)?;
-        Some(format!(
-            "Claude Code is in {} mode, not {}",
-            mode.label(),
-            asked.label()
-        ))
+        Some(Told::InAnotherMode {
+            now: mode.label().to_owned(),
+            wanted: asked.label().to_owned(),
+        })
     }
 
     fn is_news(&self, model: &str) -> bool {

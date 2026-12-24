@@ -9,6 +9,8 @@ pub use table::{Deed, OURS, Tense};
 use names::{numbers, text};
 use table::{CLAUDES, FAILED_CHECK};
 
+use crate::toil::Toil;
+
 const SERVER: &str = "usta";
 const SILENT: [&str; 5] = [
     "ToolSearch",
@@ -82,6 +84,11 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
         Tense::Done => "Used",
     };
     format!("{verb} {}", act_of("", tool))
+}
+
+pub fn toil(tool: &str) -> Toil {
+    let deed = of(tool).or_else(|| of_claude(tool));
+    deed.map(Deed::toil).unwrap_or_default()
 }
 
 pub fn label(tool: &str) -> String {
