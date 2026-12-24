@@ -10,7 +10,7 @@ use crate::server::Incoming;
 
 fn says_nothing_of_life(message: &Incoming) -> bool {
     match message {
-        Incoming::Checked { .. } => true,
+        Incoming::Checked { .. } | Incoming::Abandoned { .. } => true,
         Incoming::Event { event, .. } => matches!(event.kind, HookKind::SessionEnd { .. }),
         _ => false,
     }
@@ -94,7 +94,7 @@ impl Live {
                 self.follow(fresh);
             }
             Incoming::Abandoned { visit, expired, .. } => {
-                self.abandon(&visit, expired, bus);
+                self.abandon(&visit, expired, checks, bus);
                 self.checks_abandoned(&visit, bus);
             }
             Incoming::Status { status, line, .. } => {

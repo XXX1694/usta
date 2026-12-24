@@ -88,7 +88,7 @@ impl Drop for Waiting {
 
 fn due_within(kind: &HookKind, for_the_person: Duration) -> Duration {
     match kind {
-        HookKind::PreToolUse(call) if call.tool_name != "AskUserQuestion" => FACT_IS_DUE,
+        HookKind::PreToolUse(_) => FACT_IS_DUE,
         HookKind::SessionStart { .. } | HookKind::SubagentStart => BRIEF_IS_DUE,
         HookKind::UserPromptSubmit { .. } => FILES_ARE_DUE,
         _ => for_the_person,

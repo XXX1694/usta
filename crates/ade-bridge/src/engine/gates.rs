@@ -2,6 +2,7 @@ mod rows;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use ade_core::{
     AgentStatus, EventBus, EventId, GateStatus, ProjectId, SessionId, TraceEvent, TraceKind,
@@ -26,6 +27,7 @@ const SUMMARY: usize = 120;
 const FINISHED: &str = "Finished";
 const FIXING: &str = "Fixing what the checks found";
 const STOPPED: &str = "Checks stopped";
+const ANSWERED_ELSEWHERE_WITHIN: Duration = Duration::from_secs(1);
 const TRIES_BEFORE_THINKING: u32 = 3;
 const LOGS: &str = "usta-checks";
 const THINK_AGAIN: &str = "This is the second fix in a row that did not make the same check pass. \
@@ -91,6 +93,18 @@ impl Checks {
         let approvals = self.approvals.clone();
         let loaded = tokio::task::spawn_blocking(move || approvals.load(project));
         loaded.await.ok()?.ok()?
+    }
+
+    pub(super) fn look_again(&self, session: SessionId, visit: Visit) {
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(ANSWERED_ELSEWHERE_WITHIN).await;
+            let _ = own.send(Incoming::Abandoned {
+                session,
+                visit,
+                expired: true,
+            });
+        });
     }
 
     fn start(

@@ -9,7 +9,7 @@ use super::Live;
 use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::always;
-use crate::asked::{PLAN_TOOL, asked};
+use crate::asked::{PLAN_TOOL, QUESTION_TOOL, asked};
 use crate::describe::{PLAN_READY, deed, detail, shorten, uncapitalized};
 use crate::event::{HookEvent, HookKind};
 use crate::server::Looked;
@@ -153,9 +153,13 @@ fn permission_answer(
     if let Some(plan) = plan.filter(|_| decision["behavior"] == "allow") {
         decision["updatedInput"] = plan;
     }
-    Some(json!({
+    Some(decided_as(&decision))
+}
+
+pub(super) fn decided_as(decision: &Value) -> Value {
+    json!({
         "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
-    }))
+    })
 }
 
 impl Live {
@@ -170,6 +174,13 @@ impl Live {
         self.absorb(&event.common);
         let by = Agent::of(&event.common);
         match event.kind {
+            HookKind::PermissionRequest {
+                tool_name,
+                tool_input,
+                ..
+            } if tool_name == QUESTION_TOOL => {
+                self.questions(visit, by, tool_input, answer, bus);
+            }
             HookKind::PermissionRequest {
                 tool_name,
                 tool_input,
@@ -232,9 +243,6 @@ impl Live {
                     answer: Some(answer),
                     in_terminal: false,
                 });
-            }
-            HookKind::PreToolUse(call) if call.tool_name == "AskUserQuestion" => {
-                self.questions(visit, by, call.tool_input, answer, bus);
             }
             HookKind::PreToolUse(call) => {
                 if looked.is_refused {

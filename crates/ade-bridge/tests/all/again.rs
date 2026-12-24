@@ -73,13 +73,12 @@ async fn several_questions_of_one_ask_keep_their_rows_and_the_answers_given_so_f
     let options = json!([{ "label": "File" }, { "label": "Keychain" }]);
     let asked = json!({
         "tool_name": "AskUserQuestion",
-        "tool_use_id": "toolu_1",
         "tool_input": { "questions": [
             { "question": "Which store?", "options": options },
             { "question": "Which vault?", "options": options },
         ] },
     });
-    let first = asks(&rig, "PreToolUse", asked.clone()).await;
+    let first = asks(&rig, "PermissionRequest", asked.clone()).await;
     let mut ids = Vec::new();
     while ids.len() < 2 {
         let id = rig.until("a question", |event| match event {
@@ -99,13 +98,13 @@ async fn several_questions_of_one_ask_keep_their_rows_and_the_answers_given_so_f
         });
     };
     choose(&rig, &ids[0], 1);
-    let again = asks(&rig, "PreToolUse", asked).await;
+    let again = asks(&rig, "PermissionRequest", asked).await;
     assert_eq!(answer_on(first).await.0, 204);
     choose(&rig, &ids[1], 0);
     let (status, said) = answer_on(again).await;
     assert_eq!(status, 200);
     let said: Value = serde_json::from_str(&said).unwrap();
-    let answers = &said["hookSpecificOutput"]["updatedInput"]["answers"];
+    let answers = &said["hookSpecificOutput"]["decision"]["updatedInput"]["answers"];
     assert_eq!(answers["Which store?"], "Keychain");
     assert_eq!(answers["Which vault?"], "File");
     rig.quiet().await;
