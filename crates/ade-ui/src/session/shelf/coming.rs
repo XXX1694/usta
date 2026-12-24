@@ -1,21 +1,18 @@
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use ade_core::SessionId;
 use gpui_kit::component::input::Paste;
-use gpui_kit::{
-    AppContext as _, AsyncWindowContext, Context, ExternalPaths, FutureExt as _, WeakEntity, Window,
-};
-use tokio::sync::mpsc::UnboundedReceiver;
+use gpui_kit::{AppContext as _, AsyncWindowContext, Context, ExternalPaths, WeakEntity, Window};
 
-use super::{SessionView, Stands};
-use crate::carried::{self, Came, Pasted};
-use crate::tokens::shelf;
+use super::{MOST_PROMISED, SessionView, Stands};
+use crate::carried::{self, Came, Delivery, News, Pasted};
 
 struct Waiting {
     view: WeakEntity<SessionView>,
     session: SessionId,
-    piece: u64,
-    is_used: bool,
+    pending: VecDeque<u64>,
+    lost: VecDeque<u64>,
 }
 
 impl SessionView {
@@ -29,7 +26,7 @@ impl SessionView {
             return;
         };
         match carried::claim(dropped.paths()) {
-            Some((folder, coming)) => self.wait_for_a_gift(session, folder, coming, window, cx),
+            Some(delivery) => self.wait_for_a_gift(session, delivery, window, cx),
             None => self.put_files(session, dropped.paths(), window, cx),
         }
         self.focus_composer(window, cx);
@@ -65,6 +62,9 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) {
         let piece = self.lay(session, Stands::Coming { is_late: false }, cx);
+        if let Some(piece) = self.shelf.piece_mut(session, piece) {
+            piece.source = Some(path.clone());
+        }
         let folder = carried::fresh_folder(cx);
         let turned = cx.background_spawn(async move { carried::turned(&path, &folder) });
         cx.spawn_in(window, async move |this, cx| {
@@ -104,100 +104,96 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if path.is_none() {
+        let holds_the_message = path.is_none() && self.shelf.is_promised(session);
+        if holds_the_message {
             self.shelf.take_the_promise_back(session);
         }
-        let pieces = self.shelf.places.get_mut(&session);
-        let piece = pieces.and_then(|pieces| pieces.iter_mut().find(|known| known.id == piece));
-        if let Some(piece) = piece {
-            piece.stands = path.map_or(Stands::Lost, Stands::Here);
+        if let Some(piece) = self.shelf.piece_mut(session, piece) {
+            piece.stands = path.map_or(Stands::Lost { holds_the_message }, Stands::Here);
             self.shelf_changed(session, cx);
             self.keep_the_promise(session, window, cx);
         }
     }
 
-    fn is_late(&mut self, session: SessionId, piece: u64, cx: &mut Context<Self>) {
-        let pieces = self.shelf.places.get_mut(&session);
-        let piece = pieces.and_then(|pieces| pieces.iter_mut().find(|known| known.id == piece));
-        if let Some(Stands::Coming { is_late }) = piece.map(|piece| &mut piece.stands) {
-            *is_late = true;
-            cx.notify();
+    fn are_late(&mut self, session: SessionId, pieces: &VecDeque<u64>, cx: &mut Context<Self>) {
+        for piece in pieces {
+            if let Some(piece) = self.shelf.piece_mut(session, *piece)
+                && let Stands::Coming { is_late } = &mut piece.stands
+            {
+                *is_late = true;
+                cx.notify();
+            }
         }
     }
 
     fn wait_for_a_gift(
         &mut self,
         session: SessionId,
-        folder: PathBuf,
-        coming: UnboundedReceiver<Came>,
+        mut delivery: Delivery,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let waiting = Waiting {
+        let first = self.lay(session, Stands::Coming { is_late: false }, cx);
+        let mut waiting = Waiting {
             view: cx.weak_entity(),
             session,
-            piece: self.lay(session, Stands::Coming { is_late: false }, cx),
-            is_used: false,
+            pending: VecDeque::from([first]),
+            lost: VecDeque::new(),
         };
         cx.spawn_in(window, async move |_, cx| {
-            waiting.bring(folder, coming, cx).await;
+            let clock = cx.background_executor().clone();
+            while let Some(news) = delivery.next(&clock).await {
+                waiting.hear(news, cx).await;
+            }
         })
         .detach();
     }
 }
 
 impl Waiting {
-    async fn bring(
-        mut self,
-        folder: PathBuf,
-        mut coming: UnboundedReceiver<Came>,
-        cx: &mut AsyncWindowContext,
-    ) {
-        let clock = cx.background_executor().clone();
-        let started = clock.now();
-        let (mut promised, mut refused, mut is_late) = (1, 0, false);
-        while !self.is_used && refused < promised {
-            let spent = clock.now().saturating_duration_since(started);
-            let patience = if is_late {
-                shelf::PATIENCE
-            } else {
-                shelf::LATE
-            };
-            let left = patience.saturating_sub(spent);
-            match coming.recv().with_timeout(left, &clock).await {
-                Ok(Some(Came::Promised(count))) => promised = count,
-                Ok(Some(Came::Nothing)) => refused += 1,
-                Ok(Some(came)) => self.lay(came, cx).await,
-                Ok(None) => break,
-                Err(_) if is_late => break,
-                Err(_) => {
-                    is_late = true;
-                    let (session, piece) = (self.session, self.piece);
-                    self.view
-                        .update(cx, |view, cx| view.is_late(session, piece, cx))
-                        .ok();
+    async fn hear(&mut self, news: News, cx: &mut AsyncWindowContext) {
+        let session = self.session;
+        match news {
+            News::Promised(count) => {
+                let more = count.min(MOST_PROMISED).saturating_sub(self.pending.len());
+                let laid = self.view.update(cx, |view, cx| {
+                    (0..more)
+                        .map(|_| view.lay(session, Stands::Coming { is_late: false }, cx))
+                        .collect::<Vec<u64>>()
+                });
+                self.pending.extend(laid.unwrap_or_default());
+            }
+            News::Late => {
+                self.view
+                    .update(cx, |view, cx| view.are_late(session, &self.pending, cx))
+                    .ok();
+            }
+            News::Came(came) => {
+                let settled = cx.background_spawn(async move { carried::settle(came) });
+                if let Some(path) = settled.await {
+                    let piece = self.pending.pop_front().or(self.lost.pop_front());
+                    self.put(piece, path, cx);
                 }
             }
-        }
-        if !self.is_used {
-            let left = carried::still_there(&folder).unwrap_or(Came::Nothing);
-            self.lay(left, cx).await;
-        }
-        while let Some(came) = coming.recv().await {
-            self.lay(came, cx).await;
+            News::Over => {
+                self.lost = std::mem::take(&mut self.pending);
+                self.view
+                    .update_in(cx, |view, window, cx| {
+                        for piece in &self.lost {
+                            view.landed(session, *piece, None, window, cx);
+                        }
+                    })
+                    .ok();
+            }
         }
     }
 
-    async fn lay(&mut self, came: Came, cx: &mut AsyncWindowContext) {
-        let settled = cx.background_spawn(async move { carried::settle(came) });
-        let path = settled.await;
+    fn put(&self, piece: Option<u64>, path: PathBuf, cx: &mut AsyncWindowContext) {
         let session = self.session;
-        let is_more = std::mem::replace(&mut self.is_used, true);
         self.view
-            .update_in(cx, |view, window, cx| match (is_more, path) {
-                (false, path) => view.landed(session, self.piece, path, window, cx),
-                (true, Some(path)) => view.put_files(session, &[path], window, cx),
-                (true, None) => {}
+            .update_in(cx, |view, window, cx| match piece {
+                Some(piece) => view.landed(session, piece, Some(path), window, cx),
+                None => view.put_files(session, &[path], window, cx),
             })
             .ok();
     }

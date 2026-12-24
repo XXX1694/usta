@@ -55,7 +55,7 @@ impl SessionView {
             self.send_goal(window, cx);
             return;
         }
-        if self.sends_when_it_is_here(now, cx) {
+        if self.sends_when_it_is_here(now, window, cx) {
             return;
         }
         let text = self.message(cx);

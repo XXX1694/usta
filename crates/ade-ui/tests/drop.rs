@@ -85,7 +85,7 @@ fn dropped_files_stand_above_the_words_and_go_with_them(cx: &mut TestAppContext)
     chat.cx.update(|window, cx| window.input("why?", cx));
     assert_eq!(
         chat.message(),
-        format!("why?\n\n@lib/main.dart\n@\"{SHOT}\"")
+        format!("why?\n\n@\"lib/main.dart\"\n@\"{SHOT}\"")
     );
     drop_on(chat.cx, ids::COMPOSER, files.clone());
     assert_eq!(chat.attached(), files, "the same file is there once");
@@ -120,7 +120,7 @@ fn a_file_dropped_after_typing_is_not_lost(cx: &mut TestAppContext) {
     drop_on(chat.cx, ids::SESSION_BLANK, vec![file.clone()]);
     assert_eq!(chat.attached(), [file]);
     chat.cx.update(|window, cx| window.input(" please", cx));
-    assert_eq!(chat.message(), "look here please\n\n@cart.js");
+    assert_eq!(chat.message(), "look here please\n\n@\"cart.js\"");
 }
 
 #[gpui_kit::test]

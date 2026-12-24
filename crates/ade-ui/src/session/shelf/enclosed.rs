@@ -11,11 +11,12 @@ use gpui_kit::{AnyElement, App, Context, Role, TestSupportExt, Window, div};
 use super::album::Face;
 use super::tile::{developed, name_of, note_of, room_for, short, signed, square, still, told};
 use super::{SessionView, large};
-use crate::carried::{Kind, Seen};
+use crate::carried::{Kind, Seen, is_a_picture};
 use crate::ids;
 use crate::tokens::{radius, shelf as shape, size, space};
 
 const GONE: &str = "Not there any more";
+const REVEAL: &str = "Show in Finder";
 
 pub(in crate::session) fn enclosed_files(
     view: &SessionView,
@@ -38,13 +39,16 @@ pub(in crate::session) fn enclosed_files(
             }
             _ => (false, plain(path, face, window, cx)),
         };
+        let is_picture = is_a_picture(path);
         let tile = div()
             .id(ids::enclosed(prompt, at))
             .rounded(radius::LG)
             .cursor_pointer()
             .role(Role::Button)
-            .aria_label(name.clone())
-            .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
+            .aria_label(name)
+            .when(!is_picture, |tile| {
+                tile.tooltip(|window, cx| Tooltip::new(REVEAL).build(window, cx))
+            })
             .on_click(move |_, window, cx| large::open(&files, &opened, window, cx))
             .child(body)
             .test_support();

@@ -47,6 +47,16 @@ pub(super) fn note_of(path: &Path, seen: &Seen) -> String {
     }
 }
 
+pub(super) fn longest_note(path: &Path) -> String {
+    let what = path
+        .extension()
+        .map(|known| known.to_string_lossy().to_uppercase());
+    format!(
+        "{} · 88.8 KB",
+        what.unwrap_or_else(|| Kind::Folder.word().to_owned())
+    )
+}
+
 pub(super) fn square(side: Pixels, cx: &App) -> Div {
     div()
         .relative()
@@ -150,8 +160,8 @@ mod tests {
     fn a_long_name_keeps_its_ending() {
         assert_eq!(short("cart.js"), "cart.js");
         let long = short("Screenshot 2026-12-20 at 10.15.02.png");
-        assert_eq!(long, "Screenshot 202….15.02.png");
-        assert!(long.chars().count() <= shape::LETTERS + 1);
+        assert_eq!(long, "Screenshot 202….15.02.png".replace("….", "…"));
+        assert!(long.chars().count() <= shape::LETTERS);
         assert_eq!(short(&"ж".repeat(60)).chars().count(), shape::LETTERS);
     }
 }

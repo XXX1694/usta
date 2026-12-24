@@ -1,113 +1,32 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use ade_core::SessionId;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::transition;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable as _, Size, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Entity, Pixels, Role, SharedString, TestSupportExt, Window, canvas,
+    div,
+};
 
-use super::album::Face;
-use super::tile::{developed, name_of, note_of, room_for, short, signed, square, still, told};
+use super::telling::{Shown, shown};
+use super::tile::{square, told};
 use super::{Landing, Piece, SessionView, Stands};
-use crate::carried::Kind;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::motion::{Edge, Reveal};
-use crate::pulse::in_time;
-use crate::tokens::{Type, motion as timing, radius, shelf as shape, space};
+use crate::motion::{self, Edge, Reveal};
+use crate::tokens::{Type, radius, shelf as shape, space};
 use crate::widgets::row_icon;
 
 const PIECE: &str = "piece";
 const REMOVE: &str = "Remove";
-const COMING: &str = "Coming";
-const GOES_THEN: &str = "Then your message goes";
-const LATE: &str = "Still coming";
-const LATE_NOTE: &str = "Its app prepares it";
-const LOST: &str = "It did not come";
-const LOST_NOTE: &str = "Save it, then drag the file";
-const GONE: &str = "Not there any more";
-const BREATHES: f32 = 0.45;
 
-struct Shown {
-    square: AnyElement,
-    words: Option<(String, String)>,
-    spoken: String,
-}
-
-fn shown(
-    piece: &Piece,
-    known: Option<&Face>,
-    is_promised: bool,
-    window: &Window,
-    cx: &App,
-) -> Shown {
-    let theme = cx.theme();
-    match &piece.stands {
-        Stands::Coming { is_late } => {
-            let ink = theme.muted_foreground;
-            let breathing = in_time(timing::MARK, move |at| {
-                let share = 1.0 - (at * std::f32::consts::TAU).cos();
-                div()
-                    .size_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_color(ink)
-                    .opacity(1.0 - share / 2.0 * BREATHES)
-                    .child(row_icon(IconName::Image))
-                    .into_any_element()
-            });
-            Shown {
-                square: breathing.into_any_element(),
-                words: match (is_promised, is_late) {
-                    (true, _) => Some((COMING.to_owned(), GOES_THEN.to_owned())),
-                    (false, true) => Some((LATE.to_owned(), LATE_NOTE.to_owned())),
-                    (false, false) => None,
-                },
-                spoken: COMING.to_owned(),
-            }
-        }
-        Stands::Lost => Shown {
-            square: signed(IconName::ImageOff, cx)
-                .text_color(theme.danger)
-                .into_any_element(),
-            words: Some((LOST.to_owned(), LOST_NOTE.to_owned())),
-            spoken: format!("{LOST}. {LOST_NOTE}"),
-        },
-        Stands::Here(path) => {
-            let name = name_of(path);
-            let kind = Kind::of(path);
-            match known {
-                Some(Face::Here(seen, since)) => {
-                    let note = note_of(path, seen);
-                    let square = match &seen.still {
-                        Some(image) => still(image, developed(*since, window, cx), cx),
-                        None => signed(seen.kind.icon(), cx).into_any_element(),
-                    };
-                    let is_seen = seen.kind == Kind::Picture && seen.still.is_some();
-                    Shown {
-                        square,
-                        spoken: format!("{name}, {note}"),
-                        words: (!is_seen).then(|| (short(&name), note)),
-                    }
-                }
-                Some(Face::Gone) => Shown {
-                    square: signed(kind.icon(), cx).into_any_element(),
-                    spoken: format!("{name}, {GONE}"),
-                    words: Some((short(&name), GONE.to_owned())),
-                },
-                _ => Shown {
-                    square: signed(kind.icon(), cx).into_any_element(),
-                    spoken: name.clone(),
-                    words: (kind != Kind::Picture).then(|| (short(&name), kind.word().to_owned())),
-                },
-            }
-        }
-    }
-}
-
-fn uncovered(edge: Edge, natural: Pixels, body: impl IntoElement) -> AnyElement {
+fn uncovered(edge: Edge, is_there: bool, natural: Pixels, body: impl IntoElement) -> AnyElement {
     let body = h_flex()
         .w(natural)
         .h(shape::TILE)
@@ -115,7 +34,7 @@ fn uncovered(edge: Edge, natural: Pixels, body: impl IntoElement) -> AnyElement 
         .items_center()
         .opacity(edge.words)
         .child(body);
-    if edge == Edge::WHOLE {
+    if is_there {
         return body.into_any_element();
     }
     div()
@@ -127,34 +46,45 @@ fn uncovered(edge: Edge, natural: Pixels, body: impl IntoElement) -> AnyElement 
         .into_any_element()
 }
 
-fn close(session: SessionId, id: u64, cx: &Context<SessionView>) -> impl IntoElement {
+fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -> impl IntoElement {
     let theme = cx.theme();
     let hover = fill::pressed(cx);
-    div().absolute().top(space::S0_5).right(space::S0_5).child(
-        div()
-            .id(ids::piece_remove(id))
-            .size(shape::CLOSE)
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(theme.popover)
-            .border_1()
-            .border_color(theme.border)
-            .text_color(theme.foreground)
-            .invisible()
-            .group_hover(PIECE, |sign| sign.visible())
-            .hover(move |sign| sign.bg(hover))
-            .role(Role::Button)
-            .aria_label(REMOVE)
-            .kept_by_keyboard()
-            .on_click(cx.listener(move |view, _, window, cx| {
-                cx.stop_propagation();
-                view.remove_piece(session, id, window, cx);
-            }))
-            .child(Icon::new(IconName::X).with_size(Size::Size(shape::CLOSE_SIGN)))
-            .test_support(),
-    )
+    let sign = div()
+        .size(shape::CLOSE)
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(theme.popover)
+        .border_1()
+        .border_color(theme.border)
+        .text_color(theme.foreground)
+        .group_hover(REMOVE, move |sign| sign.bg(hover))
+        .child(Icon::new(IconName::X).with_size(Size::Size(shape::CLOSE_SIGN)));
+    div()
+        .id(ids::piece_remove(id))
+        .group(REMOVE)
+        .absolute()
+        .top_0()
+        .right_0()
+        .size(shape::CLOSE_REACH)
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(!always, |reach| {
+            reach
+                .invisible()
+                .group_hover(PIECE, |reach| reach.visible())
+        })
+        .role(Role::Button)
+        .aria_label(REMOVE)
+        .kept_by_keyboard()
+        .on_click(cx.listener(move |view, _, window, cx| {
+            cx.stop_propagation();
+            view.remove_piece(session, id, window, cx);
+        }))
+        .child(sign)
+        .test_support()
 }
 
 fn piece(
@@ -170,16 +100,16 @@ fn piece(
     let Shown {
         square: inside,
         words,
+        room,
         spoken,
+        hint,
     } = shown(piece, known, view.shelf.is_promised(session), window, cx);
-    let since = piece.gone.or(piece.since);
+    let is_there = piece.is_there();
+    let is_lost = matches!(piece.stands, Stands::Lost { .. });
     let edge = match stands {
         true => Edge::WHOLE,
-        false => Edge::shown(piece.is_there(), since, window, cx),
+        false => Edge::shown(is_there, piece.gone.or(piece.since), window, cx),
     };
-    let room = words.as_ref().map(|words| room_for(words, window));
-    let hint = SharedString::from(spoken.clone());
-    let has_words = words.is_some();
     let body = h_flex()
         .id(ids::piece(id))
         .group(PIECE)
@@ -195,13 +125,13 @@ fn piece(
         .on_key_down(cx.listener(move |view, event, window, cx| {
             view.piece_key(id, event, window, cx);
         }))
-        .when(!has_words, |body| {
+        .when_some(hint, |body, hint| {
             body.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
         })
         .child(
             square(shape::TILE, cx)
                 .child(inside)
-                .child(close(session, id, cx)),
+                .child(close(session, id, is_lost, cx)),
         )
         .children(words.zip(room).map(|(words, room)| told(words, room, cx)))
         .when(piece.focus.is_focused(window), |body| {
@@ -216,7 +146,8 @@ fn piece(
         })
         .test_support()
         .track_focus(&piece.focus);
-    uncovered(edge, shape::TILE + room.unwrap_or(space::S2), body)
+    let natural = shape::TILE + room.unwrap_or(space::S2);
+    uncovered(edge, is_there || stands, natural, body)
 }
 
 fn landing(landing: &Landing, stands_alone: bool, window: &Window, cx: &App) -> AnyElement {
@@ -262,13 +193,13 @@ fn landing(landing: &Landing, stands_alone: bool, window: &Window, cx: &App) -> 
         true => Edge::WHOLE,
         false => Edge::shown(landing.is_over, landing.since, window, cx),
     };
-    uncovered(edge, shape::TILE + shape::NAME * 1.5, body)
+    uncovered(edge, true, shape::TILE + shape::LANDING, body)
 }
 
 pub(in crate::session) fn shelf(
     view: &mut SessionView,
     session: SessionId,
-    window: &Window,
+    window: &mut Window,
     cx: &mut Context<SessionView>,
 ) -> Option<AnyElement> {
     view.turn_the_shelf(session, cx);
@@ -279,6 +210,7 @@ pub(in crate::session) fn shelf(
     let reveal = Reveal::new(&ids::SHELF.into(), state.is_open, state.since, window, cx);
     let pieces = state.pieces(session);
     if !reveal.shown() || (pieces.is_empty() && state.landing.is_none()) {
+        state.tall.set(None);
         return None;
     }
     let landed = state
@@ -300,11 +232,37 @@ pub(in crate::session) fn shelf(
         .max_h(shape::TILE * shape::ROWS)
         .overflow_y_scrollbar()
         .child(row);
+    let tall = state.tall.clone();
     let rows = div()
-        .id(ids::SHELF)
+        .relative()
         .w_full()
         .pb(space::S2)
         .child(rows)
+        .child(measured(tall.clone(), cx.entity()));
+    let height = tall.get().map(|natural| {
+        let id = ids::shelf_height(session);
+        transition(id, natural, motion::glides(), window, cx)
+    });
+    let rows = div()
+        .id(ids::SHELF)
+        .w_full()
+        .overflow_hidden()
+        .when_some(height, |rows, height| rows.h(height))
+        .child(rows)
         .test_support();
     Some(reveal.wrap(rows))
+}
+
+fn measured(tall: Rc<Cell<Option<Pixels>>>, view: Entity<SessionView>) -> impl IntoElement {
+    canvas(
+        move |bounds, window, cx| {
+            let natural = Some(bounds.size.height);
+            if tall.replace(natural) != natural {
+                window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0()
 }

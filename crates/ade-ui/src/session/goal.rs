@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use ade_core::enclosed;
 use chrono::{DateTime, Utc};
 
 const CONVERSATION_CLEARS: [&str; 3] = ["/clear", "/reset", "/new"];
@@ -14,7 +15,7 @@ pub enum GoalSignal {
 }
 
 pub fn signal(sent: &str) -> Option<GoalSignal> {
-    let sent = sent.trim();
+    let sent = enclosed::words_of_a_line(sent).trim();
     if sent
         .split_whitespace()
         .next()

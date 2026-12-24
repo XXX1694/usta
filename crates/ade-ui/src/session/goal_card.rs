@@ -110,6 +110,9 @@ impl SessionView {
 
     pub(super) fn enter_goal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.goal.mode = true;
+        if let Some(shown) = self.shown {
+            self.shelf.take_the_promise_back(shown);
+        }
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));
         cx.notify();
@@ -121,19 +124,18 @@ impl SessionView {
     }
 
     pub fn send_goal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let written = self.message(cx);
-        if written.chars().count() > goal::LIMIT || self.waits_for_a_file() {
+        if self.message(cx).chars().count() > goal::LIMIT || self.waits_for_a_file() {
             return;
         }
-        let Some(command) = goal::command(&written) else {
+        let words = self.composer.read(cx).value();
+        let Some((session, command)) = self.shown.zip(goal::command(&words)) else {
             return;
         };
+        let command = self.with_its_files_in_a_line(session, &command, cx);
         if self.submit(&command, cx) {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
-            if let Some(session) = self.shown {
-                self.clear_the_shelf(session, cx);
-            }
+            self.clear_the_shelf(session, cx);
             self.leave_goal_mode(cx);
         }
     }

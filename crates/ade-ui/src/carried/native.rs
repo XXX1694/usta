@@ -36,8 +36,8 @@ const PICTURES: [(&str, &str); 7] = [
 const REFUSED: usize = 0;
 const MOST_HELD: usize = 16;
 
-type Moves = extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> usize;
-type Drops = extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> Bool;
+type Moves = extern "C" fn(&AnyObject, Sel, *mut AnyObject) -> usize;
+type Drops = extern "C" fn(&AnyObject, Sel, *mut AnyObject) -> Bool;
 
 struct Usual {
     enters: Moves,
@@ -211,7 +211,7 @@ fn announce() -> bool {
     told.is_ok()
 }
 
-extern "C-unwind" fn entered(this: &AnyObject, name: Sel, info: *mut AnyObject) -> usize {
+extern "C" fn entered(this: &AnyObject, name: Sel, info: *mut AnyObject) -> usize {
     let Some(usual) = USUAL.get() else {
         return REFUSED;
     };
@@ -232,7 +232,7 @@ extern "C-unwind" fn entered(this: &AnyObject, name: Sel, info: *mut AnyObject) 
     }
 }
 
-extern "C-unwind" fn moved(this: &AnyObject, name: Sel, info: *mut AnyObject) -> usize {
+extern "C" fn moved(this: &AnyObject, name: Sel, info: *mut AnyObject) -> usize {
     match USUAL.get() {
         Some(_) if is_watched(this) && LOAD.get() == Load::Strange => REFUSED,
         Some(usual) => (usual.moves)(this, name, info),
@@ -240,7 +240,7 @@ extern "C-unwind" fn moved(this: &AnyObject, name: Sel, info: *mut AnyObject) ->
     }
 }
 
-extern "C-unwind" fn dropped(this: &AnyObject, name: Sel, info: *mut AnyObject) -> Bool {
+extern "C" fn dropped(this: &AnyObject, name: Sel, info: *mut AnyObject) -> Bool {
     let Some(usual) = USUAL.get() else {
         return Bool::NO;
     };
@@ -326,6 +326,14 @@ fn ask_for_files(board: &NSPasteboard, folder: &Path, sender: &UnboundedSender<C
 }
 
 fn picture_on(board: &NSPasteboard, folder: &Path) -> Option<Came> {
+    let read = catch(AssertUnwindSafe(|| read_a_picture(board, folder)));
+    read.unwrap_or_else(|error| {
+        tracing::warn!(?error, "the pasteboard gave no picture");
+        None
+    })
+}
+
+fn read_a_picture(board: &NSPasteboard, folder: &Path) -> Option<Came> {
     PICTURES.iter().find_map(|(name, kind)| {
         let bytes = board.dataForType(&NSString::from_str(name))?.to_vec();
         (!bytes.is_empty()).then(|| Came::Picture {

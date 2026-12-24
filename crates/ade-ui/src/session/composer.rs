@@ -35,7 +35,7 @@ const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
 const GOES_LATER: &str = "Goes when Claude Code is ready";
 const GOES_AFTER: &str = "Goes when the session runs again";
-const FILE_COMES: &str = "Goes when the picture is here";
+const FILE_COMES: &str = "Sends when the picture arrives";
 const GOES_AFTER_ANSWER: &str = "Goes after you answer in the terminal";
 
 pub fn room(width: Pixels) -> Room {

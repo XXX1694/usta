@@ -209,7 +209,7 @@ fn quick_look(path: &Path, longest: u32) -> Option<Arc<RenderImage>> {
     Some(drawn(read(&made.path())?, longest))
 }
 
-fn runs(mut command: Command) -> bool {
+pub(super) fn runs(mut command: Command) -> bool {
     let started = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())

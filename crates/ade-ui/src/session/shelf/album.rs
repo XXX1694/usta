@@ -1,7 +1,7 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use gpui_kit::{App, AppContext as _, Context, Task};
 
@@ -11,6 +11,7 @@ use crate::session::SessionView;
 use crate::tokens::shelf;
 
 const MOST: usize = 64;
+const IN_SIGHT: Duration = Duration::from_secs(2);
 
 pub(in crate::session) enum Face {
     Looking(#[expect(dead_code, reason = "dropping it stops the look")] Task<()>),
@@ -21,7 +22,7 @@ pub(in crate::session) enum Face {
 #[derive(Default)]
 pub(in crate::session) struct Album {
     faces: HashMap<PathBuf, Face>,
-    order: VecDeque<PathBuf>,
+    seen: HashMap<PathBuf, Instant>,
 }
 
 impl Album {
@@ -30,7 +31,7 @@ impl Album {
     }
 
     pub(in crate::session) fn forget(&mut self, path: &Path, cx: &mut App) {
-        self.order.retain(|known| known != path);
+        self.seen.remove(path);
         if let Some(Face::Here(seen, _)) = self.faces.remove(path)
             && let Some(still) = &seen.still
         {
@@ -38,19 +39,30 @@ impl Album {
         }
     }
 
-    fn forget_the_oldest(&mut self, cx: &mut App) {
-        while self.order.len() > MOST {
-            let Some(oldest) = self.order.front().cloned() else {
-                return;
-            };
-            self.forget(&oldest, cx);
+    fn forget_what_nobody_sees(&mut self, now: Instant, cx: &mut App) {
+        let spare = self.faces.len().saturating_sub(MOST);
+        for path in unseen(&self.seen, now, spare) {
+            self.forget(&path, cx);
         }
     }
 }
 
+fn unseen(seen: &HashMap<PathBuf, Instant>, now: Instant, spare: usize) -> Vec<PathBuf> {
+    let mut old: Vec<(&PathBuf, Instant)> = seen
+        .iter()
+        .map(|(path, at)| (path, *at))
+        .filter(|(_, at)| now.saturating_duration_since(*at) > IN_SIGHT)
+        .collect();
+    old.sort_by_key(|(_, at)| *at);
+    let old = old.into_iter().take(spare);
+    old.map(|(path, _)| path.clone()).collect()
+}
+
 impl SessionView {
     pub(in crate::session) fn look_at(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let now = motion::now(cx);
         let album = &mut self.shelf.album;
+        album.seen.insert(path.to_path_buf(), now);
         if album.faces.contains_key(path) {
             return;
         }
@@ -71,7 +83,26 @@ impl SessionView {
             .ok();
         });
         album.faces.insert(path.to_path_buf(), Face::Looking(look));
-        album.order.push_back(path.to_path_buf());
-        album.forget_the_oldest(cx);
+        album.forget_what_nobody_sees(now, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_in_sight_is_never_forgotten() {
+        let start = Instant::now();
+        let later = start + IN_SIGHT * 2;
+        let seen: HashMap<PathBuf, Instant> = (0..100)
+            .map(|at| {
+                let when = if at < 30 { start } else { later };
+                (PathBuf::from(format!("/{at}.png")), when)
+            })
+            .collect();
+        assert_eq!(unseen(&seen, later, 36).len(), 30);
+        assert_eq!(unseen(&seen, later, 10).len(), 10);
+        assert!(unseen(&seen, start, 36).is_empty());
     }
 }

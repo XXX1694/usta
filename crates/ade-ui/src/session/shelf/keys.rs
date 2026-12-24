@@ -48,6 +48,7 @@ impl SessionView {
         let gone = pieces.and_then(|pieces| pieces.iter_mut().find(|known| known.id == piece));
         if let Some(gone) = gone {
             gone.gone.get_or_insert(now);
+            self.shelf.take_the_promise_back(session);
             self.shelf_changed(session, cx);
         }
     }

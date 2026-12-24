@@ -1,37 +1,39 @@
-const PLAIN: [char; 4] = ['/', '.', '_', '-'];
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Opened<'a> {
     pub words: &'a str,
     pub files: Vec<&'a str>,
 }
 
-fn is_plain(path: &str) -> bool {
-    path.chars()
-        .all(|letter| letter.is_ascii_alphanumeric() || PLAIN.contains(&letter))
-        && path.ends_with(|last: char| last.is_ascii_alphanumeric())
-        && path.contains(['/', '.'])
-}
-
 pub fn mention(path: &str) -> String {
-    if is_plain(path) {
-        return format!("@{path}");
-    }
     if path.contains(['"', '\n']) {
         return path.replace('\n', " ");
     }
     format!("@\"{path}\"")
 }
 
-fn mentioned(line: &str) -> Option<&str> {
-    let path = line.trim().strip_prefix('@')?;
-    let quoted = path
-        .strip_prefix('"')
-        .and_then(|path| path.strip_suffix('"'));
-    match quoted {
-        Some(path) => Some(path).filter(|path| !path.is_empty() && !path.contains('"')),
-        None => Some(path).filter(|path| is_plain(path)),
+fn mentioned(text: &str) -> Option<&str> {
+    let path = text.trim().strip_prefix("@\"")?.strip_suffix('"')?;
+    (!path.is_empty() && !path.contains('"')).then_some(path)
+}
+
+pub fn in_a_line<P: AsRef<str>>(words: &str, files: impl IntoIterator<Item = P>) -> String {
+    let mentions = files.into_iter().map(|file| mention(file.as_ref()));
+    let parts: Vec<String> = [words.trim_end().to_owned()]
+        .into_iter()
+        .chain(mentions)
+        .filter(|part| !part.is_empty())
+        .collect();
+    parts.join(" ")
+}
+
+pub fn words_of_a_line(text: &str) -> &str {
+    let mut words = text.trim_end();
+    while let Some(at) = words.rfind(" @\"")
+        && mentioned(&words[at..]).is_some()
+    {
+        words = words[..at].trim_end();
     }
+    words
 }
 
 pub fn enclose<P: AsRef<str>>(words: &str, files: impl IntoIterator<Item = P>) -> String {
@@ -116,12 +118,16 @@ mod tests {
     const SHOT: &str = "/Users/me/Desktop/Screenshot 2026-12-20 at 10.15.02.png";
 
     #[test]
-    fn a_name_that_a_shell_would_trip_over_stands_in_quotes() {
-        assert_eq!(mention("lib/main.dart"), "@lib/main.dart");
-        assert_eq!(mention(SHOT), format!("@\"{SHOT}\""));
-        assert_eq!(mention("/me/фото.png"), "@\"/me/фото.png\"");
-        assert_eq!(mention("/me/IMG(1)"), "@\"/me/IMG(1)\"");
-        assert_eq!(mention("Makefile"), "@\"Makefile\"");
+    fn a_line_keeps_every_letter_of_a_name() {
+        let shot = "/me/Shot at 10.15.02\u{202f}AM  2.png";
+        let line = in_a_line("/goal it stands still", [shot, "a.png"]);
+        assert_eq!(
+            line,
+            format!("/goal it stands still @\"{shot}\" @\"a.png\"")
+        );
+        assert_eq!(words_of_a_line(&line), "/goal it stands still");
+        assert_eq!(words_of_a_line("/goal say \"hi\""), "/goal say \"hi\"");
+        assert_eq!(in_a_line("/goal", [""; 0]), "/goal");
     }
 
     #[test]
@@ -142,6 +148,8 @@ mod tests {
             "look at @lib/main.dart",
             "look at\n@lib/main.dart",
             "hand it over\n\n@agent-reviewer",
+            "install these\n\n@types/node\n@angular/core",
+            "a decorator\n\n@app.route",
             "@src/lib.rs:4 rename this",
             "",
         ] {

@@ -1,4 +1,5 @@
 mod arrival;
+mod delivery;
 #[cfg(target_os = "macos")]
 mod native;
 mod picture;
@@ -15,6 +16,7 @@ use uuid::Uuid;
 
 pub use arrival::{Came, offer, taken};
 pub(crate) use arrival::{claim, is_offered};
+pub(crate) use delivery::{Delivery, News};
 pub(crate) use picture::{has_to_be_turned, settle, turned};
 pub(crate) use seen::{Kind, Seen, is_a_picture, look};
 
