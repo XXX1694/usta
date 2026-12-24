@@ -67,7 +67,7 @@ pub(super) fn checklist(
         .test_support()
         .into_any_element();
     let more = sheet::ENTRY * total.saturating_sub(1) as f32;
-    let list = if edge == Edge::NOTHING || (!open && edge.words <= 0.0) {
+    let list = if !open && edge.words <= 0.0 {
         now_line(session, cx)
             .h(sheet::ENTRY + more * edge.opened)
             .items_start()
