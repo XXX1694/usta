@@ -1,10 +1,10 @@
 use std::time::Duration;
 
 use ade_core::{AgentStatus, Effort, PermissionMode, SessionId};
-use ade_ui::cockpit::PanelTab;
+use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{App, TestAppContext, VisualTestContext};
 
 use crate::support::failing::{Desk, Stage, headline, offers, presses, shows};
 use crate::support::mac::{passes, until};
@@ -179,10 +179,14 @@ fn a_question_in_words_nobody_knows_calls_the_person(cx: &mut TestAppContext) {
     until(cx, "the choice", |cx| {
         agent_screen(&desk.shell, id, cx).contains("Weiter?")
     });
-    cx.update(|window, _| window.activate_window());
-    desk.cockpit
-        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Terminal, cx));
+    cx.update(|window, cx| {
+        window.activate_window();
+        desk.cockpit
+            .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+    });
     frame(cx);
+    let sees = |cockpit: &Cockpit, cx: &App| cockpit.sees_the_agent(id, cx);
+    assert!(desk.cockpit.read_with(cx, sees));
     passes(Duration::from_secs(8), cx);
     assert_eq!(
         desk.session(id, cx).agent_status,
