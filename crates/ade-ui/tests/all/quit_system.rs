@@ -72,6 +72,11 @@ fn a_running_terminal_makes_the_mac_wait_for_the_answer(cx: &mut TestAppContext)
 
         let answer = asked(&shell, why, cx);
         cx.update(|window, cx| window.press("enter", cx));
+        wait_until(cx, "Enter to stop nobody", |_| answer.get().is_some());
+        assert_eq!(answer.get(), Some(false), "{why:?}: it came while he typed");
+
+        let answer = asked(&shell, why, cx);
+        cx.update(|window, cx| window.click(ids::QUESTION_ANSWER, cx));
         wait_until(cx, "the Mac to hear a yes", |_| answer.get().is_some());
         assert_eq!(answer.get(), Some(true), "{why:?}");
     }
@@ -98,7 +103,7 @@ fn a_question_nobody_answers_lets_the_agents_go_on(cx: &mut TestAppContext) {
     cx.executor().advance_clock(PATIENCE / 2);
     frame(cx);
     assert_eq!(answer.get(), None);
-    cx.executor().advance_clock(PATIENCE);
+    cx.executor().advance_clock(PATIENCE / 2);
     wait_until(cx, "the Mac to hear a no", |_| answer.get().is_some());
     assert_eq!(answer.get(), Some(false));
     wait_until(cx, "the question to go", |cx| !asks(cx));
@@ -149,16 +154,18 @@ fn an_agent_at_rest_does_not_hold_the_mac_up_and_one_that_waits_does(cx: &mut Te
     wait_until(cx, "the agent to run", |cx| {
         cx.update(|_, cx| quit::blocker(&cockpit, cx)).is_some()
     });
-    for (status, holds) in [
-        (AgentStatus::Idle, false),
-        (AgentStatus::ReadyForReview, false),
-        (AgentStatus::Working, true),
-        (AgentStatus::NeedsYou, true),
+    for (status, commands, holds) in [
+        (AgentStatus::Idle, 0, false),
+        (AgentStatus::Idle, 1, true),
+        (AgentStatus::ReadyForReview, 0, false),
+        (AgentStatus::Working, 0, true),
+        (AgentStatus::NeedsYou, 0, true),
     ] {
         let mut known = cockpit.read_with(cx, |cockpit, _| {
             TaskSession::clone(cockpit.state().session(session).unwrap())
         });
         known.agent_status = status;
+        known.commands_left_running = commands;
         feed(&shell, cx, vec![BusEvent::Session(Arc::new(known))]);
         let answer = asked(&shell, Why::LogOut, cx);
         assert_eq!(told(cx), holds, "{status:?}");

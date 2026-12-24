@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use ade_git::{Brought, GitError, Limit, bring_in, bring_in_within, under_way};
+use ade_git::{Brought, GitError, Halfway, Limit, bring_in, bring_in_within, under_way};
 
 use crate::support::{LONG, Repo, git, mark_of, try_git, wait_for, write};
 
@@ -524,4 +524,19 @@ fn a_merge_somebody_is_just_writing_down_is_not_taken_for_ours() {
         format!("{side}\n"),
         "{ended:?}"
     );
+}
+
+#[test]
+fn a_mark_of_somebody_that_usta_had_no_time_to_give_back_is_given_back() {
+    let repo = plain();
+    let side = repo.git(&["rev-parse", "HEAD~1"]);
+    let mark = format!("{side}\n");
+    write(&repo.root, ".git/MERGE_HEAD.usta", mark.as_bytes());
+    let ended = bring_in(&repo.root);
+    assert!(
+        matches!(ended, Err(GitError::Unfinished(Halfway::Merge))),
+        "{ended:?}"
+    );
+    assert_eq!(repo.read(".git/MERGE_HEAD"), mark);
+    assert!(!repo.path(".git/MERGE_HEAD.usta").exists());
 }

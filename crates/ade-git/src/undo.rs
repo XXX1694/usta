@@ -214,6 +214,16 @@ impl Before {
     }
 }
 
+pub(crate) fn gives_back_a_mark(repo: &gix::Repository) -> Result<(), GitError> {
+    let folder = repo::git_dir(repo)?;
+    let aside = folder.join(EMPTY_MARK);
+    if fs::metadata(&aside).is_ok_and(|found| found.len() > 0) {
+        let _ = fs::hard_link(&aside, folder.join(MERGE_HEAD));
+        fs::remove_file(&aside)?;
+    }
+    Ok(())
+}
+
 fn clears_an_empty_mark(root: &Path) -> Result<(), GitError> {
     let folder = repo::git_dir(&repo::open(root)?)?;
     let (mark, aside) = (folder.join(MERGE_HEAD), folder.join(EMPTY_MARK));

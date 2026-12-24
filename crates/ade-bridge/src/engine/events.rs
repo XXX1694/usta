@@ -23,6 +23,9 @@ impl Live {
         let by = Agent::of(&event.common);
         match event.kind {
             HookKind::SessionStart { source } => {
+                if matches!(source.as_str(), "startup" | "resume") {
+                    self.session.commands_left_running = 0;
+                }
                 if source == "clear" {
                     self.session.cleared_at = Some(ade_core::time::now());
                     self.starts_clean();

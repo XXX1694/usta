@@ -14,8 +14,9 @@ use gpui_kit::{App, AppContext as _, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
 
 use crate::cockpit::Cockpit;
-use crate::dialogs::{Question, Weight, ask};
+use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
 use crate::storage::Stored;
+use crate::terminals::Terminals;
 
 pub use system::{PATIENCE, heed, may_go};
 pub use words::{Parting, Work, warning};
@@ -58,7 +59,7 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
     let working = counts(&|session| match session.agent_status {
         AgentStatus::Working => true,
         AgentStatus::NeedsYou => is_the_mac,
-        _ => false,
+        _ => leaves_a_command_running(session, terminals, cx),
     });
     let resting = counts(&|session| {
         let is_at_work = matches!(
@@ -66,7 +67,11 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
             AgentStatus::Working | AgentStatus::NeedsYou
         );
         let has_its_agent = terminals.running_agent(session.id, cx).is_some();
-        is_the_mac && session.agent == AgentKind::Claude && has_its_agent && !is_at_work
+        is_the_mac
+            && session.agent == AgentKind::Claude
+            && has_its_agent
+            && !is_at_work
+            && !leaves_a_command_running(session, terminals, cx)
     });
     let going = view.desk().read(cx).scenarios_going();
     let is_kept = view.store().is_some();
@@ -78,6 +83,10 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
         runs: &going,
     };
     words::parting(why, &work)
+}
+
+fn leaves_a_command_running(session: &TaskSession, terminals: &Terminals, cx: &App) -> bool {
+    session.commands_left_running > 0 && terminals.running_agent(session.id, cx).is_some()
 }
 
 struct Saving(Arc<Stored>);
@@ -114,8 +123,8 @@ pub fn end_runs_first(end: impl Fn() -> bool + Send + Sync + 'static, cx: &mut A
     cx.set_global(Playing(Arc::new(end)));
 }
 
-fn runs_ended(end: EndRuns, cx: &App) -> Task<bool> {
-    let limit = cx.background_executor().timer(LONGEST_PUT_BACK);
+fn runs_ended(end: EndRuns, longest: Duration, cx: &App) -> Task<bool> {
+    let limit = cx.background_executor().timer(longest);
     let ended = cx.background_spawn(async move { end() });
     cx.background_spawn(async move {
         tokio::select! {
@@ -127,12 +136,16 @@ fn runs_ended(end: EndRuns, cx: &App) -> Task<bool> {
 }
 
 pub fn ready_to_leave(cx: &App) -> Option<Task<()>> {
+    ready_within(LONGEST_PUT_BACK, cx)
+}
+
+fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
     let saving = cx.try_global::<Saving>().map(|it| Arc::clone(&it.0));
     let playing = cx.try_global::<Playing>().map(|it| Arc::clone(&it.0));
     if saving.is_none() && playing.is_none() {
         return None;
     }
-    let ended = playing.map(|end| runs_ended(end, cx));
+    let ended = playing.map(|end| runs_ended(end, longest.min(LONGEST_PUT_BACK), cx));
     let saved = saving.map(|stored| saved(stored, cx));
     Some(cx.background_spawn(async move {
         if let Some(ended) = ended
@@ -195,6 +208,15 @@ fn note_the_question(cx: &mut App) -> Rc<()> {
 }
 
 pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
+    requested(cockpit, false, window, cx)
+}
+
+fn requested(
+    cockpit: &Entity<Cockpit>,
+    is_out_of_the_blue: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
     let Some(parting) = parting_of(cockpit, Why::Asked, cx) else {
         return leave(cx);
     };
@@ -208,9 +230,13 @@ pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> 
         answer: parting.answer,
         weight: Weight::Destructive,
     };
-    ask(question, window, cx, move |_, cx| {
+    let answered = move |_: &mut Window, cx: &mut App| {
         let _open = &asking;
         leave(cx);
-    });
+    };
+    match is_out_of_the_blue {
+        true => ask_out_of_the_blue(question, window, cx, answered),
+        false => ask(question, window, cx, answered),
+    }
     false
 }

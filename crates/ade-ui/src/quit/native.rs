@@ -2,11 +2,13 @@ use std::mem;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
+use gpui_kit::Window;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{MainThreadMarker, ffi, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
+use objc2_app_kit::{NSApplication, NSApplicationTerminateReply, NSWindow};
 use objc2_foundation::{NSAppleEventDescriptor, NSAppleEventManager};
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::Why;
@@ -46,6 +48,20 @@ pub(super) fn stands_at_the_door() -> bool {
         )
     };
     added.as_bool()
+}
+
+pub(super) fn unfolds(window: &Window) {
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return;
+    };
+    let view = handle.ns_view.cast::<AnyObject>();
+    let native: Option<Retained<NSWindow>> = unsafe { msg_send![view.as_ref(), window] };
+    if let Some(native) = native.filter(|native| native.isMiniaturized()) {
+        native.deminiaturize(None);
+    }
 }
 
 pub(super) fn opens() {

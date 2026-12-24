@@ -15,7 +15,7 @@ use crate::limit::{Ended, Limit};
 use crate::quiet::Quiet;
 use crate::repo;
 use crate::run::{Git, args, failure};
-use crate::undo::Before;
+use crate::undo::{Before, gives_back_a_mark};
 
 pub(crate) const LIMIT: Duration = Duration::from_secs(10 * 60);
 const MERGE: [&str; 6] = [
@@ -39,7 +39,9 @@ pub(crate) fn join(
     theirs: &str,
     limit: &Limit,
 ) -> Result<Joined, GitError> {
-    if let Some(begun) = halfway(&repo::open(root)?) {
+    let repo = repo::open(root)?;
+    gives_back_a_mark(&repo)?;
+    if let Some(begun) = halfway(&repo) {
         return Err(GitError::Unfinished(begun));
     }
     let foresight = foresee(&Git::at(root), theirs)?;
