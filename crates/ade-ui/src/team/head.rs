@@ -7,14 +7,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div, px,
-};
+use gpui_kit::{AnyElement, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div};
 
 use super::around::Around;
-use super::digits::Rolling;
 use super::measure::{as_many_as_fit, width_of};
 use super::plan::{Place, Plan};
+use super::telling::telling;
 use super::who::{Cast, mark};
 use super::words::{EVERYONE, FOUND, PLAY_AGAIN, REPLAY, headline, price, span, who_asks};
 use super::{Only, TeamView};
@@ -140,7 +138,7 @@ impl TeamView {
                     .children(is_out_of_sight.then(|| dot(fill::waiting(cx))))
                     .type_title()
                     .text_color(theme.foreground)
-                    .child(Rolling::new(ids::TEAM_HEADLINE, told.first, size::HEADLINE)),
+                    .child(telling(ids::TEAM_HEADLINE, told.first)),
             )
             .child(
                 div()
@@ -148,7 +146,7 @@ impl TeamView {
                     .truncate()
                     .type_body()
                     .text_color(theme.muted_foreground)
-                    .child(Rolling::new(ids::TEAM_REST, rest, px(team::LINE))),
+                    .child(telling(ids::TEAM_REST, rest)),
             )
             .when(!is_a_film, |headline| {
                 headline.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))

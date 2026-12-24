@@ -8,7 +8,6 @@ pub const PRUNED: Duration = Duration::from_millis(1_200);
 pub const STILL_STEP: Duration = Duration::from_millis(900);
 pub const LINE_COMES: Duration = Duration::from_millis(130);
 pub const APART: Duration = Duration::from_millis(60);
-pub const DIGIT: Duration = Duration::from_millis(200);
 pub const RING_TURNS: Duration = Duration::from_millis(960);
 pub const PLATE_RESTS: Duration = Duration::from_millis(500);
 pub const PLATE_COMES: Duration = Duration::from_millis(120);

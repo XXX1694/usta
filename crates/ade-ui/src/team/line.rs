@@ -76,7 +76,17 @@ fn runs(member: &Member, around: &Around<'_>, cx: &App) -> bool {
     is_at_work(member) && !around.eye.is_a_film() && !cx.reduce_motion()
 }
 
-fn task(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option<Div> {
+fn cleared(left: f32, depth: usize) -> f32 {
+    let over = left - text_left(depth) - f32::from(space::S3);
+    (1.0 - over / f32::from(space::S6)).clamp(0.0, 1.0)
+}
+
+fn task(
+    member: &Member,
+    (is_lit, cleared): (bool, f32),
+    around: &Around<'_>,
+    cx: &App,
+) -> Option<Div> {
     let folded = around.eye.folded(member);
     let is_done = member.standing() == Standing::Done;
     let words = folded.words();
@@ -109,7 +119,7 @@ fn task(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option<
         .min_w_0()
         .truncate()
         .text_color(base)
-        .opacity(ink);
+        .opacity(ink * cleared);
     Some(match runs(member, around, cx) {
         true => {
             let bright = theme.foreground;
@@ -169,10 +179,11 @@ impl TeamView {
             .left(space::S2 + px(depth as f32 * team::LANE))
             .opacity(turn.tree)
             .child(mark(member, px(team::ROW), cx));
+        let left = turn.between(text_left(depth), spot.name);
         let name = div()
             .absolute()
             .top(px((team::ROW - team::LINE) / 2.0))
-            .left(px(turn.between(text_left(depth), spot.name)))
+            .left(px(left))
             .w(px(spot.wide + 1.0))
             .truncate()
             .type_body()
@@ -199,7 +210,7 @@ impl TeamView {
                 .gap(space::S2)
                 .type_body()
                 .opacity(turn.tree)
-                .children(task(member, is_lit, around, cx))
+                .children(task(member, (is_lit, cleared(left, depth)), around, cx))
                 .children(clock(member, is_lit, around, cx))
                 .child(state)
         });
@@ -260,5 +271,20 @@ impl TeamView {
             );
         let id = ids::team_told(key, "urgent");
         Some(MotionReveal::new(id, opened, told.into_any_element()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_task_waits_until_the_name_has_left_its_place() {
+        let home = text_left(1);
+        assert_eq!(cleared(home, 1), 1.0);
+        assert_eq!(cleared(home + 200.0, 1), 0.0);
+        assert_eq!(cleared(8.0, 1), 1.0, "it went the other way");
+        let on_the_way = cleared(home + 24.0, 1);
+        assert!(on_the_way > 0.0 && on_the_way < 1.0);
     }
 }
