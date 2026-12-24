@@ -57,7 +57,7 @@ impl TerminalView {
                     News::Over(why) if !has_come => {
                         let title = match why {
                             Failed::Silent => SILENT,
-                            Failed::NotCome | Failed::NotReadable => NOT_COME,
+                            Failed::NotCome | Failed::Forbidden | Failed::NotReadable => NOT_COME,
                         };
                         cx.update(|window, cx| {
                             toasts::push(Toast::info(WAY_ON).title(title), window, cx);

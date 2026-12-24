@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 
+use ade_core::disk;
 use block2::RcBlock;
 use gpui_kit::{
     AnyWindowHandle, App, AsyncApp, ExternalPaths, FileDropEvent, PlatformInput, Window,
@@ -170,7 +171,7 @@ fn next_folder(cx: &App) -> PathBuf {
             let folder = fresh_folder(cx);
             let made = folder.clone();
             cx.background_executor()
-                .spawn(async move { std::fs::create_dir_all(made) })
+                .spawn(async move { disk::create_own_folder(&made) })
                 .detach();
             folder
         })

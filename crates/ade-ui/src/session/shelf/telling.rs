@@ -22,6 +22,8 @@ const LATE: &str = "Still coming";
 const LATE_NOTE: &str = "The other app is slow";
 const LOST: &str = "Didn't arrive";
 const SAVE_IT: &str = "Save it, then drop the file";
+const FORBIDDEN: &str = "macOS didn't let Usta read it";
+const ALLOW_IT: &str = "Allow it in System Settings";
 const UNREADABLE: &str = "Claude can't read it";
 const CHANGE_IT: &str = "Save it as PNG or JPEG";
 const NOT_SENT: &str = "Not sent.";
@@ -94,6 +96,7 @@ fn lost(why: Failed, holds_the_message: bool, window: &Window, cx: &App) -> Show
     let (title, way_on) = match why {
         Failed::NotCome => (LOST, SAVE_IT),
         Failed::Silent => (SILENT, SAVE_IT),
+        Failed::Forbidden => (FORBIDDEN, ALLOW_IT),
         Failed::NotReadable => (UNREADABLE, CHANGE_IT),
     };
     let note = match holds_the_message {

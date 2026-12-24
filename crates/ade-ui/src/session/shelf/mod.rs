@@ -48,6 +48,7 @@ impl SessionView {
             id: self.shelf.next,
             stands,
             source: None,
+            read_from: None,
             since,
             gone: None,
             focus: cx.focus_handle().tab_stop(true),

@@ -1,9 +1,14 @@
+use std::io::Read as _;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use ade_ui::carried::{Board, Came, Failed, LIMIT, fetch, paste_from, read_with, words_to_paste};
+use ade_ui::carried::{
+    Board, Came, DOOR, Failed, LIMIT, fetch, paste_from, read_with, words_to_paste,
+};
 use ade_ui::ids;
+use gpui_kit::component::input::Paste;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use objc2::rc::Retained;
@@ -93,7 +98,9 @@ fn a_picture_is_read_by_a_process_beside_usta() {
     let asked = on(&board, home.path());
     let file = fetch(&asked).unwrap();
     assert_eq!(file, asked.folder.join("picture.png"));
-    assert_eq!(std::fs::read(file).unwrap(), dot());
+    assert_eq!(std::fs::read(&file).unwrap(), dot());
+    let mode = |path: &Path| path.metadata().unwrap().permissions().mode() & 0o777;
+    assert_eq!((mode(&asked.folder), mode(&file)), (0o700, 0o600));
 
     puts_other_words(&board);
     assert_eq!(fetch(&asked), Err(Failed::NotCome), "it was copied over");
@@ -116,6 +123,26 @@ fn an_app_that_hangs_is_given_up_after_the_limit() {
     assert!(begun.elapsed() >= LIMIT);
     assert!(begun.elapsed() < HANGS_FOR / 4, "{:?}", begun.elapsed());
     assert!(!asked.folder.exists());
+}
+
+#[test]
+fn a_reader_nobody_waits_for_ends_by_itself() {
+    let home = tempfile::tempdir().unwrap();
+    let (_app, board) = hung_board(home.path());
+    let asked = on(&board, home.path());
+    let mut reader = Command::new(env!("CARGO_BIN_EXE_ade-ui"))
+        .args([DOOR, &asked.name, &asked.written.to_string()])
+        .arg(&asked.folder)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut said = [0_u8; 6];
+    let mut told = reader.stdout.take().unwrap();
+    told.read_exact(&mut said).unwrap();
+    assert_eq!(&said, b"reads\n");
+    let begun = Instant::now();
+    assert!(!reader.wait().unwrap().success());
+    assert!(begun.elapsed() < HANGS_FOR / 4, "{:?}", begun.elapsed());
 }
 
 fn says(chat: &mut Chat<'_>, words: &str) {
@@ -154,8 +181,17 @@ fn an_app_that_hangs_is_named_where_the_picture_was_to_stand(cx: &mut TestAppCon
     let words = chat.cx.update(|_, cx| words_to_paste(cx));
     assert_eq!(words, None);
     assert!(begun.elapsed() < LIMIT, "the picture was not asked for");
-    write(chat.cx, "look", "cmd-v");
+    write(chat.cx, "look", "");
+    chat.cx.update(|window, cx| {
+        for _ in 0..5 {
+            window.dispatch_action(Box::new(Paste), cx);
+        }
+    });
     says(&mut chat, "The other app didn't answer");
+    let second = chat
+        .cx
+        .update(|window, _| window.try_find(ids::piece(2)).is_some());
+    assert!(!second, "a key that is held reads once");
     assert!(chat.attached().is_empty());
     assert_eq!(written(&chat.shell, chat.cx), "look");
 }

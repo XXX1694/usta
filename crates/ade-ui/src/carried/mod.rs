@@ -98,6 +98,19 @@ fn picture_alone(cx: &App) -> Option<Board> {
     }
 }
 
+pub(crate) fn told_why(why: Failed, cx: &App) -> Failed {
+    #[cfg(target_os = "macos")]
+    if matches!(why, Failed::Silent | Failed::NotCome)
+        && let Some(Clipboard(name)) = cx.try_global()
+        && board::is_guarded(name)
+    {
+        return Failed::Forbidden;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = cx;
+    why
+}
+
 pub fn words_to_paste(cx: &App) -> Option<String> {
     match picture_alone(cx) {
         Some(_) => None,

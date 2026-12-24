@@ -40,7 +40,7 @@ pub(super) fn general() -> String {
 pub(super) fn with_only_a_picture(name: &str, folder: PathBuf) -> Option<Board> {
     let board = NSPasteboard::pasteboardWithName(&NSString::from_str(name));
     let is_one = !holds(&board, &[FILES, WORDS]) && holds_a_picture(&board);
-    (is_one && is_open(&board)).then(|| told_of(&board, folder))
+    is_one.then(|| told_of(&board, folder))
 }
 
 pub(super) fn told_of(board: &NSPasteboard, folder: PathBuf) -> Board {
@@ -51,12 +51,13 @@ pub(super) fn told_of(board: &NSPasteboard, folder: PathBuf) -> Board {
     }
 }
 
-fn is_open(board: &NSPasteboard) -> bool {
+pub(super) fn is_guarded(name: &str) -> bool {
+    let board = NSPasteboard::pasteboardWithName(&NSString::from_str(name));
     if !board.respondsToSelector(sel!(accessBehavior)) {
-        return true;
+        return false;
     }
-    let stands: NSPasteboardAccessBehavior = unsafe { msg_send![board, accessBehavior] };
-    stands != NSPasteboardAccessBehavior::Ask && stands != NSPasteboardAccessBehavior::AlwaysDeny
+    let stands: NSPasteboardAccessBehavior = unsafe { msg_send![&board, accessBehavior] };
+    stands == NSPasteboardAccessBehavior::Ask || stands == NSPasteboardAccessBehavior::AlwaysDeny
 }
 
 pub(super) fn picture_on(board: &Board) -> Option<(&'static str, Vec<u8>)> {

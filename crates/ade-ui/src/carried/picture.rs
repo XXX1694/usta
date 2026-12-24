@@ -2,11 +2,14 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+use ade_core::disk;
+
 use super::Came;
 use super::aside::fetch;
 use super::seen::runs;
 
-const NAME: &str = "picture";
+pub(super) const NAME: &str = "picture";
+pub(super) const DRAFT: &str = ".picture-half";
 const MOST_ALIKE: usize = 1_000;
 const PATIENCE: Duration = Duration::from_secs(60);
 const SIPS: &str = "/usr/bin/sips";
@@ -24,7 +27,21 @@ const UNREADABLE: [(&str, &str, &str); 6] = [
 pub enum Failed {
     NotCome,
     Silent,
+    Forbidden,
     NotReadable,
+}
+
+pub(super) fn keep(folder: &Path, name: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
+    let (draft, file) = (folder.join(DRAFT), folder.join(name));
+    disk::create_own_folder(folder)?;
+    disk::create_own_file(&draft)?;
+    std::fs::write(&draft, bytes)?;
+    std::fs::rename(&draft, &file)?;
+    Ok(file)
+}
+
+pub(super) fn leave_no_draft(folder: &Path) {
+    std::fs::remove_file(folder.join(DRAFT)).ok();
 }
 
 pub(crate) fn settle(came: Came) -> Result<PathBuf, Failed> {
@@ -35,10 +52,8 @@ pub(crate) fn settle(came: Came) -> Result<PathBuf, Failed> {
             kind,
             bytes,
         } => {
-            let file = folder.join(NAME).with_extension(kind);
-            std::fs::create_dir_all(&folder).map_err(|_| Failed::NotCome)?;
-            std::fs::write(&file, bytes).map_err(|_| Failed::NotCome)?;
-            file
+            let name = format!("{NAME}.{kind}");
+            keep(&folder, &name, &bytes).map_err(|_| Failed::NotCome)?
         }
         Came::OnBoard(board) => fetch(&board)?,
         Came::Promised(_) | Came::Nothing => return Err(Failed::NotCome),
