@@ -1,12 +1,17 @@
-use ade_core::StoreTrouble;
+use ade_core::{StoreTrouble, WayBack};
 use gpui_kit::assets::IconName;
 
-use super::{Fault, Mend, Pane};
+use super::{Fault, Mend, Pane, way_back};
+use crate::format::disk;
 use crate::place::Stray;
 use crate::prefs::Problem;
 use crate::storage::{Opening, Shut};
 
 pub(crate) const NEWEST: &str = "https://github.com/XXX1694/usta/releases/latest";
+
+const ONLY_THE_NEWEST: &str =
+    "This one cannot read it. Get the newest Usta, and everything is there again.";
+const NO_ROOM: &str = "An update copies it first. Free some space, and Usta goes on by itself.";
 
 pub(crate) fn about_history(shut: &Shut) -> Fault {
     let show = || Mend::Reveal(shut.file.clone());
@@ -21,14 +26,7 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
         )
         .mended_by(anew())
         .or_by(show()),
-        StoreTrouble::Newer => Fault::new(
-            "history-newer",
-            IconName::CircleArrowUp,
-            "A newer Usta wrote your session history",
-            "This one cannot read it. Get the newest Usta, and everything is there again.",
-        )
-        .mended_by(Mend::OpenPage(NEWEST.to_owned()))
-        .or_by(anew()),
+        StoreTrouble::Newer => about_a_newer_history(shut.way_back.as_deref()),
         StoreTrouble::Full => Fault::new(
             "history-disk-full",
             IconName::HardDrive,
@@ -53,6 +51,28 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
         )
         .mended_by(again())
         .or_by(show()),
+        StoreTrouble::NoRoomForACopy => Fault::new(
+            "history-no-room-for-a-copy",
+            IconName::HardDrive,
+            "There is no room to copy your session history",
+            match shut.needs {
+                Some(needs) => format!(
+                    "An update copies it first and needs {} for that. Then Usta goes on by itself.",
+                    disk(needs)
+                ),
+                None => NO_ROOM.to_owned(),
+            },
+        )
+        .mended_by(Mend::OpenPane(Pane::Storage))
+        .or_by(again()),
+        StoreTrouble::NotCopied => Fault::new(
+            "history-not-copied",
+            IconName::HardDrive,
+            "Usta could not copy your session history",
+            "An update copies it first, so nothing was changed. Details say why.",
+        )
+        .mended_by(again())
+        .or_by(show()),
         StoreTrouble::Unknown => Fault::new(
             "history-unknown",
             IconName::TriangleAlert,
@@ -63,6 +83,24 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
         .or_by(anew()),
     };
     fault.said(shut.said.clone())
+}
+
+fn about_a_newer_history(way: Option<&WayBack>) -> Fault {
+    let advice = match way {
+        Some(way) => way_back::advice(way),
+        None => ONLY_THE_NEWEST.to_owned(),
+    };
+    Fault::new(
+        "history-newer",
+        IconName::CircleArrowUp,
+        "A newer Usta wrote your session history",
+        advice,
+    )
+    .mended_by(Mend::OpenPage(NEWEST.to_owned()))
+    .or_by(match way {
+        Some(way) => Mend::GoBack(way.clone()),
+        None => Mend::OpenHistory(Opening::Anew),
+    })
 }
 
 pub(crate) fn about_outage(trouble: StoreTrouble) -> Fault {
@@ -167,26 +205,32 @@ mod tests {
     use super::super::rules;
     use super::*;
 
-    const EVERY: [StoreTrouble; 6] = [
+    const EVERY: [StoreTrouble; 8] = [
         StoreTrouble::Damaged,
         StoreTrouble::Newer,
         StoreTrouble::Full,
         StoreTrouble::Closed,
         StoreTrouble::Busy,
+        StoreTrouble::NoRoomForACopy,
+        StoreTrouble::NotCopied,
         StoreTrouble::Unknown,
     ];
+
+    fn shut(trouble: StoreTrouble) -> Shut {
+        Shut {
+            trouble,
+            said: "opening usta.db: sqlite: file is not a database".to_owned(),
+            file: PathBuf::from("/data/usta.db"),
+            needs: Some(1_234 << 20),
+            way_back: None,
+        }
+    }
 
     #[test]
     fn a_history_that_does_not_open_says_what_is_kept_and_how_to_go_on() {
         let faults: Vec<Fault> = EVERY
             .into_iter()
-            .map(|trouble| {
-                about_history(&Shut {
-                    trouble,
-                    said: "opening usta.db: sqlite: file is not a database".to_owned(),
-                    file: PathBuf::from("/data/usta.db"),
-                })
-            })
+            .map(|trouble| about_history(&shut(trouble)))
             .collect();
         rules::hold_for(&faults);
         assert!(faults.iter().all(|fault| fault.answer().is_some()));
@@ -216,12 +260,7 @@ mod tests {
     #[test]
     fn a_new_history_is_never_the_first_answer_to_a_trouble_that_may_pass() {
         for trouble in EVERY.into_iter().filter(|trouble| trouble.may_pass()) {
-            let shut = Shut {
-                trouble,
-                said: String::new(),
-                file: PathBuf::new(),
-            };
-            let main = about_history(&shut).main;
+            let main = about_history(&shut(trouble)).main;
             assert_ne!(main, Some(Mend::OpenHistory(Opening::Anew)), "{trouble:?}");
         }
     }

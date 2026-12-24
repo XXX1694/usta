@@ -9,6 +9,7 @@ mod server;
 mod stage;
 mod storage;
 mod strip;
+mod way_back;
 mod worktree;
 
 pub(crate) use devices::{Around, about_lack};

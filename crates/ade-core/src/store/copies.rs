@@ -66,7 +66,7 @@ pub(super) fn before_the_update(
     let Some(schema) = migrations::outdated(connection)? else {
         return Ok(());
     };
-    let needs = size_of(connection)?;
+    let needs = size_of(connection)?.saturating_add(SPARE);
     let kept = keep(connection, file, schema, needs, now);
     kept.map_err(|source| StoreError::NotCopied {
         needs,
@@ -84,7 +84,7 @@ fn keep(
     let folder = folder_of(file);
     disk::create_own_folder(&folder)?;
     disk::close_folder(&folder)?;
-    if disk::free_space(&folder).is_some_and(|free| free < needs.saturating_add(SPARE)) {
+    if disk::free_space(&folder).is_some_and(|free| free < needs) {
         return Err(io::Error::from(io::ErrorKind::StorageFull).into());
     }
     forget_unfinished(&folder)?;
