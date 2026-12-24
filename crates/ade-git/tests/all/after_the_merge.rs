@@ -1,14 +1,15 @@
 use std::fs;
-use std::path::Path;
 use std::process::Command;
 use std::thread;
-use std::time::{Duration, Instant};
 
-use crate::support::{Repo, git, write};
-use ade_git::{Brought, GitError, Halfway, bring_in_within, under_way};
+use crate::support::{LONG, Repo, git, wait_for, write};
+use ade_git::{Brought, GitError, Halfway, Limit, bring_in_within, under_way};
 
-const LONG: Duration = Duration::from_secs(60);
-const SOON: Duration = Duration::from_secs(2);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Last {
+    TheHook,
+    TheLimit,
+}
 
 fn behind(own_commits: bool) -> Repo {
     let repo = Repo::with_origin();
@@ -35,7 +36,7 @@ fn behind(own_commits: bool) -> Repo {
 
 fn while_the_last_hook_runs(
     repo: &Repo,
-    limit: Duration,
+    last: Last,
     work: impl FnOnce(&Repo),
 ) -> Result<Brought, GitError> {
     let gate = repo.base.join("gate");
@@ -51,23 +52,17 @@ fn while_the_last_hook_runs(
         .env("ONLY_LOOKED_AT", "yes")
         .status();
     assert!(looked_at.unwrap().success());
+    let limit = Limit::of(LONG);
     thread::scope(|scope| {
-        let brings = scope.spawn(|| bring_in_within(&repo.root, limit));
+        let brings = scope.spawn(|| bring_in_within(&repo.root, &limit));
         wait_for(&gate.join("started"));
         work(repo);
-        if limit == LONG {
-            fs::write(gate.join("go"), "").unwrap();
+        match last {
+            Last::TheHook => fs::write(gate.join("go"), "").unwrap(),
+            Last::TheLimit => limit.end(),
         }
         brings.join().unwrap()
     })
-}
-
-fn wait_for(file: &Path) {
-    let patience = Instant::now() + LONG;
-    while !file.exists() {
-        assert!(Instant::now() < patience, "{} never came", file.display());
-        thread::sleep(Duration::from_millis(10));
-    }
 }
 
 fn holds_the_merge(repo: &Repo, branch: &str) -> bool {
@@ -78,10 +73,10 @@ fn holds_the_merge(repo: &Repo, branch: &str) -> bool {
 #[test]
 fn a_switch_to_another_branch_moves_no_branch() {
     for own_commits in [false, true] {
-        for limit in [LONG, SOON] {
+        for last in [Last::TheHook, Last::TheLimit] {
             let repo = behind(own_commits);
             let feature = repo.git(&["rev-parse", "feature"]);
-            let ended = while_the_last_hook_runs(&repo, limit, |repo| {
+            let ended = while_the_last_hook_runs(&repo, last, |repo| {
                 if under_way(&repo.root).is_some() {
                     repo.git(&["merge", "--quit"]);
                 }
@@ -103,10 +98,10 @@ fn a_switch_to_another_branch_moves_no_branch() {
 #[test]
 fn a_commit_somebody_makes_on_top_stays_on_its_branch() {
     for own_commits in [false, true] {
-        for limit in [LONG, SOON] {
+        for last in [Last::TheHook, Last::TheLimit] {
             let repo = behind(own_commits);
             let mut his = String::new();
-            let ended = while_the_last_hook_runs(&repo, limit, |repo| {
+            let ended = while_the_last_hook_runs(&repo, last, |repo| {
                 repo.write("README.md", "# Fixture\n");
                 repo.write("agent.txt", "an hour of work\n");
                 his = repo.commit_all("by an agent");
@@ -126,7 +121,7 @@ fn a_commit_somebody_makes_on_top_stays_on_its_branch() {
 #[test]
 fn a_merge_begun_on_another_branch_is_not_taken_for_a_leftover() {
     let repo = behind(false);
-    let ended = while_the_last_hook_runs(&repo, SOON, |repo| {
+    let ended = while_the_last_hook_runs(&repo, Last::TheLimit, |repo| {
         repo.git(&["switch", "--quiet", "feature"]);
         repo.git(&["merge", "--quiet", "--no-commit", "origin/main"]);
         repo.write("README.md", "# Resolved by hand\n");
@@ -141,7 +136,7 @@ fn a_merge_begun_on_another_branch_is_not_taken_for_a_leftover() {
 fn a_hook_that_hangs_leaves_no_merge_half_open() {
     for own_commits in [false, true] {
         let repo = behind(own_commits);
-        let ended = while_the_last_hook_runs(&repo, SOON, |_| {});
+        let ended = while_the_last_hook_runs(&repo, Last::TheLimit, |_| {});
         assert_eq!(ended.unwrap(), Brought::Commits(1));
         assert_eq!(under_way(&repo.root), None, "it is made");
         assert_eq!(repo.git(&["status", "--porcelain"]), "");
@@ -151,10 +146,10 @@ fn a_hook_that_hangs_leaves_no_merge_half_open() {
 #[test]
 fn a_file_somebody_stages_leaves_the_merge_where_it_is() {
     for own_commits in [false, true] {
-        for limit in [LONG, SOON] {
+        for last in [Last::TheHook, Last::TheLimit] {
             let repo = behind(own_commits);
             let mut made = String::new();
-            let ended = while_the_last_hook_runs(&repo, limit, |repo| {
+            let ended = while_the_last_hook_runs(&repo, last, |repo| {
                 made = repo.git(&["rev-parse", "main"]);
                 repo.write("README.md", "# Fixture\n");
                 repo.git(&["add", "README.md"]);
@@ -170,7 +165,7 @@ fn a_file_somebody_stages_leaves_the_merge_where_it_is() {
 fn work_beside_the_merge_changes_nothing_about_it() {
     for own_commits in [false, true] {
         let repo = behind(own_commits);
-        let ended = while_the_last_hook_runs(&repo, LONG, |repo| {
+        let ended = while_the_last_hook_runs(&repo, Last::TheHook, |repo| {
             repo.write("agent.txt", "an hour of work\n");
             repo.git(&["add", "agent.txt"]);
         });

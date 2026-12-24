@@ -51,6 +51,7 @@ pub use history::{
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
 pub use lease::Holders;
+pub use limit::Limit;
 pub use merge::MergeOutcome;
 pub use passing::{Passing, passing};
 pub use pool::{Pool, Slot};

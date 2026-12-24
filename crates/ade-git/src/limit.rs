@@ -1,6 +1,7 @@
 use std::io::{self, ErrorKind, Read};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStderr, Command, Output, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -11,13 +12,40 @@ const GRACE: Duration = Duration::from_secs(5);
 const DRAIN: Duration = Duration::from_secs(1);
 const PROBE: i32 = 0;
 
+#[derive(Clone, Debug)]
+pub struct Limit {
+    length: Duration,
+    is_ended: Arc<AtomicBool>,
+}
+
+impl Limit {
+    pub fn of(length: Duration) -> Self {
+        Self {
+            length,
+            is_ended: Arc::default(),
+        }
+    }
+
+    pub fn end(&self) {
+        self.is_ended.store(true, Ordering::SeqCst);
+    }
+
+    pub(crate) fn length(&self) -> Duration {
+        self.length
+    }
+
+    fn is_over(&self, begun: Instant) -> bool {
+        self.is_ended.load(Ordering::SeqCst) || begun.elapsed() >= self.length
+    }
+}
+
 pub(crate) enum Ended {
     Itself(Output),
     TooLate,
     Disturbed,
 }
 
-pub(crate) fn output_within(command: &mut Command, limit: Duration) -> io::Result<Option<Output>> {
+pub(crate) fn output_within(command: &mut Command, limit: &Limit) -> io::Result<Option<Output>> {
     Ok(match output_while(command, limit, || true)? {
         Ended::Itself(output) => Some(output),
         Ended::TooLate | Ended::Disturbed => None,
@@ -26,7 +54,7 @@ pub(crate) fn output_within(command: &mut Command, limit: Duration) -> io::Resul
 
 pub(crate) fn output_while(
     command: &mut Command,
-    limit: Duration,
+    limit: &Limit,
     mut is_alone: impl FnMut() -> bool,
 ) -> io::Result<Ended> {
     lead_a_session(command);
@@ -35,7 +63,7 @@ pub(crate) fn output_while(
         .stderr(Stdio::piped())
         .spawn()?;
     let complaints = child.stderr.take().map(Complaints::gather);
-    let deadline = Instant::now() + limit;
+    let begun = Instant::now();
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
@@ -45,7 +73,7 @@ pub(crate) fn output_while(
             stop(&mut child)?;
             return Ok(Ended::Disturbed);
         }
-        if Instant::now() >= deadline {
+        if limit.is_over(begun) {
             stop(&mut child)?;
             return Ok(Ended::TooLate);
         }

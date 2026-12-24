@@ -1,11 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::time::Duration;
 
 use crate::actions::{COMMIT_LIMIT, has_staged_changes, make};
 use crate::diff::{self, FileDiff, Stamp};
 use crate::error::GitError;
 use crate::foresight::names_in;
+use crate::limit::Limit;
 use crate::repo;
 use crate::run::{Git, args};
 use crate::snapshot::{self, FileStatus};
@@ -28,14 +28,14 @@ pub struct Committed {
 }
 
 pub fn commit_seen(root: &Path, message: &str, seen: Seen<'_>) -> Result<Committed, GitError> {
-    commit_seen_within(root, message, seen, COMMIT_LIMIT)
+    commit_seen_within(root, message, seen, &Limit::of(COMMIT_LIMIT))
 }
 
 pub(crate) fn commit_seen_within(
     root: &Path,
     message: &str,
     seen: Seen<'_>,
-    limit: Duration,
+    limit: &Limit,
 ) -> Result<Committed, GitError> {
     if message.trim().is_empty() {
         return Err(GitError::EmptyMessage);
