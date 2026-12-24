@@ -130,7 +130,11 @@ impl Cockpit {
         ) else {
             return false;
         };
-        if session.agent != AgentKind::Claude || !view.read(cx).shows_a_choice() {
+        if session.agent != AgentKind::Claude {
+            return false;
+        }
+        view.update(cx, |view, _| view.waits_for_more());
+        if !view.read(cx).shows_a_choice() {
             return false;
         }
         let is_covered = self.has_open_card(id)

@@ -52,6 +52,14 @@ impl TerminalView {
         self.reading() == Reading::Asks
     }
 
+    pub(crate) fn waits_for_more(&mut self) {
+        if let Link::Live(terminal) = &self.link
+            && terminal.take_wakeup()
+        {
+            self.stale = true;
+        }
+    }
+
     pub(crate) fn question(&self) -> String {
         self.screen()
             .map(|screen| screen.question())
