@@ -7,6 +7,7 @@ pub mod kept;
 pub mod keys;
 pub mod mac;
 pub mod newcomer;
+pub mod own_process;
 pub mod pointer;
 pub mod repo;
 pub mod review;

@@ -64,6 +64,7 @@ mod home_ages;
 mod home_keys;
 mod ide_keys;
 mod instance;
+mod journal;
 mod keyboard_ready;
 mod keys;
 mod keys_dialogs;

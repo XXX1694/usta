@@ -22,6 +22,21 @@ pub fn default_path() -> Option<PathBuf> {
     Some(data_directory(&home).join(FILE_NAME))
 }
 
+pub fn default_journal() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from)?;
+    Some(journal_directory(&home))
+}
+
+#[cfg(target_os = "macos")]
+fn journal_directory(home: &Path) -> PathBuf {
+    home.join("Library/Logs/Usta")
+}
+
+#[cfg(not(target_os = "macos"))]
+fn journal_directory(home: &Path) -> PathBuf {
+    data_directory(home).join("logs")
+}
+
 #[cfg(target_os = "macos")]
 fn data_directory(home: &Path) -> PathBuf {
     home.join("Library/Application Support/Usta")
