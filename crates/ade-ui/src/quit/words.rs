@@ -9,6 +9,7 @@ pub struct Work<'a> {
     pub working: usize,
     pub running: usize,
     pub queued: usize,
+    pub unsaved: usize,
     pub is_kept: bool,
     pub runs: &'a [&'a str],
 }
@@ -63,13 +64,23 @@ fn headline(why: Why, work: &Work<'_>) -> String {
         Work { working, .. } if *working > 0 => stops(*working, "agent"),
         Work { running, .. } if *running > 0 => stops(*running, "terminal"),
         Work { runs, .. } if !runs.is_empty() => stops(runs.len(), "scenario"),
+        Work { unsaved: 1, .. } => format!("A line of your chats is lost {when}"),
+        Work { unsaved, .. } if *unsaved > 0 => {
+            format!("{unsaved} lines of your chats are lost {when}")
+        }
         Work { queued: 1, .. } => format!("A queued message is lost {when}"),
         Work { queued, .. } => format!("{queued} queued messages are lost {when}"),
     }
 }
 
 fn what_stays(work: &Work<'_>) -> String {
-    let said = [saved(work), others(work), played(work.runs), waits(work)];
+    let said = [
+        saved(work),
+        others(work),
+        played(work.runs),
+        missing(work),
+        waits(work),
+    ];
     said.into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
@@ -79,7 +90,7 @@ fn saved(work: &Work<'_>) -> Option<String> {
         1 => "Its conversation",
         _ => "Their conversations",
     };
-    Some(match work.is_kept {
+    Some(match work.is_kept && work.unsaved == 0 {
         true => format!("{whose} and changes are saved. Open Usta again to go on."),
         false => format!("{whose} cannot be saved now, the changes stay."),
     })
@@ -95,9 +106,27 @@ fn others(work: &Work<'_>) -> Option<String> {
     }
 }
 
+fn stops_nothing(work: &Work<'_>) -> bool {
+    work.working == 0 && work.running == 0 && work.runs.is_empty()
+}
+
+fn missing(work: &Work<'_>) -> Option<String> {
+    match (stops_nothing(work), work.unsaved) {
+        (_, 0) => None,
+        (true, _) => Some("The disk has not taken them yet, Cancel leaves it time.".to_owned()),
+        (false, unsaved) => Some(not_saved(unsaved)),
+    }
+}
+
+fn not_saved(unsaved: usize) -> String {
+    match unsaved {
+        1 => "One line of your chats is not saved yet and will be lost.".to_owned(),
+        many => format!("{many} lines of your chats are not saved yet and will be lost."),
+    }
+}
+
 fn waits(work: &Work<'_>) -> Option<String> {
-    let stops_nothing = work.working == 0 && work.running == 0 && work.runs.is_empty();
-    match (stops_nothing, work.queued) {
+    match (stops_nothing(work) && work.unsaved == 0, work.queued) {
         (true, 1) => Some("Cancel keeps it here.".to_owned()),
         (true, _) => Some("Cancel keeps them here.".to_owned()),
         (false, queued) => lost(queued),
@@ -136,7 +165,8 @@ pub fn warning(work: &Work<'_>) -> Option<String> {
         1 => format!("One agent is still working. {stopped}"),
         many => format!("{many} agents are still working. {stopped}"),
     });
-    let said: Vec<String> = [stopped, played(work.runs), lost(work.queued)]
+    let unsaved = (work.unsaved > 0).then(|| not_saved(work.unsaved));
+    let said: Vec<String> = [stopped, played(work.runs), unsaved, lost(work.queued)]
         .into_iter()
         .flatten()
         .collect();

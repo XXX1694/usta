@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::ids::ProjectId;
+use crate::project::Project;
 use crate::session::{Stage, TaskSession};
 use crate::store::Store;
 use crate::trace::TracePayload;
@@ -129,6 +130,83 @@ fn a_line_that_was_lost_and_came_again_is_not_missed() {
     assert!(losses.news().is_empty());
 }
 
+#[test]
+fn a_loss_that_was_told_is_taken_back_once_everything_came_again() {
+    let mut losses = Losses::default();
+    let session = TaskSession::new("s", "", "/work");
+    let row = BusEvent::Trace(Arc::new(line(session.id, "x")));
+    let itself = BusEvent::Session(Arc::new(session));
+    losses.add(&row);
+    losses.add(&itself);
+    let news = losses.news();
+    let [lost] = news.as_slice() else {
+        panic!("one row for one chat: {news:?}");
+    };
+    let said = BusEvent::Trace(Arc::new(lost.clone()));
+    assert!(told(&said).starts_with("Usta could not save this session itself."));
+    losses.comes_again(&itself);
+    losses.comes_again(&row);
+    let news = losses.news();
+    assert_eq!((news.len(), news[0].id), (1, lost.id), "the same row");
+    assert_eq!(news[0].summary, "This chat is saved again");
+}
+
+fn state(session: &TaskSession, title: &str) -> BusEvent {
+    let mut session = session.clone();
+    session.title = title.to_owned();
+    BusEvent::Session(Arc::new(session))
+}
+
+fn overflow(backlog: &mut Backlog, session: SessionId) {
+    for number in 0..300 {
+        let text = number.to_string().repeat(MEBIBYTE / 3);
+        push(backlog, &line(session, &text));
+    }
+}
+
+fn titles(batch: &[BusEvent]) -> Vec<&str> {
+    let title = |event| match event {
+        &BusEvent::Session(ref session) => Some(session.title.as_str()),
+        _ => None,
+    };
+    batch.iter().filter_map(title).collect()
+}
+
+#[test]
+fn only_lines_are_lost_a_project_and_a_session_never() {
+    let mut backlog = Backlog::default();
+    let project = Project::new("harbor", "/work");
+    let session = TaskSession::new("s", "", "/work");
+    backlog.push(BusEvent::Project(Arc::new(project)));
+    backlog.push(state(&session, "first"));
+    overflow(&mut backlog, session.id);
+    backlog.push(state(&session, "second"));
+    overflow(&mut backlog, session.id);
+    assert!(backlog.bytes <= MAX_BYTES);
+    assert!(!backlog.is_stored_up_to(backlog.front));
+    let batch = backlog.next_batch();
+    assert!(matches!(batch[0], BusEvent::Project(_)));
+    assert_eq!(titles(&batch), ["second"], "its last state, once");
+    while !backlog.is_empty() {
+        assert!(backlog.learn(Ok(Ok(()))));
+        backlog.next_batch();
+    }
+    assert_eq!((backlog.bytes, backlog.latest.len()), (0, 0));
+}
+
+#[test]
+fn an_older_state_that_could_not_be_written_never_follows_a_newer_one() {
+    let mut backlog = Backlog::default();
+    let session = TaskSession::new("s", "", "/work");
+    backlog.push(state(&session, "first"));
+    push(&mut backlog, &line(session.id, "beside it"));
+    assert_eq!(backlog.next_batch().len(), 2);
+    backlog.push(state(&session, "second"));
+    overflow(&mut backlog, session.id);
+    assert!(!backlog.learn(failure()));
+    assert_eq!(titles(&backlog.next_batch()), ["first", "second"]);
+}
+
 #[tokio::test]
 async fn nothing_is_left_to_retry_after_the_last_event_was_given_up() {
     let folder = tempfile::tempdir().unwrap();
@@ -154,6 +232,9 @@ async fn nothing_is_left_to_retry_after_the_last_event_was_given_up() {
     assert!(backlog.learn(Ok(store.record(&batch))));
     assert!(backlog.is_empty());
     assert_eq!(backlog.due_at(), None);
+    let news = backlog.news_of_losses();
+    let said = BusEvent::Trace(Arc::new(news[0].clone()));
+    assert!(told(&said).starts_with("Usta could not save this session itself."));
 }
 
 #[test]

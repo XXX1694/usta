@@ -80,6 +80,7 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
         working,
         running: terminals.running(cx).saturating_sub(resting),
         queued: if is_kept { 0 } else { view.queued_messages() },
+        unsaved: unsaved(cx),
         is_kept,
         runs: &going,
     };
@@ -88,6 +89,11 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
 
 fn leaves_a_command_running(session: &TaskSession, terminals: &Terminals, cx: &App) -> bool {
     session.commands_left_running > 0 && terminals.running_agent(session.id, cx).is_some()
+}
+
+fn unsaved(cx: &App) -> usize {
+    let saving = cx.try_global::<Saving>();
+    saving.map_or(0, |saving| saving.0.recorder.unsaved())
 }
 
 struct Saving(Arc<Stored>);

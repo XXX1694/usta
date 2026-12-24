@@ -11,12 +11,12 @@ use ade_ui::storage::{self, Stored};
 use gpui_kit::TestAppContext;
 use tokio::runtime::{Builder, Runtime};
 
-struct Scene {
-    runtime: Runtime,
-    stored: Arc<Stored>,
-    bus: EventBus,
-    said: TraceEvent,
-    folder: tempfile::TempDir,
+pub struct Scene {
+    pub runtime: Runtime,
+    pub stored: Arc<Stored>,
+    pub bus: EventBus,
+    pub said: TraceEvent,
+    pub folder: tempfile::TempDir,
 }
 
 fn in_the_file(folder: &Path, statement: &str) {
@@ -28,7 +28,7 @@ fn in_the_file(folder: &Path, statement: &str) {
     assert!(done.success());
 }
 
-fn with_a_store() -> Scene {
+pub fn with_a_store() -> Scene {
     let folder = tempfile::tempdir().unwrap();
     let runtime = Builder::new_multi_thread()
         .worker_threads(1)
@@ -56,7 +56,7 @@ fn with_a_store() -> Scene {
     }
 }
 
-fn with_a_store_that_refuses() -> Scene {
+pub fn with_a_store_that_refuses() -> Scene {
     let scene = with_a_store();
     in_the_file(
         scene.folder.path(),

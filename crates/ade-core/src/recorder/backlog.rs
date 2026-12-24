@@ -1,4 +1,6 @@
 use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use tokio::sync::watch;
@@ -42,12 +44,21 @@ struct Held {
     event: BusEvent,
     row: Option<Row>,
     bytes: usize,
+    is_aside: bool,
+}
+
+fn is_a_border(event: &BusEvent) -> bool {
+    matches!(
+        event,
+        BusEvent::SessionDeleted(_) | BusEvent::ProjectRemoved(_)
+    )
 }
 
 pub(super) type Outcome = Result<Result<(), StoreError>, JoinError>;
 
 #[derive(Default)]
 pub(super) struct Backlog {
+    aside: VecDeque<Held>,
     waiting: VecDeque<Held>,
     writing: Vec<Held>,
     front: u64,
@@ -58,6 +69,7 @@ pub(super) struct Backlog {
     outage: Option<Outage>,
     losses: Losses,
     tells: Option<watch::Sender<Option<StoreTrouble>>>,
+    count: Arc<AtomicUsize>,
 }
 
 #[derive(Clone, Copy)]
@@ -74,6 +86,10 @@ impl Backlog {
         }
     }
 
+    pub(super) fn count(&self) -> Arc<AtomicUsize> {
+        Arc::clone(&self.count)
+    }
+
     fn tell(&self, trouble: Option<StoreTrouble>) {
         if let Some(tells) = &self.tells {
             tells.send_if_modified(|told| {
@@ -86,15 +102,13 @@ impl Backlog {
 
     pub(super) fn push(&mut self, event: BusEvent) {
         self.losses.comes_again(&event);
-        if matches!(
-            event,
-            BusEvent::SessionDeleted(_) | BusEvent::ProjectRemoved(_)
-        ) {
+        if is_a_border(&event) {
             self.latest.clear();
         }
         let held = Held {
             row: Row::of(&event),
             bytes: weight(&event) + size_of::<Held>(),
+            is_aside: false,
             event,
         };
         self.bytes += held.bytes;
@@ -113,6 +127,11 @@ impl Backlog {
         while self.bytes > MAX_BYTES && self.waiting.len() > 1 {
             self.lose_the_oldest();
         }
+        self.counts();
+    }
+
+    fn counts(&self) {
+        self.count.store(self.len(), Ordering::Relaxed);
     }
 
     fn place_of(&self, row: Row) -> Option<usize> {
@@ -132,9 +151,32 @@ impl Backlog {
     }
 
     fn lose_the_oldest(&mut self) {
-        if let Some(lost) = self.pop() {
-            self.bytes -= lost.bytes;
-            self.lose(&lost);
+        let Some(oldest) = self.pop() else {
+            return;
+        };
+        if matches!(oldest.event, BusEvent::Trace(_)) {
+            self.bytes -= oldest.bytes;
+            self.lose(&oldest);
+        } else {
+            self.put_aside(oldest);
+        }
+    }
+
+    fn put_aside(&mut self, held: Held) {
+        let border = self.aside.iter().rposition(|held| is_a_border(&held.event));
+        let begin = border.map_or(0, |at| at + 1);
+        let same = (begin..self.aside.len())
+            .find(|at| held.row.is_some() && self.aside[*at].row == held.row);
+        let held = Held {
+            is_aside: true,
+            ..held
+        };
+        match same {
+            Some(at) => {
+                self.bytes -= self.aside[at].bytes;
+                self.aside[at] = held;
+            }
+            None => self.aside.push_back(held),
         }
     }
 
@@ -150,15 +192,15 @@ impl Backlog {
     }
 
     pub(super) fn is_stored_up_to(&self, mark: u64) -> bool {
-        self.writing.is_empty() && self.front >= mark
+        self.writing.is_empty() && self.aside.is_empty() && self.front >= mark
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.waiting.is_empty() && self.writing.is_empty()
+        self.len() == 0
     }
 
     pub(super) fn len(&self) -> usize {
-        self.waiting.len() + self.writing.len()
+        self.aside.len() + self.waiting.len() + self.writing.len()
     }
 
     pub(super) fn due_at(&self) -> Option<Instant> {
@@ -175,7 +217,8 @@ impl Backlog {
             _ => USUAL_BATCH,
         };
         for _ in 0..most {
-            let Some(held) = self.pop() else { break };
+            let next = self.aside.pop_front().or_else(|| self.pop());
+            let Some(held) = next else { break };
             self.writing.push(held);
         }
         self.writing.iter().map(|held| held.event.clone()).collect()
@@ -205,6 +248,13 @@ impl Backlog {
 
     fn take_back(&mut self) {
         while let Some(held) = self.writing.pop() {
+            if held.is_aside || !self.aside.is_empty() {
+                self.aside.push_front(Held {
+                    is_aside: true,
+                    ..held
+                });
+                continue;
+            }
             self.front -= 1;
             if let Some(row) = held.row {
                 self.latest.entry(row).or_insert(self.front);
@@ -218,6 +268,7 @@ impl Backlog {
         self.one_by_one = self.one_by_one.saturating_sub(count);
         self.refusals = 0;
         self.is_well_again();
+        self.counts();
     }
 
     fn is_well_again(&mut self) {
@@ -254,9 +305,10 @@ impl Backlog {
         }
         self.one_by_one = self.one_by_one.saturating_sub(1);
         self.refusals = 0;
-        if self.waiting.is_empty() {
+        if self.is_empty() {
             self.is_well_again();
         }
+        self.counts();
     }
 
     fn pause(&mut self) {

@@ -4,6 +4,7 @@ mod weight;
 
 use std::future::Future;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -18,17 +19,48 @@ const ATTEMPTS_AT_CLOSE: u32 = 6;
 
 type Flushed = oneshot::Sender<bool>;
 
+#[derive(Clone)]
+pub struct Writes {
+    asks: mpsc::UnboundedSender<Flushed>,
+    count: Arc<AtomicUsize>,
+}
+
+impl Writes {
+    pub fn flush(&self) -> impl Future<Output = bool> + Send + use<> {
+        let (done, flushed) = oneshot::channel();
+        let asked = self.asks.send(done).is_ok();
+        async move { asked && flushed.await.unwrap_or(false) }
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.asks.is_closed()
+    }
+
+    pub fn unsaved(&self) -> usize {
+        self.count.load(Ordering::Relaxed)
+    }
+}
+
 pub struct Recorder {
     task: JoinHandle<()>,
-    asks: mpsc::UnboundedSender<Flushed>,
+    writes: Writes,
     outage: watch::Receiver<Option<StoreTrouble>>,
 }
 
 impl Recorder {
     pub fn flush(&self) -> impl Future<Output = bool> + Send + use<> {
-        let (done, flushed) = oneshot::channel();
-        let asked = self.asks.send(done).is_ok();
-        async move { asked && flushed.await.unwrap_or(false) }
+        self.writes.flush()
+    }
+
+    pub fn writes(&self) -> Writes {
+        self.writes.clone()
+    }
+
+    pub fn unsaved(&self) -> usize {
+        match *self.outage.borrow() {
+            Some(_) => self.writes.unsaved(),
+            None => 0,
+        }
     }
 
     pub fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
@@ -56,6 +88,7 @@ pub fn spawn_recorder(store: Arc<Store>, heard: BusQueue) -> Recorder {
         backlog: Backlog::telling(tells),
         is_closed: false,
     };
+    let count = desk.backlog.count();
     let task = tokio::spawn(async move {
         let mut listening = true;
         while !desk.is_closed {
@@ -89,7 +122,11 @@ pub fn spawn_recorder(store: Arc<Store>, heard: BusQueue) -> Recorder {
         }
         desk.finish().await;
     });
-    Recorder { task, asks, outage }
+    Recorder {
+        task,
+        writes: Writes { asks, count },
+        outage,
+    }
 }
 
 impl Desk {

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use crate::support::{cockpit, open};
+use crate::leaving::with_a_store_that_refuses;
+use crate::support::{cockpit, open, wait_until};
 use ade_board::{BoardState, Limit, RunIs, RunState};
 use ade_ui::quit;
 use gpui_kit::TestAppContext;
@@ -30,4 +31,20 @@ fn quitting_asks_first_while_a_scenario_plays(cx: &mut TestAppContext) {
     );
     desk.update(cx, |desk, cx| desk.receive(state(RunIs::Passed), cx));
     assert_eq!(cx.update(|_, cx| quit::blocker(&cockpit, cx)), None);
+}
+
+#[gpui_kit::test]
+fn quitting_names_the_lines_a_store_in_trouble_has_not_taken(cx: &mut TestAppContext) {
+    let scene = with_a_store_that_refuses();
+    let (shell, cx) = open(cx, None);
+    let cockpit = cockpit(&shell, cx);
+    cx.update(|_, cx| quit::save_first(Arc::clone(&scene.stored), cx));
+    wait_until(cx, "the trouble to be known", |_| {
+        scene.stored.recorder.unsaved() == 1
+    });
+    assert_eq!(
+        cx.update(|_, cx| quit::blocker(&cockpit, cx)).as_deref(),
+        Some("One line of your chats is not saved yet and will be lost.")
+    );
+    scene.runtime.shutdown_background();
 }
