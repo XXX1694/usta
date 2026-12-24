@@ -1,0 +1,171 @@
+use std::path::PathBuf;
+use std::time::Duration;
+
+use ade_core::{ProjectId, SessionId};
+use ade_project::gates::{self, FilesState};
+use ade_project::{Approvals, Gates};
+use tokio::sync::mpsc::UnboundedSender;
+use tokio::task::{JoinHandle, JoinSet};
+
+use super::super::keeper::Told;
+use super::{GateMemory, Passed, Step};
+use crate::server::Incoming;
+use crate::visit::Visit;
+
+const ANSWERED_ELSEWHERE_WITHIN: Duration = Duration::from_secs(1);
+
+#[derive(Clone)]
+pub(crate) struct Checks {
+    pub(crate) approvals: Approvals,
+    pub(crate) shell: String,
+    pub(crate) own: UnboundedSender<Incoming>,
+}
+
+impl Checks {
+    pub(in crate::engine) async fn approved(&self, project: ProjectId) -> Option<Gates> {
+        let approvals = self.approvals.clone();
+        let loaded = tokio::task::spawn_blocking(move || approvals.load(project));
+        loaded.await.ok()?.ok()?
+    }
+
+    pub(in crate::engine) fn tell_of_files(&self, session: SessionId, told: Told) {
+        let _ = self.own.send(Incoming::Files { session, told });
+    }
+
+    pub(in crate::engine) fn look_again(&self, session: SessionId, visit: Visit) {
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(ANSWERED_ELSEWHERE_WITHIN).await;
+            let _ = own.send(Incoming::Abandoned {
+                session,
+                visit,
+                expired: true,
+            });
+        });
+    }
+
+    pub(super) fn start(
+        &self,
+        session: SessionId,
+        run: u64,
+        project: ProjectId,
+        folder: PathBuf,
+        memory: GateMemory,
+    ) -> JoinHandle<()> {
+        let Checks {
+            approvals,
+            shell,
+            own,
+        } = self.clone();
+        self.watch(session, run, async move {
+            let tell = |step: Step| {
+                let _ = own.send(Incoming::Checked { session, run, step });
+            };
+            let approved = tokio::task::spawn_blocking(move || approvals.load(project)).await;
+            let plan = match approved {
+                Ok(Ok(Some(plan))) if !plan.checks.is_empty() => plan,
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "the approved checks cannot be read");
+                    return tell(Step::Nothing);
+                }
+                _ => return tell(Step::Nothing),
+            };
+            let before = FilesState::of(&folder).await;
+            let known = before.map(|files| Passed {
+                plan: plan.clone(),
+                files,
+            });
+            if known.is_some() && known == memory.passed {
+                return tell(Step::Unchanged(plan));
+            }
+            let ordered = plan.starting_with(&memory.failed);
+            let report = gates::run(&shell, &folder, &ordered, |progress| {
+                tell(Step::Progress(progress))
+            })
+            .await;
+            let is_still = report.passed() && FilesState::of(&folder).await == before;
+            let logs = memory.logs;
+            let written = tokio::task::spawn_blocking(move || {
+                let told = report.for_agent_keeping(logs.as_deref());
+                (report, told)
+            });
+            let Ok((report, told)) = written.await else {
+                return tell(Step::Nothing);
+            };
+            tell(Step::Done {
+                report,
+                told,
+                passed: known.filter(|_| is_still),
+                retries: plan.retries,
+            });
+        })
+    }
+
+    fn watch(
+        &self,
+        session: SessionId,
+        run: u64,
+        checking: impl Future<Output = ()> + Send + 'static,
+    ) -> JoinHandle<()> {
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            let mut running = JoinSet::new();
+            running.spawn(checking);
+            if let Some(Err(error)) = running.join_next().await {
+                tracing::error!(%error, "the checks stopped halfway");
+                let step = Step::Nothing;
+                let _ = own.send(Incoming::Checked { session, run, step });
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use tokio::sync::mpsc::unbounded_channel;
+
+    use super::*;
+
+    fn checks() -> (Checks, tokio::sync::mpsc::UnboundedReceiver<Incoming>) {
+        let (own, told) = unbounded_channel();
+        let checks = Checks {
+            approvals: Approvals::at(std::path::Path::new("/nowhere")),
+            shell: "/bin/sh".to_owned(),
+            own,
+        };
+        (checks, told)
+    }
+
+    #[tokio::test]
+    async fn checks_that_panic_let_the_turn_end() {
+        let (checks, mut told) = checks();
+        let session = SessionId::new();
+        let _run = checks.watch(session, 7, async { panic!("a test dropped the checks") });
+        let told = tokio::time::timeout(Duration::from_secs(5), told.recv()).await;
+        assert!(matches!(
+            told.unwrap(),
+            Some(Incoming::Checked {
+                run: 7,
+                step: Step::Nothing,
+                ..
+            })
+        ));
+    }
+
+    #[tokio::test]
+    async fn checks_that_are_called_off_stop_and_say_nothing() {
+        let (checks, mut told) = checks();
+        let (alive, mut is_gone) = tokio::sync::oneshot::channel::<()>();
+        let run = checks.watch(SessionId::new(), 7, async move {
+            let _alive = alive;
+            std::future::pending().await
+        });
+        tokio::task::yield_now().await;
+        run.abort();
+        let gone = tokio::time::timeout(Duration::from_secs(5), &mut is_gone).await;
+        assert!(gone.unwrap().is_err(), "what ran is dropped");
+        assert!(told.try_recv().is_err());
+    }
+}

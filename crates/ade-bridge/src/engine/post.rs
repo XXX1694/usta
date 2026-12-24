@@ -98,6 +98,8 @@ impl Live {
             Incoming::AreYouThere { .. } | Incoming::Files { .. } => {}
             #[cfg(test)]
             Incoming::Fall(_) => panic!("a test dropped the engine"),
+            #[cfg(test)]
+            Incoming::Hang(_) => std::future::pending().await,
         }
     }
 }
