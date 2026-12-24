@@ -14,8 +14,8 @@ pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_HEADER: &str = "x-usta-ask";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
-const NOT_CHECKED: &str = "The way to Usta broke off while it checked this call, so the call did \
-not run. Do the same once more.";
+const NOT_CHECKED: &str = "Usta could not finish checking this call, so the call did not run. \
+Do the same once more.";
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
@@ -24,6 +24,7 @@ const STALLED_SECONDS: u32 = 30;
 const CURL_TIMED_OUT: u8 = 28;
 const CURL_WAS_CUT_OFF: u8 = 52;
 const CURL_LOST_THE_ANSWER: &str = "52 | 55 | 56";
+const CURL_LOST_USTA_AT_ALIVE: &str = "52:* | 55:* | 56:*";
 const CURL_LOST_USTA: &str = "7|52|55|56";
 const TRIES_OF_A_QUESTION: u32 = 300;
 const TRIES_OF_A_GUARD: u32 = 10;
@@ -251,11 +252,12 @@ waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
 if [ $code = {CURL_TIMED_OUT} ]; then
-  reached="$("$curl" -s -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")" && reached=
-  case "$reached" in
-  '') ;;
-  *[1-9]*) date +%s > "$stalled" ;;
-  *) if [ -e "$stalled" ]; then date +%s > "$stalled"; else code={CURL_WAS_CUT_OFF}; fi ;;
+  reached="$("$curl" -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
+  case "$?:$reached" in
+  0:* | {CURL_LOST_USTA_AT_ALIVE}) code={CURL_WAS_CUT_OFF} ;;
+  {CURL_TIMED_OUT}:*[1-9]*) date +%s > "$stalled" ;;
+  {CURL_TIMED_OUT}:*) if [ -e "$stalled" ]; then date +%s > "$stalled"; else code={CURL_WAS_CUT_OFF}; fi ;;
+  *) date +%s > "$stalled" ;;
   esac
 fi
 if [ "$1 ${{2:-}}" = "guard PreToolUse" ]; then
