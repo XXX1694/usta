@@ -46,14 +46,14 @@ impl Lit {
         Self { parts: Some(parts) }
     }
 
-    pub(super) fn share(&self, part: Part) -> f32 {
+    pub(super) fn share(&self, part: Part, back: f32) -> f32 {
         let Some(parts) = &self.parts else {
             return 1.0;
         };
         if parts.contains(&part) || matches!(part, Part::Plain) {
             1.0
         } else {
-            drawing::BACK
+            back
         }
     }
 }
@@ -138,10 +138,10 @@ mod tests {
             Part::Edge(0),
             Part::Edge(1),
         ] {
-            assert_eq!(lit.share(part), 1.0, "{part:?}");
+            assert_eq!(lit.share(part, 0.26), 1.0, "{part:?}");
         }
-        assert!(lit.share(Part::Node(3)) < 0.5 && lit.share(Part::Edge(2)) < 0.5);
-        assert_eq!(Lit::around(&figure, None).share(Part::Node(3)), 1.0);
+        assert!(lit.share(Part::Node(3), 0.26) < 0.5 && lit.share(Part::Edge(2), 0.26) < 0.5);
+        assert_eq!(Lit::around(&figure, None).share(Part::Node(3), 0.26), 1.0);
     }
 
     #[test]

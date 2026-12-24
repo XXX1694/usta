@@ -227,7 +227,7 @@ pub(super) fn body(
                 h_flex()
                     .h(size::ROW_LG)
                     .ml(-press::PAD)
-                    .child(open.label(label).word(fill::control(), cx)),
+                    .child(open.label(label).word(fill::control(cx), cx)),
             )
         })
 }

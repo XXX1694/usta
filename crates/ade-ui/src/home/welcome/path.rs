@@ -136,7 +136,7 @@ fn lane(place: &Place, now: bool, drawn: f32, cx: &App) -> impl IntoElement + us
                 .top_0()
                 .h_full()
                 .w(gpui_kit::relative(drawn))
-                .bg(theme.primary),
+                .bg(theme.ring),
         );
     let state = if place.done { "done" } else { "to do" };
     v_flex()

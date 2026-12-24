@@ -12,9 +12,6 @@ use super::{Only, TeamView};
 use crate::motion::now;
 use crate::tokens::{motion, space, team};
 
-const GUESSED_WIDTH: f32 = 416.;
-const ABOVE_THE_LIST: f32 = 110.;
-
 #[derive(Clone, Copy)]
 pub(super) struct End {
     stands: bool,
@@ -121,8 +118,8 @@ impl TeamView {
     pub(super) fn roomy_guess(window: &Window) -> Room {
         let whole = window.viewport_size();
         Room {
-            width: GUESSED_WIDTH,
-            height: f32::from(whole.height) - ABOVE_THE_LIST,
+            width: team::GUESSED_WIDTH,
+            height: f32::from(whole.height) - team::ABOVE_THE_LIST,
         }
     }
 

@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use ade_board::{DifferenceIs, LaneIs, RunState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -14,6 +12,7 @@ use super::variants::capital;
 use super::words::{Cell, Sign, Tone, cell, cell_says, seconds, told_apart, tone};
 use crate::focus::Keyboard as _;
 use crate::glass::flat;
+use crate::tokens::waits;
 use crate::tokens::{Type, board, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
@@ -21,8 +20,6 @@ use crate::{fill, ids};
 const FAILED: &str = "Failed";
 const DIFFERS: &str = "Differs";
 const NOT_REACHED: &str = "–";
-
-const AT_ONCE: Duration = Duration::from_millis(50);
 
 fn note_of(run: &RunState, step: usize) -> Option<String> {
     let failed = run.lanes.iter().find_map(|lane| match &lane.state {
@@ -135,7 +132,7 @@ fn detail(
                 .children(
                     known
                         .took
-                        .filter(|took| *took >= AT_ONCE)
+                        .filter(|took| *took >= waits::COUNTED_AT_ONCE)
                         .map(|took| SharedString::from(seconds(took))),
                 )
                 .into_any_element()

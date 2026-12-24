@@ -98,7 +98,7 @@ pub(crate) fn sunk(cx: &App) -> Div {
         .bg(fill::inset(cx))
         .font_family(theme.mono_font_family.clone())
         .type_code()
-        .text_color(text_color())
+        .text_color(text_color(cx))
 }
 
 fn head(

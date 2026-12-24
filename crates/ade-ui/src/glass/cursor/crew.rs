@@ -6,7 +6,7 @@ use ade_mcp::{Act, Caller, News};
 
 use super::pace::Next;
 use super::track::{Shown, Track};
-use crate::agent_look::time;
+use crate::tokens::cursor::time;
 
 struct Unproven {
     act: Arc<Act>,

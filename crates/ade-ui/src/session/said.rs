@@ -1,13 +1,15 @@
+use std::sync::Arc;
+
 use ade_core::EventId;
 use gpui_kit::base::{MarkdownExtensions, TextView};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{App, ImageCacheError, ImageSource, SharedUri, Window};
 
 use super::setting::{arriving, setting};
-use crate::code::markdown_highlighter;
 use crate::drawing::{Drawn, drawn};
 use crate::format::is_web_address;
 use crate::ids;
+use crate::look::ActiveLook as _;
 use crate::tokens::drawing::ROOMS;
 
 const NO_PICTURES: &str = "pictures in agent text are not loaded";
@@ -29,7 +31,7 @@ pub fn dressed(text: TextView, look: Drawn, cx: &App) -> TextView {
         .link(|link, _| is_web_address(&link.url).then(|| link.clone()))
         .link_tooltip(|address, window, cx| Tooltip::new(address.clone()).build(window, cx))
         .image_source(|_: &SharedUri| never_loaded())
-        .shared_code_block_highlighter(markdown_highlighter())
+        .shared_code_block_highlighter(Arc::clone(&cx.look().highlighter))
 }
 
 fn never_loaded() -> ImageSource {

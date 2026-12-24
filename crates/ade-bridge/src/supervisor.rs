@@ -8,6 +8,8 @@ use tokio::sync::watch;
 use tokio::task::AbortHandle;
 use tokio::task::{JoinError, JoinHandle, JoinSet};
 
+use crate::rested::Unguarded;
+
 const CALM: Duration = Duration::from_secs(60);
 const FIRST_PAUSE: Duration = Duration::from_millis(200);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
@@ -56,6 +58,7 @@ pub struct Falls {
     down: u32,
     said: String,
     is_misled: bool,
+    unguarded: Vec<Unguarded>,
 }
 
 impl Falls {
@@ -87,6 +90,17 @@ impl Falls {
 
     pub fn is_misled(&self) -> bool {
         self.is_misled
+    }
+
+    pub fn rested(&mut self, rests: &[Unguarded]) -> bool {
+        for rest in rests {
+            rest.joins(&mut self.unguarded);
+        }
+        !rests.is_empty()
+    }
+
+    pub fn unguarded(&self) -> &[Unguarded] {
+        &self.unguarded
     }
 
     pub fn said(&self) -> &str {

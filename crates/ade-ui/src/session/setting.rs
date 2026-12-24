@@ -8,6 +8,7 @@ use gpui_kit::{
 
 use crate::code::text_color;
 use crate::fill;
+use crate::look::ActiveLook as _;
 use crate::offscreen::stretched;
 use crate::tokens::{face, markdown, motion, radius, sheet, size, space};
 
@@ -29,7 +30,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
     let mono = theme.mono_font_family.clone();
     let rem = f32::from(theme.font_size).max(1.);
     TextViewStyle::default()
-        .with_dark(true)
+        .with_dark(cx.look().is_dark)
         .with_foreground(theme.foreground)
         .with_muted_foreground(theme.muted_foreground)
         .with_link(theme.foreground)
@@ -47,7 +48,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
             StyleRefinement::default()
                 .font_family(mono.clone())
                 .text_size(markdown::INLINE_CODE)
-                .text_color(text_color())
+                .text_color(text_color(cx))
                 .px(px(0.))
                 .bg(clear),
         )
@@ -57,7 +58,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
                 .font_family(mono)
                 .text_size(face::META)
                 .line_height(size::CODE_LINE)
-                .text_color(text_color())
+                .text_color(text_color(cx))
                 .bg(fill::inset(cx))
                 .border_0()
                 .rounded(radius::LG)

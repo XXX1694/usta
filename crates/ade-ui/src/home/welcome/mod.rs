@@ -1,8 +1,6 @@
 pub(crate) mod path;
 mod stage;
 
-use std::time::Duration;
-
 use ade_bridge::readiness::Step;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
@@ -15,12 +13,12 @@ use self::path::Path;
 use crate::cockpit::Cockpit;
 use crate::hints::Stirred;
 use crate::readiness::words::{self, Stands, Told};
+use crate::tokens::waits;
 use crate::{ids, page, projects};
 
 const KEEP: &str = "home-welcome-kept";
 const PROJECT: &str = "Choose a project";
 const PROJECT_NOTE: &str = "The folder with your code. An empty one is fine too.";
-const PATIENT_AFTER: Duration = Duration::from_millis(700);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Now {
@@ -77,7 +75,7 @@ impl Welcome {
             patient: false,
             stirred: Stirred::default(),
             _patience: cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(PATIENT_AFTER).await;
+                cx.background_executor().timer(waits::PATIENT_AFTER).await;
                 this.update(cx, |this, cx| {
                     this.patient = true;
                     cx.notify();

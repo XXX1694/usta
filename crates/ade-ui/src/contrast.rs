@@ -197,8 +197,8 @@ fn no_grey_has_a_hue(cx: &mut TestAppContext) {
             fill::pressed(cx),
             fill::soft(cx),
             fill::idle(cx),
-            fill::bezel(),
-            crate::code::text_color(),
+            fill::bezel(cx),
+            crate::code::text_color(cx),
         ];
         for grey in greys {
             let shade = Rgba::from(grey);
@@ -216,7 +216,7 @@ fn the_sign_of_every_agent_is_seen_on_its_label_and_under_the_screen(cx: &mut Te
         let theme = cx.theme();
         let agents = (0..64).map(|at| Some(format!("agent-{at}")));
         for agent in agents.chain([None]) {
-            let ink = sign_of(agent.as_deref()).ink();
+            let ink = sign_of(agent.as_deref()).ink(cx);
             at_least(LARGE_OR_CONTROL, "a sign", ink, "popover", theme.popover);
             at_least(LARGE_OR_CONTROL, "a sign", ink, "canvas", theme.background);
         }
