@@ -5,7 +5,7 @@ use std::time::Duration;
 use ade_core::disk;
 
 use super::Came;
-use super::aside::fetch;
+use super::aside::{Board, Guard, fetch, fetch_guarded};
 use super::seen::runs;
 
 pub(super) const NAME: &str = "picture";
@@ -45,6 +45,17 @@ pub(super) fn leave_no_draft(folder: &Path) {
 }
 
 pub(crate) fn settle(came: Came) -> Result<PathBuf, Failed> {
+    settle_by(came, fetch)
+}
+
+pub(crate) fn settle_guarded(came: Came, guard: &Guard) -> Result<PathBuf, Failed> {
+    settle_by(came, |board| fetch_guarded(board, guard))
+}
+
+fn settle_by(
+    came: Came,
+    fetch: impl Fn(&Board) -> Result<PathBuf, Failed>,
+) -> Result<PathBuf, Failed> {
     let file = match came {
         Came::File(file) => file,
         Came::Picture {
