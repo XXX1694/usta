@@ -216,7 +216,7 @@ fn removing_unused_worktrees_while_a_session_resumes_leaves_its_worktree_alone(
     let resumed = cx.update(|window, cx| {
         desk.cockpit.update(cx, |cockpit, cx| {
             let resumed = cockpit.resume_session(session, window, cx);
-            cockpit.tidy_worktrees(desk.project, cx);
+            cockpit.tidy_worktrees(desk.project, cx).detach();
             resumed
         })
     });

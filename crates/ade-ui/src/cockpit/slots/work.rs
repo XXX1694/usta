@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_bridge::Installer;
 use ade_core::{SessionId, time};
-use ade_git::{CommitId, GitError, Holders, MergeOutcome, Pool, Slot};
+use ade_git::{CommitId, GitError, Holders, MergeOutcome, OnlyHere, Pool, Slot};
 use chrono::Local;
 use gpui_kit::Context;
 
@@ -23,6 +23,20 @@ pub(super) struct Yard {
     pub(super) root: PathBuf,
     pub(super) home: PathBuf,
     pub(super) limit: u8,
+    pub(super) hooks: Option<Installer>,
+}
+
+impl Yard {
+    pub(super) fn pool(&self) -> Result<Option<Pool>, GitError> {
+        Pool::find(&self.root, &self.home, self.limit)
+    }
+
+    pub(super) fn takes_its_hooks_from(&self, worktree: &Path) {
+        let taken = self.hooks.as_ref().map(|hooks| hooks.remove(worktree));
+        if let Some(Err(error)) = taken {
+            tracing::warn!(%error, "Claude Code hooks were not removed from an unused worktree");
+        }
+    }
 }
 
 impl Cockpit {
@@ -61,8 +75,8 @@ pub(super) struct Equipped {
     without_hooks: Option<Trouble>,
 }
 
-fn equip(slot: Slot, hooks: Option<&Installer>) -> Equipped {
-    let without_hooks = hooks.and_then(|hooks| {
+fn equip(slot: Slot, yard: &Yard) -> Equipped {
+    let without_hooks = yard.hooks.as_ref().and_then(|hooks| {
         let failed = hooks.install(&slot.path).err().map(|error| {
             tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
             Trouble::new(
@@ -103,32 +117,62 @@ pub(super) fn survey(
     let base = base_of(&yard.root).ok();
     let has_commits = ade_git::has_commits(&yard.root);
     let free_branch = ade_git::free_branch(&yard.root, &branch_of_a_session(coming)).ok();
-    let Some(pool) = Pool::find(&yard.root, &yard.home, yard.limit)? else {
-        return Ok(Worktrees {
-            repository: true,
-            has_commits,
-            base,
-            free_branch,
-            slots: Vec::new(),
-        });
-    };
-    pool.settle(in_use)?;
-    pool.collect(in_use, STALE)?;
-    let slots = pool
-        .slots()?
-        .into_iter()
-        .map(|slot| SlotRow {
-            bytes: measure.then(|| pool.usage(slot.index).ok()).flatten(),
-            slot,
-        })
-        .collect();
-    Ok(Worktrees {
+    let nothing_yet = Worktrees {
         repository: true,
         has_commits,
         base,
         free_branch,
-        slots,
+        ..Worktrees::default()
+    };
+    let Some(pool) = yard.pool()? else {
+        return Ok(nothing_yet);
+    };
+    pool.settle(in_use)?;
+    pool.collect_after(in_use, STALE, |worktree| {
+        yard.takes_its_hooks_from(worktree);
+    })?;
+    let slots = pool.slots()?.into_iter();
+    let slots = slots.map(|slot| describe(yard, &pool, slot, measure));
+    Ok(Worktrees {
+        slots: slots.collect(),
+        taken_out: match measure {
+            true => pool.taken_out()?,
+            false => Vec::new(),
+        },
+        ..nothing_yet
     })
+}
+
+pub(super) fn has_room(yard: &Yard) -> Result<bool, GitError> {
+    let Some(pool) = yard.pool()? else {
+        return Ok(true);
+    };
+    let slots = pool.slots()?;
+    if slots.len() < usize::from(yard.limit) {
+        return Ok(true);
+    }
+    let base = base_of(&yard.root)?;
+    let mut ready = slots
+        .iter()
+        .map(|slot| pool.recyclable(slot.index, &base).unwrap_or_default());
+    Ok(ready.any(|is_ready| is_ready))
+}
+
+fn describe(yard: &Yard, pool: &Pool, slot: Slot, measure: bool) -> SlotRow {
+    let is_unused = slot.holder.is_none() && slot.keeps_only_saved_work();
+    let only_here = match measure && is_unused {
+        true => only_here(yard, pool, slot.index).unwrap_or_default(),
+        false => OnlyHere::default(),
+    };
+    SlotRow {
+        bytes: measure.then(|| pool.usage(slot.index).ok()).flatten(),
+        only_here,
+        slot,
+    }
+}
+
+pub(super) fn only_here(yard: &Yard, pool: &Pool, index: u8) -> Result<OnlyHere, GitError> {
+    pool.only_here(index, |worktree| yard.takes_its_hooks_from(worktree))
 }
 
 pub(super) fn prepare(
@@ -136,21 +180,26 @@ pub(super) fn prepare(
     session: SessionId,
     (written, from): (&str, Option<CommitId>),
     in_use: &Holders,
-    hooks: Option<&Installer>,
 ) -> Result<Equipped, GitError> {
     let pool = Pool::new(&yard.root, &yard.home, yard.limit)?;
     pool.settle(in_use)?;
     let base = base_of(&yard.root)?;
     let seed = ade_git::ignored_directories(&yard.root)?;
     let holder = session.to_string();
-    let slot = match written.is_empty() {
+    let taken = match written.is_empty() {
         true => {
             let wanted = branch_of_a_session(session);
-            pool.acquire_new(&holder, &wanted, (&base, from), &seed)?
+            pool.acquire_new(&holder, &wanted, (&base, from), &seed)
         }
-        false => pool.acquire_from(&holder, written, (&base, from), &seed)?,
+        false => pool.acquire_from(&holder, written, (&base, from), &seed),
     };
-    Ok(equip(slot, hooks))
+    match taken {
+        Ok(slot) => Ok(equip(slot, yard)),
+        Err(GitError::PoolFull) if pool.hides_edits_of_nobody_here(in_use)? => {
+            Err(GitError::PoolKeeps)
+        }
+        Err(refused) => Err(refused),
+    }
 }
 
 pub(super) fn reclaim(
@@ -158,13 +207,11 @@ pub(super) fn reclaim(
     index: u8,
     holder: &str,
     branch: &str,
-    hooks: Option<&Installer>,
 ) -> Result<Equipped, GitError> {
-    let pool =
-        Pool::find(&yard.root, &yard.home, yard.limit)?.ok_or(GitError::NoSuchSlot(index))?;
+    let pool = yard.pool()?.ok_or(GitError::NoSuchSlot(index))?;
     let base = base_of(&yard.root)?;
     let slot = pool.reacquire(index, holder, branch, &base)?;
-    Ok(equip(slot, hooks))
+    Ok(equip(slot, yard))
 }
 
 pub(super) fn merge(
@@ -191,12 +238,4 @@ pub(super) fn merge(
             Err(Box::new(about_conflict(&files, &base, &doing)))
         }
     }
-}
-
-pub(super) fn tidy(yard: &Yard, in_use: &Holders) -> Result<(), GitError> {
-    let Some(pool) = Pool::find(&yard.root, &yard.home, yard.limit)? else {
-        return Ok(());
-    };
-    pool.settle(in_use)?;
-    pool.collect(in_use, Duration::ZERO).map(|_| ())
 }
