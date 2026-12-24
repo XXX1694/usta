@@ -227,6 +227,8 @@ fn an_ended_conversation_is_resumed_by_its_claude_code_id(cx: &mut TestAppContex
         assert!(cockpit.can_resume(ended.id, cx));
         assert!(!cockpit.can_resume(fresh.id, cx));
     });
+    cx.update(|window, cx| window.hover(ids::home_project(project.id), cx));
+    support::frame(cx);
     cx.update(|window, _| {
         assert!(window.find(ids::home_resume(ended.id)).visible());
     });

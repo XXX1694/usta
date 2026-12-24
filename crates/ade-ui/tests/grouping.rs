@@ -185,7 +185,7 @@ fn the_sidebar_draws_pinned_then_active_then_projects(cx: &mut TestAppContext) {
     );
     open_session(&shell, cx, asking.id);
     cx.update(|window, cx| window.click(ids::SESSION_PIN, cx));
-    support::frame(cx);
+    support::wakeups::pass(30, cx);
 
     assert!(in_order(
         cx,

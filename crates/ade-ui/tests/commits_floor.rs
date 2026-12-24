@@ -17,6 +17,7 @@ use support::history::{Told, history, id, settle, show_commits, told, wait_for_c
 use support::keys::{bind, has_focus};
 use support::pointer::bounds;
 use support::repo::{Repo, commit_all, git, write};
+use support::wakeups::pass;
 use support::{feed, frame, open, open_session, wait_until};
 
 const LEAST: Pixels = px(160.);
@@ -209,7 +210,7 @@ fn sessions_get_their_room_first_and_the_tree_the_rest(cx: &mut TestAppContext) 
         BusEvent::Session(Arc::new(session))
     });
     feed(&shell, cx, more.collect());
-    frame(cx);
+    pass(30, cx);
     assert_eq!(floor(cx).size.height, LEAST, "the list needs the room");
 }
 

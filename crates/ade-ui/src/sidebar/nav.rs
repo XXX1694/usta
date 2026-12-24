@@ -37,7 +37,7 @@ pub(super) fn nav_row(
         } else {
             cx.theme().muted_foreground
         })
-        .when(selected, |row| row.font_semibold())
+        .when(selected, |row| row.font_medium())
         .hover(|row| row.text_color(bright))
         .child(glyph(icon, size::ICON, selected, cx))
         .child(div().flex_1().min_w_0().truncate().child(label))

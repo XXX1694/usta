@@ -1,11 +1,15 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, EventBus, Project, SessionId, Store, TaskSession, time};
+use ade_core::{
+    AgentStatus, BusEvent, EventBus, Project, ProjectId, SessionId, Store, TaskSession, time,
+};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
+use ade_ui::cockpit::GroupKey;
 use ade_ui::{Shell, ids};
 
+use super::wakeups::pass;
 use super::{cockpit, feed, frame, open_on, project, session};
 
 pub const MENU: &str = "popup-menu";
@@ -14,6 +18,7 @@ pub const ACT: usize = 3;
 pub const ARCHIVE: usize = 4;
 pub const DELETE: usize = 6;
 pub const UNARCHIVE: usize = 3;
+const ROOM_IS_THERE: usize = 30;
 
 pub struct Kept {
     _folder: tempfile::TempDir,
@@ -66,6 +71,15 @@ pub fn open<'a>(
 pub fn click(cx: &mut VisualTestContext, id: ElementId) {
     cx.update(|window, cx| window.click(id, cx));
     frame(cx);
+}
+
+pub fn unfold(cx: &mut VisualTestContext, project: ProjectId) {
+    turn(cx, ids::sidebar_group(GroupKey::Project(project)));
+}
+
+pub fn turn(cx: &mut VisualTestContext, id: ElementId) {
+    click(cx, id);
+    pass(ROOM_IS_THERE, cx);
 }
 
 pub fn choose(cx: &mut VisualTestContext, row: SessionId, item: usize) {
