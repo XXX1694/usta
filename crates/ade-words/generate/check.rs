@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{Choices, Kind, Piece, Said, TONGUES, Word};
+use super::{Choices, Kind, Param, Piece, Said, TONGUES, Word};
 
 const FORMS: [&[&str]; 3] = [
     &["one", "other"],
@@ -29,6 +29,13 @@ fn named(pieces: &[Piece]) -> BTreeSet<&str> {
     names.collect()
 }
 
+fn says_something(piece: &Piece) -> bool {
+    match piece {
+        Piece::Text(text) => !text.trim().is_empty(),
+        Piece::Param { .. } => true,
+    }
+}
+
 pub fn mistakes(word: &Word, choices: &Choices) -> Vec<String> {
     let mut wrong = Vec::new();
     if !is_name(&word.key) {
@@ -36,6 +43,13 @@ pub fn mistakes(word: &Word, choices: &Choices) -> Vec<String> {
     }
     let odd = word.with.iter().filter(|param| !is_name(&param.name));
     wrong.extend(odd.map(|param| format!("“{}” cannot name a value", param.name)));
+    let names: BTreeSet<&str> = word.with.iter().map(|param| param.name.as_str()).collect();
+    if names.len() < word.with.len() {
+        wrong.push("one name for two values".to_owned());
+    }
+    if !is_name(&word.area) {
+        wrong.push(format!("“{}” cannot name a file of words", word.area));
+    }
     let deciding = word.with.iter().filter(|param| param.kind != Kind::Text);
     if deciding.count() > 1 {
         wrong.push("two numbers in one sentence: split it".to_owned());
@@ -64,9 +78,19 @@ fn of_a_tongue(word: &Word, at: usize, said: &Said, choices: &Choices) -> Vec<St
     let selector = word.selector();
     let all: BTreeSet<&str> = word.with.iter().map(|param| param.name.as_str()).collect();
     let quiet: BTreeSet<&str> = selector.iter().map(|param| param.name.as_str()).collect();
+    let is_choice = |param: &&Param| matches!(param.kind, Kind::Choice(_));
+    let chosen = selector.filter(is_choice).map(|param| param.name.as_str());
     let mut wrong = Vec::new();
     let mut fits = |form: &str, pieces: &[Piece]| {
         let used = named(pieces);
+        if !pieces.iter().any(says_something) {
+            wrong.push(format!("“{tongue}{form}” is empty"));
+        }
+        if chosen.is_some_and(|name| used.contains(name)) {
+            wrong.push(format!(
+                "“{tongue}{form}” cannot show a choice, only follow it"
+            ));
+        }
         let unknown = used.difference(&all);
         wrong.extend(unknown.map(|name| format!("“{tongue}{form}” asks for {{{name}}}")));
         let silent = all.difference(&used).filter(|name| !quiet.contains(*name));

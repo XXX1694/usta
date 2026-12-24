@@ -4,41 +4,27 @@ use std::path::{Path, PathBuf};
 use crate::source::{self, Kind, Token, told};
 
 const NOT_WORDS: &str = include_str!("../../words/not-words.txt");
-const CRATES: [&str; 11] = [
-    "ade-bench",
-    "ade-board",
-    "ade-bridge",
-    "ade-core",
-    "ade-devices",
-    "ade-draw",
-    "ade-git",
-    "ade-mcp",
-    "ade-project",
-    "ade-terminal",
-    "ade-ui",
-];
 const ENGLISH_ON_PURPOSE: [&str; 2] = ["# english on purpose", "# not moved yet"];
-const SAID_TO_NOBODY: [&str; 19] = [
-    "trace",
-    "debug",
-    "info",
-    "warn",
-    "error",
-    "event",
-    "bail",
-    "anyhow",
-    "ensure",
-    "context",
-    "with_context",
+const SAID_TO_NOBODY: [&str; 17] = [
+    "trace!",
+    "debug!",
+    "info!",
+    "warn!",
+    "error!",
+    "event!",
+    "bail!",
+    "anyhow!",
+    "ensure!",
+    "panic!",
+    "unreachable!",
+    "assert!",
+    "include_str!",
+    "include_bytes!",
+    "env!",
+    "option_env!",
     "expect",
-    "panic",
-    "unreachable",
-    "assert",
-    "include_str",
-    "include_bytes",
-    "env",
-    "option_env",
 ];
+const OF_ANYHOW: [&str; 2] = ["context", "with_context"];
 const COMPARES: [&str; 10] = [
     "contains",
     "starts_with",
@@ -54,6 +40,19 @@ const COMPARES: [&str; 10] = [
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn crates() -> Vec<String> {
+    let folders = fs::read_dir(root()).unwrap().flatten();
+    let names = folders.map(|folder| folder.file_name().to_string_lossy().into_owned());
+    let mut names: Vec<String> = names.filter(|name| name != "ade-words").collect();
+    names.sort();
+    names
+}
+
+fn covers(known: &str, place: &str) -> bool {
+    let inside = place.strip_prefix(known);
+    inside.is_some_and(|rest| rest.is_empty() || known.ends_with('/') || rest.starts_with('/'))
 }
 
 struct Lists {
@@ -111,11 +110,22 @@ fn without_holes(text: &str) -> (String, bool) {
     (bare, holes)
 }
 
+fn is_a_plain_name(part: &str) -> bool {
+    part.chars().count() > 1
+        && part.chars().all(char::is_alphabetic)
+        && part.chars().skip(1).all(char::is_lowercase)
+}
+
+fn is_a_number(part: &str) -> bool {
+    !part.is_empty() && part.chars().all(|letter| letter.is_ascii_digit())
+}
+
 pub fn is_word(text: &str) -> bool {
     let (bare, has_holes) = without_holes(text);
     let is_plain = |letter: char| letter.is_ascii_lowercase() || "0123456789_./:-".contains(letter);
     let is_a_key = |letter: char| is_plain(letter) || letter == '\0';
-    if text.chars().all(is_plain) || bare.chars().all(is_a_key) {
+    let is_a_constant = |letter: char| letter.is_ascii_uppercase() || "_\0".contains(letter);
+    if text.chars().all(is_plain) || bare.chars().all(is_a_key) || bare.chars().all(is_a_constant) {
         return false;
     }
     let groups: Vec<&str> = bare.split([' ', '\n']).collect();
@@ -125,14 +135,29 @@ pub fn is_word(text: &str) -> bool {
         let starts = pair[1].trim_start_matches(['(', '“', '‘', '"']);
         is_end && starts.starts_with(char::is_alphabetic)
     });
+    let parts = bare.split([' ', '-', '/']);
+    let is_named = parts.clone().count() > 1
+        && bare.starts_with(char::is_uppercase)
+        && parts.clone().next().is_some_and(is_a_plain_name)
+        && parts
+            .skip(1)
+            .all(|part| is_a_plain_name(part) || is_a_number(part));
+    let is_short_for = bare.contains(['\'', '’'])
+        && bare
+            .chars()
+            .all(|it| it.is_alphabetic() || "'’".contains(it));
     let alone = bare.trim_end_matches(['…', '.', ',', ':', '?']);
     let is_name = alone.chars().count() > 1
         && alone.chars().next().is_some_and(char::is_uppercase)
         && alone.chars().skip(1).all(char::is_lowercase);
-    (follow && has_letters(&bare, 2)) || is_name || (has_holes && has_letters(&bare, 2))
+    (follow && has_letters(&bare, 2))
+        || is_name
+        || is_named
+        || is_short_for
+        || (has_holes && has_letters(&bare, 2))
 }
 
-fn callers(tokens: &[Token], at: usize) -> Vec<&str> {
+fn callers(tokens: &[Token], at: usize) -> Vec<String> {
     let mut deep = 0;
     let mut names = Vec::new();
     for before in (0..at).rev() {
@@ -146,7 +171,8 @@ fn callers(tokens: &[Token], at: usize) -> Vec<&str> {
             "(" | "[" => {
                 let is_macro = before > 0 && tokens[before - 1].is("!");
                 let name = before.checked_sub(if is_macro { 2 } else { 1 });
-                names.extend(name.map(|name| tokens[name].text.as_str()));
+                let mark = if is_macro { "!" } else { "" };
+                names.extend(name.map(|name| format!("{}{mark}", tokens[name].text)));
             }
             "{" => break,
             ";" if deep == 0 => break,
@@ -159,15 +185,15 @@ fn callers(tokens: &[Token], at: usize) -> Vec<&str> {
     names
 }
 
-fn is_said(tokens: &[Token], at: usize) -> bool {
+fn is_said(tokens: &[Token], at: usize, uses_anyhow: bool) -> bool {
     let callers = callers(tokens, at);
-    if callers.iter().any(|name| SAID_TO_NOBODY.contains(name)) {
+    let is_one_of = |known: &[&str]| callers.iter().any(|name| known.contains(&name.as_str()));
+    if is_one_of(&SAID_TO_NOBODY) || (uses_anyhow && is_one_of(&OF_ANYHOW)) {
         return false;
     }
-    if callers.first().is_some_and(|name| COMPARES.contains(name)) {
-        return false;
-    }
-    if callers.contains(&"error") || told(&tokens[at.saturating_sub(1)..], &["=="]) {
+    let first = callers.first().map(String::as_str).unwrap_or_default();
+    let is_an_error = at > 2 && told(&tokens[at - 3..], &["[", "error", "("]);
+    if COMPARES.contains(&first) || is_an_error {
         return false;
     }
     let next = &tokens[(at + 1).min(tokens.len())..];
@@ -177,11 +203,22 @@ fn is_said(tokens: &[Token], at: usize) -> bool {
     !is_a_pattern && !is_compared
 }
 
-fn words_of(path: &Path) -> Vec<(usize, String)> {
-    let tokens = source::read(path);
+fn is_glued(tokens: &[Token], at: usize) -> bool {
+    let text = &tokens[at].text;
+    match callers(tokens, at).first().map(String::as_str) {
+        Some("counted") => has_letters(text, 2),
+        Some("join") => text.contains(' ') && has_letters(text, 2),
+        _ => false,
+    }
+}
+
+fn words_in(tokens: &[Token]) -> Vec<(usize, String)> {
+    let uses_anyhow = tokens.iter().any(|token| token.is("anyhow"));
     let texts = tokens.iter().enumerate();
     let texts = texts.filter(|(at, token)| {
-        token.kind == Kind::Text && is_word(&token.text) && is_said(&tokens, *at)
+        let is_text = token.kind == Kind::Text;
+        let is_read = is_text && is_word(&token.text) && is_said(tokens, *at, uses_anyhow);
+        is_read || (is_text && is_glued(tokens, *at))
     });
     texts
         .map(|(_, token)| (token.line, token.text.clone()))
@@ -197,19 +234,19 @@ fn no_word_outside_the_catalogue() {
     } = lists();
     let mut strange = Vec::new();
     let mut still_old: Vec<&str> = Vec::new();
-    for name in CRATES {
-        let home = root().join(name).join("src");
+    for name in crates() {
+        let home = root().join(&name).join("src");
         for path in source::files(&home) {
             let place = path.strip_prefix(root()).unwrap().display().to_string();
-            if on_purpose.iter().any(|known| place.starts_with(known)) {
+            if on_purpose.iter().any(|known| covers(known, &place)) {
                 continue;
             }
-            let words = words_of(&path);
+            let words = words_in(&source::read(&path));
             let words = words
                 .into_iter()
                 .filter(|(_, text)| !texts.contains(&text.as_str()));
             let words: Vec<(usize, String)> = words.collect();
-            match old.iter().find(|known| place.starts_with(**known)) {
+            match old.iter().find(|known| covers(known, &place)) {
                 Some(_) if words.is_empty() => {}
                 Some(known) => still_old.push(known),
                 None => strange.extend(
@@ -238,9 +275,9 @@ fn no_word_outside_the_catalogue() {
 #[test]
 fn every_word_is_said() {
     let mut read = String::new();
-    for name in CRATES {
+    for name in crates() {
         for folder in ["src", "tests"] {
-            for path in source::files(&root().join(name).join(folder)) {
+            for path in source::files(&root().join(&name).join(folder)) {
                 read.push_str(&fs::read_to_string(path).unwrap());
             }
         }
@@ -271,6 +308,10 @@ fn the_guard_knows_a_word_from_a_name() {
         "in {name}",
         "Правки",
         "{n} files",
+        "Don't",
+        "Read-only",
+        "On/Off",
+        "Top 5",
     ] {
         assert!(is_word(word), "{word}");
     }
@@ -288,4 +329,34 @@ fn the_guard_knows_a_word_from_a_name() {
     ] {
         assert!(!is_word(name), "{name}");
     }
+}
+
+#[test]
+fn the_guard_reads_a_toast_and_leaves_the_journal() {
+    let found = |text: &str| words_in(&source::tokens(text)).len();
+    for said in [
+        "Toast::info(\"The folder is gone\")",
+        "Toast::error(\"The folder is gone\")",
+        "menu.context(\"Open the folder\")",
+        "counted(n, \"file\")",
+        "names.join(\" and \")",
+        "Button::new(id).label(\"Open\")",
+    ] {
+        assert_eq!(found(said), 1, "{said}");
+    }
+    for quiet in [
+        "tracing::info!(\"the folder is gone\")",
+        "warn!(%error, \"The folder is gone\")",
+        "use anyhow::Context; read(path).context(\"reading the folder\")",
+        "text.starts_with(\"The folder\")",
+        "match said { \"The folder is gone\" => 1 }",
+        "said == \"The folder is gone\"",
+        "#[error(\"the folder {path} is gone\")]",
+        "parts.join(\", \")",
+        "folder.join(\"pool.lock\")",
+    ] {
+        assert_eq!(found(quiet), 0, "{quiet}");
+    }
+    assert!(covers("ade-ui/src/stage", "ade-ui/src/stage/mod.rs"));
+    assert!(!covers("ade-ui/src/stage", "ade-ui/src/stages/mod.rs"));
 }
