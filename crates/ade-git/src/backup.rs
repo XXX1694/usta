@@ -12,7 +12,7 @@ const KEPT_DAYS: i64 = 30;
 const KEPT_PATCHES: usize = 200;
 
 pub(crate) fn write(git_dir: &Path, patch: &[u8]) -> Result<PathBuf, GitError> {
-    let folder = git_dir.join("usta").join("reverted");
+    let folder = shelf(git_dir);
     fs::create_dir_all(&folder)?;
     let now = Utc::now();
     let stamp = now.format(STAMP);
@@ -30,6 +30,25 @@ pub(crate) fn write(git_dir: &Path, patch: &[u8]) -> Result<PathBuf, GitError> {
             Err(error) => return Err(error.into()),
         }
     }
+}
+
+pub(crate) fn hand_over(from: &Path, to: &Path) -> Result<(), GitError> {
+    let left = match fs::read_dir(shelf(from)) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    for entry in left {
+        let patch = entry?.path();
+        if parse(patch.clone()).is_some() {
+            write(to, &fs::read(&patch)?)?;
+        }
+    }
+    Ok(())
+}
+
+fn shelf(git_dir: &Path) -> PathBuf {
+    git_dir.join("usta").join("reverted")
 }
 
 struct Kept {
