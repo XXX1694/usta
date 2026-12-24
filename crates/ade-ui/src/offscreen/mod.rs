@@ -13,6 +13,7 @@ mod script;
 
 use std::ffi::OsStr;
 
+use ade_words::Tongue;
 use anyhow::{Result, bail};
 use gpui_kit::{App, Application, Window};
 
@@ -22,6 +23,7 @@ pub use script::Script;
 const ASKED: &str = "GPUI_KIT_DRIVER";
 const SCRIPT: &str = "USTA_SCRIPT";
 const RELEASE: &str = "USTA_DRIVER_RELEASE";
+const TONGUE: &str = "USTA_TONGUE";
 #[cfg(all(feature = "driver", debug_assertions))]
 const STRETCH: &str = "USTA_STRETCH";
 const ABLE: bool = cfg!(all(feature = "driver", debug_assertions));
@@ -86,6 +88,11 @@ pub fn is_driven() -> bool {
 pub fn pretended_release() -> Option<String> {
     let tag = std::env::var(RELEASE).ok()?;
     (is_driven() && !tag.is_empty()).then_some(tag)
+}
+
+pub fn pretended_tongue() -> Option<Tongue> {
+    let code = std::env::var(TONGUE).ok()?;
+    is_driven().then(|| Tongue::of_code(&code)).flatten()
 }
 
 pub fn is_scripted() -> bool {

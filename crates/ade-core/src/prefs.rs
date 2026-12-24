@@ -6,12 +6,13 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use ade_words::Tongue;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use thiserror::Error;
 
-pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize, Tongue};
+pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize};
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
 
@@ -63,7 +64,7 @@ pub struct Prefs {
     pub text_size: TextSize,
     #[serde(deserialize_with = "known_or_usual")]
     pub density: Density,
-    #[serde(deserialize_with = "known_or_usual")]
+    #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
 }
 

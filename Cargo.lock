@@ -235,6 +235,7 @@ dependencies = [
 name = "ade-core"
 version = "0.5.0"
 dependencies = [
+ "ade-words",
  "chrono",
  "libc",
  "rusqlite",
@@ -359,6 +360,7 @@ dependencies = [
  "ade-mcp",
  "ade-project",
  "ade-terminal",
+ "ade-words",
  "anyhow",
  "block2 0.6.2",
  "chrono",
@@ -380,6 +382,13 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "ade-words"
+version = "0.5.0"
+dependencies = [
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

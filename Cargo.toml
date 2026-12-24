@@ -12,6 +12,7 @@ members = [
     "crates/ade-project",
     "crates/ade-terminal",
     "crates/ade-ui",
+    "crates/ade-words",
 ]
 
 [workspace.package]
@@ -32,6 +33,7 @@ ade-git = { path = "crates/ade-git" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-terminal = { path = "crates/ade-terminal" }
+ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.105"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }

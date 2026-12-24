@@ -1,4 +1,5 @@
 use ade_core::{Effort, ModelChoice, PermissionMode, Prefs};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::switch::Switch;
@@ -26,19 +27,6 @@ mod projects;
 mod usta;
 
 const FONT_STEP: f32 = 1.;
-const FOLLOW_SYSTEM: &str = "Follow macOS";
-const FOLLOWS_SYSTEM: &str = "Follows macOS until it is changed here";
-const SMALLER: &str = "Smaller";
-const LARGER: &str = "Larger";
-const NEWEST: &str = "Always its latest version";
-pub(crate) const ORCHESTRATES: &str = "The session plans and delegates, only subagents edit";
-const DEVICE_TOOLS_REACH: &str = "Taps and typing too, without asking";
-const DEVICE_TOOLS: &str =
-    "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on";
-const OPTION_TYPES: &str = "Off: Option types characters";
-const IN_MACOS: &str = "In macOS…";
-const MAY_BE_BLOCKED: &str = "macOS may block them. The Dock icon still jumps";
-const NOTIFIES: &str = "When a session needs you and Usta is not in front";
 
 fn switch(
     id: &'static str,
@@ -68,14 +56,14 @@ fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
         .when(chosen.is_some(), |row| {
             row.child(
                 Button::new(ids::SETTINGS_MOTION_SYSTEM)
-                    .label(FOLLOW_SYSTEM)
+                    .label(say::settings::follow_macos())
                     .word(cx.theme().muted_foreground, cx)
                     .on_click(|_, _, cx| prefs::change(cx, |prefs| prefs.reduce_motion = None)),
             )
         })
         .child(switch(
             ids::SETTINGS_REDUCE_MOTION,
-            "Reduce motion",
+            say::settings::reduce_motion(),
             reduced,
             |prefs, on| {
                 prefs.reduce_motion = Some(on);
@@ -85,7 +73,7 @@ fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
 
 fn motion_aside(chosen: Option<bool>) -> Aside {
     match chosen {
-        None => Aside::told(FOLLOWS_SYSTEM),
+        None => Aside::told(say::settings::follows_macos()),
         Some(_) => Aside::default(),
     }
 }
@@ -116,7 +104,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         .child(step(
             ids::SETTINGS_FONT_SMALLER,
             IconName::Minus,
-            SMALLER,
+            say::settings::smaller(),
             -FONT_STEP,
         ))
         .child(
@@ -129,7 +117,7 @@ fn font_size(current: f32, cx: &App) -> impl IntoElement {
         .child(step(
             ids::SETTINGS_FONT_LARGER,
             IconName::Plus,
-            LARGER,
+            say::settings::larger(),
             FONT_STEP,
         ))
 }
@@ -158,12 +146,7 @@ fn half() -> Div {
 }
 
 fn shortcuts_list(window: &Window, cx: &App) -> Div {
-    let palette = Command {
-        label: "Command palette",
-        icon: IconName::Search,
-        keywords: &[],
-        action: || Box::new(shortcuts::OpenPalette),
-    };
+    let palette = shortcuts::the_palette();
     let mut left: Vec<Div> = [palette]
         .iter()
         .chain(&shortcuts::commands())
@@ -184,11 +167,11 @@ fn shortcuts_list(window: &Window, cx: &App) -> Div {
 fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
-        "New sessions",
+        say::settings::new_sessions(),
         [
             page::setting(
-                "Model",
-                Aside::told(NEWEST),
+                say::settings::model,
+                Aside::told(say::settings::newest()),
                 choice(
                     ids::SETTINGS_MODEL,
                     Hang::End,
@@ -199,7 +182,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 cx,
             ),
             page::setting(
-                "Effort",
+                say::settings::effort,
                 Aside::default(),
                 choice(
                     ids::SETTINGS_EFFORT,
@@ -211,7 +194,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 cx,
             ),
             page::setting(
-                "Permissions",
+                say::settings::permissions,
                 Aside::default(),
                 choice(
                     ids::SETTINGS_MODE,
@@ -227,11 +210,11 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 cx,
             ),
             page::setting(
-                "Orchestrator",
-                Aside::told(ORCHESTRATES),
+                say::settings::orchestrator,
+                Aside::told(say::settings::orchestrates()),
                 switch(
                     ids::SETTINGS_ORCHESTRATOR,
-                    "Orchestrator",
+                    say::settings::orchestrator(),
                     chosen.orchestrator,
                     |prefs, on| {
                         prefs.orchestrator = on;
@@ -247,16 +230,16 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
 fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
-        "Claude Code",
+        say::settings::claude_code(),
         [page::setting(
-            "Allow device tools",
+            say::settings::device_tools,
             Aside {
-                regret: Some(DEVICE_TOOLS_REACH),
-                told: Some(DEVICE_TOOLS.into()),
+                regret: Some(say::settings::device_tools_reach()),
+                told: Some(say::settings::device_tools_told().into()),
             },
             switch(
                 ids::SETTINGS_DEVICE_TOOLS,
-                "Allow device tools without asking",
+                say::settings::device_tools_spoken(),
                 chosen.allow_device_tools,
                 |prefs, on| {
                     prefs.allow_device_tools = on;
@@ -271,20 +254,20 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
 fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
-        "Terminal",
+        say::settings::terminal(),
         [
             page::setting(
-                "Font size",
+                say::settings::font_size,
                 Aside::default(),
                 font_size(chosen.terminal_font_size, cx),
                 cx,
             ),
             page::setting(
-                "Option as Meta",
-                Aside::told(OPTION_TYPES),
+                say::settings::option_as_meta,
+                Aside::told(say::settings::option_types()),
                 switch(
                     ids::SETTINGS_OPTION_META,
-                    "Option as Meta",
+                    say::settings::option_as_meta(),
                     chosen.option_as_meta,
                     |prefs, on| {
                         prefs.option_as_meta = on;
@@ -300,17 +283,17 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
 fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
-        "System",
+        say::settings::system(),
         [
             page::setting(
-                "Notifications",
-                Aside::told(NOTIFIES),
+                say::settings::notifications,
+                Aside::told(say::settings::notifies()),
                 h_flex()
                     .gap(space::S2)
                     .child(allowed_by_macos(cx))
                     .child(switch(
                         ids::SETTINGS_SYSTEM_NOTES,
-                        "Notifications",
+                        say::settings::notifications(),
                         chosen.system_notifications,
                         |prefs, on| {
                             prefs.system_notifications = on;
@@ -319,7 +302,7 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 cx,
             ),
             page::setting(
-                "Reduce motion",
+                say::settings::reduce_motion,
                 motion_aside(chosen.reduce_motion),
                 motion_choice(chosen.reduce_motion, cx),
                 cx,
@@ -331,9 +314,9 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
 
 fn allowed_by_macos(cx: &App) -> Button {
     Button::new(ids::SETTINGS_MAC_NOTES)
-        .label(IN_MACOS)
+        .label(say::settings::in_macos())
         .word(cx.theme().muted_foreground, cx)
-        .tooltip(MAY_BE_BLOCKED)
+        .tooltip(say::settings::may_be_blocked())
         .on_click(|_, _, cx| cx.open_url(Pane::Notifications.address()))
 }
 
@@ -345,7 +328,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
     let leaf = page::leaf(cockpit, cx);
     let chosen = prefs::current(cx);
     let title = Opening {
-        title: "Settings".into(),
+        title: say::settings::settings().into(),
         sign: None,
         under: None,
         actions: None,
@@ -365,7 +348,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(usta::usta(leaf, cockpit, &chosen, cx))
         .child(page::chapter(
             leaf,
-            "Shortcuts",
+            say::settings::shortcuts(),
             shortcuts_list(window, cx),
             cx,
         ))

@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use ade_words::{self as say, Tongue};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
@@ -44,152 +45,175 @@ actions!(
     ]
 );
 
-const NO_TEAM: &str = "No agents work together in this session";
-
 pub struct Command {
     pub label: &'static str,
     pub icon: IconName,
-    pub keywords: &'static [&'static str],
+    pub keywords: Vec<&'static str>,
     pub action: fn() -> Box<dyn Action>,
 }
 
-pub fn commands() -> Vec<Command> {
-    fn command(
-        label: &'static str,
-        icon: IconName,
-        keywords: &'static [&'static str],
-        action: fn() -> Box<dyn Action>,
-    ) -> Command {
-        Command {
-            label,
-            icon,
-            keywords,
-            action,
-        }
+fn command(
+    label: fn() -> &'static str,
+    icon: IconName,
+    also: fn() -> &'static str,
+    action: fn() -> Box<dyn Action>,
+) -> Command {
+    let mut keywords: Vec<&'static str> = also().split(' ').collect();
+    if say::tongue() != Tongue::English {
+        let english = say::said_in(Tongue::English, || [label(), also()]);
+        keywords.extend(english.into_iter().flat_map(|words| words.split(' ')));
     }
+    Command {
+        label: label(),
+        icon,
+        keywords,
+        action,
+    }
+}
+
+pub fn the_palette() -> Command {
+    Command {
+        label: say::commands::command_palette(),
+        icon: IconName::Search,
+        keywords: Vec::new(),
+        action: || Box::new(OpenPalette),
+    }
+}
+
+pub fn commands() -> Vec<Command> {
     vec![
         command(
-            "New session",
+            say::commands::new_session,
             IconName::SquarePen,
-            &["start", "agent"],
+            say::commands::new_session_also,
             || Box::new(NewSession),
         ),
         command(
-            "Next that needs you",
+            say::commands::next_needs_you,
             IconName::Bell,
-            &["session", "waiting", "attention", "inbox", "review"],
+            say::commands::next_needs_you_also,
             || Box::new(NextNeedsYou),
         ),
-        command("Next session", IconName::ArrowDown, &["switch"], || {
-            Box::new(NextSession)
-        }),
-        command("Previous session", IconName::ArrowUp, &["switch"], || {
-            Box::new(PreviousSession)
-        }),
         command(
-            "Write a message",
+            say::commands::next_session,
+            IconName::ArrowDown,
+            say::commands::next_session_also,
+            || Box::new(NextSession),
+        ),
+        command(
+            say::commands::previous_session,
+            IconName::ArrowUp,
+            say::commands::previous_session_also,
+            || Box::new(PreviousSession),
+        ),
+        command(
+            say::commands::write_a_message,
             IconName::MessageSquare,
-            &["agent", "composer", "reply", "prompt", "focus"],
+            say::commands::write_a_message_also,
             || Box::new(FocusComposer),
         ),
         command(
-            "Permissions",
+            say::commands::permissions,
             IconName::ShieldCheck,
-            &["switch", "mode", "auto", "plan", "accept edits"],
+            say::commands::permissions_also,
             || Box::new(CycleMode),
         ),
         command(
-            "Model",
+            say::commands::model,
             IconName::Cpu,
-            &["switch", "opus", "sonnet", "fable", "haiku"],
+            say::commands::model_also,
             || Box::new(CycleModel),
         ),
         command(
-            "Effort",
+            say::commands::effort,
             IconName::Gauge,
-            &["change", "thinking", "level"],
+            say::commands::effort_also,
             || Box::new(OpenEffort),
         ),
         command(
-            "Stop agent",
+            say::commands::stop_agent,
             IconName::Square,
-            &["interrupt", "cancel", "escape"],
+            say::commands::stop_agent_also,
             || Box::new(StopAgent),
         ),
         command(
-            "Changes",
+            say::commands::changes,
             IconName::GitBranch,
-            &["show", "diff", "review", "git", "commit"],
+            say::commands::changes_also,
             || Box::new(ShowChanges),
         ),
         command(
-            "Preview",
+            say::commands::preview,
             IconName::Smartphone,
-            &["show", "device", "web", "simulator", "emulator"],
+            say::commands::preview_also,
             || Box::new(ShowPreview),
         ),
         command(
-            "Device board",
+            say::commands::device_board,
             IconName::Columns3,
-            &["run", "several", "scenario", "devices", "test"],
+            say::commands::device_board_also,
             || Box::new(ShowBoard),
         ),
         command(
-            "Team",
+            say::commands::team,
             IconName::Users,
-            &["show", "agents", "subagents", "who", "replay"],
+            say::commands::team_also,
             || Box::new(ShowTeam),
         ),
         command(
-            "Terminal",
+            say::commands::terminal,
             IconName::Terminal,
-            &["show", "hide", "shell", "toggle"],
+            say::commands::terminal_also,
             || Box::new(ToggleTerminal),
         ),
         command(
-            "Side panel",
+            say::commands::side_panel,
             IconName::PanelRightOpen,
-            &["show", "hide", "toggle", "collapse"],
+            say::commands::side_panel_also,
             || Box::new(TogglePanel),
         ),
         command(
-            "Sidebar",
+            say::commands::sidebar,
             IconName::PanelLeftOpen,
-            &["show", "hide", "toggle", "collapse", "navigation"],
+            say::commands::sidebar_also,
             || Box::new(ToggleSidebar),
         ),
         command(
-            "Commits",
+            say::commands::commits,
             IconName::GitCommitVertical,
-            &[
-                "show", "hide", "toggle", "history", "tree", "log", "branches", "git",
-            ],
+            say::commands::commits_also,
             || Box::new(ToggleCommits),
         ),
-        command("Home", IconName::House, &["overview", "inbox"], || {
-            Box::new(GoHome)
-        }),
         command(
-            "Add project",
+            say::commands::home,
+            IconName::House,
+            say::commands::home_also,
+            || Box::new(GoHome),
+        ),
+        command(
+            say::commands::add_project,
             IconName::FolderPlus,
-            &["folder", "repository", "open"],
+            say::commands::add_project_also,
             || Box::new(AddProject),
         ),
         command(
-            "Settings",
+            say::commands::settings,
             IconName::Settings,
-            &["preferences", "options", "shortcuts"],
+            say::commands::settings_also,
             || Box::new(OpenSettings),
         ),
         command(
-            "Report a problem",
+            say::commands::report_a_problem,
             IconName::Bug,
-            &["about", "version", "details", "copy", "issue", "github"],
+            say::commands::report_a_problem_also,
             || Box::new(ShowAbout),
         ),
-        command("Quit Usta", IconName::X, &["exit", "close"], || {
-            Box::new(Quit)
-        }),
+        command(
+            say::commands::quit,
+            IconName::X,
+            say::commands::quit_also,
+            || Box::new(Quit),
+        ),
     ]
     .into_iter()
     .chain(ide::commands())
@@ -376,7 +400,11 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<ShowTeam>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         if !cockpit.update(cx, |cockpit, cx| cockpit.show_team(cx)) {
-            toasts::push(Toast::info(NO_TEAM).key(NO_TEAM), window, cx);
+            toasts::push(
+                Toast::info(say::commands::no_team()).key("no-team"),
+                window,
+                cx,
+            );
             return;
         }
         let team = shell.read(cx).panel().read(cx).team().clone();

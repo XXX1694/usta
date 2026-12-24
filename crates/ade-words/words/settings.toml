@@ -1,0 +1,185 @@
+[settings]
+en = "Settings"
+ru = "Настройки"
+
+[new_sessions]
+en = "New sessions"
+ru = "Новые сессии"
+
+[model]
+en = "Model"
+ru = "Модель"
+
+[newest]
+en = "Always its latest version"
+ru = "Всегда последняя версия"
+
+[effort]
+en = "Effort"
+ru = "Глубина"
+
+[permissions]
+en = "Permissions"
+ru = "Разрешения"
+
+[orchestrator]
+en = "Orchestrator"
+ru = "Ведущий"
+
+[orchestrates]
+en = "The session plans and delegates, only subagents edit"
+ru = "Сессия планирует и раздаёт дела, правят только помощники"
+
+[claude_code]
+en = "Claude Code"
+ru = "Claude Code"
+
+[device_tools]
+en = "Allow device tools"
+ru = "Разрешить управлять устройствами"
+
+[device_tools_spoken]
+en = "Allow device tools without asking"
+ru = "Разрешить управлять устройствами без вопросов"
+
+[device_tools_reach]
+en = "Taps and typing too, without asking"
+ru = "Нажимать и печатать тоже, без вопросов"
+
+[device_tools_told]
+en = "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on"
+ru = "Запуск, чтение экрана, нажатия, ввод, жесты, снимки. Рисунки не спрашивают никогда. Действует для новых агентов"
+
+[terminal]
+en = "Terminal"
+ru = "Терминал"
+
+[font_size]
+en = "Font size"
+ru = "Размер шрифта"
+
+[smaller]
+en = "Smaller"
+ru = "Меньше"
+
+[larger]
+en = "Larger"
+ru = "Больше"
+
+[option_as_meta]
+en = "Option as Meta"
+ru = "Option как Meta"
+
+[option_types]
+en = "Off: Option types characters"
+ru = "Выключено: Option печатает символы"
+
+[system]
+en = "System"
+ru = "Система"
+
+[notifications]
+en = "Notifications"
+ru = "Уведомления"
+
+[in_macos]
+en = "In macOS…"
+ru = "В macOS…"
+
+[may_be_blocked]
+en = "macOS may block them. The Dock icon still jumps"
+ru = "macOS может их не показать. Значок в Dock всё равно подпрыгнет"
+
+[notifies]
+en = "When a session needs you and Usta is not in front"
+ru = "Когда сессия ждёт вас, а окно Usta не впереди"
+
+[reduce_motion]
+en = "Reduce motion"
+ru = "Меньше движения"
+
+[follow_macos]
+en = "Follow macOS"
+ru = "Как в macOS"
+
+[follows_macos]
+en = "Follows macOS until it is changed here"
+ru = "Как в macOS, пока не изменить здесь"
+
+[shortcuts]
+en = "Shortcuts"
+ru = "Сочетания клавиш"
+
+[projects]
+en = "Projects"
+ru = "Проекты"
+
+[own_lines]
+en = "Usta's lines in Claude settings"
+ru = "Строки Usta в настройках Claude"
+
+[chats_need_them]
+en = "Without them the chats stay empty"
+ru = "Без них чаты останутся пустыми"
+
+[remove]
+en = "Remove…"
+ru = "Убрать…"
+
+[nowhere]
+en = "None"
+ru = "Нет"
+
+[take_out_of_projects]
+with = ["n: count"]
+en = { one = "Take Usta out of {n} project?", other = "Take Usta out of {n} projects?" }
+ru = { one = "Убрать Usta из {n} проекта?", few = "Убрать Usta из {n} проектов?", many = "Убрать Usta из {n} проектов?" }
+
+[take_it_out]
+en = "Take it out"
+ru = "Убрать"
+
+[leaves]
+en = "Usta's lines leave .claude/settings.local.json, everything of yours stays. A chat offers to put them back."
+ru = "Из .claude/settings.local.json уйдут строки Usta, всё ваше останется. Чат предложит вернуть их."
+
+[usta]
+en = "Usta"
+ru = "Usta"
+
+[version]
+en = "Version"
+ru = "Версия"
+
+[report_a_problem]
+en = "Report a problem…"
+ru = "Сообщить о проблеме…"
+
+[get_version]
+with = ["name"]
+en = "Get {name}"
+ru = "Скачать {name}"
+
+[new_versions]
+en = "New versions"
+ru = "Новые версии"
+
+[look_for_new_versions]
+en = "Look for new versions"
+ru = "Проверять новые версии"
+
+[asks_github]
+en = "Asks GitHub once a day, sends nothing about you"
+ru = "Раз в день спрашивает GitHub, о вас ничего не сообщает"
+
+[log]
+en = "Log"
+ru = "Журнал"
+
+[show_log]
+en = "Show log"
+ru = "Показать журнал"
+
+[log_holds]
+en = "What went wrong inside Usta. No messages, keys or folder names"
+ru = "Что сломалось внутри Usta. Без сообщений, ключей и имён папок"

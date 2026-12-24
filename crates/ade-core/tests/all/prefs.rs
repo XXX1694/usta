@@ -2,8 +2,9 @@ use std::fs;
 
 use ade_core::{
     Density, Effort, LookChoice, ModelChoice, PermissionMode, Prefs, PrefsError, TEXT_SIZES,
-    TextSize, Tongue,
+    TextSize,
 };
+use ade_words::Tongue;
 
 #[test]
 fn a_missing_file_means_the_defaults() {

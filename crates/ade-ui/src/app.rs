@@ -27,6 +27,7 @@ use crate::shell::Shell;
 use crate::stage;
 use crate::storage::{Keeper, Shut, Stored};
 use crate::theme::layout;
+use crate::tongue;
 use crate::trouble::report::Versions;
 use crate::{
     about, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
@@ -158,6 +159,7 @@ fn begin_the_journal(folder: Option<PathBuf>) {
 fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     cx.set_app_identity(APP_ID, APP_NAME);
     gpui_kit::init(cx);
+    tongue::learn_from_macos(cx);
     prefs::install(chosen, cx);
     let bundled_fonts = match assets::register_fonts(cx) {
         Ok(()) => true,
