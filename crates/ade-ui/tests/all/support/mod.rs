@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod board;
+pub mod closing;
 pub mod device;
 pub mod failing;
 pub mod history;
@@ -32,6 +33,7 @@ use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
+use self::closing::closes_with_the_test;
 use crate::script::script;
 
 pub fn open(
@@ -62,6 +64,7 @@ fn open_rooted(
         *slot.borrow_mut() = Some(shell.clone());
         Root::new(shell, window, cx)
     });
+    closes_with_the_test(cx);
     let shell = built
         .borrow_mut()
         .take()

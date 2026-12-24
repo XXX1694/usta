@@ -1,5 +1,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../../ade-core/tests/shared/many_files.rs"]
+mod many_files;
+#[path = "../../../ade-core/tests/shared/own_process.rs"]
+mod own_process;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 
@@ -26,6 +30,7 @@ mod changes_keys;
 mod changes_list;
 mod changes_race;
 mod changes_undo;
+mod closing;
 mod cockpit_state;
 mod commit_quick;
 mod commits;
