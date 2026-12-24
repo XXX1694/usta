@@ -1,6 +1,5 @@
 use ade_core::asked::revealed;
-
-use crate::trouble::report::scrubbed;
+use ade_core::veil::scrubbed;
 
 const SCHEME: &str = "://";
 const PAGE: &str = "www.";
