@@ -37,7 +37,7 @@ pub mod unsent;
 pub mod veil;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
-pub use alone::{starts_alone, takes_nothing_along};
+pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
 pub use bus::{BusEvent, BusQueue, BusRecv, BusSubscription, EventBus, Listening};
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};

@@ -1,77 +1,92 @@
+#[cfg(target_os = "macos")]
+mod native;
+mod system;
+mod words;
+
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use ade_core::AgentStatus;
+use ade_core::{AgentKind, AgentStatus, TaskSession};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
 
 use crate::cockpit::Cockpit;
-use crate::dialogs::{Question, Weight, ask};
+use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
 use crate::storage::Stored;
+use crate::terminals::Terminals;
 
-const TITLE: &str = "Quit Usta?";
-const QUIT: &str = "Quit Usta";
+pub use system::{PATIENCE, heed, may_go};
+pub use words::{Parting, Work, warning};
+
 const LONGEST_SAVE: Duration = Duration::from_secs(3);
 const LONGEST_PUT_BACK: Duration = Duration::from_secs(16);
 const LEAVING: &str = "usta-leaving";
 const TRY_AGAIN: Duration = Duration::from_millis(100);
 
-fn played(runs: &[&str]) -> Option<String> {
-    let (what, them) = match runs {
-        [] => return None,
-        [only] => (format!("The scenario \u{201c}{only}\u{201d} is"), "it"),
-        many => (format!("{} scenarios are", many.len()), "them"),
-    };
-    Some(format!(
-        "{what} still running. Usta stops {them} and gives the devices their settings back first."
-    ))
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    Asked,
+    LogOut,
+    Restart,
+    ShutDown,
 }
 
-pub fn warning(working: usize, running: usize, queued: usize, runs: &[&str]) -> Option<String> {
-    let stopped = match running {
-        0 => None,
-        1 => Some("One terminal is still running and will be stopped.".to_owned()),
-        many => Some(format!(
-            "{many} terminals are still running and will be stopped."
-        )),
-    };
-    let stopped = stopped.map(|stopped| match working {
-        0 => stopped,
-        1 => format!("One agent is still working. {stopped}"),
-        many => format!("{many} agents are still working. {stopped}"),
-    });
-    let lost = match queued {
-        0 => None,
-        1 => Some("One queued message will be lost.".to_owned()),
-        many => Some(format!("{many} queued messages will be lost.")),
-    };
-    let said: Vec<String> = [stopped, played(runs), lost]
-        .into_iter()
-        .flatten()
-        .collect();
-    (!said.is_empty()).then(|| said.join(" "))
+pub fn stand_at_the_door() {
+    #[cfg(target_os = "macos")]
+    match native::stands_at_the_door() {
+        true => native::opens(),
+        false => tracing::error!("macOS can end Usta without a question"),
+    }
 }
 
 pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
+    parting_of(cockpit, Why::Asked, cx).map(|parting| parting.note)
+}
+
+fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> {
     let view = cockpit.read(cx);
     let terminals = view.terminals().read(cx);
-    let working = view
-        .state()
-        .sessions()
-        .iter()
-        .filter(|session| session.agent_status == AgentStatus::Working)
-        .filter(|session| terminals.running_in(session.id, cx) > 0)
-        .count();
+    let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
+        let sessions = view.state().sessions().iter();
+        sessions
+            .filter(|session| terminals.running_in(session.id, cx) > 0 && is_meant(session))
+            .count()
+    };
+    let is_the_mac = why != Why::Asked;
+    let working = counts(&|session| match session.agent_status {
+        AgentStatus::Working => true,
+        AgentStatus::NeedsYou => is_the_mac,
+        _ => leaves_a_command_running(session, terminals, cx),
+    });
+    let resting = counts(&|session| {
+        let is_at_work = matches!(
+            session.agent_status,
+            AgentStatus::Working | AgentStatus::NeedsYou
+        );
+        let has_its_agent = terminals.running_agent(session.id, cx).is_some();
+        is_the_mac
+            && session.agent == AgentKind::Claude
+            && has_its_agent
+            && !is_at_work
+            && !leaves_a_command_running(session, terminals, cx)
+    });
     let going = view.desk().read(cx).scenarios_going();
-    warning(
+    let is_kept = view.store().is_some();
+    let work = Work {
         working,
-        terminals.running(cx),
-        view.store().map_or_else(|| view.queued_messages(), |_| 0),
-        &going,
-    )
+        running: terminals.running(cx).saturating_sub(resting),
+        queued: if is_kept { 0 } else { view.queued_messages() },
+        is_kept,
+        runs: &going,
+    };
+    words::parting(why, &work)
+}
+
+fn leaves_a_command_running(session: &TaskSession, terminals: &Terminals, cx: &App) -> bool {
+    session.commands_left_running > 0 && terminals.running_agent(session.id, cx).is_some()
 }
 
 struct Saving(Arc<Stored>);
@@ -108,8 +123,8 @@ pub fn end_runs_first(end: impl Fn() -> bool + Send + Sync + 'static, cx: &mut A
     cx.set_global(Playing(Arc::new(end)));
 }
 
-fn runs_ended(end: EndRuns, cx: &App) -> Task<bool> {
-    let limit = cx.background_executor().timer(LONGEST_PUT_BACK);
+fn runs_ended(end: EndRuns, longest: Duration, cx: &App) -> Task<bool> {
+    let limit = cx.background_executor().timer(longest);
     let ended = cx.background_spawn(async move { end() });
     cx.background_spawn(async move {
         tokio::select! {
@@ -121,12 +136,16 @@ fn runs_ended(end: EndRuns, cx: &App) -> Task<bool> {
 }
 
 pub fn ready_to_leave(cx: &App) -> Option<Task<()>> {
+    ready_within(LONGEST_PUT_BACK, cx)
+}
+
+fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
     let saving = cx.try_global::<Saving>().map(|it| Arc::clone(&it.0));
     let playing = cx.try_global::<Playing>().map(|it| Arc::clone(&it.0));
     if saving.is_none() && playing.is_none() {
         return None;
     }
-    let ended = playing.map(|end| runs_ended(end, cx));
+    let ended = playing.map(|end| runs_ended(end, longest.min(LONGEST_PUT_BACK), cx));
     let saved = saving.map(|stored| saved(stored, cx));
     Some(cx.background_spawn(async move {
         if let Some(ended) = ended
@@ -182,74 +201,42 @@ fn is_asking(window: &mut Window, cx: &mut App) -> bool {
     asked && window.has_active_dialog(cx)
 }
 
+fn note_the_question(cx: &mut App) -> Rc<()> {
+    let asking = Rc::new(());
+    cx.set_global(Asked(Rc::downgrade(&asking)));
+    asking
+}
+
 pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
-    let Some(note) = blocker(cockpit, cx) else {
+    requested(cockpit, false, window, cx)
+}
+
+fn requested(
+    cockpit: &Entity<Cockpit>,
+    is_out_of_the_blue: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let Some(parting) = parting_of(cockpit, Why::Asked, cx) else {
         return leave(cx);
     };
     if is_asking(window, cx) {
         return false;
     }
-    let asking = Rc::new(());
-    cx.set_global(Asked(Rc::downgrade(&asking)));
+    let asking = note_the_question(cx);
     let question = Question {
-        title: TITLE.into(),
-        note: note.into(),
-        answer: QUIT,
+        title: parting.title.into(),
+        note: parting.note.into(),
+        answer: parting.answer,
         weight: Weight::Destructive,
     };
-    ask(question, window, cx, move |_, cx| {
+    let answered = move |_: &mut Window, cx: &mut App| {
         let _open = &asking;
         leave(cx);
-    });
+    };
+    match is_out_of_the_blue {
+        true => ask_out_of_the_blue(question, window, cx, answered),
+        false => ask(question, window, cx, answered),
+    }
     false
-}
-
-#[cfg(test)]
-mod tests {
-    use super::warning;
-
-    #[test]
-    fn the_warning_counts_what_would_be_stopped() {
-        assert_eq!(warning(0, 0, 0, &[]), None);
-        assert_eq!(warning(3, 0, 0, &[]), None);
-        assert_eq!(
-            warning(0, 1, 0, &[]).as_deref(),
-            Some("One terminal is still running and will be stopped.")
-        );
-        assert_eq!(
-            warning(1, 2, 0, &[]).as_deref(),
-            Some("One agent is still working. 2 terminals are still running and will be stopped.")
-        );
-        assert_eq!(
-            warning(2, 3, 0, &[]).as_deref(),
-            Some("2 agents are still working. 3 terminals are still running and will be stopped.")
-        );
-        assert_eq!(
-            warning(0, 0, 1, &[]).as_deref(),
-            Some("One queued message will be lost.")
-        );
-        assert_eq!(
-            warning(0, 1, 2, &[]).as_deref(),
-            Some(
-                "One terminal is still running and will be stopped. 2 queued messages will be lost."
-            )
-        );
-    }
-
-    #[test]
-    fn the_warning_names_the_scenario_that_plays() {
-        assert_eq!(
-            warning(0, 0, 0, &["Sign in"]).as_deref(),
-            Some(
-                "The scenario \u{201c}Sign in\u{201d} is still running. Usta stops it and gives \
-                 the devices their settings back first."
-            )
-        );
-        let both = warning(0, 1, 0, &["Sign in", "Pay"]).unwrap_or_default();
-        assert!(both.starts_with("One terminal"), "{both}");
-        assert!(
-            both.contains("2 scenarios are still running. Usta stops them"),
-            "{both}"
-        );
-    }
 }

@@ -91,6 +91,7 @@ pub(crate) fn output_while(
 }
 
 fn lead_a_session_that_can_be_interrupted(command: &mut Command) {
+    ade_core::ready_to_fork();
     unsafe {
         command.pre_exec(|| {
             if libc::setsid() == -1 {
