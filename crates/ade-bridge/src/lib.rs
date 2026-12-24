@@ -27,6 +27,7 @@ mod reach;
 pub mod readiness;
 mod report;
 mod reset;
+mod rested;
 mod server;
 mod shell_steps;
 mod status;
@@ -50,12 +51,12 @@ use std::time::Duration;
 
 use ade_core::EventBus;
 use ade_project::Approvals;
-use tokio::sync::{Mutex, mpsc, watch};
+use tokio::sync::{Mutex, mpsc, oneshot, watch};
 
 use engine::{Checks, Engine};
 use guards::Guards;
 use proofs::Proofs;
-use server::{Door, Shared, is_there};
+use server::{Door, Incoming, Shared, is_there};
 use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
@@ -66,6 +67,7 @@ pub use greeting::{Greeting, config_file, greeting};
 pub use install::{Health, Installer, OBSERVED};
 pub use patch::{FileChange, file_change};
 pub use reach::reaches_claude;
+pub use rested::Unguarded;
 pub use status::StatusLine;
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
@@ -79,9 +81,8 @@ pub struct Bridge {
     forwarder: Forwarder,
     address: Address,
     news: News,
+    engine: mpsc::UnboundedSender<Incoming>,
     parts: Vec<Kept>,
-    #[cfg(test)]
-    door: mpsc::UnboundedSender<server::Incoming>,
 }
 
 impl Bridge {
@@ -153,8 +154,6 @@ impl Bridge {
         let engine = Engine::new(bus.clone(), checks, news.clone(), received);
         let engine = Arc::new(Mutex::new(engine));
         let engine_door = incoming.clone();
-        #[cfg(test)]
-        let door = incoming.clone();
         let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
         let hatch = Door::open(served)?;
         let port = hatch.port()?;
@@ -203,13 +202,18 @@ impl Bridge {
             address,
             news,
             parts,
-            #[cfg(test)]
-            door,
+            engine: engine_door,
         })
     }
 
     pub fn falls(&self) -> watch::Receiver<Falls> {
         self.news.subscribe()
+    }
+
+    pub fn ending(&self) -> Ending {
+        Ending {
+            engine: self.engine.clone(),
+        }
     }
 
     pub fn address(&self) -> Address {
@@ -230,6 +234,20 @@ impl Bridge {
 
     pub fn installer(&self) -> Installer {
         Installer::new(self.forwarder.clone())
+    }
+}
+
+#[derive(Clone)]
+pub struct Ending {
+    engine: mpsc::UnboundedSender<Incoming>,
+}
+
+impl Ending {
+    pub async fn settles(&self) {
+        let (answer, over) = oneshot::channel();
+        if self.engine.send(Incoming::Everybody(answer)).is_ok() {
+            let _ = over.await;
+        }
     }
 }
 

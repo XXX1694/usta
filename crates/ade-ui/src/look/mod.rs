@@ -1,0 +1,150 @@
+mod file;
+mod kit;
+mod parts;
+#[cfg(test)]
+mod tests;
+
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, LazyLock};
+
+use gpui_kit::{App, Global};
+
+use self::file::Source;
+pub use self::file::{Mistake, Wrong};
+pub use self::parts::{
+    Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Scroll, Shares, State,
+    Team, Terminal,
+};
+use crate::code::{Highlighter, highlighter};
+use crate::tokens::mix;
+
+const SOFT_MIX: f32 = 0.55;
+const IDLE_MIX: f32 = 0.81;
+const AT_REST_MIX: f32 = 0.6;
+const DARK: &str = "dark";
+const BLACK: &str = include_str!("ready/black.toml");
+
+static BLACK_LOOK: LazyLock<Look> = LazyLock::new(|| Look::read(BLACK, None).unwrap_or_default());
+static WORN: AtomicU32 = AtomicU32::new(1);
+
+#[derive(Clone)]
+pub struct Look {
+    pub id: String,
+    pub is_dark: bool,
+    pub revision: u32,
+    pub ground: Ground,
+    pub line: Line,
+    pub ink: Ink,
+    pub accent: Accent,
+    pub state: State,
+    pub diff: Diff,
+    pub code: Code,
+    pub drawn: Drawn,
+    pub agents: Agents,
+    pub team: Team,
+    pub terminal: Terminal,
+    pub scroll: Scroll,
+    pub device: Device,
+    pub shares: Shares,
+    pub field: Field,
+    pub highlighter: Arc<Highlighter>,
+}
+
+impl Global for Look {}
+
+pub trait ActiveLook {
+    fn look(&self) -> &Look;
+}
+
+impl ActiveLook for App {
+    fn look(&self) -> &Look {
+        self.try_global::<Look>().unwrap_or_else(|| black())
+    }
+}
+
+pub fn black() -> &'static Look {
+    &BLACK_LOOK
+}
+
+pub fn wear(look: &Look, bundled_fonts: bool, cx: &mut App) {
+    let look = Look {
+        revision: WORN.fetch_add(1, Ordering::Relaxed),
+        ..look.clone()
+    };
+    kit::dress(&look, bundled_fonts, cx);
+    cx.set_global(look);
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            is_dark: true,
+            revision: 0,
+            ground: Ground::default(),
+            line: Line::default(),
+            ink: Ink::default(),
+            accent: Accent::default(),
+            state: State::default(),
+            diff: Diff::default(),
+            code: Code::default(),
+            drawn: Drawn::default(),
+            agents: Agents::default(),
+            team: Team::default(),
+            terminal: Terminal::default(),
+            scroll: Scroll::default(),
+            device: Device::default(),
+            shares: Shares::default(),
+            field: Field::default(),
+            highlighter: highlighter(Code::default()),
+        }
+    }
+}
+
+impl Look {
+    pub fn read(text: &str, base: Option<&Look>) -> Result<Self, Mistake> {
+        let from = &mut Source::parse(text)?;
+        let ground = Ground::read(from, base.map(|base| &base.ground))?;
+        let code = Code::read(from, base.map(|base| &base.code))?;
+        Ok(Self {
+            id: from.head("id")?,
+            is_dark: from.head::<String>("kind")? == DARK,
+            revision: 0,
+            ground,
+            line: Line::read(from, base.map(|base| &base.line))?,
+            ink: Ink::read(from, base.map(|base| &base.ink), &ground)?,
+            accent: Accent::read(from, base.map(|base| &base.accent))?,
+            state: State::read(from, base.map(|base| &base.state))?,
+            diff: Diff::read(from, base.map(|base| &base.diff))?,
+            code,
+            drawn: Drawn::read(from, base.map(|base| &base.drawn))?,
+            agents: Agents::read(from, base.map(|base| &base.agents))?,
+            team: Team::read(from, base.map(|base| &base.team))?,
+            terminal: Terminal::read(from, base.map(|base| &base.terminal))?,
+            scroll: Scroll::read(from, base.map(|base| &base.scroll))?,
+            device: Device::read(from, base.map(|base| &base.device))?,
+            shares: Shares::read(from, base.map(|base| &base.shares))?,
+            field: Field::read(from, base.map(|base| &base.field))?,
+            highlighter: highlighter(code),
+        })
+    }
+}
+
+impl Ink {
+    fn read(from: &Source, base: Option<&Self>, ground: &Ground) -> Result<Self, Mistake> {
+        let text = from.value("ink", "text", base.map(|base| base.text))?;
+        let quiet = from.value("ink", "quiet", base.map(|base| base.quiet))?;
+        let soft = from.maybe("ink", "soft")?;
+        let idle = from.maybe("ink", "idle")?;
+        let at_rest = from.maybe("ink", "at_rest")?;
+        Ok(Self {
+            text,
+            quiet,
+            soft: soft.unwrap_or_else(|| mix(quiet, text, SOFT_MIX)),
+            idle: idle.unwrap_or_else(|| mix(ground.page, quiet, IDLE_MIX)),
+            at_rest: at_rest.unwrap_or_else(|| mix(ground.page, quiet, AT_REST_MIX)),
+            control: from.value("ink", "control", base.map(|base| base.control))?,
+            off: from.value("ink", "off", base.map(|base| base.off))?,
+        })
+    }
+}

@@ -104,8 +104,8 @@ impl Terminals {
     fn offer(&self, cx: &App) -> Option<Offer<'_>> {
         self.tools.as_ref().map(|server| Offer {
             server,
-            unasked: prefs::current(cx).allow_device_tools,
-            compact_at: prefs::current(cx).compact_at,
+            unasked: prefs::read(cx).allow_device_tools,
+            compact_at: prefs::read(cx).compact_at,
         })
     }
 

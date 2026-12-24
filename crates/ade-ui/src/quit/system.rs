@@ -7,7 +7,10 @@ use gpui_kit::{AnyWindowHandle, App, Entity, Task, Window};
 use tokio::sync::oneshot;
 
 use super::words::Parting;
-use super::{LONGEST_SAVE, Why, is_asking, note_the_question, parting_of, ready_within, requested};
+use super::{
+    LAST_WORDS, LONGEST_SAVE, Why, is_asking, note_the_question, parting_of, ready_within,
+    requested,
+};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask_out_of_the_blue};
 use crate::offscreen;
@@ -71,7 +74,8 @@ pub fn may_go(
 }
 
 fn time_to_answer(gives_back: bool) -> Duration {
-    PATIENCE.saturating_sub(if gives_back { PUT_BACK } else { LONGEST_SAVE })
+    let saves = LAST_WORDS + LONGEST_SAVE;
+    PATIENCE.saturating_sub(if gives_back { PUT_BACK } else { saves })
 }
 
 fn once_ready(answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool> {
@@ -131,7 +135,7 @@ mod tests {
 
     #[test]
     fn the_question_leaves_time_for_what_follows_a_yes() {
-        assert_eq!(time_to_answer(false) + LONGEST_SAVE, PATIENCE);
+        assert_eq!(time_to_answer(false) + LAST_WORDS + LONGEST_SAVE, PATIENCE);
         assert_eq!(time_to_answer(true) + PUT_BACK, PATIENCE);
     }
 }

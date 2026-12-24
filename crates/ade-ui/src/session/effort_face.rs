@@ -92,7 +92,7 @@ fn track(at: Option<f32>, overlay: Option<AnyElement>, scale: Scale, cx: &App) -
                             .h_full()
                             .w(relative(share))
                             .rounded(size::TRACK)
-                            .bg(theme.primary),
+                            .bg(theme.ring),
                     ),
                 size::TRACK,
             ))

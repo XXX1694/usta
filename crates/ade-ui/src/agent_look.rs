@@ -1,8 +1,10 @@
-use gpui_kit::{Hsla, Path, PathBuilder, Pixels, Point, Styled, canvas, point, rgb};
+use gpui_kit::{App, Hsla, Path, PathBuilder, Pixels, Point, Styled, canvas, point};
 use gpui_kit::{IntoElement, prelude::FluentBuilder as _};
 
-pub const MAIN: u32 = 0x2ddcc8;
-const COLORS: [u32; 4] = [0x6ea8fe, 0xb794f6, 0xee86c6, 0xb9d24e];
+use crate::look::ActiveLook as _;
+use crate::tokens::cursor::size;
+
+const COLORS: usize = 4;
 const SHAPES: [Shape; 6] = [
     Shape::Square,
     Shape::Diamond,
@@ -11,51 +13,6 @@ const SHAPES: [Shape; 6] = [
     Shape::Wedge,
     Shape::Hourglass,
 ];
-
-pub mod size {
-    use gpui_kit::{Pixels, px};
-
-    pub const SIGN: Pixels = px(10.);
-    pub const ARROW: (Pixels, Pixels) = (px(13.), px(17.));
-    pub const EDGE: Pixels = px(1.5);
-    pub const FRAME: Pixels = px(2.);
-    pub const HAIR: Pixels = px(1.);
-    pub const FAINT: f32 = 0.45;
-    pub const FRAME_GAP: Pixels = px(3.);
-    pub const PRESS: (Pixels, Pixels) = (px(7.), px(17.));
-    pub const TRAIL: Pixels = px(3.);
-    pub const HEAD: Pixels = px(7.);
-    pub const STEP: Pixels = px(2.5);
-    pub const STEPS: [f32; 3] = [0.6, 0.4, 0.2];
-    pub const TEXT: Pixels = px(12.);
-    pub const LINE: Pixels = px(16.);
-    pub const PAD: (Pixels, Pixels) = (px(6.), px(3.));
-    pub const AWAY: Pixels = px(6.);
-    pub const DIP: f32 = 0.84;
-    pub const HOME: (f32, f32) = (0.8, 0.88);
-}
-
-pub mod time {
-    use std::time::Duration;
-
-    pub const NEAR: Duration = Duration::from_millis(120);
-    pub const FAR: Duration = Duration::from_millis(260);
-    pub const HURRY: Duration = Duration::from_millis(50);
-    pub const DWELL: Duration = Duration::from_millis(30);
-    pub const AHEAD: Duration = Duration::from_millis(100);
-    pub const QUICK: Duration = Duration::from_millis(900);
-    pub const STEPS: Duration = Duration::from_millis(1_200);
-    pub const SLIDE: Duration = Duration::from_millis(320);
-    pub const PRESS: Duration = Duration::from_millis(340);
-    pub const DIP: Duration = Duration::from_millis(150);
-    pub const FADE: Duration = Duration::from_millis(160);
-    pub const LINGER: Duration = Duration::from_millis(260);
-    pub const LETTER: Duration = Duration::from_millis(26);
-    pub const SAID: Duration = Duration::from_millis(1_400);
-    pub const RESULT: Duration = Duration::from_millis(2_400);
-    pub const LEAVES: Duration = Duration::from_secs(6);
-    pub const PROOF: Duration = Duration::from_millis(80);
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shape {
@@ -69,22 +26,28 @@ pub enum Shape {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Color {
+    Main,
+    Own(usize),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Sign {
     pub shape: Shape,
-    pub color: u32,
+    pub color: Color,
 }
 
 pub fn sign_of(agent: Option<&str>) -> Sign {
     let Some(agent) = agent else {
         return Sign {
             shape: Shape::Hexagon,
-            color: MAIN,
+            color: Color::Main,
         };
     };
     let mark = mark_of(agent);
     Sign {
         shape: SHAPES[mark % SHAPES.len()],
-        color: COLORS[mark / SHAPES.len() % COLORS.len()],
+        color: Color::Own(mark / SHAPES.len() % COLORS),
     }
 }
 
@@ -97,8 +60,12 @@ fn mark_of(agent: &str) -> usize {
 }
 
 impl Sign {
-    pub fn ink(self) -> Hsla {
-        rgb(self.color).into()
+    pub fn ink(self, cx: &App) -> Hsla {
+        let look = cx.look();
+        match self.color {
+            Color::Main => look.accent.mark,
+            Color::Own(at) => look.agents.signs[at % COLORS],
+        }
     }
 
     pub fn path(self, middle: Point<Pixels>, side: Pixels) -> Option<Path> {
@@ -111,9 +78,9 @@ impl Sign {
     pub fn mark(self, side: Pixels) -> impl IntoElement {
         canvas(
             |_, _, _| {},
-            move |bounds, (), window, _| {
+            move |bounds, (), window, cx| {
                 if let Some(path) = self.path(bounds.center(), side) {
-                    window.paint_path(path, self.ink());
+                    window.paint_path(path, self.ink(cx));
                 }
             },
         )
@@ -207,10 +174,7 @@ mod tests {
     use gpui_kit::{Rgba, px};
 
     use super::*;
-
-    fn hue(color: u32) -> f32 {
-        Hsla::from(rgb(color)).h * 360.
-    }
+    use crate::look;
 
     #[test]
     fn a_sign_belongs_to_the_agent_and_never_changes() {
@@ -219,34 +183,32 @@ mod tests {
         assert_eq!(sign_of(None).shape, Shape::Hexagon);
         let ids: Vec<String> = (0..600).map(|at| format!("a{at:016x}")).collect();
         let signs: HashSet<Sign> = ids.iter().map(|id| sign_of(Some(id))).collect();
-        assert_eq!(
-            signs.len(),
-            SHAPES.len() * COLORS.len(),
-            "every sign is used"
-        );
+        assert_eq!(signs.len(), SHAPES.len() * COLORS, "every sign is used");
         assert!(signs.iter().all(|sign| sign.shape != Shape::Hexagon));
     }
 
     #[test]
     fn no_agent_wears_the_colour_of_a_question_or_of_a_failure() {
-        for color in COLORS.into_iter().chain([MAIN]) {
-            for (taken, near) in [(0xe2a646, 25.), (0xf07b82, 25.)] {
+        let look = look::black();
+        let hue = |color: Hsla| color.h * 360.;
+        for color in look.agents.signs.into_iter().chain([look.accent.mark]) {
+            for taken in [look.state.waits, look.state.failed] {
                 let apart = (hue(color) - hue(taken)).abs();
-                assert!(
-                    apart.min(360. - apart) > near,
-                    "{color:#x} is near {taken:#x}"
-                );
+                assert!(apart.min(360. - apart) > 25., "{color:?} is near {taken:?}");
             }
-            let Rgba { r, g, b, .. } = rgb(color);
+            let Rgba { r, g, b, .. } = color.into();
             let spread = r.max(g).max(b) - r.min(g).min(b);
-            assert!(spread > 0.25, "{color:#x} is as pale as the person's dots");
+            assert!(spread > 0.25, "{color:?} is as pale as the person's dots");
         }
     }
 
     #[test]
     fn every_shape_can_be_drawn() {
         for shape in SHAPES.into_iter().chain([Shape::Hexagon]) {
-            let sign = Sign { shape, color: MAIN };
+            let sign = Sign {
+                shape,
+                color: Color::Main,
+            };
             assert!(sign.path(point(px(20.), px(20.)), size::SIGN).is_some());
         }
         assert!(arrow(point(px(1.), px(1.)), 1.).is_some());

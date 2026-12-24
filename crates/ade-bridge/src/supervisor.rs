@@ -8,6 +8,8 @@ use tokio::sync::watch;
 use tokio::task::AbortHandle;
 use tokio::task::{JoinError, JoinHandle, JoinSet};
 
+use crate::rested::Unguarded;
+
 const CALM: Duration = Duration::from_secs(60);
 const FIRST_PAUSE: Duration = Duration::from_millis(200);
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
@@ -55,7 +57,9 @@ pub struct Falls {
     last: Option<Instant>,
     down: u32,
     said: String,
+    muted: u32,
     is_misled: bool,
+    unguarded: Vec<Unguarded>,
 }
 
 impl Falls {
@@ -66,11 +70,13 @@ impl Falls {
         self.series += u32::from(is_calm);
         self.last = Some(now);
         self.down += u32::from(part.hears_the_agents());
+        self.muted += u32::from(part == Part::Session);
         said.clone_into(&mut self.said);
     }
 
     pub fn stands(&mut self, part: Part) {
         self.down -= u32::from(part.hears_the_agents() && self.down > 0);
+        self.muted -= u32::from(part == Part::Session && self.muted > 0);
     }
 
     pub fn series(&self) -> u32 {
@@ -81,12 +87,27 @@ impl Falls {
         self.down > 0
     }
 
+    pub fn misses_a_session(&self) -> bool {
+        self.muted > 0
+    }
+
     pub fn address_changed(&mut self, is_changed: bool) -> bool {
         std::mem::replace(&mut self.is_misled, is_changed) != is_changed
     }
 
     pub fn is_misled(&self) -> bool {
         self.is_misled
+    }
+
+    pub fn rested(&mut self, rests: &[Unguarded]) -> bool {
+        for rest in rests {
+            rest.joins(&mut self.unguarded);
+        }
+        !rests.is_empty()
+    }
+
+    pub fn unguarded(&self) -> &[Unguarded] {
+        &self.unguarded
     }
 
     pub fn said(&self) -> &str {

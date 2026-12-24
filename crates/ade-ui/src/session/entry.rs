@@ -75,7 +75,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         toggle,
     } = line;
     let coded = label.code.is_some();
-    let ink = tint.unwrap_or(if at_work { theme.primary } else { quiet });
+    let ink = tint.unwrap_or(if at_work { theme.ring } else { quiet });
     let lit = tint.is_some() || at_work;
     let sign = emblem(ids::emblem(key), icon, named, sheet::ENTRY, ink)
         .group_hover(ROW_GROUP, move |sign| {

@@ -267,7 +267,7 @@ impl Screen {
         };
         Paints {
             behind: theme.background,
-            bezel: fill::bezel(),
+            bezel: fill::bezel(cx),
             mark: theme.input,
             outline,
             thick,

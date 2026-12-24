@@ -8,10 +8,11 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::screen::Screen;
-use crate::agent_look::{sign_of, size};
+use crate::agent_look::sign_of;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::role::Role;
+use crate::tokens::cursor::size;
 use crate::tokens::size::ROW as LINE;
 use crate::tokens::space;
 use crate::widgets::dot;

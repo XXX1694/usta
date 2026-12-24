@@ -19,11 +19,11 @@ use crate::motion::{Reveal, entering, now};
 use crate::surface::Card as _;
 use crate::theme::layout;
 use crate::tokens::motion::LEAVES;
+use crate::tokens::waits;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::row_icon;
 
-const PASSING: Duration = Duration::from_secs(6);
-pub(crate) const SESSION_NOTE: Duration = Duration::from_secs(10);
+pub(crate) use crate::tokens::waits::SESSION_NOTE;
 const CLOSE_HINT: &str = "Dismiss";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,7 +53,7 @@ impl Toast {
             title: None,
             message: message.into(),
             tone,
-            leaves_after: (tone == Tone::Info).then_some(PASSING),
+            leaves_after: (tone == Tone::Info).then_some(waits::TOAST_PASSES),
             asks: false,
             on_click: None,
         }

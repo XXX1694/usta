@@ -5,6 +5,7 @@ mod script;
 
 mod again;
 mod asks;
+mod at_the_end;
 mod attention;
 mod brief;
 mod checkpoints;
@@ -37,6 +38,7 @@ mod rough;
 mod slow_one;
 mod spent;
 mod stalled;
+mod strangers;
 mod subagent_asks;
 mod support;
 mod talk;

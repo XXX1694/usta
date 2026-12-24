@@ -147,7 +147,7 @@ impl Large {
             let step = |id: &'static str, icon, hint: &'static str, by: isize, is_last: bool| {
                 Button::new(id)
                     .icon(icon)
-                    .word(if is_last { crate::fill::off() } else { quiet }, cx)
+                    .word(if is_last { crate::fill::off(cx) } else { quiet }, cx)
                     .tooltip(hint)
                     .on_click(cx.listener(move |large, _, _, cx| large.step(by, cx)))
             };

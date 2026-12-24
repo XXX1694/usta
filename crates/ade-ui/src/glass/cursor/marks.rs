@@ -1,11 +1,11 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use ade_devices::live::{Area, Place};
 
 use super::pace::Next;
-use crate::agent_look::time;
+use crate::tokens::cursor::time;
+use crate::tokens::waits;
 
-const WHOLE_TYPING: Duration = Duration::from_millis(420);
 const REASON: usize = 34;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +59,7 @@ impl Said {
         let verb = self.words.chars().take_while(|letter| *letter != ' ');
         let begun = (verb.count() + 1).min(letters);
         let typed = u32::try_from(letters - begun).unwrap_or(u32::MAX).max(1);
-        let each = time::LETTER.min(WHOLE_TYPING / typed);
+        let each = time::LETTER.min(waits::WHOLE_TYPING / typed);
         let shown = now.saturating_duration_since(from).as_secs_f32() / each.as_secs_f32();
         let shown = begun + shown as usize;
         if shown < letters {

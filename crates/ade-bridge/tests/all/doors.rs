@@ -18,10 +18,20 @@ use crate::support::{
 const AT_ONCE: Duration = Duration::from_secs(1);
 const MEBIBYTE: usize = 1024 * 1024;
 
-async fn guards(forwarder: &Forwarder, session: &TaskSession, body: String) -> String {
+pub async fn guards(forwarder: &Forwarder, session: &TaskSession, body: String) -> String {
+    guards_with(&[], forwarder, session, body).await
+}
+
+pub async fn guards_with(
+    world: &[(&str, &str)],
+    forwarder: &Forwarder,
+    session: &TaskSession,
+    body: String,
+) -> String {
     let mut child = Command::new(&forwarder.script)
         .args(["guard", "PreToolUse"])
         .env("USTA_SESSION", session.id.to_string())
+        .envs(world.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -35,7 +45,7 @@ async fn guards(forwarder: &Forwarder, session: &TaskSession, body: String) -> S
     String::from_utf8(said.await.unwrap().stdout).unwrap()
 }
 
-fn edit(content: &str) -> String {
+pub fn edit(content: &str) -> String {
     let input = json!({ "file_path": "/work/src/lib.rs", "content": content });
     hook(
         "PreToolUse",
@@ -43,11 +53,11 @@ fn edit(content: &str) -> String {
     )
 }
 
-fn leads() -> TaskSession {
+pub fn leads() -> TaskSession {
     TaskSession::new("Leads", "", "/Users/dev/work/harbor").orchestrating(true)
 }
 
-async fn a_bridge_and_its_script() -> (tempfile::TempDir, EventBus, Bridge, Forwarder) {
+pub async fn a_bridge_and_its_script() -> (tempfile::TempDir, EventBus, Bridge, Forwarder) {
     let home = tempfile::tempdir().unwrap();
     let bus = EventBus::new(4096);
     let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh")
@@ -104,7 +114,7 @@ async fn a_call_too_large_to_check_does_not_run() {
     );
 }
 
-async fn asks(rig: &Rig, ask: &str, body: Value) -> TcpStream {
+pub async fn asks(rig: &Rig, ask: &str, body: Value) -> TcpStream {
     let bearer = format!("Bearer {}", rig.bridge.token());
     let session = rig.session.id.to_string();
     let headers = [
@@ -116,7 +126,7 @@ async fn asks(rig: &Rig, ask: &str, body: Value) -> TcpStream {
     open_with(rig.bridge.port(), "/ask/PermissionRequest", &headers, &body).await
 }
 
-fn allow(rig: &Rig, card: &TraceEvent) {
+pub fn allow(rig: &Rig, card: &TraceEvent) {
     let TracePayload::Permission { request_id, .. } = &card.payload else {
         panic!("not a permission card");
     };
@@ -192,48 +202,6 @@ async fn nobody_without_the_key_is_told_or_read_anything() {
     );
     let said = status_without_a_body(port, &large).await;
     assert!(said.starts_with("HTTP/1.1 401"), "{said}");
-}
-
-async fn a_stranger_who_never_gives_up(port: u16) {
-    loop {
-        if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)).await {
-            let mut nothing = [0_u8; 1];
-            let _ = stream.read(&mut nothing).await;
-        }
-    }
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn strangers_who_hold_every_place_silence_no_guard() {
-    let (_home, bus, bridge, forwarder) = a_bridge_and_its_script().await;
-    let session = leads();
-    bus.publish_session(session.clone());
-    let mut strangers = tokio::task::JoinSet::new();
-    for _ in 0..200 {
-        strangers.spawn(a_stranger_who_never_gives_up(bridge.port()));
-    }
-    tokio::time::sleep(Duration::from_millis(700)).await;
-    for number in 0..10 {
-        let said = guards(&forwarder, &session, edit("x")).await;
-        assert!(said.contains("\"deny\""), "{number}: {said}");
-        assert!(!forwarder.stalled().exists(), "{number}");
-    }
-    strangers.shutdown().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn who_shows_no_key_is_put_out_and_who_has_one_may_wait() {
-    let mut rig = rig().await;
-    let waits = asks(&rig, "N-1", bash("toolu_1", "make")).await;
-    let card = rig.until("the card", waiting_card).await;
-    let port = rig.bridge.port();
-    let mut stranger = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
-    let mut nothing = [0_u8; 1];
-    let closed = tokio::time::timeout(PATIENCE, stranger.read(&mut nothing)).await;
-    assert!(matches!(closed.unwrap(), Ok(0) | Err(_)), "shown out");
-    allow(&rig, &card);
-    let answered = tokio::time::timeout(PATIENCE, answer_on(waits)).await;
-    assert_eq!(answered.unwrap().0, 200);
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::fmt;
 use std::io;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,14 +12,21 @@ use axum::serve::{IncomingStream, Listener};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
-use tokio::time::Sleep;
+use tokio::time::{Instant, Sleep};
 
-const MOST_STRANGERS: usize = 128;
+const MOST_STRANGERS: usize = 1_024;
+const STAYS_AT_LEAST: Duration = Duration::from_millis(50);
 const KEY_IS_DUE: Duration = Duration::from_millis(500);
 
-type Queue = VecDeque<(u64, oneshot::Sender<()>)>;
+struct Stranger {
+    number: u64,
+    since: Instant,
+    _stays: oneshot::Sender<()>,
+}
 
-#[derive(Clone, Debug, Default)]
+type Queue = VecDeque<Stranger>;
+
+#[derive(Clone, Default)]
 struct Strangers(Arc<Mutex<Queue>>);
 
 impl Strangers {
@@ -28,24 +36,43 @@ impl Strangers {
 
     fn comes_in(&self, number: u64) -> oneshot::Receiver<()> {
         let (stays, is_put_out) = oneshot::channel();
-        let mut all = self.all();
-        all.push_back((number, stays));
-        if all.len() > MOST_STRANGERS {
-            all.pop_front();
-        }
+        self.all().push_back(Stranger {
+            number,
+            since: Instant::now(),
+            _stays: stays,
+        });
         is_put_out
     }
 
+    fn puts_out_the_oldest(&self) -> Result<(), Duration> {
+        let mut all = self.all();
+        let Some(oldest) = all.front().filter(|_| all.len() >= MOST_STRANGERS) else {
+            return Ok(());
+        };
+        let left = STAYS_AT_LEAST.saturating_sub(oldest.since.elapsed());
+        if !left.is_zero() {
+            return Err(left);
+        }
+        all.pop_front();
+        Ok(())
+    }
+
     fn is_none_any_more(&self, number: u64) {
-        self.all().retain(|(known, _)| *known != number);
+        self.all().retain(|known| known.number != number);
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub(super) struct Shown {
     number: u64,
     is_known: Arc<AtomicBool>,
     strangers: Strangers,
+}
+
+impl fmt::Debug for Shown {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_tuple("Shown").field(&self.number).finish()
+    }
 }
 
 impl Shown {
@@ -86,6 +113,9 @@ impl Listener for Gate {
     type Addr = Shown;
 
     async fn accept(&mut self) -> (Seat, Shown) {
+        while let Err(left) = self.strangers.puts_out_the_oldest() {
+            tokio::time::sleep(left).await;
+        }
         let (stream, _) = Listener::accept(&mut self.listener).await;
         self.next += 1;
         let shown = Shown {
@@ -116,9 +146,13 @@ pub(super) struct Seat {
 
 impl Seat {
     fn must_go(&mut self, cx: &mut Context<'_>) -> bool {
-        !self.shown.is_known()
+        let must_go = !self.shown.is_known()
             && (Pin::new(&mut self.is_put_out).poll(cx).is_ready()
-                || self.due.as_mut().poll(cx).is_ready())
+                || self.due.as_mut().poll(cx).is_ready());
+        if must_go {
+            let _ = self.stream.set_zero_linger();
+        }
+        must_go
     }
 }
 

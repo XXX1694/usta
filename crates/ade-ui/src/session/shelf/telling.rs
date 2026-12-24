@@ -10,9 +10,9 @@ use super::tile::{
     developed, longest_note, name_of, note_of, room_for, short, signed, still, whole_room_for,
 };
 use super::{Piece, Stands};
-use crate::carried::{Failed, Kind};
+use crate::carried::{Failed, Kind, SILENT};
 use crate::pulse::in_time;
-use crate::tokens::motion as timing;
+use crate::tokens::{motion as timing, share};
 use crate::widgets::row_icon;
 
 const COMING: &str = "Coming";
@@ -22,12 +22,13 @@ const LATE: &str = "Still coming";
 const LATE_NOTE: &str = "The other app is slow";
 const LOST: &str = "Didn't arrive";
 const SAVE_IT: &str = "Save it, then drop the file";
+const FORBIDDEN: &str = "macOS didn't let Usta read it";
+const ALLOW_IT: &str = "Allow it in System Settings";
 const UNREADABLE: &str = "Claude can't read it";
 const CHANGE_IT: &str = "Save it as PNG or JPEG";
 const NOT_SENT: &str = "Not sent.";
 const REVEAL: &str = "Show in Finder";
 const GONE: &str = "Not there any more";
-const BREATHES: f32 = 0.45;
 
 pub(super) struct Shown {
     pub square: AnyElement,
@@ -72,7 +73,7 @@ fn breathing(ink: Hsla) -> AnyElement {
             .items_center()
             .justify_center()
             .text_color(ink)
-            .opacity(1.0 - share / 2.0 * BREATHES)
+            .opacity(1.0 - share / 2.0 * share::BREATHES)
             .child(row_icon(IconName::Image))
             .into_any_element()
     })
@@ -93,6 +94,8 @@ fn coming(is_promised: bool, is_late: bool, window: &Window, cx: &App) -> Shown 
 fn lost(why: Failed, holds_the_message: bool, window: &Window, cx: &App) -> Shown {
     let (title, way_on) = match why {
         Failed::NotCome => (LOST, SAVE_IT),
+        Failed::Silent => (SILENT, SAVE_IT),
+        Failed::Forbidden => (FORBIDDEN, ALLOW_IT),
         Failed::NotReadable => (UNREADABLE, CHANGE_IT),
     };
     let note = match holds_the_message {

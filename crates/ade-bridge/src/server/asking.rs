@@ -16,6 +16,8 @@ use crate::patience::Patience;
 use crate::visit::Visit;
 
 const GUARDED: &str = "PreToolUse";
+const UNREADABLE: &str = "Usta could not read this call, so it does not run. Write it another way: \
+half of an emoji or a broken character may stand in it.";
 const TOO_LARGE: &str = "This call is too large for Usta to check, so it does not run. Do the same \
 in smaller parts.";
 const LOOK_AGAIN: Duration = Duration::from_secs(15);
@@ -127,6 +129,7 @@ pub(super) async fn ask(
     };
     let asked = match event(&hook, &body) {
         Ok(asked) => asked,
+        Err(_) if hook == GUARDED => return said(Some(&denied(UNREADABLE))),
         Err(status) => return status.into_response(),
     };
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());

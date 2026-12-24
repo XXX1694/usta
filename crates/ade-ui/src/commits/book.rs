@@ -1,16 +1,13 @@
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
-
 use ade_core::ProjectId;
 use ade_git::{GitError, Log};
 use gpui_kit::{AppContext as _, AsyncApp, WeakEntity};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use super::chronicle::{Chronicle, Page};
 use crate::fault::{Doing, about_git};
-
-const LOOKS_AGAIN: Duration = Duration::from_secs(30);
+use crate::tokens::waits;
 
 enum Told {
     First(Arc<Log>),
@@ -135,7 +132,7 @@ async fn wait_to_be_looked_at(
     cx: &AsyncApp,
 ) -> bool {
     loop {
-        cx.background_executor().timer(LOOKS_AGAIN).await;
+        cx.background_executor().timer(waits::SERVER_AGAIN).await;
         match this.read_with(cx, |this, _| this.is_looked_at(project)) {
             Ok(true) => return true,
             Ok(false) => {}
@@ -160,7 +157,7 @@ async fn wait_for_git(root: &Path, cx: &AsyncApp) {
             return;
         }
         if watch.is_none() || born.recv().await.is_none() {
-            cx.background_executor().timer(LOOKS_AGAIN).await;
+            cx.background_executor().timer(waits::SERVER_AGAIN).await;
         }
     }
 }

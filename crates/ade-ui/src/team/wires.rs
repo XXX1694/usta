@@ -15,8 +15,6 @@ use super::who::wire;
 use crate::drawing::trimmed;
 use crate::tokens::{space, team};
 
-const AIR: f32 = 3.0;
-
 pub(super) type Places = Rc<RefCell<HashMap<Place, Bounds<Pixels>>>>;
 
 fn travels(word: &Word) -> Option<(Key, Key)> {
@@ -76,7 +74,7 @@ impl Net {
             Place::Member(None) => self.root,
             _ => self.half,
         };
-        Spot::new(spot.x, spot.y + half + AIR)
+        Spot::new(spot.x, spot.y + half + team::WIRE_AIR)
     }
 
     fn branch(&self, outer: Place, inner: Place, spots: &Spots) -> Option<Vec<Spot>> {
@@ -84,7 +82,7 @@ impl Net {
         Some(vec![
             self.below(outer, from),
             Spot::new(from.x, to.y),
-            Spot::new(to.x - self.half - AIR, to.y),
+            Spot::new(to.x - self.half - team::WIRE_AIR, to.y),
         ])
     }
 
@@ -115,7 +113,7 @@ impl Net {
         let own = self.knots.iter().filter(|knot| knot.outer == Some(outer));
         let own = own.filter_map(|knot| Some((knot, *spots.get(&knot.place)?)));
         let (settled, coming): (Vec<_>, Vec<_>) = own.partition(|(knot, _)| knot.came >= 1.0);
-        let reach = |to: &Spot| to.x - self.half - AIR;
+        let reach = |to: &Spot| to.x - self.half - team::WIRE_AIR;
         let turns_at = |to: &Spot| to.y - self.bend(reach(to) - start.x);
         let ends = settled.iter().map(|(_, to)| turns_at(to));
         let ends = ends.reduce(f32::max).unwrap_or(start.y);
@@ -221,7 +219,7 @@ pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> Option<im
         places: Rc::clone(places),
         half: f32::from(half),
         root: f32::from(root),
-        quiet: wire(),
+        quiet: wire(cx),
         bright: theme.foreground,
     };
     let drawn = sketch(move |bounds| net.marks(bounds));

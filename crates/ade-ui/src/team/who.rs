@@ -4,13 +4,14 @@ use ade_core::team::Member;
 use ade_core::{EventId, Picture, Standing};
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Hsla, Pixels, Role as Aria, SharedString, div, rgb};
+use gpui_kit::{AnyElement, App, Hsla, Pixels, Role as Aria, SharedString, div};
 
 use super::words::{AN_AGENT, MAIN};
 use crate::crew::{Names, capitalized, role_of};
 use crate::fill;
 use crate::format::without_the_machine;
 use crate::ids;
+use crate::look::ActiveLook as _;
 use crate::tokens::{size, team};
 
 const MAIN_WITHIN: &str = "the main agent";
@@ -59,8 +60,8 @@ impl Cast {
     }
 }
 
-pub(super) fn wire() -> Hsla {
-    rgb(team::WIRE).into()
+pub(super) fn wire(cx: &App) -> Hsla {
+    cx.look().team.wire
 }
 
 pub(super) fn ink(standing: Standing, cx: &App) -> Hsla {
