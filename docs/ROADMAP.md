@@ -95,16 +95,20 @@ From `docs/research/agent-ide-review.md`; not part of any phase yet.
 - The goal card's verdict (Achieved, Couldn't be achieved) read from the transcript once its `goal_status` record is documented.
 - A checkpoint before a goal starts, to go back to in one click (opcode).
 
-## Next — after the first day (2026-12-24)
+## Now — a tool for everybody (from 2026-12-24)
 
-In this order. Each item says what a person gains, where it comes from and when it is done.
+Usta becomes a product that a stranger downloads and is at home in from the first day. Seven stages, each ends with a release that is useful by itself. What is not finished stays closed: a release shows nothing that does not work yet.
 
-1. **Less noise, one motion.** Done, released as 0.4.0-beta.21 on 2026-12-24, see `docs/PROGRESS.md`.
-2. **The team only where it pays.** On hard tasks Usta was as right as bare Claude Code but took 126 minutes instead of 72, and a fix of two lines cost 3.58 instead of 1.31 dollars (`docs/HARNESS.md`). The lead makes small fixes itself, workers come for large ones. Done when the hard tasks, two runs each, are not slower than bare Claude Code by more than a quarter and not dearer.
-3. **An install without a warning.** A Developer ID certificate and notarization take away the Privacy & Security step, which every new person meets first. Needs the owner's Apple Developer account. After that Usta can bring its new version by itself instead of leading to the download.
-4. **A second Mac.** Nobody has installed Usta on a clean Mac yet: Gatekeeper, folders macOS asks about, no developer tools, Intel. Eleven steps are written down. Done when the rows "not checked" of `docs/SCENARIOS.md` that name a second Mac are settled.
-5. **Going back and the proof, on screen.** The harness keeps checkpoints and proofs of checks; the window shows neither. One button "Go back to before this" at a request, and one line that says what was really checked.
-6. **What the everyday list still holds** (`Known issues` in `docs/PROGRESS.md`): Commit, Merge and End session in the command palette, a merged session that puts itself away, `.ade/config.toml` that does not stand among the agent's changes, a chat that keeps still while a row opens.
-7. **Reading for everybody.** VoiceOver through a whole session, a text size of the interface, larger contrast. None of it was tried with a person who needs it.
-8. **More than one Claude account and Codex in the chat.** Codex runs in the terminal only.
-9. **Builds that do not wait.** GitHub had no free Mac for hours on 2026-12-23. The release can be built on a person's Mac with the same script; a runner of its own or a paid one would take the wait away.
+| Stage | Version | What a person gains |
+| - | - | - |
+| 1. Ground | 0.5.1 | No work is lost, nothing broken reaches people |
+| 2. In sight | 0.6.0 | One look says what goes on, and the window is alive |
+| 3. Night | 0.7.0 | Agents outlive the window and work through a queue |
+| 4. Code | 0.8.0 | Files, search, an editor and diffs inside |
+| 5. Connections | 0.9.0 | A pull request up to its merge, Docker, issues, servers |
+| 6. Reach | 0.10.0 | The phone, several takes on one task, what a project knows, other agents |
+| 7. For people | 0.11.0 | An install without fear, three languages, themes, polish |
+
+Decided by the owner on 2026-12-24, and stronger than what older parts of these documents say: only macOS on Apple Silicon; an editor of its own; Claude Code first, then Gemini and others over ACP and local models for small things, no Codex in the chat; English, Russian and Kazakh; a black theme, a light one and more to choose from; a finished stage goes into `beta` and is released.
+
+Of what the first day left open these stages take: the team only where it pays, an install without a warning, a second Mac, going back and the proof on screen, git commands in the palette, a merged session that puts itself away, reading for everybody. Put off: more than one Claude account, a build machine that does not wait, `.ade/config.toml` among the changes of an agent.
