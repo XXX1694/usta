@@ -18,6 +18,7 @@ use super::reading::reading;
 use super::ruler::Faces;
 use super::{Opens, ink, menu, raster};
 use crate::ids;
+use crate::look::ActiveLook as _;
 use crate::motion::{self, progress};
 use crate::tokens::{Type, drawing, ease_out, motion as timing, space};
 
@@ -215,13 +216,14 @@ impl Plate {
                         if let Some(stop) = &crossed {
                             easel.cross(stop, window, cx);
                         }
+                        let back = cx.look().shares.back;
                         let show = |part: Part| {
                             let mut show = match elapsed {
                                 Some(elapsed) => shown(&own, part, elapsed),
                                 None => Show::WHOLE,
                             };
-                            let share = was.share(part);
-                            show.ink *= share + (now.share(part) - share) * turned;
+                            let share = was.share(part, back);
+                            show.ink *= share + (now.share(part, back) - share) * turned;
                             show
                         };
                         easel.paint(&own, show, window, cx);

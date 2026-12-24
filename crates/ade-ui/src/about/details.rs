@@ -95,7 +95,7 @@ impl Facts {
             default_mode,
             orchestrator,
             ..
-        } = self.prefs;
+        } = &self.prefs;
         let on = |on: bool| if on { "on" } else { "off" };
         let mut lines = vec![
             versions.line().replace(", ", "\n"),
@@ -106,7 +106,7 @@ impl Facts {
                 default_effort.label(),
                 default_mode.label()
             ),
-            format!("Orchestrator: {}", on(orchestrator)),
+            format!("Orchestrator: {}", on(*orchestrator)),
             format!("Projects: {}, {} connected", self.projects, self.connected),
             format!("Open sessions: {}", self.counted()),
             format!("Window: {} × {}", self.window.0, self.window.1),

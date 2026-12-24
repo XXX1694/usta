@@ -4,13 +4,20 @@ use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, 
 
 pub mod commits;
 pub mod crew;
+pub mod cursor;
 pub mod drawing;
+pub mod folio;
 pub mod home;
+pub mod kit;
 pub mod motion;
+pub mod reading;
+pub mod share;
 pub mod shelf;
 pub mod team;
 pub mod toc;
+pub mod waits;
 pub mod welcome;
+
 pub mod space {
     use gpui_kit::{Pixels, px};
 
@@ -78,6 +85,7 @@ pub mod device {
     pub const MARGIN: Pixels = px(4.);
     pub const FINGER: Pixels = px(22.);
     pub const FINGER_EDGE: Pixels = px(1.);
+    pub const WHEEL_LINE: Pixels = px(24.);
     pub const STILL_AFTER: Duration = Duration::from_millis(1_000);
     pub const COVER: f32 = 0.3;
     pub const ISLAND: (f32, f32, f32) = (0.311, 0.092, 0.035);
@@ -202,15 +210,8 @@ pub fn ease_out(t: f32) -> f32 {
     1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
 }
 
-pub const RING_ALPHA: f32 = 0.55;
 pub const DIM_ALPHA: f32 = 0.4;
-pub const IDLE_MIX: f32 = 0.81;
-pub const ADDED_ALPHA: f32 = 0.1;
-pub const REMOVED_ALPHA: f32 = 0.1;
 pub const TRACK_MIX: f32 = 0.3;
-pub const SOFT_MIX: f32 = 0.55;
-pub const FINGER_ALPHA: f32 = 0.6;
-pub const FINGER_EDGE_ALPHA: f32 = 0.3;
 const RING: Pixels = px(1.);
 
 fn shadow(color: Hsla, blur: Pixels, spread: Pixels) -> BoxShadow {
@@ -300,6 +301,8 @@ pub mod board {
 pub mod phone {
     use gpui_kit::{Pixels, px};
 
+    pub const CAPTURE_WIDTH: Pixels = px(154.);
+    pub const CAPTURE_HEIGHT: Pixels = px(96.);
     pub const ROOM: Pixels = px(14.);
     pub const LINES: usize = 2;
 }
@@ -353,12 +356,10 @@ pub mod field {
     pub const NOTES_SHARE: f32 = 0.5;
     pub const RADIUS: Pixels = px(150.);
     pub const DENSITY: f32 = 0.35;
-    pub const OPACITY: f32 = 0.34;
     pub const PULSE: f32 = 0.7;
     pub const PERIOD: Duration = Duration::from_secs(4);
     pub const TRAIL: Duration = Duration::from_millis(600);
     pub const REST: f32 = 0.5;
-    pub const GLOW: f32 = 0.55;
     pub const TINT: f32 = 1.4;
     pub const CEILING: f32 = 0.85;
     pub const SCRAMBLE: f32 = 0.35;

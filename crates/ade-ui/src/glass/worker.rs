@@ -1,13 +1,11 @@
+use ade_devices::live::{Bell, Memory, Picture, Pixels};
+use anyhow::Result;
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 use std::thread;
-use std::time::Duration;
-
-use ade_devices::live::{Bell, Memory, Picture, Pixels};
-use anyhow::Result;
 use tokio::sync::watch;
 
 use super::body::Family;
@@ -15,10 +13,11 @@ use super::painter::{Painter, Stroke};
 use super::plain::decoded;
 use super::{Painted, Shown};
 
+use crate::tokens::waits;
+
 const PAINTER: &str = "usta-glass";
 const READER: &str = "usta-glass-reader";
 const ROW: usize = 16;
-const NO_BUFFER: Duration = Duration::from_millis(4);
 
 pub(super) type Pictures = watch::Receiver<Option<Arc<Picture>>>;
 type Waiting = Pin<Box<dyn Future<Output = Option<Pictures>> + Send>>;
@@ -142,7 +141,7 @@ impl Desk {
         let mut starved = false;
         loop {
             if starved {
-                self.bell.wait_at_most(NO_BUFFER);
+                self.bell.wait_at_most(waits::NO_BUFFER);
             } else {
                 self.bell.wait();
             }

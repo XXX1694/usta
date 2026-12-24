@@ -1,7 +1,7 @@
 mod when;
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use ade_core::{AgentStatus, SessionId, TaskSession, enclosed};
 use gpui_kit::assets::IconName;
@@ -19,11 +19,11 @@ use crate::cockpit::Wait;
 use crate::fill;
 use crate::ids;
 use crate::motion;
+use crate::tokens::waits;
 use crate::tokens::{Type, sheet, size, space};
 use crate::widgets::{Idle as _, ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 
-const SETTLE: Duration = Duration::from_secs(3);
 const QUEUED: &str = "Queued";
 const GOES: &str = "Sent when the agent finishes";
 const WAITS: &str = "Waits for Send now";
@@ -39,7 +39,7 @@ fn takes_messages(session: &TaskSession) -> bool {
 }
 
 fn flush_after_settle(cx: &mut Context<SessionView>) {
-    let pause = cx.background_executor().timer(SETTLE);
+    let pause = cx.background_executor().timer(waits::QUEUE_SETTLES);
     cx.spawn(async move |this, cx| {
         pause.await;
         this.update(cx, |view, cx| {
@@ -271,7 +271,7 @@ impl SessionView {
             .queue
             .awaiting
             .get(&session)
-            .is_none_or(|sent| now.saturating_duration_since(*sent) >= SETTLE);
+            .is_none_or(|sent| now.saturating_duration_since(*sent) >= waits::QUEUE_SETTLES);
         settled
             && cockpit.waits_for(session, cx).is_none()
             && cockpit.send_block_for(session, cx).is_none()

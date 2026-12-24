@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use gpui_kit::{App, AppContext as _, Context, Task};
 
@@ -9,9 +9,9 @@ use crate::carried::{self, Seen};
 use crate::motion;
 use crate::session::SessionView;
 use crate::tokens::shelf;
+use crate::tokens::waits;
 
 const MOST: usize = 64;
-const IN_SIGHT: Duration = Duration::from_secs(2);
 
 pub(in crate::session) enum Face {
     Looking(#[expect(dead_code, reason = "dropping it stops the look")] Task<()>),
@@ -51,7 +51,7 @@ fn unseen(seen: &HashMap<PathBuf, Instant>, now: Instant, spare: usize) -> Vec<P
     let mut old: Vec<(&PathBuf, Instant)> = seen
         .iter()
         .map(|(path, at)| (path, *at))
-        .filter(|(_, at)| now.saturating_duration_since(*at) > IN_SIGHT)
+        .filter(|(_, at)| now.saturating_duration_since(*at) > waits::PICTURE_IN_SIGHT)
         .collect();
     old.sort_by_key(|(_, at)| *at);
     let old = old.into_iter().take(spare);
@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn what_is_in_sight_is_never_forgotten() {
         let start = Instant::now();
-        let later = start + IN_SIGHT * 2;
+        let later = start + waits::PICTURE_IN_SIGHT * 2;
         let seen: HashMap<PathBuf, Instant> = (0..100)
             .map(|at| {
                 let when = if at < 30 { start } else { later };
