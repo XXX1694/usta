@@ -1,7 +1,7 @@
 use std::ops::Range;
 use std::path::PathBuf;
 
-use ade_git::{History, Part};
+use ade_git::{History, Standing};
 
 use super::makers::Makers;
 
@@ -17,17 +17,27 @@ pub(super) struct Live {
     pub(super) by_agent: bool,
     pub(super) lane: u16,
     pub(super) rows: Range<usize>,
-    pub(super) dots: Range<usize>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct Places {
     pub(super) lines: Vec<Live>,
-    pub(super) perches: Vec<usize>,
+    pub(super) served_from: Option<usize>,
+}
+
+pub(super) fn served_from(history: &History) -> Option<usize> {
+    let head = history.place_of(history.head()?)?;
+    let mut line = std::iter::successors(Some(head), |at| first_parent(history, *at));
+    let at = line.find(|at| history.standing(*at) != Standing::OnlyHere)?;
+    let is_seen = history.has_server() && at != head;
+    (is_seen && history.standing(at) == Standing::Shared).then_some(at)
 }
 
 pub(super) fn places(history: &History, agents: &[Agent], makers: &Makers) -> Places {
-    let mut places = Places::default();
+    let mut places = Places {
+        lines: Vec::new(),
+        served_from: served_from(history),
+    };
     let is_made = |at: usize| {
         let commit = history.commit(at);
         commit.is_some_and(|commit| makers.contains_key(&commit.id))
@@ -38,31 +48,23 @@ pub(super) fn places(history: &History, agents: &[Agent], makers: &Makers) -> Pl
                 continue;
             };
             let here = |agent: &&Agent| history.home_of(&agent.folder) == Some(folder);
-            let mut at_work = agents.iter().filter(here).peekable();
-            let is_somebody = at_work.peek().is_some();
+            let is_busy = agents.iter().filter(here).any(|agent| agent.busy);
             let own = own_part(history, tip);
-            if at_work.any(|agent| agent.busy) {
-                let mut newest = std::iter::once(tip).chain(own.iter().copied());
-                places.perches.extend(newest.find(|at| is_made(*at)));
-            }
             let mut stretch = |by_agent: bool, is_part: &dyn Fn(usize) -> bool| {
                 let lines = stretches(history, &own, is_part);
-                places.lines.extend(lines.map(|(lane, rows, dots)| Live {
+                places.lines.extend(lines.map(|(lane, rows)| Live {
                     folder: folder.to_owned(),
                     by_agent,
                     lane,
                     rows,
-                    dots,
                 }));
             };
             stretch(false, &|_| true);
-            if is_somebody {
+            if is_busy {
                 stretch(true, &is_made);
             }
         }
     }
-    places.perches.sort_unstable();
-    places.perches.dedup();
     places
 }
 
@@ -77,7 +79,7 @@ fn own_part(history: &History, tip: usize) -> Vec<usize> {
     line.take_while(|at| *at < ends).collect()
 }
 
-type Stretch = (u16, Range<usize>, Range<usize>);
+type Stretch = (u16, Range<usize>);
 
 fn stretches<'a>(
     history: &'a History,
@@ -90,11 +92,7 @@ fn stretches<'a>(
     let parts = own.chunk_by(goes_on).filter(move |part| is_part(part[0]));
     parts.map(move |part| {
         let (first, last) = (part[0], part[part.len() - 1]);
-        let lane = history.lane(last);
-        let mut below = history.lines(last).iter();
-        let runs = below.any(|line| line.lane == lane && line.part == Part::Below);
-        let ends = first_parent(history, last).filter(|_| runs).unwrap_or(last);
-        (lane, first..ends + 1, first..last + 1)
+        (history.lane(last), first..last + 1)
     })
 }
 
@@ -141,20 +139,17 @@ mod tests {
         at_work(sample)
     }
 
-    fn by_agents(places: &Places) -> Vec<(Range<usize>, Range<usize>)> {
+    fn by_agents(places: &Places) -> Vec<Range<usize>> {
         let lines = places.lines.iter().filter(|line| line.by_agent);
-        lines
-            .map(|line| (line.rows.clone(), line.dots.clone()))
-            .collect()
+        lines.map(|line| line.rows.clone()).collect()
     }
 
     #[test]
-    fn the_line_of_an_agent_is_lit_from_its_newest_commit_to_where_it_left() {
+    fn the_line_of_an_agent_is_lit_from_its_newest_commit_to_its_first() {
         let history = login();
         let busy = [agent("/work/slot-1", true)];
         let found = places(&history, &busy, &made(&history, &[0, 1, 3]));
-        assert_eq!(found.perches, [0]);
-        assert_eq!(by_agents(&found), [(0..5, 0..4)]);
+        assert_eq!(by_agents(&found), [0..4]);
         assert_eq!(found.lines[0].lane, 1);
     }
 
@@ -163,26 +158,37 @@ mod tests {
         let history = login();
         let busy = [agent("/work/slot-1", true), agent("/work/app", true)];
         let nobody = places(&history, &busy, &Makers::new());
-        assert!(by_agents(&nobody).is_empty() && nobody.perches.is_empty());
+        assert!(by_agents(&nobody).is_empty());
         let between = places(&history, &busy, &made(&history, &[1]));
-        assert_eq!(between.perches, [1], "the eagle sits on its own commit");
-        assert_eq!(by_agents(&between), [(1..4, 1..2)], "and only that is lit");
+        assert_eq!(by_agents(&between), [1..2], "only that is lit");
     }
 
     #[test]
-    fn an_agent_perches_once_and_only_while_it_works() {
-        let mut sample = Sample::by("Usta");
-        let root = sample.commit("root", 1, &[]);
-        sample.here("main", root, "/work/app");
-        sample.worktree("usta/one", root, "/work/slot-1");
-        sample.worktree("usta/two", root, "/work/slot-2");
-        let history = at_work(sample);
-        let makers = made(&history, &[0]);
-        let both = [agent("/work/slot-1", true), agent("/work/slot-2", true)];
-        let found = places(&history, &both, &makers);
-        assert_eq!(found.perches, [0]);
-        assert!(found.lines.is_empty(), "nothing of their own yet");
-        let rests = [agent("/work/slot-1", false)];
-        assert!(places(&history, &rests, &makers).perches.is_empty());
+    fn a_line_is_lit_only_while_its_agent_works() {
+        let history = login();
+        let makers = made(&history, &[0, 1, 3]);
+        let rests = [agent("/work/slot-1", false), agent("/work/slot-2", true)];
+        assert!(by_agents(&places(&history, &rests, &makers)).is_empty());
+        let both = [agent("/work/slot-1", false), agent("/work/slot-1", true)];
+        assert_eq!(by_agents(&places(&history, &both, &makers)).len(), 1);
+    }
+
+    #[test]
+    fn the_line_says_once_where_the_server_begins() {
+        let told = |pushed: usize| {
+            let mut sample = Sample::by("Usta");
+            let mut line = vec![sample.commit("root", 1, &[])];
+            for at in 2..6 {
+                line.push(sample.commit("more", at, &line[line.len() - 1..].to_vec()));
+            }
+            sample.here("main", line[4], "/work/app");
+            if let Some(tip) = line.get(pushed) {
+                sample.on_the_server("main", *tip);
+            }
+            places(&at_work(sample), &[], &Makers::new()).served_from
+        };
+        assert_eq!(told(1), Some(3), "from here down");
+        assert_eq!(told(4), None, "everything is there");
+        assert_eq!(told(9), None, "there is no server");
     }
 }

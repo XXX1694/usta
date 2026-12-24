@@ -17,6 +17,7 @@ use super::look::{Lanes, Look};
 use super::makers::Makers;
 use super::row::{Row, row};
 use super::sample::Sample;
+use super::server::Server;
 use super::shape::Shape;
 
 const MINUTE: i64 = 60;
@@ -131,6 +132,7 @@ pub(crate) fn still(log: &Log, view: &View, width: Pixels, opened: usize) -> Any
         here: history.head().and_then(|head| history.place_of(head)),
         open: view.open.clone(),
         pointed: None,
+        server: Server::GITHUB,
         history: Arc::new(history),
     });
     let drawn = Rc::clone(&look);
