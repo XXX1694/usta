@@ -79,6 +79,7 @@ unwrap_used = "warn"
 
 [profile.dev]
 debug = false
+incremental = false
 strip = "symbols"
 
 [profile.dev.package."*"]
