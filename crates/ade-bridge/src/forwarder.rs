@@ -255,7 +255,7 @@ if [ $code = {CURL_TIMED_OUT} ]; then
   case "$reached" in
   '') ;;
   *[1-9]*) date +%s > "$stalled" ;;
-  *) code={CURL_WAS_CUT_OFF} ;;
+  *) if [ -e "$stalled" ]; then date +%s > "$stalled"; else code={CURL_WAS_CUT_OFF}; fi ;;
   esac
 fi
 if [ "$1 ${{2:-}}" = "guard PreToolUse" ]; then
