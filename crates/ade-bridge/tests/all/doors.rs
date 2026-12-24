@@ -203,22 +203,64 @@ async fn a_stranger_who_never_gives_up(port: u16) {
     }
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn strangers_who_hold_every_place_silence_no_guard() {
+async fn guards_hold_against(strangers: usize) {
+    ade_core::allow_many_files().unwrap();
     let (_home, bus, bridge, forwarder) = a_bridge_and_its_script().await;
     let session = leads();
     bus.publish_session(session.clone());
-    let mut strangers = tokio::task::JoinSet::new();
-    for _ in 0..200 {
-        strangers.spawn(a_stranger_who_never_gives_up(bridge.port()));
+    let mut crowd = tokio::task::JoinSet::new();
+    for _ in 0..strangers {
+        crowd.spawn(a_stranger_who_never_gives_up(bridge.port()));
     }
     tokio::time::sleep(Duration::from_millis(700)).await;
+    let mut broken_off = 0;
     for number in 0..10 {
         let said = guards(&forwarder, &session, edit("x")).await;
         assert!(said.contains("\"deny\""), "{number}: {said}");
         assert!(!forwarder.stalled().exists(), "{number}");
+        broken_off += u32::from(said.contains("broke off"));
     }
-    strangers.shutdown().await;
+    println!("{broken_off} of 10 calls were refused because the way broke off");
+    crowd.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn strangers_who_hold_every_place_silence_no_guard() {
+    guards_hold_against(200).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn more_strangers_than_there_are_places_silence_no_guard() {
+    guards_hold_against(900).await;
+}
+
+async fn an_usta_that_breaks_off(home: &std::path::Path, owner: u32) -> Forwarder {
+    let forwarder = Forwarder::at(home);
+    forwarder.write_script().unwrap();
+    macos_has_looked_at(&forwarder.script);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    forwarder.publish(port, "token").unwrap();
+    std::fs::write(&forwarder.endpoint, format!("{port}\n{owner}\n")).unwrap();
+    tokio::spawn(async move { while listener.accept().await.is_ok() {} });
+    forwarder
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_whose_way_to_usta_broke_off_is_refused_while_usta_lives_and_only_then() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_breaks_off(home.path(), std::process::id()).await;
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    let said: Value = serde_json::from_str(&said).unwrap();
+    let decision = &said["hookSpecificOutput"];
+    assert_eq!(decision["permissionDecision"], "deny");
+    let reason = decision["permissionDecisionReason"].as_str().unwrap();
+    assert!(reason.contains("once more"), "{reason}");
+
+    let gone = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_breaks_off(gone.path(), 999_999).await;
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    assert_eq!(said, "", "nobody is there to forbid anything");
 }
 
 #[tokio::test(flavor = "multi_thread")]
