@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::support::Fake;
 use crate::support::emulator::{Emulator, until};
-use crate::support::stream::{PASTE, Rig, attached, finger, newest, shade, sideways, state};
+use crate::support::stream::{PASTE, Rig, attached, finger, newest, sideways, state};
 use ade_devices::live::{
     Act, Button, Key, Modifiers, Pace, Phase, Place, Press, Side, State, Touch,
 };
@@ -26,8 +26,11 @@ fn touches_land_on_the_panel_through_the_turn_of_the_picture() {
         ]
     );
 
-    emulator.show(sideways(9));
-    until("the turned picture", || shade(&live) == Some(9));
+    let turned = sideways(9);
+    emulator.show(turned);
+    until("the turned picture", || {
+        newest(&live).is_some_and(|picture| picture.size == turned.size)
+    });
     let pinch = Touch::two(Phase::Down, Place::new(0.25, 0.5), Place::new(0.75, 0.5));
     live.hand().send(Act::Touch(pinch));
     let events = emulator.events_once(4);

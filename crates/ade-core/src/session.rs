@@ -215,6 +215,8 @@ pub struct TaskSession {
     #[serde(default)]
     pub waits_for_subagents: bool,
     #[serde(default)]
+    pub commands_left_running: usize,
+    #[serde(default)]
     pub given_title: Option<String>,
     #[serde(default)]
     pub archived: bool,
@@ -261,6 +263,7 @@ impl TaskSession {
             cleared_at: None,
             turn_started_at: None,
             waits_for_subagents: false,
+            commands_left_running: 0,
             given_title: None,
             archived: false,
             created_at,

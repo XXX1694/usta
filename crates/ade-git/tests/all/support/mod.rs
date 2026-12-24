@@ -187,3 +187,8 @@ pub fn wait_for(file: &Path) {
         thread::sleep(Duration::from_millis(10));
     }
 }
+
+pub fn mark_of(repo: &Repo) -> String {
+    let mark = fs::read_to_string(repo.path(".git/MERGE_HEAD"));
+    format!("MERGE_HEAD {mark:?}")
+}

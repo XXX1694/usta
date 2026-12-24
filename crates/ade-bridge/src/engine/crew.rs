@@ -13,6 +13,7 @@ const SUBAGENT: &str = "subagent";
 const WORKFLOW: &str = "workflow";
 const TEAMMATE: &str = "teammate";
 const NO_AGENTS: [&str; 4] = ["shell", "monitor", "cloud session", "MCP task"];
+const COMMANDS: [&str; 2] = ["shell", "monitor"];
 const IDLE: &str = "idle";
 const FINISHED: [&str; 17] = [
     "completed",
@@ -43,6 +44,14 @@ fn may_change_the_project(task: &BackgroundTask) -> bool {
         || !(NO_AGENTS.contains(&kind) || task.agent_type.is_empty());
     let rests = kind == TEAMMATE && status == IDLE;
     is_an_agent && !rests && !FINISHED.contains(&status.as_str())
+}
+
+pub(super) fn commands_among(tasks: &[BackgroundTask]) -> usize {
+    let runs = |task: &&BackgroundTask| {
+        COMMANDS.contains(&task.kind.as_str())
+            && !FINISHED.contains(&task.status.to_lowercase().as_str())
+    };
+    tasks.iter().filter(runs).count()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

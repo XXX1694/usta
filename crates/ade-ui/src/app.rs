@@ -56,6 +56,7 @@ pub fn run(launch: Launch) -> Result<()> {
     }
     offscreen::check()?;
     init_tracing();
+    ade_core::ready_to_fork();
     if let Err(error) = allow_many_files() {
         tracing::warn!(%error, "the limit of open files stays as it was");
     }
@@ -113,6 +114,7 @@ pub fn run(launch: Launch) -> Result<()> {
         .as_deref()
         .map_or_else(Layout::default, Layout::load);
     let (application, script) = offscreen::application()?;
+    quit::stand_at_the_door();
     application
         .with_assets(crate::assets::FineIcons)
         .run(move |cx| {
