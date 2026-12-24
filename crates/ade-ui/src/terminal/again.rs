@@ -1,0 +1,61 @@
+use ade_core::time;
+use ade_terminal::{SpawnOptions, Terminal};
+use gpui_kit::prelude::*;
+use gpui_kit::{Context, Task};
+
+use super::{Link, TerminalView};
+
+impl TerminalView {
+    pub(super) fn pump(options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
+        let spawn = cx.background_spawn(async move { Terminal::spawn(options) });
+        cx.spawn(async move |this, cx| {
+            let (terminal, mut events) = match spawn.await {
+                Ok(started) => started,
+                Err(error) => {
+                    this.update(cx, |this, cx| this.fail(error.to_string(), cx))
+                        .ok();
+                    return;
+                }
+            };
+            if this
+                .update(cx, |this, cx| this.attach(terminal, cx))
+                .is_err()
+            {
+                return;
+            }
+            while let Some(first) = events.recv().await {
+                let mut batch = vec![first];
+                while let Ok(next) = events.try_recv() {
+                    batch.push(next);
+                }
+                if this.update(cx, |this, cx| this.receive(batch, cx)).is_err() {
+                    break;
+                }
+            }
+        })
+    }
+
+    fn never_ran(&self) -> bool {
+        self.signal.is_some() && self.last_lines(1).is_none()
+    }
+
+    pub(crate) fn starts_again(&mut self, cx: &mut Context<Self>) -> bool {
+        if !self.never_ran() {
+            return false;
+        }
+        let Some(options) = self.spare.take() else {
+            return false;
+        };
+        tracing::warn!(signal = ?self.signal, "a program died before it said a word and is started once more");
+        self.link = Link::Starting;
+        self.launched_at = time::now();
+        self.exit = None;
+        self.signal = None;
+        self.has_printed = false;
+        self.snapshot = None;
+        self.stale = true;
+        self._pump = Self::pump(options, cx);
+        cx.notify();
+        true
+    }
+}

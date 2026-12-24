@@ -92,6 +92,7 @@ mod menu;
 mod motion;
 mod moved;
 mod names;
+mod never_ran;
 mod new_session;
 mod no_news;
 mod notice_above_a_feed;

@@ -13,7 +13,11 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
-use crate::support::{cockpit, feed, frame, open, trace, use_plain_shell, wait_until};
+use crate::never_ran::DIES_ONCE;
+use crate::script::script;
+use crate::support::{
+    cockpit, feed, frame, open, trace, use_plain_shell, wait_for_words, wait_until,
+};
 
 struct Desk {
     _home: TempDir,
@@ -212,6 +216,33 @@ fn check_results_show_on_the_session_and_in_the_sidebar(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
+fn a_setup_command_that_died_before_a_word_is_started_once_more(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let run = Run {
+        setup: Some("make deps".to_owned()),
+        ..Run::default()
+    };
+    let desk = desk(&shell, Surface::Runtime, run, cx);
+    let dies = desk.folder.path().join("shell");
+    script(&dies, DIES_ONCE);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.terminals().update(cx, |terminals, _| {
+            terminals.set_shell(dies.to_string_lossy())
+        });
+        cockpit.show_panel(PanelTab::Preview, cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::PREVIEW_SETUP, cx));
+    wait_for_words(cx, "ready", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, cx| {
+            let terminals = cockpit.terminals().read(cx);
+            let tab = terminals.named(desk.session, SETUP_TAB)?;
+            Some(tab.view.clone())
+        })
+    });
+}
+
+#[gpui_kit::test]
 fn the_setup_command_runs_from_the_preview_row(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let run = Run {
@@ -224,14 +255,11 @@ fn the_setup_command_runs_from_the_preview_row(cx: &mut TestAppContext) {
     frame(cx);
 
     cx.update(|window, cx| window.click(ids::PREVIEW_SETUP, cx));
-    wait_until(cx, "the setup command to print", |cx| {
+    wait_for_words(cx, "deps ready", |cx| {
         desk.cockpit.read_with(cx, |cockpit, cx| {
-            cockpit
-                .terminals()
-                .read(cx)
-                .named(desk.session, SETUP_TAB)
-                .and_then(|tab| tab.view.read(cx).screen_text())
-                .is_some_and(|screen| screen.contains("deps ready"))
+            let terminals = cockpit.terminals().read(cx);
+            let tab = terminals.named(desk.session, SETUP_TAB)?;
+            Some(tab.view.clone())
         })
     });
     desk.cockpit.read_with(cx, |cockpit, cx| {
