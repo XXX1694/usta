@@ -44,7 +44,7 @@ pub(crate) fn takes_back(
     }
 }
 
-fn outside_of_a_sparse_checkout(
+pub(super) fn outside_of_a_sparse_checkout(
     git: &Git<'_>,
     paths: &[String],
 ) -> Result<HashSet<String>, GitError> {

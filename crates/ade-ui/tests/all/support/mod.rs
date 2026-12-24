@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod board;
+pub mod closing;
 pub mod device;
 pub mod failing;
 pub mod history;
@@ -32,6 +33,7 @@ use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
+use self::closing::closes_with_the_test;
 use crate::script::script;
 
 pub fn open(
@@ -62,6 +64,7 @@ fn open_rooted(
         *slot.borrow_mut() = Some(shell.clone());
         Root::new(shell, window, cx)
     });
+    closes_with_the_test(cx);
     let shell = built
         .borrow_mut()
         .take()
@@ -160,12 +163,14 @@ pub fn use_plain_shell(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     });
 }
 
+const ONLY_A_HANG_TAKES: std::time::Duration = std::time::Duration::from_secs(120);
+
 pub fn wait_until(
     cx: &mut VisualTestContext,
     what: &str,
     mut done: impl FnMut(&mut VisualTestContext) -> bool,
 ) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    let deadline = std::time::Instant::now() + ONLY_A_HANG_TAKES;
     loop {
         frame(cx);
         if done(cx) {

@@ -16,6 +16,7 @@ mod demo_replies;
 mod drawings;
 mod held_time;
 mod letters;
+mod open_files;
 mod phone_scenes;
 mod prefs;
 mod proof;

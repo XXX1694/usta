@@ -1,10 +1,12 @@
 pub(crate) mod back;
 mod gate;
+mod reserve;
 
 use std::path::Path;
 use std::time::Duration;
 
 use self::gate::Gate;
+use self::reserve::Reserved;
 use crate::error::GitError;
 use crate::foresight::{Foresight, foresee};
 use crate::halfway::halfway;
@@ -55,6 +57,10 @@ fn join_foreseen(
     let comes = foresight.tree().unwrap_or(theirs);
     let forwards = !options.contains(&"--no-ff")
         && git.succeeds(&["merge-base", "--is-ancestor", "HEAD", theirs])?;
+    let reserved = match foresight {
+        Foresight::Whole(_) => Some(Reserved::for_what_comes(root, comes)?),
+        _ => None,
+    };
     hidden::refuse_early(root, comes, forwards)?;
     let merged = match foresight {
         Foresight::Conflicts { files, .. } => return Ok(Joined::Conflicts(files)),
@@ -75,7 +81,7 @@ fn join_foreseen(
     };
     let ended = runs.output_while(&merge, limit, || quiet.lasts(&git, is_there))?;
     let is_refused = gate.as_ref().is_some_and(Gate::has_refused);
-    drop(gate);
+    drop((gate, reserved));
     let stopped = match ended {
         Ended::Itself(output) if output.status.success() => return before.arrives(&git),
         Ended::Itself(_) if is_refused => GitError::Disturbed,

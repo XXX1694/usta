@@ -2,7 +2,7 @@ use std::env;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::MutexGuard;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -22,8 +22,6 @@ const NOTCH: f32 = 0.12;
 const HOLDER: &str = "USTA_HOLDS_AN_EMULATOR";
 const LEFTOVERS: &str = "^/[^ ]*/sdk/emulator/[^ ]*(qemu-system|netsimd|crashpad_handler)";
 const HEADLESS: &str = "^/[^ ]*/qemu-system-[a-z0-9]*-headless";
-
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 struct Booted {
     sdk: Sdk,
@@ -62,7 +60,7 @@ fn nothing_is_left(patience: Duration) -> Duration {
 
 impl Booted {
     fn alone() -> Booted {
-        let alone = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        let alone = crate::alone();
         nothing_is_left(Duration::from_secs(15));
         let sdk = Sdk::locate().unwrap();
         let begun = Instant::now();
@@ -352,7 +350,7 @@ fn holder() {
 #[test]
 #[ignore = "boots the real emulator, see above"]
 fn an_emulator_leaves_by_itself_when_usta_is_killed() {
-    let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let _alone = crate::alone();
     let mut usta = Command::new(env::current_exe().unwrap())
         .args([
             "android_stream::holder",

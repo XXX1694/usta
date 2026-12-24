@@ -316,3 +316,89 @@ fn the_points_to_go_back_to_outlive_the_worktree() {
     kept.take("The project goes on").unwrap();
     assert_eq!(kept.list().unwrap().len(), 2);
 }
+
+fn fetched(repo: &Repo, from: &Repo, place: &Path, options: &[&str]) {
+    fs::create_dir_all(place.parent().unwrap()).unwrap();
+    let ends = [from.root.to_str().unwrap(), place.to_str().unwrap()];
+    let clone = [&["clone", "--quiet"], options, &ends].concat();
+    support::git(&repo.base, &clone);
+}
+
+#[test]
+fn a_fork_is_found_in_a_build_at_every_depth() {
+    let repo = project("/data/\n");
+    let pool = pool(&repo, 4);
+    let slot = left(&pool);
+    let fork = slot.path.join("data/site/node_modules/@team/fork");
+    fs::create_dir_all(&fork).unwrap();
+    support::git(&fork, &["init", "--quiet"]);
+    support::write(&fork, "work.txt", b"not committed\n");
+    support::write(&slot.path, "data/site/node_modules/x.js", b"fetched\n");
+
+    assert_eq!(shown(&pool), ["data/site/node_modules/@team/fork"]);
+    assert_eq!(pool.collect(&nobody(), NOW).unwrap().kept_files, [1]);
+    let seen = found(&pool);
+    let place = pool
+        .remove(1, &nobody(), (&seen, Fate::MovedOut))
+        .unwrap()
+        .unwrap();
+    let moved = place.join("data/site/node_modules/@team/fork");
+    assert_eq!(read(&moved, "work.txt"), "not committed\n");
+    assert!(!place.join("data/site/node_modules/x.js").exists());
+}
+
+#[test]
+fn a_repository_fetched_at_a_tag_is_nobodys_work() {
+    let library = Repo::new();
+    library.git(&["checkout", "--quiet", "-b", "release"]);
+    library.write("release.txt", "1\n");
+    library.commit_all("release");
+    library.git(&["tag", "v1"]);
+    library.git(&["checkout", "--quiet", "main"]);
+    library.git(&["branch", "--quiet", "-D", "release"]);
+    for folder in [".terraform/modules/net", ".build/checkouts/lib"] {
+        let repo = project(".terraform/\n.build/\n");
+        let pool = pool(&repo, 4);
+        let slot = left(&pool);
+        let place = slot.path.join(folder);
+        fetched(&repo, &library, &place, &["--branch", "v1"]);
+        assert!(found(&pool).is_empty(), "{folder}: {:?}", found(&pool));
+        assert_eq!(pool.collect(&nobody(), NOW).unwrap().removed, [1]);
+    }
+}
+
+#[test]
+fn work_on_another_branch_of_a_fork_counts_too() {
+    let library = Repo::new();
+    let repo = project("node_modules/\n");
+    let pool = pool(&repo, 4);
+    let slot = left(&pool);
+    let fork = slot.path.join("node_modules/fork");
+    fetched(&repo, &library, &fork, &[]);
+    assert!(found(&pool).is_empty());
+    support::git(&fork, &["checkout", "--quiet", "-b", "aside"]);
+    support::write(&fork, "work.txt", b"an hour of work\n");
+    support::git(&fork, &["add", "-A"]);
+    support::git(&fork, &["commit", "--quiet", "-m", "only here"]);
+    support::git(&fork, &["checkout", "--quiet", "main"]);
+    assert_eq!(shown(&pool), ["node_modules/fork"]);
+}
+
+#[test]
+fn a_session_comes_back_to_its_own_hidden_edit() {
+    let repo = project("*.log\n");
+    let pool = pool(&repo, 4);
+    let slot = pool.acquire("session-a", "usta/a", "main", &[]).unwrap();
+    support::git(
+        &slot.path,
+        &["update-index", "--skip-worktree", "shared.txt"],
+    );
+    support::write(&slot.path, "shared.txt", b"my own port\n");
+
+    assert_eq!(pool.settle(&nobody()).unwrap(), Vec::<u8>::new());
+
+    let back = pool.reacquire(1, "session-a", "usta/a", "main").unwrap();
+    assert_eq!(back.holder.as_deref(), Some("session-a"));
+    assert_eq!(read(&slot.path, "shared.txt"), "my own port\n");
+    assert_eq!(pool.collect(&nobody(), NOW).unwrap().kept_dirty, [1]);
+}

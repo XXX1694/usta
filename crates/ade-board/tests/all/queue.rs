@@ -56,13 +56,12 @@ fn a_run_that_is_stopped_leaves_the_queue_and_the_next_one_goes_on() {
     let first = desk.board.start(desk.order(&[TWO], vec![])).unwrap();
     let second = desk.board.start(desk.order(&[TWO], vec![dark])).unwrap();
     let third = desk.board.start(desk.order(&[TWO], vec![])).unwrap();
-    let waits = desk.until(&second, "wait", |run| {
-        matches!(run.lanes[0].state, LaneIs::Waiting { .. })
+    desk.until(&second, "wait for its device", |run| {
+        let LaneIs::Waiting { why } = &run.lanes[0].state else {
+            return false;
+        };
+        why == "Waits: its device runs another lane."
     });
-    let LaneIs::Waiting { why } = &waits.lanes[0].state else {
-        panic!("not waiting");
-    };
-    assert_eq!(why, "Waits: its device runs another lane.");
     desk.board.stop(&second);
     assert_eq!(desk.finished(&second).is, RunIs::Stopped);
     assert_eq!(desk.finished(&first).is, RunIs::Passed);

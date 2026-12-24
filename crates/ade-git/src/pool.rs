@@ -49,7 +49,7 @@ pub(crate) enum Fit {
 
 impl Slot {
     pub fn keeps_only_saved_work(&self) -> bool {
-        !self.dirty && (self.ahead == 0 || self.published)
+        !self.dirty && !self.hides_edits && (self.ahead == 0 || self.published)
     }
 }
 
@@ -154,6 +154,16 @@ impl Pool {
             }
         }
         Ok(released)
+    }
+
+    pub fn hides_edits_of_nobody_here(&self, holders: &Holders) -> Result<bool, GitError> {
+        for slot in self.slots()? {
+            let lease = lease::read(&self.lease_path(slot.index))?;
+            if slot.hides_edits && !lease.is_some_and(|lease| holders.keeps(&lease)) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn let_go(&self, index: u8, path: &Path) -> Result<(), GitError> {
