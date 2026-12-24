@@ -25,7 +25,7 @@
 
 - **A first start that ends in an answer.** Usta finds Claude Code and your account. What is missing it installs or opens with one click, in a terminal you can watch. Choose a folder, and the chat is open with three first tasks.
 - **Home.** One sentence says how many sessions need you. Under it is every session across your projects in the order of attention: *Needs you*, *Working*, *Ready for review*, *Idle*.
-- **Session.** A page to read: what you said, what the agent answered, and between them quiet lines of what it did. A subagent is one entry with its role, task and report. Permission, question and plan cards show the whole request and are answered right there.
+- **Session.** A page to read: what you said, what the agent answered, and between them quiet lines of what it did. Several agents are one line that opens in place, each called by what it is: *Builder 2*, *Tester*. Permission, question and plan cards show the whole request and are answered right there.
 - **Team.** When an agent starts others, one list shows who started whom, who works, who waits and why one stopped, with a bar of time under every name. Replay plays the whole work again.
 - **Commits.** The tree of branches and merges in the sidebar, live. The branch you are on is always in sight, and an eagle sits on the newest commit of an agent at work.
 - **Changes.** Git status and per-file diffs, unified or side by side. Commit in one click under the name of the task, stage, revert with a backup, open a pull request, comment on a line. A worktree pool keeps parallel agents apart.
