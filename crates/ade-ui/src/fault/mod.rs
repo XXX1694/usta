@@ -31,7 +31,7 @@ use ade_git::Passing;
 use gpui_kit::assets::IconName;
 
 use crate::trouble::Told;
-use crate::trouble::report::without_credentials;
+use ade_core::veil::without_credentials;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fault {

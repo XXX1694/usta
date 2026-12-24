@@ -1,0 +1,91 @@
+mod book;
+mod desk;
+mod entry;
+mod last_words;
+mod panics;
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use tracing::{Event, Level, Subscriber};
+use tracing_subscriber::filter::{Filtered, LevelFilter, Targets};
+use tracing_subscriber::layer::{Context, Layer};
+use tracing_subscriber::registry::LookupSpan;
+
+use crate::time;
+use desk::{Desk, Order};
+use entry::{Entry, said};
+
+pub use book::{FILE, FILES, LONGEST};
+
+const OWN: &str = "ade";
+const AT_A_PANIC: Duration = Duration::from_millis(500);
+const AT_THE_END: Duration = Duration::from_millis(100);
+
+static JOURNAL: OnceLock<Journal> = OnceLock::new();
+
+struct Journal {
+    desk: Desk,
+    folder: PathBuf,
+}
+
+pub fn begin(folder: &Path, first: &str) -> io::Result<()> {
+    let desk = Desk::open(folder.to_owned())?;
+    let count = desk.count();
+    let folder = folder.to_owned();
+    if JOURNAL.set(Journal { desk, folder }).is_err() {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    tell(first);
+    last_words::listen(count);
+    panics::watch(|told| {
+        if let Some(journal) = JOURNAL.get() {
+            journal.desk.wait(AT_A_PANIC);
+            journal.desk.put(Order::Told(told));
+            journal.desk.wait(AT_A_PANIC);
+        }
+    });
+    Ok(())
+}
+
+pub fn tell(words: &str) {
+    if let Some(journal) = JOURNAL.get() {
+        journal.desk.put(Order::Told(said(time::now(), words)));
+    }
+}
+
+pub fn end(words: &str) {
+    if let Some(journal) = JOURNAL.get() {
+        tell(words);
+        journal.desk.wait(AT_THE_END);
+    }
+}
+
+pub fn folder() -> Option<&'static Path> {
+    JOURNAL.get().map(|journal| journal.folder.as_path())
+}
+
+pub struct Pen;
+
+impl Pen {
+    pub fn layer<S>() -> Filtered<Self, Targets, S>
+    where
+        S: Subscriber + for<'span> LookupSpan<'span>,
+    {
+        let heard = Targets::new()
+            .with_target(OWN, Level::INFO)
+            .with_default(LevelFilter::WARN);
+        Self.with_filter(heard)
+    }
+}
+
+impl<S: Subscriber> Layer<S> for Pen {
+    fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
+        if let Some(journal) = JOURNAL.get() {
+            let entry = Entry::of(event, time::now());
+            journal.desk.put(Order::Entry(entry));
+        }
+    }
+}

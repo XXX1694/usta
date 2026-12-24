@@ -1,5 +1,6 @@
 use super::Fault;
-use crate::trouble::report::{Versions, scrubbed};
+use crate::trouble::report::Versions;
+use ade_core::veil::scrubbed;
 
 const LEFT_OUT: &str = "What the project itself printed is left out, it may hold your work.";
 const BRANCH: &str = "<branch>";
