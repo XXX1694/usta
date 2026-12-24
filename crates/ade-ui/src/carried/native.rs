@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::mem;
 use std::panic::AssertUnwindSafe;
@@ -33,6 +34,7 @@ const PICTURES: [(&str, &str); 7] = [
     ("public.tiff", "tiff"),
 ];
 const REFUSED: usize = 0;
+const MOST_HELD: usize = 16;
 
 type Moves = extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> usize;
 type Drops = extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> Bool;
@@ -59,8 +61,14 @@ struct Watched {
 }
 
 struct Left {
+    folder: PathBuf,
     board: Retained<NSPasteboard>,
     written: isize,
+}
+
+struct Held {
+    _receivers: Vec<Retained<NSFilePromiseReceiver>>,
+    _queue: Retained<NSOperationQueue>,
 }
 
 thread_local! {
@@ -69,7 +77,7 @@ thread_local! {
     static TAKES: Cell<bool> = const { Cell::new(false) };
     static LEFT: RefCell<Option<Left>> = const { RefCell::new(None) };
     static NEXT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
-    static HELD: RefCell<Vec<Retained<NSFilePromiseReceiver>>> = const { RefCell::new(Vec::new()) };
+    static HELD: RefCell<VecDeque<Held>> = const { RefCell::new(VecDeque::new()) };
 }
 
 pub(super) fn takes(anything: bool) {
@@ -254,6 +262,7 @@ extern "C-unwind" fn dropped(this: &AnyObject, name: Sel, info: *mut AnyObject) 
 
 fn receive(board: &Retained<NSPasteboard>, folder: &Path, sender: &UnboundedSender<Came>) {
     LEFT.set(Some(Left {
+        folder: folder.to_path_buf(),
         board: board.clone(),
         written: board.changeCount(),
     }));
@@ -277,6 +286,11 @@ fn ask_for_files(board: &NSPasteboard, folder: &Path, sender: &UnboundedSender<C
         .flat_map(|found| found.to_vec())
         .filter_map(|found| found.downcast::<NSFilePromiseReceiver>().ok())
         .collect();
+    let count = promised.len();
+    if count > 0 {
+        sender.send(Came::Promised(count)).ok();
+    }
+    let queue = NSOperationQueue::new();
     let target = NSURL::fileURLWithPath(&NSString::from_str(&folder.to_string_lossy()));
     for receiver in &promised {
         let sender = sender.clone();
@@ -294,13 +308,20 @@ fn ask_for_files(board: &NSPasteboard, folder: &Path, sender: &UnboundedSender<C
             receiver.receivePromisedFilesAtDestination_options_operationQueue_reader(
                 &target,
                 &NSDictionary::new(),
-                &NSOperationQueue::new(),
+                &queue,
                 &reader,
             );
         }
     }
-    let count = promised.len();
-    HELD.set(promised);
+    HELD.with_borrow_mut(|held| {
+        held.push_back(Held {
+            _receivers: promised,
+            _queue: queue,
+        });
+        while held.len() > MOST_HELD {
+            held.pop_front();
+        }
+    });
     count
 }
 
@@ -316,7 +337,7 @@ fn picture_on(board: &NSPasteboard, folder: &Path) -> Option<Came> {
 }
 
 pub(super) fn still_there(folder: &Path) -> Option<Came> {
-    let left = LEFT.take()?;
+    let left = LEFT.with_borrow_mut(|left| left.take_if(|left| left.folder == folder))?;
     (left.board.changeCount() == left.written)
         .then(|| picture_on(&left.board, folder))
         .flatten()

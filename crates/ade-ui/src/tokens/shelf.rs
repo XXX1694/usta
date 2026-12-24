@@ -15,6 +15,6 @@ pub const LARGE_EDGE: Pixels = px(28.);
 pub const LETTERS: usize = 24;
 pub const ENDING: usize = 9;
 pub const LATE: Duration = Duration::from_secs(4);
-pub const PATIENCE: Duration = Duration::from_secs(10);
+pub const PATIENCE: Duration = Duration::from_secs(14);
 pub const THUMB: u32 = 640;
 pub const WHOLE: u32 = 3_200;

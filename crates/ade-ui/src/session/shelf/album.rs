@@ -29,16 +29,21 @@ impl Album {
         self.faces.get(path)
     }
 
+    pub(in crate::session) fn forget(&mut self, path: &Path, cx: &mut App) {
+        self.order.retain(|known| known != path);
+        if let Some(Face::Here(seen, _)) = self.faces.remove(path)
+            && let Some(still) = &seen.still
+        {
+            cx.drop_image(still.clone(), None);
+        }
+    }
+
     fn forget_the_oldest(&mut self, cx: &mut App) {
         while self.order.len() > MOST {
-            let Some(oldest) = self.order.pop_front() else {
+            let Some(oldest) = self.order.front().cloned() else {
                 return;
             };
-            if let Some(Face::Here(seen, _)) = self.faces.remove(&oldest)
-                && let Some(still) = &seen.still
-            {
-                cx.drop_image(still.clone(), None);
-            }
+            self.forget(&oldest, cx);
         }
     }
 }

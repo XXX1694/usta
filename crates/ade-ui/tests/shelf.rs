@@ -225,10 +225,12 @@ fn a_word_written_after_enter_takes_the_message_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn several_promised_files_all_come(cx: &mut TestAppContext) {
+fn one_promise_that_is_not_kept_does_not_cost_the_others(cx: &mut TestAppContext) {
     let mut chat = chat(cx);
     let (folder, sender) = gift(&mut chat);
     let files = ["one.png", "two.png"].map(|name| folder.join(name));
+    sender.send(Came::Promised(3)).unwrap();
+    sender.send(Came::Nothing).unwrap();
     for file in &files {
         std::fs::write(file, dot()).unwrap();
         sender.send(Came::File(file.clone())).unwrap();

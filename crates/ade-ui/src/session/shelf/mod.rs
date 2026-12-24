@@ -172,6 +172,9 @@ impl SessionView {
     }
 
     fn lay(&mut self, session: SessionId, stands: Stands, cx: &mut Context<Self>) -> u64 {
+        if let Stands::Here(path) = &stands {
+            self.shelf.album.forget(path, cx);
+        }
         let takes_the_landing = self.shelf.landing.take().is_some();
         let stands_alone = !self.shelf.holds_anything(session);
         let since = (!takes_the_landing && !stands_alone).then(|| motion::now(cx));

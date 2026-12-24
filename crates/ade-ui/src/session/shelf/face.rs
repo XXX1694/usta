@@ -186,8 +186,8 @@ fn piece(
         .role(Role::Button)
         .aria_label(spoken)
         .rounded(radius::LG)
+        .relative()
         .cursor_pointer()
-        .keyboard_ring(cx)
         .kept_by_keyboard()
         .on_click(cx.listener(move |view, _, window, cx| {
             view.open_piece(session, id, window, cx);
@@ -204,6 +204,16 @@ fn piece(
                 .child(close(session, id, cx)),
         )
         .children(words.zip(room).map(|(words, room)| told(words, room, cx)))
+        .when(piece.focus.is_focused(window), |body| {
+            body.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(radius::LG)
+                    .border_2()
+                    .border_color(cx.theme().ring),
+            )
+        })
         .test_support()
         .track_focus(&piece.focus);
     uncovered(edge, shape::TILE + room.unwrap_or(space::S2), body)

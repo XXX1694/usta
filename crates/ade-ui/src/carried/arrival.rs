@@ -5,6 +5,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 #[derive(Debug)]
 pub enum Came {
+    Promised(usize),
     File(PathBuf),
     Picture {
         folder: PathBuf,

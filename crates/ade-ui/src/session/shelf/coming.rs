@@ -154,27 +154,37 @@ impl Waiting {
         cx: &mut AsyncWindowContext,
     ) {
         let clock = cx.background_executor().clone();
-        let mut next = None;
-        for (patience, is_late) in [(shelf::LATE, true), (shelf::PATIENCE, false)] {
-            let first = coming.recv().with_timeout(patience, &clock).await;
-            if let Ok(first) = first {
-                next = first;
-                break;
-            }
-            if is_late {
-                let (session, piece) = (self.session, self.piece);
-                self.view
-                    .update(cx, |view, cx| view.is_late(session, piece, cx))
-                    .ok();
+        let started = clock.now();
+        let (mut promised, mut refused, mut is_late) = (1, 0, false);
+        while !self.is_used && refused < promised {
+            let spent = clock.now().saturating_duration_since(started);
+            let patience = if is_late {
+                shelf::PATIENCE
+            } else {
+                shelf::LATE
+            };
+            let left = patience.saturating_sub(spent);
+            match coming.recv().with_timeout(left, &clock).await {
+                Ok(Some(Came::Promised(count))) => promised = count,
+                Ok(Some(Came::Nothing)) => refused += 1,
+                Ok(Some(came)) => self.lay(came, cx).await,
+                Ok(None) => break,
+                Err(_) if is_late => break,
+                Err(_) => {
+                    is_late = true;
+                    let (session, piece) = (self.session, self.piece);
+                    self.view
+                        .update(cx, |view, cx| view.is_late(session, piece, cx))
+                        .ok();
+                }
             }
         }
-        if matches!(next, None | Some(Came::Nothing)) {
+        if !self.is_used {
             let left = carried::still_there(&folder).unwrap_or(Came::Nothing);
-            return self.lay(left, cx).await;
+            self.lay(left, cx).await;
         }
-        while let Some(came) = next {
+        while let Some(came) = coming.recv().await {
             self.lay(came, cx).await;
-            next = coming.recv().await;
         }
     }
 

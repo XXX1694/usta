@@ -27,7 +27,7 @@ pub(crate) fn settle(came: Came) -> Option<PathBuf> {
             std::fs::write(&file, bytes).ok()?;
             file
         }
-        Came::Nothing => return None,
+        Came::Promised(_) | Came::Nothing => return None,
     };
     let folder = file.parent()?.to_path_buf();
     file.exists()
