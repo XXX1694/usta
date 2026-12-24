@@ -1,6 +1,6 @@
 ## Changelog
 
-- When the part of Usta that hears the agents breaks, it is back at once: open questions stay open, the bans keep working, and one line at the bottom of the window says what happened.
+- When the part of Usta that hears the agents breaks, it is back at once: open questions stay open, the bans hold on while Usta runs, and one line at the bottom of the window says what happened.
 
 ## Progress
 

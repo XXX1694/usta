@@ -1,6 +1,7 @@
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_bridge::{Falls, Part};
+use ade_bridge::{Bridge, Falls, Part};
 use ade_ui::{ids, toasts};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use tokio::sync::watch;
@@ -11,6 +12,7 @@ use crate::support::{frame, wait_until};
 
 const LOST: &str = "Usta lost the agents for a moment";
 const DEAF: &str = "Usta does not hear the agents yet";
+const CHANGED: &str = "Something changed how agents reach Usta";
 const HOUR: Duration = Duration::from_secs(3_600);
 
 fn told(stand: &Stand, cx: &mut VisualTestContext) -> Option<String> {
@@ -65,4 +67,45 @@ fn a_bridge_that_fell_is_one_line_in_the_window_however_often(cx: &mut TestAppCo
     wait_until(cx, "the voices to come back", |cx| {
         told(&stand, cx).as_deref() == Some(LOST)
     });
+}
+
+#[gpui_kit::test]
+fn a_changed_address_is_one_line_until_it_is_right_again(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    stand.opens(cx);
+    let (falls, heard) = watch::channel(Falls::default());
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.hears(heard, cx));
+    frame(cx);
+    falls.send_modify(|falls| {
+        falls.address_changed(true);
+    });
+    wait_until(cx, "the change to be told", |cx| {
+        told(&stand, cx).as_deref() == Some(CHANGED)
+    });
+    assert!(cx.update(|_, cx| toasts::shown(cx)).is_empty());
+    falls.send_modify(|falls| {
+        falls.address_changed(false);
+    });
+    wait_until(cx, "the line to go", |cx| told(&stand, cx).is_none());
+}
+
+#[gpui_kit::test]
+fn the_window_lets_the_agents_in_once_it_is_ready(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    stand.opens(cx);
+    let home = stand.folder.path().to_path_buf();
+    let toolbox = Arc::new(ade_mcp::Toolbox::new(stand.bus.clone(), &home));
+    let bridge = stand
+        .runtime
+        .block_on(Bridge::start_unannounced(&home, stand.bus.clone(), toolbox))
+        .unwrap();
+    let endpoint = bridge.forwarder().endpoint.clone();
+    assert!(!endpoint.exists());
+    let address = bridge.address();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.lets_agents_in(address, cx));
+    wait_until(cx, "the address to be there", |_| endpoint.exists());
 }
