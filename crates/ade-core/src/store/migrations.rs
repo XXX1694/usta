@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 
 use crate::error::StoreError;
 
@@ -139,26 +139,81 @@ pub(super) fn current_version(connection: &Connection) -> Result<u32, StoreError
     Ok(connection.pragma_query_value(None, "user_version", |row| row.get(0))?)
 }
 
-pub(super) fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
+pub(super) fn outdated(connection: &Connection) -> Result<Option<u32>, StoreError> {
     let found = current_version(connection)?;
-    let supported = supported_version();
-    if found > supported {
-        return Err(StoreError::SchemaTooNew { found, supported });
+    Ok(Some(found).filter(|found| (1..supported_version()).contains(found)))
+}
+
+pub(super) fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
+    apply(connection, MIGRATIONS.iter().copied())
+}
+
+pub(super) fn apply<'a>(
+    connection: &mut Connection,
+    steps: impl Iterator<Item = &'a str>,
+) -> Result<(), StoreError> {
+    if is_behind(connection)?.is_none() {
+        return Ok(());
     }
-    let applied = usize::try_from(found).unwrap_or(usize::MAX);
-    for (ix, sql) in MIGRATIONS.iter().enumerate().skip(applied) {
-        let transaction = connection.transaction()?;
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let Some(found) = is_behind(&transaction)? else {
+        return Ok(());
+    };
+    for sql in steps.skip(usize::try_from(found).unwrap_or(usize::MAX)) {
         transaction.execute_batch(sql)?;
-        let version = u32::try_from(ix + 1).unwrap_or(u32::MAX);
-        transaction.pragma_update(None, "user_version", version)?;
-        transaction.commit()?;
     }
-    Ok(())
+    transaction.pragma_update(None, "user_version", supported_version())?;
+    Ok(transaction.commit()?)
+}
+
+fn is_behind(connection: &Connection) -> Result<Option<u32>, StoreError> {
+    let supported = supported_version();
+    match current_version(connection)? {
+        found if found > supported => Err(StoreError::SchemaTooNew { found, supported }),
+        found => Ok(Some(found).filter(|found| *found < supported)),
+    }
+}
+
+#[cfg(test)]
+pub(super) fn of_the_past(file: &std::path::Path, schema: usize) -> Connection {
+    let connection = Connection::open(file).unwrap();
+    connection
+        .pragma_update(None, "journal_mode", "WAL")
+        .unwrap();
+    for sql in &MIGRATIONS[..schema] {
+        connection.execute_batch(sql).unwrap();
+    }
+    connection
+        .pragma_update(None, "user_version", u32::try_from(schema).unwrap())
+        .unwrap();
+    connection
 }
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+    use std::time::Duration;
+
     use super::*;
+    use crate::error::StoreTrouble;
+
+    #[test]
+    fn a_newer_usta_that_was_faster_is_noticed_inside_the_update() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usta.db");
+        let newer = of_the_past(&file, 6);
+        newer.execute_batch("BEGIN IMMEDIATE").unwrap();
+        newer.pragma_update(None, "user_version", 9_999).unwrap();
+        let older = thread::spawn(move || {
+            let mut connection = Connection::open(&file).unwrap();
+            assert_eq!(current_version(&connection).unwrap(), 6);
+            migrate(&mut connection).map_err(|error| error.trouble())
+        });
+        thread::sleep(Duration::from_millis(300));
+        newer.execute_batch("COMMIT").unwrap();
+        assert_eq!(older.join().unwrap(), Err(StoreTrouble::Newer));
+        assert_eq!(current_version(&newer).unwrap(), 9_999);
+    }
 
     #[test]
     fn an_old_database_keeps_its_sessions_and_gains_the_marks() {
