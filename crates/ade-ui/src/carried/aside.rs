@@ -2,9 +2,11 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::OnceLock;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::Duration;
+
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::Failed;
 use super::picture::{NAME, keep, leave_no_draft};
@@ -13,6 +15,7 @@ pub const DOOR: &str = "--read-pasteboard";
 pub const LIMIT: Duration = Duration::from_secs(2);
 const TO_START: Duration = Duration::from_secs(10);
 const FOR_THE_PERSON: Duration = Duration::from_secs(30);
+const TO_ANSWER: Duration = Duration::from_secs(1);
 const TO_WRITE: Duration = Duration::from_secs(10);
 const SPARE: Duration = Duration::from_secs(3);
 const READS: &str = "reads";
@@ -32,7 +35,37 @@ pub fn read_with(program: PathBuf) {
     READER.set(program).ok();
 }
 
+pub(crate) struct Guard(UnboundedSender<Sender<bool>>);
+
+pub(crate) struct Questions(UnboundedReceiver<Sender<bool>>);
+
+impl Guard {
+    pub(crate) fn new() -> (Self, Questions) {
+        let (asks, asked) = unbounded_channel();
+        (Self(asks), Questions(asked))
+    }
+
+    fn has_risen(&self) -> bool {
+        let (answers, answer) = channel();
+        self.0.send(answers).is_ok() && answer.recv_timeout(TO_ANSWER).unwrap_or(false)
+    }
+}
+
+impl Questions {
+    pub(crate) async fn next(&mut self) -> Option<Sender<bool>> {
+        self.0.recv().await
+    }
+}
+
 pub fn fetch(board: &Board) -> Result<PathBuf, Failed> {
+    fetch_past(board, || false)
+}
+
+pub(super) fn fetch_guarded(board: &Board, guard: &Guard) -> Result<PathBuf, Failed> {
+    fetch_past(board, || guard.has_risen())
+}
+
+fn fetch_past(board: &Board, has_risen: impl Fn() -> bool) -> Result<PathBuf, Failed> {
     let program = match READER.get() {
         Some(program) => program.clone(),
         None => std::env::current_exe().map_err(|_| Failed::NotCome)?,
@@ -42,10 +75,14 @@ pub fn fetch(board: &Board) -> Result<PathBuf, Failed> {
         .arg(DOOR)
         .args([&board.name, &board.written.to_string()])
         .arg(&board.folder);
-    told_by(reader, &board.folder)
+    told_by(reader, &board.folder, has_risen)
 }
 
-fn told_by(mut reader: Command, folder: &Path) -> Result<PathBuf, Failed> {
+fn told_by(
+    mut reader: Command,
+    folder: &Path,
+    has_risen: impl Fn() -> bool,
+) -> Result<PathBuf, Failed> {
     let mut reader = reader
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -53,7 +90,7 @@ fn told_by(mut reader: Command, folder: &Path) -> Result<PathBuf, Failed> {
         .spawn()
         .map_err(|_| Failed::NotCome)?;
     let answer = match reader.stdout.take() {
-        Some(told) => hear(told, folder),
+        Some(told) => hear(told, folder, has_risen),
         None => Err(Failed::NotCome),
     };
     ends(&mut reader);
@@ -63,15 +100,20 @@ fn told_by(mut reader: Command, folder: &Path) -> Result<PathBuf, Failed> {
     answer
 }
 
-fn hear(told: ChildStdout, folder: &Path) -> Result<PathBuf, Failed> {
+fn hear(told: ChildStdout, folder: &Path, has_risen: impl Fn() -> bool) -> Result<PathBuf, Failed> {
     let lines = lines_of(told);
-    let is_guarded = match lines.recv_timeout(TO_START) {
+    let mut is_guarded = match lines.recv_timeout(TO_START) {
         Ok(line) if line == READS => false,
         Ok(line) if line == ASKS => true,
         _ => return Err(Failed::NotCome),
     };
     let limit = if is_guarded { FOR_THE_PERSON } else { LIMIT };
-    match lines.recv_timeout(limit) {
+    let mut heard = lines.recv_timeout(limit);
+    if heard.is_err() && !is_guarded && has_risen() {
+        is_guarded = true;
+        heard = lines.recv_timeout(FOR_THE_PERSON.saturating_sub(LIMIT));
+    }
+    match heard {
         Ok(line) if line == GOT => {}
         _ if is_guarded => return Err(Failed::Forbidden),
         Ok(_) => return Err(Failed::NotCome),
@@ -106,12 +148,8 @@ fn ends(reader: &mut Child) {
 }
 
 pub fn serve(board: &Board) -> std::io::Result<()> {
-    let is_guarded = is_guarded(&board.name);
-    end_alone_after(match is_guarded {
-        true => FOR_THE_PERSON + TO_WRITE + SPARE,
-        false => LIMIT + TO_WRITE + SPARE,
-    });
-    say(if is_guarded { ASKS } else { READS })?;
+    end_alone_after(FOR_THE_PERSON + TO_WRITE + SPARE);
+    say(if is_guarded(&board.name) { ASKS } else { READS })?;
     let Some((kind, bytes)) = picture_on(board) else {
         return Ok(());
     };
@@ -160,9 +198,48 @@ mod tests {
     use super::*;
 
     fn answered(folder: &Path, says: &str) -> Result<PathBuf, Failed> {
+        answered_past(folder, says, || false)
+    }
+
+    fn answered_past(
+        folder: &Path,
+        says: &str,
+        has_risen: impl Fn() -> bool,
+    ) -> Result<PathBuf, Failed> {
         let mut reader = Command::new("/bin/sh");
         reader.args(["-c", says]).current_dir(folder);
-        told_by(reader, folder)
+        told_by(reader, folder, has_risen)
+    }
+
+    #[test]
+    fn the_first_question_of_macos_gives_the_person_time_too() {
+        let home = tempfile::tempdir().unwrap();
+        let allowed = "echo reads; sleep 4; echo got; echo picture.png";
+        let picture = home.path().join("picture.png");
+        assert_eq!(answered_past(home.path(), allowed, || true), Ok(picture));
+        assert_eq!(answered(home.path(), allowed), Err(Failed::Silent));
+        let refused = "echo reads; sleep 4";
+        let ended = answered_past(home.path(), refused, || true);
+        assert_eq!(ended, Err(Failed::Forbidden));
+        let at_once = "echo reads; echo got; echo picture.png";
+        let nobody_looks = || panic!("a source that answers is no question of macOS");
+        assert!(answered_past(home.path(), at_once, nobody_looks).is_ok());
+    }
+
+    #[test]
+    fn a_guard_nobody_answers_for_counts_as_none() {
+        let (guard, questions) = Guard::new();
+        assert!(!guard.has_risen(), "the window is busy");
+        drop(questions);
+        assert!(!guard.has_risen(), "the window is gone");
+
+        let (guard, mut questions) = Guard::new();
+        let window = thread::spawn(move || {
+            let asked = questions.0.blocking_recv().unwrap();
+            asked.send(true).unwrap();
+        });
+        assert!(guard.has_risen());
+        window.join().unwrap();
     }
 
     #[test]
