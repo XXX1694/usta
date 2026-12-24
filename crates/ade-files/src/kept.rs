@@ -1,5 +1,5 @@
-use std::fs::{self, File, Permissions};
-use std::io::{self, Write as _};
+use std::fs::{self, Permissions};
+use std::io;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
@@ -7,7 +7,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::apart;
 use crate::error::FileError;
-use crate::open::{Found, Raw, open, read};
+use crate::flush::new_file;
+use crate::open::{Found, Raw, open};
 use crate::save::{Staged, forget_rules, fresh_name};
 use crate::stamp::{Sum, hex, sum};
 
@@ -24,6 +25,7 @@ const ONLY_MINE: u32 = 0o600;
 const NAME_OF_THE_PATH: &str = "path";
 const LETTERS_OF_A_FOLDER: usize = 32;
 const CLOSEST: Duration = Duration::from_secs(60);
+const STILL_WRITTEN: Duration = Duration::from_secs(10);
 const LONGEST: Duration = Duration::from_secs(7 * 86_400);
 const MOST_BYTES: u64 = 200 * 1024 * 1024;
 const BETWEEN_TIDYINGS: Duration = Duration::from_secs(600);
@@ -39,6 +41,12 @@ pub(crate) struct Exchanging {
     pub(crate) fresh: PathBuf,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Subject<'a> {
+    path: &'a Path,
+    is_private: bool,
+}
+
 impl Kept {
     pub fn new(folder: PathBuf, is_private: fn(&Path) -> bool) -> Self {
         Self {
@@ -52,9 +60,20 @@ impl Kept {
         Version::all_in(&self.folder_of(&real(path)))
     }
 
-    pub fn keep(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
-        let path = real(path);
-        if (self.is_private)(&path) {
+    pub(crate) fn subject<'a>(&self, asked: &Path, real: &'a Path) -> Subject<'a> {
+        Subject {
+            path: real,
+            is_private: (self.is_private)(asked) || (self.is_private)(real),
+        }
+    }
+
+    pub fn keep(&self, asked: &Path, bytes: &[u8]) -> io::Result<()> {
+        let path = real(asked);
+        if self.subject(asked, &path).is_private {
+            return Ok(());
+        }
+        let known = Version::all_in(&self.folder_of(&path));
+        if known.iter().any(|version| version.is_aside_with(bytes)) {
             return Ok(());
         }
         self.write(&path, bytes, Kind::Aside)?;
@@ -62,26 +81,25 @@ impl Kept {
         Ok(())
     }
 
-    pub(crate) fn take(&self, path: &Path, file: &Path) {
-        self.receive(path, file, Kind::Saved).ok();
+    pub(crate) fn take(&self, of: Subject<'_>, file: &Path, seen: &Sum) {
+        self.receive(of, file, seen, Kind::Saved).ok();
     }
 
-    pub(crate) fn take_aside(&self, path: &Path, file: &Path) {
-        self.receive(path, file, Kind::Aside).ok();
+    pub(crate) fn take_aside(&self, of: Subject<'_>, file: &Path, seen: &Sum) {
+        self.receive(of, file, seen, Kind::Aside).ok();
     }
 
-    fn receive(&self, path: &Path, file: &Path, kind: Kind) -> io::Result<()> {
-        if (self.is_private)(path) {
+    fn receive(&self, of: Subject<'_>, file: &Path, seen: &Sum, kind: Kind) -> io::Result<()> {
+        if of.is_private {
             return Ok(());
         }
-        let raw = read(file)?;
-        let folder = self.made_for(path)?;
-        let version = Version::free_name(&folder, raw.stamp.sum(), kind);
+        let folder = self.made_for(of.path)?;
+        let version = Version::free_name(&folder, seen, kind);
         if fs::rename(file, &version).is_ok() {
             fs::set_permissions(&version, Permissions::from_mode(ONLY_MINE)).ok();
             forget_rules(&version).ok();
         } else {
-            write_own(&version, &raw.bytes)?;
+            new_file(&version, &fs::read(file)?)?;
         }
         thin_out(&folder);
         self.tidy_now_and_then();
@@ -91,27 +109,27 @@ impl Kept {
     fn write(&self, path: &Path, bytes: &[u8], kind: Kind) -> io::Result<PathBuf> {
         let folder = self.made_for(path)?;
         let version = Version::free_name(&folder, &sum(bytes), kind);
-        write_own(&version, bytes)?;
+        new_file(&version, bytes)?;
         thin_out(&folder);
         Ok(version)
     }
 
     pub(crate) fn exchanging(
         &self,
-        path: &Path,
+        of: Subject<'_>,
         staged: Staged,
         before: &Raw,
         new: &Sum,
     ) -> Option<Exchanging> {
-        let told = |sum: &Sum| (!(self.is_private)(path)).then_some(*sum);
+        let told = |sum: &Sum| (!of.is_private).then_some(*sum);
         let desk = Desk::ready(&self.folder).ok()?;
         let fresh = match staged {
-            Staged::Beside => fresh_name(path),
+            Staged::Beside => fresh_name(of.path),
             Staged::Apart if desk.is_on_the_disk_of(&before.known) => desk.fresh(),
             Staged::Apart => return None,
         };
         let entry = Entry {
-            path: path.to_owned(),
+            path: of.path.to_owned(),
             old: told(before.stamp.sum()),
             new: told(new),
             fresh: Some(fresh.clone()),
@@ -123,16 +141,16 @@ impl Kept {
 
     pub(crate) fn writing_in_place(
         &self,
-        path: &Path,
+        of: Subject<'_>,
         before: &Raw,
         new: &Sum,
     ) -> io::Result<Writing> {
-        if (self.is_private)(path) {
+        if of.is_private {
             return Ok(Writing::of_nothing());
         }
-        let copy = self.write(path, &before.bytes, Kind::Saved)?;
+        let copy = self.write(of.path, &before.bytes, Kind::Saved)?;
         let entry = Entry {
-            path: path.to_owned(),
+            path: of.path.to_owned(),
             old: Some(*before.stamp.sum()),
             new: Some(*new),
             fresh: None,
@@ -154,7 +172,7 @@ impl Kept {
         if !folder.is_dir() {
             apart::folder(&folder)?;
             let told = path.as_os_str().as_encoded_bytes();
-            write_own(&folder.join(NAME_OF_THE_PATH), told)?;
+            new_file(&folder.join(NAME_OF_THE_PATH), told)?;
         }
         Ok(folder)
     }
@@ -198,7 +216,7 @@ impl Version {
     }
 }
 
-fn real(path: &Path) -> PathBuf {
+pub(crate) fn real(path: &Path) -> PathBuf {
     let whole = fs::canonicalize(path).ok();
     whole
         .or_else(|| {
@@ -209,13 +227,19 @@ fn real(path: &Path) -> PathBuf {
 }
 
 fn thin_out(folder: &Path) {
-    let versions = Version::all_in(folder);
-    if let [_, middle, before, ..] = &versions[..]
-        && middle.kind == Kind::Saved
-        && middle.at.duration_since(before.at).unwrap_or_default() < CLOSEST
-        && middle.is_as_it_was_kept()
-    {
-        fs::remove_file(middle.file()).ok();
+    let now = SystemTime::now();
+    let since = |later: SystemTime, earlier| later.duration_since(earlier).unwrap_or_default();
+    let mut stays: Option<SystemTime> = None;
+    for version in Version::all_in(folder).iter().rev() {
+        let goes = version.kind == Kind::Saved
+            && since(now, version.at) > STILL_WRITTEN
+            && stays.is_some_and(|before| since(version.at, before) < CLOSEST)
+            && version.is_as_it_was_kept();
+        if goes {
+            fs::remove_file(version.file()).ok();
+        } else {
+            stays = Some(version.at);
+        }
     }
 }
 
@@ -229,16 +253,4 @@ fn folders_in(folder: &Path) -> Vec<PathBuf> {
         .map(|entry| entry.path())
         .filter(|path| path.is_dir())
         .collect()
-}
-
-pub(crate) fn write_own(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt as _;
-
-    let mut file = File::options()
-        .write(true)
-        .create_new(true)
-        .mode(ONLY_MINE)
-        .open(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
 }

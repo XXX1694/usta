@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write as _;
 use std::path::PathBuf;
 
 use ade_files::{Form, Refused, create};
@@ -68,5 +69,40 @@ fn on_a_full_disk_the_old_text_stays() {
         assert_eq!(fs::read_to_string(&path).unwrap(), "short\n", "{system}");
         assert_eq!(names(&disk.at), there, "{system}");
         println!("{system}: no space is told, the old text stands");
+    }
+}
+
+#[test]
+#[ignore = "attaches disk images, run by hand"]
+fn in_place_on_a_full_disk_the_old_text_stays() {
+    for system in ["Case-sensitive APFS", "ExFAT", "HFS+"] {
+        let room = Room::new();
+        let disk = Disk::attached(&room, system, "40m");
+        let path = disk.at.join("total.txt");
+        let old = "old line\n".repeat(900_000);
+        fs::write(&path, &old).unwrap();
+        fs::hard_link(&path, disk.at.join("twin.txt")).ok();
+        let filler = fs::File::create(disk.at.join("filler")).unwrap();
+        let mut piece = vec![7_u8; 1024 * 1024];
+        while piece.len() > 512 {
+            if (&filler).write_all(&piece).is_err() {
+                piece.truncate(piece.len() / 2);
+            }
+        }
+        filler.sync_all().ok();
+        let new = "new line\n".repeat(900_000);
+        let kept = room.kept();
+        let saved = put(&path, &opened(&path), &new, &kept);
+        let there = fs::read_to_string(&path).unwrap();
+        let (is_old, is_new) = (there == old, there == new);
+        println!(
+            "{system}: refused {}, old {is_old}, new {is_new}",
+            saved.is_err()
+        );
+        match saved {
+            Ok(_) => assert!(is_new, "{system}"),
+            Err(Refused::NoSpace) => assert!(is_old, "{system}"),
+            Err(other) => panic!("{system}: {other:?}"),
+        }
     }
 }

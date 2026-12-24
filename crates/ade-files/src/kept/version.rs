@@ -74,6 +74,12 @@ impl Version {
         &self.file
     }
 
+    pub(super) fn is_aside_with(&self, bytes: &[u8]) -> bool {
+        self.kind == Kind::Aside
+            && self.size == bytes.len() as u64
+            && fs::read(&self.file).is_ok_and(|known| known == bytes)
+    }
+
     pub(super) fn is_as_it_was_kept(&self) -> bool {
         fs::read(&self.file).is_ok_and(|bytes| hex(&sum(&bytes)).starts_with(&self.sum))
     }

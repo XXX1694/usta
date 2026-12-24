@@ -1,7 +1,6 @@
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use ade_files::{Found, Kept, Version};
 
@@ -44,14 +43,6 @@ fn versions_of(room: &Room) -> Vec<PathBuf> {
     files
 }
 
-fn make_older(version: &Path, millis: u64) {
-    let name = version.file_name().unwrap().to_str().unwrap();
-    let (_, rest) = name.split_once('-').unwrap();
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    let at = u64::try_from(now.as_millis()).unwrap() - millis;
-    fs::rename(version, version.with_file_name(format!("{at:013}-{rest}"))).unwrap();
-}
-
 #[test]
 fn the_text_before_a_save_is_kept() {
     let room = Room::new();
@@ -74,24 +65,40 @@ fn a_version_put_aside_by_choice_is_kept_beside_the_others() {
     save_all(&path, &kept, &["two\n"]);
     kept.keep(&path, b"theirs\n").unwrap();
     save_all(&path, &kept, &["three\n", "four\n"]);
-    assert_eq!(
-        texts(&kept.versions(&path)),
-        ["three\n", "theirs\n", "one\n"]
-    );
+    make_all_older(&room, 25);
+    save_all(&path, &kept, &["five\n"]);
+    let all = texts(&kept.versions(&path));
+    assert_eq!(all, ["four\n", "theirs\n", "one\n"]);
+}
+
+fn make_all_older(room: &Room, seconds: u64) {
+    for version in versions_of(room) {
+        make_older(&version, seconds * 1_000);
+    }
+}
+
+fn make_older(version: &Path, millis: u64) {
+    let name = version.file_name().unwrap().to_str().unwrap();
+    let (at, rest) = name.split_once('-').unwrap();
+    let at = at.parse::<u64>().unwrap() - millis;
+    fs::rename(version, version.with_file_name(format!("{at:013}-{rest}"))).unwrap();
 }
 
 #[test]
-fn of_many_saves_in_a_minute_the_first_and_the_last_stay() {
+fn of_many_saves_one_a_minute_stays_and_the_youngest_wait_for_a_late_writer() {
     let room = Room::new();
     let kept = room.kept();
-    let path = room.file("total.txt", b"one\n");
-    save_all(&path, &kept, &["two\n", "three\n", "four\n"]);
-    assert_eq!(texts(&kept.versions(&path)), ["three\n", "one\n"]);
-    for (age, version) in versions_of(&room).iter().rev().enumerate() {
-        make_older(version, (age as u64 + 1) * 2 * MINUTE);
+    let path = room.file("total.txt", b"0\n");
+    for text in ["1\n", "2\n", "3\n"] {
+        save_all(&path, &kept, &[text]);
+        make_all_older(&room, 25);
     }
-    save_all(&path, &kept, &["five\n"]);
-    assert_eq!(texts(&kept.versions(&path)), ["four\n", "three\n", "one\n"]);
+    assert_eq!(texts(&kept.versions(&path)), ["2\n", "0\n"]);
+    save_all(&path, &kept, &["4\n", "5\n"]);
+    assert_eq!(texts(&kept.versions(&path)), ["4\n", "3\n", "0\n"]);
+    make_all_older(&room, 25);
+    save_all(&path, &kept, &["6\n"]);
+    assert_eq!(texts(&kept.versions(&path)), ["5\n", "3\n", "0\n"]);
 }
 
 #[test]
@@ -103,6 +110,7 @@ fn what_somebody_wrote_into_a_kept_version_later_is_not_thinned_out() {
     let mut late = fs::File::options().append(true).open(&path).unwrap();
     save_all(&path, &kept, &["three\n"]);
     std::io::Write::write_all(&mut late, b"late\n").unwrap();
+    make_all_older(&room, 25);
     save_all(&path, &kept, &["four\n"]);
     let all = texts(&kept.versions(&path));
     assert_eq!(all, ["three\n", "two\nlate\n", "one\n"]);
@@ -161,6 +169,22 @@ fn of_a_private_file_nothing_is_kept() {
     assert!(kept.versions(&path).is_empty());
     assert!(versions_of(&room).is_empty());
     assert_eq!(room.names(), [".env"]);
+}
+
+#[test]
+fn a_private_name_that_leads_to_a_plain_one_is_private_too() {
+    let room = Room::new();
+    let kept = room.kept();
+    let shared = room.elsewhere().join("shared.dev");
+    fs::write(&shared, b"KEY=one\n").unwrap();
+    let path = room.project().join(".env");
+    std::os::unix::fs::symlink(&shared, &path).unwrap();
+    save_all(&path, &kept, &["KEY=two\n"]);
+    fs::hard_link(&shared, room.elsewhere().join("twin")).unwrap();
+    save_all(&path, &kept, &["KEY=three\n"]);
+    kept.keep(&path, b"KEY=four\n").unwrap();
+    assert_eq!(fs::read(&shared).unwrap(), b"KEY=three\n");
+    assert!(versions_of(&room).is_empty());
 }
 
 #[test]

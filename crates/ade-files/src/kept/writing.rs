@@ -10,6 +10,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::apart;
+use crate::flush;
 use crate::stamp::Sum;
 
 const FOLDER: &str = "writing";
@@ -63,7 +64,7 @@ impl Desk {
         let in_place = entry.copy.is_some();
         let told = serde_json::to_vec(entry)?;
         if in_place {
-            super::write_own(&path, &told)?;
+            flush::onto_the_disk(&flush::new_file(&path, &told)?)?;
         } else {
             fs::write(&path, told)?;
         }

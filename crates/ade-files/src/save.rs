@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::error::FileError;
 use crate::form::Form;
-use crate::kept::Kept;
+use crate::kept::{Kept, Subject};
 use crate::open::{Access, Found, Raw, Why, access, is_missing, open, read};
 use crate::stamp::{Seen, Stamp, Sum, sum};
 
@@ -46,6 +46,7 @@ pub enum Refused {
 
 struct Job<'a> {
     target: &'a Path,
+    subject: Subject<'a>,
     before: &'a Raw,
     bytes: &'a [u8],
     sum: Sum,
@@ -82,6 +83,7 @@ pub fn save(ask: &Save<'_>, kept: &Kept) -> Result<Stamp, Refused> {
     }
     let job = Job {
         target: &target,
+        subject: kept.subject(ask.path, &target),
         before: &before,
         sum: sum(&bytes),
         bytes: &bytes,

@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use super::{Job, Refused, Staged, Way, system};
+use crate::flush;
 use crate::kept::Kept;
 use crate::open::{Found, Raw, is_missing, read};
 use crate::stamp::{Seen, Stamp};
@@ -59,7 +60,7 @@ pub(super) fn is_possible(job: &Job<'_>) -> bool {
 }
 
 pub(super) fn write(job: &Job<'_>, staged: Staged, kept: &Kept) -> Result<Way, Refused> {
-    let writing = kept.exchanging(job.target, staged, job.before, &job.sum);
+    let writing = kept.exchanging(job.subject, staged, job.before, &job.sum);
     let path = match (&writing, staged) {
         (Some(writing), _) => writing.fresh.clone(),
         (None, Staged::Beside) => fresh_name(job.target),
@@ -74,12 +75,12 @@ pub(super) fn write(job: &Job<'_>, staged: Staged, kept: &Kept) -> Result<Way, R
     if !dressed_alike(job, &fresh)? {
         return Ok(Way::Blocked);
     }
-    onto_the_disk(&fresh.file)?;
+    flush::onto_the_disk(&fresh.file)?;
     let ready = Seen::of(&fresh.file.metadata()?);
     match system::exchange(&fresh.path, job.target) {
         Err(error) if is_missing(&error) => return Err(Refused::Gone),
         Err(_) => return Ok(Way::Blocked),
-        Ok(()) => sync_folder(job.target),
+        Ok(()) => flush::folder_of(job.target),
     }
     let taken = match read(&fresh.path) {
         Ok(taken) => taken,
@@ -92,7 +93,7 @@ pub(super) fn write(job: &Job<'_>, staged: Staged, kept: &Kept) -> Result<Way, R
         put_back(job, &fresh, &taken, kept);
         return Err(Refused::Changed(Box::new(Found::Missing)));
     }
-    kept.take(job.target, &fresh.path);
+    kept.take(job.subject, &fresh.path, taken.stamp.sum());
     Ok(Way::Done(fresh.stamp(job.bytes, ready)?))
 }
 
@@ -113,9 +114,9 @@ fn put_back(job: &Job<'_>, fresh: &Fresh, taken: &Raw, kept: &Kept) {
             break;
         }
     }
-    sync_folder(job.target);
+    flush::folder_of(job.target);
     if here != job.sum {
-        kept.take_aside(job.target, &fresh.path);
+        kept.take_aside(job.subject, &fresh.path, &here);
     }
 }
 
@@ -126,7 +127,7 @@ pub(super) fn create(target: &Path, bytes: &[u8], mode: Option<u32>) -> io::Resu
         let rights = Permissions::from_mode(mode & RIGHTS);
         fresh.file.set_permissions(rights)?;
     }
-    onto_the_disk(&fresh.file)?;
+    flush::onto_the_disk(&fresh.file)?;
     let ready = Seen::of(&fresh.file.metadata()?);
     match system::settle(&fresh.path, target) {
         Err(error) if error.kind() == ErrorKind::Unsupported => {
@@ -135,11 +136,11 @@ pub(super) fn create(target: &Path, bytes: &[u8], mode: Option<u32>) -> io::Resu
                 .create_new(true)
                 .open(target)?;
             whole.write_all(bytes)?;
-            onto_the_disk(&whole)?;
+            flush::onto_the_disk(&whole)?;
         }
         settled => settled?,
     }
-    sync_folder(target);
+    flush::folder_of(target);
     fresh.stamp(bytes, ready)
 }
 
@@ -180,33 +181,6 @@ fn is_full(error: &io::Error) -> bool {
         error.kind(),
         ErrorKind::StorageFull | ErrorKind::QuotaExceeded
     )
-}
-
-pub(crate) fn onto_the_disk(file: &File) -> io::Result<()> {
-    match file.sync_all() {
-        Err(error) if is_not_for_this_disk(&error) => {
-            use std::os::fd::AsRawFd as _;
-
-            match unsafe { libc::fsync(file.as_raw_fd()) } {
-                0 => Ok(()),
-                _ => Err(io::Error::last_os_error()),
-            }
-        }
-        synced => synced,
-    }
-}
-
-fn is_not_for_this_disk(error: &io::Error) -> bool {
-    matches!(
-        error.raw_os_error(),
-        Some(libc::ENOTSUP | libc::ENOTTY | libc::EINVAL)
-    )
-}
-
-fn sync_folder(target: &Path) {
-    if let Some(folder) = target.parent().and_then(|folder| File::open(folder).ok()) {
-        onto_the_disk(&folder).ok();
-    }
 }
 
 #[cfg(test)]
