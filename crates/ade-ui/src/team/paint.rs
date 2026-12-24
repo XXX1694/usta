@@ -1,4 +1,3 @@
-use ade_draw::write::{Piece, pieces};
 use ade_draw::{Area, Point as Spot};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -6,77 +5,93 @@ use gpui_kit::{
     px, quad, size, transparent_black,
 };
 
-use crate::drawing::trimmed;
 use crate::tokens::team;
 
-const HAIR: f32 = 1.0;
-
 pub(super) enum Mark {
-    Line { points: Vec<Spot>, ink: Hsla },
-    Dot { at: Spot, radius: f32, ink: Hsla },
-    Bar { area: Area, ink: Hsla },
+    Line {
+        points: Vec<Spot>,
+        bend: f32,
+        ink: Hsla,
+    },
+    Bar {
+        area: Area,
+        corners: Corners<Pixels>,
+        ink: Hsla,
+    },
 }
 
-pub(super) fn line(points: Vec<Spot>, ink: Hsla) -> Mark {
-    Mark::Line { points, ink }
+pub(super) fn line(points: Vec<Spot>, bend: f32, ink: Hsla) -> Mark {
+    Mark::Line { points, bend, ink }
 }
 
-pub(super) fn on_the_way(points: &[Spot], share: f32, ink: Hsla) -> Option<Mark> {
-    let is_moving = share > 0.0 && share < 1.0;
-    let at = trimmed(points, share).last().copied();
-    at.filter(|_| is_moving).map(|at| Mark::Dot {
-        at,
-        radius: team::DOT,
+pub(super) fn bar(area: Area, radius: f32, ink: Hsla) -> Mark {
+    Mark::Bar {
+        area,
+        corners: Corners::all(px(radius)),
         ink,
-    })
+    }
 }
 
-fn place(origin: Point<Pixels>, spot: Spot, nudge: Pixels) -> Point<Pixels> {
-    origin + point(px(spot.x) + nudge, px(spot.y) + nudge)
+fn place(origin: Point<Pixels>, spot: Spot) -> Point<Pixels> {
+    origin + point(px(spot.x), px(spot.y))
+}
+
+fn towards(from: Spot, to: Spot, long: f32) -> Spot {
+    let share = long / from.from(to).max(f32::EPSILON);
+    from.moved((to.x - from.x) * share, (to.y - from.y) * share)
+}
+
+fn bends(points: &[Spot], bend: f32) -> Vec<(Spot, Spot, Spot)> {
+    let last = points.len().saturating_sub(1);
+    let room = |at: usize| {
+        let long = points[at].from(points[at + 1]);
+        let is_shared = at > 0 && at + 1 < last;
+        if is_shared { long / 2.0 } else { long }
+    };
+    let corners = 1..last.max(1);
+    let found = corners.map(|at| {
+        let bend = bend.min(room(at - 1)).min(room(at));
+        let (before, corner, after) = (points[at - 1], points[at], points[at + 1]);
+        (
+            towards(corner, before, bend),
+            corner,
+            towards(corner, after, bend),
+        )
+    });
+    found.collect()
 }
 
 fn paint(mark: &Mark, origin: Point<Pixels>, window: &mut Window) {
     match mark {
-        Mark::Line { points, ink } => {
-            let nudge = match window.scale_factor() < 1.5 {
-                true => px(0.5),
-                false => px(0.),
+        Mark::Line { points, bend, ink } => {
+            let mut path = PathBuilder::stroke(px(team::WIRE_WIDTH));
+            let ends = points.first().zip(points.last());
+            let Some((first, last)) = ends.filter(|_| points.len() > 1) else {
+                return;
             };
-            let mut path = PathBuilder::stroke(px(HAIR));
-            for piece in pieces(points, team::CORNER) {
-                match piece {
-                    Piece::Move(to) => path.move_to(place(origin, to, nudge)),
-                    Piece::Line(to) => path.line_to(place(origin, to, nudge)),
-                    Piece::Bend(by, to) => {
-                        path.curve_to(place(origin, to, nudge), place(origin, by, nudge));
-                    }
-                }
+            path.move_to(place(origin, *first));
+            for (from, by, to) in bends(points, *bend) {
+                path.line_to(place(origin, from));
+                path.curve_to(place(origin, to), place(origin, by));
             }
+            path.line_to(place(origin, *last));
             if let Ok(path) = path.build() {
                 window.paint_path(path, *ink);
             }
         }
-        Mark::Dot { at, radius, ink } => {
-            let around = Area::around(*at, radius * 2.0, radius * 2.0);
-            solid(around, *radius, *ink, origin, window);
+        Mark::Bar { area, corners, ink } => {
+            let from = place(origin, Spot::new(area.x, area.y));
+            let bounds = Bounds::new(from, size(px(area.width), px(area.height)));
+            window.paint_quad(quad(
+                bounds,
+                *corners,
+                *ink,
+                Edges::all(px(0.)),
+                transparent_black(),
+                BorderStyle::Solid,
+            ));
         }
-        Mark::Bar { area, ink } => solid(*area, HAIR * 2.0, *ink, origin, window),
     }
-}
-
-fn solid(area: Area, radius: f32, ink: Hsla, origin: Point<Pixels>, window: &mut Window) {
-    let bounds = Bounds::new(
-        place(origin, Spot::new(area.x, area.y), px(0.)),
-        size(px(area.width), px(area.height)),
-    );
-    window.paint_quad(quad(
-        bounds,
-        Corners::all(px(radius)),
-        ink,
-        Edges::all(px(0.)),
-        transparent_black(),
-        BorderStyle::Solid,
-    ));
 }
 
 pub(super) fn sketch(

@@ -56,6 +56,8 @@ fn a_second_job_is_still_told_when_all_is_done(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     play_to_the_end(&mut set);
     let (once, twice) = (set.key(0), set.key(2));
+    set.told_time(0);
     assert!(!set.sees(ids::team_runs(Some(once))));
+    set.told_time(2);
     assert_eq!(set.label(ids::team_runs(Some(twice))), "2 runs");
 }

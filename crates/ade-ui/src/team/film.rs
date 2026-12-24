@@ -7,28 +7,73 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Bounds, Context, Div, Pixels, SharedString, div};
+use gpui_kit::{Bounds, Context, Div, Pixels, div};
 
 use super::TeamView;
 use super::scale::Scale;
-use super::words::{BACK_TO_NOW, REPLAY, since};
+use super::view::View;
+use super::words::{BACK_TO_NOW, REPLAY};
 use crate::ids;
+use crate::motion::{Edge, opened};
+use crate::tokens::motion::OPENS;
 use crate::tokens::{Type, space};
 
 const PLAY: &str = "Play";
 const PAUSE: &str = "Pause";
+const SLOWER: u32 = 2;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Line {
+    from: f32,
+    since: Option<Instant>,
+}
+
+impl Line {
+    pub(super) fn leaves(from: f32, at: Instant) -> Self {
+        Self {
+            from,
+            since: Some(at),
+        }
+    }
+
+    pub(super) fn towards(self, to: f32, at: Instant) -> f32 {
+        let passed = self.since.map(|since| at.saturating_duration_since(since));
+        passed.map_or(to, |passed| {
+            self.from + (to - self.from) * opened(passed / SLOWER)
+        })
+    }
+
+    pub(super) fn words(self, at: Instant) -> f32 {
+        let passed = self.since.map(|since| at.saturating_duration_since(since));
+        passed.map_or(1.0, |passed| Edge::opening(passed).words)
+    }
+
+    pub(super) fn rests(self) -> Option<Instant> {
+        self.since.map(|since| since + OPENS * SLOWER)
+    }
+
+    pub(super) fn moves(self, at: Instant) -> bool {
+        self.rests().is_some_and(|rests| at < rests)
+    }
+}
 
 pub(super) struct Film {
     pub(super) reel: Reel,
+    pub(super) whole: Option<Rc<Picture>>,
+    pub(super) comes_back_to: View,
     stands: Duration,
     plays: Option<Instant>,
     pub(super) track: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Film {
-    pub(super) fn of(team: &Team) -> Self {
+    pub(super) fn of(team: &Team, comes_back_to: View) -> Self {
+        let reel = Reel::of(team);
+        let whole = reel.picture(reel.length()).map(Rc::new);
         Self {
-            reel: Reel::of(team),
+            reel,
+            whole,
+            comes_back_to,
             stands: Duration::ZERO,
             plays: None,
             track: Rc::default(),
@@ -48,6 +93,23 @@ impl Film {
             .plays
             .map_or(Duration::ZERO, |since| now.saturating_duration_since(since));
         (self.stands + passed).min(self.reel.length())
+    }
+
+    pub(super) fn share_of_the_whole(&self, now: Instant) -> f32 {
+        let at = self.reel.time_at(self.at(now));
+        let ends = self.reel.time_at(self.reel.length());
+        let whole = self.whole.as_ref();
+        let share = whole
+            .zip(at)
+            .zip(ends)
+            .map(|((whole, at), ends)| Scale::between(whole.began, ends).share(at));
+        share.unwrap_or(1.0)
+    }
+
+    pub(super) fn picture_at(&self, share: f32) -> Option<Picture> {
+        let ends = self.reel.time_at(self.reel.length())?;
+        let scale = Scale::between(self.whole.as_ref()?.began, ends);
+        self.reel.picture(self.reel.film_at(scale.at(share)))
     }
 
     pub(super) fn is_over(&self, now: Instant) -> bool {
@@ -93,20 +155,14 @@ impl TeamView {
             && let Some(share) = film.share_at(x)
         {
             film.seek(film.reel.film_at(scale.at(share)));
+            self.line = Line::default();
             self.stepping = None;
             cx.notify();
         }
     }
 
-    pub(super) fn film_keys(&self, picture: &Picture, cx: &Context<Self>) -> Option<Div> {
-        let film = self.film.as_ref()?;
-        let theme = cx.theme();
-        let ended = film.reel.time_at(film.reel.length())?;
-        let told = format!(
-            "{} of {}",
-            since(picture, picture.at),
-            since(picture, ended)
-        );
+    pub(super) fn film_keys(&self, cx: &Context<Self>) -> Option<Div> {
+        self.film.as_ref()?;
         let (icon, word) = match self.film_goes_on() {
             true => (IconName::Pause, PAUSE),
             false => (IconName::Play, PLAY),
@@ -118,14 +174,8 @@ impl TeamView {
                 div()
                     .type_meta()
                     .font_medium()
-                    .text_color(theme.foreground)
+                    .text_color(cx.theme().muted_foreground)
                     .child(REPLAY),
-            )
-            .child(
-                div()
-                    .type_note()
-                    .text_color(theme.muted_foreground)
-                    .child(SharedString::from(told)),
             )
             .child(
                 Button::new(ids::TEAM_FILM_PLAY)

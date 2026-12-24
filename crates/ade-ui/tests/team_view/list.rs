@@ -125,10 +125,9 @@ fn the_chat_and_the_team_tell_the_same_time_of_an_agent(cx: &mut TestAppContext)
     for at in 0..4 {
         let key = set.key(at);
         let in_the_chat = set.label(ids::subagent_spent(key));
-        assert_eq!(set.label(ids::team_spent(Some(key))), in_the_chat);
+        assert_eq!(set.told_time(at), in_the_chat);
     }
-    let first = ids::team_spent(Some(set.key(0)));
-    assert_eq!(set.label(first), "1m 24s");
+    assert_eq!(set.told_time(0), "1m 24s");
 }
 
 #[gpui_kit::test]

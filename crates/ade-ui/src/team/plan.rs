@@ -60,14 +60,12 @@ pub(super) struct Room {
 pub(super) enum Talk {
     Silent,
     InALine,
-    Last,
     Whole,
 }
 
 pub(super) struct Plan<'a> {
     pub(super) rows: Vec<Row<'a>>,
-    pub(super) is_tight: bool,
-    pub(super) left: f32,
+    pub(super) row: f32,
     pub(super) width: f32,
     pub(super) talk: Talk,
 }
@@ -97,17 +95,14 @@ fn in_order(picture: &Picture) -> Vec<(&Member, usize)> {
     found
 }
 
-fn height_of(row: &Row<'_>, picture: &Picture, is_tight: bool, width: f32) -> f32 {
+fn height_of(row: &Row<'_>, picture: &Picture, tall: f32, width: f32) -> f32 {
     let Row::Member { member, depth } = row else {
         return team::TIGHT;
     };
     let lines = urgent_lines(member, picture, width - text_left(*depth));
-    let line = f32::from(size::META_LINE);
-    match is_tight {
-        true => team::TIGHT + lines as f32 * line,
-        false if member.standing() == Standing::Done => team::FOLDED,
-        false => team::OPEN + lines as f32 * line,
-    }
+    let under = lines as f32 * f32::from(size::CODE_LINE);
+    let pad = if lines > 0 { team::UNDER } else { 0.0 };
+    tall + under + pad
 }
 
 fn folded<'a>(
@@ -162,60 +157,77 @@ fn cut(rows: &mut Vec<Row<'_>>, room: f32, height: impl Fn(&Row<'_>) -> f32) {
     rows.push(Row::More { count, asks });
 }
 
+fn everybody(picture: &Picture) -> Vec<Row<'_>> {
+    let members = in_order(picture).into_iter();
+    members
+        .map(|(member, depth)| Row::Member { member, depth })
+        .collect()
+}
+
 impl<'a> Plan<'a> {
-    pub(super) fn of(picture: &'a Picture, room: Room, kept_open: &HashSet<Place>) -> Self {
-        let members = in_order(picture);
-        let whole: Vec<Row<'a>> = members
-            .iter()
-            .map(|(member, depth)| Row::Member {
-                member,
-                depth: *depth,
-            })
-            .collect();
-        let sum = |rows: &[Row<'_>], is_tight: bool| -> f32 {
+    pub(super) fn of(
+        picture: &'a Picture,
+        room: Room,
+        roomy: f32,
+        kept_open: &HashSet<Place>,
+    ) -> Self {
+        let sum = |rows: &[Row<'_>], tall: f32| -> f32 {
             let heights = rows.iter();
             heights
-                .map(|row| height_of(row, picture, is_tight, room.width))
+                .map(|row| height_of(row, picture, tall, room.width))
                 .sum()
         };
-        let has_shared_files = picture.shared_files().next().is_some();
-        let files = if has_shared_files {
-            f32::from(size::ROW_SM + space::S2)
+        let files = picture.shared_files().count() as f32 * f32::from(size::ROW_SM);
+        let is_silent = !picture.words.iter().any(|word| is_said(word, picture));
+        let wants_all = kept_open.contains(&Place::Talk) && !is_silent;
+        let (talk, for_talk) = match (is_silent, wants_all) {
+            (true, _) => (Talk::Silent, 0.0),
+            (_, true) => (Talk::Whole, team::TALK_LEAST),
+            _ => (Talk::InALine, f32::from(team::NEWEST)),
+        };
+        let under = if files + for_talk > 0.0 {
+            f32::from(space::S3)
         } else {
             0.0
         };
-        let is_silent = !picture.words.iter().any(|word| is_said(word, picture));
-        let wants_all = kept_open.contains(&Place::Talk) && !is_silent;
-        let for_talk = match (is_silent, wants_all) {
-            (true, _) => 0.0,
-            (_, true) => team::TALK_LEAST,
-            _ => f32::from(team::NEWEST),
+        let free = room.height - files - for_talk - under;
+        let mut rows = everybody(picture);
+        let row = match sum(&rows, roomy) > free {
+            true => team::TIGHT,
+            false => roomy,
         };
-        let free = room.height - files - for_talk;
-        let is_tight = picture.members.len() > team::MOST_ROOMY || sum(&whole, false) > free;
-        let mut rows = whole;
-        if is_tight && sum(&rows, true) > free {
-            rows = folded(&members, picture, kept_open);
+        if sum(&rows, row) > free {
+            rows = folded(&in_order(picture), picture, kept_open);
         }
-        if is_tight && sum(&rows, true) > free && !kept_open.contains(&Place::More) {
-            cut(&mut rows, free, |row| {
-                height_of(row, picture, true, room.width)
+        if sum(&rows, row) > free && !kept_open.contains(&Place::More) {
+            cut(&mut rows, free, |line| {
+                height_of(line, picture, row, room.width)
             });
         }
-        let height = sum(&rows, is_tight);
-        let talk = match (is_silent, wants_all) {
-            (true, _) => Talk::Silent,
-            (_, true) => Talk::Whole,
-            _ if room.height - files - height >= team::LAST => Talk::Last,
-            _ => Talk::InALine,
-        };
-        let deepest = members.iter().map(|(_, depth)| *depth).max();
         Self {
-            left: text_left(deepest.unwrap_or_default()),
+            rows,
+            row,
             width: room.width,
             talk,
+        }
+    }
+
+    pub(super) fn of_a_film(whole: &'a Picture, room: Room, roomy: f32) -> Self {
+        let rows = everybody(whole);
+        let has_words = whole.words.iter().any(|word| is_said(word, whole));
+        let free = room.height - f32::from(team::NEWEST + space::S3) - team::AXIS;
+        let row = match rows.len() as f32 * roomy > free {
+            true => team::TIGHT,
+            false => roomy,
+        };
+        Self {
             rows,
-            is_tight,
+            row,
+            width: room.width,
+            talk: match has_words {
+                true => Talk::InALine,
+                false => Talk::Silent,
+            },
         }
     }
 
@@ -259,7 +271,7 @@ mod tests {
 
     fn height(plan: &Plan<'_>, picture: &Picture) -> f32 {
         let rows = plan.rows.iter();
-        rows.map(|row| height_of(row, picture, plan.is_tight, WIDTH))
+        rows.map(|row| height_of(row, picture, plan.row, WIDTH))
             .sum()
     }
 
@@ -272,29 +284,36 @@ mod tests {
     }
 
     #[test]
-    fn a_few_agents_have_rows_with_room_and_many_have_tight_ones() {
-        let few = picture(Scene::Team);
-        let plan = Plan::of(&few, room(780.0), &HashSet::new());
-        assert!(!plan.is_tight);
-        assert_eq!(plan.talk, Talk::Last);
-        let many = picture(Scene::TeamCrowd);
-        let plan = Plan::of(&many, room(780.0), &HashSet::new());
-        assert!(plan.is_tight);
-        assert_eq!(plan.rows.len(), 16, "everybody is there");
+    fn everybody_has_a_row_with_room_where_there_is_room() {
+        for (scene, count) in [(Scene::Team, 5), (Scene::TeamCrowd, 16)] {
+            let picture = picture(scene);
+            let plan = Plan::of(&picture, room(780.0), team::ROOMY, &HashSet::new());
+            assert_eq!(plan.row, team::ROOMY);
+            assert_eq!(plan.talk, Talk::InALine);
+            assert_eq!(plan.rows.len(), count, "everybody is there");
+        }
     }
 
     #[test]
     fn a_low_window_makes_rows_tight_before_it_hides_anybody() {
         let few = picture(Scene::Team);
-        let plan = Plan::of(&few, room(230.0), &HashSet::new());
-        assert!(plan.is_tight);
+        let plan = Plan::of(&few, room(214.0), team::ROOMY, &HashSet::new());
+        assert_eq!(plan.row, team::TIGHT);
         assert_eq!(plan.rows.len(), 5);
+    }
+
+    #[test]
+    fn a_replay_has_a_row_for_everybody_from_the_start() {
+        let many = picture(Scene::TeamCrowd);
+        let plan = Plan::of_a_film(&many, room(260.0), team::ROOMY);
+        assert_eq!(plan.rows.len(), 16);
+        assert_eq!(plan.row, team::TIGHT);
     }
 
     #[test]
     fn what_is_done_folds_first_and_only_then_the_list_ends_early() {
         let many = picture(Scene::TeamCrowd);
-        let folded = Plan::of(&many, room(528.0), &HashSet::new());
+        let folded = Plan::of(&many, room(528.0), team::ROOMY, &HashSet::new());
         assert!(folded.rows.iter().any(|row| matches!(
             row,
             Row::Done {
@@ -306,7 +325,7 @@ mod tests {
         assert!(!folded.order().contains(&Place::More));
         assert_eq!(counted(&folded), 16);
 
-        let low = Plan::of(&many, room(260.0), &HashSet::new());
+        let low = Plan::of(&many, room(260.0), team::ROOMY, &HashSet::new());
         assert!(matches!(low.rows.last(), Some(Row::More { .. })));
         assert_eq!(counted(&low), 16, "nobody is lost");
         assert!(height(&low, &many) <= 260.0);
@@ -315,10 +334,10 @@ mod tests {
     #[test]
     fn all_messages_take_their_room_from_the_list_and_only_when_asked() {
         let many = picture(Scene::TeamCrowd);
-        let line = Plan::of(&many, room(528.0), &HashSet::new());
+        let line = Plan::of(&many, room(528.0), team::ROOMY, &HashSet::new());
         assert_eq!(line.talk, Talk::InALine);
         let open = HashSet::from([Place::Talk]);
-        let whole = Plan::of(&many, room(528.0), &open);
+        let whole = Plan::of(&many, room(528.0), team::ROOMY, &open);
         assert_eq!(whole.talk, Talk::Whole);
         assert!(height(&whole, &many) + team::TALK_LEAST <= 528.0);
         assert_eq!(counted(&whole), 16);
@@ -328,7 +347,7 @@ mod tests {
     fn a_fold_that_was_opened_stays_open() {
         let many = picture(Scene::TeamCrowd);
         let open = HashSet::from([Place::Done(None), Place::More]);
-        let plan = Plan::of(&many, room(260.0), &open);
+        let plan = Plan::of(&many, room(260.0), team::ROOMY, &open);
         assert_eq!(plan.rows.len(), 16);
     }
 }

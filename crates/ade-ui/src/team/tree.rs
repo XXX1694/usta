@@ -1,10 +1,10 @@
 use std::rc::Rc;
 
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, MouseMoveEvent, Role as Aria,
-    SharedString, TestSupportExt, Window, canvas, div, px, relative,
+    AnyElement, Context, MouseButton, MouseDownEvent, MouseMoveEvent, Role as Aria, TestSupportExt,
+    Window, canvas, div, px,
 };
 
 use super::TeamView;
@@ -13,64 +13,31 @@ use super::plan::Talk;
 use super::wires::wires;
 use super::words;
 use crate::ids;
-use crate::tokens::{Type, space, team};
+use crate::pulse::in_time;
+use crate::tokens::{motion, space, team};
 
 const TRACK: &str = "Moment of the replay";
-const HALF_A_CLOCK: f32 = 24.;
-
-fn beside_the_bars(around: &Around<'_>) -> Div {
-    div().absolute().left(px(around.plan.left)).right(space::S2)
-}
-
-fn playhead(around: &Around<'_>, cx: &App) -> Div {
-    let at = relative(around.scale.share(around.eye.at));
-    beside_the_bars(around).top_0().bottom_0().child(
-        div()
-            .absolute()
-            .top_0()
-            .bottom_0()
-            .left(at)
-            .w(px(1.))
-            .bg(cx.theme().foreground),
-    )
-}
-
-fn clock_of_the_playhead(around: &Around<'_>, cx: &App) -> Div {
-    let at = relative(around.scale.share(around.eye.at));
-    let told = words::since(around.picture, around.eye.at);
-    div()
-        .relative()
-        .flex_none()
-        .w_full()
-        .h(team::PLAYHEAD)
-        .child(
-            beside_the_bars(around).top_0().bottom_0().child(
-                h_flex()
-                    .absolute()
-                    .left(at)
-                    .ml(px(-HALF_A_CLOCK))
-                    .w(px(HALF_A_CLOCK * 2.))
-                    .h_full()
-                    .justify_center()
-                    .type_note()
-                    .text_color(cx.theme().foreground)
-                    .child(SharedString::from(told)),
-            ),
-        )
-}
+const LEAST_ROWS: f32 = 3.;
 
 impl TeamView {
     fn track(&self, around: &Around<'_>, cx: &Context<Self>) -> Option<AnyElement> {
         let film = self.film.as_ref()?;
         let measured = Rc::clone(&film.track);
-        let bars = beside_the_bars(around).top_0().bottom_0().child(
-            canvas(
-                move |bounds, _, _| measured.set(Some(bounds)),
-                |_, (), _, _| {},
-            )
+        let lanes = around.lanes;
+        let bars = div()
             .absolute()
-            .inset_0(),
-        );
+            .top_0()
+            .bottom_0()
+            .left(px(lanes.left))
+            .w(px(lanes.wide()))
+            .child(
+                canvas(
+                    move |bounds, _, _| measured.set(Some(bounds)),
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            );
         let scale = around.scale;
         let track = div()
             .id(ids::TEAM_FILM_TRACK)
@@ -97,48 +64,59 @@ impl TeamView {
         Some(track.into_any_element())
     }
 
+    fn slides(around: &Around<'_>, cx: &Context<Self>) -> Option<AnyElement> {
+        let is_seen = around.turn.share > 0.0 && !around.eye.is_a_film();
+        let is_open = !around.picture.is_over() && !cx.reduce_motion();
+        let beat = || in_time(motion::MARK, |_| div().into_any_element());
+        (is_seen && is_open).then(|| div().absolute().size_0().child(beat()).into_any_element())
+    }
+
     pub(super) fn tree(
         &self,
         around: &Around<'_>,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let is_a_film = around.eye.is_a_film();
         let rows = around.plan.rows.iter();
         let rows: Vec<AnyElement> = rows.map(|row| self.row(row, around, window, cx)).collect();
         let list = v_flex()
             .relative()
             .flex_none()
             .w_full()
+            .child(self.ground(around, window, cx))
+            .children(self.axis(around, cx))
             .children(rows)
-            .child(wires(around, &self.places, cx))
-            .when(is_a_film, |list| list.child(playhead(around, cx)))
-            .children(self.track(around, cx));
+            .children(wires(around, &self.places, cx))
+            .children(Self::slides(around, cx))
+            .children(self.track(around, cx))
+            .children(self.plate(around, window, cx));
+        let foot = v_flex()
+            .flex_none()
+            .w_full()
+            .pt(space::S3)
+            .when(!around.eye.is_a_film(), |foot| {
+                foot.children(self.shared_files(around, cx))
+            });
+        let foot = match around.plan.talk {
+            Talk::Silent => foot,
+            Talk::InALine => foot.children(self.last_said(around, window, cx)),
+            Talk::Whole => foot,
+        };
+        let is_whole = around.plan.talk == Talk::Whole;
         v_flex()
             .size_full()
-            .when(is_a_film, |body| {
-                body.child(clock_of_the_playhead(around, cx))
-            })
             .child(
                 div()
                     .id(ids::TEAM_ROWS)
                     .flex_shrink_1()
-                    .min_h(px(team::TIGHT * 3.))
+                    .min_h(px(team::TIGHT * LEAST_ROWS))
                     .w_full()
                     .overflow_y_scroll()
                     .track_scroll(&self.rows)
                     .child(list),
             )
-            .children(self.shared_files(around.picture, cx))
-            .children(self.talk(around, window, cx))
+            .child(foot)
+            .when(is_whole, |body| body.child(self.feed(around, cx)))
             .into_any_element()
-    }
-
-    fn talk(&self, around: &Around<'_>, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
-        match around.plan.talk {
-            Talk::Silent => None,
-            Talk::InALine | Talk::Last => self.last_said(around, window, cx),
-            Talk::Whole => Some(self.feed(around, cx).into_any_element()),
-        }
     }
 }
