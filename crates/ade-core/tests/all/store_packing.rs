@@ -181,3 +181,26 @@ fn space_that_is_free_goes_back_to_the_disk() {
     assert_eq!(file.metadata().unwrap().len(), left);
     assert!(store.trace_events(old).unwrap() == before);
 }
+
+#[test]
+fn space_inside_the_pages_is_not_forgotten_by_the_next_start() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let store = Store::open(&file).unwrap();
+    let old = session(&store, days_ago(40), 0);
+    let told: Vec<_> = (0..8_000)
+        .map(|number| ran(old, number, "cargo test", "all is well\n".repeat(100)))
+        .map(|event| BusEvent::Trace(Arc::new(event)))
+        .collect();
+    store.record(&told).unwrap();
+    assert!(!store.give_space_back().unwrap());
+    packs_all(&store);
+    drop(store);
+
+    let store = Store::open(&file).unwrap();
+    assert_eq!(packs_all(&store).events, 0);
+    let whole = store.size(time::now()).unwrap().history;
+    assert!(store.give_space_back().unwrap());
+    let left = store.size(time::now()).unwrap().history;
+    assert!(left * 2 < whole, "{whole} {left}");
+}
