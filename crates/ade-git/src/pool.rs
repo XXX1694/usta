@@ -170,6 +170,10 @@ impl Pool {
         self.home.join(format!("slot-{index}.lease"))
     }
 
+    pub(crate) fn brought_path(&self, index: u8) -> PathBuf {
+        self.home.join(format!("slot-{index}.brought.json"))
+    }
+
     pub(crate) fn lock(&self) -> Result<File, GitError> {
         let file = OpenOptions::new()
             .create(true)

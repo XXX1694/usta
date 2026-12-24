@@ -3,6 +3,7 @@ use std::fs;
 use super::{FEWEST_SLOTS, MOST_SLOTS, Pool, Slot};
 use crate::error::GitError;
 use crate::history::CommitId;
+use crate::only_here::brought::{self, Brought};
 use crate::recycle;
 use crate::run::Git;
 use crate::snapshot::{self, free_branch};
@@ -115,7 +116,7 @@ impl Pool {
             let add = ["worktree", "add", "--quiet", "-b", branch, target];
             main.run(&[add.as_slice(), &[ground.start]].concat())?;
         }
-        seed::seed(&self.repo, &path, seed);
-        Ok(())
+        let folders = seed::seed(&self.repo, &path, seed);
+        brought::write(&self.brought_path(index), &Brought::of(folders))
     }
 }
