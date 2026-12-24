@@ -3,6 +3,8 @@ use std::time::{Duration, Instant};
 use ade_bridge::Bridge;
 use ade_core::SessionId;
 use serde_json::Value;
+use tokio::io::AsyncWriteExt as _;
+use tokio::net::TcpStream;
 
 use super::hook;
 
@@ -37,5 +39,16 @@ impl Line {
         let began = Instant::now();
         let answer = self.send("ask", "PreToolUse", call).await;
         (began.elapsed(), answer)
+    }
+
+    pub async fn is_alive(&self) -> bool {
+        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
+        let look = format!(
+            "GET /alive HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
+             X-Usta-Session: {}\r\n\r\n",
+            self.session
+        );
+        stream.write_all(look.as_bytes()).await.unwrap();
+        super::answer_on(stream).await.0 == 204
     }
 }

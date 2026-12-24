@@ -199,3 +199,6 @@ impl Live {
         self.settle_what_was_at_hand(bus);
     }
 }
+
+#[cfg(test)]
+mod tests;
