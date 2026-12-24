@@ -59,10 +59,6 @@ impl Emulator {
         screen::lines(&self.term)
     }
 
-    pub fn foot(&self, count: usize) -> Vec<String> {
-        screen::foot(&self.term, count)
-    }
-
     pub fn whole_text(&self) -> String {
         screen::whole_text(&self.term)
     }

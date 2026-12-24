@@ -205,10 +205,6 @@ impl Terminal {
         screen::lines(&self.term.lock())
     }
 
-    pub fn foot(&self, count: usize) -> Vec<String> {
-        screen::foot(&self.term.lock(), count)
-    }
-
     pub fn whole_text(&self) -> String {
         screen::whole_text(&self.term.lock())
     }
