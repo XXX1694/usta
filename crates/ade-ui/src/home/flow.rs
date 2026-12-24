@@ -21,7 +21,7 @@ use crate::tokens::{home, leaf as paper, size, space};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
     Section(HomeKey),
-    Session(SessionId),
+    Session(SessionId, HomeKey),
 }
 
 #[derive(Clone)]
@@ -30,13 +30,22 @@ pub(super) enum Item {
     Session(Entry, Option<&'static str>),
 }
 
+impl Item {
+    fn session(&self) -> Option<SessionId> {
+        match self {
+            Self::Section(_) => None,
+            Self::Session(entry, _) => Some(entry.session.id),
+        }
+    }
+}
+
 impl Placed for Item {
     type Place = Place;
 
     fn place(&self) -> Place {
         match self {
             Self::Section(key) => Place::Section(*key),
-            Self::Session(entry, _) => Place::Session(entry.session.id),
+            Self::Session(entry, _) => Place::Session(entry.session.id, entry.section),
         }
     }
 }
@@ -120,8 +129,12 @@ impl Flow<'_> {
         let blocks = rooms.update(cx, |rooms, _| {
             rooms.settle(items(entries, self.look), moves, at);
             let blocks = rooms.blocks().into_iter().map(|block| {
-                let moved = matches!(block.stay, Stay::Leaves(_))
-                    && block.lines.iter().any(|item| rooms.stands(item.place()));
+                let goes_on = |item: &Item| {
+                    let session = item.session();
+                    session.is_some() && rooms.stands(|other| other.session() == session)
+                };
+                let leaves = matches!(block.stay, Stay::Leaves(_));
+                let moved = leaves && block.lines.iter().any(goes_on);
                 (block, moved)
             });
             blocks.collect::<Vec<_>>()
@@ -141,7 +154,7 @@ impl Flow<'_> {
             let natural = heights.fold(Pixels::ZERO, |total, height| total + height);
             let reveal = Reveal::new(&ids::HOME_ROOMS.into(), open, Some(since), window, cx);
             let body = match moved {
-                true => Vec::new(),
+                true => vec![div().flex_none().h(natural).into_any_element()],
                 false => self.block(&block, window, cx),
             };
             drawn.push(hanging(|body| reveal.clip(body, natural), body));

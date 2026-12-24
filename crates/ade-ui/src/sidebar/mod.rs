@@ -184,14 +184,16 @@ impl Sidebar {
         let reveal = Reveal::new(&ids::SIDEBAR_GROUPS.into(), open, Some(since), window, cx);
         let heights = block.lines.iter().map(Line::height);
         let natural = heights.fold(Pixels::ZERO, |total, height| total + height);
-        let still_there = |line: &&Line| open || !self.rooms.stands(line.place());
-        let body: Vec<AnyElement> = match block.lines.iter().all(|line| still_there(&line)) {
-            true => block
-                .lines
-                .iter()
-                .map(|line| self.line(line, window, cx))
-                .collect(),
-            false => Vec::new(),
+        let moved = |line: &Line| {
+            let place = line.place();
+            self.rooms.stands(|other| other.place() == place)
+        };
+        let body: Vec<AnyElement> = match !open && block.lines.iter().any(moved) {
+            true => vec![div().flex_none().h(natural).into_any_element()],
+            false => {
+                let lines = block.lines.iter();
+                lines.map(|line| self.line(line, window, cx)).collect()
+            }
         };
         drawn.push(reveal.clip(v_flex().w_full().children(body), natural));
     }

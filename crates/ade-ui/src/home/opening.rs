@@ -7,7 +7,7 @@ use gpui_kit::{App, Div, Entity, HighlightStyle, SharedString, StyledText, Windo
 use super::leaf::Leaf;
 use super::turn::{turned, words};
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, mix, space};
 use crate::words::Words as _;
 use crate::{ids, new_session};
 
@@ -68,11 +68,11 @@ pub(super) fn headline(
     let rest = words(after, window, cx).min(whole);
     let theme = cx.theme();
     let quiet = HighlightStyle {
-        color: Some(theme.muted_foreground.opacity(rest)),
+        color: Some(mix(theme.background, theme.muted_foreground, rest)),
         ..HighlightStyle::default()
     };
     let bright = HighlightStyle {
-        color: Some(theme.foreground.opacity(whole)),
+        color: Some(mix(theme.background, theme.foreground, whole)),
         ..HighlightStyle::default()
     };
     let from = first.len();

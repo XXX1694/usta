@@ -156,15 +156,20 @@ impl Sidebar {
             .pr(space::S2)
             .type_meta()
             .child(
-                v_flex()
+                div()
                     .relative()
                     .flex_1()
                     .min_w_0()
-                    .child(title)
-                    .children(second)
+                    .child(
+                        v_flex()
+                            .id(ids::session_words(PLACE, id))
+                            .w_full()
+                            .child(title)
+                            .children(second)
+                            .tooltip(told.card()),
+                    )
                     .children(more),
             )
-            .tooltip(told.card())
             .test_support()
             .map(|row| self.walk.stop(spot, row))
             .context_menu(menu)

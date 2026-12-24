@@ -130,9 +130,9 @@ impl<T: Placed> Rooms<T> {
         self.held = held;
     }
 
-    pub(crate) fn stands(&self, place: T::Place) -> bool {
+    pub(crate) fn stands(&self, is_it: impl Fn(&T) -> bool) -> bool {
         let mut held = self.held.iter();
-        held.any(|it| it.line.place() == place && !matches!(it.stay, Stay::Leaves(_)))
+        held.any(|it| !matches!(it.stay, Stay::Leaves(_)) && is_it(&it.line))
     }
 
     pub(crate) fn blocks(&self) -> Vec<Block<T>> {
@@ -216,7 +216,7 @@ mod tests {
         rooms.settle(lines("abcd"), true, start);
         rooms.settle(lines("dabc"), true, start);
         assert_eq!(told(&rooms), "+d abc -d");
-        assert!(rooms.stands('d') && !rooms.stands('e'));
+        assert!(rooms.stands(|name| *name == 'd') && !rooms.stands(|name| *name == 'e'));
         rooms.settle(lines("dabc"), true, start + OPENS);
         assert_eq!(told(&rooms), "dabc");
     }

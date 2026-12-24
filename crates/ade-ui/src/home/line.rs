@@ -81,14 +81,12 @@ pub(super) fn beside(words: Option<SharedString>, cx: &App) -> Div {
 
 pub(super) fn last_place(
     cockpit: &Entity<Cockpit>,
-    of: Option<(SessionId, &'static str)>,
+    (id, place): (SessionId, &'static str),
     acts: Acts,
     said: Option<AnyElement>,
 ) -> Div {
     let near = acts == Acts::Shown;
-    let more = of
-        .filter(|_| acts != Acts::Unasked)
-        .map(|(id, place)| session_menu::more(cockpit, id, place));
+    let more = (acts != Acts::Unasked).then(|| session_menu::more(cockpit, id, place));
     h_flex()
         .relative()
         .flex_none()
@@ -152,23 +150,24 @@ fn whole_line(
     let row = keys
         .walkable(row, spot, spoken(session), press, cx)
         .cursor_pointer()
-        .child(sign(mark(session, false, false, PLACE, cx)))
+        .gap(space::S4)
         .child(
             h_flex()
+                .id(ids::session_words(PLACE, id))
                 .flex_1()
                 .min_w_0()
                 .h_full()
-                .gap(space::S4)
-                .child(named(told.title.clone()))
+                .child(sign(mark(session, false, false, PLACE, cx)))
+                .child(named(told.title.clone()).mr(space::S4))
                 .child(beside(said, cx).when(asks, |said| said.text_color(bright)))
-                .child(last_place(
-                    cockpit,
-                    Some((id, PLACE)),
-                    acts,
-                    clock(session, now, cx),
-                )),
+                .tooltip(told.card()),
         )
-        .tooltip(told.card())
+        .child(last_place(
+            cockpit,
+            (id, PLACE),
+            acts,
+            clock(session, now, cx),
+        ))
         .test_support()
         .map(|row| keys.stop(spot, row, cx))
         .context_menu(session_menu::menu(cockpit, id))

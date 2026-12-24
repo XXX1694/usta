@@ -24,6 +24,10 @@ pub fn sidebar_project(id: ProjectId) -> ElementId {
     scoped("sidebar-project", id.to_string())
 }
 
+pub fn session_words(place: &'static str, id: SessionId) -> ElementId {
+    ElementId::from((scoped("session-words", id.to_string()), place))
+}
+
 pub fn home_answer(id: SessionId) -> ElementId {
     scoped("home-answer", id.to_string())
 }

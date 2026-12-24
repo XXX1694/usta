@@ -213,6 +213,16 @@ fn project_line(
     let resumable = shown
         .filter(|_| fault.is_none())
         .filter(|last| cockpit.read(cx).can_resume(*last, cx));
+    let under_the_pointer = |button: Button| {
+        div()
+            .flex_none()
+            .when(!near, |button| {
+                button
+                    .invisible()
+                    .group_hover(ROW_GROUP, |button| button.visible())
+            })
+            .child(button)
+    };
     let resume = resumable.map(|last| {
         let resume = cockpit.clone();
         let button = Button::new(ids::home_resume(last))
@@ -223,14 +233,7 @@ fn project_line(
                 cx.stop_propagation();
                 resume.update(cx, |cockpit, cx| cockpit.resume_session(last, window, cx));
             });
-        div()
-            .flex_none()
-            .when(!near, |resume| {
-                resume
-                    .invisible()
-                    .group_hover(ROW_GROUP, |resume| resume.visible())
-            })
-            .child(button)
+        under_the_pointer(button)
     });
     let mend = fault.is_some().then(|| {
         let mender = cockpit.clone();
@@ -251,7 +254,7 @@ fn project_line(
             .on_click(move |_, window, cx| {
                 new_session::open(&begin, Some(id), window, cx);
             });
-        keys.button(spot, button, cx)
+        under_the_pointer(keys.button(spot, button, cx))
     });
     let mark = match &fault {
         Some(fault) => sign_in_a_list(ids::GROUND_ON_HOME, fault, cx),
@@ -269,12 +272,7 @@ fn project_line(
         .children(resume)
         .children(mend)
         .children(begin)
-        .child(last_place(
-            cockpit,
-            shown.map(|last| (last, PLACE)),
-            acts,
-            when,
-        ));
+        .children(shown.map(|last| last_place(cockpit, (last, PLACE), acts, when)));
     let frame = line_frame(ids::home_project(id), keys, spot, window, cx);
     let Some(last) = shown else {
         let row = h_flex().id(ids::home_project_row(id)).size_full();

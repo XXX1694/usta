@@ -19,6 +19,7 @@ pub(crate) mod welcome;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, TaskSession, time};
+use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Window, div};
 
@@ -68,7 +69,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let order = order.chain(quiet.spots(cx)).collect();
     let keys = Keys::of(order, window, cx);
     let sentence = opening::headline(cockpit, leaf, window, cx);
-    let begin = is_empty.then(|| div().pt(space::S5).child(opening::begin(cockpit, cx)));
+    let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
     let question = asks.and_then(|asks| asks.drawn(cockpit, &keys, window, cx));
     let flow = Flow {
         cockpit,
