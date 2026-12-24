@@ -20,6 +20,7 @@ fn desk(bus: &EventBus) -> Arc<Desk> {
             own,
         },
         news: News::default(),
+        neighbours: Neighbours::default(),
     })
 }
 
@@ -62,7 +63,7 @@ async fn a_session_that_ended_has_no_queue_and_a_late_word_still_comes_in_order(
     let bus = EventBus::new(64);
     let (desk, mut heard) = (desk(&bus), messages(&bus));
     let session = TaskSession::new("One", "", "/work");
-    let mut room = Room::of(&session);
+    let mut room = Room::of(&session, &desk.neighbours);
     assert!(!room.has_a_queue(), "nothing to do, no queue");
 
     room.give(says(session.id, 0), &desk);
@@ -89,7 +90,7 @@ async fn a_prompt_that_waits_in_the_queue_already_counts_as_work() {
     let bus = EventBus::new(64);
     let desk = desk(&bus);
     let session = TaskSession::new("One", "", "/work");
-    let mut room = Room::of(&session);
+    let mut room = Room::of(&session, &desk.neighbours);
     let busy = Arc::clone(&room.live);
     let held = busy.lock().await;
 
@@ -97,7 +98,8 @@ async fn a_prompt_that_waits_in_the_queue_already_counts_as_work() {
         hook(session.id, "UserPromptSubmit", json!({ "prompt": "Go" })),
         &desk,
     );
-    assert!(room.is_at_work());
+    let beside = || desk.neighbours.at_work_beside(SessionId::new());
+    assert_eq!(beside(), [session.project_root.clone()]);
     drop(held);
     room.give(
         hook(
@@ -107,5 +109,5 @@ async fn a_prompt_that_waits_in_the_queue_already_counts_as_work() {
         ),
         &desk,
     );
-    until("the turn to end", || !room.is_at_work()).await;
+    until("the turn to end", || beside().is_empty()).await;
 }
