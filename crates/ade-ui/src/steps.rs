@@ -43,13 +43,13 @@ fn sign(state: TaskState, cx: &App) -> Div {
     let theme = cx.theme();
     let cell = h_flex().flex_none().size(size::ICON).justify_center();
     match state {
-        TaskState::Done => cell.child(inline_icon(IconName::Check).text_color(theme.primary)),
+        TaskState::Done => cell.child(inline_icon(IconName::Check).text_color(theme.ring)),
         TaskState::InProgress => cell.child(
             div()
                 .size(size::DOT)
                 .rounded_full()
                 .border_2()
-                .border_color(theme.primary),
+                .border_color(theme.ring),
         ),
         TaskState::Pending => cell.child(
             div()

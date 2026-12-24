@@ -76,7 +76,7 @@ pub(super) fn board(
         None => row.label().text,
     };
     let ink = match &standing {
-        Some(standing) if standing.works => theme.primary,
+        Some(standing) if standing.works => theme.ring,
         _ => quiet,
     };
     let said = standing.as_ref().map(|it| it.words.clone());

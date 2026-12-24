@@ -11,6 +11,7 @@ use gpui_kit::{App, Context, EventEmitter, RenderImage, Role, Task, TestSupportE
 use super::pictures::{Reel, Still, reel, still};
 use crate::glass::{Print, flat};
 use crate::home::leaf::progress_rule;
+use crate::tokens::waits;
 use crate::tokens::{Type, board, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
@@ -19,7 +20,6 @@ use crate::{ids, motion};
 const PLAY: &str = "Play the seconds before";
 const PAUSE: &str = "Pause";
 const NO_PICTURE: &str = "There is no picture of this moment";
-const LAST: Duration = Duration::from_millis(400);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Reeling {
@@ -180,7 +180,7 @@ impl Film {
     fn length(&self) -> Duration {
         let times = self.reel.as_ref().map(|reel| &reel.times);
         let last = times.and_then(|times| times.last()).copied();
-        last.unwrap_or_default() + LAST
+        last.unwrap_or_default() + waits::STILL_LAST
     }
 
     fn frame(&mut self, window: &Window, cx: &App) -> Option<(Arc<RenderImage>, usize)> {

@@ -1,12 +1,11 @@
 use ade_devices::live::{Act, Button, Phase, Place, Roll, Side, Touch, Wheel};
 use gpui_kit::{
     Context, DispatchPhase, Entity, Hitbox, ModifiersChangedEvent, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent, TouchPhase, Window, px,
+    MouseUpEvent, Pixels, Point, ScrollDelta, ScrollEvent, TouchPhase, Window,
 };
 
 use super::screen::Screen;
-
-const LINE: Pixels = px(24.);
+use crate::tokens::device;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Wheels {
@@ -184,7 +183,7 @@ impl Screen {
         cx.stop_propagation();
         let smooth = matches!(event.delta, ScrollDelta::Pixels(_));
         let roll = self.wheels.next(event.touch_phase, smooth);
-        let moved = event.delta.pixel_delta(LINE);
+        let moved = event.delta.pixel_delta(device::WHEEL_LINE);
         self.live.hand().send(Act::Wheel(Wheel {
             at,
             by: (

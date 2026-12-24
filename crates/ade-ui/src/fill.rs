@@ -1,19 +1,14 @@
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, Hsla, rgb};
+use gpui_kit::{App, Hsla};
 
-use crate::theme::{device, diff, ink};
-use crate::tokens::{
-    ADDED_ALPHA, FINGER_ALPHA, FINGER_EDGE_ALPHA, IDLE_MIX, REMOVED_ALPHA, RING_ALPHA, SOFT_MIX,
-    mix,
-};
+use crate::look::ActiveLook as _;
 
 pub fn card(cx: &App) -> Hsla {
     cx.theme().group_box
 }
 
 pub fn soft(cx: &App) -> Hsla {
-    let theme = cx.theme();
-    mix(theme.muted_foreground, theme.foreground, SOFT_MIX)
+    cx.look().ink.soft
 }
 
 pub fn inset(cx: &App) -> Hsla {
@@ -37,7 +32,7 @@ pub fn selected(cx: &App) -> Hsla {
 }
 
 pub fn ring(cx: &App) -> Hsla {
-    cx.theme().ring.opacity(RING_ALPHA)
+    cx.theme().ring.opacity(cx.look().accent.ring)
 }
 
 pub fn waiting(cx: &App) -> Hsla {
@@ -45,42 +40,41 @@ pub fn waiting(cx: &App) -> Hsla {
 }
 
 pub fn waiting_ring(cx: &App) -> Hsla {
-    waiting(cx).opacity(RING_ALPHA)
+    waiting(cx).opacity(cx.look().accent.ring)
 }
 
 pub fn idle(cx: &App) -> Hsla {
-    let theme = cx.theme();
-    mix(theme.background, theme.muted_foreground, IDLE_MIX)
+    cx.look().ink.idle
 }
 
-pub fn control() -> Hsla {
-    rgb(ink::CONTROL).into()
+pub fn control(cx: &App) -> Hsla {
+    cx.look().ink.control
 }
 
-pub fn off() -> Hsla {
-    rgb(ink::OFF).into()
+pub fn off(cx: &App) -> Hsla {
+    cx.look().ink.off
 }
 
 pub fn idle_lit(cx: &App) -> Hsla {
     cx.theme().muted_foreground
 }
 
-pub fn added() -> Hsla {
-    Hsla::from(rgb(diff::ADDED)).opacity(ADDED_ALPHA)
+pub fn added(cx: &App) -> Hsla {
+    cx.look().diff.added
 }
 
-pub fn removed() -> Hsla {
-    Hsla::from(rgb(diff::REMOVED)).opacity(REMOVED_ALPHA)
+pub fn removed(cx: &App) -> Hsla {
+    cx.look().diff.removed
 }
 
-pub fn bezel() -> Hsla {
-    rgb(device::BEZEL).into()
+pub fn bezel(cx: &App) -> Hsla {
+    cx.look().device.bezel
 }
 
-pub fn finger() -> Hsla {
-    Hsla::from(rgb(device::FINGER)).opacity(FINGER_ALPHA)
+pub fn finger(cx: &App) -> Hsla {
+    cx.look().device.finger
 }
 
-pub fn finger_edge() -> Hsla {
-    Hsla::from(rgb(device::FINGER_EDGE)).opacity(FINGER_EDGE_ALPHA)
+pub fn finger_edge(cx: &App) -> Hsla {
+    cx.look().device.finger_edge
 }

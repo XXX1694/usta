@@ -16,10 +16,6 @@ use super::words;
 use crate::fill;
 use crate::tokens::{Type, radius, team};
 
-const HAIR: f32 = 1.0;
-const AIR: f32 = 6.0;
-const FADES: f32 = 8.0;
-
 struct Strip {
     place: Place,
     is_over: bool,
@@ -68,19 +64,19 @@ impl Ground {
     }
 
     fn line(&self, x: f32, rows: &[(&Strip, Area)], bottom: f32) -> Vec<Mark> {
-        let mut from = team::AXIS - AIR;
+        let mut from = team::AXIS - team::AIR;
         let mut marks = Vec::new();
         for (strip, area) in rows {
             let spot = strip.spot.filter(|_| strip.bar.is_some());
             let is_in_the_way = spot.is_some_and(|spot| {
-                x > spot.dot.min(spot.name) - AIR && x < spot.name + spot.wide + AIR
+                x > spot.dot.min(spot.name) - team::AIR && x < spot.name + spot.wide + team::AIR
             });
             if is_in_the_way {
-                marks.push(self.upright(x, HAIR, self.bright, from, area.y));
+                marks.push(self.upright(x, team::HAIR, self.bright, from, area.y));
                 from = area.y + area.height;
             }
         }
-        marks.push(self.upright(x, HAIR, self.bright, from, bottom));
+        marks.push(self.upright(x, team::HAIR, self.bright, from, bottom));
         marks
     }
 
@@ -112,7 +108,7 @@ impl Ground {
             }
         }
         if let Some(at) = self.line {
-            marks.extend(self.line(self.lanes.at(at) - HAIR / 2.0, &rows, bottom));
+            marks.extend(self.line(self.lanes.at(at) - team::HAIR / 2.0, &rows, bottom));
         }
         marks
     }
@@ -124,14 +120,14 @@ fn far_from(line: Option<f32>, at: f32, lanes: Lanes) -> f32 {
     };
     let clock = lanes.at(line).min(lanes.right - team::CLOCK_ROOM / 2.0);
     let away = (clock - lanes.at(at)).abs();
-    ((away - team::CLOCK_ROOM) / FADES).clamp(0.0, 1.0)
+    ((away - team::CLOCK_ROOM) / team::FADES).clamp(0.0, 1.0)
 }
 
 fn on_the_axis(x: f32, lanes: Lanes, text: String) -> Div {
     let half = team::CLOCK / 2.0;
     let spare = (lanes.right - x).clamp(0.0, half);
-    let left = (x - half).max(lanes.left - AIR);
-    let line = h_flex().absolute().top_0().h(px(team::AXIS - AIR));
+    let left = (x - half).max(lanes.left - team::AIR);
+    let line = h_flex().absolute().top_0().h(px(team::AXIS - team::AIR));
     let line = match spare < half {
         true => line
             .left(px(lanes.right - team::CLOCK * 2.0))
@@ -216,7 +212,7 @@ impl TeamView {
                 },
                 to_come: whole
                     .filter(|_| is_a_film)
-                    .map(|whole| Bar::to_come(whole, around.scale, around.whole.at)),
+                    .map(|whole| Bar::to_come(whole, around.scale, around.whole.at, cx)),
                 bar: member.map(|it| Bar::of(it, around.scale, around.eye.at, cx)),
                 spot: match row {
                     Row::Member { member, .. } => around.spots.get(&member.key()).copied(),

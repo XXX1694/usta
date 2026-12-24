@@ -5,7 +5,7 @@ use ade_devices::live::Place;
 
 use super::marks::Mark;
 use super::pace::{Next, share};
-use crate::agent_look::{size, time};
+use crate::tokens::cursor::{size, time};
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct Steps {

@@ -77,8 +77,8 @@ pub fn diff_cell(
     let theme = cx.theme();
     let (tone, tint) = match side {
         Side::Same => (transparent_black(), None),
-        Side::Added => (theme.success, Some(fill::added())),
-        Side::Removed => (theme.danger, Some(fill::removed())),
+        Side::Added => (theme.success, Some(fill::added(cx))),
+        Side::Removed => (theme.danger, Some(fill::removed(cx))),
     };
     let number_color = if side == Side::Same {
         fill::idle(cx)
@@ -195,11 +195,11 @@ pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div>
             shown_to = line.new.or(shown_to);
             Some(match (line.tone, signed) {
                 (LineTone::Quiet, _) => {
-                    plain_row(quiet_text(&line.text)).text_color(cx.theme().muted_foreground)
+                    plain_row(quiet_text(&line.text, cx)).text_color(cx.theme().muted_foreground)
                 }
-                (_, false) => plain_row(source_text(&line.text, lang)),
+                (_, false) => plain_row(source_text(&line.text, lang, cx)),
                 (_, true) => {
-                    let text = source_text(without_sign(line), lang);
+                    let text = source_text(without_sign(line), lang, cx);
                     diff_cell(side_of(line), number(line), width, text, cx).w_full()
                 }
             })
@@ -222,7 +222,7 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .bg(fill::inset(cx))
         .font_family(theme.mono_font_family.clone())
         .type_code()
-        .text_color(super::text_color())
+        .text_color(super::text_color(cx))
         .children(code_rows(lines, lang, cx))
 }
 

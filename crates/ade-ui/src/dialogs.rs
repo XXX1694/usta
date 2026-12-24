@@ -10,14 +10,13 @@ use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, d
 use crate::fill;
 use crate::folio::{blank, measure, parted};
 use crate::ids;
+use crate::look::ActiveLook as _;
 use crate::theme::layout;
 use crate::tokens::{Type, press, radius, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
 pub const MERGE_NOTE: &str = "In the project folder. On a conflict nothing changes.";
-const GRAVE: f32 = 0.16;
-const GRAVE_NEAR: f32 = 0.24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
@@ -242,12 +241,13 @@ fn open<B: IntoElement + 'static>(
 
 fn grave(cx: &App) -> ButtonCustomVariant {
     let ink = cx.theme().danger;
+    let shares = &cx.look().shares;
     ButtonCustomVariant::new(cx)
         .color(ink)
         .foreground(ink)
         .hover_foreground(ink)
-        .hover(ink.opacity(GRAVE_NEAR))
-        .active(ink.opacity(GRAVE))
+        .hover(ink.opacity(shares.grave_near))
+        .active(ink.opacity(shares.grave))
 }
 
 fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {

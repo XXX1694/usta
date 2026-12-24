@@ -8,8 +8,9 @@ use gpui_kit::{
 use super::label;
 use super::marks::{Mark, Tone};
 use super::track::Shown;
-use crate::agent_look::{arrow, head, size};
+use crate::agent_look::{arrow, head};
 use crate::glass::draw::Laid;
+use crate::tokens::cursor::size;
 use crate::tokens::radius;
 
 const ELLIPSIS: &str = "…";
@@ -137,11 +138,11 @@ impl Easel<'_> {
     pub(super) fn paint(&self, shown: &[Shown], window: &mut Window, cx: &mut App) {
         for one in shown {
             for (mark, share) in &one.marks {
-                self.mark(*mark, *share, one, window);
+                self.mark(*mark, *share, one, window, cx);
             }
         }
         for one in shown {
-            self.arrow(one, window);
+            self.arrow(one, window, cx);
         }
         if self.is_silent {
             return;
@@ -167,11 +168,12 @@ impl Easel<'_> {
         std::iter::once(arrow).chain(element)
     }
 
-    fn mark(&self, mark: Mark, share: f32, by: &Shown, window: &mut Window) {
-        let ink = by.sign.ink().opacity(by.alpha);
+    fn mark(&self, mark: Mark, share: f32, by: &Shown, window: &mut Window, cx: &App) {
+        let own = by.sign.ink(cx);
+        let ink = own.opacity(by.alpha);
         match mark {
             Mark::Frame { area, failed } => {
-                let ink = if failed { self.inks.bad } else { by.sign.ink() };
+                let ink = if failed { self.inks.bad } else { own };
                 let bounds = self.bounds(area);
                 let around = Bounds::new(
                     bounds.origin - point(size::HAIR, size::HAIR),
@@ -233,7 +235,7 @@ impl Easel<'_> {
         }
     }
 
-    fn arrow(&self, one: &Shown, window: &mut Window) {
+    fn arrow(&self, one: &Shown, window: &mut Window, cx: &App) {
         let tip = self.laid.point_of(one.tip);
         let edge = f32::from(size::EDGE);
         let around = [(-edge, 0.), (edge, 0.), (0., -edge), (0., edge)];
@@ -243,7 +245,7 @@ impl Easel<'_> {
             }
         }
         if let Some(shape) = arrow(tip, one.scale) {
-            window.paint_path(shape, one.sign.ink().opacity(one.alpha));
+            window.paint_path(shape, one.sign.ink(cx).opacity(one.alpha));
         }
     }
 
@@ -290,7 +292,7 @@ impl Easel<'_> {
         ));
         let sign = point(place.left() + across + size::SIGN / 2., place.center().y);
         if let Some(shape) = one.sign.path(sign, size::SIGN) {
-            window.paint_path(shape, one.sign.ink().opacity(one.alpha));
+            window.paint_path(shape, one.sign.ink(cx).opacity(one.alpha));
         }
         if let Some(mark) = verdict.filter(|_| line.is_some()) {
             let middle = point(place.right() - across - size::SIGN / 2., place.center().y);

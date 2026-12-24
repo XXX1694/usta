@@ -224,7 +224,7 @@ impl Idle for Button {
     fn idle(self, cx: &App, disabled: bool) -> Self {
         let border = cx.theme().border;
         self.disabled(disabled).when(disabled, |button| {
-            button.text_color(fill::off()).border_color(border)
+            button.text_color(fill::off(cx)).border_color(border)
         })
     }
 }
