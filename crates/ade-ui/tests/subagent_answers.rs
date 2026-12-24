@@ -105,6 +105,7 @@ fn an_answered_request_is_found_among_the_steps_of_its_subagent(cx: &mut TestApp
 
     assert_eq!(rows(&shell, cx), 3);
     assert!(bounds(cx, ids::permission_card(card)).is_none());
+    settle(cx);
     assert!(bounds(cx, ids::subagent_denied(block)).is_none());
     let (head, text) = (
         bounds(cx, ids::subagent(block)).unwrap(),
@@ -117,6 +118,30 @@ fn an_answered_request_is_found_among_the_steps_of_its_subagent(cx: &mut TestApp
     let steps = bounds(cx, ids::subagent_steps(block)).unwrap();
     let row = bounds(cx, ids::permission_card(card)).unwrap();
     assert!(row.top() >= steps.top() && row.bottom() <= steps.bottom());
+}
+
+#[gpui_kit::test]
+fn an_answered_card_folds_where_it_stood(cx: &mut TestAppContext) {
+    for is_still in [false, true] {
+        let (shell, running, cx) = start(cx);
+        cx.update(|_, cx| cx.set_reduce_motion(is_still));
+        let sent = launch(&running, "Create the slug module");
+        let request = asks(&running, sent.id, None);
+        let (block, said) = (sent.id, note(&running, 1));
+        let below = said.id;
+        tell(&shell, cx, vec![sent, request.clone(), said]);
+        let answered = answer(&request, PermissionDecision::AllowOnce);
+        feed(&shell, cx, vec![BusEvent::Trace(Arc::new(answered))]);
+        let hole = |cx: &mut VisualTestContext| {
+            let head = bounds(cx, ids::subagent(block)).unwrap();
+            let text = bounds(cx, ids::timeline_event(below)).unwrap();
+            text.top() - head.bottom()
+        };
+        let at_first = hole(cx);
+        assert_eq!(at_first > px(60.), !is_still, "{at_first:?}");
+        settle(cx);
+        assert!(hole(cx) < px(24.));
+    }
 }
 
 #[gpui_kit::test]

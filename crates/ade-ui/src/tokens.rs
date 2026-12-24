@@ -315,7 +315,7 @@ pub mod press {
     pub const NOT_YET: f32 = 0.35;
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Pixels = px(52.);
-    pub const ANSWER: Pixels = px(76.);
+    pub const ANSWER: Pixels = px(68.);
     pub const SIGNS: Pixels = px(42.);
 }
 

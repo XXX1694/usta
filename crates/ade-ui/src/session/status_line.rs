@@ -10,6 +10,7 @@ use super::notice::{Line, line};
 use super::{SessionView, jump, thinking};
 use crate::craft::clock;
 use crate::ids;
+use crate::motion::now;
 use crate::tokens::{Type, size, space};
 use crate::trouble::Act;
 use crate::words::Words as _;
@@ -41,9 +42,11 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) -> Div {
         let sheet = self.sheet();
+        let since = since.map(|since| now(cx).saturating_duration_since(since));
+        let elapsed = self.turn_took(session.id, cx).or(since).unwrap_or_default();
         let told = session.activity.as_deref();
         let counted = told.and_then(|told| self.cockpit.read(cx).counted_crew(told));
-        let at_work = thinking::thinking_bar(session, since, counted, sheet, cx);
+        let at_work = thinking::thinking_bar(session, elapsed, counted, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let quiet = match (&at_work, &notice) {
             (None, None) => line(self.cockpit.read(cx), session, cx),

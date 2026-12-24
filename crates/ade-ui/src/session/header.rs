@@ -99,7 +99,10 @@ impl SessionView {
                         .px(space::S1)
                         .gap(space::S3)
                         .children(checks_sign(session.gate_status, cx))
-                        .children((!view.sidebar_shown()).then(|| status_dot(status, cx))),
+                        .children(
+                            (!view.sidebar_shown() && tells(status))
+                                .then(|| status_dot(status, cx)),
+                        ),
                 )
         };
         let quiet = theme.muted_foreground;
@@ -143,6 +146,13 @@ impl SessionView {
         );
         column_head::column_head(ids::SESSION_HEAD, Rule::Open, row, cx)
     }
+}
+
+fn tells(status: AgentStatus) -> bool {
+    matches!(
+        status,
+        AgentStatus::GateFailed | AgentStatus::Failed | AgentStatus::ReadyForReview
+    )
 }
 
 fn place(session: &TaskSession, project: Option<&Project>) -> String {

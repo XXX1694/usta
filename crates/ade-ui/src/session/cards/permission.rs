@@ -38,6 +38,10 @@ fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
     }
 }
 
+pub(crate) fn decided(decision: PermissionDecision, tool: &str) -> &'static str {
+    decision_word(decision, is_plan(tool))
+}
+
 fn answered(
     event: &TraceEvent,
     tool: &str,

@@ -21,7 +21,7 @@ const PLAN_TOOL: &str = "ExitPlanMode";
 const PLAN_TITLE: &str = "Plan ready for review";
 const WIDER_PLAN: &str = "Approve and accept edits";
 const ALWAYS: &str = "Allow always";
-const SAYS: &str = "Tell it what to do";
+const SAYS: &str = "Reply";
 
 pub(crate) fn wish(tool: &str) -> String {
     match tool {
@@ -205,7 +205,8 @@ pub(crate) fn face(
     });
     let decide = h_flex()
         .w_full()
-        .gap(space::S2)
+        .flex_wrap()
+        .gap(space::S1)
         .opacity(not_yet(ready))
         .children(buttons);
     slip(cx)
@@ -258,7 +259,7 @@ pub(crate) fn face(
             card.child(moved(ids::permission_action(id, "moved"), cx))
         })
         .child(v_flex().w_full().gap(space::S1).child(decide).children(
-            lasting.map(|lasting| div().w_full().pl(press::ANSWER + space::S2).child(lasting)),
+            lasting.map(|lasting| div().w_full().pl(press::ANSWER + space::S1).child(lasting)),
         ))
         .children(field)
 }

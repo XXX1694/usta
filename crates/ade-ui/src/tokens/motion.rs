@@ -24,6 +24,7 @@ pub const AGES: Duration = Duration::from_secs(20);
 pub const RESPONSE: Duration = Duration::from_millis(300);
 pub const OPENS: Duration = Duration::from_millis(430);
 pub const LEAVES: Duration = Duration::from_millis(360);
+pub const TOLD: Duration = Duration::from_millis(130);
 pub const STANDS: Duration = Duration::from_millis(500);
 pub const WORDS_WAIT: Duration = Duration::from_millis(90);
 pub const LARGE_WORDS_WAIT: Duration = Duration::from_millis(205);

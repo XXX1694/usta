@@ -43,18 +43,21 @@ impl SessionView {
             return;
         }
         let was_seen = self.working.contains_key(&id) || self.finished.contains_key(&id);
-        let state = self.cockpit.read(cx).state();
-        let items = state.timeline(id).map_or(&[][..], |told| told.items());
-        let asked = items.iter().rev().find_map(|item| match item {
-            TimelineItem::Prompt(event) => Some(event.started_at),
-            _ => None,
-        });
-        let took = asked.and_then(|asked| (time::now() - asked).to_std().ok());
-        if let Some(took) = took.filter(|_| was_seen) {
-            let took = Duration::from_secs(took.as_secs());
+        if let Some(took) = self.turn_took(id, cx).filter(|_| was_seen) {
             let at = now(cx);
             self.finished.entry(id).or_insert(Finished { at, took });
         }
+    }
+
+    pub(super) fn turn_took(&self, session: SessionId, cx: &App) -> Option<Duration> {
+        let state = self.cockpit.read(cx).state();
+        let mut items = state.timeline(session)?.items().iter().rev();
+        let asked = items.find_map(|item| match item {
+            TimelineItem::Prompt(event) => Some(event.started_at),
+            _ => None,
+        })?;
+        let took = (time::now() - asked).to_std().ok()?;
+        Some(Duration::from_secs(took.as_secs()))
     }
 
     pub(super) fn finished(&self, session: &TaskSession) -> Option<Finished> {
@@ -73,7 +76,7 @@ impl SessionView {
 
 pub(super) fn thinking_bar(
     session: &TaskSession,
-    since: Option<Instant>,
+    elapsed: Duration,
     counted: Option<String>,
     sheet: Sheet,
     cx: &App,
@@ -83,9 +86,6 @@ pub(super) fn thinking_bar(
     }
     let theme = cx.theme();
     let calm = cx.reduce_motion();
-    let elapsed = since
-        .map(|since| now(cx).saturating_duration_since(since))
-        .unwrap_or_default();
     let doing = counted.or_else(|| session.activity.clone());
     let word = SharedString::from(doing.unwrap_or_else(|| match calm {
         true => STILL.to_owned(),
