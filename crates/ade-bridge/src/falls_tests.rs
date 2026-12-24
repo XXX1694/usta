@@ -9,7 +9,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use crate::guards::Guards;
 use crate::server::{Door, Incoming, Shared};
-use crate::support::{Answered, Rig, bash, hook, post, rig};
+use crate::support::{Answered, PATIENCE, Rig, bash, hook, post, rig, waiting_card};
 
 const AT_ONCE: Duration = Duration::from_secs(1);
 
@@ -189,4 +189,64 @@ async fn a_door_that_fell_opens_on_the_same_port_and_nobody_is_turned_away() {
     let answered = tokio::time::timeout(AT_ONCE, knocks).await.unwrap();
     assert_eq!(answered.unwrap().0, 204);
     assert!(matches!(heard.recv().await, Some(Incoming::Event { .. })));
+}
+
+const DOOR: usize = 1;
+const PROOFS: usize = 3;
+
+async fn until(what: &str, is_so: impl Fn() -> bool) {
+    let waited = tokio::time::timeout(PATIENCE, async {
+        while !is_so() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+    assert!(waited.await.is_ok(), "{what}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_door_of_a_bridge_is_watched_and_opens_again() {
+    let mut rig = orchestrating().await;
+    let falls = rig.bridge.falls();
+    rig.bridge.parts[DOOR].falls().await;
+    until("the fall to be seen", || falls.borrow().series() == 1).await;
+    the_bans_hold(&rig).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_proofs_of_a_bridge_are_watched_and_know_the_task_they_were_at() {
+    let mut rig = rig().await;
+    let prompt = json!({ "prompt": "Add a price" });
+    rig.told("UserPromptSubmit", prompt).await;
+    let falls = rig.bridge.falls();
+    rig.bridge.parts[PROOFS].falls().await;
+    until("the fall to be seen", || falls.borrow().series() == 1).await;
+
+    let mut ran = bash("toolu_1", "make test");
+    ran["tool_response"] = json!({ "stdout": "ok", "stderr": "" });
+    rig.told("PostToolUse", ran).await;
+    rig.stops("Added.", &[]).await;
+    let proof = rig
+        .until("the proof", |event| match event {
+            BusEvent::Proof(proof) => Some(proof.asked.clone()),
+            _ => None,
+        })
+        .await;
+    assert_eq!(proof, "Add a price");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_engine_or_a_session_that_hangs_is_raised_and_its_question_answered() {
+    for hangs_whole in [true, false] {
+        let mut rig = orchestrating().await;
+        let session = (!hangs_whole).then_some(rig.session.id);
+        rig.bridge.door.send(Incoming::Hang(session)).unwrap();
+        let request = rig.hold("PermissionRequest", bash("toolu_1", "make"));
+        the_bans_hold(&rig).await;
+        let mut falls = rig.bridge.falls();
+        let raised = falls.wait_for(|falls| falls.series() == 1);
+        drop(tokio::time::timeout(PATIENCE * 4, raised).await.unwrap());
+        let card = rig.until("the card", waiting_card).await;
+        allow(&rig, &card);
+        assert!(is_allowed(request).await);
+    }
 }

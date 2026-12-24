@@ -262,6 +262,7 @@ impl Live {
     }
 
     pub(super) fn starts_to_ask(&mut self, by: &Agent, bus: &EventBus) {
+        self.wake();
         match by {
             Agent::Main => self.open_turn(),
             Agent::Sub(id) => self.crew.works(id),

@@ -11,6 +11,7 @@ pub const SESSION_VARIABLE: &str = "USTA_SESSION";
 pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_HEADER: &str = "x-usta-ask";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
+const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
@@ -66,7 +67,7 @@ impl Forwarder {
         if let Some(folder) = self.endpoint.parent() {
             private_folder(folder)?;
         }
-        let _ = fs::remove_file(self.stalled());
+        self.forget_marks();
         replace_as(&self.pass, pass_of(token).as_bytes(), Some(0o600))?;
         replace_as(&self.endpoint, announcement(port).as_bytes(), Some(0o600))
     }
@@ -80,8 +81,19 @@ impl Forwarder {
         if fs::read_to_string(&self.endpoint).is_ok_and(|text| text == announcement(port)) {
             let _ = fs::remove_file(&self.endpoint);
             let _ = fs::remove_file(&self.pass);
-            let _ = fs::remove_file(self.stalled());
+            self.forget_marks();
         }
+    }
+
+    fn forget_marks(&self) {
+        let _ = fs::remove_file(self.stalled());
+        for mode in MODES {
+            let _ = fs::remove_file(self.gone(mode));
+        }
+    }
+
+    pub fn gone(&self, mode: &str) -> PathBuf {
+        self.endpoint.with_extension(format!("gone-{mode}"))
     }
 
     pub fn stalled(&self) -> PathBuf {
@@ -129,6 +141,7 @@ fn script(endpoint: &Path, pass: &Path) -> String {
 endpoint={endpoint}
 pass={pass}
 stalled="$endpoint.stalled"
+gone="$endpoint.gone-$1"
 pause={PAUSE_SECONDS}
 patience={TRIES_OF_A_QUESTION}
 [ -e "$endpoint" ] || exit 0
@@ -152,10 +165,24 @@ call() {{
   exec "$curl" -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
 }}
 
+is_recent() {{
+  [ -e "$1" ] || return 1
+  since=
+  {{ IFS= read -r since; }} < "$1"
+  is_a_number "$since" || return 1
+  age=$(($(date +%s) - since))
+  [ "$age" -ge 0 ] && [ "$age" -lt {STALLED_SECONDS} ]
+}}
+
 waits_for_usta() {{
   until finds_usta; do
     tries=$((tries + 1))
-    [ -e "$endpoint" ] && [ "$tries" -lt "$1" ] || return 1
+    [ -e "$endpoint" ] || return 1
+    [ "$tries" -gt 1 ] || ! is_recent "$gone" || return 1
+    if [ "$tries" -ge "$1" ]; then
+      date +%s > "$gone"
+      return 1
+    fi
     sleep 0.2
   done
 }}
@@ -208,13 +235,7 @@ guard) route=ask limit={GUARD_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 status) limit=2 patience=1 ;;
 esac
-if [ -e "$stalled" ] && [ "$1" != notify ]; then
-  since=
-  {{ IFS= read -r since; }} < "$stalled"
-  is_a_number "$since" || since=0
-  age=$(($(date +%s) - since))
-  [ "$age" -lt 0 ] || [ "$age" -ge {STALLED_SECONDS} ] || exit 0
-fi
+[ "$1" = notify ] || ! is_recent "$stalled" || exit 0
 waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
