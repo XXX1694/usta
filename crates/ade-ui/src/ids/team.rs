@@ -59,6 +59,10 @@ pub fn team_clock(key: Option<EventId>) -> ElementId {
     scoped("team-clock", of(key))
 }
 
+pub fn team_asks(key: Option<EventId>) -> ElementId {
+    scoped("team-asks", of(key))
+}
+
 pub fn team_state(key: Option<EventId>) -> ElementId {
     scoped("team-state", of(key))
 }

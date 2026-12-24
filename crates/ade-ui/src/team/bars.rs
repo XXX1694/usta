@@ -1,3 +1,4 @@
+use ade_core::Standing;
 use ade_core::team::{Member, Span, SpanKind};
 use ade_draw::Area;
 use chrono::{DateTime, Utc};
@@ -8,7 +9,6 @@ use super::paint::{Mark, bar};
 use super::scale::{Lanes, Scale};
 use crate::tokens::{mix, team};
 
-const NEXT_TO_A_THREAD: f32 = 3.0;
 const TICK_CORNER: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,7 +16,6 @@ struct Piece {
     from: f32,
     to: f32,
     ink: Hsla,
-    is_thread: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -51,44 +50,33 @@ pub(super) fn stretches(member: &Member, scale: Scale, at: DateTime<Utc>) -> Vec
     ends.collect()
 }
 
-fn ink_of(kind: SpanKind, is_now: bool, cx: &App) -> Hsla {
+fn ink_of(kind: SpanKind, now: Option<Standing>, cx: &App) -> Hsla {
     let theme = cx.theme();
-    let tint = |share: f32| mix(theme.background, theme.ring, share);
-    match kind {
-        SpanKind::Work if is_now => tint(team::WORKS_SHARE),
-        SpanKind::Waits | SpanKind::Asks if is_now => tint(team::WAITS_SHARE),
-        SpanKind::Work => rgb(team::DONE).into(),
-        SpanKind::Waits | SpanKind::Asks => rgb(team::WAITED).into(),
+    match (now, kind) {
+        (Some(Standing::Starts | Standing::Works), SpanKind::Work) => {
+            mix(theme.background, theme.ring, team::WORKS_SHARE)
+        }
+        (Some(_), _) => rgb(team::HELD).into(),
+        (None, SpanKind::Work) => rgb(team::DONE).into(),
+        (None, SpanKind::Waits | SpanKind::Asks) => rgb(team::WAITED).into(),
     }
 }
 
 impl Bar {
-    pub(super) fn of(
-        member: &Member,
-        scale: Scale,
-        at: DateTime<Utc>,
-        thread: Hsla,
-        cx: &App,
-    ) -> Self {
+    pub(super) fn of(member: &Member, scale: Scale, at: DateTime<Utc>, cx: &App) -> Self {
         let all = runs(member.spans());
         let last = all.len().saturating_sub(1);
-        let piece = |span: &Span, is_now: bool| {
-            let is_thread = span.kind == SpanKind::Asks && span.until.is_none();
-            Piece {
-                from: scale.share(span.from),
-                to: scale.share(span.until.unwrap_or(at)),
-                ink: match is_thread {
-                    true => thread,
-                    false => ink_of(span.kind, is_now, cx),
-                },
-                is_thread,
-            }
+        let piece = |span: &Span, now: Option<Standing>| Piece {
+            from: scale.share(span.from),
+            to: scale.share(span.until.unwrap_or(at)),
+            ink: ink_of(span.kind, now, cx),
         };
         let runs = all.iter().enumerate().map(|(place, run)| {
             let is_now = member.is_open() && place == last;
+            let now = is_now.then(|| member.standing());
             let mut pieces: Vec<Piece> = Vec::new();
             for span in *run {
-                let next = piece(span, is_now);
+                let next = piece(span, now);
                 match pieces.last_mut() {
                     Some(before) if before.ink == next.ink => before.to = next.to,
                     _ => pieces.push(next),
@@ -111,7 +99,6 @@ impl Bar {
                 from,
                 to,
                 ink: rgb(team::FUTURE).into(),
-                is_thread: false,
             }]
         });
         Self {
@@ -128,7 +115,7 @@ impl Bar {
             let goes_on = self.goes_on && place == last;
             marks.extend(run_marks(run, goes_on, lane, share));
         }
-        let tick = team::THREAD;
+        let tick = team::TICK;
         let failures = self.failures.iter().map(|at| {
             let x = (lane.lanes.at(*at) - tick).max(lane.lanes.left);
             let area = Area::new(x, lane.middle - lane.height / 2.0, tick, lane.height);
@@ -146,23 +133,9 @@ fn run_marks(run: &[Piece], goes_on: bool, lane: Lane, share: f32) -> Vec<Mark> 
         height,
         radius,
     } = lane;
-    let is_thread = |place: usize| run.get(place).is_some_and(|piece| piece.is_thread);
-    let starts_of_the_thread = |piece: &Piece| {
-        let least = lanes.at(piece.to) - team::THREAD_LEAST;
-        lanes.at(piece.from).min(least).max(lanes.left)
-    };
     let pieces = run.iter().enumerate().map(|(place, piece)| {
         let ink = piece.ink.opacity(share);
         let (from, to) = (lanes.at(piece.from), lanes.at(piece.to));
-        if piece.is_thread {
-            let from = starts_of_the_thread(piece);
-            let area = Area::new(from, middle - team::THREAD / 2.0, to - from, team::THREAD);
-            return bar(area, team::THREAD / 2.0, ink);
-        }
-        let to = match run.get(place + 1).filter(|next| next.is_thread) {
-            Some(next) => to.min(starts_of_the_thread(next) - NEXT_TO_A_THREAD),
-            None => to,
-        };
         let is_first = place == 0;
         let is_last = place + 1 == run.len();
         let long = (to - from).max(team::BAR_LEAST);
@@ -175,7 +148,7 @@ fn run_marks(run: &[Piece], goes_on: bool, lane: Lane, share: f32) -> Vec<Mark> 
             px(if is_round { radius } else { 0.0 })
         };
         let starts = round(is_first);
-        let ends = round((is_last && !goes_on) || is_thread(place + 1));
+        let ends = round(is_last && !goes_on);
         Mark::Bar {
             area: Area::new(from, middle - height / 2.0, long, height),
             corners: Corners {

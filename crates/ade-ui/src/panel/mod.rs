@@ -19,7 +19,6 @@ use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
 use self::outputs::Outputs;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
-use crate::fill;
 use crate::ids;
 use crate::kept::kept;
 use crate::segmented::{Segment, segmented};
@@ -167,7 +166,7 @@ impl Render for Panel {
             .iter()
             .position(|known| *known == tab)
             .unwrap_or_default();
-        let (of_the_team, somebody_asks) = self.team.read(cx).at_a_glance(cx);
+        let at_work = self.team.read(cx).at_work(cx);
         self.outputs
             .refresh(&session, view.state().timeline(session.id));
         let files = Rc::clone(&self.outputs.files);
@@ -189,8 +188,7 @@ impl Render for Panel {
             all.iter().map(|tab| {
                 let (count, ink) = match tab {
                     PanelTab::Changes => (changed, theme.muted_foreground),
-                    PanelTab::Team if somebody_asks => (of_the_team, fill::waiting(cx)),
-                    PanelTab::Team => (of_the_team, theme.muted_foreground),
+                    PanelTab::Team => (at_work, theme.muted_foreground),
                     PanelTab::Preview | PanelTab::Terminal => (0, theme.muted_foreground),
                 };
                 Segment::new(tab.label()).counted(count, ink)

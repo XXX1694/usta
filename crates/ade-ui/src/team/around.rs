@@ -41,7 +41,7 @@ impl Around<'_> {
             return 1.0;
         }
         if let Some(line) = self.rewinds {
-            let from = spot.name;
+            let from = spot.dot.min(spot.name);
             let past = self.lanes.at(line) - from;
             return (past / (spot.name + spot.wide - from)).clamp(0.0, 1.0);
         }

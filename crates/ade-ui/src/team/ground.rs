@@ -72,8 +72,9 @@ impl Ground {
         let mut marks = Vec::new();
         for (strip, area) in rows {
             let spot = strip.spot.filter(|_| strip.bar.is_some());
-            let is_in_the_way =
-                spot.is_some_and(|spot| x > spot.name - AIR && x < spot.name + spot.wide + AIR);
+            let is_in_the_way = spot.is_some_and(|spot| {
+                x > spot.dot.min(spot.name) - AIR && x < spot.name + spot.wide + AIR
+            });
             if is_in_the_way {
                 marks.push(self.upright(x, HAIR, self.bright, from, area.y));
                 from = area.y + area.height;
@@ -164,7 +165,10 @@ impl TeamView {
         let ticks = ticks.map(|(at, length)| {
             on_the_axis(lanes.at(at), lanes, words::tick(length))
                 .text_color(fill::idle(cx))
-                .opacity(far_from(end, at, lanes))
+                .opacity(match around.eye.is_a_film() {
+                    true => far_from(end, at, lanes),
+                    false => far_from(end, at, lanes).floor(),
+                })
         });
         let ticks: Vec<Div> = ticks.collect();
         let clock = end.map(|at| {
@@ -193,10 +197,6 @@ impl TeamView {
     ) -> impl IntoElement + use<> {
         let is_seen = around.turn.share > 0.0;
         let is_a_film = around.eye.is_a_film();
-        let thread = match around.beside.is_some() {
-            true => fill::idle(cx),
-            false => fill::waiting(cx),
-        };
         let strips = around.plan.rows.iter().map(|row| {
             let place = row.place();
             let whole = match row {
@@ -214,7 +214,7 @@ impl TeamView {
                 to_come: whole
                     .filter(|_| is_a_film)
                     .map(|whole| Bar::to_come(whole, around.scale, around.whole.at)),
-                bar: member.map(|it| Bar::of(it, around.scale, around.eye.at, thread, cx)),
+                bar: member.map(|it| Bar::of(it, around.scale, around.eye.at, cx)),
                 spot: match row {
                     Row::Member { member, .. } => around.spots.get(&member.key()).copied(),
                     _ => None,

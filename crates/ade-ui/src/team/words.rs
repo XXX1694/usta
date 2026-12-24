@@ -212,6 +212,7 @@ pub(super) struct Urgent {
     pub(super) told: String,
     pub(super) command: Option<String>,
     pub(super) next: Option<String>,
+    pub(super) is_asked: bool,
 }
 
 impl Urgent {
@@ -220,6 +221,7 @@ impl Urgent {
             told: told.into(),
             command: None,
             next: None,
+            is_asked: false,
         }
     }
 
@@ -227,7 +229,7 @@ impl Urgent {
         Self {
             told: cast.near(&self.told),
             command: self.command.map(|command| cast.near(&command)),
-            next: self.next,
+            ..self
         }
     }
 
@@ -257,6 +259,20 @@ fn wish(tool: Option<&str>, what: &str, is_question: bool) -> Urgent {
     }
 }
 
+fn asked(wish: Urgent) -> Urgent {
+    Urgent {
+        is_asked: true,
+        ..wish
+    }
+}
+
+pub(super) fn in_the_row(member: &Member, cast: &Cast) -> String {
+    match member.standing() {
+        Standing::Waits => format!("Waits for {}", counted(member.waits_for().len(), "agent")),
+        _ => now(member, cast),
+    }
+}
+
 fn failure(member: &Member, picture: &Picture) -> Urgent {
     let said = member.fault().map(first_words);
     let cause = said.as_deref().and_then(Cause::told_by);
@@ -279,8 +295,8 @@ fn failure(member: &Member, picture: &Picture) -> Urgent {
 pub(super) fn urgent(member: &Member, picture: &Picture, tool: Option<&str>) -> Option<Urgent> {
     match member.standing() {
         Standing::AsksYou => match member.asks().first().map(|ask| &ask.what) {
-            Some(What::Ask(ask)) => Some(wish(tool, &ask.what, ask.is_question)),
-            _ => Some(Urgent::told(NEEDS_YOU)),
+            Some(What::Ask(ask)) => Some(asked(wish(tool, &ask.what, ask.is_question))),
+            _ => Some(asked(Urgent::told(NEEDS_YOU))),
         },
         Standing::Failed => Some(failure(member, picture)),
         _ => None,

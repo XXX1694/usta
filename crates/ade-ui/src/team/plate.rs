@@ -2,18 +2,18 @@ use std::time::Instant;
 
 use ade_core::team::Member;
 use ade_core::timeline::file_name;
-use ade_core::{Word, WordKind};
+use ade_core::{Picture, Word, WordKind};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, AnyElement, App, Context, Div, Hsla, SharedString, Task, TestSupportExt, Window,
-    anchored, deferred, div, point, px,
+    Anchor, AnyElement, App, Bounds, Context, Div, Hsla, Pixels, SharedString, Task,
+    TestSupportExt, Window, anchored, deferred, div, point, px,
 };
 
 use super::TeamView;
 use super::around::Around;
-use super::plan::{Key, Place};
+use super::plan::{Key, Place, text_left};
 use super::words::{self, is_said, parties, told};
 use crate::fill;
 use crate::ids;
@@ -28,6 +28,11 @@ pub(super) struct Plate {
     came: Option<Instant>,
     leaves: Option<Instant>,
     rests: Option<Task<()>>,
+}
+
+enum Side {
+    OverTheChat,
+    Under(Bounds<Pixels>),
 }
 
 impl Plate {
@@ -145,7 +150,9 @@ fn body(member: &Member, around: &Around<'_>, cx: &App) -> AnyElement {
     let (soft, quiet) = (fill::soft(cx), theme.muted_foreground);
     let key = member.key();
     let urgent = around.urgent(member);
-    let is_told_in_the_row = urgent.is_some() && around.turn.share < 1.0;
+    let is_told_in_the_row = urgent
+        .as_ref()
+        .is_some_and(|urgent| urgent.is_asked || around.turn.share < 1.0);
     let act = urgent.as_ref().map(words::Urgent::whole);
     let act = act.unwrap_or_else(|| words::now(member, around.cast));
     let act = (!is_told_in_the_row).then(|| line(now_icon(member), act, soft, cx));
@@ -237,6 +244,45 @@ impl TeamView {
         self.plate.rests = None;
     }
 
+    fn is_a_card_in_the_chat(&self, picture: &Picture, cx: &App) -> bool {
+        let everyone = picture.members.iter().chain([&picture.main]);
+        let asked = everyone.flat_map(|member| member.asks()).map(|ask| ask.id);
+        let state = self.cockpit.read(cx).state();
+        let told = self.shown.and_then(|shown| state.timeline(shown));
+        let last = told.and_then(|told| told.awaiting_user());
+        let mut open = asked.chain(last.map(|item| item.key()));
+        let session = self.session.read(cx);
+        open.any(|card| session.shows_card(card))
+    }
+
+    fn side_of_the_plate(
+        &self,
+        around: &Around<'_>,
+        row: Bounds<Pixels>,
+        window: &Window,
+        cx: &App,
+    ) -> Option<Side> {
+        if !self.is_a_card_in_the_chat(around.picture, cx) {
+            return Some(Side::OverTheChat);
+        }
+        if around.beside.is_some() {
+            return None;
+        }
+        let places = self.places.borrow();
+        let last = around
+            .plan
+            .rows
+            .last()
+            .and_then(|row| places.get(&row.place()));
+        let has_room = |last: &&Bounds<Pixels>| {
+            last.bottom() + team::PLATE_ROOM <= window.viewport_size().height
+        };
+        Some(Side::Under(match last.filter(has_room) {
+            Some(last) => row.union(last),
+            None => row,
+        }))
+    }
+
     pub(super) fn plate(
         &self,
         around: &Around<'_>,
@@ -249,11 +295,17 @@ impl TeamView {
         if self.plate.leaves.is_none() && !row.contains(&window.mouse_position()) {
             return None;
         }
-        let plate = anchored()
-            .attach(row, Anchor::TopLeft)
-            .anchor(Anchor::TopRight)
-            .offset(point(-space::S4, px(0.)))
-            .child(div().opacity(share).child(body(member, around, cx)));
+        let plate = match self.side_of_the_plate(around, row, window, cx)? {
+            Side::OverTheChat => anchored()
+                .attach(row, Anchor::TopLeft)
+                .anchor(Anchor::TopRight)
+                .offset(point(-space::S4, px(0.))),
+            Side::Under(rows) => anchored()
+                .attach(rows, Anchor::BottomLeft)
+                .anchor(Anchor::TopLeft)
+                .offset(point(px(text_left(0)), space::S1)),
+        };
+        let plate = plate.child(div().opacity(share).child(body(member, around, cx)));
         Some(deferred(plate).into_any_element())
     }
 }

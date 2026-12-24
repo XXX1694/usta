@@ -7,63 +7,48 @@ use super::plan::Key;
 use super::scale::Lanes;
 use crate::motion::{now, opened};
 use crate::tokens::motion::OPENS;
-use crate::tokens::team;
+use crate::tokens::{size, team};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Spot {
+    pub(super) dot: f32,
+    pub(super) asks: f32,
     pub(super) name: f32,
     pub(super) wide: f32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Side {
-    Within(usize),
-    Before(usize),
-    After(usize),
+pub(super) struct Named {
+    pub(super) key: Key,
+    pub(super) wide: f32,
+    pub(super) asks: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Moved {
-    from: Side,
-    to: Side,
+struct Lead {
+    asks: bool,
     since: Option<Instant>,
 }
 
 #[derive(Default)]
-pub(super) struct Sides(HashMap<Key, Moved>);
+pub(super) struct Leads(HashMap<Key, Lead>);
 
-pub(super) struct Named {
-    pub(super) key: Key,
-    pub(super) wide: f32,
+fn room_for_the_dot() -> f32 {
+    f32::from(size::DOT) + team::BY_THE_DOT
 }
 
-fn side_of(bars: &[(f32, f32)], need: f32, left: f32) -> Side {
-    let long = |bar: &(f32, f32)| bar.1 - bar.0;
-    if let Some(at) = bars.iter().position(|bar| long(bar) >= need) {
-        return Side::Within(at);
-    }
-    let longest = (0..bars.len()).max_by(|one, other| {
-        let (one, other) = (long(&bars[*one]), long(&bars[*other]));
-        one.total_cmp(&other)
-    });
-    let at = longest.unwrap_or_default();
-    match bars.get(at) {
-        Some((from, _)) if from - need >= left => Side::Before(at),
-        _ => Side::After(at),
+fn place(bar_starts: f32, wide: f32, asks: f32, lanes: Lanes) -> Spot {
+    let lead = room_for_the_dot() * asks;
+    let last = lanes.right - team::BAR_PAD - lead - wide;
+    let dot = (bar_starts + team::BAR_PAD).min(last).max(lanes.left);
+    Spot {
+        dot,
+        asks,
+        name: dot + lead,
+        wide,
     }
 }
 
-fn starts(side: Side, bars: &[(f32, f32)], need: f32) -> f32 {
-    let pad = team::BAR_PAD;
-    let of = |at: usize| bars.get(at).copied().unwrap_or_default();
-    match side {
-        Side::Within(at) => of(at).0 + pad,
-        Side::Before(at) => of(at).0 - need + pad,
-        Side::After(at) => of(at).1 + pad,
-    }
-}
-
-impl Sides {
+impl Leads {
     pub(super) fn forget(&mut self) {
         self.0.clear();
     }
@@ -71,35 +56,27 @@ impl Sides {
     pub(super) fn spot(
         &mut self,
         named: &Named,
-        bars: &[(f32, f32)],
+        bar_starts: f32,
         lanes: Lanes,
         is_seen: bool,
         cx: &App,
     ) -> (Spot, bool) {
-        let need = team::BAR_PAD * 2.0 + named.wide;
-        let wanted = side_of(bars, need, lanes.left);
         let at = now(cx);
-        let moved = self.0.entry(named.key).or_insert(Moved {
-            from: wanted,
-            to: wanted,
-            since: None,
-        });
-        if moved.to != wanted {
-            *moved = Moved {
-                from: moved.to,
-                to: wanted,
-                since: (is_seen && !cx.reduce_motion()).then_some(at),
+        let asks = named.asks;
+        let settled = Lead { asks, since: None };
+        let lead = self.0.entry(named.key).or_insert(settled);
+        if lead.asks != asks {
+            let moves = is_seen && !cx.reduce_motion();
+            *lead = Lead {
+                asks,
+                since: moves.then_some(at),
             };
         }
-        let passed = moved.since.map(|since| at.saturating_duration_since(since));
+        let passed = lead.since.map(|since| at.saturating_duration_since(since));
         let passed = passed.filter(|passed| *passed < OPENS);
         let share = passed.map_or(1.0, opened);
-        let (from, to) = (starts(moved.from, bars, need), starts(moved.to, bars, need));
-        let at = from + (to - from) * share;
-        let spot = Spot {
-            name: at,
-            wide: named.wide,
-        };
+        let share = if asks { share } else { 1.0 - share };
+        let spot = place(bar_starts, named.wide, share, lanes);
         (spot, passed.is_some())
     }
 }
@@ -108,15 +85,31 @@ impl Sides {
 mod tests {
     use super::*;
 
+    const LANES: Lanes = Lanes {
+        left: 8.0,
+        right: 408.0,
+    };
+
     #[test]
-    fn a_name_stands_in_its_bar_or_beside_it_and_never_outside_the_lanes() {
-        let need = 80.0;
-        assert_eq!(side_of(&[(0.0, 200.0)], need, 0.0), Side::Within(0));
-        assert_eq!(side_of(&[(300.0, 320.0)], need, 0.0), Side::Before(0));
-        assert_eq!(side_of(&[(10.0, 30.0)], need, 0.0), Side::After(0));
-        let twice = [(100.0, 110.0), (200.0, 300.0)];
-        assert_eq!(side_of(&twice, need, 0.0), Side::Within(1));
-        assert_eq!(starts(Side::Before(0), &[(300.0, 320.0)], need), 228.0);
-        assert_eq!(starts(Side::After(0), &[(10.0, 30.0)], need), 38.0);
+    fn a_name_starts_with_its_bar_and_never_leaves_the_lanes() {
+        let at = |bar_starts: f32| place(bar_starts, 60.0, 0.0, LANES).name;
+        assert_eq!(at(100.0), 100.0 + team::BAR_PAD);
+        let last = LANES.right - team::BAR_PAD - 60.0;
+        assert_eq!(at(405.0), last, "an agent that has only just come");
+        assert_eq!(
+            at(last - team::BAR_PAD),
+            last,
+            "it goes over without a jump"
+        );
+        assert_eq!(place(100.0, 900.0, 0.0, LANES).name, LANES.left);
+    }
+
+    #[test]
+    fn who_asks_makes_room_for_its_dot_before_the_name() {
+        let asks = place(100.0, 60.0, 1.0, LANES);
+        assert_eq!(asks.dot, 100.0 + team::BAR_PAD);
+        assert!(asks.name >= asks.dot + f32::from(size::DOT));
+        let at_the_end = place(405.0, 60.0, 1.0, LANES);
+        assert!(at_the_end.name + 60.0 <= LANES.right);
     }
 }

@@ -6,11 +6,11 @@ use ade_core::team::Member;
 use ade_core::{EventId, Picture, Reel, Standing};
 use chrono::{DateTime, Utc};
 
+use super::fold::{Came, FOLDED, Fold, folding};
 use crate::motion::Edge;
-use crate::motion::opened;
 use crate::tokens::ease_out;
-use crate::tokens::motion::{OPENS, STANDS, WORDS_COME};
-use crate::tokens::team::{APART, LIGHTS, LINE_COMES, PRUNED, TRAVEL};
+use crate::tokens::motion::{OPENS, STANDS};
+use crate::tokens::team::{APART, LIGHTS, PRUNED, TRAVEL};
 
 pub(super) type Turn = (EventId, usize);
 
@@ -24,61 +24,6 @@ fn turned(member: &Member) -> Option<Turn> {
         _ => return None,
     };
     Some((member.key()?, turn))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Fold {
-    Open(Edge),
-    Stands,
-    Folds(Edge),
-}
-
-impl Fold {
-    pub(super) fn share(self) -> f32 {
-        match self {
-            Fold::Open(edge) => 1.0 - edge.opened,
-            Fold::Stands => 0.0,
-            Fold::Folds(edge) => edge.opened,
-        }
-    }
-
-    pub(super) fn words(self) -> f32 {
-        match self {
-            Fold::Open(edge) | Fold::Folds(edge) => edge.words,
-            Fold::Stands => 1.0,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Came {
-    pub(super) opened: f32,
-    pub(super) line: f32,
-    pub(super) words: f32,
-}
-
-impl Came {
-    const WHOLE: Self = Self {
-        opened: 1.0,
-        line: 1.0,
-        words: 1.0,
-    };
-
-    fn after(passed: Duration) -> Self {
-        let share = |passed: Duration, whole: Duration| {
-            (passed.as_secs_f32() / whole.as_secs_f32()).min(1.0)
-        };
-        Self {
-            opened: opened(passed),
-            line: ease_out(share(passed, LINE_COMES)),
-            words: share(passed.saturating_sub(LINE_COMES), WORDS_COME),
-        }
-    }
-
-    #[cfg(test)]
-    fn moves(self) -> bool {
-        self != Self::WHOLE
-    }
 }
 
 #[derive(Default)]
@@ -202,7 +147,7 @@ impl<'a> Eye<'a> {
             Standing::Done | Standing::Stopped | Standing::Left
         );
         let settled = match is_done {
-            true => Fold::Folds(Edge::WHOLE),
+            true => Fold::Folds(FOLDED),
             false => Fold::Open(Edge::WHOLE),
         };
         let Some(turn) = turned(member) else {
@@ -218,7 +163,7 @@ impl<'a> Eye<'a> {
             return settled;
         };
         match since.checked_sub(STANDS) {
-            Some(since) => Fold::Folds(Edge::opening(since)),
+            Some(since) => Fold::Folds(folding(since)),
             None => Fold::Stands,
         }
     }
@@ -252,6 +197,9 @@ impl Eye<'_> {
 mod tests {
     use ade_core::{SessionId, Stage, Teams, ToolStatus, TraceEvent, TraceKind, TracePayload};
     use serde_json::json;
+
+    use crate::tokens::motion::{WORDS_COME, WORDS_GO};
+    use crate::tokens::team::LINE_COMES;
 
     use super::*;
 
@@ -389,7 +337,12 @@ mod tests {
         assert_eq!(fold(STANDS / 2, false), Fold::Stands);
         let half = fold(STANDS + OPENS / 4, false);
         assert!(half.share() > 0.4 && half.share() < 1.0, "{half:?}");
-        assert_eq!(fold(STANDS + OPENS, false), Fold::Folds(Edge::WHOLE));
-        assert_eq!(fold(Duration::ZERO, true), Fold::Folds(Edge::WHOLE));
+        assert_eq!(fold(STANDS + OPENS, false), Fold::Folds(FOLDED));
+        assert!(
+            fold(STANDS + WORDS_GO / 2, false).words() > 0.4,
+            "words go, they are not cut"
+        );
+        assert_eq!(fold(STANDS + WORDS_GO, false).words(), 0.0);
+        assert_eq!(fold(Duration::ZERO, true), Fold::Folds(FOLDED));
     }
 }

@@ -8,7 +8,6 @@ use gpui_kit::{App, Context, Pixels, Window, canvas, point, px};
 use super::film::{Film, Line};
 use super::plan::{Place, Room};
 use super::view::View;
-use super::words::who_asks;
 use super::{Only, TeamView};
 use crate::motion::now;
 use crate::tokens::{motion, space, team};
@@ -45,7 +44,7 @@ impl TeamView {
             self.lit = None;
             self.kept_open.clear();
             self.places.borrow_mut().clear();
-            self.sides.forget();
+            self.leads.forget();
             self.told.forget();
             self.result = None;
             self.before = None;
@@ -66,15 +65,8 @@ impl TeamView {
         self.cockpit.read(cx).picture_of_the_team()
     }
 
-    pub fn at_a_glance(&self, cx: &App) -> (usize, bool) {
-        let Some(picture) = self.live(cx) else {
-            return (0, false);
-        };
-        let asks = who_asks(&picture);
-        match asks {
-            0 => (picture.busy(), false),
-            _ => (asks, true),
-        }
+    pub fn at_work(&self, cx: &App) -> usize {
+        self.live(cx).map_or(0, |picture| picture.busy())
     }
 
     pub(super) fn lay_the_walk(&mut self, order: Vec<Place>, window: &Window, cx: &App) {

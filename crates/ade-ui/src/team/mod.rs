@@ -6,11 +6,12 @@ mod digits;
 mod eye;
 mod feed;
 mod film;
+mod fold;
 mod follow;
 mod ground;
 mod head;
 mod keys;
-mod light;
+mod line;
 mod measure;
 mod opening;
 mod page;
@@ -50,7 +51,7 @@ use opening::{Opening, Told};
 pub(crate) use plan::Place;
 use plan::Room;
 use plate::Plate;
-use spots::Sides;
+use spots::Leads;
 use view::Chosen;
 pub use view::View;
 use wires::Places;
@@ -75,7 +76,7 @@ pub struct TeamView {
     walked: bool,
     lit: Option<EventId>,
     views: HashMap<SessionId, Chosen>,
-    sides: Sides,
+    leads: Leads,
     line: Line,
     before: Option<Rc<Picture>>,
     told: Told,
@@ -116,7 +117,7 @@ impl TeamView {
             walked: false,
             lit: None,
             views: HashMap::new(),
-            sides: Sides::default(),
+            leads: Leads::default(),
             line: Line::default(),
             before: None,
             told: Told::default(),

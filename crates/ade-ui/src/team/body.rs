@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
+use ade_core::team::Member;
 use ade_core::{EventId, Picture};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
@@ -9,7 +10,6 @@ use gpui_kit::{AnyElement, App, Context, FontWeight, Window, div};
 
 use super::TeamView;
 use super::around::Around;
-use super::bars::stretches;
 use super::eye::{Eye, Seen};
 use super::film::Film;
 use super::head::who_concludes;
@@ -17,7 +17,7 @@ use super::measure::width_of;
 use super::opening::Opening;
 use super::plan::{Key, Plan, Row, text_left};
 use super::scale::{Lanes, Scale};
-use super::spots::{Named, Sides, Spot};
+use super::spots::{Leads, Named, Spot};
 use super::view::Turn;
 use super::who::Cast;
 use super::words::urgent;
@@ -25,7 +25,8 @@ use crate::motion::now;
 use crate::tokens::{face, space, team};
 
 struct Laid<'a> {
-    whole: &'a Picture,
+    picture: &'a Picture,
+    beside: Option<EventId>,
     cast: &'a Cast,
     plan: &'a Plan<'a>,
     scale: Scale,
@@ -41,8 +42,13 @@ fn lanes(width: f32) -> Lanes {
     }
 }
 
-fn spots(sides: &mut Sides, laid: &Laid<'_>, window: &Window, cx: &App) -> HashMap<Key, Spot> {
+fn spots(leads: &mut Leads, laid: &Laid<'_>, window: &Window, cx: &App) -> HashMap<Key, Spot> {
     let mut spots = HashMap::new();
+    let asks_openly = |member: &Member| {
+        let now = laid.picture.who(member.key());
+        let ask = now.and_then(|now| now.asks().first());
+        ask.is_some_and(|ask| laid.beside != Some(ask.id))
+    };
     for row in &laid.plan.rows {
         let Row::Member { member, depth } = row else {
             continue;
@@ -53,12 +59,13 @@ fn spots(sides: &mut Sides, laid: &Laid<'_>, window: &Window, cx: &App) -> HashM
         let named = Named {
             key: member.key(),
             wide: wide.min(room * team::NAME_SHARE),
+            asks: asks_openly(member),
         };
-        let bars = stretches(member, laid.scale, laid.whole.at).into_iter();
-        let bars = bars.map(|(from, to)| (laid.lanes.at(from), laid.lanes.at(to)));
-        let bars: Vec<(f32, f32)> = bars.collect();
+        let first = member.spans().first().map(|span| span.from);
+        let began = laid.scale.share(first.unwrap_or(member.began()));
+        let bar_starts = laid.lanes.at(began);
         let is_seen = laid.turn.share > 0.0;
-        let (spot, moves) = sides.spot(&named, &bars, laid.lanes, is_seen, cx);
+        let (spot, moves) = leads.spot(&named, bar_starts, laid.lanes, is_seen, cx);
         if moves {
             window.request_animation_frame();
         }
@@ -139,14 +146,15 @@ impl TeamView {
                 .and_then(|film| film.reel.time_at(film.reel.length())),
         );
         let laid = Laid {
-            whole: &whole,
+            picture: &picture,
+            beside,
             cast: &cast,
             plan: &plan,
             scale,
             lanes: lanes(room.width),
             turn,
         };
-        let spots = spots(&mut self.sides, &laid, window, cx);
+        let spots = spots(&mut self.leads, &laid, window, cx);
         let seen = match &self.film {
             Some(film) => Seen::Film {
                 reel: &film.reel,
@@ -205,6 +213,7 @@ impl TeamView {
         let result = self.result.get_or_insert(Opening::standing(is_told));
         result.turn(is_told, at);
         if self.film.is_some() {
+            self.told.meet(Vec::new(), at);
             return;
         }
         let everyone = std::iter::once(&live.main).chain(&live.members);

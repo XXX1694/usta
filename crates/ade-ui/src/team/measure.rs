@@ -1,6 +1,12 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, FontWeight, Pixels, Window};
 
+const WIDEST: &str = "0";
+
+fn is_a_digit(letter: char) -> bool {
+    letter.is_ascii_digit()
+}
+
 pub(super) fn width_of(
     text: &str,
     size: Pixels,
@@ -8,7 +14,7 @@ pub(super) fn width_of(
     window: &Window,
     cx: &App,
 ) -> f32 {
-    let text = text.replace('\n', " ");
+    let text = text.replace('\n', " ").replace(is_a_digit, WIDEST);
     let mut style = window.text_style();
     style.font_family = cx.theme().font_family.clone();
     style.font_weight = weight;

@@ -12,7 +12,6 @@ use super::ring::{Mood, state};
 use super::scale::{Lanes, Scale};
 use super::who::{Cast, mark};
 use super::words;
-use crate::fill;
 use crate::tokens::{Type, size, space, team, width};
 
 const TO_THE_QUESTION: usize = 2;
@@ -67,7 +66,7 @@ fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
 
 fn bar(member: &Member, cast: &Cast, picture: &Picture, cx: &App) -> AnyElement {
     let scale = Scale::of(picture, picture.at, None);
-    let bar = Bar::of(member, scale, picture.at, fill::waiting(cx), cx);
+    let bar = Bar::of(member, scale, picture.at, cx);
     let red = cx.theme().danger;
     let starts = stretches(member, scale, picture.at);
     let starts = starts.first().map_or(0.0, |(from, _)| *from);
