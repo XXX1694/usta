@@ -4,6 +4,7 @@ use ade_core::{AgentStatus, EventBus, PermissionDecision, TaskSession};
 
 use super::Live;
 use super::asks::Ask;
+use super::crew::commands_among;
 use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::event::BackgroundTask;
@@ -167,6 +168,7 @@ impl Live {
     }
 
     pub(super) fn count_the_crew(&mut self, tasks: &[BackgroundTask], bus: &EventBus) {
+        self.session.commands_left_running = commands_among(tasks);
         let asking: Vec<Agent> = self
             .asks
             .iter()
