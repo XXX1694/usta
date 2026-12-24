@@ -2,12 +2,13 @@ use rusqlite::{Connection, Row, params};
 
 use super::Store;
 use super::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
+use super::details::Details;
 use crate::error::StoreError;
 use crate::ids::{ActivityId, ProjectId, SessionId};
 use crate::made::GitCommand;
 use crate::trace::TraceEvent;
 
-struct TraceRow {
+pub(super) struct TraceRow {
     id: String,
     session_id: String,
     parent_id: Option<String>,
@@ -22,11 +23,11 @@ struct TraceRow {
     level: String,
 }
 
-const COLUMNS: &str = "id, session_id, parent_id, stage, agent, kind, summary, payload, started_at, \
+pub(super) const COLUMNS: &str = "id, session_id, parent_id, stage, agent, kind, summary, payload, started_at, \
      finished_at, activity_id, level";
 
 impl TraceRow {
-    fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
+    pub(super) fn read(row: &Row<'_>) -> rusqlite::Result<Self> {
         Ok(Self {
             id: row.get(0)?,
             session_id: row.get(1)?,
@@ -35,7 +36,7 @@ impl TraceRow {
             agent: row.get(4)?,
             kind: row.get(5)?,
             summary: row.get(6)?,
-            payload: row.get(7)?,
+            payload: row.get::<_, Details>(7)?.0,
             started_at: row.get(8)?,
             finished_at: row.get(9)?,
             activity_id: row.get(10)?,
@@ -43,7 +44,7 @@ impl TraceRow {
         })
     }
 
-    fn decode(self) -> Result<TraceEvent, StoreError> {
+    pub(super) fn decode(self) -> Result<TraceEvent, StoreError> {
         let finished_at = self
             .finished_at
             .map(|millis| timestamp("trace_events.finished_at", millis))
@@ -117,7 +118,7 @@ impl Store {
         let connection = self.lock()?;
         let mut statement = connection.prepare(&format!(
             "SELECT {COLUMNS} FROM trace_events INDEXED BY trace_events_git \
-             WHERE kind = 'command' AND instr(payload, 'git ') > 0 \
+             WHERE kind = 'command' AND (runs_git = 1 OR instr(payload, 'git ') > 0) \
              AND session_id IN (SELECT id FROM sessions WHERE project_id = ?1) \
              ORDER BY started_at, id"
         ))?;

@@ -58,6 +58,7 @@ const MOST_STEPS: usize = 200;
 pub struct Timeline {
     rows: Rows,
     steps: Vec<Arc<TraceEvent>>,
+    earlier_steps: Vec<Arc<TraceEvent>>,
     tells_its_calls: bool,
     outputs_revision: u64,
 }
@@ -97,7 +98,20 @@ impl Timeline {
     }
 
     pub fn device_steps(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
-        self.steps.iter()
+        let known = |step: &&Arc<TraceEvent>| !self.steps.iter().any(|known| known.id == step.id);
+        let left = MOST_STEPS.saturating_sub(self.steps.len());
+        let surplus = self.earlier_steps.len().saturating_sub(left);
+        let earlier = self.earlier_steps.iter().skip(surplus);
+        earlier.filter(known).chain(&self.steps)
+    }
+
+    pub fn remember_steps(&mut self, earlier: Vec<Arc<TraceEvent>>) {
+        self.earlier_steps = earlier;
+        self.outputs_revision += 1;
+    }
+
+    pub fn row_of(&self, event: EventId) -> Option<usize> {
+        self.rows.position(event)
     }
 
     pub fn told_events(&self) -> impl Iterator<Item = &Arc<TraceEvent>> {
@@ -140,6 +154,7 @@ impl Timeline {
         }
         let mut told = Self::from_events(events.into_values());
         told.outputs_revision += self.outputs_revision + 1;
+        told.earlier_steps = std::mem::take(&mut self.earlier_steps);
         told.rows.replace(&self.rows);
         *self = told;
     }

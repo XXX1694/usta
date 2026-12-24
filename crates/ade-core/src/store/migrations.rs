@@ -129,6 +129,14 @@ const MIGRATIONS: &[&str] = &[
         BEGIN SELECT RAISE(IGNORE); END;
     CREATE INDEX trace_events_git ON trace_events (session_id, started_at)
         WHERE kind = 'command' AND instr(payload, 'git ') > 0;",
+    "ALTER TABLE sessions ADD COLUMN packed_at INTEGER;
+    CREATE INDEX trace_events_by_parent ON trace_events (parent_id) WHERE parent_id IS NOT NULL;
+    CREATE INDEX trace_events_landmarks ON trace_events (session_id, started_at, id, kind)
+        WHERE kind IN ('prompt', 'subagent', 'device_action');
+    ALTER TABLE trace_events ADD COLUMN runs_git INTEGER NOT NULL DEFAULT 0;
+    DROP INDEX trace_events_git;
+    CREATE INDEX trace_events_git ON trace_events (session_id, started_at)
+        WHERE kind = 'command' AND (runs_git = 1 OR instr(payload, 'git ') > 0);",
 ];
 
 pub(super) fn supported_version() -> u32 {
