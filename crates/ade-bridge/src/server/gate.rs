@@ -14,7 +14,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 use tokio::time::{Instant, Sleep};
 
-const MOST_STRANGERS: usize = 512;
+const MOST_STRANGERS: usize = 1_024;
 const STAYS_AT_LEAST: Duration = Duration::from_millis(50);
 const KEY_IS_DUE: Duration = Duration::from_millis(500);
 
@@ -146,9 +146,13 @@ pub(super) struct Seat {
 
 impl Seat {
     fn must_go(&mut self, cx: &mut Context<'_>) -> bool {
-        !self.shown.is_known()
+        let must_go = !self.shown.is_known()
             && (Pin::new(&mut self.is_put_out).poll(cx).is_ready()
-                || self.due.as_mut().poll(cx).is_ready())
+                || self.due.as_mut().poll(cx).is_ready());
+        if must_go {
+            let _ = self.stream.set_zero_linger();
+        }
+        must_go
     }
 }
 
