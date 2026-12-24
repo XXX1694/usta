@@ -4,14 +4,17 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentKind, AgentStatus, Cause, EventBus, GateStatus, Held, Recorder, Store, StoreError,
-    StoreTrouble, TaskSession, Trouble, left_aside, renew, spawn_recorder, time,
+    StoreTrouble, TaskSession, Trouble, WayBack, disk, go_back, left_aside, renew, spawn_recorder,
+    time, way_back,
 };
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 const FILE_NAME: &str = "usta.db";
 const KEEPING: &str = "keeping the old history";
+const GOING_BACK: &str = "going back to the copy";
 const RESTORED_SESSIONS: usize = 48;
 const ENDED_WITH_USTA: &str = "Ended when Usta quit";
 
@@ -47,9 +50,18 @@ pub fn home_of(store: &Path) -> PathBuf {
 }
 
 pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Result<Stored>> {
+    start_telling(runtime, bus, path, || {})
+}
+
+fn start_telling(
+    runtime: &Handle,
+    bus: EventBus,
+    path: PathBuf,
+    mut copy_begins: impl FnMut() + Send + 'static,
+) -> JoinHandle<Result<Stored>> {
     let heard = bus.subscribe();
     runtime.spawn_blocking(move || {
-        let store = open(&path)?;
+        let store = open(&path, &mut copy_begins)?;
         close_requests(&store);
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
@@ -67,6 +79,8 @@ pub struct Shut {
     pub trouble: StoreTrouble,
     pub said: String,
     pub file: PathBuf,
+    pub needs: Option<u64>,
+    pub way_back: Option<Box<WayBack>>,
 }
 
 impl Shut {
@@ -82,18 +96,44 @@ impl Shut {
         let trouble = error
             .chain()
             .find_map(|cause| of_the_store(cause).or_else(|| of_the_disk(cause)));
+        let needs = error
+            .chain()
+            .find_map(|cause| match cause.downcast_ref::<StoreError>()? {
+                StoreError::NotCopied { needs, .. } => Some(*needs),
+                _ => None,
+            });
         Self {
             trouble: trouble.unwrap_or(StoreTrouble::Unknown),
             said: format!("{error:#}"),
             file: file.to_owned(),
+            needs,
+            way_back: None,
         }
+    }
+
+    fn because(self, hindrance: &anyhow::Error) -> Self {
+        let Self { said, needs, .. } = Self::new(hindrance, &self.file);
+        tracing::error!(%said, "the way back is closed");
+        Self {
+            said,
+            needs,
+            ..self
+        }
+    }
+
+    fn with_its_way_back(mut self) -> Self {
+        if self.trouble == StoreTrouble::Newer {
+            self.way_back = way_back(&self.file).map(Box::new);
+        }
+        self
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Opening {
     Again,
     Anew,
+    Back(PathBuf),
 }
 
 #[derive(Clone)]
@@ -101,6 +141,7 @@ pub struct Keeper {
     runtime: Handle,
     bus: EventBus,
     file: PathBuf,
+    copies: Arc<watch::Sender<bool>>,
 }
 
 impl Keeper {
@@ -109,29 +150,61 @@ impl Keeper {
             runtime: runtime.clone(),
             bus,
             file,
+            copies: Arc::default(),
         }
     }
 
+    pub fn copies(&self) -> watch::Receiver<bool> {
+        self.copies.subscribe()
+    }
+
     pub fn open(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
-        let opened = start(&self.runtime, self.bus.clone(), self.file.clone());
-        let file = self.file.clone();
+        let copies = Arc::clone(&self.copies);
+        let copy_begins = move || {
+            copies.send_replace(true);
+        };
+        let (bus, place) = (self.bus.clone(), self.file.clone());
+        let opened = start_telling(&self.runtime, bus, place, copy_begins);
+        let (runtime, file) = (self.runtime.clone(), self.file.clone());
         async move {
             let opened = opened.await.unwrap_or_else(|error| Err(error.into()));
-            opened.map_err(|error| Shut::new(&error, &file))
+            let shut = match opened {
+                Ok(stored) => return Ok(stored),
+                Err(error) => Shut::new(&error, &file),
+            };
+            let known = shut.clone();
+            let looked = runtime.spawn_blocking(move || shut.with_its_way_back());
+            Err(looked.await.unwrap_or(known))
         }
     }
 
     pub fn begin_anew(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
-        let keeper = self.clone();
         let file = self.file.clone();
-        let renewed = self
+        self.clone().changed(
+            self.runtime
+                .spawn_blocking(move || renew(&file, time::now()).context(KEEPING)),
+        )
+    }
+
+    pub fn go_back(&self, copy: PathBuf) -> impl Future<Output = Result<Stored, Shut>> + use<> {
+        let (keeper, file) = (self.clone(), self.file.clone());
+        let went = self
             .runtime
-            .spawn_blocking(move || renew(&file, time::now()).context(KEEPING));
+            .spawn_blocking(move || go_back(&file, &copy, time::now()).context(GOING_BACK));
         async move {
-            let renewed = renewed.await.unwrap_or_else(|error| Err(error.into()));
-            renewed.map_err(|error| Shut::new(&error, &keeper.file))?;
-            keeper.open().await
+            let went = went.await.unwrap_or_else(|error| Err(error.into()));
+            let opened = keeper.open().await;
+            match (went, opened) {
+                (Err(error), Err(stays)) => Err(stays.because(&error)),
+                (_, opened) => opened,
+            }
         }
+    }
+
+    async fn changed(self, changed: JoinHandle<Result<PathBuf>>) -> Result<Stored, Shut> {
+        let changed = changed.await.unwrap_or_else(|error| Err(error.into()));
+        changed.map_err(|error| Shut::new(&error, &self.file))?;
+        self.open().await
     }
 
     pub fn change_at_work(
@@ -166,13 +239,21 @@ fn close_requests(store: &Store) -> bool {
     }
 }
 
-fn open(path: &Path) -> Result<Arc<Store>> {
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)
-            .with_context(|| format!("creating {}", folder.display()))?;
+fn open(path: &Path, copy_begins: &mut dyn FnMut()) -> Result<Arc<Store>> {
+    let folder = home_of(path);
+    disk::create_own_folder(&folder).with_context(|| format!("creating {}", folder.display()))?;
+    if is_only_ustas(&folder)
+        && let Err(error) = disk::close_folder(&folder)
+    {
+        tracing::warn!(%error, "the data folder could not be closed to the others on this Mac");
     }
-    let store = Store::open(path).with_context(|| format!("opening {}", path.display()))?;
+    let store = Store::open_telling(path, copy_begins)
+        .with_context(|| format!("opening {}", path.display()))?;
     Ok(Arc::new(store))
+}
+
+fn is_only_ustas(folder: &Path) -> bool {
+    default_path().is_some_and(|own| own.parent() == Some(folder))
 }
 
 pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {

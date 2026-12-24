@@ -57,17 +57,19 @@ fn a_project_without_settings_gets_every_hook_and_no_status_line() {
         commands(&written, "PermissionRequest"),
         [forwarder.command("ask", "PermissionRequest")]
     );
-    let question = &written["hooks"]["PreToolUse"][1];
-    assert_eq!(question["matcher"], "AskUserQuestion");
-    assert_eq!(question["hooks"][0]["timeout"], 3_660);
-    let guard = &written["hooks"]["PreToolUse"][2];
+    assert_eq!(
+        written["hooks"]["PermissionRequest"][0]["matcher"],
+        Value::Null,
+        "a question of the agent comes the same way as a permission"
+    );
+    let guard = &written["hooks"]["PreToolUse"][1];
     assert_eq!(guard["matcher"], "Bash");
     assert_eq!(
         guard["hooks"][0]["command"],
         forwarder.command("guard", "PreToolUse")
     );
     assert_eq!(guard["hooks"][0]["timeout"], 10);
-    let edits = &written["hooks"]["PreToolUse"][3];
+    let edits = &written["hooks"]["PreToolUse"][2];
     assert_eq!(edits["matcher"], "Edit|Write|MultiEdit|NotebookEdit");
     assert_eq!(edits["hooks"][0]["timeout"], 10);
     assert_eq!(edits["hooks"][0]["async"], Value::Null);
@@ -121,7 +123,7 @@ fn settings_the_user_already_has_are_kept_in_place_and_come_back_on_removal() {
     assert_eq!(commands(&merged, "Stop")[0], "say done");
     assert_eq!(commands(&merged, "Stop").len(), 2);
     assert_eq!(commands(&merged, "PreToolUse")[0], "./guard.sh");
-    assert_eq!(commands(&merged, "PreToolUse").len(), 5);
+    assert_eq!(commands(&merged, "PreToolUse").len(), 4);
     assert_eq!(installer.health(project.path()), Health::Installed);
 
     installer.remove(project.path()).unwrap();
@@ -193,6 +195,28 @@ fn hooks_written_by_an_older_usta_are_reported_and_replaced() {
 }
 
 #[test]
+fn the_hook_that_held_questions_before_the_terminal_saw_them_is_taken_out() {
+    let home = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    let path = Installer::settings_path(project.path());
+    let installer = installer(home.path());
+    installer.install(project.path()).unwrap();
+    let current = settings(project.path());
+    let mut before = current.clone();
+    let held = json!({ "matcher": "AskUserQuestion", "hooks": [{
+        "type": "command",
+        "command": Forwarder::at(home.path()).command("ask", "PreToolUse"),
+    }] });
+    let groups = before["hooks"]["PreToolUse"].as_array_mut().unwrap();
+    groups.insert(1, held);
+    fs::write(&path, before.to_string()).unwrap();
+
+    assert_eq!(installer.health(project.path()), Health::Outdated);
+    installer.install(project.path()).unwrap();
+    assert_eq!(settings(project.path()), current);
+}
+
+#[test]
 fn hooks_from_before_the_edit_guard_are_outdated_and_gain_it() {
     let home = tempfile::tempdir().unwrap();
     let project = tempfile::tempdir().unwrap();
@@ -203,7 +227,7 @@ fn hooks_from_before_the_edit_guard_are_outdated_and_gain_it() {
     let mut before = current.clone();
     let groups = before["hooks"]["PreToolUse"].as_array_mut().unwrap();
     groups.retain(|group| group["matcher"] != "Edit|Write|MultiEdit|NotebookEdit");
-    assert_eq!(groups.len(), 3);
+    assert_eq!(groups.len(), 2);
     fs::write(&path, before.to_string()).unwrap();
 
     assert_eq!(installer.health(project.path()), Health::Outdated);

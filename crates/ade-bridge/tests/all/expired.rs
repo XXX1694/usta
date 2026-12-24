@@ -99,7 +99,7 @@ async fn handed_over(rig: &mut Rig, card: &TraceEvent) -> TraceEvent {
 async fn questions(rig: &mut Rig) -> (Answered, Vec<TraceEvent>) {
     rig.told("UserPromptSubmit", json!({ "prompt": "Go" }))
         .await;
-    let request = rig.hold("PreToolUse", question());
+    let request = rig.hold("PermissionRequest", question());
     let mut cards = Vec::new();
     for _ in 0..2 {
         cards.push(
@@ -235,4 +235,34 @@ async fn a_question_whose_hook_went_away_is_asked_in_the_terminal() {
     for card in &cards {
         assert_eq!(answer(&rig.row(card.id)), Some(QuestionAnswer::Skipped));
     }
+}
+
+fn is_whole(event: &BusEvent, options: usize) -> bool {
+    match event {
+        BusEvent::Trace(row) => match &row.payload {
+            TracePayload::Question { options: shown, .. } => shown.len() == options,
+            _ => true,
+        },
+        _ => true,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_answered_in_the_terminal_first_never_leaves_its_card() {
+    let mut rig = rig().await;
+    let (request, cards) = questions(&mut rig).await;
+    request.abort();
+    let mut done = question();
+    done["tool_response"] =
+        json!({ "answers": { "Which store?": "Keychain", "Which app?": "Phone" } });
+    let after = rig.told("PostToolUse", done).await;
+    assert_eq!(after.agent_status, AgentStatus::Working);
+    tokio::time::sleep(Duration::from_millis(1_200)).await;
+    rig.quiet().await;
+    assert_eq!(
+        [0, 1].map(|at| answer(&rig.row(cards[at].id))),
+        [1, 0].map(|index| Some(QuestionAnswer::Chosen { index }))
+    );
+    assert!(rig.seen.iter().all(|event| is_whole(event, 2)));
+    assert_eq!(rig.latest_session().agent_status, AgentStatus::Working);
 }
