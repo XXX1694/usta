@@ -35,8 +35,9 @@ pub enum Why {
 
 pub fn stand_at_the_door() {
     #[cfg(target_os = "macos")]
-    if !native::stands_at_the_door() {
-        tracing::error!("macOS can end Usta without a question");
+    match native::stands_at_the_door() {
+        true => native::opens(),
+        false => tracing::error!("macOS can end Usta without a question"),
     }
 }
 

@@ -18,7 +18,9 @@ pub const PATIENCE: Duration = Duration::from_secs(40);
 pub fn heed(cockpit: &Entity<Cockpit>, handle: AnyWindowHandle, cx: &mut App) {
     use super::native;
 
-    let mut asked = native::listens();
+    let Some(mut asked) = native::listens() else {
+        return;
+    };
     let cockpit = cockpit.clone();
     cx.spawn(async move |cx| {
         while let Some(why) = asked.recv().await {

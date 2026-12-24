@@ -28,6 +28,7 @@ const REASONS: [(&[u8; 4], Why); 6] = [
 type Terminates = extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> usize;
 
 static LISTENER: Mutex<Option<UnboundedSender<Why>>> = Mutex::new(None);
+static IS_OPEN: AtomicBool = AtomicBool::new(false);
 static WAITS: AtomicBool = AtomicBool::new(false);
 static LEAVES: AtomicBool = AtomicBool::new(false);
 
@@ -47,10 +48,17 @@ pub(super) fn stands_at_the_door() -> bool {
     added.as_bool()
 }
 
-pub(super) fn listens() -> UnboundedReceiver<Why> {
+pub(super) fn opens() {
+    IS_OPEN.store(true, Ordering::SeqCst);
+}
+
+pub(super) fn listens() -> Option<UnboundedReceiver<Why>> {
+    if !IS_OPEN.load(Ordering::SeqCst) {
+        return None;
+    }
     let (tells, told) = unbounded_channel();
     *LISTENER.lock().unwrap_or_else(PoisonError::into_inner) = Some(tells);
-    told
+    Some(told)
 }
 
 pub(super) fn answers(goes: bool) {
