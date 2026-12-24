@@ -102,6 +102,7 @@ pub fn run(launch: Launch) -> Result<()> {
         .as_deref()
         .map_or_else(Layout::default, Layout::load);
     let (application, script) = offscreen::application()?;
+    quit::stand_at_the_door();
     application
         .with_assets(crate::assets::FineIcons)
         .run(move |cx| {

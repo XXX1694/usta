@@ -4,6 +4,8 @@ mod clock;
 mod film;
 #[cfg(all(feature = "driver", debug_assertions, target_os = "macos"))]
 mod gift;
+#[cfg(all(feature = "driver", debug_assertions, target_os = "macos"))]
+mod leave;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod order;
 #[cfg(all(feature = "driver", debug_assertions))]
@@ -68,6 +70,8 @@ pub fn application() -> Result<(Application, Option<Script>)> {
     if !is_driven() {
         return Ok((gpui_kit::application(), None));
     }
+    #[cfg(target_os = "macos")]
+    leave::as_told();
     let real = gpui_kit::platform::current_platform(false);
     let Some(from) = std::env::var(SCRIPT).ok().filter(|from| !from.is_empty()) else {
         let platform = platform::Unseen::over(real);

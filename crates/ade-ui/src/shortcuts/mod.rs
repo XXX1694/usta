@@ -289,6 +289,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
+    quit::heed(&cockpit, handle, cx);
     cx.on_action(move |_: &Quit, cx| {
         let cockpit = cockpit.clone();
         cx.defer(move |cx| {
