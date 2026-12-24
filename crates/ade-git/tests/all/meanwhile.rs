@@ -313,7 +313,7 @@ fn a_merge_whose_changes_somebody_took_back_is_never_made() {
 }
 
 #[test]
-fn a_merge_made_in_the_very_moment_somebody_took_it_back_is_told() {
+fn a_merge_somebody_took_back_in_the_very_last_moment_is_not_made() {
     for hook in ["pre-merge-commit", "commit-msg"] {
         for way in WAYS_BACK {
             let repo = both_worked();
@@ -322,12 +322,8 @@ fn a_merge_made_in_the_very_moment_somebody_took_it_back_is_told() {
                 takes_the_changes_back(repo, way);
             });
             let what = format!("{hook} {}", way[0]);
-            let is_made = repo.git(&["rev-parse", "HEAD"]) != head;
             assert!(ended.is_err(), "{what}: {ended:?}");
-            assert!(
-                !is_made || matches!(ended, Err(GitError::WentOn)),
-                "{what}: {ended:?}"
-            );
+            assert_eq!(repo.git(&["rev-parse", "HEAD"]), head, "{what}");
             assert_eq!(repo.read("agent.txt"), "started anew\n");
             assert_eq!(repo.read("README.md"), "# Fixture\n", "{what}");
             assert_eq!(under_way(&repo.root), None, "{what}");

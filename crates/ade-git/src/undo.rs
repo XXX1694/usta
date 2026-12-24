@@ -6,13 +6,16 @@ use std::path::Path;
 use crate::error::GitError;
 use crate::foresight::{changed, names_in};
 use crate::halfway::{Halfway, halfway};
-use crate::join::Joined;
+use crate::join::shift::{can_shift, shift};
+use crate::join::{Joined, LIMIT};
+use crate::limit::Limit;
 use crate::repo;
 use crate::run::Git;
 
-const MERGE_HEAD: &str = "MERGE_HEAD";
-const MERGE_MODE: &str = "MERGE_MODE";
-const MERGE_MSG: &str = "MERGE_MSG";
+pub(crate) const MERGE_HEAD: &str = "MERGE_HEAD";
+pub(crate) const MERGE_MODE: &str = "MERGE_MODE";
+pub(crate) const MERGE_MSG: &str = "MERGE_MSG";
+pub(crate) const NEVER_FORWARDS: &str = "no-ff";
 
 pub(crate) struct Before {
     branch: Option<String>,
@@ -46,6 +49,18 @@ impl Before {
         })
     }
 
+    pub(crate) fn head(&self) -> &str {
+        &self.head
+    }
+
+    pub(crate) fn named(&self) -> &str {
+        &self.named
+    }
+
+    pub(crate) fn act(&self) -> String {
+        format!("merge {}", self.named)
+    }
+
     pub(crate) fn theirs(&self) -> &str {
         &self.theirs
     }
@@ -56,6 +71,13 @@ impl Before {
 
     pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
         self.brought.is_empty() || self.is_not_there(git).map_or(true, |is_gone| !is_gone)
+    }
+
+    pub(crate) fn still_waits(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        Ok(branch(git)? == self.branch
+            && commit(git, "HEAD")? == self.head
+            && merging(git)?.as_deref() == Some(self.theirs.as_str())
+            && self.holds_theirs(git))
     }
 
     pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {
@@ -137,9 +159,7 @@ impl Before {
         if self.has_a_file_again(git, root, merged)? {
             return Ok(false);
         }
-        git.output(&["update-index", "-q", "--refresh"])?;
-        let tries = ["read-tree", "-n", "-m", "-u", merged, &self.head];
-        if !git.output(&tries)?.status.success() {
+        if !can_shift(git, merged, &self.head)? {
             return Ok(false);
         }
         if is_ours {
@@ -148,8 +168,7 @@ impl Before {
             }
             git.run(&["merge", "--quit"])?;
         }
-        let takes = ["read-tree", "-m", "-u", merged, &self.head];
-        let is_back = git.output(&takes)?.status.success();
+        let is_back = shift(git, (merged, &self.head), &Limit::of(LIMIT)).is_ok();
         if !is_back && is_ours {
             self.mark(root)?;
         }
@@ -191,7 +210,7 @@ impl Before {
         let named = self.named.trim_start_matches("refs/remotes/");
         for (file, text) in [
             (MERGE_MSG, format!("Merge {named}\n")),
-            (MERGE_MODE, String::new()),
+            (MERGE_MODE, NEVER_FORWARDS.to_owned()),
             (MERGE_HEAD, format!("{}\n", self.theirs)),
         ] {
             let made = OpenOptions::new()

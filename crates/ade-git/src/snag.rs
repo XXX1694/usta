@@ -287,7 +287,7 @@ pub fn untrusted_folder(error: &GitError) -> Option<PathBuf> {
     Some(PathBuf::from(folder))
 }
 
-fn has_hook(root: &Path, names: &[&str]) -> bool {
+pub(crate) fn has_hook(root: &Path, names: &[&str]) -> bool {
     let Ok(folder) = hooks_folder(root) else {
         return false;
     };

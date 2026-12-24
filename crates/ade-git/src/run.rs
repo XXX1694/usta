@@ -1,3 +1,4 @@
+use std::fs::File;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -6,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ade_core::output_of;
 
 use crate::error::GitError;
-use crate::limit::{Ended, Limit, output_while, output_within};
+use crate::limit::{Ended, Limit, output_while, output_within, told_within};
 
 static ISOLATED: AtomicBool = AtomicBool::new(false);
 
@@ -41,6 +42,7 @@ pub(crate) fn isolated() -> bool {
 pub(crate) struct Git<'a> {
     dir: &'a Path,
     literal: bool,
+    told: Vec<(&'static str, String)>,
 }
 
 impl<'a> Git<'a> {
@@ -48,11 +50,21 @@ impl<'a> Git<'a> {
         Git {
             dir,
             literal: false,
+            told: Vec::new(),
         }
+    }
+
+    pub(crate) fn dir(&self) -> &'a Path {
+        self.dir
     }
 
     pub(crate) fn literal(mut self) -> Self {
         self.literal = true;
+        self
+    }
+
+    pub(crate) fn with(mut self, name: &'static str, value: &str) -> Self {
+        self.told.push((name, value.to_owned()));
         self
     }
 
@@ -82,8 +94,39 @@ impl<'a> Git<'a> {
         Ok(child.wait()?.success())
     }
 
+    pub(crate) fn answer(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        if let Some(mut pipe) = child.stdin.take() {
+            pipe.write_all(input)?;
+        }
+        let output = child.wait_with_output()?;
+        match output.status.success() {
+            true => Ok(output.stdout),
+            false => Err(failure(args, &output)),
+        }
+    }
+
+    pub(crate) fn told_within(&self, args: &[&str], limit: &Limit) -> Result<Vec<u8>, GitError> {
+        let output = told_within(&mut self.command(args), limit)?
+            .ok_or_else(|| GitError::TimedOut(args.join(" ")))?;
+        match output.status.success() {
+            true => Ok(output.stdout),
+            false => Err(failure(args, &output)),
+        }
+    }
+
     pub(crate) fn text(&self, args: &[&str]) -> Result<String, GitError> {
         Ok(String::from_utf8_lossy(&self.run(args)?).trim().to_owned())
+    }
+
+    pub(crate) fn is_on(&self, setting: &str) -> Result<bool, GitError> {
+        let output = self.output(&["config", "--type=bool", "--get", setting])?;
+        Ok(output.stdout.trim_ascii() == b"true")
     }
 
     pub(crate) fn succeeds(&self, args: &[&str]) -> Result<bool, GitError> {
@@ -121,6 +164,22 @@ impl<'a> Git<'a> {
             .ok_or_else(|| GitError::TimedOut(args.join(" ")))
     }
 
+    pub(crate) fn reads_within(
+        &self,
+        args: &[&str],
+        list: File,
+        limit: &Limit,
+    ) -> Result<(), GitError> {
+        let mut command = self.command(args);
+        command.stdin(Stdio::from(list));
+        let output = output_within(&mut command, limit)?
+            .ok_or_else(|| GitError::TimedOut(args.join(" ")))?;
+        match output.status.success() {
+            true => Ok(()),
+            false => Err(failure(args, &output)),
+        }
+    }
+
     pub(crate) fn prepared(&self, args: &[&str]) -> Command {
         self.command(args)
     }
@@ -147,7 +206,8 @@ impl<'a> Git<'a> {
         command
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_OPTIONAL_LOCKS", "0")
-            .env("LANGUAGE", "en");
+            .env("LANGUAGE", "en")
+            .envs(self.told.iter().map(|(name, value)| (name, value)));
         if isolated() {
             command
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")

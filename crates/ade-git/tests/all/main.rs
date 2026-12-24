@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../../ade-core/tests/shared/own_process.rs"]
+mod own_process;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 
@@ -16,6 +18,7 @@ mod history_lines;
 mod history_names;
 mod history_seen;
 mod meanwhile;
+mod merged_like_git;
 mod pool;
 mod pool_holders;
 mod pool_lifecycle;
@@ -32,5 +35,6 @@ mod revert_shelf;
 mod revert_staged;
 mod snapshot;
 mod support;
+mod taken_back;
 mod unfinished;
 mod watch;
