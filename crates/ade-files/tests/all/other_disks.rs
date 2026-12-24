@@ -2,9 +2,9 @@ use std::fs;
 use std::io::Write as _;
 use std::path::PathBuf;
 
-use ade_files::{Form, Refused, create};
+use ade_files::Refused;
 
-use crate::support::{Room, names, opened, put, run};
+use crate::support::{Room, make, names, opened, put, run};
 
 struct Disk {
     at: PathBuf,
@@ -45,8 +45,8 @@ fn on_disks_of_other_kinds_a_file_is_saved_whole() {
         assert_eq!(names(&disk.at), there, "{system}");
         assert_eq!(kept.versions(&path).len(), 1, "{system}");
         let new = disk.at.join("new.txt");
-        create(&new, "one\n", &Form::default(), None).unwrap();
-        let again = create(&new, "two\n", &Form::default(), None);
+        make(&new, "one\n", None, &kept).unwrap();
+        let again = make(&new, "two\n", None, &kept);
         assert!(matches!(again, Err(Refused::Changed(_))), "{system}");
         assert_eq!(fs::read_to_string(&new).unwrap(), "one\n", "{system}");
         println!("{system}: saved, nothing beside the file, the old text is kept");

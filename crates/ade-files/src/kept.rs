@@ -1,4 +1,4 @@
-use std::fs::{self, Permissions};
+use std::fs::{self, Metadata, Permissions};
 use std::io;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
@@ -118,19 +118,20 @@ impl Kept {
         &self,
         of: Subject<'_>,
         staged: Staged,
-        before: &Raw,
+        disk: &Metadata,
+        old: Option<&Sum>,
         new: &Sum,
     ) -> Option<Exchanging> {
         let told = |sum: &Sum| (!of.is_private).then_some(*sum);
         let desk = Desk::ready(&self.folder).ok()?;
         let fresh = match staged {
             Staged::Beside => fresh_name(of.path),
-            Staged::Apart if desk.is_on_the_disk_of(&before.known) => desk.fresh(),
+            Staged::Apart if desk.is_on_the_disk_of(disk) => desk.fresh(),
             Staged::Apart => return None,
         };
         let entry = Entry {
             path: of.path.to_owned(),
-            old: told(before.stamp.sum()),
+            old: old.and_then(told),
             new: told(new),
             fresh: Some(fresh.clone()),
             copy: None,

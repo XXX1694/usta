@@ -5,9 +5,9 @@ use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
-use ade_files::{Basis, Choice, Found, Kept, Meeting, Opened, Refused, create, open_after, plain};
+use ade_files::{Basis, Choice, Found, Kept, Meeting, Opened, Refused, open_after, plain};
 
-use crate::support::{Dice, Room, opened, put};
+use crate::support::{Dice, Room, make, opened, put};
 
 const LANES: usize = 8;
 const ROUNDS: usize = 250;
@@ -69,7 +69,7 @@ impl Person<'_> {
                 leads_to: None,
             };
             let saved = match put(self.path, &over, &self.text, self.kept) {
-                Err(Refused::Gone) => create(self.path, &self.text, &self.basis.form, None),
+                Err(Refused::Gone) => make(self.path, &self.text, Some(&over), self.kept),
                 saved => saved,
             };
             match saved {
