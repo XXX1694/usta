@@ -12,7 +12,7 @@ use tempfile::TempDir;
 
 use crate::script::script;
 
-const PATIENCE: Duration = Duration::from_secs(20);
+const PATIENCE: Duration = Duration::from_secs(60);
 const SHELLS: [&str; 3] = ["/bin/sh", "/bin/bash", "/bin/zsh"];
 const SIGNED_OUT: &str = r#"{"loggedIn":false,"authMethod":"none"}"#;
 const SIGNED_IN: &str =

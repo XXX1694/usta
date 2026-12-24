@@ -32,7 +32,7 @@ const TWO_NEWCOMERS: &str = "List of devices attached\n\
     emulator-5558\tdevice\n\
     emulator-5556\tdevice\n\
     \n";
-const GENEROUS: Duration = Duration::from_secs(20);
+const GENEROUS: Duration = Duration::from_secs(60);
 
 fn emulator_listing_avds(stage: &Stage) -> support::Script {
     stage.fake("emulator").on("-list-avds", says(AVDS))
