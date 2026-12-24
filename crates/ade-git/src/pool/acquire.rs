@@ -1,6 +1,6 @@
 use std::fs;
 
-use super::{FEWEST_SLOTS, MOST_SLOTS, Pool, Slot};
+use super::{FEWEST_SLOTS, Fit, MOST_SLOTS, Pool, Slot};
 use crate::error::GitError;
 use crate::history::CommitId;
 use crate::only_here::brought::{self, Brought};
@@ -87,18 +87,26 @@ impl Pool {
                 return self.describe(index, Some(base));
             }
         }
+        let mut some_keep = false;
         for &index in &indices {
             let path = self.existing(index)?;
-            if self.can_recycle(index, &path, base)? {
-                recycle::recycle(self, &path, ground)?;
-                return self.lease_out(index, holder, branch, base);
+            match self.fit(index, &path, base, ground)? {
+                Fit::Free => {
+                    recycle::recycle(self, &path, ground)?;
+                    return self.lease_out(index, holder, branch, base);
+                }
+                Fit::Keeps => some_keep = true,
+                Fit::Busy => {}
             }
         }
         let free = (FEWEST_SLOTS..=MOST_SLOTS)
             .find(|index| fs::symlink_metadata(self.slot_path(*index)).is_err())
             .filter(|_| indices.len() < usize::from(self.max_slots));
         let Some(index) = free else {
-            return Err(GitError::PoolFull);
+            return Err(match some_keep {
+                true => GitError::PoolKeeps,
+                false => GitError::PoolFull,
+            });
         };
         self.create(index, ground, seed)?;
         self.lease_out(index, holder, branch, base)
