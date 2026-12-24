@@ -6,7 +6,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Hsla, Pixels, SharedString, Window, div};
 
 use super::album::Face;
-use super::tile::{developed, longest_note, name_of, note_of, room_for, short, signed, still};
+use super::tile::{
+    developed, longest_note, name_of, note_of, room_for, short, signed, still, whole_room_for,
+};
 use super::{Piece, Stands};
 use crate::carried::{Failed, Kind};
 use crate::pulse::in_time;
@@ -47,7 +49,7 @@ impl Shown {
     }
 
     fn saying(mut self, words: (String, String), window: &Window) -> Self {
-        self.room = Some(room_for(&words, window));
+        self.room = Some(whole_room_for(&words, window));
         self.words = Some(words);
         self
     }

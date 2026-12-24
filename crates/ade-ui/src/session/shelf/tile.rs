@@ -122,10 +122,14 @@ fn measured(text: &str, letter: Pixels, window: &Window) -> Pixels {
     line.width.ceil()
 }
 
-pub(super) fn room_for((title, note): &(String, String), window: &Window) -> Pixels {
+pub(super) fn room_for(words: &(String, String), window: &Window) -> Pixels {
+    whole_room_for(words, window).min(shape::NAME)
+}
+
+pub(super) fn whole_room_for((title, note): &(String, String), window: &Window) -> Pixels {
     let title = measured(title, face::META, window);
     let note = measured(note, face::NOTE, window);
-    (title.max(note) + space::S2 + space::S4).min(shape::NAME)
+    title.max(note) + space::S2 + space::S4
 }
 
 pub(super) fn told((title, note): (String, String), room: Pixels, cx: &App) -> Div {

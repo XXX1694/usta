@@ -6,6 +6,7 @@ use super::Came;
 use super::seen::runs;
 
 const NAME: &str = "picture";
+const MOST_ALIKE: usize = 1_000;
 const PATIENCE: Duration = Duration::from_secs(60);
 const SIPS: &str = "/usr/bin/sips";
 const UNNAMEABLE: [char; 3] = ['"', '\n', '\r'];
@@ -77,8 +78,25 @@ pub(crate) fn turned(file: &Path, folder: &Path) -> Result<PathBuf, Failed> {
     made.ok_or(Failed::NotReadable)
 }
 
+fn free_place(folder: &Path, name: &Path) -> Option<PathBuf> {
+    let (stem, extension) = (name.file_stem()?, name.extension());
+    let numbered = (2..=MOST_ALIKE).map(|number| {
+        let mut other = PathBuf::from(format!("{} {number}", stem.to_string_lossy()));
+        if let Some(extension) = extension {
+            other.as_mut_os_string().push(".");
+            other.as_mut_os_string().push(extension);
+        }
+        other
+    });
+    [name.to_path_buf()]
+        .into_iter()
+        .chain(numbered)
+        .map(|name| folder.join(name))
+        .find(|place| place.symlink_metadata().is_err())
+}
+
 fn linked(file: &Path, folder: &Path) -> Option<PathBuf> {
-    let link = folder.join(plain_name(file)?);
+    let link = free_place(folder, Path::new(&plain_name(file)?))?;
     #[cfg(unix)]
     std::os::unix::fs::symlink(file, &link).ok()?;
     link.exists().then_some(link)
@@ -86,10 +104,8 @@ fn linked(file: &Path, folder: &Path) -> Option<PathBuf> {
 
 fn readable(file: &Path, folder: &Path) -> Option<PathBuf> {
     let (format, extension) = turns_into(file)?;
-    let turned = folder.join(plain_name(file)?).with_extension(extension);
-    if turned.exists() {
-        return Some(turned);
-    }
+    let name = PathBuf::from(plain_name(file)?).with_extension(extension);
+    let turned = free_place(folder, &name)?;
     let mut sips = Command::new(SIPS);
     sips.args(["-s", "format", format])
         .arg(file)
@@ -148,6 +164,32 @@ mod tests {
         let broken = home.path().join("broken.heic");
         std::fs::write(&broken, "no picture").unwrap();
         assert_eq!(settle(Came::File(broken)), Err(Failed::NotReadable));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn two_photos_with_one_number_stay_two() {
+        let home = tempfile::tempdir().unwrap();
+        let folder = home.path();
+        let jpeg = folder.join("IMG_1.JPG");
+        image::RgbImage::from_pixel(16, 4, image::Rgb([20, 40, 200]))
+            .save_with_format(&jpeg, image::ImageFormat::Jpeg)
+            .unwrap();
+        let (png, tiff) = (folder.join("a.png"), folder.join("IMG_1.tiff"));
+        std::fs::write(&png, dot()).unwrap();
+        for (format, made) in [("heic", folder.join("IMG_1.HEIC")), ("tiff", tiff)] {
+            let mut sips = Command::new(SIPS);
+            sips.args(["-s", "format", format])
+                .arg(&png)
+                .arg("--out")
+                .arg(&made);
+            assert!(runs(sips, PATIENCE));
+            let turned = settle(Came::File(made)).unwrap();
+            assert_eq!(image::image_dimensions(&turned).unwrap(), (8, 4));
+        }
+        assert_eq!(settle(Came::File(jpeg.clone())), Ok(jpeg.clone()));
+        assert_eq!(image::image_dimensions(jpeg).unwrap(), (16, 4));
+        assert!(folder.join("IMG_1 2.jpg").exists());
     }
 
     #[cfg(target_os = "macos")]

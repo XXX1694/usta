@@ -61,7 +61,7 @@ impl Delivery {
                     if !std::mem::replace(&mut self.has_come, true)
                         && let Some(left) = still_there(&self.folder)
                     {
-                        self.replaced = 1;
+                        self.replaced = usize::from(self.promised == 1);
                         return Some(News::Came(left));
                     }
                     self.stage = Stage::Over;
