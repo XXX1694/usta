@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ade_files::{Found, Kept, Opened, Refused, Save, Stamp, open, save};
+use ade_files::{Create, Form, Found, Kept, Opened, Refused, Save, Stamp, create, open, save};
 use tempfile::TempDir;
 
 mod look;
@@ -81,6 +81,16 @@ pub fn put(path: &Path, before: &Opened, text: &str, kept: &Kept) -> Result<Stam
         in_place: false,
     };
     save(&ask, kept)
+}
+
+pub fn make(path: &Path, text: &str, like: Option<&Opened>, kept: &Kept) -> Result<Stamp, Refused> {
+    let ask = Create {
+        path,
+        text,
+        form: &like.map_or_else(Form::default, |like| like.form),
+        like: like.map(|like| &like.stamp),
+    };
+    create(&ask, kept)
 }
 
 pub fn set_mode(path: &Path, mode: u32) {

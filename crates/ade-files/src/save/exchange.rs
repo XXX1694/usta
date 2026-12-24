@@ -7,9 +7,9 @@ use std::time::SystemTime;
 
 use super::{Job, Refused, Staged, Way, system};
 use crate::flush;
-use crate::kept::Kept;
+use crate::kept::{Kept, Subject};
 use crate::open::{Found, Raw, is_missing, read};
-use crate::stamp::{Seen, Stamp};
+use crate::stamp::{Seen, Stamp, sum};
 
 const TAG: &str = ".usta-";
 const DICE: usize = 8;
@@ -60,7 +60,9 @@ pub(super) fn is_possible(job: &Job<'_>) -> bool {
 }
 
 pub(super) fn write(job: &Job<'_>, staged: Staged, kept: &Kept) -> Result<Way, Refused> {
-    let writing = kept.exchanging(job.subject, staged, job.before, &job.sum);
+    let old = Some(job.before.stamp.sum());
+    let disk = &job.before.known;
+    let writing = kept.exchanging(job.subject, staged, disk, old, &job.sum);
     let path = match (&writing, staged) {
         (Some(writing), _) => writing.fresh.clone(),
         (None, Staged::Beside) => fresh_name(job.target),
@@ -120,8 +122,23 @@ fn put_back(job: &Job<'_>, fresh: &Fresh, taken: &Raw, kept: &Kept) {
     }
 }
 
-pub(super) fn create(target: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Stamp> {
-    let fresh = Fresh::create(fresh_name(target), AS_USUAL)?;
+pub(super) fn create(
+    target: &Path,
+    subject: Subject<'_>,
+    bytes: &[u8],
+    mode: Option<u32>,
+    kept: &Kept,
+) -> io::Result<Stamp> {
+    let folder = fs::metadata(target.parent().unwrap_or(target))?;
+    let new = sum(bytes);
+    let writing = [Staged::Apart, Staged::Beside]
+        .into_iter()
+        .find_map(|staged| kept.exchanging(subject, staged, &folder, None, &new));
+    let path = match &writing {
+        Some(writing) => writing.fresh.clone(),
+        None => fresh_name(target),
+    };
+    let fresh = Fresh::create(path, AS_USUAL)?;
     (&fresh.file).write_all(bytes)?;
     if let Some(mode) = mode {
         let rights = Permissions::from_mode(mode & RIGHTS);
@@ -130,18 +147,35 @@ pub(super) fn create(target: &Path, bytes: &[u8], mode: Option<u32>) -> io::Resu
     flush::onto_the_disk(&fresh.file)?;
     let ready = Seen::of(&fresh.file.metadata()?);
     match system::settle(&fresh.path, target) {
-        Err(error) if error.kind() == ErrorKind::Unsupported => {
-            let mut whole = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(target)?;
-            whole.write_all(bytes)?;
-            flush::onto_the_disk(&whole)?;
+        Ok(()) => {
+            flush::folder_of(target);
+            fresh.stamp(bytes, ready)
         }
-        settled => settled?,
+        Err(error) if is_taken(&error) => Err(error),
+        Err(_) => create_in_place(target, bytes, fresh.file.metadata()?.permissions()),
     }
+}
+
+fn create_in_place(target: &Path, bytes: &[u8], rights: Permissions) -> io::Result<Stamp> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(target)?;
+    let written = file
+        .write_all(bytes)
+        .and_then(|()| flush::onto_the_disk(&file));
+    if let Err(error) = written {
+        fs::remove_file(target).ok();
+        return Err(error);
+    }
+    file.set_permissions(rights).ok();
     flush::folder_of(target);
-    fresh.stamp(bytes, ready)
+    let known = file.metadata()?;
+    Ok(Stamp::new(bytes, known.mode(), Some(Seen::of(&known))))
+}
+
+fn is_taken(error: &io::Error) -> bool {
+    error.kind() == ErrorKind::AlreadyExists
 }
 
 fn dressed_alike(job: &Job<'_>, fresh: &Fresh) -> io::Result<bool> {

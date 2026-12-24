@@ -50,7 +50,7 @@ impl Kept {
         let was_saved = Some(*found.stamp.sum()) == entry.old;
         let kind = if was_saved { Kind::Saved } else { Kind::Aside };
         let mut of = self.subject(&entry.path, &entry.path);
-        of.is_private |= entry.old.is_none();
+        of.is_private |= entry.new.is_none();
         self.receive(of, fresh, found.stamp.sum(), kind).ok();
         remove(fresh);
     }

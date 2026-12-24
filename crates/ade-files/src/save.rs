@@ -30,6 +30,13 @@ pub struct Save<'a> {
     pub in_place: bool,
 }
 
+pub struct Create<'a> {
+    pub path: &'a Path,
+    pub text: &'a str,
+    pub form: &'a Form,
+    pub like: Option<&'a Stamp>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum Refused {
     #[error("the file was changed by somebody else")]
@@ -105,23 +112,22 @@ fn written(job: &Job<'_>, in_place: bool, kept: &Kept) -> Result<Stamp, Refused>
     in_place::write(job, kept)
 }
 
-pub fn create(
-    path: &Path,
-    text: &str,
-    form: &Form,
-    like: Option<&Stamp>,
-) -> Result<Stamp, Refused> {
-    let target = end_of_links(path)?;
+pub fn create(ask: &Create<'_>, kept: &Kept) -> Result<Stamp, Refused> {
+    let target = end_of_links(ask.path)?;
     let turn = turn::of(&target);
     let _turn = turn.wait();
-    let bytes = form
-        .written(text, &[])
+    let bytes = ask
+        .form
+        .written(ask.text, &[])
         .map_err(|name| Refused::OnlyRead(Why::NotUtf8(name)))?;
-    if let Some(folder) = target.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    match exchange::create(&target, &bytes, like.map(Stamp::mode)) {
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(changed(path)),
+    let folder = target
+        .parent()
+        .ok_or_else(|| io::Error::from(ErrorKind::InvalidInput))?;
+    fs::create_dir_all(folder)?;
+    let subject = kept.subject(ask.path, &target);
+    let mode = ask.like.map(Stamp::mode);
+    match exchange::create(&target, subject, &bytes, mode, kept) {
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(changed(ask.path)),
         created => Ok(created?),
     }
 }

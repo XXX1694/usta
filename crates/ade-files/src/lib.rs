@@ -13,5 +13,5 @@ pub use error::FileError;
 pub use form::{Encoding, Ends, Form};
 pub use kept::{Kept, Torn, Version};
 pub use open::{Access, Found, Opened, Why, open, open_after};
-pub use save::{Refused, Save, create, save};
+pub use save::{Create, Refused, Save, create, save};
 pub use stamp::Stamp;

@@ -2,9 +2,9 @@ use std::fs;
 use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::Path;
 
-use ade_files::{Ends, Form, Found, Refused, Save, create, plain, save};
+use ade_files::{Ends, Form, Found, Kept, Refused, Save, plain, save};
 
-use crate::support::{Look, Room, opened, put, run, set_mode};
+use crate::support::{Look, Room, make, opened, put, run, set_mode};
 
 #[test]
 fn what_somebody_wrote_meanwhile_is_not_written_over() {
@@ -45,17 +45,33 @@ fn a_gone_file_is_made_again_when_asked_with_its_rights_and_its_folder() {
     set_mode(&path, 0o755);
     let before = opened(&path);
     fs::remove_dir_all(&folder).unwrap();
-    let stamp = create(&path, "two\n", &before.form, Some(&before.stamp)).unwrap();
+    let stamp = make(&path, "two\n", Some(&before), &room.kept()).unwrap();
     assert_eq!(fs::read(&path).unwrap(), b"\xEF\xBB\xBFtwo\r\n");
     assert_eq!(fs::metadata(&path).unwrap().mode() & 0o7777, 0o755);
     assert!(opened(&path).stamp.same_text(&stamp));
 }
 
 #[test]
+fn a_new_file_has_the_rights_new_files_have_here() {
+    let room = Room::new();
+    let usual = fs::metadata(room.file("usual.txt", b"")).unwrap().mode();
+    let path = room.project().join("new.txt");
+    let no_folder = room.elsewhere().join("a file");
+    fs::write(&no_folder, b"").unwrap();
+    for kept in [room.kept(), Kept::new(no_folder, |_| false)] {
+        make(&path, "one\n", None, &kept).unwrap();
+        assert_eq!(fs::metadata(&path).unwrap().mode(), usual);
+        assert_eq!(fs::read(&path).unwrap(), b"one\n");
+        assert_eq!(room.names(), ["new.txt", "usual.txt"]);
+        fs::remove_file(&path).unwrap();
+    }
+}
+
+#[test]
 fn a_new_file_never_takes_the_place_of_another() {
     let room = Room::new();
     let path = room.file("total.txt", b"theirs\n");
-    let refused = create(&path, "mine\n", &Form::default(), None).unwrap_err();
+    let refused = make(&path, "mine\n", None, &room.kept()).unwrap_err();
     assert!(matches!(refused, Refused::Changed(now) if matches!(&*now, Found::Text(_))));
     assert_eq!(fs::read(&path).unwrap(), b"theirs\n");
     assert_eq!(room.names(), ["total.txt"]);
@@ -66,13 +82,13 @@ fn through_a_link_to_nowhere_the_file_is_made_where_the_link_leads() {
     let room = Room::new();
     let link = room.project().join("lost.txt");
     symlink("deep/real.txt", &link).unwrap();
-    create(&link, "here\n", &Form::default(), None).unwrap();
+    make(&link, "here\n", None, &room.kept()).unwrap();
     assert_eq!(fs::read_link(&link).unwrap(), Path::new("deep/real.txt"));
     let real = room.project().join("deep").join("real.txt");
     assert_eq!(fs::read(&real).unwrap(), b"here\n");
     symlink("round.txt", room.project().join("round.txt")).unwrap();
     let round = room.project().join("round.txt");
-    let refused = create(&round, "x", &Form::default(), None);
+    let refused = make(&round, "x", None, &room.kept());
     assert!(matches!(refused, Err(Refused::Failed(_))));
 }
 
