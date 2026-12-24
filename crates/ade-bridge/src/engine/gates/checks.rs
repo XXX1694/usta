@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_core::{ProjectId, SessionId};
-use ade_project::gates::{self, FilesState, Progress};
+use ade_project::gates::{self, FilesState};
 use ade_project::{Approvals, Gates};
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::{JoinHandle, JoinSet};
@@ -22,17 +22,17 @@ pub(crate) struct Checks {
 }
 
 impl Checks {
-    pub(super) async fn approved(&self, project: ProjectId) -> Option<Gates> {
+    pub(in crate::engine) async fn approved(&self, project: ProjectId) -> Option<Gates> {
         let approvals = self.approvals.clone();
         let loaded = tokio::task::spawn_blocking(move || approvals.load(project));
         loaded.await.ok()?.ok()?
     }
 
-    pub(super) fn tell_of_files(&self, session: SessionId, told: Told) {
+    pub(in crate::engine) fn tell_of_files(&self, session: SessionId, told: Told) {
         let _ = self.own.send(Incoming::Files { session, told });
     }
 
-    pub(super) fn look_again(&self, session: SessionId, visit: Visit) {
+    pub(in crate::engine) fn look_again(&self, session: SessionId, visit: Visit) {
         let own = self.own.clone();
         tokio::spawn(async move {
             tokio::time::sleep(ANSWERED_ELSEWHERE_WITHIN).await;

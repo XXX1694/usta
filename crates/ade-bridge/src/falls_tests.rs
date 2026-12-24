@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use ade_core::{
-    EventBus, PermissionDecision, SessionId, TaskSession, TraceEvent, TracePayload, UserReply,
+    BusEvent, EventBus, PermissionDecision, SessionId, TaskSession, TraceEvent, TracePayload,
+    UserReply,
 };
 use serde_json::{Value, json};
 
