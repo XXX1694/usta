@@ -111,4 +111,4 @@ Usta becomes a product that a stranger downloads and is at home in from the firs
 
 Decided by the owner on 2026-12-24, and stronger than what older parts of these documents say: only macOS on Apple Silicon; an editor of its own; Claude Code first, then Gemini and others over ACP and local models for small things, no Codex in the chat; English, Russian and Kazakh; a black theme, a light one and more to choose from; a finished stage goes into `beta` and is released.
 
-What the first day left open went into these stages: the team only where it pays, an install without a warning, a second Mac, going back and the proof on screen, the everyday list, reading for everybody.
+Of what the first day left open these stages take: the team only where it pays, an install without a warning, a second Mac, going back and the proof on screen, git commands in the palette, a merged session that puts itself away, reading for everybody. Put off: more than one Claude account, a build machine that does not wait, `.ade/config.toml` among the changes of an agent.

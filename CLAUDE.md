@@ -22,7 +22,7 @@ cargo run -p ade-ui -- --smoke
 ./scripts/bundle-macos.sh
 ```
 
-`bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent never launches it.
+`bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 
 `--smoke` opens the main window, renders the first frame, prints `SMOKE_OK` and exits with code 0. It is the only way an agent verifies the GUI launches. Run it under `timeout 60`.
 
@@ -72,7 +72,7 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 - Every piece of work has its own worktree in `.claude/worktrees/`, cut from a fresh `origin/beta`. The main checkout may stand on an old branch: read and change nothing there. Remove a worktree after its merge.
 - Conventional Commits, one commit per coherent piece. Commit and push the branch often. A branch lives a day at most.
-- `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md` with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes into the three documents and deletes them.
+- `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md`, a slash in its name written as a hyphen, with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes into the three documents and deletes them.
 - Merges go into `beta` by pull request, one at a time: bring the branch up to date, check, review, merge, then the next one. A new commit after a review is reviewed again.
 - Never force-push, never rewrite pushed history, never `git push --tags`.
 
@@ -80,9 +80,9 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 A push to `beta` publishes nothing. A tag does.
 
-1. The full check is green on the commit of `beta` that will be released.
-2. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the README is true.
-3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app; without it an installed Usta would take its own release for a newer one. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
-4. GitHub builds the image and publishes it. When it has no free Mac, `USTA_BUILD=<number> ./scripts/bundle-macos.sh` builds the same image here and `gh release create` publishes it; the workflow leaves a release that exists alone.
+1. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the README is true, and all of it is merged into `beta`.
+2. The full check is green on exactly that commit.
+3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app. A tag without a number counts as newer than every numbered build of its version, so an installed Usta would be offered its own release. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
+4. GitHub builds the image and publishes it. When it has no free Mac, `USTA_BUILD=<number> ./scripts/bundle-macos.sh` builds the same image here. Rename it to `Usta.dmg`, because the download link of the README has that name, and publish it with `gh release create <tag> Usta.dmg --verify-tag --latest`; the workflow leaves a release that exists alone.
 5. Download the image, compare its hash, check the signature and the build number, run it with `--smoke`.
 6. A bad release is not deleted: `gh release edit <the one before> --latest`, then a new version.
