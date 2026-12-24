@@ -52,7 +52,7 @@ impl Chosen {
     pub(super) fn seen(self, window: &Window, cx: &App) -> Turn {
         let is_time = self.view == View::Time;
         let time = Edge::shown(is_time, self.since, window, cx);
-        let since = self.since.filter(|_| time.moves());
+        let since = self.since.filter(|_| !cx.reduce_motion());
         Turn {
             share: time.opened,
             time: time.words,

@@ -1,4 +1,4 @@
-use crate::stage::{NARROW, WIDE, set};
+use crate::stage::{NARROW, Set, WIDE, set};
 use crate::support::wakeups::live_for;
 use ade_core::{Scene, WordKind, time};
 use ade_ui::ids;
@@ -75,6 +75,34 @@ fn a_message_under_the_pointer_lights_who_wrote_it_and_who_got_it(cx: &mut TestA
     set.cx.update(|window, cx| window.hover(ids::TEAM_LAST, cx));
     set.rest();
     assert_eq!(set.team.read_with(set.cx, lit), Some(word));
+}
+
+fn no_plate_lies_over_the_card(set: &mut Set<'_>) {
+    set.cue(2);
+    set.rest();
+    let card = ids::permission_card(set.question());
+    for at in 0..4 {
+        let row = ids::team_member(Some(set.key(at)));
+        set.hover(row);
+        live_for(Duration::from_millis(700), set.cx);
+        let is_apart = set.cx.update(|window, _| {
+            let plate = window.find(ids::TEAM_PLATE).bounds();
+            let card = window.find(card.clone()).bounds();
+            let is_whole = plate.bottom() <= window.viewport_size().height;
+            is_whole && !plate.intersects(&card)
+        });
+        assert!(is_apart, "agent {at}");
+    }
+}
+
+#[gpui_kit::test]
+fn what_an_agent_does_never_covers_the_card_that_waits(cx: &mut TestAppContext) {
+    no_plate_lies_over_the_card(&mut set(Scene::Team, WIDE, cx));
+}
+
+#[gpui_kit::test]
+fn nor_does_it_in_a_small_window(cx: &mut TestAppContext) {
+    no_plate_lies_over_the_card(&mut set(Scene::Team, NARROW, cx));
 }
 
 #[gpui_kit::test]

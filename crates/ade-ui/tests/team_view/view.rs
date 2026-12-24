@@ -89,7 +89,7 @@ fn a_replay_goes_to_the_bars_and_back_to_where_one_was(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
-fn a_question_opens_its_line_softly_and_takes_no_line_among_the_bars(cx: &mut TestAppContext) {
+fn a_question_opens_its_line_softly_and_keeps_it_among_the_bars(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     let calm = list_height(&mut set);
     set.cue(2);
@@ -103,7 +103,38 @@ fn a_question_opens_its_line_softly_and_takes_no_line_among_the_bars(cx: &mut Te
     );
     turn(&mut set, View::Time);
     set.rest();
-    assert_eq!(list_height(&mut set), calm, "every row is one line");
+    assert_eq!(
+        list_height(&mut set),
+        asked,
+        "what it wants stands there too"
+    );
+}
+
+#[gpui_kit::test]
+fn who_waits_for_the_person_is_marked_once_and_before_its_name_in_its_bar(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, WIDE, cx);
+    set.cue(2);
+    set.rest();
+    let asks = ids::team_asks(Some(set.key(1)));
+    let place = |set: &mut Set<'_>| {
+        let row = ids::team_member(None);
+        set.cx.update(|window, _| {
+            let dot = window.find(asks.clone()).bounds();
+            (dot.center().x - window.find(row).bounds().left()) / px(1.)
+        })
+    };
+    let at_the_edge = place(&mut set);
+    turn(&mut set, View::Time);
+    set.rest();
+    let in_the_bar = place(&mut set);
+    assert!(
+        at_the_edge > in_the_bar + 200.,
+        "it goes from the edge at {at_the_edge} to its name at {in_the_bar}"
+    );
+    for other in [0, 2, 3] {
+        let other = ids::team_asks(Some(set.key(other)));
+        assert!(!set.sees(other));
+    }
 }
 
 #[gpui_kit::test]

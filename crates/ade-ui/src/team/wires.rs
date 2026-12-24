@@ -1,8 +1,8 @@
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::rc::Rc;
 
-use ade_core::{Party, Standing, Word, WordKind};
+use ade_core::{Party, Word, WordKind};
 use ade_draw::Point as Spot;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
@@ -13,7 +13,7 @@ use super::paint::{Mark, line, sketch};
 use super::plan::{Key, Place, Row};
 use super::who::wire;
 use crate::drawing::trimmed;
-use crate::tokens::{mix, space, team};
+use crate::tokens::{space, team};
 
 const AIR: f32 = 3.0;
 
@@ -44,14 +44,11 @@ struct Flight {
 
 struct Net {
     knots: Vec<Knot>,
-    live: HashSet<Place>,
     flights: Vec<Flight>,
     places: Places,
-    row: f32,
     half: f32,
     root: f32,
     quiet: Hsla,
-    alive: Hsla,
     bright: Hsla,
 }
 
@@ -63,7 +60,7 @@ impl Net {
         let spots = self.knots.iter().filter_map(|knot| {
             let row = places.get(&knot.place)?;
             let x = f32::from(space::S2 + team::SLOT / 2.) + knot.depth as f32 * team::LANE;
-            let middle = self.row.min(f32::from(row.size.height)) / 2.0;
+            let middle = team::ROW.min(f32::from(row.size.height)) / 2.0;
             let y = f32::from(row.top() - within.top()) + middle;
             Some((knot.place, Spot::new(x, y)))
         });
@@ -107,7 +104,7 @@ impl Net {
     }
 
     fn bend(&self, across: f32) -> f32 {
-        (self.row * team::WIRE_BEND).min(across)
+        (team::ROW * team::WIRE_BEND).min(across)
     }
 
     fn family(&self, outer: Place, spots: &Spots) -> Vec<Mark> {
@@ -118,39 +115,23 @@ impl Net {
         let own = self.knots.iter().filter(|knot| knot.outer == Some(outer));
         let own = own.filter_map(|knot| Some((knot, *spots.get(&knot.place)?)));
         let (settled, coming): (Vec<_>, Vec<_>) = own.partition(|(knot, _)| knot.came >= 1.0);
-        let is_live = |knot: &Knot| self.live.contains(&knot.place);
         let reach = |to: &Spot| to.x - self.half - AIR;
         let turns_at = |to: &Spot| to.y - self.bend(reach(to) - start.x);
-        let lowest = |only_live: bool| {
-            let ends = settled
-                .iter()
-                .filter(|(knot, _)| !only_live || is_live(knot));
-            ends.map(|(_, to)| turns_at(to)).reduce(f32::max)
-        };
+        let ends = settled.iter().map(|(_, to)| turns_at(to));
+        let ends = ends.reduce(f32::max).unwrap_or(start.y);
         let mut marks = Vec::new();
-        let mut trunk = |from: f32, to: f32, ink: Hsla| {
-            if to > from {
-                let points = vec![Spot::new(start.x, from), Spot::new(start.x, to)];
-                marks.push(line(points, 0.0, ink));
-            }
-        };
-        let alive_to = lowest(true).unwrap_or(start.y);
-        let ends = lowest(false).unwrap_or(start.y);
-        trunk(start.y, alive_to, self.alive);
-        trunk(alive_to, ends, self.quiet);
-        for (knot, to) in &settled {
+        if ends > start.y {
+            let trunk = vec![start, Spot::new(start.x, ends)];
+            marks.push(line(trunk, 0.0, self.quiet));
+        }
+        for (_, to) in &settled {
             let bend = self.bend(reach(to) - start.x);
             let points = vec![
                 Spot::new(start.x, to.y - bend),
                 Spot::new(start.x, to.y),
                 Spot::new(reach(to), to.y),
             ];
-            let ink = if is_live(knot) {
-                self.alive
-            } else {
-                self.quiet
-            };
-            marks.push(line(points, bend, ink));
+            marks.push(line(points, bend, self.quiet));
         }
         for (knot, to) in coming.iter().filter(|(knot, _)| knot.came > 0.0) {
             let whole = [
@@ -159,7 +140,7 @@ impl Net {
                 Spot::new(reach(to), to.y),
             ];
             let bend = self.bend(reach(to) - start.x);
-            marks.push(line(trimmed(&whole, knot.came), bend, self.alive));
+            marks.push(line(trimmed(&whole, knot.came), bend, self.quiet));
         }
         marks
     }
@@ -192,24 +173,6 @@ impl Net {
         marks.extend(flights.filter_map(|flight| self.light(flight, &spots)));
         marks
     }
-}
-
-fn on_the_way(around: &Around<'_>) -> HashSet<Place> {
-    let everyone = around.picture.members.iter();
-    let busy = everyone.filter(|it| matches!(it.standing(), Standing::Starts | Standing::Works));
-    let mut live = HashSet::new();
-    for member in busy {
-        let mut next = member.key();
-        while let Some(key) = next
-            && live.insert(Place::Member(Some(key)))
-        {
-            next = around
-                .picture
-                .who(Some(key))
-                .and_then(ade_core::team::Member::launched_by);
-        }
-    }
-    live
 }
 
 pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> Option<impl IntoElement> {
@@ -251,20 +214,14 @@ pub(super) fn wires(around: &Around<'_>, places: &Places, cx: &App) -> Option<im
         })
     });
     let theme = cx.theme();
-    let (half, root) = match around.look.wears_its_state() {
-        true => (team::RING_WORN / 2., team::RING_WORN / 2.),
-        false => (team::SLOT / 2., team::ROOT / 2.),
-    };
+    let (half, root) = (team::SLOT / 2., team::ROOT / 2.);
     let net = Net {
         knots: knots.collect(),
-        live: on_the_way(around),
         flights: flights.collect(),
         places: Rc::clone(places),
-        row: around.plan.row,
         half: f32::from(half),
         root: f32::from(root),
         quiet: wire(),
-        alive: mix(wire(), theme.ring, team::WIRE_LIVE),
         bright: theme.foreground,
     };
     let drawn = sketch(move |bounds| net.marks(bounds));

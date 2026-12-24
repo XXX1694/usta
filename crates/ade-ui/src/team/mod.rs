@@ -2,16 +2,15 @@ mod around;
 mod ask;
 mod bars;
 mod body;
-mod digits;
 mod eye;
 mod feed;
 mod film;
+mod fold;
 mod follow;
 mod ground;
 mod head;
 mod keys;
-mod light;
-mod look;
+mod line;
 mod measure;
 mod opening;
 mod page;
@@ -23,6 +22,7 @@ mod rows;
 pub(crate) mod sample;
 mod scale;
 mod spots;
+mod telling;
 mod tree;
 mod view;
 mod who;
@@ -47,12 +47,11 @@ use crate::tokens::space;
 use eye::Arrivals;
 use film::{Film, Line};
 use follow::End;
-use look::Look;
 use opening::{Opening, Told};
 pub(crate) use plan::Place;
 use plan::Room;
 use plate::Plate;
-use spots::Sides;
+use spots::Leads;
 use view::Chosen;
 pub use view::View;
 use wires::Places;
@@ -76,9 +75,8 @@ pub struct TeamView {
     walk: Walk<Place>,
     walked: bool,
     lit: Option<EventId>,
-    look: Look,
     views: HashMap<SessionId, Chosen>,
-    sides: Sides,
+    leads: Leads,
     line: Line,
     before: Option<Rc<Picture>>,
     told: Told,
@@ -118,9 +116,8 @@ impl TeamView {
             walk: Walk::new(cx),
             walked: false,
             lit: None,
-            look: Look::chosen(),
             views: HashMap::new(),
-            sides: Sides::default(),
+            leads: Leads::default(),
             line: Line::default(),
             before: None,
             told: Told::default(),

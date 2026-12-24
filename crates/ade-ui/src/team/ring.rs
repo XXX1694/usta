@@ -3,14 +3,14 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use ade_core::Standing;
 use ade_core::team::Member;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, Size, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Hsla, PathBuilder, Pixels, Point, Role as Aria, SharedString, Window, canvas,
     div, point, px,
 };
 
-use super::who::{sign, wire};
+use super::who::wire;
 use super::words;
 use crate::fill;
 use crate::ids;
@@ -103,13 +103,6 @@ fn alive(long: f32, cx: &App) -> Arc {
     }
 }
 
-fn icon(icon: IconName, side: Pixels, ink: Hsla) -> AnyElement {
-    Icon::new(icon)
-        .with_size(Size::Size(side))
-        .text_color(ink)
-        .into_any_element()
-}
-
 fn closing(standing: Standing) -> Option<IconName> {
     match standing {
         Standing::Done => Some(IconName::Check),
@@ -151,55 +144,5 @@ pub(super) fn state(member: &Member, mood: Mood, cx: &App) -> AnyElement {
         .size(team::SLOT)
         .justify_center()
         .child(mark)
-        .into_any_element()
-}
-
-pub(super) fn worn(member: &Member, mood: Mood, ink: Hsla, cx: &App) -> AnyElement {
-    let standing = member.standing();
-    let side = team::RING_WORN;
-    let role = || match member.is_main() {
-        true => div()
-            .size(team::ROOT)
-            .rounded_full()
-            .bg(ink)
-            .into_any_element(),
-        false => sign(member, team::WORN_ICON, ink).into_any_element(),
-    };
-    let (outline, within) = match standing {
-        Standing::Starts | Standing::Works => {
-            let arc = alive(1.0 - team::RING_GAP, cx);
-            (turning(side, arc, None, mood.turns), role())
-        }
-        Standing::Waits => {
-            let ink = fill::idle(cx);
-            (dashed(side, team::RING_DASHES_WORN, ink), role())
-        }
-        Standing::AsksYou if mood.is_asked_beside => {
-            (arcs(side, vec![whole(fill::idle(cx))]), role())
-        }
-        Standing::AsksYou => (
-            arcs(side, vec![whole(wire())]),
-            dot(fill::waiting(cx)).into_any_element(),
-        ),
-        _ => {
-            let own = closing_ink(standing, cx);
-            let edge = match standing {
-                Standing::Failed => own,
-                _ => wire(),
-            };
-            let sign = closing(standing).map(|sign| icon(sign, team::WORN_ICON, own));
-            let sign = div().children(sign).into_any_element();
-            (arcs(side, vec![whole(edge)]), sign)
-        }
-    };
-    div()
-        .id(ids::team_state(member.key()))
-        .role(Aria::Image)
-        .aria_label(SharedString::from(words::standing(member)))
-        .relative()
-        .flex_none()
-        .size(side)
-        .child(outline)
-        .child(h_flex().absolute().inset_0().justify_center().child(within))
         .into_any_element()
 }

@@ -37,7 +37,7 @@ fn team_of(shell: &Entity<Shell>, cx: &VisualTestContext) -> Entity<TeamView> {
 fn fifteen_agents_at_work_are_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     let (shell, cx) = crowd(cx);
     let team = team_of(&shell, cx);
-    assert_eq!(team.read_with(cx, TeamView::at_a_glance), (6, false));
+    assert_eq!(team.read_with(cx, TeamView::at_work), 6);
     let woke = watch(&shell, cx);
     let mut frames = Frames::new("team_15_agents_a_beat");
     for _ in 0..FRAMES {

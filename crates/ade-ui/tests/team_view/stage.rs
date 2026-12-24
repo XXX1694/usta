@@ -135,8 +135,8 @@ impl Set<'_> {
         self.cx.update(|window, _| seen(window))
     }
 
-    pub fn glance(&mut self) -> (usize, bool) {
-        self.team.read_with(self.cx, TeamView::at_a_glance)
+    pub fn at_work(&mut self) -> usize {
+        self.team.read_with(self.cx, TeamView::at_work)
     }
 
     pub fn question(&mut self) -> EventId {

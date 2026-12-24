@@ -109,11 +109,15 @@ fn fifteen_agents_and_one_fit_a_narrow_window(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_tab_counts_who_works_and_in_amber_only_who_needs_you(cx: &mut TestAppContext) {
+fn the_tab_counts_who_works_and_the_team_waits_for_as_many_as_the_chat_says(
+    cx: &mut TestAppContext,
+) {
     let mut crowd = set(Scene::TeamCrowd, WIDE, cx);
-    assert_eq!(crowd.glance(), (6, false), "three of nine only wait");
+    assert_eq!(crowd.at_work(), 6, "three of nine only wait");
     let under_the_chat = crowd.label(ids::SESSION_THINKING);
     assert_eq!(under_the_chat, "Waiting for 5 agents");
+    let main = crowd.label(ids::team_member(None));
+    assert_eq!(main, "Main agent, Waits for 5 agents");
 }
 
 #[gpui_kit::test]
@@ -162,7 +166,7 @@ fn a_session_that_stands_still_has_nobody_at_work(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     let why = "2 checks still fail";
     set.stands(AgentStatus::GateFailed, why);
-    assert_eq!(set.glance(), (0, false));
+    assert_eq!(set.at_work(), 0);
     assert!(set.label(ids::team_member(None)).contains(why));
     let (count, _watching) = set.wakeups();
     live_for(Duration::from_secs(5), set.cx);
@@ -192,5 +196,5 @@ fn a_turn_the_person_stopped_is_told_as_stopped(cx: &mut TestAppContext) {
     });
     let main = set.label(ids::team_member(None));
     assert!(main.contains("Stopped"), "{main}");
-    assert_eq!(set.glance(), (0, false));
+    assert_eq!(set.at_work(), 0);
 }

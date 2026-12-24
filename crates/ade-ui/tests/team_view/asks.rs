@@ -72,12 +72,12 @@ fn a_permission_is_answered_from_the_team(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn an_open_question_is_all_that_is_counted_in_amber(cx: &mut TestAppContext) {
+fn the_tab_goes_on_counting_who_works_while_one_asks(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
-    assert_eq!(set.glance(), (3, false));
+    assert_eq!(set.at_work(), 3);
     set.cue(2);
     set.rest();
-    assert_eq!(set.glance(), (1, true));
+    assert_eq!(set.at_work(), 2);
 }
 
 #[gpui_kit::test]

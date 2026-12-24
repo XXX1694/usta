@@ -81,6 +81,7 @@ mod tests {
             told: "Wants to run".to_owned(),
             command: Some("ls".to_owned()),
             next: None,
+            is_asked: true,
         }
     }
 

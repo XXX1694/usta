@@ -7,13 +7,11 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, SharedString, div, px, relative};
 
 use super::bars::{Bar, Lane, stretches};
-use super::look::Look;
 use super::paint::sketch;
-use super::ring::{Mood, state, worn};
+use super::ring::{Mood, state};
 use super::scale::{Lanes, Scale};
-use super::who::{Cast, ink, mark};
+use super::who::{Cast, mark};
 use super::words;
-use crate::fill;
 use crate::tokens::{Type, size, space, team, width};
 
 const TO_THE_QUESTION: usize = 2;
@@ -39,7 +37,6 @@ fn after(scene: Scene, cues: usize) -> Option<Picture> {
 }
 
 fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
-    let ink = ink(member.standing(), cx);
     h_flex()
         .w(width::SAMPLE)
         .h(size::ROW)
@@ -64,15 +61,13 @@ fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
                 .child(SharedString::from(words::now(member, cast))),
         )
         .child(state(member, TURNS, cx))
-        .child(worn(member, TURNS, ink, cx))
         .into_any_element()
 }
 
 fn bar(member: &Member, cast: &Cast, picture: &Picture, cx: &App) -> AnyElement {
     let scale = Scale::of(picture, picture.at, None);
-    let bar = Bar::of(member, scale, picture.at, fill::waiting(cx), cx);
+    let bar = Bar::of(member, scale, picture.at, cx);
     let red = cx.theme().danger;
-    let (height, radius) = Look::A.bar(team::TIGHT);
     let starts = stretches(member, scale, picture.at);
     let starts = starts.first().map_or(0.0, |(from, _)| *from);
     let name = div()
@@ -89,15 +84,15 @@ fn bar(member: &Member, cast: &Cast, picture: &Picture, cx: &App) -> AnyElement 
                 right: f32::from(bounds.size.width),
             },
             middle: f32::from(bounds.size.height) / 2.0,
-            height,
-            radius,
+            height: team::BAR,
+            radius: team::BAR_CORNER,
         };
         bar.marks(lane, 1.0, red)
     });
     h_flex()
         .relative()
         .w(width::SAMPLE)
-        .h(px(team::TIGHT))
+        .h(px(team::ROW))
         .child(drawn)
         .child(name)
         .into_any_element()
