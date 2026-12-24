@@ -1,0 +1,154 @@
+use std::time::Duration;
+
+use ade_core::SessionId;
+use axum::body::Bytes;
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use serde_json::Value;
+use tokio::sync::oneshot;
+
+use super::{Incoming, Looked, Shared, admitted, event, looks};
+use crate::event::{HookEvent, HookKind};
+use crate::forwarder::ASK_HEADER;
+use crate::patience::Patience;
+use crate::visit::Visit;
+
+const LOOK_AGAIN: Duration = Duration::from_secs(15);
+const PAUSES_WHEN_LOST: [Duration; 4] = [
+    Duration::ZERO,
+    Duration::from_millis(100),
+    Duration::from_millis(300),
+    Duration::from_millis(900),
+];
+const FACT_IS_DUE: Duration = Duration::from_millis(500);
+const BRIEF_IS_DUE: Duration = Duration::from_millis(1_500);
+const FILES_ARE_DUE: Duration = Duration::from_secs(6);
+
+type Decided = oneshot::Receiver<Option<Value>>;
+
+enum Told {
+    This(Option<Value>),
+    Lost,
+    TooLate,
+}
+
+struct Waiting {
+    shared: Shared,
+    session: SessionId,
+    visit: Visit,
+    patience: Patience,
+    answered: bool,
+}
+
+impl Waiting {
+    fn asks(&mut self, event: HookEvent, looked: Looked) -> Option<Decided> {
+        self.visit = self.shared.comes_again(&self.visit);
+        let (answer, decided) = oneshot::channel();
+        let sent = self.shared.incoming.send(Incoming::Ask {
+            session: self.session,
+            visit: self.visit.clone(),
+            event,
+            looked,
+            answer,
+        });
+        sent.is_ok().then_some(decided)
+    }
+
+    async fn decision(&mut self, mut decided: Decided) -> Told {
+        loop {
+            let left = self.patience.left();
+            if left.is_zero() {
+                break;
+            }
+            let pause = left.min(LOOK_AGAIN);
+            if let Ok(told) = tokio::time::timeout(pause, &mut decided).await {
+                self.answered = told.is_ok();
+                return told.map_or(Told::Lost, Told::This);
+            }
+        }
+        decided.close();
+        let told = decided.try_recv();
+        self.answered = told.is_ok();
+        told.map_or(Told::TooLate, Told::This)
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if !self.answered {
+            let _ = self.shared.incoming.send(Incoming::Abandoned {
+                session: self.session,
+                visit: self.visit.clone(),
+                expired: self.patience.has_run_out(),
+            });
+        }
+    }
+}
+
+fn due_within(kind: &HookKind, for_the_person: Duration) -> Duration {
+    match kind {
+        HookKind::PreToolUse(_) => FACT_IS_DUE,
+        HookKind::SessionStart { .. } | HookKind::SubagentStart => BRIEF_IS_DUE,
+        HookKind::UserPromptSubmit { .. } => FILES_ARE_DUE,
+        _ => for_the_person,
+    }
+}
+
+fn said(decision: Option<&Value>) -> Response {
+    match decision {
+        Some(decision) => (
+            [(header::CONTENT_TYPE, "application/json")],
+            decision.to_string(),
+        )
+            .into_response(),
+        None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
+pub(super) async fn ask(
+    State(shared): State<Shared>,
+    Path(hook): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let session = match admitted(&shared, &headers) {
+        Ok(session) => session,
+        Err(status) => return status.into_response(),
+    };
+    let asked = match event(&hook, &body) {
+        Ok(asked) => asked,
+        Err(status) => return status.into_response(),
+    };
+    let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
+    let refusal = shared.guards.refusal(session, &asked);
+    let mut looked = looks::look(&shared, session, &asked).await;
+    looked.is_refused = refusal.is_some();
+    let mut waiting = Waiting {
+        patience: Patience::starting(due_within(&asked.kind, shared.patience)),
+        visit: shared.comes_first(name),
+        shared,
+        session,
+        answered: refusal.is_some(),
+    };
+    if refusal.is_some() {
+        waiting.asks(asked, looked);
+        return said(refusal.as_ref());
+    }
+    let mut asked = Some(asked);
+    for pause in PAUSES_WHEN_LOST {
+        tokio::time::sleep(pause.min(waiting.patience.left())).await;
+        let Some(asked) = asked.take().or_else(|| event(&hook, &body).ok()) else {
+            break;
+        };
+        let Some(decided) = waiting.asks(asked, looked.clone()) else {
+            break;
+        };
+        match waiting.decision(decided).await {
+            Told::This(decision) => return said(decision.as_ref()),
+            Told::TooLate => break,
+            Told::Lost => {}
+        }
+    }
+    said(None)
+}

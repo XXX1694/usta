@@ -63,12 +63,13 @@ pub fn settle(
     match bridge {
         Ok(bridge) => {
             let (installer, server) = (bridge.installer(), ear.server());
+            let falls = bridge.falls();
             let toolbox = ear.toolbox;
             heard.replace((Some(bridge), Some(toolbox.clone())));
             let playing = toolbox.clone();
             quit::end_runs_first(move || playing.end_runs(), cx);
             cockpit.update(cx, |cockpit, cx| {
-                cockpit.hears(cx);
+                cockpit.hears(falls, cx);
                 cockpit.use_hooks(installer, cx);
                 cockpit.use_tools(toolbox, server, cx);
                 cockpit.probe_devices(cx);

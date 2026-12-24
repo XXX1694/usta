@@ -9,6 +9,7 @@ mod server;
 mod stage;
 mod storage;
 mod strip;
+mod way_back;
 mod worktree;
 
 pub(crate) use devices::{Around, about_lack};
@@ -20,8 +21,8 @@ pub(crate) use project::{about_concern, about_ground, about_place, about_usta_fi
 pub(crate) use server::{about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
 pub(crate) use stage::alone;
 pub(crate) use storage::{
-    about_a_hurt_history, about_a_stray, about_deafness, about_history, about_outage,
-    about_settings,
+    STUMBLE, about_a_hurt_history, about_a_stray, about_a_stumble, about_deafness, about_history,
+    about_outage, about_settings,
 };
 pub(crate) use strip::strip;
 pub(crate) use worktree::{FULL, about_conflict, about_neighbour, about_worktree};

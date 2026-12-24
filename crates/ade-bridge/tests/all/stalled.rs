@@ -1,8 +1,10 @@
 #![cfg(unix)]
 
 use std::io::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use ade_bridge::Forwarder;
@@ -11,7 +13,7 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
 use crate::script::script as stand_in;
-use crate::support::{hook, rig, waiting_card};
+use crate::support::{hook, macos_has_looked_at, rig, waiting_card};
 
 const WAITED_BEFORE: Duration = Duration::from_secs(7);
 
@@ -59,12 +61,7 @@ async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing(
     let forwarder = an_usta_that_accepts_and_says_nothing(home.path()).await;
     let script = &forwarder.script;
     let guard = ["guard", "PreToolUse"];
-    let mut unseen = Command::new(script);
-    unseen
-        .args(guard)
-        .env_remove("USTA_SESSION")
-        .stdin(Stdio::null());
-    assert!(unseen.status().unwrap().success());
+    macos_has_looked_at(script);
     let (said, first) = ended(started(script, &guard, "s-1", "{}")).await;
     assert_eq!(said, "");
     assert!(first > Duration::from_millis(2_500), "{first:?}");
@@ -89,6 +86,7 @@ async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing(
 async fn an_usta_that_answers_again_is_asked_again() {
     let rig = rig().await;
     let forwarder = rig.bridge.forwarder().clone();
+    macos_has_looked_at(&forwarder.script);
     std::fs::write(forwarder.stalled(), "0\n").unwrap();
     let session = rig.session.id.to_string();
     let call = hook(
@@ -102,12 +100,16 @@ async fn an_usta_that_answers_again_is_asked_again() {
     assert!(!forwarder.stalled().exists());
 }
 
-fn hurried(home: &Path, script: &Path, pause: u32) -> std::path::PathBuf {
+fn hurried(home: &Path, script: &Path, pause: u32) -> PathBuf {
+    changed(home, script, "pause=10", &format!("pause={pause}"))
+}
+
+fn changed(home: &Path, script: &Path, line: &str, with: &str) -> PathBuf {
     let text = std::fs::read_to_string(script).unwrap();
-    assert!(text.contains("\npause=10\n"));
+    let (line, with) = (format!("\n{line}\n"), format!("\n{with}\n"));
+    assert!(text.contains(&line));
     let hurried = home.join("hurried");
-    let text = text.replace("\npause=10\n", &format!("\npause={pause}\n"));
-    stand_in(&hurried, &text);
+    stand_in(&hurried, &text.replace(&line, &with));
     hurried
 }
 
@@ -155,9 +157,33 @@ async fn a_question_to_an_usta_that_froze_goes_back_to_the_terminal() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_usta_that_breaks_every_call_is_not_asked_for_ever() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = Forwarder::at(home.path());
+    forwarder.write_script().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    forwarder.publish(port, "token").unwrap();
+    let calls = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&calls);
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(stream);
+        }
+    });
+    let script = changed(home.path(), &forwarder.script, "patience=300", "patience=5");
+    let asked = started(&script, &["ask", "PermissionRequest"], "s-1", "{}");
+    let (said, _) = ended(asked).await;
+    assert_eq!(said, "");
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_hook_that_claude_code_ends_leaves_nobody_waiting() {
     let mut rig = rig().await;
     let script = rig.bridge.forwarder().script.clone();
+    macos_has_looked_at(&script);
     let session = rig.session.id.to_string();
     let request = hook(
         "PermissionRequest",

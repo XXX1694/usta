@@ -39,6 +39,7 @@ mod slots;
 mod stand_in;
 mod start;
 mod state;
+mod stumble;
 mod teams;
 mod trouble;
 mod undo;

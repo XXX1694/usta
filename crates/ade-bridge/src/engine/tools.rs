@@ -13,6 +13,7 @@ use super::hand_in::used_by;
 use super::letters::is_letter;
 use super::running::{Outcome, settled};
 use crate::agent::Agent;
+use crate::asked::QUESTION_TOOL;
 use crate::describe::{
     activity, detail, file_name, is_edit, is_silent, is_subagent, output, shorten, summary,
     tool_label,
@@ -122,7 +123,7 @@ impl Live {
         bus: &EventBus,
     ) {
         self.permission_settled(by, tool, input, PermissionDecision::AllowOnce, bus);
-        if tool == "AskUserQuestion" {
+        if tool == QUESTION_TOOL {
             self.questions_answered(by, response, bus);
             return;
         }

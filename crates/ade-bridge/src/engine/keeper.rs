@@ -44,7 +44,7 @@ impl Live {
         prompt: &str,
         answer: Answer,
         bus: &EventBus,
-        teller: Option<Teller>,
+        teller: Teller,
     ) {
         let fact = self.brought_back.take();
         let fact = fact.map(|fact| brief::context("UserPromptSubmit", &fact));
@@ -67,7 +67,7 @@ impl Live {
                 Err(_) => taking.await,
             };
             let Ok(news) = news else { return };
-            if let (CheckpointNews::NotTaken { reason }, Some(teller)) = (&news, teller) {
+            if let CheckpointNews::NotTaken { reason } = &news {
                 let _ = teller.send(Told::NotKept(session, reason.clone()));
             }
             bus.publish_checkpoint(session, news);
@@ -92,7 +92,7 @@ impl Live {
         wanted: &GoBack,
         others_at_work: Vec<PathBuf>,
         bus: &EventBus,
-        teller: Option<Teller>,
+        teller: Teller,
     ) {
         let session = self.session.id;
         let refused = |why: &str| CheckpointNews::Refused {
@@ -121,9 +121,7 @@ impl Live {
                     reason: OTHERS_AT_WORK.to_owned(),
                 },
                 Ok(Ok(Some(went))) => {
-                    if let Some(teller) = teller {
-                        let _ = teller.send(Told::WentBack(session, fact(&went)));
-                    }
+                    let _ = teller.send(Told::WentBack(session, fact(&went)));
                     CheckpointNews::WentBack(went)
                 }
                 Ok(Err(error)) => CheckpointNews::Refused {
