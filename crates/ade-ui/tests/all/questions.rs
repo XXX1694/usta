@@ -154,6 +154,96 @@ fn a_choice_with_a_wrapped_foot_is_seen(cx: &mut TestAppContext) {
     assert_eq!(headline(cx), ASKS);
 }
 
+const RULE: &str = "────────────────────────────────";
+
+fn unknown_choice() -> String {
+    format!("printf '{RULE}\\n Weiter?\\n ❯ 1. Ja\\n   2. Nein\\n\\n Umschalt zum Umkehren\\n'")
+}
+
+fn a_prompt(above: &str) -> String {
+    format!("printf '\\033[2J\\033[H{above}\\n{RULE}\\n❯ \\n{RULE}\\n  Opus 5.6\\n'")
+}
+
+#[gpui_kit::test]
+fn a_question_in_words_nobody_knows_calls_the_person(cx: &mut TestAppContext) {
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; answer \"Done.\"; {}\nhear; {}; hear; prompt; answer \"Done.\"; rest\n",
+        unknown_choice(),
+        a_prompt("Gut.")
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the choice", |cx| {
+        agent_screen(&desk.shell, id, cx).contains("Weiter?")
+    });
+    until(cx, "the person to be called", |cx| {
+        desk.session(id, cx).agent_status == AgentStatus::NeedsYou
+    });
+    assert_eq!(headline(cx), ASKS);
+    tries_every_way_to_type(&desk, id, cx);
+    assert_eq!(stage.typed(), ["fix the total"]);
+
+    answers_in_the_terminal(&desk, "1", cx);
+    until(cx, "the question to be over", |cx| {
+        desk.session(id, cx).agent_status != AgentStatus::NeedsYou
+    });
+    until(cx, "the first message to go by itself", |_| {
+        stage.typed().len() >= 3
+    });
+    assert_eq!(stage.typed()[..3], ["fix the total", "1", "then add tests"]);
+}
+
+#[gpui_kit::test]
+fn a_list_in_an_answer_above_the_prompt_calls_nobody(cx: &mut TestAppContext) {
+    let list = "Do you want to proceed?\\n ❯ 1. Yes\\n   2. No\\n Esc to cancel";
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; answer \"Done.\"; {}\nhear; prompt; answer \"Done.\"; rest\n",
+        a_prompt(list)
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the answer", |cx| {
+        agent_screen(&desk.shell, id, cx).contains("Do you want to proceed?")
+    });
+    passes(Duration::from_secs(15), cx);
+    assert_eq!(desk.session(id, cx).agent_status, AgentStatus::Idle);
+    assert!(!shows(ids::SESSION_NOTICE, cx));
+    desk.says("then add tests", cx);
+    until(cx, "the message to go", |_| stage.typed().len() == 2);
+}
+
+#[gpui_kit::test]
+fn nothing_is_typed_where_the_prompt_was_and_is_no_more(cx: &mut TestAppContext) {
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; answer \"Done.\"; {}\nhear; prompt; answer \"Done.\"; {WIPED}\n\
+         hear; prompt; answer \"Done.\"; rest\n",
+        a_prompt("Gut.")
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the prompt", |cx| {
+        agent_screen(&desk.shell, id, cx).contains("Opus 5.6")
+    });
+    passes(Duration::from_secs(2), cx);
+    desk.says("then add tests", cx);
+    until(cx, "the prompt to be gone", |cx| {
+        stage.typed().len() == 2 && !agent_screen(&desk.shell, id, cx).contains("Opus 5.6")
+    });
+    passes(Duration::from_secs(5), cx);
+    assert_ne!(desk.session(id, cx).agent_status, AgentStatus::NeedsYou);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        assert!(!cockpit.send_prompt_to(id, "continue", cx));
+    });
+    later(cx);
+    assert_eq!(stage.typed().len(), 2, "nobody knows what stands there");
+}
+
 #[gpui_kit::test]
 fn a_question_no_hook_tells_of_is_seen_before_anything_is_typed(cx: &mut TestAppContext) {
     let stage = Stage::new(&format!(
