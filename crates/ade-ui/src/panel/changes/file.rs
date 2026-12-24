@@ -3,9 +3,9 @@ use ade_git::{ChangeKind, FileDiff, Hunk};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Icon};
+use gpui_kit::component::{ActiveTheme, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels, Svg, svg};
 
 use super::comment::{left_behind, targeted};
 use super::head::{Listed, pinned_head, section, sunk};
@@ -18,9 +18,10 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::Lang;
 use crate::theme::layout;
-use crate::tokens::space;
-use crate::widgets::Idle as _;
+use crate::tokens::{mix, size, space};
+use crate::widgets::{Idle as _, ROW_GROUP};
 
+const AT_REST: f32 = 0.6;
 const BINARY: &str = "Binary file";
 const TOO_LARGE: &str = "Over 1 MB, not shown";
 const TYPE_CHANGED: &str = "File type changed";
@@ -109,7 +110,7 @@ fn file_menu(
     Button::new(file.id(ids::changed_file_menu(file.path)))
         .ghost()
         .flex_none()
-        .icon(Icon::new(IconName::Ellipsis).text_color(cx.theme().muted_foreground))
+        .child(tool(IconName::Ellipsis, cx))
         .tooltip("Stage or discard")
         .tab_stop(shown_in.walks_in(file.place))
         .idle(cx, busy)
@@ -186,8 +187,10 @@ fn hunks(
         };
         let title = place.title().unwrap_or_default();
         shown_to = hunk.lines.iter().rev().find_map(|line| line.new_line);
+        let is_bare = title.is_empty();
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
+                .when(is_bare, |line| line.h(size::CODE_LINE))
                 .pr(space::ICON_EDGE)
                 .child(
                     undo(session, drawn, file, index, hunk, busy, cx)
@@ -230,6 +233,17 @@ pub(crate) fn hidden_lines(hidden: usize, gutter: Pixels, cx: &App) -> Div {
     quiet_line(text, code_column(Some(gutter)), cx).pr(space::S3)
 }
 
+fn tool(icon: IconName, cx: &App) -> Svg {
+    let theme = cx.theme();
+    let lit = theme.muted_foreground;
+    svg()
+        .path(icon.path())
+        .size(size::ICON_SM)
+        .flex_none()
+        .text_color(mix(theme.background, lit, AT_REST))
+        .group_hover(ROW_GROUP, move |tool| tool.text_color(lit))
+}
+
 fn undo(
     session: SessionId,
     drawn: &Drawn,
@@ -244,7 +258,8 @@ fn undo(
     Button::new(ids::hunk_revert(&file.path, hunk.old_start))
         .ghost()
         .flex_none()
-        .icon(Icon::new(IconName::Undo2).text_color(cx.theme().muted_foreground))
+        .small()
+        .child(tool(IconName::Undo2, cx))
         .tooltip(if whole_file {
             "Discard this file"
         } else {

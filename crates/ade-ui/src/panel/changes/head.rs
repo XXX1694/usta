@@ -11,12 +11,13 @@ use gpui_kit::{
 
 use super::walk::Stop;
 use crate::code::text_color;
+use crate::figures::stat;
 use crate::fill;
 use crate::format::split_path;
 use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, inner_ring, size, space};
-use crate::widgets::diff_stat;
+use crate::widgets::ROW_GROUP;
 
 const VIEWED: &str = "Viewed";
 
@@ -52,6 +53,7 @@ pub(super) fn section(
     let line = cx.theme().border;
     v_flex()
         .id(ids::changed_file(file.path))
+        .group(ROW_GROUP)
         .w_full()
         .when(!file.first, |section| {
             section.border_t_1().border_color(line)
@@ -72,6 +74,7 @@ pub(super) fn pinned_head(
     let theme = cx.theme();
     div()
         .id(ids::CHANGES_PINNED)
+        .group(ROW_GROUP)
         .absolute()
         .top(shift)
         .left_0()
@@ -112,6 +115,7 @@ fn head(
     let viewed = file.viewed(panel);
     let (session, content, path) = (file.session, file.content, file.path.to_owned());
     let stop = Stop::Head(file.place);
+    let figures = file.id(ids::changed_file_figures(file.session, file.path));
     let ring = inner_ring(cx.theme().ring);
     let tick = Checkbox::new(file.id(ids::viewed(file.path)))
         .small()
@@ -134,7 +138,7 @@ fn head(
         .pr(edge)
         .gap(space::S3)
         .child(place(file, viewed, cx))
-        .child(diff_stat(file.added, file.removed, true, cx))
+        .child(stat(&figures, file.added, file.removed, cx))
         .child(
             div()
                 .id(ElementId::from((ids::viewed(file.path), "hint")))

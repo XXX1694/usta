@@ -81,6 +81,7 @@ impl Shown<'_> {
     fn cell(&self, line: &DiffLine, number: Option<u32>, cx: &Context<Panel>) -> Div {
         let text = source_text(&line.text, self.lang);
         diff_cell(side_of(line.kind), number, Some(self.gutter), text, cx)
+            .border_color(transparent_black())
     }
 
     fn half(
@@ -140,14 +141,10 @@ impl Shown<'_> {
         cx: &Context<Panel>,
     ) -> AnyElement {
         let line = cx.theme().border;
-        let changed = new.is_some_and(|line| line.kind == LineKind::Added);
         let row = h_flex()
             .items_stretch()
             .child(self.half(old, |line| line.old_line, cx))
-            .child(
-                self.half(new, |line| line.new_line, cx)
-                    .when(!changed, |half| half.border_color(line)),
-            );
+            .child(self.half(new, |line| line.new_line, cx).border_color(line));
         self.commented(at, row, &[old, new], cx)
     }
 }

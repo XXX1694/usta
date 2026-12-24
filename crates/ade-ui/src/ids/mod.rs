@@ -214,6 +214,10 @@ pub fn toast(id: u64) -> ElementId {
     scoped("toast", id.to_string())
 }
 
+pub fn toast_place(place: u64) -> ElementId {
+    scoped("toast-place", place.to_string())
+}
+
 pub fn toast_entered(id: u64) -> ElementId {
     scoped("toast-entered", id.to_string())
 }

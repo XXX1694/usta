@@ -80,9 +80,8 @@ fn what_the_word_does_not_say_is_still_told(cx: &mut TestAppContext) {
     click(ids::CHANGES_COMMIT, cx);
     desk.wait_for_git(cx);
     frame(cx);
-    if desk.said(cx).contains("without") {
-        assert!(is_noted(cx), "{}", desk.said(cx));
-    }
+    assert!(desk.said(cx).contains("without"), "{}", desk.said(cx));
+    assert!(is_noted(cx));
 }
 
 #[gpui_kit::test]

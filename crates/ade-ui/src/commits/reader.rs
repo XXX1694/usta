@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Entity, FocusHandle, KeyDownEvent, ListAlignment, ListState,
-    SharedString, Subscription, TestSupportExt, Window, div, list,
+    SharedString, Subscription, TestSupportExt, Window, div, list, transparent_black,
 };
 
 use super::acts;
@@ -302,7 +302,9 @@ fn hunks(file: &FileDiff, cx: &App) -> Div {
             .children(hunk.lines[..shown].iter().map(|line| {
                 let number = numbering.number(line.old_line, line.new_line);
                 let text = source_text(&line.text, lang);
-                diff_cell(side_of(line.kind), number, Some(gutter), text, cx).w_full()
+                diff_cell(side_of(line.kind), number, Some(gutter), text, cx)
+                    .border_color(transparent_black())
+                    .w_full()
             }));
     }
     let hidden = lines().count() - (layout::REVIEW_LINES - left);

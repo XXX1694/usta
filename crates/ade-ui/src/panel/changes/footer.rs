@@ -17,9 +17,9 @@ use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, size, space};
 use crate::turning::Deed;
-use crate::widgets::{Idle as _, diff_stat, dot, inline_icon};
+use crate::widgets::{Idle as _, dot, inline_icon};
 use crate::words::Words as _;
-use crate::{fill, ids, publish};
+use crate::{figures, fill, ids, publish};
 
 const PUSHES: &str = "Push and open a pull request";
 const NEEDS_A_BRANCH: &str = "Switch to a branch first";
@@ -50,13 +50,18 @@ fn viewed(stat: DiffStat, seen: usize) -> Option<String> {
     (seen > 0).then(|| format!("{seen} of {} viewed", stat.files))
 }
 
-fn summary(stat: DiffStat, seen: usize, cx: &App) -> Div {
+fn summary(session: SessionId, stat: DiffStat, seen: usize, cx: &App) -> Div {
     h_flex()
         .h(size::SUBBAR)
         .gap(space::S3)
         .when(stat.files > 0, |row| {
             row.children(viewed(stat, seen).map(|said| quiet(said, cx).flex_none()))
-                .child(diff_stat(stat.added, stat.removed, true, cx))
+                .child(figures::stat(
+                    &ids::changed_figures(session),
+                    stat.added,
+                    stat.removed,
+                    cx,
+                ))
         })
 }
 
@@ -79,7 +84,7 @@ pub(super) fn without_git(
             }))
     };
     frame(cx)
-        .child(summary(stat, seen, cx).when(known, |row| {
+        .child(summary(session, stat, seen, cx).when(known, |row| {
             row.child(quiet(NO_REPOSITORY, cx).flex_1().min_w_0().truncate())
                 .child(set_up())
         }))
@@ -87,18 +92,13 @@ pub(super) fn without_git(
 }
 
 fn standing(review: Review, cx: &App) -> impl IntoElement {
-    let theme = cx.theme();
-    let tone: Hsla = match review {
-        Review::Conflicts => theme.danger,
-        Review::ReadyToMerge => theme.success,
-        Review::Uncommitted | Review::Clean => theme.muted_foreground,
-    };
+    let clashes = review == Review::Conflicts;
     h_flex()
         .id(ids::CHANGES_REVIEW)
         .flex_none()
         .gap(space::S2)
         .type_meta()
-        .child(dot(tone))
+        .children(clashes.then(|| dot(cx.theme().danger)))
         .child(review.label())
         .test_support()
 }
@@ -337,7 +337,11 @@ pub(super) fn footer(
             h_flex()
                 .gap(space::S3)
                 .child(standing(view.review(), cx))
-                .child(summary(stat, panel.viewed_files(), cx).flex_1().min_w_0())
+                .child(
+                    summary(session.id, stat, panel.viewed_files(), cx)
+                        .flex_1()
+                        .min_w_0(),
+                )
                 .when(shown && panel.can_split(cx), |row| {
                     row.mr(-space::S2)
                         .child(layout_button(panel.shows_split(), cx))

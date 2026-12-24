@@ -24,6 +24,7 @@ mod drawing;
 mod emblem;
 pub mod fault;
 pub mod field;
+pub(crate) mod figures;
 mod fill;
 pub(crate) mod first_tasks;
 mod focus;

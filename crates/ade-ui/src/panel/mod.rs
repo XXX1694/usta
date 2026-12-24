@@ -194,7 +194,9 @@ impl Render for Panel {
                     PanelTab::Team => (of_the_team, theme.muted_foreground),
                     PanelTab::Preview | PanelTab::Terminal => (0, theme.muted_foreground),
                 };
-                Segment::new(tab.label()).counted(count, ink)
+                Segment::new(tab.label())
+                    .counted(count, ink)
+                    .about(session.id)
             }),
             selected,
             move |index: &usize, _, cx| {
