@@ -1,8 +1,8 @@
-use std::fs::{self, File, TryLockError};
+use std::fs::{File, TryLockError};
 use std::io;
 use std::path::Path;
 
-use ade_core::{AgentKind, AgentStatus};
+use ade_core::{AgentKind, AgentStatus, disk};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -43,7 +43,7 @@ fn lock(folder: &Path) -> Result<File, TryLockError> {
 }
 
 fn open(folder: &Path) -> io::Result<File> {
-    fs::create_dir_all(folder)?;
+    disk::create_own_folder(folder)?;
     File::options()
         .create(true)
         .truncate(false)

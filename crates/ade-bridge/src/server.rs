@@ -1,4 +1,8 @@
-use std::net::{Ipv4Addr, SocketAddr};
+mod asking;
+mod looks;
+
+use std::io;
+use std::net::{Ipv4Addr, SocketAddr, TcpListener as Bound};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -13,20 +17,17 @@ use axum::routing::{get, post};
 use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
-use tokio::task::JoinHandle;
 
 use crate::engine::Step;
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
-use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
-use crate::patience::Patience;
-use crate::private::{OUR_TOOLS, plays_what_a_file_says, types_into_a_field};
+use crate::guards::Guards;
+use crate::overwrite::{LONGEST_LOOK, within};
+use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
+use crate::visit::{AskId, Visit};
 
-const LONGEST_PLAN: Duration = Duration::from_secs(3);
-const NO_PLAN: &str = "Usta could not read the steps of this scenario";
-const LOOK_AGAIN: Duration = Duration::from_secs(15);
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
 const LONGEST_SILENCE_OF_THE_ENGINE: Duration = Duration::from_secs(2);
@@ -36,6 +37,7 @@ pub(crate) struct Looked {
     pub(crate) replaces: bool,
     pub(crate) is_password: bool,
     pub(crate) plan: Option<String>,
+    pub(crate) is_refused: bool,
 }
 
 #[derive(Debug)]
@@ -46,14 +48,14 @@ pub(crate) enum Incoming {
     },
     Ask {
         session: SessionId,
-        ask: u64,
+        visit: Visit,
         event: HookEvent,
         looked: Looked,
         answer: oneshot::Sender<Option<Value>>,
     },
     Abandoned {
         session: SessionId,
-        ask: u64,
+        visit: Visit,
         expired: bool,
     },
     Status {
@@ -63,51 +65,100 @@ pub(crate) enum Incoming {
     },
     Checked {
         session: SessionId,
-        ask: u64,
+        run: u64,
         step: Step,
     },
     AreYouThere(oneshot::Sender<()>),
+    #[cfg(test)]
+    Fall(SessionId),
 }
 
 #[derive(Clone)]
-struct Shared {
+pub(crate) struct Shared {
     token: Arc<str>,
     incoming: mpsc::UnboundedSender<Incoming>,
-    asks: Arc<AtomicU64>,
+    guards: Arc<Guards>,
+    visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
 }
 
-pub(crate) async fn serve(
-    token: &str,
-    incoming: mpsc::UnboundedSender<Incoming>,
-    tools: Option<Arc<dyn Tools>>,
-    patience: Duration,
-) -> std::io::Result<(u16, JoinHandle<()>)> {
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).await?;
-    let port = listener.local_addr()?.port();
-    let shared = Shared {
-        token: Arc::from(token),
-        incoming,
-        asks: Arc::new(AtomicU64::new(1)),
-        tools,
-        patience,
-    };
-    let router = Router::new()
+impl Shared {
+    pub(crate) fn new(
+        token: &str,
+        incoming: mpsc::UnboundedSender<Incoming>,
+        guards: Guards,
+        tools: Option<Arc<dyn Tools>>,
+        patience: Duration,
+    ) -> Self {
+        Self {
+            token: Arc::from(token),
+            incoming,
+            guards: Arc::new(guards),
+            visits: Arc::default(),
+            tools,
+            patience,
+        }
+    }
+
+    fn comes_first(&self, name: Option<&str>) -> Visit {
+        let number = self.next();
+        let ask = AskId::given(name, number);
+        Visit { ask, number }
+    }
+
+    fn comes_again(&self, last: &Visit) -> Visit {
+        Visit {
+            ask: last.ask.clone(),
+            number: self.next(),
+        }
+    }
+
+    fn next(&self) -> u64 {
+        self.visits.fetch_add(1, Ordering::Relaxed)
+    }
+}
+
+pub(crate) struct Door {
+    bound: Bound,
+    shared: Shared,
+}
+
+impl Door {
+    pub(crate) fn open(shared: Shared) -> io::Result<Self> {
+        let bound = Bound::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+        bound.set_nonblocking(true)?;
+        Ok(Self { bound, shared })
+    }
+
+    pub(crate) fn port(&self) -> io::Result<u16> {
+        Ok(self.bound.local_addr()?.port())
+    }
+
+    pub(crate) fn serve(&self) -> impl Future<Output = ()> + Send + use<> {
+        let (bound, shared) = (self.bound.try_clone(), self.shared.clone());
+        async move {
+            let served = match bound.and_then(TcpListener::from_std) {
+                Ok(listener) => axum::serve(listener, routes(shared)).await,
+                Err(error) => Err(error),
+            };
+            if let Err(error) = served {
+                tracing::warn!(%error, "the hook endpoint stopped");
+            }
+        }
+    }
+}
+
+fn routes(shared: Shared) -> Router {
+    Router::new()
         .route("/notify/{event}", post(notify))
-        .route("/ask/{event}", post(ask))
+        .route("/ask/{event}", post(asking::ask))
         .route("/status/", post(status))
         .route("/status", post(status))
         .route("/call/{tool}", post(call))
         .route("/alive", get(alive))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
-        .with_state(shared);
-    let task = tokio::spawn(async move {
-        if let Err(error) = axum::serve(listener, router).await {
-            tracing::warn!(%error, "the hook endpoint stopped");
-        }
-    });
-    Ok((port, task))
+        .with_state(shared)
 }
 
 fn admitted(shared: &Shared, headers: &HeaderMap) -> Result<SessionId, StatusCode> {
@@ -198,134 +249,6 @@ async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut 
     };
     let look = move || tools.names(&asked);
     call.named = within(LONGEST_LOOK, look).await.flatten();
-}
-
-async fn goes_into_a_password(shared: &Shared, session: SessionId, event: &HookEvent) -> bool {
-    let HookKind::PermissionRequest {
-        tool_name,
-        tool_input,
-        ..
-    } = &event.kind
-    else {
-        return false;
-    };
-    let Some(tools) = shared
-        .tools
-        .clone()
-        .filter(|_| types_into_a_field(tool_name))
-    else {
-        return false;
-    };
-    let arguments = tool_input.clone();
-    let look = move || tools.types_a_password(session, &arguments);
-    within(LONGEST_LOOK, look).await == Some(true)
-}
-
-async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Option<String> {
-    let HookKind::PermissionRequest {
-        tool_name,
-        tool_input,
-        ..
-    } = &event.kind
-    else {
-        return None;
-    };
-    let tool = plays_what_a_file_says(tool_name)?.to_owned();
-    let tools = shared.tools.clone()?;
-    let arguments = tool_input.clone();
-    let look = move || tools.plan_of(session, &tool, &arguments);
-    let plan = within(LONGEST_PLAN, look).await;
-    Some(plan.flatten().unwrap_or_else(|| NO_PLAN.to_owned()))
-}
-
-type Decided = oneshot::Receiver<Option<Value>>;
-
-struct Waiting {
-    shared: Shared,
-    session: SessionId,
-    ask: u64,
-    patience: Patience,
-    answered: bool,
-}
-
-impl Waiting {
-    async fn decision(&mut self, mut decided: Decided) -> Option<Value> {
-        loop {
-            let left = self.patience.left();
-            if left.is_zero() {
-                break;
-            }
-            let pause = left.min(LOOK_AGAIN);
-            if let Ok(told) = tokio::time::timeout(pause, &mut decided).await {
-                self.answered = told.is_ok();
-                return told.ok().flatten();
-            }
-        }
-        decided.close();
-        let told = decided.try_recv();
-        self.answered = told.is_ok();
-        told.ok().flatten()
-    }
-}
-
-impl Drop for Waiting {
-    fn drop(&mut self) {
-        if !self.answered {
-            let _ = self.shared.incoming.send(Incoming::Abandoned {
-                session: self.session,
-                ask: self.ask,
-                expired: self.patience.has_run_out(),
-            });
-        }
-    }
-}
-
-async fn ask(
-    State(shared): State<Shared>,
-    Path(name): Path<String>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    let session = match admitted(&shared, &headers) {
-        Ok(session) => session,
-        Err(status) => return status.into_response(),
-    };
-    let event = match event(&name, &body) {
-        Ok(event) => event,
-        Err(status) => return status.into_response(),
-    };
-    let looked = Looked {
-        replaces: replaces_a_file(&event).await,
-        is_password: goes_into_a_password(&shared, session, &event).await,
-        plan: plan_of(&shared, session, &event).await,
-    };
-    let ask = shared.asks.fetch_add(1, Ordering::Relaxed);
-    let (answer, decided) = oneshot::channel();
-    let sent = shared.incoming.send(Incoming::Ask {
-        session,
-        ask,
-        event,
-        looked,
-        answer,
-    });
-    if sent.is_err() {
-        return StatusCode::NO_CONTENT.into_response();
-    }
-    let mut waiting = Waiting {
-        patience: Patience::starting(shared.patience),
-        shared,
-        session,
-        ask,
-        answered: false,
-    };
-    match waiting.decision(decided).await {
-        Some(decision) => (
-            [(header::CONTENT_TYPE, "application/json")],
-            decision.to_string(),
-        )
-            .into_response(),
-        None => StatusCode::NO_CONTENT.into_response(),
-    }
 }
 
 async fn alive(State(shared): State<Shared>) -> StatusCode {

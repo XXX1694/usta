@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use ade_bridge::Bridge;
@@ -9,6 +8,7 @@ use ade_core::{
     spawn_recorder,
 };
 use serde_json::{Value, json};
+use tokio::sync::Mutex;
 
 use crate::support::{self, bash, by, hook, stop, subagent};
 
@@ -50,7 +50,7 @@ impl Line {
     }
 }
 
-async fn a_subagent_works(line: Line, name: String, at_work: Arc<AtomicBool>) {
+async fn a_subagent_works(line: Line, name: String, at_work: Arc<Mutex<bool>>) {
     let agent = format!("a{name}");
     line.tell("SubagentStart", by(&agent, json!({}))).await;
     for round in 0..ROUNDS / 2 {
@@ -61,8 +61,9 @@ async fn a_subagent_works(line: Line, name: String, at_work: Arc<AtomicBool>) {
         )
         .await;
     }
+    let mut at_work = at_work.lock().await;
     line.tell("SubagentStop", by(&agent, json!({}))).await;
-    at_work.store(false, Ordering::SeqCst);
+    *at_work = false;
 }
 
 async fn ran(line: &Line, by: impl Fn(Value) -> Value, mark: &str) {
@@ -72,7 +73,7 @@ async fn ran(line: &Line, by: impl Fn(Value) -> Value, mark: &str) {
     line.tell("PostToolUse", by(call)).await;
 }
 
-async fn an_agent_works(line: Line, name: String, helped: Arc<AtomicBool>) -> Duration {
+async fn an_agent_works(line: Line, name: String, helped: Arc<Mutex<bool>>) -> Duration {
     let mut slowest = Duration::ZERO;
     for round in 0..ROUNDS {
         let mark = format!("{name}-main-{round}");
@@ -100,9 +101,8 @@ async fn an_agent_works(line: Line, name: String, helped: Arc<AtomicBool>) -> Du
         });
         line.tell("MessageDisplay", message).await;
         if round % 20 == 19 {
-            let helper = helped
-                .load(Ordering::SeqCst)
-                .then(|| subagent(&format!("a{name}")));
+            let helped = helped.lock().await;
+            let helper = helped.then(|| subagent(&format!("a{name}")));
             let tasks: Vec<Value> = helper.into_iter().collect();
             let (status, _) = line
                 .send("ask", "Stop", stop(&format!("{mark} words"), &tasks))
@@ -189,7 +189,7 @@ async fn fifteen_sessions_at_once_lose_nothing_mix_nothing_and_wait_for_nobody()
         let line = Line::to(&bridge, session.id);
         bus.publish_session(session);
         let name = format!("s{number}");
-        let helped = Arc::new(AtomicBool::new(number % 3 == 0));
+        let helped = Arc::new(Mutex::new(number % 3 == 0));
         if number % 3 == 0 {
             let works = a_subagent_works(line.clone(), name.clone(), Arc::clone(&helped));
             subagents.push(tokio::spawn(works));

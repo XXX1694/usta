@@ -8,11 +8,12 @@ use tokio::sync::oneshot;
 use super::Live;
 use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
-use crate::asked::{PLAN_TOOL, asked};
+use crate::always;
+use crate::asked::{PLAN_TOOL, QUESTION_TOOL, asked};
 use crate::describe::{PLAN_READY, deed, detail, shorten, uncapitalized};
-use crate::event::{HookEvent, HookKind, ToolCall};
+use crate::event::{HookEvent, HookKind};
 use crate::server::Looked;
-use crate::{always, orchestrator_guard, window_guard};
+use crate::visit::Visit;
 
 const DENIED: &str = "Denied in Usta";
 const REPLACES: &str = "Replaces the existing file";
@@ -24,7 +25,7 @@ pub(super) type Answer = oneshot::Sender<Option<Value>>;
 
 pub(super) enum Ask {
     Permission {
-        ask: u64,
+        visit: Visit,
         by: Agent,
         tool_name: String,
         tool_input: Value,
@@ -34,7 +35,7 @@ pub(super) enum Ask {
         in_terminal: bool,
     },
     Questions {
-        ask: u64,
+        visit: Visit,
         by: Agent,
         tool_input: Value,
         items: Vec<Question>,
@@ -51,9 +52,9 @@ pub(super) struct Question {
 }
 
 impl Ask {
-    pub(super) fn id(&self) -> u64 {
+    pub(super) fn visit(&self) -> &Visit {
         match self {
-            Ask::Permission { ask, .. } | Ask::Questions { ask, .. } => *ask,
+            Ask::Permission { visit, .. } | Ask::Questions { visit, .. } => visit,
         }
     }
 
@@ -152,15 +153,19 @@ fn permission_answer(
     if let Some(plan) = plan.filter(|_| decision["behavior"] == "allow") {
         decision["updatedInput"] = plan;
     }
-    Some(json!({
+    Some(decided_as(&decision))
+}
+
+pub(super) fn decided_as(decision: &Value) -> Value {
+    json!({
         "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
-    }))
+    })
 }
 
 impl Live {
     pub(super) fn ask(
         &mut self,
-        ask: u64,
+        visit: Visit,
         event: HookEvent,
         looked: Looked,
         answer: Answer,
@@ -169,6 +174,13 @@ impl Live {
         self.absorb(&event.common);
         let by = Agent::of(&event.common);
         match event.kind {
+            HookKind::PermissionRequest {
+                tool_name,
+                tool_input,
+                ..
+            } if tool_name == QUESTION_TOOL => {
+                self.questions(visit, by, tool_input, answer, bus);
+            }
             HookKind::PermissionRequest {
                 tool_name,
                 tool_input,
@@ -208,10 +220,12 @@ impl Live {
                         format!("Allow {tool}: {what}"),
                     )
                 };
+                let request_id = format!("permission-{}", visit.ask);
                 let event = self
                     .trace_by(&by, TraceKind::Permission, shorten(&summary, 160))
+                    .with_id(visit.ask.row_of(self.session.id, &request_id))
                     .with_payload(TracePayload::Permission {
-                        request_id: format!("permission-{ask}"),
+                        request_id,
                         tool: tool.clone(),
                         detail: what.clone(),
                         asked: Some(asked),
@@ -220,7 +234,7 @@ impl Live {
                 bus.publish_trace(event.clone());
                 self.needs_you(shorten(&attention, 160));
                 self.asks.push(Ask::Permission {
-                    ask,
+                    visit,
                     by,
                     tool_name,
                     tool_input,
@@ -230,15 +244,13 @@ impl Live {
                     in_terminal: false,
                 });
             }
-            HookKind::PreToolUse(call) if call.tool_name == "AskUserQuestion" => {
-                self.questions(ask, by, call.tool_input, answer, bus);
-            }
             HookKind::PreToolUse(call) => {
-                let refusal = self.refusal(&call, &by);
-                if refusal.is_some() {
+                if looked.is_refused {
                     self.refused(&by, &call, bus);
                 }
-                let _ = answer.send(refusal.or_else(|| self.fact_for(&by)));
+                if !answer.is_closed() {
+                    let _ = answer.send(self.fact_for(&by));
+                }
             }
             HookKind::SubagentStart => {
                 let _ = answer.send(self.brief_for_a_subagent(&by));
@@ -247,15 +259,6 @@ impl Live {
                 let _ = answer.send(None);
             }
         }
-    }
-
-    fn refusal(&self, call: &ToolCall, by: &Agent) -> Option<Value> {
-        window_guard::verdict(&call.tool_name, &call.tool_input).or_else(|| {
-            let hands_over = self.session.orchestrates && !self.session.team_by_size;
-            (hands_over && *by == Agent::Main)
-                .then(|| orchestrator_guard::verdict(&call.tool_name, &call.tool_input))
-                .flatten()
-        })
     }
 
     pub(super) fn starts_to_ask(&mut self, by: &Agent, bus: &EventBus) {
