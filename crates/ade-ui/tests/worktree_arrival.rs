@@ -14,6 +14,7 @@ use gpui_kit::{AppContext as _, Focusable as _, ParentElement as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use support::settings::click;
+use support::wakeups::{UNTIL_IT_STANDS, pass};
 use support::yard::{Desk, desk, quitting_agent};
 use support::{feed, frame, open, open_session, wait_until};
 
@@ -109,6 +110,7 @@ fn a_ready_worktree_does_not_pull_the_person_out_of_another_session(cx: &mut Tes
     assert!(!in_its_terminal(&desk, arrived, cx));
     assert_eq!(said(cx), ["Started in its worktree"]);
 
+    pass(UNTIL_IT_STANDS, cx);
     let note = cx.update(|window, _| {
         (0..9)
             .find(|id| window.try_find(ids::toast(*id)).is_some())

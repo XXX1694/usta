@@ -16,6 +16,7 @@ use gpui_kit::{
 };
 
 use support::pointer::{bounds, click_on, shared_spot};
+use support::wakeups::{UNTIL_IT_STANDS, pass};
 use support::{command_said, feed, frame, open, open_session, trace, world};
 
 const MENU: &str = "popup-menu";
@@ -101,6 +102,8 @@ fn answer_under_a_toast(action: &'static str, wide: f32, high: f32, cx: &mut Tes
                 replies.try_recv().is_none(),
                 "a click on a toast answered the request"
             );
+            pass(UNTIL_IT_STANDS, cx);
+            assert!(replies.try_recv().is_none(), "nor while it leaves");
             assert!(
                 bounds(cx, ids::toast(1)).is_none(),
                 "the toast took the click"

@@ -136,6 +136,8 @@ fn the_key_for_what_waits_brings_the_card_into_view(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_counter_goes_to_the_card_as_its_key_does(cx: &mut TestAppContext) {
     let (_, id, cx) = asked(cx);
+    cx.update(|window, cx| window.click(ids::SIDEBAR_SETTINGS, cx));
+    frame(cx);
     cx.update(|window, cx| window.click(ids::TITLE_WAITING, cx));
     frame(cx);
     frame(cx);
