@@ -163,6 +163,16 @@ pub(crate) fn about_a_stumble(said: &str) -> Fault {
     .quiet()
 }
 
+pub(crate) fn about_one_unheard(said: &str) -> Fault {
+    Fault::new(
+        "one-unheard",
+        IconName::EarOff,
+        "Usta does not hear one of the agents",
+        "It works on in its terminal, its chat says where it stopped. Usta keeps trying.",
+    )
+    .said(said)
+}
+
 pub(crate) fn about_a_changed_address() -> Fault {
     Fault::new(
         "address-changed",
@@ -273,6 +283,7 @@ mod tests {
             about_deafness("why"),
             about_a_stumble("why"),
             about_a_changed_address(),
+            about_one_unheard("why"),
             about_a_stray(&Stray::OnItsImage("/Volumes/Usta/Usta.app".into())),
             about_a_stray(&Stray::InACopy("/Users/dev/Downloads/Usta.app".into())),
             about_outage(StoreTrouble::Full),

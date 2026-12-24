@@ -22,7 +22,7 @@ pub(crate) use server::{about_an_app_at_rest, about_an_app_that_never_ran, about
 pub(crate) use stage::alone;
 pub(crate) use storage::{
     STUMBLE, about_a_changed_address, about_a_hurt_history, about_a_stray, about_a_stumble,
-    about_deafness, about_history, about_outage, about_settings,
+    about_deafness, about_history, about_one_unheard, about_outage, about_settings,
 };
 pub(crate) use strip::strip;
 pub(crate) use worktree::{FULL, about_conflict, about_neighbour, about_worktree};

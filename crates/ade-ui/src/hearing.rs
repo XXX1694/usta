@@ -15,6 +15,7 @@ use crate::quit;
 use crate::terminals::ToolServer;
 
 const TRIES_EVERY: Duration = Duration::from_secs(5);
+const LAST_WORDS: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub struct Ear {
@@ -64,10 +65,19 @@ pub fn settle(
         Ok(bridge) => {
             let (installer, server) = (bridge.installer(), ear.server());
             let (falls, address) = (bridge.falls(), bridge.address());
+            let (runtime, ending) = (ear.runtime.clone(), bridge.ending());
             let toolbox = ear.toolbox;
             heard.replace((Some(bridge), Some(toolbox.clone())));
             let playing = toolbox.clone();
-            quit::end_runs_first(move || playing.end_runs(), cx);
+            let last_words = move || {
+                let ended = playing.end_runs();
+                let heard = async { tokio::time::timeout(LAST_WORDS, ending.settles()).await };
+                if runtime.block_on(heard).is_err() {
+                    tracing::error!("Usta quits before everything the agents said was read");
+                }
+                ended
+            };
+            quit::end_runs_first(last_words, cx);
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.hears(falls, cx);
                 cockpit.lets_agents_in(address, cx);
