@@ -3,11 +3,16 @@ use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::support::{Repo, git, try_git, write};
-use ade_git::{Brought, GitError, Halfway, bring_in, bring_in_within, under_way};
+use crate::support::{LONG, Repo, git, try_git, write};
+use ade_git::{Brought, GitError, Halfway, Limit, bring_in, bring_in_within, under_way};
 
-const SOON: Duration = Duration::from_secs(2);
-const LONG: Duration = Duration::from_secs(60);
+const NEVER_ENDS: &str = "while :; do sleep 0.05; done";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Last {
+    TheCheck,
+    TheLimit,
+}
 
 fn a_colleague_pushes(repo: &Repo, change: impl FnOnce(&std::path::Path)) {
     let other = repo.base.join("colleague");
@@ -39,16 +44,16 @@ fn both_worked() -> Repo {
 fn while_a_check_runs(
     repo: &Repo,
     hook: &str,
-    limit: Duration,
+    last: Last,
     work: impl FnOnce(&Repo),
 ) -> Result<Brought, GitError> {
-    while_a_check_decides(repo, hook, limit, "echo refused >&2\nexit 1", work)
+    while_a_check_decides(repo, hook, last, "echo refused >&2\nexit 1", work)
 }
 
 fn while_a_check_decides(
     repo: &Repo,
     hook: &str,
-    limit: Duration,
+    last: Last,
     verdict: &str,
     work: impl FnOnce(&Repo),
 ) -> Result<Brought, GitError> {
@@ -68,8 +73,9 @@ fn while_a_check_decides(
         looked_at.unwrap().success(),
         "a new script starts slowly once"
     );
+    let limit = Limit::of(LONG);
     thread::scope(|scope| {
-        let brings = scope.spawn(|| bring_in_within(&repo.root, limit));
+        let brings = scope.spawn(|| bring_in_within(&repo.root, &limit));
         let patience = Instant::now() + LONG;
         while !gate.join("started").exists() {
             assert!(Instant::now() < patience, "the check never ran");
@@ -79,29 +85,26 @@ fn while_a_check_decides(
             thread::sleep(Duration::from_millis(10));
         }
         work(repo);
-        if limit == LONG {
-            fs::write(gate.join("go"), "").unwrap();
+        match last {
+            Last::TheCheck => fs::write(gate.join("go"), "").unwrap(),
+            Last::TheLimit => limit.end(),
         }
         brings.join().unwrap()
     })
 }
 
-const CHECKS: [(&str, Duration); 4] = [
-    ("pre-merge-commit", LONG),
-    ("pre-merge-commit", SOON),
-    ("commit-msg", LONG),
-    ("commit-msg", SOON),
+const CHECKS: [(&str, Last); 4] = [
+    ("pre-merge-commit", Last::TheCheck),
+    ("pre-merge-commit", Last::TheLimit),
+    ("commit-msg", Last::TheCheck),
+    ("commit-msg", Last::TheLimit),
 ];
-
-fn some_of(all: &'static [&'static str], limit: Duration) -> &'static [&'static str] {
-    if limit == LONG { all } else { &all[..1] }
-}
 
 #[test]
 fn a_new_file_somebody_adds_meanwhile_stays() {
-    for (hook, limit) in CHECKS {
+    for (hook, last) in CHECKS {
         let repo = both_worked();
-        let ended = while_a_check_runs(&repo, hook, limit, |repo| {
+        let ended = while_a_check_runs(&repo, hook, last, |repo| {
             repo.write("agent.txt", "an hour of work\n");
             repo.git(&["add", "agent.txt"]);
         });
@@ -116,10 +119,10 @@ fn a_new_file_somebody_adds_meanwhile_stays() {
 
 #[test]
 fn an_edit_somebody_stages_meanwhile_stays() {
-    for (hook, limit) in CHECKS {
-        for file in some_of(&["README.md", "notes.txt"], limit) {
+    for (hook, last) in CHECKS {
+        for file in ["README.md", "notes.txt"] {
             let repo = both_worked();
-            let ended = while_a_check_runs(&repo, hook, limit, |repo| {
+            let ended = while_a_check_runs(&repo, hook, last, |repo| {
                 repo.write(file, "an hour of work\n");
                 repo.git(&["add", file]);
             });
@@ -136,10 +139,10 @@ fn an_edit_somebody_stages_meanwhile_stays() {
 
 #[test]
 fn an_edit_nobody_staged_stays_too() {
-    for (hook, limit) in CHECKS {
-        for file in some_of(&["theirs.txt", "old.txt", "README.md"], limit) {
+    for (hook, last) in CHECKS {
+        for file in ["theirs.txt", "old.txt", "README.md"] {
             let repo = both_worked();
-            let ended = while_a_check_runs(&repo, hook, limit, |repo| {
+            let ended = while_a_check_runs(&repo, hook, last, |repo| {
                 repo.write(file, "an hour of work\n");
             });
             assert!(ended.is_err(), "{hook} {file}: {ended:?}");
@@ -150,15 +153,15 @@ fn an_edit_nobody_staged_stays_too() {
 
 #[test]
 fn a_merge_somebody_begins_meanwhile_stays() {
-    for (hook, limit) in CHECKS {
-        for theirs in some_of(&["side", "origin/main"], limit) {
+    for (hook, last) in CHECKS {
+        for theirs in ["side", "origin/main"] {
             let repo = both_worked();
             repo.git(&["branch", "side", "HEAD~1"]);
             repo.git(&["checkout", "--quiet", "side"]);
             repo.write("mine.txt", "from the side\n");
             repo.commit_all("side");
             repo.git(&["checkout", "--quiet", "main"]);
-            let ended = while_a_check_runs(&repo, hook, limit, |repo| {
+            let ended = while_a_check_runs(&repo, hook, last, |repo| {
                 repo.git(&["reset", "--quiet", "--hard"]);
                 try_git(&repo.root, &["merge", "--no-commit", "--no-ff", theirs]);
                 repo.write("mine.txt", "both, resolved by hand\n");
@@ -179,9 +182,9 @@ fn a_merge_somebody_begins_meanwhile_stays() {
 
 #[test]
 fn what_somebody_commits_meanwhile_stays_and_nothing_else_does() {
-    for (hook, limit) in CHECKS {
+    for (hook, last) in CHECKS {
         let repo = both_worked();
-        let ended = while_a_check_runs(&repo, hook, limit, |repo| {
+        let ended = while_a_check_runs(&repo, hook, last, |repo| {
             repo.git(&["reset", "--quiet", "--hard"]);
             repo.write("agent.txt", "done\n");
             repo.git(&["add", "agent.txt"]);
@@ -197,9 +200,9 @@ fn what_somebody_commits_meanwhile_stays_and_nothing_else_does() {
 
 #[test]
 fn a_check_that_is_not_asked_any_more_leaves_no_merge_behind() {
-    for (hook, limit) in CHECKS {
+    for (hook, last) in CHECKS {
         let repo = both_worked();
-        let ended = while_a_check_runs(&repo, hook, limit, |repo| {
+        let ended = while_a_check_runs(&repo, hook, last, |repo| {
             repo.git(&["read-tree", "-m", "-u", "HEAD"]);
             repo.git(&["checkout", "--quiet", "--force", "HEAD", "--", "."]);
             repo.write("agent.txt", "started anew\n");
@@ -214,9 +217,9 @@ fn a_check_that_is_not_asked_any_more_leaves_no_merge_behind() {
 
 #[test]
 fn what_stands_is_a_whole_merge_that_can_be_finished() {
-    for (hook, limit) in CHECKS {
+    for (hook, last) in CHECKS {
         let repo = both_worked();
-        let ended = while_a_check_runs(&repo, hook, limit, |repo| {
+        let ended = while_a_check_runs(&repo, hook, last, |repo| {
             repo.write("agent.txt", "an hour of work\n");
             repo.git(&["add", "agent.txt"]);
         });
@@ -251,10 +254,10 @@ fn a_conflict_is_known_before_any_file_is_touched() {
 
 #[test]
 fn nobody_there_means_nothing_is_left_behind() {
-    for (hook, limit) in CHECKS {
+    for (hook, last) in CHECKS {
         let repo = both_worked();
         let head = repo.git(&["rev-parse", "HEAD"]);
-        let ended = while_a_check_runs(&repo, hook, limit, |_| {});
+        let ended = while_a_check_runs(&repo, hook, last, |_| {});
         assert!(ended.is_err(), "{hook}: {ended:?}");
         assert_eq!(repo.git(&["status", "--porcelain"]), "", "{hook}");
         assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
@@ -289,11 +292,14 @@ fn a_merge_whose_changes_somebody_took_back_is_never_made() {
         for way in WAYS_BACK {
             let repo = both_worked();
             let head = repo.git(&["rev-parse", "HEAD"]);
-            let ended = while_a_check_decides(&repo, hook, LONG, "sleep 5\nexit 0", |repo| {
+            let ended = while_a_check_decides(&repo, hook, Last::TheCheck, NEVER_ENDS, |repo| {
                 takes_the_changes_back(repo, way);
             });
             let what = format!("{hook} {}", way[0]);
-            assert!(ended.is_err(), "{what}: {ended:?}");
+            assert!(
+                matches!(ended, Err(GitError::Disturbed)),
+                "{what}: {ended:?}"
+            );
             assert_eq!(
                 repo.git(&["rev-parse", "HEAD"]),
                 head,
@@ -312,7 +318,7 @@ fn a_merge_made_in_the_very_moment_somebody_took_it_back_is_told() {
         for way in WAYS_BACK {
             let repo = both_worked();
             let head = repo.git(&["rev-parse", "HEAD"]);
-            let ended = while_a_check_decides(&repo, hook, LONG, "exit 0", |repo| {
+            let ended = while_a_check_decides(&repo, hook, Last::TheCheck, "exit 0", |repo| {
                 takes_the_changes_back(repo, way);
             });
             let what = format!("{hook} {}", way[0]);
@@ -332,9 +338,15 @@ fn a_merge_made_in_the_very_moment_somebody_took_it_back_is_told() {
 #[test]
 fn one_file_put_back_does_not_take_the_merge_back() {
     let repo = both_worked();
-    let ended = while_a_check_decides(&repo, "pre-merge-commit", LONG, "sleep 1", |repo| {
-        repo.git(&["restore", "--staged", "--worktree", "README.md"]);
-    });
+    let ended = while_a_check_decides(
+        &repo,
+        "pre-merge-commit",
+        Last::TheCheck,
+        "sleep 1",
+        |repo| {
+            repo.git(&["restore", "--staged", "--worktree", "README.md"]);
+        },
+    );
     assert!(matches!(ended, Err(GitError::WentOn)), "{ended:?}");
     let parents = repo.git(&["log", "-1", "--format=%P"]);
     assert_eq!(parents.split(' ').count(), 2, "{parents}");
@@ -347,7 +359,7 @@ fn a_merge_that_brings_no_file_is_not_taken_for_one_taken_back() {
     a_colleague_pushes(&repo, |other| write(other, "README.md", b"# Both\n"));
     repo.write("README.md", "# Both\n");
     repo.commit_all("the same");
-    let ended = while_a_check_decides(&repo, "commit-msg", LONG, "sleep 1", |repo| {
+    let ended = while_a_check_decides(&repo, "commit-msg", Last::TheCheck, "sleep 1", |repo| {
         repo.write("agent.txt", "an hour of work\n");
         repo.git(&["add", "agent.txt"]);
     });
@@ -358,7 +370,7 @@ fn a_merge_that_brings_no_file_is_not_taken_for_one_taken_back() {
 #[test]
 fn a_part_of_a_merge_is_not_called_a_merge() {
     let repo = both_worked();
-    let ended = while_a_check_runs(&repo, "pre-merge-commit", SOON, |repo| {
+    let ended = while_a_check_runs(&repo, "pre-merge-commit", Last::TheLimit, |repo| {
         repo.git(&["restore", "--staged", "--worktree", "README.md"]);
     });
     assert_eq!(under_way(&repo.root), None);
@@ -375,7 +387,7 @@ fn a_check_that_repairs_files_itself_does_not_stop_the_merge() {
     for hook in ["pre-merge-commit", "commit-msg"] {
         let repo = both_worked();
         let repairs = "echo repaired >> notes.txt\ngit add notes.txt\nexit 0";
-        let ended = while_a_check_decides(&repo, hook, LONG, repairs, |_| {});
+        let ended = while_a_check_decides(&repo, hook, Last::TheCheck, repairs, |_| {});
         assert_eq!(ended.unwrap(), Brought::Commits(1), "{hook}");
         assert_eq!(repo.read("README.md"), "# Theirs\n");
         assert_eq!(repo.read("notes.txt"), "one\nrepaired\n");

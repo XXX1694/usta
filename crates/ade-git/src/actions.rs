@@ -4,6 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::error::GitError;
+use crate::limit::Limit;
 use crate::repo;
 use crate::run::Git;
 use crate::seen::{Seen, commit_seen_within};
@@ -33,10 +34,10 @@ pub fn unstage(root: &Path, path: &str) -> Result<(), GitError> {
 }
 
 pub fn commit(root: &Path, message: &str) -> Result<String, GitError> {
-    commit_within(root, message, COMMIT_LIMIT)
+    commit_within(root, message, &Limit::of(COMMIT_LIMIT))
 }
 
-pub fn commit_within(root: &Path, message: &str, limit: Duration) -> Result<String, GitError> {
+pub fn commit_within(root: &Path, message: &str, limit: &Limit) -> Result<String, GitError> {
     let files = diff::changes(root)?;
     let statuses = snapshot::statuses(&repo::open(root)?)?;
     let seen = Seen {
@@ -46,13 +47,13 @@ pub fn commit_within(root: &Path, message: &str, limit: Duration) -> Result<Stri
     Ok(commit_seen_within(root, message, seen, limit)?.commit)
 }
 
-pub(crate) fn make(git: &Git<'_>, message: &str, limit: Duration) -> Result<String, GitError> {
+pub(crate) fn make(git: &Git<'_>, message: &str, limit: &Limit) -> Result<String, GitError> {
     let message = format!("--message={message}");
     let before = tip(git)?;
     match git.runs_within(&["commit", "--quiet", &message], limit) {
         Ok(()) => {}
         Err(GitError::TimedOut(_)) if tip(git)? != before => {}
-        Err(GitError::TimedOut(_)) => return Err(GitError::CommitStopped(limit)),
+        Err(GitError::TimedOut(_)) => return Err(GitError::CommitStopped(limit.length())),
         Err(GitError::Command { stderr, .. }) => {
             return Err(GitError::Command {
                 args: vec!["commit".to_owned()],
