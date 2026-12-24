@@ -169,7 +169,7 @@ mod tests {
     fn a_reader_that_macos_holds_up_waits_for_the_person() {
         let home = tempfile::tempdir().unwrap();
         let allowed = "echo asks; sleep 3; echo got; echo picture.png";
-        assert!(LIMIT < Duration::from_secs(3));
+        assert!(LIMIT.as_secs() < 3);
         assert_eq!(
             answered(home.path(), allowed),
             Ok(home.path().join("picture.png"))
