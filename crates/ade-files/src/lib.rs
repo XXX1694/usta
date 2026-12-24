@@ -1,17 +1,27 @@
 mod apart;
+mod basis;
+mod drafts;
 mod ends;
 mod error;
 mod flush;
 mod form;
 mod kept;
+mod meet;
 mod open;
 mod save;
+mod spans;
 mod stamp;
+mod watch;
 
+pub use basis::Basis;
+pub use drafts::{Draft, Drafts, Left, Now, Turn};
 pub use ends::plain;
 pub use error::FileError;
 pub use form::{Encoding, Ends, Form};
 pub use kept::{Kept, Torn, Version};
+pub use meet::{Choice, Clash, Meeting, Piece, Place, Settled, meet};
 pub use open::{Access, Found, Opened, Why, open, open_after};
 pub use save::{Refused, Save, create, save};
+pub use spans::{Misplaced, Span, Spans};
 pub use stamp::Stamp;
+pub use watch::Watch;

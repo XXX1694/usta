@@ -55,6 +55,10 @@ impl Stamp {
         &self.sum
     }
 
+    pub(crate) fn seen(&self) -> Option<Seen> {
+        self.seen
+    }
+
     pub(crate) fn mode(&self) -> u32 {
         self.mode
     }

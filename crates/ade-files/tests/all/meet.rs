@@ -1,0 +1,323 @@
+use std::collections::BTreeSet;
+
+use ade_files::{Choice, Clash, Meeting, Piece, meet};
+
+use crate::support::Dice;
+
+const EVERY: [Choice; 3] = [Choice::Ours, Choice::Theirs, Choice::Both];
+
+#[derive(Debug, PartialEq)]
+enum Came {
+    Nothing,
+    Theirs(String),
+    Both(String, usize),
+    Clash(usize),
+}
+
+fn came(base: &str, ours: &str, theirs: &str) -> Came {
+    match meet(base, ours, theirs) {
+        Meeting::Same => Came::Nothing,
+        Meeting::Theirs(spans) => Came::Theirs(spans.apply(ours).unwrap()),
+        Meeting::Both(spans) => Came::Both(spans.apply(ours).unwrap(), spans.iter().len()),
+        Meeting::Clash(clash) => Came::Clash(clash.places().count()),
+    }
+}
+
+fn clash(base: &str, ours: &str, theirs: &str) -> Clash {
+    match meet(base, ours, theirs) {
+        Meeting::Clash(clash) => clash,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn both(text: &str, places: usize) -> Came {
+    Came::Both(text.to_owned(), places)
+}
+
+#[test]
+fn nothing_comes_when_the_other_side_has_nothing_new() {
+    for (base, ours, theirs) in [
+        ("a\n", "a\n", "a\n"),
+        ("a\n", "mine\n", "a\n"),
+        ("a\n", "both\n", "both\n"),
+        ("", "mine\n", ""),
+        ("", "", ""),
+        ("a\nb\nc\nd\n", "A\nb\nc\nD\n", "A\nb\nc\nd\n"),
+        ("a", "a\n", "a\n"),
+        ("a\rb\n", "a\rB\n", "a\rb\n"),
+    ] {
+        assert_eq!(came(base, ours, theirs), Came::Nothing, "{ours:?}");
+    }
+}
+
+#[test]
+fn an_untouched_text_becomes_theirs() {
+    for (base, theirs) in [
+        ("a\n", "b\n"),
+        ("a\n", ""),
+        ("", "a\n"),
+        ("a\nb\n", "b\n"),
+        ("a\nb\n", "a\nnew\nb\n"),
+        ("a", "a\n"),
+        ("a\n", "a"),
+        ("ё\n", "е\n"),
+    ] {
+        assert_eq!(came(base, base, theirs), Came::Theirs(theirs.to_owned()));
+    }
+}
+
+#[test]
+fn edits_in_different_places_both_stay() {
+    for (base, ours, theirs, wanted) in [
+        ("a\nb\nc\n", "A\nb\nc\n", "a\nb\nC\n", both("A\nb\nC\n", 1)),
+        ("a\nb\nc\n", "a\nb\nC\n", "A\nb\nc\n", both("A\nb\nC\n", 1)),
+        ("a\nb\nc\n", "b\nc\n", "a\nb\n", both("b\n", 1)),
+        (
+            "a\nb\nc\n",
+            "new\na\nb\nc\n",
+            "a\nb\nc\nend\n",
+            both("new\na\nb\nc\nend\n", 1),
+        ),
+        (
+            "a\nb\nc\nd\ne\n",
+            "a\nb\nC\nd\ne\n",
+            "A\nb\nc\nd\nE\n",
+            both("A\nb\nC\nd\nE\n", 2),
+        ),
+        (
+            "a\nb\nc\nd\ne\n",
+            "A\nb\nc\nd\nE\n",
+            "a\nb\nC\nd\nE\n",
+            both("A\nb\nC\nd\nE\n", 1),
+        ),
+        ("a\nb\nc", "A\nb\nc", "a\nb\nc\n", both("A\nb\nc\n", 1)),
+        (
+            "ё\nb\nж\n",
+            "ё!\nb\nж\n",
+            "ё\nb\nж👦\n",
+            both("ё!\nb\nж👦\n", 1),
+        ),
+        (
+            "a\n\n\nb\n",
+            "A\n\n\nb\n",
+            "a\n\n\nB\n",
+            both("A\n\n\nB\n", 1),
+        ),
+    ] {
+        assert_eq!(came(base, ours, theirs), wanted, "{ours:?} {theirs:?}");
+    }
+}
+
+#[test]
+fn edits_of_the_same_lines_are_left_to_the_person() {
+    for (base, ours, theirs, places) in [
+        ("a\n", "mine\n", "theirs\n", 1),
+        ("a\nb\n", "a\nmine\n", "a\ntheirs\n", 1),
+        ("a\nb\n", "a\n", "a\nB\n", 1),
+        ("a\nb\n", "a\nB\n", "a\n", 1),
+        ("", "mine\n", "theirs\n", 1),
+        ("a\n", "a\nmine\n", "a\ntheirs\n", 1),
+        ("a\nb\n", "A\nb\n", "a\nB\n", 1),
+        ("a\nb\nc\n", "x\nb\ny\n", "z\nb\nw\n", 2),
+        ("a\nb\nc\nd\ne\n", "1\nb\nC\nd\ne\n", "2\nb\nc\nd\nE\n", 1),
+        ("a", "a mine", "a theirs", 1),
+        ("a\nb\n", "", "a\nb\nc\n", 1),
+        ("a\nb\n", "a\nb\nc\n", "", 1),
+        ("a\nb\nc\nd\n", "a\nb\nc\nD\n", "d\n", 1),
+    ] {
+        assert_eq!(
+            came(base, ours, theirs),
+            Came::Clash(places),
+            "{ours:?} {theirs:?}"
+        );
+    }
+}
+
+#[test]
+fn a_clash_shows_both_texts_and_what_was_before() {
+    let clash = clash("a\nb\nc\nd\ne\n", "1\nb\nC\nd\ne\n", "2\nb\nc\nd\nE\n");
+    let pieces = [
+        Piece::Parted {
+            base: "a\n".to_owned(),
+            ours: "1\n".to_owned(),
+            theirs: "2\n".to_owned(),
+        },
+        Piece::Agreed("b\nC\nd\nE\n".to_owned()),
+    ];
+    assert_eq!(clash.pieces(), pieces);
+    let place = clash.places().next().unwrap();
+    assert_eq!(&clash.ours()[place.ours.clone()], "1\n");
+    assert_eq!(&clash.theirs()[place.theirs.clone()], "2\n");
+}
+
+#[test]
+fn every_choice_gives_the_text_it_names() {
+    let clash = clash("a\nb\nc\n", "x\nb\ny\n", "z\nb\nw\n");
+    let resolved = |choices: &[Choice]| clash.resolved(choices);
+    use Choice::{Both, Ours, Theirs};
+    assert_eq!(resolved(&[Ours, Ours]).unwrap(), "x\nb\ny\n");
+    assert_eq!(resolved(&[Theirs, Theirs]).unwrap(), "z\nb\nw\n");
+    assert_eq!(resolved(&[Both, Theirs]).unwrap(), "x\nz\nb\nw\n");
+    assert_eq!(resolved(&[Ours]), None);
+    assert_eq!(resolved(&[Ours, Ours, Ours]), None);
+    assert!(clash.settle(2, Ours).is_none());
+}
+
+#[test]
+fn both_texts_without_a_line_end_stand_on_lines_of_their_own() {
+    let clash = clash("a", "mine", "theirs");
+    assert_eq!(clash.resolved(&[Choice::Both]).unwrap(), "mine\ntheirs");
+    let settled = clash.settle(0, Choice::Both).unwrap();
+    assert_eq!(settled.edits.apply("mine").unwrap(), "mine\ntheirs");
+}
+
+#[test]
+fn a_large_file_is_not_merged_but_shown_whole() {
+    let line = "the same line of a large file\n";
+    let base = line.repeat(80_000);
+    let (ours, theirs) = (format!("mine\n{base}"), format!("{base}theirs\n"));
+    let clash = clash(&base, &ours, &theirs);
+    assert_eq!(clash.pieces().len(), 1);
+    assert_eq!(clash.resolved(&[Choice::Ours]).unwrap(), ours);
+    assert_eq!(clash.resolved(&[Choice::Theirs]).unwrap(), theirs);
+}
+
+struct Three {
+    base: Vec<String>,
+    ours: Vec<String>,
+    theirs: Vec<String>,
+}
+
+fn edited(base: &[String], who: &str, dice: &mut Dice) -> Vec<String> {
+    let mut lines = base.to_vec();
+    for number in 0..dice.below(5) {
+        let at = dice.below(lines.len() + 1);
+        match dice.below(3) {
+            0 if at < lines.len() => drop(lines.remove(at)),
+            1 if at < lines.len() => lines[at] = format!("{who}{number}"),
+            _ => lines.insert(at, format!("{who}{number}")),
+        }
+    }
+    lines
+}
+
+fn three(dice: &mut Dice) -> Three {
+    let kinds = 3 + dice.below(30);
+    let base: Vec<String> = (0..dice.below(14))
+        .map(|_| {
+            let odd = ["", "\r", "\u{2028}", "ё"][dice.below(6).min(3)];
+            format!("li{odd}ne {}", dice.below(kinds))
+        })
+        .collect();
+    Three {
+        ours: edited(&base, "mine", dice),
+        theirs: edited(&base, "theirs", dice),
+        base,
+    }
+}
+
+fn text(lines: &[String], dice: &mut Dice) -> String {
+    let end = if dice.below(4) == 0 { "" } else { "\n" };
+    match lines {
+        [] => String::new(),
+        lines => format!("{}{end}", lines.join("\n")),
+    }
+}
+
+fn new_lines(text: &str, who: &str) -> BTreeSet<String> {
+    let lines = text.lines().filter(|line| line.starts_with(who));
+    lines.map(str::to_owned).collect()
+}
+
+#[test]
+fn no_line_that_a_side_wrote_is_lost_whatever_they_wrote() {
+    let mut dice = Dice::thrown("no_line_that_a_side_wrote_is_lost");
+    let mut seen = [0; 4];
+    for round in 0..20_000 {
+        let lines = three(&mut dice);
+        let base = text(&lines.base, &mut dice);
+        let ours = text(&lines.ours, &mut dice);
+        let theirs = text(&lines.theirs, &mut dice);
+        let told = format!("{round}: {base:?} {ours:?} {theirs:?}");
+        let (kind, result) = match meet(&base, &ours, &theirs) {
+            Meeting::Same => (
+                0,
+                if theirs == base {
+                    None
+                } else {
+                    Some(ours.clone())
+                },
+            ),
+            Meeting::Theirs(spans) => {
+                assert_eq!(spans.apply(&ours).unwrap(), theirs, "{told}");
+                (1, None)
+            }
+            Meeting::Both(spans) => (2, spans.apply(&ours)),
+            Meeting::Clash(clash) => {
+                let every = vec![Choice::Both; clash.places().count()];
+                (3, clash.resolved(&every))
+            }
+        };
+        seen[kind] += 1;
+        let Some(result) = result else { continue };
+        for who in ["mine", "theirs"] {
+            let wrote = new_lines(if who == "mine" { &ours } else { &theirs }, who);
+            let stayed = new_lines(&result, who);
+            assert!(wrote.is_subset(&stayed), "{told} gave {result:?}");
+        }
+    }
+    println!("nothing, theirs, both, clash: {seen:?}");
+    assert!(seen.iter().all(|times| *times > 100), "{seen:?}");
+}
+
+#[test]
+fn settled_place_by_place_it_ends_and_keeps_what_was_chosen() {
+    let mut dice = Dice::thrown("settled_place_by_place");
+    let (mut clashes, mut as_told_at_once) = (0, 0);
+    for round in 0..20_000 {
+        let lines = three(&mut dice);
+        let mut base = text(&lines.base, &mut dice);
+        let mut ours = text(&lines.ours, &mut dice);
+        let theirs = text(&lines.theirs, &mut dice);
+        let choice = EVERY[dice.below(3)];
+        let Meeting::Clash(first) = meet(&base, &ours, &theirs) else {
+            continue;
+        };
+        clashes += 1;
+        let at_once = first
+            .resolved(&vec![choice; first.places().count()])
+            .unwrap();
+        let mut steps = 0;
+        let end = loop {
+            match meet(&base, &ours, &theirs) {
+                Meeting::Clash(clash) => {
+                    steps += 1;
+                    assert!(steps < 40, "{round}: it never ends");
+                    let at = dice.below(clash.places().count());
+                    let settled = clash.settle(at, choice).unwrap();
+                    ours = settled.edits.apply(&ours).unwrap();
+                    base = settled.base;
+                }
+                Meeting::Same => break ours,
+                Meeting::Theirs(spans) | Meeting::Both(spans) => {
+                    break spans.apply(&ours).unwrap();
+                }
+            }
+        };
+        as_told_at_once += usize::from(end == at_once);
+        let chosen = match choice {
+            Choice::Ours => vec!["mine"],
+            Choice::Theirs => vec!["theirs"],
+            Choice::Both => vec!["mine", "theirs"],
+        };
+        for who in chosen {
+            let wanted = new_lines(&at_once, who);
+            let stayed = new_lines(&end, who);
+            assert!(
+                wanted.is_subset(&stayed),
+                "{round}: {at_once:?} but {end:?}"
+            );
+        }
+    }
+    println!("{clashes} clashes, {as_told_at_once} gave the same text in steps and at once");
+}

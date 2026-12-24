@@ -3,11 +3,13 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use ade_files::{Found, Kept, Opened, Refused, Save, Stamp, open, save};
+use ade_files::{Drafts, Found, Kept, Opened, Refused, Save, Stamp, open, save};
 use tempfile::TempDir;
 
+mod dice;
 mod look;
 
+pub use dice::Dice;
 pub use look::Look;
 
 pub struct Room {
@@ -39,6 +41,10 @@ impl Room {
 
     pub fn kept(&self) -> Kept {
         Kept::new(self.data().join("kept"), is_secret)
+    }
+
+    pub fn drafts(&self) -> Drafts {
+        Drafts::new(self.data().join("drafts"), is_secret)
     }
 
     pub fn file(&self, name: &str, bytes: impl AsRef<[u8]>) -> PathBuf {
