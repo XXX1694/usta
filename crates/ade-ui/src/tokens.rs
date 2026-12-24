@@ -42,7 +42,6 @@ pub mod size {
     pub const SUBBAR: Pixels = px(44.);
     pub const HEAD: Pixels = px(52.);
     pub const ROW_TWO: Pixels = px(48.);
-    pub const ROW_INBOX: Pixels = px(64.);
     pub const KEY: Pixels = px(20.);
     pub const FIELD_INSET: Pixels = px(10.);
     pub const DIGIT: Pixels = px(8.);
@@ -324,7 +323,6 @@ pub mod width {
     pub const LABEL: Pixels = px(96.);
     pub const FIELD: Pixels = px(160.);
     pub const NAME: Pixels = px(184.);
-    pub const LANE_DIFF: Pixels = px(96.);
     pub const LANE_ACTION: Pixels = px(72.);
     pub const LANE_STATE: Pixels = px(116.);
     pub const NOTE: Pixels = px(312.);

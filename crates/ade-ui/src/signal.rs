@@ -95,7 +95,7 @@ fn ring(color: Hsla) -> Div {
         .border_color(color)
 }
 
-fn sign(session: &TaskSession, lit: bool, cx: &App) -> AnyElement {
+pub fn sign(session: &TaskSession, lit: bool, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let works = session.agent_status == AgentStatus::Working;
     match Flag::of(session) {

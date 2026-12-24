@@ -1,7 +1,7 @@
 use gpui_kit::base::{InteractiveElementExt as _, ScrollBounce};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, Hsla, Pixels, Role, ScrollHandle, SharedString,
@@ -224,16 +224,4 @@ pub fn remark(
         .child(text.into())
         .test_support();
     leaf.row(None, line).pt(space::S5)
-}
-
-pub fn tally(title: &'static str, count: usize, cx: &App) -> Div {
-    h_flex()
-        .gap(space::S2)
-        .type_body()
-        .child(div().font_semibold().child(title))
-        .child(
-            div()
-                .text_color(cx.theme().muted_foreground)
-                .child(SharedString::from(count.to_string())),
-        )
 }

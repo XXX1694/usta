@@ -1,17 +1,16 @@
-use ade_core::{AgentKind, AgentStatus, Toil};
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, SharedString, Stateful, div};
+use gpui_kit::{AnyElement, App, SharedString, div};
 
 use super::components::{gallery_id, labelled};
 use crate::column_head::{Rule, column_head};
+use crate::figures;
 use crate::fill;
-use crate::page;
 use crate::segmented::{Segment, segmented, segmented_lane};
-use crate::surface::grouped;
-use crate::tokens::{Type, leaf, size, space, width};
-use crate::widgets::{diff_stat, dot, list_mark, mono};
+use crate::tokens::{leaf, size, space, width};
+use crate::turning::{Deed, Inks, Stage, Turn, Word};
+use crate::widgets::mono;
 use crate::words::Words as _;
 
 const FILTER: &str = "gallery-filter";
@@ -25,7 +24,7 @@ pub fn segments(cx: &App) -> AnyElement {
             FILTER,
             [
                 Segment::new("All"),
-                Segment::new("Waiting").counted(2, fill::waiting(cx)),
+                Segment::new("Waiting").counted(2, cx.theme().muted_foreground),
             ],
             0,
             |_, _, _| {},
@@ -55,7 +54,7 @@ pub fn heads(cx: &App) -> AnyElement {
         .child(
             Button::new(gallery_id("head", "waiting"))
                 .label("1 needs you")
-                .word(fill::waiting(cx), cx),
+                .word(theme.foreground, cx),
         );
     div()
         .w(width::SAMPLE)
@@ -66,99 +65,38 @@ pub fn heads(cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn inbox_row(
-    name: &'static str,
-    note: &'static str,
-    mark: AnyElement,
-    end: AnyElement,
-    cx: &App,
-) -> Stateful<Div> {
-    h_flex()
-        .id(gallery_id("inbox", name))
-        .h(size::ROW_INBOX)
-        .px(space::CARD)
-        .gap(space::S2)
-        .child(mark)
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .child(div().type_body().font_medium().truncate().child(name))
-                .child(
-                    div()
-                        .type_meta()
-                        .truncate()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(note),
-                ),
-        )
-        .child(
-            diff_stat(43, 4, false, cx)
-                .w(width::LANE_DIFF)
-                .justify_end(),
-        )
-        .child(h_flex().w(width::LANE_ACTION).justify_end().child(end))
-}
-
-pub fn inbox(cx: &App) -> AnyElement {
+pub fn answering(cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let slot = |color| {
-        h_flex()
-            .size(size::ICON)
-            .justify_center()
-            .child(dot(color))
-            .into_any_element()
+    let inks = Inks {
+        rests: theme.foreground,
+        does: theme.muted_foreground,
+        did: theme.foreground,
     };
-    let answer = Button::new(gallery_id("inbox", "answer"))
-        .label("Answer")
-        .offered(fill::waiting(cx), cx);
-    let age = div()
-        .type_meta()
-        .text_color(theme.muted_foreground)
-        .child("12m");
-    let working = list_mark(
-        AgentKind::Claude,
-        AgentStatus::Working,
-        Toil::Writes,
-        false,
-        gallery_id("inbox", "mark"),
-        cx,
-    );
-    v_flex()
-        .w_full()
-        .gap(space::S6)
-        .child(
-            v_flex()
-                .gap(space::S2)
-                .child(page::tally("Needs you", 1, cx))
-                .child(grouped(
-                    [inbox_row(
-                        "Biometric unlock on the sign-in screen",
-                        "harbor_app · What should happen with no biometrics enrolled?",
-                        slot(fill::waiting(cx)),
-                        answer.into_any_element(),
-                        cx,
-                    )],
-                    true,
-                    cx,
-                )),
+    let stages = [
+        ("rests", Stage::Rests),
+        ("does", Stage::Does),
+        ("did", Stage::Did),
+    ];
+    let words = stages.into_iter().map(|(name, stage)| {
+        labelled(
+            name,
+            Word::new(Deed::COMMIT, Turn::settled(stage), inks),
+            cx,
         )
-        .child(
-            v_flex()
-                .gap(space::S2)
-                .child(page::tally("Working", 1, cx))
-                .child(grouped(
-                    [inbox_row(
-                        "Invoice table: sticky header and column resize",
-                        "atlas-web · writing useColumnWidths",
-                        working,
-                        age.into_any_element(),
-                        cx,
-                    )],
-                    false,
-                    cx,
-                )),
-        )
+    });
+    h_flex()
+        .gap(space::S8)
+        .children(words)
+        .child(labelled(
+            "figures",
+            figures::stat(&gallery_id("figures", "stat"), 43, 4, cx),
+            cx,
+        ))
+        .child(labelled(
+            "figures, quiet",
+            figures::quiet_stat(&gallery_id("figures", "quiet"), 1_430, 4, cx),
+            cx,
+        ))
         .into_any_element()
 }
 

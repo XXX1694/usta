@@ -6,6 +6,10 @@
 
 - Everything that opens, closes or folds moves the same way: quick at first, soft at the end, never past its place. The side bar and the panel uncover what stands in them and the chat glides to its new place; what you turn back half way goes on from where it is. Reduce motion makes all of it simply there.
 - One question is amber once in a column, on a dot or a thin line, and never in words. Before, one waiting command was amber in twelve places.
+- Home shows one question at a time, large, with its answers under it: press 1, 2 or 3 and Enter, or click. Everyone else who waits stands below in a row, then who works, then what is ready. After an answer the next question takes the place.
+- The side bar is quieter. A dot says who waits and a ring who works, the line under a title says what happens now, a project is one line with a grey logo, and earlier sessions come under the pointer.
+- The tree of commits is grey. Only an agent at work has a colour, and it says in words what is on GitHub and what is not. The line of a merge runs down to the commit it brought.
+- Commit, Push, Open PR and Merge answer on their own place: "Commit", "Committing", "Committed". Changed figures roll, notifications leave without a jump, and dialogs only fade.
 - There is one eagle on the screen, in the line above the message box. That line says what is done now, with light running through its words, and "Done in 2m 36s" when the turn is over. Its clock counts the whole turn, also across a question you answered.
 - Several agents stand in the chat as one line, "4 agents, 1 needs you, 1 done". A click opens them in place, one line an agent.
 - Agents are called by what they are, "Builder 2" or "Tester", with their task beside it: in the chat, in the Team panel, in messages and in questions.
