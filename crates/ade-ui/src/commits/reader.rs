@@ -22,14 +22,14 @@ use crate::panel::changes::{file_place, hidden_lines, side_of, story, sunk};
 use crate::syntax::Lang;
 use crate::theme::layout;
 use crate::tokens::{Type, commits as token, size, space};
-use crate::widgets::{diff_stat, empty_state, maker_mark};
+use crate::widgets::{diff_stat, empty_state};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
 const CLOSE: &str = "Close";
 const PAGE: f32 = 0.85;
 const NO_FILES: &str = "No files changed";
-const SETTLED: f32 = 1.0;
+const MADE_IN: &str = "Made in";
 
 pub struct Reader {
     chronicle: Entity<Chronicle>,
@@ -197,13 +197,18 @@ impl Reader {
         let chronicle = self.chronicle.read(cx);
         let maker = chronicle.maker_of(id)?;
         let known = chronicle.cockpit().read(cx).known_session(maker);
-        let title = known.map_or_else(|| acts::MAKER.to_owned(), |known| known.title.clone());
+        let title = known.map(|known| known.title.clone());
+        let theme = cx.theme();
+        let lead = div()
+            .type_meta()
+            .text_color(theme.muted_foreground)
+            .child(MADE_IN);
         let chronicle = self.chronicle.clone();
         Some(
-            h_flex().child(maker_mark(size::ICON, SETTLED, cx)).child(
+            h_flex().children(title.is_some().then_some(lead)).child(
                 Button::new(ids::COMMIT_MAKER)
-                    .label(title)
-                    .word(cx.theme().foreground, cx)
+                    .label(title.unwrap_or_else(|| acts::MAKER.to_owned()))
+                    .word(theme.foreground, cx)
                     .tooltip(acts::MAKER)
                     .on_click(move |_, window, cx| {
                         acts::go_to_maker(&chronicle, id, window, cx);

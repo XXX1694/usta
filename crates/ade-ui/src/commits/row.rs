@@ -5,7 +5,7 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, HighlightStyle, Hsla, Role, SharedString, Stateful, StyledText,
+    AnyElement, App, Div, HighlightStyle, Hsla, Pixels, Role, SharedString, Stateful, StyledText,
     TestSupportExt, Window, div, linear_color_stop, linear_gradient, svg,
 };
 
@@ -140,7 +140,7 @@ fn beside(look: &Look, told: &Row<'_>, cx: &App) -> Option<AnyElement> {
     })
 }
 
-fn under_the_pointer(words: impl IntoElement, told: &Row<'_>, cx: &App) -> Div {
+fn under_the_pointer(words: impl IntoElement, fades: Pixels, told: &Row<'_>, cx: &App) -> Div {
     let ground = match told.chosen {
         true => fill::hover(cx),
         false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
@@ -158,8 +158,8 @@ fn under_the_pointer(words: impl IntoElement, told: &Row<'_>, cx: &App) -> Div {
                 .absolute()
                 .top_0()
                 .bottom_0()
-                .left(-space::S6)
-                .w(space::S6)
+                .left(-fades)
+                .w(fades)
                 .bg(linear_gradient(
                     ALONG,
                     linear_color_stop(ground.opacity(0.), 0.),
@@ -175,7 +175,7 @@ fn age(look: &Look, told: &Row<'_>, cx: &App) -> Div {
     let is_taken = look.places.served_from == Some(told.at);
     match !is_taken && words::begins_a_time(&look.history, told.at, now) {
         true => words,
-        false => under_the_pointer(words, told, cx),
+        false => under_the_pointer(words, space::S6, told, cx),
     }
 }
 
@@ -208,7 +208,7 @@ fn names(look: &Look, told: &Row<'_>, cx: &App) -> Option<Div> {
     let place = words::in_its_folder(first).map(|place| {
         let place = quiet(place, told, cx).pl(space::S1);
         let place = place.id(ids::commit_place(told.commit.id)).test_support();
-        under_the_pointer(place, told, cx)
+        under_the_pointer(place, space::S1, told, cx)
     });
     let line = h_flex()
         .id(ids::commit_names(told.commit.id))
