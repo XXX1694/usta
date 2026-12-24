@@ -10,14 +10,14 @@ use std::time::{Duration, Instant};
 
 use ade_bridge::{Bridge, Forwarder, Health, Installer};
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, EventBus, PermissionDecision, SessionId, TaskSession,
-    TraceEvent, TraceKind, TracePayload,
+    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, PermissionDecision, SessionId,
+    TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use serde_json::{Value, json};
 
 use crate::support::{self, bash, by, hook, rig, waiting_card};
 
-const A_MOMENT: Duration = Duration::from_secs(1);
+const A_GUARD_WAITS: Duration = Duration::from_secs(4);
 const HOST_AT: &str = "USTA_TEST_HOSTS_A_BRIDGE_AT";
 const HOST_FOR: &str = "USTA_TEST_HOSTS_A_BRIDGE_FOR";
 const READY: &str = "the bridge is ready";
@@ -151,7 +151,7 @@ fn silent_end(child: Child) -> Duration {
 }
 
 #[test]
-fn an_usta_killed_while_hooks_wait_lets_them_go_and_the_next_one_takes_over() {
+fn what_hooks_asked_an_usta_that_was_killed_the_next_one_answers() {
     let told = |name: &str| std::env::var(name).ok();
     if let Some((home, session)) = told(HOST_AT).zip(told(HOST_FOR)) {
         return host(Path::new(&home), session.parse().unwrap());
@@ -161,7 +161,7 @@ fn an_usta_killed_while_hooks_wait_lets_them_go_and_the_next_one_takes_over() {
     let session = SessionId::new();
     let mut usta = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "--nocapture"])
-        .arg("killed::an_usta_killed_while_hooks_wait_lets_them_go_and_the_next_one_takes_over")
+        .arg("killed::what_hooks_asked_an_usta_that_was_killed_the_next_one_answers")
         .env(HOST_AT, home.path())
         .env(HOST_FOR, session.to_string())
         .stdout(Stdio::piped())
@@ -195,24 +195,59 @@ fn an_usta_killed_while_hooks_wait_lets_them_go_and_the_next_one_takes_over() {
     until(ASKED);
     usta.kill().unwrap();
     usta.wait().unwrap();
-    for waiting in [long, fresh] {
-        assert!(silent_end(waiting) < A_MOMENT);
-    }
 
     let left = fs::read_to_string(&forwarder.endpoint).unwrap();
     let port: u16 = left.lines().next().unwrap().parse().unwrap();
     let stranger = TcpListener::bind(("127.0.0.1", port)).unwrap();
     stranger.set_nonblocking(true).unwrap();
-    for (mode, event) in [("guard", "PreToolUse"), ("ask", "Stop"), ("notify", "Stop")] {
+    for (mode, event) in [("guard", "PreToolUse"), ("notify", "Stop")] {
         let mut hook = Command::new(&forwarder.script);
-        let payload = b"{}";
-        assert!(silent_end(script(hook.args([mode, event]), session, payload)) < A_MOMENT);
+        let took = silent_end(script(hook.args([mode, event]), session, b"{}"));
+        assert!(took < A_GUARD_WAITS, "{mode}: {took:?}");
     }
     assert!(stranger.accept().is_err(), "the old endpoint was used");
-    the_next_usta(home.path(), project.path(), session);
+    the_next_usta(home.path(), project.path(), session, [long, fresh]);
 }
 
-fn the_next_usta(home: &Path, project: &Path, session: SessionId) {
+fn allow(bus: &EventBus, card: &TraceEvent) {
+    let TracePayload::Permission { request_id, .. } = &card.payload else {
+        panic!("not a permission card");
+    };
+    bus.publish_reply(UserReply::Permission {
+        session_id: card.session_id,
+        request_id: request_id.clone(),
+        decision: PermissionDecision::AllowOnce,
+        reason: None,
+    });
+}
+
+async fn both_are_asked_and_allowed(
+    bus: &EventBus,
+    heard: &mut BusSubscription,
+    waiting: [Child; 2],
+) {
+    let mut cards = Vec::new();
+    while cards.len() < 2 {
+        let next = tokio::time::timeout(support::PATIENCE, heard.recv());
+        if let BusRecv::Event(event) = next.await.unwrap()
+            && let Some(card) = waiting_card(&event)
+        {
+            allow(bus, &card);
+            cards.push(card);
+        }
+    }
+    assert_ne!(cards[0].id, cards[1].id);
+    for waiting in waiting {
+        let output = tokio::task::spawn_blocking(|| waiting.wait_with_output().unwrap());
+        let output = output.await.unwrap();
+        assert!(output.status.success() && output.stderr.is_empty());
+        let said: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let decision = &said["hookSpecificOutput"]["decision"];
+        assert_eq!(decision["behavior"], "allow");
+    }
+}
+
+fn the_next_usta(home: &Path, project: &Path, session: SessionId, waiting: [Child; 2]) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     runtime.block_on(async {
         let bus = EventBus::new(4096);
@@ -221,6 +256,7 @@ fn the_next_usta(home: &Path, project: &Path, session: SessionId) {
             .await
             .unwrap();
         bus.publish_session(TaskSession::new("Resumed", "", project).with_id(session));
+        both_are_asked_and_allowed(&bus, &mut heard, waiting).await;
         assert_eq!(bridge.installer().health(project), Health::Installed);
 
         let settings = fs::read(Installer::settings_path(project)).unwrap();
@@ -238,7 +274,9 @@ fn the_next_usta(home: &Path, project: &Path, session: SessionId) {
         ));
         let prompt = async {
             loop {
-                if let BusRecv::Event(BusEvent::Trace(row)) = heard.recv().await {
+                if let BusRecv::Event(BusEvent::Trace(row)) = heard.recv().await
+                    && row.kind != TraceKind::Permission
+                {
                     return row;
                 }
             }

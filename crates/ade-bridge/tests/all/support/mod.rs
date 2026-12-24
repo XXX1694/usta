@@ -290,17 +290,24 @@ pub async fn open(
     session: Option<&str>,
     body: &str,
 ) -> TcpStream {
+    let bearer = token.map(|token| format!("Bearer {token}"));
+    let headers = [
+        bearer.as_deref().map(|bearer| ("Authorization", bearer)),
+        session.map(|session| ("X-Usta-Session", session)),
+    ];
+    let headers: Vec<(&str, &str)> = headers.into_iter().flatten().collect();
+    open_with(port, path, &headers, body).await
+}
+
+pub async fn open_with(port: u16, path: &str, headers: &[(&str, &str)], body: &str) -> TcpStream {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut request = format!(
         "POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\
          Content-Type: application/json\r\nContent-Length: {}\r\n",
         body.len()
     );
-    if let Some(token) = token {
-        request.push_str(&format!("Authorization: Bearer {token}\r\n"));
-    }
-    if let Some(session) = session {
-        request.push_str(&format!("X-Usta-Session: {session}\r\n"));
+    for (name, value) in headers {
+        request.push_str(&format!("{name}: {value}\r\n"));
     }
     request.push_str("\r\n");
     stream.write_all(request.as_bytes()).await.unwrap();
@@ -315,7 +322,10 @@ pub async fn post(
     session: Option<&str>,
     body: &str,
 ) -> (u16, String) {
-    let mut stream = open(port, path, token, session, body).await;
+    answer_on(open(port, path, token, session, body).await).await
+}
+
+pub async fn answer_on(mut stream: TcpStream) -> (u16, String) {
     let mut answer = Vec::new();
     stream.read_to_end(&mut answer).await.unwrap();
     let answer = String::from_utf8_lossy(&answer).into_owned();

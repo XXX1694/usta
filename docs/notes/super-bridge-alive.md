@@ -1,0 +1,11 @@
+## Changelog
+
+- When the part of Usta that hears the agents breaks, it is back at once: open questions stay open, the bans keep working, and one line at the bottom of the window says what happened.
+
+## Progress
+
+- 2026-12-25. **The bridge raises itself (F-05).** `supervisor::keep_up` watches the three parts (door, engine, proofs). A part that ended or panicked begins again at once, then after 0.2, 0.4 … 30 s while it keeps falling (the door at most 1 s, because a guard waits 2 s for it). What a part knew lies outside its task, so sessions, open cards and running rows survive; only the one message it fell on is lost. The port stays bound the whole time.
+- The bans no longer ask the engine: `guards.rs` learns who orchestrates straight from the bus (`EventBus::listen`, called in `publish` itself) and answers in the endpoint. The engine only draws the row. A guard waits for a fact from the engine for 0.5 s at most.
+- Every question of a hook has a number, `X-Usta-Ask`. The engine knows a question that comes again and keeps its card, and the row of a card is derived from the number, so the next Usta draws it on the same row. The hook repeats itself when it reached nobody (every 0.2 s: a question 60 s, a guard 2 s, a note 1 s) and lets go at once when Usta was quit, because then the address is gone.
+- The window follows `Bridge::falls()`. Falls less than a minute apart are one series and one line; it can be put away and comes back only with the next series.
+- To drop a part in a test there is a door that exists only in the unit tests of the crate (`Incoming::Fall`).

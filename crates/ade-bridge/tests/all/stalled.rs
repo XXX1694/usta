@@ -1,8 +1,10 @@
 #![cfg(unix)]
 
 use std::io::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use ade_bridge::Forwarder;
@@ -98,11 +100,16 @@ async fn an_usta_that_answers_again_is_asked_again() {
     assert!(!forwarder.stalled().exists());
 }
 
-fn hurried(home: &Path, script: &Path, pause: u32) -> std::path::PathBuf {
+fn hurried(home: &Path, script: &Path, pause: u32) -> PathBuf {
+    changed(home, script, "pause=10", &format!("pause={pause}"))
+}
+
+fn changed(home: &Path, script: &Path, line: &str, with: &str) -> PathBuf {
     let text = std::fs::read_to_string(script).unwrap();
-    assert!(text.contains("\npause=10\n"));
+    let (line, with) = (format!("\n{line}\n"), format!("\n{with}\n"));
+    assert!(text.contains(&line));
     let hurried = home.join("hurried");
-    let text = text.replace("\npause=10\n", &format!("\npause={pause}\n"));
+    let text = text.replace(&line, &with);
     std::fs::write(&hurried, text).unwrap();
     let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
     std::fs::set_permissions(&hurried, executable).unwrap();
@@ -150,6 +157,29 @@ async fn a_question_to_an_usta_that_froze_goes_back_to_the_terminal() {
         took > Duration::from_secs(8) && took < Duration::from_secs(30),
         "{took:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_usta_that_breaks_every_call_is_not_asked_for_ever() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = Forwarder::at(home.path());
+    forwarder.write_script().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    forwarder.publish(port, "token").unwrap();
+    let calls = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&calls);
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            counted.fetch_add(1, Ordering::SeqCst);
+            drop(stream);
+        }
+    });
+    let script = changed(home.path(), &forwarder.script, "patience=300", "patience=5");
+    let asked = started(&script, &["ask", "PermissionRequest"], "s-1", "{}");
+    let (said, _) = ended(asked).await;
+    assert_eq!(said, "");
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
 }
 
 #[tokio::test(flavor = "multi_thread")]
