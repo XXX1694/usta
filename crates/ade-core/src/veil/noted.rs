@@ -27,7 +27,8 @@ pub fn panicked(text: &str) -> String {
 fn clean(text: &str, may_stay: fn(&str) -> bool) -> String {
     let mut lines = text.lines().filter(|line| !line.trim().is_empty());
     let first = lines.next().unwrap_or_default();
-    let quiet = without_quotes(without_a_body(first), may_stay);
+    let first = first.replace(char::is_control, " ");
+    let quiet = without_quotes(without_a_body(&first), may_stay);
     let quiet = without_branches(&without_places(&quiet));
     let quiet = without_people(&scrubbed(&quiet), people());
     let mut told: String = quiet.chars().take(LONGEST).collect();
@@ -205,6 +206,7 @@ mod tests {
                 "! [rejected] payroll -> payroll (fetch first)",
                 "! [rejected] <branch> -> <branch> (fetch first)",
             ),
+            ("red \u{1b}[31mwords\u{7}", "red  [31mwords "),
             ("first\nlet total = 42;\nlet b = 1;", "first (2 more lines)"),
             (
                 "/compact or /clear, 3/4 done",

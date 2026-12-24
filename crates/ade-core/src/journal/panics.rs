@@ -11,7 +11,8 @@ use crate::{time, veil};
 const MOST_FRAMES: usize = 64;
 const WITHOUT_A_NAME: &str = "__mh_execute_header";
 const UNKNOWN: &str = "for a reason it did not tell";
-const MACHINERY: [&str; 9] = [
+const MACHINERY: [&str; 10] = [
+    "__rustc::",
     "std::backtrace",
     "std::panicking",
     "core::panicking",
