@@ -3,15 +3,17 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{Project, Store, StoreTrouble, TaskSession};
 use ade_ui::cockpit::CenterView;
 use ade_ui::hearing::{self, Ear, Heard};
 use ade_ui::prefs::{self, Loaded};
 use ade_ui::storage::{Keeper, Opening};
-use ade_ui::{ids, toasts};
+use ade_ui::{ids, instance, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
+use tokio::sync::watch;
 
 use crate::support::settings::click;
 use crate::support::stored::{files, stand};
@@ -146,10 +148,71 @@ fn a_history_that_cannot_be_copied_is_not_updated(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_copy_that_takes_its_time_is_said_and_a_quick_one_is_not(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    let (copies, begun) = watch::channel(false);
+    let says = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(ids::HISTORY_COPIED).is_some())
+    };
+    let waits = |cx: &mut VisualTestContext, millis: u64| {
+        cx.executor().advance_clock(Duration::from_millis(millis));
+        cx.run_until_parked();
+        frame(cx);
+    };
+    stand.cockpit.update(cx, |cockpit, cx| {
+        cockpit.read_the_store(true, cx);
+        cockpit.tell_of_a_copy(begun, cx);
+    });
+    waits(cx, 5_000);
+    assert!(!says(cx), "nothing is copied");
+    copies.send_replace(true);
+    waits(cx, 900);
+    assert!(!says(cx), "most copies are over by now");
+    waits(cx, 200);
+    assert!(says(cx));
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.read_the_store(false, cx));
+    waits(cx, 2_000);
+    assert!(!says(cx));
+}
+
+#[gpui_kit::test]
+fn a_way_back_that_is_closed_leaves_the_newer_history_and_the_offer(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    drop(Store::open(&stand.file()).unwrap());
+    let copies = stand.folder.path().join("copies");
+    fs::create_dir(&copies).unwrap();
+    let copy = copies.join("usta-v9-20260924-101500-000.db");
+    sqlite(&stand.file(), &format!(".backup '{}'", copy.display()));
+    sqlite(&stand.file(), "PRAGMA user_version = 9999");
+    stand.opens(cx);
+    fs::create_dir(stand.folder.path().join("usta.db-new")).unwrap();
+
+    click(ids::fault_also(ids::HISTORY), cx);
+    click(ids::QUESTION_ANSWER, cx);
+    let said = |cx: &mut VisualTestContext| {
+        stand.cockpit.read_with(cx, |cockpit, _| {
+            let fault = cockpit.fault_of_history()?;
+            Some(fault.details()?.to_owned())
+        })
+    };
+    wait_until(cx, "the reason to be told", |cx| {
+        said(cx).is_some_and(|said| said.contains("going back to the copy"))
+    });
+    assert_eq!(
+        stand.headline(cx).as_deref(),
+        Some("A newer Usta wrote your session history")
+    );
+    assert_eq!(files(stand.folder.path()), ["usta.db"]);
+}
+
+#[gpui_kit::test]
 fn the_folder_usta_makes_for_the_history_is_closed_to_others(cx: &mut TestAppContext) {
     let (stand, _) = stand(cx);
     let file = stand.folder.path().join("own/usta.db");
     let keeper = Keeper::new(stand.runtime.handle(), stand.bus.clone(), file.clone());
+    let _claimed = instance::claim(file.parent().unwrap()).unwrap();
     let stored = stand.runtime.block_on(keeper.open());
     let mode = fs::metadata(file.parent().unwrap()).unwrap().permissions();
     assert_eq!(mode.mode() & 0o777, 0o700);

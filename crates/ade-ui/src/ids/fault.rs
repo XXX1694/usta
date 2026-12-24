@@ -8,6 +8,7 @@ pub const ERRAND_CLOSE: &str = "errand-close";
 pub const GROUND: &str = "ground";
 pub const GIT: &str = "git";
 pub const HISTORY: &str = "history";
+pub const HISTORY_COPIED: &str = "history-copied";
 pub const DEVICE: &str = "device";
 pub const SERVER: &str = "server";
 pub const STRIP: &str = "strip";

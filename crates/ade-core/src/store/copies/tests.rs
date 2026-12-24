@@ -6,8 +6,10 @@ use chrono::TimeDelta;
 
 use super::*;
 use crate::error::StoreTrouble;
+use crate::store::Store;
 use crate::store::migrations::{apply, of_the_past, supported_version};
-use crate::store::{Store, go_back, left_aside};
+
+mod back;
 
 const DIES: &str = "USTA_TEST_DIES_IN_THE_UPDATE";
 const EARLIER: usize = 6;
@@ -132,12 +134,14 @@ fn a_clock_that_was_set_back_does_not_cost_the_new_copy() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("usta.db");
     an_old_history(&file, "0");
-    let connection = Connection::open(&file).unwrap();
+    let began = hours_ago(0);
     for hours in 1..6 {
         let title = hours.to_string();
+        crate::time::hold(began - TimeDelta::hours(hours));
+        let connection = Connection::open(&file).unwrap();
         session(&connection, &title, &title, 1, 1);
-        before_the_update(&connection, &file, hours_ago(hours)).unwrap();
-        let last = copies(&file).pop().unwrap();
+        before_the_update(connection, &file, crate::time::now(), &mut || {}).unwrap();
+        let last = copies(&file).remove(0);
         assert_eq!(titles(&last).pop(), Some(title));
     }
     assert_eq!(copies(&file).len(), 3);
@@ -148,13 +152,16 @@ fn an_update_that_is_tried_again_and_again_keeps_the_older_copies() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("usta.db");
     an_old_history(&file, "Fix the total");
-    let connection = Connection::open(&file).unwrap();
+    let tried = |hours: i64| {
+        let connection = Connection::open(&file).unwrap();
+        before_the_update(connection, &file, hours_ago(hours), &mut || {}).unwrap()
+    };
     for hours in (1..8).rev() {
-        before_the_update(&connection, &file, hours_ago(hours)).unwrap();
+        tried(hours);
     }
     assert_eq!(copies(&file).len(), 1);
-    session(&connection, "b", "Next", 1, 1);
-    before_the_update(&connection, &file, hours_ago(0)).unwrap();
+    session(&tried(1), "b", "Next", 1, 1);
+    tried(0);
     assert_eq!(copies(&file).len(), 2);
 }
 
@@ -194,8 +201,9 @@ fn a_disk_without_room_for_the_copy_is_left_as_it_is() {
 #[test]
 fn a_kill_in_the_middle_of_an_update_loses_nothing() {
     if let Some(file) = env::var_os(DIES).map(PathBuf::from) {
-        let mut connection = Connection::open(&file).unwrap();
-        before_the_update(&connection, &file, crate::time::now()).unwrap();
+        let connection = Connection::open(&file).unwrap();
+        let now = crate::time::now();
+        let mut connection = before_the_update(connection, &file, now, &mut || {}).unwrap();
         let steps = (0..).map(|step| match step {
             ..EARLIER => "",
             EARLIER => HALF_AN_UPDATE,
@@ -228,63 +236,79 @@ fn a_kill_in_the_middle_of_an_update_loses_nothing() {
 }
 
 #[test]
-fn an_older_usta_finds_the_way_back_from_a_newer_history() {
+fn what_a_kill_left_of_a_copy_is_gone_before_the_room_is_measured() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("usta.db");
-    let taken_at = hours_ago(2);
-    crate::time::hold(taken_at);
     an_old_history(&file, "Fix the total");
-    Store::open(&file).unwrap();
-    let of_a_newer_one = folder_of(&file).join(Named::called(&file, 9_998, hours_ago(1)));
-    fs::copy(&copies(&file)[0], &of_a_newer_one).unwrap();
-    let newer = Connection::open(&file).unwrap();
-    newer.pragma_update(None, "user_version", 9_999).unwrap();
-    let later = millis(taken_at) + 60_000;
-    session(&newer, "b", "Begun later", later, later);
-    newer
-        .execute("UPDATE sessions SET updated_at = ?1", params![later])
-        .unwrap();
-    drop(newer);
-    Connection::open(&of_a_newer_one)
-        .unwrap()
-        .pragma_update(None, "user_version", 9_998)
-        .unwrap();
-    assert_eq!(
-        Store::open(&file).unwrap_err().trouble(),
-        StoreTrouble::Newer
-    );
+    let own = folder_of(&file);
+    fs::create_dir(&own).unwrap();
+    let half = own.join("usta-v6-20260101-000000-000.db.part");
+    let halves = [with(&half, "-journal"), half];
+    for half in &halves {
+        fs::write(half, "half a copy").unwrap();
+    }
+    let connection = Connection::open(&file).unwrap();
+    let mut left = true;
+    let copying = &mut || left = halves.iter().any(|half| half.exists());
+    before_the_update(connection, &file, hours_ago(0), copying).unwrap();
+    assert!(!left, "its room counts before the room is measured");
+}
 
-    let way = way_back(&file).unwrap();
-
-    assert_eq!((way.copy.schema, way.copy.taken_at), (6, taken_at));
-    assert_eq!((way.copy.projects, way.copy.sessions), (0, 1));
-    let since = Since {
-        begun: 1,
-        went_on: 1,
-    };
-    assert_eq!(way.since, Some(since));
-
-    let aside = go_back(&file, &way.copy.file, crate::time::now()).unwrap();
-
-    assert_eq!(titles(&aside), ["Begun later", "Fix the total"]);
-    assert_eq!(version(&aside), 9_999, "the newer one is put aside whole");
-    assert_eq!(left_aside(&file), Some(aside));
-    Store::open(&file).unwrap();
-    assert_eq!(titles(&file), ["Fix the total"]);
-    assert!(way.copy.file.exists(), "the copy stays");
-    assert_eq!(copies(&file).len(), 2, "going back copies nothing again");
+fn is_copied_again(file: &Path) -> bool {
+    let mut again = false;
+    let connection = super::super::opened(file).unwrap();
+    before_the_update(connection, file, hours_ago(0), &mut || again = true).unwrap();
+    again
 }
 
 #[test]
-fn a_copy_that_does_not_open_moves_nothing() {
+fn an_update_that_was_cut_off_after_its_copy_does_not_take_another() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("usta.db");
+    an_old_history(&file, "Fix the total");
+    with_much_in_it(&file);
+    assert!(is_copied_again(&file));
+    assert!(!is_copied_again(&file), "the last copy is this history");
+    let connection = Connection::open(&file).unwrap();
+    connection
+        .execute("UPDATE sessions SET title = 'Fix the sums'", [])
+        .unwrap();
+    drop(connection);
+    assert!(is_copied_again(&file));
+    assert_eq!(copies(&file).len(), 2);
+}
+
+#[test]
+fn only_what_usta_named_itself_is_ever_deleted_or_closed() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    an_old_history(&file, "Fix the total");
+    let theirs = folder_of(&file);
+    fs::create_dir(&theirs).unwrap();
+    fs::set_permissions(&theirs, fs::Permissions::from_mode(0o755)).unwrap();
+    let film = theirs.join("holiday-film.mkv.part");
+    let other = theirs.join("other-v6-20200101-000000-000.db.part");
+    let journal = theirs.join("diary-journal");
+    for theirs in [&film, &other, &journal] {
+        fs::write(theirs, "mine").unwrap();
+    }
     Store::open(&file).unwrap();
-    assert_eq!(way_back(&file), None);
-    let before = fs::read(&file).unwrap();
-    let broken = folder.path().join("broken.db");
-    fs::write(&broken, "only words. ".repeat(500)).unwrap();
-    assert!(go_back(&file, &broken, crate::time::now()).is_err());
-    assert_eq!(fs::read(&file).unwrap(), before);
-    assert_eq!(left_aside(&file), None);
+    assert_eq!(copies(&file).len(), 1);
+    for theirs in [&film, &other, &journal] {
+        assert_eq!(fs::read_to_string(theirs).unwrap(), "mine");
+    }
+    let mode = fs::metadata(&theirs).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o755, "the folder is theirs");
+}
+
+fn with_much_in_it(file: &Path) {
+    let connection = Connection::open(file).unwrap();
+    connection
+        .execute_batch(
+            "WITH RECURSIVE every(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM every WHERE n < 3000) \
+             INSERT INTO trace_events (id, session_id, stage, agent, kind, summary, payload, \
+             started_at) SELECT 'i' || n, 's', 'direct', 'a', 'command', 'x', \
+             hex(randomblob(300)), n FROM every;",
+        )
+        .unwrap();
 }

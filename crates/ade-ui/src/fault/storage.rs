@@ -1,4 +1,4 @@
-use ade_core::{StoreTrouble, WayBack};
+use ade_core::StoreTrouble;
 use gpui_kit::assets::IconName;
 
 use super::{Fault, Mend, Pane, way_back};
@@ -26,7 +26,7 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
         )
         .mended_by(anew())
         .or_by(show()),
-        StoreTrouble::Newer => about_a_newer_history(shut.way_back.as_deref()),
+        StoreTrouble::Newer => about_a_newer_history(shut),
         StoreTrouble::Full => Fault::new(
             "history-disk-full",
             IconName::HardDrive,
@@ -85,10 +85,12 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
     fault.said(shut.said.clone())
 }
 
-fn about_a_newer_history(way: Option<&WayBack>) -> Fault {
-    let advice = match way {
-        Some(way) => way_back::advice(way),
-        None => ONLY_THE_NEWEST.to_owned(),
+fn about_a_newer_history(shut: &Shut) -> Fault {
+    let way = shut.way_back.as_deref();
+    let advice = match (way, shut.needs) {
+        (Some(_), Some(needs)) => way_back::no_room(needs),
+        (Some(way), None) => way_back::advice(way),
+        (None, _) => ONLY_THE_NEWEST.to_owned(),
     };
     Fault::new(
         "history-newer",

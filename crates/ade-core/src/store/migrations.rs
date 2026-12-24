@@ -152,21 +152,26 @@ pub(super) fn apply<'a>(
     connection: &mut Connection,
     steps: impl Iterator<Item = &'a str>,
 ) -> Result<(), StoreError> {
-    let supported = supported_version();
-    let found = current_version(connection)?;
-    if found > supported {
-        return Err(StoreError::SchemaTooNew { found, supported });
-    }
-    if found == supported {
+    if is_behind(connection)?.is_none() {
         return Ok(());
     }
     let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let applied = usize::try_from(current_version(&transaction)?).unwrap_or(usize::MAX);
-    for sql in steps.skip(applied) {
+    let Some(found) = is_behind(&transaction)? else {
+        return Ok(());
+    };
+    for sql in steps.skip(usize::try_from(found).unwrap_or(usize::MAX)) {
         transaction.execute_batch(sql)?;
     }
-    transaction.pragma_update(None, "user_version", supported)?;
+    transaction.pragma_update(None, "user_version", supported_version())?;
     Ok(transaction.commit()?)
+}
+
+fn is_behind(connection: &Connection) -> Result<Option<u32>, StoreError> {
+    let supported = supported_version();
+    match current_version(connection)? {
+        found if found > supported => Err(StoreError::SchemaTooNew { found, supported }),
+        found => Ok(Some(found).filter(|found| *found < supported)),
+    }
 }
 
 #[cfg(test)]
@@ -186,7 +191,29 @@ pub(super) fn of_the_past(file: &std::path::Path, schema: usize) -> Connection {
 
 #[cfg(test)]
 mod tests {
+    use std::thread;
+    use std::time::Duration;
+
     use super::*;
+    use crate::error::StoreTrouble;
+
+    #[test]
+    fn a_newer_usta_that_was_faster_is_noticed_inside_the_update() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usta.db");
+        let newer = of_the_past(&file, 6);
+        newer.execute_batch("BEGIN IMMEDIATE").unwrap();
+        newer.pragma_update(None, "user_version", 9_999).unwrap();
+        let older = thread::spawn(move || {
+            let mut connection = Connection::open(&file).unwrap();
+            assert_eq!(current_version(&connection).unwrap(), 6);
+            migrate(&mut connection).map_err(|error| error.trouble())
+        });
+        thread::sleep(Duration::from_millis(300));
+        newer.execute_batch("COMMIT").unwrap();
+        assert_eq!(older.join().unwrap(), Err(StoreTrouble::Newer));
+        assert_eq!(current_version(&newer).unwrap(), 9_999);
+    }
 
     #[test]
     fn an_old_database_keeps_its_sessions_and_gains_the_marks() {
