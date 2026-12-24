@@ -177,3 +177,22 @@ fn a_copy_that_does_not_open_moves_nothing() {
     assert_eq!(fs::read(&file).unwrap(), before);
     assert_eq!(left_aside(&file), None);
 }
+
+#[test]
+fn a_copy_there_is_no_room_for_moves_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    an_old_history(&file, "Fix the total");
+    Store::open(&file).unwrap();
+    closed(&file);
+    let before = fs::read(&file).unwrap();
+    let copy = copies(&file).remove(0);
+    let sparse = fs::OpenOptions::new().write(true).open(&copy).unwrap();
+    sparse.set_len(1 << 45).unwrap();
+
+    let error = go_back(&file, &copy, crate::time::now()).unwrap_err();
+
+    assert_eq!(error.trouble(), StoreTrouble::NoRoomForACopy);
+    assert_eq!(fs::read(&file).unwrap(), before);
+    assert!(!with(&file, "-new").exists());
+}
