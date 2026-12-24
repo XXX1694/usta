@@ -222,9 +222,15 @@ async fn the_proofs_of_a_bridge_are_watched_and_know_the_task_they_were_at() {
     rig.bridge.parts[PROOFS].falls().await;
     until("the fall to be seen", || falls.borrow().series() == 1).await;
 
-    let mut ran = bash("toolu_1", "make test");
-    ran["tool_response"] = json!({ "stdout": "ok", "stderr": "" });
-    rig.told("PostToolUse", ran).await;
+    let edited = json!({
+        "tool_name": "Edit",
+        "tool_use_id": "toolu_1",
+        "tool_input": { "file_path": "/work/price.rs", "old_string": "a", "new_string": "b" },
+        "tool_response": { "filePath": "/work/price.rs", "structuredPatch": [{
+            "oldStart": 1, "oldLines": 1, "newStart": 1, "newLines": 1, "lines": ["-a", "+b"],
+        }] },
+    });
+    rig.told("PostToolUse", edited).await;
     rig.stops("Added.", &[]).await;
     let proof = rig
         .until("the proof", |event| match event {
@@ -235,19 +241,27 @@ async fn the_proofs_of_a_bridge_are_watched_and_know_the_task_they_were_at() {
     assert_eq!(proof, "Add a price");
 }
 
+async fn is_raised_after_it_hangs(rig: &mut Rig, session: Option<SessionId>) {
+    rig.bridge.door.send(Incoming::Hang(session)).unwrap();
+    let request = rig.hold("PermissionRequest", bash("toolu_1", "make"));
+    the_bans_hold(rig).await;
+    let mut falls = rig.bridge.falls();
+    let raised = falls.wait_for(|falls| falls.series() == 1);
+    drop(tokio::time::timeout(PATIENCE * 4, raised).await.unwrap());
+    let card = rig.until("the card", waiting_card).await;
+    allow(rig, &card);
+    assert!(is_allowed(request).await);
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn an_engine_or_a_session_that_hangs_is_raised_and_its_question_answered() {
-    for hangs_whole in [true, false] {
-        let mut rig = orchestrating().await;
-        let session = (!hangs_whole).then_some(rig.session.id);
-        rig.bridge.door.send(Incoming::Hang(session)).unwrap();
-        let request = rig.hold("PermissionRequest", bash("toolu_1", "make"));
-        the_bans_hold(&rig).await;
-        let mut falls = rig.bridge.falls();
-        let raised = falls.wait_for(|falls| falls.series() == 1);
-        drop(tokio::time::timeout(PATIENCE * 4, raised).await.unwrap());
-        let card = rig.until("the card", waiting_card).await;
-        allow(&rig, &card);
-        assert!(is_allowed(request).await);
-    }
+async fn an_engine_that_hangs_is_raised_and_the_waiting_question_answered() {
+    let mut rig = orchestrating().await;
+    is_raised_after_it_hangs(&mut rig, None).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_that_hangs_is_raised_and_the_waiting_question_answered() {
+    let mut rig = orchestrating().await;
+    let session = Some(rig.session.id);
+    is_raised_after_it_hangs(&mut rig, session).await;
 }
