@@ -146,6 +146,7 @@ fn chosen(simctl: &Simctl) -> Simulator {
 #[test]
 #[ignore = "boots a real iPhone simulator for a minute: USTA_SIMULATOR=<udid> cargo test -p ade-devices --test live ios:: -- --ignored --nocapture"]
 fn a_real_simulator_is_booted_driven_and_shut_down() {
+    let _alone = crate::alone();
     let simctl = Simctl::locate().unwrap();
     assert!(simctl.has_axe());
     let simulator = chosen(&simctl);
@@ -174,6 +175,7 @@ fn a_real_simulator_is_booted_driven_and_shut_down() {
 #[test]
 #[ignore = "boots a real iPhone simulator for half a minute: USTA_SIMULATOR=<udid> cargo test -p ade-devices --test live left_on -- --ignored --nocapture"]
 fn a_real_simulator_left_on_goes_off_at_the_next_start() {
+    let _alone = crate::alone();
     let folder = tempfile::tempdir().unwrap();
     let notes = folder.path().join("simulators.json");
     let usta = || {

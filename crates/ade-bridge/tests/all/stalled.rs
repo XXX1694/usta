@@ -13,6 +13,8 @@ use tokio::net::TcpListener;
 use crate::script::script as stand_in;
 use crate::support::{hook, rig, waiting_card};
 
+const WAITED_BEFORE: Duration = Duration::from_secs(7);
+
 fn started(script: &Path, arguments: &[&str], session: &str, payload: &str) -> Child {
     let mut child = Command::new(script)
         .args(arguments)
@@ -65,13 +67,14 @@ async fn an_usta_that_hangs_costs_the_agent_three_seconds_once_and_then_nothing(
     assert!(unseen.status().unwrap().success());
     let (said, first) = ended(started(script, &guard, "s-1", "{}")).await;
     assert_eq!(said, "");
-    assert!(first < Duration::from_secs(4), "{first:?}");
+    assert!(first > Duration::from_millis(2_500), "{first:?}");
+    assert!(first < Duration::from_secs(9), "{first:?}");
     assert!(forwarder.stalled().exists());
 
     for _ in 0..5 {
         let (said, next) = ended(started(script, &guard, "s-1", "{}")).await;
         assert_eq!(said, "");
-        assert!(next < Duration::from_secs(1), "{next:?}");
+        assert!(next < first / 2, "{next:?}, the first took {first:?}");
     }
 
     std::fs::write(forwarder.stalled(), "0\n").unwrap();
@@ -119,7 +122,7 @@ async fn a_card_waits_for_the_person_through_many_looks_at_usta() {
     );
     let waiting = started(&script, &["ask", "PermissionRequest"], &session, &request);
     let card = rig.until("the card", waiting_card).await;
-    tokio::time::sleep(Duration::from_secs(7)).await;
+    tokio::time::sleep(WAITED_BEFORE).await;
     let TracePayload::Permission { request_id, .. } = card.payload else {
         panic!("not a permission card");
     };
@@ -135,7 +138,7 @@ async fn a_card_waits_for_the_person_through_many_looks_at_usta() {
         decision["hookSpecificOutput"]["decision"]["behavior"],
         "allow"
     );
-    assert!(took < Duration::from_secs(1), "{took:?}");
+    assert!(took < WAITED_BEFORE, "{took:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

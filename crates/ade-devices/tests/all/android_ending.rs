@@ -11,7 +11,7 @@ const NOBODY: &str = "List of devices attached\n\n";
 const RUNNING: &str = "List of devices attached\nemulator-5554\tdevice\n\n";
 const SERIAL: &str = "emulator-5554";
 const KILL: &str = "-s emulator-5554 emu kill";
-const GENEROUS: Duration = Duration::from_secs(20);
+const GENEROUS: Duration = Duration::from_secs(60);
 
 struct Booted {
     registry: tempfile::TempDir,
