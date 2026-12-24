@@ -16,11 +16,13 @@ use tokio::time::Sleep;
 const MOST_STRANGERS: usize = 128;
 const KEY_IS_DUE: Duration = Duration::from_millis(500);
 
+type Queue = VecDeque<(u64, oneshot::Sender<()>)>;
+
 #[derive(Clone, Debug, Default)]
-struct Strangers(Arc<Mutex<VecDeque<(u64, oneshot::Sender<()>)>>>);
+struct Strangers(Arc<Mutex<Queue>>);
 
 impl Strangers {
-    fn all(&self) -> MutexGuard<'_, VecDeque<(u64, oneshot::Sender<()>)>> {
+    fn all(&self) -> MutexGuard<'_, Queue> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
