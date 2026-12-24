@@ -17,9 +17,13 @@ fn drain(cx: &mut VisualTestContext) {
     }
 }
 
-fn escapes(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) -> usize {
+fn escapes_are(wanted: usize, shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) {
+    let heard = |cx: &mut VisualTestContext| agent_screen(shell, id, cx).matches(ESC).count();
+    wait_until(cx, "the escapes to reach the agent", |cx| {
+        heard(cx) >= wanted
+    });
     drain(cx);
-    agent_screen(shell, id, cx).matches(ESC).count()
+    assert_eq!(heard(cx), wanted, "and no more of them");
 }
 
 fn pause(cx: &mut VisualTestContext) {
@@ -42,11 +46,11 @@ fn stop_sends_one_escape_and_not_twice_within_a_second(cx: &mut TestAppContext) 
     });
     cx.update(|window, cx| window.click(ids::COMPOSER_STOP, cx));
     write(cx, "", "escape");
-    assert_eq!(escapes(&shell, id, cx), 1);
+    escapes_are(1, &shell, id, cx);
 
     pause(cx);
     write(cx, "", "escape");
-    assert_eq!(escapes(&shell, id, cx), 2);
+    escapes_are(2, &shell, id, cx);
 }
 
 #[gpui_kit::test]
@@ -64,14 +68,14 @@ fn escape_closes_what_is_open_before_it_stops_the_agent(cx: &mut TestAppContext)
     });
     frame(cx);
     cx.update(|window, _| assert!(window.try_find(ids::SLASH_LIST).is_none()));
-    assert_eq!(escapes(&shell, id, cx), 0);
+    escapes_are(0, &shell, id, cx);
 
     cx.update(|window, cx| window.click(ids::COMPOSER_GOAL, cx));
     frame(cx);
     cx.update(|window, cx| window.press("escape", cx));
     frame(cx);
     cx.update(|window, _| assert!(window.try_find(ids::COMPOSER_GOAL_CANCEL).is_none()));
-    assert_eq!(escapes(&shell, id, cx), 0);
+    escapes_are(0, &shell, id, cx);
 
     cx.update(|window, cx| window.click(ids::COMPOSER_EFFORT, cx));
     frame(cx);
@@ -81,7 +85,7 @@ fn escape_closes_what_is_open_before_it_stops_the_agent(cx: &mut TestAppContext)
     });
     settle(cx);
     cx.update(|window, _| assert!(window.try_find(ids::EFFORT_PANEL).is_none()));
-    assert_eq!(escapes(&shell, id, cx), 0);
+    escapes_are(0, &shell, id, cx);
 }
 
 #[gpui_kit::test]
@@ -95,7 +99,7 @@ fn nothing_is_stopped_while_a_card_waits_for_an_answer(cx: &mut TestAppContext) 
 
     cx.update(|window, _| assert!(window.try_find(ids::COMPOSER_STOP).is_none()));
     write(cx, "", "escape");
-    assert_eq!(escapes(&shell, id, cx), 0);
+    escapes_are(0, &shell, id, cx);
 }
 
 #[gpui_kit::test]
@@ -141,7 +145,7 @@ fn the_stop_command_works_from_its_key(cx: &mut TestAppContext) {
     status(&shell, id, AgentStatus::Working, cx);
     cx.update(|window, cx| window.press("cmd-shift-.", cx));
     settle(cx);
-    assert_eq!(escapes(&shell, id, cx), 1);
+    escapes_are(1, &shell, id, cx);
 }
 
 #[gpui_kit::test]
