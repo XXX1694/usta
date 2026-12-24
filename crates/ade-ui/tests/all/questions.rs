@@ -179,8 +179,10 @@ fn a_question_in_words_nobody_knows_calls_the_person(cx: &mut TestAppContext) {
     until(cx, "the choice", |cx| {
         agent_screen(&desk.shell, id, cx).contains("Weiter?")
     });
+    cx.update(|window, _| window.activate_window());
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Terminal, cx));
+    frame(cx);
     passes(Duration::from_secs(8), cx);
     assert_eq!(
         desk.session(id, cx).agent_status,
