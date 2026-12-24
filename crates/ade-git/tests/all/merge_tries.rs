@@ -49,6 +49,12 @@ fn picture(root: &Path) -> (Vec<u8>, String) {
     let commit = try_git(root, &["cat-file", "commit", "HEAD"]).stdout;
     let is_who = |line: &&[u8]| !line.starts_with(b"committer ") && !line.starts_with(b"author ");
     let lines: Vec<&[u8]> = commit.split(|byte| *byte == b'\n').filter(is_who).collect();
+    let looks_again = "git ls-files -z | xargs -0 touch -h -t 200001010000 2>/dev/null; true";
+    let looked = Command::new("sh")
+        .args(["-c", looks_again])
+        .current_dir(root)
+        .status();
+    assert!(looked.unwrap().success());
     (lines.join(&b'\n'), git(root, &["status", "--porcelain"]))
 }
 
