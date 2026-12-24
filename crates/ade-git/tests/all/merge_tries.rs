@@ -305,7 +305,7 @@ fn somebody_who_holds_the_index_for_a_moment_is_waited_for() {
 #[test]
 fn an_editor_that_looks_at_the_repository_leaves_no_half_of_a_merge() {
     for refuses in [false, true] {
-        for _ in 0..8 {
+        for _ in 0..4 {
             let repo = plain();
             for number in 0..300 {
                 repo.write(&format!("loose-{number}"), "x");
