@@ -378,6 +378,38 @@ fn a_report_says_what_was_hidden() {
 }
 
 #[test]
+fn a_folder_with_a_dot_and_a_space_does_not_open_a_path_again() {
+    for (said, clean) in [
+        (
+            "cannot read /Users/anna/My.App Payroll: denied",
+            "cannot read <path>",
+        ),
+        (
+            "cannot read /Users/anna/node.js Secret Shop/usta.db",
+            "cannot read <path>",
+        ),
+    ] {
+        assert_eq!(noted(said), clean);
+        assert_eq!(scrubbed(said), clean);
+    }
+}
+
+#[test]
+fn a_line_without_an_end_is_cut_before_it_is_cleaned() {
+    let endless = "x=y&".repeat(500_000);
+    let began = std::time::Instant::now();
+    assert_eq!(noted(&endless).chars().count(), 241);
+    let told = scrubbed(&endless);
+    assert!(told.len() < 5_000 && told.ends_with('…'));
+    assert!(began.elapsed() < std::time::Duration::from_secs(5));
+    assert!(
+        scrubbed(&"я".repeat(9_000))
+            .chars()
+            .all(|it| "я…".contains(it))
+    );
+}
+
+#[test]
 fn a_line_of_the_journal_keeps_what_happened() {
     for (said, clean) in [
         (

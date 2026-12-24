@@ -14,6 +14,7 @@ const SAY_A_VALUE: [&str; 3] = ["string", "left", "right"];
 const INPUT_AND_OUTPUT: &str = "I/O";
 const HIDDEN: &str = "…";
 const A_CODE: usize = 8;
+const LONGEST: usize = 4 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Care {
@@ -27,13 +28,28 @@ struct Scan<'a> {
     care: Care,
 }
 
+pub(super) fn cut(line: &str) -> &str {
+    match line
+        .char_indices()
+        .map(|(at, _)| at)
+        .find(|at| *at >= LONGEST)
+    {
+        Some(end) => &line[..end],
+        None => line,
+    }
+}
+
 pub(super) fn clean(line: &str, care: Care) -> String {
+    let short = cut(line);
     let mut scan = Scan {
-        rest: line,
+        rest: short,
         told: String::with_capacity(line.len()),
         care,
     };
     while scan.goes_on() {}
+    if short.len() < line.len() {
+        scan.told.push_str(HIDDEN);
+    }
     scan.told
 }
 
@@ -47,6 +63,9 @@ pub(super) fn closing(inside: &str, quote: char) -> Option<usize> {
 }
 
 fn is_a_place(text: &str) -> bool {
+    if !text.starts_with(['/', '~']) {
+        return false;
+    }
     let word = text.split(char::is_whitespace).next().unwrap_or(text);
     word.starts_with("~/") || word.starts_with('/') && word.matches('/').count() > 1
 }

@@ -152,7 +152,7 @@ watch() {{
     trap 'kill "$nap" 2>/dev/null; exit 0' TERM
     wait "$nap"
     kill -0 "$1" 2>/dev/null || exit 0
-    if "$curl" -s -f -m 3 "$usta/alive"; then
+    if "$curl" -s -f -m 3 -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
       silent=0
     else
       silent=$((silent + 1))

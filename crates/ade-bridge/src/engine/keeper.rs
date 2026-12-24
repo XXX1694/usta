@@ -7,6 +7,7 @@ use ade_core::{CheckpointNews, EventBus, GoBack, SessionId, TraceKind, TracePayl
 use ade_git::{Checkpoints, GitError};
 
 use super::asks::Answer;
+use super::gates::Checks;
 use super::turn::Turn;
 use super::{Live, brief};
 use crate::report::reports_in;
@@ -20,12 +21,11 @@ const NO_REPOSITORY: &str =
 const NOT_KEPT: &str = "The files are not remembered before this message";
 const SHOWN: usize = 8;
 
-pub(super) enum Told {
-    WentBack(SessionId, String),
-    NotKept(SessionId, String),
+#[derive(Debug)]
+pub(crate) enum Told {
+    WentBack(String),
+    NotKept(String),
 }
-
-pub(super) type Teller = tokio::sync::mpsc::UnboundedSender<Told>;
 
 fn reason(error: &GitError) -> String {
     match error {
@@ -43,8 +43,8 @@ impl Live {
         &mut self,
         prompt: &str,
         answer: Answer,
+        checks: &Checks,
         bus: &EventBus,
-        teller: Teller,
     ) {
         let fact = self.brought_back.take();
         let fact = fact.map(|fact| brief::context("UserPromptSubmit", &fact));
@@ -53,7 +53,7 @@ impl Live {
             return;
         }
         let (session, folder) = (self.session.id, self.session.project_root.clone());
-        let (note, bus) = (prompt.to_owned(), bus.clone());
+        let (note, bus, checks) = (prompt.to_owned(), bus.clone(), checks.clone());
         tokio::spawn(async move {
             let begun = Arc::new(AtomicBool::new(false));
             let seen = Arc::clone(&begun);
@@ -68,7 +68,7 @@ impl Live {
             };
             let Ok(news) = news else { return };
             if let CheckpointNews::NotTaken { reason } = &news {
-                let _ = teller.send(Told::NotKept(session, reason.clone()));
+                checks.tell_of_files(session, Told::NotKept(reason.clone()));
             }
             bus.publish_checkpoint(session, news);
         });
@@ -91,8 +91,8 @@ impl Live {
         &mut self,
         wanted: &GoBack,
         others_at_work: Vec<PathBuf>,
+        checks: &Checks,
         bus: &EventBus,
-        teller: Teller,
     ) {
         let session = self.session.id;
         let refused = |why: &str| CheckpointNews::Refused {
@@ -103,7 +103,7 @@ impl Live {
             return;
         }
         let folder = self.session.project_root.clone();
-        let (id, bus) = (wanted.checkpoint.clone(), bus.clone());
+        let (id, bus, checks) = (wanted.checkpoint.clone(), bus.clone(), checks.clone());
         tokio::spawn(async move {
             let going = tokio::task::spawn_blocking(move || {
                 let kept = Checkpoints::of(&folder, &session.to_string())?;
@@ -121,7 +121,7 @@ impl Live {
                     reason: OTHERS_AT_WORK.to_owned(),
                 },
                 Ok(Ok(Some(went))) => {
-                    let _ = teller.send(Told::WentBack(session, fact(&went)));
+                    checks.tell_of_files(session, Told::WentBack(fact(&went)));
                     CheckpointNews::WentBack(went)
                 }
                 Ok(Err(error)) => CheckpointNews::Refused {

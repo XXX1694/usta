@@ -92,6 +92,24 @@ fn a_listener_hears_every_event_at_once_until_it_is_dropped() {
 }
 
 #[tokio::test]
+async fn a_queue_keeps_what_it_wants_however_many_events_there_are() {
+    let bus = EventBus::new(4);
+    let mut queue = bus.queue(|event| matches!(event, BusEvent::Trace(_)));
+    let session = SessionId::new();
+    for ix in 0..10_000 {
+        bus.publish_trace(trace(session, format!("event {ix}")));
+        bus.publish_project_removed(ade_core::ProjectId::new());
+    }
+    for ix in 0..10_000 {
+        let Some(BusEvent::Trace(event)) = queue.recv().await else {
+            panic!("event {ix} is missing");
+        };
+        assert_eq!(event.summary, format!("event {ix}"));
+    }
+    assert!(queue.try_recv().is_none());
+}
+
+#[tokio::test]
 async fn subscription_reports_closed_after_the_bus_is_dropped() {
     let bus = EventBus::new(8);
     let mut subscription = bus.subscribe();

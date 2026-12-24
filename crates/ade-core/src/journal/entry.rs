@@ -18,8 +18,8 @@ const OWN: &str = "ade";
 const SPOKEN: [&str; 8] = [
     "error", "why", "fault", "problem", "also", "reason", "refused", "ended",
 ];
-const OF_USTA: [&str; 7] = [
-    "kind", "trouble", "setting", "what", "scene", "platform", "tool",
+const OF_USTA: [&str; 9] = [
+    "kind", "trouble", "setting", "what", "scene", "platform", "tool", "part", "pause",
 ];
 const LONGEST_WORD: usize = 40;
 

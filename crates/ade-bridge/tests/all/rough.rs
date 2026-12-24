@@ -200,6 +200,13 @@ async fn a_transcript_of_a_hundred_megabytes_is_read_in_pieces_and_holds_nobody(
         }
     }
     assert!(slowest < A_MOMENT, "{slowest:?}");
+    if rig.rows().iter().all(|row| row.summary != words[2]) {
+        let is_last = |event: &BusEvent| match event {
+            BusEvent::Trace(row) => (row.summary == words[2]).then_some(()),
+            _ => None,
+        };
+        rig.until("the words after the picture", is_last).await;
+    }
     let mut rows = rig.rows();
     rows.retain(|row| row.kind == TraceKind::Message);
     let told: Vec<&str> = rows.iter().map(|row| row.summary.as_str()).collect();

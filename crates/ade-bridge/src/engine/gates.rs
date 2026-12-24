@@ -16,6 +16,7 @@ use tokio::task::JoinHandle;
 
 use super::Live;
 use super::asks::Answer;
+use super::keeper::Told;
 use super::turn::Turn;
 use crate::agent::Agent;
 use crate::describe::said_line;
@@ -93,6 +94,10 @@ impl Checks {
         let approvals = self.approvals.clone();
         let loaded = tokio::task::spawn_blocking(move || approvals.load(project));
         loaded.await.ok()?.ok()?
+    }
+
+    pub(super) fn tell_of_files(&self, session: SessionId, told: Told) {
+        let _ = self.own.send(Incoming::Files { session, told });
     }
 
     pub(super) fn look_again(&self, session: SessionId, visit: Visit) {
