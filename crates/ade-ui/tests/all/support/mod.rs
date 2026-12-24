@@ -32,6 +32,8 @@ use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
+use crate::script::script;
+
 pub fn open(
     cx: &mut TestAppContext,
     bus: Option<EventBus>,
@@ -206,29 +208,25 @@ pub fn use_fake_agent(
     folder: &std::path::Path,
     cx: &mut VisualTestContext,
 ) -> FakeAgent {
-    use std::os::unix::fs::PermissionsExt;
-
     use_plain_shell(shell, cx);
-    let script = folder.join("fake-agent");
-    let body = concat!(
-        "#!/bin/sh\n",
+    let agent = folder.join("fake-agent");
+    let does = concat!(
         "printf '%s\\n' \"$*\" > \"$0.args\"\n",
         "printf '%s\\n' \"$USTA_SESSION\" > \"$0.session\"\n",
         "printf '%s %s\\n' \"$ANTHROPIC_DEFAULT_OPUS_MODEL\" \"$ANTHROPIC_DEFAULT_SONNET_MODEL\" > \"$0.models\"\n",
         "stty raw -echo\n",
         "printf 'ready\\n'\n",
-        "exec cat -v\n",
+        "exec cat -v",
     );
-    std::fs::write(&script, body).unwrap();
-    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&agent, does);
     let cockpit = cockpit(shell, cx);
-    let program = script.to_string_lossy().into_owned();
+    let program = agent.to_string_lossy().into_owned();
     cockpit.update(cx, |cockpit, cx| {
         cockpit
             .terminals()
             .update(cx, |terminals, _| terminals.set_shell(program));
     });
-    FakeAgent { script }
+    FakeAgent { script: agent }
 }
 
 pub fn agent_screen(
