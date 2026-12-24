@@ -182,7 +182,7 @@ fn a_question_in_words_nobody_knows_calls_the_person(cx: &mut TestAppContext) {
     cx.update(|window, cx| {
         window.activate_window();
         desk.cockpit
-            .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+            .update(cx, |cockpit, cx| cockpit.show_agent_terminal(window, cx));
     });
     frame(cx);
     let sees = |cockpit: &Cockpit, cx: &App| cockpit.sees_the_agent(id, cx);
