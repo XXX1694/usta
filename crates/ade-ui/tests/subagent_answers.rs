@@ -140,6 +140,7 @@ fn an_answered_card_folds_where_it_stood(cx: &mut TestAppContext) {
         let at_first = hole(cx);
         assert_eq!(at_first > px(60.), !is_still, "{at_first:?}");
         settle(cx);
+        settle(cx);
         assert!(hole(cx) < px(24.));
     }
 }
