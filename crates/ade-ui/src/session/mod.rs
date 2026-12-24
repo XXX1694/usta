@@ -76,7 +76,7 @@ use crate::cockpit::{Change, Cockpit};
 use crate::column_head;
 use crate::focus::Walk;
 use crate::ids;
-use crate::motion::{Reveal, Toggles};
+use crate::motion::{Edge, Reveal, Toggles};
 use crate::theme::layout;
 use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::quiet;
@@ -99,7 +99,7 @@ pub struct SessionView {
     crews: Crews,
     leaving: Option<leaving::Leaving>,
     tasks_open: Option<bool>,
-    short: bool,
+    tasks_since: Option<Instant>,
     composer: Entity<TextareaState>,
     placeholder: String,
     effort: EffortState,
@@ -201,7 +201,7 @@ impl SessionView {
             crews: Crews::default(),
             leaving: None,
             tasks_open: None,
-            short: false,
+            tasks_since: None,
             composer,
             placeholder,
             effort: EffortState::new(effort_slider, cx.focus_handle()),
@@ -333,7 +333,6 @@ impl Render for SessionView {
         self.step_into_feed(window, cx);
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
-        self.short = window.viewport_size().height < layout::SHORT_WINDOW;
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(
             &session,
@@ -360,8 +359,10 @@ impl Render for SessionView {
             .child(self.header(&session, project.as_deref(), window, cx))
             .children(tasks::checklist(
                 &session,
-                self.tasks_open(),
-                self.short,
+                (
+                    self.tasks_open(),
+                    Edge::shown(self.tasks_open(), self.tasks_since, window, cx),
+                ),
                 sheet,
                 cx,
             ))
