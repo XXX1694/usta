@@ -1,0 +1,128 @@
+use std::path::Path;
+use std::time::Duration;
+
+use ade_bridge::Forwarder;
+use serde_json::Value;
+use tokio::io::AsyncReadExt as _;
+use tokio::net::TcpStream;
+
+use crate::doors::{a_bridge_and_its_script, allow, asks, edit, guards, leads};
+use crate::support::{PATIENCE, answer_on, bash, macos_has_looked_at, rig, waiting_card};
+
+async fn a_stranger_who_never_gives_up(port: u16) {
+    loop {
+        if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)).await {
+            let mut nothing = [0_u8; 1];
+            let _ = stream.read(&mut nothing).await;
+        }
+    }
+}
+
+async fn guards_hold_against(strangers: usize) {
+    ade_core::allow_many_files().unwrap();
+    let (_home, bus, bridge, forwarder) = a_bridge_and_its_script().await;
+    let session = leads();
+    bus.publish_session(session.clone());
+    let mut crowd = tokio::task::JoinSet::new();
+    for _ in 0..strangers {
+        crowd.spawn(a_stranger_who_never_gives_up(bridge.port()));
+    }
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    let mut broken_off = 0;
+    for number in 0..10 {
+        let said = guards(&forwarder, &session, edit("x")).await;
+        assert!(said.contains("\"deny\""), "{number}: {said}");
+        assert!(!forwarder.stalled().exists(), "{number}");
+        broken_off += u32::from(said.contains("broke off"));
+    }
+    println!("{broken_off} of 10 calls were refused because the way broke off");
+    crowd.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn strangers_who_hold_every_place_silence_no_guard() {
+    guards_hold_against(200).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn more_strangers_than_there_are_places_silence_no_guard() {
+    guards_hold_against(900).await;
+}
+
+async fn an_usta_that_breaks_off(home: &Path, owner: u32) -> Forwarder {
+    let forwarder = Forwarder::at(home);
+    forwarder.write_script().unwrap();
+    macos_has_looked_at(&forwarder.script);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    forwarder.publish(port, "token").unwrap();
+    std::fs::write(&forwarder.endpoint, format!("{port}\n{owner}\n")).unwrap();
+    tokio::spawn(async move { while listener.accept().await.is_ok() {} });
+    forwarder
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_whose_way_to_usta_broke_off_is_refused_while_usta_lives_and_only_then() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_breaks_off(home.path(), std::process::id()).await;
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    let said: Value = serde_json::from_str(&said).unwrap();
+    let decision = &said["hookSpecificOutput"];
+    assert_eq!(decision["permissionDecision"], "deny");
+    let reason = decision["permissionDecisionReason"].as_str().unwrap();
+    assert!(reason.contains("once more"), "{reason}");
+
+    let gone = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_breaks_off(gone.path(), 999_999).await;
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    assert_eq!(said, "", "nobody is there to forbid anything");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_shows_no_key_is_put_out_and_who_has_one_may_wait() {
+    let mut rig = rig().await;
+    let waits = asks(&rig, "N-1", bash("toolu_1", "make")).await;
+    let card = rig.until("the card", waiting_card).await;
+    let port = rig.bridge.port();
+    let mut stranger = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    let mut nothing = [0_u8; 1];
+    let closed = tokio::time::timeout(PATIENCE, stranger.read(&mut nothing)).await;
+    assert!(matches!(closed.unwrap(), Ok(0) | Err(_)), "shown out");
+    allow(&rig, &card);
+    let answered = tokio::time::timeout(PATIENCE, answer_on(waits)).await;
+    assert_eq!(answered.unwrap().0, 200);
+}
+
+async fn a_frozen_usta_whose_door_is_full(home: &Path) -> (Forwarder, Vec<TcpStream>) {
+    let forwarder = Forwarder::at(home);
+    forwarder.write_script().unwrap();
+    macos_has_looked_at(&forwarder.script);
+    let frozen = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = frozen.local_addr().unwrap().port();
+    forwarder.publish(port, "token").unwrap();
+    std::mem::forget(frozen);
+    let (mut waiting, mut turned_away) = (Vec::new(), 0);
+    while turned_away < 3 {
+        let comes = TcpStream::connect(("127.0.0.1", port));
+        match tokio::time::timeout(Duration::from_millis(500), comes).await {
+            Ok(stream) => waiting.push(stream.unwrap()),
+            Err(_) => turned_away += 1,
+        }
+    }
+    (forwarder, waiting)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_frozen_usta_whose_door_is_full_holds_nobody_for_ever() {
+    let home = tempfile::tempdir().unwrap();
+    let (forwarder, _waiting) = a_frozen_usta_whose_door_is_full(home.path()).await;
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    assert!(said.contains("once more"), "it may be a crowd: {said}");
+    assert!(!forwarder.stalled().exists());
+
+    std::fs::write(forwarder.stalled(), "1\n").unwrap();
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    assert_eq!(said, "", "it was frozen before and nobody was heard since");
+    let mark = std::fs::read_to_string(forwarder.stalled()).unwrap();
+    assert_ne!(mark, "1\n", "the next calls do not wait for it");
+}
