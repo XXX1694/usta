@@ -10,8 +10,8 @@ use alacritty_terminal::vte::ansi::Processor;
 use super::*;
 use crate::{Emulator, GridSize};
 
-const COLUMNS: usize = 24;
-const LINES: usize = 7;
+const COLUMNS: u16 = 24;
+const LINES: u16 = 7;
 const HISTORY: usize = 40;
 
 struct Stand {
