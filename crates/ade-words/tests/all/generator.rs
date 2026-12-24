@@ -51,6 +51,14 @@ fn a_mistake_names_its_file_its_line_and_its_key() {
             "words/shop.toml:1: open: a lonely brace in “Open }”",
         ),
         (
+            "[open]\nen = \"Open\"\nru = \"\"",
+            "words/shop.toml:1: open: “ru” is empty",
+        ),
+        (
+            "[open]\nwith = [\"a\", \"a\"]\nen = \"{a}\"\nru = \"{a}\"",
+            "words/shop.toml:1: open: one name for two values",
+        ),
+        (
             "[on]\nwith = [\"day: weekday\"]\nen = {}\nru = {}",
             "words/shop.toml:1: on: “weekday” is not in words/choices.toml",
         ),

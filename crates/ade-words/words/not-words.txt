@@ -7,6 +7,7 @@ ade-core/src/proof/
 ade-core/src/store
 ade-core/src/toil.rs
 ade-core/src/veil
+ade-core/src/veil.rs
 ade-devices/src/demo
 ade-draw/src/ask
 ade-draw/src/mermaid
@@ -153,7 +154,7 @@ ade-ui/src/project/
 ade-ui/src/projects.rs
 ade-ui/src/projects/
 ade-ui/src/publish.rs
-ade-ui/src/quit.rs
+ade-ui/src/quit/
 ade-ui/src/readiness/
 ade-ui/src/role.rs
 ade-ui/src/segmented.rs
@@ -169,6 +170,7 @@ ade-ui/src/toasts.rs
 ade-ui/src/trouble/
 ade-ui/src/turning.rs
 ade-ui/src/widgets.rs
+ade-git/src/join/
 # single texts
 Usta
 Claude Code

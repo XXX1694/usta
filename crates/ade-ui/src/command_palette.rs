@@ -109,9 +109,8 @@ fn command_row(command: shortcuts::Command) -> Row {
     Row {
         label: command.label.into(),
         keywords: command
-            .keywords
-            .iter()
-            .copied()
+            .keywords()
+            .into_iter()
             .map(SharedString::from)
             .collect(),
         target: Target::Run(command.action),

@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::forwarder::Forwarder;
+use crate::rested::Rests;
 use crate::supervisor::News;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(5);
@@ -66,12 +67,26 @@ impl Address {
     }
 
     pub(crate) async fn watch(&self, news: &News) {
+        let mut rests = Rests::default();
         loop {
             tokio::time::sleep(LOOKS_EVERY).await;
             let address = self.clone();
-            let looked = tokio::task::spawn_blocking(move || address.stands()).await;
-            let is_changed = looked.is_ok_and(|stands| !stands);
-            news.send_if_modified(|falls| falls.address_changed(is_changed));
+            let looked = tokio::task::spawn_blocking(move || {
+                let over = rests.look(&address.forwarder);
+                (address.stands(), over, rests)
+            });
+            let Ok((stands, over, back)) = looked.await else {
+                return;
+            };
+            rests = back;
+            for rest in &over {
+                let (since, until) = (rest.from.to_rfc3339(), rest.until.to_rfc3339());
+                tracing::warn!(%since, %until, "what Usta forbids was not checked for a while");
+            }
+            news.send_if_modified(|falls| {
+                let is_changed = falls.address_changed(!stands);
+                falls.rested(&over) || is_changed
+            });
         }
     }
 }

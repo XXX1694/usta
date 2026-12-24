@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_ui::ids;
+use ade_ui::prefs::{self, Loaded};
 use ade_ui::tongue;
 use ade_words::Tongue;
 use gpui_kit::test::TestWindowExt;
@@ -66,4 +67,23 @@ fn the_tongue_changes_in_an_open_window() {
     cx.update(|_, cx| tongue::speak(Tongue::English, cx));
     frame(cx);
     assert!(heard.told().iter().any(|line| line == "New sessions"));
+}
+
+#[test]
+fn a_tongue_that_is_not_offered_yet_is_kept_and_not_spoken() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("settings.json");
+    std::fs::write(&file, r#"{ "tongue": "ru" }"#).unwrap();
+    let heard = Arc::new(Heard::default());
+    let mut cx = heard.context();
+    let (_, cx) = open(&mut cx, None);
+    cx.update(|_, cx| prefs::install(Loaded::read(Some(file)), cx));
+    assert_eq!(
+        cx.update(|_, cx| prefs::current(cx)).tongue,
+        Some(Tongue::Russian)
+    );
+    assert_eq!(ade_words::tongue(), Tongue::English);
 }

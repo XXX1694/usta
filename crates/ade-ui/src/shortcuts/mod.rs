@@ -48,7 +48,8 @@ actions!(
 pub struct Command {
     pub label: &'static str,
     pub icon: IconName,
-    pub keywords: Vec<&'static str>,
+    said: fn() -> &'static str,
+    also: Option<fn() -> &'static str>,
     pub action: fn() -> Box<dyn Action>,
 }
 
@@ -58,16 +59,26 @@ fn command(
     also: fn() -> &'static str,
     action: fn() -> Box<dyn Action>,
 ) -> Command {
-    let mut keywords: Vec<&'static str> = also().split(' ').collect();
-    if say::tongue() != Tongue::English {
-        let english = say::said_in(Tongue::English, || [label(), also()]);
-        keywords.extend(english.into_iter().flat_map(|words| words.split(' ')));
-    }
     Command {
         label: label(),
         icon,
-        keywords,
+        said: label,
+        also: Some(also),
         action,
+    }
+}
+
+impl Command {
+    pub fn keywords(&self) -> Vec<&'static str> {
+        let Some(also) = self.also else {
+            return Vec::new();
+        };
+        let mut words: Vec<&'static str> = also().split(' ').collect();
+        if say::tongue() != Tongue::English {
+            let english = say::said_in(Tongue::English, || [(self.said)(), also()]);
+            words.extend(english.into_iter().flat_map(|words| words.split(' ')));
+        }
+        words
     }
 }
 
@@ -75,7 +86,8 @@ pub fn the_palette() -> Command {
     Command {
         label: say::commands::command_palette(),
         icon: IconName::Search,
-        keywords: Vec::new(),
+        said: say::commands::command_palette,
+        also: None,
         action: || Box::new(OpenPalette),
     }
 }
@@ -313,6 +325,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
+    quit::heed(&cockpit, handle, cx);
     cx.on_action(move |_: &Quit, cx| {
         let cockpit = cockpit.clone();
         cx.defer(move |cx| {
