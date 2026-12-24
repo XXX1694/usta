@@ -1,6 +1,12 @@
 use std::process::Command;
 
+pub fn ready_to_fork() {
+    #[cfg(target_os = "macos")]
+    system::notify_is_valid_token(0);
+}
+
 pub fn takes_nothing_along(command: &mut Command) -> &mut Command {
+    ready_to_fork();
     #[cfg(target_os = "macos")]
     unsafe {
         use std::os::unix::process::CommandExt as _;
@@ -14,9 +20,17 @@ pub fn takes_nothing_along(command: &mut Command) -> &mut Command {
 }
 
 pub fn starts_alone<T>(starts: impl FnOnce() -> T) -> T {
+    ready_to_fork();
     #[cfg(target_os = "macos")]
     let _alone = inherited::Alone::here();
     starts()
+}
+
+#[cfg(target_os = "macos")]
+mod system {
+    unsafe extern "C" {
+        pub(super) safe fn notify_is_valid_token(token: libc::c_int) -> bool;
+    }
 }
 
 #[cfg(target_os = "macos")]
