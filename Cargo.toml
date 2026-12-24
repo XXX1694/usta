@@ -78,10 +78,16 @@ expect_used = "warn"
 unwrap_used = "warn"
 
 [profile.dev]
-debug = "line-tables-only"
-
-[profile.dev.package."*"]
 debug = false
+strip = "symbols"
 
 [profile.dev.package.ade-draw]
 opt-level = 2
+
+[profile.debugger]
+inherits = "dev"
+debug = "line-tables-only"
+strip = "none"
+
+[profile.debugger.package."*"]
+debug = false
