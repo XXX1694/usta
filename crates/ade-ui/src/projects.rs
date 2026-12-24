@@ -25,8 +25,7 @@ const ADD_ANYWAY: &str = "Add it anyway";
 const CHOOSE_ANOTHER: &str = "Choose another folder…";
 const NOT_ADDED: &str = "The folder was not added";
 const REMOVE: &str = "Remove project";
-const REMOVE_NOTE: &str =
-    "Its sessions and their history are deleted from Usta. The files on disk stay.";
+const REMOVE_NOTE: &str = "Its sessions and their history leave Usta. A copy from before an update keeps them until newer copies replace it. The files on disk stay.";
 
 fn removal_note(running: usize) -> String {
     match running {

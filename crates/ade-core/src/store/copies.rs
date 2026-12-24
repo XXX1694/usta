@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
 use std::fs::{self, File};
 use std::io::{self, Read as _};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::Duration;
@@ -9,11 +10,12 @@ use chrono::{DateTime, NaiveDateTime, Utc};
 use rusqlite::backup::{Backup, StepResult};
 use rusqlite::{Connection, OpenFlags, ffi, params};
 
-use super::aside::with;
+use super::aside::{HALF_WRITTEN, with};
 use super::codec::{millis, uncount};
 use super::migrations;
 use crate::disk;
 use crate::error::StoreError;
+use crate::time;
 
 #[cfg(test)]
 mod tests;
@@ -23,10 +25,13 @@ const KEPT: usize = 3;
 const UNFINISHED: &str = ".part";
 const WHEN: &str = "%Y%m%d-%H%M%S-%3f";
 const WHOLE: i32 = -1;
+const WHOLE_BASE: &str = "ok";
 const TRIES: u32 = 100;
 const PAUSE: Duration = Duration::from_millis(50);
 const SPARE: u64 = 16 * 1024 * 1024;
 const CHUNK: usize = 1024 * 1024;
+const HEAD: usize = 100;
+const OF_THE_FILE_ALONE: [Range<usize>; 4] = [18..20, 24..28, 40..44, 92..100];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoreCopy {
@@ -50,28 +55,64 @@ pub struct WayBack {
 }
 
 pub fn way_back(file: &Path) -> Option<WayBack> {
-    let copy = Named::beside(file)
-        .into_iter()
-        .filter_map(|copy| copy.looked_into().ok())
-        .find(|copy| copy.schema <= migrations::supported_version())?;
+    let mut copies = Named::beside(file).into_iter();
+    let copy = copies.find_map(|copy| copy.looked_into().ok().flatten())?;
     let since = since(file, copy.taken_at).ok();
     Some(WayBack { copy, since })
 }
 
 pub(super) fn before_the_update(
-    connection: &Connection,
+    connection: Connection,
     file: &Path,
     now: DateTime<Utc>,
-) -> Result<(), StoreError> {
-    let Some(schema) = migrations::outdated(connection)? else {
-        return Ok(());
+    begins: &mut dyn FnMut(),
+) -> Result<Connection, StoreError> {
+    let Some(schema) = migrations::outdated(&connection)? else {
+        return Ok(connection);
     };
-    let needs = size_of(connection)?.saturating_add(SPARE);
-    let kept = keep(connection, file, schema, needs, now);
-    kept.map_err(|source| StoreError::NotCopied {
-        needs,
-        source: Box::new(source),
-    })
+    let needs = size_of(&connection)?.saturating_add(SPARE);
+    forget_unfinished(file)
+        .map_err(StoreError::from)
+        .and_then(|()| match compared(connection, file, schema)? {
+            (connection, true) => Ok(connection),
+            (connection, false) => {
+                begins();
+                keep(&connection, file, schema, needs, now)?;
+                Ok(connection)
+            }
+        })
+        .map_err(|source| StoreError::NotCopied {
+            needs,
+            source: Box::new(source),
+        })
+}
+
+fn compared(
+    connection: Connection,
+    file: &Path,
+    schema: u32,
+) -> Result<(Connection, bool), StoreError> {
+    let last = Named::beside(file).into_iter().next();
+    let Some(last) = last.filter(|last| last.schema == schema) else {
+        return Ok((connection, false));
+    };
+    if !stands_in_one_file(&connection) {
+        return Ok((connection, false));
+    }
+    match connection.close() {
+        Err((connection, _)) => Ok((connection, false)),
+        Ok(()) => {
+            let is_the_same = holds_the_same(file, &last.file).unwrap_or(false);
+            Ok((super::opened(file)?, is_the_same))
+        }
+    }
+}
+
+fn stands_in_one_file(connection: &Connection) -> bool {
+    let busy = connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+        row.get::<_, i64>(0)
+    });
+    busy.is_ok_and(|busy| busy == 0)
 }
 
 fn keep(
@@ -83,11 +124,7 @@ fn keep(
 ) -> Result<(), StoreError> {
     let folder = folder_of(file);
     disk::create_own_folder(&folder)?;
-    disk::close_folder(&folder)?;
-    if disk::free_space(&folder).is_some_and(|free| free < needs) {
-        return Err(io::Error::from(io::ErrorKind::StorageFull).into());
-    }
-    forget_unfinished(&folder)?;
+    look_for_room(&folder, needs)?;
     let place = folder.join(Named::called(file, schema, now));
     let unfinished = with(&place, UNFINISHED);
     let written =
@@ -96,6 +133,26 @@ fn keep(
         remove(&unfinished)?;
     }
     written
+}
+
+fn look_for_room(folder: &Path, needs: u64) -> io::Result<()> {
+    match disk::free_space(folder) {
+        Some(free) if free < needs => Err(io::ErrorKind::StorageFull.into()),
+        _ => Ok(()),
+    }
+}
+
+pub(super) fn has_room(file: &Path, copy: &Path) -> Result<(), StoreError> {
+    let needs = fs::metadata(copy)?.len().saturating_add(SPARE);
+    room_beside(file, needs)
+}
+
+fn room_beside(file: &Path, needs: u64) -> Result<(), StoreError> {
+    let folder = file.with_file_name("");
+    look_for_room(&folder, needs).map_err(|full| StoreError::NotCopied {
+        needs,
+        source: Box::new(full.into()),
+    })
 }
 
 fn settle(unfinished: &Path, file: &Path, place: &Path) -> io::Result<()> {
@@ -116,10 +173,13 @@ fn settle(unfinished: &Path, file: &Path, place: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn forget_unfinished(folder: &Path) -> io::Result<()> {
-    for entry in fs::read_dir(folder)? {
+fn forget_unfinished(file: &Path) -> io::Result<()> {
+    for entry in fs::read_dir(folder_of(file)).into_iter().flatten() {
         let left = entry?.path();
-        if left.to_string_lossy().ends_with(UNFINISHED) {
+        let name = left.to_str().unwrap_or_default();
+        let name = name.strip_suffix(HALF_WRITTEN).unwrap_or(name);
+        let whole = name.strip_suffix(UNFINISHED);
+        if whole.is_some_and(|whole| Named::known(whole.into(), file).is_some()) {
             remove(&left)?;
         }
     }
@@ -130,6 +190,7 @@ pub(super) fn write(from: &Connection, file: &Path) -> Result<(), StoreError> {
     remove(file)?;
     disk::create_own_file(file)?;
     let mut to = Connection::open(file)?;
+    to.pragma_update(None, "journal_mode", "OFF")?;
     copy_pages(from, &mut to)?;
     to.pragma_update(None, "journal_mode", "DELETE")?;
     to.close().map_err(|(_, error)| error)?;
@@ -185,12 +246,19 @@ fn holds_the_same(one: &Path, other: &Path) -> io::Result<bool> {
     }
     let (mut one, mut other) = (File::open(one)?, File::open(other)?);
     let (mut left, mut right) = (vec![0; CHUNK], vec![0; CHUNK]);
+    let mut is_the_head = true;
     loop {
         let read = one.read(&mut left)?;
         if read == 0 {
             return Ok(true);
         }
         other.read_exact(&mut right[..read])?;
+        if std::mem::take(&mut is_the_head) && read >= HEAD {
+            for told in OF_THE_FILE_ALONE {
+                left[told.clone()].fill(0);
+                right[told].fill(0);
+            }
+        }
         if left[..read] != right[..read] {
             return Ok(false);
         }
@@ -199,6 +267,7 @@ fn holds_the_same(one: &Path, other: &Path) -> io::Result<bool> {
 
 struct Named {
     file: PathBuf,
+    schema: u32,
     taken_at: DateTime<Utc>,
 }
 
@@ -215,7 +284,8 @@ impl Named {
         let mut found: Vec<Self> = entries
             .filter_map(|entry| Self::known(entry.ok()?.path(), file))
             .collect();
-        found.sort_by_key(|copy| Reverse(copy.taken_at));
+        let now = time::now();
+        found.sort_by_key(|copy| (copy.taken_at > now, Reverse(copy.taken_at)));
         found
     }
 
@@ -224,28 +294,41 @@ impl Named {
         let name = copy.file_name()?.to_str()?;
         let told = name.strip_prefix(&before)?.strip_suffix(&after)?;
         let (schema, when) = told.split_once('-')?;
-        schema.parse::<u32>().ok()?;
         Some(Self {
+            schema: schema.parse().ok()?,
             taken_at: NaiveDateTime::parse_from_str(when, WHEN).ok()?.and_utc(),
             file: copy,
         })
     }
 
-    fn looked_into(self) -> Result<StoreCopy, StoreError> {
-        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY;
-        let connection = Connection::open_with_flags(&self.file, flags)?;
+    fn looked_into(self) -> Result<Option<StoreCopy>, StoreError> {
+        let connection = Connection::open_with_flags(&self.file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let schema = migrations::current_version(&connection)?;
+        if schema > migrations::supported_version() {
+            return Ok(None);
+        }
+        is_whole(&connection)?;
         let counted = |table: &str| {
             let asked = format!("SELECT count(*) FROM {table}");
             connection.query_row(&asked, [], |row| row.get(0))
         };
-        Ok(StoreCopy {
-            schema: migrations::current_version(&connection)?,
+        Ok(Some(StoreCopy {
+            schema,
             projects: uncount(counted("projects")?),
             sessions: uncount(counted("sessions")?),
             taken_at: self.taken_at,
             file: self.file,
-        })
+        }))
     }
+}
+
+pub(super) fn is_whole(connection: &Connection) -> Result<(), StoreError> {
+    let said: String = connection.query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
+    if said == WHOLE_BASE {
+        return Ok(());
+    }
+    let hurt = ffi::Error::new(ffi::SQLITE_CORRUPT);
+    Err(rusqlite::Error::SqliteFailure(hurt, Some(said)).into())
 }
 
 fn around(file: &Path) -> (String, String) {

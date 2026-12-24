@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OpenFlags};
 
 use super::Store;
-use super::aside::{BESIDE, free_name, with};
+use super::aside::{BESIDE, HALF_WRITTEN, free_name, with};
 use super::copies;
 use super::project::projects_left_in;
 use crate::bus::BusEvent;
@@ -34,10 +34,26 @@ pub fn renew(file: &Path, now: DateTime<Utc>) -> Result<PathBuf, StoreError> {
 
 pub fn go_back(file: &Path, copy: &Path, now: DateTime<Utc>) -> Result<PathBuf, StoreError> {
     let fresh = cleared(file)?;
-    let from = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    copies::write(&from, &fresh)?;
-    Store::open_without_a_copy(&fresh)?.closes()?;
+    copies::has_room(file, copy)?;
+    or_nothing(file, taken_from(copy, &fresh))?;
     Ok(change_over(file, now)?)
+}
+
+fn taken_from(copy: &Path, fresh: &Path) -> Result<(), StoreError> {
+    let from = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    copies::write(&from, fresh)?;
+    let store = Store::open_without_a_copy(fresh)?;
+    copies::is_whole(&*store.lock()?)?;
+    store.closes()
+}
+
+fn or_nothing(file: &Path, made: Result<(), StoreError>) -> Result<(), StoreError> {
+    if made.is_err()
+        && let Err(error) = cleared(file)
+    {
+        tracing::warn!(%error, "a half made history stays");
+    }
+    made
 }
 
 pub fn left_aside(file: &Path) -> Option<PathBuf> {
@@ -88,7 +104,7 @@ impl Store {
 fn cleared(file: &Path) -> io::Result<PathBuf> {
     let fresh = with(file, FRESH);
     remove(&fresh)?;
-    for ending in BESIDE {
+    for ending in BESIDE.into_iter().chain([HALF_WRITTEN]) {
         remove(&with(&fresh, ending))?;
     }
     Ok(fresh)
@@ -96,7 +112,11 @@ fn cleared(file: &Path) -> io::Result<PathBuf> {
 
 fn prepare(file: &Path, held: &Held) -> Result<(), StoreError> {
     let fresh = cleared(file)?;
-    let store = Store::open(&fresh)?;
+    or_nothing(file, begun(file, &fresh, held))
+}
+
+fn begun(file: &Path, fresh: &Path, held: &Held) -> Result<(), StoreError> {
+    let store = Store::open(fresh)?;
     let left = projects_left_in(file)
         .into_iter()
         .map(|project| BusEvent::Project(Arc::new(project)));

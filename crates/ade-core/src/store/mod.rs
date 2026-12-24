@@ -61,11 +61,6 @@ fn naming(path: &Path, error: StoreError) -> StoreError {
     StoreError::Sqlite(rusqlite::Error::SqliteFailure(code, Some(said)))
 }
 
-fn connected(file: &Path) -> Result<Connection, StoreError> {
-    keep_to_the_person(file);
-    Ok(Connection::open(file)?)
-}
-
 fn keep_to_the_person(file: &Path) {
     let closed = disk::create_own_file(file).and_then(|()| {
         let beside = BESIDE.map(|ending| with(file, ending));
@@ -77,19 +72,52 @@ fn keep_to_the_person(file: &Path) {
     }
 }
 
+fn opened(file: &Path) -> Result<Connection, StoreError> {
+    keep_to_the_person(file);
+    dressed(Connection::open(file)?)
+}
+
+fn dressed(connection: Connection) -> Result<Connection, StoreError> {
+    connection.pragma_update(None, "journal_mode", "WAL")?;
+    connection.pragma_update(None, "foreign_keys", true)?;
+    Ok(connection)
+}
+
+fn updated(file: &Path, copy_begins: &mut dyn FnMut()) -> Result<Connection, StoreError> {
+    let connection = opened(file)?;
+    let mut connection = copies::before_the_update(connection, file, time::now(), copy_begins)?;
+    migrations::migrate(&mut connection)?;
+    Ok(connection)
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        connected(path)
-            .and_then(|connection| Self::prepare(connection, Some(path)))
+        Self::open_telling(path, &mut || {})
+    }
+
+    pub fn open_telling(path: &Path, copy_begins: &mut dyn FnMut()) -> Result<Self, StoreError> {
+        updated(path, copy_begins)
+            .map(Self::on)
             .map_err(|error| naming(path, error))
     }
 
     fn open_without_a_copy(path: &Path) -> Result<Self, StoreError> {
-        Self::prepare(connected(path)?, None)
+        let mut connection = opened(path)?;
+        migrations::migrate(&mut connection)?;
+        Ok(Self::on(connection))
+    }
+
+    fn on(connection: Connection) -> Self {
+        Self {
+            connection: Mutex::new(connection),
+            not_open: Mutex::new(None),
+        }
     }
 
     pub fn open_in_memory() -> Result<Self, StoreError> {
-        Self::prepare(Connection::open_in_memory()?, None)
+        let mut connection = dressed(Connection::open_in_memory()?)?;
+        migrations::migrate(&mut connection)?;
+        Ok(Self::on(connection))
     }
 
     pub fn schema_version(&self) -> Result<u32, StoreError> {
@@ -120,28 +148,11 @@ impl Store {
         Ok(())
     }
 
-    fn prepare(connection: Connection, copied: Option<&Path>) -> Result<Self, StoreError> {
-        Ok(Self {
-            connection: Mutex::new(Self::ready(connection, copied)?),
-            not_open: Mutex::new(None),
-        })
-    }
-
-    fn ready(mut connection: Connection, copied: Option<&Path>) -> Result<Connection, StoreError> {
-        connection.pragma_update(None, "journal_mode", "WAL")?;
-        connection.pragma_update(None, "foreign_keys", true)?;
-        if let Some(file) = copied {
-            copies::before_the_update(&connection, file, time::now())?;
-        }
-        migrations::migrate(&mut connection)?;
-        Ok(connection)
-    }
-
     fn lock(&self) -> Result<MutexGuard<'_, Connection>, StoreError> {
         let mut connection = self.connection.lock().map_err(|_| StoreError::Poisoned)?;
         let mut not_open = self.not_open.lock().map_err(|_| StoreError::Poisoned)?;
         if let Some(file) = not_open.as_deref() {
-            *connection = Self::ready(connected(file)?, Some(file))?;
+            *connection = updated(file, &mut || {})?;
             *not_open = None;
         }
         Ok(connection)

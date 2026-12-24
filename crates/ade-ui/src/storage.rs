@@ -9,6 +9,7 @@ use ade_core::{
 };
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 const FILE_NAME: &str = "usta.db";
@@ -49,9 +50,18 @@ pub fn home_of(store: &Path) -> PathBuf {
 }
 
 pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Result<Stored>> {
+    start_telling(runtime, bus, path, || {})
+}
+
+fn start_telling(
+    runtime: &Handle,
+    bus: EventBus,
+    path: PathBuf,
+    mut copy_begins: impl FnMut() + Send + 'static,
+) -> JoinHandle<Result<Stored>> {
     let heard = bus.subscribe();
     runtime.spawn_blocking(move || {
-        let store = open(&path)?;
+        let store = open(&path, &mut copy_begins)?;
         close_requests(&store);
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
@@ -101,6 +111,16 @@ impl Shut {
         }
     }
 
+    fn because(self, hindrance: &anyhow::Error) -> Self {
+        let Self { said, needs, .. } = Self::new(hindrance, &self.file);
+        tracing::error!(%said, "the way back is closed");
+        Self {
+            said,
+            needs,
+            ..self
+        }
+    }
+
     fn with_its_way_back(mut self) -> Self {
         if self.trouble == StoreTrouble::Newer {
             self.way_back = way_back(&self.file).map(Box::new);
@@ -121,6 +141,7 @@ pub struct Keeper {
     runtime: Handle,
     bus: EventBus,
     file: PathBuf,
+    copies: Arc<watch::Sender<bool>>,
 }
 
 impl Keeper {
@@ -129,11 +150,21 @@ impl Keeper {
             runtime: runtime.clone(),
             bus,
             file,
+            copies: Arc::default(),
         }
     }
 
+    pub fn copies(&self) -> watch::Receiver<bool> {
+        self.copies.subscribe()
+    }
+
     pub fn open(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
-        let opened = start(&self.runtime, self.bus.clone(), self.file.clone());
+        let copies = Arc::clone(&self.copies);
+        let copy_begins = move || {
+            copies.send_replace(true);
+        };
+        let (bus, place) = (self.bus.clone(), self.file.clone());
+        let opened = start_telling(&self.runtime, bus, place, copy_begins);
         let (runtime, file) = (self.runtime.clone(), self.file.clone());
         async move {
             let opened = opened.await.unwrap_or_else(|error| Err(error.into()));
@@ -156,11 +187,18 @@ impl Keeper {
     }
 
     pub fn go_back(&self, copy: PathBuf) -> impl Future<Output = Result<Stored, Shut>> + use<> {
-        let file = self.file.clone();
-        self.clone().changed(
-            self.runtime
-                .spawn_blocking(move || go_back(&file, &copy, time::now()).context(GOING_BACK)),
-        )
+        let (keeper, file) = (self.clone(), self.file.clone());
+        let went = self
+            .runtime
+            .spawn_blocking(move || go_back(&file, &copy, time::now()).context(GOING_BACK));
+        async move {
+            let went = went.await.unwrap_or_else(|error| Err(error.into()));
+            let opened = keeper.open().await;
+            match (went, opened) {
+                (Err(error), Err(stays)) => Err(stays.because(&error)),
+                (_, opened) => opened,
+            }
+        }
     }
 
     async fn changed(self, changed: JoinHandle<Result<PathBuf>>) -> Result<Stored, Shut> {
@@ -201,7 +239,7 @@ fn close_requests(store: &Store) -> bool {
     }
 }
 
-fn open(path: &Path) -> Result<Arc<Store>> {
+fn open(path: &Path, copy_begins: &mut dyn FnMut()) -> Result<Arc<Store>> {
     let folder = home_of(path);
     disk::create_own_folder(&folder).with_context(|| format!("creating {}", folder.display()))?;
     if is_only_ustas(&folder)
@@ -209,7 +247,8 @@ fn open(path: &Path) -> Result<Arc<Store>> {
     {
         tracing::warn!(%error, "the data folder could not be closed to the others on this Mac");
     }
-    let store = Store::open(path).with_context(|| format!("opening {}", path.display()))?;
+    let store = Store::open_telling(path, copy_begins)
+        .with_context(|| format!("opening {}", path.display()))?;
     Ok(Arc::new(store))
 }
 

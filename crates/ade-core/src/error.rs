@@ -26,7 +26,7 @@ pub enum StoreError {
     SchemaTooNew { found: u32, supported: u32 },
     #[error("files: {0}")]
     Files(#[from] io::Error),
-    #[error("a copy of {needs} bytes before the update was not made")]
+    #[error("a copy needs {needs} bytes and was not made")]
     NotCopied {
         needs: u64,
         #[source]

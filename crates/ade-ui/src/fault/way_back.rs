@@ -4,7 +4,7 @@ use gpui_kit::{App, Entity, Window};
 
 use crate::cockpit::Cockpit;
 use crate::dialogs::{self, Question, Weight};
-use crate::format::counted;
+use crate::format::{counted, disk};
 use crate::storage::Opening;
 
 pub(super) const GO_BACK: &str = "Go back";
@@ -15,6 +15,11 @@ const STAYS: &str = "The newer history stays beside it as a file.";
 pub(super) fn advice(way: &WayBack) -> String {
     let day = told(&way.copy, DAY);
     format!("The newest Usta reads it. Or go on with the copy of {day}, nothing is deleted.")
+}
+
+pub(super) fn no_room(needs: u64) -> String {
+    let needs = disk(needs);
+    format!("The copy needs {needs} of free disk. Make room and use it, or get the newest Usta.")
 }
 
 pub(super) fn ask(cockpit: &Entity<Cockpit>, way: &WayBack, window: &mut Window, cx: &mut App) {
@@ -93,17 +98,19 @@ mod tests {
     }
 
     #[test]
-    fn the_copy_is_offered_with_its_day() {
-        let fault = about_history(&Shut {
-            trouble: StoreTrouble::Newer,
-            said: String::new(),
-            file: PathBuf::from("/data/usta.db"),
-            needs: None,
-            way_back: Some(Box::new(way(None))),
-        });
-        assert!(fault.advice().contains("24 September"), "{fault:?}");
-        assert_eq!(fault.also.as_ref().unwrap().label(), "Use the copy…");
-        rules::hold_for(&[fault]);
+    fn the_copy_is_offered_with_its_day_and_with_the_room_it_needs() {
+        for (needs, said) in [(None, "24 September"), (Some(1_234 << 20), "1.2 GB")] {
+            let fault = about_history(&Shut {
+                trouble: StoreTrouble::Newer,
+                said: String::new(),
+                file: PathBuf::from("/data/usta.db"),
+                needs,
+                way_back: Some(Box::new(way(None))),
+            });
+            assert!(fault.advice().contains(said), "{fault:?}");
+            assert_eq!(fault.also.as_ref().unwrap().label(), "Use the copy…");
+            rules::hold_for(&[fault]);
+        }
     }
 
     #[test]
