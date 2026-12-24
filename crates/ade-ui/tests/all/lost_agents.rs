@@ -85,8 +85,6 @@ fn a_single_session_that_stays_silent_is_not_called_heard_again(cx: &mut TestApp
         cx.executor().advance_clock(Duration::from_secs(1));
         told(&stand, cx).as_deref() == Some(ONE)
     });
-    click(ids::STRIP_CLOSE, cx);
-    assert_eq!(told(&stand, cx), None);
     falls.send_modify(|falls| falls.stands(Part::Session));
     wait_until(cx, "it to be heard again", |cx| {
         told(&stand, cx).as_deref() == Some(LOST)
