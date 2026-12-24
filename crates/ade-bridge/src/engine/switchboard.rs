@@ -64,6 +64,10 @@ impl Engine {
                     while let Some(heard) = self.heard.try_recv() {
                         self.hear(heard);
                     }
+                    #[cfg(test)]
+                    if matches!(message, Incoming::Hang(None)) {
+                        std::future::pending::<()>().await;
+                    }
                     self.hand_out(message);
                 }
                 _ = rounds.tick() => {

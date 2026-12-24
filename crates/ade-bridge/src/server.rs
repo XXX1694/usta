@@ -1,4 +1,6 @@
 mod asking;
+mod body;
+mod gate;
 mod looks;
 
 use std::io;
@@ -10,8 +12,9 @@ use std::time::Duration;
 use ade_core::SessionId;
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Path, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use serde_json::Value;
@@ -27,6 +30,7 @@ use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
 use crate::visit::{AskId, Visit};
+use gate::{Gate, Shown};
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
@@ -78,6 +82,8 @@ pub(crate) enum Incoming {
     },
     #[cfg(test)]
     Fall(Option<SessionId>),
+    #[cfg(test)]
+    Hang(Option<SessionId>),
 }
 
 impl Incoming {
@@ -91,7 +97,7 @@ impl Incoming {
             | Incoming::Files { session, .. } => Some(*session),
             Incoming::AreYouThere { session, .. } => *session,
             #[cfg(test)]
-            Incoming::Fall(session) => *session,
+            Incoming::Fall(session) | Incoming::Hang(session) => *session,
         }
     }
 }
@@ -124,9 +130,9 @@ impl Shared {
         }
     }
 
-    fn comes_first(&self, name: Option<&str>) -> Visit {
+    fn comes_first(&self, name: Option<&str>, event: &HookEvent) -> Visit {
         let number = self.next();
-        let ask = AskId::given(name, number);
+        let ask = AskId::given(name, number, event);
         Visit { ask, number }
     }
 
@@ -149,7 +155,13 @@ pub(crate) struct Door {
 
 impl Door {
     pub(crate) fn open(shared: Shared) -> io::Result<Self> {
-        let bound = Bound::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+        Self::over(
+            Bound::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?,
+            shared,
+        )
+    }
+
+    pub(crate) fn over(bound: Bound, shared: Shared) -> io::Result<Self> {
         bound.set_nonblocking(true)?;
         Ok(Self { bound, shared })
     }
@@ -162,7 +174,10 @@ impl Door {
         let (bound, shared) = (self.bound.try_clone(), self.shared.clone());
         async move {
             let served = match bound.and_then(TcpListener::from_std) {
-                Ok(listener) => axum::serve(listener, routes(shared)).await,
+                Ok(listener) => {
+                    let routes = routes(shared).into_make_service_with_connect_info::<Shown>();
+                    axum::serve(Gate::before(listener), routes).await
+                }
                 Err(error) => Err(error),
             };
             if let Err(error) = served {
@@ -181,18 +196,30 @@ fn routes(shared: Shared) -> Router {
         .route("/call/{tool}", post(call))
         .route("/alive", get(alive))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(from_fn_with_state(shared.clone(), only_with_the_key))
         .with_state(shared)
 }
 
-fn admitted(shared: &Shared, headers: &HeaderMap) -> Result<SessionId, StatusCode> {
+async fn only_with_the_key(
+    State(shared): State<Shared>,
+    ConnectInfo(shown): ConnectInfo<Shown>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if !has_the_key(&shared, request.headers()) {
+        body::let_it_finish(request.into_body()).await;
+        return (StatusCode::UNAUTHORIZED, [(header::CONNECTION, "close")]).into_response();
+    }
+    shown.has_the_key();
+    next.run(request).await
+}
+
+fn has_the_key(shared: &Shared, headers: &HeaderMap) -> bool {
     let given = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
-    if !given.is_some_and(|given| same(given.as_bytes(), shared.token.as_bytes())) {
-        return Err(StatusCode::UNAUTHORIZED);
-    }
-    session_in(headers).ok_or(StatusCode::NO_CONTENT)
+    given.is_some_and(|given| same(given.as_bytes(), shared.token.as_bytes()))
 }
 
 fn session_in(headers: &HeaderMap) -> Option<SessionId> {
@@ -225,9 +252,8 @@ async fn notify(
     headers: HeaderMap,
     body: Bytes,
 ) -> StatusCode {
-    let session = match admitted(&shared, &headers) {
-        Ok(session) => session,
-        Err(status) => return status,
+    let Some(session) = session_in(&headers) else {
+        return StatusCode::NO_CONTENT;
     };
     match event(&name, &body) {
         Ok(mut event) => {
@@ -276,21 +302,26 @@ async fn name_what_it_is_about(shared: &Shared, session: SessionId, event: &mut 
 }
 
 async fn alive(State(shared): State<Shared>, headers: HeaderMap) -> StatusCode {
-    let (answer, heard) = oneshot::channel();
-    let session = session_in(&headers);
-    let _ = shared
-        .incoming
-        .send(Incoming::AreYouThere { session, answer });
-    match tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await {
-        Ok(Ok(())) => StatusCode::NO_CONTENT,
-        _ => StatusCode::SERVICE_UNAVAILABLE,
+    match answers(&shared.incoming, session_in(&headers)).await {
+        true => StatusCode::NO_CONTENT,
+        false => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
 
+pub(crate) async fn is_there(engine: mpsc::UnboundedSender<Incoming>) -> bool {
+    answers(&engine, None).await
+}
+
+async fn answers(engine: &mpsc::UnboundedSender<Incoming>, session: Option<SessionId>) -> bool {
+    let (answer, heard) = oneshot::channel();
+    let _ = engine.send(Incoming::AreYouThere { session, answer });
+    let told = tokio::time::timeout(LONGEST_SILENCE_OF_THE_ENGINE, heard).await;
+    matches!(told, Ok(Ok(())))
+}
+
 async fn status(State(shared): State<Shared>, headers: HeaderMap, body: Bytes) -> Response {
-    let session = match admitted(&shared, &headers) {
-        Ok(session) => session,
-        Err(status) => return status.into_response(),
+    let Some(session) = session_in(&headers) else {
+        return StatusCode::NO_CONTENT.into_response();
     };
     let Ok(status) = serde_json::from_slice::<StatusLine>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
@@ -314,9 +345,8 @@ async fn call(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let session = match admitted(&shared, &headers) {
-        Ok(session) => session,
-        Err(status) => return status.into_response(),
+    let Some(session) = session_in(&headers) else {
+        return StatusCode::NO_CONTENT.into_response();
     };
     let Some(tools) = shared.tools.clone() else {
         return StatusCode::NOT_FOUND.into_response();

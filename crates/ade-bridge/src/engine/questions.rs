@@ -24,7 +24,11 @@ impl Live {
             .cloned()
             .unwrap_or_default();
         self.starts_to_ask(&by, bus);
-        let mut pickable = !asked.is_empty();
+        let texts = || asked.iter().map(|question| &question["question"]);
+        let is_twofold = texts()
+            .enumerate()
+            .any(|(at, text)| texts().take(at).any(|it| it == text));
+        let mut pickable = !asked.is_empty() && !is_twofold;
         let mut items = Vec::new();
         for (index, question) in asked.iter().enumerate() {
             let text = question
@@ -42,10 +46,11 @@ impl Live {
                 .collect();
             let many = question.get("multiSelect").and_then(Value::as_bool) == Some(true);
             pickable &= !many && !labels.is_empty() && !text.is_empty();
-            let request_id = format!("question-{}-{index}", visit.ask);
+            let kind = format!("question-{index}");
+            let (request_id, row) = visit.ask.card(self.session.id, &kind);
             let event = self
                 .trace_by(&by, TraceKind::Question, shorten(&text, 160))
-                .with_id(visit.ask.row_of(self.session.id, &request_id))
+                .with_id(row)
                 .with_payload(TracePayload::Question {
                     request_id,
                     question: text.clone(),
@@ -142,10 +147,7 @@ impl Live {
                 answers.insert(item.text.clone(), Value::String(label.clone()));
             }
         }
-        let mut updated = tool_input.clone();
-        if let Some(fields) = updated.as_object_mut() {
-            fields.insert("answers".to_owned(), Value::Object(answers));
-        }
+        let updated = json!({ "questions": tool_input["questions"], "answers": answers });
         if let Some(answer) = answer.take() {
             let decision = json!({ "behavior": "allow", "updatedInput": updated });
             let _ = answer.send(Some(decided_as(&decision)));
