@@ -10,8 +10,9 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
-use super::mac::{Mac, SIGNED_IN, known_to_macos};
+use super::mac::{Mac, SIGNED_IN};
 use super::{agent_screen, frame, later, open_on, wait_until};
+use crate::script::known_to_macos;
 
 pub const CONVERSATION: &str = "5f0c2d0e-8a57-4f0e-9a43-6d1b2f1f7c11";
 

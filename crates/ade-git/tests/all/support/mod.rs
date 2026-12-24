@@ -1,11 +1,12 @@
 pub mod log;
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use tempfile::TempDir;
+
+use crate::script::script;
 
 const GIT: &str = "/usr/bin/git";
 
@@ -94,10 +95,7 @@ impl Repo {
     }
 
     pub fn hook(&self, name: &str, body: &str) {
-        let path = self.path(".git/hooks").join(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        script(&self.path(".git/hooks").join(name), body);
     }
 
     pub fn worktree(&self, name: &str, branch: &str) -> PathBuf {

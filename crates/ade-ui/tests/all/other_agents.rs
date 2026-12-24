@@ -5,8 +5,9 @@ use ade_ui::cockpit::Choices;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
 
+use crate::script::known_to_macos;
 use crate::support::failing::{Stage, shows};
-use crate::support::mac::{known_to_macos, until};
+use crate::support::mac::until;
 use crate::support::{agent_screen, frame, wait_until};
 
 const LISTENS: &str = r#"#!/bin/sh
