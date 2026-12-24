@@ -1,5 +1,4 @@
-use ade_core::Line;
-use ade_core::{EventBus, QuestionAnswer, TraceKind, TracePayload};
+use ade_core::{EventBus, Line, QuestionAnswer, TraceKind, TracePayload};
 use ade_words::Told;
 use serde_json::{Map, Value, json};
 

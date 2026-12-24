@@ -26,8 +26,9 @@ mod turn;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use ade_core::Line;
-use ade_core::{AgentStatus, EventBus, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind};
+use ade_core::{
+    AgentStatus, EventBus, Line, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind,
+};
 
 use crate::transcript::Tail;
 

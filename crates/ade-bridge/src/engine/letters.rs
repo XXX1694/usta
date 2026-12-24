@@ -1,6 +1,5 @@
-use ade_core::Line;
 use ade_core::letter::{SEND_MESSAGE, agent_reached, line_of};
-use ade_core::{Delivery, EventId, TraceEvent, TraceKind, TracePayload};
+use ade_core::{Delivery, EventId, Line, TraceEvent, TraceKind, TracePayload};
 use ade_words::Told;
 use serde_json::Value;
 

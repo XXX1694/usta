@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use ade_core::Line;
-use ade_core::{EventId, TraceEvent, TraceKind};
+use ade_core::{EventId, Line, TraceEvent, TraceKind};
 use ade_words::Told;
 
 use super::Live;

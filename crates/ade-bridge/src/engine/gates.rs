@@ -4,8 +4,9 @@ mod rows;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use ade_core::Line;
-use ade_core::{AgentStatus, EventBus, EventId, GateStatus, TraceEvent, TraceKind, TracePayload};
+use ade_core::{
+    AgentStatus, EventBus, EventId, GateStatus, Line, TraceEvent, TraceKind, TracePayload,
+};
 use ade_project::Gates;
 use ade_project::gates::{FilesState, Progress, Report};
 use ade_words::Told;

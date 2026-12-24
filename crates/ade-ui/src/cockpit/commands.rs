@@ -1,9 +1,8 @@
 use std::sync::Arc;
 
-use ade_core::Line;
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, GateStatus, Project, ProjectId, SessionId,
-    TaskSession, Trouble, reordered,
+    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, GateStatus, Line, Project, ProjectId,
+    SessionId, TaskSession, Trouble, reordered,
 };
 use ade_words::Told;
 use gpui_kit::{App, Context, Entity, Focusable as _, Window};
