@@ -4,7 +4,7 @@ use std::time::Duration;
 use ade_core::{Scene, time};
 use chrono::Utc;
 
-use crate::common::own_process::ran_in_its_own_process;
+use crate::own_process::ran_in_its_own_process;
 
 fn runs() -> bool {
     (time::now() - Utc::now()).num_seconds().abs() < 5

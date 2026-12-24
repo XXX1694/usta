@@ -1,6 +1,4 @@
 use std::fs;
-use std::hash::{DefaultHasher, Hash, Hasher};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -11,6 +9,7 @@ use gpui_kit::{Entity, VisualTestContext};
 use tempfile::TempDir;
 
 use super::{cockpit, frame};
+use crate::script::known_to_macos;
 
 const LONGEST: Duration = Duration::from_secs(30);
 const PASSES: Duration = Duration::from_millis(500);
@@ -43,21 +42,6 @@ esac
 
 pub struct Mac {
     home: TempDir,
-}
-
-pub fn known_to_macos(name: &str, script: &str) -> PathBuf {
-    let mut hasher = DefaultHasher::new();
-    script.hash(&mut hasher);
-    let folder = std::env::temp_dir().join("usta-stand-ins");
-    let kept = folder.join(format!("{name}-{:x}", hasher.finish()));
-    if !kept.exists() {
-        fs::create_dir_all(&folder).unwrap();
-        let new = tempfile::NamedTempFile::new_in(&folder).unwrap();
-        fs::write(new.path(), script).unwrap();
-        fs::set_permissions(new.path(), fs::Permissions::from_mode(0o755)).unwrap();
-        new.persist(&kept).unwrap();
-    }
-    kept
 }
 
 impl Mac {

@@ -83,6 +83,7 @@ fn drive(sdk: &Sdk, serial: &str) {
 #[test]
 #[ignore = "boots a real Android emulator for some minutes: cargo test -p ade-devices --test live android:: -- --ignored --nocapture"]
 fn a_real_emulator_is_booted_driven_and_shut_down() {
+    let _alone = crate::alone();
     let sdk = Sdk::locate().unwrap();
     let avd = sdk.avds().unwrap().into_iter().next().expect("an AVD");
     let before = sdk.running().unwrap();

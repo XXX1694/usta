@@ -139,6 +139,7 @@ fn swiped(device: &mut AndroidDevice) {
 #[test]
 #[ignore = "boots the real emulator: cargo test -p ade-devices --test live android_slow:: -- --ignored --nocapture"]
 fn an_emulator_that_was_frozen_gets_its_live_picture_and_a_swipe_is_never_a_tap() {
+    let _alone = crate::alone();
     let emulator = Emulator::of_a_person();
     until("adb", PATIENCE, || {
         shell("getprop ro.build.version.sdk")
