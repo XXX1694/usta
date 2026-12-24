@@ -99,7 +99,7 @@ async fn a_prompt_that_waits_in_the_queue_already_counts_as_work() {
         &desk,
     );
     let beside = || desk.neighbours.at_work_beside(SessionId::new());
-    assert_eq!(beside(), [session.project_root.clone()]);
+    assert_eq!(beside(), std::slice::from_ref(&session.project_root));
     drop(held);
     room.give(
         hook(

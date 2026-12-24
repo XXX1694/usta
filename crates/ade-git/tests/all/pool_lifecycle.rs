@@ -178,6 +178,7 @@ fn collecting_removes_free_clean_merged_slots_and_keeps_the_rest() {
         Collected {
             removed: vec![1],
             kept_dirty: vec![2, 4],
+            ..Collected::default()
         }
     );
     assert!(!free.path.exists());
@@ -229,15 +230,12 @@ fn a_slot_of_a_vanished_session_is_collected_once_it_is_clean() {
 }
 
 #[test]
-fn leftover_folders_are_removed_only_when_they_hold_no_git_entry() {
+fn leftover_folders_are_removed_only_when_nothing_is_lost_with_them() {
     let repo = project();
     let pool = pool(&repo, 4);
     let home = pool.home().to_path_buf();
-    support::write(
-        &home,
-        "slot-1/half/copied.txt",
-        b"left behind by a failed setup",
-    );
+    support::write(&home, "slot-1/shared.txt", b"base\n");
+    fs::create_dir_all(home.join("slot-1/half/made")).unwrap();
     support::write(&home, "slot-2/.git", b"gitdir: /somewhere/else\n");
     support::write(&home, "slot-2/work.txt", b"someone's work");
     support::write(&home, "notes/keep.txt", b"not a slot");
@@ -254,6 +252,7 @@ fn leftover_folders_are_removed_only_when_they_hold_no_git_entry() {
         Collected {
             removed: vec![1],
             kept_dirty: vec![2],
+            ..Collected::default()
         }
     );
     assert_eq!(

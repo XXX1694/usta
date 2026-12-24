@@ -90,7 +90,7 @@ fn a_single_session_that_stays_silent_is_not_called_heard_again(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
-fn a_changed_address_is_one_line_until_it_is_right_again(cx: &mut TestAppContext) {
+fn a_changed_address_is_one_line_until_the_person_takes_it_away(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
     stand.opens(cx);
     let (falls, heard) = watch::channel(Falls::default());
@@ -108,7 +108,16 @@ fn a_changed_address_is_one_line_until_it_is_right_again(cx: &mut TestAppContext
     falls.send_modify(|falls| {
         falls.address_changed(false);
     });
-    wait_until(cx, "the line to go", |cx| told(&stand, cx).is_none());
+    frame(cx);
+    assert_eq!(told(&stand, cx).as_deref(), Some(CHANGED), "it was changed");
+    click(ids::STRIP_CLOSE, cx);
+    assert_eq!(told(&stand, cx), None);
+    falls.send_modify(|falls| {
+        falls.address_changed(true);
+    });
+    wait_until(cx, "another change to be told", |cx| {
+        told(&stand, cx).as_deref() == Some(CHANGED)
+    });
 }
 
 #[gpui_kit::test]

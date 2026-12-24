@@ -89,6 +89,16 @@ pub(crate) fn about_the_project_folder(reason: &NotReady, root: PathBuf) -> Faul
     .mended_by(Mend::Reveal(root))
 }
 
+pub(crate) fn about_a_changed_worktree() -> Fault {
+    Fault::new(
+        "worktree-changed",
+        IconName::Layers,
+        "This worktree changed while you looked",
+        "Nothing was removed. The list shows what is there now.",
+    )
+    .quiet()
+}
+
 pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
     match error {
         GitError::PoolFull => Fault::new(
@@ -96,6 +106,20 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
             IconName::Layers,
             "Every worktree of this project is in use",
             "Merge or end one of their sessions, or allow more of them in the project.",
+        )
+        .mended_by(Mend::OpenProjectAt(doing.root.clone())),
+        GitError::PoolKeeps => Fault::new(
+            FULL,
+            IconName::Layers,
+            "No worktree is free, one holds files of yours",
+            "Look at them under Worktrees in the project, or allow more worktrees there.",
+        )
+        .mended_by(Mend::OpenProjectAt(doing.root.clone())),
+        GitError::SlotKeeps(_) => Fault::new(
+            "worktree-keeps",
+            IconName::Layers,
+            "The worktree of this session holds other files",
+            "Only it has them. Look at them under Worktrees in the project, then resume.",
         )
         .mended_by(Mend::OpenProjectAt(doing.root.clone())),
         GitError::InvalidName(name) => Fault::new(
@@ -171,9 +195,12 @@ mod tests {
         let mut faults = vec![
             about_conflict(&files, "main", &doing()),
             about_neighbour(&long, &files[0], SessionId::new()),
+            about_a_changed_worktree(),
         ];
         for error in [
             GitError::PoolFull,
+            GitError::PoolKeeps,
+            GitError::SlotKeeps(1),
             GitError::InvalidName(long.clone()),
             GitError::BranchExists(long.clone()),
             GitError::SlotTaken(1),

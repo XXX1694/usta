@@ -47,6 +47,7 @@ struct Choice {
 #[derive(Clone)]
 struct Other {
     label: &'static str,
+    weight: Weight,
     taken: Answered,
     focus: FocusHandle,
 }
@@ -70,11 +71,7 @@ pub fn ask_with_another_way(
     taken: impl Fn(&mut Window, &mut App) + 'static,
 ) {
     let mut choice = Choice::new(question.answer, question.weight, answered, cx);
-    choice.other = Some(Other {
-        label,
-        taken: Rc::new(taken),
-        focus: cx.focus_handle(),
-    });
+    choice.other = Some(Other::new(label, Weight::Usual, taken, cx));
     put(question.title, question.note, choice, window, cx);
 }
 
@@ -88,11 +85,7 @@ pub fn tell_with_another_way(
     taken: impl Fn(&mut Window, &mut App) + 'static,
 ) {
     let mut choice = Choice::new(question.answer, question.weight, answered, cx);
-    choice.other = Some(Other {
-        label,
-        taken: Rc::new(taken),
-        focus: cx.focus_handle(),
-    });
+    choice.other = Some(Other::new(label, Weight::Usual, taken, cx));
     let first = choice.yes.clone();
     let note = question.note;
     let body = move |cx: &App| {
@@ -103,6 +96,27 @@ pub fn tell_with_another_way(
             .child(note.clone())
     };
     open(question.title, body, choice, window, cx);
+    first.focus(window, cx);
+}
+
+pub struct Decision {
+    pub title: SharedString,
+    pub answer: &'static str,
+    pub grave: &'static str,
+}
+
+pub fn decide<B: IntoElement + 'static>(
+    decision: Decision,
+    body: impl Fn(&App) -> B + 'static,
+    window: &mut Window,
+    cx: &mut App,
+    answered: impl Fn(&mut Window, &mut App) + 'static,
+    taken: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let mut choice = Choice::new(decision.answer, Weight::Usual, answered, cx);
+    choice.other = Some(Other::new(decision.grave, Weight::Destructive, taken, cx));
+    let first = choice.yes.clone();
+    open(decision.title, body, choice, window, cx);
     first.focus(window, cx);
 }
 
@@ -159,6 +173,22 @@ pub fn ask_for_name(
             field.select_all(window, cx);
         });
     });
+}
+
+impl Other {
+    fn new(
+        label: &'static str,
+        weight: Weight,
+        taken: impl Fn(&mut Window, &mut App) + 'static,
+        cx: &mut App,
+    ) -> Self {
+        Self {
+            label,
+            weight,
+            taken: Rc::new(taken),
+            focus: cx.focus_handle(),
+        }
+    }
 }
 
 impl Choice {
@@ -234,9 +264,13 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
         Weight::Destructive => answer.custom(grave(cx)).font_semibold(),
     };
     let other = choice.other.clone().map(|other| {
+        let ink = match other.weight {
+            Weight::Usual => cx.theme().foreground,
+            Weight::Destructive => cx.theme().danger,
+        };
         Button::new(ids::QUESTION_OTHER)
             .label(other.label)
-            .word(cx.theme().foreground, cx)
+            .word(ink, cx)
             .track_focus(&other.focus)
             .on_click(move |_, window, cx| {
                 window.close_dialog(cx);
