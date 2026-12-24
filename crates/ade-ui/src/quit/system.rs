@@ -12,7 +12,7 @@ use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask};
 use crate::offscreen;
 
-pub const PATIENCE: Duration = Duration::from_secs(40);
+pub const PATIENCE: Duration = Duration::from_secs(25);
 
 #[cfg(target_os = "macos")]
 pub fn heed(cockpit: &Entity<Cockpit>, handle: AnyWindowHandle, cx: &mut App) {
