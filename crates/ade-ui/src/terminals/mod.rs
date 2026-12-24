@@ -103,6 +103,7 @@ impl Dock {
 pub enum TerminalsEvent {
     AgentStarted(SessionId),
     AgentPrinted(SessionId),
+    AgentMoved(SessionId),
     AgentTypedTo(SessionId),
     AgentExited {
         session: SessionId,
@@ -346,9 +347,12 @@ impl Terminals {
         if event == TerminalViewEvent::Typed && is_the_agents {
             cx.emit(TerminalsEvent::AgentTypedTo(session));
         }
+        if event == TerminalViewEvent::Moved && is_the_agents {
+            cx.emit(TerminalsEvent::AgentMoved(session));
+        }
         if matches!(
             event,
-            TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged
+            TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged | TerminalViewEvent::Moved
         ) {
             return;
         }
@@ -360,7 +364,9 @@ impl Terminals {
                     cx.emit(TerminalsEvent::AgentExited { session, code });
                 }
                 TerminalViewEvent::Failed => cx.emit(TerminalsEvent::AgentFailed(session)),
-                TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged => {}
+                TerminalViewEvent::Typed
+                | TerminalViewEvent::TitleChanged
+                | TerminalViewEvent::Moved => {}
             }
         }
         cx.notify();

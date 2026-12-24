@@ -1,0 +1,11 @@
+──────────────────────────────────────────────────────────────────────────────
+ Commande Bash
+
+   npm test
+
+ Voulez-vous continuer ?
+ ❯ 1. Oui
+   2. Oui, et ne plus demander
+   3. Non
+
+ Tabulation pour modifier · Échap pour refuser

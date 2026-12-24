@@ -201,6 +201,10 @@ impl Terminal {
         snapshot::capture(&self.term.lock(), self.shared.palette()).text()
     }
 
+    pub fn lines(&self) -> Vec<String> {
+        screen::lines(&self.term.lock())
+    }
+
     pub fn foot(&self, count: usize) -> Vec<String> {
         screen::foot(&self.term.lock(), count)
     }

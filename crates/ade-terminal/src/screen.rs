@@ -71,6 +71,20 @@ pub(crate) fn foot<L>(term: &Term<L>, count: usize) -> Vec<String> {
     found
 }
 
+pub(crate) fn lines<L>(term: &Term<L>) -> Vec<String> {
+    let grid = term.grid();
+    (0..term.screen_lines())
+        .filter_map(|line| i32::try_from(line).ok())
+        .map(|line| {
+            let row = &grid[Line(line)];
+            let text: String = (0..term.columns())
+                .map(|column| row[Column(column)].c)
+                .collect();
+            text.trim_end().to_owned()
+        })
+        .collect()
+}
+
 pub(crate) fn whole_text<L>(term: &Term<L>) -> String {
     let grid = term.grid();
     let edge = term.last_column();
