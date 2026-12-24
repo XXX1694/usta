@@ -6,16 +6,15 @@ use std::path::Path;
 use crate::error::GitError;
 use crate::foresight::{changed, names_in};
 use crate::halfway::{Halfway, halfway};
-use crate::join::shift::{can_shift, shift};
-use crate::join::{Joined, LIMIT};
-use crate::limit::Limit;
+use crate::join::Joined;
+use crate::join::back::takes_back;
 use crate::repo;
 use crate::run::Git;
 
-pub(crate) const MERGE_HEAD: &str = "MERGE_HEAD";
-pub(crate) const MERGE_MODE: &str = "MERGE_MODE";
-pub(crate) const MERGE_MSG: &str = "MERGE_MSG";
-pub(crate) const NEVER_FORWARDS: &str = "no-ff";
+const MERGE_HEAD: &str = "MERGE_HEAD";
+const MERGE_MODE: &str = "MERGE_MODE";
+const MERGE_MSG: &str = "MERGE_MSG";
+const NEVER_FORWARDS: &str = "no-ff";
 
 pub(crate) struct Before {
     branch: Option<String>,
@@ -53,12 +52,8 @@ impl Before {
         &self.head
     }
 
-    pub(crate) fn named(&self) -> &str {
-        &self.named
-    }
-
-    pub(crate) fn act(&self) -> String {
-        format!("merge {}", self.named)
+    pub(crate) fn brought(&self) -> impl Iterator<Item = &String> {
+        self.brought.iter()
     }
 
     pub(crate) fn theirs(&self) -> &str {
@@ -71,13 +66,6 @@ impl Before {
 
     pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
         self.brought.is_empty() || self.is_not_there(git).map_or(true, |is_gone| !is_gone)
-    }
-
-    pub(crate) fn still_waits(&self, git: &Git<'_>) -> Result<bool, GitError> {
-        Ok(branch(git)? == self.branch
-            && commit(git, "HEAD")? == self.head
-            && merging(git)?.as_deref() == Some(self.theirs.as_str())
-            && self.holds_theirs(git))
     }
 
     pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {
@@ -159,20 +147,11 @@ impl Before {
         if self.has_a_file_again(git, root, merged)? {
             return Ok(false);
         }
-        if !can_shift(git, merged, &self.head)? {
-            return Ok(false);
-        }
-        if is_ours {
-            if merging(git)?.as_deref() != Some(self.theirs.as_str()) {
-                return Ok(false);
-            }
-            git.run(&["merge", "--quit"])?;
-        }
-        let is_back = shift(git, (merged, &self.head), &Limit::of(LIMIT)).is_ok();
-        if !is_back && is_ours {
-            self.mark(root)?;
-        }
-        Ok(is_back)
+        takes_back(
+            git,
+            (merged, &self.head),
+            is_ours.then_some(self.theirs.as_str()),
+        )
     }
 
     fn has_a_file_again(&self, git: &Git<'_>, root: &Path, merged: &str) -> Result<bool, GitError> {

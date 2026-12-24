@@ -55,11 +55,6 @@ impl Quiet {
         Ok(quiet)
     }
 
-    pub(crate) fn has_come(&mut self) {
-        self.was_there = true;
-        self.written = self.print_of_the_index();
-    }
-
     fn stands_at(&self) -> (Vec<u8>, Option<u64>) {
         let moves = fs::metadata(&self.moves).ok().map(|found| found.len());
         (fs::read(&self.head).unwrap_or_default(), moves)

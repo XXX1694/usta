@@ -1,0 +1,122 @@
+use std::collections::HashSet;
+use std::ffi::OsString;
+use std::fs;
+use std::io::ErrorKind;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::path::{Path, PathBuf};
+
+use crate::error::GitError;
+use crate::repo;
+use crate::run::Git;
+use crate::snag::{hooks_folder, is_runnable};
+use crate::undo::Before;
+
+const SCRIPT: &str = include_str!("gate.sh");
+const RUNNER: &str = ".run";
+const LAST: &str = "reference-transaction";
+const HOOKS: &str = "usta/hooks";
+const STATE: &str = "usta/gate";
+const HELD: &str = "held";
+const REFUSED: &str = "refused";
+
+pub(super) struct Gate {
+    hooks: PathBuf,
+    state: PathBuf,
+    theirs: PathBuf,
+    lock: PathBuf,
+}
+
+impl Gate {
+    pub(super) fn before(root: &Path, before: &Before) -> Result<Self, GitError> {
+        let folder = repo::git_dir(&repo::open(root)?)?;
+        let gate = Self {
+            hooks: folder.join(HOOKS),
+            state: folder.join(STATE),
+            theirs: hooks_folder(root)?,
+            lock: folder.join("index.lock"),
+        };
+        gate.lets_go();
+        gate.stands()?;
+        gate.knows(before)?;
+        Ok(gate)
+    }
+
+    pub(super) fn leads<'a>(&self, git: Git<'a>) -> Result<Git<'a>, GitError> {
+        Ok(git
+            .with("USTA_HOOKS", repo::utf8(&self.theirs)?)
+            .with("USTA_GATE", repo::utf8(&self.state)?)
+            .set("core.hooksPath", repo::utf8(&self.hooks)?))
+    }
+
+    pub(super) fn has_refused(&self) -> bool {
+        self.state.join(REFUSED).exists()
+    }
+
+    fn lets_go(&self) {
+        if fs::remove_file(self.state.join(HELD)).is_ok() {
+            let _ = fs::remove_file(&self.lock);
+        }
+    }
+
+    fn knows(&self, before: &Before) -> Result<(), GitError> {
+        fs::create_dir_all(&self.state)?;
+        let mut brought: Vec<&str> = before
+            .brought()
+            .map(String::as_str)
+            .filter(|path| !path.contains('\n'))
+            .collect();
+        brought.sort_unstable();
+        let mut list = brought.join("\n");
+        if !list.is_empty() {
+            list.push('\n');
+        }
+        fs::write(self.state.join("brought"), list)?;
+        fs::write(self.state.join("head"), before.head())?;
+        fs::write(self.state.join("theirs"), before.theirs())?;
+        gone(fs::remove_file(self.state.join(REFUSED)))
+    }
+
+    fn stands(&self) -> Result<(), GitError> {
+        fs::create_dir_all(&self.hooks)?;
+        let runner = self.hooks.join(RUNNER);
+        if !fs::read_to_string(&runner).is_ok_and(|text| text == SCRIPT) {
+            fs::write(&runner, SCRIPT)?;
+            fs::set_permissions(&runner, fs::Permissions::from_mode(0o755))?;
+        }
+        let mut wanted = self.hooks_of_the_project();
+        wanted.insert(LAST.into());
+        for entry in fs::read_dir(&self.hooks)? {
+            let name = entry?.file_name();
+            if name != RUNNER && !wanted.remove(&name) {
+                gone(fs::remove_file(self.hooks.join(name)))?;
+            }
+        }
+        for name in wanted {
+            symlink(RUNNER, self.hooks.join(name))?;
+        }
+        Ok(())
+    }
+
+    fn hooks_of_the_project(&self) -> HashSet<OsString> {
+        let entries = fs::read_dir(&self.theirs).into_iter().flatten();
+        entries
+            .flatten()
+            .filter(|entry| is_runnable(&entry.path()))
+            .map(|entry| entry.file_name())
+            .filter(|name| !name.to_string_lossy().contains('.'))
+            .collect()
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        self.lets_go();
+    }
+}
+
+fn gone(removed: std::io::Result<()>) -> Result<(), GitError> {
+    match removed {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
