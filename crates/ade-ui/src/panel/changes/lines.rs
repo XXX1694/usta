@@ -77,7 +77,7 @@ pub(super) struct Shown<'a> {
 
 impl Shown<'_> {
     fn cell(&self, line: &DiffLine, number: Option<u32>, cx: &Context<Panel>) -> Div {
-        let text = source_text(&line.text, self.lang);
+        let text = source_text(&line.text, self.lang, cx);
         diff_cell(side_of(line.kind), number, Some(self.gutter), text, cx)
     }
 

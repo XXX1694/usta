@@ -1,26 +1,23 @@
 use ade_terminal::{Palette, Rgb};
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla, Rgba};
 
-use crate::theme::ansi;
+use crate::look::ActiveLook as _;
 
 pub fn palette(cx: &App) -> Palette {
-    let theme = cx.theme();
-    let foreground = rgb(theme.foreground);
-    let quiet = rgb(theme.muted_foreground);
-    let mut colors = [foreground; 16];
-    colors[0] = Rgb::hex(ansi::BLACK);
-    colors[7] = between(foreground, quiet);
-    colors[8] = quiet;
-    for (index, (normal, bright)) in ansi::NORMAL.into_iter().zip(ansi::BRIGHT).enumerate() {
-        colors[index + 1] = Rgb::hex(normal);
-        colors[index + 9] = Rgb::hex(bright);
+    let look = &cx.look().terminal;
+    let mut colors = [rgb(look.bright_white); 16];
+    colors[0] = rgb(look.black);
+    colors[7] = rgb(look.white);
+    colors[8] = rgb(look.bright_black);
+    for (index, (normal, bright)) in look.normal.into_iter().zip(look.bright).enumerate() {
+        colors[index + 1] = rgb(normal);
+        colors[index + 9] = rgb(bright);
     }
     Palette {
         ansi: colors,
-        foreground,
-        background: rgb(theme.muted),
-        cursor: foreground,
+        foreground: rgb(look.text),
+        background: rgb(look.ground),
+        cursor: rgb(look.cursor),
     }
 }
 
@@ -43,15 +40,6 @@ fn channel(value: f32) -> u8 {
     (value.clamp(0., 1.) * 255.).round() as u8
 }
 
-fn between(first: Rgb, second: Rgb) -> Rgb {
-    let mid = |a: u8, b: u8| u8::try_from((u16::from(a) + u16::from(b)) / 2).unwrap_or(u8::MAX);
-    Rgb::new(
-        mid(first.r, second.r),
-        mid(first.g, second.g),
-        mid(first.b, second.b),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,9 +54,5 @@ mod tests {
         ] {
             assert_eq!(rgb(hsla(color)), color);
         }
-        assert_eq!(
-            between(Rgb::new(0, 100, 255), Rgb::new(10, 200, 255)),
-            Rgb::new(5, 150, 255)
-        );
     }
 }

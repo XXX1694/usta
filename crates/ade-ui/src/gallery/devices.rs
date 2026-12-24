@@ -10,9 +10,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Global, SharedString, Window, div};
 use tokio::sync::broadcast::{Sender, channel};
 
-use crate::agent_look::{self, sign_of};
+use crate::agent_look::sign_of;
 use crate::glass::{Glass, Screen};
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, cursor, size, space, width};
 
 const NARROW: &str = "One of four";
 const CURSORS: &str = "Two agents at work";
@@ -135,7 +135,7 @@ pub(super) fn agents(cx: &App) -> AnyElement {
             .gap(space::S2)
             .type_meta()
             .text_color(muted)
-            .child(sign_of(agent).mark(agent_look::size::SIGN))
+            .child(sign_of(agent).mark(cursor::size::SIGN))
             .child(SharedString::from(agent.unwrap_or("The session's agent")))
     });
     h_flex()

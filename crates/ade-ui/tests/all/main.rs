@@ -6,6 +6,8 @@ mod many_files;
 mod own_process;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
+#[path = "../../../ade-core/tests/shared/source.rs"]
+mod source;
 
 mod about;
 mod after_lag;
@@ -109,9 +111,11 @@ mod projects;
 mod prompt;
 mod questions;
 mod quit_question;
+mod quit_system;
 mod readiness;
 mod readiness_steps;
 mod release_scripts;
+mod roles;
 mod run;
 mod said;
 mod scenes;

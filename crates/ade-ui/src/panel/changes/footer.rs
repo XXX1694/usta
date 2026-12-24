@@ -194,7 +194,7 @@ impl Around<'_> {
         let nothing_new = !self.panel.cockpit.read(cx).has_new_commits(self.session);
         let is_dead = self.busy || step.is_none();
         let ink = match is_dead || nothing_new && step == Some(Step::AddServer) {
-            true => fill::off(),
+            true => fill::off(cx),
             false => cx.theme().foreground,
         };
         let button = Button::new(ids::CHANGES_OPEN_PR)
@@ -240,7 +240,7 @@ impl Around<'_> {
         let question = format!("Merge {} into {base}?", self.view.branch_label());
         let is_dead = self.busy || !self.panel.cockpit.read(cx).can_merge_slot(session);
         let ink = match is_dead {
-            true => fill::off(),
+            true => fill::off(cx),
             false => cx.theme().foreground,
         };
         let button = Button::new(ids::CHANGES_MERGE_SLOT)
@@ -268,7 +268,7 @@ impl Around<'_> {
         let leads = self.panel.leads_with_commit(cx);
         let button = Button::new(ids::CHANGES_COMMIT).tooltip(what_goes_in(self.view, is_named));
         let (button, ink) = match (rests, leads) {
-            (true, _) => (button.commit(true, cx), fill::off()),
+            (true, _) => (button.commit(true, cx), fill::off(cx)),
             (false, true) => (button.commit(false, cx), theme.primary_foreground),
             (false, false) => (button.offered(theme.foreground, cx), theme.foreground),
         };

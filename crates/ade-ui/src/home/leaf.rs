@@ -74,7 +74,7 @@ impl Columns {
 pub(crate) fn progress_rule(done: Option<f32>, live: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let lit = if live {
-        theme.primary
+        theme.ring
     } else {
         theme.muted_foreground.opacity(DIM_ALPHA)
     };

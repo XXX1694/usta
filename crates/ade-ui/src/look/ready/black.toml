@@ -1,0 +1,112 @@
+format = 1
+id = "black"
+name = "Black"
+kind = "dark"
+
+[ground]
+page = "#050505"
+inset = "#0d0d0d"
+card = "#141414"
+popover = "#161616"
+hover = "#1a1a1a"
+selected = "#222222"
+menu = "#262626"
+pressed = "#2a2a2a"
+scrim = "#000000a6"
+
+[line]
+hair = "#242424"
+field = "#656565"
+switch = "#757575"
+
+[ink]
+text = "#ededed"
+quiet = "#9b9b9b"
+control = "#c8c8c8"
+off = "#5a5a5a"
+
+[accent]
+agent = "#2ddcc8"
+agent_hover = "#66ebdc"
+agent_pressed = "#1db5a4"
+on_agent = "#050505"
+mark = "#2ddcc8"
+selection = "#2ddcc840"
+ring = 0.55
+
+[state]
+waits = "#f7b53c"
+waits_hover = "#fac76a"
+waits_pressed = "#dc9c24"
+failed = "#ff7a7a"
+failed_hover = "#ff9a9a"
+failed_pressed = "#e06060"
+passed = "#5cd67a"
+passed_hover = "#82e199"
+passed_pressed = "#45b862"
+
+[diff]
+added = "#00c8531a"
+removed = "#ff2d3d1a"
+added_word = "#00c85330"
+removed_word = "#ff2d3d30"
+
+[code]
+text = "#d6d6d6"
+keyword = "#b8a9f5"
+string = "#98d6a0"
+number = "#f0bd85"
+function = "#86bdf7"
+type = "#e6cf85"
+property = "#eba6c4"
+tag = "#f2a08f"
+comment = "#949494"
+operator = "#a6a6a6"
+added = "#5cd67a"
+removed = "#ff7a7a"
+
+[drawn]
+edge = "#3d3d3d"
+series = ["#17a998", "#7d86f2", "#d0609f", "#3f9be0", "#6a6a6a"]
+
+[agents]
+signs = ["#6ea8fe", "#b794f6", "#ee86c6", "#b9d24e"]
+
+[team]
+works_share = 0.18
+held = "#272727"
+done = "#191919"
+waited = "#121212"
+future = "#0e0e0e"
+wire = "#2f2f2f"
+
+[terminal]
+ground = "#0d0d0d"
+text = "#ededed"
+cursor = "#ededed"
+least_contrast = 1.0
+black = "#3a3a3a"
+white = "#c4c4c4"
+bright_black = "#9b9b9b"
+bright_white = "#ededed"
+normal = ["#e5636b", "#46c08a", "#e2a646", "#5b9cf5", "#b58ae6", "#4fb8c9"]
+bright = ["#f08a90", "#7ad4ab", "#edc27a", "#8bbaf8", "#cdaef0", "#84d0dc"]
+
+[scroll]
+thumb = "#3a3a3a"
+thumb_hover = "#5c5c5c"
+
+[device]
+bezel = "#050505"
+finger = "#ffffff99"
+finger_edge = "#1414144d"
+
+[shares]
+offered = 0.11
+grave = 0.16
+grave_near = 0.24
+back = 0.26
+
+[field]
+strength = 0.34
+glow = 0.55

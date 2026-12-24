@@ -8,7 +8,7 @@ use ade_mcp::{Caller, Deed, News};
 use super::marks::{Mark, Tone};
 use super::pace::Next;
 use super::track::Shown;
-use crate::agent_look::time;
+use crate::tokens::cursor::time;
 use play::{Play, agent, area, near, presses};
 
 const MS: Duration = Duration::from_millis(1);

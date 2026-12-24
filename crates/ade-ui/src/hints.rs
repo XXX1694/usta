@@ -1,16 +1,14 @@
-use std::cell::Cell;
-use std::rc::Rc;
-use std::time::Duration;
-
 use gpui_kit::component::tooltip::TooltipDefaults;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, DispatchPhase, Entity, MouseMoveEvent, canvas};
+use std::cell::Cell;
+use std::rc::Rc;
 
-const NOT_ASKED_FOR: Duration = Duration::from_secs(24 * 60 * 60);
+use crate::tokens::waits;
 
 pub(crate) fn wait_for_the_pointer(cx: &mut App) {
     TooltipDefaults::new()
-        .with_show_delay(NOT_ASKED_FOR)
+        .with_show_delay(waits::NOT_ASKED_FOR)
         .install(cx);
 }
 

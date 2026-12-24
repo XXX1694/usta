@@ -7,9 +7,6 @@ use crate::outbox::Outbox;
 use crate::prefs::SAVE_DELAY;
 use crate::theme::layout;
 
-const REACHABLE_WIDTH: Pixels = px(200.);
-const REACHABLE_HEIGHT: Pixels = px(52.);
-
 #[derive(Default)]
 struct AppLayout {
     current: Layout,
@@ -107,7 +104,9 @@ pub fn placed_on(place: &WindowPlace, screen: Size<Pixels>) -> Option<Bounds<Pix
         .min(screen.height);
     let (x, y) = (px(place.x), px(place.y));
     let seen = (x + width).min(screen.width) - x.max(px(0.));
-    let reachable = seen >= REACHABLE_WIDTH && y >= px(0.) && y <= screen.height - REACHABLE_HEIGHT;
+    let reachable = seen >= layout::REACHABLE_WIDTH
+        && y >= px(0.)
+        && y <= screen.height - layout::REACHABLE_HEIGHT;
     reachable.then(|| Bounds {
         origin: gpui_kit::point(x, y),
         size: gpui_kit::size(width, height),

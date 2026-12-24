@@ -1,8 +1,9 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_bridge::{Bridge, Falls, Part};
+use ade_bridge::{Bridge, Falls, Part, Unguarded};
 use ade_ui::{ids, toasts};
+use chrono::{Local, TimeDelta, TimeZone as _};
 use gpui_kit::{TestAppContext, VisualTestContext};
 use tokio::sync::watch;
 
@@ -98,6 +99,46 @@ fn a_changed_address_is_one_line_until_the_person_takes_it_away(cx: &mut TestApp
     wait_until(cx, "another change to be told", |cx| {
         told(&stand, cx).as_deref() == Some(CHANGED)
     });
+}
+
+fn rest(minutes: i64) -> Unguarded {
+    let from = Local.with_ymd_and_hms(2026, 12, 25, 10, 0, 0).unwrap();
+    let from = from.to_utc() + TimeDelta::minutes(minutes);
+    Unguarded {
+        from,
+        until: from + TimeDelta::minutes(1),
+    }
+}
+
+fn advised(stand: &Stand, cx: &mut VisualTestContext) -> Option<String> {
+    stand.cockpit.update(cx, |cockpit, cx| {
+        let fault = cockpit.fault_of_the_app(cx)?;
+        Some(fault.advice().to_owned())
+    })
+}
+
+#[gpui_kit::test]
+fn a_time_without_guards_is_told_until_the_person_takes_it_away(cx: &mut TestAppContext) {
+    let (stand, cx) = stand(cx);
+    stand.opens(cx);
+    let (falls, heard) = watch::channel(Falls::default());
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.hears(heard, cx));
+    frame(cx);
+    let tells = |minutes: i64, when: &str, cx: &mut VisualTestContext| {
+        falls.send_modify(|falls| {
+            falls.rested(&[rest(minutes)]);
+        });
+        wait_until(cx, when, |cx| {
+            advised(&stand, cx).is_some_and(|told| told.contains(when))
+        });
+    };
+    tells(0, "from 10:00 to 10:01.", cx);
+    tells(60, "from 11:00 to 11:01 and once before.", cx);
+    click(ids::STRIP_CLOSE, cx);
+    assert_eq!(told(&stand, cx), None);
+    tells(120, "from 12:00 to 12:01.", cx);
 }
 
 #[gpui_kit::test]

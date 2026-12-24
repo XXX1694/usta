@@ -104,9 +104,20 @@ async fn a_shell_or_a_monitor_left_running_does_not_hold_the_session() {
         json!({ "id": "t1", "type": "subagent", "status": "completed" }),
         json!("a shape of a later version"),
     ];
-    let (status, _) = rig.stops("The server is up.", &left).await;
+    let (status, rests) = rig.stops("The server is up.", &left).await;
     assert_eq!(status, 200);
+    assert_eq!(rests.commands_left_running, 2, "it is told all the same");
     assert!(checked(&rig));
+
+    let ended = json!({ "id": "b1", "type": "shell", "status": "killed" });
+    let (_, rests) = rig.stops("The server is down.", &[ended]).await;
+    assert_eq!(rests.commands_left_running, 0);
+    let (_, rests) = rig.stops("It is up again.", &left).await;
+    assert_eq!(rests.commands_left_running, 2);
+    rig.told("SessionStart", json!({ "source": "resume" }))
+        .await;
+    let (_, rests) = rig.stops("Hello again.", &[]).await;
+    assert_eq!(rests.commands_left_running, 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]

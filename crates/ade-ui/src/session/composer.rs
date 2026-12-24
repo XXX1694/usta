@@ -255,7 +255,7 @@ pub fn stop_button(cx: &App) -> Button {
 pub fn shell(focused: bool, goal: bool, cx: &App) -> Div {
     let theme = cx.theme();
     let edge = if goal || focused {
-        theme.primary
+        theme.ring
     } else {
         theme.input
     };
@@ -279,7 +279,7 @@ pub fn goal_strip(cancel: Button, cx: &App) -> Div {
             IconName::Target,
             GOAL_MODE,
             size::ROW_SM,
-            theme.primary,
+            theme.ring,
         ))
         .child(div().flex_1())
         .child(cancel)

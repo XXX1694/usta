@@ -125,7 +125,7 @@ pub(super) fn state(member: &Member, mood: Mood, cx: &App) -> AnyElement {
     let mark = match standing {
         Standing::Starts | Standing::Works => {
             let arc = alive(team::RING_ARC, cx);
-            turning(team::RING, arc, Some(wire()), mood.turns)
+            turning(team::RING, arc, Some(wire(cx)), mood.turns)
         }
         Standing::Waits => dashed(team::RING, team::RING_DASHES, fill::idle(cx)),
         Standing::AsksYou if mood.is_asked_beside => ring(whole(fill::idle(cx))),
