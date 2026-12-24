@@ -225,6 +225,7 @@ async fn one(shell: &str, folder: &Path, check: &Check, deadline: Instant) -> Ch
 
 #[cfg(unix)]
 fn own_session(command: &mut Command) {
+    ade_core::ready_to_fork();
     unsafe {
         command.pre_exec(|| {
             if libc::setsid() == -1 {
