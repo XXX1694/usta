@@ -47,7 +47,7 @@ pub fn home_of(store: &Path) -> PathBuf {
 }
 
 pub fn start(runtime: &Handle, bus: EventBus, path: PathBuf) -> JoinHandle<Result<Stored>> {
-    let heard = bus.subscribe();
+    let heard = bus.record();
     runtime.spawn_blocking(move || {
         let store = open(&path)?;
         close_requests(&store);

@@ -224,7 +224,7 @@ async fn a_database_that_breaks_does_not_silence_the_bridge() {
         .collect();
     Store::open(&path).unwrap().record(&filling).unwrap();
     let store = Arc::new(Store::open(&path).unwrap());
-    let recorder = spawn_recorder(store, rig.bus.subscribe());
+    let recorder = spawn_recorder(store, rig.bus.record());
     rig.told("UserPromptSubmit", json!({ "prompt": "Go" }))
         .await;
     assert!(recorder.flush().await);

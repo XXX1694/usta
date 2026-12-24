@@ -2,6 +2,7 @@
 
 mod alone;
 mod asked;
+mod burst;
 mod bus;
 mod child_output;
 mod choices;
