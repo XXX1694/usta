@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ade_core::{EventId, TraceEvent, TraceKind};
+use tokio::time::Instant;
 
 use super::Live;
 use crate::agent::Agent;

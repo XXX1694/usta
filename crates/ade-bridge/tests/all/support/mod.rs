@@ -1,4 +1,5 @@
 pub mod line;
+pub mod slow_disk;
 pub mod team;
 
 use std::path::{Path, PathBuf};

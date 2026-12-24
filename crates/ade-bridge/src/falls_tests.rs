@@ -23,12 +23,12 @@ async fn orchestrating() -> Rig {
 }
 
 fn falls(rig: &Rig) {
-    rig.bridge.door.send(Incoming::Fall(None)).unwrap();
+    rig.bridge.engine.send(Incoming::Fall(None)).unwrap();
 }
 
 fn its_room_falls(rig: &Rig) {
     let session = Some(rig.session.id);
-    rig.bridge.door.send(Incoming::Fall(session)).unwrap();
+    rig.bridge.engine.send(Incoming::Fall(session)).unwrap();
 }
 
 async fn is_denied(rig: &Rig, call: Value) -> bool {
@@ -161,6 +161,18 @@ async fn a_session_that_keeps_falling_leaves_the_others_their_ears() {
     for _ in 0..8 {
         its_room_falls(&rig);
     }
+    let mut falls = rig.bridge.falls();
+    let is_missed = falls.wait_for(|falls| falls.misses_a_session());
+    drop(
+        tokio::time::timeout(AT_ONCE, is_missed)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    rig.quiet().await;
+    let told = rig.rows();
+    assert_eq!(told.len(), 1, "one row, however often: {told:?}");
+    assert_eq!(told[0].session_id, rig.session.id);
     rig.session = quiet;
     let (answer, card) = rig.asks(bash("toolu_1", "make")).await;
     allow(&rig, &card);
@@ -242,7 +254,7 @@ async fn the_proofs_of_a_bridge_are_watched_and_know_the_task_they_were_at() {
 }
 
 async fn is_raised_after_it_hangs(rig: &mut Rig, session: Option<SessionId>) {
-    rig.bridge.door.send(Incoming::Hang(session)).unwrap();
+    rig.bridge.engine.send(Incoming::Hang(session)).unwrap();
     let request = rig.hold("PermissionRequest", bash("toolu_1", "make"));
     the_bans_hold(rig).await;
     let mut falls = rig.bridge.falls();
@@ -264,4 +276,33 @@ async fn a_session_that_hangs_is_raised_and_the_waiting_question_answered() {
     let mut rig = orchestrating().await;
     let session = Some(rig.session.id);
     is_raised_after_it_hangs(&mut rig, session).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_allow_pressed_while_there_is_no_engine_is_not_lost_in_the_noise() {
+    let mut rig = orchestrating().await;
+    let (answer, card) = rig.asks(bash("toolu_1", "make")).await;
+    let mut news = rig.bridge.falls();
+    for _ in 0..4 {
+        falls(&rig);
+    }
+    let is_down = news.wait_for(|falls| falls.is_deaf());
+    drop(
+        tokio::time::timeout(AT_ONCE, is_down)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    allow(&rig, &card);
+    let noise = TaskSession::new("Noise", "", "/Users/dev/work/other");
+    for number in 0..5_000 {
+        let mut told = noise.clone();
+        told.activity = Some(format!("line {number}"));
+        rig.bus.publish_session(told);
+    }
+    let (status, said) = tokio::time::timeout(PATIENCE, answer)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(status == 200 && said.contains("\"allow\""), "{said}");
 }

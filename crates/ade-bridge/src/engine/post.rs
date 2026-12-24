@@ -1,6 +1,5 @@
-use std::time::Instant;
-
 use ade_core::EventBus;
+use tokio::time::Instant;
 
 use super::gates::Checks;
 use super::{Live, brief, keeper, transcript};
@@ -95,7 +94,7 @@ impl Live {
                 self.status(&status);
                 let _ = line.send(status.line());
             }
-            Incoming::AreYouThere { .. } | Incoming::Files { .. } => {}
+            Incoming::AreYouThere { .. } | Incoming::Everybody(_) | Incoming::Files { .. } => {}
             #[cfg(test)]
             Incoming::Fall(_) => panic!("a test dropped the engine"),
             #[cfg(test)]

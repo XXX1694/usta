@@ -69,7 +69,7 @@ async fn the_recorder_says_when_it_cannot_write_and_when_it_can_again() {
     let file = folder.path().join("usta.db");
     let store = Arc::new(Store::open(&file).unwrap());
     let bus = EventBus::new(64);
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let mut outage = recorder.outage();
     assert_eq!(*outage.borrow(), None);
 
@@ -159,7 +159,7 @@ async fn a_history_damaged_at_work_is_changed_under_the_hands_of_those_who_write
     };
     store.keep_unsent(session.id, &unsent).unwrap();
     let bus = EventBus::new(64);
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let mut outage = recorder.outage();
     Connection::open(&file)
         .unwrap()

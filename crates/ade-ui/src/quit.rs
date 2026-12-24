@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use ade_core::{AgentKind, AgentStatus, TaskSession};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, AppContext as _, Entity, Global, Task, Window};
+use gpui_kit::{App, AppContext as _, BackgroundExecutor, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
 
 use crate::cockpit::Cockpit;
@@ -21,6 +21,7 @@ use crate::terminals::Terminals;
 pub use system::{PATIENCE, heed, may_go};
 pub use words::{Parting, Work, warning};
 
+pub(crate) const LAST_WORDS: Duration = Duration::from_secs(1);
 const LONGEST_SAVE: Duration = Duration::from_secs(3);
 const LONGEST_PUT_BACK: Duration = Duration::from_secs(16);
 const LEAVING: &str = "usta-leaving";
@@ -129,6 +130,14 @@ pub fn end_runs_first(end: impl Fn() -> bool + Send + Sync + 'static, cx: &mut A
     cx.set_global(Playing(Arc::new(end)));
 }
 
+struct Hearing(Arc<dyn Fn() + Send + Sync>);
+
+impl Global for Hearing {}
+
+pub fn hear_out_first(hears_out: impl Fn() + Send + Sync + 'static, cx: &mut App) {
+    cx.set_global(Hearing(Arc::new(hears_out)));
+}
+
 fn runs_ended(end: EndRuns, longest: Duration, cx: &App) -> Task<bool> {
     let limit = cx.background_executor().timer(longest);
     let ended = cx.background_spawn(async move { end() });
@@ -152,7 +161,16 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
         return None;
     }
     let ended = playing.map(|end| runs_ended(end, longest.min(LONGEST_PUT_BACK), cx));
-    let saved = saving.map(|stored| saved(stored, cx));
+    let saved = saving.map(|stored| {
+        let hears = cx.try_global::<Hearing>().map(|it| Arc::clone(&it.0));
+        let executor = cx.background_executor().clone();
+        cx.background_spawn(async move {
+            if let Some(hears_out) = hears {
+                hears_out();
+            }
+            written(stored, executor).await
+        })
+    });
     Some(cx.background_spawn(async move {
         if let Some(ended) = ended
             && !ended.await
@@ -167,21 +185,22 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
     }))
 }
 
-pub fn saved(stored: Arc<Stored>, cx: &App) -> Task<bool> {
-    let executor = cx.background_executor().clone();
+async fn written(stored: Arc<Stored>, executor: BackgroundExecutor) -> bool {
     let limit = executor.timer(LONGEST_SAVE);
-    cx.background_spawn(async move {
-        let written = async {
-            while !stored.recorder.flush().await {
-                executor.timer(TRY_AGAIN).await;
-            }
-        };
-        tokio::select! {
-            biased;
-            () = written => true,
-            () = limit => false,
+    let written = async {
+        while !stored.recorder.flush().await {
+            executor.timer(TRY_AGAIN).await;
         }
-    })
+    };
+    tokio::select! {
+        biased;
+        () = written => true,
+        () = limit => false,
+    }
+}
+
+pub fn saved(stored: Arc<Stored>, cx: &App) -> Task<bool> {
+    cx.background_spawn(written(stored, cx.background_executor().clone()))
 }
 
 fn leave(cx: &mut App) -> bool {
