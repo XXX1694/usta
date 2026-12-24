@@ -15,7 +15,7 @@ use tokio::time::Sleep;
 pub(super) const MOST_CONNECTIONS: usize = 128;
 const KEY_IS_DUE: Duration = Duration::from_secs(5);
 
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Shown(Arc<AtomicBool>);
 
 impl Shown {
