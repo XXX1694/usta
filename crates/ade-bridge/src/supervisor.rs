@@ -17,21 +17,28 @@ const PANICKED: &str = "it panicked";
 pub enum Part {
     Door,
     Engine,
+    Session,
     Proofs,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ended {
+    Done,
+    Broken,
 }
 
 impl Part {
     fn longest_pause(self) -> Duration {
         match self {
             Part::Door => LONGEST_BEHIND_THE_DOOR,
-            Part::Engine | Part::Proofs => LONGEST_PAUSE,
+            Part::Engine | Part::Session | Part::Proofs => LONGEST_PAUSE,
         }
     }
 
     fn hears_the_agents(self) -> bool {
         match self {
             Part::Door | Part::Engine => true,
-            Part::Proofs => false,
+            Part::Session | Part::Proofs => false,
         }
     }
 }
@@ -81,9 +88,9 @@ fn words_of(panic: &(dyn Any + Send)) -> &str {
         .unwrap_or(PANICKED)
 }
 
-fn why(ended: Option<Result<(), JoinError>>) -> String {
+fn why(ended: Result<Ended, JoinError>) -> String {
     match ended {
-        Some(Err(error)) if error.is_panic() => words_of(&*error.into_panic()).to_owned(),
+        Err(error) if error.is_panic() => words_of(&*error.into_panic()).to_owned(),
         _ => ENDED.to_owned(),
     }
 }
@@ -94,7 +101,7 @@ pub(crate) fn keep_up<W>(
     mut begin: impl FnMut() -> W + Send + 'static,
 ) -> JoinHandle<()>
 where
-    W: Future<Output = ()> + Send + 'static,
+    W: Future<Output = Ended> + Send + 'static,
 {
     tokio::spawn(async move {
         let mut pause = Duration::ZERO;
@@ -102,7 +109,10 @@ where
             let began = Instant::now();
             let mut running = JoinSet::new();
             running.spawn(begin());
-            let said = why(running.join_next().await);
+            let said = match running.join_next().await {
+                None | Some(Ok(Ended::Done)) => return,
+                Some(ended) => why(ended),
+            };
             if began.elapsed() >= CALM {
                 pause = Duration::ZERO;
             }
@@ -129,7 +139,10 @@ mod tests {
         let counted = Arc::clone(&begun);
         let kept = keep_up(Part::Proofs, news, move || {
             let nth = counted.fetch_add(1, Ordering::SeqCst);
-            async move { assert!(nth.is_multiple_of(2), "the odd ones panic") }
+            async move {
+                assert!(nth.is_multiple_of(2), "the odd ones panic");
+                Ended::Broken
+            }
         });
         tokio::time::sleep(Duration::from_millis(1_000)).await;
         kept.abort();
@@ -138,6 +151,15 @@ mod tests {
         let told = falls.borrow_and_update().clone();
         assert_eq!(told.series(), 1);
         assert!(!told.is_deaf(), "a proof is not an ear");
+    }
+
+    #[tokio::test]
+    async fn a_part_that_is_done_is_left_in_peace() {
+        let news = News::default();
+        let falls = news.subscribe();
+        let kept = keep_up(Part::Session, news, || async { Ended::Done });
+        kept.await.unwrap();
+        assert_eq!(falls.borrow().series(), 0);
     }
 
     #[test]

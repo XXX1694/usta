@@ -22,10 +22,12 @@ async fn orchestrating() -> Rig {
 }
 
 fn falls(rig: &Rig) {
-    rig.bridge
-        .door
-        .send(Incoming::Fall(rig.session.id))
-        .unwrap();
+    rig.bridge.door.send(Incoming::Fall(None)).unwrap();
+}
+
+fn its_room_falls(rig: &Rig) {
+    let session = Some(rig.session.id);
+    rig.bridge.door.send(Incoming::Fall(session)).unwrap();
 }
 
 async fn is_denied(rig: &Rig, call: Value) -> bool {
@@ -73,6 +75,7 @@ async fn an_engine_that_fell_is_raised_and_the_next_hook_gets_its_answer() {
     let (before, kept) = rig.asks(bash("toolu_kept", "make")).await;
 
     falls(&rig);
+    its_room_falls(&rig);
     the_bans_hold(&rig).await;
 
     let (after, card) = rig.asks(bash("toolu_next", "make test")).await;
@@ -124,6 +127,7 @@ async fn many_falls_in_many_sessions_are_one_piece_of_news() {
     for session in sessions {
         rig.session = session;
         falls(&rig);
+        its_room_falls(&rig);
     }
     let (after, card) = rig.asks(bash("toolu_next", "make")).await;
     allow(&rig, &card);
@@ -137,14 +141,30 @@ async fn many_falls_in_many_sessions_are_one_piece_of_news() {
 async fn a_question_that_was_on_its_way_when_the_engine_fell_is_asked_again() {
     let mut rig = orchestrating().await;
     falls(&rig);
-    let session = rig.session.clone();
     let (answer, card) = rig.asks(bash("toolu_1", "make")).await;
-    rig.bridge.door.send(Incoming::Fall(session.id)).unwrap();
+    its_room_falls(&rig);
     rig.quiet().await;
     allow(&rig, &card);
     assert!(is_allowed(answer).await);
     let cards = rig.rows().into_iter().filter(|row| row.id == card.id);
     assert_eq!(cards.count(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_that_keeps_falling_leaves_the_others_their_ears() {
+    let mut rig = rig().await;
+    let quiet = rig.session.clone();
+    let noisy = TaskSession::new("Noisy", "", "/Users/dev/work/other");
+    rig.bus.publish_session(noisy.clone());
+    rig.session = noisy;
+    for _ in 0..8 {
+        its_room_falls(&rig);
+    }
+    rig.session = quiet;
+    let (answer, card) = rig.asks(bash("toolu_1", "make")).await;
+    allow(&rig, &card);
+    assert!(is_allowed(answer).await);
+    assert!(!rig.bridge.falls().borrow().is_deaf());
 }
 
 #[tokio::test(flavor = "multi_thread")]

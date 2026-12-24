@@ -29,6 +29,7 @@ mod prompts;
 mod readiness;
 mod replay;
 mod rough;
+mod slow_one;
 mod spent;
 mod stalled;
 mod subagent_asks;

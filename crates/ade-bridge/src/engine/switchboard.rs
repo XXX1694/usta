@@ -1,154 +1,148 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
-use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, SessionId, TaskSession, UserReply};
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use ade_core::{BusEvent, BusQueue, EventBus, GoBack, SessionId, TaskSession};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::gates::Checks;
-use super::keeper::{Teller, Told};
-use super::{Live, keeper};
+use super::keeper;
+use super::room::{Desk, Errand, Room};
 use crate::server::Incoming;
+use crate::supervisor::News;
 
 const ROUND: Duration = Duration::from_secs(30);
 
 pub(crate) struct Engine {
-    pub(super) bus: EventBus,
-    pub(super) sessions: HashMap<SessionId, Live>,
-    pub(super) teller: Teller,
-    pub(super) swept: HashSet<PathBuf>,
-    checks: Checks,
-    subscription: BusSubscription,
+    desk: Arc<Desk>,
+    rooms: HashMap<SessionId, Room>,
+    swept: HashSet<PathBuf>,
+    heard: BusQueue,
     incoming: UnboundedReceiver<Incoming>,
-    told: UnboundedReceiver<Told>,
-    at_hand: Option<TaskSession>,
+}
+
+fn is_for_the_rooms(event: &BusEvent) -> bool {
+    matches!(
+        event,
+        BusEvent::Session(_)
+            | BusEvent::Reply(_)
+            | BusEvent::GoBack(_)
+            | BusEvent::ProjectRemoved(_)
+            | BusEvent::SessionDeleted(_)
+    )
 }
 
 impl Engine {
     pub(crate) fn new(
         bus: EventBus,
         checks: Checks,
+        news: News,
         incoming: UnboundedReceiver<Incoming>,
     ) -> Self {
-        let (teller, told) = unbounded_channel();
         Self {
-            subscription: bus.subscribe(),
-            bus,
-            sessions: HashMap::new(),
-            teller,
+            heard: bus.queue(is_for_the_rooms),
+            desk: Arc::new(Desk { bus, checks, news }),
+            rooms: HashMap::new(),
             swept: HashSet::new(),
-            checks,
             incoming,
-            told,
-            at_hand: None,
         }
     }
 
     pub(crate) async fn run(&mut self) {
-        self.settle_what_was_at_hand();
         let mut rounds = tokio::time::interval(ROUND);
         rounds.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             tokio::select! {
                 biased;
-                heard = self.subscription.recv() => {
-                    if !self.hear(heard) {
-                        break;
-                    }
+                heard = self.heard.recv() => {
+                    let Some(heard) = heard else { break };
+                    self.hear(heard);
                 }
                 message = self.incoming.recv() => {
                     let Some(message) = message else { break };
-                    while let Some(heard) = self.subscription.try_recv() {
+                    while let Some(heard) = self.heard.try_recv() {
                         self.hear(heard);
                     }
-                    self.take(message).await;
+                    self.hand_out(message);
                 }
-                Some(told) = self.told.recv() => self.learn_of_files(told),
                 _ = rounds.tick() => {
-                    let now = Instant::now();
-                    for live in self.sessions.values_mut() {
-                        live.notice_silent_subagents(now, &self.bus);
-                        live.notice_silence(now, &self.bus);
+                    for room in self.rooms.values_mut().filter(|room| room.is_watched()) {
+                        room.give(Errand::Round, &self.desk);
                     }
                 }
             }
         }
     }
 
-    fn settle_what_was_at_hand(&mut self) {
-        let Some(before) = self.at_hand.take() else {
-            return;
-        };
-        if let Some(live) = self.sessions.get_mut(&before.id) {
-            live.settle(&before, &self.bus);
+    fn give(&mut self, session: SessionId, errand: Errand) {
+        match self.rooms.get_mut(&session) {
+            Some(room) => room.give(errand, &self.desk),
+            None => tracing::debug!(%session, "a hook named a session Usta does not know"),
         }
     }
 
-    fn hear(&mut self, heard: BusRecv) -> bool {
+    fn hear(&mut self, heard: BusEvent) {
         match heard {
-            BusRecv::Event(BusEvent::Session(session)) => {
-                match self.sessions.get_mut(&session.id) {
-                    Some(live) => {
-                        self.at_hand = Some(live.session.clone());
-                        live.learn(&session, &self.bus);
-                        live.leave_if_ended(&self.bus);
-                    }
-                    None => self.meet(&session),
+            BusEvent::Session(session) => match self.rooms.get_mut(&session.id) {
+                Some(room) => {
+                    room.folder.clone_from(&session.project_root);
+                    room.project = session.project_id;
+                    room.give(Errand::Window(session), &self.desk);
                 }
-            }
-            BusRecv::Event(BusEvent::Reply(reply)) => {
-                if let Some(live) = self.sessions.get_mut(&reply.session_id()) {
-                    self.at_hand = Some(live.session.clone());
-                    if !matches!(&*reply, UserReply::AnsweredInTerminal { .. }) {
-                        live.asked_lately = Some(Instant::now());
-                    }
-                    live.reply(&reply, &self.bus);
-                    self.settle_what_was_at_hand();
-                }
-            }
-            BusRecv::Event(BusEvent::GoBack(wanted)) => self.go_back(&wanted),
-            BusRecv::Event(event @ (BusEvent::ProjectRemoved(_) | BusEvent::SessionDeleted(_))) => {
-                self.forget_files(&event);
-                self.forget(&event);
-            }
-            BusRecv::Closed => return false,
+                None => self.meet(&session),
+            },
+            BusEvent::Reply(reply) => self.give(reply.session_id(), Errand::Reply(reply)),
+            BusEvent::GoBack(wanted) => self.go_back(wanted),
+            BusEvent::SessionDeleted(gone) => self.forget(|id, _| *id == gone),
+            BusEvent::ProjectRemoved(gone) => self.forget(|_, room| room.project == Some(gone)),
             _ => {}
         }
-        self.at_hand = None;
-        true
     }
 
-    async fn take(&mut self, message: Incoming) {
-        let session = match &message {
-            Incoming::Event { session, .. }
-            | Incoming::Ask { session, .. }
-            | Incoming::Abandoned { session, .. }
-            | Incoming::Status { session, .. }
-            | Incoming::Checked { session, .. } => *session,
-            #[cfg(test)]
-            Incoming::Fall(session) => *session,
-            Incoming::AreYouThere(_) => {
-                if let Incoming::AreYouThere(asked) = message {
-                    let _ = asked.send(());
+    fn hand_out(&mut self, message: Incoming) {
+        match message {
+            Incoming::AreYouThere { session, answer } => {
+                let room = session.and_then(|session| self.rooms.get_mut(&session));
+                match room.filter(|room| room.has_a_queue()) {
+                    Some(room) => room.give(Errand::AreYouThere(answer), &self.desk),
+                    None => {
+                        let _ = answer.send(());
+                    }
                 }
-                return;
             }
-        };
-        let Some(live) = self.sessions.get_mut(&session) else {
-            tracing::debug!(%session, "a hook named a session Usta does not know");
-            return;
-        };
-        self.at_hand = Some(live.session.clone());
-        live.take(message, &self.checks, &self.teller, &self.bus)
-            .await;
-        self.settle_what_was_at_hand();
+            Incoming::Files { session, told } => self.give(session, Errand::Files(told)),
+            #[cfg(test)]
+            Incoming::Fall(None) => panic!("a test dropped the engine"),
+            message => {
+                if let Some(session) = message.session() {
+                    self.give(session, Errand::Hook(message));
+                }
+            }
+        }
     }
 
-    pub(super) fn meet(&mut self, session: &TaskSession) {
+    fn meet(&mut self, session: &TaskSession) {
         let folder = session.project_root.clone();
         if self.swept.insert(folder.clone()) {
             keeper::sweep(folder);
         }
-        self.sessions.insert(session.id, Live::new(session.clone()));
+        self.rooms.insert(session.id, Room::of(session));
+    }
+
+    fn go_back(&mut self, wanted: Arc<GoBack>) {
+        let others = self
+            .rooms
+            .iter()
+            .filter(|(id, room)| **id != wanted.session_id && room.is_at_work());
+        let others_at_work = others.map(|(_, room)| room.folder.clone()).collect();
+        self.give(wanted.session_id, Errand::GoBack(wanted, others_at_work));
+    }
+
+    fn forget(&mut self, is_gone: impl Fn(&SessionId, &Room) -> bool) {
+        for (id, room) in self.rooms.extract_if(|id, room| is_gone(id, room)) {
+            keeper::forget(id, room.folder.clone());
+            room.leave(&self.desk);
+        }
     }
 }

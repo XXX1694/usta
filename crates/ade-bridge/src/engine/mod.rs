@@ -3,8 +3,6 @@ mod asks;
 mod brief;
 mod crew;
 mod events;
-mod folders;
-mod forget;
 mod gates;
 mod hand_in;
 mod handover;
@@ -16,6 +14,7 @@ mod loops;
 mod messages;
 mod post;
 mod questions;
+mod room;
 mod roster;
 mod running;
 mod switchboard;
@@ -42,6 +41,7 @@ use running::Tools;
 use turn::{Compaction, Turn};
 
 pub(crate) use gates::{Checks, Step};
+pub(crate) use keeper::Told;
 pub(crate) use switchboard::Engine;
 
 const AGENT: &str = "claude";
@@ -77,6 +77,7 @@ pub(crate) struct Live {
     asked: Option<String>,
     brought_back: Option<String>,
     not_kept: Option<String>,
+    at_hand: Option<TaskSession>,
 }
 
 impl Live {
@@ -110,6 +111,7 @@ impl Live {
             asked: None,
             brought_back: None,
             not_kept: None,
+            at_hand: None,
         }
     }
 
