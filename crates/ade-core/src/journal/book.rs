@@ -89,7 +89,9 @@ impl Book {
     fn open_the_last(&self) -> io::Result<File> {
         if let Some(folder) = self.file.parent() {
             disk::create_own_folder(folder)?;
-            disk::close_folder(folder)?;
+            if !folder.is_symlink() {
+                disk::close_folder(folder)?;
+            }
         }
         let file = OpenOptions::new()
             .create(true)
@@ -221,6 +223,19 @@ mod tests {
         for (name, known) in &pages {
             assert!(known.len() <= 4_000, "{name}: {}", known.len());
         }
+    }
+
+    #[test]
+    fn a_linked_folder_keeps_the_rights_it_had() {
+        let folder = tempfile::tempdir().unwrap();
+        let theirs = folder.path().join("theirs");
+        fs::create_dir(&theirs).unwrap();
+        fs::set_permissions(&theirs, Permissions::from_mode(0o755)).unwrap();
+        let own = folder.path().join("Usta");
+        std::os::unix::fs::symlink(&theirs, &own).unwrap();
+        Book::new(&own, LONGEST).write("a line\n").unwrap();
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!((mode(&theirs), mode(&theirs.join(FILE))), (0o755, 0o600));
     }
 
     #[test]

@@ -2,7 +2,7 @@ use std::env;
 use std::sync::OnceLock;
 
 use super::NAME;
-use super::scan::{Care, clean, closing};
+use super::scan::{Care, clean, closing, cut};
 
 const LONGEST: usize = 240;
 const SHORTEST_PERSON: usize = 3;
@@ -29,9 +29,9 @@ const TABLES: [&str; 6] = [
 pub fn noted(text: &str) -> String {
     let mut lines = text.lines().filter(|line| !line.trim().is_empty());
     let first = lines.next().unwrap_or_default();
-    let first = first.replace(char::is_control, " ");
-    let quiet = without_names(&without_quotes(without_a_body(&first)));
-    let quiet = without_people(&clean(&quiet, Care::Journal), people());
+    let first = cut(first).replace(char::is_control, " ");
+    let quiet = clean(&without_quotes(without_a_body(&first)), Care::Journal);
+    let quiet = without_people(&without_names(&quiet), people());
     let mut told: String = quiet.chars().take(LONGEST).collect();
     if told.len() < quiet.len() {
         told.push_str(HIDDEN);
