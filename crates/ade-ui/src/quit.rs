@@ -59,7 +59,12 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
     let working = counts(&|session| match session.agent_status {
         AgentStatus::Working => true,
         AgentStatus::NeedsYou => is_the_mac,
-        _ => leaves_a_command_running(session, terminals, cx),
+        _ => false,
+    });
+    let left_running = counts(&|session| {
+        session.agent_status != AgentStatus::Working
+            && !(is_the_mac && session.agent_status == AgentStatus::NeedsYou)
+            && leaves_a_command_running(session, terminals, cx)
     });
     let resting = counts(&|session| {
         let is_at_work = matches!(
@@ -77,6 +82,7 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
     let is_kept = view.store().is_some();
     let work = Work {
         working,
+        left_running,
         running: terminals.running(cx).saturating_sub(resting),
         queued: if is_kept { 0 } else { view.queued_messages() },
         is_kept,
