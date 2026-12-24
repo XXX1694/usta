@@ -2,6 +2,8 @@ use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use super::last_words;
 use crate::disk;
@@ -11,6 +13,9 @@ pub const LONGEST: u64 = 2 * 1024 * 1024;
 pub const FILES: u32 = 5;
 const OWN_FILE: u32 = 0o600;
 const EVERY_RIGHT: u32 = 0o777;
+const TURNS: u32 = 8;
+const LOOKS: u32 = 200;
+const A_MOMENT: Duration = Duration::from_millis(1);
 
 pub(super) struct Book {
     file: PathBuf,
@@ -39,20 +44,27 @@ impl Book {
 
     fn put_down(&mut self, line: &str) -> io::Result<()> {
         let length = u64::try_from(line.len()).unwrap_or(u64::MAX);
-        if self.open.as_ref().is_some_and(|open| !self.is_still(open)) {
-            self.put_away();
-        }
-        if self.opened()?.metadata()?.len().saturating_add(length) > self.longest {
-            self.turn_the_page()?;
+        for _ in 0..TURNS {
+            let page = self.opened()?;
+            wait_for(page);
+            let filled = page.metadata()?.len();
+            if !self.is_still_the_last() {
+                self.put_away();
+            } else if filled > 0 && filled.saturating_add(length) > self.longest {
+                self.turn_the_page()?;
+            } else {
+                break;
+            }
         }
         let apart = if self.is_torn { "\n" } else { "" };
         let whole = format!("{apart}{line}");
-        let open = self.opened()?;
-        let before = open.metadata()?.len();
-        let written = open.write_all(whole.as_bytes());
-        let has_a_part = open.metadata().is_ok_and(|after| after.len() > before);
+        let page = self.opened()?;
+        let before = page.metadata()?.len();
+        let written = page.write_all(whole.as_bytes());
+        let has_a_part = page.metadata().is_ok_and(|after| after.len() > before);
+        let let_go = page.unlock();
         self.is_torn = written.is_err() && (self.is_torn || has_a_part);
-        written
+        written.and(let_go)
     }
 
     fn put_away(&mut self) {
@@ -60,15 +72,10 @@ impl Book {
         self.open = None;
     }
 
-    fn is_still(&self, open: &File) -> bool {
-        let same = |here: fs::Metadata, there: fs::Metadata| {
-            (here.dev(), here.ino()) == (there.dev(), there.ino())
-        };
-        let known = open
-            .metadata()
-            .ok()
-            .zip(fs::symlink_metadata(&self.file).ok());
-        known.is_some_and(|(here, there)| same(here, there))
+    fn is_still_the_last(&self) -> bool {
+        let here = self.open.as_ref().and_then(|open| open.metadata().ok());
+        let known = here.zip(fs::symlink_metadata(&self.file).ok());
+        known.is_some_and(|(here, there)| (here.dev(), here.ino()) == (there.dev(), there.ino()))
     }
 
     fn opened(&mut self) -> io::Result<&mut File> {
@@ -102,20 +109,10 @@ impl Book {
     }
 
     fn turn_the_page(&mut self) -> io::Result<()> {
-        let Some(open) = &self.open else {
-            return Ok(());
-        };
-        match open.try_lock() {
-            Err(TryLockError::WouldBlock) => return Ok(()),
-            Err(TryLockError::Error(error)) => return Err(error),
-            Ok(()) => {}
-        }
-        if self.is_still(open) {
-            for number in (0..FILES - 1).rev() {
-                match fs::rename(self.numbered(number), self.numbered(number + 1)) {
-                    Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-                    _ => {}
-                }
+        for number in (0..FILES - 1).rev() {
+            match fs::rename(self.numbered(number), self.numbered(number + 1)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
             }
         }
         let next = self.open_the_last()?;
@@ -131,10 +128,17 @@ impl Book {
     }
 }
 
+fn wait_for(page: &File) {
+    for _ in 0..LOOKS {
+        match page.try_lock() {
+            Err(TryLockError::WouldBlock) => thread::sleep(A_MOMENT),
+            _ => return,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use std::thread;
-
     use super::*;
 
     fn pages(folder: &Path) -> Vec<(String, fs::Metadata)> {
@@ -215,7 +219,7 @@ mod tests {
         let pages = pages(folder.path());
         assert_eq!(pages.len(), 5);
         for (name, known) in &pages {
-            assert!(known.len() <= 4_100, "{name}: {}", known.len());
+            assert!(known.len() <= 4_000, "{name}: {}", known.len());
         }
     }
 

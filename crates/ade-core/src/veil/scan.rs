@@ -153,7 +153,8 @@ impl Scan<'_> {
             Care::Report => {
                 let is_scheme = opens_a_credential(word) && !word.eq_ignore_ascii_case("basic");
                 let is_basic = opens_a_credential(word) && next.len() >= A_CODE;
-                is_scheme || is_basic || is_secret && is_code(next)
+                let is_known = holds_a_key(next) || looks_like_a_key(next);
+                is_scheme || is_basic || is_secret && is_code(next) && !is_known
             }
         };
         let is_a_gap = after.starts_with(char::is_whitespace);
