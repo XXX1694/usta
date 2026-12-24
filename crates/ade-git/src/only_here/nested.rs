@@ -43,6 +43,7 @@ fn holds_work(place: &Path) -> bool {
         "HEAD",
         "--not",
         "--remotes",
+        "--tags",
     ];
     let is_elsewhere = Git::at(place)
         .run(&nobody_has)

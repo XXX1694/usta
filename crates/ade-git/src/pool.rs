@@ -49,7 +49,7 @@ pub(crate) enum Fit {
 
 impl Slot {
     pub fn keeps_only_saved_work(&self) -> bool {
-        !self.dirty && (self.ahead == 0 || self.published)
+        !self.dirty && !self.hides_edits && (self.ahead == 0 || self.published)
     }
 }
 
