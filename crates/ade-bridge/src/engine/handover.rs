@@ -2,6 +2,7 @@ use ade_core::{EventBus, PermissionDecision, TraceEvent, TracePayload};
 
 use super::Live;
 use super::asks::{Ask, NEEDS_THE_TERMINAL, decided};
+use super::gates::Checks;
 use super::questions::{QUESTION_IN_TERMINAL, hand_over};
 use crate::agent::Agent;
 use crate::event::ToolCall;
@@ -19,7 +20,13 @@ fn moved_to_the_terminal(event: &TraceEvent) -> TraceEvent {
 }
 
 impl Live {
-    pub(super) fn abandon(&mut self, visit: &Visit, expired: bool, bus: &EventBus) {
+    pub(super) fn abandon(
+        &mut self,
+        visit: &Visit,
+        expired: bool,
+        checks: &Checks,
+        bus: &EventBus,
+    ) {
         let Some(pending) = self
             .asks
             .iter_mut()
@@ -52,7 +59,12 @@ impl Live {
                 in_terminal,
                 ..
             } => {
-                if answer.take().is_none() {
+                let was_held = answer.take().is_some();
+                if *in_terminal || !(was_held || expired) {
+                    return;
+                }
+                if !expired {
+                    checks.look_again(self.session.id, visit.clone());
                     return;
                 }
                 *in_terminal = true;

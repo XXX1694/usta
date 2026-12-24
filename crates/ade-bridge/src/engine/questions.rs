@@ -2,7 +2,7 @@ use ade_core::{EventBus, QuestionAnswer, TraceKind, TracePayload};
 use serde_json::{Map, Value, json};
 
 use super::Live;
-use super::asks::{Answer, Ask, Question, answered, asked_as};
+use super::asks::{Answer, Ask, Question, answered, asked_as, decided_as};
 use crate::agent::Agent;
 use crate::describe::shorten;
 use crate::visit::Visit;
@@ -147,14 +147,8 @@ impl Live {
             fields.insert("answers".to_owned(), Value::Object(answers));
         }
         if let Some(answer) = answer.take() {
-            let _ = answer.send(Some(json!({
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "allow",
-                    "permissionDecisionReason": "Answered in Usta",
-                    "updatedInput": updated,
-                }
-            })));
+            let decision = json!({ "behavior": "allow", "updatedInput": updated });
+            let _ = answer.send(Some(decided_as(&decision)));
         }
         self.asks.remove(at);
         self.resume();
