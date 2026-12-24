@@ -1,6 +1,7 @@
 #[cfg(test)]
 extern crate self as ade_bridge;
 
+mod address;
 mod agent;
 mod always;
 mod asked;
@@ -58,6 +59,7 @@ use proofs::Proofs;
 use server::{Door, Shared};
 use supervisor::{Ended, News, keep_up};
 
+pub use address::Address;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
@@ -76,6 +78,7 @@ pub struct Bridge {
     port: u16,
     token: String,
     forwarder: Forwarder,
+    address: Address,
     news: News,
     tasks: Vec<JoinHandle<()>>,
     #[cfg(test)]
@@ -101,10 +104,22 @@ impl Bridge {
         shell: &str,
         patience: Duration,
     ) -> Result<Self, BridgeError> {
-        Self::open(home, bus, shell, None, patience).await
+        let bridge = Self::open(home, bus, shell, None, patience).await?;
+        bridge.address.announce()?;
+        Ok(bridge)
     }
 
     pub async fn start_serving(
+        home: &Path,
+        bus: EventBus,
+        tools: Arc<dyn Tools>,
+    ) -> Result<Self, BridgeError> {
+        let bridge = Self::start_unannounced(home, bus, tools).await?;
+        bridge.address.announce()?;
+        Ok(bridge)
+    }
+
+    pub async fn start_unannounced(
         home: &Path,
         bus: EventBus,
         tools: Arc<dyn Tools>,
@@ -143,7 +158,16 @@ impl Bridge {
         let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
         let hatch = Door::open(served)?;
         let port = hatch.port()?;
+        let address = Address::new(&forwarder, port, &token);
+        let (watched, told) = (address.clone(), news.clone());
         let tasks = vec![
+            keep_up(Part::Address, news.clone(), move || {
+                let (watched, told) = (watched.clone(), told.clone());
+                async move {
+                    watched.watch(&told).await;
+                    Ended::Broken
+                }
+            }),
             keep_up(Part::Door, news.clone(), move || {
                 let served = hatch.serve();
                 async move {
@@ -166,11 +190,11 @@ impl Bridge {
                 }
             }),
         ];
-        forwarder.publish(port, &token)?;
         Ok(Self {
             port,
             token,
             forwarder,
+            address,
             news,
             tasks,
             #[cfg(test)]
@@ -180,6 +204,10 @@ impl Bridge {
 
     pub fn falls(&self) -> watch::Receiver<Falls> {
         self.news.subscribe()
+    }
+
+    pub fn address(&self) -> Address {
+        self.address.clone()
     }
 
     pub fn port(&self) -> u16 {

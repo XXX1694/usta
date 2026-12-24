@@ -67,9 +67,13 @@ impl Forwarder {
             private_folder(folder)?;
         }
         let _ = fs::remove_file(self.stalled());
-        let pass = format!("Authorization: Bearer {token}\n");
-        replace_as(&self.pass, pass.as_bytes(), Some(0o600))?;
+        replace_as(&self.pass, pass_of(token).as_bytes(), Some(0o600))?;
         replace_as(&self.endpoint, announcement(port).as_bytes(), Some(0o600))
+    }
+
+    pub(crate) fn says(&self, port: u16, token: &str) -> bool {
+        let is_so = |file: &Path, text: String| fs::read_to_string(file).is_ok_and(|it| it == text);
+        is_so(&self.endpoint, announcement(port)) && is_so(&self.pass, pass_of(token))
     }
 
     pub fn retire(&self, port: u16) {
@@ -92,6 +96,10 @@ impl Forwarder {
             format!("[ -x {script} ] && {script} {mode} {event} || true")
         }
     }
+}
+
+fn pass_of(token: &str) -> String {
+    format!("Authorization: Bearer {token}\n")
 }
 
 fn announcement(port: u16) -> String {
@@ -126,15 +134,22 @@ patience={TRIES_OF_A_QUESTION}
 [ -e "$endpoint" ] || exit 0
 curl="$(command -v curl)" || exit 0
 
+is_a_number() {{
+  case "$1" in
+  '' | 0* | *[!0-9]* | ???????????*) return 1 ;;
+  esac
+}}
+
 finds_usta() {{
   [ -r "$endpoint" ] && [ -r "$pass" ] || return 1
   {{ IFS= read -r port && IFS= read -r owner; }} < "$endpoint" || return 1
+  is_a_number "$port" && is_a_number "$owner" || return 1
   kill -0 "$owner" 2>/dev/null || return 1
   usta="http://127.0.0.1:$port"
 }}
 
 call() {{
-  exec "$curl" -s -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
+  exec "$curl" -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
 }}
 
 waits_for_usta() {{
@@ -152,7 +167,7 @@ watch() {{
     trap 'kill "$nap" 2>/dev/null; exit 0' TERM
     wait "$nap"
     kill -0 "$1" 2>/dev/null || exit 0
-    if "$curl" -s -f -m 3 -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
+    if "$curl" -s -f -m 3 -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
       silent=0
     else
       silent=$((silent + 1))
@@ -194,14 +209,16 @@ keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 status) limit=2 patience=1 ;;
 esac
 if [ -e "$stalled" ] && [ "$1" != notify ]; then
-  since=0
+  since=
   {{ IFS= read -r since; }} < "$stalled"
-  [ $(($(date +%s) - ${{since:-0}})) -ge {STALLED_SECONDS} ] || exit 0
+  is_a_number "$since" || since=0
+  age=$(($(date +%s) - since))
+  [ "$age" -lt 0 ] || [ "$age" -ge {STALLED_SECONDS} ] || exit 0
 fi
 waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
-if [ $code = {CURL_TIMED_OUT} ] && ! "$curl" -s -m 1 "$usta/alive"; then
+if [ $code = {CURL_TIMED_OUT} ] && ! "$curl" -s -m 1 -H "@$pass" "$usta/alive"; then
   date +%s > "$stalled"
 fi
 [ $code = 0 ] || exit 0

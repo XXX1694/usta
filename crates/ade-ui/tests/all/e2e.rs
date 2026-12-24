@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use crate::support::repo::Repo;
-use crate::support::scripted::{AGENT_SESSION, ScriptedAgent, Task, scripted_agent};
+use crate::support::scripted::{
+    AGENT_SESSION, ScriptedAgent, Task, macos_has_looked_at, scripted_agent,
+};
 use crate::support::settings::{choose, click, typed};
 use crate::support::wakeups::let_cards_rest;
 use crate::support::{
@@ -178,6 +180,7 @@ fn asked_before_the_edit(
             "/bin/sh",
         ))
         .unwrap();
+    macos_has_looked_at(&bridge.forwarder().script);
     use_plain_shell(shell, cx);
     let cockpit = cockpit(shell, cx);
     let installer = Installer::new(Forwarder::at(places.home.path()));

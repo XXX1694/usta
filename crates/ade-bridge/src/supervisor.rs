@@ -19,6 +19,7 @@ pub enum Part {
     Engine,
     Session,
     Proofs,
+    Address,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,14 +32,14 @@ impl Part {
     fn longest_pause(self) -> Duration {
         match self {
             Part::Door => LONGEST_BEHIND_THE_DOOR,
-            Part::Engine | Part::Session | Part::Proofs => LONGEST_PAUSE,
+            Part::Engine | Part::Session | Part::Proofs | Part::Address => LONGEST_PAUSE,
         }
     }
 
     fn hears_the_agents(self) -> bool {
         match self {
             Part::Door | Part::Engine => true,
-            Part::Session | Part::Proofs => false,
+            Part::Session | Part::Proofs | Part::Address => false,
         }
     }
 }
@@ -49,6 +50,7 @@ pub struct Falls {
     last: Option<Instant>,
     down: u32,
     said: String,
+    is_misled: bool,
 }
 
 impl Falls {
@@ -72,6 +74,14 @@ impl Falls {
 
     pub fn is_deaf(&self) -> bool {
         self.down > 0
+    }
+
+    pub fn address_changed(&mut self, is_changed: bool) -> bool {
+        std::mem::replace(&mut self.is_misled, is_changed) != is_changed
+    }
+
+    pub fn is_misled(&self) -> bool {
+        self.is_misled
     }
 
     pub fn said(&self) -> &str {

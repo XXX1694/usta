@@ -12,6 +12,7 @@ use ade_core::{PermissionDecision, TracePayload, UserReply};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
+use crate::script::script as stand_in;
 use crate::support::{hook, macos_has_looked_at, rig, waiting_card};
 
 fn started(script: &Path, arguments: &[&str], session: &str, payload: &str) -> Child {
@@ -105,11 +106,7 @@ fn changed(home: &Path, script: &Path, line: &str, with: &str) -> PathBuf {
     let (line, with) = (format!("\n{line}\n"), format!("\n{with}\n"));
     assert!(text.contains(&line));
     let hurried = home.join("hurried");
-    let text = text.replace(&line, &with);
-    std::fs::write(&hurried, text).unwrap();
-    let executable = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-    std::fs::set_permissions(&hurried, executable).unwrap();
-    macos_has_looked_at(&hurried);
+    stand_in(&hurried, &text.replace(&line, &with));
     hurried
 }
 

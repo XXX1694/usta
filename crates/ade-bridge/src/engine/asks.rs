@@ -220,10 +220,10 @@ impl Live {
                         format!("Allow {tool}: {what}"),
                     )
                 };
-                let request_id = format!("permission-{}", visit.ask);
+                let (request_id, row) = visit.ask.card(self.session.id, "permission");
                 let event = self
                     .trace_by(&by, TraceKind::Permission, shorten(&summary, 160))
-                    .with_id(visit.ask.row_of(self.session.id, &request_id))
+                    .with_id(row)
                     .with_payload(TracePayload::Permission {
                         request_id,
                         tool: tool.clone(),

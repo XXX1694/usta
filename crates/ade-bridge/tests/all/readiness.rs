@@ -1,8 +1,6 @@
 #![cfg(unix)]
 
 use std::fs;
-use std::hash::{DefaultHasher, Hash, Hasher};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -12,6 +10,8 @@ use ade_bridge::readiness::{
 };
 use tempfile::TempDir;
 
+use crate::script::script;
+
 const PATIENCE: Duration = Duration::from_secs(20);
 const SHELLS: [&str; 3] = ["/bin/sh", "/bin/bash", "/bin/zsh"];
 const SIGNED_OUT: &str = r#"{"loggedIn":false,"authMethod":"none"}"#;
@@ -20,21 +20,6 @@ const SIGNED_IN: &str =
 
 struct Mac {
     home: TempDir,
-}
-
-fn known_to_macos(script: &str) -> PathBuf {
-    let mut hasher = DefaultHasher::new();
-    script.hash(&mut hasher);
-    let folder = std::env::temp_dir().join("usta-stand-ins");
-    let kept = folder.join(format!("program-{:x}", hasher.finish()));
-    if !kept.exists() {
-        fs::create_dir_all(&folder).unwrap();
-        let new = tempfile::NamedTempFile::new_in(&folder).unwrap();
-        fs::write(new.path(), script).unwrap();
-        fs::set_permissions(new.path(), fs::Permissions::from_mode(0o755)).unwrap();
-        new.persist(&kept).unwrap();
-    }
-    kept
 }
 
 impl Mac {
@@ -55,34 +40,30 @@ impl Mac {
         path
     }
 
-    fn program(&self, name: &str, script: &str) -> PathBuf {
+    fn program(&self, name: &str, does: &str) -> PathBuf {
         let path = self.path(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::remove_file(&path).ok();
-        std::os::unix::fs::symlink(known_to_macos(script), &path).unwrap();
+        script(&path, does);
         path
     }
 
     fn install(&self, folder: &str, version: &str, account: &str, code: i32) -> PathBuf {
-        let script = format!(
-            "#!/bin/sh\ncase \"$1\" in\n--version) echo '{version}' ;;\n\
+        let does = format!(
+            "case \"$1\" in\n--version) echo '{version}' ;;\n\
              auth) echo '{account}'; exit {code} ;;\nesac\n"
         );
-        self.program(&format!("{folder}/claude"), &script)
+        self.program(&format!("{folder}/claude"), &does)
     }
 
     fn shell(&self, program: &str, startup: &str) -> String {
         for name in [".zshrc", ".bashrc", ".bash_profile", ".profile"] {
             self.write(name, startup);
         }
-        let script = format!(
-            "#!/bin/sh\nhome=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
+        let does = format!(
+            "home=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
              exec /usr/bin/env -i HOME=\"$home\" PATH=\"$home/bin:/usr/bin:/bin\" \
              {program} -l -i -c \"$4\"\n"
         );
-        self.program("shell", &script)
-            .to_string_lossy()
-            .into_owned()
+        self.program("shell", &does).to_string_lossy().into_owned()
     }
 
     fn programs(&self, shell: &str) -> Programs {
@@ -121,7 +102,7 @@ fn every_shell_of_a_mac_finds_what_is_on_its_path() {
             "{program}"
         );
         mac.install("bin", "2.1.357 (Claude Code)", SIGNED_IN, 0);
-        mac.program("bin/codex", "#!/bin/sh\n");
+        mac.program("bin/codex", ":");
         assert_eq!(
             mac.programs(&shell),
             Programs {
@@ -176,7 +157,7 @@ fn an_alias_or_a_function_is_not_a_program_that_can_be_started() {
 fn a_program_that_does_not_run_is_broken() {
     let mac = Mac::new();
     let shell = mac.shell("/bin/zsh", "");
-    mac.program("bin/claude", "#!/bin/sh\nexit 1\n");
+    mac.program("bin/claude", "exit 1");
     assert_eq!(mac.programs(&shell).claude, ClaudeCode::Broken);
 }
 
