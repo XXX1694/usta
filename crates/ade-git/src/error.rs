@@ -59,6 +59,10 @@ pub enum GitError {
     Detached,
     #[error("every slot of the pool is in use")]
     PoolFull,
+    #[error("no slot of the pool is free, some hold files that only they have")]
+    PoolKeeps,
+    #[error("slot {0} holds files that only it has")]
+    SlotKeeps(u8),
     #[error("the worktree has uncommitted changes")]
     SlotDirty,
     #[error("the main worktree is not ready: {0}")]

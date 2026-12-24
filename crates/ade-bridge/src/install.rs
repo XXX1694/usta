@@ -102,7 +102,10 @@ impl Installer {
             Err(_) => return Health::Unreadable,
         };
         let installed = settings.get("hooks").and_then(Value::as_object);
-        let mut ours = 0;
+        let ours: usize = installed.map_or(0, |hooks| {
+            let groups = hooks.values().filter_map(Value::as_array).flatten();
+            groups.filter(|group| is_ours(group)).count()
+        });
         let mut current = 0;
         let wanted = self.groups();
         for (event, group) in &wanted {
@@ -110,10 +113,10 @@ impl Installer {
                 .and_then(|hooks| hooks.get(event))
                 .and_then(Value::as_array);
             let Some(groups) = groups else { continue };
-            ours += usize::from(groups.iter().any(is_ours));
             current += usize::from(groups.contains(group));
         }
-        let is_current = current == wanted.len() && !self.has_our_line(&settings);
+        let is_exact = current == wanted.len() && ours == wanted.len();
+        let is_current = is_exact && !self.has_our_line(&settings);
         match (ours, is_current) {
             (_, true) => Health::Installed,
             (0, false) => Health::Missing,
@@ -152,10 +155,6 @@ impl Installer {
         groups.push((
             "PermissionRequest".to_owned(),
             json!({ "hooks": [ask("PermissionRequest", WAITING)] }),
-        ));
-        groups.push((
-            "PreToolUse".to_owned(),
-            json!({ "matcher": "AskUserQuestion", "hooks": [ask("PreToolUse", WAITING)] }),
         ));
         groups.push(guard("Bash", GUARDING));
         groups.push(guard(EDITING_TOOLS, GUARDING_EDITS));

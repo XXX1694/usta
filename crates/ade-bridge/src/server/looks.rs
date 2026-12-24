@@ -1,0 +1,58 @@
+use std::time::Duration;
+
+use ade_core::SessionId;
+
+use super::{Looked, Shared};
+use crate::event::{HookEvent, HookKind};
+use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
+use crate::private::{plays_what_a_file_says, types_into_a_field};
+
+const LONGEST_PLAN: Duration = Duration::from_secs(3);
+const NO_PLAN: &str = "Usta could not read the steps of this scenario";
+
+pub(super) async fn look(shared: &Shared, session: SessionId, event: &HookEvent) -> Looked {
+    Looked {
+        replaces: replaces_a_file(event).await,
+        is_password: goes_into_a_password(shared, session, event).await,
+        plan: plan_of(shared, session, event).await,
+        is_refused: false,
+    }
+}
+
+async fn goes_into_a_password(shared: &Shared, session: SessionId, event: &HookEvent) -> bool {
+    let HookKind::PermissionRequest {
+        tool_name,
+        tool_input,
+        ..
+    } = &event.kind
+    else {
+        return false;
+    };
+    let Some(tools) = shared
+        .tools
+        .clone()
+        .filter(|_| types_into_a_field(tool_name))
+    else {
+        return false;
+    };
+    let arguments = tool_input.clone();
+    let look = move || tools.types_a_password(session, &arguments);
+    within(LONGEST_LOOK, look).await == Some(true)
+}
+
+async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Option<String> {
+    let HookKind::PermissionRequest {
+        tool_name,
+        tool_input,
+        ..
+    } = &event.kind
+    else {
+        return None;
+    };
+    let tool = plays_what_a_file_says(tool_name)?.to_owned();
+    let tools = shared.tools.clone()?;
+    let arguments = tool_input.clone();
+    let look = move || tools.plan_of(session, &tool, &arguments);
+    let plan = within(LONGEST_PLAN, look).await;
+    Some(plan.flatten().unwrap_or_else(|| NO_PLAN.to_owned()))
+}

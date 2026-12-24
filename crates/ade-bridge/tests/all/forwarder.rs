@@ -3,11 +3,12 @@
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use ade_core::{BusEvent, PermissionDecision, TraceKind, TracePayload, UserReply};
 use serde_json::{Value, json};
 
-use crate::support::{fixture, rig};
+use crate::support::{bash, fixture, hook, macos_has_looked_at, rig, waiting_card};
 
 fn run(script: &Path, arguments: &[&str], session: Option<&str>, payload: &str) -> Output {
     let mut command = Command::new(script);
@@ -34,6 +35,7 @@ fn run(script: &Path, arguments: &[&str], session: Option<&str>, payload: &str) 
 async fn the_hook_script_carries_events_and_answers_between_claude_code_and_usta() {
     let mut rig = rig().await;
     let script = rig.bridge.forwarder().script.clone();
+    macos_has_looked_at(&script);
     let session = rig.session.id.to_string();
     let steps = fixture("edits.jsonl");
     let prompt = steps
@@ -170,6 +172,29 @@ async fn the_hook_script_is_silent_when_usta_is_not_running() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_question_that_waits_is_let_go_when_the_person_quits_usta() {
+    let mut rig = rig().await;
+    let script = rig.bridge.forwarder().script.clone();
+    macos_has_looked_at(&script);
+    let session = rig.session.id.to_string();
+    let body = hook("PermissionRequest", bash("toolu_1", "make"));
+    let waiting = tokio::task::spawn_blocking(move || {
+        run(
+            &script,
+            &["ask", "PermissionRequest"],
+            Some(&session),
+            &body,
+        )
+    });
+    rig.until("the card", waiting_card).await;
+    drop(rig.bridge);
+    let quit = Instant::now();
+    let let_go = waiting.await.unwrap();
+    assert!(let_go.status.success() && let_go.stdout.is_empty());
+    assert!(quit.elapsed() < Duration::from_secs(1));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_endpoint_left_by_a_dead_usta_is_never_called() {
     use std::os::unix::fs::PermissionsExt;
 
@@ -198,8 +223,7 @@ async fn an_endpoint_left_by_a_dead_usta_is_never_called() {
     .unwrap();
     assert!(stale.status.success());
     assert!(stale.stdout.is_empty() && stale.stderr.is_empty());
-    let called =
-        tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept()).await;
+    let called = tokio::time::timeout(Duration::from_millis(300), listener.accept()).await;
     assert!(called.is_err(), "the script called a port its owner left");
 }
 

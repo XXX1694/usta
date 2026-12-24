@@ -7,6 +7,7 @@ use crate::place::Stray;
 use crate::prefs::Problem;
 use crate::storage::{Opening, Shut};
 
+pub(crate) const STUMBLE: &str = "stumble";
 pub(crate) const NEWEST: &str = "https://github.com/XXX1694/usta/releases/latest";
 
 const ONLY_THE_NEWEST: &str =
@@ -151,6 +152,17 @@ pub(crate) fn about_deafness(said: &str) -> Fault {
     .said(said)
 }
 
+pub(crate) fn about_a_stumble(said: &str) -> Fault {
+    Fault::new(
+        STUMBLE,
+        IconName::EarOff,
+        "Usta lost the agents for a moment",
+        "It hears them again. If a chat misses a line, the terminal has it.",
+    )
+    .said(said)
+    .quiet()
+}
+
 pub(crate) fn about_a_stray(stray: &Stray) -> Fault {
     let (name, headline, advice) = match stray {
         Stray::OnItsImage(_) => (
@@ -250,6 +262,7 @@ mod tests {
             }),
             about_settings(&Problem::NotSaved { file, said }),
             about_deafness("why"),
+            about_a_stumble("why"),
             about_a_stray(&Stray::OnItsImage("/Volumes/Usta/Usta.app".into())),
             about_a_stray(&Stray::InACopy("/Users/dev/Downloads/Usta.app".into())),
             about_outage(StoreTrouble::Full),

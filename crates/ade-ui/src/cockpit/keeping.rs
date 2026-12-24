@@ -6,6 +6,7 @@ use ade_core::{BusEvent, Held, StoreError, StoreTrouble};
 use gpui_kit::{App, AppContext as _, Context, Task};
 use tokio::sync::watch;
 
+use super::stumble::Stumble;
 use super::{CenterView, Change, Cockpit, Trouble};
 use crate::fault::{
     Fault, about_a_hurt_history, about_a_stray, about_deafness, about_history, about_outage,
@@ -16,7 +17,7 @@ use crate::storage::{Opening, Shut};
 
 const TRIES_EVERY: Duration = Duration::from_secs(5);
 const NOT_BEGUN: &str = "A new history could not begin";
-const LASTS: Duration = Duration::from_secs(3);
+pub(super) const LASTS: Duration = Duration::from_secs(3);
 
 pub type Door = Rc<dyn Fn(Opening, &mut App)>;
 
@@ -28,9 +29,10 @@ pub(super) struct Keeping {
     outage: Option<StoreTrouble>,
     is_hurt: bool,
     recorder: Option<watch::Receiver<Option<StoreTrouble>>>,
-    deaf: Option<String>,
+    pub(super) deaf: Option<String>,
+    pub(super) stumble: Stumble,
     stray: Option<Stray>,
-    put_away: HashSet<&'static str>,
+    pub(super) put_away: HashSet<&'static str>,
     _follows: Task<()>,
     _tries: Task<()>,
 }
@@ -46,6 +48,7 @@ impl Default for Keeping {
             is_hurt: false,
             recorder: None,
             deaf: None,
+            stumble: Stumble::default(),
             stray: None,
             put_away: HashSet::new(),
             _follows: Task::ready(()),
@@ -192,6 +195,7 @@ impl Cockpit {
             return None;
         }
         let deaf = self.keeping.deaf.as_deref().map(about_deafness);
+        let deaf = deaf.or_else(|| self.keeping.stumble.fault());
         let stray = self.keeping.stray.as_ref().map(about_a_stray);
         self.fault_of_saving()
             .into_iter()
@@ -199,17 +203,6 @@ impl Cockpit {
             .chain(prefs::fault(cx).filter(|_| self.view != CenterView::Settings))
             .chain(stray)
             .find(|fault| !self.keeping.put_away.contains(&fault.name))
-    }
-
-    pub fn hears_nothing(&mut self, said: String, cx: &mut Context<Self>) {
-        self.keeping.deaf = Some(said);
-        cx.notify();
-    }
-
-    pub fn hears(&mut self, cx: &mut Context<Self>) {
-        if self.keeping.deaf.take().is_some() {
-            cx.notify();
-        }
     }
 
     pub fn look_where_usta_stands(&mut self, cx: &mut Context<Self>) {
