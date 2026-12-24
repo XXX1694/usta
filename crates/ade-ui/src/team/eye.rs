@@ -6,8 +6,10 @@ use ade_core::team::Member;
 use ade_core::{EventId, Picture, Reel, Standing};
 use chrono::{DateTime, Utc};
 
+use crate::motion::Edge;
 use crate::tokens::ease_out;
-use crate::tokens::team::{LIGHTS, OPENS, PRUNED, STANDS, TRAVEL, opened, words_shown};
+use crate::tokens::motion::{OPENS, STANDS};
+use crate::tokens::team::{LIGHTS, PRUNED, TRAVEL};
 
 pub(super) type Turn = (EventId, usize);
 
@@ -21,30 +23,6 @@ fn turned(member: &Member) -> Option<Turn> {
         _ => return None,
     };
     Some((member.key()?, turn))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Edge {
-    pub(super) opened: f32,
-    pub(super) words: f32,
-}
-
-impl Edge {
-    const WHOLE: Self = Self {
-        opened: 1.0,
-        words: 1.0,
-    };
-
-    fn after(passed: Duration) -> Self {
-        Self {
-            opened: opened(passed),
-            words: words_shown(passed),
-        }
-    }
-
-    pub(super) fn moves(self) -> bool {
-        self != Self::WHOLE
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -172,7 +150,7 @@ impl<'a> Eye<'a> {
     pub(super) fn came(&self, member: &Member) -> Edge {
         let turn = member.key().map(|key| (key, CAME));
         let since = turn.and_then(|turn| self.since(turn, member.began(), OPENS));
-        since.map_or(Edge::WHOLE, Edge::after)
+        since.map_or(Edge::WHOLE, Edge::opening)
     }
 
     pub(super) fn folded(&self, member: &Member) -> Fold {
@@ -191,13 +169,13 @@ impl<'a> Eye<'a> {
             let came_from_a_fold = !member.failed_before_this_round();
             let since = self.since(turn, member.round_began(), OPENS);
             let since = since.filter(|_| came_from_a_fold);
-            return since.map_or(settled, |since| Fold::Open(Edge::after(since)));
+            return since.map_or(settled, |since| Fold::Open(Edge::opening(since)));
         };
         let Some(since) = self.since(turn, ended, STANDS + OPENS) else {
             return settled;
         };
         match since.checked_sub(STANDS) {
-            Some(since) => Fold::Folds(Edge::after(since)),
+            Some(since) => Fold::Folds(Edge::opening(since)),
             None => Fold::Stands,
         }
     }

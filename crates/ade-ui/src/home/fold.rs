@@ -71,9 +71,10 @@ impl Steps {
                 cx.stop_propagation();
                 let at = motion::now(cx);
                 state.update(cx, |fold, cx| {
+                    let open = !fold.open;
                     *fold = Fold {
-                        open: !fold.open,
-                        since: Some(at),
+                        open,
+                        since: Some(motion::turned_at(open, fold.since, at)),
                     };
                     cx.notify();
                 });

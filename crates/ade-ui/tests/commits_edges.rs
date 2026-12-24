@@ -111,6 +111,7 @@ fn a_branch_made_in_the_tree_is_seen_there(cx: &mut TestAppContext) {
     wait_until(cx, "the page of the commit", |cx| {
         bounds(cx, ids::COMMIT_BRANCH).is_some()
     });
+    settle(cx);
     assert!(bounds(cx, ids::commit_names(first)).is_none());
     cx.update(|window, cx| window.click(ids::COMMIT_BRANCH, cx));
     frame(cx);

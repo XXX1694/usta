@@ -9,11 +9,12 @@ impl SessionView {
     }
 
     pub(super) fn toggle(&mut self, key: EventId, ix: usize, cx: &mut Context<Self>) {
-        if !self.expanded.remove(&key) {
+        let opens = !self.expanded.remove(&key);
+        if opens {
             self.expanded.insert(key);
         }
         self.walk.stand(key);
-        self.folds.mark(key, cx);
+        self.folds.turn(key, opens, cx);
         self.list.pause_following_tail();
         self.list.remeasure_items(ix..ix + 1);
         cx.notify();

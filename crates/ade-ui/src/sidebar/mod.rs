@@ -130,10 +130,11 @@ impl Sidebar {
     }
 
     fn toggle(&mut self, key: GroupKey, cx: &mut Context<Self>) {
-        if !self.collapsed.remove(&key) {
+        let opens = self.collapsed.remove(&key);
+        if !opens {
             self.collapsed.insert(key);
         }
-        self.folds.mark(key, cx);
+        self.folds.turn(key, opens, cx);
         cx.notify();
     }
 

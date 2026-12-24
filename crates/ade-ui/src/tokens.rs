@@ -4,6 +4,7 @@ use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, 
 
 pub mod commits;
 pub mod drawing;
+pub mod motion;
 pub mod team;
 pub mod toc;
 pub mod welcome;
@@ -178,31 +179,6 @@ pub trait Type: Styled + Sized {
 }
 
 impl<T: Styled> Type for T {}
-
-pub mod motion {
-    use std::time::Duration;
-
-    pub const FAST: Duration = Duration::from_millis(120);
-    pub const BASE: Duration = Duration::from_millis(160);
-    pub const ROOM: Duration = Duration::from_millis(300);
-    pub const REST: Duration = Duration::from_millis(300);
-    pub const REPEAT: Duration = Duration::from_secs(2);
-    pub const SERIES: Duration = Duration::from_secs(1);
-    pub const DEVELOP: Duration = Duration::from_millis(420);
-    pub const TURN: Duration = Duration::from_millis(240);
-    pub const STAGGER: Duration = Duration::from_millis(70);
-    pub const WORDS: Duration = Duration::from_millis(420);
-    pub const WORD_STEP: Duration = Duration::from_millis(28);
-    pub const STEP: Duration = Duration::from_millis(40);
-    pub const MARK: Duration = Duration::from_millis(2_400);
-    pub const PRIDE: Duration = Duration::from_millis(1_400);
-    pub const SHIMMER: Duration = Duration::from_millis(2_400);
-    pub const VERB: Duration = Duration::from_millis(3_200);
-    pub const FRESH: Duration = Duration::from_millis(600);
-    pub const SECOND: Duration = Duration::from_secs(1);
-    pub const LONG_STEP: Duration = Duration::from_secs(5);
-    pub const AGES: Duration = Duration::from_secs(20);
-}
 
 pub fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
     let (from, to): (Rgba, Rgba) = (from.into(), to.into());

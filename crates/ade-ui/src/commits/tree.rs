@@ -26,9 +26,9 @@ use super::shape::{Shape, uncut};
 use super::{state, words};
 use crate::cockpit::Cockpit;
 use crate::ids;
-use crate::motion;
+use crate::motion::Edge;
 use crate::page::rolled;
-use crate::tokens::{commits as token, motion as time, space};
+use crate::tokens::{commits as token, space};
 
 pub(super) struct Laid {
     turn: (Option<ProjectId>, u64),
@@ -239,8 +239,8 @@ impl Tree {
         let Some((arrived, stood)) = arrived.zip(stood) else {
             return Arriving::NOTHING;
         };
-        let share = motion::progress(true, Some(arrived.at), time::ROOM, window, cx);
-        Arriving::new(arrived.rows, share, stood)
+        let edge = Edge::shown(true, Some(arrived.at), window, cx);
+        Arriving::new(arrived.rows, edge, stood)
     }
 
     fn rows(&self, look: Rc<Look>, window: &Window, cx: &Context<Self>) -> impl IntoElement {

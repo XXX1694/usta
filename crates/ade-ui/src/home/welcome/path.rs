@@ -9,9 +9,10 @@ use gpui_kit::{
 
 use super::Now;
 use crate::cockpit::Cockpit;
+use crate::motion::{Edge, now};
 use crate::readiness::words;
 use crate::theme::layout;
-use crate::tokens::{Type, motion, size, space, welcome};
+use crate::tokens::{Type, size, space, welcome};
 use crate::{fill, ids};
 
 const PLACES: [Now; 3] = [Now::Claude, Now::Account, Now::Project];
@@ -46,16 +47,17 @@ impl Path {
         let old = std::mem::replace(&mut self.0, new.0);
         for (place, was) in self.0.iter_mut().zip(old) {
             place.since = match place.done && !was.done {
-                true => Some(crate::motion::now(cx)),
+                true => Some(now(cx)),
                 false => was.since,
             };
         }
     }
 
     pub(super) fn draw(&self, now: Now, window: &Window, cx: &App) -> AnyElement {
-        let drawn = self.0.each_ref().map(|place| {
-            crate::motion::progress(place.done, place.since, motion::ROOM, window, cx)
-        });
+        let drawn = self
+            .0
+            .each_ref()
+            .map(|place| Edge::shown(place.done, place.since, window, cx).opened);
         self.drawn(now, drawn, cx)
     }
 

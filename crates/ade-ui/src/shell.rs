@@ -1,7 +1,7 @@
 use ade_core::{BusSubscription, EventBus};
 use gpui_kit::component::{ActiveTheme, ResizableState, h_resizable, resizable_panel, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, Pixels, Subscription, Task, Window, div, px};
+use gpui_kit::{Context, Entity, Pixels, Subscription, Task, Window, div, px};
 
 use crate::ages;
 use crate::board::{self, BoardPage};
@@ -26,7 +26,11 @@ use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::tokens::{space, team};
 
+mod columns;
 mod notes;
+mod slide;
+
+use slide::Slides;
 
 pub struct Shell {
     cockpit: Entity<Cockpit>,
@@ -40,14 +44,12 @@ pub struct Shell {
     columns: Entity<ResizableState>,
     panel_sized_for: Option<Pixels>,
     sidebar_was_seen: bool,
+    slides: Slides,
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
     _subscriptions: [Subscription; 6],
 }
-
-const SIDEBAR_COLUMN: usize = 0;
-const PANEL_COLUMN: usize = 2;
 
 impl Shell {
     pub fn new(
@@ -131,28 +133,12 @@ impl Shell {
             columns,
             panel_sized_for: None,
             sidebar_was_seen: false,
+            slides: Slides::default(),
             kept_widths,
             notifier: Notifier::default(),
             _ages: ages,
             _subscriptions: subscriptions,
         }
-    }
-
-    fn columns_changed(&mut self, cx: &mut Context<Self>) {
-        let sizes = self.columns.read(cx).sizes().clone();
-        let measured =
-            |ix: usize, least: Pixels| sizes.get(ix).copied().filter(|size| *size >= least);
-        let widths = self.cockpit.read(cx).fit_widths();
-        let sidebar =
-            measured(SIDEBAR_COLUMN, layout::SIDEBAR_RANGE.start).unwrap_or(widths.sidebar);
-        let widest = self.widest_panel(cx);
-        let panel = measured(PANEL_COLUMN, layout::PANEL_RANGE.start)
-            .filter(|panel| *panel < widest || widths.panel < widest)
-            .unwrap_or(widths.panel);
-        self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.set_column_widths(sidebar, panel, cx)
-        });
-        self.remember(cx);
     }
 
     fn remember(&self, cx: &mut Context<Self>) {
@@ -176,49 +162,6 @@ impl Shell {
             kept.folded = folded;
             kept.commits_hidden = commits_hidden;
             kept.commits_height = commits_height.map(f32::from);
-        });
-    }
-
-    fn widest_panel(&self, cx: &App) -> Pixels {
-        let view = self.cockpit.read(cx);
-        if view.sidebar_shown() {
-            layout::PANEL_RANGE.end
-        } else {
-            view.widest_panel()
-        }
-    }
-
-    fn size_revealed_panel(&mut self, widest: Pixels, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = match self.panel_sized_for {
-            None => self.kept_widths.1,
-            Some(_) => self.cockpit.read(cx).fit_widths().panel,
-        };
-        let width = wanted.min(widest);
-        if self.panel_sized_for == Some(width) || self.columns.read(cx).is_resizing() {
-            return;
-        }
-        self.panel_sized_for = Some(width);
-        self.size_column(PANEL_COLUMN, width, window, cx);
-    }
-
-    fn size_revealed_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !std::mem::replace(&mut self.sidebar_was_seen, true) {
-            self.size_column(SIDEBAR_COLUMN, self.kept_widths.0, window, cx);
-        }
-    }
-
-    fn size_column(
-        &self,
-        column: usize,
-        width: Pixels,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let columns = self.columns.clone();
-        window.defer(cx, move |window, cx| {
-            columns.update(cx, |columns, cx| {
-                columns.resize_panel(column, width, window, cx);
-            });
         });
     }
 
@@ -275,7 +218,12 @@ impl Render for Shell {
         } else {
             Pixels::ZERO
         };
-        let panel = fit.panel.then_some(widths.panel.min(widest));
+        let panel_width = widths.panel.min(widest);
+        let panel = fit.panel.then_some(panel_width);
+        let page = (shown, view.shown_session(), view.stands_alone());
+        let wide = (widths.sidebar, panel_width);
+        let moving = self.slides.follow(page, fit, wide, window, cx);
+        let dividers = Slides::dividers(&moving);
         let columns = field::Columns {
             left,
             center: widths.window - left - panel.unwrap_or(Pixels::ZERO),
@@ -339,6 +287,7 @@ impl Render for Shell {
                 cx,
             )
         });
+        let [aside, beside] = moving;
         let center = v_flex()
             .relative()
             .size_full()
@@ -348,8 +297,9 @@ impl Render for Shell {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .child(div().size_full().child(center)),
+                    .child(Slides::carry(&moving, center)),
             )
+            .children([aside.leaves(cx), beside.leaves(cx)].into_iter().flatten())
             .children(toasts::layer(cx));
         v_flex()
             .relative()
@@ -362,13 +312,14 @@ impl Render for Shell {
                 div().flex_1().min_h_0().child(
                     h_resizable(ids::SHELL_COLUMNS)
                         .with_state(&self.columns)
+                        .with_handle_appearance(dividers)
                         .child(
                             resizable_panel()
                                 .size(self.kept_widths.0)
                                 .size_range(layout::SIDEBAR_RANGE)
                                 .fixed()
                                 .visible(fit.sidebar)
-                                .child(kept(&self.sidebar)),
+                                .child(aside.over(kept(&self.sidebar), cx)),
                         )
                         .child(resizable_panel().child(center))
                         .child(
@@ -377,11 +328,14 @@ impl Render for Shell {
                                 .size_range(layout::PANEL_RANGE.start..widest)
                                 .fixed()
                                 .visible(fit.panel)
-                                .child(if reads {
-                                    kept(&self.reader)
-                                } else {
-                                    side_panel(&self.panel, &self.cockpit, cx)
-                                }),
+                                .child(beside.over(
+                                    if reads {
+                                        kept(&self.reader)
+                                    } else {
+                                        side_panel(&self.panel, &self.cockpit, cx)
+                                    },
+                                    cx,
+                                )),
                         ),
                 ),
             )

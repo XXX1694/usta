@@ -59,6 +59,7 @@ fn a_click_opens_a_commit_beside_the_tree_and_escape_leaves_it(cx: &mut TestAppC
     wait_until(cx, "the files of the commit", |cx| {
         is_shown(cx, ids::commit_file("src/total.rs"))
     });
+    settle(cx);
     let page = bounds(cx, ids::COMMIT_PAGE).unwrap();
     let row = bounds(cx, ids::commit(tip)).unwrap();
     assert!(row.right() < page.left(), "the tree stays where it was");
@@ -199,6 +200,7 @@ fn a_commit_of_an_agent_leads_to_its_session(cx: &mut TestAppContext) {
     wait_until(cx, "the page of the commit", |cx| {
         is_shown(cx, ids::COMMIT_MAKER)
     });
+    settle(cx);
     cx.update(|window, cx| window.click(ids::COMMIT_MAKER, cx));
     frame(cx);
     told.cockpit.read_with(cx, |cockpit, _| {

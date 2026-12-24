@@ -16,6 +16,7 @@ pub mod commits;
 #[cfg(test)]
 mod contrast;
 pub mod craft;
+pub mod crew;
 pub mod demo;
 pub mod detail;
 mod dialogs;

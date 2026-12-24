@@ -1,7 +1,10 @@
 use std::rc::Rc;
 
 use gpui_kit::App;
+use gpui_kit::base::Spring;
 use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
+
+use crate::tokens::motion;
 
 pub const UI_FONT: &str = ".SystemUIFont";
 #[cfg(target_os = "macos")]
@@ -12,6 +15,7 @@ pub const TERMINAL_FONT: &str = "JetBrains Mono";
 
 const UI_FONT_SIZE: f32 = 15.0;
 const MONO_FONT_SIZE: f32 = 13.0;
+const SETTLES: f32 = 0.1;
 
 macro_rules! palette {
     ($colors:expr, { $($role:ident: $hex:literal,)* }) => {
@@ -25,6 +29,8 @@ pub fn apply(cx: &mut App, bundled_fonts: bool) {
     Theme::update(cx, |theme| {
         theme.apply_config(&config);
         theme.focus_ring = false;
+        theme.motion.duration_normal = motion::BASE;
+        theme.motion.spring_move = Spring::new(motion::RESPONSE).with_epsilon(SETTLES);
     });
 }
 

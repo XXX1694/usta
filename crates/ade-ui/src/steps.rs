@@ -1,12 +1,13 @@
 use ade_core::{SessionTask, TaskProgress, TaskState};
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{Transition, transition};
+use gpui_kit::base::transition;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, SharedString, Window, div};
 
 use crate::fill;
-use crate::tokens::{Type, motion, sheet, size, space};
+use crate::motion::glides;
+use crate::tokens::{Type, sheet, size, space};
 use crate::widgets::inline_icon;
 
 pub fn share(progress: TaskProgress) -> f32 {
@@ -17,13 +18,7 @@ pub fn share(progress: TaskProgress) -> f32 {
 }
 
 pub fn glide(id: ElementId, progress: TaskProgress, window: &mut Window, cx: &mut App) -> f32 {
-    transition(
-        id,
-        share(progress),
-        Transition::new(motion::BASE),
-        window,
-        cx,
-    )
+    transition(id, share(progress), glides(), window, cx)
 }
 
 pub fn list(tasks: &[SessionTask], cx: &App) -> Div {

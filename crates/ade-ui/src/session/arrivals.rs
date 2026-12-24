@@ -13,12 +13,11 @@ use super::SessionView;
 use super::items::{Place, Shape};
 use super::sheet::Sheet;
 use crate::ids;
-use crate::motion::{self, progress};
+use crate::motion::{self, Edge, progress};
 use crate::surface::Card as _;
 use crate::tokens::motion as timing;
 use crate::tokens::sheet as paper;
 
-const INK_AFTER: f32 = 0.35;
 const MOST_OPENING: usize = 3;
 
 #[derive(Default)]
@@ -39,7 +38,7 @@ pub(super) struct Arrivals {
 
 impl Arrivals {
     fn has_room_for(&mut self, row: EventId, now: Instant) -> bool {
-        let is_recent = |since: Instant| now.saturating_duration_since(since) < timing::ROOM;
+        let is_recent = |since: Instant| now.saturating_duration_since(since) < timing::OPENS;
         self.opening.retain(|(_, since)| is_recent(*since));
         if self.crowded.is_some_and(is_recent) || self.opening.len() >= MOST_OPENING {
             for (row, _) in self.opening.drain(..) {
@@ -74,10 +73,6 @@ fn is_brief(begun: DateTime<Utc>, status: AgentStatus) -> bool {
         AgentStatus::Working => runs < timing::LONG_STEP,
         _ => true,
     }
-}
-
-fn late(share: f32) -> f32 {
-    ((share - INK_AFTER) / (1.0 - INK_AFTER)).clamp(0.0, 1.0)
 }
 
 impl SessionView {
@@ -190,31 +185,29 @@ impl SessionView {
             return self.opened(key, body, window, cx);
         }
         if let Some((since, tall)) = self.arrivals.closed.get(&key).copied() {
-            let share = progress(true, Some(since), timing::ROOM, window, cx);
-            if share < 1.0 {
-                return closing(share, tall, place, self.sheet(), body, cx);
+            let edge = Edge::shown(true, Some(since), window, cx);
+            if edge != Edge::WHOLE {
+                return closing(edge, tall, place, self.sheet(), body, cx);
             }
         }
         let Some(since) = self.fresh_since(key, cx) else {
             return body;
         };
-        let part = |since, length| progress(true, Some(since), length, window, cx);
-        let (share, ink) = match item {
-            TimelineItem::Text(_) => (part(since, timing::ROOM), 1.0),
-            TimelineItem::Prompt(_) => {
-                let room = part(since, timing::BASE);
-                (room, part(since + timing::BASE, timing::FAST))
-            }
-            _ => {
-                let share = part(since, timing::BASE);
-                (share, share)
-            }
-        };
-        if share >= 1.0 && ink >= 1.0 {
+        let edge = Edge::shown(true, Some(since), window, cx);
+        if edge == Edge::WHOLE {
             return body;
         }
+        let passed = motion::now(cx).saturating_duration_since(since);
+        let ink = match item {
+            TimelineItem::Text(_) => 1.0,
+            TimelineItem::Prompt(_) => {
+                let since = passed.saturating_sub(timing::LARGE_WORDS_WAIT);
+                (since.as_secs_f32() / timing::FAST.as_secs_f32()).min(1.0)
+            }
+            _ => edge.words,
+        };
         let body = div().w_full().opacity(ink).child(body).into_any_element();
-        MotionReveal::new(ids::entered(key), share, body).into_any_element()
+        MotionReveal::new(ids::entered(key), edge.opened, body).into_any_element()
     }
 
     fn opened(&self, key: EventId, body: AnyElement, window: &Window, cx: &App) -> AnyElement {
@@ -229,12 +222,12 @@ impl SessionView {
             .absolute()
             .inset_0(),
         );
-        let share = progress(true, self.fresh_since(key, cx), timing::ROOM, window, cx);
-        if share >= 1.0 {
+        let edge = Edge::shown(true, self.fresh_since(key, cx), window, cx);
+        if edge == Edge::WHOLE {
             return body.into_any_element();
         }
-        let body = body.opacity(late(share)).into_any_element();
-        MotionReveal::new(ids::entered(key), share, body).into_any_element()
+        let body = body.opacity(edge.words).into_any_element();
+        MotionReveal::new(ids::entered(key), edge.opened, body).into_any_element()
     }
 }
 
@@ -248,7 +241,7 @@ fn ghost(height: Pixels, share: f32, cx: &App) -> Div {
 }
 
 fn closing(
-    share: f32,
+    edge: Edge,
     tall: Pixels,
     place: Place,
     sheet: Sheet,
@@ -257,8 +250,8 @@ fn closing(
 ) -> AnyElement {
     let gap = Shape::Row.gap_after(place.before);
     let settled = gap + paper::ENTRY;
-    let height = tall + (settled - tall) * share;
-    let ghost = ghost(height - gap, share, cx);
+    let height = tall + (settled - tall) * edge.opened;
+    let ghost = ghost(height - gap, edge.opened, cx);
     div()
         .relative()
         .w_full()
@@ -272,18 +265,6 @@ fn closing(
                 .right_0()
                 .child(sheet.row(None, ghost)),
         )
-        .child(div().w_full().opacity(late(share)).child(body))
+        .child(div().w_full().opacity(edge.words).child(body))
         .into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::late;
-
-    #[test]
-    fn the_space_opens_before_the_ink_shows() {
-        assert_eq!(late(0.2), 0.0);
-        assert!(late(0.6) > 0.0);
-        assert_eq!(late(1.0), 1.0);
-    }
 }

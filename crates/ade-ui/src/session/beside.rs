@@ -43,7 +43,7 @@ impl SessionView {
             return false;
         };
         if self.expanded.insert(key) {
-            self.folds.mark(key, cx);
+            self.folds.turn(key, true, cx);
         }
         self.list.pause_following_tail();
         self.list.remeasure_items(ix..ix + 1);

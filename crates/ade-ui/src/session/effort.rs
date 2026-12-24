@@ -1,6 +1,6 @@
 use crate::widgets::Idle as _;
 use ade_core::{Effort, SessionId};
-use gpui_kit::base::{Transition, transition};
+use gpui_kit::base::transition;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
@@ -15,7 +15,8 @@ use super::controls::Controls;
 use super::effort_face::{LABEL, face};
 use super::slash::Scale;
 use crate::ids;
-use crate::tokens::{motion, space};
+use crate::motion::glides;
+use crate::tokens::space;
 use crate::words::Words as _;
 
 const HINT: &str = "Effort: /effort";
@@ -36,13 +37,7 @@ fn model_of(view: &SessionView, session: SessionId, cx: &App) -> Option<String> 
 }
 
 fn animated(session: SessionId, target: f32, window: &mut Window, cx: &mut App) -> f32 {
-    transition(
-        ids::effort_level(session),
-        target,
-        Transition::new(motion::BASE),
-        window,
-        cx,
-    )
+    transition(ids::effort_level(session), target, glides(), window, cx)
 }
 
 pub(super) fn chip(

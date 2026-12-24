@@ -1,13 +1,18 @@
+mod edge;
+
+pub use edge::{Edge, opened, turned_at, words_shown};
+
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gpui_kit::base::MotionReveal;
+use gpui_kit::base::{MotionReveal, Transition};
 use gpui_kit::prelude::*;
 use gpui_kit::{Animation, AnimationExt, AnyElement, App, ElementId, Hsla, Pixels, Window, div};
 
-use crate::tokens::{ease_out, motion};
+use crate::tokens::motion::{self, OPENS};
+use crate::tokens::{ease_out, space};
 
 fn child(id: &ElementId, name: &'static str) -> ElementId {
     ElementId::NamedChild(Arc::new(id.clone()), name.into())
@@ -76,6 +81,10 @@ pub fn hover_fill(
     (fill.opacity(share), track)
 }
 
+pub fn glides() -> Transition {
+    Transition::new(OPENS).ease(|share| opened(OPENS.mul_f32(share)))
+}
+
 pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElement {
     let body = div().w_full().relative().child(element);
     if cx.reduce_motion() {
@@ -83,8 +92,8 @@ pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElemen
     }
     body.with_animation(
         id,
-        Animation::new(motion::BASE).with_easing(ease_out),
-        |body, shown| body.opacity(shown),
+        Animation::new(motion::WORDS_COME).with_easing(ease_out),
+        |body, shown| body.opacity(shown).top(space::S1 * (1.0 - shown)),
     )
     .into_any_element()
 }
@@ -92,7 +101,7 @@ pub fn entering(element: impl IntoElement, id: ElementId, cx: &App) -> AnyElemen
 #[derive(Clone)]
 pub struct Reveal {
     id: ElementId,
-    progress: f32,
+    edge: Edge,
     open: bool,
 }
 
@@ -106,33 +115,42 @@ impl Reveal {
     ) -> Self {
         Self {
             id: child(id, "reveal"),
-            progress: progress(open, since, motion::BASE, window, cx),
+            edge: Edge::shown(open, since, window, cx),
             open,
         }
     }
 
     pub fn progress(&self) -> f32 {
-        self.progress
+        self.edge.opened
     }
 
     pub fn shown(&self) -> bool {
-        self.open || self.progress > 0.0
+        self.open || self.edge.opened > 0.0
+    }
+
+    fn inked(&self, body: impl IntoElement) -> AnyElement {
+        if self.edge.words >= 1.0 {
+            return body.into_any_element();
+        }
+        let body = div().w_full().opacity(self.edge.words).child(body);
+        body.into_any_element()
     }
 
     pub fn clip(self, body: impl IntoElement, natural: Pixels) -> AnyElement {
-        if self.open && self.progress >= 1.0 {
+        if self.edge == Edge::WHOLE {
             return body.into_any_element();
         }
         div()
             .w_full()
             .overflow_hidden()
-            .h(natural * self.progress)
-            .child(body)
+            .h(natural * self.edge.opened)
+            .child(self.inked(body))
             .into_any_element()
     }
 
     pub fn wrap(self, body: impl IntoElement) -> AnyElement {
-        MotionReveal::new(self.id, self.progress, body.into_any_element()).into_any_element()
+        let body = self.inked(body);
+        MotionReveal::new(self.id, self.edge.opened, body).into_any_element()
     }
 }
 
@@ -147,11 +165,12 @@ impl<K> Default for Toggles<K> {
 }
 
 impl<K: Hash + Eq + Copy> Toggles<K> {
-    pub fn mark(&mut self, key: K, cx: &App) {
+    pub fn turn(&mut self, key: K, open: bool, cx: &App) {
         let at = now(cx);
+        let since = turned_at(open, self.since(key), at);
         self.at
-            .retain(|_, since| at.saturating_duration_since(*since) < motion::BASE);
-        self.at.insert(key, at);
+            .retain(|_, since| at.saturating_duration_since(*since) < OPENS);
+        self.at.insert(key, since);
     }
 
     pub fn moving(&self, cx: &App) -> bool {
@@ -160,7 +179,7 @@ impl<K: Hash + Eq + Copy> Toggles<K> {
             && self
                 .at
                 .values()
-                .any(|since| now.saturating_duration_since(*since) < motion::BASE)
+                .any(|since| now.saturating_duration_since(*since) < OPENS)
     }
 
     pub fn since(&self, key: K) -> Option<Instant> {

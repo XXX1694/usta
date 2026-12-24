@@ -3,11 +3,6 @@ use std::time::Duration;
 use gpui_kit::{Pixels, px};
 
 pub const TRAVEL: Duration = Duration::from_millis(600);
-pub const OPENS: Duration = Duration::from_millis(430);
-pub const STANDS: Duration = Duration::from_millis(500);
-pub const WORDS_WAIT: Duration = Duration::from_millis(90);
-pub const WORDS_COME: Duration = Duration::from_millis(170);
-const SPRING: f32 = 20.9;
 pub const LIGHTS: Duration = Duration::from_millis(500);
 pub const PRUNED: Duration = Duration::from_millis(1_200);
 pub const STILL_STEP: Duration = Duration::from_millis(900);
@@ -48,34 +43,3 @@ pub const URGENT_LINES: usize = 4;
 pub const TASK_LINES: usize = 6;
 pub const FOUND_LINES: usize = 3;
 pub const RESULT_LINES: usize = 6;
-
-pub fn opened(passed: Duration) -> f32 {
-    if passed >= OPENS {
-        return 1.0;
-    }
-    let turned = SPRING * passed.as_secs_f32();
-    1.0 - (1.0 + turned) * (-turned).exp()
-}
-
-pub fn words_shown(passed: Duration) -> f32 {
-    let since = passed.saturating_sub(WORDS_WAIT);
-    (since.as_secs_f32() / WORDS_COME.as_secs_f32()).min(1.0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn what_opens_is_quick_at_first_lands_softly_and_never_overshoots() {
-        let at = |millis| opened(Duration::from_millis(millis));
-        assert_eq!(at(0), 0.0);
-        assert!(at(80) > 0.45 && at(80) < 0.55, "half way after 80 ms");
-        assert!(at(190) > 0.88);
-        assert_eq!(at(430), 1.0);
-        let all: Vec<f32> = (0..=430).map(at).collect();
-        assert!(all.is_sorted() && all.iter().all(|share| *share <= 1.0));
-        assert_eq!(words_shown(Duration::from_millis(90)), 0.0);
-        assert_eq!(words_shown(Duration::from_millis(260)), 1.0);
-    }
-}
