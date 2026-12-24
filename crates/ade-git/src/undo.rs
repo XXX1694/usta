@@ -2,17 +2,25 @@ use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
 use std::io::Write as _;
 use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::error::GitError;
-use crate::foresight::{changed, names_in};
+use crate::foresight::{as_lines, changed, names_in};
 use crate::halfway::{Halfway, halfway};
 use crate::join::Joined;
+use crate::join::back::takes_back;
 use crate::repo;
 use crate::run::Git;
 
 const MERGE_HEAD: &str = "MERGE_HEAD";
 const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
+const HELD: &str = "index.lock";
+const EMPTY_MARK: &str = "MERGE_HEAD.usta";
+const BUSY: Duration = Duration::from_secs(5);
+const LOOKS_AGAIN: Duration = Duration::from_millis(20);
+const NEVER_FORWARDS: &str = "no-ff";
 
 pub(crate) struct Before {
     branch: Option<String>,
@@ -44,6 +52,14 @@ impl Before {
             merged,
             brought: brought.into_iter().collect(),
         })
+    }
+
+    pub(crate) fn head(&self) -> &str {
+        &self.head
+    }
+
+    pub(crate) fn brought(&self) -> impl Iterator<Item = String> {
+        self.brought.iter().cloned()
     }
 
     pub(crate) fn theirs(&self) -> &str {
@@ -87,6 +103,7 @@ impl Before {
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
+        clears_an_empty_mark(root)?;
         if self.has_arrived(&git)? {
             self.clears_what_is_left(&git)?;
             return self.arrives(&git);
@@ -137,23 +154,12 @@ impl Before {
         if self.has_a_file_again(git, root, merged)? {
             return Ok(false);
         }
-        git.output(&["update-index", "-q", "--refresh"])?;
-        let tries = ["read-tree", "-n", "-m", "-u", merged, &self.head];
-        if !git.output(&tries)?.status.success() {
-            return Ok(false);
-        }
-        if is_ours {
-            if merging(git)?.as_deref() != Some(self.theirs.as_str()) {
-                return Ok(false);
-            }
-            git.run(&["merge", "--quit"])?;
-        }
-        let takes = ["read-tree", "-m", "-u", merged, &self.head];
-        let is_back = git.output(&takes)?.status.success();
-        if !is_back && is_ours {
-            self.mark(root)?;
-        }
-        Ok(is_back)
+        takes_back(
+            git,
+            (merged, &self.head),
+            is_ours.then_some(self.theirs.as_str()),
+            &as_lines(self.brought()),
+        )
     }
 
     fn has_a_file_again(&self, git: &Git<'_>, root: &Path, merged: &str) -> Result<bool, GitError> {
@@ -191,7 +197,7 @@ impl Before {
         let named = self.named.trim_start_matches("refs/remotes/");
         for (file, text) in [
             (MERGE_MSG, format!("Merge {named}\n")),
-            (MERGE_MODE, String::new()),
+            (MERGE_MODE, NEVER_FORWARDS.to_owned()),
             (MERGE_HEAD, format!("{}\n", self.theirs)),
         ] {
             let made = OpenOptions::new()
@@ -206,6 +212,34 @@ impl Before {
         }
         Ok(())
     }
+}
+
+pub(crate) fn gives_back_a_mark(repo: &gix::Repository) -> Result<(), GitError> {
+    let folder = repo::git_dir(repo)?;
+    let aside = folder.join(EMPTY_MARK);
+    if fs::metadata(&aside).is_ok_and(|found| found.len() > 0) {
+        let _ = fs::hard_link(&aside, folder.join(MERGE_HEAD));
+        fs::remove_file(&aside)?;
+    }
+    Ok(())
+}
+
+fn clears_an_empty_mark(root: &Path) -> Result<(), GitError> {
+    let folder = repo::git_dir(&repo::open(root)?)?;
+    let (mark, aside) = (folder.join(MERGE_HEAD), folder.join(EMPTY_MARK));
+    let is_empty = |place: &Path| fs::metadata(place).is_ok_and(|found| found.len() == 0);
+    if !is_empty(&mark) {
+        return Ok(());
+    }
+    fs::rename(&mark, &aside)?;
+    let begun = Instant::now();
+    while is_empty(&aside) && begun.elapsed() < BUSY {
+        thread::sleep(LOOKS_AGAIN);
+    }
+    if !is_empty(&aside) {
+        let _ = fs::hard_link(&aside, &mark);
+    }
+    Ok(fs::remove_file(&aside)?)
 }
 
 fn differs_from(git: &Git<'_>, tree: &str) -> Result<HashSet<String>, GitError> {
@@ -230,7 +264,15 @@ fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {
 }
 
 fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
-    let output = git.output(&["write-tree"])?;
+    let begun = Instant::now();
+    let output = loop {
+        let output = git.output(&["write-tree"])?;
+        let is_held = String::from_utf8_lossy(&output.stderr).contains(HELD);
+        if !is_held || begun.elapsed() >= BUSY {
+            break output;
+        }
+        thread::sleep(LOOKS_AGAIN);
+    };
     let tree = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     Ok(output.status.success().then_some(tree))
 }

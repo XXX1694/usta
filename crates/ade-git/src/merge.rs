@@ -7,6 +7,7 @@ use crate::pool::Pool;
 use crate::repo;
 use crate::run::Git;
 use crate::snapshot;
+use crate::undo::gives_back_a_mark;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MergeOutcome {
@@ -40,6 +41,7 @@ impl Pool {
 
     fn check_main(&self, into: &str) -> Result<(), GitError> {
         let repo = repo::open(&self.repo)?;
+        gives_back_a_mark(&repo)?;
         if let Some(begun) = halfway(&repo) {
             return Err(GitError::MainNotReady(NotReady::Unfinished(begun)));
         }

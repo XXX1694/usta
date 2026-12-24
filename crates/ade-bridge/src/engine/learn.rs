@@ -82,6 +82,7 @@ impl Live {
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
         merged.turn_started_at = ours.turn_started_at;
         merged.waits_for_subagents = ours.waits_for_subagents;
+        merged.commands_left_running = ours.commands_left_running;
         merged.gate_status = ours.gate_status;
         merged.tasks.clone_from(&ours.tasks);
         if heard.branch.is_none() {

@@ -336,6 +336,18 @@ impl Terminals {
         (view, events)
     }
 
+    fn starts_again(&self, session: SessionId, tab: TabId, cx: &mut Context<Self>) -> bool {
+        let tab = self.tab(session, tab);
+        let tab = tab.filter(|tab| tab.launch.origin.may_be_repeated());
+        let view = tab.map(|tab| tab.view.clone());
+        view.is_some_and(|view| view.update(cx, |view, cx| view.starts_again(cx)))
+    }
+
+    pub(crate) fn agent_starts_again(&self, session: SessionId, cx: &mut Context<Self>) -> bool {
+        let agent = self.agent(session).map(|tab| tab.id);
+        agent.is_some_and(|tab| self.starts_again(session, tab, cx))
+    }
+
     fn relay(
         &mut self,
         session: SessionId,
@@ -355,6 +367,9 @@ impl Terminals {
             TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged | TerminalViewEvent::Moved
         ) {
             return;
+        }
+        if !is_the_agents && matches!(event, TerminalViewEvent::Exited(_)) {
+            self.starts_again(session, tab, cx);
         }
         if is_the_agents {
             match event {

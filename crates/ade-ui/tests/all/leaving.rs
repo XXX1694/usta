@@ -122,7 +122,10 @@ fn what_is_read_at_the_last_moment_is_written_too(cx: &mut TestAppContext) {
     let (bus, said) = (stage.bus.clone(), stage.said.clone());
     cx.update(|cx| {
         quit::save_first(Arc::clone(&stage.stored), cx);
-        quit::end_runs_first(move || bus.publish_trace(said.clone()) > 0, cx);
+        let hears_out = move || {
+            bus.publish_trace(said.clone());
+        };
+        quit::hear_out_first(hears_out, cx);
     });
     let ready = cx.update(|cx| quit::ready_to_leave(cx)).unwrap();
     let left = Rc::new(Cell::new(None));

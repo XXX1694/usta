@@ -385,6 +385,21 @@ fn work_on_another_branch_of_a_fork_counts_too() {
 }
 
 #[test]
+fn a_tag_a_person_made_does_not_make_his_commit_known_elsewhere() {
+    let library = Repo::new();
+    let repo = project("node_modules/\n");
+    let pool = pool(&repo, 4);
+    let slot = left(&pool);
+    let fork = slot.path.join("node_modules/fork");
+    fetched(&repo, &library, &fork, &[]);
+    support::write(&fork, "work.txt", b"an hour of work\n");
+    support::git(&fork, &["add", "-A"]);
+    support::git(&fork, &["commit", "--quiet", "-m", "only here"]);
+    support::git(&fork, &["tag", "mine-1"]);
+    assert_eq!(shown(&pool), ["node_modules/fork"]);
+}
+
+#[test]
 fn a_session_comes_back_to_its_own_hidden_edit() {
     let repo = project("*.log\n");
     let pool = pool(&repo, 4);

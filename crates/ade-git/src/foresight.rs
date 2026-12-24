@@ -53,6 +53,43 @@ pub(crate) fn names_in(listing: &[u8]) -> Vec<String> {
         .collect()
 }
 
+const A_REPOSITORY: &str = "160000";
+
+pub(crate) fn written(git: &Git<'_>, from: &str, to: &str) -> Result<Vec<String>, GitError> {
+    let list = [
+        "diff-tree",
+        "-r",
+        "-z",
+        "--no-renames",
+        "--diff-filter=ACMT",
+    ];
+    let told = names_in(&git.run(&[&list[..], &[from, to]].concat())?);
+    let (heads, paths): (Vec<_>, Vec<_>) = told
+        .into_iter()
+        .enumerate()
+        .partition(|(at, _)| at % 2 == 0);
+    let is_written = |head: &str| {
+        let parts: Vec<&str> = head.split(' ').collect();
+        matches!(parts.as_slice(), [_, mode, was, is, _] if *mode != A_REPOSITORY && was != is)
+    };
+    Ok(heads
+        .into_iter()
+        .zip(paths)
+        .filter(|((_, head), _)| is_written(head))
+        .map(|(_, (_, path))| path)
+        .collect())
+}
+
+pub(crate) fn as_lines(paths: impl IntoIterator<Item = String>) -> String {
+    let mut lines: Vec<String> = paths
+        .into_iter()
+        .filter(|path| !path.contains('\n'))
+        .map(|path| format!("{path}\n"))
+        .collect();
+    lines.sort_unstable();
+    lines.concat()
+}
+
 pub(crate) fn changed(
     git: &Git<'_>,
     kind: &str,
