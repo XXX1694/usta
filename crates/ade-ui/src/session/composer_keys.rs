@@ -28,6 +28,8 @@ pub(super) fn bound(frame: Stateful<Div>, cx: &mut Context<SessionView>) -> Stat
                 cx.stop_propagation();
             }
         }))
+        .capture_action(cx.listener(SessionView::paste_files))
+        .capture_action(cx.listener(SessionView::back_to_the_shelf))
         .capture_action(cx.listener(|view, _: &IndentInline, window, cx| {
             if view.slash_open(cx) {
                 view.slash_accept(window, cx);

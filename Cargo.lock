@@ -359,6 +359,7 @@ dependencies = [
  "ade-project",
  "ade-terminal",
  "anyhow",
+ "block2 0.6.2",
  "chrono",
  "futures-channel",
  "gpui-kit",
@@ -370,11 +371,13 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-io-surface",
  "objc2-metal 0.3.2",
+ "raw-window-handle",
  "serde_json",
  "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]

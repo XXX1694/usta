@@ -1,4 +1,4 @@
-use ade_core::{Project, SessionId, TaskSession, time};
+use ade_core::{Project, SessionId, TaskSession, enclosed, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -147,7 +147,7 @@ pub(super) fn clock(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> Opti
 
 fn said(session: &TaskSession, state: &CockpitState, now: DateTime<Utc>) -> Option<SharedString> {
     let told = signal::line(session, state, now).map(SharedString::from);
-    told.or_else(|| first_of(&session.prompt))
+    told.or_else(|| first_of(&enclosed::told(&session.prompt)))
 }
 
 pub(super) fn height(session: &TaskSession, state: &CockpitState, leaf: Leaf) -> Pixels {

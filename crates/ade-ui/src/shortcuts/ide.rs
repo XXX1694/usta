@@ -15,6 +15,7 @@ actions!(
         StopProject,
         NewTerminal,
         ShowAgentTerminal,
+        AddFiles,
         GoToSession1,
         GoToSession2,
         GoToSession3,
@@ -60,6 +61,12 @@ pub(super) fn commands() -> Vec<Command> {
             action: || Box::new(NewTerminal),
         },
         Command {
+            label: "Add files",
+            icon: IconName::Paperclip,
+            keywords: &["attach", "picture", "photo", "image", "upload", "mention"],
+            action: || Box::new(AddFiles),
+        },
+        Command {
             label: "Agent terminal",
             icon: IconName::Bot,
             keywords: &["show", "claude", "code", "raw", "screen", "cli"],
@@ -78,6 +85,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-r", RunProject, None),
         KeyBinding::new("cmd-.", StopProject, None),
         KeyBinding::new("ctrl-shift-`", NewTerminal, None),
+        KeyBinding::new("cmd-u", AddFiles, None),
         KeyBinding::new("cmd-1", GoToSession1, None),
         KeyBinding::new("cmd-2", GoToSession2, None),
         KeyBinding::new("cmd-3", GoToSession3, None),
@@ -111,6 +119,10 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     in_cockpit::<NewTerminal>(shell, handle, cx, |cockpit, window, cx| {
         cockpit.new_terminal(window, cx);
+    });
+    on::<AddFiles>(shell, handle, cx, |shell, window, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.attach(window, cx));
     });
     on::<ShowAgentTerminal>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

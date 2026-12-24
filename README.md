@@ -86,6 +86,7 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a proj
 | `⌘N` | New session |
 | `⌘1` … `⌘9` | The first to ninth session in the sidebar |
 | `⌃Tab`, `⌘⇧]` / `⌃⇧Tab`, `⌘⇧[` | Next / previous session |
+| `⌘U`, `⌘V` | Add files to the message, paste a picture |
 | `⌘⇧F` | Search the sessions |
 | `⌘B` / `⌘J` | Sidebar / side panel |
 | `⌘R` / `⌘.` | Run / stop the project |

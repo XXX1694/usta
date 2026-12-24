@@ -37,7 +37,7 @@ impl SessionView {
         let opens_itself = trouble.is_some_and(|trouble| trouble.cause == Cause::NotStarted);
         let is_turned = trouble.is_some_and(|trouble| self.notice.turned == Some(trouble.since));
         let is_open = opens_itself != is_turned;
-        let written = !self.composer.read(cx).value().trim().is_empty();
+        let written = !self.has_nothing_to_say(cx);
         Some(self.drawn(session, stands, is_open, written, sheet, cx))
     }
 

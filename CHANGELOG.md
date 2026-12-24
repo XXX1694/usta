@@ -2,8 +2,17 @@
 
 ## 0.4.0-beta, 2026-12-24
 
+### Added
+
+- Pictures and files stand above your message as tiles, no longer as long paths in it. Drop them anywhere on the window, paste them with `⌘V` or press `⌘U`. While you hold a file over Usta, the message box shows where it will land.
+- Pictures can be dragged straight from Photos, a browser or a messenger, without saving them first. Press Enter while one is still on its way: the message goes by itself when it is here.
+- Photos of an iPhone (HEIC) are turned into JPEG, so Claude can see them.
+- What you sent stays in sight: the pictures stand under your words in the chat, a click opens one large, the arrows go to the next.
+- A file dropped on a terminal is written there as a path.
+
 ### Changed
 
+- Your own messages in the chat are smaller, in the size you write them in.
 - The Terminal tab beside the chat holds only your own terminals, no longer a second copy of the Claude Code session. A click on it, or ``⌃` ``, opens a shell at once. Claude Code's own screen comes when it asks something there and leaves with your next message; `Agent terminal` in the palette shows it at any time.
 - A new session starts beside Changes, never beside an empty terminal. A session where you opened a terminal keeps it when you come back.
 - Everything that opens, closes or folds moves the same way: quick at first, soft at the end, never past its place. The side bar and the panel uncover what stands in them and the chat glides to its new place; what you turn back half way goes on from where it is. Reduce motion makes all of it simply there.

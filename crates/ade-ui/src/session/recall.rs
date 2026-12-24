@@ -12,7 +12,7 @@ impl SessionView {
     pub(super) fn recall_older(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let back = match self.recalling(cx) {
             Some(back) => back + 1,
-            None if !self.goal.mode && self.composer.read(cx).value().is_empty() => 0,
+            None if !self.goal.mode && self.has_nothing_at_all(cx) => 0,
             None => return false,
         };
         match self.earlier_prompts(cx).into_iter().nth(back) {
@@ -55,8 +55,9 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.write(text, window, cx);
+        let text = self.composer.read(cx).value().to_string();
         self.slash.closed = Some(text.clone());
-        self.write(text.clone(), window, cx);
         self.recall = Some(Recall { back, text });
         cx.notify();
     }

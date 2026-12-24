@@ -8,17 +8,16 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, ExternalPaths, Focusable, MouseButton, Pixels,
-    SharedString, TestSupportExt, Window, canvas, div,
+    AnyElement, App, Context, Div, Entity, Focusable, MouseButton, Pixels, SharedString,
+    TestSupportExt, Window, canvas, div,
 };
 
 use super::SessionView;
 use super::controls::{Controls, Room};
 use super::input::CARD_OPEN;
-use super::{composer_keys, effort, goal, notice, slash_list, usage};
+use super::{composer_keys, effort, goal, notice, shelf, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
-use crate::fill;
 use crate::ids;
 use crate::status::agent_with_model;
 use crate::tokens::{Type, press, size, space, width};
@@ -36,6 +35,7 @@ const CANCEL: &str = "Cancel";
 const NOT_RUNNING: &str = "The agent is not running";
 const GOES_LATER: &str = "Goes when Claude Code is ready";
 const GOES_AFTER: &str = "Goes when the session runs again";
+const FILE_COMES: &str = "Goes when the picture is here";
 const GOES_AFTER_ANSWER: &str = "Goes after you answer in the terminal";
 
 pub fn room(width: Pixels) -> Room {
@@ -84,7 +84,6 @@ pub(super) fn composer(
     let focused = view.composer.read(cx).focus_handle(cx).is_focused(window);
     let goal_mode = view.goal.mode;
     let theme = cx.theme().clone();
-    let border = fill::ring(cx);
     let block = view.cockpit.read(cx).send_block(cx);
     let can_send = block.is_none();
     let takes = can_send
@@ -106,8 +105,11 @@ pub(super) fn composer(
     let picks_mode = session.agent == AgentKind::Claude;
     let modes = view.cockpit.read(cx).offered_modes(session.permission_mode);
     let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id, cx);
-    let written = view.composer.read(cx).value();
-    let too_long = goal_mode && written.chars().count() > goal::LIMIT;
+    let too_long = goal_mode && view.message(cx).chars().count() > goal::LIMIT;
+    let is_waiting = view.waits_for_a_file();
+    let is_promised = view.shelf.is_promised(session.id);
+    let shelf = shelf::shelf(view, session.id, window, cx);
+    let is_landed_on = view.shelf.is_landed_on();
     let controls = Controls {
         view: cx.entity(),
         session,
@@ -127,15 +129,16 @@ pub(super) fn composer(
                 .child(whole(controls.model(cx)))
                 .child(whole(effort::chip(view, &controls, cx)))
         });
-    let empty = written.trim().is_empty();
+    let empty = view.has_nothing_to_say(cx) && !is_waiting;
     let send = if goal_mode {
         start_goal()
-            .commit(!can_send || empty || too_long, cx)
+            .commit(!can_send || empty || too_long || is_waiting, cx)
             .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {
         let yields = notice::waits_for_the_terminal(view.cockpit.read(cx), session, cx);
         let when = match (takes, empty) {
+            _ if is_waiting && !goal_mode => Some(FILE_COMES.into()),
             (false, _) => Some(hint("").into()),
             (true, true) => None,
             (true, false) => later(view, session, can_send, cx),
@@ -145,7 +148,7 @@ pub(super) fn composer(
             .map(|send| match (takes && empty, yields) {
                 (true, _) => send.at_rest(cx),
                 (false, true) if takes => send.word(theme.foreground, cx),
-                (false, _) => send.commit(!takes, cx),
+                (false, _) => send.commit(!takes || is_promised, cx),
             })
             .when_some(when, |send, when: SharedString| send.tooltip(when))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
@@ -158,55 +161,60 @@ pub(super) fn composer(
     } else {
         send
     };
-    let frame = composer_keys::bound(shell(focused, goal_mode, cx).id(ids::COMPOSER), cx)
-        .capture_key_up(cx.listener(SessionView::enter_let_go))
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|view, _, window, cx| {
-                view.composer
-                    .update(cx, |composer, cx| composer.focus(window, cx));
-            }),
-        )
-        .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(border))
-        .child(measured(view.composer_width.clone(), cx.entity()))
-        .when(goal_mode, |frame| {
-            frame.child(goal_strip(
-                goal_cancel().on_click(cx.listener(|view, _, _, cx| view.leave_goal_mode(cx))),
-                cx,
-            ))
-        })
-        .child(
-            div()
-                .ml(-size::FIELD_INSET)
-                .child(Textarea::new(&view.composer).appearance(false).type_prose()),
-        )
-        .children((!folded).then(|| {
-            h_flex()
-                .ml(-press::PAD)
-                .gap(space::S0_5)
-                .child(tools)
-                .child(div().flex_1())
-                .when(!picks_mode, |row| {
-                    row.child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .px(space::S1)
-                            .type_meta()
-                            .text_color(theme.muted_foreground)
-                            .child(SharedString::from(agent_with_model(
-                                session.agent,
-                                session.model.as_deref(),
-                            ))),
-                    )
-                })
-                .children(usage::context(session, can_send, controls.room, cx))
-                .when(picks_mode && shows_goal, |row| {
-                    row.child(controls.goal(goal_mode, cx))
-                })
-                .child(div().flex_none().pl(space::S1).child(send))
-        }))
-        .test_support();
+    let frame = composer_keys::bound(
+        shell(focused || is_landed_on, goal_mode, cx).id(ids::COMPOSER),
+        cx,
+    )
+    .capture_key_up(cx.listener(SessionView::enter_let_go))
+    .on_mouse_down(
+        MouseButton::Left,
+        cx.listener(|view, _, window, cx| {
+            view.composer
+                .update(cx, |composer, cx| composer.focus(window, cx));
+        }),
+    )
+    .child(measured(view.composer_width.clone(), cx.entity()))
+    .when(goal_mode, |frame| {
+        frame.child(goal_strip(
+            goal_cancel().on_click(cx.listener(|view, _, _, cx| view.leave_goal_mode(cx))),
+            cx,
+        ))
+    })
+    .children(shelf)
+    .child(
+        div().ml(-size::FIELD_INSET).child(
+            Textarea::new(&view.composer)
+                .appearance(false)
+                .type_living(),
+        ),
+    )
+    .children((!folded).then(|| {
+        h_flex()
+            .ml(-press::PAD)
+            .gap(space::S0_5)
+            .child(tools)
+            .child(div().flex_1())
+            .when(!picks_mode, |row| {
+                row.child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .px(space::S1)
+                        .type_meta()
+                        .text_color(theme.muted_foreground)
+                        .child(SharedString::from(agent_with_model(
+                            session.agent,
+                            session.model.as_deref(),
+                        ))),
+                )
+            })
+            .children(usage::context(session, can_send, controls.room, cx))
+            .when(picks_mode && shows_goal, |row| {
+                row.child(controls.goal(goal_mode, cx))
+            })
+            .child(div().flex_none().pl(space::S1).child(send))
+    }))
+    .test_support();
     div()
         .relative()
         .w_full()

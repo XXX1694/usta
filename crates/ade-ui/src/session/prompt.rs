@@ -1,21 +1,23 @@
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
-use ade_core::{EventId, TraceEvent};
+use ade_core::{EventId, TraceEvent, enclosed};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Div, FontWeight, ListAlignment, ListState, Pixels, Role, SharedString,
-    TestSupportExt, TextRun, Window, div, list,
+    AnyElement, App, Context, Div, FontWeight, ListAlignment, ListState, Pixels, Role,
+    SharedString, TestSupportExt, TextRun, Window, div, list,
 };
 
 use super::SessionView;
 use super::items::{body_of, hour};
 use super::reader::to_the_end;
 use super::sheet::rule;
+use super::shelf::enclosed_files;
 use crate::fill;
 use crate::format::counted;
 use crate::ids;
@@ -69,7 +71,7 @@ fn takes_over(text: &str, limit: usize) -> bool {
 }
 
 pub(super) fn folds(text: &str) -> bool {
-    takes_over(text, FOLDS_OVER)
+    takes_over(enclosed::opened(text).words, FOLDS_OVER)
 }
 
 fn cut(line: &str, rows: usize) -> String {
@@ -116,11 +118,26 @@ fn paragraphs(lines: impl IntoIterator<Item = SharedString>) -> Div {
 
 impl SessionView {
     pub(super) fn keep_paste(&mut self, event: &TraceEvent) {
-        let text = body_of(event);
+        let text = enclosed::opened(body_of(event)).words;
         if self.is_expanded(event.id) && takes_over(text, PAGED_OVER) {
             self.pastes
                 .entry(event.id)
                 .or_insert_with(|| Paste::new(text));
+        }
+    }
+
+    fn enclosed_in(&self, event: &TraceEvent, cx: &App) -> Vec<PathBuf> {
+        let files = enclosed::opened(body_of(event)).files;
+        if files.is_empty() {
+            return Vec::new();
+        }
+        let root = self.root_of(event.session_id, cx).unwrap_or_default();
+        files.into_iter().map(|file| root.join(file)).collect()
+    }
+
+    pub(super) fn look_at_enclosed(&mut self, event: &TraceEvent, cx: &mut Context<Self>) {
+        for file in self.enclosed_in(event, cx) {
+            self.look_at(&file, cx);
         }
     }
 }
@@ -218,7 +235,8 @@ pub(super) fn prompt(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let key = event.id;
-    let text = body_of(event);
+    let text = enclosed::opened(body_of(event)).words;
+    let files = view.enclosed_in(event, cx);
     let long = folds(text);
     let open = long && view.is_expanded(key);
     let paste = view.pastes.get(&key).filter(|_| open);
@@ -231,12 +249,7 @@ pub(super) fn prompt(
             .into_any_element(),
     };
     let chapter = opens_a_chapter(text);
-    let (line, letter) = if chapter {
-        (size::CHAPTER_LINE, face::CHAPTER)
-    } else {
-        (size::PROSE_LINE, face::PROSE)
-    };
-    let at = hour(event, line, letter, cx);
+    let at = hour(event, size::CHAPTER_LINE, face::CHAPTER, cx);
     let column = view.sheet().measure(view.room.get());
     let narrower = chapter
         .then(|| written(text).next())
@@ -254,14 +267,25 @@ pub(super) fn prompt(
                     if chapter {
                         said.type_chapter()
                     } else {
-                        said.type_prose()
+                        said.type_living()
                     }
                 })
                 .child(rule(cx.theme().input))
-                .child(div().w_full().when_some(narrower, Div::max_w).child(said))
+                .when(!text.is_empty(), |row| {
+                    row.child(div().w_full().when_some(narrower, Div::max_w).child(said))
+                })
                 .when(long, |said| {
                     let keys = (view.rings(key, window), view.sighted(key));
                     said.child(more(key, ix, open, text, paste, keys, cx))
+                })
+                .when(!files.is_empty(), |row| {
+                    let files = enclosed_files(view, key, &files, window, cx);
+                    row.child(
+                        div()
+                            .w_full()
+                            .when(!text.is_empty(), |files| files.pt(space::S2))
+                            .child(files),
+                    )
                 })
                 .test_support(),
         )

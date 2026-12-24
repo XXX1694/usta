@@ -121,8 +121,8 @@ impl SessionView {
     }
 
     pub fn send_goal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let written = self.composer.read(cx).value().to_string();
-        if written.chars().count() > goal::LIMIT {
+        let written = self.message(cx);
+        if written.chars().count() > goal::LIMIT || self.waits_for_a_file() {
             return;
         }
         let Some(command) = goal::command(&written) else {
@@ -131,6 +131,9 @@ impl SessionView {
         if self.submit(&command, cx) {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
+            if let Some(session) = self.shown {
+                self.clear_the_shelf(session, cx);
+            }
             self.leave_goal_mode(cx);
         }
     }

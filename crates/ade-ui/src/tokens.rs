@@ -7,6 +7,7 @@ pub mod crew;
 pub mod drawing;
 pub mod home;
 pub mod motion;
+pub mod shelf;
 pub mod team;
 pub mod toc;
 pub mod welcome;
@@ -55,7 +56,7 @@ pub mod size {
     pub const LIVING_LINE: Pixels = px(24.);
     pub const DISPLAY_LINE: Pixels = px(42.);
     pub const PROSE_LINE: Pixels = px(27.);
-    pub const CHAPTER_LINE: Pixels = px(30.);
+    pub const CHAPTER_LINE: Pixels = px(24.);
     pub const ASKED: Pixels = px(320.);
     pub const PLAN: Pixels = px(400.);
     pub const ASKED_LEAST: Pixels = px(96.);
@@ -114,7 +115,8 @@ pub mod face {
     pub const BODY: Pixels = px(14.);
     pub const PROSE: Pixels = px(16.);
     pub const TITLE: Pixels = px(17.);
-    pub const CHAPTER: Pixels = px(20.);
+    pub const CHAPTER: Pixels = px(15.);
+    pub const OPENING: Pixels = px(20.);
 }
 
 pub trait Type: Styled + Sized {
@@ -161,7 +163,7 @@ pub trait Type: Styled + Sized {
     }
 
     fn type_chapter(self) -> Self {
-        self.set_in(20., 30., FontWeight::MEDIUM)
+        self.set_in(15., 24., FontWeight::MEDIUM)
     }
 
     fn type_heading(self) -> Self {

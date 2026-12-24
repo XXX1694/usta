@@ -114,6 +114,7 @@ impl SessionView {
             Change::Session(session) => self.clock_work(session, cx),
             Change::SessionRemoved(session) => {
                 self.drafts.forget(session);
+                self.shelf.forget(session);
                 self.working.remove(&session);
                 self.cards.forget_session(session);
                 self.goal.active.remove(&session);

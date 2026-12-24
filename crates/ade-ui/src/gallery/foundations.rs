@@ -123,7 +123,7 @@ pub fn typography(cx: &App) -> AnyElement {
     let rows = [
         ("display · 34/42", div().type_display()),
         ("heading · 28/36", div().type_heading()),
-        ("chapter · 20/30", div().type_chapter()),
+        ("chapter · 15/24", div().type_chapter()),
         ("title · 17/24", div().type_title()),
         ("prose · 16/27", div().type_prose()),
         ("living · 15/24", div().type_living()),

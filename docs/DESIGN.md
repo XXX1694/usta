@@ -111,11 +111,11 @@ The system font for text, its mono for code and paths, JetBrains Mono in the ter
 | - | - | - |
 | `type_display` | 34 / 42, 600 | the sentence of Home while nobody asks, the title of a page |
 | `type_heading` | 28 / 36, 600 | a page title |
-| `type_chapter` | 20 / 30, 500 | what the person said: it opens a chapter |
+| `type_chapter` | 15 / 24, 500 | what the person said. It is no headline: the rule, the time and the space above it open the chapter, not its size (the owner, 2026-12-24) |
 | `type_opening` | 26 / 34, 400 | the one question of an empty chat |
 | `type_title` | 17 / 24, 600 | a card's question, a section |
 | `type_prose` | 16 / 27 | what an agent says |
-| `type_living` | 15 / 24 | the message being written |
+| `type_living` | 15 / 24 | the message being written, and a long one that was sent |
 | `type_running_head` | 14 / 20, 600 | the session's title |
 | `type_body` | 14 / 22 | rows, buttons, entries |
 | `type_meta` | 13 / 18 | details beside a row |
@@ -247,7 +247,8 @@ Motion says that something came, changed or left. Nothing moves to be noticed, a
 | A new reply | its words follow each other by `WORD_STEP` 28 ms, 420 ms in all |
 | An answered card | one line: what was asked, then the decision as a word (Allowed, Always allowed, Denied, Approved), never the sign alone. How it gets there is under Motion |
 | The sidebar and the panel | the column stands at its place and its edge uncovers it; the chat glides there with it (`shell/slide.rs`). Going to another page moves nothing |
-| A picture | develops over `DEVELOP` 420 ms |
+| A picture | develops over `DEVELOP` 420 ms, out of the icon that held its place |
+| The shelf | opens by the spring with the first file and closes with the last; a tile that comes to others or leaves them uncovers its width the same way. The dashed place turns into the tile on its spot, so a drop moves nothing. When a message goes, the tiles stand still and the shelf closes over them, and the same pictures open with the message in the feed |
 | A drawing | nodes fade in one after another within `drawing::NODES` 300 ms, lines draw themselves from start to end over `LINES` 340 ms, 540 ms in all, once; with Reduce motion it is simply there. For these 540 ms it asks for frames of its own, because lines that draw themselves would jump at 25 a second; a finished drawing asks for none |
 | The agent at work | **light runs through the words of the one line that works**, left to right in 1.4 s with a rest of 0.4 (`motion::LIGHT`, `motion::lit`): grey words, a bright band. Beside it the one eagle of the screen (`size::MARK` 20) shows what is done (`ade_core::Toil`): it **reads** and its look goes line by line, it **writes** and the lines are typed from the crown down, it **thinks** or runs something and a wave of light leaves the eye. One round takes `motion::MARK` 2.4 s. All endless motion shares one clock of 40 ms (`STEP`), so a second has 25 frames at most |
 | The end of a turn | the line that worked becomes "Done in 2m 36s" on its place, and the eye of the eagle lights up once, over `PRIDE` 1.4 s |
@@ -284,7 +285,7 @@ One outline set, Lucide from the kit: `row_icon` 16 in rows and in the margin, `
 | Clocks in the chat | one tick a second (`session/clock.rs`), only while a subagent works beside a waiting card or a step is about to get its row; nothing ticks at rest |
 | What moves without end | everything takes one tick, `pulse::in_time(period, draw)`: one timer for the window every `motion::STEP` 40 ms, however many marks and lines move, so ten agents draw no more frames than one. A period is a whole number of steps. The background has no tick of its own (`pulse::go_along`), it is drawn when something else moves. Nothing wakes the window when nobody works or under Reduce motion (`tests/one_tick.rs`). Never `with_animation` for something that repeats |
 | An entry of the feed | `entry::line`: `sheet::ENTRY` tall, the sign of its kind in the lane, a label, the target in mono, a quiet note. The hover fill reaches `S2` past the text on both sides. Steps in a row join: "Ran 2 commands, read 7 files", with "1 failed" in red. A step that still runs is only in the thinking line and comes into the feed when it is done |
-| What the person said | `type_chapter` behind the grey rule, the time in the margin. Over 180 characters it is set as prose. Over 14 rows it shows the first 11 and "Show all 301 lines"; over 60 rows it opens in a page of half the window that scrolls inside itself |
+| What the person said | `type_chapter` behind the grey rule, the time in the margin. Over 180 characters it is set in `type_living`. Files that came with it stand under its words: pictures `shelf::PICTURE` 132 high in one row, everything else as small tiles in the next. Over 14 rows it shows the first 11 and "Show all 301 lines"; over 60 rows it opens in a page of half the window that scrolls inside itself |
 | What the agent said | `type_prose`, nothing in the margin: what has no rule beside it is the agent's. A new reply pours in word by word (`motion::WORDS`), the first time only: the whole of it is laid out in its first frame and only the ink comes later, and it is finished at once when the next reply speaks. Cells of a table are 15 / 22 and begin at the top of their row, so the first lines of a row share a baseline |
 | Rows that arrive | a row opens and its ink follows, at most three plain rows at a time; subagents come one after another, a card always opens. When more arrive together they are simply there (`session/arrivals.rs`) |
 | A subagent | alone it is one line: the icon of its role in the lane, its name in medium, its task in quiet ink with the light running through it while it works, one mark at the right end: a ring works, a dashed ring waits for other agents, a bright dot waits for the person (its card stands under it with the amber), a tick, a red cross, a dash. When it is done, what it came back with stands where its task stood. Steps, time and kind are in the tooltip. A click unfolds its steps and its report |
@@ -311,6 +312,9 @@ One outline set, Lucide from the kit: `row_icon` 16 in rows and in the margin, `
 | A question's options | full rows with a hairline between them, the hover fill, the number of the key at the right end; buttons to a screen reader. A click answers; arrows or a number choose, a turquoise tick shows it, Enter sends |
 | A check | a green tick or a red cross in the lane and beside the title, the same sign at every size (`status::gate_sign`), then "tests failed" with the last line of the output |
 | Earlier prompts | ↑ in an empty composer brings back the previous prompt of the session, more ↑ goes further back, ↓ comes forward and ends on an empty box. Editing the text or moving the cursor gives the arrows back to the text; the command list keeps them while it is open |
+| The shelf | `session/shelf`: what goes with the message stands above its words, never as a path in them. A tile of `shelf::TILE` 56: a picture shows itself and nothing else (name, size and kind in the tooltip); a film, a PDF or an office document shows its first page, anything else the icon of its kind, both with the name (the end is always kept) and a quiet line, "CSV · 14 KB". The cross comes under the pointer; ⌫ in an empty message goes to the last tile, ← → walk, ⌫ takes one off, Enter opens it large, Esc goes back. A picture on its way breathes; when Enter was pressed the tile says "Then your message goes" and the message goes by itself, a letter typed after that takes it back. What did not come says so in the tile with the way on, and holds nothing up |
+| Files over the window | the whole window takes them, and the shelf opens a dashed place in turquoise where they will land: "Drop to add to the message" and what it is. Only over a terminal the terminal takes them and writes their paths. Nothing covers the chat |
+| A picture, large | `shelf/large.rs`: over the window, the name and size in its head, ← → through the pictures of the same message, Show in Finder |
 | Goal mode | the composer's line stays turquoise, a strip over the field with the target, "Goal" and Cancel; Send becomes Start goal, at rest until something is written and over 4,000 characters. Escape, Cancel or Goal again leave it |
 | An active goal | one entry under the tasks: the target in turquoise in the margin, the condition in two lines at most, how long it has run, Status (`/goal`) and Stop goal (`/goal clear`), a hairline under it |
 | Home | One sentence says how it stands, bright for what needs the person and quiet for the rest ("Two need you. Three working, one ready."). While somebody asks, **the question is the one large text** (`type_opening`), with who asks above it and the answers under it as rows on `fill::inset`, a number at the right end; nobody asks, and the sentence is large. A number goes to its answer and Enter gives it, a click gives it at once; the chosen one shows a tick, then the next question takes the place. A command is shown up to `home::COMMAND_LINES` 8 lines and is allowed only in the chat: Answer leads there. **Everybody is named once**: who else waits stands below with the question or the command in up to two lines, then "5 more lines" and Answer, and a click opens it in the same place; then who works and what is ready, one line each; the quiet projects are one line, "2 projects ›". Rows come, go and move with the room they take (`home/flow.rs`) |
@@ -379,6 +383,7 @@ One command, one key, the same in the palette, the app menu and Settings (`short
 | ⌃\`, ⌃⇧\` | The terminal, a new terminal tab | VS Code |
 | ⌘R, ⌘. | Run the project (sets it up first when there is no approved command), stop it | Xcode |
 | ⌘L | Write to the agent | Cursor, VS Code chat |
+| ⌘U, ⌘V | Add files; paste a picture or files into the message | Claude, Slack |
 | ⌘⇧M, ⌘⇧I, ⌘⇧E | Permission mode, model, effort | Claude Code desktop |
 | ⌘N, ⌘O, ⌘,, ⌘⇧H, ⌘Q | New session, add project, Settings, Home, quit | macOS |
 | ⌘H, ⌥⌘H, ⌘M, ⌘W | Hide, hide the others, minimise, close the window (it asks what quitting asks). These are in the menu bar only | macOS |

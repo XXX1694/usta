@@ -6,12 +6,15 @@ use ade_core::time;
 use anyhow::{Context as _, Result, bail};
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::driver::Session;
-use gpui_kit::{AnyWindowHandle, App, AsyncApp, BackgroundExecutor};
+use gpui_kit::{
+    AnyWindowHandle, App, AsyncApp, BackgroundExecutor, ExternalPaths, FileDropEvent,
+    PlatformInput, point, px,
+};
 use serde_json::{Value, json};
 
 use super::clock::Clock;
 use super::film::Film;
-use super::order::{Order, orders};
+use super::order::{Carry, Order, orders};
 use crate::stage;
 
 const STANDARD_INPUT: &str = "-";
@@ -26,6 +29,7 @@ const COARSE: Duration = Duration::from_millis(50);
 const LOOK: Duration = Duration::from_millis(1);
 const CALM: usize = 2;
 const PATIENCE: Duration = Duration::from_secs(5);
+const GIFT_HANGS: Duration = Duration::from_millis(600);
 const OPENING: Duration = Duration::from_secs(15);
 
 pub struct Script {
@@ -203,9 +207,59 @@ impl Operator {
                 }
                 return self.kit_line(&line, cx).await;
             }
+            Order::Carry(carry) => self.carry(carry, cx).await?,
             Order::Quit => {}
         }
         Ok(said.to_string())
+    }
+
+    async fn carry(&mut self, carry: Carry, cx: &mut AsyncApp) -> Result<()> {
+        let tell = |event: FileDropEvent, cx: &mut AsyncApp| {
+            self.window
+                .update(cx, |_, window, cx| {
+                    window.dispatch_event(PlatformInput::FileDrop(event), cx);
+                })
+                .context("the window has closed")
+        };
+        match carry {
+            Carry::Over(x, y, files) => {
+                let position = point(px(x), px(y));
+                if !files.is_empty() {
+                    let paths = ExternalPaths(files.into());
+                    tell(FileDropEvent::Entered { position, paths }, cx)?;
+                }
+                tell(FileDropEvent::Pending { position }, cx)?;
+            }
+            Carry::LetGo => {
+                let position = self
+                    .window
+                    .update(cx, |_, window, _| window.mouse_position())
+                    .context("the window has closed")?;
+                tell(FileDropEvent::Submit { position }, cx)?;
+                tell(FileDropEvent::Exited, cx)?;
+            }
+            Carry::Away => tell(FileDropEvent::Exited, cx)?,
+            #[cfg(target_os = "macos")]
+            Carry::Gift(x, y, kind, file) => {
+                let gift = self
+                    .window
+                    .update(cx, |_, window, _| {
+                        super::gift::Gift::new(window, (x, y), &kind, &file)
+                    })
+                    .context("the window has closed")??;
+                if !gift.comes() {
+                    bail!("the window refuses it");
+                }
+                self.pass(GIFT_HANGS, cx).await?;
+                if !gift.drops() {
+                    bail!("the window did not take it");
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            Carry::Gift(..) => bail!("a gift needs macOS"),
+        }
+        self.settle(cx).await;
+        Ok(())
     }
 
     fn stop(&mut self) -> Result<u32> {
