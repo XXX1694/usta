@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use ade_core::AgentStatus;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, AppContext as _, Entity, Global, Task, Window};
+use gpui_kit::{App, AppContext as _, BackgroundExecutor, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
 
 use crate::cockpit::Cockpit;
@@ -127,36 +127,37 @@ pub fn ready_to_leave(cx: &App) -> Option<Task<()>> {
         return None;
     }
     let ended = playing.map(|end| runs_ended(end, cx));
-    let saved = saving.map(|stored| saved(stored, cx));
+    let executor = cx.background_executor().clone();
     Some(cx.background_spawn(async move {
         if let Some(ended) = ended
             && !ended.await
         {
             tracing::error!("Usta quits before a run gave its devices back");
         }
-        if let Some(saved) = saved
-            && !saved.await
+        if let Some(stored) = saving
+            && !written(stored, executor).await
         {
             tracing::error!("Usta quits before everything was stored");
         }
     }))
 }
 
-pub fn saved(stored: Arc<Stored>, cx: &App) -> Task<bool> {
-    let executor = cx.background_executor().clone();
+async fn written(stored: Arc<Stored>, executor: BackgroundExecutor) -> bool {
     let limit = executor.timer(LONGEST_SAVE);
-    cx.background_spawn(async move {
-        let written = async {
-            while !stored.recorder.flush().await {
-                executor.timer(TRY_AGAIN).await;
-            }
-        };
-        tokio::select! {
-            biased;
-            () = written => true,
-            () = limit => false,
+    let written = async {
+        while !stored.recorder.flush().await {
+            executor.timer(TRY_AGAIN).await;
         }
-    })
+    };
+    tokio::select! {
+        biased;
+        () = written => true,
+        () = limit => false,
+    }
+}
+
+pub fn saved(stored: Arc<Stored>, cx: &App) -> Task<bool> {
+    cx.background_spawn(written(stored, cx.background_executor().clone()))
 }
 
 fn leave(cx: &mut App) -> bool {
