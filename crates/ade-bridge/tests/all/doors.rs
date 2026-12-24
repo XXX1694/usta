@@ -1,6 +1,6 @@
 use std::io::Write as _;
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ade_bridge::{Bridge, Forwarder, Tools};
 use ade_core::{
@@ -194,25 +194,88 @@ async fn nobody_without_the_key_is_told_or_read_anything() {
     assert!(said.starts_with("HTTP/1.1 401"), "{said}");
 }
 
-#[tokio::test(flavor = "multi_thread")]
-async fn strangers_who_hold_every_place_lose_it_and_the_agent_is_heard() {
-    let mut rig = rig().await;
-    let port = rig.bridge.port();
-    let mut strangers = Vec::new();
-    for _ in 0..200 {
-        strangers.push(TcpStream::connect(("127.0.0.1", port)).await.unwrap());
+async fn a_stranger_who_never_gives_up(port: u16) {
+    loop {
+        if let Ok(mut stream) = TcpStream::connect(("127.0.0.1", port)).await {
+            let mut nothing = [0_u8; 1];
+            let _ = stream.read(&mut nothing).await;
+        }
     }
-    let began = Instant::now();
-    let prompt = hook("UserPromptSubmit", json!({ "prompt": "Still here?" }));
-    let heard = rig.send("/notify/UserPromptSubmit", &prompt);
-    let answered = tokio::time::timeout(PATIENCE * 2, heard).await.unwrap();
-    assert_eq!(answered.0, 204);
-    assert!(began.elapsed() > AT_ONCE, "the places were taken");
+}
+
+async fn guards_hold_against(strangers: usize) {
+    ade_core::allow_many_files().unwrap();
+    let (_home, bus, bridge, forwarder) = a_bridge_and_its_script().await;
+    let session = leads();
+    bus.publish_session(session.clone());
+    let mut crowd = tokio::task::JoinSet::new();
+    for _ in 0..strangers {
+        crowd.spawn(a_stranger_who_never_gives_up(bridge.port()));
+    }
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    let mut broken_off = 0;
+    for number in 0..10 {
+        let said = guards(&forwarder, &session, edit("x")).await;
+        assert!(said.contains("\"deny\""), "{number}: {said}");
+        assert!(!forwarder.stalled().exists(), "{number}");
+        broken_off += u32::from(said.contains("broke off"));
+    }
+    println!("{broken_off} of 10 calls were refused because the way broke off");
+    crowd.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn strangers_who_hold_every_place_silence_no_guard() {
+    guards_hold_against(200).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn more_strangers_than_there_are_places_silence_no_guard() {
+    guards_hold_against(900).await;
+}
+
+async fn an_usta_that_breaks_off(home: &std::path::Path, owner: u32) -> Forwarder {
+    let forwarder = Forwarder::at(home);
+    forwarder.write_script().unwrap();
+    macos_has_looked_at(&forwarder.script);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    forwarder.publish(port, "token").unwrap();
+    std::fs::write(&forwarder.endpoint, format!("{port}\n{owner}\n")).unwrap();
+    tokio::spawn(async move { while listener.accept().await.is_ok() {} });
+    forwarder
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_whose_way_to_usta_broke_off_is_refused_while_usta_lives_and_only_then() {
+    let home = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_breaks_off(home.path(), std::process::id()).await;
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    let said: Value = serde_json::from_str(&said).unwrap();
+    let decision = &said["hookSpecificOutput"];
+    assert_eq!(decision["permissionDecision"], "deny");
+    let reason = decision["permissionDecisionReason"].as_str().unwrap();
+    assert!(reason.contains("once more"), "{reason}");
+
+    let gone = tempfile::tempdir().unwrap();
+    let forwarder = an_usta_that_breaks_off(gone.path(), 999_999).await;
+    let said = guards(&forwarder, &leads(), edit("x")).await;
+    assert_eq!(said, "", "nobody is there to forbid anything");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_shows_no_key_is_put_out_and_who_has_one_may_wait() {
+    let mut rig = rig().await;
+    let waits = asks(&rig, "N-1", bash("toolu_1", "make")).await;
+    let card = rig.until("the card", waiting_card).await;
+    let port = rig.bridge.port();
+    let mut stranger = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut nothing = [0_u8; 1];
-    let closed = tokio::time::timeout(AT_ONCE, strangers[0].read(&mut nothing)).await;
+    let closed = tokio::time::timeout(PATIENCE, stranger.read(&mut nothing)).await;
     assert!(matches!(closed.unwrap(), Ok(0) | Err(_)), "shown out");
-    rig.quiet().await;
-    assert_eq!(rig.rows().len(), 1);
+    allow(&rig, &card);
+    let answered = tokio::time::timeout(PATIENCE, answer_on(waits)).await;
+    assert_eq!(answered.unwrap().0, 200);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -246,6 +309,25 @@ async fn a_session_that_was_cut_and_asks_calls_the_person() {
     assert!(waiting.attention.is_some());
     allow(&rig, &card);
     assert_eq!(request.await.unwrap().0, 200);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_address_that_is_swept_away_is_put_back_once() {
+    let (_home, _bus, bridge, forwarder) = a_bridge_and_its_script().await;
+    let mut falls = bridge.falls();
+    std::fs::remove_file(&forwarder.endpoint).unwrap();
+    let back = tokio::time::timeout(PATIENCE, async {
+        while !forwarder.endpoint.exists() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    });
+    assert!(back.await.is_ok());
+    assert!(!falls.borrow().is_misled());
+
+    std::fs::remove_file(&forwarder.endpoint).unwrap();
+    let told = falls.wait_for(|falls| falls.is_misled());
+    drop(tokio::time::timeout(PATIENCE, told).await.unwrap());
+    assert!(!forwarder.endpoint.exists(), "nobody fights over it");
 }
 
 struct Nothing;

@@ -1,30 +1,50 @@
+use std::ffi::OsStr;
 use std::fs;
-use std::path::Path;
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::error::GitError;
 use crate::lease::{self, Holders, Lease};
-use crate::pool::Pool;
+use crate::only_here::{OnlyHere, Sieve, brought};
+use crate::pool::{Pool, has_git_entry, hides_edits};
 use crate::repo;
-use crate::run::Git;
+use crate::run::{Git, args};
 use crate::snapshot;
+use crate::{backup, checkpoint};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Collected {
     pub removed: Vec<u8>,
     pub kept_dirty: Vec<u8>,
+    pub kept_files: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fate {
+    MovedOut,
+    Deleted,
 }
 
 enum Verdict {
     Remove,
-    Keep,
+    HasWork,
+    HasFiles,
 }
 
 impl Pool {
     pub fn collect(&self, holders: &Holders, older_than: Duration) -> Result<Collected, GitError> {
+        self.collect_after(holders, older_than, |_| {})
+    }
+
+    pub fn collect_after(
+        &self,
+        holders: &Holders,
+        older_than: Duration,
+        leave: impl Fn(&Path),
+    ) -> Result<Collected, GitError> {
         let _guard = self.lock()?;
-        let main = Git::at(&self.repo);
-        main.run(&["worktree", "prune"])?;
+        Git::at(&self.repo).run(&["worktree", "prune"])?;
         let base = self.base()?;
         let mut collected = Collected::default();
         for index in self.indices()? {
@@ -36,15 +56,11 @@ impl Pool {
             if held || age(&path, lease.as_ref())? < older_than {
                 continue;
             }
-            match self.judge(&path, base.as_deref())? {
-                Verdict::Keep => collected.kept_dirty.push(index),
+            match self.judge(index, &path, base.as_deref(), &leave)? {
+                Verdict::HasWork => collected.kept_dirty.push(index),
+                Verdict::HasFiles => collected.kept_files.push(index),
                 Verdict::Remove => {
-                    if self.linked(&path).is_some() {
-                        main.run(&["worktree", "remove", repo::utf8(&path)?])?;
-                    } else {
-                        fs::remove_dir_all(&path)?;
-                    }
-                    lease::clear(&self.lease_path(index))?;
+                    self.tear_down(index, &path)?;
                     collected.removed.push(index);
                 }
             }
@@ -52,25 +68,125 @@ impl Pool {
         Ok(collected)
     }
 
-    fn judge(&self, path: &Path, base: Option<&str>) -> Result<Verdict, GitError> {
-        let Some(repo) = self.linked(path) else {
-            let has_git_entry = fs::symlink_metadata(path.join(".git")).is_ok();
-            return Ok(if has_git_entry {
-                Verdict::Keep
-            } else {
-                Verdict::Remove
-            });
+    pub fn only_here(&self, index: u8, leave: impl Fn(&Path)) -> Result<OnlyHere, GitError> {
+        let _guard = self.lock()?;
+        let path = self.existing(index)?;
+        let is_held = lease::read(&self.lease_path(index))?.is_some();
+        let is_strange = self.linked(&path).is_none() && has_git_entry(&path);
+        if is_held || is_strange {
+            return Ok(OnlyHere::default());
+        }
+        leave(&path);
+        self.sieve(index, &path).finds()
+    }
+
+    pub fn remove(
+        &self,
+        index: u8,
+        holders: &Holders,
+        (agreed, fate): (&OnlyHere, Fate),
+    ) -> Result<Option<PathBuf>, GitError> {
+        let _guard = self.lock()?;
+        let path = self.existing(index)?;
+        let lease = lease::read(&self.lease_path(index))?;
+        if lease.is_some_and(|lease| holders.keeps(&lease)) {
+            return Err(GitError::SlotTaken(index));
+        }
+        if self.has_work(&path, self.base()?.as_deref())? {
+            return Err(GitError::SlotDirty);
+        }
+        let found = self.sieve(index, &path).finds()?;
+        if found.found != agreed.found {
+            return Err(GitError::ChangedMeanwhile(found.paths()));
+        }
+        let place = match fate {
+            Fate::Deleted => None,
+            Fate::MovedOut => Some(self.place_for(&path)?),
         };
-        let dirty = !snapshot::statuses(&repo)?.is_empty();
-        let unmerged = match base {
-            Some(base) => snapshot::ahead(&repo, base)? > 0 && !snapshot::published(&repo)?,
-            None => false,
-        };
-        Ok(if dirty || unmerged {
-            Verdict::Keep
-        } else {
-            Verdict::Remove
+        if let Some(place) = &place {
+            let inside = self.worktrees_in(&path)?;
+            found.move_to(&path, place)?;
+            self.follow(&inside, place)?;
+        }
+        self.tear_down(index, &path)?;
+        Ok(place)
+    }
+
+    pub(crate) fn sieve<'a>(&'a self, index: u8, path: &'a Path) -> Sieve<'a> {
+        Sieve::new(&self.repo, path, brought::read(&self.brought_path(index)))
+    }
+
+    fn judge(
+        &self,
+        index: u8,
+        path: &Path,
+        base: Option<&str>,
+        leave: impl Fn(&Path),
+    ) -> Result<Verdict, GitError> {
+        if self.has_work(path, base)? {
+            return Ok(Verdict::HasWork);
+        }
+        leave(path);
+        Ok(match self.sieve(index, path).finds_any()? {
+            true => Verdict::HasFiles,
+            false => Verdict::Remove,
         })
+    }
+
+    fn has_work(&self, path: &Path, base: Option<&str>) -> Result<bool, GitError> {
+        let Some(repo) = self.linked(path) else {
+            return Ok(has_git_entry(path));
+        };
+        let is_edited = !snapshot::statuses(&repo)?.is_empty() || hides_edits(path)?;
+        if is_edited {
+            return Ok(true);
+        }
+        match base {
+            Some(base) => Ok(snapshot::ahead(&repo, base)? > 0 && !snapshot::published(&repo)?),
+            None => Ok(false),
+        }
+    }
+
+    fn tear_down(&self, index: u8, path: &Path) -> Result<(), GitError> {
+        match self.linked(path) {
+            Some(repo) => {
+                let git_dir = repo::git_dir(&repo)?;
+                backup::hand_over(&git_dir, &self.common)?;
+                checkpoint::hand_over((path, &git_dir), (&self.repo, &self.common))?;
+                Git::at(&self.repo).run(&["worktree", "remove", repo::utf8(path)?])?;
+            }
+            None => fs::remove_dir_all(path)?,
+        }
+        lease::clear(&self.brought_path(index))?;
+        lease::clear(&self.lease_path(index))
+    }
+
+    fn worktrees_in(&self, slot: &Path) -> Result<Vec<PathBuf>, GitError> {
+        let list = Git::at(&self.repo).run(&["worktree", "list", "--porcelain", "-z"])?;
+        let known = list.split(|byte| *byte == 0);
+        Ok(known
+            .filter_map(|line| line.strip_prefix(b"worktree "))
+            .filter_map(|path| Path::new(OsStr::from_bytes(path)).strip_prefix(slot).ok())
+            .filter(|inside| !inside.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .collect())
+    }
+
+    fn follow(&self, worktrees: &[PathBuf], place: &Path) -> Result<(), GitError> {
+        let moved: Vec<PathBuf> = worktrees
+            .iter()
+            .map(|inside| place.join(inside))
+            .filter(|path| path.is_dir())
+            .collect();
+        if moved.is_empty() {
+            return Ok(());
+        }
+        let moved: Vec<&str> = moved
+            .iter()
+            .map(|path| repo::utf8(path))
+            .collect::<Result<_, _>>()?;
+        Git::at(&self.repo).run(&args(&[&["worktree", "repair"], &moved]))?;
+        Ok(())
     }
 }
 

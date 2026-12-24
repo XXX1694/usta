@@ -6,18 +6,24 @@ use std::process::Stdio;
 use ade_project::safe::{private_folder, replace_as};
 use tokio::process::Command;
 
+use crate::denial::denied;
+
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
 pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_HEADER: &str = "x-usta-ask";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
+const NOT_CHECKED: &str = "The way to Usta broke off while it checked this call, so the call did \
+not run. Do the same once more.";
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
 const GUARD_SECONDS: u32 = 2;
 const KEEP_SECONDS: u32 = 7;
 const STALLED_SECONDS: u32 = 30;
 const CURL_TIMED_OUT: u8 = 28;
+const CURL_WAS_CUT_OFF: u8 = 52;
+const CURL_LOST_THE_ANSWER: &str = "52 | 55 | 56";
 const CURL_LOST_USTA: &str = "7|52|55|56";
 const TRIES_OF_A_QUESTION: u32 = 300;
 const TRIES_OF_A_GUARD: u32 = 10;
@@ -75,6 +81,10 @@ impl Forwarder {
     pub(crate) fn says(&self, port: u16, token: &str) -> bool {
         let is_so = |file: &Path, text: String| fs::read_to_string(file).is_ok_and(|it| it == text);
         is_so(&self.endpoint, announcement(port)) && is_so(&self.pass, pass_of(token))
+    }
+
+    pub(crate) fn is_gone(&self) -> bool {
+        !self.endpoint.exists() || !self.pass.exists()
     }
 
     pub fn retire(&self, port: u16) {
@@ -135,6 +145,7 @@ pub fn quote(text: &str) -> String {
 fn script(endpoint: &Path, pass: &Path) -> String {
     let endpoint = quote(&endpoint.to_string_lossy());
     let pass = quote(&pass.to_string_lossy());
+    let refusal = quote(&denied(NOT_CHECKED).to_string());
     format!(
         r#"#!/bin/sh
 [ -n "${{{SESSION_VARIABLE}:-}}" ] || exit 0
@@ -239,8 +250,18 @@ esac
 waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
-if [ $code = {CURL_TIMED_OUT} ] && ! "$curl" -s -m 1 -H "@$pass" "$usta/alive"; then
-  date +%s > "$stalled"
+if [ $code = {CURL_TIMED_OUT} ]; then
+  reached="$("$curl" -s -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")" && reached=
+  case "$reached" in
+  '') ;;
+  *[1-9]*) date +%s > "$stalled" ;;
+  *) code={CURL_WAS_CUT_OFF} ;;
+  esac
+fi
+if [ "$1 ${{2:-}}" = "guard PreToolUse" ]; then
+  case "$code" in
+  {CURL_LOST_THE_ANSWER}) ! finds_usta || printf '%s' {refusal} ;;
+  esac
 fi
 [ $code = 0 ] || exit 0
 [ ! -e "$stalled" ] || rm -f "$stalled"

@@ -7,6 +7,7 @@ use crate::place::Stray;
 use crate::prefs::Problem;
 use crate::storage::{Opening, Shut};
 
+pub(crate) const MISLED: &str = "address-changed";
 pub(crate) const STUMBLE: &str = "stumble";
 pub(crate) const NEWEST: &str = "https://github.com/XXX1694/usta/releases/latest";
 
@@ -175,11 +176,12 @@ pub(crate) fn about_one_unheard(said: &str) -> Fault {
 
 pub(crate) fn about_a_changed_address() -> Fault {
     Fault::new(
-        "address-changed",
+        MISLED,
         IconName::EarOff,
         "Something changed how agents reach Usta",
         "Cards may not come, and what Usta forbids may pass. Restart Usta to set it right.",
     )
+    .quiet()
 }
 
 pub(crate) fn about_a_stray(stray: &Stray) -> Fault {

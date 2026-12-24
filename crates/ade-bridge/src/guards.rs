@@ -12,7 +12,7 @@ use crate::agent::Agent;
 use crate::event::{HookEvent, HookKind};
 use crate::{orchestrator_guard, window_guard};
 
-const MEETS_IT_WITHIN: Duration = Duration::from_millis(1_500);
+const MEETS_IT_WITHIN: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy)]
 struct Duty {

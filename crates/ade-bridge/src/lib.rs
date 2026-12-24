@@ -251,7 +251,7 @@ impl Ending {
 
 impl Drop for Bridge {
     fn drop(&mut self) {
-        self.forwarder.retire(self.port);
+        self.address.withdraw();
         self.parts.clear();
     }
 }

@@ -11,6 +11,7 @@ pub mod enclosed;
 pub mod error;
 pub mod handoff;
 pub mod ids;
+pub mod journal;
 pub mod layout;
 pub mod letter;
 pub mod made;
@@ -33,6 +34,7 @@ pub mod toll;
 pub mod trace;
 pub mod trouble;
 pub mod unsent;
+pub mod veil;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{starts_alone, takes_nothing_along};

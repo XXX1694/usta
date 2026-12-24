@@ -4,7 +4,7 @@ use gpui_kit::{App, AppContext as _, Entity, Window};
 
 use crate::cockpit::{Cockpit, GitAction};
 use crate::dialogs::{Naming, Question, Weight, ask, ask_for_name};
-use crate::trouble::report::without_credentials;
+use ade_core::veil::without_credentials;
 
 const SCHEME: &str = "://";
 const EXAMPLE: &str = "https://github.com/you/project.git";

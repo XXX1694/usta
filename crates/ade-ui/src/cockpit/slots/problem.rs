@@ -1,7 +1,6 @@
 use ade_core::ProjectId;
 use ade_git::Passing;
 
-use super::{SlotRow, Worktrees};
 use crate::cockpit::Cockpit;
 use crate::fault::{FULL, Fault};
 use crate::toasts::Toast;
@@ -35,10 +34,12 @@ impl Problem {
         self.fault.passing.clone()
     }
 
-    pub(super) fn is_over(&self, found: &Worktrees, limit: u8, has_passed: bool) -> bool {
-        let is_free = |row: &SlotRow| row.slot.holder.is_none() && row.slot.keeps_only_saved_work();
-        let has_room = found.slots.len() < usize::from(limit) || found.slots.iter().any(is_free);
-        self.is_of_the_survey || has_passed || (self.fault.name == FULL && has_room)
+    pub(super) fn wants_room(&self) -> bool {
+        self.fault.name == FULL
+    }
+
+    pub(super) fn is_over(&self, has_room: bool, has_passed: bool) -> bool {
+        self.is_of_the_survey || has_passed || (self.wants_room() && has_room)
     }
 }
 
