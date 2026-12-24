@@ -190,7 +190,7 @@ pub(crate) fn about_unguarded_time(when: &str) -> Fault {
         UNGUARDED,
         IconName::ShieldOff,
         "What Usta forbids could pass for a while",
-        format!("Agents could not reach Usta {when}. Look at what they did then."),
+        format!("No agent reached Usta {when}. Check what they did."),
     )
     .quiet()
 }
