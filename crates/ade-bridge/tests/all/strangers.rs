@@ -40,8 +40,13 @@ async fn guards_hold_against(strangers: usize) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn strangers_who_hold_every_place_silence_no_guard() {
+async fn two_hundred_strangers_silence_no_guard() {
     guards_hold_against(200).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn four_hundred_strangers_silence_no_guard() {
+    guards_hold_against(400).await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
