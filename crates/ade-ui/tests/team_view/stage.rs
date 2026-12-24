@@ -32,6 +32,8 @@ pub struct Set<'a> {
     pub cx: &'a mut VisualTestContext,
 }
 
+const NOTES_OVER_A_CARD: usize = 40;
+
 pub fn set(scene: Scene, (width, height): (f32, f32), cx: &mut TestAppContext) -> Set<'_> {
     time::hold(Scene::held_at());
     let bus = EventBus::new(1_024);
@@ -296,14 +298,18 @@ impl Set<'_> {
 
     pub fn leave_the_chat_unrested(&mut self) {
         let id = self.shown();
-        let first = self.cockpit.read_with(self.cx, |cockpit, _| {
-            cockpit.state().timeline(id).unwrap().items()[0].key()
+        let session = self.cockpit.read_with(self.cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(id).unwrap())
         });
-        let session = self
+        let notes = (0..NOTES_OVER_A_CARD).map(|at| {
+            let note = trace(&session, TraceKind::Message, &format!("note {at}"));
+            BusEvent::Trace(Arc::new(note.finished()))
+        });
+        feed(&self.shell, self.cx, notes.collect());
+        let view = self
             .shell
             .read_with(self.cx, |shell, _| shell.session().clone());
-        session.update(self.cx, |session, cx| assert!(session.go_to(first, cx)));
-        frame(self.cx);
+        view.update(self.cx, |view, cx| view.jump_to_latest(cx));
         frame(self.cx);
     }
 

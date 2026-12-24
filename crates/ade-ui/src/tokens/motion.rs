@@ -13,7 +13,6 @@ pub const WORD_STEP: Duration = Duration::from_millis(28);
 pub const STEP: Duration = Duration::from_millis(40);
 pub const MARK: Duration = Duration::from_millis(2_400);
 pub const PRIDE: Duration = Duration::from_millis(1_400);
-pub const SHIMMER: Duration = Duration::from_millis(2_400);
 pub const LIGHT: Duration = Duration::from_millis(1_800);
 pub const LIGHT_SHARE: f32 = 1.4 / 1.8;
 pub const VERB: Duration = Duration::from_millis(3_200);

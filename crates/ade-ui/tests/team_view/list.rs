@@ -53,6 +53,8 @@ fn the_chat_leads_to_the_team_while_it_is_out_of_sight(cx: &mut TestAppContext) 
     assert!(!set.sees(ids::SESSION_TEAM), "it is beside the chat");
     set.press("cmd-shift-g");
     assert_eq!(set.tab(), PanelTab::Changes);
+    let lead = set.key(0);
+    set.click(ids::crew(lead));
     assert!(set.sees(ids::SESSION_TEAM));
     set.click(ids::SESSION_TEAM);
     assert_eq!(set.tab(), PanelTab::Team);
@@ -111,21 +113,28 @@ fn the_tab_counts_who_works_and_in_amber_only_who_needs_you(cx: &mut TestAppCont
     let mut crowd = set(Scene::TeamCrowd, WIDE, cx);
     assert_eq!(crowd.glance(), (6, false), "three of nine only wait");
     let under_the_chat = crowd.label(ids::SESSION_THINKING);
-    assert_eq!(under_the_chat, "6 subagents working, 3 waiting");
+    assert_eq!(under_the_chat, "Waiting for 5 agents");
 }
 
 #[gpui_kit::test]
-fn the_chat_and_the_team_tell_the_same_time_of_an_agent(cx: &mut TestAppContext) {
+fn the_chat_and_the_team_call_an_agent_by_one_name(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     let left = set
         .cx
         .update(|_, cx| stage::current(cx).unwrap().read(cx).cues_left());
     set.cue(left);
     set.rest();
-    for at in 0..4 {
+    let lead = set.key(0);
+    set.click(ids::crew(lead));
+    for (at, name) in ["Builder 1", "Builder 2", "Builder 3", "Tester"]
+        .into_iter()
+        .enumerate()
+    {
         let key = set.key(at);
-        let in_the_chat = set.label(ids::subagent_spent(key));
-        assert_eq!(set.told_time(at), in_the_chat);
+        let in_the_chat = set.label(ids::subagent(key));
+        let in_the_team = set.label(ids::team_member(Some(key)));
+        assert!(in_the_chat.starts_with(name), "{in_the_chat}");
+        assert!(in_the_team.starts_with(name), "{in_the_team}");
     }
     assert_eq!(set.told_time(0), "1m 24s");
 }
