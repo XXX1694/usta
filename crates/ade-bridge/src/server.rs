@@ -207,6 +207,7 @@ async fn only_with_the_key(
     next: Next,
 ) -> Response {
     if !has_the_key(&shared, request.headers()) {
+        body::let_it_finish(request.into_body()).await;
         return (StatusCode::UNAUTHORIZED, [(header::CONNECTION, "close")]).into_response();
     }
     shown.has_the_key();
