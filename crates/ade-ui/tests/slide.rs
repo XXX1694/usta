@@ -4,6 +4,7 @@ mod support;
 
 use ade_core::SessionId;
 use ade_ui::{Shell, ids};
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use support::pointer::bounds;
@@ -84,4 +85,14 @@ fn going_to_another_page_moves_no_column(cx: &mut TestAppContext) {
     let first = left_of_the_chat(cx);
     pass(UNTIL_IT_STANDS, cx);
     assert_eq!(left_of_the_chat(cx), first);
+}
+
+#[gpui_kit::test]
+fn a_column_goes_on_by_itself_from_its_first_frame(cx: &mut TestAppContext) {
+    let (shell, _, cx) = desk(cx);
+    let_the_toolkit_rest(cx);
+    turn(&shell, true, cx);
+    cx.update(|window, cx| window.render_frame(cx));
+    let asked = cx.update(|window, cx| window.simulate_next_frame(cx));
+    assert!(asked > 0, "it asks for its second frame itself");
 }

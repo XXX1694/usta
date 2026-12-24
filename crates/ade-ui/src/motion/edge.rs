@@ -86,16 +86,21 @@ impl Edge {
 
     pub fn shown(open: bool, since: Option<Instant>, window: &Window, cx: &App) -> Self {
         let since = since.filter(|_| !cx.reduce_motion());
-        let edge = Self::at(open, since, now(cx));
-        if edge.moves() {
+        let now = now(cx);
+        if since.is_some_and(|since| is_on_its_way(open, since, now)) {
             window.request_animation_frame();
         }
-        edge
+        Self::at(open, since, now)
     }
 
     pub fn moves(self) -> bool {
         self != Self::WHOLE && self != Self::NOTHING
     }
+}
+
+fn is_on_its_way(open: bool, since: Instant, now: Instant) -> bool {
+    let rests = if open { OPENS } else { LEAVES };
+    now.saturating_duration_since(since) < rests
 }
 
 pub fn turned_at(open: bool, since: Option<Instant>, now: Instant) -> Instant {
@@ -136,6 +141,16 @@ mod tests {
         }
         assert_eq!(Edge::leaving(WORDS_GO).words, 0.0);
         assert_eq!(Edge::leaving(LEAVES), Edge::NOTHING);
+    }
+
+    #[test]
+    fn a_movement_is_on_its_way_from_its_very_first_moment() {
+        let start = Instant::now();
+        for (open, rests) in [(true, OPENS), (false, LEAVES)] {
+            assert!(is_on_its_way(open, start, start));
+            assert!(is_on_its_way(open, start, start + rests - millis(1)));
+            assert!(!is_on_its_way(open, start, start + rests));
+        }
     }
 
     #[test]
