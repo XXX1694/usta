@@ -6,10 +6,11 @@ use std::slice;
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
 use super::Store;
 use super::aside::{BESIDE, free_name, with};
+use super::copies;
 use super::project::projects_left_in;
 use crate::bus::BusEvent;
 use crate::error::StoreError;
@@ -28,6 +29,14 @@ pub struct Held {
 
 pub fn renew(file: &Path, now: DateTime<Utc>) -> Result<PathBuf, StoreError> {
     prepare(file, &Held::default())?;
+    Ok(change_over(file, now)?)
+}
+
+pub fn go_back(file: &Path, copy: &Path, now: DateTime<Utc>) -> Result<PathBuf, StoreError> {
+    let fresh = cleared(file)?;
+    let from = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    copies::write(&from, &fresh)?;
+    Store::open_without_a_copy(&fresh)?.closes()?;
     Ok(change_over(file, now)?)
 }
 
@@ -76,12 +85,17 @@ impl Store {
     }
 }
 
-fn prepare(file: &Path, held: &Held) -> Result<(), StoreError> {
+fn cleared(file: &Path) -> io::Result<PathBuf> {
     let fresh = with(file, FRESH);
     remove(&fresh)?;
     for ending in BESIDE {
         remove(&with(&fresh, ending))?;
     }
+    Ok(fresh)
+}
+
+fn prepare(file: &Path, held: &Held) -> Result<(), StoreError> {
+    let fresh = cleared(file)?;
     let store = Store::open(&fresh)?;
     let left = projects_left_in(file)
         .into_iter()

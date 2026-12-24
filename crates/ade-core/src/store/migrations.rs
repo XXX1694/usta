@@ -1,4 +1,4 @@
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 
 use crate::error::StoreError;
 
@@ -139,21 +139,49 @@ pub(super) fn current_version(connection: &Connection) -> Result<u32, StoreError
     Ok(connection.pragma_query_value(None, "user_version", |row| row.get(0))?)
 }
 
-pub(super) fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
+pub(super) fn outdated(connection: &Connection) -> Result<Option<u32>, StoreError> {
     let found = current_version(connection)?;
+    Ok(Some(found).filter(|found| (1..supported_version()).contains(found)))
+}
+
+pub(super) fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
+    apply(connection, MIGRATIONS.iter().copied())
+}
+
+pub(super) fn apply<'a>(
+    connection: &mut Connection,
+    steps: impl Iterator<Item = &'a str>,
+) -> Result<(), StoreError> {
     let supported = supported_version();
+    let found = current_version(connection)?;
     if found > supported {
         return Err(StoreError::SchemaTooNew { found, supported });
     }
-    let applied = usize::try_from(found).unwrap_or(usize::MAX);
-    for (ix, sql) in MIGRATIONS.iter().enumerate().skip(applied) {
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(sql)?;
-        let version = u32::try_from(ix + 1).unwrap_or(u32::MAX);
-        transaction.pragma_update(None, "user_version", version)?;
-        transaction.commit()?;
+    if found == supported {
+        return Ok(());
     }
-    Ok(())
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let applied = usize::try_from(current_version(&transaction)?).unwrap_or(usize::MAX);
+    for sql in steps.skip(applied) {
+        transaction.execute_batch(sql)?;
+    }
+    transaction.pragma_update(None, "user_version", supported)?;
+    Ok(transaction.commit()?)
+}
+
+#[cfg(test)]
+pub(super) fn of_the_past(file: &std::path::Path, schema: usize) -> Connection {
+    let connection = Connection::open(file).unwrap();
+    connection
+        .pragma_update(None, "journal_mode", "WAL")
+        .unwrap();
+    for sql in &MIGRATIONS[..schema] {
+        connection.execute_batch(sql).unwrap();
+    }
+    connection
+        .pragma_update(None, "user_version", u32::try_from(schema).unwrap())
+        .unwrap();
+    connection
 }
 
 #[cfg(test)]

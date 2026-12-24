@@ -6,6 +6,7 @@ pub mod checkpoint;
 pub mod child_output;
 pub mod deeds;
 pub mod demo;
+pub mod disk;
 pub mod enclosed;
 pub mod error;
 pub mod handoff;
@@ -56,7 +57,8 @@ pub use session::{
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
-    EarlierCount, EarlierTitle, Held, Store, left_aside, projects_left_in, renew, set_aside,
+    EarlierCount, EarlierTitle, Held, Since, Store, StoreCopy, WayBack, go_back, left_aside,
+    projects_left_in, renew, set_aside, way_back,
 };
 pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
