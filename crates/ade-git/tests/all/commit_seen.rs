@@ -1,5 +1,4 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 
 use crate::support::Repo;
 use ade_git::{
@@ -141,17 +140,14 @@ fn a_staged_file_that_was_staged_again_is_shown_first() {
 fn a_commit_the_checks_refuse_leaves_nothing_staged() {
     for first in [true, false] {
         let repo = if first { Repo::empty() } else { Repo::new() };
-        let hook = repo.path(".git/hooks/pre-commit");
-        fs::create_dir_all(hook.parent().unwrap()).unwrap();
-        fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
-        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+        repo.hook("pre-commit", "exit 1");
         repo.write("cart.js", "one\n");
         let look = look(&repo);
 
         assert!(commits(&repo, &look).is_err());
 
         assert_eq!(repo.git(&["status", "--porcelain"]), "?? cart.js");
-        fs::remove_file(&hook).unwrap();
+        fs::remove_file(repo.path(".git/hooks/pre-commit")).unwrap();
         commits(&repo, &look).unwrap();
         assert_eq!(made(&repo), ["A\tcart.js"]);
     }

@@ -27,10 +27,15 @@ fn forgotten_in(folder: &Path, root: &str) -> Vec<PathBuf> {
     let declared = fs::read_to_string(&root).unwrap();
     inside(folder)
         .into_iter()
-        .filter(|path| *path != root && (is_rust(path) || path.join("mod.rs").exists()))
+        .filter(|path| *path != root && (is_rust(path) || path.is_dir()))
         .flat_map(|path| {
             let line = format!("mod {};", name(&path));
-            if !declared.lines().any(|said| said.ends_with(&line)) {
+            if path.is_dir() && !path.join("mod.rs").exists() {
+                inside(&path)
+                    .into_iter()
+                    .filter(|path| is_rust(path))
+                    .collect()
+            } else if !declared.lines().any(|said| said.ends_with(&line)) {
                 vec![path]
             } else if path.is_dir() {
                 forgotten_in(&path, "mod.rs")

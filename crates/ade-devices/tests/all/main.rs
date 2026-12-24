@@ -1,5 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../../ade-core/tests/shared/many_files.rs"]
+mod many_files;
+
 mod android_boot;
 mod android_browser;
 mod android_device;
