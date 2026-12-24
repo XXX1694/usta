@@ -96,6 +96,13 @@ pub fn is_scripted() -> bool {
     is_driven() && std::env::var_os(SCRIPT).is_some_and(|script| !script.is_empty())
 }
 
+pub fn bring_forward(window: &Window, cx: &App) {
+    cx.activate(true);
+    if !is_driven() {
+        window.activate_window();
+    }
+}
+
 pub fn put_the_pointer_aside(window: &mut Window, cx: &mut App) {
     if !is_driven() {
         return;

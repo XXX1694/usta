@@ -10,6 +10,7 @@ use super::words::Parting;
 use super::{Why, is_asking, note_the_question, parting_of, ready_to_leave, request};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask};
+use crate::offscreen;
 
 pub const PATIENCE: Duration = Duration::from_secs(40);
 
@@ -45,8 +46,7 @@ pub fn may_go(
     let Some(parting) = parting_of(cockpit, why, cx) else {
         return once_ready(Task::ready(true), cx);
     };
-    cx.activate(true);
-    window.activate_window();
+    offscreen::bring_forward(window, cx);
     if why == Why::Asked {
         request(cockpit, window, cx);
         return Task::ready(false);
