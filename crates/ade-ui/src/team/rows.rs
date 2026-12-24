@@ -1,106 +1,143 @@
 use std::rc::Rc;
 
-use ade_core::WordKind;
 use ade_core::team::Member;
+use ade_core::{Standing, Word, WordKind};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::base::MotionReveal;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, FontWeight, Pixels, Role as Aria, SharedString, Stateful,
-    TestSupportExt, Window, canvas, div, px,
+    AnyElement, App, Context, Div, Hsla, Role as Aria, SharedString, Stateful, StyledText,
+    TestSupportExt, TextStyle, Window, canvas, div, px,
 };
 
 use super::TeamView;
-use super::act::{act, state, width_of};
 use super::around::Around;
-use super::plan::{Key, Place, Row, text_left};
-use super::who::{mark, sign};
-use super::words::{self, Urgent, urgent};
+use super::eye::{Came, Fold};
+use super::light::running;
+use super::look::{Icon, Look};
+use super::plan::{Key, Place, Row};
+use super::ring::{Mood, state, worn};
+use super::spots::Spot;
+use super::who::{ink, mark};
+use super::words::{self, Urgent};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::tokens::{Type, mix, radius, size, space, team};
-use crate::widgets::{inline_icon, mono};
+use crate::tokens::{Type, mix, radius, space, team};
+use crate::widgets::inline_icon;
 
-const LEADS: &str = "Answer in the chat";
-const TIGHT_LINE: f32 = 20.;
-const BODY: f32 = 14.;
-const NOTE: f32 = 12.;
+const AIR: &str = "  ";
 
-fn in_full(urgent: Urgent, is_beside: bool, cx: &App) -> Div {
-    let whole = |text: String| {
-        div()
-            .w_full()
-            .text_ellipsis()
-            .line_clamp(team::URGENT_LINES)
-            .child(SharedString::from(text))
-    };
-    match urgent {
-        Urgent::Asks(what) => {
-            let label = match what.is_empty() || is_beside {
-                true => words::NEEDS_YOU.to_owned(),
-                false => format!("{}:", words::NEEDS_YOU),
-            };
-            h_flex()
-                .w_full()
-                .items_start()
-                .gap(space::S1)
-                .type_meta()
-                .text_color(fill::waiting(cx))
-                .child(div().flex_none().child(SharedString::from(label)))
-                .when(!is_beside, |line| {
-                    line.child(
-                        mono(what, cx)
-                            .flex_1()
-                            .min_w_0()
-                            .text_ellipsis()
-                            .line_clamp(team::URGENT_LINES),
-                    )
-                })
-        }
-        Urgent::Failed { why, next } => v_flex()
-            .w_full()
-            .type_meta()
-            .child(whole(why).text_color(cx.theme().danger))
-            .when(!next.is_empty(), |told| {
-                told.child(whole(next).text_color(cx.theme().muted_foreground))
-            }),
+fn wide_open(text: &Urgent, base: &TextStyle, cx: &App) -> StyledText {
+    let command = text.command.clone().unwrap_or_default();
+    let air = if command.is_empty() { "" } else { AIR };
+    let whole = format!("{}{air}{command}", text.told);
+    let command = command.len();
+    let plain = whole.len() - command;
+    let mut mono = base.clone();
+    mono.font_family = cx.theme().mono_font_family.clone();
+    let runs = [base.to_run(plain), mono.to_run(command)];
+    let runs = runs.into_iter().filter(|run| run.len > 0).collect();
+    StyledText::new(whole).with_runs(runs)
+}
+
+fn told_under(urgent: &Urgent, window: &Window, cx: &App) -> Div {
+    let mut base = window.text_style();
+    base.font_family = cx.theme().font_family.clone();
+    base.color = cx.theme().foreground;
+    div()
+        .w_full()
+        .type_code()
+        .text_ellipsis()
+        .line_clamp(team::URGENT_LINES)
+        .text_color(cx.theme().foreground)
+        .child(wide_open(urgent, &base, cx))
+}
+
+fn is_at_work(member: &Member) -> bool {
+    matches!(member.standing(), Standing::Starts | Standing::Works)
+}
+
+fn idle(is_lit: bool, cx: &App) -> Hsla {
+    match is_lit {
+        true => fill::idle_lit(cx),
+        false => fill::idle(cx),
     }
 }
 
-fn clock(member: &Member, line: Pixels, around: &Around<'_>, cx: &App) -> Option<AnyElement> {
-    let stands = member.is_open() && cx.reduce_motion() && !around.eye.is_a_film();
+fn clock(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option<AnyElement> {
+    let stands = cx.reduce_motion() && !around.eye.is_a_film();
+    if member.is_main() || !is_at_work(member) || stands {
+        return None;
+    }
     let spent = words::span(member.worked(around.eye.at));
-    let told = words::runs(member).map(|runs| {
-        div()
-            .id(ids::team_runs(member.key()))
-            .aria_label(runs.clone())
-            .flex_none()
-            .text_color(fill::idle(cx))
-            .child(SharedString::from(runs))
-            .test_support()
-    });
-    (!member.is_main() && !stands).then(|| {
-        h_flex()
-            .flex_none()
-            .gap(space::S2)
-            .type_note()
-            .line_height(line)
-            .children(told)
-            .child(
-                div()
-                    .id(ids::team_spent(member.key()))
-                    .aria_label(spent.clone())
-                    .flex_none()
-                    .min_w(team::TIME)
-                    .text_right()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(SharedString::from(spent))
-                    .test_support(),
-            )
-            .into_any_element()
+    let clock = div()
+        .id(ids::team_clock(member.key()))
+        .flex_none()
+        .min_w(team::TIME)
+        .text_right()
+        .tabular()
+        .text_color(idle(is_lit, cx))
+        .child(SharedString::from(spent))
+        .test_support();
+    Some(clock.into_any_element())
+}
+
+fn said_in_the_row(member: &Member, around: &Around<'_>) -> Option<String> {
+    let near = |text: &str| around.cast.near(text);
+    let task = Some(member.task())
+        .filter(|task| !task.is_empty())
+        .map(near);
+    let is_told = around.found == Some(member.key());
+    let every = around.look.tells_every_task();
+    match member.standing() {
+        Standing::Done if member.is_main() || is_told => None,
+        Standing::Done if every => words::report(member).map(|told| near(&told)).or(task),
+        Standing::Starts | Standing::Works | Standing::AsksYou => {
+            task.or_else(|| Some(words::now(member, around.cast)))
+        }
+        _ if member.is_main() => Some(words::now(member, around.cast)),
+        _ => task.filter(|_| every),
+    }
+}
+
+fn mood(member: &Member, around: &Around<'_>) -> Mood {
+    Mood {
+        is_asked_beside: around.is_asked_beside(member),
+        turns: !around.eye.is_a_film(),
+    }
+}
+
+fn runs(member: &Member, around: &Around<'_>, cx: &App) -> bool {
+    is_at_work(member) && !around.eye.is_a_film() && !cx.reduce_motion()
+}
+
+fn task(
+    member: &Member,
+    (stands, is_lit): (bool, bool),
+    around: &Around<'_>,
+    cx: &App,
+) -> Option<Div> {
+    let theme = cx.theme();
+    let told = match (stands, member.task()) {
+        (true, task) if !task.is_empty() => around.cast.near(task),
+        _ => said_in_the_row(member, around)?,
+    };
+    let told = SharedString::from(told.replace('\n', " "));
+    let base = match member.is_open() || stands {
+        true => theme.muted_foreground,
+        false => idle(is_lit, cx),
+    };
+    let line = div().flex_1().min_w_0().truncate().text_color(base);
+    Some(match runs(member, around, cx) {
+        true => line.child(running(told, base, theme.foreground)),
+        false => line.child(told),
     })
+}
+
+fn is_talk_to(word: &Word, key: Key) -> bool {
+    word.to.is(key) && matches!(word.kind, WordKind::Message | WordKind::Report)
 }
 
 impl TeamView {
@@ -124,17 +161,14 @@ impl TeamView {
         window: &Window,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let hover = fill::hover(cx);
         let row = v_flex()
             .id(id)
             .relative()
             .flex_none()
             .w_full()
-            .pr(space::S2)
             .rounded(radius::MD)
             .role(Aria::Button)
             .aria_label(label)
-            .hover(move |row| row.bg(hover))
             .cursor_pointer()
             .child(self.measured(place))
             .children(
@@ -148,161 +182,159 @@ impl TeamView {
         }
     }
 
-    fn lit_by_a_message(key: Key, around: &Around<'_>) -> f32 {
-        let said = around.picture.words.iter().rev();
-        let to_it = said.filter(|word| {
-            word.to.is(key) && matches!(word.kind, WordKind::Message | WordKind::Report)
+    pub(super) fn lit_for(&self, key: Key, around: &Around<'_>) -> f32 {
+        let words = around.picture.words.iter().rev();
+        let mut lit = 0.0_f32;
+        for word in words {
+            if self.lit == Some(word.id()) && word.is_by_or_to(key) {
+                return 1.0;
+            }
+            if is_talk_to(word, key) {
+                lit = lit.max(around.eye.light(word.id(), word.at));
+            }
+        }
+        lit
+    }
+
+    fn icon(member: &Member, around: &Around<'_>, name: Hsla, cx: &App) -> Div {
+        let slot = f32::from(team::SLOT);
+        let row = around.plan.row;
+        if around.look.wears_its_state() {
+            let out = (f32::from(team::RING_WORN) - slot) / 2.0;
+            let icon = worn(member, mood(member, around), name, cx);
+            let top = (row - f32::from(team::RING_WORN)) / 2.0;
+            return div().absolute().top(px(top)).ml(px(-out)).child(icon);
+        }
+        div().absolute().top_0().child(mark(member, px(row), cx))
+    }
+
+    fn head_of_a_row(
+        &self,
+        (member, depth): (&Member, usize),
+        spot: Spot,
+        came: Came,
+        around: &Around<'_>,
+        cx: &Context<Self>,
+    ) -> Div {
+        let (row, turn) = (around.plan.row, around.turn);
+        let folded = around.eye.folded(member);
+        let is_over = !member.is_open();
+        let quiet = if is_over { folded.share() } else { 0.0 };
+        let theme = cx.theme();
+        let name_ink = mix(theme.foreground, theme.muted_foreground, quiet);
+        let tree = Spot {
+            icon: f32::from(space::S2) + depth as f32 * team::LANE,
+            name: around.look.text_left(depth),
+            wide: spot.wide,
+        };
+        let stays = match around.look.icon() {
+            Icon::OnlyInTheTree => false,
+            Icon::InTheBar => !member.is_main(),
+            Icon::AheadOfTheBars => true,
+        };
+        let shown = came.words * around.uncovered(member.key(), spot);
+        let icon = Self::icon(member, around, ink(member.standing(), cx), cx)
+            .left(px(turn.between(tree.icon, spot.icon)))
+            .opacity(shown * if stays { 1.0 } else { turn.tree });
+        let name = div()
+            .absolute()
+            .top(px((row - team::LINE) / 2.0))
+            .left(px(turn.between(tree.name, spot.name)))
+            .w(px(spot.wide + 1.0))
+            .truncate()
+            .type_body()
+            .font_medium()
+            .text_color(name_ink)
+            .opacity(shown)
+            .child(SharedString::from(around.cast.name(member.key())));
+        let stands = is_over && folded == Fold::Stands;
+        let is_lit = self.plate.is_over(Place::Member(member.key()));
+        let words = folded.words();
+        let rise = space::S1 * (1.0 - words);
+        let tail = (turn.tree > 0.0).then(|| {
+            let left = tree.name + spot.wide + f32::from(space::S3);
+            h_flex()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(px(left))
+                .right(space::S2)
+                .justify_end()
+                .gap(space::S2)
+                .type_body()
+                .opacity(shown * turn.tree)
+                .children(
+                    task(member, (stands, is_lit), around, cx)
+                        .map(|task| task.opacity(words).relative().top(rise)),
+                )
+                .children(clock(member, is_lit, around, cx))
+                .when(!around.look.wears_its_state(), |tail| {
+                    tail.child(state(member, mood(member, around), cx))
+                })
         });
-        to_it
-            .map(|word| around.eye.light(word.id(), word.at))
-            .fold(0.0, f32::max)
+        div()
+            .relative()
+            .flex_none()
+            .w_full()
+            .h(px(row))
+            .child(icon)
+            .child(name)
+            .children(tail)
     }
 
     fn member_row(
         &self,
-        (member, depth): (&Member, usize),
+        (whole, depth): (&Member, usize),
         around: &Around<'_>,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let key = member.key();
+        let key = whole.key();
         let place = Place::Member(key);
-        let is_tight = around.plan.is_tight;
+        let row = around.plan.row;
+        let seen = around.picture.who(key).zip(around.spots.get(&key));
+        let Some((member, spot)) = seen else {
+            let empty = div().relative().flex_none().w_full().h(px(row));
+            return empty.child(self.measured(place)).into_any_element();
+        };
+        let came = around.eye.came(member);
+        let is_beside = around.is_asked_beside(member);
         let name = around.cast.name(key);
-        let urgent = urgent(member, around.picture).map(|told| told.near(around.cast));
-        let is_urgent = urgent.is_some();
-        let asks = member.asks().first().map(|ask| ask.id);
-        let is_beside = asks.is_some() && around.beside == asks;
-        let (came, folded) = (around.eye.came(member), around.eye.folded(member));
-        let line = match is_tight {
-            true => px(TIGHT_LINE),
-            false => size::TITLE_LINE,
-        };
-        let is_over = !member.is_open();
-        let quiet = if is_over {
-            folded.share().max(f32::from(is_urgent))
-        } else {
-            0.0
-        };
-        let is_found = around.found == Some(key);
-        let is_told = !is_urgent && !is_found && !(is_tight && is_over);
-        let title = div()
-            .min_w_0()
-            .truncate()
-            .type_body()
-            .line_height(line)
-            .text_color(mix(cx.theme().foreground, fill::soft(cx), quiet))
-            .when(!is_over, |title| title.font_medium())
-            .when(is_told, |title| title.flex_shrink_0().max_w_full())
-            .child(SharedString::from(name.clone()));
-        let marked = key.is_some_and(|key| around.marked.contains(&key));
-        let room = is_told.then(|| {
-            let face = cx.theme().font_family.clone();
-            let weight = match is_over {
-                true => FontWeight::NORMAL,
-                false => FontWeight::MEDIUM,
-            };
-            let gap = f32::from(space::S2);
-            let name = width_of(&name, BODY, face.clone(), weight, window);
-            let spent = words::span(member.worked(around.eye.at));
-            let clock = width_of(&spent, NOTE, face, FontWeight::NORMAL, window);
-            let clock = clock.max(f32::from(team::TIME)) + f32::from(space::S1);
-            let runs = words::runs(member).map_or(0.0, |runs| {
-                let face = cx.theme().font_family.clone();
-                width_of(&runs, NOTE, face, FontWeight::NORMAL, window) + gap
-            });
-            let clock = clock + runs;
-            let clock = if member.is_main() { 0.0 } else { clock };
-            let sign = if marked {
-                f32::from(team::SIGN) + gap
-            } else {
-                0.0
-            };
-            let ends = clock + f32::from(team::SLOT) + gap * 2.0;
-            around.plan.width - text_left(depth) - name - sign - gap - ends
-        });
-        let act = room.and_then(|room| act(member, around, room, window, cx));
-        let first = h_flex()
-            .w_full()
-            .h(line)
-            .gap(space::S2)
-            .child(mark(member, line, cx))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .gap(space::S2)
-                    .child(title)
-                    .when(marked, |line| {
-                        line.children(sign(member).map(|sign| sign.mark(team::SIGN)))
-                    })
-                    .children(act.map(|act| act.opacity(folded.words()))),
-            )
-            .child(
-                h_flex()
-                    .flex_none()
-                    .gap(space::S1)
-                    .children(clock(member, line, around, cx))
-                    .child(state(member, cx)),
-            );
-        let second = urgent.map(|urgent| {
-            div()
-                .w_full()
-                .pl(space::S2 + team::SLOT)
-                .pr(space::S5)
-                .child(in_full(urgent, is_beside, cx))
-        });
-        let (over, whole) = match is_tight {
-            true => (px(1.), team::TIGHT),
-            false => (
-                space::S0_5,
-                team::OPEN + (team::FOLDED - team::OPEN) * folded.share(),
-            ),
-        };
-        let under = match is_tight {
-            true => team::BAR_TIGHT + team::UNDER_BAR_TIGHT,
-            false => team::BAR + team::UNDER_BAR + f32::from(space::S1),
-        };
-        let light = Self::lit_by_a_message(key, around);
-        let hint = match asks {
-            Some(_) if is_beside => None,
-            Some(_) => Some(SharedString::from(LEADS)),
-            None => Some(SharedString::from(words::now(member, around.cast).whole())),
-        };
         let label = match is_beside {
             true => format!("{name}, {}", words::NEEDS_YOU),
             false => format!("{name}, {}", words::spoken(member, around.cast)),
         };
+        let told = self.told.of(key);
+        let under = told.map(|(urgent, opening)| {
+            let edge = opening.edge(window, cx);
+            let told = div()
+                .w_full()
+                .pl(px(around.look.text_left(depth)))
+                .pr(space::S2)
+                .pb(px(team::UNDER))
+                .opacity(around.turn.tree * edge.words)
+                .child(told_under(urgent, window, cx));
+            let share = (1.0 - around.turn.share) * edge.opened;
+            MotionReveal::new(
+                ids::team_told(key, "urgent"),
+                share,
+                told.into_any_element(),
+            )
+        });
+        let is_a_film = around.eye.is_a_film();
+        let opened = if is_a_film { 1.0 } else { came.opened };
         self.framed(ids::team_member(key), place, label, window, cx)
-            .pl(space::S2 + px(depth as f32 * team::LANE))
-            .pt(over)
-            .map(|row| match is_urgent {
-                true => row.pb(px(under)),
-                false => row.h(px(whole * came.opened)),
+            .when(opened < 1.0, |line| {
+                line.h(px(row * opened)).overflow_hidden()
             })
-            .when(came.moves(), |row| {
-                row.overflow_hidden().opacity(came.words)
-            })
-            .when(light > 0.0, |row| {
-                let ground = fill::hover(cx);
-                row.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .rounded(radius::MD)
-                        .bg(ground.opacity(light)),
-                )
-            })
-            .child(first)
-            .children(second)
-            .child(self.bar(member, around, cx))
+            .child(self.head_of_a_row((member, depth), *spot, came, around, cx))
+            .children(under)
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                this.go_over(place, *over, cx);
+            }))
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.press_member(key, window, cx);
             }))
-            .when_some(hint, |row, hint| {
-                row.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
-            })
             .test_support()
             .into_any_element()
     }
@@ -311,34 +343,35 @@ impl TeamView {
         &self,
         row: &Row<'_>,
         text: String,
-        needs_you: bool,
+        look: Look,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
         let place = row.place();
-        let ink = match needs_you {
-            true => fill::waiting(cx),
-            false => cx.theme().muted_foreground,
-        };
         let left = space::S2 + px(row.depth() as f32 * team::LANE);
+        let air = look.text_left(0) - f32::from(space::S2 + team::SLOT);
+        let sign = inline_icon(IconName::ChevronRight).text_color(fill::idle(cx));
         self.framed(ids::team_fold(place), place, text.clone(), window, cx)
             .h(px(team::TIGHT))
             .justify_center()
             .pl(left)
-            .type_meta()
-            .text_color(ink)
+            .type_body()
+            .text_color(cx.theme().muted_foreground)
             .child(
                 h_flex()
-                    .gap(space::S2)
+                    .gap(px(air))
                     .child(
                         h_flex()
                             .flex_none()
                             .w(team::SLOT)
                             .justify_center()
-                            .child(inline_icon(IconName::ChevronRight)),
+                            .child(sign),
                     )
                     .child(SharedString::from(text)),
             )
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                this.go_over(place, *over, cx);
+            }))
             .on_click(cx.listener(move |this, _, _, cx| this.open_fold(place, cx)))
             .test_support()
             .into_any_element()
@@ -351,18 +384,14 @@ impl TeamView {
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
+        let fold = |text: String| self.fold_row(row, text, around.look, window, cx);
         match row {
             Row::Member { member, depth } => self.member_row((member, *depth), around, window, cx),
-            Row::Done { count, .. } => {
-                self.fold_row(row, format!("{count} done"), false, window, cx)
-            }
-            Row::More { count, asks: 0 } => {
-                self.fold_row(row, format!("{count} more"), false, window, cx)
-            }
+            Row::Done { count, .. } => fold(format!("{count} done")),
+            Row::More { count, asks: 0 } => fold(format!("{count} more")),
             Row::More { count, asks } => {
                 let verb = if *asks == 1 { "needs you" } else { "need you" };
-                let text = format!("{count} more, {asks} {verb}");
-                self.fold_row(row, text, true, window, cx)
+                fold(format!("{count} more, {asks} {verb}"))
             }
         }
     }

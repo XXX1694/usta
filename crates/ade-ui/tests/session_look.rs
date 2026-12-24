@@ -122,9 +122,10 @@ fn a_long_title_takes_the_room_the_facts_leave(cx: &mut TestAppContext) {
         assert!(name.right() <= bounds(desk.cx, ids::SESSION_PANEL_TOGGLE).left());
     }
     assert!(
-        shows(desk.cx, ids::SESSION_STATUS),
-        "a dot when it is tight"
+        shows(desk.cx, ids::TITLE_WAITING),
+        "the counter says that somebody waits"
     );
+    assert!(!shows(desk.cx, ids::SESSION_STATUS), "and says it once");
     assert!(
         !shows(desk.cx, ids::SESSION_PIN),
         "the pin gives its room to the title"
@@ -191,7 +192,7 @@ fn opening_a_step_near_the_end_does_not_lose_the_end_for_good(cx: &mut TestAppCo
     pass(ARRIVED, desk.cx);
     desk.cx
         .update(|window, cx| window.click(ids::timeline_row(row), cx));
-    for _ in 0..8 {
+    for _ in 0..12 {
         frame(desk.cx);
         desk.cx
             .executor()

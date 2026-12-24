@@ -7,9 +7,10 @@ use ade_core::{EventId, Picture, Reel, Standing};
 use chrono::{DateTime, Utc};
 
 use crate::motion::Edge;
+use crate::motion::opened;
 use crate::tokens::ease_out;
-use crate::tokens::motion::{OPENS, STANDS};
-use crate::tokens::team::{LIGHTS, PRUNED, TRAVEL};
+use crate::tokens::motion::{OPENS, STANDS, WORDS_COME};
+use crate::tokens::team::{APART, LIGHTS, LINE_COMES, PRUNED, TRAVEL};
 
 pub(super) type Turn = (EventId, usize);
 
@@ -49,23 +50,66 @@ impl Fold {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Came {
+    pub(super) opened: f32,
+    pub(super) line: f32,
+    pub(super) words: f32,
+}
+
+impl Came {
+    const WHOLE: Self = Self {
+        opened: 1.0,
+        line: 1.0,
+        words: 1.0,
+    };
+
+    fn after(passed: Duration) -> Self {
+        let share = |passed: Duration, whole: Duration| {
+            (passed.as_secs_f32() / whole.as_secs_f32()).min(1.0)
+        };
+        Self {
+            opened: opened(passed),
+            line: ease_out(share(passed, LINE_COMES)),
+            words: share(passed.saturating_sub(LINE_COMES), WORDS_COME),
+        }
+    }
+
+    #[cfg(test)]
+    fn moves(self) -> bool {
+        self != Self::WHOLE
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Arrivals {
     known: HashMap<Turn, Option<Instant>>,
+    last: Option<Instant>,
 }
 
 impl Arrivals {
     pub(super) fn forget(&mut self) {
-        self.known.clear();
+        *self = Self::default();
+    }
+
+    fn next(&mut self, now: Instant) -> Instant {
+        let after = self.last.map(|last| last + APART);
+        let since = after.map_or(now, |after| after.max(now));
+        self.last = Some(since);
+        since
     }
 
     pub(super) fn meet(&mut self, picture: &Picture, now: Instant) {
         let is_first_look = self.known.is_empty();
+        for key in picture.members.iter().filter_map(Member::key) {
+            if !self.known.contains_key(&(key, CAME)) {
+                let since = (!is_first_look).then(|| self.next(now));
+                self.known.insert((key, CAME), since);
+            }
+        }
         let words = picture.words.iter().map(|word| (word.id(), CAME));
-        let keys = picture.members.iter().filter_map(Member::key);
-        let came = keys.map(|key| (key, CAME));
         let turned = picture.members.iter().filter_map(turned);
-        for id in words.chain(came).chain(turned) {
+        for id in words.chain(turned) {
             let since = (!is_first_look).then_some(now);
             self.known.entry(id).or_insert(since);
         }
@@ -87,22 +131,16 @@ pub(super) enum Seen<'a> {
 
 pub(super) struct Eye<'a> {
     pub(super) at: DateTime<Utc>,
-    pub(super) ends: Option<DateTime<Utc>>,
     seen: Seen<'a>,
-    now: Instant,
+    pub(super) now: Instant,
     is_still: bool,
     moves: Cell<bool>,
 }
 
 impl<'a> Eye<'a> {
     pub(super) fn new(at: DateTime<Utc>, seen: Seen<'a>, now: Instant, is_still: bool) -> Self {
-        let ends = match &seen {
-            Seen::Film { reel, .. } => reel.time_at(reel.length()),
-            Seen::Live(_) => None,
-        };
         Self {
             at,
-            ends,
             seen,
             now,
             is_still,
@@ -140,6 +178,11 @@ impl<'a> Eye<'a> {
         self.share_of((id, CAME), happened, length)
     }
 
+    pub(super) fn run(&self, id: EventId, happened: DateTime<Utc>, length: Duration) -> f32 {
+        let passed = self.since((id, CAME), happened, length);
+        passed.map_or(1.0, |passed| passed.as_secs_f32() / length.as_secs_f32())
+    }
+
     fn since(&self, turn: Turn, happened: DateTime<Utc>, length: Duration) -> Option<Duration> {
         let passed = self.passed(turn, happened).filter(|_| !self.is_still);
         let passed = passed.filter(|passed| *passed < length)?;
@@ -147,10 +190,10 @@ impl<'a> Eye<'a> {
         Some(passed)
     }
 
-    pub(super) fn came(&self, member: &Member) -> Edge {
+    pub(super) fn came(&self, member: &Member) -> Came {
         let turn = member.key().map(|key| (key, CAME));
         let since = turn.and_then(|turn| self.since(turn, member.began(), OPENS));
-        since.map_or(Edge::WHOLE, Edge::opening)
+        since.map_or(Came::WHOLE, Came::after)
     }
 
     pub(super) fn folded(&self, member: &Member) -> Fold {
@@ -264,6 +307,29 @@ mod tests {
         assert!(half > 0.5 && half < 1.0 && moves);
         assert_eq!(look(300, false), (1.0, false));
         assert_eq!(look(0, true), (1.0, false), "Reduce motion");
+    }
+
+    #[test]
+    fn agents_that_come_together_come_one_after_another() {
+        let at = Utc::now();
+        let (_, known, _) = launched(at);
+        let mut fresh = launched(at).1;
+        fresh.members.extend(launched(at).1.members);
+        let now = Instant::now();
+        let mut arrivals = Arrivals::default();
+        arrivals.meet(&known, now);
+        arrivals.meet(&fresh, now);
+        let look = |after: Duration| {
+            let eye = Eye::new(at, Seen::Live(&arrivals), now + after, false);
+            [0, 1].map(|place| eye.came(&fresh.members[place]))
+        };
+        let [first, second] = look(APART);
+        assert!(first.line > 0.0 && second.line == 0.0);
+        assert_eq!(first.words, 0.0, "the line is drawn before the words");
+        let [first, second] = look(LINE_COMES + WORDS_COME / 2);
+        assert_eq!(first.line, 1.0);
+        assert!(first.words > second.words);
+        assert!(look(OPENS + APART).iter().all(|came| !came.moves()));
     }
 
     #[test]

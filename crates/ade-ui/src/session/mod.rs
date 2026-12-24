@@ -10,6 +10,7 @@ pub(crate) mod composer;
 mod composer_keys;
 mod composer_state;
 pub(crate) mod controls;
+pub(crate) mod crew;
 mod drafts;
 mod edge;
 pub(crate) mod effort;
@@ -25,6 +26,7 @@ mod input;
 mod items;
 mod jump;
 mod keys;
+mod leaving;
 pub(crate) mod notice;
 mod prompt;
 pub(crate) mod queue;
@@ -74,10 +76,11 @@ use crate::cockpit::{Change, Cockpit};
 use crate::column_head;
 use crate::focus::Walk;
 use crate::ids;
-use crate::motion::{Reveal, Toggles};
+use crate::motion::{Edge, Reveal, Toggles};
 use crate::theme::layout;
 use crate::tokens::{sheet as paper, size, space};
 use crate::widgets::quiet;
+use crew::{Crews, Part};
 
 pub struct SessionView {
     cockpit: Entity<Cockpit>,
@@ -91,10 +94,12 @@ pub struct SessionView {
     page_room: Pixels,
     trimmed: u64,
     working: HashMap<SessionId, Instant>,
-    finished: HashMap<SessionId, Instant>,
+    finished: HashMap<SessionId, thinking::Finished>,
     folds: Toggles<EventId>,
+    crews: Crews,
+    leaving: Option<leaving::Leaving>,
     tasks_open: Option<bool>,
-    short: bool,
+    tasks_since: Option<Instant>,
     composer: Entity<TextareaState>,
     placeholder: String,
     effort: EffortState,
@@ -104,7 +109,7 @@ pub struct SessionView {
     cards: cards::HeldCards,
     cards_in_sight: bool,
     spent: Option<cards::Spent>,
-    walk: Walk<EventId>,
+    walk: Walk<walk::Spot>,
     walking: bool,
     drafts: drafts::Drafts,
     recall: Option<recall::Recall>,
@@ -193,8 +198,10 @@ impl SessionView {
             working: HashMap::new(),
             finished: HashMap::new(),
             folds: Toggles::default(),
+            crews: Crews::default(),
+            leaving: None,
             tasks_open: None,
-            short: false,
+            tasks_since: None,
             composer,
             placeholder,
             effort: EffortState::new(effort_slider, cx.focus_handle()),
@@ -241,10 +248,12 @@ impl SessionView {
         let items = cockpit.state().timeline(session.id)?.items();
         let item = items.get(ix)?.clone();
         let before = ix.checked_sub(1).and_then(|before| items.get(before));
-        let opens = before.is_none_or(TimelineItem::is_prompt) && !item.is_prompt();
+        let leads_before = ix.checked_sub(1).and_then(|at| self.crew_lead(at, cx));
         let place = Place {
-            before: before.map(Shape::of),
-            lead: opens.then_some(session.agent),
+            before: match leads_before {
+                Some(_) => Some(Shape::Block),
+                None => before.map(Shape::of),
+            },
         };
         Some((item, place))
     }
@@ -281,19 +290,31 @@ impl SessionView {
         if let TimelineItem::Prompt(event) = &item {
             self.keep_paste(event);
         }
-        if item.is_subagent() && self.is_expanded(key) {
-            self.readings.entry(key).or_insert_with(|| Reading::new(cx));
-            self.page_room = cards::room(true, window);
+        if let Some(Part::Leads(crew)) = self.crew_at(ix, cx) {
+            for member in crew.iter().map(|member| member.key()) {
+                if self.is_expanded(member) {
+                    self.readings
+                        .entry(member)
+                        .or_insert_with(|| Reading::new(cx));
+                    self.page_room = cards::room(true, window);
+                }
+            }
         }
         let is_twice = self.is_told_below(&item, cx) || self.is_told_by_its_call(ix, &item, cx);
-        if self.is_silent(&item, cx) || is_twice {
-            let nothing = div().into_any_element();
+        let follows = matches!(self.crew_at(ix, cx), Some(Part::Follows));
+        if self.is_silent(&item, cx) || is_twice || follows {
+            let left = self.left_after(key, window, cx);
+            let nothing = left.unwrap_or_else(|| div().into_any_element());
             return self.held(ix, &item, nothing, cx).into_any_element();
         }
         self.keep_text(&item, cx);
         self.keep_figure(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
         let body = self.placed(&item, place, body, window, cx);
+        let body = match self.left_after(key, window, cx) {
+            Some(left) => v_flex().w_full().child(body).child(left).into_any_element(),
+            None => body,
+        };
         self.held(ix, &item, body, cx).into_any_element()
     }
 }
@@ -305,14 +326,13 @@ impl Render for SessionView {
             return quiet("No session open", cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
-        if self.folds.moving(cx) {
+        if self.folds.moving(cx) || self.crews_move(cx) {
             self.list.pause_following_tail();
         }
         self.texts.turn();
         self.step_into_feed(window, cx);
         self.sync_placeholder(session.agent, window, cx);
         let since = self.working_since(&session, cx);
-        self.short = window.viewport_size().height < layout::SHORT_WINDOW;
         let block = self.cockpit.read(cx).send_block(cx);
         self.forget_goal_if_gone(
             &session,
@@ -321,7 +341,7 @@ impl Render for SessionView {
         let folded = block == Some(crate::cockpit::SendBlock::CardOpen);
         let foot = self.foot_under(&session, folded, window, cx);
         self.stand_on(foot);
-        self.note_the_turn(session.agent_status, cx);
+        self.note_the_turn(session.agent_status);
         self.hide_what_is_told_below(cx);
         self.begin_frame();
         let sheet = self.sheet();
@@ -339,8 +359,10 @@ impl Render for SessionView {
             .child(self.header(&session, project.as_deref(), window, cx))
             .children(tasks::checklist(
                 &session,
-                self.tasks_open(),
-                self.short,
+                (
+                    self.tasks_open(),
+                    Edge::shown(self.tasks_open(), self.tasks_since, window, cx),
+                ),
                 sheet,
                 cx,
             ))
@@ -388,7 +410,7 @@ impl Render for SessionView {
                     )
                     .children(
                         (!folded || !self.list.is_following_tail())
-                            .then(|| self.status(&session, since, cx)),
+                            .then(|| self.status(&session, since, window, cx)),
                     )
                     .child(sheet.row(None, composer::composer(self, &session, window, cx))),
             )

@@ -350,10 +350,11 @@ fn with_more_sessions(count: usize, desk: &mut Desk<'_>) {
 }
 
 #[gpui_kit::test]
-fn a_list_that_outgrows_the_window_has_its_lower_edge_at_once(cx: &mut TestAppContext) {
+fn a_list_that_outgrows_the_window_gets_its_lower_edge_by_itself(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     assert!(!has_a_lower_edge(&mut desk), "two sessions fit");
     with_more_sessions(48, &mut desk);
+    desk.rest();
     assert!(has_a_lower_edge(&mut desk), "nobody touched the list since");
 }
 

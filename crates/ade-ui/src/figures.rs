@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use self::roll::{Roll, Wheel, wheels};
+use crate::format::tokens;
 use crate::motion::{now, opened};
 use crate::tokens::{Type, space};
 
@@ -38,23 +39,36 @@ pub fn count(id: impl Into<ElementId>, count: usize) -> Figures {
     figures(id, count.to_string())
 }
 
-pub fn stat(id: &ElementId, added: u32, removed: u32, cx: &App) -> Div {
-    let theme = cx.theme();
-    let part = |sign: &'static str, count: u32, ink: Hsla| {
-        let id = ElementId::NamedChild(id.clone().into(), sign.into());
-        (count > 0).then(|| {
-            div()
-                .text_color(ink)
-                .child(figures(id, format!("{sign}{count}")))
-        })
-    };
+fn signed(id: &ElementId, sign: &'static str, count: u32, said: String, ink: Hsla) -> Option<Div> {
+    let id = ElementId::NamedChild(id.clone().into(), sign.into());
+    (count > 0).then(|| {
+        div()
+            .text_color(ink)
+            .child(figures(id, format!("{sign}{said}")))
+    })
+}
+
+fn pair(added: Option<Div>, removed: Option<Div>, cx: &App) -> Div {
     h_flex()
         .gap(space::S1)
         .flex_none()
-        .font_family(theme.mono_font_family.clone())
+        .font_family(cx.theme().mono_font_family.clone())
         .type_code()
-        .children(part("+", added, theme.success))
-        .children(part(MINUS, removed, theme.danger))
+        .children(added)
+        .children(removed)
+}
+
+pub fn stat(id: &ElementId, added: u32, removed: u32, cx: &App) -> Div {
+    let theme = cx.theme();
+    let part = |sign, count: u32, ink| signed(id, sign, count, count.to_string(), ink);
+    let plus = part("+", added, theme.success);
+    pair(plus, part(MINUS, removed, theme.danger), cx)
+}
+
+pub fn quiet_stat(id: &ElementId, added: u32, removed: u32, cx: &App) -> Div {
+    let quiet = cx.theme().muted_foreground;
+    let part = |sign, count: u32| signed(id, sign, count, tokens(u64::from(count)), quiet);
+    pair(part("+", added), part(MINUS, removed), cx)
 }
 
 fn shaped(text: &str, window: &Window) -> ShapedLine {

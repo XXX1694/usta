@@ -6,6 +6,7 @@ use ade_core::deeds;
 use crate::describe::shorten;
 
 const CONTENT: usize = 160;
+const BRIEF: usize = 28;
 const ONCE: &str = "allows this once, Claude Code offers nothing to remember here";
 
 const UNKNOWN: &str = "changes a permission setting Usta does not know";
@@ -15,6 +16,29 @@ pub fn meaning(suggestions: &[Value]) -> Vec<String> {
         return vec![ONCE.to_owned()];
     }
     suggestions.iter().map(one).collect()
+}
+
+pub fn brief(suggestions: &[Value]) -> Option<String> {
+    let [only] = suggestions else {
+        return None;
+    };
+    let is_near = matches!(
+        field(only, "destination"),
+        "session" | "cliArg" | "localSettings"
+    );
+    let is_allowed = matches!(field(only, "behavior"), "allow" | "");
+    if !is_near || !is_allowed || field(only, "type") != "addRules" {
+        return None;
+    }
+    let [rule] = only.get("rules")?.as_array()?.as_slice() else {
+        return None;
+    };
+    let content = field(rule, "ruleContent");
+    let prefix = content.strip_suffix(":*").or(content.strip_suffix(" *"))?;
+    let is_a_command = field(rule, "toolName") == "Bash" && !prefix.trim().is_empty();
+    let said = revealed(prefix);
+    (is_a_command && said == prefix && prefix.chars().count() <= BRIEF)
+        .then(|| format!("\"{prefix}\""))
 }
 
 fn one(suggestion: &Value) -> String {
@@ -131,6 +155,36 @@ mod tests {
             mode("plan"),
             "switches to the plan mode for the rest of the session"
         );
+    }
+
+    #[test]
+    fn only_a_short_rule_that_stays_near_fits_on_its_button() {
+        let rule = |tool: &str, content: &str, destination: &str| {
+            brief(&[json!({
+                "type": "addRules",
+                "rules": [{ "toolName": tool, "ruleContent": content }],
+                "behavior": "allow",
+                "destination": destination,
+            })])
+        };
+        let short = Some("\"npm test\"".to_owned());
+        assert_eq!(rule("Bash", "npm test:*", "localSettings"), short);
+        assert_eq!(rule("Bash", "npm test *", "session"), short);
+        assert_eq!(rule("Bash", "npm test:*", "userSettings"), None);
+        assert_eq!(rule("Bash", "npm test:*", "projectSettings"), None);
+        assert_eq!(rule("Bash", ":*", "session"), None, "everything");
+        assert_eq!(rule("Bash", "ls -la", "session"), None);
+        assert_eq!(rule("Read", "//etc/**", "session"), None);
+        assert_eq!(rule("Bash", "a\u{202E}b:*", "session"), None);
+        let long = format!("{}:*", "word ".repeat(12));
+        assert_eq!(rule("Bash", &long, "session"), None);
+        let two = json!({ "type": "addRules", "rules": [
+            { "toolName": "Bash", "ruleContent": "ls:*" },
+            { "toolName": "Bash", "ruleContent": "rm:*" },
+        ], "behavior": "allow", "destination": "session" });
+        assert_eq!(brief(std::slice::from_ref(&two)), None);
+        assert_eq!(brief(&[two.clone(), two]), None);
+        assert_eq!(brief(&[]), None);
     }
 
     #[test]

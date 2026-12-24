@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Everything that opens, closes or folds moves the same way: quick at first, soft at the end, never past its place. The side bar and the panel uncover what stands in them and the chat glides to its new place; what you turn back half way goes on from where it is. Reduce motion makes all of it simply there.
+- One question is amber once in a column, on a dot or a thin line, and never in words. Before, one waiting command was amber in twelve places.
+- There is one eagle on the screen, in the line above the message box. That line says what is done now, with light running through its words, and "Done in 2m 36s" when the turn is over. Its clock counts the whole turn, also across a question you answered.
+- Several agents stand in the chat as one line, "4 agents, 1 needs you, 1 done". A click opens them in place, one line an agent.
+- Agents are called by what they are, "Builder 2" or "Tester", with their task beside it: in the chat, in the Team panel, in messages and in questions.
+- A question has one filled answer. "Always allow" says on the button for what, and "Reply" opens the field for your words. After an answer the card says "Allowed" and folds.
+- The pinned tasks are one line until you open them, and an empty chat has a calmer question.
+
+### Fixed
+
+- The way to a question that stands far above the end of the chat no longer jumps back to the end.
+- A long plan that is cut never shows half a line at its foot.
+
 ## 0.3.0-beta, 2026-12-24
 
 ### Added

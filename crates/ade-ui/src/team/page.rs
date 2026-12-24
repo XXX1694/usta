@@ -10,10 +10,11 @@ use gpui_kit::{
 };
 
 use super::TeamView;
-use super::act::doing;
 use super::eye::Eye;
-use super::who::{Cast, ink, mark};
+use super::ring::{Mood, state};
+use super::who::{Cast, mark};
 use super::words::{self, cost, is_said, since};
+use crate::crew::capitalized;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::format::counted;
@@ -33,6 +34,7 @@ const STEPS: &str = "Steps";
 const FILES: &str = "Files";
 const MESSAGES: &str = "Messages";
 const MOST_STEPS: usize = 60;
+const ANY_KIND: [&str; 3] = ["", "claude", "general-purpose"];
 
 fn part(title: &'static str, cx: &App) -> Div {
     v_flex()
@@ -100,14 +102,21 @@ fn step_line(entry: &Entry, picture: &Picture, cx: &App) -> Option<AnyElement> {
 impl TeamView {
     fn page_head(&self, member: &Member, cast: &Cast, eye: &Eye<'_>, cx: &Context<Self>) -> Div {
         let theme = cx.theme();
+        let mood = Mood {
+            turns: !eye.is_a_film(),
+            ..Mood::default()
+        };
         let key = member.key();
         let steps = (member.steps() > 0).then(|| counted(member.steps(), "step"));
         let denied = (member.denied() > 0).then(|| format!("{} denied", member.denied()));
         let spent = (!member.is_main()).then(|| words::span(member.worked(eye.at)));
         let cost = member.toll().map(|toll| cost(toll.tokens));
-        let given = member.name().map(str::to_owned);
-        let facts = [given, spent, steps, cost, denied];
+        let is_known = !member.is_main() && !ANY_KIND.contains(&member.kind());
+        let kind = is_known.then(|| capitalized(member.kind()));
+        let standing = Some(words::standing(member).to_owned());
+        let facts = [standing, kind, spent, steps, cost, denied];
         let facts: Vec<String> = facts.into_iter().flatten().collect();
+        let task = Some(member.task()).filter(|task| !task.is_empty());
         v_flex()
             .w_full()
             .gap(space::S1)
@@ -123,28 +132,40 @@ impl TeamView {
                             .min_w_0()
                             .type_title()
                             .child(SharedString::from(cast.name(key))),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .w_full()
-                    .gap(space::S2)
-                    .type_meta()
-                    .text_color(theme.muted_foreground)
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_color(ink(member.standing(), cx))
-                            .child(words::standing(member)),
                     )
                     .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .child(SharedString::from(facts.join(" · "))),
+                        h_flex()
+                            .flex_none()
+                            .h(size::TITLE_LINE)
+                            .child(state(member, mood, cx)),
                     ),
             )
-            .when(member.is_open(), |head| head.child(doing(member, cast, cx)))
+            .children(task.map(|task| {
+                div()
+                    .w_full()
+                    .type_body()
+                    .text_color(fill::soft(cx))
+                    .child(SharedString::from(cast.near(task)))
+            }))
+            .child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .type_meta()
+                    .text_color(theme.muted_foreground)
+                    .child(SharedString::from(facts.join(" · "))),
+            )
+            .when(member.is_open(), |head| {
+                head.child(
+                    div()
+                        .w_full()
+                        .type_meta()
+                        .text_color(theme.muted_foreground)
+                        .text_ellipsis()
+                        .line_clamp(team::PLATE_LINES)
+                        .child(SharedString::from(words::now(member, cast))),
+                )
+            })
     }
 
     fn files_of(

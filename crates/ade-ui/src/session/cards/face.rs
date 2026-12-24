@@ -12,6 +12,7 @@ use super::body::{body, noted_card};
 use super::rest::not_yet;
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
+use crate::motion::Reveal;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
@@ -20,6 +21,7 @@ const PLAN_TOOL: &str = "ExitPlanMode";
 const PLAN_TITLE: &str = "Plan ready for review";
 const WIDER_PLAN: &str = "Approve and accept edits";
 const ALWAYS: &str = "Allow always";
+const SAYS: &str = "Reply";
 
 pub(crate) fn wish(tool: &str) -> String {
     match tool {
@@ -48,11 +50,13 @@ pub(crate) struct Face<'a> {
     pub held: &'a Held,
     pub sent: bool,
     pub ready: f32,
+    pub words: Reveal,
 }
 
 pub(crate) fn actions(
     id: EventId,
     tool: &str,
+    asked: Option<&Asked>,
     sent: bool,
     cx: &App,
 ) -> Vec<(PermissionDecision, Button)> {
@@ -61,7 +65,7 @@ pub(crate) fn actions(
     let ink = cx.theme().foreground;
     let deny = button("deny")
         .label(if plan { "Keep planning" } else { "Deny" })
-        .offered(ink, cx)
+        .word(ink, cx)
         .idle(cx, sent);
     let (wider, wider_button) = if plan {
         (
@@ -69,9 +73,12 @@ pub(crate) fn actions(
             button("accept").label(WIDER_PLAN),
         )
     } else {
+        let always = button("always").label(always(asked));
+        let whole = asked.filter(|asked| asked.lasting.is_some());
+        let whole = whole.map(|asked| format!("{ALWAYS} {}", asked.always.join("; ")));
         (
             PermissionDecision::AllowAlways,
-            button("always").label(ALWAYS),
+            always.when_some(whole, |always, whole| always.tooltip(whole)),
         )
     };
     let once = button("allow")
@@ -80,9 +87,25 @@ pub(crate) fn actions(
         .min_w(press::ANSWER);
     vec![
         (PermissionDecision::AllowOnce, once),
-        (wider, wider_button.offered(ink, cx).idle(cx, sent)),
+        (wider, wider_button.word(ink, cx).idle(cx, sent)),
         (PermissionDecision::Deny, deny),
     ]
+}
+
+fn always(asked: Option<&Asked>) -> String {
+    match asked.and_then(|asked| asked.lasting.as_deref()) {
+        Some(short) => format!("Always allow {short}"),
+        None => ALWAYS.to_owned(),
+    }
+}
+
+pub(crate) fn says(id: EventId, open: bool, sent: bool, cx: &App) -> Button {
+    let quiet = cx.theme().muted_foreground;
+    Button::new(ids::permission_action(id, "says"))
+        .px(press::TIGHT)
+        .label(SAYS)
+        .word(if open { cx.theme().foreground } else { quiet }, cx)
+        .idle(cx, sent)
 }
 
 fn warning(text: String, cx: &App) -> Div {
@@ -129,6 +152,7 @@ pub(crate) fn face(
         held,
         sent,
         ready,
+        words,
     } = face;
     let plan = is_plan(tool);
     let title = if plan {
@@ -137,14 +161,11 @@ pub(crate) fn face(
         format!("{agent} {}", wish(tool))
     };
     let task = task.map(|task| SharedString::from(revealed(task).into_owned()));
+    let who = task.clone().unwrap_or_default();
     let kind = kind.map(|kind| revealed(kind).into_owned());
-    let who = [kind.as_deref(), task.as_deref()];
-    let who: Vec<&str> = who.into_iter().flatten().collect();
-    let who = SharedString::from(who.join(": "));
-    let named = match who.is_empty() {
-        true => SharedString::from(title.clone()),
-        false => SharedString::from(format!("{title}. {who}")),
-    };
+    let spoken = [Some(title.as_str()), kind.as_deref(), task.as_deref()];
+    let spoken: Vec<&str> = spoken.into_iter().flatten().collect();
+    let named = SharedString::from(spoken.join(". "));
     let ring = theme.ring;
     let card_focus = held.card.clone();
     let path = asked.and_then(|asked| asked.path.as_deref());
@@ -152,15 +173,15 @@ pub(crate) fn face(
     let hidden = asked.map_or(0, |asked| asked.hidden);
     let in_terminal = asked.is_some_and(|asked| asked.in_terminal);
     let lasting = asked
-        .filter(|asked| !in_terminal && !asked.always.is_empty())
+        .filter(|asked| !in_terminal && !asked.always.is_empty() && asked.lasting.is_none())
         .map(|asked| {
             let lasting = asked.always.join("; ");
             let name = if plan { WIDER_PLAN } else { ALWAYS };
             let text = format!("{name} {lasting}");
             quiet(ids::permission_action(id, "lasting"), text, cx)
         });
-    let field = (!in_terminal).then(|| {
-        h_flex()
+    let field = (!in_terminal && words.shown()).then(|| {
+        let field = h_flex()
             .id(ids::permission_reason(id))
             .w_full()
             .pb(space::S1)
@@ -179,11 +200,13 @@ pub(crate) fn face(
                         .disabled(sent),
                 ),
             )
-            .test_support()
+            .test_support();
+        words.wrap(div().w_full().pt(space::S2).child(field))
     });
     let decide = h_flex()
         .w_full()
-        .gap(space::S2)
+        .flex_wrap()
+        .gap(space::S1)
         .opacity(not_yet(ready))
         .children(buttons);
     slip(cx)
@@ -236,7 +259,7 @@ pub(crate) fn face(
             card.child(moved(ids::permission_action(id, "moved"), cx))
         })
         .child(v_flex().w_full().gap(space::S1).child(decide).children(
-            lasting.map(|lasting| div().w_full().pl(press::ANSWER + space::S2).child(lasting)),
+            lasting.map(|lasting| div().w_full().pl(press::ANSWER + space::S1).child(lasting)),
         ))
         .children(field)
 }

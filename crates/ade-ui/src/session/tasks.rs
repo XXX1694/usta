@@ -1,7 +1,7 @@
 use ade_core::{SessionTask, TaskSession, TaskState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
 
@@ -10,6 +10,7 @@ use super::sheet::Sheet;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
+use crate::motion::Edge;
 use crate::steps;
 use crate::theme::layout;
 use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, space};
@@ -20,8 +21,7 @@ const ALL_DONE: &str = "All done";
 
 pub(super) fn checklist(
     session: &TaskSession,
-    open: bool,
-    short: bool,
+    (open, edge): (bool, Edge),
     sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
@@ -66,15 +66,25 @@ pub(super) fn checklist(
         .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
         .test_support()
         .into_any_element();
-    let shown: Vec<Div> = if open {
-        vec![steps::list(&session.tasks, cx)]
+    let more = sheet::ENTRY * total.saturating_sub(1) as f32;
+    let list = if !open && edge.words <= 0.0 {
+        now_line(session, cx)
+            .h(sheet::ENTRY + more * edge.opened)
+            .items_start()
+            .into_any_element()
     } else {
-        now_and_next(session, short, cx)
+        div()
+            .id(ids::TASKS_LIST)
+            .w_full()
+            .h(sheet::ENTRY + more * edge.opened)
+            .overflow_hidden()
+            .child(
+                steps::list(&session.tasks, cx)
+                    .when(edge.words < 1.0, |list| list.opacity(edge.words)),
+            )
+            .test_support()
+            .into_any_element()
     };
-    let list = v_flex().w_full().children(shown).map(|list| match open {
-        true => list.id(ids::TASKS_LIST).test_support().into_any_element(),
-        false => list.into_any_element(),
-    });
     let ruled = div()
         .w_full()
         .mt(space::S3)
@@ -91,28 +101,18 @@ pub(super) fn checklist(
     )
 }
 
-fn now_and_next(session: &TaskSession, short: bool, cx: &App) -> Vec<Div> {
-    let left: Vec<&SessionTask> = session
-        .tasks
-        .iter()
-        .filter(|task| task.state != TaskState::Done)
-        .collect();
-    let at = left
-        .iter()
-        .position(|task| task.state == TaskState::InProgress)
-        .unwrap_or_default();
-    let Some(now) = left.get(at) else {
-        let quiet = cx.theme().muted_foreground;
-        return vec![said(ALL_DONE).text_color(quiet)];
+fn now_line(session: &TaskSession, cx: &App) -> Div {
+    let left = || {
+        session
+            .tasks
+            .iter()
+            .filter(|task| task.state != TaskState::Done)
     };
-    let shown = if short { 1 } else { 2 };
-    let more = left.len().saturating_sub(shown);
-    let next = left.iter().enumerate().find(|(index, _)| *index != at);
-    let next = next.filter(|_| !short).map(|(_, task)| {
-        let more = (more > 0).then(|| format!("{more} more"));
-        line(task, more, cx)
-    });
-    std::iter::once(line(now, None, cx)).chain(next).collect()
+    let at_work = left().find(|task| task.state == TaskState::InProgress);
+    match at_work.or_else(|| left().next()) {
+        Some(task) => line(task, cx),
+        None => said(ALL_DONE).text_color(cx.theme().muted_foreground),
+    }
 }
 
 fn said(text: impl Into<SharedString>) -> Div {
@@ -122,31 +122,18 @@ fn said(text: impl Into<SharedString>) -> Div {
         .child(div().min_w_0().truncate().child(text.into()))
 }
 
-fn line(task: &SessionTask, more: Option<String>, cx: &App) -> Div {
-    let theme = cx.theme();
+fn line(task: &SessionTask, cx: &App) -> Div {
     let at_work = task.state == TaskState::InProgress;
-    let ink = if at_work {
-        theme.foreground
-    } else {
-        fill::idle(cx)
+    let ink = match at_work {
+        true => cx.theme().foreground,
+        false => fill::idle(cx),
     };
-    h_flex()
-        .w_full()
-        .h(sheet::ENTRY)
-        .gap(space::S3)
-        .type_body()
-        .text_color(ink)
-        .child(
+    h_flex().w_full().type_body().text_color(ink).child(
+        h_flex().w_full().h(sheet::ENTRY).child(
             div()
                 .min_w_0()
                 .truncate()
-                .when(at_work, |title| title.font_medium())
                 .child(SharedString::from(task.title.clone())),
-        )
-        .children(more.map(|more| {
-            div()
-                .flex_none()
-                .type_meta()
-                .child(SharedString::from(more))
-        }))
+        ),
+    )
 }

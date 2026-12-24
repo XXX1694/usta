@@ -242,7 +242,6 @@ pub(super) fn prompt(
         .then(|| written(text).next())
         .flatten()
         .and_then(|line| measure_of(line, column, window));
-    let turquoise = cx.theme().primary;
     view.sheet()
         .row(
             Some(at),
@@ -258,7 +257,7 @@ pub(super) fn prompt(
                         said.type_prose()
                     }
                 })
-                .child(rule(turquoise))
+                .child(rule(cx.theme().input))
                 .child(div().w_full().when_some(narrower, Div::max_w).child(said))
                 .when(long, |said| {
                     let keys = (view.rings(key, window), view.sighted(key));

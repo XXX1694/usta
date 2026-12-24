@@ -51,6 +51,9 @@ impl SessionView {
     ) {
         self.hold(item, window, cx);
         if let Some(first) = self.first_stop(item.key()) {
+            if row + 1 < self.list.item_count() {
+                self.list.pause_following_tail();
+            }
             self.list.scroll_to_reveal_item(row);
             window.focus(&first, cx);
             cx.notify();

@@ -1,51 +1,60 @@
-mod act;
 mod around;
 mod ask;
 mod bars;
+mod body;
+mod digits;
 mod eye;
 mod feed;
 mod film;
 mod follow;
+mod ground;
 mod head;
 mod keys;
+mod light;
+mod look;
+mod measure;
+mod opening;
 mod page;
 mod paint;
 mod plan;
+mod plate;
+mod ring;
 mod rows;
 pub(crate) mod sample;
 mod scale;
+mod spots;
 mod tree;
+mod view;
 mod who;
 mod wires;
 mod words;
 
 use std::cell::Cell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use ade_core::{EventId, SessionId};
+use ade_core::{EventId, Picture, SessionId};
 use chrono::{DateTime, Utc};
-use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, Context, Entity, ScrollHandle, Subscription, Task, TestSupportExt, Window, div,
-};
+use gpui_kit::{Context, Entity, ScrollHandle, Subscription, Task, TestSupportExt, Window, div};
 
 use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
-use crate::motion::now;
 use crate::session::SessionView;
 use crate::session::beside::CardsMoved;
 use crate::tokens::space;
-use around::Around;
-use eye::{Arrivals, Eye, Seen};
-use film::Film;
+use eye::Arrivals;
+use film::{Film, Line};
 use follow::End;
+use look::Look;
+use opening::{Opening, Told};
 pub(crate) use plan::Place;
-use plan::{Plan, Room};
-use scale::Scale;
-use who::Cast;
+use plan::Room;
+use plate::Plate;
+use spots::Sides;
+use view::Chosen;
+pub use view::View;
 use wires::Places;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,6 +76,14 @@ pub struct TeamView {
     walk: Walk<Place>,
     walked: bool,
     lit: Option<EventId>,
+    look: Look,
+    views: HashMap<SessionId, Chosen>,
+    sides: Sides,
+    line: Line,
+    before: Option<Rc<Picture>>,
+    told: Told,
+    result: Option<Opening>,
+    plate: Plate,
     kept_open: HashSet<Place>,
     places: Places,
     room: Rc<Cell<Option<Room>>>,
@@ -101,6 +118,14 @@ impl TeamView {
             walk: Walk::new(cx),
             walked: false,
             lit: None,
+            look: Look::chosen(),
+            views: HashMap::new(),
+            sides: Sides::default(),
+            line: Line::default(),
+            before: None,
+            told: Told::default(),
+            result: None,
+            plate: Plate::default(),
             kept_open: HashSet::new(),
             places: Places::default(),
             room: Rc::default(),
@@ -116,6 +141,7 @@ impl TeamView {
 
     pub fn open_member(&mut self, key: Option<EventId>, cx: &mut Context<Self>) {
         self.member = Some(key);
+        self.put_the_plate_away();
         self.walk.stand(Place::Member(key));
         self.page.set_offset(gpui_kit::Point::default());
         cx.notify();
@@ -210,98 +236,6 @@ impl TeamView {
     fn show_card(&mut self, card: EventId, window: &mut Window, cx: &mut Context<Self>) {
         self.session
             .update(cx, |session, cx| session.reach_card(card, window, cx));
-    }
-
-    fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let at = now(cx);
-        let is_still = cx.reduce_motion();
-        let live = self.live(cx)?;
-        self.end_the_film_at_its_end(at);
-        let picture = match &self.film {
-            Some(film) => {
-                let picture = film.reel.picture(film.at(at))?;
-                Rc::new(match film.is_over(at) && live.main.ended().is_some() {
-                    true => picture.at_rest(),
-                    false => picture,
-                })
-            }
-            None => live,
-        };
-        if self.film.is_none() {
-            self.seen.meet(&picture, at);
-        }
-        let session = self.cockpit.read(cx).selected_session()?;
-        let cast = Cast::of(&picture, &session.project_root);
-        let beside = match self.film {
-            Some(_) => None,
-            None => self.shown_beside(&picture, cx),
-        };
-        let cards = self.asks((&picture, &cast), beside, window, cx);
-        let room = self.room_now().unwrap_or(Self::roomy_guess(window));
-        let plan = Plan::of(&picture, room, &self.kept_open);
-        self.lay_the_walk(plan.order(), window, cx);
-        let seen = match &self.film {
-            Some(film) => Seen::Film {
-                reel: &film.reel,
-                at: film.at(at),
-                from: film.from(),
-                plays: film.plays(),
-            },
-            None => Seen::Live(&self.seen),
-        };
-        let story = match self.film {
-            Some(_) => picture.at,
-            None => ade_core::time::now(),
-        };
-        let eye = Eye::new(story, seen, at, is_still);
-        let view = &*self;
-        let whole = (&*picture, &cast);
-        let page = view.member.and_then(|key| {
-            let team = view.cockpit.read(cx).team()?;
-            view.page((team, key), whole, &eye, cx)
-        });
-        let marked = picture.marked();
-        let around = Around {
-            picture: &picture,
-            cast: &cast,
-            marked: &marked,
-            beside,
-            found: head::who_concludes(&picture),
-            plan: &plan,
-            scale: Scale::of(&picture, &eye),
-            eye: &eye,
-        };
-        let body = page.unwrap_or_else(|| {
-            v_flex()
-                .size_full()
-                .child(view.head(whole.0, &eye, cx))
-                .children(view.found(whole, cx))
-                .child(
-                    div()
-                        .relative()
-                        .flex_1()
-                        .min_h_0()
-                        .w_full()
-                        .child(view.watch_the_room())
-                        .child(view.tree(&around, window, cx)),
-                )
-                .into_any_element()
-        });
-        let is_moving = eye.moves() || view.film.as_ref().is_some_and(Film::plays);
-        if is_moving && !is_still {
-            window.request_animation_frame();
-        }
-        let ticks = view.film.is_none() && !picture.is_over() && !is_still;
-        if ticks {
-            self.keep_the_clock(cx);
-        }
-        Some(
-            v_flex()
-                .size_full()
-                .child(div().flex_1().min_h_0().w_full().child(body))
-                .children(cards)
-                .into_any_element(),
-        )
     }
 }
 

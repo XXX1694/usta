@@ -13,7 +13,8 @@ pub const WORD_STEP: Duration = Duration::from_millis(28);
 pub const STEP: Duration = Duration::from_millis(40);
 pub const MARK: Duration = Duration::from_millis(2_400);
 pub const PRIDE: Duration = Duration::from_millis(1_400);
-pub const SHIMMER: Duration = Duration::from_millis(2_400);
+pub const LIGHT: Duration = Duration::from_millis(1_800);
+pub const LIGHT_SHARE: f32 = 1.4 / 1.8;
 pub const VERB: Duration = Duration::from_millis(3_200);
 pub const FRESH: Duration = Duration::from_millis(600);
 pub const SECOND: Duration = Duration::from_secs(1);
@@ -23,6 +24,7 @@ pub const AGES: Duration = Duration::from_secs(20);
 pub const RESPONSE: Duration = Duration::from_millis(300);
 pub const OPENS: Duration = Duration::from_millis(430);
 pub const LEAVES: Duration = Duration::from_millis(360);
+pub const TOLD: Duration = Duration::from_millis(130);
 pub const STANDS: Duration = Duration::from_millis(500);
 pub const WORDS_WAIT: Duration = Duration::from_millis(90);
 pub const LARGE_WORDS_WAIT: Duration = Duration::from_millis(205);
@@ -36,3 +38,7 @@ pub const DIGIT_TURNS: Duration = Duration::from_millis(200);
 pub const DIGIT_STEP: Duration = Duration::from_millis(30);
 pub const SPRING: f32 = 20.9;
 pub const SPRING_LEAVES: f32 = 24.9;
+
+pub fn lit(at: f32) -> f32 {
+    (at / LIGHT_SHARE).min(1.0)
+}

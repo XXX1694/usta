@@ -1,27 +1,30 @@
 use std::sync::Arc;
+use std::time::Instant;
 
-use ade_core::{AgentStatus, Project, ProjectId, TaskSession};
+use ade_core::{AgentStatus, Project, TaskSession};
 use chrono::{DateTime, Utc};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, div};
 
+use super::flow::hanging;
 use super::keys::{Keys, Spot};
-use super::leaf::{Leaf, progress_rule};
-use super::rows::{beside, entry_frame, headed, more_lane, quiet_text};
-use crate::brands::stack_mark;
+use super::line::{beside, last_place, line_frame, logo, named, sign};
+use super::turn::goes_on;
 use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::fault::sign_in_a_list;
-use crate::format::age;
+use crate::fill;
+use crate::format::{age, counted};
+use crate::motion::{self, Reveal};
 use crate::status::status_label;
-use crate::tokens::{Type, leaf as paper, size, space};
-use crate::widgets::diff_stat;
+use crate::tokens::{Type, home, size, space};
+use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 use crate::{ids, new_session, session_menu};
 
-pub(super) const TITLE: &str = "Projects";
 const NOTHING_YET: &str = "No sessions yet";
 const BEGIN: &str = "New session";
 const RESUME: &str = "Resume";
@@ -29,45 +32,137 @@ const MEND: &str = "Repair";
 const NOT_STARTED: &str = "Not started";
 const PLACE: &str = "home-project";
 
-pub(super) fn listed(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<ProjectId> {
-    let quiet = cockpit.read(cx).state().quiet_projects();
-    quiet.into_iter().map(|(project, _)| project.id).collect()
+#[derive(Clone, Copy, Default)]
+pub(super) struct Shelf {
+    open: bool,
+    since: Option<Instant>,
 }
 
-pub(super) fn rows(
-    cockpit: &Entity<Cockpit>,
-    keys: &Keys,
-    leaf: Leaf,
-    now: DateTime<Utc>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Vec<AnyElement> {
-    let quiet: Vec<(Arc<Project>, Option<Arc<TaskSession>>)> = cockpit
-        .read(cx)
-        .state()
-        .quiet_projects()
-        .into_iter()
-        .map(|(project, last)| (Arc::clone(project), last.cloned()))
-        .collect();
-    quiet
-        .iter()
-        .enumerate()
-        .map(|(at, (project, last))| {
-            let title = (at == 0).then_some(TITLE);
-            let row = Quiet {
-                project,
-                last: last.as_ref(),
-                title,
-            };
-            project_row(cockpit, keys, row, leaf, now, window, cx).into_any_element()
+pub(super) struct Quiet {
+    projects: Vec<(Arc<Project>, Option<Arc<TaskSession>>)>,
+    shelf: Entity<Shelf>,
+    always: bool,
+}
+
+impl Quiet {
+    pub(super) fn of(
+        cockpit: &Entity<Cockpit>,
+        always: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
+        let shelf = window.use_keyed_state(ids::HOME_SHELF, cx, |_, _| Shelf::default());
+        let quiet = cockpit.read(cx).state().quiet_projects();
+        let projects = quiet
+            .into_iter()
+            .map(|(project, last)| (Arc::clone(project), last.cloned()));
+        Self {
+            projects: projects.collect(),
+            shelf,
+            always,
+        }
+    }
+
+    pub(super) fn spots(&self, cx: &App) -> Vec<Spot> {
+        let folds = !self.always && !self.projects.is_empty();
+        let shown = self.always || self.shelf.read(cx).open;
+        let projects = self.projects.iter().filter(|_| shown);
+        folds
+            .then_some(Spot::Projects)
+            .into_iter()
+            .chain(projects.map(|(project, _)| Spot::Project(project.id)))
+            .collect()
+    }
+
+    fn rows(
+        &self,
+        cockpit: &Entity<Cockpit>,
+        keys: &Keys,
+        now: DateTime<Utc>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let lines = self.projects.iter().map(|(project, last)| {
+            project_line(cockpit, keys, (project, last.as_ref()), now, window, cx)
+        });
+        lines.collect()
+    }
+
+    pub(super) fn drawn(
+        &self,
+        cockpit: &Entity<Cockpit>,
+        keys: &Keys,
+        now: DateTime<Utc>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<AnyElement> {
+        if self.projects.is_empty() {
+            return None;
+        }
+        let whole = v_flex().id(ids::HOME_PROJECTS).w_full();
+        if self.always {
+            let rows = self.rows(cockpit, keys, now, window, cx);
+            return Some(whole.children(rows).test_support().into_any_element());
+        }
+        let Shelf { open, since } = *self.shelf.read(cx);
+        goes_on(since, window, cx);
+        let reveal = Reveal::new(&ids::HOME_QUIET.into(), open, since, window, cx);
+        let rows = reveal.shown().then(|| {
+            let rows = self.rows(cockpit, keys, now, window, cx);
+            let natural = size::ROW_LG * rows.len() as f32;
+            hanging(|body| reveal.clip(body, natural), rows)
+        });
+        let whole = whole
+            .child(self.fold_line(open, keys, window, cx))
+            .children(rows);
+        Some(whole.test_support().into_any_element())
+    }
+
+    fn fold_line(
+        &self,
+        open: bool,
+        keys: &Keys,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement + use<> {
+        let told = SharedString::from(counted(self.projects.len(), "project"));
+        let shelf = self.shelf.clone();
+        let press = move |_: &mut Window, cx: &mut App| {
+            let at = motion::now(cx);
+            shelf.update(cx, |shelf, cx| {
+                let open = !shelf.open;
+                let since = Some(motion::turned_at(open, shelf.since, at));
+                *shelf = Shelf { open, since };
+                cx.notify();
+            });
+        };
+        let chevron = inline_icon(match open {
+            true => IconName::ChevronDown,
+            false => IconName::ChevronRight,
         })
-        .collect()
-}
-
-struct Quiet<'a> {
-    project: &'a Arc<Project>,
-    last: Option<&'a Arc<TaskSession>>,
-    title: Option<&'static str>,
+        .text_color(fill::idle(cx));
+        let row = h_flex().id(ids::HOME_QUIET).size_full();
+        let row = keys
+            .walkable(row, Spot::Projects, told.clone(), press, cx)
+            .cursor_pointer()
+            .aria_expanded(open)
+            .pl(home::SIGNS)
+            .gap(space::S1)
+            .type_body()
+            .text_color(cx.theme().muted_foreground)
+            .child(told)
+            .child(chevron)
+            .test_support()
+            .map(|row| keys.stop(Spot::Projects, row, cx));
+        line_frame(
+            ids::HOME_QUIET_LINE.into(),
+            keys,
+            Spot::Projects,
+            window,
+            cx,
+        )
+        .child(row)
+    }
 }
 
 fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
@@ -82,6 +177,7 @@ fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
             };
         }
         _ if nothing_was_said(last) => return NOT_STARTED.to_owned(),
+        _ if last.agent_status == AgentStatus::Done => return age,
         _ => {}
     }
     let how = status_label(last.agent_status);
@@ -91,152 +187,126 @@ fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
     }
 }
 
-fn project_row(
+fn project_line(
     cockpit: &Entity<Cockpit>,
     keys: &Keys,
-    row: Quiet<'_>,
-    leaf: Leaf,
+    (project, last): (&Arc<Project>, Option<&Arc<TaskSession>>),
     now: DateTime<Utc>,
     window: &mut Window,
     cx: &mut App,
-) -> Div {
-    let Quiet {
-        project,
-        last,
-        title,
-    } = row;
+) -> AnyElement {
     let id = project.id;
-    let (quiet, ink) = (cx.theme().muted_foreground, cx.theme().foreground);
+    let spot = Spot::Project(id);
+    let here = keys.is_here(spot, cx);
+    let near = keys.is_near(spot, window, cx);
     let fault = cockpit
         .read(cx)
         .fault_of_project(id)
         .filter(|fault| fault.waits);
-    let resumable = last
+    let said = match (&fault, last) {
+        (Some(fault), _) => fault.headline().to_owned(),
+        (None, Some(last)) => last.title.clone(),
+        (None, None) => NOTHING_YET.to_owned(),
+    };
+    let ink = cx.theme().foreground;
+    let shown = last.map(|last| last.id);
+    let resumable = shown
         .filter(|_| fault.is_none())
-        .map(|last| last.id)
         .filter(|last| cockpit.read(cx).can_resume(*last, cx));
-    let below = div()
+    let under_the_pointer = |button: Button| {
+        div()
+            .flex_none()
+            .when(!near, |button| {
+                button
+                    .invisible()
+                    .group_hover(ROW_GROUP, |button| button.visible())
+            })
+            .child(button)
+    };
+    let resume = resumable.map(|last| {
+        let resume = cockpit.clone();
+        let button = Button::new(ids::home_resume(last))
+            .label(RESUME)
+            .word(ink, cx)
+            .tab_stop(here)
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                resume.update(cx, |cockpit, cx| cockpit.resume_session(last, window, cx));
+            });
+        under_the_pointer(button)
+    });
+    let mend = fault.is_some().then(|| {
+        let mender = cockpit.clone();
+        Button::new(ids::home_mend(id))
+            .label(MEND)
+            .word(ink, cx)
+            .tab_stop(here)
+            .on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                mender.update(cx, |cockpit, cx| cockpit.open_project(id, cx));
+            })
+    });
+    let begin = (last.is_none() && fault.is_none()).then(|| {
+        let begin = cockpit.clone();
+        let button = Button::new(ids::home_begin(id))
+            .label(BEGIN)
+            .word(ink, cx)
+            .on_click(move |_, window, cx| {
+                new_session::open(&begin, Some(id), window, cx);
+            });
+        under_the_pointer(keys.button(spot, button, cx))
+    });
+    let mark = match &fault {
+        Some(fault) => sign_in_a_list(ids::GROUND_ON_HOME, fault, cx),
+        None => logo(project, cx).into_any_element(),
+    };
+    let when = last.map(|last| quiet_clock(ended(last, now), cx));
+    let acts = keys.acts(spot, window, cx);
+    let inside = h_flex()
         .flex_1()
         .min_w_0()
-        .truncate()
-        .type_living()
-        .text_color(quiet)
-        .child(match (&fault, last) {
-            (Some(fault), _) => SharedString::from(fault.headline().to_owned()),
-            (None, Some(last)) => SharedString::from(last.title.clone()),
-            (None, None) => SharedString::from(NOTHING_YET),
-        });
-    let (resume, begin) = (cockpit.clone(), cockpit.clone());
-    let spot = Spot::Project(id);
-    let here = keys.is_here(spot, cx);
-    let shown = last.map(|last| last.id);
-    let inner = match shown {
-        Some(last) => {
-            let read = cockpit.clone();
-            let press = move |_: &mut Window, cx: &mut App| {
-                read.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
-            };
-            let line = v_flex().id(ids::session_menu(PLACE, last));
-            keys.walkable(line, spot, project.name.clone().into(), press, cx)
-        }
-        None => keys.sighted(v_flex().id(ids::home_project_row(id)), spot, cx),
-    };
-    let first = h_flex()
-        .relative()
-        .w_full()
-        .h(size::HEADLINE)
-        .gap(space::S2)
-        .child(match &fault {
-            Some(fault) => sign_in_a_list(ids::GROUND_ON_HOME, fault, cx),
-            None => stack_mark(project.stack.as_deref(), size::ICON, cx),
-        })
-        .child(headed(&project.name))
-        .children(resumable.map(|last| {
-            Button::new(ids::home_resume(last))
-                .label(RESUME)
-                .word(ink, cx)
-                .tab_stop(here)
-                .on_click(move |_, window, cx| {
-                    cx.stop_propagation();
-                    resume.update(cx, |cockpit, cx| {
-                        cockpit.resume_session(last, window, cx);
-                    });
-                })
-        }))
-        .when(fault.is_some(), |row| {
-            let mender = cockpit.clone();
-            row.child(
-                Button::new(ids::home_mend(id))
-                    .label(MEND)
-                    .word(ink, cx)
-                    .tab_stop(here)
-                    .on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        mender.update(cx, |cockpit, cx| cockpit.open_project(id, cx));
-                    }),
-            )
-        })
-        .when(last.is_none() && fault.is_none(), |row| {
-            row.child(
-                div().flex_none().child(
-                    keys.button(
-                        spot,
-                        Button::new(ids::home_begin(id))
-                            .label(BEGIN)
-                            .word(ink, cx)
-                            .on_click(move |_, window, cx| {
-                                new_session::open(&begin, Some(id), window, cx);
-                            }),
-                        cx,
-                    ),
-                ),
-            )
-        });
-    let second = h_flex()
-        .w_full()
+        .h_full()
         .gap(space::S4)
-        .child(below)
-        .children(last.map(|last| quiet_text(ended(last, now), cx).flex_none()))
-        .children(
-            last.filter(|last| last.diff.files > 0)
-                .map(|last| diff_stat(last.diff.added, last.diff.removed, false, cx)),
-        );
-    let inner = inner
-        .w_full()
-        .py(paper::ENTRY)
-        .child(first)
-        .child(second)
-        .children(more_lane(
-            cockpit,
-            shown,
-            PLACE,
-            keys.acts(spot, window, cx),
-        ))
+        .child(named(project.name.clone()))
+        .child(beside(Some(said.into()), cx))
+        .children(resume)
+        .children(mend)
+        .children(begin)
+        .children(shown.map(|last| last_place(cockpit, (last, PLACE), acts, when)));
+    let frame = line_frame(ids::home_project(id), keys, spot, window, cx);
+    let Some(last) = shown else {
+        let row = h_flex().id(ids::home_project_row(id)).size_full();
+        let row = keys.sighted(row, spot, cx).child(sign(mark)).child(inside);
+        return frame.child(row).test_support().into_any_element();
+    };
+    let read = cockpit.clone();
+    let press = move |_: &mut Window, cx: &mut App| {
+        read.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
+    };
+    let row = h_flex().id(ids::session_menu(PLACE, last)).size_full();
+    let row = keys
+        .walkable(row, spot, project.name.clone().into(), press, cx)
+        .cursor_pointer()
+        .child(sign(mark))
+        .child(inside)
         .test_support();
-    let (menu, opened) = (cockpit.clone(), cockpit.clone());
-    let frame = entry_frame(ids::home_project(id), keys, spot, window, cx)
-        .when_some(shown, |row, last| {
-            row.cursor_pointer().on_click(move |_, _, cx| {
-                opened.update(cx, |cockpit, cx| cockpit.open_session(last, cx));
-            })
-        })
-        .map(|row| match last {
-            Some(last) => row.child(
-                keys.stop(spot, inner, cx)
-                    .context_menu(session_menu::menu(&menu, last.id))
-                    .occlude(true),
-            ),
-            None => row.child(inner),
-        })
-        .test_support();
-    let notes = beside(title.map(|title| (title, quiet)), None, cx).pt(paper::ENTRY);
-    leaf.row(
-        Some(notes),
-        v_flex()
-            .w_full()
-            .child(frame)
-            .child(progress_rule(None, false, cx)),
-    )
+    frame
+        .child(
+            keys.stop(spot, row, cx)
+                .context_menu(session_menu::menu(cockpit, last))
+                .occlude(true),
+        )
+        .test_support()
+        .into_any_element()
+}
+
+fn quiet_clock(said: String, cx: &App) -> AnyElement {
+    let clock: Div = div()
+        .type_meta()
+        .tabular()
+        .text_color(fill::idle(cx))
+        .child(SharedString::from(said));
+    clock.into_any_element()
 }
 
 #[cfg(test)]

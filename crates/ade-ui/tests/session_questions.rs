@@ -7,7 +7,7 @@ use ade_ui::ids;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
-use support::kept::{ACT, DELETE, RENAME, choose, click, kept, open};
+use support::kept::{ACT, DELETE, RENAME, choose, click, kept, open, unfold};
 use support::keys::{has_focus, press};
 use support::{cockpit, frame, session};
 
@@ -31,7 +31,7 @@ fn enter_on_cancel_keeps_the_session(cx: &mut TestAppContext) {
     let kept = kept(1);
     let (_, cx) = open(cx, &kept, &[]);
     let id = kept.ended[0].id;
-    click(cx, ids::earlier(kept.project.id, false));
+    unfold(cx, kept.project.id);
 
     choose(cx, id, DELETE);
     tab_to_cancel(cx);
@@ -89,7 +89,7 @@ fn a_question_about_a_session_opens_on_its_answer(cx: &mut TestAppContext) {
     let running = session(&kept.project, "Still going", AgentStatus::Working);
     let (_, cx) = open(cx, &kept, &[&running]);
     let id = kept.ended[0].id;
-    click(cx, ids::earlier(kept.project.id, false));
+    unfold(cx, kept.project.id);
 
     for (row, item) in [(id, DELETE), (running.id, ACT)] {
         choose(cx, row, item);

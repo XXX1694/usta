@@ -169,23 +169,51 @@ fn earlier_sessions_unfold_and_open_from_the_keyboard(cx: &mut TestAppContext) {
     bind(&shell, cx);
     cx.simulate_resize(size(px(1440.), px(900.)));
     let id = kept.project.id;
+    let project = ids::sidebar_project(id);
     into_the_list(cx);
     press(cx, "tab");
     press(cx, "end");
-    assert!(has_focus(cx, ids::earlier(id, false)));
-    press(cx, "enter");
+    assert!(has_focus(cx, project.clone()));
+    press(cx, "right");
+    settle(cx);
     assert!(bounds(cx, ids::sidebar_session(kept.ended[0].id)).is_some());
     press(cx, "end");
     assert!(has_focus(cx, ids::earlier_more(id, false)));
     press(cx, "enter");
-    assert!(bounds(cx, ids::sidebar_session(kept.ended[11].id)).is_some());
+    settle(cx);
     press(cx, "end");
+    assert!(has_focus(cx, ids::sidebar_session(kept.ended[11].id)));
     press(cx, "enter");
     assert_eq!(shown(&shell, cx), Some(kept.ended[11].id));
     press(cx, "left");
+    assert!(has_focus(cx, project));
+    press(cx, "left");
+    settle(cx);
+    assert!(bounds(cx, ids::sidebar_session(kept.ended[0].id)).is_none());
+}
+
+#[gpui_kit::test]
+fn right_opens_a_project_with_a_session_further(cx: &mut TestAppContext) {
+    let kept = kept(2);
+    let resting = session(&kept.project, "Currency picker", AgentStatus::Idle);
+    let (shell, cx) = support::kept::open(cx, &kept, &[&resting]);
+    bind(&shell, cx);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let id = kept.project.id;
+    into_the_list(cx);
+    press(cx, "tab");
+    press(cx, "home");
+    assert!(has_focus(cx, ids::sidebar_project(id)));
+    press(cx, "right");
+    settle(cx);
+    assert!(bounds(cx, ids::sidebar_session(kept.ended[1].id)).is_some());
+    press(cx, "end");
+    press(cx, "left");
     assert!(has_focus(cx, ids::earlier(id, false)));
     press(cx, "left");
-    assert!(bounds(cx, ids::sidebar_session(kept.ended[0].id)).is_none());
+    settle(cx);
+    assert!(bounds(cx, ids::sidebar_session(kept.ended[1].id)).is_none());
+    assert!(bounds(cx, ids::sidebar_session(resting.id)).is_some());
 }
 
 #[gpui_kit::test]

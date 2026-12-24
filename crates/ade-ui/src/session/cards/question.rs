@@ -21,7 +21,7 @@ use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
-use crate::tokens::{DIM_ALPHA, Type, press, size, space};
+use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::{Idle as _, row_icon};
 use crate::words::Words as _;
 
@@ -93,7 +93,7 @@ pub(in super::super) fn question(
         })
     };
     let skip = Button::new(ids::question_action(id, "skip"))
-        .word(theme.foreground, cx)
+        .word(theme.muted_foreground, cx)
         .label(if in_terminal {
             "Answer in terminal"
         } else {
@@ -154,7 +154,7 @@ pub(in super::super) fn question(
         ASKS,
         WAITS,
         size::HEADLINE,
-        fill::waiting(cx),
+        cx.theme().muted_foreground,
     );
     let sign = sign.into_any_element();
     sheet
@@ -171,10 +171,7 @@ pub(crate) fn option(label: &str, index: usize, chosen: bool, cx: &App) -> Div {
         .px(space::S2)
         .gap(space::S3)
         .type_prose()
-        .when(index > 0, |row| {
-            row.border_t_1()
-                .border_color(theme.input.opacity(DIM_ALPHA))
-        })
+        .rounded(radius::MD)
         .when(chosen, |row| row.font_weight(FontWeight::MEDIUM))
         .child(
             div()

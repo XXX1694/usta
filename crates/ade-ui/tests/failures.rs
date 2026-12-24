@@ -42,10 +42,9 @@ fn a_limit_counts_down_and_continue_lights_up_when_it_is_over(cx: &mut TestAppCo
             .read_with(cx, |cockpit, _| cockpit.state().needs_you_count())
     };
     assert_eq!(need_you(cx), 0, "nobody can help it before the reset");
-    assert!(
-        shows(ids::sidebar_waiting(id), cx),
-        "the list says it quietly"
-    );
+    until(cx, "the list to say it quietly", |cx| {
+        shows(ids::sidebar_waiting(id), cx)
+    });
     assert_eq!(headline(cx), "Your 5-hour limit is used up");
     assert_eq!(offers(cx), "Continue");
     desk.says("then add tests", cx);

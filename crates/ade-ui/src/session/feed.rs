@@ -22,6 +22,8 @@ impl SessionView {
             self.recall = None;
             self.shown = selected;
             self.expanded.clear();
+            self.crews = Default::default();
+            self.leaving = None;
             self.choices.clear();
             self.replied.clear();
             self.readings.clear();
@@ -74,6 +76,7 @@ impl SessionView {
         if self.list.item_count() > self.timeline_extent(cx).0 {
             self.hold_the_text();
             self.list.splice(row..row + 1, 0);
+            self.leaves_after(row, cx);
         }
         self.remeasure(row.saturating_sub(1), usize::MAX);
     }
@@ -100,6 +103,9 @@ impl SessionView {
                 self.sync_list(cx);
                 if let Some(row) = self.row_now(change.at(), trimmed_before) {
                     self.remeasure(row.saturating_sub(1), row + 2);
+                    if let Some(lead) = self.crew_lead(row, cx) {
+                        self.remeasure(lead, lead + 1);
+                    }
                 }
                 if let TimelineChange::Added { at } = change {
                     self.arrived(at, trimmed_before, cx);
@@ -132,7 +138,11 @@ impl SessionView {
         let status = self.cockpit.read(cx).state().session(id);
         if status.is_some_and(|session| session.agent_status == AgentStatus::Working) {
             self.working.entry(id).or_insert_with(|| motion::now(cx));
+            self.finished.remove(&id);
         } else {
+            if let Some(session) = status.cloned() {
+                self.note_the_end(&session, cx);
+            }
             self.working.remove(&id);
         }
     }

@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Role, SharedString, TestSupportExt, Window, div};
 
+use super::turn::goes_on;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::{self, Reveal};
@@ -37,8 +38,13 @@ impl Steps {
         self.reveal(session, window, cx).shown()
     }
 
+    pub(super) fn is_open(&self) -> bool {
+        self.fold.open
+    }
+
     fn reveal(&self, session: &TaskSession, window: &Window, cx: &App) -> Reveal {
         let id = ids::home_steps(session.id);
+        goes_on(self.fold.since, window, cx);
         Reveal::new(&id, self.fold.open, self.fold.since, window, cx)
     }
 

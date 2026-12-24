@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::crew::Part;
 use super::items::body_of;
 use super::prompt;
 use crate::detail::has_detail;
@@ -34,15 +35,35 @@ fn is_stop(item: &TimelineItem) -> bool {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Spot {
+    One(EventId),
+    Crew(EventId),
+}
+
+impl From<EventId> for Spot {
+    fn from(key: EventId) -> Self {
+        Spot::One(key)
+    }
+}
+
+impl Spot {
+    fn key(self) -> EventId {
+        match self {
+            Spot::One(key) | Spot::Crew(key) => key,
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq)]
 struct Stop {
     ix: usize,
-    key: EventId,
+    key: Spot,
 }
 
 impl SessionView {
     pub fn feed_stop(&self) -> Option<EventId> {
-        self.walk.here()
+        self.walk.here().map(Spot::key)
     }
 
     fn feed_stops(&self, cx: &App) -> Vec<Stop> {
@@ -57,16 +78,35 @@ impl SessionView {
             if !is_stop(item) {
                 continue;
             }
-            let key = item.key();
-            stops.push(Stop { ix, key });
-            if let TimelineItem::Subagent(subagent) = item
-                && self.is_expanded(key)
-            {
-                let steps = subagent.items().iter().filter(|step| is_stop(step));
-                stops.extend(steps.map(|step| Stop {
+            let TimelineItem::Subagent(_) = item else {
+                let key = item.key().into();
+                stops.push(Stop { ix, key });
+                continue;
+            };
+            let Some(Part::Leads(crew)) = self.crew_at(ix, cx) else {
+                continue;
+            };
+            let lead = item.key();
+            if crew.len() > 1 {
+                let key = Spot::Crew(lead);
+                stops.push(Stop { ix, key });
+                if !self.is_crew_open(lead) {
+                    continue;
+                }
+            }
+            for member in crew {
+                let key = member.key();
+                stops.push(Stop {
                     ix,
-                    key: step.key(),
-                }));
+                    key: key.into(),
+                });
+                if self.is_expanded(key) {
+                    let steps = member.items().iter().filter(|step| is_stop(step));
+                    stops.extend(steps.map(|step| Stop {
+                        ix,
+                        key: step.key().into(),
+                    }));
+                }
             }
         }
         stops
@@ -110,13 +150,13 @@ impl SessionView {
         }
     }
 
-    pub(super) fn rings(&self, key: EventId, window: &Window) -> bool {
-        self.walk.is_here(key) && self.walk.is_focused(window)
+    pub(super) fn rings(&self, key: impl Into<Spot>, window: &Window) -> bool {
+        self.walk.is_here(key.into()) && self.walk.is_focused(window)
     }
 
-    pub(super) fn sighted(&self, key: EventId) -> Option<impl IntoElement + use<>> {
+    pub(super) fn sighted<K: Into<Spot>>(&self, key: K) -> Option<impl IntoElement + use<K>> {
         self.walk
-            .is_here(key)
+            .is_here(key.into())
             .then(|| self.walk.sight_in_list(&self.list, space::S4, space::S4))
     }
 
@@ -163,11 +203,11 @@ impl SessionView {
             "pagedown" => self.list.scroll_by(page),
             "enter" | "space" if !event.is_held => self.press_here(here, window, cx),
             "right" => {
-                let folded = here.filter(|stop| !self.is_expanded(stop.key));
+                let folded = here.filter(|stop| !self.is_unfolded(stop.key));
                 self.press_here(folded, window, cx);
             }
             "left" => match here {
-                Some(stop) if self.is_expanded(stop.key) => self.press_here(here, window, cx),
+                Some(stop) if self.is_unfolded(stop.key) => self.press_here(here, window, cx),
                 Some(stop) => self.go_to_block(stop, &stops),
                 None => {}
             },
@@ -178,12 +218,24 @@ impl SessionView {
     }
 
     fn press_here(&mut self, here: Option<Stop>, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(Stop { ix, key }) = here {
+        if let Some(Stop { ix, key: spot }) = here {
+            let Spot::One(key) = spot else {
+                self.toggle_crew(spot.key(), ix, cx);
+                self.walk.go(spot);
+                return;
+            };
             if self.open_the_board(key, cx) || self.open_the_drawing(key, window, cx) {
                 return;
             }
             self.toggle(key, ix, cx);
-            self.walk.go(key);
+            self.walk.go(spot);
+        }
+    }
+
+    fn is_unfolded(&self, spot: Spot) -> bool {
+        match spot {
+            Spot::One(key) => self.is_expanded(key),
+            Spot::Crew(lead) => self.is_crew_open(lead),
         }
     }
 

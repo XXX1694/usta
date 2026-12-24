@@ -10,10 +10,13 @@ use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use support::kept::{
-    ACT, ARCHIVE, DELETE, MENU, RENAME, UNARCHIVE, choose, click, kept, listed, open,
+    ACT, ARCHIVE, DELETE, MENU, RENAME, UNARCHIVE, choose, click, kept, listed, open, turn, unfold,
 };
 use support::keys::press;
+use support::wakeups::pass;
 use support::{cockpit, feed, frame, session};
+
+const ROOM_CLOSES: usize = 30;
 
 #[gpui_kit::test]
 fn earlier_sessions_unfold_from_the_store_a_page_at_a_time(cx: &mut TestAppContext) {
@@ -31,13 +34,13 @@ fn earlier_sessions_unfold_from_the_store_a_page_at_a_time(cx: &mut TestAppConte
     });
     assert!(!listed(cx, kept.ended[0].id));
 
-    click(cx, ids::earlier(id, false));
+    unfold(cx, id);
 
     assert!(listed(cx, kept.ended[0].id));
     assert!(listed(cx, kept.ended[7].id));
     assert!(!listed(cx, kept.ended[8].id));
 
-    click(cx, ids::earlier_more(id, false));
+    turn(cx, ids::earlier_more(id, false));
 
     assert!(listed(cx, kept.ended[15].id));
     assert!(!listed(cx, kept.ended[16].id));
@@ -51,7 +54,7 @@ fn earlier_sessions_unfold_from_the_store_a_page_at_a_time(cx: &mut TestAppConte
         assert_eq!(view.shown_session(), Some(kept.ended[12].id));
     });
 
-    click(cx, ids::earlier(id, false));
+    unfold(cx, id);
 
     assert!(!listed(cx, kept.ended[0].id));
 }
@@ -88,7 +91,7 @@ fn delete_asks_first_and_takes_the_session_out_of_the_window_and_the_store(
     let kept = kept(3);
     let (shell, cx) = open(cx, &kept, &[]);
     let (first, second) = (kept.ended[0].id, kept.ended[1].id);
-    click(cx, ids::earlier(kept.project.id, false));
+    unfold(cx, kept.project.id);
 
     choose(cx, second, DELETE);
     press(cx, "escape");
@@ -97,6 +100,7 @@ fn delete_asks_first_and_takes_the_session_out_of_the_window_and_the_store(
 
     choose(cx, second, DELETE);
     press(cx, "enter");
+    pass(ROOM_CLOSES, cx);
 
     assert!(kept.store.session(second).unwrap().is_none());
     assert!(!listed(cx, second));
@@ -104,6 +108,7 @@ fn delete_asks_first_and_takes_the_session_out_of_the_window_and_the_store(
 
     choose(cx, first, DELETE);
     press(cx, "enter");
+    pass(ROOM_CLOSES, cx);
 
     assert!(!listed(cx, first));
     let view = cockpit(&shell, cx);
@@ -152,9 +157,10 @@ fn an_archived_session_waits_on_its_own_line_and_comes_back(cx: &mut TestAppCont
     let kept = kept(3);
     let (shell, cx) = open(cx, &kept, &[]);
     let (id, project) = (kept.ended[1].id, kept.project.id);
-    click(cx, ids::earlier(project, false));
+    unfold(cx, project);
 
     choose(cx, id, ARCHIVE);
+    pass(ROOM_CLOSES, cx);
 
     assert!(!listed(cx, id));
     assert!(kept.store.session(id).unwrap().unwrap().archived);
@@ -164,8 +170,9 @@ fn an_archived_session_waits_on_its_own_line_and_comes_back(cx: &mut TestAppCont
         assert_eq!(view.earlier_count(project, true), 1);
     });
 
-    click(cx, ids::earlier(project, true));
+    turn(cx, ids::earlier(project, true));
     choose(cx, id, UNARCHIVE);
+    pass(ROOM_CLOSES, cx);
 
     assert!(!kept.store.session(id).unwrap().unwrap().archived);
     view.read_with(cx, |view, _| {
@@ -189,7 +196,7 @@ fn a_pinned_session_is_listed_once_and_survives_being_outside_the_window(cx: &mu
     view.read_with(cx, |view, _| {
         assert_eq!(view.pinned(), [pinned]);
     });
-    click(cx, ids::earlier(kept.project.id, false));
+    unfold(cx, kept.project.id);
 
     assert!(listed(cx, pinned));
     view.read_with(cx, |view, _| {
@@ -239,4 +246,33 @@ fn the_more_button_opens_the_menu_without_opening_the_row(cx: &mut TestAppContex
 
         press(cx, "escape");
     }
+}
+
+#[gpui_kit::test]
+fn a_project_that_rests_with_a_session_keeps_its_earlier_ones_out_of_sight(
+    cx: &mut TestAppContext,
+) {
+    let kept = kept(2);
+    let resting = session(&kept.project, "Currency picker", AgentStatus::Idle);
+    let (shell, cx) = open(cx, &kept, &[&resting]);
+    let (project, old) = (kept.project.id, kept.ended[1].id);
+    let way = ids::earlier(project, false);
+    let shown = |cx: &mut gpui_kit::VisualTestContext| {
+        cx.update(|window, _| window.find(way.clone()).visible())
+    };
+    assert!(listed(cx, resting.id) && !listed(cx, old));
+    assert!(!shown(cx), "nothing says Earlier until somebody points");
+    cx.update(|window, cx| window.hover(ids::sidebar_project(project), cx));
+    frame(cx);
+    assert!(shown(cx));
+
+    turn(cx, way.clone());
+    assert!(listed(cx, resting.id) && listed(cx, old), "one click");
+    click(cx, ids::sidebar_session(old));
+    cockpit(&shell, cx).read_with(cx, |view, _| {
+        assert_eq!(view.shown_session(), Some(old), "and the second");
+    });
+
+    unfold(cx, project);
+    assert!(!listed(cx, resting.id), "the project folds as a whole");
 }

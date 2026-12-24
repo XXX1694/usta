@@ -142,7 +142,6 @@ pub mod layout {
     pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
     pub const REFUSAL_WIDTH: Pixels = px(440.);
     pub const REFUSAL_HEIGHT: Pixels = px(240.);
-    pub const SHORT_WINDOW: Pixels = px(760.);
     pub const SIDEBAR_WIDTH: Pixels = px(264.);
     pub const SIDEBAR_WORDED: Pixels = px(248.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
@@ -152,7 +151,6 @@ pub mod layout {
     pub const LIST_OVERDRAW: Pixels = px(640.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
-    pub const TITLE_SHARE: f32 = 0.62;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;

@@ -13,6 +13,7 @@ use crate::tokens::radius;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Spot {
     Session(SessionId),
+    Projects,
     Project(ProjectId),
 }
 

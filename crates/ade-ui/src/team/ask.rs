@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use ade_core::team::Entry;
@@ -153,6 +154,20 @@ impl TeamView {
             session.answer_from_beside(card, reply, window, cx);
         });
         cx.notify();
+    }
+
+    pub(super) fn tools_asked_for(&self, picture: &Picture, cx: &App) -> HashMap<EventId, String> {
+        let state = self.cockpit.read(cx).state();
+        let Some(told) = self.shown.and_then(|shown| state.timeline(shown)) else {
+            return HashMap::new();
+        };
+        let everyone = std::iter::once(&picture.main).chain(&picture.members);
+        let open = everyone.flat_map(|member| member.asks());
+        let tools = open.filter_map(|ask| match &told.event(ask.id)?.payload {
+            TracePayload::Permission { tool, .. } => Some((ask.id, tool.clone())),
+            _ => None,
+        });
+        tools.collect()
     }
 
     pub(super) fn shown_beside(&self, picture: &Picture, cx: &App) -> Option<EventId> {

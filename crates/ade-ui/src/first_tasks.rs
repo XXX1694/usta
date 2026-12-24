@@ -1,16 +1,14 @@
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_project::first_tasks;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Hsla, Role, SharedString, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
-use crate::fill;
 use crate::ids;
 use crate::tokens::{Type, press, size, space};
-use crate::widgets::{ROW_GROUP, row_icon};
+use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 
 const NAME: &str = "First tasks to try";
@@ -73,21 +71,16 @@ fn row(
                 .invisible()
                 .group_hover(ROW_GROUP, |adds| adds.visible())
                 .child(ADDS)
-        }))
-        .child(
-            row_icon(IconName::Plus)
-                .flex_none()
-                .text_color(fill::idle(cx)),
-        );
-    let ink = look.ink(fill::control(), cx);
+        }));
+    let ink = cx.theme().muted_foreground;
     Button::new(ids::first_task(at))
         .accessibility_label(SharedString::from(format!("{ADDS}: {task}")))
         .when(look.lights_up, |row| row.group(ROW_GROUP))
         .word_once_moved(look.lights_up, ink, cx)
         .w_full()
         .h_auto()
-        .min_h(size::ROW_XL)
-        .py(space::S2)
+        .min_h(size::ROW_LG)
+        .py(space::S1)
         .font_normal()
         .child(line)
         .on_click(move |_, _, cx| {
@@ -106,13 +99,10 @@ pub(crate) fn examples(
     if session.agent != AgentKind::Claude {
         return None;
     }
-    let line = cx.theme().border;
     let tasks = offered(cockpit, session, cx).into_iter().enumerate();
     let rows = tasks.map(|(at, task)| {
         div()
             .w_full()
-            .border_b_1()
-            .border_color(line)
             .child(row(at, task, session.id, look, cockpit, cx))
     });
     Some(

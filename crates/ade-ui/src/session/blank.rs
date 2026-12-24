@@ -15,7 +15,7 @@ use crate::first_tasks::{self, Look};
 use crate::hints::Stirred;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, size, space, welcome, width};
+use crate::tokens::{Type, face, size, space, welcome, width};
 use crate::words::Words as _;
 
 const IN_TERMINAL: &str = "Runs in the terminal";
@@ -56,8 +56,8 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static
 }
 
 fn place_of_the_question(window: Pixels) -> Pixels {
-    let example = size::ROW_XL + layout::HAIRLINE;
-    let usual = size::HEADLINE + space::S3 + example * EXAMPLES;
+    let example = size::ROW_LG;
+    let usual = size::QUESTION_LINE + space::S5 + example * EXAMPLES;
     let free = window - size::HEAD - welcome::FOOT_WITH_A_NOTICE - usual;
     (free / 2.).max(space::S6)
 }
@@ -90,13 +90,16 @@ fn first_question(
         v_flex()
             .relative()
             .w_full()
-            .gap(space::S3)
+            .gap(space::S5)
             .child(measured(question.clone(), |at| at.size.height, cx.entity()))
             .child(
                 div()
                     .w_full()
                     .text_center()
-                    .type_title()
+                    .map(|asked| match look.is_roomy {
+                        true => asked.type_opening(),
+                        false => asked.type_opening().text_size(face::CHAPTER),
+                    })
                     .text_color(look.ink(cx.theme().foreground, cx))
                     .child(ASK),
             )

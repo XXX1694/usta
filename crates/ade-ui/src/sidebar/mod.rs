@@ -3,16 +3,17 @@ mod earlier;
 mod foot;
 mod group;
 mod keys;
+mod lines;
 mod menu;
 mod nav;
+mod room;
 mod row;
 
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::Arc;
 
-use ade_core::{Project, ProjectId, SessionId, TaskSession, time};
+use ade_core::{SessionId, time};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -22,17 +23,20 @@ use gpui_kit::{
     TestSupportExt, Window, canvas, div,
 };
 
-use crate::cockpit::{CenterView, Cockpit, GroupKey, sidebar_groups};
+use crate::cockpit::{CenterView, Cockpit, GroupKey};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, fade_below};
 use crate::focus::Walk;
-use crate::motion::{Reveal, Toggles};
+use crate::motion::{self, Reveal};
 use crate::page::scrolled;
 use crate::shortcuts::NewSession;
 use crate::tokens::{Type, space};
 use crate::{ids, new_session};
+pub(crate) use group::quiet_logo;
 use keys::Spot;
+use lines::Line;
 use nav::{hint, nav_row};
+pub(crate) use room::{Block, Placed, Rooms, Stay};
 
 const NOTHING_FOUND: &str = "No matches";
 
@@ -40,20 +44,15 @@ pub struct Sidebar {
     cockpit: Entity<Cockpit>,
     search: Entity<InputState>,
     collapsed: HashSet<GroupKey>,
-    folds: Toggles<GroupKey>,
+    rooms: Rooms<Line>,
+    sought: String,
     walk: Walk<Spot>,
     scroll: ScrollHandle,
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
+    over: Option<SessionId>,
     commits: commits::Commits,
     _subscriptions: [Subscription; 3],
-}
-
-struct Group {
-    key: GroupKey,
-    title: String,
-    project: Option<Arc<Project>>,
-    sessions: Vec<Arc<TaskSession>>,
 }
 
 impl Sidebar {
@@ -76,11 +75,13 @@ impl Sidebar {
             cockpit,
             search,
             collapsed: HashSet::new(),
-            folds: Toggles::default(),
+            rooms: Rooms::default(),
+            sought: String::new(),
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
             overflows: Rc::default(),
             pointed: None,
+            over: None,
             commits: commits::Commits::new(chronicle, cx),
             _subscriptions: subscriptions,
         }
@@ -130,41 +131,14 @@ impl Sidebar {
     }
 
     fn toggle(&mut self, key: GroupKey, cx: &mut Context<Self>) {
-        let opens = self.collapsed.remove(&key);
-        if !opens {
+        if !self.collapsed.remove(&key) {
             self.collapsed.insert(key);
         }
-        self.folds.turn(key, opens, cx);
         cx.notify();
-    }
-
-    fn groups(&self, query: &str, cx: &App) -> Vec<Group> {
-        let view = self.cockpit.read(cx);
-        sidebar_groups(view.state(), view.pinned(), query)
-            .into_iter()
-            .map(|group| Group {
-                project: match group.key {
-                    GroupKey::Project(id) => view.state().project(id).cloned(),
-                    _ => None,
-                },
-                key: group.key,
-                title: group.title,
-                sessions: group.sessions.into_iter().cloned().collect(),
-            })
-            .collect()
     }
 
     fn query(&self, cx: &App) -> String {
         self.search.read(cx).value().trim().to_owned()
-    }
-
-    fn with_earlier(&self, group: &Group, query: &str) -> Option<ProjectId> {
-        let open = group.sessions.is_empty() || !self.is_collapsed(group.key);
-        let project = group
-            .project
-            .as_ref()
-            .filter(|_| query.is_empty() && open)?;
-        Some(project.id)
     }
 
     fn list(
@@ -173,101 +147,78 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let groups = self.groups(query, cx);
-        self.lay_stops(&groups, query, window, cx);
-        if groups.is_empty() && !query.is_empty() {
+        let lines = self.lines(query, cx);
+        self.walk_along(&lines, window, cx);
+        let is_reading = self.cockpit.read(cx).is_reading_the_store();
+        let moves = query.is_empty() && self.sought == query && !is_reading && !cx.reduce_motion();
+        query.clone_into(&mut self.sought);
+        if lines.is_empty() && !query.is_empty() {
+            self.rooms = Rooms::default();
             return vec![nothing_found(cx)];
         }
-        let view = self.cockpit.read(cx);
-        let shown_session = view.shown_session();
-        let shown_project = match view.view() {
-            CenterView::Project(project) => Some(project),
-            _ => None,
-        };
-        let mut blocks = Vec::new();
-        let mut projects = Vec::new();
-        let mut roomy_before = false;
-        for group in &groups {
-            let rows = self.rows(group, shown_session, window, cx);
-            let earlier = self
-                .with_earlier(group, query)
-                .map(|project| self.earlier(project, shown_session, window, cx))
-                .unwrap_or_default();
-            match (&group.project, group.key) {
-                (Some(project), _) => {
-                    let empty = group.sessions.is_empty();
-                    let roomy = !empty || self.cockpit.read(cx).earlier_unfolded(project.id, false);
-                    let selected = shown_project == Some(project.id);
-                    let header = self.project_header(project, empty, selected, window, cx);
-                    projects.push(
-                        v_flex()
-                            .when(!projects.is_empty() && (roomy || roomy_before), |block| {
-                                block.mt(space::S2)
-                            })
-                            .child(header)
-                            .children(rows)
-                            .children(earlier)
-                            .into_any_element(),
-                    );
-                    roomy_before = roomy;
-                }
-                (None, GroupKey::Other) => projects.push(
-                    v_flex()
-                        .when(!projects.is_empty(), |block| block.mt(space::S2))
-                        .child(self.label_row(group.key, &group.title, cx))
-                        .children(rows)
-                        .into_any_element(),
-                ),
-                _ => blocks.push(
-                    v_flex()
-                        .mt(space::S3)
-                        .child(self.label_row(group.key, &group.title, cx))
-                        .children(rows)
-                        .into_any_element(),
-                ),
-            }
+        self.rooms.settle(lines, moves, motion::now(cx));
+        let blocks = self.rooms.blocks();
+        let mut drawn = Vec::new();
+        for block in blocks {
+            self.draw(block, &mut drawn, window, cx);
         }
-        if query.is_empty() || !projects.is_empty() {
-            blocks.push(
-                v_flex()
-                    .mt(space::S3)
-                    .child(self.projects_label(cx))
-                    .children(projects)
-                    .into_any_element(),
-            );
-        }
-        blocks
+        drawn
     }
 
-    fn rows(
+    fn draw(
         &self,
-        group: &Group,
-        shown: Option<SessionId>,
+        block: Block<Line>,
+        drawn: &mut Vec<AnyElement>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
-        let reveal = Reveal::new(
-            &ids::sidebar_group(group.key),
-            !self.is_collapsed(group.key),
-            self.folds.since(group.key),
-            window,
-            cx,
-        );
-        if !reveal.shown() || group.sessions.is_empty() {
-            return None;
+    ) {
+        let (open, since) = match block.stay {
+            Stay::Stands => {
+                drawn.extend(block.lines.iter().map(|line| self.line(line, window, cx)));
+                return;
+            }
+            Stay::Comes(since) => (true, since),
+            Stay::Leaves(since) => (false, since),
+        };
+        window.request_animation_frame();
+        let reveal = Reveal::new(&ids::SIDEBAR_GROUPS.into(), open, Some(since), window, cx);
+        let heights = block.lines.iter().map(Line::height);
+        let natural = heights.fold(Pixels::ZERO, |total, height| total + height);
+        let moved = |line: &Line| {
+            let place = line.place();
+            self.rooms.stands(|other| other.place() == place)
+        };
+        let body: Vec<AnyElement> = match !open && block.lines.iter().any(moved) {
+            true => vec![div().flex_none().h(natural).into_any_element()],
+            false => {
+                let lines = block.lines.iter();
+                lines.map(|line| self.line(line, window, cx)).collect()
+            }
+        };
+        drawn.push(reveal.clip(v_flex().w_full().children(body), natural));
+    }
+
+    fn line(&self, line: &Line, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        match line {
+            Line::Label { key, title } => self.label_row(*key, title, window, cx),
+            Line::Projects => self.projects_label(cx),
+            Line::Project { project, holds } => self.project_line(project, *holds, window, cx),
+            Line::Session { session, height } => {
+                let shown = self.cockpit.read(cx).shown_session() == Some(session.id);
+                self.late_row(session, *height, shown, time::now(), cx)
+            }
+            Line::Earlier {
+                project,
+                archived,
+                count,
+            } => self.earlier_line((*project, *archived, *count), window, cx),
+            Line::More { project, archived } => self.more_line(*project, *archived, window, cx),
+            Line::Air(_) => div()
+                .flex_none()
+                .w_full()
+                .h(line.height())
+                .into_any_element(),
         }
-        let now = time::now();
-        let natural = group
-            .sessions
-            .iter()
-            .map(|session| row::height(session))
-            .fold(Pixels::ZERO, |total, height| total + height);
-        let body: Vec<AnyElement> = group
-            .sessions
-            .iter()
-            .map(|session| self.late_row(session, shown == Some(session.id), now, cx))
-            .collect();
-        Some(reveal.clip(v_flex().w_full().children(body), natural))
     }
 
     fn navigation(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {

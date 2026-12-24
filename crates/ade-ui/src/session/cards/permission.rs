@@ -1,27 +1,24 @@
 use std::sync::Arc;
 
-use ade_core::{
-    AgentKind, EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply,
-};
+use ade_core::{EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, FollowMode, ListOffset, Pixels, Role as Aria,
-    TestSupportExt, div,
+    TestSupportExt, Window, div,
 };
 
 use super::super::SessionView;
 use super::super::entry;
-use super::super::items::speaker;
 use super::super::sheet::Sheet;
 use super::asker::Asker;
 use super::beside;
-use super::face::{Face, actions, face, is_plan};
+use super::face::{Face, actions, face, is_plan, says};
 use crate::emblem::emblem;
-use crate::fill;
 use crate::ids;
+use crate::motion::Reveal;
 use crate::role::Role;
 use crate::status::agent_name;
 use crate::tokens::{size, space};
@@ -39,6 +36,10 @@ fn decision_word(decision: PermissionDecision, plan: bool) -> &'static str {
         PermissionDecision::Deny => "Denied",
         PermissionDecision::Cancelled => "Cancelled",
     }
+}
+
+pub(crate) fn decided(decision: PermissionDecision, tool: &str) -> &'static str {
+    decision_word(decision, is_plan(tool))
 }
 
 fn answered(
@@ -85,18 +86,11 @@ fn answered(
     )
 }
 
-fn own_mark(view: &SessionView, event: &TraceEvent, cx: &Context<SessionView>) -> AnyElement {
-    let state = view.cockpit.read(cx).state();
-    let agent = state
-        .session(event.session_id)
-        .map_or(AgentKind::Claude, |session| session.agent);
-    speaker(event.id, agent, size::HEADLINE, cx)
-}
-
 pub(in super::super) fn permission(
     view: &SessionView,
     event: &Arc<TraceEvent>,
     sheet: Sheet,
+    window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let TracePayload::Permission {
@@ -126,7 +120,8 @@ pub(in super::super) fn permission(
     let launch = event
         .parent_id
         .and_then(|launch| state.timeline(session_id)?.event(launch));
-    let asker = Asker::of(event, main, launch.map(Arc::as_ref));
+    let short = event.parent_id.and_then(|key| cockpit.short_name_of(key));
+    let asker = Asker::of(event, main, launch.map(Arc::as_ref), short);
     let in_terminal = cockpit.has_agent(session_id, cx);
     let moved = event.waits_in_terminal();
     let terminal = in_terminal.then(|| {
@@ -142,39 +137,44 @@ pub(in super::super) fn permission(
                     .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             }))
     });
-    let answers = actions(id, tool, sent, cx)
-        .into_iter()
-        .map(|(decision, button)| {
-            let request_id = request_id.clone();
-            button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
-                let reason = (decision == PermissionDecision::Deny)
-                    .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
-                    .flatten();
-                let reply = UserReply::Permission {
-                    session_id,
-                    request_id: request_id.clone(),
-                    decision,
-                    reason,
-                };
-                this.reply_if_meant(id, Some(click), reply, window, cx);
-            }))
-        });
+    let answers =
+        actions(id, tool, asked.as_ref(), sent, cx)
+            .into_iter()
+            .map(|(decision, button)| {
+                let request_id = request_id.clone();
+                button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
+                    let reason = (decision == PermissionDecision::Deny)
+                        .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
+                        .flatten();
+                    let reply = UserReply::Permission {
+                        session_id,
+                        request_id: request_id.clone(),
+                        decision,
+                        reason,
+                    };
+                    this.reply_if_meant(id, Some(click), reply, window, cx);
+                }))
+            });
+    let says = says(id, held.says, sent, cx).on_click(
+        cx.listener(move |this, _: &ClickEvent, window, cx| this.say_instead(id, window, cx)),
+    );
     let (footer, terminal) = if moved {
         (terminal.into_iter().collect(), None)
     } else {
-        (answers.collect(), terminal)
+        (answers.chain([says]).collect(), terminal)
     };
-    let sign = match &asker.kind {
-        Some(kind) => {
-            let ink = fill::waiting(cx);
-            let icon = Role::of(kind).icon();
-            emblem(ids::emblem(id), icon, kind.clone(), size::HEADLINE, ink)
-                .test_support()
-                .into_any_element()
-        }
-        None => own_mark(view, event, cx),
+    let sign = asker.kind.as_ref().map(|kind| {
+        let ink = cx.theme().muted_foreground;
+        let task = asker.task.as_deref().unwrap_or_default();
+        let icon = Role::of_agent(kind, task).icon();
+        emblem(ids::emblem(id), icon, kind.clone(), size::HEADLINE, ink)
+            .test_support()
+            .into_any_element()
+    });
+    let (beside_it, inline) = match sheet.has_a_lane() {
+        true => (sign, None),
+        false => (None, sign),
     };
-    let (beside_it, inline) = sheet.placed(sign);
     let card = held.card.clone();
     let shown = Face {
         id,
@@ -188,6 +188,13 @@ pub(in super::super) fn permission(
         held,
         sent,
         ready: view.ready_share(id, cx),
+        words: Reveal::new(
+            &ids::permission_reason(id),
+            held.says,
+            held.said_since,
+            window,
+            cx,
+        ),
     };
     let open = Button::new(ids::permission_action(id, "whole"))
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.read_whole(id, cx)));
@@ -195,7 +202,7 @@ pub(in super::super) fn permission(
         .guarded(id, face(shown, footer, terminal, open, cx))
         .test_support()
         .track_focus(&card);
-    let note = beside_it.and_then(|sign| beside(event, sign, sheet, cx));
+    let note = beside(event, beside_it, sheet, cx);
     sheet.row(note, slip).into_any_element()
 }
 
@@ -225,6 +232,16 @@ fn is_the_call(item: &TimelineItem, allowed: &str) -> bool {
 }
 
 impl SessionView {
+    fn say_instead(&mut self, id: EventId, window: &mut Window, cx: &mut Context<Self>) {
+        let says = self.cards.turn_the_words(id, cx);
+        if let Some(held) = self.cards.get(id).filter(|_| says == Some(true)) {
+            held.reason
+                .clone()
+                .update(cx, |reason, cx| reason.focus(window, cx));
+        }
+        cx.notify();
+    }
+
     pub(in crate::session) fn is_told_by_its_call(
         &self,
         ix: usize,

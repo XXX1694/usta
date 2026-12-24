@@ -5,6 +5,8 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, ViewElement, Window, div};
 
+use crate::ids;
+use crate::motion::Reveal;
 use crate::session::cards::{Face, Held, actions, face};
 use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
@@ -100,7 +102,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
     held.update(cx, |held, _| held.fit(plan, window));
     let held = held.read(cx);
     let id = sample_id(sample.key);
-    let footer = actions(id, sample.tool, false, cx)
+    let footer = actions(id, sample.tool, Some(&asked), false, cx)
         .into_iter()
         .map(|(_, button)| button)
         .collect();
@@ -109,6 +111,8 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             .label("Show in terminal")
             .word(cx.theme().foreground, cx)
     });
+    let is_said = sample.key == "asking-plan";
+    let words = Reveal::new(&ids::permission_reason(id), is_said, None, window, cx);
     let card = face(
         Face {
             id,
@@ -122,6 +126,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             held,
             sent: false,
             ready: 1.0,
+            words,
         },
         footer,
         terminal,

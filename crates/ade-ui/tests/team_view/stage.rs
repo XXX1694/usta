@@ -1,4 +1,4 @@
-use crate::support::wakeups::pass;
+use crate::support::wakeups::{live_for, pass};
 use crate::support::{feed, frame, keys, open_on, trace};
 use ade_core::{
     AgentStatus, BusEvent, EventBus, EventId, Scene, SessionId, Standing, TaskSession,
@@ -16,6 +16,7 @@ use gpui_kit::{
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 const SETTLED: usize = 90;
 const MOST_TABS: usize = 120;
@@ -30,6 +31,8 @@ pub struct Set<'a> {
     pub bus: EventBus,
     pub cx: &'a mut VisualTestContext,
 }
+
+const NOTES_OVER_A_CARD: usize = 40;
 
 pub fn set(scene: Scene, (width, height): (f32, f32), cx: &mut TestAppContext) -> Set<'_> {
     time::hold(Scene::held_at());
@@ -90,6 +93,20 @@ impl Set<'_> {
         let id = id.into();
         self.cx.update(|window, cx| window.click(id, cx));
         self.rest();
+    }
+
+    pub fn hover(&mut self, id: impl Into<ElementId>) {
+        let id = id.into();
+        self.cx.update(|window, cx| window.hover(id, cx));
+        frame(self.cx);
+        frame(self.cx);
+    }
+
+    pub fn told_time(&mut self, at: usize) -> String {
+        let key = self.key(at);
+        self.hover(ids::team_member(Some(key)));
+        live_for(Duration::from_millis(700), self.cx);
+        self.label(ids::team_spent(Some(key)))
     }
 
     pub fn press(&mut self, key: &str) {
@@ -281,14 +298,18 @@ impl Set<'_> {
 
     pub fn leave_the_chat_unrested(&mut self) {
         let id = self.shown();
-        let first = self.cockpit.read_with(self.cx, |cockpit, _| {
-            cockpit.state().timeline(id).unwrap().items()[0].key()
+        let session = self.cockpit.read_with(self.cx, |cockpit, _| {
+            TaskSession::clone(cockpit.state().session(id).unwrap())
         });
-        let session = self
+        let notes = (0..NOTES_OVER_A_CARD).map(|at| {
+            let note = trace(&session, TraceKind::Message, &format!("note {at}"));
+            BusEvent::Trace(Arc::new(note.finished()))
+        });
+        feed(&self.shell, self.cx, notes.collect());
+        let view = self
             .shell
             .read_with(self.cx, |shell, _| shell.session().clone());
-        session.update(self.cx, |session, cx| assert!(session.go_to(first, cx)));
-        frame(self.cx);
+        view.update(self.cx, |view, cx| view.jump_to_latest(cx));
         frame(self.cx);
     }
 

@@ -1,18 +1,16 @@
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, HighlightStyle, SharedString, StyledText, div};
+use gpui_kit::{App, Div, Entity, HighlightStyle, SharedString, StyledText, Window, div};
 
 use super::leaf::Leaf;
+use super::turn::{turned, words};
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::segmented::{Segment, segmented};
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, mix, space};
 use crate::words::Words as _;
 use crate::{ids, new_session};
 
-const ALL: &str = "All";
-const WAITING: &str = "Waiting";
-const WAITING_AT: usize = 1;
 const NUMBERS: [&str; 11] = [
     "No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
 ];
@@ -23,35 +21,28 @@ fn spelled(count: usize) -> String {
         .map_or_else(|| count.to_string(), |word| (*word).to_owned())
 }
 
-fn first_sentence(needing: usize, ready: usize) -> String {
-    match (needing, ready) {
-        (0, 0) => "Nothing needs you.".to_owned(),
-        (0, ready) => format!("{} ready for review.", spelled(ready)),
-        (1, _) => "One needs you.".to_owned(),
-        (many, _) => format!("{} need you.", spelled(many)),
+fn first_sentence(needing: usize) -> String {
+    match needing {
+        0 => "Nothing needs you.".to_owned(),
+        1 => "One needs you.".to_owned(),
+        many => format!("{} need you.", spelled(many)),
     }
 }
 
-fn second_sentence(needing: usize, working: usize, ready: usize) -> String {
-    let mut parts = Vec::new();
-    if working > 0 {
-        parts.push(format!("{} working", spelled(working)));
-    }
-    if needing > 0 && ready > 0 {
-        parts.push(format!("{} ready", spelled(ready)));
-    }
-    match parts.as_slice() {
-        [] => String::new(),
-        [only] => format!(" {only}."),
-        [first, rest @ ..] => {
-            let rest: Vec<String> = rest.iter().map(|part| part.to_lowercase()).collect();
-            format!(" {first}, {}.", rest.join(", "))
-        }
+fn second_sentence(working: usize, ready: usize) -> String {
+    let told = [(working, "working"), (ready, "ready")];
+    let mut parts = told
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, what)| format!("{} {what}", spelled(count)));
+    match (parts.next(), parts.next()) {
+        (Some(first), Some(rest)) => format!(" {first}, {}.", rest.to_lowercase()),
+        (Some(only), None) => format!(" {only}."),
+        _ => String::new(),
     }
 }
 
-pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf, cx: &App) -> Div {
-    let theme = cx.theme();
+fn told(cockpit: &Entity<Cockpit>, cx: &App) -> (String, String) {
     let state = cockpit.read(cx).state();
     let within = |key: HomeKey| {
         state
@@ -59,47 +50,55 @@ pub(super) fn opening(cockpit: &Entity<Cockpit>, pending_only: bool, leaf: Leaf,
             .filter(|session| HomeKey::of(session) == key)
             .count()
     };
-    let (needing, ready) = (state.needs_you_count(), within(HomeKey::Review));
-    let first = first_sentence(needing, ready);
-    let second = second_sentence(needing, within(HomeKey::Working), ready);
-    let from = first.len();
-    let whole = SharedString::from(format!("{first}{second}"));
+    let first = first_sentence(state.needs_you_count());
+    let second = second_sentence(within(HomeKey::Working), within(HomeKey::Review));
+    (first, second)
+}
+
+pub(super) fn headline(
+    cockpit: &Entity<Cockpit>,
+    leaf: Leaf,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let (first, second) = told(cockpit, cx);
+    let since = turned(ids::HOME_HEADLINE, &first, window, cx);
+    let whole = words(since, window, cx);
+    let after = turned(ids::HOME_HEADLINE_REST, &second, window, cx);
+    let rest = words(after, window, cx).min(whole);
+    let theme = cx.theme();
     let quiet = HighlightStyle {
-        color: Some(theme.muted_foreground),
+        color: Some(mix(theme.background, theme.muted_foreground, rest)),
         ..HighlightStyle::default()
     };
-    let end = whole.len();
-    let sentence = StyledText::new(whole).with_highlights([(from..end, quiet)]);
-    let filter = cockpit.clone();
+    let bright = HighlightStyle {
+        color: Some(mix(theme.background, theme.foreground, whole)),
+        ..HighlightStyle::default()
+    };
+    let from = first.len();
+    let sentence = SharedString::from(first + &second);
+    let end = sentence.len();
+    let drawn =
+        StyledText::new(sentence.clone()).with_highlights([(0..from, bright), (from..end, quiet)]);
+    div()
+        .w_full()
+        .relative()
+        .top(space::S1 * (1.0 - whole))
+        .map(|line| match leaf {
+            Leaf::Annotated => line.type_display(),
+            Leaf::Plain => line.type_heading(),
+        })
+        .child(drawn.test_text(sentence))
+}
+
+pub(super) fn begin(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
     let launcher = cockpit.clone();
-    let choose = segmented(
-        ids::HOME_PENDING,
-        [Segment::new(ALL), Segment::new(WAITING)],
-        if pending_only { WAITING_AT } else { 0 },
-        move |at: &usize, _, cx| {
-            let only = *at == WAITING_AT;
-            filter.update(cx, |cockpit, cx| cockpit.set_pending_only(only, cx));
-        },
-        cx,
-    );
-    let begin = Button::new(ids::HOME_NEW_SESSION)
+    Button::new(ids::HOME_NEW_SESSION)
         .label("New session")
         .commit(false, cx)
         .on_click(move |_, window, cx| {
             new_session::open(&launcher, None, window, cx);
-        });
-    let body = v_flex()
-        .w_full()
-        .gap(space::S5)
-        .child(div().w_full().type_display().child(sentence))
-        .child(
-            h_flex()
-                .w_full()
-                .justify_between()
-                .child(begin)
-                .child(choose),
-        );
-    leaf.row(None, body)
+        })
 }
 
 #[cfg(test)]
@@ -108,17 +107,17 @@ mod tests {
 
     #[test]
     fn the_first_sentence_answers_whether_anything_needs_the_person() {
-        assert_eq!(first_sentence(0, 0), "Nothing needs you.");
-        assert_eq!(first_sentence(0, 1), "One ready for review.");
-        assert_eq!(first_sentence(0, 2), "Two ready for review.");
-        assert_eq!(first_sentence(1, 2), "One needs you.");
-        assert_eq!(first_sentence(12, 0), "12 need you.");
+        assert_eq!(first_sentence(0), "Nothing needs you.");
+        assert_eq!(first_sentence(1), "One needs you.");
+        assert_eq!(first_sentence(2), "Two need you.");
+        assert_eq!(first_sentence(12), "12 need you.");
     }
 
     #[test]
-    fn the_second_sentence_never_repeats_the_first() {
-        assert_eq!(second_sentence(2, 3, 1), " Three working, one ready.");
-        assert_eq!(second_sentence(0, 3, 1), " Three working.");
-        assert_eq!(second_sentence(0, 0, 0), "");
+    fn the_second_sentence_says_what_goes_on_without_the_person() {
+        assert_eq!(second_sentence(3, 1), " Three working, one ready.");
+        assert_eq!(second_sentence(3, 0), " Three working.");
+        assert_eq!(second_sentence(0, 2), " Two ready.");
+        assert_eq!(second_sentence(0, 0), "");
     }
 }
