@@ -101,8 +101,10 @@ mod notice_above_a_feed;
 mod one_tick;
 mod other_agents;
 mod own_terminal;
+#[cfg(target_os = "macos")]
 mod pages;
 mod pages_beside;
+mod pasteboard;
 mod preview_follows;
 mod preview_touch;
 mod project;

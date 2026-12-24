@@ -32,6 +32,25 @@ pub enum BusEvent {
     AgentSpent(SessionId, Arc<AgentSpent>),
 }
 
+impl BusEvent {
+    pub fn is_kept(&self) -> bool {
+        match self {
+            BusEvent::Trace(_)
+            | BusEvent::Session(_)
+            | BusEvent::Handoff(_)
+            | BusEvent::Project(_)
+            | BusEvent::ProjectRemoved(_)
+            | BusEvent::SessionDeleted(_)
+            | BusEvent::Activity(_) => true,
+            BusEvent::Reply(_)
+            | BusEvent::Checkpoint(..)
+            | BusEvent::GoBack(_)
+            | BusEvent::Proof(_)
+            | BusEvent::AgentSpent(..) => false,
+        }
+    }
+}
+
 type Listener = Box<dyn Fn(&BusEvent) + Send + Sync>;
 
 #[derive(Default)]
@@ -89,7 +108,7 @@ impl EventBus {
         for (_, hears) in &listeners.all {
             hears(&event);
         }
-        self.sender.send(event).unwrap_or(0)
+        listeners.all.len() + self.sender.send(event).unwrap_or(0)
     }
 
     pub fn listen(&self, hears: impl Fn(&BusEvent) + Send + Sync + 'static) -> Listening {
@@ -148,8 +167,13 @@ impl EventBus {
         });
         BusQueue {
             heard,
-            _listening: listening,
+            sender: self.sender.downgrade(),
+            listening,
         }
+    }
+
+    pub fn record(&self) -> BusQueue {
+        self.queue(BusEvent::is_kept)
     }
 
     pub fn subscribe(&self) -> BusSubscription {
@@ -171,10 +195,18 @@ impl Default for EventBus {
 
 pub struct BusQueue {
     heard: mpsc::UnboundedReceiver<BusEvent>,
-    _listening: Listening,
+    sender: broadcast::WeakSender<BusEvent>,
+    listening: Listening,
 }
 
 impl BusQueue {
+    pub(crate) fn bus(&self) -> Option<EventBus> {
+        Some(EventBus {
+            sender: self.sender.upgrade()?,
+            listeners: self.listening.at.upgrade()?,
+        })
+    }
+
     pub async fn recv(&mut self) -> Option<BusEvent> {
         self.heard.recv().await
     }

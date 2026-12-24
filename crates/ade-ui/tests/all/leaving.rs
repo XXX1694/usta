@@ -14,7 +14,7 @@ use tokio::runtime::{Builder, Runtime};
 struct Scene {
     runtime: Runtime,
     stored: Arc<Stored>,
-    _bus: EventBus,
+    bus: EventBus,
     said: TraceEvent,
     folder: tempfile::TempDir,
 }
@@ -28,7 +28,7 @@ fn in_the_file(folder: &Path, statement: &str) {
     assert!(done.success());
 }
 
-fn with_a_store_that_refuses() -> Scene {
+fn with_a_store() -> Scene {
     let folder = tempfile::tempdir().unwrap();
     let runtime = Builder::new_multi_thread()
         .worker_threads(1)
@@ -39,7 +39,6 @@ fn with_a_store_that_refuses() -> Scene {
     let path = folder.path().join("usta.db");
     let started = storage::start(runtime.handle(), bus.clone(), path);
     let stored = Arc::new(runtime.block_on(started).unwrap().unwrap());
-    in_the_file(folder.path(), "ALTER TABLE trace_events RENAME TO away");
     let session = TaskSession::new("s", "", "/work");
     let said = TraceEvent::new(
         session.id,
@@ -48,15 +47,23 @@ fn with_a_store_that_refuses() -> Scene {
         TraceKind::Message,
         "Hi",
     );
-    let said = said.finished();
-    bus.publish_trace(said.clone());
     Scene {
         runtime,
         stored,
-        _bus: bus,
-        said,
+        bus,
+        said: said.finished(),
         folder,
     }
+}
+
+fn with_a_store_that_refuses() -> Scene {
+    let scene = with_a_store();
+    in_the_file(
+        scene.folder.path(),
+        "ALTER TABLE trace_events RENAME TO away",
+    );
+    scene.bus.publish_trace(scene.said.clone());
+    scene
 }
 
 fn leave(stage: &Scene, cx: &mut TestAppContext) -> Rc<Cell<Option<bool>>> {
@@ -105,6 +112,33 @@ fn leaving_does_not_wait_for_ever(cx: &mut TestAppContext) {
     let told = leave(&stage, cx);
     wait(cx, 60, &told);
     assert_eq!(told.get(), Some(false));
+    stage.runtime.shutdown_background();
+}
+
+#[gpui_kit::test(iterations = 8)]
+fn what_is_read_at_the_last_moment_is_written_too(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let stage = with_a_store();
+    let (bus, said) = (stage.bus.clone(), stage.said.clone());
+    cx.update(|cx| {
+        quit::save_first(Arc::clone(&stage.stored), cx);
+        let hears_out = move || {
+            bus.publish_trace(said.clone());
+        };
+        quit::hear_out_first(hears_out, cx);
+    });
+    let ready = cx.update(|cx| quit::ready_to_leave(cx)).unwrap();
+    let left = Rc::new(Cell::new(None));
+    let tell = Rc::clone(&left);
+    cx.spawn(async move |_| {
+        ready.await;
+        tell.set(Some(true));
+    })
+    .detach();
+    wait(cx, 60, &left);
+    assert_eq!(left.get(), Some(true));
+    let kept = stage.stored.store.trace_events(stage.said.session_id);
+    assert_eq!(kept.unwrap(), std::slice::from_ref(&stage.said));
     stage.runtime.shutdown_background();
 }
 

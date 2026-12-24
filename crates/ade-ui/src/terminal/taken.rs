@@ -5,7 +5,7 @@ use gpui_kit::component::input::Paste;
 use gpui_kit::{AppContext as _, Context, ExternalPaths, Window};
 
 use super::{Link, TerminalView};
-use crate::carried::{self, Delivery, News};
+use crate::carried::{self, Delivery, Failed, News, SILENT};
 use crate::toasts::{self, Toast};
 
 const NOT_COME: &str = "The picture didn't arrive";
@@ -13,7 +13,7 @@ const WAY_ON: &str = "Save it, then drop the file";
 
 impl TerminalView {
     pub(super) fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+        if let Some(text) = carried::words_to_paste(cx) {
             self.paste_text(&text, cx);
         }
     }
@@ -54,13 +54,17 @@ impl TerminalView {
                                 .ok();
                         }
                     }
-                    News::Over if !has_come => {
+                    News::Over(why) if !has_come => {
+                        let title = match why {
+                            Failed::Silent => SILENT,
+                            Failed::NotCome | Failed::Forbidden | Failed::NotReadable => NOT_COME,
+                        };
                         cx.update(|window, cx| {
-                            toasts::push(Toast::info(WAY_ON).title(NOT_COME), window, cx);
+                            toasts::push(Toast::info(WAY_ON).title(title), window, cx);
                         })
                         .ok();
                     }
-                    News::Promised(_) | News::Late | News::Over => {}
+                    News::Promised(_) | News::Late | News::Over(_) => {}
                 }
             }
         })

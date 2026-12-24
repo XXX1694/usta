@@ -79,7 +79,7 @@ fn start_telling(
     path: PathBuf,
     mut copy_begins: impl FnMut() + Send + 'static,
 ) -> JoinHandle<Result<Stored>> {
-    let heard = bus.subscribe();
+    let heard = bus.record();
     runtime.spawn_blocking(move || {
         let store = open(&path, &mut copy_begins)?;
         close_requests(&store);

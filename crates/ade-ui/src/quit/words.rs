@@ -7,6 +7,7 @@ const QUIT: &str = "Quit Usta";
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Work<'a> {
     pub working: usize,
+    pub left_running: usize,
     pub running: usize,
     pub queued: usize,
     pub is_kept: bool,
@@ -18,6 +19,12 @@ pub struct Parting {
     pub title: String,
     pub note: String,
     pub answer: &'static str,
+}
+
+impl Work<'_> {
+    fn agents(&self) -> usize {
+        self.working + self.left_running
+    }
 }
 
 impl Why {
@@ -60,7 +67,7 @@ fn headline(why: Why, work: &Work<'_>) -> String {
         format!("{} {verb} {when}", counted(count, noun))
     };
     match work {
-        Work { working, .. } if *working > 0 => stops(*working, "agent"),
+        _ if work.agents() > 0 => stops(work.agents(), "agent"),
         Work { running, .. } if *running > 0 => stops(*running, "terminal"),
         Work { runs, .. } if !runs.is_empty() => stops(runs.len(), "scenario"),
         Work { queued: 1, .. } => format!("A queued message is lost {when}"),
@@ -74,7 +81,7 @@ fn what_stays(work: &Work<'_>) -> String {
 }
 
 fn saved(work: &Work<'_>) -> Option<String> {
-    let whose = match work.working {
+    let whose = match work.agents() {
         0 => return None,
         1 => "Its conversation",
         _ => "Their conversations",
@@ -86,7 +93,7 @@ fn saved(work: &Work<'_>) -> Option<String> {
 }
 
 fn others(work: &Work<'_>) -> Option<String> {
-    match (work.working, work.running.saturating_sub(work.working)) {
+    match (work.agents(), work.running.saturating_sub(work.agents())) {
         (_, 0) => None,
         (0, 1) => Some("What runs in it ends.".to_owned()),
         (0, _) => Some("What runs in them ends.".to_owned()),
@@ -96,7 +103,7 @@ fn others(work: &Work<'_>) -> Option<String> {
 }
 
 fn waits(work: &Work<'_>) -> Option<String> {
-    let stops_nothing = work.working == 0 && work.running == 0 && work.runs.is_empty();
+    let stops_nothing = work.agents() == 0 && work.running == 0 && work.runs.is_empty();
     match (stops_nothing, work.queued) {
         (true, 1) => Some("Cancel keeps it here.".to_owned()),
         (true, _) => Some("Cancel keeps them here.".to_owned()),
@@ -123,6 +130,22 @@ fn played(runs: &[&str]) -> Option<String> {
     ))
 }
 
+fn at_work(work: &Work<'_>) -> Option<String> {
+    match work.working {
+        0 => None,
+        1 => Some("One agent is still working.".to_owned()),
+        many => Some(format!("{many} agents are still working.")),
+    }
+}
+
+fn left(work: &Work<'_>) -> Option<String> {
+    match work.left_running {
+        0 => None,
+        1 => Some("One agent left a command running.".to_owned()),
+        many => Some(format!("{many} agents left commands running.")),
+    }
+}
+
 pub fn warning(work: &Work<'_>) -> Option<String> {
     let stopped = match work.running {
         0 => None,
@@ -131,13 +154,11 @@ pub fn warning(work: &Work<'_>) -> Option<String> {
             "{many} terminals are still running and will be stopped."
         )),
     };
-    let stopped = stopped.map(|stopped| match work.working {
-        0 => stopped,
-        1 => format!("One agent is still working. {stopped}"),
-        many => format!("{many} agents are still working. {stopped}"),
-    });
-    let said: Vec<String> = [stopped, played(work.runs), lost(work.queued)]
+    let agents = stopped.is_some().then(|| [at_work(work), left(work)]);
+    let said: Vec<String> = agents
         .into_iter()
+        .flatten()
+        .chain([stopped, played(work.runs), lost(work.queued)])
         .flatten()
         .collect();
     (!said.is_empty()).then(|| said.join(" "))
