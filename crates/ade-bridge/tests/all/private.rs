@@ -24,7 +24,7 @@ impl Written {
         let folder = tempfile::tempdir().unwrap();
         let store = Arc::new(Store::open(&folder.path().join("usta.db")).unwrap());
         store.upsert_session(&rig.session).unwrap();
-        let recorder = spawn_recorder(store, rig.bus.subscribe());
+        let recorder = spawn_recorder(store, rig.bus.record());
         Self { recorder, folder }
     }
 

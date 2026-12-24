@@ -32,17 +32,19 @@ pub(super) enum Outcome {
     Unheard,
 }
 
+pub(super) fn goes_on_in_the_background(response: &Value) -> bool {
+    match response.get("backgroundTaskId") {
+        None | Some(Value::Null) => false,
+        Some(Value::String(task)) => !task.is_empty(),
+        Some(_) => true,
+    }
+}
+
 impl Outcome {
     pub(super) fn of(response: &Value, said: String) -> Self {
-        let is_known = match response.get("backgroundTaskId") {
-            None | Some(Value::Null) => true,
-            Some(Value::String(task)) => task.is_empty(),
-            Some(_) => false,
-        };
-        if is_known {
-            Outcome::Done(said)
-        } else {
-            Outcome::Launched(said)
+        match goes_on_in_the_background(response) {
+            true => Outcome::Launched(said),
+            false => Outcome::Done(said),
         }
     }
 }

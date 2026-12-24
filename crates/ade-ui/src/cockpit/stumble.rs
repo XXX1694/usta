@@ -6,7 +6,7 @@ use tokio::sync::watch;
 use super::Cockpit;
 use super::keeping::LASTS;
 use crate::fault::{
-    Fault, MISLED, STUMBLE, UNGUARDED, about_a_changed_address, about_a_stumble,
+    Fault, MISLED, STUMBLE, UNGUARDED, about_a_changed_address, about_a_stumble, about_one_unheard,
     about_unguarded_time,
 };
 
@@ -14,6 +14,7 @@ pub(super) struct Stumble {
     series: u32,
     said: Option<String>,
     is_misled: bool,
+    misses_a_session: bool,
     was_misled: bool,
     unguarded: Vec<Unguarded>,
     seen_until: Option<DateTime<Utc>>,
@@ -26,6 +27,7 @@ impl Default for Stumble {
             series: 0,
             said: None,
             is_misled: false,
+            misses_a_session: false,
             was_misled: false,
             unguarded: Vec::new(),
             seen_until: None,
@@ -36,7 +38,11 @@ impl Default for Stumble {
 
 impl Stumble {
     pub(super) fn fault(&self) -> Option<Fault> {
-        self.said.as_deref().map(about_a_stumble)
+        let said = self.said.as_deref()?;
+        Some(match self.misses_a_session {
+            true => about_one_unheard(said),
+            false => about_a_stumble(said),
+        })
     }
 
     pub(super) fn misled(&self) -> Option<Fault> {
@@ -72,7 +78,8 @@ impl Cockpit {
         self.keeping.deaf = None;
         self.keeping.stumble._follows = cx.spawn(async move |this, cx| {
             while falls.changed().await.is_ok() {
-                if falls.borrow().is_deaf() {
+                let is_silent = |falls: &Falls| falls.is_deaf() || falls.misses_a_session();
+                if is_silent(&falls.borrow()) {
                     cx.background_executor().timer(LASTS).await;
                 }
                 let told = falls.borrow_and_update().clone();
@@ -100,6 +107,7 @@ impl Cockpit {
     }
 
     fn learn_of_a_fall(&mut self, told: &Falls, cx: &mut Context<Self>) {
+        self.keeping.stumble.misses_a_session = told.misses_a_session();
         let is_misled_anew = told.is_misled() && !self.keeping.stumble.was_misled;
         self.keeping.stumble.was_misled = told.is_misled();
         if is_misled_anew {

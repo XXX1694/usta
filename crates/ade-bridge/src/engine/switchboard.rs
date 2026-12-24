@@ -3,11 +3,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{BusEvent, BusQueue, EventBus, GoBack, SessionId, TaskSession};
+use ade_core::{BusEvent, BusQueue, EventBus, SessionId, TaskSession};
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::oneshot;
+use tokio::task::JoinSet;
 
 use super::gates::Checks;
 use super::keeper;
+use super::neighbours::Neighbours;
 use super::room::{Desk, Errand, Room};
 use crate::server::Incoming;
 use crate::supervisor::News;
@@ -42,7 +45,12 @@ impl Engine {
     ) -> Self {
         Self {
             heard: bus.queue(is_for_the_rooms),
-            desk: Arc::new(Desk { bus, checks, news }),
+            desk: Arc::new(Desk {
+                bus,
+                checks,
+                news,
+                neighbours: Neighbours::default(),
+            }),
             rooms: HashMap::new(),
             swept: HashSet::new(),
             incoming,
@@ -90,14 +98,13 @@ impl Engine {
         match heard {
             BusEvent::Session(session) => match self.rooms.get_mut(&session.id) {
                 Some(room) => {
-                    room.folder.clone_from(&session.project_root);
-                    room.project = session.project_id;
+                    room.learns_of(&session, &self.desk.neighbours);
                     room.give(Errand::Window(session), &self.desk);
                 }
                 None => self.meet(&session),
             },
             BusEvent::Reply(reply) => self.give(reply.session_id(), Errand::Reply(reply)),
-            BusEvent::GoBack(wanted) => self.go_back(wanted),
+            BusEvent::GoBack(wanted) => self.give(wanted.session_id, Errand::GoBack(wanted)),
             BusEvent::SessionDeleted(gone) => self.forget(|id, _| *id == gone),
             BusEvent::ProjectRemoved(gone) => self.forget(|_, room| room.project == Some(gone)),
             _ => {}
@@ -115,6 +122,7 @@ impl Engine {
                     }
                 }
             }
+            Incoming::Everybody(answer) => self.ask_everybody(answer),
             Incoming::Files { session, told } => self.give(session, Errand::Files(told)),
             #[cfg(test)]
             Incoming::Fall(None) => panic!("a test dropped the engine"),
@@ -126,27 +134,36 @@ impl Engine {
         }
     }
 
+    fn ask_everybody(&mut self, answer: oneshot::Sender<()>) {
+        let mut asked = JoinSet::new();
+        for room in self.rooms.values_mut().filter(|room| room.has_a_queue()) {
+            let (done, over) = oneshot::channel();
+            room.give(Errand::AreYouThere(done), &self.desk);
+            asked.spawn(over);
+        }
+        tokio::spawn(async move {
+            while asked.join_next().await.is_some() {}
+            let _ = answer.send(());
+        });
+    }
+
     fn meet(&mut self, session: &TaskSession) {
         let folder = session.project_root.clone();
         if self.swept.insert(folder.clone()) {
             keeper::sweep(folder);
         }
-        self.rooms.insert(session.id, Room::of(session));
-    }
-
-    fn go_back(&mut self, wanted: Arc<GoBack>) {
-        let others = self
-            .rooms
-            .iter()
-            .filter(|(id, room)| **id != wanted.session_id && room.is_at_work());
-        let others_at_work = others.map(|(_, room)| room.folder.clone()).collect();
-        self.give(wanted.session_id, Errand::GoBack(wanted, others_at_work));
+        let room = Room::of(session, &self.desk.neighbours);
+        self.rooms.insert(session.id, room);
     }
 
     fn forget(&mut self, is_gone: impl Fn(&SessionId, &Room) -> bool) {
         for (id, room) in self.rooms.extract_if(|id, room| is_gone(id, room)) {
+            self.desk.neighbours.moves_out(id);
             keeper::forget(id, room.folder.clone());
             room.leave(&self.desk);
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

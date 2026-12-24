@@ -1,6 +1,3 @@
-use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 use ade_bridge::Bridge;
@@ -9,45 +6,13 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use crate::support::line::Line;
+use crate::support::slow_disk::SlowDisk;
 use crate::support::{PATIENCE, bash};
 
 const SESSIONS: usize = 20;
 const STUCK_FOR: Duration = Duration::from_secs(5);
 const NOISE: Duration = Duration::from_millis(20);
 const WORDS: usize = 30;
-
-struct SlowDisk {
-    transcript: PathBuf,
-    spare: PathBuf,
-}
-
-impl SlowDisk {
-    fn at(folder: &Path) -> Self {
-        let transcript = folder.join("transcript.jsonl");
-        let made = Command::new("/usr/bin/mkfifo").arg(&transcript).status();
-        assert!(made.unwrap().success());
-        let spare = folder.join("spare");
-        fs::hard_link(&transcript, &spare).unwrap();
-        Self { transcript, spare }
-    }
-
-    fn answers_again(&self) {
-        let usual = self.spare.with_extension("usual");
-        fs::write(&usual, "").unwrap();
-        fs::rename(&usual, &self.transcript).unwrap();
-        fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(&self.spare)
-            .unwrap();
-    }
-}
-
-impl Drop for SlowDisk {
-    fn drop(&mut self) {
-        self.answers_again();
-    }
-}
 
 struct House {
     _home: TempDir,
