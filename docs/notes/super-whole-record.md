@@ -1,0 +1,10 @@
+## Changelog
+
+- However much the agents say at once, all of it is saved. If something cannot be saved after all, the chat says how many lines are missing.
+
+## Progress
+
+- 2026-12-25. **The recorder has a queue of its own (F-10).** `EventBus::record()` never skips, before that the recorder heard the broadcast and lost what came beyond 8,192 events. `spawn_recorder` takes this queue, a subscription does not fit any more.
+- What waits for the disk is bounded by bytes, not by count: 256 MiB (`MAX_BYTES`). A line that changes while it waits takes its first place with its last state, so a message that grows piece by piece is one line. The end of a session or a project is a border nothing crosses. Beyond the bound the oldest lines go.
+- A line that was lost, for want of room or because the store refused it five times, is counted per chat. Once the store writes again the chat gets one row, "A part of this chat is not saved", with the number; it is saved too. A line that comes again is taken off the count.
+- Not covered: events that are still waiting when Usta is quit and the store does not write within the attempts at the end. They are named in the journal only.

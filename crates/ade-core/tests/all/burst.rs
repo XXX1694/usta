@@ -91,7 +91,7 @@ async fn a_hundred_thousand_events_at_once_are_all_written_by_a_slow_disk() {
             text: format!("{number:0300}"),
         });
         bus.publish_trace(row);
-        if number % 50 == 0 {
+        if (number / SESSIONS).is_multiple_of(50) {
             session.activity = Some(format!("line {number}"));
             session.touch();
             bus.publish_session(session.clone());

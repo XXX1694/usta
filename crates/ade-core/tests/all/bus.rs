@@ -233,5 +233,6 @@ async fn one_event_the_store_refuses_does_not_hold_back_or_take_down_the_others(
         .unwrap()
         .unwrap();
 
-    assert_eq!(summaries(&store, session), ["before", "after"]);
+    let told = "A part of this chat is not saved";
+    assert_eq!(summaries(&store, session), ["before", "after", told]);
 }
