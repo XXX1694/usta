@@ -197,6 +197,8 @@ fn a_moved_finger_is_seen_in_the_picture_well_within_150_ms(cx: &mut TestAppCont
     let mut desk = desk(cx, 1);
     let screen = desk.screens[0].clone();
     let mut delay = Frames::new("hand_to_painted_picture_demo_phone");
+    let mut phone = Frames::new("hand_to_drawn_picture_demo_phone");
+    let mut usta = Frames::new("drawn_to_painted_picture_demo_phone");
     desk.touch(Phase::Down, finger(0));
     desk.settle();
     for at in 1..=120 {
@@ -210,8 +212,15 @@ fn a_moved_finger_is_seen_in_the_picture_well_within_150_ms(cx: &mut TestAppCont
             std::thread::sleep(Duration::from_micros(200));
             desk.cx.run_until_parked();
         }
-        delay.took.push(sent.elapsed());
+        let took = sent.elapsed();
+        let shown = screen.read_with(desk.cx, |screen, _| screen.last_picture());
+        let by_the_phone = shown.unwrap().taken().saturating_duration_since(sent);
+        phone.took.push(by_the_phone);
+        usta.took.push(took.saturating_sub(by_the_phone));
+        delay.took.push(took);
     }
+    phone.report();
+    usta.report();
     let p95 = delay.report();
     assert!(p95 < Duration::from_millis(150), "took {p95:?}");
 }
