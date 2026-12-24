@@ -21,6 +21,7 @@ use entry::{Entry, said};
 pub use book::{FILE, FILES, LONGEST};
 
 const OWN: &str = "ade";
+const TELL_AT_EVERY_START: [&str; 2] = ["gpui::text_system", "gpui_platform_apple::text_system"];
 const AT_A_PANIC: Duration = Duration::from_millis(500);
 const AT_THE_END: Duration = Duration::from_millis(100);
 
@@ -75,6 +76,7 @@ impl Pen {
         S: Subscriber + for<'span> LookupSpan<'span>,
     {
         let heard = Targets::new()
+            .with_targets(TELL_AT_EVERY_START.map(|target| (target, Level::ERROR)))
             .with_target(OWN, Level::INFO)
             .with_default(LevelFilter::WARN);
         Self.with_filter(heard)

@@ -7,7 +7,7 @@ use gpui_kit::{App, Div, Entity, SharedString, div};
 use super::switch;
 use crate::cockpit::Cockpit;
 use crate::page::{self, Aside, Leaf};
-use crate::tokens::space;
+use crate::tokens::{press, space};
 use crate::words::Words as _;
 use crate::{about, ids, release};
 
@@ -47,6 +47,7 @@ pub(super) fn usta(leaf: Leaf, cockpit: &Entity<Cockpit>, chosen: &Prefs, cx: &A
         let show = Button::new(ids::SETTINGS_LOG)
             .label(SHOW_LOG)
             .word(cx.theme().foreground, cx)
+            .mr(-press::PAD)
             .on_click(move |_, _, cx| cx.reveal_path(&folder.join(journal::FILE)));
         page::setting("Log", Aside::told(HOLDS), show, cx)
     }));
