@@ -44,6 +44,10 @@ impl TerminalTab {
     pub fn command(&self) -> &Command {
         &self.launch.command
     }
+
+    pub fn is_told_in_the_chat(&self) -> bool {
+        self.launch.origin.is_told_in_the_chat()
+    }
 }
 
 #[derive(Clone)]
@@ -57,6 +61,42 @@ struct Launch {
 struct Dock {
     tabs: Vec<TerminalTab>,
     active: Option<TabId>,
+    agent_is_called: bool,
+}
+
+impl Dock {
+    fn laid_out(&self) -> impl Iterator<Item = &TerminalTab> {
+        self.tabs
+            .iter()
+            .filter(|tab| self.agent_is_called || !tab.is_told_in_the_chat())
+    }
+
+    fn in_front(&self) -> Option<&TerminalTab> {
+        self.laid_out()
+            .find(|tab| tab.is_told_in_the_chat())
+            .or_else(|| self.tabs.iter().find(|tab| Some(tab.id) == self.active))
+    }
+
+    fn select(&mut self, tab: TabId) -> bool {
+        let Some(known) = self.tabs.iter().find(|known| known.id == tab) else {
+            return false;
+        };
+        self.agent_is_called = known.is_told_in_the_chat();
+        if !self.agent_is_called {
+            self.active = Some(tab);
+        }
+        true
+    }
+
+    fn neighbour_of(&self, at: usize) -> Option<TabId> {
+        let (before, after) = self.tabs.split_at(at.min(self.tabs.len()));
+        before
+            .iter()
+            .rev()
+            .chain(after)
+            .find(|tab| !tab.is_told_in_the_chat())
+            .map(|tab| tab.id)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,8 +170,13 @@ impl Terminals {
     }
 
     pub fn active(&self, session: SessionId) -> Option<&TerminalTab> {
-        let dock = self.docks.get(&session)?;
-        dock.tabs.iter().find(|tab| Some(tab.id) == dock.active)
+        self.docks.get(&session)?.in_front()
+    }
+
+    pub fn laid_out(&self, session: SessionId) -> Vec<&TerminalTab> {
+        self.docks
+            .get(&session)
+            .map_or_else(Vec::new, |dock| dock.laid_out().collect())
     }
 
     pub fn agent(&self, session: SessionId) -> Option<&TerminalTab> {
@@ -184,11 +229,17 @@ impl Terminals {
     }
 
     pub fn select(&mut self, session: SessionId, tab: TabId, cx: &mut Context<Self>) {
-        if let Some(dock) = self.docks.get_mut(&session)
-            && dock.tabs.iter().any(|known| known.id == tab)
-        {
-            dock.active = Some(tab);
+        let dock = self.docks.get_mut(&session);
+        if dock.is_some_and(|dock| dock.select(tab)) {
             cx.notify();
+        }
+    }
+
+    pub fn put_the_agents_away(&mut self, cx: &mut Context<Self>) {
+        for dock in self.docks.values_mut() {
+            if std::mem::take(&mut dock.agent_is_called) {
+                cx.notify();
+            }
         }
     }
 
@@ -203,11 +254,7 @@ impl Terminals {
             cx.emit(TerminalsEvent::AgentClosed(session));
         }
         if dock.active == Some(tab) {
-            dock.active = dock
-                .tabs
-                .get(at.saturating_sub(1))
-                .or(dock.tabs.first())
-                .map(|neighbour| neighbour.id);
+            dock.active = dock.neighbour_of(at);
         }
         cx.notify();
     }
@@ -234,10 +281,11 @@ impl Terminals {
         cx: &mut Context<Self>,
     ) -> TabId {
         let base = launch.origin.tab_name();
+        let in_the_chat = launch.origin.is_told_in_the_chat();
         let id = TabId(self.next);
         self.next += 1;
         let (view, events) = self.start(session, id, &launch, window, cx);
-        if front && !launch.origin.is_told_in_the_chat() {
+        if front && !in_the_chat {
             view.focus_handle(cx).focus(window, cx);
         }
         let dock = self.docks.entry(session).or_default();
@@ -250,8 +298,9 @@ impl Terminals {
             launch,
             _events: events,
         });
-        if front || dock.active.is_none() {
+        if !in_the_chat && (front || dock.active.is_none()) {
             dock.active = Some(id);
+            dock.agent_is_called &= !front;
         }
         cx.notify();
         id

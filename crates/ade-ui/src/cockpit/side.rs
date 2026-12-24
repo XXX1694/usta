@@ -6,9 +6,16 @@ use gpui_kit::{App, Context, Window};
 use super::frame::Lead;
 use super::{CenterView, Cockpit, PanelTab};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Room {
+    Beside,
+    Whole,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Lent {
     session: SessionId,
+    room: Room,
     tab: PanelTab,
     hidden: bool,
     lead: Lead,
@@ -46,7 +53,7 @@ impl Cockpit {
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
         self.turn_from_commit();
         self.panel_tab = tab;
-        self.reveal_panel();
+        self.reveal_panel(cx);
         if tab != PanelTab::Terminal {
             self.terminal_maximized = false;
         }
@@ -54,10 +61,16 @@ impl Cockpit {
     }
 
     pub fn show_chat(&mut self, cx: &mut Context<Self>) {
-        if self.terminal_maximized() {
-            self.terminal_maximized = false;
-            cx.notify();
+        if !self.terminal_maximized() {
+            return;
         }
+        self.terminal_maximized = false;
+        let whole = self.frame.lent.filter(|lent| lent.room == Room::Whole);
+        if let Some(lent) = whole {
+            self.give_the_panel_back(lent.session, cx);
+            self.give_the_keyboard_to(lent.session, cx);
+        }
+        cx.notify();
     }
 
     pub fn show_surface(&mut self, surface: Surface, cx: &mut Context<Self>) {
@@ -110,30 +123,66 @@ impl Cockpit {
         let Some(session) = self.shown_session() else {
             return;
         };
-        let lent = self.lent_to(session);
         self.show_agent_terminal(window, cx);
-        self.frame.lent = lent;
         self.links.answering = Some(session);
     }
 
-    fn lent_to(&self, session: SessionId) -> Option<Lent> {
-        if self.panel_in_view() && self.panel_tab == PanelTab::Terminal {
-            return self.frame.lent.map(|lent| Lent { session, ..lent });
+    pub fn open_agent_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let agents = self
+            .shown_session()
+            .filter(|session| self.terminals.read(cx).agent(*session).is_some());
+        if let Some(session) = agents {
+            self.lend_the_panel(session, Room::Whole, window, cx);
         }
-        Some(Lent {
+        agents.is_some()
+    }
+
+    pub(super) fn lend_the_panel(
+        &mut self,
+        session: SessionId,
+        room: Room,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let lent = self.lent_to(session, room);
+        self.panel_tab = PanelTab::Terminal;
+        self.reveal_panel(cx);
+        self.terminal_maximized |= room == Room::Whole;
+        self.frame.lent = Some(lent);
+        self.terminals.update(cx, |terminals, cx| {
+            if let Some(tab) = terminals.agent(session).map(|tab| tab.id) {
+                terminals.select(session, tab, cx);
+            }
+            terminals.focus_active(session, window, cx);
+        });
+        cx.notify();
+    }
+
+    fn lent_to(&self, session: SessionId, room: Room) -> Lent {
+        let is_there = self.panel_in_view() && self.panel_tab == PanelTab::Terminal;
+        let before = self.frame.lent.filter(|_| is_there).unwrap_or(Lent {
             session,
+            room,
             tab: self.panel_tab,
             hidden: self.panel_collapsed,
             lead: self.frame.lead,
-        })
+        });
+        Lent {
+            session,
+            room,
+            ..before
+        }
     }
 
     pub fn give_the_panel_back(&mut self, session: SessionId, cx: &mut Context<Self>) {
         if self.shown_session() != Some(session) {
             return;
         }
+        let was_open = self.agents_tab_is_open(session, cx);
+        self.terminals
+            .update(cx, |terminals, cx| terminals.put_the_agents_away(cx));
         let lent = self.frame.lent.take_if(|lent| lent.session == session);
-        let Some(lent) = lent.filter(|_| self.agents_tab_is_open(session, cx)) else {
+        let Some(lent) = lent.filter(|_| was_open) else {
             return;
         };
         self.panel_tab = lent.tab;

@@ -47,7 +47,7 @@ fn an_ended_session_resumes_in_its_worktree_until_another_session_takes_it(
     let quit = |session: SessionId, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             desk.cockpit
-                .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+                .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             window.input("q", cx);
             window.press("enter", cx);
         });
@@ -196,7 +196,7 @@ fn removing_unused_worktrees_while_a_session_resumes_leaves_its_worktree_alone(
     });
     cx.update(|window, cx| {
         desk.cockpit
-            .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+            .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
         window.input("q", cx);
         window.press("enter", cx);
     });

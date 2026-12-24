@@ -38,7 +38,7 @@ fn worked(
     commit_all(&slot, "some work");
     cx.update(|window, cx| {
         desk.cockpit
-            .update(cx, |cockpit, cx| cockpit.open_terminal(window, cx));
+            .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
         window.input("q", cx);
         window.press("enter", cx);
     });

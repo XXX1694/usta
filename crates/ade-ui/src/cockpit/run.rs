@@ -139,7 +139,7 @@ impl Cockpit {
             return false;
         }
         self.panel_tab = PanelTab::Terminal;
-        self.reveal_panel();
+        self.reveal_panel(cx);
         cx.notify();
         true
     }
