@@ -39,6 +39,10 @@ impl Exit {
         self.signal.or(told.map(|code| code - BY_SIGNAL))
     }
 
+    fn never_ran(&self) -> bool {
+        self.signal.is_some() && !self.was_heard && self.said.trim().is_empty()
+    }
+
     fn cause(&self) -> Option<Cause> {
         let signal = self.signal();
         if signal.is_none() && self.code == Some(0) {
@@ -46,6 +50,9 @@ impl Exit {
         }
         let is_fault = signal.is_some_and(|signal| FAULTS.contains(&signal));
         let ended_itself = is_fault || signal.is_none() && self.code.is_some();
+        if self.never_ran() {
+            return Some(Cause::NotStarted);
+        }
         if ended_itself && !self.was_heard {
             return Some(self.failed_start());
         }
@@ -92,6 +99,23 @@ fn plain_end(code: Option<i32>) -> (AgentStatus, String) {
 }
 
 impl Cockpit {
+    fn has_begun_a_turn(&self, session: &TaskSession) -> bool {
+        session
+            .turn_started_at
+            .zip(self.started_at(session.id))
+            .is_some_and(|(turn, since)| turn >= since)
+    }
+
+    pub(super) fn starts_again(&mut self, id: SessionId, cx: &mut Context<Self>) -> bool {
+        let is_unheard = self.state.session(id).is_some_and(|session| {
+            self.agent_link(session) != Link::Heard && !self.has_begun_a_turn(session)
+        });
+        is_unheard
+            && self
+                .terminals
+                .update(cx, |terminals, cx| terminals.agent_starts_again(id, cx))
+    }
+
     pub(super) fn agent_exited(
         &mut self,
         id: SessionId,
@@ -101,11 +125,8 @@ impl Cockpit {
         let Some(session) = self.state.session(id).cloned() else {
             return;
         };
+        let has_begun = self.has_begun_a_turn(&session);
         let since = self.started_at(id);
-        let has_begun = session
-            .turn_started_at
-            .zip(since)
-            .is_some_and(|(turn, since)| turn >= since);
         let is_young = since.is_some_and(|since| time::now() - since < AT_ONCE);
         let was_heard = self.agent_link(&session) == Link::Heard;
         if session.agent != AgentKind::Claude {
@@ -307,5 +328,26 @@ mod tests {
         let killed = Some(Cause::Killed { signal: Some(9) });
         assert_eq!(heard(137).cause(), killed);
         assert_eq!(unheard(137).cause(), killed);
+    }
+
+    #[test]
+    fn who_was_killed_before_a_word_has_never_started() {
+        let silent = Exit {
+            signal: Some(9),
+            ..Exit::default()
+        };
+        assert_eq!(silent.cause(), Some(Cause::NotStarted));
+        assert_eq!(silent.told().as_deref(), Some("signal 9"));
+        let killed = Some(Cause::Killed { signal: Some(9) });
+        let spoke = Exit {
+            said: "almost there".to_owned(),
+            ..silent.clone()
+        };
+        assert_eq!(spoke.cause(), killed);
+        let heard = Exit {
+            was_heard: true,
+            ..silent
+        };
+        assert_eq!(heard.cause(), killed);
     }
 }

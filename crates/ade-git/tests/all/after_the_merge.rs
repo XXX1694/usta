@@ -1,9 +1,10 @@
 use std::fs;
 use std::process::Command;
 use std::thread;
+use std::time::Duration;
 
 use crate::own_process::ran_in_its_own_process;
-use crate::support::{LONG, Repo, git, wait_for, write};
+use crate::support::{LONG, Repo, git, mark_of, write};
 use ade_git::{Brought, GitError, Halfway, Limit, bring_in_within, under_way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +57,12 @@ fn while_the_last_hook_runs(
     let limit = Limit::of(LONG);
     thread::scope(|scope| {
         let brings = scope.spawn(|| bring_in_within(&repo.root, &limit));
-        wait_for(&gate.join("started"));
+        while !gate.join("started").exists() {
+            if brings.is_finished() {
+                panic!("ended before the hook: {:?}", brings.join());
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
         work(repo);
         match last {
             Last::TheHook => fs::write(gate.join("go"), "").unwrap(),
@@ -153,7 +159,7 @@ fn a_hook_that_hangs_leaves_no_merge_half_open() {
         let repo = behind(own_commits);
         let ended = while_the_last_hook_runs(&repo, Last::TheLimit, |_| {});
         assert_eq!(ended.unwrap(), Brought::Commits(1));
-        assert_eq!(under_way(&repo.root), None, "it is made");
+        assert_eq!(under_way(&repo.root), None, "it is made {}", mark_of(&repo));
         assert_eq!(repo.git(&["status", "--porcelain"]), "");
     }
 }

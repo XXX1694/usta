@@ -8,6 +8,7 @@ use crate::limit::Limit;
 use crate::remote::origin;
 use crate::repo;
 use crate::run::Git;
+use crate::undo::gives_back_a_mark;
 
 const FETCH_LIMIT: Duration = Duration::from_secs(120);
 
@@ -38,6 +39,7 @@ enum Kin {
 
 fn bring(root: &Path, kin: Kin, limit: &Limit) -> Result<Brought, GitError> {
     let repo = repo::open(root)?;
+    gives_back_a_mark(&repo)?;
     if let Some(begun) = halfway(&repo) {
         return Err(GitError::Unfinished(begun));
     }
