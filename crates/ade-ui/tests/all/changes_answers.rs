@@ -44,7 +44,7 @@ fn the_button_becomes_its_own_answer_on_the_same_place(cx: &mut TestAppContext) 
     live_for(RESTS, cx);
     assert_eq!(says(cx), ("Commit".to_owned(), place));
     assert!(!is_noted(cx), "and nothing comes after it");
-    wait_for_commits(&shell, 2, cx);
+    wait_for_commits(&shell, 3, cx);
     pass(UNTIL_IT_STANDS, cx);
     let_the_toolkit_rest(cx);
     assert_eq!(pass(30, cx), 0, "a button at rest asks for no frames");
