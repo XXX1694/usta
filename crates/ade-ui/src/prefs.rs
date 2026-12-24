@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use ade_core::{Prefs, PrefsError, set_aside, time};
@@ -129,8 +130,13 @@ fn follow_motion(chosen: Option<bool>, cx: &mut App) {
 }
 
 pub fn current(cx: &App) -> Prefs {
+    read(cx).clone()
+}
+
+pub fn read(cx: &App) -> &Prefs {
+    static USUAL: LazyLock<Prefs> = LazyLock::new(Prefs::default);
     cx.try_global::<AppPrefs>()
-        .map_or_else(Prefs::default, |prefs| prefs.current)
+        .map_or_else(|| &*USUAL, |prefs| &prefs.current)
 }
 
 pub fn fault(cx: &App) -> Option<Fault> {
@@ -177,19 +183,20 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
 
 pub(crate) fn begin_anew(window: &mut Window, cx: &mut App) {
     let prefs = cx.default_global::<AppPrefs>();
-    let current = prefs.current;
+    let current = prefs.current.clone();
     let unread = prefs.problem.as_ref().and_then(Problem::unread).cloned();
     let Some(file) = unread else {
         return;
     };
     prefs.looking = None;
     let wanted = file.clone();
+    let anew = current.clone();
     let begun = cx.background_spawn(async move {
         let kept = set_aside(&wanted, time::now()).map_err(|source| PrefsError::Write {
             path: wanted.clone(),
             source,
         })?;
-        current.save(&wanted).map(|()| kept)
+        anew.save(&wanted).map(|()| kept)
     });
     window
         .spawn(cx, async move |cx| {
@@ -216,14 +223,14 @@ pub(crate) fn begin_anew(window: &mut Window, cx: &mut App) {
 
 pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let prefs = cx.default_global::<AppPrefs>();
-    let mut wanted = prefs.current;
+    let mut wanted = prefs.current.clone();
     edit(&mut wanted);
     let wanted = wanted.within_limits();
     if wanted == prefs.current {
         return;
     }
     let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
-    prefs.current = wanted;
+    prefs.current = wanted.clone();
     if motion_changed {
         follow_motion(wanted.reduce_motion, cx);
     }

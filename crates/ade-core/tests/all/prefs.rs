@@ -1,6 +1,9 @@
 use std::fs;
 
-use ade_core::{Effort, ModelChoice, PermissionMode, Prefs, PrefsError};
+use ade_core::{
+    Density, Effort, LookChoice, ModelChoice, PermissionMode, Prefs, PrefsError, TEXT_SIZES,
+    TextSize, Tongue,
+};
 
 #[test]
 fn a_missing_file_means_the_defaults() {
@@ -32,6 +35,15 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         compact_at: Some(200_000),
         reduce_motion: Some(true),
         look_for_releases: false,
+        look: LookChoice {
+            theme: Some("light".to_owned()),
+            by_day: Some("kiiz".to_owned()),
+            by_night: Some("dala".to_owned()),
+            follows_system: true,
+        },
+        text_size: TextSize::nearest(120),
+        density: Density::Roomy,
+        tongue: Some(Tongue::Russian),
     };
 
     chosen.save(&file).unwrap();
@@ -139,4 +151,61 @@ fn how_the_agent_is_led_is_remembered_and_a_broken_value_costs_only_itself() {
     let read = Prefs::load(&path).unwrap();
     assert!(!read.team_by_size && !read.orchestrator);
     assert_eq!(read.compact_at, Some(100_000));
+}
+
+#[test]
+fn an_older_file_keeps_the_black_look_the_usual_text_and_the_tongue_of_the_system() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    fs::write(&file, r#"{ "orchestrator": false }"#).unwrap();
+
+    let prefs = Prefs::load(&file).unwrap();
+
+    assert_eq!(prefs.look, LookChoice::default());
+    assert_eq!(prefs.look.theme, None);
+    assert_eq!(prefs.text_size.percent(), 100);
+    assert_eq!(prefs.density, Density::Usual);
+    assert_eq!(prefs.tongue, None);
+}
+
+#[test]
+fn an_unknown_look_size_or_tongue_costs_only_itself() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    let text = r#"{
+        "look": { "theme": 7, "by_night": "from-a-friend", "follows_system": "yes", "glow": 1 },
+        "text_size": "huge",
+        "density": "airy",
+        "tongue": "tlh",
+        "option_as_meta": false
+    }"#;
+    fs::write(&file, text).unwrap();
+
+    let read = Prefs::load(&file).unwrap();
+
+    assert_eq!(read.look.theme, None);
+    assert_eq!(read.look.by_night.as_deref(), Some("from-a-friend"));
+    assert!(!read.look.follows_system && !read.option_as_meta);
+    assert_eq!(
+        (read.text_size, read.density, read.tongue),
+        (TextSize::default(), Density::Usual, None)
+    );
+    fs::write(&file, r#"{ "look": "black", "text_size": 117 }"#).unwrap();
+    let read = Prefs::load(&file).unwrap();
+    assert_eq!(read.look, LookChoice::default());
+    assert_eq!(read.text_size.percent(), 120);
+}
+
+#[test]
+fn the_text_grows_and_shrinks_by_the_steps_it_has() {
+    let mut size = TextSize::nearest(0);
+    let mut seen = vec![size.percent()];
+    while let Some(larger) = size.larger() {
+        assert_eq!(larger.smaller(), Some(size));
+        size = larger;
+        seen.push(size.percent());
+    }
+    assert_eq!(seen, TEXT_SIZES);
+    assert_eq!(TextSize::default().scale(), 1.0);
+    assert_eq!(size.scale(), 1.3);
 }
