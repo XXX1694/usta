@@ -140,7 +140,7 @@ impl TeamView {
                     .children(is_out_of_sight.then(|| dot(fill::waiting(cx))))
                     .type_title()
                     .text_color(theme.foreground)
-                    .child(Rolling::new("team-headline", told.first, size::HEADLINE)),
+                    .child(Rolling::new(ids::TEAM_HEADLINE, told.first, size::HEADLINE)),
             )
             .child(
                 div()
@@ -148,7 +148,7 @@ impl TeamView {
                     .truncate()
                     .type_body()
                     .text_color(theme.muted_foreground)
-                    .child(Rolling::new("team-rest", rest, px(team::LINE))),
+                    .child(Rolling::new(ids::TEAM_REST, rest, px(team::LINE))),
             )
             .when(!is_a_film, |headline| {
                 headline.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))

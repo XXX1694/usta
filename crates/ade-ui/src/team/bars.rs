@@ -104,6 +104,11 @@ impl Bar {
         }
     }
 
+    pub(super) fn without_its_last_failure(mut self) -> Self {
+        self.failures.pop();
+        self
+    }
+
     pub(super) fn to_come(member: &Member, scale: Scale, at: DateTime<Utc>) -> Self {
         let runs = stretches(member, scale, at).into_iter();
         let runs = runs.map(|(from, to)| {
@@ -151,7 +156,6 @@ fn run_marks(run: &[Piece], goes_on: bool, lane: Lane, share: f32) -> Vec<Mark> 
         let least = lanes.at(piece.to) - team::THREAD_LEAST;
         lanes.at(piece.from).min(least).max(lanes.left)
     };
-    let round = |is_round: bool| px(if is_round { radius } else { 0.0 });
     let pieces = run.iter().enumerate().map(|(place, piece)| {
         let ink = piece.ink.opacity(share);
         let (from, to) = (lanes.at(piece.from), lanes.at(piece.to));
@@ -170,6 +174,10 @@ fn run_marks(run: &[Piece], goes_on: bool, lane: Lane, share: f32) -> Vec<Mark> 
         let from = match is_first && is_last {
             true => from.min(lanes.right - long),
             false => from,
+        };
+        let round = |is_round: bool| {
+            let radius = radius.min(long / 2.0);
+            px(if is_round { radius } else { 0.0 })
         };
         let starts = round(is_first);
         let ends = round((is_last && !goes_on) || is_thread(place + 1));

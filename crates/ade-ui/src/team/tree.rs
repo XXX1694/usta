@@ -83,7 +83,7 @@ impl TeamView {
             .relative()
             .flex_none()
             .w_full()
-            .child(self.ground(around, cx))
+            .child(self.ground(around, window, cx))
             .children(self.axis(around, cx))
             .children(rows)
             .children(wires(around, &self.places, cx))

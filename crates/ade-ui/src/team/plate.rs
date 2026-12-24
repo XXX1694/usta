@@ -246,6 +246,9 @@ impl TeamView {
         let (key, share) = self.plate.shown(window, cx)?;
         let member = around.picture.who(key)?;
         let row = *self.places.borrow().get(&Place::Member(key))?;
+        if self.plate.leaves.is_none() && !row.contains(&window.mouse_position()) {
+            return None;
+        }
         let plate = anchored()
             .attach(row, Anchor::TopLeft)
             .anchor(Anchor::TopRight)

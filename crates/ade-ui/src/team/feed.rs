@@ -19,13 +19,13 @@ use crate::ids;
 use crate::tokens::{Type, motion, radius, space, team};
 use crate::widgets::inline_icon;
 
+const FAILED: &str = "failed";
 const TO: &str = "to";
 const SHOW_ALL: &str = "Show all";
 const BETWEEN: &str = "between them";
 
 pub(super) fn told_ink(word: &Word, cx: &App) -> Hsla {
     match word.kind {
-        WordKind::Fault => cx.theme().danger,
         WordKind::Ask => fill::soft(cx),
         _ if word.is_lost() => cx.theme().danger,
         _ => cx.theme().foreground,
@@ -34,6 +34,10 @@ pub(super) fn told_ink(word: &Word, cx: &App) -> Hsla {
 
 pub(super) fn names(word: &Word, cast: &Cast, cx: &App) -> Div {
     let (from, to) = parties(word, cast);
+    let trouble = match word.kind {
+        WordKind::Fault => Some(FAILED),
+        _ => word.is_lost().then_some(NOT_DELIVERED),
+    };
     h_flex()
         .min_w_0()
         .gap(space::S1)
@@ -53,14 +57,12 @@ pub(super) fn names(word: &Word, cast: &Cast, cx: &App) -> Div {
                 .truncate()
                 .child(SharedString::from(format!("{TO} {to}")))
         }))
-        .when(word.is_lost(), |names| {
-            names.child(
-                div()
-                    .flex_none()
-                    .text_color(cx.theme().danger)
-                    .child(NOT_DELIVERED),
-            )
-        })
+        .children(trouble.map(|trouble| {
+            div()
+                .flex_none()
+                .text_color(cx.theme().danger)
+                .child(trouble)
+        }))
 }
 
 pub(super) fn is_wanted(word: &Word, only: Only) -> bool {

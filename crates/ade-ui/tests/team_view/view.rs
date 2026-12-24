@@ -1,6 +1,6 @@
-use crate::stage::{Set, WIDE, set};
+use crate::stage::{BEATS, Set, WIDE, set};
 use crate::support::frame;
-use crate::support::wakeups::live_for;
+use crate::support::wakeups::{let_the_toolkit_rest, live_for, watch};
 use ade_core::{Scene, SessionId};
 use ade_ui::team::{TeamView, View};
 use ade_ui::{ids, prefs};
@@ -61,7 +61,7 @@ fn the_choice_stays_with_its_session(cx: &mut TestAppContext) {
         let mut others = sessions.iter().map(|session| session.id);
         others.find(|id| *id != own).unwrap()
     });
-    let mut open = |id: SessionId, set: &mut Set<'_>| {
+    let open = |id: SessionId, set: &mut Set<'_>| {
         set.cockpit
             .update(set.cx, |cockpit, cx| cockpit.open_session(id, cx));
         set.rest();
@@ -115,6 +115,17 @@ fn a_turn_of_the_view_ends_and_then_nothing_moves(cx: &mut TestAppContext) {
     let (count, _watching) = set.wakeups();
     live_for(Duration::from_secs(3), set.cx);
     assert_eq!(count.get(), 0, "all is done, so no time runs");
+}
+
+#[gpui_kit::test]
+fn bars_that_grow_ask_for_no_more_frames_than_the_chat_beside_them(cx: &mut TestAppContext) {
+    let mut set = set(Scene::TeamCrowd, WIDE, cx);
+    turn(&mut set, View::Time);
+    set.rest();
+    let_the_toolkit_rest(set.cx);
+    let woke = watch(&set.shell, set.cx);
+    live_for(Duration::from_secs(2), set.cx);
+    assert!(woke.frames() <= 2 * BEATS + 2, "{} frames", woke.frames());
 }
 
 #[gpui_kit::test]

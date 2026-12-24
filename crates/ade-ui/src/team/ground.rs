@@ -1,7 +1,10 @@
+use ade_core::Standing;
 use ade_draw::Area;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Bounds, Context, Div, Hsla, Pixels, SharedString, div, px, rgb};
+use gpui_kit::{
+    AnyElement, App, Bounds, Context, Div, Hsla, Pixels, Point, SharedString, Window, div, px, rgb,
+};
 
 use super::TeamView;
 use super::around::Around;
@@ -17,10 +20,11 @@ use crate::tokens::{Type, radius, team};
 
 const HAIR: f32 = 1.0;
 const AIR: f32 = 6.0;
-const FADES: f32 = 20.0;
+const FADES: f32 = 8.0;
 
 struct Strip {
     place: Place,
+    is_over: bool,
     lit: f32,
     to_come: Option<Bar>,
     bar: Option<Bar>,
@@ -36,12 +40,18 @@ struct Ground {
     ticks: Vec<f32>,
     line: Option<f32>,
     share: f32,
+    pointer: Point<Pixels>,
     lit: Hsla,
     bright: Hsla,
     red: Hsla,
 }
 
 impl Ground {
+    fn under_the_pointer(&self, strip: &Strip) -> bool {
+        let row = self.places.borrow().get(&strip.place).copied();
+        strip.is_over && row.is_some_and(|row| row.contains(&self.pointer))
+    }
+
     fn rows(&self, within: Bounds<Pixels>) -> Vec<(&Strip, Area)> {
         let places = self.places.borrow();
         let rows = self.strips.iter().filter_map(|strip| {
@@ -82,9 +92,14 @@ impl Ground {
 
     fn marks(&self, within: Bounds<Pixels>) -> Vec<Mark> {
         let rows = self.rows(within);
-        let lit = rows.iter().filter(|(strip, _)| strip.lit > 0.0);
-        let lit =
-            lit.map(|(strip, area)| bar(*area, f32::from(radius::MD), self.lit.opacity(strip.lit)));
+        let lit = rows.iter().filter_map(|(strip, area)| {
+            let share = match self.under_the_pointer(strip) {
+                true => 1.0,
+                false => strip.lit,
+            };
+            let ink = self.lit.opacity(share);
+            (share > 0.0).then(|| bar(*area, f32::from(radius::MD), ink))
+        });
         let mut marks: Vec<Mark> = lit.collect();
         if self.share <= 0.0 {
             return marks;
@@ -188,6 +203,7 @@ impl TeamView {
     pub(super) fn ground(
         &self,
         around: &Around<'_>,
+        window: &Window,
         cx: &Context<Self>,
     ) -> impl IntoElement + use<> {
         let is_seen = around.turn.share > 0.0;
@@ -203,18 +219,23 @@ impl TeamView {
                 _ => None,
             };
             let member = whole.and_then(|whole| around.picture.who(whole.key()));
-            let over = f32::from(self.plate.is_over(place));
-            let told = match row {
-                Row::Member { member, .. } => self.lit_for(member.key(), around),
-                _ => 0.0,
-            };
             Strip {
                 place,
-                lit: over.max(told),
+                is_over: self.plate.is_over(place),
+                lit: match row {
+                    Row::Member { member, .. } => self.lit_for(member.key(), around),
+                    _ => 0.0,
+                },
                 to_come: whole
                     .filter(|_| is_a_film)
                     .map(|whole| Bar::to_come(whole, around.scale, around.whole.at)),
-                bar: member.map(|it| Bar::of(it, around.scale, around.eye.at, thread, cx)),
+                bar: member.map(|it| {
+                    let bar = Bar::of(it, around.scale, around.eye.at, thread, cx);
+                    match around.look.wears_its_state() && it.standing() == Standing::Failed {
+                        true => bar.without_its_last_failure(),
+                        false => bar,
+                    }
+                }),
                 spot: match row {
                     Row::Member { member, .. } => around.spots.get(&member.key()).copied(),
                     _ => None,
@@ -237,6 +258,7 @@ impl TeamView {
                 .collect(),
             line: self.line_of_now(around),
             share: around.turn.time,
+            pointer: window.mouse_position(),
             lit: fill::hover(cx),
             bright: cx.theme().foreground,
             red: cx.theme().danger,
