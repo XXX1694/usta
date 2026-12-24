@@ -336,3 +336,7 @@ ru = "Не возобновилась. {why}"
 [ended_in_usta]
 en = "Ended in Usta"
 ru = "Завершена в Usta"
+
+[part_not_saved]
+en = "A part of this chat is not saved"
+ru = "Часть этого чата не сохранена"

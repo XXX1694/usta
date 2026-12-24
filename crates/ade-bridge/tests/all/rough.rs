@@ -245,7 +245,7 @@ async fn answers_with_a_broken_database() -> Vec<Duration> {
         .collect();
     Store::open(&path).unwrap().record(&filling).unwrap();
     let store = Arc::new(Store::open(&path).unwrap());
-    let recorder = spawn_recorder(store, rig.bus.subscribe());
+    let recorder = spawn_recorder(store, rig.bus.record());
     rig.told("UserPromptSubmit", json!({ "prompt": "Go" }))
         .await;
     assert!(recorder.flush().await);

@@ -3,12 +3,14 @@ use std::path::PathBuf;
 use ade_core::Scene;
 use anyhow::{Context as _, Result, bail};
 
+use crate::carried::{self, Board};
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
 const JOURNAL: &str = "usta-logs";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
 const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
+const BOARD_NEEDS: &str = "`--read-pasteboard` needs a name, a count and a folder";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -21,6 +23,7 @@ pub struct Launch {
     pub projects: Vec<PathBuf>,
     pub proxy: Option<Proxying>,
     pub screen: Option<Screening>,
+    pub fetch: Option<Board>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,6 +63,18 @@ impl Launch {
                         bail!("{SCREEN_NEEDS}\n{USAGE}");
                     };
                     launch.screen = Some(Screening { simulator, port });
+                }
+                carried::DOOR => {
+                    let (Some(name), Some(written), Some(folder)) =
+                        (args.next(), args.next(), args.next())
+                    else {
+                        bail!("{BOARD_NEEDS}\n{USAGE}");
+                    };
+                    launch.fetch = Some(Board {
+                        name,
+                        written: written.parse().context(BOARD_NEEDS)?,
+                        folder: PathBuf::from(folder),
+                    });
                 }
                 ade_mcp::PROXY_FLAG => proxying = true,
                 ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
@@ -249,6 +264,21 @@ mod tests {
         );
         assert_eq!(parse(&[]).unwrap_or_default().screen, None);
         assert!(parse(&["--simulator-screen", "udid"]).is_err());
+    }
+
+    #[test]
+    fn the_pasteboard_door_needs_a_board_a_count_and_a_folder() {
+        let asked = parse(&["--read-pasteboard", "drag", "7", "/tmp/usta"]).unwrap_or_default();
+        assert_eq!(
+            asked.fetch,
+            Some(Board {
+                name: "drag".to_owned(),
+                written: 7,
+                folder: PathBuf::from("/tmp/usta"),
+            })
+        );
+        assert!(parse(&["--read-pasteboard", "drag", "7"]).is_err());
+        assert!(parse(&["--read-pasteboard", "drag", "new", "/tmp/usta"]).is_err());
     }
 
     #[test]

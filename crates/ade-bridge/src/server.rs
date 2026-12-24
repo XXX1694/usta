@@ -80,6 +80,7 @@ pub(crate) enum Incoming {
         session: Option<SessionId>,
         answer: oneshot::Sender<()>,
     },
+    Everybody(oneshot::Sender<()>),
     #[cfg(test)]
     Fall(Option<SessionId>),
     #[cfg(test)]
@@ -96,6 +97,7 @@ impl Incoming {
             | Incoming::Checked { session, .. }
             | Incoming::Files { session, .. } => Some(*session),
             Incoming::AreYouThere { session, .. } => *session,
+            Incoming::Everybody(_) => None,
             #[cfg(test)]
             Incoming::Fall(session) | Incoming::Hang(session) => *session,
         }

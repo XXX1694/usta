@@ -8,6 +8,7 @@ use ade_git::{Checkpoints, GitError};
 
 use super::asks::Answer;
 use super::gates::Checks;
+use super::neighbours::Neighbours;
 use super::turn::Turn;
 use super::{Live, brief};
 use crate::report::reports_in;
@@ -90,7 +91,7 @@ impl Live {
     pub(super) fn go_back(
         &mut self,
         wanted: &GoBack,
-        others_at_work: Vec<PathBuf>,
+        neighbours: Neighbours,
         checks: &Checks,
         bus: &EventBus,
     ) {
@@ -111,7 +112,7 @@ impl Live {
                     Checkpoints::of(other, &session.to_string())
                         .is_ok_and(|other| other.root() == kept.root())
                 };
-                if others_at_work.iter().any(shares) {
+                if neighbours.at_work_beside(session).iter().any(shares) {
                     return Ok(None);
                 }
                 kept.go_back(&id).map(Some)

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
-use super::Delivery;
+use super::{Board, Delivery};
 
 #[derive(Debug)]
 pub enum Came {
@@ -14,6 +14,7 @@ pub enum Came {
         kind: &'static str,
         bytes: Vec<u8>,
     },
+    OnBoard(Board),
     Nothing,
 }
 

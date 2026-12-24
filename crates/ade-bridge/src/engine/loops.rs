@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::time::Instant;
 
 use ade_core::{EventBus, TraceKind, TracePayload};
 use ade_words::Told;
 use serde_json::Value;
+use tokio::time::Instant;
 
 use super::Live;
 use crate::agent::Agent;

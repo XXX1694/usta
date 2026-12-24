@@ -123,6 +123,11 @@ impl Deed {
         format!("{} {}", self.verb(tense), named.unwrap_or(self.unnamed))
     }
 
+    pub(super) fn does_now<'a>(&self, running: &'a str) -> Option<Option<&'a str>> {
+        let named = running.strip_prefix(self.running)?.strip_prefix(' ')?;
+        Some((named != self.unnamed).then_some(named))
+    }
+
     pub(super) fn named_in<'a>(&self, said: &'a str) -> Option<&'a str> {
         [self.running, self.done, self.asked]
             .into_iter()

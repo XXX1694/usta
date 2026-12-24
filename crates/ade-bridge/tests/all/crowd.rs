@@ -129,7 +129,7 @@ async fn fifteen_sessions_at_once_lose_nothing_mix_nothing_and_wait_for_nobody()
     let bus = EventBus::new(8_192);
     let mut heard = bus.subscribe();
     let store = Arc::new(Store::open(&home.path().join("usta.db")).unwrap());
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let bridge = Bridge::start_with(home.path(), bus.clone(), "/bin/sh")
         .await
         .unwrap();

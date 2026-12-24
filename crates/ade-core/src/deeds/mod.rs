@@ -86,6 +86,17 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
     format!("{verb} {}", act_of("", tool))
 }
 
+pub fn recalled(running: &str) -> Option<(String, Option<String>)> {
+    let ours = OURS
+        .iter()
+        .map(|deed| (format!("{SERVER}: {}", deed.tool), deed));
+    let theirs = CLAUDES.iter().map(|deed| (deed.tool.to_owned(), deed));
+    ours.chain(theirs).find_map(|(tool, deed)| {
+        let named = deed.does_now(running)?;
+        Some((tool, named.map(str::to_owned)))
+    })
+}
+
 pub fn toil(tool: &str) -> Toil {
     let deed = of(tool).or_else(|| of_claude(tool));
     deed.map(Deed::toil).unwrap_or_default()

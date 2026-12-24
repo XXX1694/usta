@@ -25,6 +25,8 @@ mod tests {
             ("Checking: tests", Some(Toil::Checks)),
             ("3 subagents working", Some(Toil::Waits)),
             ("Running flutter test", Some(Toil::Thinks)),
+            ("Opening Harbor on Pixel 9 Pro", Some(Toil::Reads)),
+            ("Drawing a diagram", Some(Toil::Thinks)),
             ("Two subagents share the phone", None),
             ("", None),
         ] {

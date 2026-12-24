@@ -37,7 +37,11 @@ impl Fact {
     }
 
     pub fn recalled(text: &str) -> Option<Self> {
-        Told::recalled(text).map(Self::Told)
+        let told = Told::recalled(text).map(Self::Told);
+        told.or_else(|| {
+            let (tool, named) = deeds::recalled(text)?;
+            Some(Self::Deed { tool, named })
+        })
     }
 
     pub fn is(&self, told: &Told) -> bool {

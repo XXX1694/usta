@@ -4,6 +4,7 @@ use ade_words::Told;
 use serde_json::Value;
 
 use super::Live;
+use super::running::goes_on_in_the_background;
 use crate::agent::Agent;
 use crate::describe::{first_line, said_line, shorten};
 use crate::event::{HookEvent, HookKind};
@@ -58,6 +59,9 @@ impl Live {
                     &tool_response,
                     bus,
                 );
+                if goes_on_in_the_background(&tool_response) {
+                    self.session.commands_left_running += 1;
+                }
                 self.call_is_over(tool_use_id.as_deref());
                 self.a_tool_worked(&by, &tool_name, &tool_input, bus);
             }

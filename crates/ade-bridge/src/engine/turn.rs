@@ -1,7 +1,8 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ade_core::{AgentStatus, EventBus, Fact, Line, PermissionDecision, TaskSession};
 use ade_words::Told;
+use tokio::time::Instant;
 
 use super::Live;
 use super::asks::Ask;
@@ -228,6 +229,7 @@ impl Live {
         self.drop_checks(bus);
         self.close_message(&Agent::Main, bus);
         self.crew.dismissed();
+        self.session.commands_left_running = 0;
         self.compaction = None;
         self.turn = Turn::Over;
     }

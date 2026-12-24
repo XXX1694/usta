@@ -1,4 +1,7 @@
 mod arrival;
+mod aside;
+#[cfg(target_os = "macos")]
+mod board;
 mod delivery;
 #[cfg(target_os = "macos")]
 mod native;
@@ -14,18 +17,28 @@ use gpui_kit::{
 };
 use uuid::Uuid;
 
+use crate::offscreen;
+
 pub use arrival::{Came, offer, taken};
 pub(crate) use arrival::{claim, is_offered};
+pub(crate) use aside::Guard;
+pub use aside::{Board, DOOR, LIMIT, fetch, read_with, serve};
 pub(crate) use delivery::{Delivery, News};
-pub(crate) use picture::{Failed, has_to_be_turned, settle, turned};
+pub use picture::Failed;
+pub(crate) use picture::{has_to_be_turned, settle, settle_guarded, turned};
 pub(crate) use seen::{Kind, Seen, is_a_picture, look};
 
+pub(crate) const SILENT: &str = "The other app didn't answer";
 const INBOX: &str = "dropped";
 const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 struct Inbox(PathBuf);
 
 impl Global for Inbox {}
+
+struct Clipboard(String);
+
+impl Global for Clipboard {}
 
 pub(crate) enum Pasted {
     Files(Vec<PathBuf>),
@@ -56,6 +69,8 @@ pub fn install(home: Option<&Path>, window: &Window, cx: &mut App) {
     #[cfg(target_os = "macos")]
     if let Err(reason) = native::install(window, cx) {
         tracing::info!(%reason, "only files can be dropped into this window");
+    } else if let Some(name) = offscreen::pasteboard(board::general) {
+        paste_from(name, cx);
     }
     #[cfg(not(target_os = "macos"))]
     let _ = window;
@@ -68,7 +83,56 @@ pub(crate) fn takes(anything: bool) {
     let _ = anything;
 }
 
-pub(crate) fn still_there(folder: &Path) -> Option<Came> {
+pub fn paste_from(name: String, cx: &mut App) {
+    cx.set_global(Clipboard(name));
+}
+
+fn picture_alone(cx: &App) -> Option<Board> {
+    #[cfg(target_os = "macos")]
+    return cx
+        .try_global::<Clipboard>()
+        .and_then(|Clipboard(name)| board::with_only_a_picture(name, fresh_folder(cx)));
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = cx;
+        None
+    }
+}
+
+pub(crate) fn is_guarded(cx: &App) -> bool {
+    #[cfg(target_os = "macos")]
+    return cx
+        .try_global::<Clipboard>()
+        .is_some_and(|Clipboard(name)| board::is_guarded(name));
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = cx;
+        false
+    }
+}
+
+pub(crate) fn told_why(why: Failed, cx: &App) -> Failed {
+    match why {
+        Failed::Silent | Failed::NotCome if is_guarded(cx) => Failed::Forbidden,
+        why => why,
+    }
+}
+
+pub fn words_to_paste(cx: &App) -> Option<String> {
+    match picture_alone(cx) {
+        Some(_) => None,
+        None => cx.read_from_clipboard()?.text(),
+    }
+}
+
+pub(crate) fn to_paste(cx: &App) -> Option<Pasted> {
+    match picture_alone(cx) {
+        Some(board) => Some(Pasted::Picture(Came::OnBoard(board))),
+        None => pasted(cx.read_from_clipboard()?, cx),
+    }
+}
+
+pub(crate) fn still_there(folder: &Path) -> Option<Board> {
     #[cfg(target_os = "macos")]
     return native::still_there(folder);
     #[cfg(not(target_os = "macos"))]
@@ -90,7 +154,7 @@ fn folder_in(inbox: &Path) -> PathBuf {
     inbox.join(Uuid::now_v7().simple().to_string())
 }
 
-pub(crate) fn pasted(clipboard: ClipboardItem, cx: &App) -> Option<Pasted> {
+fn pasted(clipboard: ClipboardItem, cx: &App) -> Option<Pasted> {
     let mut picture = None;
     let mut files = Vec::new();
     for entry in clipboard.into_entries() {
