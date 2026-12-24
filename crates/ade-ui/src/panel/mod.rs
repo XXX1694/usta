@@ -11,12 +11,12 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
-use ade_core::{SessionId, Surface};
+use ade_core::{SessionId, Surface, TaskSession};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EntityId, Subscription, Window, div};
+use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
 
-use self::outputs::Outputs;
+use self::outputs::{FileView, Outputs};
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
@@ -138,8 +138,9 @@ impl Panel {
         &self.team
     }
 
-    fn edited_files(&self) -> Rc<Vec<outputs::FileView>> {
-        Rc::clone(&self.outputs.files)
+    fn edited_files(&mut self, session: &TaskSession, cx: &App) -> Rc<Vec<Rc<FileView>>> {
+        let timeline = self.cockpit.read(cx).state().timeline(session.id);
+        self.outputs.files(session, timeline)
     }
 }
 
@@ -168,19 +169,20 @@ impl Render for Panel {
             .position(|known| *known == tab)
             .unwrap_or_default();
         let at_work = self.team.read(cx).at_work(cx);
-        self.outputs
-            .refresh(&session, view.state().timeline(session.id));
-        let files = Rc::clone(&self.outputs.files);
-        let changed = view
-            .git_of(&session)
-            .map_or(files.len(), |git| git.files.len());
-        let steps = Rc::clone(&self.outputs.steps);
-        let checks = Rc::clone(&self.outputs.checks);
+        let timeline = view.state().timeline(session.id);
+        let changed = match view.git_of(&session) {
+            Some(git) => git.files.len(),
+            None if tab == PanelTab::Changes => self.outputs.files(&session, timeline).len(),
+            None => self.outputs.count(&session, timeline),
+        };
         let tabs = self.cockpit.clone();
         let pick = Rc::clone(&all);
         let body = match tab {
             PanelTab::Changes => changes::changes(self, &session, cx),
-            PanelTab::Preview => preview::preview(self, &session, &steps, &checks, cx),
+            PanelTab::Preview => {
+                let told = self.outputs.told(&session, timeline);
+                preview::preview(self, &session, &told.steps, &told.checks, cx)
+            }
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
         };

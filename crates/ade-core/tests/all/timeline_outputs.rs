@@ -67,7 +67,9 @@ fn trimming_counts_what_it_dropped_and_refreshes_the_outputs() {
     assert_eq!(timeline.len(), 4);
     assert_eq!(timeline.trimmed(), 6);
     assert!(timeline.outputs_revision() > before);
-    assert!(timeline.file_changes().is_empty());
+    let files = timeline.file_changes();
+    assert_eq!(files.len(), 1, "what was changed is not forgotten");
+    assert_eq!(files[0].path, "lib/old.dart");
 
     assert!(!timeline.keep_last(4));
     assert_eq!(timeline.trimmed(), 6);

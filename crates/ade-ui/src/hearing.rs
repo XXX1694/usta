@@ -11,7 +11,7 @@ use gpui_kit::{App, Entity};
 use tokio::runtime::Handle;
 
 use crate::cockpit::Cockpit;
-use crate::quit;
+use crate::quit::{self, LAST_WORDS};
 use crate::terminals::ToolServer;
 
 const TRIES_EVERY: Duration = Duration::from_secs(5);
@@ -64,10 +64,18 @@ pub fn settle(
         Ok(bridge) => {
             let (installer, server) = (bridge.installer(), ear.server());
             let (falls, address) = (bridge.falls(), bridge.address());
+            let (runtime, ending) = (ear.runtime.clone(), bridge.ending());
             let toolbox = ear.toolbox;
             heard.replace((Some(bridge), Some(toolbox.clone())));
             let playing = toolbox.clone();
             quit::end_runs_first(move || playing.end_runs(), cx);
+            let hears_out = move || {
+                let heard = async { tokio::time::timeout(LAST_WORDS, ending.settles()).await };
+                if runtime.block_on(heard).is_err() {
+                    tracing::error!("Usta quits before everything the agents said was read");
+                }
+            };
+            quit::hear_out_first(hears_out, cx);
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.hears(falls, cx);
                 cockpit.lets_agents_in(address, cx);

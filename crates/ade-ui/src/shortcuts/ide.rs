@@ -2,7 +2,8 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::{Action, AnyWindowHandle, App, Entity, KeyBinding, actions};
 
-use super::{Command, command, in_cockpit, on};
+use super::command::command;
+use super::{Command, in_cockpit, on};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
 

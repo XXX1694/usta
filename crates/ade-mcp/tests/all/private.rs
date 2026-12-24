@@ -81,7 +81,7 @@ async fn a_password_goes_through_hooks_card_and_tool_without_being_written() {
         .await
         .unwrap();
     let store = Arc::new(Store::open(&folder.path().join("usta.db")).unwrap());
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let session = TaskSession::new("Sign in", "", "/work/harbor_app");
     bus.publish_session(session.clone());
     let hooks = Arc::new(Hooks {

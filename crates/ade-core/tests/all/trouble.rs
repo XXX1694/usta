@@ -12,7 +12,9 @@ use rusqlite::Connection;
 
 const LONGER_THAN_SQLITE_WAITS: Duration = Duration::from_millis(5_600);
 const MEBIBYTE: usize = 1024 * 1024;
-const MOST_KEPT: usize = 64 * MEBIBYTE;
+const MOST_KEPT: usize = 256 * MEBIBYTE;
+const A_QUARTER_OF_A_GIGABYTE_TAKES: Duration = Duration::from_secs(120);
+const UNSAVED: &str = "A part of this chat is not saved";
 
 fn note(session: SessionId, number: usize) -> TraceEvent {
     let summary = format!("event {number}");
@@ -33,9 +35,9 @@ fn heavy(session: SessionId, number: usize, bytes: usize) -> TraceEvent {
 
 fn numbers(connection: &Connection) -> Vec<usize> {
     connection
-        .prepare("SELECT summary FROM trace_events ORDER BY rowid")
+        .prepare("SELECT summary FROM trace_events WHERE summary != ?1 ORDER BY rowid")
         .unwrap()
-        .query_map([], |row| row.get::<_, String>(0))
+        .query_map([UNSAVED], |row| row.get::<_, String>(0))
         .unwrap()
         .map(|summary| {
             let summary = summary.unwrap();
@@ -51,12 +53,16 @@ fn assert_each_in_order(found: &[usize], wanted: std::ops::Range<usize>) {
 }
 
 async fn stored(recorder: &Recorder) {
+    stored_within(Duration::from_secs(15), recorder).await;
+}
+
+async fn stored_within(patience: Duration, recorder: &Recorder) {
     let all = async {
         while !recorder.flush().await {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     };
-    tokio::time::timeout(Duration::from_secs(15), all)
+    tokio::time::timeout(patience, all)
         .await
         .expect("everything is stored once the database works again");
 }
@@ -100,7 +106,7 @@ async fn a_database_held_by_another_program_for_long_costs_no_event_and_no_order
     let path = folder.path().join("usta.db");
     let store = Arc::new(Store::open(&path).unwrap());
     let bus = EventBus::default();
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let holder = Connection::open(&path).unwrap();
     holder.execute_batch("BEGIN EXCLUSIVE;").unwrap();
 
@@ -161,7 +167,7 @@ async fn a_database_that_breaks_while_in_use_costs_events_and_nothing_else() {
     let store = Arc::new(Store::open(&path).unwrap());
     let bus = EventBus::default();
     let mut other = bus.subscribe();
-    let recorder = spawn_recorder(Arc::clone(&store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&store), bus.record());
     let session = SessionId::new();
     bus.publish_trace(note(session, 0));
     stored(&recorder).await;
@@ -240,7 +246,7 @@ impl FullDisk {
 async fn a_full_disk_that_gets_room_again_has_lost_nothing() {
     let disk = FullDisk::new();
     let bus = EventBus::default();
-    let recorder = spawn_recorder(Arc::clone(&disk.store), bus.subscribe());
+    let recorder = spawn_recorder(Arc::clone(&disk.store), bus.record());
     let session = SessionId::new();
     for number in 0..600 {
         bus.publish_trace(heavy(session, number, 9_000));
@@ -257,22 +263,37 @@ async fn a_full_disk_that_gets_room_again_has_lost_nothing() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn beyond_what_is_kept_in_memory_the_oldest_events_are_lost() {
+async fn beyond_what_is_kept_in_memory_the_oldest_events_are_lost_and_the_chat_says_so() {
     let disk = FullDisk::new();
     let bus = EventBus::default();
-    let recorder = spawn_recorder(Arc::clone(&disk.store), bus.subscribe());
+    let mut told = bus.queue(|event| match event {
+        BusEvent::Trace(row) => row.summary == UNSAVED,
+        _ => false,
+    });
+    let recorder = spawn_recorder(Arc::clone(&disk.store), bus.record());
     let session = SessionId::new();
-    let sent = 90;
+    let sent = 300;
     for number in 0..sent {
         bus.publish_trace(heavy(session, number, MEBIBYTE));
         assert!(!recorder.flush().await, "nothing fits");
     }
 
     disk.has_room_again();
-    stored(&recorder).await;
+    stored_within(A_QUARTER_OF_A_GIGABYTE_TAKES, &recorder).await;
     let kept = disk.numbers();
     assert!(kept.len() * MEBIBYTE <= MOST_KEPT, "{}", kept.len());
     assert!(kept.len() * MEBIBYTE > MOST_KEPT / 2, "{}", kept.len());
     assert_each_in_order(&kept, sent - kept.len()..sent);
+
+    let Some(BusEvent::Trace(row)) = told.recv().await else {
+        panic!("the loss is not told");
+    };
+    let TracePayload::Text { text } = &row.payload else {
+        panic!("without words");
+    };
+    let lost = format!("could not save {} lines", sent - kept.len());
+    assert!(text.contains(&lost), "{text}");
     ends_well(bus, recorder).await;
+    let saved = disk.store.trace_events(session).unwrap();
+    assert!(saved.iter().any(|saved| saved.id == row.id), "and is kept");
 }

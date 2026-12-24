@@ -3,16 +3,23 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, SharedString, div};
+use gpui_kit::{App, Div, Entity, SharedString, Window, div};
 
-use super::switch;
+use super::{history, switch};
 use crate::cockpit::Cockpit;
 use crate::page::{self, Aside, Leaf};
 use crate::tokens::{press, space};
 use crate::words::Words as _;
 use crate::{about, ids, release};
 
-pub(super) fn usta(leaf: Leaf, cockpit: &Entity<Cockpit>, chosen: &Prefs, cx: &App) -> Div {
+pub(super) fn usta(
+    leaf: Leaf,
+    cockpit: &Entity<Cockpit>,
+    chosen: &Prefs,
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
+    let history = history::row(cockpit, window, cx);
     let quiet = cx.theme().muted_foreground;
     let target = cockpit.clone();
     let report = Button::new(ids::SETTINGS_VERSION)
@@ -44,6 +51,7 @@ pub(super) fn usta(leaf: Leaf, cockpit: &Entity<Cockpit>, chosen: &Prefs, cx: &A
             cx,
         ),
     ];
+    rows.extend(history);
     rows.extend(journal::folder().map(|folder| {
         let show = Button::new(ids::SETTINGS_LOG)
             .label(say::settings::show_log())

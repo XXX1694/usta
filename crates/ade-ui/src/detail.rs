@@ -179,10 +179,25 @@ pub fn diff_lines(diff: &str) -> impl Iterator<Item = DetailLine> + '_ {
     })
 }
 
-pub fn clip(mut lines: Vec<DetailLine>, limit: usize) -> Vec<DetailLine> {
-    if lines.len() > limit {
+pub fn first_lines<'a>(diffs: impl Iterator<Item = &'a str>, limit: usize) -> Vec<DetailLine> {
+    let (mut lines, mut whole) = (Vec::new(), 0);
+    for diff in diffs {
+        let left = limit.saturating_sub(lines.len());
+        lines.extend(diff_lines(diff).take(left));
+        whole += diff.lines().count();
+    }
+    cut(lines, whole, limit)
+}
+
+fn clip(lines: Vec<DetailLine>, limit: usize) -> Vec<DetailLine> {
+    let whole = lines.len();
+    cut(lines, whole, limit)
+}
+
+fn cut(mut lines: Vec<DetailLine>, whole: usize, limit: usize) -> Vec<DetailLine> {
+    if whole > limit {
         let kept = limit.saturating_sub(1);
-        let hidden = lines.len() - kept;
+        let hidden = whole - kept;
         lines.truncate(kept);
         lines.push(quiet(&format!("… {hidden} more lines")));
     }

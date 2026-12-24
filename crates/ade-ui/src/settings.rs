@@ -23,6 +23,7 @@ use crate::tokens::{Type, size, space, width};
 use crate::widgets::{Idle as _, inline_icon, mono};
 use crate::words::Words as _;
 
+mod history;
 mod projects;
 mod usta;
 
@@ -345,7 +346,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))
-        .child(usta::usta(leaf, cockpit, &chosen, cx))
+        .child(usta::usta(leaf, cockpit, &chosen, window, cx))
         .child(page::chapter(
             leaf,
             say::settings::shortcuts(),
