@@ -1,7 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, Project, Stage, Store, TraceEvent, TraceKind};
+use ade_core::{
+    AgentStatus, BusEvent, Project, SessionChange, Stage, Store, TraceEvent, TraceKind,
+};
 use ade_ui::{ids, toasts};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -157,14 +159,12 @@ fn has_a_way_out(stand: &Stand, cx: &mut VisualTestContext) {
         })
     });
     hurt(&stand.file());
-    let more = TraceEvent::new(
-        session.id,
-        Stage::Direct,
-        "claude",
-        TraceKind::Message,
-        "And the tax too",
-    );
-    stand.bus.publish(BusEvent::Trace(Arc::new(more)));
+    let change = SessionChange::Model("Opus".to_owned());
+    let changed = change.on(&session).unwrap();
+    stand.bus.publish(match stand.host {
+        Some(_) => BusEvent::Change(session.id, Arc::new(change)),
+        None => BusEvent::Session(Arc::new(changed)),
+    });
     let told = |cx: &mut VisualTestContext| {
         stand.cockpit.update(cx, |cockpit, cx| {
             let fault = cockpit.fault_of_the_app(cx)?;
@@ -199,7 +199,7 @@ fn has_a_way_out(stand: &Stand, cx: &mut VisualTestContext) {
     }
     wait_until(cx, "the change to be stored", |_| {
         let kept = stored().unwrap();
-        kept.is_some_and(|kept| kept.title == "Fix the sum")
+        kept.is_some_and(|kept| kept.model.as_deref() == Some("Opus"))
     });
     assert_eq!(files(stand.folder.path()).len(), 2);
     let fresh = Store::open(&stand.file()).unwrap();

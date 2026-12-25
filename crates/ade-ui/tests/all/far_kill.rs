@@ -210,15 +210,21 @@ impl Usta {
     }
 
     fn does(&self, order: &str) {
-        until(order, || {
-            let told = self.tries(order)?;
-            (told["ok"] == json!(true)).then_some(())
-        });
+        let begun = Instant::now();
+        loop {
+            let told = self.tries(order);
+            if told.as_ref().is_some_and(|told| told["ok"] == json!(true)) {
+                return;
+            }
+            assert!(begun.elapsed() < PATIENCE, "{order}: {told:?}");
+            sleep(A_LOOK);
+        }
     }
 
     fn opens_the_form(&self) {
         until("the form of a new session", || {
-            let is_open = self.tries("find id:new-session-start")?["ok"] == json!(true);
+            let found = self.tries("find id:new-session-start")?;
+            let is_open = found["count"].as_u64().is_some_and(|count| count > 0);
             if !is_open {
                 self.tries("key cmd-n");
                 sleep(Duration::from_secs(1));
