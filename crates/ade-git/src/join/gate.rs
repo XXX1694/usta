@@ -5,6 +5,7 @@ use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io::ErrorKind;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::back::lets_go;
 use crate::error::GitError;
@@ -23,6 +24,8 @@ const STATE: &str = "usta/gate";
 const MARK: &str = "mark";
 const CAME: &str = "came";
 const REFUSED: &str = "refused";
+
+static DRAFTS: AtomicU32 = AtomicU32::new(0);
 
 pub(super) struct Gate {
     hooks: PathBuf,
@@ -130,7 +133,8 @@ fn known_to_macos(folder: &Path) -> Result<PathBuf, GitError> {
         return Ok(runner);
     }
     fs::create_dir_all(folder)?;
-    let draft = folder.join(format!("{:016x}-{}", hasher.finish(), std::process::id()));
+    let draft = DRAFTS.fetch_add(1, Ordering::Relaxed);
+    let draft = folder.join(format!("draft-{}-{draft}", std::process::id()));
     fs::write(&draft, SCRIPT)?;
     fs::set_permissions(&draft, fs::Permissions::from_mode(0o755))?;
     fs::rename(&draft, &runner)?;

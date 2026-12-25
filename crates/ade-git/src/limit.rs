@@ -6,6 +6,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "macos")]
+use crate::processes;
+
 const POLL: Duration = Duration::from_millis(40);
 const WATCHFUL: Duration = Duration::from_millis(10);
 const ALONE: Duration = Duration::from_secs(2);
@@ -105,6 +108,9 @@ pub(crate) fn output_while(
             if is_free() {
                 holds_still(&child);
                 if is_free() {
+                    if matches!(why, Ended::Disturbed) {
+                        goes_no_further(child.id());
+                    }
                     stop(&mut child)?;
                     return Ok(why);
                 }
@@ -156,6 +162,32 @@ fn stop(child: &mut Child) -> io::Result<()> {
     child.kill()?;
     child.wait().map(|_| ())
 }
+
+#[cfg(target_os = "macos")]
+fn goes_no_further(leader: u32) {
+    let hear = |all: &[i32], signal| {
+        for process in all {
+            unsafe { libc::kill(*process, signal) };
+        }
+    };
+    let deadline = Instant::now() + GRACE;
+    let mut told = Vec::new();
+    while Instant::now() < deadline {
+        let (gits, others): (Vec<i32>, Vec<i32>) = processes::of_group(leader)
+            .into_iter()
+            .partition(|process| processes::is_git(*process));
+        if others.is_empty() && gits == told {
+            return;
+        }
+        hear(&others, libc::SIGKILL);
+        hear(&gits, libc::SIGTERM);
+        told = gits;
+        thread::sleep(UNTIL_IT_STANDS);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn goes_no_further(_: u32) {}
 
 fn tell(child: &Child, signal: i32) {
     if let Ok(leader) = i32::try_from(child.id()) {
