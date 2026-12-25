@@ -79,6 +79,17 @@ fn every_cause_has_words_of_its_own() {
 }
 
 #[test]
+fn a_model_that_nobody_named_is_called_a_model_once() {
+    for tongue in say::Tongue::ALL {
+        let _here = say::here(tongue);
+        let told = told_in(&trouble(Cause::ModelMissing), now(), &zone());
+        let headline = told.headline.to_lowercase();
+        let named = ["model", "модел"].map(|word| headline.matches(word).count());
+        assert_eq!(named.iter().sum::<usize>(), 1, "{headline}");
+    }
+}
+
+#[test]
 fn a_limit_says_when_it_resets_and_promises_nothing() {
     let soon =
         trouble(Cause::Limit(Limit::FiveHour)).resetting(Some(now() + TimeDelta::minutes(155)));
