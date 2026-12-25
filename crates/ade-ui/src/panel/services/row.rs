@@ -103,6 +103,7 @@ impl ServicesView {
         let shown = self.shown(service);
         let state = SharedString::from(told::state(&shown));
         let ports = told::ports(&service.ports).map(|ports| figure(ports, cx));
+        let ports = h_flex().flex_1().min_w_0().justify_end().children(ports);
         let act = self.start(service, is_here, cx);
         let act = act.or_else(|| page(service, is_here, cx));
         let more = self.more(service, is_held, cx);
@@ -112,8 +113,7 @@ impl ServicesView {
             .justify_center()
             .child(told::sign(&shown, cx));
         let words = h_flex()
-            .flex_1()
-            .min_w(services::STATE)
+            .flex_none()
             .gap(space::S3)
             .child(
                 div()
@@ -128,8 +128,7 @@ impl ServicesView {
             )
             .child(
                 div()
-                    .min_w_0()
-                    .truncate()
+                    .flex_none()
                     .type_body()
                     .text_color(quiet)
                     .child(state.clone())
@@ -158,7 +157,7 @@ impl ServicesView {
             .kept_by_keyboard()
             .child(sign)
             .child(words)
-            .children(ports)
+            .child(ports)
             .children(act)
             .child(more)
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
