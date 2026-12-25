@@ -1,0 +1,40 @@
+     ..."),
+     or edit the files directly:
+       • .claude/agents/       (this project)
+       • ~/.claude/agents/     (all projects)
+
+     Docs: https://code.claude.com/docs/en/sub-agents
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Rewind
+
+  Restore the code and/or conversation to the point before…
+
+    Use the AskUserQuestion tool once with exactly one question: "Tea or coffee?" with option…
+    No code changes
+
+    Again the AskUserQuestion tool, once, one question: "Which store?" with options "File", "…
+    No code changes
+
+    Use the AskUserQuestion tool once with one question "Which city?" with options "Oslo" and…
+    No code changes
+
+    Use the AskUserQuestion tool once with one question "Which color?" with options "Red" and…
+    No code changes
+
+    Use the AskUserQuestion tool once with two questions: first "Which fruits?" with multiSel…
+    No code changes
+
+    Run exactly one Bash command: mkdir -p /Users/dev/work/harbor_app/tools/release/checks/ev…
+    Code changes unknown
+
+    With the Write tool create the file /Users/dev/work/harbor_app/tools/release/checks/every…
+    No code changes
+
+    /agents
+    No code changes
+
+  ❯ (current)
+
+
+
+  ↑/↓ to navigate · enter to continue · esc to cancel

@@ -6,7 +6,19 @@ use tokio::sync::{oneshot, watch};
 use crate::letters::Letters;
 use crate::wire::{LedgerIs, NotWritten, ToHost, ToWindow};
 
-pub(super) type Answer = oneshot::Sender<Result<(), NotWritten>>;
+pub(super) enum Answer {
+    Written(oneshot::Sender<Result<(), NotWritten>>),
+    Flushed(oneshot::Sender<bool>),
+}
+
+impl Answer {
+    fn hears(self, error: Option<NotWritten>) {
+        match self {
+            Answer::Written(tell) => drop(tell.send(error.map_or(Ok(()), Err))),
+            Answer::Flushed(tell) => drop(tell.send(error.is_none())),
+        }
+    }
+}
 
 struct Side {
     crossing: Crossing,
@@ -21,7 +33,7 @@ pub(super) struct Speech {
     missed: watch::Sender<u64>,
     ledger: watch::Sender<LedgerIs>,
     outage: watch::Sender<Option<StoreTrouble>>,
-    settles: Vec<oneshot::Sender<()>>,
+    lost: watch::Sender<Vec<BusEvent>>,
 }
 
 impl Speech {
@@ -30,6 +42,7 @@ impl Speech {
         missed: watch::Sender<u64>,
         ledger: watch::Sender<LedgerIs>,
         outage: watch::Sender<Option<StoreTrouble>>,
+        lost: watch::Sender<Vec<BusEvent>>,
     ) -> Self {
         let side = bus.map(|bus| {
             let crossing = bus.crossing(Way::ToTheHost);
@@ -44,7 +57,7 @@ impl Speech {
             missed,
             ledger,
             outage,
-            settles: Vec::new(),
+            lost,
         }
     }
 
@@ -61,6 +74,19 @@ impl Speech {
             BusRecv::Lagged(_) => None,
             BusRecv::Closed => std::future::pending().await,
         }
+    }
+
+    pub(super) fn flushes(&mut self, answer: oneshot::Sender<bool>) -> Vec<ToHost> {
+        let mut said = Vec::new();
+        while let Some(BusRecv::Event(event)) = self.leaves_now() {
+            said.extend(self.letter(&event));
+        }
+        said.push(self.asks(StoreAsk::Flush, Answer::Flushed(answer)));
+        said
+    }
+
+    fn leaves_now(&mut self) -> Option<BusRecv> {
+        self.side.as_mut()?.crossing.leaves_now()
     }
 
     pub(super) fn letter(&mut self, event: &BusEvent) -> Option<ToHost> {
@@ -104,16 +130,22 @@ impl Speech {
                 }
             },
             ToWindow::Lagged(count) => self.missed(count),
+            ToWindow::Refused(refusal) => {
+                let lost = refusal.event.and_then(|it| self.letters.was_refused(it));
+                if let Some(event) = lost {
+                    tracing::error!(why = refusal.why, "the host did not take a word");
+                    self.lost.send_modify(|lost| lost.push(event));
+                }
+            }
             ToWindow::Heard(number) => self.letters.were_heard(number),
             ToWindow::Written(number, error) => {
                 if let Some((_, answer)) = self.writes.remove(&number) {
-                    let _ = answer.send(error.map_or(Ok(()), Err));
+                    answer.hears(error);
                 }
             }
             ToWindow::Ledger(ledger) => self.learns(ledger),
             _ => {}
         }
-        self.tells_if_settled();
     }
 
     fn learns(&self, ledger: LedgerIs) {
@@ -122,20 +154,5 @@ impl Speech {
             _ => None,
         });
         self.ledger.send_replace(ledger);
-    }
-
-    pub(super) fn settles(&mut self, answer: oneshot::Sender<()>) {
-        self.settles.push(answer);
-        self.tells_if_settled();
-    }
-
-    fn tells_if_settled(&mut self) {
-        let side = self.side.as_ref();
-        let is_told = side.is_none_or(|side| side.crossing.is_empty());
-        if is_told && self.letters.is_empty() && self.writes.is_empty() {
-            for answer in self.settles.drain(..) {
-                let _ = answer.send(());
-            }
-        }
     }
 }

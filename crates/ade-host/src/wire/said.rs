@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use ade_bridge::{Asked, Caller};
 use ade_core::{SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
-use ade_terminal::{Command, GridSize, Palette, Rgb, SpawnOptions};
+use ade_terminal::{
+    Command, DEFAULT_SCROLLBACK, GridSize, Palette, Rgb, SpawnOptions, environment,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -95,8 +97,14 @@ pub struct Spawn {
     pub env: Vec<(String, String)>,
     pub size: Size,
     pub palette: Shades,
+    #[serde(default = "usual_scrollback")]
+    pub scrollback: usize,
     #[serde(default)]
     pub about: Value,
+}
+
+fn usual_scrollback() -> usize {
+    DEFAULT_SCROLLBACK
 }
 
 impl Spawn {
@@ -107,9 +115,13 @@ impl Spawn {
             program: options.command.program.clone(),
             args: options.command.args.clone(),
             folder: options.working_directory.clone(),
-            env: options.env.clone(),
+            env: environment()
+                .into_iter()
+                .chain(options.env.clone())
+                .collect(),
             size: options.size.into(),
             palette: options.palette.into(),
+            scrollback: options.scrollback,
             about: Value::Null,
         }
     }
@@ -122,7 +134,8 @@ impl Spawn {
         let command = Command::new(self.program.clone(), self.args.clone());
         let mut options = SpawnOptions::new(command)
             .with_size(self.size.into())
-            .with_palette(self.palette.into());
+            .with_palette(self.palette.into())
+            .with_scrollback(self.scrollback.min(DEFAULT_SCROLLBACK));
         options.working_directory.clone_from(&self.folder);
         options.env.clone_from(&self.env);
         options
@@ -189,6 +202,8 @@ pub enum Leaves {
 pub struct Refusal {
     #[serde(default)]
     pub terminal: Option<TerminalId>,
+    #[serde(default)]
+    pub event: Option<u64>,
     pub why: String,
 }
 

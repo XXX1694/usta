@@ -1,4 +1,5 @@
 use ade_core::ProjectId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
@@ -13,10 +14,6 @@ use crate::tokens::{Type, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
-const EARLIER: &str = "Earlier";
-const ARCHIVED: &str = "Archived";
-const MORE: &str = "Show more";
-
 impl Sidebar {
     pub(super) fn more_line(
         &self,
@@ -27,8 +24,8 @@ impl Sidebar {
     ) -> AnyElement {
         let spot = Spot::More(project, archived);
         let line = quiet_line(ids::earlier_more(project, archived), window, cx);
-        self.walkable(line, spot, MORE.into(), cx)
-            .child(MORE)
+        self.walkable(line, spot, say::sidebar::show_more().into(), cx)
+            .child(say::sidebar::show_more())
             .test_support()
             .map(|line| self.walk.stop(spot, line))
             .into_any_element()
@@ -47,7 +44,10 @@ impl Sidebar {
             IconName::ChevronRight
         })
         .text_color(fill::idle(cx));
-        let name = if archived { ARCHIVED } else { EARLIER };
+        let name = match archived {
+            true => say::sidebar::archived(),
+            false => say::commands::earlier(),
+        };
         let spot = Spot::Earlier(project, archived);
         let line = quiet_line(ids::earlier(project, archived), window, cx);
         self.walkable(line, spot, name.into(), cx)

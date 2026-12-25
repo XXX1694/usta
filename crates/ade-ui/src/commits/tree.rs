@@ -276,7 +276,7 @@ impl Tree {
         let room = self.scroll.bounds().size.height;
         let ends = words::end(history.end());
         let foot = if ends.is_some() {
-            token::ROW
+            token::ROW.px()
         } else {
             space::S3
         };

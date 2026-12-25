@@ -1,8 +1,10 @@
 use std::collections::VecDeque;
 use std::io::{self, ErrorKind, Read as _, Write as _};
 use std::os::unix::process::ExitStatusExt as _;
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::Ordering::SeqCst;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread;
 
 use alacritty_terminal::event::OnResize as _;
@@ -15,6 +17,7 @@ use crate::spawn::{SpawnOptions, open};
 
 const AT_ONCE: usize = 64 * 1024;
 const MOST_AT_ONCE: usize = 1024 * 1024;
+const MOST_UNREAD: usize = 1024 * 1024;
 const TOKEN: usize = 0;
 const NAME: &str = "usta-terminal";
 
@@ -31,7 +34,8 @@ enum Order {
 #[derive(Clone)]
 pub struct Line {
     orders: Arc<Mutex<Sender<Order>>>,
-    poller: Arc<Poller>,
+    poller: Weak<Poller>,
+    unread: Arc<AtomicUsize>,
     process: u32,
 }
 
@@ -42,7 +46,12 @@ impl Line {
 
     pub fn write(&self, bytes: impl Into<Vec<u8>>) -> bool {
         let bytes = bytes.into();
-        !bytes.is_empty() && self.orders(Order::Write(bytes))
+        let fits = |unread: usize| {
+            let all = unread + bytes.len();
+            (all <= MOST_UNREAD).then_some(all)
+        };
+        let has_room = self.unread.try_update(SeqCst, SeqCst, fits).is_ok();
+        !bytes.is_empty() && has_room && self.orders(Order::Write(bytes))
     }
 
     pub fn resize(&self, size: GridSize) -> bool {
@@ -51,7 +60,8 @@ impl Line {
 
     fn orders(&self, order: Order) -> bool {
         let orders = self.orders.lock().unwrap_or_else(PoisonError::into_inner);
-        orders.send(order).is_ok() && self.poller.notify().is_ok()
+        let poller = self.poller.upgrade();
+        orders.send(order).is_ok() && poller.is_some_and(|poller| poller.notify().is_ok())
     }
 }
 
@@ -62,9 +72,11 @@ pub fn hold<H: Hears>(
     let pty = open(options)?;
     let poller = Arc::new(Poller::new()?);
     let (tell, orders) = channel();
+    let unread = Arc::<AtomicUsize>::default();
     let line = Line {
         orders: Arc::new(Mutex::new(tell)),
-        poller: Arc::clone(&poller),
+        poller: Arc::downgrade(&poller),
+        unread: Arc::clone(&unread),
         process: pty.child().id(),
     };
     let holder = Holder {
@@ -73,6 +85,7 @@ pub fn hold<H: Hears>(
         orders,
         hears: hears(&line),
         waiting: VecDeque::new(),
+        unread,
         is_deaf: false,
     };
     thread::Builder::new()
@@ -87,6 +100,7 @@ struct Holder<H> {
     orders: Receiver<Order>,
     hears: H,
     waiting: VecDeque<u8>,
+    unread: Arc<AtomicUsize>,
     is_deaf: bool,
 }
 
@@ -126,7 +140,8 @@ impl<H: Hears> Holder<H> {
             self.reads(&mut buffer);
             if let Err(error) = self.writes() {
                 tracing::warn!(%error, "a terminal does not take what was typed");
-                self.waiting.clear();
+                self.unread.fetch_sub(self.waiting.len(), SeqCst);
+                self.waiting = VecDeque::new();
             }
             let interest = self.interest();
             if self
@@ -165,12 +180,67 @@ impl<H: Hears> Holder<H> {
             let (first, _) = self.waiting.as_slices();
             match self.pty.writer().write(first) {
                 Ok(0) => return Err(ErrorKind::WriteZero.into()),
-                Ok(count) => drop(self.waiting.drain(..count)),
+                Ok(count) => {
+                    drop(self.waiting.drain(..count));
+                    self.unread.fetch_sub(count, SeqCst);
+                }
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
                 Err(error) if error.kind() == ErrorKind::WouldBlock => break,
                 Err(error) => return Err(error),
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::Command;
+
+    struct Tells(Sender<Vec<u8>>);
+
+    impl Hears for Tells {
+        fn output(&mut self, bytes: &[u8]) {
+            let _ = self.0.send(bytes.to_vec());
+        }
+
+        fn ended(&mut self, _: Option<i32>, _: Option<i32>) {}
+    }
+
+    #[test]
+    fn a_program_that_does_not_read_is_given_a_megabyte_and_the_rest_once_it_reads() {
+        let script =
+            "stty raw -echo; echo up; sleep 2; head -c 1000000 > /dev/null; echo read; cat";
+        let options = SpawnOptions::new(Command::new("/bin/sh", ["-c", script]));
+        let (tell, told) = channel();
+        let line = hold(&options, |_| Tells(tell)).unwrap();
+        let mut seen = Vec::new();
+        let mut until = |words: &str| {
+            while !String::from_utf8_lossy(&seen).contains(words) {
+                seen.extend(told.recv_timeout(Duration::from_secs(60)).unwrap());
+            }
+        };
+        until("up");
+        let taken = (0..64)
+            .filter(|_| line.write(vec![b'x'; 64 * 1024]))
+            .count();
+        assert!((15..=17).contains(&taken), "{taken} of 64 pieces");
+        assert!(
+            !line.write(vec![b'x'; MOST_UNREAD + 1]),
+            "not in one piece either"
+        );
+        until("read");
+        let begun = Instant::now();
+        while !line.write("word\n") {
+            assert!(
+                begun.elapsed() < Duration::from_secs(60),
+                "there is room again"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+        until("word");
     }
 }

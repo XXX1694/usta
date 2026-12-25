@@ -110,6 +110,7 @@ pub enum TerminalsEvent {
     AgentStarted(SessionId),
     AgentFound(SessionId),
     AgentPrinted(SessionId),
+    AgentMoved(SessionId),
     AgentTypedTo(SessionId),
     AgentExited {
         session: SessionId,

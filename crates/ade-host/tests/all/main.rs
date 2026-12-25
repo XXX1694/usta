@@ -3,9 +3,11 @@
 mod ends;
 mod events;
 mod frames;
+mod heavy;
 mod house;
 mod ledger;
 mod link;
+mod safe;
 mod survives;
 mod tools;
 mod window;

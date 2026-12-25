@@ -1,4 +1,5 @@
-use super::Why;
+use super::{Why, half_done};
+use crate::cockpit::GitWork;
 use crate::format::counted;
 
 const TITLE: &str = "Quit Usta?";
@@ -10,8 +11,10 @@ pub struct Work<'a> {
     pub left_running: usize,
     pub running: usize,
     pub queued: usize,
+    pub unsaved: usize,
     pub is_kept: bool,
     pub runs: &'a [&'a str],
+    pub git: &'a [GitWork],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,7 +31,7 @@ impl Work<'_> {
 }
 
 impl Why {
-    fn when(self) -> &'static str {
+    pub(super) fn when(self) -> &'static str {
         match self {
             Why::Asked => "when Usta quits",
             Why::LogOut => "when you log out",
@@ -37,7 +40,7 @@ impl Why {
         }
     }
 
-    fn answer(self) -> &'static str {
+    pub(super) fn answer(self) -> &'static str {
         match self {
             Why::Asked => QUIT,
             Why::LogOut => "Stop and log out",
@@ -48,10 +51,13 @@ impl Why {
 }
 
 pub fn parting(why: Why, work: &Work<'_>) -> Option<Parting> {
+    if !work.git.is_empty() {
+        return Some(half_done::parting(why, work));
+    }
     let warning = warning(work)?;
     let (title, note) = match why {
         Why::Asked => (TITLE.to_owned(), warning),
-        Why::LogOut | Why::Restart | Why::ShutDown => (headline(why, work), what_stays(work)),
+        Why::LogOut | Why::Restart | Why::ShutDown => (headline(why, work), what_stays(why, work)),
     };
     Some(Parting {
         title,
@@ -70,13 +76,20 @@ fn headline(why: Why, work: &Work<'_>) -> String {
         _ if work.agents() > 0 => stops(work.agents(), "agent"),
         Work { running, .. } if *running > 0 => stops(*running, "terminal"),
         Work { runs, .. } if !runs.is_empty() => stops(runs.len(), "scenario"),
+        Work { unsaved, .. } if *unsaved > 0 => waiting(*unsaved),
         Work { queued: 1, .. } => format!("A queued message is lost {when}"),
         Work { queued, .. } => format!("{queued} queued messages are lost {when}"),
     }
 }
 
-fn what_stays(work: &Work<'_>) -> String {
-    let said = [saved(work), others(work), played(work.runs), waits(work)];
+fn what_stays(why: Why, work: &Work<'_>) -> String {
+    let said = [
+        saved(work),
+        others(work),
+        played(work.runs),
+        missing(why, work),
+        waits(work),
+    ];
     said.into_iter().flatten().collect::<Vec<_>>().join(" ")
 }
 
@@ -86,7 +99,7 @@ fn saved(work: &Work<'_>) -> Option<String> {
         1 => "Its conversation",
         _ => "Their conversations",
     };
-    Some(match work.is_kept {
+    Some(match work.is_kept && work.unsaved == 0 {
         true => format!("{whose} and changes are saved. Open Usta again to go on."),
         false => format!("{whose} cannot be saved now, the changes stay."),
     })
@@ -102,9 +115,37 @@ fn others(work: &Work<'_>) -> Option<String> {
     }
 }
 
+fn stops_nothing(work: &Work<'_>) -> bool {
+    work.agents() == 0 && work.running == 0 && work.runs.is_empty()
+}
+
+fn missing(why: Why, work: &Work<'_>) -> Option<String> {
+    let when = why.when();
+    match (stops_nothing(work), work.unsaved) {
+        (_, 0) => None,
+        (true, 1) => Some(format!(
+            "It may be lost {when}. Cancel leaves the disk time."
+        )),
+        (true, _) => Some(format!(
+            "They may be lost {when}. Cancel leaves the disk time."
+        )),
+        (false, unsaved) => Some(not_saved(unsaved)),
+    }
+}
+
+fn waiting(unsaved: usize) -> String {
+    match unsaved {
+        1 => "One line of your chats is not saved yet".to_owned(),
+        many => format!("{many} lines of your chats are not saved yet"),
+    }
+}
+
+fn not_saved(unsaved: usize) -> String {
+    format!("{} and may be lost.", waiting(unsaved))
+}
+
 fn waits(work: &Work<'_>) -> Option<String> {
-    let stops_nothing = work.agents() == 0 && work.running == 0 && work.runs.is_empty();
-    match (stops_nothing, work.queued) {
+    match (stops_nothing(work) && work.unsaved == 0, work.queued) {
         (true, 1) => Some("Cancel keeps it here.".to_owned()),
         (true, _) => Some("Cancel keeps them here.".to_owned()),
         (false, queued) => lost(queued),
@@ -154,11 +195,12 @@ pub fn warning(work: &Work<'_>) -> Option<String> {
             "{many} terminals are still running and will be stopped."
         )),
     };
+    let unsaved = (work.unsaved > 0).then(|| not_saved(work.unsaved));
     let agents = stopped.is_some().then(|| [at_work(work), left(work)]);
     let said: Vec<String> = agents
         .into_iter()
         .flatten()
-        .chain([stopped, played(work.runs), lost(work.queued)])
+        .chain([stopped, played(work.runs), unsaved, lost(work.queued)])
         .flatten()
         .collect();
     (!said.is_empty()).then(|| said.join(" "))

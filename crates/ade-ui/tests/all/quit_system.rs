@@ -11,11 +11,11 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::yard::desk;
-use crate::support::{cockpit, feed, frame, open, use_fake_agent, wait_until};
+use crate::support::{cockpit, feed, frame, open, quitting_warns, use_fake_agent, wait_until};
 
-type Answer = Rc<Cell<Option<bool>>>;
+pub type Answer = Rc<Cell<Option<bool>>>;
 
-fn asked(shell: &Entity<ade_ui::Shell>, why: Why, cx: &mut VisualTestContext) -> Answer {
+pub fn asked(shell: &Entity<ade_ui::Shell>, why: Why, cx: &mut VisualTestContext) -> Answer {
     let cockpit = cockpit(shell, cx);
     let answer = Answer::default();
     let kept = Rc::clone(&answer);
@@ -28,17 +28,17 @@ fn asked(shell: &Entity<ade_ui::Shell>, why: Why, cx: &mut VisualTestContext) ->
     answer
 }
 
-fn asks(cx: &mut VisualTestContext) -> bool {
+pub fn asks(cx: &mut VisualTestContext) -> bool {
     frame(cx);
     cx.update(|window, cx| window.has_active_dialog(cx))
 }
 
-fn told(cx: &mut VisualTestContext) -> bool {
+pub fn told(cx: &mut VisualTestContext) -> bool {
     frame(cx);
     cx.update(|window, _| window.try_find(ids::QUESTION_ANSWER).is_some())
 }
 
-const SYSTEM: [Why; 3] = [Why::LogOut, Why::Restart, Why::ShutDown];
+pub const SYSTEM: [Why; 3] = [Why::LogOut, Why::Restart, Why::ShutDown];
 
 #[gpui_kit::test]
 fn nobody_works_so_the_mac_goes_on_without_a_question(cx: &mut TestAppContext) {
@@ -152,7 +152,7 @@ fn an_agent_at_rest_does_not_hold_the_mac_up_and_one_that_waits_does(cx: &mut Te
         })
         .unwrap();
     wait_until(cx, "the agent to run", |cx| {
-        cx.update(|_, cx| quit::blocker(&cockpit, cx)).is_some()
+        cx.update(|_, cx| quitting_warns(&cockpit, cx)).is_some()
     });
     for (status, commands, holds) in [
         (AgentStatus::Idle, 0, false),

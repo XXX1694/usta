@@ -1,0 +1,120 @@
+use ade_core::{ProjectId, SessionId};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::{App, Context, Window};
+
+use super::place::remember_the_place;
+use super::{NewSessionForm, Place, Written};
+use crate::cockpit::{Availability, SlotStart};
+
+#[derive(Clone, Copy)]
+pub(super) struct Coming {
+    project: ProjectId,
+    session: SessionId,
+    takes_the_task: bool,
+}
+
+impl NewSessionForm {
+    pub(super) fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_waiting() {
+            window.close_dialog(cx);
+        }
+    }
+
+    fn waits(&mut self, coming: Option<Coming>, cx: &mut Context<Self>) {
+        self.waiting = coming;
+        let rests = self.is_waiting();
+        self.task
+            .update(cx, |task, cx| task.set_disabled(rests, cx));
+        self.branch
+            .update(cx, |branch, cx| branch.set_disabled(rests, cx));
+    }
+
+    pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(project) = self.project.filter(|_| self.can_start(cx)) else {
+            return;
+        };
+        let choices = self.choices;
+        if self.place == Place::Worktree && self.is_looking(cx) {
+            self.hurried = Some(self.written_branch(cx));
+            return;
+        }
+        let place = self.place(cx);
+        if self.from.is_none() {
+            remember_the_place(project, place, cx);
+        }
+        let task = self.written_task(cx);
+        let takes_the_task = task.is_some();
+        if place == Place::Folder {
+            window.close_dialog(cx);
+            let started = self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.start_with(project, choices, task, window, cx)
+            });
+            if takes_the_task && started.is_some() {
+                cx.default_global::<Written>().0.clear();
+            }
+            return;
+        }
+        let wanted = SlotStart {
+            project,
+            choices,
+            branch: self.written_branch(cx),
+            from: self.from,
+            setup: self.setup && self.setup_command(cx).is_some(),
+            task,
+        };
+        let session = self.cockpit.update(cx, |cockpit, cx| {
+            let begins = cockpit.start_in_slot(wanted, window, cx);
+            cockpit.comes_in_a_slot().filter(|_| begins)
+        });
+        let coming = session.map(|session| Coming {
+            project,
+            session,
+            takes_the_task,
+        });
+        self.waits(coming, cx);
+        cx.notify();
+    }
+
+    pub(super) fn can_start(&self, cx: &App) -> bool {
+        let view = self.cockpit.read(cx);
+        let known = self
+            .project
+            .is_some_and(|project| view.state().project(project).is_some());
+        let unnamed = self.place(cx) == Place::Worktree && self.branch_name(cx).is_empty();
+        let held = self.is_held_by_the_project(cx);
+        known && !held && !self.agent_missing(cx) && !unnamed && !self.is_waiting()
+    }
+
+    pub(super) fn agent_missing(&self, cx: &App) -> bool {
+        self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
+    }
+
+    pub(super) fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.name_the_branch(window, cx);
+        let is_ready = self.hurried.is_some() && !self.is_looking(cx);
+        let hurried = self.hurried.take_if(|_| is_ready);
+        if hurried.is_some_and(|branch| branch == self.written_branch(cx)) {
+            self.start(window, cx);
+        }
+        let view = self.cockpit.read(cx);
+        if let Some(coming) = self.waiting.filter(|_| !view.preparing_slot()) {
+            let has_begun = view.state().session(coming.session).is_some();
+            let failed = view.slot_fault(coming.project).is_some();
+            self.waits(None, cx);
+            if has_begun && coming.takes_the_task {
+                cx.default_global::<Written>().0.clear();
+            }
+            if !failed {
+                window.close_dialog(cx);
+            }
+        }
+        cx.notify();
+    }
+
+    pub(super) fn setup_command(&self, cx: &App) -> Option<String> {
+        self.cockpit
+            .read(cx)
+            .project_setup_command(self.project?)
+            .map(str::to_owned)
+    }
+}
