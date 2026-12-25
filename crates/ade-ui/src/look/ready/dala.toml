@@ -6,12 +6,12 @@ kind = "dark"
 [ground]
 page = "#0c0e13"
 inset = "#11141a"
-card = "#171b23"
-popover = "#1a1e27"
-hover = "#1d222c"
-selected = "#242a36"
-menu = "#282f3c"
-pressed = "#2e3645"
+card = "#141b28"
+popover = "#181f2d"
+hover = "#1b2433"
+selected = "#202c42"
+menu = "#233047"
+pressed = "#2b3a55"
 scrim = "#04060aa6"
 
 [line]
