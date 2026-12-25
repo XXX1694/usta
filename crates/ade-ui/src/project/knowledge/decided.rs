@@ -83,7 +83,10 @@ fn unfolded_one(kept: &KeptDecision, has_place: bool, id: &str, section: Section
         is_long: true,
         ..line(name, said, Act::Nothing)
     };
-    let mut told = vec![long("what", decision.what.clone())];
+    let mut told = vec![Line {
+        is_said: true,
+        ..long("what", decision.what.clone())
+    }];
     if let Some(why) = &decision.why {
         let why = [say::knowledge::why_is_it_so(), why].join(": ");
         told.push(long("why", why));

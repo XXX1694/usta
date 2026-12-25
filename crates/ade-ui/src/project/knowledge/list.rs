@@ -106,9 +106,8 @@ fn row(
     let theme = cx.theme();
     let quiet = theme.muted_foreground;
     let is_live = line.act != Act::Nothing;
-    let ink = match line.is_missing
-        || matches!(line.act, Act::Quiet(_) | Act::Nothing | Act::AskClaude)
-    {
+    let is_aside = matches!(line.act, Act::Quiet(_) | Act::Nothing | Act::AskClaude);
+    let ink = match line.is_missing || (is_aside && !line.is_said) {
         true => quiet,
         false => theme.foreground,
     };
@@ -157,7 +156,11 @@ fn row(
     let words = v_flex()
         .flex_1()
         .min_w_0()
-        .children(line.over.clone().map(|over| mono(over, cx).truncate()))
+        .children(
+            line.over
+                .clone()
+                .map(|over| mono(over, cx).text_color(quiet).truncate()),
+        )
         .child(
             h_flex()
                 .min_w_0()
