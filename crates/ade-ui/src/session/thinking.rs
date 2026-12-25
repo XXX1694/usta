@@ -23,6 +23,12 @@ pub(super) struct Finished {
     took: Duration,
 }
 
+impl Finished {
+    pub(super) fn took(self) -> Duration {
+        self.took
+    }
+}
+
 impl SessionView {
     pub fn worked_for(&self, session: SessionId, cx: &App) -> Option<Duration> {
         let since = self.working.get(&session)?;

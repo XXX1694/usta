@@ -5,6 +5,7 @@ use ade_words::Told;
 use gpui_kit::{App, Window};
 
 use super::SessionView;
+use super::win::Win;
 use crate::berkut::{Blink, Shown, Turn};
 use crate::motion::now;
 
@@ -12,6 +13,7 @@ use crate::motion::now;
 pub(super) struct Life {
     turns: HashMap<SessionId, Turn>,
     blinks: HashMap<SessionId, Blink>,
+    pub(super) wins: HashMap<SessionId, Win>,
     pub(super) proof_open: Option<SessionId>,
 }
 

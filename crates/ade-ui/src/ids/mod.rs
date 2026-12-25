@@ -20,6 +20,7 @@ mod readiness;
 mod shelf;
 mod subagent;
 mod team;
+mod win;
 mod worktrees;
 
 pub use board::*;
@@ -39,6 +40,7 @@ pub use readiness::*;
 pub use shelf::*;
 pub use subagent::*;
 pub use team::*;
+pub use win::*;
 pub use worktrees::*;
 
 pub const SIDEBAR_EDGE: &str = "sidebar-edge";

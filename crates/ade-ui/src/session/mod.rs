@@ -52,6 +52,7 @@ mod thinking;
 mod unsent;
 pub(crate) mod usage;
 mod walk;
+mod win;
 
 use composer_state::{EffortState, GoalState, SlashState};
 use items::{Place, Shape};
@@ -198,6 +199,7 @@ impl SessionView {
                     this.effort_slid(event, cx);
                 }),
                 cx.observe(&composer, |_, _, cx| cx.notify()),
+                cx.observe_window_activation(window, |_, _, cx| cx.notify()),
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
