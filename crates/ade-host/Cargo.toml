@@ -21,7 +21,9 @@ path = "src/main.rs"
 ade-bridge.workspace = true
 ade-core.workspace = true
 ade-git.workspace = true
+ade-project.workspace = true
 ade-terminal.workspace = true
+ade-words.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 libc.workspace = true
@@ -31,6 +33,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "signal"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
+uuid.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation.workspace = true
