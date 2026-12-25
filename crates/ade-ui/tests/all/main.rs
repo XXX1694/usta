@@ -34,6 +34,7 @@ mod changes_files;
 mod changes_kept;
 mod changes_keys;
 mod changes_list;
+mod changes_pictures;
 mod changes_race;
 mod changes_undo;
 mod closed;
