@@ -130,6 +130,22 @@ fn a_session_at_its_limit_stands_among_those_that_work() {
 }
 
 #[test]
+fn who_asks_stands_above_what_was_cut_off_when_usta_closed() {
+    let harbor = project("harbor_app");
+    let mut cut = session(&harbor, "Map tiles", AgentStatus::Failed);
+    cut.trouble = Some(Trouble::new(Cause::Cut).cutting_short(true));
+    let asking = session(&harbor, "Sticky header", AgentStatus::NeedsYou);
+    let state = state_of(&harbor, &[cut.clone(), asking.clone()]);
+    let first = sidebar_groups(&state, &[]).remove(0);
+    let ids: Vec<SessionId> = first.sessions.iter().map(|session| session.id).collect();
+    assert_eq!(
+        (first.key, ids),
+        (GroupKey::NeedsYou, vec![asking.id, cut.id])
+    );
+    assert_eq!(state.needs_you_count(), 2);
+}
+
+#[test]
 fn a_folded_group_of_before_is_read_as_the_working_one() {
     assert_eq!(GroupKey::named("active"), Some(GroupKey::Working));
     for key in [GroupKey::Pinned, GroupKey::NeedsYou, GroupKey::Working] {

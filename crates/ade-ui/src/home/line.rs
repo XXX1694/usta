@@ -19,7 +19,7 @@ use crate::format::{age, is_now};
 use crate::lazy::{Lazy, lazy};
 use crate::motion::hover_fill;
 use crate::session_menu;
-use crate::signal::{Sign, Told, mark, spoken};
+use crate::signal::{Told, mark, spoken};
 use crate::tokens::{Type, home, radius, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
@@ -134,7 +134,11 @@ fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
 }
 
 pub(super) fn clock(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> Option<AnyElement> {
-    let said = when(session, now)?;
+    let steps = session
+        .steps_now()
+        .filter(|_| HomeKey::of(session) == HomeKey::Working);
+    let steps = steps.map(|steps| format!("{}/{}", steps.done, steps.total).into());
+    let said = steps.or_else(|| when(session, now))?;
     let clock = div()
         .type_meta()
         .tabular()
@@ -270,7 +274,7 @@ fn review(
     cx: &App,
 ) -> Option<Div> {
     let id = entry.session.id;
-    let is_ready = entry.line.sign == Sign::Ready && entry.section == HomeKey::Review;
+    let is_ready = entry.section == HomeKey::Review;
     if !is_ready || acts == Acts::Unasked {
         return None;
     }

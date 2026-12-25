@@ -16,6 +16,14 @@ use crate::trouble::Failure;
 const TITLE: usize = 72;
 const SUMMARY: usize = 120;
 
+fn key_of(id: &Value) -> String {
+    match id {
+        Value::String(text) => text.clone(),
+        Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
 impl Live {
     pub(super) fn handle(&mut self, event: HookEvent, bus: &EventBus) {
         if let Some(surprise) = self.absorb(&event.common) {
@@ -233,6 +241,9 @@ impl Live {
         self.gate_tries = 0;
         self.close_message(&Agent::Main, bus);
         self.session.turn_started_at = Some(ade_core::time::now());
+        for task in &mut self.session.tasks {
+            task.is_current = false;
+        }
         let prompt = without_paste_marks(prompt);
         self.asked = Some(prompt.clone());
         let event = self
@@ -265,11 +276,7 @@ impl Live {
     }
 
     pub(super) fn task(&mut self, id: &Value, subject: &str, state: TaskState) {
-        let key = match id {
-            Value::String(text) => text.clone(),
-            Value::Null => String::new(),
-            other => other.to_string(),
-        };
+        let key = key_of(id);
         let title = if subject.is_empty() {
             self.task_ids.get(&key).cloned().unwrap_or_default()
         } else {
@@ -287,12 +294,21 @@ impl Live {
             .iter_mut()
             .find(|task| task.title == title)
         {
-            Some(task) => task.state = state,
+            Some(task) => {
+                task.state = state;
+                task.is_current = true;
+            }
             None => {
                 let mut task = SessionTask::new(title);
                 task.state = state;
                 self.session.tasks.push(task);
             }
+        }
+    }
+
+    pub(super) fn drop_task(&mut self, id: &Value) {
+        if let Some(title) = self.task_ids.remove(&key_of(id)) {
+            self.session.tasks.retain(|task| task.title != title);
         }
     }
 

@@ -5,8 +5,8 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ElementId, FontWeight, Hsla, Pixels, SharedString, Stateful,
-    TestSupportExt, Window, div, transparent_black,
+    AnyElement, App, Context, Div, ElementId, Hsla, Pixels, SharedString, Stateful, TestSupportExt,
+    Window, div, transparent_black,
 };
 
 use super::Sidebar;
@@ -15,15 +15,19 @@ use super::lines::Row;
 use super::moves::Plated;
 use crate::format::age;
 use crate::lazy::lazy;
-use crate::names::reaches;
+use crate::names::Script;
 use crate::signal::{Sign, Told, mark, spoken};
 use crate::surface::pointed_row;
 use crate::theme::layout;
-use crate::tokens::{Type, mix, size, space, toc};
+use crate::tokens::{Type, face, mix, size, space, toc};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids, session_menu};
 
 const PLACE: &str = "sidebar";
+
+pub(crate) fn name_script() -> Script {
+    Script::name(face::META.px())
+}
 
 pub(crate) fn room_for_a_name(sidebar: Pixels) -> Pixels {
     let edges = space::S2 * 2. + space::S3 + space::S2;
@@ -53,7 +57,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
     let is_narrow = look.sidebar < layout::SIDEBAR_NARROW;
     let steps = row.line.steps.filter(|_| !is_narrow || sign.works());
     let steps = steps.map(|steps| SharedString::from(format!("{}/{}", steps.done, steps.total)));
-    let width = |text: &str| reaches(text, FontWeight::NORMAL, window, cx);
+    let width = |text: &str| Script::words(face::META.px()).reaches(text, window, cx);
     let taken = steps.as_ref().map(|steps| width(steps) + space::S2);
     let room = room_for_a_name(look.sidebar) - taken.unwrap_or_default();
     let whole = row.line.said().filter(|said| width(said) <= room);

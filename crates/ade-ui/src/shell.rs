@@ -53,7 +53,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 6],
+    _subscriptions: [Subscription; 7],
 }
 
 impl Shell {
@@ -124,6 +124,7 @@ impl Shell {
                 }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
+            Self::lets_go_of_command(window, cx),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {

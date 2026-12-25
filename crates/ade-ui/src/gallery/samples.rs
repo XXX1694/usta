@@ -7,7 +7,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::cockpit::Awaited;
 use crate::crew::together;
-use crate::signal::{Around, Line, line};
+use crate::signal::{Around, Files, Line, Turn, line};
 
 const DONE: usize = 3;
 const STEPS: usize = 5;
@@ -64,6 +64,10 @@ impl Sample {
         let mut session = working(self.title, now);
         let mut around = Around {
             is_open: true,
+            turn: Turn {
+                files: Files::Edited,
+                ..Turn::default()
+            },
             ..Around::default()
         };
         (self.make)(&mut session, &mut around, now);
@@ -193,7 +197,7 @@ pub(crate) const SAMPLES: [Sample; 30] = [
         make: |session, around, _| {
             session.agent_status = AgentStatus::GateFailed;
             session.gate_status = GateStatus::Failed;
-            around.checks = vec!["tests".to_owned()];
+            around.turn.failed = vec!["tests".to_owned()];
         },
     },
     Sample {
@@ -232,7 +236,7 @@ pub(crate) const SAMPLES: [Sample; 30] = [
             session.agent_status = AgentStatus::ReadyForReview;
             session.gate_status = GateStatus::Passed;
             session.tasks.clear();
-            around.checks = vec!["tests".to_owned()];
+            around.turn.passed = vec!["tests".to_owned()];
         },
     },
     Sample {
@@ -248,9 +252,9 @@ pub(crate) const SAMPLES: [Sample; 30] = [
     },
     Sample {
         title: "Release notes",
-        make: |session, _, _| {
+        make: |session, around, _| {
             session.agent_status = AgentStatus::Idle;
-            session.diff = DiffStat::default();
+            around.turn.files = Files::Untouched;
             session.tasks.clear();
         },
     },

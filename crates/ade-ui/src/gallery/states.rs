@@ -5,12 +5,12 @@ use ade_core::time;
 use ade_words::{Tongue, said_in};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, SharedString, Window};
+use gpui_kit::{AnyElement, App, Div, Pixels, SharedString, Window};
 
 use super::samples::SAMPLES;
 use crate::lazy::lazy;
-use crate::names::{reaches, short_title};
-use crate::sidebar::{Look, Row, room_for_a_name, words};
+use crate::names::short_title;
+use crate::sidebar::{Look, Row, name_script, room_for_a_name, words};
 use crate::theme::layout;
 use crate::tokens::space;
 
@@ -20,7 +20,7 @@ fn row_of(at: usize, tongue: Tongue, sidebar: Pixels, window: &Window, cx: &App)
     let (session, line) = said_in(tongue, || SAMPLES[at].told(time::now()));
     let room = room_for_a_name(sidebar);
     let name = short_title(&session.title, false, |name| {
-        reaches(name, FontWeight::MEDIUM, window, cx) <= room
+        name_script().reaches(name, window, cx) <= room
     });
     Row {
         session: Arc::new(session),

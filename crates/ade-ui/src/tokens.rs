@@ -345,6 +345,8 @@ pub mod width {
     pub const NAME: Size = at(184.);
     pub const LANE_ACTION: Size = at(72.);
     pub const LANE_STATE: Size = at(116.);
+    pub const LANE_TOLD: Size = at(232.);
+    pub const FOUND: Size = at(612.);
     pub const NOTE: Size = at(312.);
     pub const LANE: Size = at(370.);
     pub const SAMPLE: Size = at(480.);

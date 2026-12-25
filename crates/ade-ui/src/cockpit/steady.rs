@@ -17,6 +17,7 @@ struct Order {
 #[derive(Default)]
 pub(super) struct Steady {
     order: Option<Order>,
+    command_is_down: bool,
     until: Option<Instant>,
     _lets_go: Option<Task<()>>,
 }
@@ -87,21 +88,44 @@ impl Cockpit {
         order.is_some_and(|order| order.has(session))
     }
 
-    pub fn hold_the_list(&mut self, cx: &mut Context<Self>) {
+    fn takes_the_order(&mut self) {
         let is_held = self.steady.order.as_ref();
         if !is_held.is_some_and(|order| order.stands(&self.state, &self.pinned)) {
             self.steady.order = Some(Order::of(&self.state, &self.pinned));
         }
-        self.holds_for(waits::LIST_HOLDS, cx);
     }
 
-    pub fn let_the_list_go(&mut self, cx: &mut Context<Self>) {
+    pub fn point_at_the_list(&mut self, cx: &mut Context<Self>) {
+        self.takes_the_order();
+        self.lets_go_after(waits::LIST_HOLDS, cx);
+    }
+
+    pub fn point_away_from_the_list(&mut self, cx: &mut Context<Self>) {
         if self.steady.order.is_some() {
-            self.holds_for(waits::LIST_LETS_GO, cx);
+            self.lets_go_after(waits::LIST_LETS_GO, cx);
         }
     }
 
-    fn holds_for(&mut self, length: Duration, cx: &mut Context<Self>) {
+    pub fn hold_command(&mut self, is_down: bool, cx: &mut Context<Self>) {
+        let was_down = std::mem::replace(&mut self.steady.command_is_down, is_down);
+        match (was_down, is_down) {
+            (false, true) => self.takes_the_order(),
+            (true, false) => {
+                let left = self.time_left(cx).max(waits::LIST_LETS_GO);
+                self.lets_go_after(left, cx);
+            }
+            _ => {}
+        }
+    }
+
+    fn time_left(&self, cx: &Context<Self>) -> Duration {
+        let until = self.steady.until;
+        until.map_or(Duration::ZERO, |until| {
+            until.saturating_duration_since(now(cx))
+        })
+    }
+
+    fn lets_go_after(&mut self, length: Duration, cx: &mut Context<Self>) {
         let until = now(cx) + length;
         let known = self.steady.until.replace(until);
         if known.is_some_and(|known| known <= until) {
@@ -109,7 +133,7 @@ impl Cockpit {
         }
         self.steady._lets_go = Some(cx.spawn(async move |this, cx| {
             loop {
-                let left = this.update(cx, |this, cx| this.steady_for(cx));
+                let left = this.update(cx, |this, cx| this.still_holds(cx));
                 match left {
                     Ok(Some(left)) => cx.background_executor().timer(left).await,
                     _ => return,
@@ -118,13 +142,17 @@ impl Cockpit {
         }));
     }
 
-    fn steady_for(&mut self, cx: &mut Context<Self>) -> Option<Duration> {
-        let left = self.steady.until?.saturating_duration_since(now(cx));
+    fn still_holds(&mut self, cx: &mut Context<Self>) -> Option<Duration> {
+        self.steady.until?;
+        let left = self.time_left(cx);
         if !left.is_zero() {
             return Some(left);
         }
-        let held = self.steady.order.take();
         self.steady.until = None;
+        if self.steady.command_is_down {
+            return None;
+        }
+        let held = self.steady.order.take();
         if held.is_some_and(|held| held != Order::of(&self.state, &self.pinned)) {
             cx.notify();
         }

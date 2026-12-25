@@ -1,6 +1,7 @@
 mod around;
 mod line;
 mod told;
+mod turn;
 
 use ade_core::{AgentKind, TaskSession};
 use ade_words as say;
@@ -13,6 +14,8 @@ use gpui_kit::{AnyElement, App, Div, Hsla, SharedString, TestSupportExt, div};
 pub use around::Around;
 pub use line::{Line, Sign, line};
 pub use told::Told;
+pub(crate) use turn::Turns;
+pub use turn::{Files, Turn};
 
 use crate::cockpit::Cockpit;
 use crate::fill;

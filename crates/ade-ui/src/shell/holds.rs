@@ -1,4 +1,4 @@
-use gpui_kit::{Context, ModifiersChangedEvent, Window};
+use gpui_kit::{Context, ModifiersChangedEvent, Subscription, Window};
 
 use super::Shell;
 
@@ -9,10 +9,17 @@ impl Shell {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let counts = event.modifiers.platform;
-        self.cockpit.update(cx, |cockpit, cx| match counts {
-            true => cockpit.hold_the_list(cx),
-            false => cockpit.let_the_list_go(cx),
-        });
+        let is_down = event.modifiers.platform;
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.hold_command(is_down, cx));
+    }
+
+    pub(super) fn lets_go_of_command(window: &mut Window, cx: &mut Context<Self>) -> Subscription {
+        cx.observe_window_activation(window, |this, window, cx| {
+            if !window.is_window_active() {
+                this.cockpit
+                    .update(cx, |cockpit, cx| cockpit.hold_command(false, cx));
+            }
+        })
     }
 }

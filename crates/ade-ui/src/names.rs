@@ -1,8 +1,6 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, FontWeight, Pixels, SharedString, Window};
 
-use crate::tokens::face;
-
 const LEAST_LEFT: usize = 10;
 const ENDS_A_NAME: [&str; 3] = [":", " — ", " ("];
 const LINKS: [&str; 15] = [
@@ -70,18 +68,41 @@ pub fn short_titles<'a>(
     .collect()
 }
 
-pub fn reaches(name: &str, weight: FontWeight, window: &Window, cx: &App) -> Pixels {
-    let mut style = window.text_style();
-    style.font_family = cx.theme().font_family.clone();
-    style.font_weight = weight;
-    let run = style.to_run(name.len());
-    let name = SharedString::from(name.to_owned());
-    let system = window.text_system();
-    system.shape_line(name, face::META.px(), &[run], None).width
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Script {
+    size: Pixels,
+    weight: FontWeight,
+}
+
+impl Script {
+    pub fn name(size: Pixels) -> Self {
+        Self {
+            size,
+            weight: FontWeight::MEDIUM,
+        }
+    }
+
+    pub fn words(size: Pixels) -> Self {
+        Self {
+            size,
+            weight: FontWeight::NORMAL,
+        }
+    }
+
+    pub fn reaches(self, text: &str, window: &Window, cx: &App) -> Pixels {
+        let mut style = window.text_style();
+        style.font_family = cx.theme().font_family.clone();
+        style.font_weight = self.weight;
+        let run = style.to_run(text.len());
+        let text = SharedString::from(text.to_owned());
+        let system = window.text_system();
+        system.shape_line(text, self.size, &[run], None).width
+    }
 }
 
 #[derive(Default)]
 pub struct Names {
+    script: Script,
     width: Pixels,
     asked: Vec<(String, bool)>,
     short: Vec<SharedString>,
@@ -91,20 +112,21 @@ impl Names {
     pub fn of(
         &mut self,
         asked: Vec<(String, bool)>,
+        script: Script,
         width: Pixels,
         window: &Window,
         cx: &App,
     ) -> &[SharedString] {
-        if self.asked != asked || self.width != width {
+        if self.asked != asked || self.width != width || self.script != script {
             let titles = asked
                 .iter()
                 .map(|(title, is_given)| (title.as_str(), *is_given));
-            let short = short_titles(titles, |name| {
-                reaches(name, FontWeight::MEDIUM, window, cx) <= width
-            });
+            let fits = |name: &str| script.reaches(name, window, cx) <= width;
+            let short = short_titles(titles, fits);
             self.short = short.into_iter().map(SharedString::from).collect();
             self.asked = asked;
             self.width = width;
+            self.script = script;
         }
         &self.short
     }
