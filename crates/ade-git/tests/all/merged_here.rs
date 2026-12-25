@@ -179,3 +179,22 @@ fn a_merge_begun_in_the_terminal_is_known_too() {
     assert_eq!(left(&repo).len(), 5);
     git(&repo.root, &["merge", "--abort"]);
 }
+
+#[test]
+fn a_file_with_a_mark_in_it_is_not_settled() {
+    let repo = two_branches();
+    merge_here(&repo.root, "main").unwrap();
+    let whole = repo.read("cart.rs");
+    let begins = whole
+        .replacen("=======\n", "", 2)
+        .replace(">>>>>>> main\n", "");
+    let ends = whole.replace("<<<<<<< HEAD\n", "");
+    for text in [&whole, &begins, &ends] {
+        repo.write("cart.rs", text);
+        settle(&repo.path("cart.rs")).ok();
+        assert!(left(&repo).contains(&"cart.rs".to_owned()), "{text}");
+    }
+    repo.write("cart.rs", "let mark = \"<<<<<<< HEAD\";\n");
+    settle(&repo.path("cart.rs")).unwrap();
+    assert!(!left(&repo).contains(&"cart.rs".to_owned()));
+}
