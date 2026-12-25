@@ -10,6 +10,7 @@ use crate::error::GitError;
 use crate::repo;
 
 const KEEPSAKES: &str = "refs/usta-kept";
+const NOT_TAKEN: &str = "Not taken";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Keepsake {
@@ -58,16 +59,11 @@ impl Checkpoints {
         shadow.tree()
     }
 
-    pub fn keep_for_long(
-        &self,
-        project: &Path,
-        note: &str,
-        rests_on: &str,
-    ) -> Result<Keepsake, GitError> {
+    pub fn keep_for_long(&self, project: &Path, rests_on: &str) -> Result<Keepsake, GitError> {
         let rests_on = repo::revision(rests_on)?;
         let shadow = self.open()?;
         let begun = AtomicBool::new(false);
-        let taken = self.take_in(&shadow, (Moment::Saved, note), &begun)?;
+        let taken = self.take_in(&shadow, (Moment::Saved, NOT_TAKEN), &begun)?;
         let print = shadow.tree()?;
         let commit = shadow.commit(&self.session, &taken.id)?;
         shadow.stand_on_own_feet(&commit, Some(rests_on))?;

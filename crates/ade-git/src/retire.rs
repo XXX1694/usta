@@ -62,7 +62,8 @@ pub fn forget_branch(project: &Path, branch: &str, head: &str) -> Result<bool, G
     let published = [
         "for-each-ref",
         "--count=1",
-        &format!("--contains={head}"),
+        "--contains",
+        head,
         "refs/remotes",
     ];
     if !git.run(&published)?.is_empty() {

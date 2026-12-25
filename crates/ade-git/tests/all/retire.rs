@@ -46,9 +46,7 @@ impl Lost {
 
     fn is_kept(&self) -> Keepsake {
         let points = Checkpoints::of(&self.slot.path, LOSER).unwrap();
-        points
-            .keep_for_long(&self.repo.root, "Not taken", &self.base)
-            .unwrap()
+        points.keep_for_long(&self.repo.root, &self.base).unwrap()
     }
 
     fn retires(&self, kept: &Keepsake) -> Retired {

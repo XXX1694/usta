@@ -13,7 +13,6 @@ use crate::copies::Yard;
 use crate::queue::Word;
 use crate::queue::drive::Drive;
 
-const NOTE: &str = "Not taken";
 const PUT_OFF_FOR: TimeDelta = TimeDelta::days(1);
 
 struct Copy {
@@ -35,9 +34,7 @@ impl Copy {
             return Ok(None);
         };
         let points = Checkpoints::of(&path, &self.holder)?;
-        points
-            .keep_for_long(&self.yard.root, NOTE, &self.base)
-            .map(Some)
+        points.keep_for_long(&self.yard.root, &self.base).map(Some)
     }
 
     fn leaves(&self, kept: &Kept) -> Result<Retired, GitError> {
