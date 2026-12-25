@@ -39,6 +39,7 @@ mod columns;
 mod drops;
 mod holds;
 mod notes;
+mod parts;
 mod remembers;
 mod slide;
 mod way_back;
@@ -194,42 +195,6 @@ impl Shell {
             _ages: ages,
             _subscriptions: subscriptions,
         }
-    }
-
-    pub fn cockpit(&self) -> &Entity<Cockpit> {
-        &self.cockpit
-    }
-
-    pub fn home(&self) -> &Entity<Home> {
-        &self.home
-    }
-
-    pub fn sidebar(&self) -> &Entity<Sidebar> {
-        &self.sidebar
-    }
-
-    pub fn bar(&self) -> &Entity<Bar> {
-        &self.bar
-    }
-
-    pub fn session(&self) -> &Entity<SessionView> {
-        &self.session
-    }
-
-    pub fn panel(&self) -> &Entity<Panel> {
-        &self.panel
-    }
-
-    pub fn project(&self) -> &Entity<ProjectView> {
-        &self.project
-    }
-
-    pub fn chronicle(&self) -> &Entity<Chronicle> {
-        &self.chronicle
-    }
-
-    pub fn board(&self) -> &Entity<BoardPage> {
-        &self.board
     }
 }
 
