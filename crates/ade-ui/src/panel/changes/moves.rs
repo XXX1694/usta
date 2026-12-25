@@ -13,6 +13,7 @@ impl ReviewState {
         self.unfolds.is_new_here();
         self.presses.is_new_here();
         self.words.is_new_here();
+        self.dots.is_new_here();
         self.stood = None;
         self.parting = None;
         self.opening = None;
@@ -24,6 +25,7 @@ impl ReviewState {
             || self.unfolds.moves(cx)
             || self.presses.moves(cx)
             || self.words.moves(cx)
+            || self.dots.moves(cx)
             || self.is_parting()
             || self.glides.moves(cx)
     }
@@ -52,6 +54,7 @@ impl Panel {
         let answered = self.foot_while_it_answers(id, foot.clone(), cx);
         let road = Road::of(view, &foot);
         let has_words = self.has_words_in_the_foot(id, view, &answered, cx);
+        let has_dots = self.has_dots_in_the_foot(view, &answered, cx);
         let review = &mut self.review;
         if let Some(road) = &road {
             let is_another = review.road.is_another(id, road);
@@ -63,6 +66,7 @@ impl Panel {
         review.unfolds.turns(id, is_at_rest(session), at);
         review.presses.turns(id, answered.next.is_some(), at);
         review.words.turns(id, has_words, at);
+        review.dots.turns(id, has_dots, at);
         if !view.files.is_empty() {
             self.review.opening = Some(self.opening_over(session, view, &foot, cx));
         } else if !self.fades(cx) {
