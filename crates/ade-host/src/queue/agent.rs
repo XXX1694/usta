@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy, SessionId, TaskCheck,
-    TaskSession, TerminalId, time,
+    AgentKind, AgentStatus, BusEvent, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy,
+    SessionChange, SessionId, TaskCheck, TaskSession, TerminalId, Trouble, time,
 };
 use ade_project::{Check, Gates};
 use ade_terminal::{Command, SpawnOptions};
+use ade_words::Told;
 
 use super::Word;
 use super::drive::{Drive, Live};
@@ -83,6 +84,7 @@ impl Drive {
         let live = Live {
             owes,
             tries,
+            is_fresh: conversation.is_none(),
             ..Live::at(terminal, session.id)
         };
         self.live.insert(id, live);
@@ -140,10 +142,10 @@ impl Drive {
         if matches!(task.step, QueueStep::Asked | QueueStep::Limited) {
             return;
         }
-        let words = match why {
-            SendWhy::Reset => GO_ON.to_owned(),
-            SendWhy::Mend if task.started_at.is_some() => GO_ON.to_owned(),
-            _ => task.text.clone(),
+        let knows_the_task = !live.is_fresh || live.heard.is_some();
+        let words = match knows_the_task && why != SendWhy::Task {
+            true => GO_ON.to_owned(),
+            false => task.text.clone(),
         };
         let Some(send) = task.send(why, u32::from(live.tries) + 1, time::now()) else {
             return;
@@ -161,9 +163,7 @@ impl Drive {
             return;
         };
         live.is_let_go = true;
-        if let Some(seat) = self.desk.seats.seat(live.terminal) {
-            tokio::spawn(crate::stop::end_one(seat));
-        }
+        self.desk.seats.ends(live.terminal);
     }
 
     pub(super) async fn starts_the_agent_anew(&mut self, id: QueueTaskId, owes: SendWhy) {
@@ -199,7 +199,7 @@ impl Drive {
             return;
         }
         let cause = cause.unwrap_or(Cause::Crashed { code: 0 });
-        let is_gone = cause == Cause::ConversationGone;
+        let (is_gone, why) = (cause == Cause::ConversationGone, cause.clone());
         let session = self.sessions.get(&live.session).cloned();
         let step = self.task(id).map(|task| task.step);
         if step == Some(QueueStep::Limited) || step == Some(QueueStep::Checking) {
@@ -220,6 +220,31 @@ impl Drive {
             let has_begun = moved.task.started_at.is_some();
             let conversation = conversation.filter(|_| has_begun);
             self.starts(id, &session, conversation.as_deref(), owes);
+        } else if moved.task.step.is_over() {
+            self.settles(session.id, Some(why));
+        }
+    }
+
+    pub(super) fn settles(&mut self, session: SessionId, fell: Option<Cause>) {
+        let Some(known) = self.sessions.get(&session).cloned() else {
+            return;
+        };
+        let (status, note) = match &fell {
+            Some(cause) => (AgentStatus::Failed, cause.told()),
+            None => (AgentStatus::Done, Told::EndedInUsta),
+        };
+        let was_active = known.is_active();
+        let change = SessionChange::Settled {
+            status,
+            note: note.into(),
+            trouble: fell.map(|cause| Trouble::new(cause).cutting_short(was_active)),
+        };
+        if let Some(settled) = change.on(&known) {
+            let settled = Arc::new(settled);
+            self.desk
+                .bus
+                .publish(BusEvent::Session(Arc::clone(&settled)));
+            self.sessions.insert(session, settled);
         }
     }
 

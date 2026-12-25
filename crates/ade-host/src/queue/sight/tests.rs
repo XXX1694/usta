@@ -113,7 +113,7 @@ fn a_turn_ends_with_checks_or_without_and_not_while_helpers_work() {
         ..sees(&idle)
     };
     assert_eq!(sight.news(&working), ended(false, true));
-    let checked = session(AgentStatus::Idle, GateStatus::Running);
+    let checked = session(AgentStatus::Working, GateStatus::Running);
     assert_eq!(sees(&checked).news(&working), ended(true, false));
     let mut waits = idle.clone();
     waits.waits_for_subagents = true;
@@ -142,7 +142,7 @@ fn a_rest_from_before_the_message_is_not_the_end_of_its_turn() {
 fn checks_pass_fail_or_send_the_agent_back() {
     let checking = task(QueueStep::Checking);
     let news = |status, gate| sees(&session(status, gate)).news(&checking);
-    assert_eq!(news(AgentStatus::Idle, GateStatus::Running), None);
+    assert_eq!(news(AgentStatus::Working, GateStatus::Running), None);
     assert_eq!(
         news(AgentStatus::Working, GateStatus::Failed),
         Some(QueueNews::SentBack)
@@ -155,6 +155,37 @@ fn checks_pass_fail_or_send_the_agent_back() {
         news(AgentStatus::GateFailed, GateStatus::Failed),
         Some(QueueNews::DidNotPass(_))
     ));
+}
+
+#[test]
+fn a_turn_that_was_checked_meanwhile_still_goes_by_its_checks() {
+    let working = task(QueueStep::Working);
+    let ended = Some(QueueNews::TurnEnded {
+        has_checks: true,
+        asks_in_words: false,
+    });
+    for (status, gate) in [
+        (AgentStatus::GateFailed, GateStatus::Failed),
+        (AgentStatus::ReadyForReview, GateStatus::Passed),
+    ] {
+        assert_eq!(sees(&session(status, gate)).news(&working), ended);
+    }
+    let fixing = session(AgentStatus::Working, GateStatus::Failed);
+    assert_eq!(sees(&fixing).news(&working), None, "it mends what failed");
+}
+
+#[test]
+fn checks_that_could_not_run_are_not_checks_that_failed() {
+    let mut stuck = session(AgentStatus::GateFailed, GateStatus::Failed);
+    let told = Told::ChecksCouldNotRun {
+        reasons: "tests is not there".to_owned(),
+    };
+    stuck.asks_for(told);
+    let news = sees(&stuck).news(&task(QueueStep::Checking));
+    assert!(
+        matches!(news, Some(QueueNews::ChecksDidNotRun(_))),
+        "{news:?}"
+    );
 }
 
 #[test]

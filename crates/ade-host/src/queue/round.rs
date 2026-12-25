@@ -39,7 +39,7 @@ impl Drive {
     }
 
     pub(super) async fn goes_round(&mut self) {
-        if !self.rules.paused {
+        if !self.rules.paused && self.outfit.is_some() {
             for (id, rise) in std::mem::take(&mut self.rising) {
                 self.goes_on(id, rise).await;
             }
@@ -71,7 +71,8 @@ impl Drive {
         };
         let is_silent = session.heard_at.is_none_or(|heard| heard < live.since);
         let is_late = task.step == QueueStep::Starting && now - live.since > STARTS_WITHIN;
-        if let Some(news) = self.sight(&session, now).news(task) {
+        let news = self.sight(&session, now).news(task);
+        if let Some(news) = news {
             self.moves(id, news).await;
         } else if is_silent && is_late {
             self.gives_up_on_the_start(id).await;
@@ -227,9 +228,7 @@ impl Drive {
             }
         }
         for terminal in ended {
-            if let Some(seat) = self.desk.seats.seat(terminal) {
-                tokio::spawn(crate::stop::end_one(seat));
-            }
+            self.desk.seats.ends(terminal);
         }
     }
 }

@@ -34,11 +34,12 @@ while IFS= read -r line; do
   hook notify UserPromptSubmit ",\"prompt\":\"$text\""
   case "$text" in
   *crash*) exit 3 ;;
+  continue) [ ! -e '@ROOT@/falls-again' ] || exit 3 ;;
   *holds*) while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac
   echo "$text" >> result.txt
-  hook ask Stop ',"last_assistant_message":"It is done"'
+  while hook ask Stop ',"last_assistant_message":"It is done"' | grep -q '"block"'; do sleep 0.1; done
 done
 "#;
 
@@ -273,14 +274,41 @@ async fn who_asks_gives_its_place_away_and_goes_on_after_the_answer() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_agent_that_falls_is_brought_back_once_and_then_it_is_told() {
+async fn an_agent_that_falls_goes_on_with_its_conversation() {
     let mut yard = Yard::opens().await;
     let id = yard.adds(yard.draft("this will crash")).await;
+    let done = yard.is_in(id, QueueStep::Done).await;
+    assert!(done.mended);
+    assert_eq!(yard.read("heard"), "this will crash\ncontinue\n");
+    let started = yard.read("started");
+    let started: Vec<&str> = started.lines().collect();
+    let conversation = format!("--resume talk-{}", done.session_id.unwrap());
+    assert_eq!(started.len(), 2, "{started:?}");
+    assert!(!started[0].contains("--resume"), "{started:?}");
+    assert!(started[1].contains(&conversation), "{started:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_that_falls_twice_is_left_and_its_session_says_why() {
+    let mut yard = Yard::opens().await;
+    fs::write(yard.at("falls-again"), "").unwrap();
+    let id = yard.adds(yard.draft("this will crash")).await;
     let ended = yard.is_in(id, QueueStep::Stopped).await;
-    let again = Some(QueueReason::CrashAgain(Cause::Crashed { code: 3 }));
-    assert_eq!(ended.reason, again);
-    assert!(ended.mended);
+    let crashed = Cause::Crashed { code: 3 };
+    assert_eq!(ended.reason, Some(QueueReason::CrashAgain(crashed.clone())));
     assert_eq!(yard.read("started").lines().count(), 2, "once more, not on");
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let session = ended.session_id.unwrap();
+    let begun = Instant::now();
+    loop {
+        let known = store.session(session).unwrap();
+        let trouble = known.and_then(|known| known.trouble);
+        if trouble.is_some_and(|trouble| trouble.cause == crashed) {
+            break;
+        }
+        assert!(begun.elapsed() < PATIENCE, "the session says nothing");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -321,6 +349,10 @@ async fn the_check_a_person_typed_decides_and_not_the_agent() {
     let good = yard.adds(good).await;
     yard.is_in(good, QueueStep::Done).await;
     assert!(yard.steps_of(good).contains(&QueueStep::Checking));
+    let bad = checked("grep -q sum result.txt", "write no such thing", &yard);
+    let bad = yard.adds(bad).await;
+    let failed = yard.is_in(bad, QueueStep::Failed).await;
+    assert!(matches!(failed.reason, Some(QueueReason::Checks(_))));
 }
 
 #[tokio::test(flavor = "multi_thread")]

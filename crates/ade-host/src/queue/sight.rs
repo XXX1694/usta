@@ -1,8 +1,9 @@
 use ade_bridge::{Greeting, PLAN_TOOL};
 use ade_core::{
-    AgentStatus, Cause, GateStatus, PlanSeen, PlanWindow, QueueNews, QueueReason, QueueStep,
+    AgentStatus, Cause, Fact, GateStatus, PlanSeen, PlanWindow, QueueNews, QueueReason, QueueStep,
     QueuedTask, TaskSession, TraceEvent, TracePayload, Trouble,
 };
+use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 
 const A_MINUTE: TimeDelta = TimeDelta::minutes(1);
@@ -82,36 +83,52 @@ impl Sight<'_> {
 
     fn turn_ended(&self) -> Option<QueueNews> {
         let session = self.session;
+        if session.gate_status == GateStatus::Running && self.heard.is_some() {
+            return Some(self.ended_with(true));
+        }
         let is_resting = matches!(
             session.agent_status,
             AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
         );
         let is_alone = !session.waits_for_subagents;
-        let rested_since = session.rested_at >= self.heard;
-        (is_resting && is_alone && self.heard.is_some() && rested_since).then(|| {
-            QueueNews::TurnEnded {
-                has_checks: session.gate_status == GateStatus::Running,
-                asks_in_words: self.asks_in_words(),
-            }
-        })
+        let rested_since = self.heard.is_some() && session.rested_at >= self.heard;
+        let has_checks = session.gate_status != GateStatus::NotRun;
+        (is_resting && is_alone && rested_since).then(|| self.ended_with(has_checks))
+    }
+
+    fn ended_with(&self, has_checks: bool) -> QueueNews {
+        QueueNews::TurnEnded {
+            has_checks,
+            asks_in_words: self.asks_in_words(),
+        }
     }
 
     fn checked(&self) -> Option<QueueNews> {
-        if self.session.agent_status == AgentStatus::Working {
-            return Some(QueueNews::SentBack);
-        }
-        match self.session.gate_status {
-            GateStatus::Running => None,
-            GateStatus::Passed => Some(QueueNews::Passed {
+        match (self.session.gate_status, self.session.agent_status) {
+            (GateStatus::Running, _) => None,
+            (_, AgentStatus::Working) => Some(QueueNews::SentBack),
+            (GateStatus::Passed, _) => Some(QueueNews::Passed {
                 asks_in_words: self.asks_in_words(),
             }),
-            GateStatus::Failed => Some(QueueNews::DidNotPass(self.words())),
-            GateStatus::NotRun => Some(QueueNews::ChecksDidNotRun(self.words())),
+            (GateStatus::Failed, _) if !self.could_not_run() => {
+                Some(QueueNews::DidNotPass(self.words()))
+            }
+            (GateStatus::Failed | GateStatus::NotRun, _) => {
+                Some(QueueNews::ChecksDidNotRun(self.words()))
+            }
         }
     }
 
+    fn could_not_run(&self) -> bool {
+        let told = self.session.attention_fact.as_ref();
+        matches!(told, Some(Fact::Told(Told::ChecksCouldNotRun { .. })))
+    }
+
     fn words(&self) -> String {
-        self.session.activity.clone().unwrap_or_default()
+        let session = self.session;
+        let told = session.attention.clone();
+        told.or_else(|| session.activity.clone())
+            .unwrap_or_default()
     }
 
     pub(crate) fn news(&self, task: &QueuedTask) -> Option<QueueNews> {

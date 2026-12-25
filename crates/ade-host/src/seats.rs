@@ -9,6 +9,7 @@ use tokio::sync::Notify;
 
 use crate::outbox::Outbox;
 use crate::processes::inhabited;
+use crate::stop::end_one;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
 
 const LONGEST_SNAPSHOT: usize = 32 * 1024 * 1024;
@@ -265,6 +266,13 @@ impl Seats {
     pub(crate) fn may_be_ended(&self, seat: &Seat) -> bool {
         self.forgets_the_gone();
         held(&self.sessions).contains(&seat.process())
+    }
+
+    pub(crate) fn ends(&self, terminal: TerminalId) {
+        let seat = self.seat(terminal);
+        if let Some(seat) = seat.filter(|seat| self.may_be_ended(seat)) {
+            tokio::spawn(end_one(seat));
+        }
     }
 
     pub(crate) fn is_anybody_left(&self) -> bool {

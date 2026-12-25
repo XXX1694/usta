@@ -24,7 +24,7 @@ use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::queue::Grounds;
 use crate::seats::Seats;
-use crate::stop::{end_all, end_one};
+use crate::stop::end_all;
 use crate::tools::FarTools;
 use crate::windows::Windows;
 use crate::wire::{Hello, Leaves, LedgerIs, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
@@ -275,12 +275,7 @@ impl Host {
                     seat.wears(shades.into());
                 }
             }
-            ToHost::End(terminal) => {
-                let seat = self.seats.seat(terminal);
-                if let Some(seat) = seat.filter(|seat| self.seats.may_be_ended(seat)) {
-                    tokio::spawn(end_one(seat));
-                }
-            }
+            ToHost::End(terminal) => self.seats.ends(terminal),
             ToHost::Stop(when) => {
                 self.wants_to_stop.send_replace(Some(when));
             }
