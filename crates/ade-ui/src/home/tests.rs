@@ -1,5 +1,6 @@
 mod allow;
 mod away;
+mod night;
 mod stands;
 mod still;
 mod still_session;
