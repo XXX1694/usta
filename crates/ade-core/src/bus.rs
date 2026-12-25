@@ -11,9 +11,10 @@ use crate::activity::ActivityItem;
 use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
-use crate::ids::{ProjectId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, SessionId};
 use crate::project::Project;
 use crate::proof::Proof;
+use crate::queue::{QueueRules, QueuedTask};
 use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
@@ -38,6 +39,9 @@ pub enum BusEvent {
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
     Change(SessionId, Arc<SessionChange>),
+    QueueTask(Arc<QueuedTask>),
+    QueueTaskRemoved(QueueTaskId),
+    QueueState(Arc<QueueRules>),
 }
 
 impl BusEvent {
@@ -55,7 +59,10 @@ impl BusEvent {
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
             | BusEvent::AgentSpent(..)
-            | BusEvent::Change(..) => false,
+            | BusEvent::Change(..)
+            | BusEvent::QueueTask(_)
+            | BusEvent::QueueTaskRemoved(_)
+            | BusEvent::QueueState(_) => false,
         }
     }
 }

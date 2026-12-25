@@ -1,0 +1,117 @@
+mod runs;
+mod task;
+
+use std::collections::HashSet;
+
+use rusqlite::{Connection, OptionalExtension, params};
+use uuid::Uuid;
+
+use super::Store;
+use crate::error::StoreError;
+use crate::ids::QueueTaskId;
+use crate::queue::{QueueRun, QueueSend, QueuedTask};
+
+pub(super) const TABLES: &str = include_str!("tables.sql");
+
+const OVER: &str = "state IN ('done', 'failed', 'stopped', 'skipped')";
+
+pub(super) fn forget_session(connection: &Connection, session: &str) -> Result<(), StoreError> {
+    connection.execute(
+        &format!("DELETE FROM queue_tasks WHERE session_id = ?1 AND {OVER}"),
+        params![session],
+    )?;
+    Ok(())
+}
+
+pub(super) fn forget_project(connection: &Connection, project: &str) -> Result<(), StoreError> {
+    connection.execute(
+        "DELETE FROM queue_tasks WHERE project_id = ?1",
+        params![project],
+    )?;
+    Ok(())
+}
+
+impl Store {
+    pub fn queue(&self) -> Result<Vec<QueuedTask>, StoreError> {
+        task::all(&*self.lock()?)
+    }
+
+    pub fn queued(&self, id: QueueTaskId) -> Result<Option<QueuedTask>, StoreError> {
+        task::one(&*self.lock()?, "id", &id.to_string())
+    }
+
+    pub fn put_in_the_queue(
+        &self,
+        task: &QueuedTask,
+        request: Uuid,
+    ) -> Result<QueuedTask, StoreError> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        let request = request.to_string();
+        if let Some(known) = task::one(&transaction, "request", &request)? {
+            return Ok(known);
+        }
+        task::upsert(&transaction, task)?;
+        transaction.execute(
+            "UPDATE queue_tasks SET request = ?2 WHERE id = ?1",
+            params![task.id.to_string(), request],
+        )?;
+        transaction.commit()?;
+        Ok(task.clone())
+    }
+
+    pub fn keep_queued(
+        &self,
+        tasks: &[QueuedTask],
+        run: Option<&QueueRun>,
+        send: Option<&QueueSend>,
+    ) -> Result<(), StoreError> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        for task in tasks {
+            task::upsert(&transaction, task)?;
+        }
+        if let Some(run) = run {
+            runs::upsert(&transaction, run)?;
+        }
+        if let Some(send) = send {
+            runs::upsert_send(&transaction, send)?;
+        }
+        Ok(transaction.commit()?)
+    }
+
+    pub fn put_in_order(&self, order: &[QueueTaskId]) -> Result<(), StoreError> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        let named: HashSet<QueueTaskId> = order.iter().copied().collect();
+        let rest = task::all(&transaction)?;
+        let rest = rest.iter().map(|task| task.id);
+        let rest = rest.filter(|id| !named.contains(id));
+        for (position, id) in order.iter().copied().chain(rest).enumerate() {
+            transaction.execute(
+                "UPDATE queue_tasks SET position = ?2 WHERE id = ?1",
+                params![id.to_string(), super::codec::bounded(position)],
+            )?;
+        }
+        Ok(transaction.commit()?)
+    }
+
+    pub fn take_out_of_the_queue(&self, id: QueueTaskId) -> Result<bool, StoreError> {
+        let gone = self.lock()?.execute(
+            "DELETE FROM queue_tasks WHERE id = ?1",
+            params![id.to_string()],
+        )?;
+        Ok(gone > 0)
+    }
+
+    pub fn next_in_the_queue(&self) -> Result<u32, StoreError> {
+        let last: Option<u32> = self
+            .lock()?
+            .query_row("SELECT max(position) FROM queue_tasks", [], |row| {
+                row.get(0)
+            })
+            .optional()?
+            .flatten();
+        Ok(last.map_or(0, |last| last + 1))
+    }
+}

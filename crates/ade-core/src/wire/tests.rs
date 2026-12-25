@@ -12,13 +12,14 @@ use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
 use crate::project::Project;
 use crate::proof::Proof;
+use crate::queue::{QueueDraft, QueueReason, QueueRules, QueuedTask};
 use crate::reply::UserReply;
 use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 13] = [
+const KINDS: [&str; 16] = [
     "activity",
     "agent_spent",
     "change",
@@ -28,6 +29,9 @@ const KINDS: [&str; 13] = [
     "project",
     "project_removed",
     "proof",
+    "queue_state",
+    "queue_task",
+    "queue_task_removed",
     "reply",
     "session",
     "session_deleted",
@@ -49,6 +53,9 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
         BusEvent::Change(..) => "change",
+        BusEvent::QueueTask(_) => "queue_task",
+        BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
+        BusEvent::QueueState(_) => "queue_state",
     }
 }
 
@@ -97,7 +104,13 @@ fn one_of_each() -> Vec<BusEvent> {
         decision: PermissionDecision::AllowOnce,
         reason: None,
     };
+    let draft = QueueDraft::new(project.id, "Fix the rounding");
+    let mut queued = QueuedTask::new(draft, 1, now);
+    queued.reason = Some(QueueReason::AfterTask(queued.id));
     vec![
+        BusEvent::QueueTaskRemoved(queued.id),
+        BusEvent::QueueTask(Arc::new(queued)),
+        BusEvent::QueueState(Arc::new(QueueRules::default())),
         BusEvent::ProjectRemoved(project.id),
         BusEvent::Project(Arc::new(project)),
         BusEvent::Session(Arc::new(session)),
@@ -184,6 +197,8 @@ fn a_new_word_inside_a_known_event_is_no_breakdown() {
         ("reply", "/of/decision", json!("allow_for_an_hour")),
         ("checkpoint", "/of/1/type", json!("folded")),
         ("change", "/of/1/type", json!("painted")),
+        ("queue_task", "/of/step", json!("dreaming")),
+        ("queue_task", "/of/reason", json!({ "why": "rain" })),
     ];
     for (kind, place, word) in news {
         let mut said = of(kind);
