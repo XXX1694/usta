@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- A message sent after Stop no longer sticks to the one you stopped. Claude Code gives the stopped words back into its own line; Usta clears that line first.
 - What you delete is erased from the file of the history: the text is overwritten, not only forgotten.
 - The question of an empty chat stands on the left edge of the text. In a narrow window the name of the session keeps to one line, with the project and the branch under it.
 - Commits of a project whose folder is gone offers to find the folder, not to set up git.
