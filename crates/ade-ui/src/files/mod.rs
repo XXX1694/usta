@@ -173,6 +173,9 @@ impl Files {
     }
 
     fn lays(&mut self, cx: &mut Context<Self>) {
+        if self.naming.as_ref().is_some_and(|it| self.has_lost(it)) {
+            self.naming = None;
+        }
         let naming = self.naming.as_ref().map(Naming::place);
         self.rows = match self.filter.rows() {
             Some(rows) => Rc::clone(rows),
@@ -187,7 +190,8 @@ impl Files {
 
     fn stands_somewhere(&mut self) {
         if self.at.is_none() {
-            self.at = self.rows.first().map(|row| row.path.clone());
+            let first = self.rows.iter().find(|row| row.is_a_place());
+            self.at = first.map(|row| row.path.clone());
         }
         self.waits_for_a_place = self.at.is_none();
     }
