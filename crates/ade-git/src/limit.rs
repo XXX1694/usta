@@ -356,4 +356,34 @@ mod tests {
             "it was held again and again: {told}"
         );
     }
+
+    struct UntilSomebodyComes(std::path::PathBuf);
+
+    impl Watch for UntilSomebodyComes {
+        fn begins(&mut self, _: u32) {}
+
+        fn is_alone(&mut self) -> bool {
+            !self.0.exists()
+        }
+
+        fn writes(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn nothing_takes_a_further_step_once_somebody_came() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = |name: &str| folder.path().join(name);
+        let tests = "trap 'exit 1' INT\ntouch came\nwhile :; do sleep 0.02; done\n";
+        std::fs::write(place("tests.sh"), tests).unwrap();
+        std::fs::write(place("check.sh"), "sh tests.sh\ntouch went-on\n").unwrap();
+        let mut git = Command::new("git");
+        git.args(["-c", "alias.checks=!sh check.sh", "checks"]);
+        git.current_dir(folder.path());
+        let mut watch = UntilSomebodyComes(place("came"));
+        let ended = output_while(&mut git, &Limit::of(ENDS_ITSELF), &mut watch).unwrap();
+        assert!(matches!(ended, Ended::Disturbed));
+        assert!(!place("went-on").exists(), "the check went on");
+    }
 }
