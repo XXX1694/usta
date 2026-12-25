@@ -11,7 +11,9 @@ mod first_run;
 mod foundations;
 mod look;
 mod pages;
+pub(crate) mod samples;
 mod sessions;
+mod states;
 mod steps;
 mod subagents;
 mod troubles;
@@ -34,7 +36,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, Sample); 40] = [
+const SECTIONS: [(&str, Sample); 41] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -66,6 +68,7 @@ const SECTIONS: [(&str, Sample); 40] = [
     ("Past sessions", sessions::past),
     ("Commits", commits::commits),
     ("Signs of a session", components::signs),
+    ("States of a session", states::states),
     ("Agent marks", components::agents),
     ("Stacks", components::stacks),
     ("Tools", components::tools),

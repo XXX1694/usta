@@ -1,22 +1,31 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, GateStatus, ProjectId, SessionId, TaskSession, time};
+use ade_words as say;
 
 use super::state::CockpitState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GroupKey {
     Pinned,
-    Active,
+    NeedsYou,
+    Working,
     Project(ProjectId),
     Other,
 }
+
+const PINNED: &str = "pinned";
+const NEEDS_YOU: &str = "needs-you";
+const WORKING: &str = "working";
+const WORKING_BEFORE: &str = "active";
+const OTHER: &str = "other";
 
 impl GroupKey {
     pub fn name(self) -> String {
         match self {
             Self::Pinned => PINNED.to_owned(),
-            Self::Active => ACTIVE.to_owned(),
+            Self::NeedsYou => NEEDS_YOU.to_owned(),
+            Self::Working => WORKING.to_owned(),
             Self::Other => OTHER.to_owned(),
             Self::Project(id) => id.to_string(),
         }
@@ -25,16 +34,29 @@ impl GroupKey {
     pub fn named(name: &str) -> Option<Self> {
         match name {
             PINNED => Some(Self::Pinned),
-            ACTIVE => Some(Self::Active),
+            NEEDS_YOU => Some(Self::NeedsYou),
+            WORKING | WORKING_BEFORE => Some(Self::Working),
             OTHER => Some(Self::Other),
             id => id.parse().ok().map(Self::Project),
         }
     }
-}
 
-const PINNED: &str = "pinned";
-const ACTIVE: &str = "active";
-const OTHER: &str = "other";
+    pub(super) fn in_order(state: &CockpitState) -> impl Iterator<Item = Self> {
+        let above = [Self::Pinned, Self::NeedsYou, Self::Working];
+        let projects = state.projects().iter();
+        let projects = projects.map(|project| Self::Project(project.id));
+        above.into_iter().chain(projects).chain([Self::Other])
+    }
+
+    fn of(session: &TaskSession) -> Option<Self> {
+        let waits_for_time = session.waits_for_time(time::now());
+        match HomeKey::of(session) {
+            HomeKey::NeedsYou => Some(Self::NeedsYou),
+            HomeKey::Working => Some(Self::Working),
+            _ => waits_for_time.then_some(Self::Working),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct SidebarGroup<'a> {
@@ -43,65 +65,61 @@ pub struct SidebarGroup<'a> {
     pub sessions: Vec<&'a Arc<TaskSession>>,
 }
 
+impl<'a> SidebarGroup<'a> {
+    pub(super) fn of(
+        state: &CockpitState,
+        key: GroupKey,
+        sessions: Vec<&'a Arc<TaskSession>>,
+    ) -> Option<Self> {
+        let title = match key {
+            GroupKey::Pinned => say::signal::pinned().to_owned(),
+            GroupKey::NeedsYou => say::signal::needs_you().to_owned(),
+            GroupKey::Working => say::signal::working().to_owned(),
+            GroupKey::Other => say::signal::other().to_owned(),
+            GroupKey::Project(id) => state.project(id)?.name.clone(),
+        };
+        let stands = matches!(key, GroupKey::Project(_)) || !sessions.is_empty();
+        stands.then_some(Self {
+            key,
+            title,
+            sessions,
+        })
+    }
+}
+
 pub fn is_moving(session: &TaskSession) -> bool {
-    let key = HomeKey::of(session);
-    let moves = matches!(key, HomeKey::Working | HomeKey::NeedsYou);
-    session.is_active() && (moves || session.waits_for_time(time::now()))
+    session.is_active() && GroupKey::of(session).is_some()
 }
 
 pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<SidebarGroup<'a>> {
-    let is_pinned = |session: &TaskSession| pinned.contains(&session.id);
-
-    let pinned_sessions: Vec<&Arc<TaskSession>> =
-        pinned.iter().filter_map(|id| state.session(*id)).collect();
-    let free: Vec<&Arc<TaskSession>> = state
-        .by_project()
+    type Sessions<'a> = Vec<&'a Arc<TaskSession>>;
+    let is_free = |session: &&Arc<TaskSession>| !pinned.contains(&session.id);
+    let pinned: Sessions<'a> = pinned.iter().filter_map(|id| state.session(*id)).collect();
+    let shown = state.on_home().into_iter().filter(is_free);
+    let (needy, others): (Sessions<'a>, Sessions<'a>) =
+        shown.partition(|session| GroupKey::of(session) == Some(GroupKey::NeedsYou));
+    let (working, resting): (Sessions<'a>, Sessions<'a>) = others
         .into_iter()
-        .filter(|session| !is_pinned(session))
-        .collect();
-    let (active, resting): (Vec<_>, Vec<_>) =
-        free.into_iter().partition(|session| is_moving(session));
+        .partition(|session| GroupKey::of(session) == Some(GroupKey::Working));
 
-    let mut groups = Vec::new();
-    if !pinned_sessions.is_empty() {
-        groups.push(SidebarGroup {
-            key: GroupKey::Pinned,
-            title: "Pinned".to_owned(),
-            sessions: pinned_sessions,
-        });
-    }
-    if !active.is_empty() {
-        groups.push(SidebarGroup {
-            key: GroupKey::Active,
-            title: "Active".to_owned(),
-            sessions: active,
-        });
-    }
-    for project in state.projects() {
-        let sessions: Vec<&Arc<TaskSession>> = resting
-            .iter()
-            .copied()
-            .filter(|session| session.project_id == Some(project.id))
-            .collect();
-        groups.push(SidebarGroup {
-            key: GroupKey::Project(project.id),
-            title: project.name.clone(),
-            sessions,
-        });
-    }
-    let other: Vec<&Arc<TaskSession>> = resting
-        .iter()
-        .copied()
-        .filter(|session| state.project_of(session).is_none())
-        .collect();
-    if !other.is_empty() {
-        groups.push(SidebarGroup {
-            key: GroupKey::Other,
-            title: "Other".to_owned(),
-            sessions: other,
-        });
-    }
+    let within = |key: GroupKey| -> Sessions<'a> {
+        let resting = resting.iter().copied();
+        match key {
+            GroupKey::Pinned => pinned.clone(),
+            GroupKey::NeedsYou => needy.clone(),
+            GroupKey::Working => working.clone(),
+            GroupKey::Project(id) => resting
+                .filter(|session| session.project_id == Some(id))
+                .collect(),
+            GroupKey::Other => resting
+                .filter(|session| state.project_of(session).is_none())
+                .collect(),
+        }
+    };
+    let groups = GroupKey::in_order(state);
     groups
+        .filter_map(|key| SidebarGroup::of(state, key, within(key)))
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

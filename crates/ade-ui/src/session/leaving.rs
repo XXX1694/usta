@@ -1,48 +1,146 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use ade_core::{EventId, TracePayload};
-use gpui_kit::component::ActiveTheme;
+use ade_core::asked::revealed;
+use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Pixels, SharedString, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Pixels, Role, SharedString, Task, TestSupportExt, Window, div,
+};
 
 use super::SessionView;
-use super::cards::decided;
-use crate::motion::{now, opened};
+use super::arrivals::{Closed, closing};
+use super::cards::{allowed_command, decided, icon_of};
+use super::entry;
+use super::items::{Place, Shape};
+use crate::ids;
+use crate::motion::{Edge, now};
 use crate::surface::Card as _;
 use crate::tokens::{Type, motion, sheet, space};
+use crate::widgets::mono;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fate {
+    Folds,
+    Stands,
+    Remains,
+}
+
 pub(super) struct Leaving {
     card: EventId,
     after: EventId,
-    since: Instant,
-    tall: Pixels,
+    before: Shape,
+    closed: Closed,
+    fate: Fate,
+    _wakes: Task<()>,
+}
+
+pub(super) fn answer_shown(passed: Duration) -> f32 {
+    let since = passed.saturating_sub(motion::ENDING_BARE);
+    (since.as_secs_f32() / motion::ENDING_COMES.as_secs_f32()).min(1.0)
+}
+
+fn first_line(command: &str) -> String {
+    let line = command.trim().lines().next().unwrap_or_default();
+    revealed(line).into_owned()
+}
+
+pub(super) fn told_aloud(card: EventId, words: String, row: AnyElement) -> AnyElement {
+    div()
+        .id(ids::decided_now(card))
+        .w_full()
+        .role(Role::Status)
+        .aria_label(words)
+        .child(row)
+        .test_support()
+        .into_any_element()
+}
+
+impl Leaving {
+    fn stands_until(&self) -> Option<Instant> {
+        match self.fate {
+            Fate::Folds => Some(self.closed.since),
+            Fate::Stands => Some(self.closed.since + motion::ANSWER_STANDS),
+            Fate::Remains => None,
+        }
+    }
+
+    fn is_over(&self, now: Instant) -> bool {
+        let until = self.stands_until();
+        until.is_some_and(|until| now >= until + motion::LEAVES)
+    }
 }
 
 impl SessionView {
-    pub(super) fn leaves_after(&mut self, card: EventId, row: usize, cx: &App) {
-        let Some((since, tall)) = self.arrivals.closed(card) else {
+    pub(super) fn leaves_after(&mut self, card: EventId, row: usize, cx: &mut Context<Self>) {
+        let at = now(cx);
+        self.leaving.retain(|leaving| !leaving.is_over(at));
+        let Some(closed) = self.arrivals.closed(card) else {
             return;
         };
-        let is_fresh = now(cx).saturating_duration_since(since) < motion::OPENS;
+        let is_fresh = at.saturating_duration_since(closed.since) < motion::LEAVES;
         let before = row.checked_sub(1).and_then(|row| self.item_at(row, cx));
-        let Some((before, _)) = before.filter(|_| is_fresh && !cx.reduce_motion()) else {
+        let Some((before, _)) = before.filter(|_| is_fresh) else {
             return;
         };
-        self.leaving = Some(Leaving {
+        let is_a_command = self
+            .event_of(card, cx)
+            .is_some_and(|event| allowed_command(event).is_some());
+        let another_asks = self
+            .shown
+            .is_some_and(|session| self.cockpit.read(cx).has_open_card(session));
+        let (fate, _wakes) = match is_a_command && !another_asks {
+            true => (Fate::Stands, self.decide_its_fate(card, cx)),
+            false => (Fate::Folds, Task::ready(())),
+        };
+        self.leaving.push(Leaving {
             card,
             after: before.key(),
-            since,
-            tall,
+            before: Shape::of(&before),
+            closed,
+            fate,
+            _wakes,
         });
     }
 
-    fn word_of(&self, card: EventId, cx: &App) -> Option<&'static str> {
+    fn decide_its_fate(&self, card: EventId, cx: &Context<Self>) -> Task<()> {
+        let over = cx.background_executor().timer(motion::ANSWER_STANDS);
+        cx.spawn(async move |this, cx| {
+            over.await;
+            let _ = this.update(cx, |view, cx| view.leaves_or_remains(card, cx));
+        })
+    }
+
+    fn leaves_or_remains(&mut self, card: EventId, cx: &mut Context<Self>) {
+        let after = self.leaving.iter().find(|leaving| leaving.card == card);
+        let Some(after) = after.map(|leaving| leaving.after) else {
+            return;
+        };
+        let last = self.told_items(cx).last().map(TimelineItem::key);
+        if last != Some(after) {
+            let own = self.leaving.iter_mut().find(|own| own.card == card);
+            own.into_iter().for_each(|own| own.fate = Fate::Remains);
+            return;
+        }
+        self.hold_where_it_stands();
+        self.settles(cx);
+        cx.notify();
+    }
+
+    pub(super) fn makes_room_for_a_card(&mut self) {
+        self.leaving.retain(|leaving| leaving.fate != Fate::Stands);
+    }
+
+    fn event_of<'a>(&self, card: EventId, cx: &'a App) -> Option<&'a TraceEvent> {
         let state = self.cockpit.read(cx).state();
-        let event = state.timeline(self.shown?)?.event(card)?;
-        match &event.payload {
+        state.timeline(self.shown?)?.event(card).map(AsRef::as_ref)
+    }
+
+    pub(super) fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, &'static str)> {
+        match &self.event_of(card, cx)?.payload {
             TracePayload::Permission { tool, decision, .. } => {
-                decision.map(|decision| decided(decision, tool))
+                decision.map(|decision| (icon_of(decision), decided(decision, tool)))
             }
             _ => None,
         }
@@ -52,32 +150,146 @@ impl SessionView {
         &self,
         item: EventId,
         window: &Window,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let own = self.leaving.iter().filter(|leaving| leaving.after == item);
+        own.filter_map(|leaving| match leaving.fate {
+            Fate::Folds => self.folding_card(leaving, window, cx),
+            Fate::Stands | Fate::Remains => self.allowed_row(leaving, window, cx),
+        })
+        .collect()
+    }
+
+    fn allowed_row(
+        &self,
+        leaving: &Leaving,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let (at, until) = (now(cx), leaving.stands_until());
+        let event = self.event_of(leaving.card, cx)?;
+        let command = first_line(allowed_command(event)?);
+        let (icon, word) = self.decision_on(leaving.card, cx)?;
+        let spoken = command.clone();
+        let said = h_flex()
+            .gap(space::S2)
+            .child(
+                mono(command, cx)
+                    .line_height(sheet::ENTRY)
+                    .min_w_0()
+                    .truncate(),
+            )
+            .child(div().flex_none().child(word));
+        let row = entry::answered(
+            ids::allowed_command(leaving.card),
+            leaving.card,
+            icon,
+            word,
+            said,
+            self.sheet(),
+            cx,
+        );
+        let row = told_aloud(leaving.card, format!("{word}. {spoken}"), row);
+        let place = Place {
+            before: Some(leaving.before),
+        };
+        let gap = Shape::Row.gap_after(place.before);
+        let row = div().w_full().pt(gap).child(row).into_any_element();
+        let Some(until) = until.filter(|until| at >= *until) else {
+            let closed = leaving.closed;
+            let edge = Edge::shown(false, Some(closed.since), window, cx);
+            let passed = at.saturating_duration_since(closed.since);
+            let edge = Edge {
+                words: if cx.reduce_motion() {
+                    1.0
+                } else {
+                    answer_shown(passed)
+                },
+                ..edge
+            };
+            let tall = closed.tall - self.covered_since(closed.foot, cx);
+            let look = self.fading_look(leaving.card, leaving.closed.since, cx);
+            return Some(closing(edge, tall, place, self.sheet(), row, look, cx));
+        };
+        let edge = Edge::shown(false, Some(until), window, cx);
+        (edge != Edge::NOTHING).then(|| {
+            div()
+                .w_full()
+                .h((gap + sheet::ENTRY) * edge.opened)
+                .overflow_hidden()
+                .opacity(edge.words)
+                .child(row)
+                .into_any_element()
+        })
+    }
+
+    pub(super) fn fading_look(
+        &self,
+        card: EventId,
+        since: Instant,
         cx: &App,
     ) -> Option<AnyElement> {
-        let leaving = self.leaving.filter(|leaving| leaving.after == item)?;
-        let passed = now(cx).saturating_duration_since(leaving.since);
-        let left = 1.0 - opened(passed.saturating_sub(motion::TOLD));
-        if left <= 0.0 || cx.reduce_motion() {
+        let gone = now(cx).saturating_duration_since(since);
+        let words = Edge::leaving(gone).words;
+        if words <= 0.0 || cx.reduce_motion() {
             return None;
         }
-        window.request_animation_frame();
-        let height = (leaving.tall - space::S6).max(Pixels::ZERO) * left;
-        let word = self.word_of(leaving.card, cx).unwrap_or_default();
+        let look = self.last_look(card, cx)?;
+        let look = div()
+            .absolute()
+            .top(space::S4)
+            .left(sheet::SLIP)
+            .right(sheet::SLIP_END)
+            .opacity(words)
+            .child(look);
+        Some(look.into_any_element())
+    }
+
+    fn folding_card(
+        &self,
+        leaving: &Leaving,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let Closed { since, tall, foot } = leaving.closed;
+        let left = Edge::shown(false, Some(since), window, cx).opened;
+        if left <= 0.0 {
+            return None;
+        }
+        let passed = now(cx).saturating_duration_since(since);
+        let whole = (tall - self.covered_since(foot, cx)).max(Pixels::ZERO) * left;
+        let height = (whole - space::S6).max(Pixels::ZERO);
+        let word = self
+            .decision_on(leaving.card, cx)
+            .map_or("", |(_, word)| word);
+        let word = SharedString::from(word);
+        let told = div()
+            .id(ids::decided_now(leaving.card))
+            .role(Role::Status)
+            .aria_label(word.clone())
+            .absolute()
+            .top(space::S4)
+            .left(sheet::SLIP)
+            .type_title()
+            .text_color(cx.theme().foreground)
+            .opacity(answer_shown(passed))
+            .child(word)
+            .test_support();
         let card = div()
+            .relative()
             .ml(-sheet::SLIP)
             .mr(-sheet::SLIP_END)
-            .pl(sheet::SLIP)
-            .pt(space::S4)
             .h(height)
             .overflow_hidden()
             .slip(cx)
             .opacity((left * 2.0).min(1.0))
-            .type_title()
-            .text_color(cx.theme().foreground)
-            .child(SharedString::from(word));
+            .children(self.fading_look(leaving.card, leaving.closed.since, cx))
+            .child(told);
         let room = div()
             .w_full()
-            .pt(space::S6 * left)
+            .h(whole)
+            .overflow_hidden()
+            .pt(space::S6)
             .child(self.sheet().row(None, card));
         Some(room.into_any_element())
     }

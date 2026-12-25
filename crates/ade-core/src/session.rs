@@ -328,6 +328,11 @@ impl TaskSession {
         }
     }
 
+    pub fn steps_now(&self) -> Option<TaskProgress> {
+        let is_current = self.tasks.iter().any(|task| task.is_current);
+        is_current.then(|| self.task_progress())
+    }
+
     pub fn main_agent_works(&self) -> bool {
         self.agent_status == AgentStatus::Working && !self.waits_for_subagents
     }
