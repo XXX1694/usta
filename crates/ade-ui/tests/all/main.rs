@@ -137,6 +137,7 @@ mod slept;
 mod slide;
 mod starts;
 mod status_line;
+mod still_text;
 mod storage;
 mod subagent_answers;
 mod support;
