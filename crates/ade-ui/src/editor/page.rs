@@ -71,7 +71,7 @@ pub struct CodePage {
     pub(super) swept: Option<Swept>,
     pub(super) seen_by_git: Option<Arc<GitView>>,
     _listens: Task<()>,
-    _follows: [Subscription; 5],
+    _follows: [Subscription; 6],
 }
 
 impl CodePage {
@@ -100,6 +100,7 @@ impl CodePage {
                     page.follows_a_move(&moved.from, &moved.to, window, cx);
                 },
             ),
+            cx.observe_keystrokes(Self::hears_a_key),
             watching::looks_on_return(window, cx),
             again::ends_well(cx),
         ];
