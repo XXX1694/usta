@@ -1,3 +1,4 @@
+mod cut;
 mod door;
 mod hub;
 mod mac;
@@ -8,6 +9,7 @@ pub use ade_core::forge::{
     PrId, PrStage, PrState, Proven, Repo, Review, Rules, Standing, Stands, Tally, Thread,
 };
 pub use ade_core::lack::Lack;
+pub use cut::{Cut, cut};
 pub use door::{Door, Marks, Read};
 pub use hub::Hub;
 pub use mac::{OnThisMac, is_signed_in_to_github};

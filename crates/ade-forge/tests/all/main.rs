@@ -6,6 +6,7 @@ mod pretend;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 
+mod cut;
 mod hub_find;
 mod hub_read;
 mod hub_talk;
