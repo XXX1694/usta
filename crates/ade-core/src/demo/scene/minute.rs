@@ -320,6 +320,7 @@ pub fn minute(now: DateTime<Utc>) -> Staged {
         shown: None,
         phone: None,
         turns,
+        left_at: None,
         player: Player::new(tellers, lead, STAR.cues).waiting_for(&STAR),
     }
 }

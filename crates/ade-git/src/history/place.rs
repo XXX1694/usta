@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::commit::CommitId;
 use crate::error::GitError;
@@ -17,8 +17,7 @@ pub fn find_commit(root: &Path, revision: &str) -> Result<CommitId, GitError> {
     Ok(CommitId(repo.rev_parse_single(spec.as_str())?.detach()))
 }
 
-pub fn create_branch(root: &Path, name: &str, at: CommitId) -> Result<(), GitError> {
-    let name = name.trim();
+fn where_the_name_is_free(root: &Path, name: &str) -> Result<PathBuf, GitError> {
     repo::revision(name)?;
     let repo = repo::open(root)?;
     let root = repo::root(&repo)?;
@@ -31,6 +30,19 @@ pub fn create_branch(root: &Path, name: &str, at: CommitId) -> Result<(), GitErr
     if snapshot::has_branch(&repo, name)? {
         return Err(GitError::BranchExists(name.to_owned()));
     }
-    git.run(&["branch", "--no-track", name, &at.to_string()])?;
+    Ok(root)
+}
+
+pub fn create_branch(root: &Path, name: &str, at: CommitId) -> Result<(), GitError> {
+    let name = name.trim();
+    let root = where_the_name_is_free(root, name)?;
+    Git::at(&root).run(&["branch", "--no-track", name, &at.to_string()])?;
+    Ok(())
+}
+
+pub fn begin_branch(root: &Path, name: &str) -> Result<(), GitError> {
+    let name = name.trim();
+    let root = where_the_name_is_free(root, name)?;
+    Git::at(&root).run(&["switch", "--no-track", "--create", name])?;
     Ok(())
 }

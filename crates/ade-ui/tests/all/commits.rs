@@ -221,6 +221,23 @@ fn a_folder_without_git_offers_to_set_it_up(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_project_whose_folder_is_gone_offers_to_find_it(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let repo = Repo::new();
+    std::fs::rename(&repo.root, repo.root.with_extension("moved")).unwrap();
+    let _told = told(&shell, repo, cx);
+    show_commits(&shell, cx);
+    wait_until(cx, "the way to the folder", |cx| {
+        is_shown(cx, ids::fault_main(ids::COMMITS))
+    });
+    assert!(!is_shown(cx, ids::COMMITS_SET_UP_GIT));
+    cx.update(|window, _| {
+        let find = window.find(ids::fault_main(ids::COMMITS));
+        assert_eq!(find.label(), Some("Find the folder…"));
+    });
+}
+
+#[gpui_kit::test]
 fn a_repository_without_commits_says_so_and_wakes_up_with_the_first(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let repo = Repo::new();

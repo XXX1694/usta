@@ -2,12 +2,13 @@ use std::fmt;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use ade_core::Program;
+
 use crate::by_hand::ByHand;
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live};
-use crate::program::Program;
 use crate::setting::{Before, Setting, turn_back, turn_to};
 use crate::steady::Steady;
 use crate::tree::{Bounds, Node};
@@ -96,7 +97,7 @@ impl IosDevice {
             .copied()
             .chain(["--udid", self.udid.as_str()])
             .collect();
-        self.axe_program()?.text(&args, patience)
+        Ok(self.axe_program()?.text(&args, patience)?)
     }
 
     fn hand(&self) -> ByHand<'_> {
@@ -127,7 +128,7 @@ impl IosDevice {
     fn panel(&self) -> Result<Panel, DeviceError> {
         let words = ["--output", "json", "displays", "--udid", self.udid.as_str()];
         let said = self.axe_program()?.text(&words, QUICK);
-        parse_panel(&said.map_err(in_plain_words)?)
+        parse_panel(&said.map_err(|error| in_plain_words(error.into()))?)
     }
 
     fn rotation(&self) -> Result<u32, DeviceError> {
@@ -140,7 +141,8 @@ impl IosDevice {
 
     fn keyed(&self, text: &str) -> Result<(), DeviceError> {
         let words = ["type", "--stdin", "--udid", self.udid.as_str()];
-        self.axe_program()?.fed(&words, text, SLOW).map(drop)
+        self.axe_program()?.fed(&words, text, SLOW)?;
+        Ok(())
     }
 
     fn pasted(&self, text: &str) -> Result<(), DeviceError> {
@@ -148,16 +150,16 @@ impl IosDevice {
         #[cfg(target_os = "macos")]
         return self.clipboard.paste(text, press);
         #[cfg(not(target_os = "macos"))]
-        return self
-            .simctl
-            .fed(&["pbcopy", &self.udid], text, QUICK)
-            .and_then(|_| press());
+        {
+            self.simctl.fed(&["pbcopy", &self.udid], text, QUICK)?;
+            press()
+        }
     }
 
     fn is_missing(&self, bundle: &str) -> bool {
         self.simctl
             .text(&["get_app_container", &self.udid, bundle], QUICK)
-            .is_err_and(|error| input::has_no_container(&error))
+            .is_err_and(|error| input::has_no_container(&error.into()))
     }
 }
 
@@ -192,7 +194,7 @@ impl Device for IosDevice {
                 "no app with the bundle identifier {target} is installed on this simulator"
             )));
         }
-        Err(input::unopened(target, error))
+        Err(input::unopened(target, error.into()))
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {

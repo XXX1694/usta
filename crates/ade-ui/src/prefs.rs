@@ -9,6 +9,7 @@ use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
 use crate::fault::{Fault, about_settings};
 use crate::look;
+use crate::look::shelf::{self, Shelf};
 use crate::outbox::Outbox;
 use crate::shortcuts;
 use crate::sight;
@@ -64,15 +65,18 @@ pub struct Loaded {
     pub prefs: Prefs,
     pub file: Option<PathBuf>,
     pub problem: Option<Problem>,
+    pub themes: Shelf,
 }
 
 impl Loaded {
     pub fn read(file: Option<PathBuf>) -> Self {
+        let themes = Shelf::beside(file.as_deref());
         let Some(file) = file else {
             return Self {
                 prefs: Prefs::default(),
                 file: None,
                 problem: None,
+                themes,
             };
         };
         match Prefs::load(&file) {
@@ -80,11 +84,13 @@ impl Loaded {
                 prefs,
                 file: Some(file),
                 problem: None,
+                themes,
             },
             Err(error) => Self {
                 prefs: Prefs::default(),
                 file: None,
                 problem: Some(error.into()),
+                themes,
             },
         }
     }
@@ -103,9 +109,11 @@ struct AppPrefs {
 impl Global for AppPrefs {}
 
 pub fn install(loaded: Loaded, cx: &mut App) {
+    shelf::put_up(loaded.themes, cx);
     follow_motion(loaded.prefs.reduce_motion, cx);
     tongue::follow(loaded.prefs.tongue, cx);
     text_size::follow(loaded.prefs.text_size, cx);
+    text_size::follow_density(loaded.prefs.density, cx);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,
@@ -182,6 +190,7 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     follow_motion(current.reduce_motion, cx);
     tongue::follow(current.tongue, cx);
     text_size::follow(current.text_size, cx);
+    text_size::follow_density(current.density, cx);
     look::follow(&current.look, cx);
     let prefs = cx.default_global::<AppPrefs>();
     prefs.current = current;
@@ -245,6 +254,7 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let look_changed = prefs.current.look != wanted.look;
     let text_changed = prefs.current.text_size != wanted.text_size;
     let keys_changed = prefs.current.keys != wanted.keys;
+    let density_changed = prefs.current.density != wanted.density;
     prefs.current = wanted.clone();
     if motion_changed {
         follow_motion(wanted.reduce_motion, cx);
@@ -260,6 +270,9 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     if keys_changed {
         shortcuts::follow(cx);
+    }
+    if density_changed {
+        text_size::follow_density(wanted.density, cx);
     }
     let prefs = cx.default_global::<AppPrefs>();
     let (file, outbox) = (prefs.file.clone(), prefs.outbox.clone());

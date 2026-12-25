@@ -4,20 +4,25 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use ade_core::{
-    AgentKind, AgentStatus, Cause, EventBus, GateStatus, Held, Recorder, Store, StoreError,
-    StoreTrouble, TaskSession, Trouble, WayBack, disk, go_back, left_aside, renew, spawn_recorder,
-    time, way_back,
+    EventBus, Held, Listens, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back,
+    left_aside, renew, spawn_recorder, time, way_back,
 };
-use ade_words::Told;
+use ade_host::Link;
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
+mod far;
+
+use crate::pen::Keeps;
+
 const FILE_NAME: &str = "usta.db";
 const KEEPING: &str = "keeping the old history";
 const GOING_BACK: &str = "going back to the copy";
 const RESTORED_SESSIONS: usize = 48;
+
+pub use ade_core::rested;
 
 pub fn default_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
@@ -52,19 +57,12 @@ fn data_directory(home: &Path) -> PathBuf {
         .join("usta")
 }
 
-mod listens;
-mod tidy;
-
-use listens::Listens;
-use tidy::Tidies;
-
 pub struct Stored {
     pub store: Arc<Store>,
-    pub recorder: Recorder,
+    pub recorder: Keeps,
     pub aside: Option<PathBuf>,
     are_requests_closed: AtomicBool,
-    _tidies: Tidies,
-    _listens: Listens,
+    _keepers: Option<(Tidies, Listens)>,
 }
 
 pub fn home_of(store: &Path) -> PathBuf {
@@ -95,11 +93,10 @@ fn start_telling(
         let listens = Listens::to(&store);
         Ok(Stored {
             store,
-            recorder,
+            recorder: Keeps::Own(recorder),
             aside,
             are_requests_closed: AtomicBool::new(false),
-            _tidies: tidies,
-            _listens: listens,
+            _keepers: Some((tidies, listens)),
         })
     })
 }
@@ -177,6 +174,7 @@ pub struct Keeper {
     bus: EventBus,
     file: PathBuf,
     copies: Arc<watch::Sender<bool>>,
+    host: Option<Arc<Link>>,
 }
 
 impl Keeper {
@@ -186,20 +184,37 @@ impl Keeper {
             bus,
             file,
             copies: Arc::default(),
+            host: None,
         }
+    }
+
+    pub fn at_the_host(self, host: Option<Arc<Link>>) -> Self {
+        Self { host, ..self }
     }
 
     pub fn copies(&self) -> watch::Receiver<bool> {
         self.copies.subscribe()
     }
 
-    pub fn open(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
+    fn opened(&self) -> JoinHandle<Result<Stored>> {
         let copies = Arc::clone(&self.copies);
-        let copy_begins = move || {
-            copies.send_replace(true);
+        let copy_begins = move |begins| {
+            copies.send_replace(begins);
         };
-        let (bus, place) = (self.bus.clone(), self.file.clone());
-        let opened = start_telling(&self.runtime, bus, place, copy_begins);
+        let file = self.file.clone();
+        match &self.host {
+            Some(host) => {
+                let read = far::reads(Arc::clone(host), file, copy_begins);
+                self.runtime.spawn(read)
+            }
+            None => start_telling(&self.runtime, self.bus.clone(), file, move || {
+                copy_begins(true);
+            }),
+        }
+    }
+
+    pub fn open(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
+        let opened = self.opened();
         let (runtime, file) = (self.runtime.clone(), self.file.clone());
         async move {
             let opened = opened.await.unwrap_or_else(|error| Err(error.into()));
@@ -248,10 +263,15 @@ impl Keeper {
         held: Held,
     ) -> impl Future<Output = Result<Option<PathBuf>, Shut>> + use<> {
         let (file, place) = (self.file.clone(), self.file.clone());
-        let renewed = self.runtime.spawn_blocking(move || {
-            store.renew(&file, held, time::now()).context(KEEPING)?;
-            Ok(left_aside(&file))
-        });
+        let renewed = match self.host.clone() {
+            Some(host) => self
+                .runtime
+                .spawn(far::changes_over(host, store, file, held)),
+            None => self.runtime.spawn_blocking(move || {
+                store.renew(&file, held, time::now()).context(KEEPING)?;
+                Ok(left_aside(&file))
+            }),
+        };
         async move {
             let renewed = renewed.await.unwrap_or_else(|error| Err(error.into()));
             renewed.map_err(|error| Shut::new(&error, &place))
@@ -260,6 +280,9 @@ impl Keeper {
 }
 
 pub async fn put_away(stored: Arc<Stored>) -> bool {
+    if stored.recorder.host().is_some() {
+        return stored.recorder.flush().await || stored.recorder.writes().is_over();
+    }
     stored.store.tidies_no_more();
     let is_written = stored.recorder.flush().await;
     let are_closed =
@@ -305,47 +328,4 @@ pub fn restore(store: &Store, bus: &EventBus) -> Result<()> {
         bus.publish_session(rested(session));
     }
     Ok(())
-}
-
-fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
-    let known = session.trouble.clone().filter(|known| known.cut_short);
-    let was_in_a_turn = session.agent == AgentKind::Claude
-        && !session.prompt.is_empty()
-        && matches!(
-            session.agent_status,
-            AgentStatus::Working | AgentStatus::NeedsYou
-        );
-    known.or(was_in_a_turn.then(|| {
-        let mut cut = Trouble::new(Cause::Cut).cutting_short(true);
-        cut.since = session.updated_at;
-        cut
-    }))
-}
-
-pub fn rested(mut session: TaskSession) -> TaskSession {
-    if session.is_active() {
-        let cut = cut_with_usta(&session);
-        let rested = matches!(
-            session.agent_status,
-            AgentStatus::Idle | AgentStatus::ReadyForReview
-        );
-        let keeps_its_words = rested && !session.prompt.is_empty() && session.activity.is_some();
-        let (before, last_heard) = (session.agent_status, session.updated_at);
-        session.agent_status = match cut {
-            Some(_) => AgentStatus::Failed,
-            None => AgentStatus::Done,
-        };
-        session.may_have_rested_since(before, last_heard);
-        match &cut {
-            Some(trouble) => session.does(trouble.cause.told()),
-            None if keeps_its_words => {}
-            None => session.does(Told::EndedWhenUstaQuit),
-        }
-        session.trouble = cut;
-        session.asks_for_nothing();
-    }
-    if session.gate_status == GateStatus::Running {
-        session.gate_status = GateStatus::NotRun;
-    }
-    session
 }

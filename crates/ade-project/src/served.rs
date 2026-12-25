@@ -86,6 +86,15 @@ impl<'a> Place<'a> {
     }
 }
 
+pub fn on_port(address: &str, port: u16) -> Option<String> {
+    let place = Place::of(address.trim())?;
+    let is_near = place.is_here() || place.host.ends_with(NEAR);
+    let Place {
+        scheme, host, path, ..
+    } = place;
+    is_near.then(|| format!("{scheme}{host}:{port}{path}"))
+}
+
 pub fn where_it_stands(planned: Option<&str>, printed: &str) -> Option<String> {
     let Some((planned, place)) = planned.and_then(|planned| Some((planned, Place::of(planned)?)))
     else {
@@ -158,6 +167,27 @@ mod tests {
         }
         assert_eq!(where_it_stands(None, one).as_deref(), Some(&one[7..]));
         assert_eq!(where_it_stands(Some("http://localhost:1"), "wait"), None);
+    }
+
+    #[test]
+    fn a_page_of_a_copy_stands_on_its_own_port() {
+        for (planned, at) in [
+            ("http://localhost:5173", Some("http://localhost:42010")),
+            (
+                "http://localhost:5173/a?b=1",
+                Some("http://localhost:42010/a?b=1"),
+            ),
+            ("http://localhost/shop", Some("http://localhost:42010/shop")),
+            (
+                "https://acme.localhost:3000",
+                Some("https://acme.localhost:42010"),
+            ),
+            ("http://[::1]:3000/", Some("http://[::1]:42010/")),
+            ("https://shop.example.com", None),
+            ("file:///etc/passwd", None),
+        ] {
+            assert_eq!(on_port(planned, 42_010).as_deref(), at, "{planned}");
+        }
     }
 
     #[test]

@@ -71,6 +71,13 @@ pub async fn enter(
     Ok((stream, welcome))
 }
 
+fn store_of(place: &Place) -> Vec<&OsStr> {
+    let store = place.store.as_ref();
+    store.map_or_else(Vec::new, |store| {
+        vec![OsStr::new("--store"), store.as_os_str()]
+    })
+}
+
 async fn starts(place: &Place, program: &Path) -> Result<(), StartError> {
     place.is_made()?;
     let mut log = own_file(&place.log())?;
@@ -83,6 +90,7 @@ async fn starts(place: &Place, program: &Path) -> Result<(), StartError> {
         .arg("run")
         .arg("--data")
         .arg(&place.data)
+        .args(store_of(place))
         .args(
             place
                 .journal

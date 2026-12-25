@@ -7,6 +7,8 @@ use crate::halfway::Halfway;
 pub enum GitError {
     #[error("{0} is not inside a git repository with a worktree")]
     NotARepository(PathBuf),
+    #[error("there is no folder at {0}")]
+    NoFolder(PathBuf),
     #[error("the repository at {0} cannot be read")]
     Unreadable(PathBuf),
     #[error("git {} failed{}", args.join(" "), reason(stderr))]

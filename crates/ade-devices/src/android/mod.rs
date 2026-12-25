@@ -23,9 +23,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use ade_core::{Program, find_program};
+
 use crate::error::DeviceError;
 use crate::loans::Loans;
-use crate::program::{Program, find_program};
 
 pub use device::AndroidDevice;
 pub use dump::parse_dump;

@@ -1,6 +1,7 @@
 mod agents;
 mod board;
 mod git;
+mod memory;
 mod minute;
 mod phones;
 
@@ -23,6 +24,7 @@ use crate::panel::Panel;
 use crate::shell::Shell;
 use agents::{Agents, Errand};
 
+pub use memory::remembers;
 pub use minute::begin;
 pub use phones::{demo_toolbox, pass, scene_toolbox, toolbox_for};
 
@@ -48,6 +50,7 @@ impl Global for OnStage {}
 struct Cast {
     events: Vec<BusEvent>,
     turns: Vec<(SessionId, Duration)>,
+    closed_at: Option<i64>,
     player: Player,
 }
 
@@ -61,6 +64,7 @@ fn stand(
     let Cast {
         events,
         turns,
+        closed_at,
         player,
     } = cast;
     let (ear, prompts) = unbounded_channel();
@@ -76,6 +80,7 @@ fn stand(
     })
     .detach();
     cockpit.update(cx, |cockpit, cx| {
+        cockpit.was_closed_at(closed_at);
         cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
         cockpit.stand_in(agents.iter().copied(), ear, cx);
         for agent in agents {
@@ -113,6 +118,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         shown,
         phone,
         turns,
+        left_at,
         player,
     } = scene.set();
     for device in phones::lent_in(scene) {
@@ -123,6 +129,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     let cast = Cast {
         events,
         turns,
+        closed_at: left_at.map(|left| left.timestamp_millis()),
         player,
     };
     let stage = stand(cast, shell, toolbox.clone(), bus, cx);

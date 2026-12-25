@@ -1,19 +1,19 @@
+mod perform;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{Brought, CommitId, Committed, FileDiff, GitError, Reverted};
-use ade_words as say;
+use ade_git::{CommitId, FileDiff, Reverted};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::at_work::GitWork;
 use super::outlived::Mark;
-use super::{Change, Cockpit, GitView, PanelTab};
-use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, leads_nowhere};
+use super::{Change, Cockpit, PanelTab};
+use crate::fault::{Doing, Fault};
 use crate::terminals::PUSH_TAB;
+use perform::perform;
 
-const FALLBACK_BASE: &str = "main";
-const HEAD: &str = "HEAD";
 pub(crate) const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
 pub(crate) const FETCH_LINE: &str = "git fetch origin";
 
@@ -26,9 +26,12 @@ pub enum GitAction {
         hunk: usize,
     },
     Discard(FileDiff),
+    DiscardAll(Vec<FileDiff>),
+    BeginBranch(String),
     Commit(String),
     Push,
     OpenPr,
+    Get,
     BringIn(Box<GitAction>),
     JoinIn(Box<GitAction>),
     SetServer(String),
@@ -138,111 +141,6 @@ pub(super) fn shown_in(root: &Path, backup: &Path) -> String {
         .to_string()
 }
 
-fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box<Fault>> {
-    let doing = &Doing {
-        action: Some(action.clone()),
-        ..doing.clone()
-    };
-    let root = doing.root.as_path();
-    let stopped = |error: GitError| Box::new(about_git(&error, doing));
-    let quiet = |()| Done::default();
-    let kept = |said: &str, reverted: Reverted| Done {
-        note: Some(said.to_owned()),
-        undo: Some(reverted),
-        ..Done::default()
-    };
-    match action {
-        GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet).map_err(stopped),
-        GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet).map_err(stopped),
-        GitAction::RevertHunk { file, hunk } => ade_git::revert_hunk(root, &file, hunk)
-            .map(|reverted| kept(say::cockpit::change_discarded(), reverted))
-            .map_err(stopped),
-        GitAction::Discard(file) => ade_git::discard_file(root, &file)
-            .map(|reverted| kept(say::cockpit::changes_discarded(), reverted))
-            .map_err(stopped),
-        GitAction::Commit(message) => ade_git::commit_seen(root, &message, seen.as_listed())
-            .map(|done| Done {
-                note: Some(told_of(&done)),
-                committed: true,
-                is_whole: done.left_out.is_empty(),
-                made: ade_git::find_commit(root, HEAD).ok(),
-                ..Done::default()
-            })
-            .map_err(stopped),
-        GitAction::Push => ade_git::push(root)
-            .map(|()| Done::told(say::cockpit::pushed()))
-            .map_err(stopped),
-        GitAction::OpenPr => {
-            ade_git::push(root).map_err(stopped)?;
-            let url = ade_git::compare_url(root, seen.base.as_deref().unwrap_or(FALLBACK_BASE))
-                .map_err(stopped)?;
-            Ok(Done {
-                says_more: url.is_none(),
-                open: url.clone(),
-                ..Done::told(url.map_or(say::cockpit::pushed_open_pull_request(), |_| {
-                    say::cockpit::pushed()
-                }))
-            })
-        }
-        GitAction::BringIn(then) => go_on(
-            ade_git::bring_in(root).map_err(stopped)?,
-            "",
-            *then,
-            doing,
-            seen,
-        ),
-        GitAction::JoinIn(then) => {
-            let brought = ade_git::bring_in_a_stranger(root).map_err(stopped)?;
-            go_on(brought, OF_ITS_OWN, *then, doing, seen)
-        }
-        GitAction::SetServer(address) => {
-            let before = ade_git::set_origin(root, &address).map_err(stopped)?;
-            perform(doing, GitAction::Push, seen).map_err(|fault| match doing.session {
-                Some(session) if leads_nowhere(&fault) => {
-                    if let Err(error) = ade_git::restore_origin(root, before.as_deref()) {
-                        tracing::warn!(kind = %error.in_short(), "a wrong address of the server stays");
-                    }
-                    Box::new(about_an_address(address, session, *fault))
-                }
-                _ => fault,
-            })
-        }
-        GitAction::Introduce { name, email, then } => {
-            ade_git::introduce(root, &name, &email).map_err(stopped)?;
-            match then {
-                Some(then) => perform(doing, *then, seen),
-                None => Ok(Done::default()),
-            }
-        }
-    }
-}
-
-fn told_of(done: &Committed) -> String {
-    match done.left_out.as_slice() {
-        [] => say::cockpit::committed_as(&done.commit),
-        [one] => say::cockpit::committed_without_one(&done.commit, one),
-        many => say::cockpit::committed_without(many.len(), &done.commit),
-    }
-}
-
-const OF_ITS_OWN: &str = " (it has a history of its own, so allow unrelated histories)";
-
-fn go_on(
-    brought: Brought,
-    remark: &str,
-    then: GitAction,
-    doing: &Doing,
-    seen: &GitView,
-) -> Result<Done, Box<Fault>> {
-    let Brought::Conflicts(files) = brought else {
-        return perform(doing, then, seen);
-    };
-    let here = ade_git::snapshot(&doing.root).ok();
-    let branch = here.and_then(|seen| seen.branch).unwrap_or_default();
-    let theirs = format!("origin/{branch}{remark}");
-    Err(Box::new(about_conflict(&files, &theirs, doing)))
-}
-
 impl Cockpit {
     pub fn git_note(&self, session: SessionId) -> Option<&GitNote> {
         let root = &self.state.session(session)?.project_root;
@@ -307,9 +205,9 @@ impl Cockpit {
         self.terminals.update(cx, |terminals, cx| {
             let tab = terminals.run_line(session, &root, PUSH_TAB, line, window, cx);
             terminals.select(session, tab, cx);
-            terminals.focus_active(session, window, cx);
         });
-        self.show_panel(PanelTab::Terminal, cx);
+        self.show_panel_of(session, PanelTab::Terminal, cx);
+        self.types_in_the_terminal(session, window, cx);
     }
 
     pub(crate) fn errand_is_done(&mut self, cx: &mut Context<Self>) {
@@ -366,15 +264,8 @@ impl Cockpit {
         cx.emit(Change::Draft(session));
     }
 
-    pub fn take_drafts(&mut self, session: SessionId) -> Vec<String> {
-        let mut taken = Vec::new();
-        self.reviews.drafts.retain(|(owner, text)| {
-            if *owner == session {
-                taken.push(text.clone());
-            }
-            *owner != session
-        });
-        taken
+    pub fn take_drafts(&mut self) -> Vec<(SessionId, String)> {
+        std::mem::take(&mut self.reviews.drafts)
     }
 }
 

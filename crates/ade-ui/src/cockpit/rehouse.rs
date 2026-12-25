@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_core::{BusEvent, Project, ProjectId, SessionId, TaskSession};
+use ade_core::{BusEvent, Project, ProjectId, SessionChange, SessionId, StoreAsk};
 use gpui_kit::{AppContext as _, Context};
 
 use super::Cockpit;
@@ -66,26 +66,32 @@ impl Cockpit {
         stay: Vec<SessionId>,
         cx: &mut Context<Self>,
     ) {
-        let along: Vec<TaskSession> = self
+        let along: Vec<SessionId> = self
             .state
             .sessions()
             .iter()
             .filter(|session| session.project_id == Some(project) && session.project_root == old)
             .filter(|session| !stay.contains(&session.id))
-            .map(|session| TaskSession::clone(session))
+            .map(|session| session.id)
             .collect();
-        for mut session in along {
-            session.project_root = new.to_owned();
-            self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let moved = SessionChange::Root(new.to_owned());
+        for id in along {
+            self.change(id, &moved, cx);
         }
-        let store = self.store.clone();
+        let pen = self.pen.clone();
         let pool = self.worktrees_home();
         let (old, new) = (old.to_owned(), new.to_owned());
         cx.background_spawn(async move {
-            if let Some(store) = store
-                && let Err(error) = store.rehouse_sessions(project, &old, &new, &stay)
-            {
-                tracing::warn!(%error, "older sessions still name the old folder");
+            if let Some(pen) = pen {
+                let ask = StoreAsk::Rehouse {
+                    project,
+                    old: old.clone(),
+                    new: new.clone(),
+                    stay,
+                };
+                if let Err(error) = pen.writes(ask).await {
+                    tracing::warn!(%error, "older sessions still name the old folder");
+                }
             }
             if let Some(pool) = pool
                 && let Err(error) = ade_git::rehouse(&new, &pool)

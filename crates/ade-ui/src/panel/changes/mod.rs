@@ -6,8 +6,12 @@ mod file;
 mod footer;
 mod git;
 mod head;
+mod index;
 mod lines;
+mod more;
+mod next;
 mod shelf;
+mod steps;
 mod takes;
 mod timeline;
 mod walk;
@@ -31,6 +35,8 @@ pub(crate) use self::lines::side_of;
 use self::answers::{Act, Answers};
 use self::columns::Columns;
 use self::drafts::Draft;
+pub(super) use self::drafts::Written;
+use self::index::Index;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
@@ -61,6 +67,7 @@ pub(super) struct ReviewState {
     named_in: say::Tongue,
     writes: bool,
     pub(super) shelf: Shelf,
+    index: Index,
     pub(super) wanted: Option<ShowFile>,
     walk: Walk<Stop>,
     lit: Option<Stop>,
@@ -105,6 +112,7 @@ impl ReviewState {
             named_in: say::tongue(),
             writes: false,
             shelf,
+            index: Index::default(),
             wanted: None,
             walk: Walk::new(cx),
             lit: None,
@@ -120,6 +128,7 @@ impl ReviewState {
         self.committing.remove(&session);
         self.answers.forget(session);
         self.shelf.forget(session);
+        self.index.forget(session);
         if self
             .target
             .as_ref()

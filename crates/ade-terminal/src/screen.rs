@@ -91,6 +91,10 @@ pub(crate) fn whole_text<L>(term: &Term<L>) -> String {
     text
 }
 
+pub(crate) fn above<L>(term: &Term<L>) -> usize {
+    term.grid().display_offset()
+}
+
 pub(crate) fn history<L>(term: &Term<L>) -> usize {
     term.history_size()
 }

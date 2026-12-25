@@ -4,9 +4,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ade_core::Program;
+
 use crate::error::DeviceError;
 use crate::loans::{Loan, Loans};
-use crate::program::Program;
 
 use super::QUICK;
 
@@ -153,8 +154,7 @@ impl Clipboard {
     }
 
     fn put(&self, text: &str) -> Result<(), DeviceError> {
-        self.simctl
-            .fed(&["pbcopy", &self.udid], text, QUICK)
-            .map(drop)
+        self.simctl.fed(&["pbcopy", &self.udid], text, QUICK)?;
+        Ok(())
     }
 }

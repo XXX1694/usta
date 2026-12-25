@@ -27,6 +27,10 @@ impl Drafts {
             .unwrap_or_default()
     }
 
+    pub(super) fn put(&mut self, session: SessionId, text: String, goal: bool) {
+        self.0.insert(session, Draft { text, goal });
+    }
+
     pub(super) fn take_back(&mut self, session: SessionId, text: String, goal: bool) {
         if !text.trim().is_empty() {
             self.0.entry(session).or_insert(Draft { text, goal });

@@ -44,6 +44,7 @@ pub fn begin(
     let cast = Cast {
         events,
         turns,
+        closed_at: None,
         player,
     };
     let stage = super::stand(cast, shell, toolbox, bus, cx);

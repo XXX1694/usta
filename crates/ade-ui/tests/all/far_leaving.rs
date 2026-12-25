@@ -1,0 +1,143 @@
+use std::cell::Cell;
+use std::process::Command;
+use std::rc::Rc;
+
+use ade_core::{AgentStatus, SessionId, Store};
+use ade_ui::ids;
+use ade_ui::quit::{self, Staying};
+use gpui_kit::component::WindowExt as _;
+use gpui_kit::{TestAppContext, VisualTestContext};
+
+use crate::far_reopen::{begins_a_turn, starts_an_agent};
+use crate::support::settings::click;
+use crate::support::stored::{Stand, stand_at_a_host};
+use crate::support::{agent_screen, frame, use_fake_agent, wait_until};
+
+fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
+    let folder = stand.folder.path().join("agent");
+    std::fs::create_dir_all(&folder).unwrap();
+    let agent = use_fake_agent(&stand.shell, &folder, cx);
+    let id = match works {
+        true => begins_a_turn(stand, cx),
+        false => starts_an_agent(stand, cx),
+    };
+    wait_until(cx, "the agent to be ready", |cx| {
+        agent_screen(&stand.shell, id, cx).contains("ready")
+    });
+    (id, agent.process())
+}
+
+fn lives(process: &str) -> bool {
+    let told = Command::new("/bin/ps")
+        .args(["-o", "stat=", "-p", process])
+        .output();
+    !told.unwrap().stdout.is_empty()
+}
+
+fn is_asked(cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, cx| window.has_active_dialog(cx))
+}
+
+fn asks_to_quit(stand: &Stand, cx: &mut VisualTestContext) -> bool {
+    let left = cx.update(|window, cx| {
+        quit::agents_live_at(stand.host.clone().unwrap(), cx);
+        quit::request(&stand.cockpit, window, cx)
+    });
+    frame(cx);
+    left
+}
+
+fn leaves(cx: &mut VisualTestContext) {
+    let has_left = Rc::new(Cell::new(false));
+    let tells = Rc::clone(&has_left);
+    let ready = cx.update(|_, cx| quit::ready_to_leave(cx)).unwrap();
+    cx.spawn(async move |_| {
+        ready.await;
+        tells.set(true);
+    })
+    .detach();
+    wait_until(cx, "Usta to be ready to leave", |_| has_left.get());
+}
+
+#[gpui_kit::test]
+fn agents_that_are_left_go_on_and_stopping_all_ends_them(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let (id, process) = an_agent(&stand, true, cx);
+    assert!(!asks_to_quit(&stand, cx));
+    assert!(is_asked(cx));
+    click(ids::QUESTION_ANSWER, cx);
+    leaves(cx);
+    let reads = Store::open(&stand.file()).unwrap();
+    let known = reads.session(id).unwrap().unwrap();
+    assert_eq!(known.agent_status, AgentStatus::Working);
+    assert!(lives(&process), "it goes on");
+
+    assert!(!asks_to_quit(&stand, cx));
+    click(ids::QUESTION_OTHER, cx);
+    leaves(cx);
+    wait_until(cx, "everything to be stopped", |_| {
+        let known = reads.session(id).unwrap().unwrap();
+        !known.is_active()
+    });
+    assert!(!lives(&process));
+}
+
+#[gpui_kit::test]
+fn an_idle_agent_asks_nothing(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let (id, process) = an_agent(&stand, false, cx);
+    asks_to_quit(&stand, cx);
+    assert!(!is_asked(cx));
+    leaves(cx);
+    let reads = Store::open(&stand.file()).unwrap();
+    wait_until(cx, "the agent to be stopped", |_| {
+        !reads.session(id).unwrap().unwrap().is_active()
+    });
+    assert!(!lives(&process));
+}
+
+#[test]
+fn the_question_counts_what_goes_on() {
+    let words = |working, asking, others| {
+        let staying = Staying {
+            working,
+            asking,
+            others,
+        };
+        staying
+            .words()
+            .map(|(title, note, answer)| format!("{title}. {note} [{answer}]"))
+    };
+    let told = [
+        (
+            (3, 2, 1),
+            Some("3 agents are working. They go on without the window. [Leave them working]"),
+        ),
+        (
+            (1, 0, 0),
+            Some("1 agent is working. It goes on without the window. [Leave it working]"),
+        ),
+        (
+            (0, 2, 0),
+            Some(
+                "2 agents wait for you. Their questions stay until you answer. [Leave them working]",
+            ),
+        ),
+        (
+            (0, 1, 4),
+            Some("1 agent waits for you. Its question stays until you answer. [Leave it working]"),
+        ),
+        (
+            (0, 0, 2),
+            Some(
+                "2 terminals are still running. They go on without the window. [Leave them working]",
+            ),
+        ),
+        ((0, 0, 0), None),
+    ];
+    for ((working, asking, others), expected) in told {
+        assert_eq!(words(working, asking, others).as_deref(), expected);
+    }
+}

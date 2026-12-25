@@ -1,12 +1,9 @@
 use std::path::PathBuf;
 
-use ade_core::{AgentKind, SessionId, TaskSession};
+use ade_core::{AgentKind, TaskSession};
+use ade_host::launch::{CLAUDE, CODEX, Conversation, Kit, OF_THE_SESSION, ToolKit, tab_line};
 use ade_terminal::Command;
-
-use super::claude::{Conversation, launch_line, tab_line};
-
-pub(super) const CLAUDE: &str = "claude";
-const CODEX: &str = "exec codex";
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Host<'a> {
@@ -26,13 +23,19 @@ impl<'a> From<&'a str> for Host<'a> {
 }
 
 impl Host<'_> {
-    fn flags(self) -> String {
-        let quoted = self.settings.map(ade_bridge::quote);
-        quoted.map_or_else(String::new, |told| format!(" --settings {told}"))
+    fn kit(self, tools: Option<Offer<'_>>) -> Kit {
+        Kit {
+            shell: self.shell.to_owned(),
+            claude: self.claude.to_owned(),
+            status_line: self.settings.map(str::to_owned),
+            tools: tools.map(|offer| offer.server.kit(offer.unasked)),
+            compact_at: tools.and_then(|offer| offer.compact_at),
+        }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Preset {
     Shell,
     Claude,
@@ -79,7 +82,7 @@ impl Preset {
             Preset::Shell => return Command::login_shell(shell),
             Preset::Claude => tab_line(claude, session, Conversation::New),
             Preset::ClaudeContinue => tab_line(claude, session, Conversation::Last),
-            Preset::Codex => CODEX.to_owned(),
+            Preset::Codex => format!("exec {CODEX}"),
         };
         Command::in_login_shell(shell, line)
     }
@@ -88,7 +91,7 @@ impl Preset {
 pub fn agent_program(agent: AgentKind) -> Option<&'static str> {
     match agent {
         AgentKind::Claude => Some(CLAUDE),
-        AgentKind::Codex => Some("codex"),
+        AgentKind::Codex => Some(CODEX),
         AgentKind::Shell => None,
     }
 }
@@ -100,18 +103,15 @@ pub struct ToolServer {
 }
 
 impl ToolServer {
-    fn flags(&self, session: SessionId, unasked: bool) -> String {
-        let config = ade_mcp::registration(&self.program, &self.home, &session.to_string());
-        let mut flags = format!(" --mcp-config {}", ade_bridge::quote(&config));
+    fn kit(&self, unasked: bool) -> ToolKit {
         let server = ade_mcp::catalog::SERVER;
-        let allowed = if unasked {
-            format!("mcp__{server}__*")
-        } else {
-            ade_mcp::drawing::allowed(server)
-        };
-        flags.push_str(" --allowedTools ");
-        flags.push_str(&ade_bridge::quote(&allowed));
-        flags
+        ToolKit {
+            config: ade_mcp::registration(&self.program, &self.home, OF_THE_SESSION),
+            allowed: match unasked {
+                true => format!("mcp__{server}__*"),
+                false => ade_mcp::drawing::allowed(server),
+            },
+        }
     }
 }
 
@@ -122,30 +122,12 @@ pub struct Offer<'a> {
     pub compact_at: Option<u32>,
 }
 
-impl Offer<'_> {
-    pub(super) fn flags(self, session: SessionId) -> String {
-        let mut flags = self.server.flags(session, self.unasked);
-        if let Some(tokens) = self.compact_at {
-            flags.push_str(&format!(" --autocompact {tokens}"));
-        }
-        flags
-    }
-}
-
 pub fn agent_command<'a>(
     host: impl Into<Host<'a>>,
     session: &TaskSession,
     tools: Option<Offer<'_>>,
 ) -> Command {
-    let host = host.into();
-    match session.agent {
-        AgentKind::Shell => Command::login_shell(host.shell),
-        AgentKind::Codex => Command::in_login_shell(host.shell, CODEX),
-        AgentKind::Claude => {
-            let line = launch_line(host.claude, session, Conversation::New, tools);
-            Command::in_login_shell(host.shell, line + &host.flags())
-        }
-    }
+    host.into().kit(tools).starts(session)
 }
 
 pub fn resume_command<'a>(
@@ -154,19 +136,7 @@ pub fn resume_command<'a>(
     conversation: &str,
     tools: Option<Offer<'_>>,
 ) -> Option<Command> {
-    let host = host.into();
-    is_conversation_id(conversation).then(|| {
-        let known = Conversation::Known(conversation);
-        let line = launch_line(host.claude, session, known, tools);
-        Command::in_login_shell(host.shell, line + &host.flags())
-    })
-}
-
-fn is_conversation_id(text: &str) -> bool {
-    (8..=64).contains(&text.len())
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
+    host.into().kit(tools).resumes(session, conversation)
 }
 
 #[cfg(test)]
@@ -227,7 +197,7 @@ mod tests {
             assert!(command.args[3].starts_with(start), "{}", command.display());
         }
         let codex = session(AgentKind::Codex, PermissionMode::Default);
-        assert_eq!(agent_command(host, &codex, None).args[3], CODEX);
+        assert_eq!(agent_command(host, &codex, None).args[3], "exec codex");
     }
 
     #[test]
@@ -317,7 +287,7 @@ mod tests {
             );
         }
         let codex = session(AgentKind::Codex, PermissionMode::Default);
-        assert_eq!(agent_command(host, &codex, None).args[3], CODEX);
+        assert_eq!(agent_command(host, &codex, None).args[3], "exec codex");
     }
 
     #[test]

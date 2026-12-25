@@ -1,3 +1,4 @@
+mod apart;
 mod half_done;
 #[cfg(target_os = "macos")]
 mod native;
@@ -19,6 +20,7 @@ use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
 use crate::storage::{self, Stored};
 use crate::terminals::Terminals;
 
+pub use apart::{Staying, agents_live_at};
 pub use system::{PATIENCE, heed, may_go};
 pub use words::{Parting, Work, warning};
 
@@ -238,7 +240,8 @@ pub fn ready_to_leave(cx: &App) -> Option<Task<()>> {
 fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
     let saving = cx.try_global::<Saving>().map(|it| Arc::clone(&it.0));
     let playing = cx.try_global::<Playing>().map(|it| Arc::clone(&it.0));
-    if saving.is_none() && playing.is_none() {
+    let stops = apart::stops(cx);
+    if saving.is_none() && playing.is_none() && stops.is_none() {
         return None;
     }
     let ended = playing.map(|end| runs_ended(end, longest.min(LONGEST_PUT_BACK), cx));
@@ -263,6 +266,11 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
             && !saved.await
         {
             tracing::error!("Usta quits before everything was stored");
+        }
+        if let Some(stops) = stops
+            && !stops.await
+        {
+            tracing::error!("Usta quits before every agent was stopped");
         }
     }))
 }
@@ -324,6 +332,9 @@ fn requested(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
+    if let Some(leaves) = apart::asked(cockpit, window, cx) {
+        return leaves;
+    }
     let Some(parting) = parting_of(cockpit, Why::Asked, cx) else {
         return leave(cx);
     };

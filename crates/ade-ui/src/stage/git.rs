@@ -33,6 +33,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         base: Some(BASE.to_owned()),
         unmerged: 0,
         remote: true,
+        server: Some("GitHub"),
         under_way: None,
     }
 }

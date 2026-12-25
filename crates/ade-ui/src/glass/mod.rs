@@ -14,6 +14,7 @@ mod input;
 #[cfg(target_os = "macos")]
 mod metal;
 mod painter;
+mod passing;
 mod plain;
 mod screen;
 mod table;
