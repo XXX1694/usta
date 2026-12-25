@@ -80,6 +80,6 @@ mod tests {
             after.replace_range(place, &new);
             assert_eq!(after, sheet.text().0, "{changes:?}");
         }
-        assert!(!Sheet::over(before).is_touched());
+        assert_eq!(Sheet::over(before).edit(), None);
     }
 }
