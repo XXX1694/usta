@@ -2,18 +2,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_core::time;
 use ade_release::{Came, Fault, Going, Offer, Place, Release, Staged};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 
 use super::flight::{Flight, Slot};
 use super::hands::{Brought, Hands, Way};
+use super::known::{is_due, is_put_off, is_shown, newer, note};
 use super::{Door, Heard};
 use crate::feather::Mood;
+use crate::layout_memory;
 use crate::motion::now;
-use crate::{layout_memory, prefs};
 
-const A_DAY: i64 = 24 * 60 * 60;
 const LOOKS_EVERY: Duration = Duration::from_secs(60 * 60);
 const WHOLE: u8 = 100;
 const TELLS_EVERY: Duration = Duration::from_millis(100);
@@ -71,7 +70,7 @@ pub(crate) struct Update {
     _tells: Option<Task<()>>,
 }
 
-struct Shared(Entity<Update>);
+pub(super) struct Shared(pub(super) Entity<Update>);
 
 impl Global for Shared {}
 
@@ -98,10 +97,6 @@ fn update_work(cx: &mut App) -> Option<Task<()>> {
         update.call_off();
         update.work.take()
     })
-}
-
-pub(super) fn known(cx: &App) -> Option<&Update> {
-    Some(cx.try_global::<Shared>()?.0.read(cx))
 }
 
 pub fn watch(version: &str, build: Option<&str>, door: Door, hands: Hands, cx: &mut App) {
@@ -139,51 +134,6 @@ pub fn arrive(room: PathBuf, cx: &mut App) {
         update.update(cx, |update, cx| update.came(came, cx));
     })
     .detach();
-}
-
-fn is_due(cx: &App) -> bool {
-    let asked = layout_memory::current(cx).release_asked_at;
-    let now = time::now().timestamp();
-    let is_old = asked.is_none_or(|asked| !(0..A_DAY).contains(&(now - asked)));
-    prefs::read(cx).look_for_releases && is_old
-}
-
-fn note(heard: &Heard, cx: &mut App) {
-    if *heard == Heard::Nobody {
-        return;
-    }
-    let now = time::now().timestamp();
-    layout_memory::change(cx, |kept| {
-        kept.release_asked_at = Some(now);
-        if let Heard::Answer(answer) = heard {
-            kept.release = Offer::tag_in(answer).or(kept.release.take());
-            kept.release_notes = Offer::notes_in(answer);
-        }
-    });
-}
-
-pub(super) fn newer(cx: &App) -> Option<Release> {
-    let here = known(cx)?.here.as_ref()?;
-    let tag = layout_memory::current(cx).release?;
-    let there = Release::tagged(&tag)?;
-    (prefs::read(cx).look_for_releases && there.is_newer_than(here)).then_some(there)
-}
-
-pub(super) fn is_shown(cx: &App) -> bool {
-    let Some(own) = known(cx) else { return false };
-    let is_here = own.stage.staged().is_some() || newer(cx).is_some();
-    is_here && own.way.is_some()
-}
-
-pub(super) fn shown_release(cx: &App) -> Option<Release> {
-    let staged = known(cx)?.stage.staged();
-    let staged = staged.map(|staged| staged.release.clone());
-    staged.or_else(|| newer(cx))
-}
-
-pub(super) fn is_put_off(cx: &App) -> bool {
-    let kept = layout_memory::current(cx);
-    kept.release.is_some() && kept.release_later == kept.release
 }
 
 impl Update {

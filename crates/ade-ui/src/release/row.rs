@@ -9,8 +9,8 @@ use gpui_kit::{
 };
 
 use super::flight::{Flight, keeps_its_place, over_the_sidebar};
+use super::known::{is_put_off, is_shown, known, shown_release};
 use super::told::{Act, Told, told};
-use super::update::{is_put_off, is_shown, known, shown_release};
 use super::{perform, update, window};
 use crate::cockpit::Cockpit;
 use crate::feather::feather;

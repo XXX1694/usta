@@ -2,8 +2,9 @@ use ade_words as say;
 use gpui_kit::{App, AppContext as _, Entity, Window};
 
 use super::asks::{ask_about, restart};
+use super::known::{is_shown, newer};
 use super::told::Act;
-use super::update::{is_shown, newer, update};
+use super::update::update;
 use super::{Heard, window};
 use crate::cockpit::Cockpit;
 use crate::toasts::{self, Toast};

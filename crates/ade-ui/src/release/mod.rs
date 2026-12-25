@@ -3,6 +3,7 @@ mod asks;
 mod begin;
 mod flight;
 mod hands;
+mod known;
 mod row;
 mod told;
 mod update;
