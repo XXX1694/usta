@@ -265,6 +265,11 @@ impl Panel {
         pr.filter(|_| self.sheet_of(session, view, cx).is_some())
     }
 
+    pub(super) fn has_dots_in_the_foot(&self, view: &GitView, foot: &Foot, cx: &App) -> bool {
+        let offers = !foot.others.is_empty() || self.columns_on_offer(view, cx).is_some();
+        foot.next.is_some() && offers
+    }
+
     pub(super) fn has_words_in_the_foot(
         &self,
         session: SessionId,
@@ -313,6 +318,15 @@ fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
     let press = steps.next(foot, cx);
     let others = press.is_some().then(|| steps.others(foot, cx)).flatten();
     let press = press.map(|press| press.flex_1().min_w_0().h(size::ROW_XL));
+    let dots = steps.panel.review.dots.edge(cx);
+    let lane = (press::DOTS - space::GLYPH + space::S2) * dots.opened;
+    let others = others.map(|others| div().absolute().right(-space::GLYPH).child(others));
+    let lane = h_flex()
+        .relative()
+        .flex_none()
+        .h(size::ROW_XL)
+        .w(lane)
+        .children(others);
     let body = h_flex()
         .absolute()
         .bottom_0()
@@ -321,10 +335,9 @@ fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
         .h(natural)
         .pt(space::S3)
         .pb(space::S5)
-        .gap(space::S2)
         .opacity(edge.words)
         .children(press)
-        .children(others.map(|others| div().flex_none().mr(-space::GLYPH).child(others)));
+        .child(lane);
     let room = div().relative().flex_none().w_full().overflow_hidden();
     (edge.opened > 0.0).then(|| room.h(natural * edge.opened).child(body))
 }
