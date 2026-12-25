@@ -67,8 +67,8 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule | Part::Kazakh | Part::Triage => !IS_RELEASED.get(),
-            Part::Links => true,
+            Part::Code | Part::Schedule | Part::Kazakh => !IS_RELEASED.get(),
+            Part::Links | Part::Triage => true,
         }
     }
 
@@ -218,7 +218,7 @@ mod tests {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
             assert!(!Part::Code.is_open(), "the editor is not ready");
-            assert!(Part::Links.is_open(), "this one is ready");
+            assert!(Part::Links.is_open() && Part::Triage.is_open(), "these are");
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }
