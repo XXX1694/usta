@@ -8,6 +8,7 @@ mod heavy;
 mod house;
 mod ledger;
 mod link;
+mod queue;
 mod safe;
 mod survives;
 mod tools;
