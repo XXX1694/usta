@@ -22,6 +22,33 @@ pub(super) const JUST_STARTED: Role = Role {
     ..Role::CLAUDE
 };
 
+pub(super) const GIVEN_AT_ONCE: Role = Role {
+    key: 14,
+    project: HARBOR,
+    title: "Split a bill unevenly",
+    prompt: "Split a bill unevenly: by shares, by percents and by exact amounts",
+    branch: "task/dec-26-3f9a",
+    slot: Some(3),
+    status: AgentStatus::Idle,
+    context: 0,
+    began: 3,
+    heard: 3,
+    cues: &[
+        Cue {
+            after: 0,
+            moves: &[],
+        },
+        Cue {
+            after: 1_400,
+            moves: &[Move::Does(
+                Who::Main,
+                &Step::Say("I'll look at how a bill is split today, then add the three ways."),
+            )],
+        },
+    ],
+    ..Role::CLAUDE
+};
+
 pub(super) const PAYMENTS: Role = Role {
     key: 4,
     project: ATLAS,

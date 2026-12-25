@@ -218,7 +218,9 @@ impl Sidebar {
             .child(measure.absolute().size_full())
             .child(self.floor_head(cx))
             .child(div().flex_1().min_h_0().child(tree))
-            .child(edge(cx).bottom_0())
+            .when(self.has_a_foot(cx), |floor| {
+                floor.child(edge(cx).bottom_0())
+            })
             .child(self.border(cx));
         let (list, floor) = match self.commits.height {
             Some(height) => (list.flex_1(), floor.h(height).flex_shrink(1.)),
@@ -284,7 +286,9 @@ impl Sidebar {
             )
             .child(head)
             .child(edge(cx).top_0())
-            .child(edge(cx).bottom_0().opacity(way.words))
+            .when(self.has_a_foot(cx), |floor| {
+                floor.child(edge(cx).bottom_0().opacity(way.words))
+            })
             .test_support()
     }
 

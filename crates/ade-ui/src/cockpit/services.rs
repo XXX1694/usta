@@ -164,6 +164,10 @@ impl Cockpit {
         (self.services.chosen != Chosen::No || is_alone()).then_some(project)
     }
 
+    pub(crate) fn shown_project(&self) -> Option<ProjectId> {
+        self.state.session(self.shown_session()?)?.project_id
+    }
+
     pub fn services_in_view(&self) -> Option<ProjectId> {
         let is_open = self.panel_tab() == PanelTab::Preview && self.panel_shown();
         let is_covered = self.commit_read().is_some();

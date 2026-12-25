@@ -1,6 +1,6 @@
 ## Changelog
 
-- Vim keys in the code, by choice in Settings, off until they are chosen: commands, insert, visual and visual lines, motions, text objects, counts, registers, the dot, search and the commands after a colon. The shortcuts with Cmd stay.
+- Vim keys in the code, by choice in Settings, off until they are chosen: commands, insert, visual and visual lines, motions, text objects, counts, registers, the dot, search and the commands after a colon. The shortcuts with Cmd stay. The mode is read in the bar at the bottom.
 
 ## Progress
 

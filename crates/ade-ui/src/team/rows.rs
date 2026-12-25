@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, Context, Div, Role as Aria, SharedString, Stateful, TestSupportExt, Window, canvas,
-    div, px,
+    px,
 };
 
 use super::TeamView;
@@ -23,6 +23,18 @@ use crate::widgets::inline_icon;
 
 fn is_talk_to(word: &Word, key: Key) -> bool {
     word.to.is(key) && matches!(word.kind, WordKind::Message | WordKind::Report)
+}
+
+pub(super) fn fold_words(row: &Row<'_>) -> String {
+    match row {
+        Row::Member { .. } => String::new(),
+        Row::Done { count, .. } => say::team::so_many_done(*count),
+        Row::More { count, asks: 0 } => say::team::so_many_more(*count),
+        Row::More { count, asks } => {
+            let (more, asking) = (say::team::so_many_more(*count), say::team::need_you(*asks));
+            say::team::more_and(more, asking)
+        }
+    }
 }
 
 impl TeamView {
@@ -89,22 +101,13 @@ impl TeamView {
 
     fn member_row(
         &self,
-        (whole, depth): (&Member, usize),
+        (member, depth): (&Member, usize),
         around: &Around<'_>,
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let key = whole.key();
+        let key = member.key();
         let place = Place::Member(key);
-        let seen = around.picture.who(key).zip(around.spots.get(&key));
-        let Some((member, spot)) = seen else {
-            let empty = div()
-                .relative()
-                .flex_none()
-                .w_full()
-                .h(px(team::ROW.points()));
-            return empty.child(self.measured(place)).into_any_element();
-        };
         let came = around.eye.came(member);
         let is_beside = around.is_asked_beside(member);
         let name = around.cast.name(key);
@@ -112,14 +115,13 @@ impl TeamView {
             true => format!("{name}, {}", say::crew::asks_you()),
             false => format!("{name}, {}", words::spoken(member, around.cast)),
         };
-        let under = self.told_under((member, depth), *spot, around, window, cx);
-        let is_a_film = around.eye.is_a_film();
-        let opened = if is_a_film { 1.0 } else { came.opened };
+        let under = self.told_under((member, depth), around, window, cx);
+        let opened = came.opened;
         self.framed(ids::team_member(key), place, label)
             .when(opened < 1.0, |line| {
                 line.h(px(team::ROW.points() * opened)).overflow_hidden()
             })
-            .child(self.head_of_a_row((member, depth), *spot, came, around, cx))
+            .child(self.head_of_a_row((member, depth), came, around, window, cx))
             .children(under)
             .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                 this.go_over(place, *over, cx);
@@ -132,7 +134,7 @@ impl TeamView {
             .into_any_element()
     }
 
-    fn fold_row(
+    pub(super) fn fold_row(
         &self,
         row: &Row<'_>,
         text: String,
@@ -176,15 +178,11 @@ impl TeamView {
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let fold = |text: String| self.fold_row(row, text, window, cx);
-        match row {
-            Row::Member { member, depth } => self.member_row((member, *depth), around, window, cx),
-            Row::Done { count, .. } => fold(say::team::so_many_done(*count)),
-            Row::More { count, asks: 0 } => fold(say::team::so_many_more(*count)),
-            Row::More { count, asks } => {
-                let (more, asking) = (say::team::so_many_more(*count), say::team::need_you(*asks));
-                fold(say::team::more_and(more, asking))
+        match (row, fold_words(row)) {
+            (Row::Member { member, depth }, _) => {
+                self.member_row((member, *depth), around, window, cx)
             }
+            (_, words) => self.fold_row(row, words, window, cx),
         }
     }
 }

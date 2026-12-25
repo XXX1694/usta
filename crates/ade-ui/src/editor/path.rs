@@ -9,6 +9,7 @@ use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, div};
 use super::document::Document;
 use super::page::CodePage;
 use super::vim;
+use crate::bar;
 use crate::format::home_path;
 use crate::tokens::{Type, size, space};
 use crate::{fill, ids};
@@ -73,7 +74,8 @@ pub(super) fn path(
 
 fn mode(page: &CodePage, document: &Document, cx: &Context<CodePage>) -> Option<AnyElement> {
     let is_front = page.path_in_front() == Some(document.path());
-    let words = vim::told_mode(page).filter(|_| is_front)?;
+    let is_told_below = bar::is_shown(page.cockpit.read(cx), cx);
+    let words = vim::told_mode(page).filter(|_| is_front && !is_told_below)?;
     let mode = div().id(ids::CODE_VIM).flex_none().tabular();
     let mode = mode.text_color(cx.theme().muted_foreground).child(words);
     Some(mode.test_support().into_any_element())

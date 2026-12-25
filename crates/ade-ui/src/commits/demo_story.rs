@@ -5,6 +5,7 @@ use ade_git::{CommitId, Log, NameKind};
 
 use super::sample::Sample;
 use super::show::project_at_work;
+use crate::cockpit::pretended;
 
 const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
@@ -26,9 +27,9 @@ pub(super) fn folder_of(branch: &str) -> PathBuf {
     Path::new(PLACE).join(branch)
 }
 
-pub(super) fn story_of(project: &str) -> Story {
+pub(super) fn story_of(project: &str, made: Option<(&str, &str)>) -> Story {
     match project {
-        "harbor_app" => harbor(),
+        "harbor_app" => harbor(made),
         "atlas-web" => atlas(),
         "ledger-api" => ledger(),
         "pulse-ios" => pulse(),
@@ -71,7 +72,7 @@ impl Teller {
     }
 }
 
-fn harbor() -> Story {
+fn harbor(made: Option<(&str, &str)>) -> Story {
     let mut told = Teller::new();
     let start = told.commit("Start the app", 40 * DAY, &[]);
     let trips = told.commit("feat: trips and expenses", 9 * DAY, &[start]);
@@ -97,6 +98,12 @@ fn harbor() -> Story {
             ("test(auth): a phone without a finger", 2 * MINUTE),
         ],
     );
+    if let Some((branch, message)) = made {
+        let tip = pretended();
+        let now = told.now;
+        told.sample.commit_called(tip, message, now, &[guide]);
+        told.sample.worktree(branch, tip, folder_of(branch));
+    }
     told.ends(guide, money)
 }
 
@@ -154,7 +161,7 @@ mod tests {
             ("ledger-api", &["feature/idempotency-keys"][..]),
             ("pulse-ios", &[][..]),
         ] {
-            let story = story_of(project);
+            let story = story_of(project, None);
             let view = View {
                 open: branches.first().map(|branch| folder_of(branch)),
                 at_work: branches.iter().map(|branch| folder_of(branch)).collect(),
@@ -178,5 +185,21 @@ mod tests {
         starts.sort();
         starts.dedup();
         assert_eq!(starts.len(), all);
+    }
+
+    #[test]
+    fn a_commit_of_the_person_comes_on_top_of_the_same_story() {
+        let seen = |story: Story| {
+            let view = View {
+                at_work: vec![folder_of("feature/face-id")],
+                ..View::of_every_branch()
+            };
+            story.log.seen(&view, None)
+        };
+        let before = seen(story_of("harbor_app", None));
+        let after = seen(story_of("harbor_app", Some(("feature/face-id", "Face ID"))));
+        assert_eq!(after.len(), before.len() + 1);
+        assert_eq!(after.commit(0).map(|commit| commit.id), Some(pretended()));
+        assert_eq!(after.names(0)[0].text, "feature/face-id");
     }
 }

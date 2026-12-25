@@ -1,5 +1,6 @@
 use std::fs;
 
+use ade_ui::bar::cell::What;
 use ade_ui::{ids, prefs, shortcuts};
 use ade_vim::Mode;
 use gpui_kit::TestAppContext;
@@ -33,6 +34,12 @@ impl Yard<'_> {
             };
             self.presses(&key);
         }
+    }
+
+    fn place_below(&mut self) -> Option<String> {
+        let below = self.told_below();
+        let place = below.into_iter().find(|(what, _)| *what == What::Place);
+        place.map(|(_, words)| words)
     }
 
     fn is_told(&mut self, id: &'static str) -> bool {
@@ -174,18 +181,27 @@ fn the_keys_of_the_window_with_option_and_shift_stay_too(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
-fn the_mode_is_read_beside_the_path_only_while_vim_is_on(cx: &mut TestAppContext) {
+fn the_mode_is_read_in_the_bar_and_without_it_beside_the_path(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.stands_in("lib/total.dart", TEXT);
-    assert!(!yard.is_told(ids::CODE_VIM));
+    assert_eq!(yard.place_below().as_deref(), Some("1:1"));
     yard.has_vim();
+    assert_eq!(yard.place_below().as_deref(), Some("Normal1:1"));
+    yard.commands("d");
+    assert_eq!(yard.place_below().as_deref(), Some("d  Normal1:1"));
+    yard.commands("wi");
+    assert_eq!(yard.place_below().as_deref(), Some("Insert1:1"));
+    assert!(!yard.is_told(ids::CODE_VIM));
+    yard.cx.update(|_, cx| {
+        prefs::change(cx, |prefs| prefs.status_bar = false);
+    });
     assert!(yard.is_told(ids::CODE_VIM));
     yard.cx.update(|_, cx| {
         prefs::change(cx, |prefs| prefs.vim_keys = false);
     });
     assert!(!yard.is_told(ids::CODE_VIM));
     yard.types("dw");
-    assert_eq!(yard.text(), format!("dw{TEXT}"));
+    assert!(yard.text().starts_with("dw"));
 }
 
 #[gpui_kit::test]

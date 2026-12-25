@@ -1,4 +1,6 @@
+use std::cell::Cell;
 use std::collections::HashMap;
+use std::time::Instant;
 
 use ade_core::{EventId, TimelineItem};
 use gpui_kit::base::TextView;
@@ -17,6 +19,7 @@ use super::paths::linked;
 use super::said::dressed;
 use super::setting::arriving;
 use super::sheet::Sheet;
+use crate::motion::{Edge, now};
 use crate::tokens::{sheet, size, space};
 
 const MOST_KEPT: usize = 48;
@@ -32,9 +35,50 @@ struct Kept {
 pub(super) struct Texts {
     kept: HashMap<EventId, Kept>,
     turn: u64,
+    top: Cell<Top>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Top {
+    #[default]
+    Unseen,
+    Whole,
+    Cut {
+        line: (EventId, i32),
+        since: Option<Instant>,
+    },
+}
+
+impl Top {
+    fn turns(self, line: Option<(EventId, i32)>, now: Instant) -> Self {
+        let Some(line) = line else {
+            return Top::Whole;
+        };
+        match self {
+            Top::Cut { line: known, .. } if known == line => self,
+            Top::Unseen => Top::Cut { line, since: None },
+            Top::Whole | Top::Cut { .. } => Top::Cut {
+                line,
+                since: Some(now),
+            },
+        }
+    }
+
+    fn covered(self, now: Instant) -> f32 {
+        let Top::Cut { since, .. } = self else {
+            return 0.0;
+        };
+        since.map_or(1.0, |since| {
+            1.0 - Edge::leaving(now.saturating_duration_since(since)).words
+        })
+    }
 }
 
 impl Texts {
+    pub(super) fn begin_anew(&self) {
+        self.top.set(Top::Unseen);
+    }
+
     pub(super) fn turn(&mut self) {
         let last = self.turn;
         self.turn += 1;
@@ -101,6 +145,15 @@ impl SessionView {
         Some(text.motion(arriving(cx.reduce_motion() || !self.speaks(id))))
     }
 
+    fn cut_line(&self, cx: &App) -> Option<(EventId, i32, Pixels)> {
+        let end = self.end_of_the_cut_line(cx)?;
+        let ix = self.list.logical_scroll_top().item_ix;
+        let row = self.list.bounds_for_item(ix)?;
+        let (item, _) = self.item_at(ix, cx)?;
+        let within = f32::from(end - row.top()).round() as i32;
+        Some((item.key(), within, end))
+    }
+
     fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {
         if !self.follows_the_end() {
             return None;
@@ -146,10 +199,22 @@ pub(super) fn clean_start(sheet: Sheet, cx: &Context<SessionView>) -> impl IntoE
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
-            entity.read(cx).remember_the_top(cx);
-            let Some(end) = entity.read(cx).end_of_the_cut_line(cx) else {
+            let view = entity.read(cx);
+            view.remember_the_top(cx);
+            let cut = view.cut_line(cx);
+            let line = cut.map(|(key, within, _)| (key, within));
+            let (seen, at) = (&view.texts.top, now(cx));
+            seen.set(seen.get().turns(line, at));
+            let Some((_, _, end)) = cut else {
                 return;
             };
+            let covered = match cx.reduce_motion() {
+                true => 1.0,
+                false => seen.get().covered(at),
+            };
+            if covered < 1.0 {
+                window.request_animation_frame();
+            }
             let text = sheet.text_left(bounds.size.width);
             let from = (text - sheet::GAP - sheet::MARGIN).max(px(0.));
             let reach = text - from + sheet::MEASURE + sheet::EDGE;
@@ -158,9 +223,32 @@ pub(super) fn clean_start(sheet: Sheet, cx: &Context<SessionView>) -> impl IntoE
                 reach.min(bounds.size.width - from - space::S3),
                 end - bounds.top(),
             );
-            window.paint_quad(fill(Bounds::new(origin, extent), cx.theme().background));
+            let ground = cx.theme().background.opacity(covered);
+            window.paint_quad(fill(Bounds::new(origin, extent), ground));
         },
     )
     .absolute()
     .inset_0()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tokens::motion::WORDS_GO;
+
+    #[test]
+    fn a_line_that_leaves_goes_softly_and_one_found_cut_is_covered_at_once() {
+        let (key, start) = (EventId::new(), Instant::now());
+        let line = Some((key, 24));
+        assert_eq!(Top::Unseen.turns(line, start).covered(start), 1.0);
+        let goes = Top::Whole.turns(line, start);
+        assert_eq!(goes.covered(start), 0.0);
+        let later = start + WORDS_GO / 2;
+        let goes = goes.turns(line, later);
+        assert!((goes.covered(later) - 0.5).abs() < 0.01, "it goes on");
+        assert_eq!(goes.covered(start + WORDS_GO), 1.0);
+        let next = goes.turns(Some((key, 48)), later);
+        assert_eq!(next.covered(later), 0.0, "the next line is still whole");
+        assert_eq!(next.turns(None, later), Top::Whole);
+    }
 }

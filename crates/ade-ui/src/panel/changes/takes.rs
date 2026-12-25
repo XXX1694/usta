@@ -81,6 +81,7 @@ mod tests {
             repo: None,
             under_way: None,
             merging: None,
+            made: Vec::new(),
         }
     }
 

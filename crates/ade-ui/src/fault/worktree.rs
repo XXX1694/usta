@@ -197,12 +197,12 @@ mod tests {
     }
 
     #[test]
-    fn a_conflict_names_its_files_and_asks_the_agent() {
+    fn a_conflict_names_its_files_and_is_settled_here_or_by_the_agent() {
         let files = ["src/cart.ts".to_owned(), "src/api.ts".to_owned()];
         let fault = about_conflict(&files, "main", &doing());
         assert!(fault.advice().starts_with("In cart.ts and 1 more."));
-        assert_eq!(fault.answer(), Some("Ask the agent"));
-        let Some(Mend::Ask(_, words)) = &fault.main else {
+        assert_eq!(fault.answer(), Some(say::fault::settle_it_here()));
+        let Some(Mend::Ask(_, words)) = &fault.also else {
             panic!("the agent is asked");
         };
         assert!(words.contains("src/cart.ts, src/api.ts"), "{words}");

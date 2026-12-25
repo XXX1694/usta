@@ -107,16 +107,18 @@ fn fits<'a>(form: &'static str, text: &'a str, parts: &mut Vec<Part<'a>>) -> boo
 }
 
 fn form_of(entry: &Entry, parts: &[Part<'_>], at: usize) -> &'static str {
-    let forms = match entry.said[at] {
-        [] => entry.said[RUSSIAN],
-        forms => forms,
+    let (forms, form_for): (_, fn(usize) -> Plural) = match (entry.said[at], at) {
+        ([], _) => (entry.said[ENGLISH], plural::english),
+        (forms, RUSSIAN) => (forms, plural::russian),
+        (forms, _) => (forms, plural::kazakh),
     };
     let count = parts.iter().find(|(name, _)| *name == "n");
     let count = count.and_then(|(_, count)| count.parse().ok());
-    match (forms, count.map(plural::russian)) {
+    match (forms, count.map(form_for)) {
         ([few, _, _], Some(Plural::Few)) => few,
         ([_, many, _], Some(Plural::Many | Plural::Other)) => many,
         ([_, _, one], Some(Plural::One)) => one,
+        ([_, other], Some(Plural::Other)) => other,
         ([only, ..], _) => only,
         ([], _) => "",
     }
