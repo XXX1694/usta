@@ -73,7 +73,9 @@ impl Drive {
         let Some(outfit) = &self.outfit else {
             return;
         };
-        let Some(options) = Self::options(&outfit.kit, session, conversation) else {
+        let Some(options) =
+            Self::options(&outfit.kit_of(session.project_id), session, conversation)
+        else {
             return;
         };
         self.is_checked_as_asked(id, session.id);

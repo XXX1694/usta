@@ -43,6 +43,7 @@ fn broken() -> Broken {
         is_back: false,
         stops: None,
         unsaid: Unsaid::default(),
+        queue: Queue::default(),
     };
     let (ours, theirs) = UnixStream::pair().unwrap();
     drop(theirs);

@@ -34,6 +34,8 @@ impl Holder {
             Order::Write(ask, answer) => drop(self.speech.asks(ask, answer)),
             Order::Lend(tools) => drop(self.lent.are(tools)),
             Order::StopAll(answer) => drop(answer),
+            Order::Wear(outfit) => drop(self.queue.wears(outfit)),
+            Order::Queue(ask, tell) => drop(self.queue.asks(ask, tell)),
         }
     }
 

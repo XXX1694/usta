@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::Tools;
-use ade_core::{StoreAsk, TerminalId, WindowId};
+use ade_core::{DraftRefused, QueueAsk, StoreAsk, TerminalId, WindowId};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -13,13 +13,14 @@ use tokio::time::sleep;
 
 use super::ends::{Ends, held};
 use super::lent::Lent;
+use super::queue::Queue;
 use super::speech::{Answer, Speech};
 use super::unsaid::Unsaid;
 use crate::frame::{Frame, LONGEST_TYPED};
 use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::enter;
-use crate::wire::{Hello, PROTOCOL, Seen, Spawn, ToHost, ToWindow, Welcome, When};
+use crate::wire::{Hello, Outfit, PROTOCOL, Seen, Spawn, ToHost, ToWindow, Welcome, When};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
@@ -31,6 +32,8 @@ pub(super) enum Order {
     Write(StoreAsk, Answer),
     Lend(Arc<dyn Tools>),
     StopAll(oneshot::Sender<()>),
+    Wear(Outfit),
+    Queue(QueueAsk, oneshot::Sender<Result<(), DraftRefused>>),
 }
 
 pub(super) struct Holder {
@@ -47,6 +50,7 @@ pub(super) struct Holder {
     pub(super) is_back: bool,
     pub(super) stops: Option<oneshot::Sender<()>>,
     pub(super) unsaid: Unsaid,
+    pub(super) queue: Queue,
 }
 
 enum Left {
@@ -127,6 +131,9 @@ impl Holder {
         for terminal in self.still_there(&welcome) {
             says(&mut to, &ToHost::Attach(terminal)).await?;
         }
+        for said in self.queue.again() {
+            says(&mut to, &said).await?;
+        }
         for order in self.unsaid.again(&welcome) {
             if self.is_still_wanted(&order) {
                 self.gives(&mut to, order).await?;
@@ -152,6 +159,12 @@ impl Holder {
                     Some(Order::StopAll(answer)) => {
                         self.stops = Some(answer);
                         says(&mut to, &ToHost::Stop(When::Now)).await?;
+                    }
+                    Some(Order::Wear(outfit)) => {
+                        says(&mut to, &self.queue.wears(outfit)).await?;
+                    }
+                    Some(Order::Queue(ask, tell)) => {
+                        says(&mut to, &self.queue.asks(ask, tell)).await?;
                     }
                     Some(Order::Lend(tools)) => {
                         says(&mut to, &self.lent.are(tools)).await?;
@@ -289,6 +302,7 @@ impl Holder {
                 }
             }
             ToWindow::ToolAsk(ask) => self.lent.asked(ask),
+            ToWindow::Queued(request, refused) => self.queue.hears(request, refused),
             ToWindow::NotTyped(terminal, bytes) => {
                 if let Some(kept) = ends.get(&terminal) {
                     kept.end.was_not_given(bytes);

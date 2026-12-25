@@ -2,6 +2,7 @@ mod away;
 mod ends;
 mod holder;
 mod lent;
+mod queue;
 mod speech;
 mod unsaid;
 
@@ -10,7 +11,8 @@ use std::sync::Arc;
 
 use ade_bridge::{Falls, Tools};
 use ade_core::{
-    Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId, Writes,
+    Arrives, BusEvent, DraftRefused, EventBus, QueueAsk, SessionId, StoreAsk, StoreTrouble,
+    TerminalId, WindowId, Writes,
 };
 use ade_terminal::{FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;
@@ -18,10 +20,11 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::place::Place;
-use crate::wire::{LedgerIs, NotWritten, Seen, Spawn, ToHost};
+use crate::wire::{LedgerIs, NotWritten, Outfit, Seen, Spawn, ToHost};
 use ends::{Ends, Kept, held};
 use holder::{Holder, Order};
 use lent::Lent;
+use queue::Queue;
 use speech::{Answer, Speech, Tells};
 use unsaid::Unsaid;
 
@@ -67,6 +70,7 @@ impl Link {
             is_back: false,
             stops: None,
             unsaid: Unsaid::default(),
+            queue: Queue::default(),
         };
         runtime.spawn(holder.holds());
         Self {
@@ -111,6 +115,16 @@ impl Link {
     pub async fn stops_all(&self) -> bool {
         let (answer, stopped) = oneshot::channel();
         self.orders.send(Order::StopAll(answer)).is_ok() && stopped.await.is_ok()
+    }
+
+    pub fn wears(&self, outfit: Outfit) {
+        let _ = self.orders.send(Order::Wear(outfit));
+    }
+
+    pub async fn asks_the_queue(&self, ask: QueueAsk) -> Option<Result<(), DraftRefused>> {
+        let (tell, told) = oneshot::channel();
+        self.orders.send(Order::Queue(ask, tell)).ok()?;
+        told.await.ok()
     }
 
     pub fn store_writes(&self) -> Writes {
