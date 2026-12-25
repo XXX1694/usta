@@ -185,7 +185,7 @@ fn a_check_and_an_image_are_built_in_the_folder_of_their_own_copy() {
     let yard = Yard::with(&[]);
     script(&yard.path("bin/cargo"), CARGO);
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts");
-    for name in ["check.sh", "bundle-macos.sh"] {
+    for name in ["check.sh", "bundle-macos.sh", "release/wrap.sh"] {
         fs::remove_file(yard.path("scripts").join(name)).ok();
         fs::copy(from.join(name), yard.path("scripts").join(name)).unwrap();
     }
