@@ -73,6 +73,11 @@ fn two_files_stand_side_by_side_and_the_keyboard_goes_between(cx: &mut TestAppCo
     yard.cx.simulate_click(left, Modifiers::none());
     assert_eq!(yard.areas(), told("b.dart", "a.dart", Side::Left));
 
+    let had_two = yard.areas();
+    yard.presses("cmd-e");
+    assert_eq!(yard.has_a_sidebar(), had_a_sidebar, "the chat has it back");
+    yard.presses("cmd-e");
+    assert_eq!(yard.areas(), had_two);
     yard.presses("cmd-shift-\\");
     assert_eq!(yard.areas().1, None);
     assert_eq!(yard.has_a_sidebar(), had_a_sidebar);

@@ -7,6 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, Pixels, TestSupportExt, Window, div};
 
 use super::CodePage;
+use crate::cockpit::CenterView;
 use crate::editor::desk::How;
 use crate::editor::document::Document;
 use crate::editor::nothing;
@@ -31,12 +32,19 @@ impl Side {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Sidebar {
+    Untouched,
+    Hidden,
+    GivenBack,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Areas {
     front: PathBuf,
     other: Option<PathBuf>,
     front_is: Side,
-    hid_the_sidebar: bool,
+    sidebar: Sidebar,
 }
 
 impl Areas {
@@ -128,7 +136,10 @@ impl CodePage {
             front,
             other,
             front_is: Side::Left,
-            hid_the_sidebar: hides,
+            sidebar: match hides {
+                true => Sidebar::Hidden,
+                false => Sidebar::Untouched,
+            },
         });
         cx.notify();
     }
@@ -137,11 +148,32 @@ impl CodePage {
         let Some(areas) = self.areas.take() else {
             return;
         };
-        if areas.hid_the_sidebar {
+        if areas.sidebar == Sidebar::Hidden {
             self.cockpit
                 .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
         }
         cx.notify();
+    }
+
+    pub(super) fn lends_the_sidebar(&mut self, cx: &mut Context<Self>) {
+        let is_here = self.cockpit.read(cx).view() == CenterView::Code;
+        let Some(areas) = &mut self.areas else {
+            return;
+        };
+        match (areas.sidebar, is_here) {
+            (Sidebar::Hidden, false) => {
+                areas.sidebar = Sidebar::GivenBack;
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+            }
+            (Sidebar::GivenBack, true) => {
+                areas.sidebar = Sidebar::Hidden;
+                self.cockpit.update(cx, |cockpit, cx| {
+                    cockpit.hides_the_sidebar_for(ROOM_FOR_TWO, cx);
+                });
+            }
+            _ => {}
+        }
     }
 
     pub fn turns_to(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
@@ -264,7 +296,7 @@ mod tests {
             front: "a".into(),
             other: other.map(PathBuf::from),
             front_is: Side::Left,
-            hid_the_sidebar: false,
+            sidebar: Sidebar::Untouched,
         }
     }
 
