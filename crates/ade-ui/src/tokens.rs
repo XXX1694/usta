@@ -355,6 +355,7 @@ pub mod width {
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
     pub const COMPOSER_TIGHT: Size = at(400.);
+    pub const COMPOSER_LEAST: Size = at(292.);
 }
 
 pub mod field {

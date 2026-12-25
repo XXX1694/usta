@@ -2,7 +2,8 @@ use ade_core::{LookChoice, Prefs};
 use ade_words as say;
 use gpui_kit::{App, Div, IntoElement};
 
-use super::{Stepper, switch};
+use super::stepper::Stepper;
+use super::switch;
 use crate::choice::{Hang, Options, choice};
 use crate::look::{self, Look};
 use crate::page::{self, Aside, Leaf};
