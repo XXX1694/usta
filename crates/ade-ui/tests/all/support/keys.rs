@@ -6,6 +6,7 @@ use gpui_kit::{ElementId, Entity, VisualTestContext};
 use super::{cockpit, frame};
 
 const MOST_STOPS: usize = 60;
+pub const ALL_OF_IT: &str = "secondary-a";
 
 pub fn bind(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Cockpit> {
     let bound = shell.clone();

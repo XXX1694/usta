@@ -49,7 +49,10 @@ impl Top {
     ) -> Self {
         let state = cockpit.read(cx).state();
         let rules = state.queue().rules();
-        let head = has_tasks.then(|| Head::of(state.queue(), state.plan(), time::now()));
+        let unopened = cockpit.read(cx).first_unopened_of_the_queue();
+        let head = has_tasks.then(|| {
+            Head::of(state.queue(), state.plan(), time::now()).beside_an_unopened(unopened)
+        });
         let is_narrow = columns.text < home::HEAD_IN_A_LINE.px();
         let lines = head.as_ref().filter(|_| is_narrow).map(|head| {
             let whole = Script::words(face::BODY.px()).reaches(&head.told(time::now()), window, cx);
@@ -179,7 +182,7 @@ fn stands_narrow(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoE
             .h(size::ROW_XL)
             .children(bar.map(|bar| used(bar, cx)))
             .child(div().flex_1())
-            .children(head.act().map(|act| button(act, cockpit, cx)))
+            .children(what_to_press(head, cockpit, cx))
     });
     v_flex()
         .id(ids::QUEUE_STANDS)
@@ -210,8 +213,26 @@ fn stands(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoElement 
         .gap(space::S3)
         .children(bar.map(|bar| used(bar, cx)))
         .child(line.truncate().child(told.clone()).test_text(told))
-        .children(head.act().map(|act| button(act, cockpit, cx)))
+        .children(what_to_press(head, cockpit, cx))
         .test_support()
+}
+
+fn what_to_press(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> Option<Button> {
+    let act = head.act().map(|act| button(act, cockpit, cx));
+    act.or_else(|| {
+        let (project, cockpit) = (head.opens()?, cockpit.clone());
+        let opens = Button::new(ids::QUEUE_OPENS_CLAUDE)
+            .small()
+            .label(say::queue::open_it_now())
+            .offered(cx.theme().foreground, cx)
+            .flex_none()
+            .on_click(move |_, window, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.opens_claude_in(project, window, cx)
+                });
+            });
+        Some(opens)
+    })
 }
 
 fn button(act: Act, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
