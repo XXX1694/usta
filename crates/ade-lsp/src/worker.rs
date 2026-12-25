@@ -1,3 +1,4 @@
+mod disk;
 mod patience;
 mod server;
 mod told;
@@ -61,6 +62,7 @@ pub(crate) enum Job {
         gives: oneshot::Sender<()>,
     },
     LeavesTheGone,
+    LooksAgain(Key),
     Found(Key, Recipe, Option<Program>),
     Begun(Key, u64, Result<Value, LspError>),
     Heard(Key, u64, Heard),
@@ -149,6 +151,7 @@ impl Worker {
                 within,
                 gives,
             } => self.leaves(|key| key.root.starts_with(&root), within, gives),
+            Job::LooksAgain(key) => self.looks_again(&key),
             Job::LeavesTheGone => {
                 let (gives, _) = oneshot::channel();
                 self.leaves(|key| !key.root.exists(), Duration::ZERO, gives);
@@ -212,28 +215,6 @@ impl Worker {
             server.looks_at.remove(path);
         }
         self.homes.remove(path);
-    }
-
-    fn changed_on_the_disk(&mut self, paths: &[PathBuf]) {
-        const CREATED: u8 = 1;
-        const CHANGED: u8 = 2;
-        const DELETED: u8 = 3;
-        for (key, server) in &self.servers {
-            let inside = paths.iter().filter(|path| path.starts_with(&key.root));
-            let changes = inside.map(|path| {
-                let kind = match (path.exists(), server.book.page(path).is_some()) {
-                    (false, _) => DELETED,
-                    (true, true) => CHANGED,
-                    (true, false) => CREATED,
-                };
-                json!({ "uri": uri::of(path), "type": kind })
-            });
-            let changes: Vec<Value> = changes.collect();
-            if !changes.is_empty() {
-                let told = json!({ "changes": changes });
-                server.tell("workspace/didChangeWatchedFiles", Some(&told));
-            }
-        }
     }
 
     fn asks(&mut self, question: Question) {

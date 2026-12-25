@@ -115,6 +115,13 @@ impl Tongue {
         }
     }
 
+    pub(crate) fn is_made_of(self, path: &Path) -> bool {
+        const LOCKED: [&str; 2] = ["Cargo.lock", "go.sum"];
+        let name = path.file_name().and_then(|name| name.to_str());
+        Self::of_path(path) == Some(self)
+            || name.is_some_and(|name| self.signs().contains(&name) || LOCKED.contains(&name))
+    }
+
     pub(crate) fn takes_the_topmost(self) -> bool {
         self == Tongue::Rust
     }

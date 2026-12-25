@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
 use std::time::Duration;
 
-use ade_files::RootWatch;
 use serde_json::{Value, json};
 
+use super::disk::watches;
 use super::{Job, Worker};
 use crate::able::Able;
 use crate::ask::mistakes;
@@ -30,6 +29,7 @@ fn capabilities() -> Value {
             "didChangeWatchedFiles": { "dynamicRegistration": true },
             "symbol": {},
             "workspaceEdit": { "documentChanges": true },
+            "diagnostics": { "refreshSupport": true },
             "applyEdit": true,
             "executeCommand": {},
         },
@@ -98,17 +98,6 @@ fn settings_asked(tongue: Tongue, params: &Value) -> Value {
     items.into_iter().flatten().map(setting).collect()
 }
 
-fn watches(key: &Key, jobs: Sender<Job>) -> Option<RootWatch> {
-    let tongue = key.tongue;
-    let is_wanted = move |path: &Path| Tongue::of_path(path) == Some(tongue);
-    let watch = RootWatch::begin(&key.root, is_wanted, move |paths| {
-        jobs.send(Job::ChangedOnTheDisk(paths)).ok();
-    });
-    watch
-        .inspect_err(|error| tracing::warn!(%error, "a language server does not hear of the disk"))
-        .ok()
-}
-
 impl Worker {
     pub(super) fn starts(&mut self, key: &Key) {
         self.makes_room(key);
@@ -141,6 +130,10 @@ impl Worker {
                     Some(json!({ "applied": is_something }))
                 }
                 "window/showDocument" => Some(json!({ "success": false })),
+                "workspace/diagnostic/refresh" => {
+                    jobs.send(Job::LooksAgain(key.clone())).ok();
+                    Some(Value::Null)
+                }
                 method if method.ends_with("/refresh") => Some(Value::Null),
                 _ => None,
             }
@@ -202,7 +195,13 @@ impl Worker {
         for question in std::mem::take(&mut server.questions) {
             server.asks(question);
         }
-        let paths: Vec<PathBuf> = server.book.paths().cloned().collect();
+        self.looks_again(key);
+    }
+
+    pub(super) fn looks_again(&mut self, key: &Key) {
+        let server = self.servers.get(key);
+        let paths = server.map(|server| server.book.paths().cloned().collect());
+        let paths: Vec<PathBuf> = paths.unwrap_or_default();
         for path in paths {
             self.looks_soon(key, &path);
         }
@@ -216,10 +215,7 @@ impl Worker {
             "client/registerCapability" => server.able.learns(params),
             _ => server.able.unlearns(params),
         }
-        let paths: Vec<PathBuf> = server.book.paths().cloned().collect();
-        for path in paths {
-            self.looks_soon(key, &path);
-        }
+        self.looks_again(key);
     }
 
     pub(super) fn hears(&mut self, key: &Key, turn: u64, heard: Heard) {

@@ -175,3 +175,20 @@ fn a_rename_that_moves_files_is_refused_whole() {
     let renamed = desk.servers.renames(&desk.path, 3, "sum").wait();
     assert_eq!(renamed.unwrap_err(), LspError::MovesFiles);
 }
+
+#[test]
+fn a_change_of_another_file_is_a_reason_to_ask_for_mistakes_anew() {
+    let desk = Desk::new("pulls");
+    desk.opens(TEXT);
+    desk.stands(|it| *it == Standing::Ready);
+    let asked = || {
+        let log = desk.log();
+        let asked = log.iter().filter(|line| *line == "textDocument/diagnostic");
+        asked.count()
+    };
+    until("the first question", || (asked() > 0).then_some(()));
+    let before = asked();
+    let other = desk.path.with_file_name("other.rs");
+    desk.servers.changed_on_the_disk(vec![other]);
+    until("another question", || (asked() > before).then_some(()));
+}
