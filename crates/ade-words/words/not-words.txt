@@ -95,6 +95,7 @@ ade-git/src/remote.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
+ade-host/src/awake/
 ade-host/src/files.rs
 ade-host/src/frame.rs
 ade-host/src/launch/

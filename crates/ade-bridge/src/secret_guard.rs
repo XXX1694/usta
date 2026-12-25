@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use ade_git::{Unkept, secrets_unkept};
+use ade_words as say;
 use serde_json::Value;
 
 use crate::denial::asks_first;
@@ -23,11 +24,7 @@ pub(crate) fn verdict(tool: &str, input: &Value, folder: &Path) -> Option<Value>
         return None;
     }
     let secret = parts(command).find_map(|part| taken_by(&part, folder))?;
-    Some(asks_first(&reason(&secret)))
-}
-
-fn reason(secret: &str) -> String {
-    format!("{secret} looks private, and this would put it into a commit.")
+    Some(asks_first(&say::wish::commits_a_secret(secret)))
 }
 
 fn parts(command: &str) -> impl Iterator<Item = Takes> {

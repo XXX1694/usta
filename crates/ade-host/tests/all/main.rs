@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod awake;
 mod door;
 mod ends;
 mod events;
