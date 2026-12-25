@@ -196,6 +196,6 @@ fn the_mark_of_a_decision_takes_no_room_in_the_chat(cx: &mut TestAppContext) {
         let text = window.find(ids::timeline_event(harbor.answer.id)).bounds();
         assert!(mark.size.height <= text.size.height, "{mark:?} {text:?}");
         assert!(mark.top() >= text.top() && mark.bottom() <= text.bottom());
-        assert!(mark.right() <= text.left());
+        assert!(mark.right() <= text.left(), "it stands in the margin");
     });
 }
