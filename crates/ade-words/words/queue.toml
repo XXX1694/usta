@@ -491,3 +491,80 @@ ru = "очередь, ночь, позже, задача"
 [like_a_check]
 en = "make test"
 ru = "make test"
+
+[checked]
+en = "Finished, the checks passed."
+ru = "Закончена, проверки прошли."
+
+[putting_together]
+en = "Putting it together…"
+ru = "Собирает итог…"
+
+[holds_a_secret]
+with = ["file"]
+en = "A commit holds {file}."
+ru = "В коммите лежит {file}."
+
+[went_on_after_the_limit]
+with = ["n: count"]
+en = { one = "Went on once after the limit.", other = "Went on {n} times after the limit." }
+ru = { one = "Продолжена {n} раз после лимита.", few = "Продолжена {n} раза после лимита.", many = "Продолжена {n} раз после лимита." }
+
+[went_on_after_a_fall]
+en = "Went on once after a crash."
+ru = "Продолжена один раз после сбоя."
+
+[shared_its_folder]
+en = "Another agent worked in the same folder."
+ru = "В той же папке работал другой агент."
+
+[changes_are_kept]
+en = "What it changed is kept."
+ru = "Её правки сохранены."
+
+[overnight]
+en = "Overnight"
+ru = "За ночь"
+
+[while_away]
+en = "While you were away"
+ru = "Пока вас не было,"
+
+[lately]
+en = "Lately"
+ru = "За последнее время"
+
+[so_many_are_done]
+with = ["when", "done", "all", "checked"]
+en = "{when} {done} of {all} are done, {checked} of them checked."
+ru = "{when} закончено {done} из {all}, проверено {checked}."
+
+[all_are_good]
+with = ["when", "all"]
+en = "{when} all {all} are done and checked."
+ru = "{when} закончены и проверены все {all}."
+
+[some_failed]
+with = ["n: spelled"]
+en = { one = "{n} failed", other = "{n} failed" }
+ru = { one = "{n} не вышла", few = "{n} не вышли", many = "{n} не вышли" }
+
+[some_stopped]
+with = ["n: spelled"]
+en = { one = "{n} stopped", other = "{n} stopped" }
+ru = { one = "{n} остановлена", few = "{n} остановлены", many = "{n} остановлены" }
+
+[some_skipped]
+with = ["n: spelled"]
+en = { one = "{n} skipped", other = "{n} skipped" }
+ru = { one = "{n} пропущена", few = "{n} пропущены", many = "{n} пропущены" }
+
+[some_still_work]
+with = ["n: spelled"]
+en = { one = "{n} still works", other = "{n} still work" }
+ru = { one = "{n} ещё идёт", few = "{n} ещё идут", many = "{n} ещё идут" }
+
+[over_spoken]
+with = ["name", "result", "spent"]
+en = "{name}, {result} {spent}"
+ru = "{name}, {result} {spent}"

@@ -7,6 +7,8 @@ use ade_git::is_private;
 use tokio::task::spawn_blocking;
 
 use super::drive::{Drive, said};
+use crate::outbox::Outbox;
+use crate::windows::told as in_a_letter;
 
 fn private_files_of(proofs: &[Proof]) -> Vec<String> {
     let changes = proofs.iter().flat_map(|proof| &proof.changes);
@@ -85,6 +87,19 @@ impl Drive {
                 self.desk.bus.publish(told);
             }
             Err(error) => said(Err(error)),
+        }
+    }
+
+    pub(super) async fn tells_the_mornings(&self, outbox: &Outbox) {
+        let store = Arc::clone(&self.desk.store);
+        let known = spawn_blocking(move || store.mornings()).await;
+        let known = known.ok().and_then(Result::ok).unwrap_or_default();
+        let is_news = |morning: &Morning| {
+            let task = self.task(morning.task);
+            task.is_some_and(|task| task.step.is_over() && task.seen_at.is_none())
+        };
+        for morning in known.into_iter().filter(is_news) {
+            outbox.say(in_a_letter(&BusEvent::QueueMorning(Arc::new(morning))));
         }
     }
 

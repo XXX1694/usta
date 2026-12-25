@@ -2,9 +2,10 @@ use ade_core::{QueueTaskId, SessionId};
 use gpui_kit::{App, Entity, Pixels, SharedString, Window};
 
 use super::Entry;
+use super::away::Away;
 use super::keys::Spot;
 use super::leaf::{Columns, Leaf};
-use super::queue::{self, QueueLine, QueueTop};
+use super::queue::{self, Over, QueueLine, QueueTop};
 use super::row::height;
 use super::waiting::Waiting;
 use crate::cockpit::{Cockpit, HomeKey};
@@ -47,6 +48,7 @@ pub(super) enum Place {
     QueueTop,
     Task(QueueTaskId),
     AddTask,
+    Over(QueueTaskId, HomeKey),
 }
 
 #[derive(Clone)]
@@ -58,6 +60,7 @@ pub(super) enum Item {
     QueueTop(QueueTop),
     Task(QueueLine),
     AddTask,
+    Over(Over, HomeKey),
 }
 
 #[derive(Default)]
@@ -87,7 +90,8 @@ impl Item {
             | Self::More(..)
             | Self::QueueTop(_)
             | Self::Task(_)
-            | Self::AddTask => None,
+            | Self::AddTask
+            | Self::Over(..) => None,
         }
     }
 
@@ -100,6 +104,7 @@ impl Item {
             Self::More(key, _) => Some(Spot::More(*key)),
             Self::Task(line) => Some(Spot::Task(line.id)),
             Self::AddTask => Some(Spot::AddTask),
+            Self::Over(over, _) => Some(Spot::Over(over.id)),
             _ => self.session().map(Spot::Session),
         }
     }
@@ -118,6 +123,7 @@ impl Placed for Item {
             Self::QueueTop(_) => Place::QueueTop,
             Self::Task(line) => Place::Task(line.id),
             Self::AddTask => Place::AddTask,
+            Self::Over(over, key) => Place::Over(over.id, *key),
         }
     }
 
@@ -131,6 +137,7 @@ impl Placed for Item {
             Self::More(..) | Self::AddTask => size::ROW_LG.px(),
             Self::QueueTop(top) => top.height(),
             Self::Task(line) => line.height(),
+            Self::Over(over, _) => over.height(),
         }
     }
 }
@@ -168,7 +175,7 @@ fn named(
 pub(super) fn items(
     cockpit: &Entity<Cockpit>,
     entries: Vec<Entry>,
-    has_asked: bool,
+    (has_asked, away): (bool, &Away),
     columns: Columns,
     window: &mut Window,
     cx: &mut App,
@@ -197,7 +204,8 @@ pub(super) fn items(
             let is_open = unfolded.contains(&Fold::Queue);
             items.extend(queue::items(cockpit, columns.leaf, is_open, cx));
         }
-        if these.is_empty() {
+        let mut over = queue::over(cockpit, away, key, columns.leaf, cx).peekable();
+        if these.is_empty() && over.peek().is_none() {
             continue;
         }
         let fold = Fold::Section(key);
@@ -208,6 +216,7 @@ pub(super) fn items(
             false => home::ROWS_AT_ONCE,
         };
         items.push(Item::Heading(key));
+        items.extend(over.map(|over| Item::Over(over, key)));
         items.extend(these.into_iter().take(shown).map(row));
         items.extend((rest > 0).then(|| Item::More(fold, (!is_open).then_some(rest))));
     }

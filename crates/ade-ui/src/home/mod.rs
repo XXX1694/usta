@@ -43,6 +43,7 @@ use self::quiet::Quiet;
 use self::sections::Item;
 use self::stand::Stand;
 use crate::cockpit::{Cockpit, HomeKey};
+use crate::queue::morning::{Night, When};
 use crate::signal::{self, Line, Sign};
 use crate::tokens::{Type, home as measure, size, space};
 use crate::{ids, page};
@@ -150,9 +151,11 @@ pub fn home(
     let away = Away::of(cockpit, window, cx);
     let entries = entries(cockpit, &away, cx);
     let in_the_queue = in_the_queue(cockpit.read(cx));
-    let is_empty = entries.is_empty() && in_the_queue == 0;
+    let is_empty = entries.is_empty()
+        && in_the_queue == 0
+        && Night::of(cockpit.read(cx).state().queue()).is_none();
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
-    let stand = Stand::of(&entries, in_the_queue);
+    let stand = Stand::of(&entries, in_the_queue, night(cockpit, &away, cx));
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
     let ask = Ask::of(cockpit, &waiting, opening::grows(leaf), window, cx);
@@ -161,7 +164,14 @@ pub fn home(
     let others: Vec<Entry> = others
         .filter(|entry| Some(entry.session.id) != asked)
         .collect();
-    let items = sections::items(cockpit, others, asked.is_some(), columns, window, cx);
+    let items = sections::items(
+        cockpit,
+        others,
+        (asked.is_some(), &away),
+        columns,
+        window,
+        cx,
+    );
     let listed = items.iter().filter_map(Item::spot);
     let order = asked.into_iter().map(Spot::Session).chain(listed);
     let order = order.chain(quiet.spots(cx)).collect();
@@ -208,6 +218,11 @@ pub fn home(
         })
         .child(page::scrolled(ids::HOME_SCROLL, &scroll, body, cx))
         .into_any_element()
+}
+
+fn night(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Option<(Night, When)> {
+    let night = Night::of(cockpit.read(cx).state().queue())?;
+    Some((night, away.when()))
 }
 
 pub(crate) fn in_the_queue(cockpit: &Cockpit) -> usize {

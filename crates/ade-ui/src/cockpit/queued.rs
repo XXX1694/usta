@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, DraftRefused, QueueAsk, QueueDo, QueueReason, QueueRules, QueueStep, QueueTaskId,
-    QueuedTask, SessionId, TaskAfter,
+    BusEvent, DraftRefused, Morning, QueueAsk, QueueDo, QueueReason, QueueRules, QueueStep,
+    QueueTaskId, QueuedTask, SessionId, TaskAfter,
 };
 use ade_host::Link;
 use ade_host::wire::Outfit;
@@ -16,6 +16,7 @@ use crate::prefs::AppPrefs;
 pub struct Queued {
     tasks: Vec<Arc<QueuedTask>>,
     rules: Arc<QueueRules>,
+    mornings: HashMap<QueueTaskId, Arc<Morning>>,
 }
 
 impl Queued {
@@ -29,6 +30,15 @@ impl Queued {
 
     pub fn task(&self, id: QueueTaskId) -> Option<&Arc<QueuedTask>> {
         self.tasks.iter().find(|task| task.id == id)
+    }
+
+    pub fn morning(&self, id: QueueTaskId) -> Option<&Arc<Morning>> {
+        self.mornings.get(&id)
+    }
+
+    pub fn unseen(&self) -> impl Iterator<Item = &Arc<QueuedTask>> {
+        let is_news = |task: &&Arc<QueuedTask>| task.step.is_over() && task.seen_at.is_none();
+        self.tasks.iter().filter(is_news)
     }
 
     pub fn not_over(&self) -> impl Iterator<Item = &Arc<QueuedTask>> {
@@ -81,7 +91,13 @@ impl Queued {
     pub(super) fn hears(&mut self, event: &BusEvent) -> bool {
         match event {
             BusEvent::QueueTask(task) => self.takes(Arc::clone(task)),
-            BusEvent::QueueTaskRemoved(id) => self.tasks.retain(|known| known.id != *id),
+            BusEvent::QueueTaskRemoved(id) => {
+                self.tasks.retain(|known| known.id != *id);
+                self.mornings.remove(id);
+            }
+            BusEvent::QueueMorning(morning) => {
+                self.mornings.insert(morning.task, Arc::clone(morning));
+            }
             BusEvent::QueueState(rules) => self.rules = Arc::clone(rules),
             _ => return false,
         }

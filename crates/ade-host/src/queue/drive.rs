@@ -211,7 +211,10 @@ impl Drive {
                 let _ = tell.send(self.is_asked(ask).await);
             }
             Word::Outfit(outfit) => self.wears(outfit).await,
-            Word::Tells(outbox) => self.tells(&outbox),
+            Word::Tells(outbox) => {
+                self.tells(&outbox);
+                self.tells_the_mornings(&outbox).await;
+            }
             Word::Ready(id, Ok(ready)) => self.is_ready(id, ready).await,
             Word::Ready(id, Err(why)) => {
                 self.moves(id, QueueNews::IsNotReady(why)).await;

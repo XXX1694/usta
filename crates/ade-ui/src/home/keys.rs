@@ -16,6 +16,7 @@ pub(super) enum Spot {
     Session(SessionId),
     Task(QueueTaskId),
     AddTask,
+    Over(QueueTaskId),
     More(Fold),
     Projects,
     Project(ProjectId),

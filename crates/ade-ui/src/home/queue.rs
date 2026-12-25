@@ -1,5 +1,6 @@
 mod add;
 mod head;
+mod over;
 mod task;
 
 use std::sync::Arc;
@@ -9,13 +10,15 @@ use gpui_kit::{App, Entity};
 
 use self::head::Top;
 use self::task::Line;
+use super::away::Away;
 use super::leaf::Leaf;
 use super::sections::{Fold, Item};
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, HomeKey};
 use crate::tokens::home;
 
 pub(super) use add::add_task;
 pub(super) use head::Top as QueueTop;
+pub(super) use over::Over;
 pub(super) use task::Line as QueueLine;
 
 fn stands_here(task: &QueuedTask, cockpit: &Cockpit) -> bool {
@@ -31,7 +34,11 @@ fn stands_here(task: &QueuedTask, cockpit: &Cockpit) -> bool {
 
 pub(super) fn tells_of(session: SessionId, cockpit: &Cockpit) -> bool {
     let mut tasks = cockpit.state().queue().tasks().iter();
-    tasks.any(|task| task.session_id == Some(session) && task.step == QueueStep::Limited)
+    tasks.any(|task| {
+        let is_news = task.step.is_over() && task.seen_at.is_none();
+        let is_told_here = is_news || task.step == QueueStep::Limited;
+        task.session_id == Some(session) && is_told_here
+    })
 }
 
 fn may_begin(cockpit: &Cockpit) -> bool {
@@ -44,6 +51,27 @@ pub(super) fn listed(cockpit: &Cockpit) -> Vec<Arc<QueuedTask>> {
         .filter(|task| stands_here(task, cockpit))
         .cloned()
         .collect()
+}
+
+pub(super) fn over(
+    cockpit: &Entity<Cockpit>,
+    away: &Away,
+    key: HomeKey,
+    leaf: Leaf,
+    cx: &App,
+) -> impl Iterator<Item = Over> + use<> {
+    let view = cockpit.read(cx);
+    let section = |task: &QueuedTask| match task.ended_at.is_some_and(|at| away.covers(at)) {
+        true => HomeKey::Away,
+        false => HomeKey::Review,
+    };
+    let news = view.state().queue().unseen();
+    let mut all: Vec<Over> = news
+        .filter(|task| section(task) == key)
+        .map(|task| Over::of(task, leaf, view))
+        .collect();
+    all.sort_by_key(Over::order);
+    all.into_iter()
 }
 
 pub(super) fn items(cockpit: &Entity<Cockpit>, leaf: Leaf, is_open: bool, cx: &App) -> Vec<Item> {

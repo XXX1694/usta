@@ -106,3 +106,65 @@ fn a_task_taken_out_by_mistake_comes_back(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert!(!leaves(cx));
 }
+
+fn over(task: &mut QueuedTask, step: QueueStep, outcome: Outcome) -> BusEvent {
+    task.step = step;
+    task.ended_at = Some(time::now());
+    BusEvent::QueueMorning(Arc::new(Morning {
+        task: task.id,
+        outcome,
+        reason: task.reason.clone(),
+        proof: None,
+        notices: vec![Notice::PrivateFiles(vec![".env".to_owned()])],
+        cost: Cost {
+            seconds: 54 * 60,
+            dollars: Some(2.8),
+            ..Cost::default()
+        },
+        made_at: time::now(),
+    }))
+}
+
+#[gpui_kit::test]
+fn the_morning_tells_what_failed_first_and_forgets_what_was_seen(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let texts = ["Receipts", "Exporter tests", "Invoice table", "Refund keys"];
+    let mut tasks: Vec<QueuedTask> = (0..)
+        .zip(texts)
+        .map(|(at, it)| task(&harbor, it, at))
+        .collect();
+    let session = session(&harbor, "Receipts", AgentStatus::Done);
+    tasks[0].session_id = Some(session.id);
+    tasks[2].reason = Some(QueueReason::Silent);
+    tasks[3].reason = Some(QueueReason::BeforeNotGood);
+    let mornings = [
+        over(&mut tasks[0], QueueStep::Done, Outcome::Proven),
+        over(&mut tasks[1], QueueStep::Failed, Outcome::Failed),
+        over(&mut tasks[2], QueueStep::Stopped, Outcome::Stopped),
+        over(&mut tasks[3], QueueStep::Skipped, Outcome::Skipped),
+    ];
+    let (shell, cx) = home(cx, &harbor, &tasks);
+    let mut events = vec![BusEvent::Session(Arc::new(session.clone()))];
+    events.extend(mornings);
+    feed(&shell, cx, events);
+    for width in WIDTHS {
+        cx.simulate_resize(size(px(width), px(800.)));
+        frame(cx);
+        let top = |cx: &mut VisualTestContext, at: usize| {
+            let row = bounds(cx, ids::queue_over(tasks[at].id));
+            row.unwrap().top()
+        };
+        let tops = [1, 0, 2, 3].map(|at| top(cx, at));
+        assert!(tops.is_sorted(), "{width} {tops:?}");
+    }
+    assert!(
+        bounds(cx, ids::home_card(session.id)).is_none(),
+        "it is told once"
+    );
+    let mut seen = tasks[1].clone();
+    seen.seen_at = Some(time::now());
+    feed(&shell, cx, vec![told(&seen)]);
+    frame(cx);
+    crate::support::wakeups::pass(60, cx);
+    assert!(bounds(cx, ids::queue_over(seen.id)).is_none());
+}

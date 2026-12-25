@@ -1,0 +1,241 @@
+use std::sync::Arc;
+
+use ade_core::{Outcome, QueueDo, QueueStep, QueueTaskId, QueuedTask};
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
+
+use super::super::keys::{Keys, Spot};
+use super::super::leaf::Leaf;
+use super::super::line::{line_frame, sign};
+use crate::cockpit::Cockpit;
+use crate::queue::{self, morning};
+use crate::signal::changed;
+use crate::tokens::{Type, home, press, size, space};
+use crate::widgets::inline_icon;
+use crate::words::Words as _;
+use crate::{fill, ids, new_task};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Review,
+    Open,
+    Again,
+}
+
+#[derive(Clone)]
+pub(in crate::home) struct Over {
+    pub(in crate::home) id: QueueTaskId,
+    task: Arc<QueuedTask>,
+    outcome: Outcome,
+    name: SharedString,
+    result: SharedString,
+    notice: Option<SharedString>,
+    is_grave: bool,
+    lasted: SharedString,
+    price: Option<SharedString>,
+    diff: Option<SharedString>,
+    way: Way,
+    leaf: Leaf,
+}
+
+fn way_of(task: &QueuedTask, has_changes: bool) -> Way {
+    match (task.session_id, task.step) {
+        (None, _) => Way::Again,
+        (Some(_), QueueStep::Done) if has_changes => Way::Review,
+        (Some(_), _) => Way::Open,
+    }
+}
+
+impl Over {
+    pub(super) fn of(task: &Arc<QueuedTask>, leaf: Leaf, cockpit: &Cockpit) -> Self {
+        let state = cockpit.state();
+        let known = state.queue().morning(task.id).map(|morning| &**morning);
+        let session = task.session_id.and_then(|id| state.session(id));
+        let diff = session.and_then(|session| changed(session.diff));
+        let (lasted, price) = known.map(|it| morning::spent(&it.cost)).unwrap_or_default();
+        let unproven = match task.step {
+            QueueStep::Failed => Outcome::Failed,
+            QueueStep::Stopped => Outcome::Stopped,
+            QueueStep::Skipped => Outcome::Skipped,
+            _ => Outcome::NotProven,
+        };
+        Self {
+            id: task.id,
+            task: Arc::clone(task),
+            outcome: known.map_or(unproven, |morning| morning.outcome),
+            name: queue::name(task).into(),
+            result: morning::result(task, state.queue()).into(),
+            notice: morning::notice(known, task.resets).map(SharedString::from),
+            is_grave: morning::holds_a_secret(known),
+            lasted: lasted.into(),
+            price: price.map(SharedString::from),
+            way: way_of(task, diff.is_some()),
+            diff: diff.map(SharedString::from),
+            leaf,
+        }
+    }
+
+    pub(super) fn order(&self) -> (Outcome, u32) {
+        (self.outcome, self.task.position)
+    }
+
+    pub(in crate::home) fn height(&self) -> Pixels {
+        match self.leaf {
+            Leaf::Annotated => home::LINE_TWO.px(),
+            Leaf::Plain => home::LINE_TWO.px() + size::META_LINE.px(),
+        }
+    }
+
+    fn spoken(&self) -> SharedString {
+        let result = [Some(&self.result), self.notice.as_ref()];
+        let result: Vec<&str> = result.into_iter().flatten().map(|it| &**it).collect();
+        let spent = [Some(&self.lasted), self.price.as_ref()];
+        let spent: Vec<&str> = spent.into_iter().flatten().map(|it| &**it).collect();
+        say::queue::over_spoken(&*self.name, result.join(" "), spent.join(", ")).into()
+    }
+
+    fn goes(&self, cockpit: &Entity<Cockpit>) -> impl Fn(&mut Window, &mut App) + Clone + 'static {
+        let (cockpit, task, way) = (cockpit.clone(), Arc::clone(&self.task), self.way);
+        move |window, cx| {
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.tells_the_queue(QueueDo::Seen(vec![task.id]), cx);
+                match (way, task.session_id) {
+                    (Way::Review, Some(id)) => cockpit.review_session(id, cx),
+                    (Way::Open, Some(id)) => cockpit.open_session(id, cx),
+                    _ => {}
+                }
+            });
+            if way == Way::Again {
+                new_task::again(&cockpit, &task, window, cx);
+            }
+        }
+    }
+
+    pub(in crate::home) fn drawn(
+        &self,
+        cockpit: &Entity<Cockpit>,
+        keys: &Keys,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let (spot, goes) = (Spot::Over(self.id), self.goes(cockpit));
+        let row = h_flex().id(ids::queue_over(self.id)).size_full();
+        let row = keys
+            .walkable(row, spot, self.spoken(), goes.clone(), cx)
+            .cursor_pointer()
+            .gap(space::S4)
+            .child(sign(self.sign(cx)))
+            .child(self.words(cx))
+            .when(self.leaf.annotated(), |row| {
+                row.child(self.spent(cx)).child(self.lines(cx))
+            })
+            .child(self.button(goes, cx))
+            .test_support()
+            .map(|row| keys.stop(spot, row, cx));
+        let frame = ids::queue_over_line(self.id);
+        line_frame(frame, self.height(), keys, spot, window, cx)
+            .child(row)
+            .into_any_element()
+    }
+
+    fn sign(&self, cx: &App) -> impl IntoElement {
+        let (icon, ink) = match self.outcome {
+            Outcome::Failed => (IconName::X, cx.theme().danger),
+            Outcome::Proven => (IconName::Check, cx.theme().foreground),
+            Outcome::NotProven | Outcome::WaitsForYou => (IconName::Check, fill::idle(cx)),
+            Outcome::Stopped | Outcome::Skipped => (IconName::Minus, fill::idle(cx)),
+        };
+        inline_icon(icon).text_color(ink)
+    }
+
+    fn quiet(&self, text: SharedString, cx: &App) -> Div {
+        div()
+            .min_w_0()
+            .truncate()
+            .type_meta()
+            .tabular()
+            .text_color(cx.theme().muted_foreground)
+            .child(text.clone())
+            .test_text(text)
+    }
+
+    fn words(&self, cx: &App) -> Div {
+        let bright = cx.theme().foreground;
+        let name = div()
+            .truncate()
+            .type_body()
+            .font_medium()
+            .child(self.name.clone())
+            .test_text(self.name.clone());
+        let result = div()
+            .truncate()
+            .type_body()
+            .child(self.result.clone())
+            .test_text(self.result.clone());
+        let notice = self.notice.clone().map(|notice| {
+            let line = self.quiet(notice, cx);
+            line.when(self.is_grave, |line| line.font_medium().text_color(bright))
+        });
+        match self.leaf {
+            Leaf::Annotated => h_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(space::S4)
+                .child(name.flex_none().w(home::NAME))
+                .child(v_flex().flex_1().min_w_0().child(result).children(notice)),
+            Leaf::Plain => {
+                let spent = [
+                    Some(self.lasted.clone()),
+                    self.price.clone(),
+                    self.diff.clone(),
+                ];
+                let spent: Vec<SharedString> = spent.into_iter().flatten().collect();
+                let last = notice.unwrap_or_else(|| self.quiet(spent.join(" · ").into(), cx));
+                let result = result.type_meta();
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(name)
+                    .child(result)
+                    .child(last)
+            }
+        }
+    }
+
+    fn spent(&self, cx: &App) -> Div {
+        v_flex()
+            .flex_none()
+            .w(home::SPENT)
+            .items_end()
+            .child(self.quiet(self.lasted.clone(), cx))
+            .children(self.price.clone().map(|price| self.quiet(price, cx)))
+    }
+
+    fn lines(&self, cx: &App) -> Div {
+        let diff = self.diff.clone().map(|diff| self.quiet(diff, cx));
+        div().flex_none().w(home::LINES).text_right().children(diff)
+    }
+
+    fn button(&self, goes: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> Button {
+        let label = match self.way {
+            Way::Review => say::home::review(),
+            Way::Open => say::home::open(),
+            Way::Again => say::queue::again(),
+        };
+        Button::new(ids::queue_over_way(self.id))
+            .label(label)
+            .word(cx.theme().foreground, cx)
+            .flex_none()
+            .mr(-press::PAD)
+            .tab_stop(false)
+            .on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                goes(window, cx);
+            })
+    }
+}

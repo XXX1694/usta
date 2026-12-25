@@ -4,6 +4,7 @@ use ade_words as say;
 use super::Entry;
 use crate::cockpit::HomeKey;
 use crate::names::short_title;
+use crate::queue::morning::{Night, When};
 use crate::signal::Sign;
 
 const NAME_IN_A_SENTENCE: usize = 24;
@@ -16,6 +17,7 @@ pub(super) struct Stand {
     pub(super) ready: usize,
     pub(super) the_ready_one: Option<String>,
     pub(super) away: News,
+    pub(super) night: Option<(Night, When)>,
     pub(super) is_empty: bool,
 }
 
@@ -64,20 +66,23 @@ fn name_in_a_sentence(session: &TaskSession) -> String {
 }
 
 impl Stand {
-    pub(super) fn of(entries: &[Entry], queued: usize) -> Self {
+    pub(super) fn of(entries: &[Entry], queued: usize, night: Option<(Night, When)>) -> Self {
         let count = |key: HomeKey| entries.iter().filter(|entry| entry.section == key).count();
         let mut ready = entries
             .iter()
             .filter(|entry| entry.section == HomeKey::Review);
         let away = News::of(entries);
         Self {
-            waiting: count(HomeKey::NeedsYou) + away.failed,
+            waiting: count(HomeKey::NeedsYou)
+                + away.failed
+                + night.map_or(0, |(night, _)| night.failed),
             working: count(HomeKey::Working),
             queued,
             ready: count(HomeKey::Review),
             the_ready_one: ready.next().map(|entry| name_in_a_sentence(&entry.session)),
             away,
-            is_empty: entries.is_empty() && queued == 0,
+            night,
+            is_empty: entries.is_empty() && queued == 0 && night.is_none(),
         }
     }
 
@@ -102,7 +107,8 @@ impl Stand {
             (1, Some(name)) => Some(say::home::one_is_ready(name)),
             (many, _) => Some(say::home::are_ready(many)),
         };
-        let away = self.away.told(is_named);
+        let night = self.night.map(|(night, when)| night.told(when));
+        let away = night.or_else(|| self.away.told(is_named));
         let ready = ready.filter(|_| away.is_none());
         let queued = (self.queued > 0).then(|| say::queue::so_many_in_the_queue(self.queued));
         let rest = away.into_iter().chain(working).chain(queued).chain(ready);
@@ -126,6 +132,7 @@ mod tests {
             the_ready_one: Some("Rate limit headers".to_owned()),
             is_empty: waiting + working + ready == 0,
             away: News::default(),
+            night: None,
         };
         let fits = |whole: &str| whole.chars().count() <= room;
         let (first, second) = said_in(tongue, || stand.said(fits));
@@ -192,6 +199,7 @@ mod tests {
                 ready: 1,
                 the_ready_one: Some("Seen before".to_owned()),
                 away,
+                night: None,
                 is_empty: false,
             };
             let fits = |whole: &str| whole.chars().count() <= room;

@@ -45,6 +45,18 @@ pub fn queue_menu(id: QueueTaskId) -> ElementId {
     of("queue-menu", id)
 }
 
+pub fn queue_over(id: QueueTaskId) -> ElementId {
+    of("queue-over", id)
+}
+
+pub fn queue_over_line(id: QueueTaskId) -> ElementId {
+    of("queue-over-line", id)
+}
+
+pub fn queue_over_way(id: QueueTaskId) -> ElementId {
+    of("queue-over-way", id)
+}
+
 pub fn queue_undo(id: QueueTaskId) -> ElementId {
     of("queue-undo", id)
 }
