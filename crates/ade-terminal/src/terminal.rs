@@ -6,6 +6,7 @@ use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::{Config, Term};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
+use crate::color::Palette;
 use crate::error::TerminalError;
 use crate::event::TerminalEvent;
 use crate::grid_size::GridSize;
