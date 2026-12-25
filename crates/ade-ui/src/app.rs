@@ -13,9 +13,10 @@ use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 use tracing_subscriber::util::SubscriberInitExt as _;
 
 use crate::closed::Part;
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, Person};
 use crate::column_head;
 use crate::demo;
+use crate::demo_ground::DemoGround;
 use crate::glass;
 use crate::hearing::{Ear, Heard, Hears};
 use crate::instance;
@@ -238,6 +239,7 @@ fn connect(
     hearing: Option<(Result<Hears, String>, Ear)>,
     stored: Option<(Result<Stored, Shut>, Keeper)>,
     home: Option<PathBuf>,
+    (person, ground): (Option<Person>, Option<DemoGround>),
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -246,6 +248,8 @@ fn connect(
         if let Some(home) = home {
             cockpit.use_home(home, cx);
         }
+        cockpit.use_person(person);
+        cockpit.use_demo_ground(ground);
     });
     let kept = history::Kept::default();
     if let Some((stored, keeper)) = stored {
@@ -304,6 +308,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     };
     let folders = launch.projects.clone();
     let home = launch.bridge_home();
+    let person = launch.person();
+    let ground = launch
+        .demo
+        .then(|| DemoGround::in_folder(&std::env::temp_dir()));
     let inbox = home.clone();
     let worktrees = launch.worktrees_home();
     let updates = launch.update_room();
@@ -368,11 +376,18 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
-            if let Some(home) = home.as_deref().filter(|_| Part::Code.is_open()) {
-                let code = shell.read(cx).code().clone();
-                code.update(cx, |code, cx| code.keeps_at(home, window, cx));
-            }
-            connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
+            shell.update(cx, |shell, cx| {
+                shell.keeps_code_at(home.as_deref(), window, cx)
+            });
+            connect(
+                &cockpit,
+                hearing,
+                stored.zip(keeper),
+                home,
+                (person, ground),
+                window,
+                cx,
+            );
             if let Some(updates) = updates {
                 release::begins_here(&cockpit, updates, window, cx);
                 news::soon(window, cx);
