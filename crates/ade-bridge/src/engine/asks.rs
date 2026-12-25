@@ -1,14 +1,15 @@
 use ade_core::deeds::{self, Tense};
 use ade_core::{
-    EventBus, Fact, Line, PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload,
-    UserReply,
+    EventBus, Fact, Line, PermissionDecision, PermissionMode, QuestionAnswer, TraceEvent,
+    TraceKind, TracePayload, UserReply,
 };
 use ade_words::Told;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::Live;
 use super::running::{Outcome, settled};
+use super::verdict::{accepting_edits, permission_answer};
 use crate::agent::{Agent, Whose};
 use crate::always;
 use crate::asked::{PLAN_TOOL, QUESTION_TOOL, asked};
@@ -17,7 +18,6 @@ use crate::event::{HookEvent, HookKind};
 use crate::server::Looked;
 use crate::visit::Visit;
 
-const DENIED: &str = "Denied in Usta";
 const REPLACES: &str = "Replaces the existing file";
 
 pub(super) const NOT_ALLOWED: &str = "Not allowed";
@@ -125,47 +125,6 @@ pub(super) fn answered(event: &TraceEvent, answer: QuestionAnswer) -> TraceEvent
         other => other,
     };
     event.clone().with_payload(payload).finished()
-}
-
-fn accepting_edits() -> Value {
-    json!({ "type": "setMode", "mode": "acceptEdits", "destination": "session" })
-}
-
-fn permission_answer(
-    decision: PermissionDecision,
-    reason: Option<&str>,
-    suggestions: &[Value],
-    plan: Option<Value>,
-) -> Option<Value> {
-    let mut decision = match decision {
-        PermissionDecision::AllowOnce => json!({ "behavior": "allow" }),
-        PermissionDecision::AllowAlways if suggestions.is_empty() => json!({ "behavior": "allow" }),
-        PermissionDecision::AllowAlways => {
-            json!({ "behavior": "allow", "updatedPermissions": suggestions })
-        }
-        PermissionDecision::AllowAcceptingEdits => json!({
-            "behavior": "allow",
-            "updatedPermissions": [accepting_edits()],
-        }),
-        PermissionDecision::Deny => {
-            let message = reason
-                .map(str::trim)
-                .filter(|reason| !reason.is_empty())
-                .unwrap_or(DENIED);
-            json!({ "behavior": "deny", "message": message })
-        }
-        PermissionDecision::Cancelled => return None,
-    };
-    if let Some(plan) = plan.filter(|_| decision["behavior"] == "allow") {
-        decision["updatedInput"] = plan;
-    }
-    Some(decided_as(&decision))
-}
-
-pub(super) fn decided_as(decision: &Value) -> Value {
-    json!({
-        "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": decision }
-    })
 }
 
 impl Live {
@@ -311,6 +270,9 @@ impl Live {
                         &suggestions,
                         plan,
                     ));
+                }
+                if *decision == PermissionDecision::AllowInAuto {
+                    self.ask_mode(PermissionMode::Auto);
                 }
                 bus.publish_trace(decided(&event, *decision));
                 if *decision == PermissionDecision::Deny
