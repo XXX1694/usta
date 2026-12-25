@@ -7,7 +7,6 @@ use axum::response::{IntoResponse, Response};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use super::before::{BEFORE_TOOL, judged};
 use super::body::whole;
 use super::{Incoming, Looked, Shared, event, looks, session_in};
 use crate::denial::{denied, joined};
@@ -129,9 +128,6 @@ pub(super) async fn ask(
             false => StatusCode::PAYLOAD_TOO_LARGE.into_response(),
         };
     };
-    if hook == BEFORE_TOOL {
-        return judged(&shared, session, &body).await;
-    }
     let asked = match event(&hook, &body) {
         Ok(asked) => asked,
         Err(_) if hook == GUARDED => return said(Some(&denied(UNREADABLE))),
