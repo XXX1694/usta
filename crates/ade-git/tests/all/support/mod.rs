@@ -71,6 +71,7 @@ impl Repo {
             &repo.base,
             &["init", "--quiet", "--bare", origin.to_str().unwrap()],
         );
+        git(&origin, &["config", "receive.autogc", "false"]);
         repo.git(&["remote", "add", "origin", origin.to_str().unwrap()]);
         repo.git(&["push", "--quiet", "--set-upstream", "origin", "main"]);
         repo
