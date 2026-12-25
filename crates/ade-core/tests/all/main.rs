@@ -61,5 +61,6 @@ mod timeline_kept;
 mod timeline_labels;
 mod timeline_outputs;
 mod trouble;
+mod veil_over_bus;
 mod whole;
 mod wishes;

@@ -90,7 +90,7 @@ impl Checkpoints {
             .collect();
         mine.sort_by(|one, other| one.path.cmp(&other.path));
         let named = kept.left_out.iter().chain(kept.ignored);
-        let named = named.filter(|path| stands(*path));
+        let named = named.filter(|path| stands(path));
         let mut stay: Vec<(String, Stays)> = way
             .kept
             .iter()

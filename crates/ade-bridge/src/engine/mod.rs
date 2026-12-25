@@ -6,6 +6,7 @@ mod events;
 mod gates;
 mod hand_in;
 mod handover;
+mod hushed;
 mod in_terminal;
 mod keeper;
 mod learn;

@@ -12,7 +12,7 @@ use gpui_kit::{AnyElement, App, Context, TestSupportExt, div};
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
 use crate::agent_look::{Sign, sign_of};
-use crate::cockpit::surface_of;
+use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
 use crate::format::is_web_address;
 use crate::ids;
@@ -22,8 +22,6 @@ use crate::theme::layout;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
-
-const SHOWS_TIME_AFTER: Duration = Duration::from_secs(3);
 
 pub(super) struct Stage {
     pub(super) body: AnyElement,
@@ -52,7 +50,7 @@ fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
 
 fn starting(since: Duration) -> String {
     let starts = say::fault::app_starts();
-    match since < SHOWS_TIME_AFTER {
+    match since < TAKES_LONG {
         true => starts.to_owned(),
         false => format!("{starts} {}", say::units::seconds(since.as_secs())),
     }

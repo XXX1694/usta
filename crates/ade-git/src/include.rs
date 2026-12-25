@@ -24,7 +24,7 @@ use crate::run::Git;
 
 pub const LIST: &str = ".worktreeinclude";
 const AMONG: [&str; 3] = ["check-ignore", "-z", "--stdin"];
-const HIDDEN: [&str; 6] = [
+pub(crate) const HIDDEN: [&str; 6] = [
     "ls-files",
     "-z",
     "--others",
@@ -120,11 +120,11 @@ fn folders_of(path: &Path) -> impl Iterator<Item = &Path> {
     above.filter(|folder| !folder.as_os_str().is_empty())
 }
 
-fn is_a_folder(path: &Path) -> bool {
+pub(crate) fn is_a_folder(path: &Path) -> bool {
     path.as_os_str().as_bytes().ends_with(b"/")
 }
 
-fn paths_in(listing: &[u8]) -> Vec<PathBuf> {
+pub(crate) fn paths_in(listing: &[u8]) -> Vec<PathBuf> {
     listing
         .split(|byte| *byte == 0)
         .filter(|path| !path.is_empty())

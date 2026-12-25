@@ -23,6 +23,7 @@ const LOOKS_SOON: usize = 20;
 const LAST_LINES: usize = 40;
 const NO_COMMANDS: [Option<&str>; 2] = [None, None];
 const STARTS_WITHIN: Duration = Duration::from_secs(60);
+pub(crate) const TAKES_LONG: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub(super) struct Servers {
