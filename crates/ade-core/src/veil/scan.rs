@@ -28,11 +28,11 @@ struct Scan<'a> {
     care: Care,
 }
 
-pub(super) fn cut(line: &str) -> &str {
+pub(super) fn cut(line: &str, longest: usize) -> &str {
     match line
         .char_indices()
         .map(|(at, _)| at)
-        .find(|at| *at >= LONGEST)
+        .find(|at| *at >= longest)
     {
         Some(end) => &line[..end],
         None => line,
@@ -40,7 +40,7 @@ pub(super) fn cut(line: &str) -> &str {
 }
 
 pub(super) fn clean(line: &str, care: Care) -> String {
-    let short = cut(line);
+    let short = cut(line, LONGEST);
     let mut scan = Scan {
         rest: short,
         told: String::with_capacity(line.len()),

@@ -92,7 +92,11 @@ impl TeamView {
         let place = Place::Member(key);
         let seen = around.picture.who(key).zip(around.spots.get(&key));
         let Some((member, spot)) = seen else {
-            let empty = div().relative().flex_none().w_full().h(px(team::ROW));
+            let empty = div()
+                .relative()
+                .flex_none()
+                .w_full()
+                .h(px(team::ROW.points()));
             return empty.child(self.measured(place)).into_any_element();
         };
         let came = around.eye.came(member);
@@ -107,7 +111,7 @@ impl TeamView {
         let opened = if is_a_film { 1.0 } else { came.opened };
         self.framed(ids::team_member(key), place, label, window, cx)
             .when(opened < 1.0, |line| {
-                line.h(px(team::ROW * opened)).overflow_hidden()
+                line.h(px(team::ROW.points() * opened)).overflow_hidden()
             })
             .child(self.head_of_a_row((member, depth), *spot, came, around, cx))
             .children(under)
@@ -129,10 +133,10 @@ impl TeamView {
         cx: &Context<Self>,
     ) -> AnyElement {
         let place = row.place();
-        let left = space::S2 + px(row.depth() as f32 * team::LANE);
+        let left = space::S2 + px(row.depth() as f32 * team::LANE.points());
         let sign = inline_icon(IconName::ChevronRight).text_color(fill::idle(cx));
         self.framed(ids::team_fold(place), place, text.clone(), window, cx)
-            .h(px(team::ROW))
+            .h(px(team::ROW.points()))
             .justify_center()
             .pl(left)
             .type_body()

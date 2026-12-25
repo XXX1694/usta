@@ -132,8 +132,20 @@ mod tests {
     #[test]
     #[cfg(target_os = "macos")]
     fn this_mac_says_what_it_has() {
+        let told = |name: &str| -> f32 {
+            let asked = std::process::Command::new("/usr/sbin/sysctl")
+                .args(["-n", name])
+                .output()
+                .unwrap();
+            let number = String::from_utf8(asked.stdout).unwrap();
+            number.trim().parse().unwrap()
+        };
         let limit = Limit::of_this_mac();
-        assert!(limit.gigabytes >= 8.0 && limit.cores >= 4.0, "{limit:?}");
+        let has = Limit {
+            gigabytes: told("hw.memsize") / (1_u64 << 30) as f32,
+            cores: told("hw.logicalcpu"),
+        };
+        assert_eq!(limit, has);
         assert!(limit.most_of(Platform::Web) >= 1);
     }
 }

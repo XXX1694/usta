@@ -265,7 +265,7 @@ pub(super) fn urgent(member: &Member, picture: &Picture, tool: Option<&str>) -> 
 }
 
 fn lines(text: &str, width: f32) -> usize {
-    let row = (width / team::GLYPH).max(8.0);
+    let row = (width / team::GLYPH.points()).max(8.0);
     (text.chars().count() as f32 / row).ceil() as usize
 }
 

@@ -3,6 +3,7 @@ mod desk;
 mod entry;
 mod last_words;
 mod panics;
+mod tail;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -32,6 +33,14 @@ struct Journal {
     folder: PathBuf,
 }
 
+impl Journal {
+    fn waits_or_tells(&self, patience: Duration) {
+        if !self.desk.wait(patience) {
+            last_words::tell_what_waits();
+        }
+    }
+}
+
 pub fn begin(folder: &Path, first: &str) -> io::Result<()> {
     let desk = Desk::open(folder.to_owned())?;
     last_words::listen(desk.count())?;
@@ -43,8 +52,8 @@ pub fn begin(folder: &Path, first: &str) -> io::Result<()> {
     panics::watch(|told| {
         if let Some(journal) = JOURNAL.get() {
             journal.desk.wait(AT_A_PANIC);
-            journal.desk.put(Order::Told(told));
-            journal.desk.wait(AT_A_PANIC);
+            journal.desk.put(Order::told(told));
+            journal.waits_or_tells(AT_A_PANIC);
         }
     });
     Ok(())
@@ -52,14 +61,14 @@ pub fn begin(folder: &Path, first: &str) -> io::Result<()> {
 
 pub fn tell(words: &str) {
     if let Some(journal) = JOURNAL.get() {
-        journal.desk.put(Order::Told(said(time::now(), words)));
+        journal.desk.put(Order::told(said(time::now(), words)));
     }
 }
 
 pub fn end(words: &str) {
     if let Some(journal) = JOURNAL.get() {
         tell(words);
-        journal.desk.wait(AT_THE_END);
+        journal.waits_or_tells(AT_THE_END);
     }
 }
 
@@ -92,7 +101,7 @@ impl<S: Subscriber> Layer<S> for Pen {
     fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
         if let Some(journal) = JOURNAL.get() {
             let entry = Entry::of(event, time::now());
-            journal.desk.put(Order::Entry(entry));
+            journal.desk.put(Order::entry(entry));
         }
     }
 }

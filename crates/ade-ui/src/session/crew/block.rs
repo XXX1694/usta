@@ -24,7 +24,7 @@ use crate::tokens::{Type, crew, face, inner_ring, radius, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
 fn fits(head: &Head, room: f32, window: &Window, cx: &App) -> bool {
-    let wide = |text: &str, weight| width_of(text, face::BODY, weight, window, cx);
+    let wide = |text: &str, weight| width_of(text, face::BODY.px(), weight, window, cx);
     let quiet = wide(&head.quiet, FontWeight::NORMAL);
     let failed = head.failed.as_deref().unwrap_or_default();
     let failed = wide(failed, FontWeight::NORMAL);

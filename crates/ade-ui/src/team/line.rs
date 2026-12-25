@@ -147,7 +147,7 @@ fn amber(member: &Member, spot: Spot, around: &Around<'_>, cx: &App) -> Option<A
         dot(fill::waiting(cx))
             .id(ids::team_asks(member.key()))
             .absolute()
-            .top(px((team::ROW - side) / 2.0))
+            .top(px((team::ROW.points() - side) / 2.0))
             .left(px(left))
             .opacity(ink)
             .test_support()
@@ -176,13 +176,13 @@ impl TeamView {
         let icon = div()
             .absolute()
             .top_0()
-            .left(space::S2 + px(depth as f32 * team::LANE))
+            .left(space::S2 + px(depth as f32 * team::LANE.points()))
             .opacity(turn.tree)
-            .child(mark(member, px(team::ROW), cx));
+            .child(mark(member, px(team::ROW.points()), cx));
         let left = turn.between(text_left(depth), spot.name);
         let name = div()
             .absolute()
-            .top(px((team::ROW - team::LINE) / 2.0))
+            .top(px((team::ROW.points() - team::LINE.points()) / 2.0))
             .left(px(left))
             .w(px(spot.wide + 1.0))
             .truncate()
@@ -218,7 +218,7 @@ impl TeamView {
             .relative()
             .flex_none()
             .w_full()
-            .h(px(team::ROW))
+            .h(px(team::ROW.points()))
             .opacity(shown)
             .child(icon)
             .child(name)
@@ -239,10 +239,10 @@ impl TeamView {
         let (edge, turn) = (opening.edge(window, cx), around.turn);
         let (whole, runs) = wish(urgent, window, cx);
         let system = window.text_system();
-        let line = system.shape_line(whole.clone(), face::META, &runs, None);
+        let line = system.shape_line(whole.clone(), face::META.px(), &runs, None);
         let room = around.lanes.right - text_left(depth);
         let wide = (f32::from(line.width()) + 1.0).min(room);
-        let last = around.lanes.right - team::BAR_PAD - wide;
+        let last = around.lanes.right - team::BAR_PAD.points() - wide;
         let under_the_bar = spot.name.min(last).max(around.lanes.left);
         let (left, ink, opened) = match urgent.is_asked {
             true => (
@@ -259,7 +259,7 @@ impl TeamView {
         let told = div()
             .w_full()
             .pl(px(left))
-            .pb(px(team::UNDER))
+            .pb(px(team::UNDER.points()))
             .opacity(ink)
             .child(
                 div()

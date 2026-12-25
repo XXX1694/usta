@@ -115,17 +115,17 @@ fn wide_and_combining_characters_keep_the_grid_aligned() {
 }
 
 #[test]
-fn the_foot_of_the_screen_is_read_wherever_the_view_is_scrolled_to() {
+fn the_lines_of_the_screen_keep_their_indent_wherever_the_view_is_scrolled_to() {
     let mut emulator = screen(20, 5);
     for line in 0..20 {
         emulator.feed(format!("line {line}\r\n"));
     }
-    emulator.feed("1. Yes\r\n\r\nEsc to cancel");
-    assert_eq!(emulator.foot(2), ["1. Yes", "Esc to cancel"]);
+    emulator.feed(" 1. Yes\r\n   2. No\r\n\r\nEsc to cancel");
+    let lines = ["line 19", " 1. Yes", "   2. No", "", "Esc to cancel"];
+    assert_eq!(emulator.lines(), lines);
     emulator.scroll(Scroll::Top);
     assert_eq!(emulator.snapshot().row_text(0), "line 0");
-    assert_eq!(emulator.foot(2), ["1. Yes", "Esc to cancel"]);
-    assert!(screen(20, 5).foot(2).is_empty());
+    assert_eq!(emulator.lines(), lines);
 }
 
 #[test]

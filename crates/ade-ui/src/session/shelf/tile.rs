@@ -123,12 +123,12 @@ fn measured(text: &str, letter: Pixels, window: &Window) -> Pixels {
 }
 
 pub(super) fn room_for(words: &(String, String), window: &Window) -> Pixels {
-    whole_room_for(words, window).min(shape::NAME)
+    whole_room_for(words, window).min(shape::NAME.px())
 }
 
 pub(super) fn whole_room_for((title, note): &(String, String), window: &Window) -> Pixels {
-    let title = measured(title, face::META, window);
-    let note = measured(note, face::NOTE, window);
+    let title = measured(title, face::META.px(), window);
+    let note = measured(note, face::NOTE.px(), window);
     title.max(note) + space::S2 + space::S4
 }
 

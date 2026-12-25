@@ -1,9 +1,11 @@
 use gpui_kit::{Pixels, px};
 
+use super::scale::{Size, at};
+
 pub const SIGNS: Pixels = px(24.);
 pub const TITLE_SHARE: f32 = 0.4;
-pub const AGE: Pixels = px(36.);
-pub const NARROW_SENTENCE: Pixels = px(36.);
+pub const AGE: Size = at(36.);
+pub const NARROW_SENTENCE: Size = at(36.);
 pub const OVER_THE_QUESTION: Pixels = px(32.);
 pub const OVER_THE_LINES: Pixels = px(28.);
 pub const APART: Pixels = px(20.);

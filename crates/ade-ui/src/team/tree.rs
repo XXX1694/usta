@@ -109,7 +109,7 @@ impl TeamView {
                 div()
                     .id(ids::TEAM_ROWS)
                     .flex_shrink_1()
-                    .min_h(px(team::ROW * LEAST_ROWS))
+                    .min_h(px(team::ROW.points() * LEAST_ROWS))
                     .w_full()
                     .overflow_y_scroll()
                     .track_scroll(&self.rows)

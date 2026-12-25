@@ -194,7 +194,7 @@ pub(super) fn devices(cx: &App) -> AnyElement {
     let screens = screens.into_iter().flatten().map(|(title, screen)| {
         v_flex()
             .w(if *title == NARROW {
-                width::NOTE / 3.
+                (width::NOTE / 3.).px()
             } else {
                 width::NOTE - space::S12
             })

@@ -72,13 +72,13 @@ pub(super) fn stand(places: &Places, lead: EventId, member: EventId) -> impl Int
 
 pub(super) fn closed_width(count: usize) -> Pixels {
     let shown = count.min(crew::MOST);
-    crew::DISC + crew::NEXT * shown.saturating_sub(1) as f32
+    (crew::DISC + crew::NEXT * shown.saturating_sub(1) as f32).px()
 }
 
 fn closed_place(at: usize, came: f32) -> Point<Pixels> {
     let slot = at.min(crew::MOST - 1) as f32;
     let left = crew::NEXT * (slot - 1.0 + came).max(0.0);
-    point(left, (crew::HEAD - crew::DISC) / 2.)
+    point(left.px(), ((crew::HEAD - crew::DISC) / 2.).px())
 }
 
 pub(super) struct Flown {

@@ -15,8 +15,8 @@ use gpui_kit::{SystemNotificationResponse, TestAppContext, VisualTestContext};
 
 use crate::support::wakeups::pass;
 use crate::support::{
-    agent_screen, cockpit, feed, frame, next_reply, open, open_session, project, session, trace,
-    use_fake_agent, use_plain_shell, wait_until, world,
+    agent_screen, cockpit, feed, frame, next_reply, open, open_session, project, quitting_warns,
+    session, trace, use_fake_agent, use_plain_shell, wait_until, world,
 };
 
 const ARRIVED: usize = 40;
@@ -133,7 +133,7 @@ fn quitting_asks_first_while_a_terminal_is_running(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     use_plain_shell(&shell, cx);
     let cockpit = cockpit(&shell, cx);
-    assert_eq!(cx.update(|_, cx| quit::blocker(&cockpit, cx)), None);
+    assert_eq!(cx.update(|_, cx| quitting_warns(&cockpit, cx)), None);
 
     cx.update(|window, cx| {
         cockpit.update(cx, |cockpit, cx| {
@@ -143,9 +143,9 @@ fn quitting_asks_first_while_a_terminal_is_running(cx: &mut TestAppContext) {
     })
     .unwrap();
     wait_until(cx, "the terminal to run", |cx| {
-        cx.update(|_, cx| quit::blocker(&cockpit, cx)).is_some()
+        cx.update(|_, cx| quitting_warns(&cockpit, cx)).is_some()
     });
-    let warning = cx.update(|_, cx| quit::blocker(&cockpit, cx)).unwrap();
+    let warning = cx.update(|_, cx| quitting_warns(&cockpit, cx)).unwrap();
     assert!(
         warning.ends_with("One terminal is still running and will be stopped."),
         "{warning}"

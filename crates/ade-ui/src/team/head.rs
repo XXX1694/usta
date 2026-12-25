@@ -108,9 +108,15 @@ impl TeamView {
         let is_out_of_sight =
             !is_a_film && who_asks(picture) > 0 && !self.is_seen_elsewhere(around);
         let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
-        let first = width_of(&at_its_widest(&told.first), face::TITLE, bold, window, cx);
-        let room = around.plan.width - first - team::CONTROLS;
-        let rest = as_many_as_fit(&told.rest, room, (regular, window, cx));
+        let first = width_of(
+            &at_its_widest(&told.first),
+            face::TITLE.px(),
+            bold,
+            window,
+            cx,
+        );
+        let room = around.plan.width - first - team::CONTROLS.points();
+        let rest = as_many_as_fit(&told.rest, room, (regular.px(), window, cx));
         let hint = self.whole_price(picture, cx);
         let has_a_story = picture.words.len() > 1;
         let replay = (!is_a_film && has_a_story).then(|| {
@@ -186,7 +192,7 @@ impl TeamView {
                 .gap(space::S2)
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
-                .child(mark(member, size::META_LINE, cx))
+                .child(mark(member, size::META_LINE.px(), cx))
                 .child(say::team::found())
         });
         let (label, lines) = match key {

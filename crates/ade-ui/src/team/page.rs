@@ -117,7 +117,7 @@ impl TeamView {
                     .w_full()
                     .items_start()
                     .gap(space::S2)
-                    .child(mark(member, size::TITLE_LINE, cx))
+                    .child(mark(member, size::TITLE_LINE.px(), cx))
                     .child(
                         div()
                             .flex_1()

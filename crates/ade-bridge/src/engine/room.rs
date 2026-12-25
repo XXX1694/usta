@@ -204,7 +204,11 @@ impl Live {
                 self.at_hand = None;
             }
             Errand::Reply(reply) => {
-                if !matches!(&*reply, UserReply::AnsweredInTerminal { .. }) {
+                let is_from_the_screen = matches!(
+                    &*reply,
+                    UserReply::AsksInTerminal { .. } | UserReply::AnsweredInTerminal { .. }
+                );
+                if !is_from_the_screen {
                     self.asked_lately = Some(Instant::now());
                 }
                 self.reply(&reply, bus);
