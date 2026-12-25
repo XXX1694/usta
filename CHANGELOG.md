@@ -29,9 +29,11 @@
 - A long chat opens at once: Usta reads its end, and the rest comes while you scroll up.
 - Details of sessions older than 30 days are packed in the background. Nothing is deleted and nothing reads differently.
 - Your session history can be read only by you, not by other accounts of this Mac.
+- The terminal behind a chat keeps 3,000 lines; your own shells keep 10,000 as before.
 
 ### Fixed
 
+- Usta took more and more memory the longer your agents worked. Now it does not: with 20 agents at work it holds about half of what it held before after a working day.
 - However much the agents say at once, all of it is saved. If something cannot be saved after all, the chat says how many lines are missing.
 - A chat of more than 1,500 rows lost its beginning. Now every row is there.
 - When the part of Usta that hears the agents breaks, it is back at once: open questions stay open, what agents may not do stays refused, and one line at the bottom of the window says what happened.

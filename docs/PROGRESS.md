@@ -40,7 +40,7 @@ Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 What is ready goes out as it lands, not stage by stage (the owner, 2026-12-25). 0.5.1 is Foundation and the first pieces of what comes after it: rows that say what a session does, one count of agents, commands in plain words, the palette as the one search, the task first in New session and a text size.
 
-Next, from the plan in `.ade/runtime/super-plan/PROMPT.md` (local): Home, the proof of a turn, themes, the update. F-13 is repaired in the next release. Where the plan and `docs/ROADMAP.md` differ, the plan is the newer one.
+Next, from the plan in `.ade/runtime/super-plan/PROMPT.md` (local): Home, the proof of a turn, themes, the update. F-13 is repaired; the second run of four hours is under way. Where the plan and `docs/ROADMAP.md` differ, the plan is the newer one.
 
 The map of everything a person can meet is `docs/SCENARIOS.md`: 207 rows, none open, 18 not checked with the reason (a second Mac, a real server, permissions of macOS). What is known and not repaired stands in Known issues.
 
@@ -862,7 +862,13 @@ Stage 1 of the new plan, version 0.5.1 (criteria F-01 to F-17 of `.ade/runtime/s
 
 F-04 is closed: run 51710522808 of the check is green on GitHub's `macos-26`.
 
-F-13 is open: over four hours with 20 live terminals the memory grew by 44 MB an hour. The causes are found, the repair goes out with the next release.
+- 2026-12-25. **Memory that grew with the age of a session** (F-13). Four hours with 20 agents: 619 MB after the first hour, 790 MB after the fourth, 44 MB an hour and no end in sight. Three owners, found with `leaks --traceTree` and `malloc_history` on a run at 15 times the pace:
+  - **The window held every event of every chat** (`CockpitState.timelines`). The limit counted rows, 1500 of them, and a row is up to 50 events, a block of a subagent up to 40 rows of its own. Twenty chats of four hours each stood at about 1250 rows and were never cut. A chat is now cut by what it holds: 3000 events for the one in front, 600 for the others (`cockpit/aside.rs`). A chat aside also lets go of the edits and checks from before the cut, up to 2200 with their diffs; opening it reads them again (`Store::what_came_before`). The number of changed files stays true meanwhile, also when they cannot be read. Without a history on the disk, while it cannot be written, or once it is damaged, nothing is cut below the old limit.
+  - **What works or waits for you is never cut and is not counted**, so ten subagents at work do not push the chat out. The last request always stays. Between it and the end of the chat a part may be missing; the timeline remembers where its end begins (`Rows::begins`), and scrolling up reads what lies between.
+  - **The bridge remembered every report of every subagent**, with its text, for as long as the session lived. It keeps the words of the last 64 reports; of the others it keeps the number, the time and the cost, so a cost that comes late still finds its report. It knows at most 320 subagents of a session; one that works is never forgotten.
+  - **Terminals.** 10,000 lines of history for each agent, and `Row::grow` of alacritty doubles the room of every row when the width changes. The terminal behind a chat keeps 3000 lines. After a change of the width a thread of its own gives the spare room back, 256 rows at a time, once the width has stood still for 0.4 s (`ade-terminal/src/tidy.rs`). Doing it at once cost 2 to 40 ms for each step of a window being dragged.
+- A test that counts what is held keeps `Weak` handles of the events it gave (`pages_aside`, `timeline_kept`), or counts blocks by their size in an allocator of its own (`ade-terminal/tests/all/weight.rs`). None of them measures time.
+- At the pace of 15 times: 818 MB before and 312 MB after at 6,200 turns of 20 agents, 348 MB at 14,453 turns, twelve hours of work. The run of four hours on the repaired build is under way, its number follows here.
 
 Not seen by eyes yet: the quit from the real Dock, a logout and a minimised window (F-11), and `⌘V` with the general pasteboard of the person (F-15). Both are a few minutes of the owner's time.
 
@@ -961,7 +967,12 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
 
 ## Known issues
 
-- **With 20 live terminals the memory grows by 44 MB an hour** (F-13, four hours). The causes are found, the repair goes out with the next release.
+- When the history on the disk is found broken and a new one is begun, it starts from what the window holds. For a chat aside that is what it held when the damage was found: its last 450 to 600 events, not up to 1500 rows.
+- The name Usta offers for a commit comes from the messages since the last commit. In a chat that was aside for long, messages before the cut are not looked at.
+- A cost that comes without the words of the report, for one of more than 64 reports ago, is counted in the statistics and not shown on the report.
+- A subagent that is written to after more than 256 others have come and gone gets a block of its own instead of its old one.
+- A width that changes while a full-screen program runs (vim) is tidied after the program ends.
+- Under a very high load (about 300) Usta may not notice that you took a merge back while the checks of the project run. It then says "Merging" until the check ends, or for ten minutes; the merge is not made and nothing is lost.
 - **Text and files of `⌘V` are still read on the main thread,** by GPUI: an app that hangs holds the window until it answers.
 - **A file an app promises when it is dropped** (`NSFilePromiseReceiver`) is asked for on the main thread. An app that hangs in that very moment holds the window. To move it needs a real drag to be seen first.
 - **A dropped picture is read after the drag has ended.** An app that hands it over only during the drag would no longer be served; Safari, Chrome and Photos are to be tried.
