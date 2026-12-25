@@ -37,6 +37,8 @@ fn opened<'a>(
         form
     });
     frame(cx);
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_CHOICES, cx));
+    frame(cx);
     (form, cx)
 }
 

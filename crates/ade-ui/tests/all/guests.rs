@@ -12,6 +12,7 @@ use ade_ui::{Shell, ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::support::keys::bind;
 use crate::support::pointer::bounds;
 use crate::support::{cockpit, feed, frame, open_on, open_session, project, trace};
 
@@ -225,6 +226,7 @@ fn a_message_a_stop_and_a_choice_reach_the_agent(cx: &mut TestAppContext) {
         settings: vec![mode],
         ..Can::default()
     });
+    bind(&desk.shell, desk.cx);
     desk.cx
         .update(|window, cx| window.dispatch_action(Box::new(shortcuts::CycleMode), cx));
     frame(desk.cx);
@@ -250,7 +252,11 @@ fn a_lasting_yes_is_offered_only_when_there_is_one(cx: &mut TestAppContext) {
         let found = window.try_find(always.clone());
         found.and_then(|found| found.label().map(str::to_owned))
     });
-    assert_eq!(label.as_deref(), Some("Allow it for this session"));
+    assert_eq!(
+        label.as_deref(),
+        Some("Allow it for this session. Bash(make)"),
+        "the rule is said, not only seen"
+    );
     desk.cx.update(|window, cx| window.click(always, cx));
     frame(desk.cx);
     let mut answered = None;
@@ -312,7 +318,7 @@ fn a_message_for_an_agent_that_still_starts_waits_and_goes_by_itself(cx: &mut Te
     desk.wishes();
     desk.says("Fix the rounding");
     assert_eq!(desk.wishes(), []);
-    assert!(desk.shows(ids::QUEUE_CAPTION));
+    assert!(desk.shows(ids::QUEUE));
     desk.changes(|session| session.heard_at = Some(time::now()));
     desk.cx.executor().advance_clock(Duration::from_secs(5));
     frame(desk.cx);
