@@ -25,7 +25,7 @@ async fn guards_hold_against(strangers: usize) {
     bus.publish_session(session.clone());
     let mut crowd = tokio::task::JoinSet::new();
     for _ in 0..strangers {
-        crowd.spawn(a_stranger_who_never_gives_up(bridge.port()));
+        crowd.spawn(a_stranger_who_never_gives_up(bridge.port().unwrap()));
     }
     tokio::time::sleep(Duration::from_millis(700)).await;
     let mut broken_off = 0;
@@ -123,7 +123,7 @@ async fn who_shows_no_key_is_put_out_and_who_has_one_may_wait() {
     let mut rig = rig().await;
     let waits = asks(&rig, "N-1", bash("toolu_1", "make")).await;
     let card = rig.until("the card", waiting_card).await;
-    let port = rig.bridge.port();
+    let port = rig.bridge.port().unwrap();
     let mut stranger = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
     let mut nothing = [0_u8; 1];
     let closed = tokio::time::timeout(PATIENCE, stranger.read(&mut nothing)).await;
@@ -192,7 +192,7 @@ async fn a_door_that_is_shut_while_usta_lives_lets_nothing_pass() {
     let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let shut = nobody.local_addr().unwrap().port();
     drop(nobody);
-    let theirs = ours.replace(&bridge.port().to_string(), &shut.to_string());
+    let theirs = ours.replace(&bridge.port().unwrap().to_string(), &shut.to_string());
     std::fs::write(&forwarder.endpoint, theirs).unwrap();
     let said = guards(&forwarder, &session, edit("x")).await;
     assert!(said.contains("once more"), "{said}");

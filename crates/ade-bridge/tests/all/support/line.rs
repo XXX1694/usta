@@ -18,8 +18,8 @@ pub struct Line {
 impl Line {
     pub fn to(bridge: &Bridge, session: SessionId) -> Self {
         Self {
-            port: bridge.port(),
-            token: bridge.token().to_owned(),
+            port: bridge.port().unwrap(),
+            token: bridge.token(),
             session,
         }
     }
