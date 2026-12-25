@@ -1,6 +1,6 @@
 use std::io;
 use std::process::Child;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 #[derive(Debug, Default)]
 struct Held {
@@ -13,7 +13,26 @@ pub struct Leash {
     held: Arc<Mutex<Held>>,
 }
 
+#[derive(Debug)]
+pub(super) struct Loose(Weak<Mutex<Held>>);
+
+impl Loose {
+    pub(super) fn cut(&self) {
+        if let Some(held) = self.0.upgrade() {
+            Leash { held }.cut();
+        }
+    }
+
+    pub(super) fn is_held(&self) -> bool {
+        self.0.strong_count() > 0
+    }
+}
+
 impl Leash {
+    pub(super) fn loose(&self) -> Loose {
+        Loose(Arc::downgrade(&self.held))
+    }
+
     pub fn cut(&self) {
         let mut held = self.held();
         held.is_cut = true;

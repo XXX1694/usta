@@ -1,3 +1,4 @@
+use ade_core::forge::PrId;
 use ade_core::{ContextUsage, Effort, PlanUsage, Spent};
 use chrono::{DateTime, Utc};
 use serde::de::DeserializeOwned;
@@ -22,6 +23,14 @@ pub struct StatusLine {
     pub cost: Option<Cost>,
     #[serde(default, deserialize_with = "unless_odd")]
     pub prompt_cache: Option<PromptCache>,
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub pr: Option<PullRequest>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct PullRequest {
+    #[serde(default, deserialize_with = "unless_odd")]
+    pub url: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
@@ -161,6 +170,10 @@ impl StatusLine {
             cache_misses: cache.misses.unwrap_or_default(),
             last_miss: Some(causes).filter(|causes| !causes.is_empty()),
         })
+    }
+
+    pub fn pr(&self) -> Option<PrId> {
+        PrId::at(self.pr.as_ref()?.url.as_deref()?)
     }
 
     pub fn model_name(&self) -> Option<&str> {

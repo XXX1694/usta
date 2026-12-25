@@ -1,0 +1,99 @@
+[servers]
+en = "Servers"
+ru = "Серверы"
+
+[all_servers]
+en = "All servers…"
+ru = "Все серверы…"
+
+[may_change]
+en = "may change by conditions"
+ru = "зависит от условий"
+
+[files_not_read]
+with = ["n: count"]
+en = { one = "{n} file could not be read", other = "{n} files could not be read" }
+ru = { one = "{n} файл не прочитан", few = "{n} файла не прочитаны", many = "{n} файлов не прочитано" }
+
+[terminal_on]
+with = ["name"]
+en = "Terminal on {name}"
+ru = "Терминал на {name}"
+
+[connection_closed]
+en = "Connection closed"
+ru = "Связь закончилась"
+
+[connect_again]
+en = "Connect again"
+ru = "Подключиться снова"
+
+[on_servers]
+en = "On servers"
+ru = "На серверах"
+
+[add_a_log]
+en = "Add a log…"
+ru = "Добавить лог…"
+
+[log_from_a_server]
+en = "Log from a server"
+ru = "Лог с сервера"
+
+[logs_from_servers]
+en = "Logs from servers"
+ru = "Логи с серверов"
+
+[name_of_a_log]
+en = "harbor-web"
+ru = "harbor-web"
+
+[name]
+en = "Name"
+ru = "Имя"
+
+[command]
+en = "Command"
+ru = "Команда"
+
+[it_runs_in_a_terminal]
+en = "It runs in a terminal when you press Start, never by itself."
+ru = "Запускается в терминале по кнопке «Запустить», сам никогда."
+
+[change]
+en = "Change"
+ru = "Изменить"
+
+[remove]
+en = "Remove"
+ru = "Убрать"
+
+[stopped_at]
+with = ["time"]
+en = "stopped {time}"
+ru = "остановлен в {time}"
+
+[stopped_with_the_window]
+en = "stopped while the window was closed"
+ru = "остановлен, пока окно было закрыто"
+
+[asks_in_its_terminal]
+en = "asks in its terminal"
+ru = "спрашивает в терминале"
+
+[just_now]
+en = "now"
+ru = "сейчас"
+
+[times]
+with = ["n: count"]
+en = { one = "{n} time", other = "{n} times" }
+ru = { one = "{n} раз", few = "{n} раза", many = "{n} раз" }
+
+[one_example_and_the_count]
+en = "1 example and the count"
+ru = "1 пример и счёт"
+
+[claude_will_ask_here]
+en = "Claude will ask before each command here."
+ru = "Здесь Claude спросит перед каждой командой."

@@ -67,6 +67,10 @@ impl Agents {
         }
     }
 
+    pub(super) fn lend(&self, session: SessionId, device: &str) -> Result<(), String> {
+        self.toolbox.hand_over(session, device)
+    }
+
     pub(super) fn are_idle(&self) -> bool {
         self.at_work.load(Ordering::SeqCst) == 0
     }
