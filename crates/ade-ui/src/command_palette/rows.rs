@@ -60,7 +60,7 @@ fn session_row(cockpit: &Cockpit, session: Arc<TaskSession>) -> Row {
         _ => AtRest::IfThereIsRoom,
     };
     Row {
-        label: SharedString::from(session.title.clone()),
+        label: SharedString::from(session.shown_title().to_owned()),
         keywords: project.iter().cloned().collect(),
         target: Target::Session(session.id),
         face: Face::Session {

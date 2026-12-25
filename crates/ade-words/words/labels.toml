@@ -222,3 +222,7 @@ ru = "Веб"
 [runtime]
 en = "Runtime"
 ru = "Процессы"
+
+[a_new_session]
+en = "New session"
+ru = "Новая сессия"
