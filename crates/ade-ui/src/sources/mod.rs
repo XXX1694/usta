@@ -1,10 +1,12 @@
+mod kept;
+
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId, time};
-use ade_project::{LogSource, LogSources};
+use ade_project::LogSource;
 use ade_services::{Log, Page, Pipe};
 use chrono::{DateTime, Utc};
 use gpui_kit::prelude::*;
@@ -101,82 +103,9 @@ impl Sources {
         self.pages.get(place)
     }
 
-    pub fn look(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Some(home) = self.home.clone() else {
-            return;
-        };
-        if self.known.contains_key(&project) {
-            return;
-        }
-        let reads = cx.background_spawn(async move { LogSources::at(&home).load(project) });
-        cx.spawn(async move |this, cx| {
-            let read = reads.await;
-            let read = read.unwrap_or_else(|error| {
-                tracing::warn!(%error, "the logs of a project were not read");
-                Vec::new()
-            });
-            let _ = this.update(cx, |this, cx| {
-                let known = this.known.entry(project).or_default();
-                for source in read {
-                    if !known.iter().any(|known| known.name == source.name) {
-                        known.push(source);
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    fn save(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        let Some(home) = self.home.clone() else {
-            return;
-        };
-        let sources = self.of(project).to_vec();
-        let before = self.saving.take();
-        self.saving = Some(cx.background_spawn(async move {
-            if let Some(before) = before {
-                before.await;
-            }
-            if let Err(error) = LogSources::at(&home).save(project, &sources) {
-                tracing::warn!(%error, "the logs of a project were not kept");
-            }
-        }));
-    }
-
-    pub fn keep(&mut self, project: ProjectId, source: LogSource, cx: &mut Context<Self>) {
-        let known = self.known.entry(project).or_default();
-        match known.iter_mut().find(|known| known.name == source.name) {
-            Some(known) => known.command = source.command,
-            None => known.push(source),
-        }
-        self.save(project, cx);
-        cx.notify();
-    }
-
-    pub fn forget(&mut self, place: &Place, cx: &mut Context<Self>) {
-        self.stop(place, cx);
-        self.pages.remove(place);
-        self.ended.remove(place);
-        if let Some(known) = self.known.get_mut(&place.project) {
-            known.retain(|known| known.name != place.name);
-        }
-        self.save(place.project, cx);
-        cx.notify();
-    }
-
     fn source(&self, place: &Place) -> Option<&LogSource> {
         let mut known = self.of(place.project).iter();
         known.find(|known| known.name == place.name)
-    }
-
-    fn is_on(&mut self, place: &Place, is_on: bool, cx: &mut Context<Self>) {
-        let known = self.known.get_mut(&place.project);
-        let known = known.and_then(|all| all.iter_mut().find(|known| known.name == place.name));
-        if let Some(known) = known.filter(|known| known.was_on != is_on) {
-            known.was_on = is_on;
-            self.save(place.project, cx);
-        }
     }
 
     pub fn flowing(&self, place: &Place, cx: &App) -> Flowing {
