@@ -48,7 +48,7 @@ ru = "Забрать в терминале"
 
 [say_who_you_are_dots]
 en = "Say who you are…"
-ru = "Назвать себя…"
+ru = "Указать имя…"
 
 [add_address_dots]
 en = "Add the address…"
@@ -60,7 +60,7 @@ ru = "Изменить адрес…"
 
 [ask_agent]
 en = "Ask the agent"
-ru = "Спросить агента"
+ru = "Попросить агента"
 
 [open_other_session]
 en = "Open the other session"
@@ -168,7 +168,7 @@ ru = "На этом Mac нет Xcode"
 
 [iphone_simulator_comes_with]
 en = "The iPhone simulator comes with it. It is free in the App Store, and large."
-ru = "В нём есть симулятор iPhone. Он бесплатный, лежит в App Store и большой."
+ru = "Симулятор iPhone идёт вместе с Xcode. Xcode бесплатный, есть в App Store, но большой."
 
 [xcode_is_here_but]
 en = "Xcode is here, but this Mac uses other tools"
@@ -288,7 +288,7 @@ ru = "Включите доступ для Usta: «Конфиденциальн�
 
 [this_folder_does_not]
 en = "This folder does not let you in"
-ru = "В эту папку вам нельзя войти"
+ru = "У вас нет доступа к этой папке"
 
 [in_finder_choose_get]
 en = "In Finder choose Get Info and allow yourself Read & Write."
@@ -336,7 +336,7 @@ ru = "Часть файлов проекта только в iCloud"
 
 [agents_wait_while_they]
 en = "Agents wait while they download. In Finder choose Keep Downloaded."
-ru = "Агенты ждут, пока они скачаются. В Finder выберите «Не удалять загрузку»."
+ru = "Агенты ждут, пока они скачаются. В Finder выберите «Оставить в загрузках»."
 
 [ustas_file_in_this]
 en = "Usta's file in this project has a mistake"
@@ -376,7 +376,7 @@ ru = "До этого адреса не дойти"
 
 [look_for_typing_mistake]
 en = "Look for a typing mistake, or this Mac is offline. It was not kept."
-ru = "Проверьте опечатку и интернет. Адрес не сохранён."
+ru = "Возможно, в адресе опечатка или нет интернета. Адрес не сохранён."
 
 [there_is_no_repository]
 en = "There is no repository at this address"
@@ -384,7 +384,7 @@ ru = "По этому адресу нет репозитория"
 
 [look_for_typing_mistake_or]
 en = "Look for a typing mistake, or your account does not see it. It was not kept."
-ru = "Проверьте опечатку, или ваш аккаунт его не видит. Адрес не сохранён."
+ru = "Возможно, в адресе опечатка или у вашего аккаунта нет доступа. Адрес не сохранён."
 
 [git_is_not_on]
 en = "Git is not on this Mac yet"
@@ -420,7 +420,7 @@ ru = "Запушьте один раз в терминале и ответьте
 
 [you_may_not_push]
 en = "You may not push to this repository"
-ru = "Вам нельзя пушить в этот репозиторий"
+ru = "У вас нет права пушить в этот репозиторий"
 
 [ask_its_owner_for]
 en = "Ask its owner for access, or sign in with another account in the terminal."
@@ -612,7 +612,7 @@ ru = "Подождите, пока она закончит. Если никто 
 
 [git_may_not_write]
 en = "Git may not write in this folder"
-ru = "Git нельзя писать в эту папку"
+ru = "У git нет права писать в эту папку"
 
 [this_folder_belongs_to]
 en = "This folder belongs to somebody else"
@@ -892,7 +892,7 @@ ru = "Историю сессий держит другая программа"
 
 [close_what_has_file]
 en = "Close what has the file open, and Usta goes on by itself."
-ru = "Закройте то, что открыло файл, и Usta продолжит сама."
+ru = "Закройте программу, которая держит файл, и Usta продолжит сама."
 
 [there_is_no_room_to]
 en = "There is no room to copy your session history"
@@ -928,7 +928,7 @@ ru = "История сессий повредилась"
 
 [new_messages_are_not_saved]
 en = "New messages are not saved. A new one takes over what is open, the old file stays."
-ru = "Новые сообщения не сохраняются. Новая история возьмёт открытое, старый файл останется."
+ru = "Новые сообщения не сохраняются. Открытые сессии перейдут в новую, старый файл останется."
 
 [your_session_history_is_not]
 en = "Your session history is not being saved"
@@ -944,7 +944,7 @@ ru = "Часть истории сессий повреждена"
 
 [new_messages_are_saved]
 en = "New messages are saved. A new one takes over what is open, the old file stays."
-ru = "Новые сообщения сохраняются. Новая история возьмёт открытое, старый файл останется."
+ru = "Новые сообщения сохраняются. Открытые сессии перейдут в новую, старый файл останется."
 
 [usta_does_not_hear]
 en = "Usta does not hear the agents yet"
@@ -976,7 +976,7 @@ ru = "Что-то изменило связь агентов с Usta"
 
 [cards_may_not_come]
 en = "Cards may not come, and what Usta forbids may pass. Restart Usta to set it right."
-ru = "Карточки могут не прийти, а запрещённое пройти. Перезапустите Usta, и всё исправится."
+ru = "Карточки могут не появиться, а запреты не сработать. Перезапуск Usta это исправит."
 
 [what_usta_forbids_could]
 en = "What Usta forbids could pass for a while"
@@ -1008,7 +1008,7 @@ ru = "Usta не может прочесть свои настройки"
 
 [it_uses_its_usual]
 en = "It uses its usual ones. In Finder choose Get Info, Read & Write."
-ru = "Она берёт обычные. В Finder: «Свойства», чтение и запись."
+ru = "Usta использует обычные. В Finder: «Свойства», чтение и запись."
 
 [your_settings_are_not]
 en = "Your settings are not being saved"
@@ -1077,7 +1077,7 @@ ru = "Агентов не было слышно {when}. Проверьте их 
 [line_of_settings]
 with = ["line"]
 en = "Line {line} of settings.json. Usta uses its usual ones until it is correct."
-ru = "Строка {line} в settings.json. Пока её не исправят, Usta берёт обычные настройки."
+ru = "Строка {line} в settings.json. Пока её не исправят, Usta использует обычные настройки."
 
 [both_change_it]
 with = ["title", "file"]
@@ -1092,7 +1092,7 @@ ru = "{file} и ещё {n}"
 [conflict_in]
 with = ["place"]
 en = "In {place}. Nothing was changed, the agent can bring both together."
-ru = "В {place}. Ничего не изменено, агент может соединить обе."
+ru = "Файлы: {place}. Ничего не изменено, агент может соединить обе правки."
 
 [switch_it_to]
 with = ["branch"]
@@ -1136,7 +1136,7 @@ ru = "ряд патчей"
 [signs_git_does_not_take]
 with = ["name"]
 en = "“{name}” has signs git does not take. Letters, numbers, - and / do."
-ru = "В «{name}» есть знаки не для git. Подходят буквы, цифры, - и /."
+ru = "Git не принимает символы в «{name}». Можно буквы, цифры, - и /."
 
 [another_name_than]
 with = ["name"]

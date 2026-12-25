@@ -43,6 +43,21 @@ impl Pane {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Program {
+    Xcode,
+    AndroidStudio,
+}
+
+impl Program {
+    fn label(self) -> &'static str {
+        match self {
+            Program::Xcode => say::fault::open_xcode(),
+            Program::AndroidStudio => say::fault::open_android_studio(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Mend {
     FindFolder(ProjectId),
@@ -67,7 +82,7 @@ pub(crate) enum Mend {
     KeepAndRun(SessionId, String),
     RunApp(SessionId),
     InstallPackages(SessionId, String),
-    OpenApp(PathBuf, &'static str),
+    OpenApp(PathBuf, Program),
     ShowTheApp(PathBuf),
     Run(Errand),
 }
@@ -95,7 +110,7 @@ impl Mend {
             Mend::ResetSettings => say::fault::reset_settings(),
             Mend::KeepAndRun(_, _) | Mend::RunApp(_) => say::fault::run_it(),
             Mend::InstallPackages(_, _) => say::fault::install_them(),
-            Mend::OpenApp(_, label) => label,
+            Mend::OpenApp(_, program) => program.label(),
             Mend::ShowTheApp(_) => say::common::show_in_finder(),
             Mend::OpenHistory(Opening::Again) => say::common::try_again(),
             Mend::OpenHistory(Opening::Anew) => say::fault::start_new_history(),

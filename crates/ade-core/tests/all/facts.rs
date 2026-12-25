@@ -256,3 +256,23 @@ fn a_deed_keeps_its_name_through_every_tense() {
         "another sentence"
     );
 }
+
+#[test]
+fn why_a_session_was_not_resumed_is_told_in_the_tongue_of_the_moment() {
+    let mut session = session();
+    session.does(Told::NotResumed {
+        why: "The worktree of this session was removed".to_owned(),
+    });
+    let english = "Not resumed. The worktree of this session was removed";
+    assert_eq!(session.activity.as_deref(), Some(english));
+    let _here = here(Tongue::Russian);
+    assert_eq!(
+        session.activity_said().as_deref(),
+        Some("Не возобновилась. Рабочую копию этой сессии удалили")
+    );
+    session.does(Told::NotResumed {
+        why: "Something nobody wrote down".to_owned(),
+    });
+    let said = session.activity_said().unwrap();
+    assert_eq!(said, "Не возобновилась. Something nobody wrote down");
+}
