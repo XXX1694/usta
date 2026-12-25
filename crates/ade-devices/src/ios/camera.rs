@@ -3,10 +3,11 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::{env, process};
 
+use ade_core::Program;
+
 use super::PICTURE;
 use super::probe;
 use crate::error::DeviceError;
-use crate::program::Program;
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -34,10 +35,8 @@ impl Camera {
     }
 
     fn shot(&self, destination: &str) -> Result<Vec<u8>, DeviceError> {
-        self.simctl.output(
-            &["io", &self.udid, "screenshot", "--type=png", destination],
-            PICTURE,
-        )
+        let words = ["io", &self.udid, "screenshot", "--type=png", destination];
+        Ok(self.simctl.output(&words, PICTURE)?)
     }
 
     fn shot_through_file(&self) -> Result<Vec<u8>, DeviceError> {

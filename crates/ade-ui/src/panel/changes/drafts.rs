@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::mem::take;
+
 use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::{App, Context, Window};
@@ -20,16 +23,43 @@ impl Draft {
     }
 }
 
+#[derive(Default)]
+pub(in crate::panel) struct Written {
+    drafts: HashMap<SessionId, Draft>,
+    committing: HashMap<SessionId, String>,
+}
+
 impl Panel {
-    pub(in crate::panel) fn keep_drafts_per_session(
+    pub(in crate::panel) fn gives_what_is_written(
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
-        let selected = self.cockpit.read(cx).selected();
-        if selected == self.review.written_for {
-            return;
+    ) -> Written {
+        self.puts_the_drafts_down(cx);
+        self.review.written_for = None;
+        for field in [&self.review.message, &self.review.comment] {
+            field.update(cx, |field, cx| field.set_value("", window, cx));
         }
+        Written {
+            drafts: take(&mut self.review.drafts),
+            committing: take(&mut self.review.committing),
+        }
+    }
+
+    pub(in crate::panel) fn takes_what_is_written(
+        &mut self,
+        written: Written,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.review.drafts = written.drafts;
+        self.review.committing = written.committing;
+        self.review.written_for = None;
+        self.keep_drafts_per_session(window, cx);
+        self.name_the_commit(window, cx);
+    }
+
+    fn puts_the_drafts_down(&mut self, cx: &App) {
         let comment = self.review.comment.read(cx).value().to_string();
         let left = Draft {
             message: self.review.message.read(cx).value().to_string(),
@@ -43,6 +73,18 @@ impl Panel {
         if let Some(session) = self.review.written_for.filter(|_| !left.is_empty()) {
             self.review.drafts.insert(session, left);
         }
+    }
+
+    pub(in crate::panel) fn keep_drafts_per_session(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let selected = self.cockpit.read(cx).panel_session();
+        if selected == self.review.written_for {
+            return;
+        }
+        self.puts_the_drafts_down(cx);
         let kept = selected
             .and_then(|session| self.review.drafts.remove(&session))
             .unwrap_or_default();
@@ -73,9 +115,10 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let view = self.cockpit.read(cx);
-        let proposed = view
-            .selected_session()
-            .filter(|_| view.can_commit())
+        let session = view.panel_session_in_sight();
+        let proposed = session
+            .filter(|id| view.has_edits(*id))
+            .and_then(|id| view.state().session(id))
             .and_then(|session| view.commit_subject(session));
         let tongue = say::tongue();
         if proposed == self.review.proposed && tongue == self.review.named_in {
@@ -99,7 +142,8 @@ impl Panel {
 
     pub(super) fn commit_shown(&mut self, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
-        let shown = view.selected().filter(|_| view.can_commit());
+        let shown = view.panel_session_in_sight();
+        let shown = shown.filter(|session| view.has_edits(*session));
         if let Some(session) = shown.filter(|session| !view.git_busy(*session)) {
             self.commit(session, cx);
         }

@@ -20,30 +20,37 @@ impl SessionView {
         if selected != self.shown {
             self.keep_draft(cx);
             self.recall = None;
-            self.shown = selected;
-            self.expanded.clear();
-            self.crews = Default::default();
-            self.leaving.clear();
-            self.last_seen = None;
-            self.settling = None;
-            self.sought = None;
-            self.choices.clear();
-            self.replied.clear();
-            self.readings.clear();
-            self.pastes.clear();
-            self.arrivals = Default::default();
-            self.hold = Default::default();
-            self.figures = Default::default();
+            if !self.trades_places(selected, cx) {
+                self.begins_with(selected, cx);
+            }
             self.effort.close();
             self.slash.closed = None;
-            self.restart_list(cx);
             self.restore_draft(window, cx);
             self.cockpit.update(cx, |cockpit, _| {
                 cockpit.goes_elsewhere_than_found(selected);
             });
         }
+        self.leads_the_one_behind(cx);
         self.go_where_it_was_found(window, cx);
         cx.notify();
+    }
+
+    pub(super) fn begins_with(&mut self, session: Option<SessionId>, cx: &App) {
+        self.shown = session;
+        self.expanded.clear();
+        self.crews = Default::default();
+        self.leaving.clear();
+        self.last_seen = None;
+        self.settling = None;
+        self.sought = None;
+        self.choices.clear();
+        self.replied.clear();
+        self.readings.clear();
+        self.pastes.clear();
+        self.arrivals = Default::default();
+        self.hold = Default::default();
+        self.figures = Default::default();
+        self.restart_list(cx);
     }
 
     fn restart_list(&mut self, cx: &App) {
@@ -125,6 +132,10 @@ impl SessionView {
                 }
             }
             Change::Session(session) => self.clock_work(session, cx),
+            Change::AnswerLost(card) => {
+                self.replied.remove(&card);
+                self.remeasure(0, usize::MAX);
+            }
             Change::SessionRemoved(session) => {
                 self.drafts.forget(session);
                 self.shelf.forget(session);

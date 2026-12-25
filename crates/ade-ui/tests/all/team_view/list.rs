@@ -1,6 +1,7 @@
 use super::stage::{NARROW, WIDE, set};
+use crate::support::pointer::bounds;
 use crate::support::wakeups::live_for;
-use ade_core::{AgentStatus, Scene, SessionId};
+use ade_core::{AgentStatus, Scene, SessionId, time};
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::{ids, stage};
 use gpui_kit::test::TestWindowExt;
@@ -205,4 +206,37 @@ fn a_turn_the_person_stopped_is_told_as_stopped(cx: &mut TestAppContext) {
     let main = set.label(ids::team_member(None));
     assert!(main.contains("Stopped"), "{main}");
     assert_eq!(set.at_work(), 0);
+}
+
+fn opens_in_sight(window: (f32, f32), cx: &mut TestAppContext) {
+    let mut set = set(Scene::Team, window, cx);
+    let lead = set.key(0);
+    set.click(ids::crew(lead));
+    let crew = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let session = cockpit.shown_session().unwrap();
+        let team = cockpit.state().team(session).unwrap();
+        let picture = team.picture(time::now());
+        let keys = picture.members.iter().filter_map(|member| member.key());
+        keys.collect::<Vec<_>>()
+    });
+    let feed = bounds(set.cx, ids::SESSION_TIMELINE).unwrap();
+    let head = bounds(set.cx, ids::crew(lead)).unwrap();
+    let rows = crew.into_iter();
+    let rows = rows.filter_map(|key| bounds(set.cx, ids::subagent(key)));
+    let ends = rows.map(|row| row.bottom()).max().unwrap();
+    assert!(head.top() >= feed.top(), "{head:?} in {feed:?}");
+    assert!(
+        ends <= feed.bottom() || head.top() - feed.top() < px(40.),
+        "it ends at {ends:?}, begins at {head:?}, in {feed:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn an_opened_list_ends_in_sight(cx: &mut TestAppContext) {
+    opens_in_sight(WIDE, cx);
+}
+
+#[gpui_kit::test]
+fn an_opened_list_longer_than_the_chat_begins_on_top(cx: &mut TestAppContext) {
+    opens_in_sight(NARROW, cx);
 }

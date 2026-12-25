@@ -174,3 +174,46 @@ fn a_monorepo_runs_each_part_in_its_own_folder() {
     assert_eq!(nothing.run.dev, None);
     assert!(suggest(&empty.path().join("missing")).is_err());
 }
+
+fn dev_of(script: &str, needs: &str, more: &[(&str, &str)]) -> Option<String> {
+    let manifest =
+        format!(r#"{{"devDependencies":{{"{needs}":"1"}},"scripts":{{"dev":"{script}"}}}}"#);
+    let mut files = vec![("package.json", manifest.as_str())];
+    files.extend_from_slice(more);
+    suggest(folder(&files).path()).unwrap().run.dev
+}
+
+#[test]
+fn a_server_that_does_not_read_its_port_is_told_it() {
+    let npm = "npm run dev -- --port ${USTA_PORT:-5173}";
+    assert_eq!(dev_of("vite", "vite", &[]).as_deref(), Some(npm));
+    assert_eq!(dev_of("vite dev --host", "vite", &[]).as_deref(), Some(npm));
+    let pnpm = [("pnpm-lock.yaml", "")];
+    assert_eq!(
+        dev_of("astro dev", "astro", &pnpm).as_deref(),
+        Some("pnpm run dev --port ${USTA_PORT:-4321}")
+    );
+    assert_eq!(
+        dev_of("ng serve", "@angular/core", &[]).as_deref(),
+        Some("npm run dev -- --port ${USTA_PORT:-4200}")
+    );
+}
+
+#[test]
+fn a_server_with_a_port_of_its_own_or_with_neighbours_is_left_alone() {
+    let own = [(
+        "vite.config.ts",
+        "export default { server: { port: 3000 } }",
+    )];
+    for (script, needs, more) in [
+        ("next dev", "next", &[][..]),
+        ("nuxt dev", "nuxt", &[]),
+        ("vite --port 3000", "vite", &[]),
+        ("vite & node api.js", "vite", &[]),
+        ("concurrently vite api", "vite", &[]),
+        ("vite", "vite", &own),
+    ] {
+        let dev = dev_of(script, needs, more);
+        assert_eq!(dev.as_deref(), Some("npm run dev"), "{script}");
+    }
+}

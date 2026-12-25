@@ -119,12 +119,12 @@ ru = "добавлено {added}, удалено {removed}"
 
 [failed_now]
 en = "Failed just now"
-ru = "Только что не вышло"
+ru = "Только что не вышла"
 
 [failed_ago]
 with = ["age"]
 en = "Failed {age} ago"
-ru = "Упала {age} назад"
+ru = "Не вышла {age} назад"
 
 [told_ago]
 with = ["what", "age"]
@@ -149,11 +149,11 @@ ru = "Или бросьте её в это окно"
 
 [see_a_demo]
 en = "See a demo"
-ru = "Посмотреть демо"
+ru = "Открыть демо"
 
 [company_signs_me_in]
 en = "My company signs me in"
-ru = "Вхожу через компанию"
+ru = "Через компанию"
 
 [goes_on_without]
 en = "Goes on without this step"
@@ -196,7 +196,7 @@ ru = "готово: {name}"
 [away_ready]
 with = ["n: spelled"]
 en = { one = "{n} got ready", other = "{n} got ready" }
-ru = { one = "{n} закончена", few = "{n} закончены", many = "{n} закончено" }
+ru = { one = "{n} готова", few = "{n} готовы", many = "{n} готово" }
 
 [away_failed]
 with = ["n: spelled"]

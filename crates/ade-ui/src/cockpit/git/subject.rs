@@ -1,4 +1,4 @@
-use ade_core::{RowKind, TaskSession, TimelineItem, TraceEvent, TracePayload};
+use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload};
 
 use super::GitView;
 use super::stays_here::stays_here;
@@ -138,10 +138,15 @@ fn text_of(prompt: &TraceEvent) -> &str {
 
 impl Cockpit {
     pub fn can_commit(&self) -> bool {
-        self.shown_session()
-            .and_then(|id| self.state.session(id))
-            .and_then(|session| self.git_of(session))
-            .is_some_and(|git| !git.files.is_empty())
+        self.shown_session().is_some_and(|id| self.has_edits(id))
+    }
+
+    pub(crate) fn has_edits(&self, id: SessionId) -> bool {
+        let git = self
+            .state
+            .session(id)
+            .and_then(|session| self.git_of(session));
+        git.is_some_and(|git| !git.files.is_empty())
     }
 
     pub fn commit_subject(&self, session: &TaskSession) -> Option<String> {

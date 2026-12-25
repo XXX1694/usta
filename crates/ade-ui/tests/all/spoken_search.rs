@@ -74,6 +74,33 @@ fn a_found_word_opens_the_chat_at_its_place_and_escape_leads_back(cx: &mut TestA
     assert!(is_in_sight(said, cx));
 }
 
+fn grounds_under(event: EventId, cx: &mut VisualTestContext) -> usize {
+    cx.update(|window, _| {
+        let row = window.find(ids::timeline_event(event)).bounds();
+        let middle = row.center().scale(window.scale_factor());
+        let painted = window.painted_quads().into_iter();
+        let under = painted.filter(|quad| {
+            quad.bounds.contains(&middle)
+                && quad.content_mask.bounds.contains(&middle)
+                && !quad.background.is_transparent()
+        });
+        under.count()
+    })
+}
+
+#[gpui_kit::test]
+fn the_found_line_is_lit_for_1_2_s_and_then_stands_as_the_others(cx: &mut TestAppContext) {
+    let (_chat, said, cx) = a_long_chat(cx);
+    press(cx, "cmd-k");
+    cx.update(|window, cx| window.input(WORD, cx));
+    opens_what_was_found(cx);
+    let lit = grounds_under(said, cx);
+    live_for(Duration::from_millis(600), cx);
+    assert_eq!(grounds_under(said, cx), lit, "still within 1.2 s");
+    live_for(Duration::from_millis(500), cx);
+    assert_eq!(grounds_under(said, cx), lit - 1);
+}
+
 #[gpui_kit::test]
 fn whoever_goes_on_in_the_chat_is_not_led_back(cx: &mut TestAppContext) {
     let (_chat, _, cx) = a_long_chat(cx);

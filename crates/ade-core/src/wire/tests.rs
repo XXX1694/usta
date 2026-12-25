@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 use super::*;
 use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
-use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack};
+use crate::change::SessionChange;
+use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
 use crate::project::Project;
@@ -17,9 +18,10 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 12] = [
+const KINDS: [&str; 13] = [
     "activity",
     "agent_spent",
+    "change",
     "checkpoint",
     "go_back",
     "handoff",
@@ -46,6 +48,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Change(..) => "change",
     }
 }
 
@@ -78,6 +81,7 @@ fn one_of_each() -> Vec<BusEvent> {
         taken_at: now,
         left_out: vec!["target".to_owned()],
         late: false,
+        moment: Moment::After,
     };
     let reply = UserReply::Permission {
         session_id: id,
@@ -102,9 +106,12 @@ fn one_of_each() -> Vec<BusEvent> {
         BusEvent::GoBack(Arc::new(GoBack {
             session_id: id,
             checkpoint: "4f1".to_owned(),
+            seen: Some("9c2".to_owned()),
+            leave: vec!["src/cart.rs".to_owned()],
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),
     ]
 }
@@ -170,6 +177,7 @@ fn a_new_word_inside_a_known_event_is_no_breakdown() {
         ("reply", "/of/type", json!("later")),
         ("reply", "/of/decision", json!("allow_for_an_hour")),
         ("checkpoint", "/of/1/type", json!("folded")),
+        ("change", "/of/1/type", json!("painted")),
     ];
     for (kind, place, word) in news {
         let mut said = of(kind);

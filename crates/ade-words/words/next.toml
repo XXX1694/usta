@@ -1,0 +1,130 @@
+[files]
+with = ["n: count"]
+en = { one = "{n} file", other = "{n} files" }
+ru = { one = "{n} файл", few = "{n} файла", many = "{n} файлов" }
+
+[still_changing]
+with = ["files"]
+en = "{files}, still changing"
+ru = "{files}, ещё меняются"
+
+[conflicts]
+with = ["n: count"]
+en = { one = "{n} file conflicts", other = "{n} files conflict" }
+ru = { one = "{n} файл в конфликте", few = "{n} файла в конфликте", many = "{n} файлов в конфликте" }
+
+[a_merge]
+en = "A merge is not finished"
+ru = "Слияние не закончено"
+
+[a_rebase]
+en = "A rebase is not finished"
+ru = "Перенос коммитов не закончен"
+
+[half_done]
+en = "Git has something unfinished here"
+ru = "Git здесь что-то не закончил"
+
+[newer_there]
+with = ["n: count"]
+en = { one = "The server has {n} newer commit", other = "The server has {n} newer commits" }
+ru = { one = "На сервере {n} новый коммит", few = "На сервере {n} новых коммита", many = "На сервере {n} новых коммитов" }
+
+[to_push]
+with = ["n: count"]
+en = { one = "{n} commit to push", other = "{n} commits to push" }
+ru = { one = "{n} коммит не отправлен", few = "{n} коммита не отправлены", many = "{n} коммитов не отправлены" }
+
+[only_here]
+with = ["n: count"]
+en = { one = "{n} commit, only on this Mac", other = "{n} commits, only on this Mac" }
+ru = { one = "{n} коммит, только на этом Mac", few = "{n} коммита, только на этом Mac", many = "{n} коммитов, только на этом Mac" }
+
+[everything_here]
+en = "Only on this Mac"
+ru = "Только на этом Mac"
+
+[no_changes]
+en = "No changes yet"
+ru = "Правок пока нет"
+
+[no_branch]
+en = "Not on a branch"
+ru = "Не на ветке"
+
+[more]
+en = "More git actions"
+ru = "Другие действия git"
+
+[merge_here]
+with = ["base"]
+en = "Merge into {base} here…"
+ru = "Влить в {base} здесь…"
+
+[add_a_server]
+en = "Add a server…"
+ru = "Добавить сервер…"
+
+[not_sent]
+en = "Not on the server yet"
+ru = "На сервере этого ещё нет"
+
+[all_there]
+with = ["n: count", "server"]
+en = { one = "{n} commit, it is on {server}", other = "{n} commits, all on {server}" }
+ru = { one = "{n} коммит, он на {server}", few = "{n} коммита, все на {server}", many = "{n} коммитов, все на {server}" }
+
+[all_on_the_server]
+with = ["n: count"]
+en = { one = "{n} commit, it is on the server", other = "{n} commits, all on the server" }
+ru = { one = "{n} коммит, он на сервере", few = "{n} коммита, все на сервере", many = "{n} коммитов, все на сервере" }
+
+[everything_there]
+with = ["server"]
+en = "Everything is on {server}"
+ru = "Всё на {server}"
+
+[everything_on_the_server]
+en = "Everything is on the server"
+ru = "Всё на сервере"
+
+[see_conflicts]
+en = "See conflicts"
+ru = "Показать конфликты"
+
+[ask_to_resolve]
+en = "Ask Claude to resolve"
+ru = "Попросить Claude решить"
+
+[make_a_branch]
+en = "Make a branch…"
+ru = "Создать ветку…"
+
+[discard_all]
+en = "Discard all…"
+ru = "Отменить все правки…"
+
+[discard_every]
+with = ["n: count"]
+en = { one = "Discard the changes in {n} file?", other = "Discard the changes in {n} files?" }
+ru = { one = "Отменить правки в {n} файле?", few = "Отменить правки в {n} файлах?", many = "Отменить правки в {n} файлах?" }
+
+[discard_note]
+en = "Every file goes back to the last commit, new files are deleted. A patch is kept."
+ru = "Все файлы вернутся к последнему коммиту, новые удалятся. Патч останется."
+
+[discard]
+en = "Discard changes"
+ru = "Отменить правки"
+
+[new_branch]
+en = "New branch"
+ru = "Новая ветка"
+
+[create_branch]
+en = "Create branch"
+ru = "Создать ветку"
+
+[open_terminal]
+en = "Open terminal"
+ru = "Открыть терминал"

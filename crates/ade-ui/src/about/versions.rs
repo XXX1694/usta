@@ -28,7 +28,7 @@ pub(super) struct Shown {
 
 const DECEMBER: usize = 11;
 
-static OLDEST_FIRST: [Version; 8] = [
+static OLDEST_FIRST: [Version; 9] = [
     Version {
         tag: "0.1.0-beta.12",
         day: Some(Day(23, DECEMBER)),
@@ -68,6 +68,11 @@ static OLDEST_FIRST: [Version; 8] = [
         tag: "0.6.0-beta.30",
         day: Some(Day(25, DECEMBER)),
         lines: &[say::news::first, say::news::looks],
+    },
+    Version {
+        tag: "0.6.1-beta.31",
+        day: Some(Day(25, DECEMBER)),
+        lines: &[say::versions::russian, say::news::feather],
     },
 ];
 
@@ -109,9 +114,9 @@ mod tests {
 
     #[test]
     fn the_wing_ends_with_the_version_that_runs() {
-        assert_eq!(tags("0.6.0-beta.30").len(), OLDEST_FIRST.len());
-        assert_eq!(tags("0.6.0-beta.33").last().unwrap(), "0.6.0-beta.33");
-        assert_eq!(tags("0.6.0-beta.33").len(), OLDEST_FIRST.len());
+        assert_eq!(tags("0.6.1-beta.31").len(), OLDEST_FIRST.len());
+        assert_eq!(tags("0.6.1-beta.33").last().unwrap(), "0.6.1-beta.33");
+        assert_eq!(tags("0.6.1-beta.33").len(), OLDEST_FIRST.len());
         let next = tags("0.7.0-beta.40");
         assert_eq!(next.last().unwrap(), "0.7.0-beta.40");
         assert_eq!(next.len(), OLDEST_FIRST.len() + 1);

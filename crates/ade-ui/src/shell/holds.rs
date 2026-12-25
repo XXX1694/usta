@@ -2,6 +2,7 @@ use gpui_kit::{Context, ModifiersChangedEvent, Subscription, Window};
 
 use super::Shell;
 use crate::layout_memory;
+use crate::look::shelf;
 
 impl Shell {
     pub(super) fn holds_a_key(
@@ -29,6 +30,9 @@ impl Shell {
                 }
             });
             layout_memory::change(cx, |kept| kept.left_at = left_at);
+            if is_here {
+                shelf::look_again(cx);
+            }
         })
     }
 }

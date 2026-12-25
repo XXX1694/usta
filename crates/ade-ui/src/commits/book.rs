@@ -1,12 +1,13 @@
 use ade_core::ProjectId;
 use ade_git::{GitError, Log};
+use ade_project::Ground;
 use gpui_kit::{AppContext as _, AsyncApp, WeakEntity};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use super::chronicle::{Chronicle, Page};
-use crate::fault::{Doing, about_git};
+use crate::fault::{Doing, about_git, about_ground};
 use crate::tokens::waits;
 
 enum Told {
@@ -27,12 +28,15 @@ fn is_without_git(error: &GitError) -> bool {
     matches!(error, GitError::NotARepository(_))
 }
 
-pub(super) fn trouble(error: &GitError, root: &Path) -> Page {
+pub(super) fn trouble(project: ProjectId, error: &GitError, root: &Path) -> Page {
     if is_without_git(error) {
         return Page::NoGit;
     }
     tracing::warn!(kind = %error.in_short(), root = %root.display(), "the history could not be read");
-    Page::Failed(Box::new(about_git(error, &doing(root))))
+    Page::Failed(Box::new(match error {
+        GitError::NoFolder(_) => about_ground(&Ground::Gone, project, root),
+        _ => about_git(error, &doing(root)),
+    }))
 }
 
 pub(super) async fn listen(
@@ -71,7 +75,7 @@ pub(super) async fn listen(
         let failed = read.as_ref().err().map(is_without_git);
         let written = this.update(cx, |this, cx| match read {
             Ok(log) => this.read(project, log, cx),
-            Err(error) => this.write(project, trouble(&error, &root), cx),
+            Err(error) => this.write(project, trouble(project, &error, &root), cx),
         });
         if written.is_err() {
             return;

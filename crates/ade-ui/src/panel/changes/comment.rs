@@ -5,7 +5,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Escape;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, TestSupportExt, Window, div};
 
 use super::Target;
 use super::lines::place_of;
@@ -73,10 +73,10 @@ pub(super) fn comment_box(
     cx: &Context<Panel>,
 ) -> impl IntoElement {
     let theme = cx.theme();
-    let empty = panel.review.comment.read(cx).value().trim().is_empty();
+    let empty = !panel.comments(cx);
     let send = Button::new(ids::COMMENT_SEND)
         .label(say::panel::add_to_message())
-        .commit(empty, cx)
+        .first(!panel.chat_leads, empty, cx)
         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
     let cancel = Button::new(ids::COMMENT_CANCEL)
         .label(say::common::cancel())
@@ -114,6 +114,13 @@ pub(super) fn comment_box(
 }
 
 impl Panel {
+    pub(super) fn comments(&self, cx: &App) -> bool {
+        let written = self.review.comment.read(cx).value();
+        let target = self.review.target.as_ref();
+        let is_here = target.map(|target| target.session) == self.cockpit.read(cx).panel_session();
+        target.is_some() && is_here && !written.trim().is_empty()
+    }
+
     pub fn comment_on(
         &mut self,
         session: SessionId,

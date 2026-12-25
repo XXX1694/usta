@@ -1,10 +1,9 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession, enclosed,
+    AgentKind, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed,
 };
 use ade_project::{Ground, has_its_own_status_line};
 use ade_words::{self as say, Told};
@@ -247,7 +246,13 @@ impl Cockpit {
             true => format!("{text} "),
             false => text.clone(),
         };
-        view.update(cx, |view, cx| view.paste_text(&whole, cx));
+        let clears = self.clears_what_was_given_back(session);
+        view.update(cx, |view, cx| {
+            if let Some(clears) = clears {
+                view.type_text(&clears, cx);
+            }
+            view.paste_text(&whole, cx);
+        });
         let pause = cx.background_executor().timer(SUBMIT_DELAY);
         cx.spawn(async move |this, cx| {
             pause.await;
@@ -371,11 +376,12 @@ impl Cockpit {
             let note = Told::Resuming;
             self.settle_with(id, AgentStatus::Done, note, session.trouble.clone(), cx);
         }
-        session.agent_status = AgentStatus::Idle;
-        session.does(Told::Resuming);
-        session.asks_for_nothing();
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let resumed = SessionChange::Settled {
+            status: AgentStatus::Idle,
+            note: Told::Resuming.into(),
+            trouble: session.trouble,
+        };
+        self.change(id, &resumed, cx);
         cx.notify();
         true
     }

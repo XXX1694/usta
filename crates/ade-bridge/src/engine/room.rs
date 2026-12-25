@@ -12,6 +12,7 @@ use tokio::time::{Instant, timeout_at};
 
 use super::Live;
 use super::gates::Checks;
+use super::hushed::learns_from;
 use super::keeper::Told;
 use super::neighbours::{Neighbours, Seen};
 use crate::event::HookKind;
@@ -159,14 +160,16 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
                 }
             },
         };
-        let Some(errand) = errand else {
+        let Some(mut errand) = errand else {
             break;
         };
         if errand.begins_work() {
             seen.begins();
         }
         seen.is_busy(true);
+        learns_from(&mut errand, &live.session.project_root, &desk.bus).await;
         live.does(errand, &desk).await;
+        live.marks_whose_the_files_are();
         seen.is_busy(false);
         let works = live.session.agent_status == AgentStatus::Working;
         seen.stands(live.is_at_work(), works || live.is_at_work());
