@@ -58,6 +58,7 @@ pub mod news;
 pub mod notify;
 mod offscreen;
 mod outbox;
+pub mod outside;
 mod page;
 mod panel;
 pub mod pen;

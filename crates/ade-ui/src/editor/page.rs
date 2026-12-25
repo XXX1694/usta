@@ -6,6 +6,7 @@ mod giving;
 pub(crate) mod known;
 pub(crate) mod leaving;
 mod moving;
+pub(crate) mod outside;
 mod places;
 mod shaping;
 mod stepping;
@@ -37,6 +38,7 @@ use super::reasons::told;
 use super::tongue::{Offering, Renaming, Tongues};
 use super::trail::Trail;
 use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, nothing, path, reason};
+use crate::closed::Part;
 use crate::cockpit::{Cockpit, EditFile, FileMoved, GitView};
 use crate::ids;
 use crate::tokens::space;
@@ -67,6 +69,7 @@ pub struct CodePage {
     pub(super) hunt: Option<Hunt>,
     pub(super) following: Option<Following>,
     pub(super) trail: Trail,
+    opens_in: Option<String>,
     pub(super) is_hunting: bool,
     pub(super) swept: Option<Swept>,
     pub(super) seen_by_git: Option<Arc<GitView>>,
@@ -104,6 +107,9 @@ impl CodePage {
             again::ends_well(cx),
         ];
         leaving::stands(cx);
+        if Part::Code.is_open() {
+            crate::outside::looks_around(cx);
+        }
         let trial = format!("{TRIAL_HOME}-{}", std::process::id());
         let disk = Arc::new(Disk::at(&std::env::temp_dir().join(trial)));
         let listens = watching::listens(&disk, window, cx);
@@ -126,6 +132,7 @@ impl CodePage {
             hunt: None,
             following: None,
             trail: Trail::default(),
+            opens_in: None,
             is_hunting: false,
             swept: None,
             seen_by_git: None,

@@ -17,7 +17,9 @@ use super::Files;
 use super::marks::Mark;
 use super::model::{Kind, Note, Row};
 use crate::cockpit::{Does, Hand};
+use crate::editor::page::outside::{self, opens_outside};
 use crate::marks::tool_icon;
+use crate::outside::Outside;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, space, tree as token};
 use crate::widgets::inline_icon;
@@ -296,13 +298,29 @@ impl Files {
     }
 }
 
+fn programs(menu: PopupMenu, path: &Path, cx: &App) -> PopupMenu {
+    let entry = |label: &'static str, with: Option<Outside>| {
+        let path = path.to_owned();
+        PopupMenuItem::new(label).on_click(move |_, window, cx| {
+            opens_outside(with.clone(), &path, window, cx);
+        })
+    };
+    let found = outside::programs(cx);
+    let is_empty = found.is_empty();
+    let menu = found.into_iter().fold(menu, |menu, outside| {
+        menu.item(entry(outside.known.name, Some(outside)))
+    });
+    let menu = if is_empty { menu } else { menu.separator() };
+    menu.item(entry(say::code::default_app(), None))
+}
+
 fn menu(
     files: &Entity<Files>,
     path: &Path,
     is_folder: bool,
 ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
     let (files, path) = (files.clone(), path.to_owned());
-    move |menu, _, _| {
+    move |menu, window, cx| {
         type Run = fn(&mut Files, &Path, &mut Window, &mut Context<Files>);
         let entry = |label: &'static str, run: Run| {
             let (files, path) = (files.clone(), path.clone());
@@ -324,9 +342,10 @@ fn menu(
                 .item(entry(say::code::open(), |files, path, _, cx| {
                     files.opens(path, false, cx);
                 }))
-                .item(entry(say::code::open_in_dots(), |_, path, _, cx| {
-                    cx.open_with_system(path);
-                }))
+                .submenu(say::code::open_in_dots(), window, cx, {
+                    let path = path.clone();
+                    move |menu, _, cx| programs(menu, &path, cx)
+                })
                 .separator(),
         };
         menu.item(entry(say::code::new_file(), new_file))

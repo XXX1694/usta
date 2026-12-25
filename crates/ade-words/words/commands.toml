@@ -653,3 +653,11 @@ ru = "Вперёд, куда шли"
 [step_also]
 en = "history navigate jump"
 ru = "история место прыжок"
+
+[open_outside]
+en = "Open this file in another program"
+ru = "Открыть этот файл в другой программе"
+
+[open_outside_also]
+en = "external editor xcode studio code"
+ru = "внешний редактор"

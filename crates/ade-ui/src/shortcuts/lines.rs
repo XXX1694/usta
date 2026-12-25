@@ -37,11 +37,13 @@ actions!(
         GiveToTheChat,
         FollowTheAgent,
         StepBack,
-        StepAhead
+        StepAhead,
+        OpenOutside
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 23] = [
+pub(super) const NEED_A_FILE: [&str; 24] = [
+    "usta::OpenOutside",
     "usta::StepBack",
     "usta::StepAhead",
     "usta::GiveToTheChat",
@@ -197,6 +199,12 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::step_also,
             || Box::new(StepAhead),
         ),
+        line(
+            say::commands::open_outside,
+            IconName::ExternalLink,
+            say::commands::open_outside_also,
+            || Box::new(OpenOutside),
+        ),
     ]
 }
 
@@ -292,6 +300,9 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<StepAhead>(shell, handle, cx, |page, window, cx| {
         page.walks_the_trail(false, window, cx);
+    });
+    on_the_page::<OpenOutside>(shell, handle, cx, |page, window, cx| {
+        page.opens_the_front_outside(window, cx);
     });
     on_the_page::<GiveToTheChat>(shell, handle, cx, |page, window, cx| {
         page.gives_to_the_chat(window, cx);

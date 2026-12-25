@@ -21,6 +21,8 @@ pub struct Memory {
     #[serde(default)]
     pub servers: Consent,
     #[serde(default)]
+    pub opens_in: Option<String>,
+    #[serde(default)]
     pub is_over: bool,
 }
 
@@ -54,6 +56,7 @@ mod tests {
             front: 0,
             recent: vec!["/work/shop/total.dart".into()],
             servers: Consent::default(),
+            opens_in: Some("Zed".into()),
             is_over: true,
         };
         memory.write(home.path()).unwrap();

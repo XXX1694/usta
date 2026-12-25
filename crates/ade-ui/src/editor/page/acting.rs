@@ -25,7 +25,8 @@ impl CodePage {
             Act::TryAgain | Act::CreateAgain => self.save(window, cx),
             Act::Discard => front.update(cx, |document, cx| document.discard(window, cx)),
             Act::ShowInFinder => cx.reveal_path(&path),
-            Act::OpenIn => cx.open_with_system(&path),
+            Act::OpenIn if front.read(cx).shut().is_some() => cx.open_with_system(&path),
+            Act::OpenIn => self.opens_the_front_outside(window, cx),
             Act::Close => self.close(&path, window, cx),
             Act::ShowJoined => front.update(cx, |document, cx| document.shows_what_was_joined(cx)),
             Act::TakeJoinedBack => front.update(cx, |document, cx| {

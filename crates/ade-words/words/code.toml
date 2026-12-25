@@ -718,3 +718,12 @@ ru = "Вернуться: {name}"
 with = ["n: count", "name"]
 en = { one = "{name} is done, {n} file", other = "{name} is done, {n} files" }
 ru = { one = "{name} закончил, {n} файл", few = "{name} закончил, {n} файла", many = "{name} закончил, {n} файлов" }
+
+[default_app]
+en = "Default app"
+ru = "Программа по умолчанию"
+
+[did_not_open]
+with = ["name"]
+en = "{name} did not open. Click to try again."
+ru = "{name}: не открылось. Щёлкните, чтобы попробовать ещё раз."

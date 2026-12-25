@@ -133,6 +133,7 @@ mod notice_above_a_feed;
 mod one_filled;
 mod one_tick;
 mod other_agents;
+mod outside;
 mod own_terminal;
 mod pages;
 mod pages_aside;
