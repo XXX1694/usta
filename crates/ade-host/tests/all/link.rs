@@ -341,12 +341,13 @@ async fn a_program_learns_the_colours_the_window_wears_now() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_window_that_did_not_wait_ends_what_it_began_and_not_what_it_found() {
     let room = Room::new();
-    let (first, second) = (links(&room, WindowId::new()), links(&room, WindowId::new()));
+    let first = links(&room, WindowId::new());
     let (left, _events) = first
         .opens(None, shell("echo here; sleep 600"), Value::Null)
         .await
         .unwrap();
     shows(&left, "here").await;
+    let second = links(&room, WindowId::new());
     until("the other window to see it", || !second.there().is_empty()).await;
     let found = second.there()[0].terminal;
     let given_up = second.shows(found, shell(""));
