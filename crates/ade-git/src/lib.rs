@@ -49,7 +49,7 @@ mod watch;
 
 pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
-pub use checkpoint::Checkpoints;
+pub use checkpoint::{Apart, Checkpoints, Stand};
 pub use collect::{Collected, Fate};
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};

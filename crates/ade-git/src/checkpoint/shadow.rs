@@ -19,8 +19,8 @@ pub(super) const RETURN_INDEX: &str = "return-index";
 const MOST_PACKED_FILES: usize = 60;
 const LIMIT: Duration = Duration::from_secs(120);
 const LOOK: Duration = Duration::from_millis(20);
-const RAW: &str = "* -text -filter -ident -working-tree-encoding\n";
-const CONFIG: &str = "[core]\n\tbare = false\n\thooksPath = /dev/null\n\tfsmonitor = false\n\
+pub(super) const RAW: &str = "* -text -filter -ident -working-tree-encoding\n";
+pub(super) const CONFIG: &str = "[core]\n\tbare = false\n\thooksPath = /dev/null\n\tfsmonitor = false\n\
      \tsplitIndex = false\n\tlogAllRefUpdates = false\n\tautocrlf = false\n\tsafecrlf = false\n\
      \tattributesFile = /dev/null\n\tsparseCheckout = false\n[gc]\n\tauto = 0\n\
      [maintenance]\n\tauto = false\n[index]\n\tsparse = false\n";
@@ -39,7 +39,7 @@ pub(super) struct Change {
 pub(super) struct Shadow {
     root: PathBuf,
     own: PathBuf,
-    theirs: PathBuf,
+    pub(super) theirs: PathBuf,
     _alone: File,
 }
 
@@ -56,7 +56,7 @@ pub(super) fn fed(paths: &[String]) -> Vec<u8> {
     fed
 }
 
-fn quoted(path: &Path) -> String {
+pub(super) fn quoted(path: &Path) -> String {
     let path = path.to_string_lossy();
     format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -220,7 +220,10 @@ impl Shadow {
     }
 
     pub(super) fn counted(&self, from: &str) -> Result<Vec<ProvenChange>, GitError> {
-        let tree = self.tree()?;
+        self.counted_to(from, &self.tree()?)
+    }
+
+    pub(super) fn counted_to(&self, from: &str, to: &str) -> Result<Vec<ProvenChange>, GitError> {
         let count = [
             "diff-tree",
             "-r",
@@ -228,7 +231,7 @@ impl Shadow {
             "--no-renames",
             "--numstat",
             from,
-            &tree,
+            to,
         ];
         let found = listed(&self.run(&count, &[])?);
         let changes = found.iter().filter_map(|line| {
@@ -295,7 +298,11 @@ impl Shadow {
     }
 }
 
-fn finished(mut command: Command, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
+pub(super) fn finished(
+    mut command: Command,
+    arguments: &[&str],
+    input: &[u8],
+) -> Result<Vec<u8>, GitError> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
