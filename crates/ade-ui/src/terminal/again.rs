@@ -68,7 +68,9 @@ impl TerminalView {
 
     pub(crate) fn ends(&self) {
         match (&self.link, &self.spare) {
-            (Link::Live(terminal), _) => drop(terminal.ends()),
+            (Link::Live(terminal), _) => {
+                terminal.ends();
+            }
             (Link::Starting, Some((seat, _))) => seat.ends(),
             _ => {}
         }
