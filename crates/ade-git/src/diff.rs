@@ -64,13 +64,16 @@ pub fn changes(root: &Path) -> Result<Vec<FileDiff>, GitError> {
         .collect()
 }
 
-pub(crate) fn change(repo: &gix::Repository, path: &str) -> Result<Option<FileDiff>, GitError> {
+pub(crate) fn changes_of(
+    repo: &gix::Repository,
+    is_asked: impl Fn(&str) -> bool,
+) -> Result<Vec<FileDiff>, GitError> {
     let reader = Reader::new(repo)?;
     snapshot::statuses(repo)?
         .into_iter()
-        .find(|status| status.path == path)
+        .filter(|status| is_asked(&status.path))
         .map(|status| reader.diff(status))
-        .transpose()
+        .collect()
 }
 
 pub(crate) fn is_committed(repo: &gix::Repository, path: &str) -> Result<bool, GitError> {

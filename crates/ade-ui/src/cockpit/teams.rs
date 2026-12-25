@@ -227,39 +227,64 @@ impl Cockpit {
     }
 
     fn known_team(&self) -> Option<Rc<Known>> {
-        let session = self.selected_session()?;
-        let repose = Repose::of(session);
-        self.state().teams.known(session.id, repose)
+        self.known_team_of(self.selected()?)
+    }
+
+    fn known_team_of(&self, id: SessionId) -> Option<Rc<Known>> {
+        let session = self.state().session(id)?;
+        self.state().teams.known(id, Repose::of(session))
+    }
+
+    fn is_told_beside(&self, member: EventId) -> Option<SessionId> {
+        let beside = self.beside()?;
+        let timeline = self.state().timeline(beside)?;
+        timeline.event(member).map(|_| beside)
+    }
+
+    fn team_with(&self, member: EventId) -> Option<Rc<Known>> {
+        match self.is_told_beside(member) {
+            Some(beside) => self.known_team_of(beside),
+            None => self.known_team(),
+        }
+    }
+
+    pub(crate) fn is_of_the_latest_team(&self, member: EventId) -> bool {
+        let session = self.is_told_beside(member).or(self.selected());
+        let session = session.filter(|id| self.state().team(*id).is_some());
+        let known = session.and_then(|id| self.known_team_of(id));
+        let latest = known.as_ref().and_then(|known| known.pictures.last());
+        latest.is_some_and(|picture| picture.member(member).is_some())
     }
 
     pub(crate) fn picture_of_the_team(&self) -> Option<Rc<Picture>> {
-        self.team()?;
-        self.known_team()?.pictures.last().cloned()
+        self.team_of_the_panel()?;
+        let known = self.known_team_of(self.panel_session()?)?;
+        known.pictures.last().cloned()
     }
 
     pub(crate) fn worked(&self, member: EventId, at: DateTime<Utc>) -> Option<TimeDelta> {
-        let known = self.known_team()?;
+        let known = self.team_with(member)?;
         Some(known.member(member)?.worked(at))
     }
 
     pub(crate) fn short_name_of(&self, member: EventId) -> Option<String> {
-        let known = self.known_team()?;
+        let known = self.team_with(member)?;
         let mut names = known.names.iter().rev();
         let short = names.find_map(|names| names.short(member));
         short.map(str::to_owned)
     }
 
     pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {
-        Some(self.known_team()?.member(member)?.standing())
+        Some(self.team_with(member)?.member(member)?.standing())
     }
 
     pub(crate) fn is_unplaced(&self, member: EventId) -> bool {
-        let known = self.known_team();
+        let known = self.team_with(member);
         known.is_some_and(|known| known.pictures.iter().any(|it| it.is_unplaced(member)))
     }
 
     pub(crate) fn also_heard_as(&self, launch: EventId) -> Vec<EventId> {
-        let known = self.known_team();
+        let known = self.team_with(launch);
         let pictures = known.iter().flat_map(|known| &known.pictures);
         pictures
             .flat_map(|picture| picture.also_heard_as(launch))
@@ -267,13 +292,20 @@ impl Cockpit {
     }
 
     pub(crate) fn counts(&self, member: EventId) -> bool {
-        let known = self.known_team();
+        let known = self.team_with(member);
         let picture = known.as_ref().and_then(|known| known.picture_with(member));
         picture.is_none_or(|picture| picture.counts(member))
     }
 
+    pub(crate) fn launched_by(&self, member: EventId) -> Option<EventId> {
+        let known = self.team_with(member);
+        let pictures = known.iter().flat_map(|known| &known.pictures);
+        let mut found = pictures.filter_map(|picture| picture.member(member));
+        found.next_back()?.launched_by()
+    }
+
     pub(crate) fn depth_of(&self, member: EventId) -> usize {
-        let known = self.known_team();
+        let known = self.team_with(member);
         let pictures = known.iter().flat_map(|known| &known.pictures);
         let mut depths = pictures
             .filter(|picture| picture.member(member).is_some())
@@ -293,7 +325,8 @@ impl Cockpit {
     }
 
     pub fn has_stepped_back(&self) -> bool {
-        let is_seen = self.panel_shown() && self.panel_tab() == PanelTab::Team;
+        let is_here = self.panel_session() == self.selected();
+        let is_seen = is_here && self.panel_shown() && self.panel_tab() == PanelTab::Team;
         self.state.teams.replays && is_seen && !self.asks_something()
     }
 

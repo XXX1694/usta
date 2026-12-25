@@ -192,7 +192,7 @@ fn quietly(
     work: impl FnOnce() -> Result<(), GitError> + Send + 'static,
 ) -> JoinHandle<()> {
     tokio::task::spawn_blocking(move || match work() {
-        Err(GitError::NotARepository(_)) | Ok(()) => {}
+        Err(GitError::NotARepository(_) | GitError::NoFolder(_)) | Ok(()) => {}
         Err(error) => tracing::debug!(%error, what, "a point to go back to was not looked after"),
     })
 }

@@ -84,7 +84,7 @@ impl ServicesView {
         let place = self
             .of
             .and_then(|project| Some((project, cockpit.place_of_services(project)?)));
-        let known = (cockpit.selected(), cockpit.docker(), place);
+        let known = (cockpit.panel_session(), cockpit.docker(), place);
         let (Some(session), Some(finds), Some((project, place))) = known else {
             return;
         };

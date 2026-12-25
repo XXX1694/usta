@@ -97,14 +97,15 @@ fn first_question(
             .child(measured(question.clone(), |at| at.size.height, cx.entity()))
             .child(
                 div()
+                    .id(ids::SESSION_QUESTION)
                     .w_full()
-                    .text_center()
                     .map(|asked| match look.is_roomy {
                         true => asked.type_opening(),
                         false => asked.type_opening().text_size(face::OPENING),
                     })
                     .text_color(look.ink(cx.theme().foreground, cx))
-                    .child(say::session::what_should_claude_do()),
+                    .child(say::session::what_should_claude_do())
+                    .test_support(),
             )
             .children(first_tasks::examples(&view.cockpit, session, look, cx))
     });

@@ -101,7 +101,7 @@ impl Cockpit {
     }
 
     pub fn services_shown(&self) -> Option<ProjectId> {
-        let session = self.selected_session()?;
+        let session = self.session_of_the_panel()?;
         let is_alone = || self.surfaces_of(session).is_empty();
         let project = session.project_id.filter(|_| self.has_services(session))?;
         (self.services.chosen != Chosen::No || is_alone()).then_some(project)
@@ -198,14 +198,16 @@ impl Cockpit {
     }
 
     pub fn show_the_services_terminal(&mut self, cx: &mut Context<Self>) {
-        if let Some(session) = self.selected {
+        if let Some(session) = self.panel_session() {
             self.turn_to_the_tab(session, SERVICES_TAB, cx);
         }
     }
 
     pub fn look_for_services(&mut self, is_shown: bool, cx: &mut Context<Self>) {
         let may_look = is_shown && Part::Links.is_open() && self.services.finds.is_some();
-        let wanted = self.selected_project().filter(|_| may_look).cloned();
+        let session = self.session_of_the_panel().filter(|_| may_look);
+        let wanted = session.and_then(|session| self.state.project_of(session));
+        let wanted = wanted.cloned();
         let project = wanted.as_ref().map(|project| project.id);
         if self.services.looked_in == project {
             return;

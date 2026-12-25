@@ -19,6 +19,10 @@ pub struct LookChoice {
     pub by_night: Option<String>,
     #[serde(deserialize_with = "known_or_usual")]
     pub follows_system: bool,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub accent: Option<String>,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub font: Option<String>,
     #[serde(flatten)]
     pub from_later: BTreeMap<String, Value>,
 }
@@ -64,6 +68,10 @@ pub enum Density {
     #[default]
     Usual,
     Roomy,
+}
+
+impl Density {
+    pub const ALL: [Density; 3] = [Density::Tight, Density::Usual, Density::Roomy];
 }
 
 pub(super) mod tongue {

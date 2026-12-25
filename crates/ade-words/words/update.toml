@@ -67,7 +67,7 @@ ru = "После записи"
 [after_the_queue]
 room = { px = 130, face = "note" }
 en = "After the queue"
-ru = "После очереди"
+ru = "После сообщений"
 
 [now]
 en = "Now"
@@ -197,7 +197,7 @@ ru = "macOS не даёт менять программы в {folder}. Вклю�
 [why_taken]
 with = ["folder"]
 en = "Another Usta is updating the app in {folder}, or somebody else keeps the place of the new copy. Close the other one and try again."
-ru = "Программу в {folder} уже обновляет другая Usta, или место новой копии занято. Закройте другую и повторите."
+ru = "Программу в {folder} уже обновляет другая Usta, или место новой копии занято. Закройте другую Usta и повторите."
 
 [why_wrong_signature]
 en = "The app inside is not signed by the developer of Usta. It was not installed."

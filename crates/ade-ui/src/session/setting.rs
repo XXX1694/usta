@@ -38,7 +38,7 @@ pub(crate) fn setting(cx: &App) -> TextViewStyle {
         .with_selection(theme.selection)
         .with_border(theme.border)
         .with_code_background(fill::inset(cx))
-        .with_paragraph_gap(rems(f32::from(sheet::HALF) / rem))
+        .with_paragraph_gap(rems(f32::from(sheet::half()) / rem))
         .with_heading(heading)
         .with_inline_code(HighlightStyle {
             background_color: Some(clear),

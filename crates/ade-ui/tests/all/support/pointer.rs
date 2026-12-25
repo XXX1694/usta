@@ -2,8 +2,8 @@ use std::path::PathBuf;
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    Bounds, ElementId, ExternalPaths, FileDropEvent, Modifiers, MouseButton, Pixels, Point,
-    VisualTestContext, px,
+    Bounds, ElementId, ExternalPaths, FileDropEvent, Modifiers, MouseButton, MouseDownEvent,
+    MouseUpEvent, Pixels, Point, VisualTestContext, point, px,
 };
 
 use super::frame;
@@ -18,6 +18,41 @@ pub fn click_on(cx: &mut VisualTestContext, at: Point<Pixels>) {
     frame(cx);
     cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
     cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    frame(cx);
+}
+
+pub fn carry(cx: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>) {
+    let none = Modifiers::default();
+    cx.simulate_mouse_move(from, None, none);
+    frame(cx);
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    let near = from + point(px(12.), px(4.));
+    for at in [near, to, to + point(px(1.), px(1.))] {
+        cx.simulate_mouse_move(at, MouseButton::Left, none);
+        frame(cx);
+    }
+    cx.simulate_mouse_up(to, MouseButton::Left, none);
+    frame(cx);
+}
+
+pub fn click_twice(cx: &mut VisualTestContext, at: Point<Pixels>) {
+    let modifiers = Modifiers::default();
+    let button = MouseButton::Left;
+    for click_count in [1, 2] {
+        cx.simulate_event(MouseDownEvent {
+            button,
+            position: at,
+            modifiers,
+            click_count,
+            first_mouse: false,
+        });
+        cx.simulate_event(MouseUpEvent {
+            button,
+            position: at,
+            modifiers,
+            click_count,
+        });
+    }
     frame(cx);
 }
 

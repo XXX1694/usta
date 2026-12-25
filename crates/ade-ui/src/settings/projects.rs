@@ -42,7 +42,7 @@ pub(super) fn projects(leaf: Leaf, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
         [page::setting(
             say::settings::own_lines,
             Aside {
-                regret: Some(say::settings::chats_need_them()),
+                regret: Some(say::settings::chats_need_them().into()),
                 told: None,
             },
             leave,

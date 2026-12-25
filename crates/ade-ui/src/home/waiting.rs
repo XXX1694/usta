@@ -150,7 +150,7 @@ impl Waiting {
             .flex_none()
             .w(home::SIGNS)
             .h(size::TITLE_LINE)
-            .child(mark(session, self.entry.line.sign, false, PLACE, cx));
+            .child(mark(session, self.entry.line.sign, false, PLACE));
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys
             .walkable(row, spot, spoken(session, &self.entry.line), press, cx)
