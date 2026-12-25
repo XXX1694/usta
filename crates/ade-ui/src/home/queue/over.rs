@@ -153,19 +153,24 @@ impl Over {
         inline_icon(icon).text_color(ink)
     }
 
-    fn quiet(&self, text: SharedString, cx: &App) -> Div {
+    fn quiet(text: SharedString, is_grave: bool, cx: &App) -> impl IntoElement + use<> {
+        let theme = cx.theme();
+        let ink = match is_grave {
+            true => theme.foreground,
+            false => theme.muted_foreground,
+        };
         div()
             .min_w_0()
             .truncate()
             .type_meta()
             .tabular()
-            .text_color(cx.theme().muted_foreground)
+            .text_color(ink)
+            .when(is_grave, |line| line.font_medium())
             .child(text.clone())
             .test_text(text)
     }
 
     fn words(&self, cx: &App) -> Div {
-        let bright = cx.theme().foreground;
         let name = div()
             .truncate()
             .type_body()
@@ -177,10 +182,7 @@ impl Over {
             .type_body()
             .child(self.result.clone())
             .test_text(self.result.clone());
-        let notice = self.notice.clone().map(|notice| {
-            let line = self.quiet(notice, cx);
-            line.when(self.is_grave, |line| line.font_medium().text_color(bright))
-        });
+        let notice = self.notice.clone().map(|notice| Self::quiet(notice, self.is_grave, cx));
         match self.leaf {
             Leaf::Annotated => h_flex()
                 .flex_1()
@@ -195,7 +197,7 @@ impl Over {
                     self.diff.clone(),
                 ];
                 let spent: Vec<SharedString> = spent.into_iter().flatten().collect();
-                let last = notice.unwrap_or_else(|| self.quiet(spent.join(" · ").into(), cx));
+                let last = notice.unwrap_or_else(|| Self::quiet(spent.join(" · ").into(), false, cx));
                 let result = result.type_meta();
                 v_flex()
                     .flex_1()
@@ -212,12 +214,12 @@ impl Over {
             .flex_none()
             .w(home::SPENT)
             .items_end()
-            .child(self.quiet(self.lasted.clone(), cx))
-            .children(self.price.clone().map(|price| self.quiet(price, cx)))
+            .child(Self::quiet(self.lasted.clone(), false, cx))
+            .children(self.price.clone().map(|price| Self::quiet(price, false, cx)))
     }
 
     fn lines(&self, cx: &App) -> Div {
-        let diff = self.diff.clone().map(|diff| self.quiet(diff, cx));
+        let diff = self.diff.clone().map(|diff| Self::quiet(diff, false, cx));
         div().flex_none().w(home::LINES).text_right().children(diff)
     }
 
