@@ -218,8 +218,8 @@ pub(super) fn distance(distance: Distance) -> Option<String> {
 pub(super) fn distance_told(distance: Distance) -> String {
     let part = |count: u32, told: fn(u32) -> String| (count > 0).then(|| told(count));
     [
-        part(distance.ahead, |count| say::commits::to_push(count)),
-        part(distance.behind, |count| say::commits::to_pull(count)),
+        part(distance.ahead, say::commits::to_push),
+        part(distance.behind, say::commits::to_pull),
     ]
     .into_iter()
     .flatten()
