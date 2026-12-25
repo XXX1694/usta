@@ -1,9 +1,11 @@
 use ade_core::{AgentKind, Project};
 use ade_ui::cockpit::{Choices, PanelTab, Review};
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, px};
 
+use crate::support::pointer::bounds;
+use crate::support::repo::lines;
 use crate::support::review::{FILE, desk};
 use crate::support::settings::{choose, click, typed};
 use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
@@ -228,4 +230,31 @@ fn who_stands_on_no_branch_makes_one(cx: &mut TestAppContext) {
     desk.wait_for(cx, "the new branch", |view| {
         view.snapshot.branch.as_deref() == Some("coupons")
     });
+}
+
+#[gpui_kit::test]
+fn the_list_of_files_leads_to_each_of_them(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.edit(cx);
+    cx.update(|window, _| {
+        let index = window.try_find(ids::CHANGES_INDEX);
+        assert!(index.is_none(), "one file needs no list");
+    });
+    let path = |at: usize| format!("src/part_{at:02}.txt");
+    for at in 0..14 {
+        desk.repo.write(&path(at), &lines(30));
+    }
+    desk.wait_for(cx, "all files", |view| view.files.len() == 15);
+    frame(cx);
+    assert!(bounds(cx, ids::CHANGES_INDEX).is_some());
+    let third = ids::index_file(&path(3));
+    assert!(bounds(cx, third.clone()).is_none(), "many stand folded");
+
+    click(ids::CHANGES_INDEX, cx);
+    click(third, cx);
+    frame(cx);
+    let page = bounds(cx, ids::CHANGES_SCROLL).unwrap();
+    let file = bounds(cx, ids::changed_file(&path(3))).unwrap();
+    assert!((file.top() - page.top()).abs() < px(2.), "{file:?}");
 }
