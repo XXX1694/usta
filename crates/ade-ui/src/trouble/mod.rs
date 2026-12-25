@@ -1,6 +1,6 @@
 mod acts;
 pub mod report;
-mod when;
+pub(crate) mod when;
 mod words;
 
 pub use acts::{Act, Acts, Case, acts};

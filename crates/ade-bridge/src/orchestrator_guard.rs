@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
+use ade_core::shell_steps::{Step, steps};
 use serde_json::Value;
 
 use crate::denial::denied;
-use crate::shell_steps::{Step, steps};
+use crate::describe::shell_line;
 
 pub const REASON: &str = "This session orchestrates: it does not write code itself. Give this \
 edit to a subagent with the Agent tool; edits made by subagents are allowed.";
@@ -44,11 +45,7 @@ pub fn verdict(tool_name: &str, input: &Value) -> Option<Value> {
             .into_iter()
             .find_map(|field| input.get(field).and_then(Value::as_str))
             .is_some_and(|path| !is_markdown(path) && !is_temporary(path)),
-        "Bash" => input
-            .get("command")
-            .and_then(Value::as_str)
-            .is_some_and(writes_code),
-        _ => false,
+        _ => shell_line(input).is_some_and(writes_code),
     };
     refused.then(|| denied(REASON))
 }

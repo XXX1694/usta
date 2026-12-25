@@ -8,6 +8,7 @@ use ade_words as say;
 use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
+use super::here::{page_rows, server_rows};
 use super::rank::{Hit, Sought, ranked};
 use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
 use crate::editor::spot::Spot;
@@ -25,6 +26,9 @@ pub enum Target {
     Session(SessionId),
     Project(ProjectId),
     Place(SpokenPlace),
+    Server(String),
+    Services,
+    Connections,
     More,
     File { path: PathBuf, spot: Option<Spot> },
     Rest(Kind),
@@ -40,6 +44,7 @@ pub enum Kind {
     Sessions,
     Commands,
     Projects,
+    Servers,
     Earlier,
     Talks,
     Further,
@@ -50,7 +55,7 @@ pub struct Row {
     pub keywords: Vec<SharedString>,
     pub target: Target,
     pub(super) face: Face,
-    other_names: Vec<SharedString>,
+    pub(super) other_names: Vec<SharedString>,
     pub(super) at_rest: AtRest,
 }
 
@@ -102,7 +107,8 @@ fn session_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
         .flat_map(|group| group.sessions)
         .map(Arc::clone)
         .collect();
-    sessions.sort_by_key(|session| HomeKey::of(session) != HomeKey::NeedsYou);
+    let state = cockpit.state();
+    sessions.sort_by_key(|session| state.section_of(session) != HomeKey::NeedsYou);
     let rows = sessions.into_iter();
     rows.map(|session| Rc::new(session_row(cockpit, session)))
         .collect()
@@ -218,6 +224,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let steps = steps.map(|step| command_row(step, shown));
     let commands = shortcuts::commands().into_iter();
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
+    let commands = commands.chain(page_rows(cockpit));
     [
         (
             Kind::Sessions,
@@ -232,6 +239,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
                 .map(|project| Rc::new(project_row(project, has_a_namesake(project))))
                 .collect(),
         ),
+        (Kind::Servers, say::servers::servers(), server_rows(cockpit)),
         (
             Kind::Commands,
             say::commands::commands(),
@@ -281,6 +289,7 @@ impl Row {
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
             | Face::Spoken { project, .. } => project.as_ref(),
+            Face::Here { place, .. } => place.as_ref(),
             Face::More
             | Face::Quiet
             | Face::Nothing
