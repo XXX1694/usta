@@ -2,13 +2,7 @@ name: update
 
 on:
   push:
-    branches: ["super/**", "trial/**"]
-    paths:
-      - ".github/workflows/update.yml"
-      - "scripts/update-trial.py"
-      - "scripts/trial-certificate.sh"
-      - "crates/ade-release/src/**"
-      - "crates/ade-ui/src/release/**"
+    branches: ["trial/**"]
   workflow_dispatch:
 
 permissions:
