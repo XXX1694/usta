@@ -25,6 +25,7 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::role::Role;
 use crate::session::{first_sentences, first_words};
+use crate::tokens::scale::Size;
 use crate::tokens::{Type, face, radius, size, space, team};
 use crate::widgets::{dot, inline_icon};
 use crate::words::Words as _;
@@ -117,9 +118,17 @@ impl TeamView {
             window,
             cx,
         );
-        let words = words_of_the_choice().chain([say::team::replay()]);
-        let words = words.map(|word| width_of(word, face::BODY.px(), medium, window, cx));
-        let controls = team::AROUND_CONTROLS.points() + words.sum::<f32>();
+        let words = || words_of_the_choice().chain([say::team::replay()]);
+        let words = |size: Size| -> f32 {
+            let wide = |word| width_of(word, size.px(), medium, window, cx);
+            words().map(wide).sum()
+        };
+        let least = first + words(face::META) + team::CONTROLS_AIR;
+        let is_apart = !is_a_film && least > around.plan.width;
+        let controls = match is_apart {
+            true => f32::from(space::S6),
+            false => team::AROUND_CONTROLS.points() + words(face::BODY),
+        };
         let room = around.plan.width - first - controls;
         let rest = as_many_as_fit(&told.rest, room, (regular.px(), window, cx));
         let hint = self.whole_price(picture, cx);
@@ -142,12 +151,14 @@ impl TeamView {
             .gap(space::S2)
             .child(
                 h_flex()
+                    .id(ids::TEAM_COUNT)
                     .flex_none()
                     .gap(space::S2)
                     .children(is_out_of_sight.then(|| dot(fill::waiting(cx))))
                     .type_title()
                     .text_color(theme.foreground)
-                    .child(telling(ids::TEAM_HEADLINE, told.first)),
+                    .child(telling(ids::TEAM_HEADLINE, told.first))
+                    .test_support(),
             )
             .child(
                 div()
@@ -166,14 +177,14 @@ impl TeamView {
             .when(!is_a_film, |headline| {
                 headline.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
             });
-        h_flex()
-            .flex_none()
-            .w_full()
-            .min_h(size::SUBBAR)
-            .px(space::S2)
-            .gap(space::S3)
-            .child(headline)
-            .children((!is_a_film).then(|| self.choice_of_view(cx)))
+        let line = || h_flex().flex_none().w_full().px(space::S2).gap(space::S3);
+        let choice = (!is_a_film).then(|| self.choice_of_view(cx));
+        let head = line().min_h(size::SUBBAR).child(headline);
+        if is_apart {
+            let below = line().min_h(size::ROW_SM).children(choice).children(replay);
+            return v_flex().flex_none().w_full().child(head).child(below);
+        }
+        head.children(choice)
             .children(replay)
             .children(self.film_keys(cx))
     }

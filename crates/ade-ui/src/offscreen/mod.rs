@@ -12,6 +12,8 @@ mod order;
 mod platform;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod script;
+#[cfg(all(feature = "driver", debug_assertions))]
+mod spacious;
 
 use std::ffi::OsStr;
 
