@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::rc::Rc;
 
 use ade_words as say;
@@ -9,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
 use crate::fill;
-use crate::folio::{blank, measure, parted};
+use crate::folio::{blank, measure};
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::text_size::within;
@@ -313,14 +316,21 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
                 (other.taken)(window, cx);
             })
     });
-    let answers = h_flex().gap(space::S1).child(answer).children(other);
     let cancel = Button::new(ids::QUESTION_CANCEL)
         .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
+        .ml_auto()
         .mr(-press::PAD)
         .track_focus(&choice.no)
         .on_click(|_, window, cx| window.close_dialog(cx));
-    parted(answers, Some(cancel.into_any_element()))
+    h_flex()
+        .w_full()
+        .flex_wrap()
+        .gap_x(space::S1)
+        .gap_y(space::S2)
+        .child(answer)
+        .children(other)
+        .child(cancel)
 }
 
 pub fn form(dialog: Dialog, title: &'static str, window: &Window, cx: &App) -> Dialog {
