@@ -90,6 +90,22 @@ pub fn disk(bytes: u64) -> String {
     }
 }
 
+pub fn grouped(count: usize) -> String {
+    let figures = count.to_string();
+    let between = match crate::tongue() {
+        crate::Tongue::English => ',',
+        crate::Tongue::Russian | crate::Tongue::Kazakh => '\u{a0}',
+    };
+    let mut told = String::new();
+    for (at, figure) in figures.chars().enumerate() {
+        if at > 0 && (figures.len() - at).is_multiple_of(3) {
+            told.push(between);
+        }
+        told.push(figure);
+    }
+    told
+}
+
 pub fn tokens(count: u64) -> String {
     let of = |size: u64| {
         let in_tenths = count.saturating_mul(10) / size;

@@ -12,6 +12,7 @@ mod choices;
 mod code;
 mod commands;
 mod commits;
+mod decisions;
 mod devices;
 mod docker;
 mod door;
@@ -30,11 +31,13 @@ mod groups;
 mod history;
 mod keeping;
 mod kit;
+mod knowledge;
 mod lacks;
 mod left_open;
 mod link;
 mod manage;
 mod navigation;
+mod notes;
 mod outlived;
 mod pages;
 mod pair;
@@ -42,6 +45,7 @@ mod ports;
 mod proofs;
 mod questions;
 mod readiness;
+mod receive;
 mod rehouse;
 mod repair;
 mod review;
@@ -52,6 +56,7 @@ mod setup;
 mod sharing;
 mod side;
 mod slots;
+mod small;
 mod spoken;
 mod ssh;
 mod stand_in;
@@ -71,7 +76,7 @@ use std::sync::Arc;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{
-    AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
+    AgentKind, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
     TaskSession, time, title_of,
 };
 use gpui_kit::prelude::*;
@@ -84,6 +89,7 @@ pub use away::Absence;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
+pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
 pub use docker::{AsksDocker, FindsDocker};
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
@@ -95,6 +101,7 @@ pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
+pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
@@ -118,7 +125,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
-use crate::motion::now;
+use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
 use crate::signal::Turns;
 use crate::terminals::Terminals;
@@ -188,6 +195,10 @@ pub struct Cockpit {
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
+    person: Option<Person>,
+    demo_ground: Option<DemoGround>,
+    decided: decisions::Decisions,
+    small: small::Small,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -263,6 +274,10 @@ impl Cockpit {
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
+            person: None,
+            demo_ground: None,
+            decided: decisions::Decisions::default(),
+            small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -274,6 +289,14 @@ impl Cockpit {
                 setups,
             ],
         }
+    }
+
+    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
+        self.demo_ground = ground;
+    }
+
+    pub fn use_person(&mut self, person: Option<Person>) {
+        self.person = person;
     }
 
     pub fn terminals(&self) -> &Entity<Terminals> {
@@ -328,65 +351,5 @@ impl Cockpit {
 
     pub fn skipped_events(&self) -> u64 {
         self.skipped
-    }
-
-    pub fn receive(&mut self, batch: Vec<BusRecv>, cx: &mut Context<Self>) {
-        let mut changes = Vec::new();
-        let busy = self.terminals.read(cx).busy_sessions(cx);
-        self.state.protect(
-            self.in_use()
-                .chain(self.earlier.wanted)
-                .chain(self.pinned.iter().copied())
-                .chain(busy),
-        );
-        self.looks_at_the_front();
-        let mut lagged = false;
-        for message in &batch {
-            match message {
-                BusRecv::Event(event) => self.state.apply(event, &mut changes),
-                BusRecv::Lagged(skipped) => {
-                    lagged = true;
-                    self.skipped += skipped;
-                    tracing::warn!(
-                        skipped,
-                        total = self.skipped,
-                        "the cockpit missed events from the bus"
-                    );
-                }
-                BusRecv::Closed => {}
-            }
-        }
-        for change in &changes {
-            if let Change::SessionRemoved(id) = *change {
-                self.says_farewell(id, cx);
-            }
-            if let Change::TimelineTrimmed(id) = *change {
-                self.begins_anew(id);
-            }
-            cx.emit(*change);
-        }
-        self.follow_devices(&batch, cx);
-        self.follow_edits(&batch, now(cx));
-        self.hear_proofs(&batch);
-        self.hear_prs(&batch, cx);
-        self.hear_commits(&batch);
-        self.show_the_first_work(cx);
-        if changes.contains(&Change::Projects) {
-            self.review_hooks(cx);
-            self.look_at_the_ground(cx);
-        }
-        self.hear_answers(&changes);
-        self.confirm_modes(&changes, cx);
-        self.follow_questions(&changes, cx);
-        self.follow_setups(&changes, cx);
-        self.follow_git(&changes, cx);
-        if lagged {
-            self.resync(cx);
-        }
-        if !batch.is_empty() {
-            self.follow_earlier(cx);
-            self.keep_looking(cx);
-            cx.notify();
-        }
     }
 }
