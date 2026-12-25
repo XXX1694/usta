@@ -22,6 +22,7 @@ use crate::{ids, prefs, text_size};
 
 const WAITING: usize = 5;
 const UNTIL_AGES_GROW: Duration = Duration::from_secs(21);
+const A_MOMENT: Duration = Duration::from_millis(100);
 
 type Rows = Rc<RefCell<HashMap<SessionId, WeakEntity<Row>>>>;
 
@@ -159,6 +160,13 @@ impl Watched<'_> {
         });
         cockpit.update(self.desk.cx, |cockpit, cx| cockpit.receive(vec![event], cx));
         self.settles();
+    }
+
+    fn lives_for(&mut self, time: Duration) {
+        for _ in 0..time.as_millis() / A_MOMENT.as_millis() {
+            self.desk.cx.executor().advance_clock(A_MOMENT);
+            self.settles();
+        }
     }
 
     fn glides(&mut self) {
@@ -302,8 +310,7 @@ const FACTS: [Fact; 18] = [
     }),
     fact("the time", Who::Works, |it| {
         time::hold(it.now + TimeDelta::minutes(10));
-        it.desk.cx.executor().advance_clock(UNTIL_AGES_GROW);
-        it.settles();
+        it.lives_for(UNTIL_AGES_GROW);
     }),
     Fact {
         is_visible: false,
