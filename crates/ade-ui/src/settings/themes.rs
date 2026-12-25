@@ -22,10 +22,10 @@ type Known = (String, SharedString);
 
 fn known(is_wanted: impl Fn(bool) -> bool, cx: &App) -> Vec<Known> {
     let ready = look::ready().iter().filter(|look| is_wanted(look.is_dark));
-    let ready = ready.map(|look| (look.id.clone(), look::name_of(&look.id).into()));
+    let ready = ready.map(|look| (look.id.clone(), SharedString::from(look::name_of(&look.id))));
     let own = cx.try_global::<Shelf>().into_iter().flat_map(Shelf::owns);
     let own = own.filter(|own| is_wanted(own.look.is_dark));
-    let own = own.map(|own| (own.look.id.clone(), own.name.clone().into()));
+    let own = own.map(|own| (own.look.id.clone(), SharedString::from(own.name.clone())));
     ready.chain(own).collect()
 }
 
@@ -62,20 +62,17 @@ fn list(
     )
 }
 
-fn lacks_a_font(own: &Own, cx: &App) -> Option<String> {
-    let asked = [&own.look.fonts.words, &own.look.fonts.code];
-    let asked: Vec<&String> = asked.into_iter().flatten().collect();
-    if asked.is_empty() {
-        return None;
-    }
-    let there = cx.text_system().all_font_names();
-    let lost = asked.into_iter().find(|font| !there.contains(font));
+fn lacks_a_font(own: &Own, shelf: &Shelf) -> Option<String> {
+    let there = shelf.fonts()?;
+    let mut asked = own.look.fonts.asked();
+    let lost = asked.find(|font| !there.contains(*font));
     lost.map(say::themes::no_such_font)
 }
 
 fn note_of(id: Option<&str>, cx: &App) -> Option<String> {
     let id = id.filter(|id| file_of(id).is_some())?;
-    let Some(kept) = cx.try_global::<Shelf>()?.kept(id) else {
+    let shelf = cx.try_global::<Shelf>()?;
+    let Some(kept) = shelf.kept(id) else {
         return Some(say::themes::last_look_stays(say::themes::is_gone()));
     };
     match &kept.own {
@@ -84,7 +81,7 @@ fn note_of(id: Option<&str>, cx: &App) -> Option<String> {
         Ok(own) if !own.not_known.is_empty() => {
             Some(say::themes::not_known_there(own.not_known.join(", ")))
         }
-        Ok(own) => lacks_a_font(own, cx),
+        Ok(own) => lacks_a_font(own, shelf),
     }
 }
 

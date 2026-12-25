@@ -45,6 +45,12 @@ pub struct Fonts {
     pub code: Option<String>,
 }
 
+impl Fonts {
+    pub fn asked(&self) -> impl Iterator<Item = &String> {
+        [&self.words, &self.code].into_iter().flatten()
+    }
+}
+
 #[derive(Clone)]
 pub struct Look {
     pub id: String,

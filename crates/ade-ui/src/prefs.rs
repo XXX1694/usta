@@ -9,7 +9,7 @@ use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
 use crate::fault::{Fault, about_settings};
 use crate::look;
-use crate::look::shelf::Shelf;
+use crate::look::shelf::{self, Shelf};
 use crate::outbox::Outbox;
 use crate::sight;
 use crate::text_size;
@@ -108,7 +108,7 @@ struct AppPrefs {
 impl Global for AppPrefs {}
 
 pub fn install(loaded: Loaded, cx: &mut App) {
-    cx.set_global(loaded.themes);
+    shelf::put_up(loaded.themes, cx);
     follow_motion(loaded.prefs.reduce_motion, cx);
     tongue::follow(loaded.prefs.tongue, cx);
     text_size::follow(loaded.prefs.text_size, cx);

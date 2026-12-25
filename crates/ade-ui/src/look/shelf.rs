@@ -1,4 +1,6 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::{fs, io};
 
 use ade_words as say;
@@ -25,6 +27,7 @@ pub struct Kept {
 pub struct Shelf {
     folder: Option<PathBuf>,
     kept: Vec<Kept>,
+    fonts: Option<Arc<HashSet<String>>>,
 }
 
 impl Global for Shelf {}
@@ -68,6 +71,7 @@ impl Shelf {
         Self {
             kept: kept.collect(),
             folder,
+            fonts: None,
         }
     }
 
@@ -84,9 +88,37 @@ impl Shelf {
         self.kept.iter().filter_map(|kept| kept.own.as_ref().ok())
     }
 
+    pub fn fonts(&self) -> Option<&HashSet<String>> {
+        self.fonts.as_deref()
+    }
+
+    fn asks_for_fonts(&self) -> bool {
+        self.owns()
+            .any(|own| own.look.fonts.asked().next().is_some())
+    }
+
     pub fn has_room(&self) -> bool {
         self.folder.is_some()
     }
+}
+
+pub fn put_up(mut shelf: Shelf, cx: &mut App) {
+    shelf.fonts = cx.default_global::<Shelf>().fonts.take();
+    let is_curious = shelf.fonts.is_none() && shelf.asks_for_fonts();
+    cx.set_global(shelf);
+    if !is_curious {
+        return;
+    }
+    let system = cx.text_system().clone();
+    let listing = cx.background_spawn(async move { system.all_font_names() });
+    cx.spawn(async move |cx| {
+        let names: HashSet<String> = listing.await.into_iter().collect();
+        cx.update(|cx| {
+            cx.default_global::<Shelf>().fonts = Some(Arc::new(names));
+            cx.refresh_windows();
+        });
+    })
+    .detach();
 }
 
 fn free_place(folder: &Path, stem: &str) -> io::Result<PathBuf> {
@@ -124,7 +156,7 @@ pub fn add(
         let taken = taking.await;
         cx.update(|cx| {
             let done = taken.map(|(id, shelf)| {
-                cx.set_global(shelf);
+                put_up(shelf, cx);
                 choose(&id, cx);
             });
             then(done, cx);
@@ -160,7 +192,7 @@ pub fn look_again(cx: &mut App) {
     cx.spawn(async move |cx| {
         let shelf = looking.await;
         cx.update(|cx| {
-            cx.set_global(shelf);
+            put_up(shelf, cx);
             let choice = prefs::read(cx).look.clone();
             follow(&choice, cx);
             cx.refresh_windows();
