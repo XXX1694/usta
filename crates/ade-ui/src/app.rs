@@ -26,6 +26,7 @@ use crate::offscreen;
 use crate::shell::Shell;
 use crate::stage;
 use crate::storage::{Keeper, Shut, Stored};
+use crate::terminals;
 use crate::theme::layout;
 use crate::tongue;
 use crate::trouble::report::Versions;
@@ -45,6 +46,7 @@ struct Feeds {
     keeper: Option<Keeper>,
     hearing: Option<(Result<Bridge, String>, Ear)>,
     pretend: Option<Toolbox>,
+    host: Option<std::sync::Arc<ade_host::Link>>,
 }
 
 pub fn run(launch: Launch) -> Result<()> {
@@ -102,6 +104,9 @@ pub fn run(launch: Launch) -> Result<()> {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);
         (runtime.block_on(ear.listen()), ear)
     });
+    let host = launch
+        .bridge_home()
+        .and_then(|home| terminals::link_to_the_host(runtime.handle(), &home));
     let keeper = launch
         .store_path()
         .map(|path| Keeper::new(runtime.handle(), bus.clone(), path));
@@ -111,6 +116,7 @@ pub fn run(launch: Launch) -> Result<()> {
         keeper,
         hearing,
         pretend,
+        host,
     };
     let chosen = prefs::Loaded::read(launch.prefs_file());
     let layout_file = launch.layout_file();
@@ -265,6 +271,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         keeper,
         hearing,
         pretend,
+        host,
     } = feeds;
     let copies = keeper.as_ref().map(Keeper::copies);
     let opened_store = keeper.as_ref().map(Keeper::open);
@@ -297,6 +304,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         let reading = launch.store_path().is_some();
         cockpit.update(cx, |cockpit, cx| {
             cockpit.read_the_store(reading, cx);
+            if let Some(host) = host {
+                let terminals = cockpit.terminals().clone();
+                terminals.update(cx, |terminals, _| terminals.live_at(host));
+            }
             if let Some(copies) = copies {
                 cockpit.tell_of_a_copy(copies, cx);
             }

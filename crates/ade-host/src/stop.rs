@@ -1,5 +1,6 @@
 use std::io;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::io::AsyncWriteExt as _;
@@ -9,7 +10,7 @@ use tokio::time::{Instant, sleep, timeout};
 use crate::frame::Frame;
 use crate::lock::holder;
 use crate::place::Place;
-use crate::seats::Seats;
+use crate::seats::{Seat, Seats};
 use crate::wire::{ToHost, ToWindow, When, WireError};
 
 const GOES_BY_ITSELF: Duration = Duration::from_secs(3);
@@ -57,6 +58,18 @@ pub(crate) async fn end_all(seats: &Seats) -> usize {
         are_gone(seats, DIES).await;
     }
     all.len()
+}
+
+pub(crate) async fn end_one(seat: Arc<Seat>) {
+    signals(seat.process(), libc::SIGHUP);
+    let until = Instant::now() + GOES_BY_ITSELF;
+    while seat.is_live() {
+        if Instant::now() >= until {
+            signals(seat.process(), libc::SIGKILL);
+            return;
+        }
+        sleep(LOOKS_EVERY).await;
+    }
 }
 
 async fn are_gone(seats: &Seats, within: Duration) -> bool {
