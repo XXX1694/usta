@@ -50,12 +50,16 @@ impl CodePage {
             servers,
             formed,
             opens_in,
+            areas,
             ..
         } = recall.memory.clone();
         self.tongues.consent = servers;
         self.tongues.formed = formed;
         self.opens_in = opens_in;
         let (now, front_now) = self.desk.memory();
+        if now.is_empty() {
+            self.areas = areas;
+        }
         let forgotten = torn.iter().chain(&recall.unsaved).map(|path| Tab {
             path: path.clone(),
             is_preview: false,
@@ -98,6 +102,7 @@ impl CodePage {
             servers: self.tongues.consent.clone(),
             formed: self.tongues.formed.clone(),
             opens_in: self.opens_in.clone(),
+            areas: self.areas.clone(),
             is_over,
         }
     }

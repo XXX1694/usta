@@ -5,6 +5,7 @@ use ade_words as say;
 use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, Pixels, TestSupportExt, Window, div};
+use serde::{Deserialize, Serialize};
 
 use super::CodePage;
 use crate::cockpit::CenterView;
@@ -17,7 +18,7 @@ use crate::toasts::{self, Toast};
 
 const ROOM_FOR_TWO: Pixels = layout::TWO_CODE_AREAS;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Side {
     Left,
     Right,
@@ -32,14 +33,14 @@ impl Side {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Sidebar {
     Untouched,
     Hidden,
     GivenBack,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Areas {
     front: PathBuf,
     other: Option<PathBuf>,
@@ -141,6 +142,7 @@ impl CodePage {
                 false => Sidebar::Untouched,
             },
         });
+        self.remembers_soon(cx);
         cx.notify();
     }
 
@@ -152,6 +154,7 @@ impl CodePage {
             let cockpit = self.cockpit.clone();
             cx.defer(move |cx| cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx)));
         }
+        self.remembers_soon(cx);
         cx.notify();
     }
 

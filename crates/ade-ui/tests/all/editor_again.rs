@@ -5,7 +5,7 @@ use std::time::Duration;
 use ade_ui::cockpit::FileMoved;
 use ade_ui::editor::desk::How;
 use ade_ui::editor::memory::Memory;
-use ade_ui::editor::page::{CodePage, renames};
+use ade_ui::editor::page::{CodePage, Side, renames};
 use ade_ui::editor::reasons::Reason;
 use gpui_kit::{AppContext as _, TestAppContext};
 
@@ -89,6 +89,34 @@ fn the_same_files_are_open_after_a_restart(cx: &mut TestAppContext) {
         .page
         .read_with(bench.cx, |page, _| page.document(&files[0]).is_some());
     assert!(!others);
+}
+
+#[gpui_kit::test]
+fn two_files_side_by_side_stand_there_after_a_restart(cx: &mut TestAppContext) {
+    let (_shell, mut bench) = bench(cx);
+    let files = ["one.rs", "two.rs"].map(|name| bench.file(name, "a\n"));
+    for file in &files {
+        bench.opens(file);
+    }
+    let sides = |bench: &Bench<'_>| {
+        bench.page.read_with(bench.cx, |page, _| {
+            let other = page.other_area().map(PathBuf::from);
+            (page.side_in_front(), other)
+        })
+    };
+    bench.cx.update(|window, cx| {
+        bench.page.update(cx, |page, cx| {
+            page.splits(window, cx);
+            page.turns_to(Side::Right, window, cx);
+        });
+    });
+    let before = sides(&bench);
+    assert_eq!(before, (Some(Side::Right), Some(files[1].clone())));
+    bench.rests();
+    bench.starts_again();
+    bench.wakes();
+    assert_eq!(sides(&bench), before);
+    assert_eq!(bench.tabs(), ["*one.rs", "two.rs"]);
 }
 
 #[gpui_kit::test]
