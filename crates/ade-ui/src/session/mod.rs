@@ -196,7 +196,9 @@ impl SessionView {
                     &cockpit,
                     window,
                     |this, _, given: &ToTheChat, window, cx| {
-                        this.takes_a_place(given.0.as_deref(), window, cx);
+                        if !this.is_behind() {
+                            this.takes_a_place(given.0.as_deref(), window, cx);
+                        }
                     },
                 ),
                 cx.subscribe_in(
