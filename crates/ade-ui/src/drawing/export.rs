@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use ade_draw::write::{Palette, on_ground, svg};
 use ade_draw::{Body, Figure, Ink, Kind};
+use ade_words as say;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
     App, AppContext as _, AssetSource as _, ClipboardItem, Image, ImageFormat, SvgRenderer,
@@ -22,8 +23,6 @@ const ROOM: f32 = 600.0;
 const SHARP: f32 = 2.0;
 const FONT: &str = "-apple-system, '.SF NS', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif";
 const MONO: &str = "ui-monospace, '.SF NS Mono', 'SF Mono', Menlo, monospace";
-const NOT_COPIED: &str = "The drawing was not copied";
-const NOT_SAVED: &str = "The drawing was not saved";
 
 fn body_of(kind: Kind) -> Option<String> {
     let bytes = FineIcons.load(&sign(kind).path()).ok()??;
@@ -106,7 +105,7 @@ pub(super) fn copy(sheet: &Sheet, window: &mut Window, cx: &mut App) {
                         let image = Image::from_bytes(ImageFormat::Png, bytes);
                         cx.write_to_clipboard(ClipboardItem::new_image(&image));
                     }
-                    Err(error) => say(NOT_COPIED, &error, window, cx),
+                    Err(error) => say(say::window::drawing_was_not_copied(), &error, window, cx),
                 });
             })
             .detach();
@@ -147,7 +146,14 @@ pub(super) fn save(sheet: &Sheet, window: &mut Window, cx: &mut App) {
                     .spawn(async move { std::fs::write(&path, text) })
                     .await;
                 if let Err(error) = written {
-                    let _ = cx.update(|window, cx| say(NOT_SAVED, &error.into(), window, cx));
+                    let _ = cx.update(|window, cx| {
+                        say(
+                            say::window::drawing_was_not_saved(),
+                            &error.into(),
+                            window,
+                            cx,
+                        )
+                    });
                 }
             })
             .detach();

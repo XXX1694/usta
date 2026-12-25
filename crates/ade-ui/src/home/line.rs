@@ -1,4 +1,4 @@
-use ade_core::{Project, SessionId, TaskSession};
+use ade_core::{AgentStatus, Project, SessionId, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -113,7 +113,11 @@ pub(super) fn last_place(
 
 fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
     let works = HomeKey::of(session) == HomeKey::Working;
-    let since = session.turn_started_at.filter(|_| works);
+    let rests = session.agent_status != AgentStatus::NeedsYou;
+    let since = match works {
+        true => session.turn_started_at,
+        false => session.rested_at.filter(|_| rests),
+    };
     let since = since.unwrap_or(session.updated_at);
     (!works || !is_now(since, now)).then(|| SharedString::from(age(since, now)))
 }

@@ -145,6 +145,31 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN attention_fact TEXT;",
     "ALTER TABLE sessions ADD COLUMN rested_at INTEGER;
     ALTER TABLE sessions ADD COLUMN seen_at INTEGER;",
+    "CREATE TABLE heard_events (
+        place INTEGER PRIMARY KEY,
+        event_id TEXT UNIQUE NOT NULL,
+        session_id TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        weight INTEGER NOT NULL,
+        print INTEGER NOT NULL
+    );
+    CREATE INDEX heard_events_by_session ON heard_events (session_id);
+    CREATE VIRTUAL TABLE heard_words USING fts5(
+        words, content = '', contentless_delete = 1, detail = none, tokenize = 'unicode61'
+    );
+    CREATE TRIGGER heard_event_gone AFTER DELETE ON heard_events
+        BEGIN DELETE FROM heard_words WHERE rowid = OLD.place; END;
+    CREATE TRIGGER deleted_session_heard BEFORE INSERT ON heard_events
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    ALTER TABLE sessions ADD COLUMN heard INTEGER NOT NULL DEFAULT 1;
+    UPDATE sessions SET heard = 0;
+    CREATE INDEX sessions_not_heard ON sessions (updated_at) WHERE heard = 0;",
+    "CREATE TABLE copy_ports (
+        first INTEGER PRIMARY KEY NOT NULL,
+        copy TEXT UNIQUE NOT NULL,
+        since INTEGER NOT NULL
+    );",
     super::queue::TABLES,
 ];
 

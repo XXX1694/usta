@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::EventId;
+use ade_words as say;
 use gpui_kit::base::{MarkdownExtensions, TextView};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{App, ImageCacheError, ImageSource, SharedUri, Window};
@@ -11,8 +12,6 @@ use crate::format::is_web_address;
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::tokens::drawing::ROOMS;
-
-const NO_PICTURES: &str = "pictures in agent text are not loaded";
 
 pub(crate) const AS_IT_IS: Drawn = Drawn {
     room: ROOMS.end,
@@ -36,7 +35,9 @@ pub fn dressed(text: TextView, look: Drawn, cx: &App) -> TextView {
 
 fn never_loaded() -> ImageSource {
     ImageSource::from(|_: &mut Window, _: &mut App| {
-        Some(Err(ImageCacheError::Asset(NO_PICTURES.into())))
+        Some(Err(ImageCacheError::Asset(
+            say::session::pictures_in_agent_text().into(),
+        )))
     })
 }
 

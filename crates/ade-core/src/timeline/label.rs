@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_words as say;
 use serde_json::Value;
 
 use super::row::{RowKind, RowLabel};
@@ -28,17 +29,17 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
     targets.dedup();
     let distinct = targets.len().max(1);
     let text = match kind {
-        RowKind::Read if distinct == 1 => "Read".to_owned(),
-        RowKind::Read => format!("Read {distinct} files"),
-        RowKind::Edit if distinct == 1 => "Edited".to_owned(),
-        RowKind::Edit => format!("Edited {distinct} files"),
-        RowKind::Search => format!("Ran {} searches", events.len()),
-        RowKind::Device | RowKind::Board => format!("{} device actions", events.len()),
-        RowKind::Command | RowKind::Git => format!("Ran {} commands", events.len()),
-        RowKind::Subagent => format!("{} subagents", events.len()),
-        RowKind::Redrawn => format!("{} drawings", events.len()),
-        RowKind::Letter => format!("{} messages", events.len()),
-        RowKind::Tool | RowKind::Work => capitalized(&used(events).unwrap_or_default()),
+        RowKind::Read if distinct == 1 => say::labels::read_it().to_owned(),
+        RowKind::Read => say::labels::read_files(distinct),
+        RowKind::Edit if distinct == 1 => say::labels::edited().to_owned(),
+        RowKind::Edit => say::labels::edited_files(distinct),
+        RowKind::Search => say::labels::ran_searches(events.len()),
+        RowKind::Device | RowKind::Board => say::labels::device_actions(events.len()),
+        RowKind::Command | RowKind::Git => say::labels::ran_commands(events.len()),
+        RowKind::Subagent => say::labels::subagents(events.len()),
+        RowKind::Redrawn => say::labels::drawings(events.len()),
+        RowKind::Letter => say::labels::messages(events.len()),
+        RowKind::Tool | RowKind::Work => used(events).unwrap_or_default(),
     };
     let code = match (kind, targets.as_slice()) {
         (RowKind::Read | RowKind::Edit, [only]) => Some(file_name(only).to_owned()),
@@ -50,6 +51,8 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
         note: None,
     }
 }
+
+type Counted = (usize, fn(usize) -> String);
 
 fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
     let count = |kinds: &[RowKind]| {
@@ -68,32 +71,24 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
         targets.dedup();
         targets.len()
     };
-    let parts: Vec<String> = [
-        (files(RowKind::Edit, false), "edited", "file", "files"),
-        (files(RowKind::Edit, true), "tried to edit", "file", "files"),
-        (
-            count(&[RowKind::Command, RowKind::Git]),
-            "ran",
-            "command",
-            "commands",
-        ),
-        (files(RowKind::Read, false), "read", "file", "files"),
-        (count(&[RowKind::Search]), "ran", "search", "searches"),
-        (
-            count(&[RowKind::Device]),
-            "made",
-            "device action",
-            "device actions",
-        ),
-    ]
-    .into_iter()
-    .filter(|(number, ..)| *number > 0)
-    .map(|(number, verb, one, many)| {
-        let noun = if number == 1 { one } else { many };
-        format!("{verb} {number} {noun}")
-    })
-    .chain(used(events))
-    .collect();
+    let commands = count(&[RowKind::Command, RowKind::Git]);
+    let told: [Counted; 6] = [
+        (files(RowKind::Edit, false), |n| {
+            say::labels::edited_files(n)
+        }),
+        (files(RowKind::Edit, true), |n| {
+            say::labels::tried_to_edit(n)
+        }),
+        (commands, |n| say::labels::ran_commands(n)),
+        (files(RowKind::Read, false), |n| say::labels::read_files(n)),
+        (count(&[RowKind::Search]), |n| say::labels::ran_searches(n)),
+        (count(&[RowKind::Device]), |n| {
+            say::labels::made_device_actions(n)
+        }),
+    ];
+    let parts = told.into_iter().filter(|(number, _)| *number > 0);
+    let parts = parts.map(|(number, says)| says(number)).chain(used(events));
+    let parts: Vec<String> = parts.map(|part| say::small(&part)).collect();
     let note = events
         .iter()
         .rev()
@@ -104,7 +99,7 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
             None => label.text,
         });
     RowLabel {
-        text: capitalized(&parts.join(", ")),
+        text: say::capital(&parts.join(", ")),
         code: None,
         note,
     }
@@ -129,34 +124,22 @@ fn used(events: &[Arc<TraceEvent>]) -> Option<String> {
             None => servers.push((server, 1)),
         }
     }
-    let tools = match own {
-        0 => None,
-        1 => Some("1 tool".to_owned()),
-        many => Some(format!("{many} tools")),
-    };
+    let tools = (own > 0).then(|| say::labels::tools(own));
     let is_all = servers.iter().map(|(_, times)| times).sum::<usize>() == events.len();
     let named = match servers.as_slice() {
         [] => None,
-        [(only, times)] if *times > 1 && is_all => Some(format!("{only} {times} times")),
+        [(only, times)] if *times > 1 && is_all => Some(say::labels::times(only, *times)),
         [(only, _)] => Some(only.clone()),
-        [(one, _), (other, _)] if tools.is_none() => Some(format!("{one} and {other}")),
+        [(one, _), (other, _)] if tools.is_none() => Some(say::labels::both(one, other)),
         [(one, _), (other, _)] => Some(format!("{one}, {other}")),
-        many => Some(format!("{} services", many.len())),
+        many => Some(say::labels::services(many.len())),
     };
     let what = match (named, tools) {
-        (Some(named), Some(tools)) => format!("{named} and {tools}"),
+        (Some(named), Some(tools)) => say::labels::both(named, tools),
         (Some(only), None) | (None, Some(only)) => only,
         (None, None) => return None,
     };
-    Some(format!("used {what}"))
-}
-
-fn capitalized(text: &str) -> String {
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
+    Some(say::labels::used(what))
 }
 
 pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
@@ -168,27 +151,39 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
             event_label(own.unwrap_or(RowKind::Tool), event)
         }
         RowKind::Read => RowLabel {
-            text: if running { "Reading" } else { "Read" }.to_owned(),
+            text: match running {
+                true => say::labels::reading(),
+                false => say::labels::read_it(),
+            }
+            .to_owned(),
             code: target.map(|path| file_name(path).to_owned()),
             note: why_failed(event),
         },
         RowKind::Edit => RowLabel {
             text: if refused_edit(event) {
-                "Edit"
+                say::labels::edit_it()
             } else {
-                "Edited"
+                say::labels::edited()
             }
             .to_owned(),
             code: target.map(|path| file_name(path).to_owned()),
             note: why_failed(event),
         },
         RowKind::Search => RowLabel {
-            text: if running { "Searching" } else { "Searched" }.to_owned(),
+            text: match running {
+                true => say::labels::searching(),
+                false => say::labels::searched(),
+            }
+            .to_owned(),
             code: target.map(str::to_owned),
             note: why_failed(event),
         },
         RowKind::Command | RowKind::Git => RowLabel {
-            text: if running { "Running" } else { "Ran" }.to_owned(),
+            text: match running {
+                true => say::labels::running(),
+                false => say::labels::ran(),
+            }
+            .to_owned(),
             code: target.map(first_line),
             note: outcome_of(event),
         },
@@ -222,7 +217,7 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
         RowKind::Tool => match &event.payload {
             TracePayload::Tool { tool, input, .. } => {
                 let skill = input.get("skill").and_then(Value::as_str);
-                let skill = skill.map(|skill| format!("the {skill} skill"));
+                let skill = skill.map(say::labels::the_skill);
                 RowLabel {
                     text: deeds::say(tool, tense_of(event), skill.as_deref()),
                     code: target.map(shown_target),
@@ -245,11 +240,11 @@ fn letter_label(event: &TraceEvent) -> RowLabel {
         .map_or("", |letter| letter::addressee(&letter.to));
     let is_lost = letter.as_ref().is_some_and(|it| it.delivery.is_lost());
     let text = if event.is_running() {
-        format!("Writing to {to}")
+        say::labels::writing_to(to)
     } else if is_lost {
-        format!("Did not reach {to}")
+        say::labels::did_not_reach(to)
     } else {
-        format!("Wrote to {to}")
+        say::labels::wrote_to(to)
     };
     RowLabel {
         text,
@@ -312,7 +307,7 @@ fn outcome_of(event: &TraceEvent) -> Option<String> {
         .find(|line| !line.is_empty());
     match last {
         Some(line) if line.chars().count() <= NOTE_LIMIT => Some(line.to_owned()),
-        _ if code != 0 => Some(format!("exit {code}")),
+        _ if code != 0 => Some(say::labels::exit_code(code)),
         _ => None,
     }
 }

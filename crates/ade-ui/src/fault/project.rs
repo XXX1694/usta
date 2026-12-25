@@ -1,8 +1,8 @@
-use ade_words as say;
 use std::path::Path;
 
 use ade_core::ProjectId;
 use ade_project::{Concern, Ground, settings_file};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 
 use super::{Fault, Mend, Pane};

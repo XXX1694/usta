@@ -1,4 +1,5 @@
 use ade_board::{DifferenceIs, LaneIs, RunState};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -17,8 +18,6 @@ use crate::tokens::{Type, board, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
-const FAILED: &str = "Failed";
-const DIFFERS: &str = "Differs";
 const NOT_REACHED: &str = "–";
 
 fn note_of(run: &RunState, step: usize) -> Option<String> {
@@ -66,8 +65,12 @@ fn marked(run: &RunState, step: usize, lane: usize, cx: &Context<BoardPage>) -> 
                 .child(NOT_REACHED)
                 .into_any_element(),
         ),
-        Cell::Failed => Some(worded(IconName::X, FAILED, theme.danger)),
-        Cell::Differs => Some(worded(IconName::EqualNot, DIFFERS, theme.foreground)),
+        Cell::Failed => Some(worded(IconName::X, say::board::failed_too(), theme.danger)),
+        Cell::Differs => Some(worded(
+            IconName::EqualNot,
+            say::board::differs(),
+            theme.foreground,
+        )),
     };
     let said = says.clone();
     h_flex()
@@ -183,8 +186,8 @@ pub(super) fn rows(
             let open = page.chosen == Some(step);
             let note = note_of(run, step).filter(|_| tone == Tone::Loud);
             let named = match &note {
-                Some(note) => format!("Step {}, {words}. {note}", step + 1),
-                None => format!("Step {}, {words}", step + 1),
+                Some(note) => say::board::step_with_a_note(step + 1, words, note),
+                None => say::board::step_of(step + 1, words),
             };
             let said = v_flex()
                 .flex_1()

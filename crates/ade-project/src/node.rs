@@ -47,6 +47,22 @@ const PORTS: [(&str, u16); 8] = [
     ("Svelte", 5173),
     ("Vite", 5173),
 ];
+const DEAF_TO_PORT: [&str; 3] = ["vite", "astro", "ng"];
+const SEVERAL_COMMANDS: [char; 5] = ['&', '|', ';', '`', '$'];
+const OWN_PORT: [&str; 2] = ["--port", " -p"];
+const SETTINGS: [&str; 10] = [
+    "vite.config.ts",
+    "vite.config.js",
+    "vite.config.mts",
+    "vite.config.mjs",
+    "vite.config.cts",
+    "vite.config.cjs",
+    "astro.config.mjs",
+    "astro.config.ts",
+    "astro.config.js",
+    "angular.json",
+];
+const NO_POSIX: &str = "fish";
 const TYPECHECKS: [&str; 4] = ["typecheck", "type-check", "check-types", "tsc"];
 const PLACEHOLDER_TEST: &str = "no test specified";
 
@@ -79,6 +95,18 @@ fn manager(folder: &Path) -> &'static str {
         .map_or("npm", |(_, manager)| manager)
 }
 
+fn has_to_be_told_its_port(folder: &Path, line: &str) -> bool {
+    let program = line.split_whitespace().next().unwrap_or_default();
+    let is_plain = !line.contains(SEVERAL_COMMANDS);
+    let has_its_own = OWN_PORT.iter().any(|named| line.contains(named));
+    let is_set = SETTINGS.iter().any(|name| {
+        std::fs::read_to_string(folder.join(name))
+            .is_ok_and(|text| text.contains("port\":") || text.contains("port:"))
+    });
+    let is_understood = std::env::var("SHELL").map_or(true, |shell| !shell.ends_with(NO_POSIX));
+    DEAF_TO_PORT.contains(&program) && is_plain && !has_its_own && !is_set && is_understood
+}
+
 pub(crate) fn defaults(folder: &Path, label: &str, web: bool) -> Part {
     let Some(manifest) = manifest(folder) else {
         return Part::default();
@@ -103,10 +131,10 @@ pub(crate) fn defaults(folder: &Path, label: &str, web: bool) -> Part {
     if script("test").is_some_and(|line| !line.contains(PLACEHOLDER_TEST)) {
         part.check("test", format!("{manager} run test"));
     }
-    part.dev = ["dev", "start"]
+    let started = ["dev", "start"]
         .into_iter()
-        .find(|name| script(name).is_some())
-        .map(|name| format!("{manager} run {name}"));
+        .find_map(|name| Some((name, script(name)?)));
+    part.dev = started.map(|(name, _)| format!("{manager} run {name}"));
     if web && part.dev.is_some() {
         let port = match label {
             "React" if depends(&manifest, "vite") => 5173,
@@ -117,6 +145,11 @@ pub(crate) fn defaults(folder: &Path, label: &str, web: bool) -> Part {
                 .map_or(3000, |(_, port)| port),
         };
         part.preview = Some(format!("http://localhost:{port}"));
+        let is_told = started.is_some_and(|(_, line)| has_to_be_told_its_port(folder, line));
+        if let Some(dev) = part.dev.as_mut().filter(|_| is_told) {
+            let dashes = if manager == "npm" { "-- " } else { "" };
+            dev.push_str(&format!(" {dashes}--port ${{USTA_PORT:-{port}}}"));
+        }
     }
     part
 }

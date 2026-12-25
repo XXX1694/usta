@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{TraceEvent, TracePayload, deeds};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -13,9 +14,6 @@ use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, phone, radius, size, space};
 
-const TITLE: &str = "Verification";
-const PASSED: &str = "Passed";
-const FAILED: &str = "Failed";
 const RUN_BEGAN: &str = "verify_begin";
 const CHECK_PASSED: &str = "check_passed";
 const CHECK_FAILED: &str = "check_failed";
@@ -57,8 +55,8 @@ fn line(step: &TraceEvent, cx: &App) -> Div {
     let (action, detail, capture) = step_of(step);
     let said = told(action, detail);
     let (word, ink) = match action {
-        CHECK_PASSED => (SharedString::from(PASSED), theme.success),
-        CHECK_FAILED => (SharedString::from(FAILED), theme.danger),
+        CHECK_PASSED => (SharedString::from(say::panel::passed()), theme.success),
+        CHECK_FAILED => (SharedString::from(say::panel::failed()), theme.danger),
         _ => (said.clone(), theme.muted_foreground),
     };
     let checked = matches!(action, CHECK_PASSED | CHECK_FAILED);
@@ -115,11 +113,11 @@ pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
             .type_meta()
             .tabular()
             .text_color(quiet)
-            .child(SharedString::from(format!("{passed} passed")))
+            .child(SharedString::from(say::panel::passed_count(passed)))
             .children((failed > 0).then(|| {
                 div()
                     .text_color(theme.danger)
-                    .child(SharedString::from(format!("{failed} failed")))
+                    .child(SharedString::from(say::panel::failed_count(failed)))
             }))
             .test_support()
     });
@@ -127,7 +125,7 @@ pub(super) fn verification(steps: &[Arc<TraceEvent>], cx: &App) -> AnyElement {
         .w_full()
         .justify_between()
         .pb(space::S2)
-        .child(div().type_running_head().child(TITLE))
+        .child(div().type_running_head().child(say::panel::verification()))
         .children(result);
     v_flex()
         .id(ids::QA_CARD)

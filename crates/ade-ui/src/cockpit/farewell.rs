@@ -2,12 +2,10 @@ use std::sync::Arc;
 
 use ade_bridge::Health;
 use ade_core::{Project, ProjectId};
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
 use super::{Cockpit, Trouble};
-
-const NOT_THERE: &str =
-    "Its folder was not there. Press Remove again when it is back. Without Usta they do nothing.";
 
 impl Cockpit {
     pub fn projects_with_hooks(&self) -> usize {
@@ -53,8 +51,15 @@ impl Cockpit {
                 this.grounds.owes_nothing(id);
                 match left {
                     Left::NotThere => {
-                        let title = format!("Usta's lines stay in {name}");
-                        this.report(Trouble::new(format!("hooks-{id}"), title, NOT_THERE), cx);
+                        let title = say::cockpit::lines_stay_in(&name);
+                        this.report(
+                            Trouble::new(
+                                format!("hooks-{id}"),
+                                title,
+                                say::cockpit::its_folder_was_not(),
+                            ),
+                            cx,
+                        );
                     }
                     Left::Whole(health) => {
                         this.health.insert(id, health);

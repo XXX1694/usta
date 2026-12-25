@@ -1,13 +1,13 @@
 use ade_core::{
     AgentKind, AgentStatus, Cause, SessionChange, SessionId, TaskSession, Trouble, time,
 };
-use ade_host::exit::{EXITED, Exit, not_opened, plain_end};
+use ade_host::exit::{Exit, not_opened, plain_end};
+use ade_words::Told;
 use chrono::TimeDelta;
 use gpui_kit::{App, Context};
 
 use super::{Cockpit, Link};
 
-const NOT_STARTED: &str = "The agent did not start";
 const AT_ONCE: TimeDelta = TimeDelta::seconds(15);
 const LAST_LINES: usize = 12;
 
@@ -59,7 +59,7 @@ impl Cockpit {
             said: self.last_words(id, cx),
         };
         let Some(cause) = exit.cause() else {
-            return self.settle(id, AgentStatus::Done, EXITED.to_owned(), cx);
+            return self.settle(id, AgentStatus::Done, Told::AgentExited, cx);
         };
         let was_at_work = session.agent_status == AgentStatus::Working
             || session
@@ -89,7 +89,7 @@ impl Cockpit {
             .session(id)
             .is_some_and(|session| session.agent == AgentKind::Claude);
         if !is_claude {
-            return self.settle(id, AgentStatus::Failed, NOT_STARTED.to_owned(), cx);
+            return self.settle(id, AgentStatus::Failed, Told::AgentDidNotStart, cx);
         }
         self.look_at_the_ground(cx);
         let cause = not_opened(&reason);

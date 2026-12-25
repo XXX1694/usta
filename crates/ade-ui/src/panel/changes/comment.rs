@@ -1,5 +1,6 @@
 use ade_core::SessionId;
 use ade_git::{DiffLine, FileDiff};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Escape;
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -74,11 +75,11 @@ pub(super) fn comment_box(
     let theme = cx.theme();
     let empty = panel.review.comment.read(cx).value().trim().is_empty();
     let send = Button::new(ids::COMMENT_SEND)
-        .label("Add to message")
+        .label(say::panel::add_to_message())
         .commit(empty, cx)
         .on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx)));
     let cancel = Button::new(ids::COMMENT_CANCEL)
-        .label("Cancel")
+        .label(say::common::cancel())
         .word(theme.foreground, cx)
         .mr(-press::PAD)
         .on_click(cx.listener(|this, _, window, cx| {

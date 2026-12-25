@@ -60,6 +60,11 @@ impl Cockpit {
         self.gits.roots.get(root)?.fault.clone()
     }
 
+    fn is_in(&self, id: SessionId, root: &Path) -> bool {
+        let session = self.state.session(id);
+        session.is_some_and(|session| session.project_root == root)
+    }
+
     pub fn left_its_worktree(&self, session: &TaskSession) -> bool {
         match self.slot_standing(session) {
             Some(Standing::Own | Standing::Free) => false,
@@ -265,6 +270,9 @@ impl Cockpit {
                     tracked.first_head.get_or_insert(view.snapshot.head.clone());
                     tracked.view = Some(Arc::new(view));
                     cx.notify();
+                    if let Some(shown) = self.selected.filter(|id| self.is_in(*id, root)) {
+                        self.read_the_proof(shown, cx);
+                    }
                 }
                 if grew {
                     self.files_were_added(root, cx);

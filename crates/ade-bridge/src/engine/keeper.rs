@@ -3,8 +3,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use ade_core::{CheckpointNews, EventBus, GoBack, SessionId, TraceKind, TracePayload, WentBack};
+use ade_core::{
+    CheckpointNews, EventBus, GoBack, Moment, SessionId, TraceKind, TracePayload, WentBack,
+};
 use ade_git::{Checkpoints, GitError};
+use tokio::task::JoinHandle;
 
 use super::asks::Answer;
 use super::gates::Checks;
@@ -28,6 +31,19 @@ pub(crate) enum Told {
     NotKept(String),
 }
 
+#[derive(Default)]
+pub(super) struct Hands {
+    is_at_work: bool,
+    was_asked: bool,
+    last: Option<JoinHandle<()>>,
+}
+
+async fn after(last: Option<JoinHandle<()>>) {
+    if let Some(last) = last {
+        let _ = last.await;
+    }
+}
+
 fn reason(error: &GitError) -> String {
     match error {
         GitError::NotARepository(_) => NO_REPOSITORY.to_owned(),
@@ -38,6 +54,31 @@ fn reason(error: &GitError) -> String {
 impl Live {
     pub(super) fn is_at_work(&self) -> bool {
         self.turn != Turn::Over || self.crew.line().is_some()
+    }
+
+    pub(super) fn marks_whose_the_files_are(&mut self) {
+        let works = self.is_at_work();
+        if works == self.hands.is_at_work {
+            return;
+        }
+        self.hands.is_at_work = works;
+        let was_asked = std::mem::take(&mut self.hands.was_asked);
+        let moment = match works {
+            true if was_asked => return,
+            true => Moment::Again,
+            false => Moment::After,
+        };
+        let last = self.hands.last.take();
+        let (session, folder) = (self.session.id, self.session.project_root.clone());
+        self.hands.last = Some(tokio::spawn(async move {
+            after(last).await;
+            let marks = quietly("mark", move || {
+                Checkpoints::of(&folder, &session.to_string())?
+                    .mark(moment)
+                    .map(drop)
+            });
+            let _ = marks.await;
+        }));
     }
 
     pub(super) fn keep_files(
@@ -55,11 +96,16 @@ impl Live {
         }
         let (session, folder) = (self.session.id, self.session.project_root.clone());
         let (note, bus, checks) = (prompt.to_owned(), bus.clone(), checks.clone());
-        tokio::spawn(async move {
+        let last = self.hands.last.take();
+        self.hands.was_asked = true;
+        self.hands.last = Some(tokio::spawn(async move {
             let begun = Arc::new(AtomicBool::new(false));
             let seen = Arc::clone(&begun);
-            let mut taking =
-                tokio::task::spawn_blocking(move || taken(session, &folder, &note, &seen));
+            let mut taking = tokio::spawn(async move {
+                after(last).await;
+                let takes = move || taken(session, &folder, &note, &seen);
+                tokio::task::spawn_blocking(takes).await
+            });
             let quick = tokio::time::timeout(LONGEST_WAIT, &mut taking).await;
             begun.store(quick.is_err(), Ordering::SeqCst);
             let _ = answer.send(fact);
@@ -67,12 +113,12 @@ impl Live {
                 Ok(news) => news,
                 Err(_) => taking.await,
             };
-            let Ok(news) = news else { return };
+            let Ok(Ok(news)) = news else { return };
             if let CheckpointNews::NotTaken { reason } = &news {
                 checks.tell_of_files(session, Told::NotKept(reason.clone()));
             }
             bus.publish_checkpoint(session, news);
-        });
+        }));
     }
 
     pub(super) fn files_are_not_kept(&mut self, reason: String, bus: &EventBus) {
@@ -104,8 +150,10 @@ impl Live {
             return;
         }
         let folder = self.session.project_root.clone();
-        let (id, bus, checks) = (wanted.checkpoint.clone(), bus.clone(), checks.clone());
-        tokio::spawn(async move {
+        let (wanted, bus, checks) = (wanted.clone(), bus.clone(), checks.clone());
+        let last = self.hands.last.take();
+        self.hands.last = Some(tokio::spawn(async move {
+            after(last).await;
             let going = tokio::task::spawn_blocking(move || {
                 let kept = Checkpoints::of(&folder, &session.to_string())?;
                 let shares = |other: &PathBuf| {
@@ -115,7 +163,9 @@ impl Live {
                 if neighbours.at_work_beside(session).iter().any(shares) {
                     return Ok(None);
                 }
-                kept.go_back(&id).map(Some)
+                let seen = wanted.seen.as_deref();
+                kept.go_back_as_seen(&wanted.checkpoint, seen, &wanted.leave)
+                    .map(Some)
             });
             let news = match going.await {
                 Ok(Ok(None)) => CheckpointNews::Refused {
@@ -133,15 +183,18 @@ impl Live {
                 },
             };
             bus.publish_checkpoint(session, news);
-        });
+        }));
     }
 }
 
-fn quietly(what: &'static str, work: impl FnOnce() -> Result<(), GitError> + Send + 'static) {
+fn quietly(
+    what: &'static str,
+    work: impl FnOnce() -> Result<(), GitError> + Send + 'static,
+) -> JoinHandle<()> {
     tokio::task::spawn_blocking(move || match work() {
         Err(GitError::NotARepository(_)) | Ok(()) => {}
         Err(error) => tracing::debug!(%error, what, "a point to go back to was not looked after"),
-    });
+    })
 }
 
 pub(super) fn warm_up(session: SessionId, folder: PathBuf) {

@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use ade_core::{DiffStat, SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Pixels, div};
@@ -15,9 +16,6 @@ use crate::panel::outputs::FileView;
 use crate::syntax::Lang;
 use crate::widgets::empty_state;
 
-const EMPTY: &str = "No changes yet";
-const READING: &str = "Reading the folder…";
-
 pub(super) fn changes(
     panel: &Panel,
     session: &TaskSession,
@@ -27,14 +25,14 @@ pub(super) fn changes(
     let cockpit = panel.cockpit.read(cx);
     let loose = cockpit.has_no_repository(session);
     let nothing = match cockpit.is_reading_git_of(session) {
-        true => READING,
-        false => EMPTY,
+        true => say::panel::reading_folder_dots(),
+        false => say::panel::no_changes_yet(),
     };
     if files.is_empty() && !loose {
         return empty_state(nothing, None, cx).into_any_element();
     }
     let body = match files.is_empty() {
-        true => empty_state(EMPTY, None, cx).into_any_element(),
+        true => empty_state(say::panel::no_changes_yet(), None, cx).into_any_element(),
         false => super::file_rows(panel, cx),
     };
     let stat = DiffStat {

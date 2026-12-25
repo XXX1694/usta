@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{EventId, TimelineItem, ToolRow, TraceEvent, TracePayload};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -19,10 +20,6 @@ use crate::marks::tool_icon;
 use crate::tokens::{Type, inner_ring, radius, sheet, space};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
-
-const LOST: &str = "A drawing that cannot be read";
-const CHANGED: &str = "Drawing changed";
-const SHOW: &str = "Show";
 
 struct Kept {
     event: Arc<TraceEvent>,
@@ -170,7 +167,7 @@ pub(super) fn figure(
         None => div()
             .type_meta()
             .text_color(cx.theme().muted_foreground)
-            .child(LOST),
+            .child(say::session::drawing_that_cannot_be()),
     };
     let body = body
         .id(ids::timeline_event(key))
@@ -201,7 +198,7 @@ pub(super) fn changed(
     let sign = emblem(
         ids::emblem(key),
         tool_icon(row.kind()),
-        CHANGED,
+        say::session::drawing_changed(),
         sheet::ENTRY.px(),
         quiet,
     );
@@ -217,14 +214,14 @@ pub(super) fn changed(
         .text_color(quiet)
         .cursor_pointer()
         .role(Role::Button)
-        .aria_label(format!("{CHANGED}, {title}"))
+        .aria_label(format!("{}, {title}", say::session::drawing_changed()))
         .hover(move |row| row.bg(hover))
         .when(view.rings(key, window), |row| row.shadow(inner_ring(ring)))
         .on_click(cx.listener(move |this, _, window, cx| {
             this.open_the_drawing(key, window, cx);
         }))
         .children(inline)
-        .child(div().flex_none().child(CHANGED))
+        .child(div().flex_none().child(say::session::drawing_changed()))
         .child(
             div()
                 .min_w_0()
@@ -238,7 +235,7 @@ pub(super) fn changed(
                 .flex_none()
                 .text_color(fill::idle(cx))
                 .group_hover(ROW_GROUP, move |show| show.text_color(bright))
-                .child(SHOW),
+                .child(say::session::show()),
         )
         .test_support();
     div()

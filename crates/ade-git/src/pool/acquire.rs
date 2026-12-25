@@ -156,6 +156,12 @@ impl Pool {
         })
     }
 
+    pub fn brings_along(&self, index: u8) -> Result<Vec<LeftOut>, GitError> {
+        let _guard = self.lock()?;
+        let path = self.existing(index)?;
+        self.equip(index, &path, &[])
+    }
+
     pub(crate) fn takes_its_own_away(&self, index: u8, path: &Path) -> Result<(), GitError> {
         let brought = brought::read(&self.brought_path(index));
         if brought.files.is_empty() || self.linked(path).is_none() {

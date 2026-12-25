@@ -6,6 +6,7 @@ mod events;
 mod gates;
 mod hand_in;
 mod handover;
+mod hushed;
 mod in_terminal;
 mod keeper;
 mod learn;
@@ -82,6 +83,7 @@ pub(crate) struct Live {
     asked: Option<String>,
     brought_back: Option<String>,
     not_kept: Option<String>,
+    hands: keeper::Hands,
     at_hand: Option<TaskSession>,
     stands_at: Option<PathBuf>,
     real_root: Option<(PathBuf, PathBuf)>,
@@ -119,6 +121,7 @@ impl Live {
             asked: None,
             brought_back: None,
             not_kept: None,
+            hands: keeper::Hands::default(),
             at_hand: None,
             stands_at: None,
             real_root: None,
