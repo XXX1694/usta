@@ -122,7 +122,7 @@ impl Worker {
                 server.process = Some(process);
             }
             Some(Err(error)) => {
-                tracing::warn!(%error, program = recipe.program, "a language server did not start");
+                tracing::warn!(%error, "a language server did not start");
                 self.happens(key, Happened::Fell);
             }
             None => self.happens(key, Happened::Fell),
