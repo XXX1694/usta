@@ -160,14 +160,6 @@ impl<K: Copy + 'static> SteadyList<K> {
     }
 }
 
-impl<K: Copy + 'static> IntoElement for SteadyList<K> {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl<K: Copy + 'static> Element for SteadyList<K> {
     type RequestLayoutState = <List as Element>::RequestLayoutState;
     type PrepaintState = (Hitbox, <List as Element>::PrepaintState);
