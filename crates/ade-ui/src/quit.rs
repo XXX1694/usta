@@ -181,8 +181,8 @@ pub fn ready_to_leave(cx: &App) -> Option<Task<()>> {
 fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
     let saving = cx.try_global::<Saving>().map(|it| Arc::clone(&it.0));
     let playing = cx.try_global::<Playing>().map(|it| Arc::clone(&it.0));
-    let stopped = apart::stopped(cx);
-    if saving.is_none() && playing.is_none() && stopped.is_none() {
+    let stops = apart::stops(cx);
+    if saving.is_none() && playing.is_none() && stops.is_none() {
         return None;
     }
     let ended = playing.map(|end| runs_ended(end, longest.min(LONGEST_PUT_BACK), cx));
@@ -208,8 +208,8 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
         {
             tracing::error!("Usta quits before everything was stored");
         }
-        if let Some(stopped) = stopped
-            && !stopped.await
+        if let Some(stops) = stops
+            && !stops.await
         {
             tracing::error!("Usta quits before every agent was stopped");
         }
