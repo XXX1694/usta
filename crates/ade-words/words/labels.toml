@@ -126,7 +126,7 @@ ru = "Пишет {to}"
 [did_not_reach]
 with = ["to"]
 en = "Did not reach {to}"
-ru = "Не дошло {to}"
+ru = "Не доставлено {to}"
 
 [wrote_to]
 with = ["to"]

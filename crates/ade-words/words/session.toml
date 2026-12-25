@@ -184,7 +184,7 @@ ru = "Подробности скопированы, без путей и имё
 
 [try_before_reset]
 en = "Try before the reset"
-ru = "Попробовать до обновления"
+ru = "Попробовать до сброса"
 
 [your_messages_wait_until]
 en = "Your messages wait until you have answered there."
@@ -240,7 +240,7 @@ ru = "Usta не слышит Claude Code в этом проекте"
 
 [fix_claude_settings_local]
 en = "Fix .claude/settings.local.json, it is not valid JSON. The terminal works."
-ru = "Исправьте .claude/settings.local.json: это не верный JSON. Терминал работает."
+ru = "Исправьте .claude/settings.local.json: в JSON ошибка. Терминал работает."
 
 [its_hooks_are_missing]
 en = "Its hooks are missing. Install them, and the chat comes alive."
