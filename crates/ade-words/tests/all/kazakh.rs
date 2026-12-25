@@ -1,6 +1,6 @@
 use std::io::Write as _;
 
-use ade_words::{ALL, Entry, KAZAKH_IS_READY};
+use ade_words::{ALL, Entry, KAZAKH_IS_READY, Tongue, figures, here};
 
 const KAZAKH: usize = 2;
 const ONLY_TYPED: &str = "_also";
@@ -58,4 +58,36 @@ fn a_kazakh_word_is_no_longer_than_its_place() {
         })
         .collect();
     assert!(long.is_empty(), "{long:#?}");
+}
+
+#[test]
+fn times_and_sizes_in_kazakh() {
+    let _here = here(Tongue::Kazakh);
+    let told = [
+        figures::age(7 * 60),
+        figures::age(49 * 3600),
+        figures::length(3_780),
+        figures::left(0),
+        figures::left(130 * 60),
+        figures::left(4 * 86_400 + 600),
+        figures::disk(1_536),
+        figures::day(11, 24),
+        figures::on_weekday("15:45", 0),
+        figures::grouped(55_000),
+    ];
+    assert_eq!(
+        told.map(|text| text.replace('\u{a0}', "~")),
+        [
+            "7~мин",
+            "2~күн",
+            "1~сағ 3~мин",
+            "бір минут",
+            "2~сағ 10~мин",
+            "4~күн",
+            "1,5~КБ",
+            "24~жел",
+            "дүйсенбіде 15:45",
+            "55~000",
+        ]
+    );
 }
