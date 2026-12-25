@@ -5,6 +5,7 @@ mod files;
 mod frame;
 mod greeting;
 mod letters;
+mod link;
 mod lock;
 mod outbox;
 mod place;
@@ -19,6 +20,7 @@ pub mod wire;
 
 pub use frame::{Frame, LONGEST};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};
+pub use link::Link;
 pub use lock::{Lock, claim, claim_or_find, holder};
 pub use place::Place;
 pub use serve::{BUILD, run};

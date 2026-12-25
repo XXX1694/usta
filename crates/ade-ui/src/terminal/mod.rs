@@ -32,6 +32,7 @@ use crate::closed;
 use crate::fill;
 use crate::look::Look;
 use crate::prefs;
+use crate::terminals::Seat;
 use crate::theme::layout;
 use crate::widgets::quiet;
 
@@ -62,6 +63,7 @@ pub enum TerminalViewEvent {
     TitleChanged,
     Exited(Option<i32>),
     Failed,
+    NotTyped,
 }
 
 enum Link {
@@ -89,7 +91,7 @@ pub struct TerminalView {
     hovered: Option<(usize, usize)>,
     marked: String,
     wheel: f32,
-    spare: Option<SpawnOptions>,
+    spare: Option<(Seat, SpawnOptions)>,
     _pump: Task<()>,
     _focus: [Subscription; 2],
 }
@@ -109,10 +111,20 @@ impl TerminalView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        Self::at(Seat::Here, key, options, window, cx)
+    }
+
+    pub(crate) fn at(
+        seat: Seat,
+        key: u64,
+        options: SpawnOptions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle();
         let launched_at = time::now();
-        let spare = Some(options.clone());
-        let pump = Self::pump(options, cx);
+        let spare = Some((seat.clone(), options.clone()));
+        let pump = Self::pump(seat, options, cx);
         cx.observe_global::<Look>(Self::takes_the_colours).detach();
         let focus_changes = [
             cx.on_focus(&focus, window, |this, _, cx| this.focus_changed(true, cx)),
@@ -143,12 +155,19 @@ impl TerminalView {
         }
     }
 
+    pub(crate) fn ends(&self) {
+        if let Link::Live(terminal) = &self.link {
+            terminal.ends();
+        }
+    }
+
     fn takes_the_colours(&mut self, cx: &mut Context<Self>) {
         let palette = palette::palette(cx);
         if let Link::Live(terminal) = &self.link {
             terminal.set_palette(palette);
         }
-        self.spare = self.spare.take().map(|spare| spare.with_palette(palette));
+        let spare = self.spare.take();
+        self.spare = spare.map(|(seat, options)| (seat, options.with_palette(palette)));
         self.stale = true;
         cx.notify();
     }
@@ -202,6 +221,7 @@ impl TerminalView {
     }
 
     fn attach(&mut self, terminal: Terminal, cx: &mut Context<Self>) {
+        terminal.set_palette(palette::palette(cx));
         self.link = Link::Live(terminal);
         self.stale = true;
         cx.emit(TerminalViewEvent::Started);
@@ -225,6 +245,10 @@ impl TerminalView {
                     has_moved = true;
                 }
                 TerminalEvent::Bell => {}
+                TerminalEvent::NotTyped(bytes) => {
+                    tracing::warn!(bytes, "a program does not read what is typed");
+                    cx.emit(TerminalViewEvent::NotTyped);
+                }
                 TerminalEvent::Signalled(signal) => self.signal = Some(signal),
                 TerminalEvent::Title(title) => {
                     self.title = Some(title);

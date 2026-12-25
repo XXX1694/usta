@@ -239,10 +239,17 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     }
     let steps = session.steps_now().unwrap_or_default();
     let left = steps.total.saturating_sub(steps.done);
-    if left > 0 {
-        return told(Sign::Answered, say::signal::answered_steps_left(left));
-    }
     let turn = &around.turn;
+    let has_changed = match turn.files {
+        Files::Edited => true,
+        Files::Untouched => false,
+        Files::Unknown => session.agent_status == AgentStatus::ReadyForReview,
+    };
+    match left {
+        0 => {}
+        left if has_changed => return told(Sign::Ready, say::home::steps_left(left)),
+        left => return told(Sign::Answered, say::signal::answered_steps_left(left)),
+    }
     let touched_nothing = turn.files == Files::Untouched;
     let is_sure = around.is_clean || !turn.has_run_something;
     let was_checked_before = touched_nothing && turn.passed.is_empty();

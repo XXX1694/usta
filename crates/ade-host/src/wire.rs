@@ -33,6 +33,7 @@ pub enum ToHost {
     Palette(Shades),
     Publish(u64, Vec<u8>),
     Stop(When),
+    End(TerminalId),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,6 +61,7 @@ mod kind {
     pub(super) const PALETTE: u8 = 7;
     pub(super) const PUBLISH: u8 = 8;
     pub(super) const STOP: u8 = 10;
+    pub(super) const END: u8 = 12;
     pub(super) const CHALLENGE: u8 = 64;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
@@ -134,6 +136,7 @@ impl ToHost {
                 Ok(Frame::new(kind::PUBLISH, &[&number.to_be_bytes(), event]))
             }
             ToHost::Stop(when) => json(kind::STOP, when),
+            ToHost::End(terminal) => Ok(Frame::new(kind::END, &[&name(*terminal)])),
         }
     }
 
@@ -157,6 +160,7 @@ impl ToHost {
                 ToHost::Publish(number, event.to_vec())
             }
             kind::STOP => ToHost::Stop(told(&frame.body)?),
+            kind::END => ToHost::End(named(frame)?.0),
             _ => return Ok(None),
         }))
     }
