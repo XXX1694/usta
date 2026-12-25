@@ -119,6 +119,10 @@ impl Seat {
         page.ended.is_none() && page.emulator.is_free_for_a_message()
     }
 
+    pub(crate) fn shows_a_menu(&self) -> bool {
+        self.is_live() && !self.is_free_for_a_message()
+    }
+
     pub(crate) fn pastes(&self, text: &str, why: Why) -> bool {
         let pasted = self.page().emulator.pasted(text);
         self.writes(pasted, why)

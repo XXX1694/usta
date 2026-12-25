@@ -128,8 +128,7 @@ impl Desk {
 
     async fn closes_the_menu(&self, terminal: TerminalId) {
         let seat = self.seats.seat(terminal);
-        let shows_a_menu = |seat: &Arc<Seat>| seat.is_live() && !seat.is_free_for_a_message();
-        if let Some(seat) = seat.filter(shows_a_menu) {
+        if let Some(seat) = seat.filter(|seat| seat.shows_a_menu()) {
             seat.writes(ESCAPE.to_vec(), Why::Reset);
             sleep(MENU_CLOSES).await;
         }

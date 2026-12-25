@@ -24,6 +24,7 @@ impl Drive {
     fn sight<'a>(&'a self, session: &'a TaskSession, now: DateTime<Utc>) -> Sight<'a> {
         let live = self.live.values().find(|live| live.session == session.id);
         let seat = live.and_then(|live| self.desk.seats.seat(live.terminal));
+        let closes_it = live.is_some_and(|live| live.owes == Some(SendWhy::Reset));
         let has_begun = session.agent_session.is_some();
         let greeting = (!has_begun)
             .then(ade_bridge::config_file)
@@ -33,7 +34,7 @@ impl Drive {
             session,
             card: self.cards.get(&session.id).map(AsRef::as_ref),
             last_said: self.said.get(&session.id).map(String::as_str),
-            shows_a_menu: seat.is_some_and(|seat| seat.is_live() && !seat.is_free_for_a_message()),
+            shows_a_menu: !closes_it && seat.is_some_and(|seat| seat.shows_a_menu()),
             greeting,
             plan: &self.plan,
             heard: live.and_then(|live| live.heard),
