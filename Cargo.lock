@@ -523,6 +523,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-vim"
+version = "0.7.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "ade-words"
 version = "0.7.0"
 dependencies = [

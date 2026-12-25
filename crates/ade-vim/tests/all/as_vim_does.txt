@@ -1,0 +1,461 @@
+|one two three\n	w	one |two three\n
+one two| three\n	w	one two |three\n
+one two |three\n	w	one two thre|e\n
+|foo.bar(x)\n	w	foo|.bar(x)\n
+|foo.bar(x) y\n	W	foo.bar(x) |y\n
+one|\n\n  two\n	w	one\n|\n  two\n
+on|e\n\n  two\n	ww	one\n\n  |two\n
+|one two three four\n	3w	one two three |four\n
+one two thre|e\n	b	one two |three\n
+one two| three\n	b	one |two three\n
+a.b.c| d\n	B	|a.b.c d\n
+one\n\n|two\n	b	one\n|\ntwo\n
+|one two\n	e	on|e two\n
+on|e two\n	e	one tw|o\n
+|one two three\n	2e	one tw|o three\n
+one t|wo\n	ge	on|e two\n
+  one t|wo\n	0	|  one two\n
+  one t|wo\n	^	  |one two\n
+one |two three\n	$	one two thre|e\n
+o|ne\ntwo\nthree\n	2$	one\ntw|o\nthree\n
+one\n  two\nth|ree\n	gg	|one\n  two\nthree\n
+|one\n  two\n  three\n	G	one\n  two\n  |three\n
+|one\n  two\nthree\n	2G	one\n  |two\nthree\n
+on|e\ntwo\n	j	one\ntw|o\n
+one two t|hree\nab\nabcdefghijk\n	jj	one two three\nab\nabcdefghi|jk\n
+one tw|o\na\none two\n	jj	one two\na\none tw|o\n
+|a b c b\n	fb	a |b c b\n
+|a b c b\n	2fb	a b c |b\n
+a b c |b\n	Fa	|a b c b\n
+|a b c b\n	tb	a| b c b\n
+a b c |b\n	Ta	a| b c b\n
+|a b c b d b\n	fb;	a b c |b d b\n
+|a b c b d b\n	fb;,	a |b c b d b\n
+|a b c b d b\n	tb;	a b c| b d b\n
+if |(a (b) c) {\n	%	if (a (b) c|) {\n
+x = |f(a, (b))\n	%	x = f(a, (b)|)\n
+f(a, (b)|)\n	%	f|(a, (b))\n
+|a {\n  b\n}\n	%	a {\n  b\n|}\n
+|one\ntwo\n\nthree\n\nfour\n	}	one\ntwo\n|\nthree\n\nfour\n
+|one\ntwo\n\nthree\n\nfour\n	2}	one\ntwo\n\nthree\n|\nfour\n
+one\n\ntwo\nth|ree\n	{	one\n|\ntwo\nthree\n
+|one\ntwo\n	}	one\ntw|o\n
+one |two three\n	dw	one |three\n
+one |two\nthree\n	dw	one| \nthree\n
+|one two three four\n	d2w	|three four\n
+|one two three four\n	2dw	|three four\n
+|one two\nthree four\n	d3w	|four\n
+one tw|o three\n	de	one t|w\n
+one two| three\n	db	one | three\n
+one t|wo three\n	d$	one |t\n
+one t|wo three\n	D	one |t\n
+one t|wo three\n	d0	|wo three\n
+  one t|wo\n	d^	  |wo\n
+one\nt|wo\nthree\n	dd	one\n|three\n
+one\nt|wo\n	dd	|one\n
+|one\ntwo\nthree\nfour\n	2dd	|three\nfour\n
+|one\ntwo\nthree\nfour\n	d2j	|four\n
+one\ntwo\nth|ree\nfour\n	dk	one\n|four\n
+one\n  tw|o\nthree\n	dG	|one\n
+one\ntwo\nth|ree\n	dgg	|
+one|(two)three\n	d%	one|three\n
+a, |b, c\n	df,	a, | c\n
+a, |b, c\n	dt,	a, |, c\n
+a, b, |c\n	dF,	a, b|c\n
+one\n|two\nthree\n\nfour\n	d}	one\n|\nfour\n
+one\ntw|o\nthree\n\nfour\n	d}	one\nt|w\n\nfour\n
+one |two three\n	cwNEW<Esc>	one NE|W three\n
+one t|wo three\n	cwNEW<Esc>	one tNE|W three\n
+one| two three\n	cwNEW<Esc>	oneNE|Wtwo three\n
+|one two three\n	c2wNEW<Esc>	NE|W three\n
+one tw|o three\n	cwNEW<Esc>	one twNE|W three\n
+one\n  t|wo\nthree\n	ccNEW<Esc>	one\n  NE|W\nthree\n
+one\n  t|wo\nthree\n	SNEW<Esc>	one\n  NE|W\nthree\n
+one t|wo three\n	CNEW<Esc>	one tNE|W\n
+one |two\n	sNEW<Esc>	one NE|Wwo\n
+one |two\n	2sNEW<Esc>	one NE|Wo\n
+a, |b, c\n	ct,NEW<Esc>	a, NE|W, c\n
+|one two\n	yyp	one two\n|one two\n
+|one\ntwo\n	yyjp	one\ntwo\n|one\n
+one\n|two\n	yykP	|two\none\ntwo\n
+|one two\n	ywP	one| one two\n
+|one two\n	yw$p	one twoone| \n
+|one two\n	ye3P	oneoneon|eone two\n
+|one\ntwo\nthree\n	2yyjp	one\ntwo\n|one\ntwo\nthree\n
+|one two\n	dwp	tone| wo\n
+|ab\n	xp	b|a\n
+one\n  t|wo\nthree\n	yyp	one\n  two\n  |two\nthree\n
+o|ne\ntwo\n	y$jp	one\ntwn|eo\n
+|one\ntwo\nthree\n	yjGp	one\ntwo\nthree\n|one\ntwo\n
+one tw|o\n	ybP	one t|wtwo\n
+one\n|two\nthree\n	>>	one\n  |two\nthree\n
+one\n|two\n\nthree\n	3>>	one\n  |two\n\n  three\n
+|one\ntwo\nthree\n	>j	  |one\n  two\nthree\n
+    o|ne\n	<lt><lt>	  |one\n
+    o|ne\n  two\n	2<lt><lt>	  |one\ntwo\n
+ o|ne\n	<lt><lt>	|one\n
+|one\ntwo\nthree\n	>G	  |one\n  two\n  three\n
+one t|wo three\n	diw	one | three\n
+one two|  three\n	diw	one two|three\n
+one t|wo three\n	daw	one |three\n
+one two t|hree\n	daw	one tw|o\n
+one t|wo three four\n	d2aw	one |four\n
+one t|wo three four\n	d3iw	one | four\n
+a foo.b|ar c\n	diW	a | c\n
+a foo.b|ar c\n	daW	a |c\n
+|one\n	daw	|\n
+  on|e\n	daw	 | \n
+x = "on|e two";\n	di"	x = "|";\n
+x = "on|e two";\n	da"	x =|;\n
+|x = "one two" + 1;\n	di"	x = "|" + 1;\n
+x = "on|e" + 1;\n	da"	x = |+ 1;\n
+x = 'on|e';\n	ci'NEW<Esc>	x = 'NE|W';\n
+x = `on|e`;\n	ya`P	x = `one|` `one`;\n
+x = "a \\" b|" c\n	di"	x = "|" c\n
+f("a", |"b")\n	di"	f("a", "|")\n
+f(a, (b|, c), d)\n	di(	f(a, (|), d)\n
+f(a, (b|, c), d)\n	da(	f(a, |, d)\n
+f(a, (b|, c), d)\n	d2i(	f(|)\n
+f(a|, b)\n	cibNEW<Esc>	f(NE|W)\n
+f|(a, b)\n	di(	f(|)\n
+f(a, b|)\n	di)	f(|)\n
+x[a|b]\n	di[	x[|]\n
+x[a|b]\n	da]	|x\n
+<a|b>\n	di<lt>	<|>\n
+if x {\n  o|ne\n  two\n}\n	di{	if x {\n|}\n
+if x {\n  o|ne\n  two\n}\n	da{	if x| \n
+if x {\n  o|ne\n  two\n}\n	ci{NEW<Esc>	if x {\n  NE|W\n}\n
+if x { o|ne }\n	diB	if x {|}\n
+a {\n  b {\n    c|\n  }\n}\n	d2i{	a {\n|}\n
+one\ntw|o\n\nthree\n	dip	|\nthree\n
+one\ntw|o\n\nthree\n	dap	|three\n
+one\n\n\nth|ree\n	dap	|one\n
+one\n|\n\nthree\n	dip	one\n|three\n
+one\ntw|o\n\nthree\n\nfour\n	d2ap	|four\n
+one |two three\n	dw.	one| \n
+|one two three four five\n	dw2.	|four five\n
+|one\ntwo\nthree\nfour\n	dd.	|three\nfour\n
+|one two three\n	cwNEW<Esc>w.	NEW NE|W three\n
+|one\ntwo\n	Aend<Esc>j.	oneend\ntwoen|d\n
+|one\ntwo\n	Istart <Esc>j.	start one\nstart| two\n
+|a b c d e\n	xx.	| c d e\n
+|one\ntwo\nthree\n	onew<Esc>jj.	one\nnew\ntwo\nthree\nne|w\n
+|abc\nabc\n	rxj.	xbc\n|xbc\n
+|one\ntwo\nthree\nfour\n	>jjj.	  one\n  two\n  |three\n  four\n
+|one two three four\n	2dw.	|\n
+f(a|) f(b) \n	ci(X<Esc>f(.	f(X) f(|X) \n
+|abcdef\n	vld.	|ef\n
+|one\ntwo\nthree\nfour\n	Vd.	|three\nfour\n
+|a\nb\nc\nd\n	xjp.	\nba|a\nc\nd\n
+|one two\n	dwu	|one two\n
+|one two three\n	ihello <Esc>u	|one two three\n
+|abc\n	x	|bc\n
+|abc\n	2x	|c\n
+ab|c\n	5x	a|b\n
+ab|c\n	X	a|c\n
+ab|c\n	2X	|c\n
+|abc\n	rx	|xbc\n
+|abc\n	2rx	x|xc\n
+|abc\n	4rx	|abc\n
+|a b\n	lr<CR>	a\n|b\n
+|aBc\n	~	A|Bc\n
+|aBc\n	3~	Ab|C\n
+|one\n  two\nthree\n	J	one| two\nthree\n
+|one\n  two\nthree\n	3J	one two| three\n
+|one\n) two\n	J	one|) two\n
+|one\n  two\n	gJ	one|  two\n
+|one\n\ntwo\n	J	on|e\ntwo\n
+on|e two\n	guiw	|one two\n
+on|e two\n	gUiw	|ONE two\n
+on|e Two\n	g~~	|ONE tWO\n
+  o|ne\n	otwo<Esc>	  one\n  tw|o\n
+  o|ne\n	Otwo<Esc>	  tw|o\n  one\n
+|one\n	2otwo<Esc>	one\ntwo\ntw|o\n
+|one\n	3ix<Esc>	xx|xone\n
+|one\n	2ax<Esc>	ox|xne\n
+|one\n	2A!<Esc>	one!|!\n
+o|ne\n	ix<Esc>	o|xne\n
+o|ne\n	ax<Esc>	on|xe\n
+  o|ne\n	Ix<Esc>	  |xone\n
+  o|ne\n	o<Esc>	  one\n|\n
+|one two three\n	vwd	|wo three\n
+|one two three\n	ved	| two three\n
+one |two three\n	vbd	|wo three\n
+|one\ntwo\nthree\n	Vjd	|three\n
+|one\ntwo\nthree\n	vjd	|wo\nthree\n
+|one two\n	veyP	on|eone two\n
+|one two three\n	vey2wvep	one two on|e\n
+|one\ntwo\nthree\n	yyjVp	one\n|one\nthree\n
+|one two\n	vecNEW<Esc>	NE|W two\n
+|one\ntwo\n	VcNEW<Esc>	NE|W\ntwo\n
+|one\ntwo\n	Vj>	  |one\n  two\n
+|one\ntwo\n	Vj2>	    |one\n    two\n
+one t|wo three\n	viwd	one | three\n
+one t|wo three\n	vawd	one |three\n
+f(a|, b)\n	vi(d	f(|)\n
+|one two\n	veU	|ONE two\n
+|ONE two\n	veu	|one two\n
+|oNe two\n	ve~	|OnE two\n
+|one two\n	vlrx	|xxe two\n
+|one two three\n	velod	|two three\n
+|one\ntwo\nthree\n	VjJ	one| two\nthree\n
+|one\ntwo\n	v$d	|two\n
+one\nt|wo\nthree\n	vD	one\n|three\n
+|one two one two\n	/two<CR>	one |two one two\n
+|one two one two\n	/two<CR>n	one two one |two\n
+|one two one two\n	/two<CR>nn	one |two one two\n
+|one two one two\n	/two<CR>N	one two one |two\n
+one two one |two\n	?one<CR>	one two |one two\n
+one two one |two\n	?one<CR>n	|one two one two\n
+|one two one\n	d/two<CR>	|two one\n
+|one two one\n	*	one two |one\n
+one two |one\n	#	|one two one\n
+|one ones one\n	*	one ones |one\n
+|one\ntwo\n	/none<CR>	|one\ntwo\n
+|ax bx cx\n	/x<CR>x.	a|bx cx\n
+|one two one two one\n	c/two<CR>NEW <Esc>n.	NEW NEW| two one\n
+|one one\none\n	:s/one/two/<CR>	|two one\none\n
+|one one\none\n	:s/one/two/g<CR>	|two two\none\n
+|one one\none\n	:%s/one/two/<CR>	two one\n|two\n
+|one one\none\n	:%s/one/two/g<CR>	two two\n|two\n
+|one\none\none\n	:2,3s/one/two/<CR>	one\ntwo\n|two\n
+|one\none\none\n	:.,$s/one/two/<CR>	two\ntwo\n|two\n
+|a b\n	:s/\(a\) \(b\)/\2 \1/<CR>	|b a\n
+|a b\n	:s/a/[&]/<CR>	|[a] b\n
+|a/b\n	:s/\//-/<CR>	|a-b\n
+|a/b\n	:s#/#-#<CR>	|a-b\n
+|one\nONE\n	:%s/one/two/i<CR>	two\n|two\n
+|a b\n	:s/ /\r/<CR>	a\n|b\n
+|one\ntwo\nthree\n	:3<CR>	one\ntwo\n|three\n
+|one\ntwo\nthree\n	:$<CR>	one\ntwo\n|three\n
+|one\ntwo\nthree\nfour\n	Vj:s/$/!/<CR>	one!\n|two!\nthree\nfour\n
+|one\ntwo\nthree\n	:2d<CR>	one\n|three\n
+|one two three\n	"adwdw"aP	one| three\n
+|one\ntwo\n	yyjddP	|two\none\n
+|one\ntwo\n	yyjdd"0P	|one\none\n
+|one two\n	"_dwP	|two\n
+|цена товара\n	dw	|товара\n
+|цена товара\n	wx	цена |овара\n
+цена т|овар\n	ciwсыр<Esc>	цена сы|р\n
+|цена\n	A товара<Esc>	цена товар|а\n
+|a (b) c\n	f(%x	a (b| c\n
+|one	dd	|
+one\ntw|o	dd	|one
+one\ntw|o	ox<Esc>	one\ntwo\n|x
+one\ntw|o	yyp	one\ntwo\n|two
+|\none\n	dw	|one\n
+|\none\n	x	|\none\n
+one\n|\ntwo\n	dd	one\n|two\n
+|a\n\nb\n	d2w	|b\n
+one |two\n  three\n	d2w	one| \n
+  |one\n	d0	|one\n
+one tw|o	dw	one t|w
+|one two	dww	tw|o
+one\n|two\nthree\n	d}	|one\n
+one\nt|wo\nthree\n	d}	one\n|t\n
+|one\ntwo	d}	|
+one\ntwo\nth|ree\n	d{	|ree\n
+one\n\ntw|o\nthree\n	d{	one\n|o\nthree\n
+|one\ntwo\n	5dd	|
+|one\ntwo\n	d5j	|
+one\n|two\nthree\n	cjNEW<Esc>	one\nNE|W\n
+one\nt|wo\n\nthree\n	cipNEW<Esc>	NE|W\n\nthree\n
+f(\n  a|,\n  b\n)\n	ci(NEW<Esc>	f(\n  NE|W\n)\n
+f(a|,\n  b)\n	di(	f(|)\n
+f(a|,\n  b)\n	da(	|f\n
+one t|wo three\n	yiwP	one tw|otwo three\n
+one t|wo three\n	yiw	one |two three\n
+one\nt|wo\nthree\n	yy	one\nt|wo\nthree\n
+one\ntwo\nth|ree\n	yk	one\ntw|o\nthree\n
+one\nt|wo\nthree\n	yG	one\nt|wo\nthree\n
+one\ntwo\nth|ree\n	ygg	|one\ntwo\nthree\n
+one t|wo\n	gUU	|ONE TWO\n
+one t|wo\n	gUw	one t|WO\n
+one\nt|wo\n	g~j	one\nt|wo\n
+|one\ntwo\n\nthree\n	>}	  |one\n  two\n\nthree\n
+|one\ntwo\n\nthree\n	vip>	  |one\n  two\n\nthree\n
+|one\ntwo\nthree\n	vj$d	|three\n
+|one\ntwo\nthree\n	V$d	|two\nthree\n
+|one\n  two\nthree\n	2ccNEW<Esc>	NE|W\nthree\n
+  o|ne\ntwo\n	2SNEW<Esc>	  NE|W\n
+one two thr|ee\n	dge	one tw|e\n
+one two.x thr|ee\n	dB	one two.x |ee\n
+one two t|hree\n	d2b	one |hree\n
+|one two three\n	y2wP	one two| one two three\n
+on|e two\n	de	o|n\n
+|a-b c\n	dW	|c\n
+|a-b c\n	cWx<Esc>	|x c\n
+|one  two\n	dwP	one | two\n
+a |"b" c\n	da"	a |c\n
+a "b" |c "d" e\n	di"	a "b"|"d" e\n
+"a|" "b"\n	da"	|"b"\n
+(a|)(b)\n	da(	|(b)\n
+|x (a)\n	di(	x (|)\n
+x [a, [b|]]\n	d2a[	x| \n
+|one two three\n	fnx;	o|e two three\n
+|one two three\n	dfn	|e two three\n
+|a.b.c.d\n	2f.x,	a|.bc.d\n
+|a.b.c.d\n	d2t.	|.c.d\n
+a.b.c.|d\n	d2T.	a.b.|d\n
+|one\ntwo\nthree\nfour\n	jdk	|three\nfour\n
+one\ntwo\nthr|ee\n	kkA!<Esc>	one|!\ntwo\nthree\n
+one\nlonger line\nab\nlonger| line\n	kkx	one\nlonger|line\nab\nlonger line\n
+|one\nlonger line\nab\n	$jx	one\nlonger li|n\nab\n
+|one\nlonger line\nab\n	$jjx	one\nlonger line\n|a\n
+|one two three\n	wdwu	one |two three\n
+|one two\n	wiX<Esc>.	one |XXtwo\n
+|one\n\ntwo\n	jiX<Esc>	one\n|X\ntwo\n
+|one\ntwo\n	jOnew<Esc>	one\nne|w\ntwo\n
+one|\n	aX<CR>Y<Esc>	oneX\n|Y\n
+  one|\n	aX<CR>Y<Esc>	  oneX\n  |Y\n
+|one\n	aab<BS>c<Esc>	oa|cne\n
+|abc\n	iX<Esc>3.	XX|XXabc\n
+|abc\n	2iX<Esc>.	XX|XXabc\n
+|ab cd ef\n	wvbd	|d ef\n
+ab c|d ef\n	vbd	ab | ef\n
+|ab cd ef\n	vwwd	|f\n
+|one\ntwo\nthree\nfour\n	VGd	|
+|one\ntwo\nthree\nfour\n	jVkd	|three\nfour\n
+|one\ntwo\nthree\nfour\n	vjVd	|three\nfour\n
+|one\ntwo\n	Vvd	|ne\ntwo\n
+|one two\n	vawawd	|\n
+|one\ntwo\nthree\n	VjyP	|one\ntwo\none\ntwo\nthree\n
+|one\ntwo\nthree\n	vjyP	|one\ntone\ntwo\nthree\n
+|one two\n	yyvep	\n|one two\n two\n
+|one two\n	yiwwviwp	one on|e\n
+|one two\n	yiwwviwpviwp	one tw|o\n
+|one\ntwo\n	yiwjVp	one\n|one\n
+|one two three\n	vwcNEW <Esc>	NEW| wo three\n
+one t|wo three\n	viwcX<Esc>w.	one X |Xee\n
+|one two\n	v$y$p	one twoone tw|o\n
+|one\ntwo\nthree\nfour\n	VjrX	|XXX\nXXX\nthree\nfour\n
+|one\ntwo\n	vjrX	|XXX\nXwo\n
+|one\n	v3lx	|\n
+|aé\n	xp	é|a\n
+|one two one\n	wd?one<CR>	|two one\n
+one two |one\n	d?two<CR>	one |one\n
+|one two one\n	dn	|one two one\n
+|foo bar\nfoo\n	/foo<CR>dd	|foo bar\n
+|a1 b22 c3\n	/[0-9]\+<CR>n	a1 b|22 c3\n
+|one\nTwo\n	/\ctwo<CR>	one\n|Two\n
+|a.b axb\n	/a\.b<CR>	|a.b axb\n
+|x a.b axb\n	/a\.b<CR>	x |a.b axb\n
+|x a.b axb\n	/a.b<CR>n	x a.b |axb\n
+foo |foobar foo\n	*	foo |foobar foo\n
+|one two\n	y/two<CR>P	one| one two\n
+|one\ntwo\nthree\n	:2,3d<CR>	|one\n
+|one\ntwo\nthree\n	:%d<CR>	|
+one\ntwo\nth|ree\n	:1,.s/o/0/<CR>	0ne\n|tw0\nthree\n
+|aaa\n	:s/a/b/g<CR>u	|aaa\n
+|a a a\n	:s/a/b/<CR>j:s/a/b/<CR>	|b a a\n
+|one two\n	:s/\v(one) (two)/\2 \1/<CR>	|two one\n
+|one\n	:s/$/;/<CR>	|one;\n
+  |one\n	:s/^/\/\/ /<CR>	|//   one\n
+|a,b\n	:s/,/,\r  /<CR>	a,\n  |b\n
+|one one\n	/one<CR>:s//two/<CR>	|two one\n
+|one\ntwo\n	:s/none/x/<CR>	|one\ntwo\n
+|a\nb\nc\n	:%s/$/,/<CR>	a,\nb,\n|c,\n
+|a\nb\nc\nd\n	jVj:s/^/- /<CR>	a\n- b\n|- c\nd\n
+|one two\n	ylvp	|one two\n
+|one\ntwo\nthree\n	ddjp	two\nthree\n|one\n
+|one\ntwo\nthree\n	ddGp	two\nthree\n|one\n
+|one\ntwo\nthree\n	2yyGp	one\ntwo\nthree\n|one\ntwo\n
+|one\ntwo\n	yyG3p	one\ntwo\n|one\none\none\n
+|one two\n	y$P	one tw|oone two\n
+  |one\ntwo\n	yyjP	  one\n  |one\ntwo\n
+|one two\n	"ayiww"ap	one ton|ewo\n
+|one\ntwo\n	"ayyj"Ayy"aP	one\n|one\ntwo\ntwo\n
+|one two\n	cwa b<Esc>w.	a b a |b\n
+|(a) (b)\n	di(f(.	() (|)\n
+|one two three\n	dawww.	tw|o\n
+|one\ntwo\nthree\n	AX<Esc>jj.	oneX\ntwo\nthree|X\n
+|a\nb\nc\n	J.	a b| c\n
+|abc abc\n	~w.	Abc A|bc\n
+|one\ntwo\nthree\n	>>j.	  one\n  |two\nthree\n
+|one two three four\n	d2w.	|\n
+|one two three four five six\n	dw3.	|five six\n
+|one\ntwo\nthree\n	yyp.	one\none\n|one\ntwo\nthree\n
+|abcabc\n	fbrX;.	aXca|Xc\n
+|one two three\n	ea!<Esc>w.	one! t|!wo three\n
+|one two\n	0D	|\n
+|\n	D	|\n
+|\n	CNEW<Esc>	NE|W\n
+|\n	sNEW<Esc>	NE|W\n
+|\n	ax<Esc>	|x\n
+|\n	ccx<Esc>	|x\n
+|\n	dd	|
+|one\n	ddp	\n|one\n
+|one\n	ggdGP	|one\n\n
+one|\n	D	o|n\n
+|one two three\n	wD	one| \n
+|one two three\n	5w	one two thre|e\n
+|one\ntwo\n	9j	one\n|two\n
+|one\ntwo\n	9G	one\n|two\n
+one\nt|wo\n	9k	o|ne\ntwo\n
+|one\n	9l	on|e\n
+on|e\n	h	o|ne\n
+  one\n|two\n	-	  |one\ntwo\n
+|one\n  two\n	+	one\n  |two\n
+|one\n  two\nthree\n	2+	one\n  two\n|three\n
+|one\n  two\n	<CR>	one\n  |two\n
+o|ne\n	g_	on|e\n
+|x\n(a)\n	di(	x\n(|)\n
+|x {a}\n	di{	x {|}\n
+|x [a]\n	di[	x [|]\n
+|x (a) (b)\n	da(	x | (b)\n
+(a) | (b)\n	di(	(a)  (|)\n
+|x <lt>a>\n	di>	x <|>a>\n
+|one\n  two\n	yip	|one\n  two\n
+one\n  t|wo\n	yip	|one\n  two\n
+one\nt|wo\n	yipP	|one\ntwo\none\ntwo\n
+one (t|wo) x\n	yi(	one (|two) x\n
+one (t|wo) x\n	ya(	one |(two) x\n
+|one two three\n	vawawd	|three\n
+one t|wo three four\n	viwiwiwd	one | four\n
+f(a, (b|))\n	vi(i(d	f(a, (|))\n
+f(a, (b|))\n	va(a(d	|f\n
+x "a b|c" y\n	vi"d	x "|" y\n
+|one two\n	vyvawd	|two\n
+|one two\nthree four\n	vjwd	|our\n
+  |one\n  two\n	dj	|
+  one t|wo\n  three\n\nfour\n	d}	  one |t\n\nfour\n
+  |one\n  two  \n\nfour\n	d/two<CR>	  |two  \n\nfour\n
+|one\ntwo\nthree\n	d/three<CR>	|three\n
+one |two\nthree\nfour\n	d/four<CR>	one| \nfour\n
+  |one\nthree\nfour\n	c/four<CR>X<Esc>	  |X\nfour\n
+  |one\nthree\nfour\n	c}X<Esc>	  |X\n
+one |two\n  \n	d}	one| \n
+|one two\n	dwi<Esc>u	|one two\n
+one tw|o\n\nthree\n	dw	one t|w\n\nthree\n
+one t|wo\n\nthree\n	d2w	one |t\nthree\n
+|one two\n	ywwviwpp	one one tw|o\n
+|a\n	yl3p	aaa|a\n
+|one two\n	Xx	|ne two\n
+one t|wo\n	dT 	one |wo\n
+|one two one\n	cwtwo<Esc>w2.	two tw|o\n
+|one\n\n\ntwo\n	dw	|\n\n\ntwo\n
+|one\n\n\ntwo\n	jdw	one\n|\ntwo\n
+|\n\ntwo\n	2dw	|two\n
+|a b\nc d\n	4dw	|
+|a b\nc d\n	dWdWdW	|c d\n
+one\n  |two\n	db	|two\n
+one\n|two\n	db	|two\n
+one\n\n|two\n	db	one\n|two\n
+one\n  t|wo\n	d2b	|wo\n
+one\n|two\n	cbX<Esc>	|X\ntwo\n
+|one\ntwo\nthree\nfour\nfive\n	2jd2k	|four\nfive\n
+|a\nb\nc\nd\ne\n	:2,3s/$/x/<CR>	a\nbx\n|cx\nd\ne\n
+|a\nb\nc\n	:2,3><CR>	a\n  b\n  |c\n
+|abab\n	:s/a/x/g<CR>	|xbxb\n
+|one\n	:s/one/a&b&/<CR>	|aonebone\n
+|path/a\n	:s,/,.,<CR>	|path.a\n
+on|e two\n	yawP	one| one two\n
+on|e two\n	"ayawjP	|one two\n
+|one(two)\n	c%x<Esc>	|x\n
+|if (a) {\n	f(ci(b<Esc>	if (|b) {\n
+one t|wo\n	ylP	one t|wwo\n
+|one\n	A<CR>two<Esc>	one\ntw|o\n
+  |one\n	A<CR>two<Esc>	  one\n  tw|o\n
+  |one\n	ccx<CR>y<Esc>	  x\n  |y\n
+|one\n	otwo<CR>three<Esc>	one\ntwo\nthre|e\n
+|one\n	2otwo<CR>three<Esc>	one\ntwo\nthree\ntwo\nthre|e\n
