@@ -1,89 +1,138 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::{Notify, broadcast};
 
-use super::{BusEvent, BusRecv, EventBus, Listening};
+use super::{BusEvent, BusRecv, EventBus, Listeners, Listening};
 
 const MOST_WAITING: usize = 8_192;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    ToTheHost,
+    ToAWindow,
+}
+
+impl Way {
+    fn may_skip(self, event: &BusEvent) -> bool {
+        self == Way::ToAWindow
+            && matches!(
+                event,
+                BusEvent::Trace(_)
+                    | BusEvent::Session(_)
+                    | BusEvent::Handoff(_)
+                    | BusEvent::Activity(_)
+            )
+    }
+}
+
 #[derive(Default)]
-struct Pressure {
-    waiting: AtomicUsize,
-    skipped: AtomicU64,
+struct Queue {
+    waiting: VecDeque<BusEvent>,
+    skipped: u64,
+    is_closed: bool,
+}
+
+#[derive(Default)]
+struct Shore {
+    queue: Mutex<Queue>,
     is_news: Notify,
 }
 
-pub struct Crossing {
-    bus: EventBus,
-    leaves: mpsc::UnboundedReceiver<BusEvent>,
-    pressure: Arc<Pressure>,
-    listening: Listening,
+impl Shore {
+    fn queue(&self) -> MutexGuard<'_, Queue> {
+        self.queue.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn takes(&self, event: &BusEvent, way: Way) {
+        let mut queue = self.queue();
+        let is_behind = queue.skipped > 0 || queue.waiting.len() >= MOST_WAITING;
+        if is_behind && way.may_skip(event) {
+            queue.skipped += 1;
+            return;
+        }
+        queue.waiting.push_back(event.clone());
+        drop(queue);
+        self.is_news.notify_one();
+    }
+
+    fn gives(&self) -> Option<BusRecv> {
+        let mut queue = self.queue();
+        if let Some(event) = queue.waiting.pop_front() {
+            return Some(BusRecv::Event(event));
+        }
+        match std::mem::take(&mut queue.skipped) {
+            0 => queue.is_closed.then_some(BusRecv::Closed),
+            skipped => Some(BusRecv::Lagged(skipped)),
+        }
+    }
+}
+
+struct Ferry(Arc<Shore>);
+
+impl Drop for Ferry {
+    fn drop(&mut self) {
+        self.0.queue().is_closed = true;
+        self.0.is_news.notify_one();
+    }
 }
 
 #[derive(Clone)]
 pub struct Arrives {
-    bus: EventBus,
+    sender: broadcast::WeakSender<BusEvent>,
+    listeners: Weak<Mutex<Listeners>>,
     who: u64,
 }
 
 impl Arrives {
-    pub fn publish(&self, event: BusEvent) {
-        self.bus.publish_from(self.who, event);
+    pub fn publish(&self, event: BusEvent) -> bool {
+        let (Some(sender), Some(listeners)) = (self.sender.upgrade(), self.listeners.upgrade())
+        else {
+            return false;
+        };
+        EventBus { sender, listeners }.publish_from(self.who, event);
+        true
     }
 }
 
+pub struct Crossing {
+    shore: Arc<Shore>,
+    arrives: Arrives,
+    _listening: Listening,
+}
+
 impl Crossing {
-    pub(super) fn over(bus: &EventBus) -> Self {
-        let (tell, leaves) = mpsc::unbounded_channel();
-        let pressure = Arc::<Pressure>::default();
-        let kept = Arc::clone(&pressure);
+    pub(super) fn over(bus: &EventBus, way: Way) -> Self {
+        let shore = Arc::<Shore>::default();
+        let ferry = Ferry(Arc::clone(&shore));
         let listening = bus.listen_as(|own| {
             Box::new(move |event, who| {
-                if who == own {
-                    return;
+                if who != own {
+                    ferry.0.takes(event, way);
                 }
-                if event.is_kept() && kept.waiting.load(Ordering::Acquire) >= MOST_WAITING {
-                    kept.skipped.fetch_add(1, Ordering::AcqRel);
-                    kept.is_news.notify_one();
-                    return;
-                }
-                kept.waiting.fetch_add(1, Ordering::AcqRel);
-                let _ = tell.send(event.clone());
             })
         });
         Self {
-            bus: bus.clone(),
-            leaves,
-            pressure,
-            listening,
+            shore,
+            arrives: Arrives {
+                sender: bus.sender.downgrade(),
+                listeners: Weak::clone(&listening.at),
+                who: listening.id,
+            },
+            _listening: listening,
         }
     }
 
     pub fn arrives(&self) -> Arrives {
-        Arrives {
-            bus: self.bus.clone(),
-            who: self.listening.id,
-        }
+        self.arrives.clone()
     }
 
     pub async fn leaves(&mut self) -> BusRecv {
         loop {
-            let skipped = self.pressure.skipped.swap(0, Ordering::AcqRel);
-            if skipped > 0 {
-                return BusRecv::Lagged(skipped);
+            if let Some(told) = self.shore.gives() {
+                return told;
             }
-            tokio::select! {
-                biased;
-                event = self.leaves.recv() => {
-                    let Some(event) = event else {
-                        return BusRecv::Closed;
-                    };
-                    self.pressure.waiting.fetch_sub(1, Ordering::AcqRel);
-                    return BusRecv::Event(event);
-                }
-                () = self.pressure.is_news.notified() => {}
-            }
+            self.shore.is_news.notified().await;
         }
     }
 }

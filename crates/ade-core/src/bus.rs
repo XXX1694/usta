@@ -18,7 +18,7 @@ use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
 
-pub use crossing::{Arrives, Crossing};
+pub use crossing::{Arrives, Crossing, Way};
 
 #[non_exhaustive]
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -200,8 +200,8 @@ impl EventBus {
         self.queue(BusEvent::is_kept)
     }
 
-    pub fn crossing(&self) -> Crossing {
-        Crossing::over(self)
+    pub fn crossing(&self, way: Way) -> Crossing {
+        Crossing::over(self, way)
     }
 
     pub fn subscribe(&self) -> BusSubscription {

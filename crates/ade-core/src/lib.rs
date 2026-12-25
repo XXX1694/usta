@@ -41,7 +41,7 @@ pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
 pub use bus::{
-    Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening,
+    Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use child_output::{ChildOutput, output_of};
