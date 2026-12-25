@@ -65,7 +65,8 @@ fn a_draft_that_cannot_be_compared_is_refused_with_its_reason() {
         draft.fits()
     };
     assert_eq!(three().fits(), Ok(()));
-    let cases: [(fn(&mut VariantsDraft), DraftRefused); 6] = [
+    type Change = fn(&mut VariantsDraft);
+    let cases: [(Change, DraftRefused); 6] = [
         (|it| it.text = " \n".to_owned(), DraftRefused::Empty),
         (
             |it| it.check = TaskCheck::Own(" ".to_owned()),

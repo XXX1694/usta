@@ -98,10 +98,7 @@ impl Pool {
 
     fn gives_back(&self, holders: &[&str], start: &str) {
         for holder in holders {
-            let given = self.gives_one_back(holder, start);
-            if let Err(error) = given {
-                tracing::warn!(kind = %error.in_short(), "a copy that is not needed stays taken");
-            }
+            let _ = self.gives_one_back(holder, start);
         }
     }
 

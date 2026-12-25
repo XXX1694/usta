@@ -5,6 +5,7 @@ mod inbox;
 mod keys;
 mod live;
 mod settings;
+mod snap;
 mod wire;
 
 use std::io::{Read, Write};
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 
 pub use axtree::convert as convert_tree;
 pub use chrome::{INSTALL_HINT, VIEWPORT, locate};
+pub use snap::Snapped;
 
 use crate::device::{Device, Key, Target};
 use crate::error::DeviceError;
