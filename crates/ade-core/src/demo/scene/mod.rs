@@ -227,7 +227,7 @@ impl Scene {
             Scene::ChatStart => &others::JUST_STARTED,
             Scene::Home | Scene::HomeAway => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
-            Scene::Win | Scene::Looks => &rested::WINNING,
+            Scene::Win => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
             Scene::PermissionDelete => &offline::DELETING,
@@ -251,9 +251,12 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
-            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
-                &rested::SENT
-            }
+            Scene::PrFailed
+            | Scene::PrGreen
+            | Scene::PrTalk
+            | Scene::PrMerged
+            | Scene::PrForm
+            | Scene::Looks => &rested::SENT,
         }
     }
 

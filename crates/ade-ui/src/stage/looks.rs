@@ -11,23 +11,23 @@ use image::{Rgb, RgbImage};
 
 use crate::cockpit::{Cockpit, Comparison};
 
-const STEP: &str = "\"Sign in\" is there";
-const SCENARIO: &str = "Sign in";
+const STEP: &str = "\"Kazakhstani tenge\" is there";
+const SCENARIO: &str = "Choose a currency";
 const DARK: u8 = 90;
 const PAGE: (u32, u32) = (1280, 800);
-const BUTTON: Rect = Rect {
-    left: 72,
-    top: 1809,
-    right: 1134,
-    bottom: 1965,
+const CHOSEN: Rect = Rect {
+    left: 60,
+    top: 795,
+    right: 1146,
+    bottom: 987,
 };
-const FORGOT: Rect = Rect {
-    left: 774,
-    top: 1704,
-    right: 1131,
-    bottom: 1758,
+const TITLE: Rect = Rect {
+    left: 63,
+    top: 420,
+    right: 342,
+    bottom: 480,
 };
-const PAID: [u8; 3] = [32, 92, 226];
+const BLUE: [u8; 3] = [32, 92, 226];
 
 fn inked(mut picture: RgbImage, rect: Rect, ink: [u8; 3]) -> RgbImage {
     for y in rect.top..rect.bottom.min(picture.height()) {
@@ -102,14 +102,16 @@ fn lane(name: &str, platform: &str) -> LaneState {
 }
 
 fn comparison() -> Option<Comparison> {
-    let frame = DemoPhone::default().screenshot().ok()?;
+    let mut phone = DemoPhone::default();
+    phone.swipe((40, 400), (320, 410)).ok()?;
+    let frame = phone.screenshot().ok()?;
     let phone = image::load_from_memory(&frame.bytes).ok()?.into_rgb8();
-    let after = inked(inked(phone.clone(), BUTTON, PAID), FORGOT, PAID);
+    let after = inked(inked(phone.clone(), CHOSEN, BLUE), TITLE, BLUE);
     let folder = Folder::new()?;
     let pairs = vec![
         folder.pair(0, &phone, &after)?,
-        folder.pair(1, &phone, &inked(phone.clone(), BUTTON, PAID))?,
-        folder.pair(2, &page([28, 28, 32]), &page(PAID))?,
+        folder.pair(1, &phone, &inked(phone.clone(), CHOSEN, BLUE))?,
+        folder.pair(2, &page([28, 28, 32]), &page(BLUE))?,
     ];
     let run = RunState {
         id: "demo-looks".to_owned(),
@@ -156,6 +158,12 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(comparison().map(|it| places(&it)), Some(vec![2, 1, 1]));
+        let found = comparison().map(|it| places(&it)).unwrap_or_default();
+        assert_eq!(found.len(), 3);
+        assert!(
+            found[0] > found[1] && found[1] > 0,
+            "the title too: {found:?}"
+        );
+        assert_eq!(found[2], 1, "one button of the page");
     }
 }
