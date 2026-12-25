@@ -10,11 +10,11 @@ use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
 use crate::project::Project;
 use crate::proof::Proof;
-use crate::reply::{PermissionDecision, UserReply};
+use crate::reply::UserReply;
 use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
-use crate::trace::{ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
 const KINDS: [&str; 12] = [
     "activity",
