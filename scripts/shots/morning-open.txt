@@ -1,0 +1,5 @@
+# only 1440x900-ru 880x640-en
+# scene morning
+wait 300
+click id:queue-over-00000000-0000-0000-0000-0000000002bc
+wait 900

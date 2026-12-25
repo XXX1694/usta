@@ -7,6 +7,7 @@ use gpui_kit::{Context, Task};
 use super::git::{Made, made_of, on_the_road};
 use super::{Stage, forge};
 use crate::cockpit::Cockpit;
+use crate::tokens::motion::STEP;
 use crate::tokens::waits;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -73,15 +74,18 @@ impl Stage {
             .update(cx, |cockpit, _| cockpit.may_walk(session));
         let (way, cockpit) = (self.walk.way.clone(), self.cockpit.clone());
         self.walk.checks = Some(cx.spawn(async move |_, cx| {
-            while way.stands_at() < Place::Proven {
-                cx.background_executor()
-                    .timer(waits::CHECKS_OF_THE_DEMO)
-                    .await;
+            while way.stands_at() < Place::Merged {
+                let wait = match way.stands_at() {
+                    Place::Proven => STEP,
+                    _ => waits::CHECKS_OF_THE_DEMO,
+                };
+                cx.background_executor().timer(wait).await;
                 if way.stands_at() == Place::Checked {
                     way.comes_to(Place::Proven);
                     cockpit.update(cx, |cockpit, _| cockpit.look_at_the_pr_again(session));
                 }
             }
+            cockpit.update(cx, |cockpit, cx| cockpit.pretends_a_merge(cx));
         }));
     }
 

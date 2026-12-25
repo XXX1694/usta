@@ -157,6 +157,7 @@ pub struct SessionView {
     keeping: unsent::Keeping,
     pair: pair::Paired,
     life: life::Life,
+    pointed: Option<EventId>,
     _subscriptions: [Subscription; 10],
 }
 
@@ -284,6 +285,7 @@ impl SessionView {
             keeping: unsent::Keeping::default(),
             pair: pair::Paired::default(),
             life: life::Life::default(),
+            pointed: None,
             _subscriptions: subscriptions,
         }
     }
