@@ -145,7 +145,10 @@ impl Over {
             .when(self.stands_in_columns(), |row| {
                 row.child(self.spent(cx)).child(self.lines(cx))
             })
-            .child(self.place_of_the_button().child(self.button(goes, keys.is_here(spot, cx), cx)))
+            .child(
+                self.place_of_the_button()
+                    .child(self.button(goes, keys.is_here(spot, cx), cx)),
+            )
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::queue_over_line(self.id);
