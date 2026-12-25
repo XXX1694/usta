@@ -12,6 +12,7 @@
 - The rule goes into the folder of the project, not into the worktree of the session: a new session there reads it at once. Worktrees get it with the next commit.
 - Two wishes are alike by the first letters of their words and by whether they forbid (`knowledge/alike.rs`): "не трогать сгенерированные файлы" and "не трогай сгенерированных файлов" are one rule, "always" and "never" are not.
 - A contradiction is found by the search of Knowledge, so only for code in backticks and for numbers.
+- Behind the door `Part::Rules`. The commit that opens it also tells the lead agent about `suggest_rule` (`orchestrator.txt`, `by-size.txt`); until then the agent asks as before.
 
 ## Design
 
