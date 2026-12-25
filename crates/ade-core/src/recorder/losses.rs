@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use ade_words::{self as say, Tongue};
+use ade_words::{self as say, Told, Tongue};
 use chrono::{DateTime, Utc};
 
 use crate::bus::BusEvent;
@@ -30,14 +30,17 @@ impl Lost {
 
     fn told(&self, session: SessionId) -> TraceEvent {
         let lines = self.lines.len();
-        let (told, text) = say::said_in(Tongue::English, || {
-            let told = say::losses::a_part_is_not_saved();
-            (told, say::losses::lines_not_saved(lines))
-        });
-        TraceEvent::new(session, Stage::Direct, USTA, TraceKind::Error, told)
-            .with_id(self.row)
-            .with_payload(TracePayload::Text { text })
-            .with_timestamps(self.since, Some(self.since))
+        let text = say::said_in(Tongue::English, || say::losses::lines_not_saved(lines));
+        TraceEvent::new(
+            session,
+            Stage::Direct,
+            USTA,
+            TraceKind::Error,
+            Told::PartNotSaved,
+        )
+        .with_id(self.row)
+        .with_payload(TracePayload::Text { text })
+        .with_timestamps(self.since, Some(self.since))
     }
 }
 

@@ -135,8 +135,7 @@ fn not_taken(was_seen: bool) -> Stands {
 
 fn question(session: &TaskSession) -> Stands {
     let asks = session
-        .attention
-        .clone()
+        .attention_said()
         .filter(|_| session.asks_in_its_terminal())
         .unwrap_or_else(|| WAITS_THERE.to_owned());
     Stands::asks(

@@ -31,7 +31,7 @@ fn a_subagent_nobody_hears_again_does_not_keep_the_session_working() {
     );
     assert_eq!(
         after(&mut live, LONGEST_COMMAND, &bus),
-        (AgentStatus::Idle, WENT_QUIET.to_owned())
+        (AgentStatus::Idle, "The subagents went quiet".to_owned())
     );
 }
 
@@ -41,7 +41,7 @@ fn a_report_that_never_comes_is_not_awaited_for_long() {
     live.subagent_stopped(&Agent::Sub(A.to_owned()), &bus);
     assert_eq!(
         after(&mut live, Duration::from_secs(60), &bus),
-        (AgentStatus::Working, REPORTED.to_owned())
+        (AgentStatus::Working, "A subagent reported back".to_owned())
     );
     assert_eq!(after(&mut live, REPORT_DUE, &bus).0, AgentStatus::Idle);
 }
@@ -54,7 +54,7 @@ fn a_compaction_that_never_ends_gives_the_session_back() {
     live.compacting(ON_COMMAND);
     assert_eq!(
         after(&mut live, REPORT_DUE, &bus),
-        (AgentStatus::Working, COMPACTING.to_owned())
+        (AgentStatus::Working, "Compacting context".to_owned())
     );
     assert_eq!(
         after(&mut live, LONGEST_COMMAND, &bus),
@@ -94,7 +94,7 @@ fn a_tool_heard_after_the_turn_does_not_keep_the_session_working_for_ever() {
     assert_eq!(after(&mut live, almost, &bus).0, AgentStatus::Working);
     assert_eq!(
         after(&mut live, LONGEST_COMMAND, &bus),
-        (AgentStatus::Idle, NOTHING_HEARD.to_owned())
+        (AgentStatus::Idle, "The agent went quiet".to_owned())
     );
     let mut running = 0_i32;
     while let Some(BusRecv::Event(event)) = rows.try_recv() {

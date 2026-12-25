@@ -1,6 +1,6 @@
 use ade_core::{
-    EventId, PermissionDecision, SUBAGENT_WROTE, SubagentState, TimelineChange, TimelineItem,
-    ToolStatus, TraceEvent, TraceKind, TracePayload, refused_by_claude,
+    EventId, PermissionDecision, SubagentState, TimelineChange, TimelineItem, ToolStatus,
+    TraceEvent, TraceKind, TracePayload, refused_by_claude,
 };
 use chrono::TimeDelta;
 use serde_json::json;
@@ -203,7 +203,7 @@ fn steps_without_a_known_launch_still_belong_together() {
     let unknown = EventId::new();
     let first = by(unknown, turn.read("a.rs"));
     assert_eq!(turn.push(first), Some(TimelineChange::Added { at: 0 }));
-    let wrote = turn.report(unknown, SUBAGENT_WROTE, "Half way there.");
+    let wrote = turn.report(unknown, "Message from a subagent", "Half way there.");
     turn.push(wrote);
     let next = by(unknown, turn.read("b.rs"));
     turn.push(next);

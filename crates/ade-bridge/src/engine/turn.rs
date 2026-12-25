@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use ade_core::{AgentStatus, EventBus, PermissionDecision, TaskSession};
+use ade_core::{AgentStatus, EventBus, Fact, Line, PermissionDecision, TaskSession};
+use ade_words::Told;
 use tokio::time::Instant;
 
 use super::Live;
@@ -10,14 +11,6 @@ use super::running::{Outcome, settled};
 use crate::agent::{Agent, Whose};
 use crate::event::BackgroundTask;
 
-const REPORTED: &str = "A subagent reported back";
-const WENT_QUIET: &str = "The subagents went quiet";
-const NOTHING_HEARD: &str = "The agent went quiet";
-const COMPACTING: &str = "Compacting context";
-const COMPACTED: &str = "Context compacted";
-const CONTINUING: &str = "Continuing after compacting";
-const INTERRUPTED: &str = ade_core::STOPPED_BY_THE_PERSON;
-const UNFINISHED: &str = "Did not finish";
 const ON_COMMAND: &str = "manual";
 const LONGEST_COMMAND: Duration = Duration::from_secs(15 * 60);
 const REPORT_DUE: Duration = Duration::from_secs(2 * 60);
@@ -32,16 +25,16 @@ pub(super) enum Turn {
 
 struct Rest {
     status: AgentStatus,
-    activity: Option<String>,
-    attention: Option<String>,
+    activity: (Option<String>, Option<Fact>),
+    attention: (Option<String>, Option<Fact>),
 }
 
 impl Rest {
     fn of(session: &TaskSession) -> Self {
         Self {
             status: session.agent_status,
-            activity: session.activity.clone(),
-            attention: session.attention.clone(),
+            activity: (session.activity.clone(), session.activity_fact.clone()),
+            attention: (session.attention.clone(), session.attention_fact.clone()),
         }
     }
 }
@@ -52,7 +45,7 @@ pub(super) struct Compaction {
 }
 
 impl Live {
-    pub(super) fn busy(&mut self, by: &Agent, activity: impl Into<String>) {
+    pub(super) fn busy(&mut self, by: &Agent, activity: impl Into<Line>) {
         match by {
             Agent::Main => {
                 self.open_turn();
@@ -75,10 +68,10 @@ impl Live {
 
     pub(super) fn announce_turn(&mut self) {
         self.turn = Turn::Open;
-        self.busy(&Agent::Main, "Thinking");
+        self.busy(&Agent::Main, Told::Thinking);
     }
 
-    pub(super) fn uses_a_tool(&mut self, by: &Agent, activity: String) {
+    pub(super) fn uses_a_tool(&mut self, by: &Agent, activity: Line) {
         let unannounced = by.is_main() && self.turn == Turn::Over;
         self.busy(by, activity);
         if unannounced {
@@ -99,13 +92,13 @@ impl Live {
         }
     }
 
-    pub(super) fn tell(&mut self, line: String) {
+    pub(super) fn tell(&mut self, line: Line) {
         if self.turn != Turn::Over || self.crew.line().is_none() {
-            self.session.activity = Some(line);
+            self.session.does(line);
         }
     }
 
-    pub(super) fn end_turn(&mut self, said: impl Into<String>) {
+    pub(super) fn end_turn(&mut self, said: impl Into<Line>) {
         self.turn = Turn::Over;
         match self.crew.line() {
             Some(line) => self.working(line),
@@ -113,8 +106,8 @@ impl Live {
         }
     }
 
-    pub(super) fn rest(&mut self, activity: impl Into<String>) {
-        self.session.activity = Some(activity.into());
+    pub(super) fn rest(&mut self, activity: impl Into<Line>) {
+        self.session.does(activity);
         self.settle_down();
     }
 
@@ -129,7 +122,7 @@ impl Live {
                 AgentStatus::Idle
             };
         }
-        self.session.attention = None;
+        self.session.asks_for_nothing();
     }
 
     pub(super) fn resume(&mut self) {
@@ -141,7 +134,7 @@ impl Live {
         match (self.turn, self.crew.line()) {
             (Turn::Over, Some(line)) => self.working(line),
             (Turn::Over, None) => self.settle_down(),
-            _ => self.working("Working"),
+            _ => self.working(Told::Working),
         }
     }
 
@@ -149,9 +142,9 @@ impl Live {
         self.turn == Turn::Over && self.crew.line().is_some()
     }
 
-    pub(super) fn let_tools_go(&mut self, whose: Whose<'_>, why: &str, bus: &EventBus) {
+    pub(super) fn let_tools_go(&mut self, whose: Whose<'_>, why: &Told, bus: &EventBus) {
         for row in self.tools.end_all(whose) {
-            bus.publish_trace(settled(row, Outcome::Failed(why.to_owned())));
+            bus.publish_trace(settled(row, Outcome::Failed(why.in_english())));
         }
         self.calls_are_over(whose);
     }
@@ -191,7 +184,11 @@ impl Live {
         self.turn_is_past(by, bus);
         let held = self.session.agent_status != AgentStatus::Working && !asked;
         if self.turn == Turn::Over && worked && !held {
-            self.working(self.crew.line().unwrap_or_else(|| REPORTED.to_owned()));
+            self.working(
+                self.crew
+                    .line()
+                    .unwrap_or_else(|| Told::ASubagentReported.into()),
+            );
         } else if asked {
             self.resume();
         }
@@ -206,7 +203,7 @@ impl Live {
     pub(super) fn interrupted(&mut self, by: &Agent, bus: &EventBus) {
         let asked = self.waits_on(by);
         self.cancel_asks(Whose::Only(by), PermissionDecision::Cancelled, bus);
-        self.let_tools_go(Whose::Only(by), INTERRUPTED, bus);
+        self.let_tools_go(Whose::Only(by), &Told::Interrupted, bus);
         self.close_message(by, bus);
         if !by.is_main() {
             if asked {
@@ -215,20 +212,20 @@ impl Live {
             return;
         }
         for gone in self.crew.turn_interrupted() {
-            self.let_tools_go(Whose::Only(&gone), INTERRUPTED, bus);
+            self.let_tools_go(Whose::Only(&gone), &Told::Interrupted, bus);
         }
         self.drop_checks(bus);
         let compacting = self.compaction.as_ref().is_some_and(|it| !it.done);
         if compacting {
             self.rest_as_before();
         } else if self.turn != Turn::Over || self.session.trouble.is_none() {
-            self.end_turn(INTERRUPTED);
+            self.end_turn(Told::Interrupted);
         }
     }
 
     pub(super) fn leave(&mut self, bus: &EventBus) {
         self.cancel_asks(Whose::Everyone, PermissionDecision::Cancelled, bus);
-        self.let_tools_go(Whose::Everyone, UNFINISHED, bus);
+        self.let_tools_go(Whose::Everyone, &Told::DidNotFinish, bus);
         self.drop_checks(bus);
         self.close_message(&Agent::Main, bus);
         self.crew.dismissed();
@@ -248,7 +245,7 @@ impl Live {
     pub(super) fn compacting(&mut self, trigger: &str) {
         let asked = trigger == ON_COMMAND;
         if self.turn != Turn::Over && !asked {
-            self.working(COMPACTING);
+            self.working(Told::Compacting);
             return;
         }
         if self.session.agent_status.is_ended() || self.asks.iter().any(Ask::is_waiting) {
@@ -266,7 +263,7 @@ impl Live {
             before,
             done: false,
         });
-        self.working(COMPACTING);
+        self.working(Told::Compacting);
     }
 
     pub(super) fn compacted(&mut self) {
@@ -274,7 +271,7 @@ impl Live {
         if self.compaction.is_some() {
             self.rest_as_before();
         } else if self.turn != Turn::Over {
-            self.working(CONTINUING);
+            self.working(Told::GoesOnAfterCompacting);
         }
     }
 
@@ -286,12 +283,13 @@ impl Live {
         match (&compaction.before, self.crew.line()) {
             (Some(rest), _) if rest.status != AgentStatus::Working => {
                 self.session.agent_status = rest.status;
-                self.session.activity.clone_from(&rest.activity);
-                self.session.attention.clone_from(&rest.attention);
+                let (activity, attention) = (rest.activity.clone(), rest.attention.clone());
+                (self.session.activity, self.session.activity_fact) = activity;
+                (self.session.attention, self.session.attention_fact) = attention;
             }
             (_, Some(line)) => self.working(line),
-            (Some(_), None) => self.working(REPORTED),
-            (None, None) => self.rest(COMPACTED),
+            (Some(_), None) => self.working(Told::ASubagentReported),
+            (None, None) => self.rest(Told::Compacted),
         }
     }
 
@@ -317,9 +315,9 @@ impl Live {
         if compacting {
             self.rest_as_before();
         } else if unannounced {
-            self.rest(NOTHING_HEARD);
+            self.rest(Told::AgentWentQuiet);
         } else {
-            self.rest(WENT_QUIET);
+            self.rest(Told::SubagentsWentQuiet);
         }
         self.settle(&before, bus);
     }

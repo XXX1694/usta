@@ -7,6 +7,7 @@ use ade_core::{
     StoreTrouble, TaskSession, Trouble, WayBack, disk, go_back, left_aside, renew, spawn_recorder,
     time, way_back,
 };
+use ade_words::Told;
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
@@ -16,7 +17,6 @@ const FILE_NAME: &str = "usta.db";
 const KEEPING: &str = "keeping the old history";
 const GOING_BACK: &str = "going back to the copy";
 const RESTORED_SESSIONS: usize = 48;
-const ENDED_WITH_USTA: &str = "Ended when Usta quit";
 
 pub fn default_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
@@ -311,21 +311,22 @@ fn cut_with_usta(session: &TaskSession) -> Option<Trouble> {
 pub fn rested(mut session: TaskSession) -> TaskSession {
     if session.is_active() {
         let cut = cut_with_usta(&session);
-        let last_words = session.activity.take().filter(|_| {
-            let status = session.agent_status;
-            !session.prompt.is_empty()
-                && matches!(status, AgentStatus::Idle | AgentStatus::ReadyForReview)
-        });
+        let rested = matches!(
+            session.agent_status,
+            AgentStatus::Idle | AgentStatus::ReadyForReview
+        );
+        let keeps_its_words = rested && !session.prompt.is_empty() && session.activity.is_some();
         session.agent_status = match cut {
             Some(_) => AgentStatus::Failed,
             None => AgentStatus::Done,
         };
-        session.activity = Some(match &cut {
-            Some(trouble) => trouble.cause.brief().to_owned(),
-            None => last_words.unwrap_or_else(|| ENDED_WITH_USTA.to_owned()),
-        });
+        match &cut {
+            Some(trouble) => session.does(trouble.cause.told()),
+            None if keeps_its_words => {}
+            None => session.does(Told::EndedWhenUstaQuit),
+        }
         session.trouble = cut;
-        session.attention = None;
+        session.asks_for_nothing();
     }
     if session.gate_status == GateStatus::Running {
         session.gate_status = GateStatus::NotRun;

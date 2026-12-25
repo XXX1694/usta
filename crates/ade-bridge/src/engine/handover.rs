@@ -1,9 +1,10 @@
 use ade_core::{EventBus, PermissionDecision, TraceEvent, TracePayload};
+use ade_words::Told;
 
 use super::Live;
-use super::asks::{Ask, NEEDS_THE_TERMINAL, decided};
+use super::asks::{Ask, decided};
 use super::gates::Checks;
-use super::questions::{QUESTION_IN_TERMINAL, hand_over};
+use super::questions::hand_over;
 use crate::agent::Agent;
 use crate::event::ToolCall;
 use crate::visit::Visit;
@@ -51,7 +52,7 @@ impl Live {
                     decided(event, PermissionDecision::Cancelled)
                 };
                 bus.publish_trace(TraceEvent::clone(event));
-                expired.then_some(NEEDS_THE_TERMINAL)
+                expired
             }
             Ask::Questions {
                 items,
@@ -72,12 +73,12 @@ impl Live {
                     hand_over(item);
                     bus.publish_trace(item.event.clone());
                 }
-                Some(QUESTION_IN_TERMINAL)
+                true
             }
         };
         match waits {
-            Some(attention) => self.needs_you(attention),
-            None => self.resume(),
+            true => self.needs_you(Told::WaitsInTheTerminal),
+            false => self.resume(),
         }
     }
 

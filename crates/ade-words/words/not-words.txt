@@ -83,7 +83,6 @@ ade-core/src/session.rs
 ade-core/src/team/
 ade-core/src/timeline/
 ade-core/src/trace.rs
-ade-core/src/trouble.rs
 ade-devices/src/android/
 ade-devices/src/device.rs
 ade-devices/src/error.rs

@@ -5,18 +5,19 @@ use ade_core::{
     AgentSpent, BusEvent, EventBus, PermissionDecision, TaskState, ToolStatus, TraceEvent,
     TraceKind, TracePayload, refused_by_claude,
 };
+use ade_words::Told;
 use serde_json::Value;
 
 use super::Live;
 use super::asks::NOT_ALLOWED;
+use super::asks::in_brief;
 use super::hand_in::used_by;
 use super::letters::is_letter;
 use super::running::{Outcome, settled};
 use crate::agent::Agent;
 use crate::asked::QUESTION_TOOL;
 use crate::describe::{
-    activity, detail, file_name, is_edit, is_silent, is_subagent, output, shorten, summary,
-    tool_label,
+    activity, detail, file_name, is_edit, is_silent, is_subagent, output, summary, tool_label,
 };
 use crate::event::ToolCall;
 use crate::patch::file_change;
@@ -245,7 +246,10 @@ impl Live {
             .trace_by(
                 by,
                 TraceKind::Permission,
-                shorten(&format!("Auto mode did not allow {tool}: {what}"), 160),
+                in_brief(Told::AutoDidNotAllow {
+                    tool: tool.clone(),
+                    what: what.clone(),
+                }),
             )
             .with_payload(TracePayload::Permission {
                 request_id: refused_by_claude(call.tool_use_id.as_deref().unwrap_or(&tool)),

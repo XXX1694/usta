@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
 
+use super::facts;
 use super::{Choices, Kind, Param, Piece, Said, Word};
 
 const TONGUES: [&str; 3] = ["English", "Russian", "Kazakh"];
@@ -21,6 +22,10 @@ pub fn rust(words: &[Word], choices: &Choices) -> String {
                 .iter()
                 .try_for_each(|(area, words)| module(&mut out, area, words))
         })
+        .and_then(|()| match areas.get(facts::AREA) {
+            Some(words) => facts::told(&mut out, words),
+            None => Ok(()),
+        })
         .and_then(|()| listed(&mut out, words));
     match written {
         Ok(()) => out,
@@ -28,7 +33,7 @@ pub fn rust(words: &[Word], choices: &Choices) -> String {
     }
 }
 
-fn camel(name: &str) -> String {
+pub(super) fn camel(name: &str) -> String {
     let parts = name.split('_').map(|part| {
         let mut letters = part.chars();
         let first = letters.next().map(|first| first.to_ascii_uppercase());
@@ -200,7 +205,7 @@ fn formatted(word: &Word, pieces: &[Piece]) -> String {
     }
 }
 
-fn shown(pieces: &[Piece]) -> String {
+pub(super) fn shown(pieces: &[Piece]) -> String {
     let parts = pieces.iter().map(|piece| match piece {
         Piece::Text(text) => text.clone(),
         Piece::Param { name, .. } => format!("{{{name}}}"),

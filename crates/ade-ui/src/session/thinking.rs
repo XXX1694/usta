@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, SessionId, TaskSession, TimelineItem, Toil, time};
+use ade_core::{AgentStatus, SessionId, TaskSession, TimelineItem, time};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
@@ -86,7 +86,7 @@ pub(super) fn thinking_bar(
     }
     let theme = cx.theme();
     let calm = cx.reduce_motion();
-    let doing = counted.or_else(|| session.activity.clone());
+    let doing = counted.or_else(|| session.activity_said());
     let word = SharedString::from(doing.unwrap_or_else(|| match calm {
         true => STILL.to_owned(),
         false => format!("{}…", verb(elapsed)),
@@ -171,7 +171,7 @@ pub(super) fn sign_of_life(session: &TaskSession, cx: &App) -> AnyElement {
 fn beside_mark(session: &TaskSession, cx: &App) -> AnyElement {
     toiling_mark(
         session.agent,
-        Toil::of(session.activity.as_deref()),
+        session.toil(),
         size::MARK,
         ids::thinking(session.id),
         cx,

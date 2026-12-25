@@ -11,6 +11,7 @@ use super::script::{CONTEXT_WINDOW, Job, Step, Track};
 use crate::activity::ActivityState;
 use crate::asked::Asked;
 use crate::bus::{BusSubscription, EventBus};
+use crate::fact::Line;
 use crate::ids::EventId;
 use crate::project::Project;
 use crate::session::{AgentStatus, GateStatus, Stage, TaskSession};
@@ -330,7 +331,7 @@ impl Runner {
         self.publish_session();
     }
 
-    fn raw(&self, kind: TraceKind, summary: impl Into<String>) -> TraceEvent {
+    fn raw(&self, kind: TraceKind, summary: impl Into<Line>) -> TraceEvent {
         let main = self.track.agent.label();
         let activity = self.duty.activity.as_ref();
         let role = activity.map_or(main, |activity| activity.role.as_str());

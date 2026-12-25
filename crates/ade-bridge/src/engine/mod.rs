@@ -27,7 +27,9 @@ mod turn;
 use std::collections::HashMap;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, EventBus, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind};
+use ade_core::{
+    AgentStatus, EventBus, Line, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind,
+};
 use tokio::time::Instant;
 
 use crate::transcript::Tail;
@@ -134,7 +136,7 @@ impl Live {
         self.session.agent_mode = None;
     }
 
-    fn trace(&self, kind: TraceKind, summary: impl Into<String>) -> TraceEvent {
+    fn trace(&self, kind: TraceKind, summary: impl Into<Line>) -> TraceEvent {
         TraceEvent::new(self.session.id, Stage::Direct, AGENT, kind, summary)
     }
 
@@ -144,24 +146,24 @@ impl Live {
         }
     }
 
-    fn working(&mut self, activity: impl Into<String>) {
+    fn working(&mut self, activity: impl Into<Line>) {
         if self.session.agent_status.is_ended() {
             return;
         }
-        self.session.activity = Some(activity.into());
+        self.session.does(activity);
         if self.asks.iter().any(Ask::is_waiting) {
             return;
         }
         self.session.agent_status = AgentStatus::Working;
-        self.session.attention = None;
+        self.session.asks_for_nothing();
     }
 
-    fn needs_you(&mut self, attention: impl Into<String>) {
+    fn needs_you(&mut self, attention: impl Into<Line>) {
         if self.session.agent_status.is_ended() {
             return;
         }
         self.session.agent_status = AgentStatus::NeedsYou;
-        self.session.attention = Some(attention.into());
+        self.session.asks_for(attention);
     }
 
     fn settle(&mut self, before: &TaskSession, bus: &EventBus) {

@@ -1,5 +1,6 @@
 pub mod figures;
 pub mod plural;
+mod recalled;
 mod tongue;
 
 pub use self::plural::Plural;

@@ -66,7 +66,7 @@ pub(super) fn head(standings: &[Standing]) -> Head {
 
 fn why(member: &Subagent) -> Option<String> {
     member.items().iter().rev().find_map(|item| match item {
-        TimelineItem::Error(event) => Some(event.summary.clone()),
+        TimelineItem::Error(event) => Some(event.said()),
         _ => None,
     })
 }

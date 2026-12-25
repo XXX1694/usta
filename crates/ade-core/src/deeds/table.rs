@@ -1,3 +1,5 @@
+use crate::toil::Toil;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tense {
     Asked,
@@ -99,6 +101,15 @@ pub(super) const CLAUDES: [Deed; 9] = [
 ];
 
 impl Deed {
+    pub(super) fn toil(&self) -> Toil {
+        match [self.asked, self.running, self.done] {
+            READ | LOOK_AT | LOOK_FOR | OPEN => Toil::Reads,
+            CHECK => Toil::Checks,
+            WRITE_TO => Toil::Writes,
+            _ => Toil::Thinks,
+        }
+    }
+
     pub fn verb(&self, tense: Tense) -> &'static str {
         match tense {
             Tense::Asked => self.asked,
@@ -110,6 +121,11 @@ impl Deed {
     pub fn say(&self, tense: Tense, named: Option<&str>) -> String {
         let named = named.map(str::trim).filter(|named| !named.is_empty());
         format!("{} {}", self.verb(tense), named.unwrap_or(self.unnamed))
+    }
+
+    pub(super) fn does_now<'a>(&self, running: &'a str) -> Option<Option<&'a str>> {
+        let named = running.strip_prefix(self.running)?.strip_prefix(' ')?;
+        Some((named != self.unnamed).then_some(named))
     }
 
     pub(super) fn named_in<'a>(&self, said: &'a str) -> Option<&'a str> {

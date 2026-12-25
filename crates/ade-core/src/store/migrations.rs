@@ -140,6 +140,9 @@ const MIGRATIONS: &[&str] = &[
     DROP INDEX trace_events_git;
     CREATE INDEX trace_events_git ON trace_events (session_id, started_at)
         WHERE kind = 'command' AND (runs_git = 1 OR instr(payload, 'git ') > 0);",
+    "ALTER TABLE trace_events ADD COLUMN fact TEXT;
+    ALTER TABLE sessions ADD COLUMN activity_fact TEXT;
+    ALTER TABLE sessions ADD COLUMN attention_fact TEXT;",
 ];
 
 pub(super) fn supported_version() -> u32 {

@@ -1,0 +1,273 @@
+use ade_words::{Told, Tongue, said_in, tongue};
+use serde::de::Error as _;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Map, Value};
+
+use crate::deeds::{self, Tense};
+use crate::toil::Toil;
+
+const IS: &str = "is";
+const DEED: &str = "deed";
+const TOOL: &str = "tool";
+const NAMED: &str = "named";
+const CUT: char = '…';
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fact {
+    Told(Told),
+    Deed { tool: String, named: Option<String> },
+}
+
+impl From<Told> for Fact {
+    fn from(told: Told) -> Self {
+        Self::Told(told)
+    }
+}
+
+impl Fact {
+    pub fn say(&self) -> String {
+        match self {
+            Fact::Told(told) => told.say(),
+            Fact::Deed { tool, named } => deeds::say(tool, Tense::Running, named.as_deref()),
+        }
+    }
+
+    pub fn in_english(&self) -> String {
+        said_in(Tongue::English, || self.say())
+    }
+
+    pub fn recalled(text: &str) -> Option<Self> {
+        let told = Told::recalled(text).map(Self::Told);
+        told.or_else(|| {
+            let (tool, named) = deeds::recalled(text)?;
+            Some(Self::Deed { tool, named })
+        })
+    }
+
+    pub fn is(&self, told: &Told) -> bool {
+        matches!(self, Fact::Told(own) if own == told)
+    }
+
+    fn is_told_by(&self, text: &str) -> bool {
+        let own = self.in_english();
+        own == text
+            || text
+                .strip_suffix(CUT)
+                .is_some_and(|text| own.starts_with(text))
+    }
+
+    pub fn toil(&self) -> Toil {
+        let told = match self {
+            Fact::Deed { tool, .. } => return deeds::toil(tool),
+            Fact::Told(told) => told,
+        };
+        match told {
+            Told::Reading { .. }
+            | Told::SearchingTheProject
+            | Told::SearchingTheWeb
+            | Told::WalkingThrough { .. } => Toil::Reads,
+            Told::Editing { .. }
+            | Told::Writing { .. }
+            | Told::WritingTo { .. }
+            | Told::UpdatingTasks
+            | Told::FixingChecks => Toil::Writes,
+            Told::Checking { .. } | Told::CheckRuns { .. } => Toil::Checks,
+            Told::SubagentsWorking { .. } | Told::WorkflowWorking => Toil::Waits,
+            _ => Toil::Thinks,
+        }
+    }
+
+    fn written(&self) -> Map<String, Value> {
+        let mut written = Map::new();
+        let mut put = |name: &str, value: String| {
+            written.insert(name.to_owned(), Value::String(value));
+        };
+        match self {
+            Fact::Told(told) => {
+                put(IS, told.key().to_owned());
+                for (name, value) in told.parts() {
+                    put(name, value);
+                }
+            }
+            Fact::Deed { tool, named } => {
+                put(IS, DEED.to_owned());
+                put(TOOL, tool.clone());
+                if let Some(named) = named {
+                    put(NAMED, named.clone());
+                }
+            }
+        }
+        written
+    }
+
+    fn read(written: &Map<String, Value>) -> Option<Self> {
+        let part = |name: &str| written.get(name)?.as_str().map(str::to_owned);
+        let key = part(IS)?;
+        if key == DEED {
+            return Some(Fact::Deed {
+                tool: part(TOOL)?,
+                named: part(NAMED),
+            });
+        }
+        Told::of(&key, part).map(Self::Told)
+    }
+}
+
+impl Serialize for Fact {
+    fn serialize<S: Serializer>(&self, into: S) -> Result<S::Ok, S::Error> {
+        self.written().serialize(into)
+    }
+}
+
+impl<'de> Deserialize<'de> for Fact {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let written = Map::deserialize(from)?;
+        Fact::read(&written).ok_or_else(|| D::Error::custom("a fact this Usta does not know"))
+    }
+}
+
+pub(crate) fn if_known<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Fact>, D::Error> {
+    let written = Value::deserialize(from)?;
+    Ok(written.as_object().and_then(Fact::read))
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Line {
+    pub(crate) text: String,
+    pub(crate) fact: Option<Fact>,
+}
+
+impl Line {
+    pub fn told(fact: impl Into<Fact>, text: String) -> Self {
+        Self {
+            text,
+            fact: Some(fact.into()),
+        }
+    }
+
+    pub fn recalled(text: impl Into<String>) -> Self {
+        let text = text.into();
+        Self {
+            fact: Fact::recalled(&text),
+            text,
+        }
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn fact(&self) -> Option<&Fact> {
+        self.fact.as_ref()
+    }
+
+    pub fn map(self, change: impl FnOnce(&str) -> String) -> Self {
+        Self {
+            text: change(&self.text),
+            fact: self.fact,
+        }
+    }
+}
+
+impl From<Fact> for Line {
+    fn from(fact: Fact) -> Self {
+        Self {
+            text: fact.in_english(),
+            fact: Some(fact),
+        }
+    }
+}
+
+impl From<Told> for Line {
+    fn from(told: Told) -> Self {
+        Fact::Told(told).into()
+    }
+}
+
+impl From<String> for Line {
+    fn from(text: String) -> Self {
+        Self { text, fact: None }
+    }
+}
+
+impl From<&str> for Line {
+    fn from(text: &str) -> Self {
+        text.to_owned().into()
+    }
+}
+
+impl From<&String> for Line {
+    fn from(text: &String) -> Self {
+        text.clone().into()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Memory {
+    Nothing,
+    WholeSentences,
+    AnySentence,
+}
+
+pub(crate) fn fact_of(text: &str, fact: Option<&Fact>, memory: Memory) -> Option<Fact> {
+    if let Some(fact) = fact.filter(|fact| fact.is_told_by(text)) {
+        return Some(fact.clone());
+    }
+    match memory {
+        Memory::Nothing => None,
+        Memory::WholeSentences => Told::exactly(text).map(Fact::Told),
+        Memory::AnySentence => Fact::recalled(text),
+    }
+}
+
+pub(crate) fn said(text: &str, fact: Option<&Fact>, memory: Memory) -> String {
+    if tongue() == Tongue::English {
+        return text.to_owned();
+    }
+    fact_of(text, fact, memory).map_or_else(|| text.to_owned(), |fact| fact.say())
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_words::here;
+
+    use super::*;
+
+    fn reading() -> Fact {
+        Told::Reading {
+            file: "split.rs".to_owned(),
+        }
+        .into()
+    }
+
+    #[test]
+    fn a_fact_is_kept_as_its_key_and_its_parts() {
+        let deed = Fact::Deed {
+            tool: "device_tap".to_owned(),
+            named: Some("Sign in".to_owned()),
+        };
+        for fact in [reading(), Told::Interrupted.into(), deed] {
+            let kept = serde_json::to_string(&fact).unwrap();
+            assert_eq!(serde_json::from_str::<Fact>(&kept).unwrap(), fact, "{kept}");
+        }
+        assert_eq!(
+            serde_json::to_string(&reading()).unwrap(),
+            r#"{"is":"reading","file":"split.rs"}"#
+        );
+        assert!(serde_json::from_str::<Fact>(r#"{"is":"from_later"}"#).is_err());
+    }
+
+    #[test]
+    fn a_sentence_that_was_written_over_a_fact_wins() {
+        let fact = reading();
+        let shown = |text: &str| said(text, Some(&fact), Memory::WholeSentences);
+        let _here = here(Tongue::Russian);
+        assert_eq!(shown("Reading split.rs"), "Читает split.rs");
+        assert_eq!(shown("Reading sp…"), "Читает split.rs");
+        assert_eq!(shown("All tests pass"), "All tests pass");
+        assert_eq!(shown("Interrupted"), "Прервано");
+        assert_eq!(shown("Editing a.rs"), "Editing a.rs");
+        let any = said("Editing a.rs", None, Memory::AnySentence);
+        assert_eq!(any, "Правит a.rs");
+    }
+}

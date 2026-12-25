@@ -1,7 +1,3 @@
-[a_part_is_not_saved]
-en = "A part of this chat is not saved"
-ru = "Часть этого чата не сохранена"
-
 [lines_not_saved]
 with = ["n: count"]
 en = { one = "Usta could not save {n} line of this chat. It will be missing after a restart.", other = "Usta could not save {n} lines of this chat. They will be missing after a restart." }
