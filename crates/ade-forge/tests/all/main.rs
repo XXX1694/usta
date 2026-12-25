@@ -8,6 +8,7 @@ mod script;
 
 mod cut;
 mod hub_find;
+mod hub_issues;
 mod hub_read;
 mod hub_talk;
 mod hub_write;

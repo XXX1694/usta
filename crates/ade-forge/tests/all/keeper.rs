@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use ade_core::ids::SessionId;
 use ade_forge::{
-    Door, Doors, Draft, Hub, JobId, Keeper, Kind, Lack, Marks, Merging, News, Outcome, Pr, PrId,
-    Read, Repo, Rules, Thread,
+    Body, Door, Doors, Draft, Hub, Issue, JobId, Keeper, Kind, Lack, Marks, Merging, News, Outcome,
+    Pr, PrId, Read, Repo, Rules, Sought, Thread,
 };
 
 use crate::pretend::{Pretend, Says};
@@ -77,6 +77,18 @@ impl Door for Asked {
     }
 
     fn delete_branch(&self, _repo: &Repo, _branch: &str, _seen: &str) -> Result<(), Lack> {
+        Err(Lack::NoProgram)
+    }
+
+    fn issues(&self, _repo: &Repo, _sought: &Sought) -> Result<Vec<Issue>, Lack> {
+        Err(Lack::NoProgram)
+    }
+
+    fn issue(&self, _repo: &Repo, _number: u64) -> Result<(Issue, Body), Lack> {
+        Err(Lack::NoProgram)
+    }
+
+    fn close_issue(&self, _repo: &Repo, _number: u64) -> Result<(), Lack> {
         Err(Lack::NoProgram)
     }
 }

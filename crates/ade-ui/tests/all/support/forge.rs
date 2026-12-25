@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use ade_core::forge::{Check, JobId, Merging, Outcome, Pr, PrId, Repo, Rules, Thread};
+use ade_core::forge::{Check, Issue, JobId, Merging, Outcome, Pr, PrId, Repo, Rules, Thread};
 use ade_core::{BusEvent, BusRecv, EventBus, SessionId, TaskSession};
-use ade_forge::{Door, Doors, Draft, Kind, Lack, Marks, Read};
+use ade_forge::{Body, Door, Doors, Draft, Kind, Lack, Marks, Read, Sought};
 use ade_ui::Shell;
 use ade_ui::cockpit::PanelTab;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -132,6 +132,18 @@ impl Door for Server {
     fn delete_branch(&self, _repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack> {
         self.hears(&format!("delete {branch} {seen}"));
         self.does.lock().unwrap().clone()
+    }
+
+    fn issues(&self, _repo: &Repo, _sought: &Sought) -> Result<Vec<Issue>, Lack> {
+        Err(Lack::NoProgram)
+    }
+
+    fn issue(&self, _repo: &Repo, _number: u64) -> Result<(Issue, Body), Lack> {
+        Err(Lack::NoProgram)
+    }
+
+    fn close_issue(&self, _repo: &Repo, _number: u64) -> Result<(), Lack> {
+        Err(Lack::NoProgram)
     }
 }
 

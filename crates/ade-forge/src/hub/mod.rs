@@ -1,4 +1,5 @@
 mod checks;
+mod issues;
 mod jobs;
 mod reply;
 mod rules;
@@ -13,13 +14,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use ade_core::forge::{JobId, Merging, Pr, PrId, PrState, Repo, Rules, Thread, named};
+use ade_core::forge::{Issue, JobId, Merging, Pr, PrId, PrState, Repo, Rules, Thread, named};
 use ade_core::lack::Lack;
 use ade_core::program::{Answer, Program};
 use ade_core::time;
 use serde::Deserialize;
 
-use crate::door::{Door, Draft, Marks, Read};
+use crate::door::{Body, Door, Draft, Marks, Read, Sought};
 use jobs::{Job, Jobs};
 use reply::Reply;
 use talk::Talk;
@@ -386,5 +387,17 @@ impl Door for Hub {
 
     fn delete_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack> {
         self.drops_a_branch(repo, branch, seen)
+    }
+
+    fn issues(&self, repo: &Repo, sought: &Sought) -> Result<Vec<Issue>, Lack> {
+        self.lists_issues(repo, sought)
+    }
+
+    fn issue(&self, repo: &Repo, number: u64) -> Result<(Issue, Body), Lack> {
+        self.reads_an_issue(repo, number)
+    }
+
+    fn close_issue(&self, repo: &Repo, number: u64) -> Result<(), Lack> {
+        self.closes_an_issue(repo, number)
     }
 }

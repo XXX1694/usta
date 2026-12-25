@@ -1,4 +1,4 @@
-use ade_core::forge::{JobId, Merging, Pr, PrId, Repo, Rules, Thread};
+use ade_core::forge::{Issue, JobId, Merging, Pr, PrId, Repo, Rules, Thread};
 
 use ade_core::lack::Lack;
 
@@ -25,6 +25,19 @@ pub struct Draft {
     pub is_draft: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Sought {
+    Mine,
+    Words(String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Body {
+    pub text: String,
+    pub is_cut: bool,
+    pub hid_something: bool,
+}
+
 pub trait Door: Send + Sync {
     fn find(
         &self,
@@ -48,4 +61,10 @@ pub trait Door: Send + Sync {
     fn run_again(&self, pr: &PrId, job: JobId) -> Result<(), Lack>;
 
     fn delete_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack>;
+
+    fn issues(&self, repo: &Repo, sought: &Sought) -> Result<Vec<Issue>, Lack>;
+
+    fn issue(&self, repo: &Repo, number: u64) -> Result<(Issue, Body), Lack>;
+
+    fn close_issue(&self, repo: &Repo, number: u64) -> Result<(), Lack>;
 }
