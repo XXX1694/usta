@@ -1,6 +1,9 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write as _;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
 
 use ade_files::Refused;
 
@@ -51,6 +54,37 @@ fn on_disks_of_other_kinds_a_file_is_saved_whole() {
         assert_eq!(fs::read_to_string(&new).unwrap(), "one\n", "{system}");
         println!("{system}: saved, nothing beside the file, the old text is kept");
     }
+}
+
+#[test]
+#[ignore = "attaches disk images, run by hand"]
+fn on_another_disk_no_name_beside_a_private_file_is_ever_seen() {
+    let room = Room::new();
+    let disk = Disk::attached(&room, "Case-sensitive APFS", "40m");
+    let path = disk.at.join(".env");
+    fs::write(&path, "KEY=0\n").unwrap();
+    let there = names(&disk.at);
+    let is_over = AtomicBool::new(false);
+    let strange = thread::scope(|scope| {
+        let looking = scope.spawn(|| {
+            let mut strange = BTreeSet::new();
+            while !is_over.load(Ordering::Relaxed) {
+                let now = names(&disk.at).into_iter();
+                strange.extend(now.filter(|name| !there.contains(name)));
+            }
+            strange
+        });
+        let kept = room.kept();
+        for turn in 1..=60 {
+            let text = format!("KEY={}\n", turn.to_string().repeat(100_000));
+            put(&path, &opened(&path), &text, &kept).unwrap();
+        }
+        make(&disk.at.join("new.env"), "KEY=1\n", None, &kept).unwrap();
+        is_over.store(true, Ordering::Relaxed);
+        looking.join().unwrap()
+    });
+    let strange: Vec<_> = strange.iter().filter(|name| *name != "new.env").collect();
+    assert!(strange.is_empty(), "{strange:?}");
 }
 
 #[test]

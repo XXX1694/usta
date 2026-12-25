@@ -10,6 +10,7 @@ use crate::fault::{Fault, about_settings};
 use crate::outbox::Outbox;
 use crate::sight;
 use crate::toasts::{self, Toast};
+use crate::tongue;
 
 pub const SAVE_DELAY: Duration = Duration::from_millis(400);
 const LOOKS_EVERY: Duration = Duration::from_secs(3);
@@ -100,6 +101,7 @@ impl Global for AppPrefs {}
 
 pub fn install(loaded: Loaded, cx: &mut App) {
     follow_motion(loaded.prefs.reduce_motion, cx);
+    tongue::follow(loaded.prefs.tongue, cx);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,
@@ -174,6 +176,7 @@ fn tell(problem: Problem, cx: &mut App) {
 
 fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     follow_motion(current.reduce_motion, cx);
+    tongue::follow(current.tongue, cx);
     let prefs = cx.default_global::<AppPrefs>();
     prefs.current = current;
     prefs.file = Some(file);
@@ -230,10 +233,14 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     if wanted == prefs.current {
         return;
     }
+    let tongue_changed = prefs.current.tongue != wanted.tongue;
     let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
     prefs.current = wanted.clone();
     if motion_changed {
         follow_motion(wanted.reduce_motion, cx);
+    }
+    if tongue_changed {
+        tongue::follow(wanted.tongue, cx);
     }
     let prefs = cx.default_global::<AppPrefs>();
     let (file, outbox) = (prefs.file.clone(), prefs.outbox.clone());

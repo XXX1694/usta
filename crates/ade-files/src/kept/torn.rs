@@ -1,31 +1,46 @@
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
-use super::writing::{Entry, all_in, is_under_way, lies_apart};
-use super::{Kept, Kind, Version};
-use crate::open::read;
+use super::writing::{Entry, all_in, copies_nobody_knows, erase, is_under_way, lies_apart};
+use super::{Kept, Kind};
+use crate::error::FileError;
+use crate::open::{Found, open, read};
 use crate::save::{Refused, is_a_fresh_name, overwrite, remove};
 
 #[derive(Clone, Debug)]
 pub struct Torn {
     pub path: PathBuf,
-    pub before: Version,
+    copy: PathBuf,
+    is_private: bool,
     entry: PathBuf,
+}
+
+impl Torn {
+    pub fn before(&self) -> Result<Found, FileError> {
+        open(&self.copy)
+    }
 }
 
 impl Kept {
     pub fn after_a_crash(&self) -> Vec<Torn> {
         let left = all_in(&self.folder);
-        left.into_iter()
+        let torn = left
+            .into_iter()
             .filter(|(path, _)| !is_under_way(path))
             .filter_map(|(path, entry)| {
-                let torn = entry.and_then(|entry| self.look_at(&path, entry));
-                if torn.is_none() {
-                    fs::remove_file(&path).ok();
-                }
-                torn
+                let Some(entry) = entry else {
+                    erase(&path, None);
+                    return None;
+                };
+                self.look_at(&path, entry)
             })
-            .collect()
+            .collect();
+        for copy in copies_nobody_knows(&self.folder) {
+            if !is_under_way(&copy) {
+                remove(&copy);
+            }
+        }
+        torn
     }
 
     fn look_at(&self, path: &Path, entry: Entry) -> Option<Torn> {
@@ -34,13 +49,20 @@ impl Kept {
         {
             self.gather(&entry, fresh);
         }
-        let before = Version::at(entry.copy?)?;
-        let now = Some(*read(&entry.path).ok()?.stamp.sum());
-        (now != entry.old && now != entry.new).then(|| Torn {
-            path: entry.path,
-            before,
-            entry: path.to_owned(),
-        })
+        let now = read(&entry.path).ok().map(|now| *now.stamp.sum());
+        let is_whole = now.is_none() || now == entry.old || now == Some(entry.new);
+        match entry.copy {
+            Some(copy) if !is_whole => Some(Torn {
+                path: entry.path,
+                copy,
+                is_private: entry.is_private,
+                entry: path.to_owned(),
+            }),
+            copy => {
+                erase(path, copy.as_deref().filter(|_| entry.is_private));
+                None
+            }
+        }
     }
 
     fn gather(&self, entry: &Entry, fresh: &Path) {
@@ -50,14 +72,14 @@ impl Kept {
         let was_saved = Some(*found.stamp.sum()) == entry.old;
         let kind = if was_saved { Kind::Saved } else { Kind::Aside };
         let mut of = self.subject(&entry.path, &entry.path);
-        of.is_private |= entry.new.is_none();
+        of.is_private |= entry.is_private;
         self.receive(of, fresh, found.stamp.sum(), kind).ok();
         remove(fresh);
     }
 
     pub fn put_back(&self, torn: &Torn) -> Result<(), Refused> {
         let half = read(&torn.path)?;
-        let whole = fs::read(torn.before.file())?;
+        let whole = fs::read(&torn.copy)?;
         self.keep(&torn.path, &half.bytes)?;
         let file = File::options().write(true).open(&torn.path)?;
         overwrite(&file, &whole)?;
@@ -66,6 +88,7 @@ impl Kept {
     }
 
     pub fn leave(&self, torn: &Torn) {
-        fs::remove_file(&torn.entry).ok();
+        let secret = torn.is_private.then_some(torn.copy.as_path());
+        erase(&torn.entry, secret);
     }
 }

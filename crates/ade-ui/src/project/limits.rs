@@ -53,11 +53,11 @@ pub(super) fn limit_rows(
     );
     [
         page::setting(
-            "Retries",
+            || "Retries",
             Aside::told("How often the agent may try again after a failure"),
             retries,
             cx,
         ),
-        page::setting("Time", Aside::told("For all checks together"), time, cx),
+        page::setting(|| "Time", Aside::told("For all checks together"), time, cx),
     ]
 }

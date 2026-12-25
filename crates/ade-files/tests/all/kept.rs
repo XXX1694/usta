@@ -200,6 +200,19 @@ fn without_a_place_for_versions_a_file_is_saved_all_the_same() {
 }
 
 #[test]
+fn a_private_file_is_never_written_beside_itself() {
+    let room = Room::new();
+    fs::write(room.data(), b"no folder").unwrap();
+    let path = room.file(".env", b"KEY=one\n");
+    let saved = put(&path, &opened(&path), "KEY=two\n", &room.kept());
+    assert!(saved.is_err(), "it was made ready beside the file");
+    assert_eq!(fs::read(&path).unwrap(), b"KEY=one\n");
+    let new = room.project().join("new").join(".env");
+    crate::support::make(&new, "KEY=new\n", None, &room.kept()).unwrap();
+    assert_eq!(fs::read(&new).unwrap(), b"KEY=new\n");
+}
+
+#[test]
 fn the_folder_is_closed_to_others_and_to_the_backup() {
     let room = Room::new();
     let path = room.file("total.txt", b"one\n");

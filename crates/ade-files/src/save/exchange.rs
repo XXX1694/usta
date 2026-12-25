@@ -12,6 +12,7 @@ use crate::open::{Found, Raw, is_missing, read};
 use crate::stamp::{Seen, Stamp, sum};
 
 const TAG: &str = ".usta-";
+const SECOND_FORK: &str = "..namedfork/rsrc";
 const DICE: usize = 8;
 const LONGEST_NAME: usize = 255;
 const ONLY_MINE: u32 = 0o600;
@@ -65,8 +66,8 @@ pub(super) fn write(job: &Job<'_>, staged: Staged, kept: &Kept) -> Result<Way, R
     let writing = kept.exchanging(job.subject, staged, disk, old, &job.sum);
     let path = match (&writing, staged) {
         (Some(writing), _) => writing.fresh.clone(),
-        (None, Staged::Beside) => fresh_name(job.target),
-        (None, Staged::Apart) => return Ok(Way::Blocked),
+        (None, Staged::Beside) if !job.subject.is_private() => fresh_name(job.target),
+        (None, _) => return Ok(Way::Blocked),
     };
     let fresh = match Fresh::create(path, ONLY_MINE) {
         Err(error) if is_full(&error) => return Err(error.into()),
@@ -136,6 +137,7 @@ pub(super) fn create(
         .find_map(|staged| kept.exchanging(subject, staged, &folder, None, &new));
     let path = match &writing {
         Some(writing) => writing.fresh.clone(),
+        None if subject.is_private() => return create_in_place(target, bytes, mode),
         None => fresh_name(target),
     };
     let fresh = Fresh::create(path, AS_USUAL)?;
@@ -152,11 +154,11 @@ pub(super) fn create(
             fresh.stamp(bytes, ready)
         }
         Err(error) if is_taken(&error) => Err(error),
-        Err(_) => create_in_place(target, bytes, fresh.file.metadata()?.permissions()),
+        Err(_) => create_in_place(target, bytes, mode),
     }
 }
 
-fn create_in_place(target: &Path, bytes: &[u8], rights: Permissions) -> io::Result<Stamp> {
+fn create_in_place(target: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<Stamp> {
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -168,7 +170,10 @@ fn create_in_place(target: &Path, bytes: &[u8], rights: Permissions) -> io::Resu
         fs::remove_file(target).ok();
         return Err(error);
     }
-    file.set_permissions(rights).ok();
+    if let Some(mode) = mode {
+        file.set_permissions(Permissions::from_mode(mode & RIGHTS))
+            .ok();
+    }
     flush::folder_of(target);
     let known = file.metadata()?;
     Ok(Stamp::new(bytes, known.mode(), Some(Seen::of(&known))))
@@ -189,7 +194,11 @@ fn dressed_alike(job: &Job<'_>, fresh: &Fresh) -> io::Result<bool> {
         system::born(&fresh.file, born).ok();
     }
     let look = |known: &Metadata| (known.mode(), known.uid(), known.gid());
-    Ok(look(&wanted) == look(&worn))
+    Ok(look(&wanted) == look(&worn) && second_fork(job.target) == second_fork(&fresh.path))
+}
+
+fn second_fork(path: &Path) -> u64 {
+    fs::metadata(path.join(SECOND_FORK)).map_or(0, |fork| fork.len())
 }
 
 pub(crate) fn fresh_name(target: &Path) -> PathBuf {

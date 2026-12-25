@@ -14,6 +14,7 @@ const PLACE: &str = "USTA_TEST_SAVES_HERE";
 const IN_PLACE: &str = "USTA_TEST_SAVES_IN_PLACE";
 const HANGS: Duration = Duration::from_secs(120);
 const NOBODY: &str = "999999-0.json";
+const FILES: [&str; 2] = ["total.txt", ".env"];
 
 fn long(letter: char) -> String {
     let lines = if letter == 'a' { 9_000 } else { 14_000 };
@@ -31,7 +32,8 @@ fn the_writer_that_is_killed() {
     let Some(room) = env::var_os(PLACE).map(PathBuf::from) else {
         return;
     };
-    let path = room.join("project").join("total.txt");
+    let names = FILES.map(|name| room.join("project").join(name));
+    let path = names.into_iter().find(|path| path.exists()).unwrap();
     let kept = Kept::new(room.join("data").join("kept"), is_secret);
     loop {
         for letter in ['b', 'a'] {
@@ -66,15 +68,6 @@ fn desk(room: &Room) -> Vec<String> {
     let inside = fs::read_dir(writing).into_iter().flatten().flatten();
     let names = inside.map(|entry| entry.file_name().into_string().unwrap());
     names.collect()
-}
-
-fn entry(room: &Room) -> Option<Vec<u8>> {
-    let writing = room.data().join("kept").join("writing");
-    let name = desk(room)
-        .into_iter()
-        .find(|name| name.ends_with(".json"))?;
-    let told = fs::read(writing.join(name)).ok()?;
-    told.ends_with(b"}").then_some(told)
 }
 
 fn killed_after(room: &Room, in_place: bool, round: u64) {
@@ -115,41 +108,136 @@ fn the_file_is_whole_and_nothing_is_left_beside_it() {
 
 #[test]
 fn written_in_place_it_is_whole_or_its_copy_is_offered() {
-    let room = Room::new();
-    let path = room.file("total.txt", long('a'));
-    let mut offered = 0;
-    for round in 0..60 {
-        killed_after(&room, true, round);
-        let kept = room.kept();
-        for torn in kept.after_a_crash() {
-            offered += 1;
-            kept.put_back(&torn).unwrap();
+    for name in FILES {
+        let room = Room::new();
+        let path = room.file(name, long('a'));
+        let mut offered = 0;
+        for round in 0..60 {
+            killed_after(&room, true, round);
+            let kept = room.kept();
+            for torn in kept.after_a_crash() {
+                offered += 1;
+                kept.put_back(&torn).unwrap();
+            }
+            assert!(is_whole(&fs::read(&path).unwrap()), "{name}, round {round}");
+            assert!(desk(&room).is_empty());
         }
-        assert!(is_whole(&fs::read(&path).unwrap()), "round {round}");
-        assert!(desk(&room).is_empty());
+        println!("{name}: killed 60 times in place, the copy was offered {offered} times");
     }
-    println!("killed 60 times in place, the copy was offered {offered} times");
+}
+
+fn texts_in(folder: &Path, word: &str) -> Vec<PathBuf> {
+    let inside = fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut found = Vec::new();
+    for path in inside.map(|entry| entry.path()) {
+        if path.is_dir() {
+            found.extend(texts_in(&path, word));
+        } else if String::from_utf8_lossy(&fs::read(&path).unwrap_or_default()).contains(word) {
+            found.push(path);
+        }
+    }
+    found
+}
+
+type Desk = Vec<(String, Vec<u8>)>;
+
+fn desk_during_a_save(
+    room: &Room,
+    path: &Path,
+    in_place: bool,
+    is_wanted: impl Fn(&Desk) -> bool,
+) -> Desk {
+    let writing = room.data().join("kept").join("writing");
+    let read = |name: String| Some((name.clone(), fs::read(writing.join(&name)).ok()?));
+    let kept = room.kept();
+    let began = Instant::now();
+    loop {
+        assert!(began.elapsed() < HANGS, "it was never seen on the desk");
+        fs::write(path, long('a')).unwrap();
+        let before = opened(path);
+        let text = long('b');
+        let ask = Save {
+            path,
+            text: &text,
+            form: &before.form,
+            over: &before.stamp,
+            in_place,
+        };
+        let seen = thread::scope(|scope| {
+            let saving = scope.spawn(|| save(&ask, &kept).unwrap());
+            while !saving.is_finished() {
+                let all: Desk = desk(room).into_iter().filter_map(read).collect();
+                if is_wanted(&all) {
+                    return Some(all);
+                }
+            }
+            None
+        });
+        if let Some(seen) = seen {
+            return seen;
+        }
+    }
+}
+
+fn entry_in(desk: &Desk) -> Option<&Vec<u8>> {
+    let mut entries = desk.iter().filter(|(name, _)| name.ends_with(".json"));
+    entries.find_map(|(_, told)| told.ends_with(b"}").then_some(told))
+}
+
+#[test]
+fn a_private_file_written_by_half_gets_its_text_back_and_the_copy_is_erased() {
+    let room = Room::new();
+    let path = room.file(".env", long('a'));
+    let has_a_copy = |all: &Desk| {
+        let length = long('a').len();
+        entry_in(all).is_some() && all.iter().any(|(_, bytes)| bytes.len() == length)
+    };
+    let left = desk_during_a_save(&room, &path, true, has_a_copy);
+    assert_eq!(fs::read_to_string(&path).unwrap(), long('b'));
+    assert!(
+        texts_in(&room.data(), "aaaa").is_empty(),
+        "a secret was left"
+    );
+    let writing = room.data().join("kept").join("writing");
+    let lonely = writing.join("999999-1.copy");
+    fs::write(&lonely, long('a')).unwrap();
+    assert!(room.kept().after_a_crash().is_empty());
+    assert!(!lonely.exists(), "a copy nobody knows was left");
+    let half = [&long('b')[..40_000], &long('a')[40_000..]].concat();
+    for answer in ["put back", "left"] {
+        fs::write(&path, &half).unwrap();
+        for (name, bytes) in &left {
+            let nobody = |text: &str| text.replace(&format!("{}-", std::process::id()), "999999-");
+            let bytes = match name.ends_with(".json") {
+                true => nobody(str::from_utf8(bytes).unwrap()).into_bytes(),
+                false => bytes.clone(),
+            };
+            fs::write(writing.join(nobody(name)), bytes).unwrap();
+        }
+        let kept = room.kept();
+        let torn = kept.after_a_crash();
+        assert_eq!(torn.len(), 1);
+        match answer {
+            "left" => kept.leave(&torn[0]),
+            _ => kept.put_back(&torn[0]).unwrap(),
+        }
+        let wanted = if answer == "left" {
+            half.clone()
+        } else {
+            long('a')
+        };
+        assert_eq!(fs::read_to_string(&path).unwrap(), wanted);
+        assert!(
+            texts_in(&room.data(), "aaaa").is_empty(),
+            "{answer}: a secret was left"
+        );
+        assert!(kept.after_a_crash().is_empty());
+    }
 }
 
 fn entry_of_a_save(room: &Room, path: &Path, in_place: bool) -> Vec<u8> {
-    let before = opened(path);
-    let (text, kept) = (long('b'), room.kept());
-    let ask = Save {
-        path,
-        text: &text,
-        form: &before.form,
-        over: &before.stamp,
-        in_place,
-    };
-    thread::scope(|scope| {
-        let saving = scope.spawn(|| save(&ask, &kept).unwrap());
-        let mut seen = None;
-        while seen.is_none() {
-            assert!(!saving.is_finished(), "the entry was never there");
-            seen = entry(room);
-        }
-        seen.unwrap()
-    })
+    let seen = desk_during_a_save(room, path, in_place, |all| entry_in(all).is_some());
+    entry_in(&seen).unwrap().clone()
 }
 
 #[test]

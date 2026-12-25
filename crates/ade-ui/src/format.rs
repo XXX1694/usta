@@ -1,15 +1,12 @@
 use std::path::{Path, PathBuf};
 
+use ade_words::figures;
+pub use ade_words::figures::{disk, tokens};
 use chrono::{DateTime, Utc};
 
 pub fn age(since: DateTime<Utc>, now: DateTime<Utc>) -> String {
-    let seconds = (now - since).num_seconds().max(0);
-    match seconds {
-        0..60 => "now".to_owned(),
-        60..3_600 => format!("{}m", seconds / 60),
-        3_600..86_400 => format!("{}h", seconds / 3_600),
-        _ => format!("{}d", seconds / 86_400),
-    }
+    let seconds = u64::try_from((now - since).num_seconds()).unwrap_or(0);
+    figures::age(seconds)
 }
 
 pub fn counted(count: usize, noun: &str) -> String {
@@ -18,36 +15,6 @@ pub fn counted(count: usize, noun: &str) -> String {
     } else {
         format!("{count} {noun}s")
     }
-}
-
-pub fn disk(bytes: u64) -> String {
-    const UNITS: [(u64, &str); 3] = [(1 << 30, "GB"), (1 << 20, "MB"), (1 << 10, "KB")];
-    for (size, unit) in UNITS {
-        if bytes >= size {
-            let tenths = bytes.saturating_mul(10) / size;
-            return if tenths >= 100 {
-                format!("{} {unit}", tenths / 10)
-            } else {
-                format!("{}.{} {unit}", tenths / 10, tenths % 10)
-            };
-        }
-    }
-    format!("{bytes} B")
-}
-
-pub fn tokens(count: u64) -> String {
-    const UNITS: [(u64, &str); 2] = [(1_000_000, "M"), (1_000, "k")];
-    for (size, unit) in UNITS {
-        if count >= size {
-            let tenths = count.saturating_mul(10) / size;
-            return if tenths >= 100 || tenths.is_multiple_of(10) {
-                format!("{}{unit}", tenths / 10)
-            } else {
-                format!("{}.{}{unit}", tenths / 10, tenths % 10)
-            };
-        }
-    }
-    count.to_string()
 }
 
 pub fn is_web_address(address: &str) -> bool {

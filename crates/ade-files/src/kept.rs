@@ -47,6 +47,12 @@ pub(crate) struct Subject<'a> {
     is_private: bool,
 }
 
+impl Subject<'_> {
+    pub(crate) fn is_private(&self) -> bool {
+        self.is_private
+    }
+}
+
 impl Kept {
     pub fn new(folder: PathBuf, is_private: fn(&Path) -> bool) -> Self {
         Self {
@@ -122,17 +128,18 @@ impl Kept {
         old: Option<&Sum>,
         new: &Sum,
     ) -> Option<Exchanging> {
-        let told = |sum: &Sum| (!of.is_private).then_some(*sum);
         let desk = Desk::ready(&self.folder).ok()?;
         let fresh = match staged {
+            Staged::Beside if of.is_private => return None,
             Staged::Beside => fresh_name(of.path),
             Staged::Apart if desk.is_on_the_disk_of(disk) => desk.fresh(),
             Staged::Apart => return None,
         };
         let entry = Entry {
             path: of.path.to_owned(),
-            old: old.and_then(told),
-            new: told(new),
+            is_private: of.is_private,
+            old: old.copied(),
+            new: *new,
             fresh: Some(fresh.clone()),
             copy: None,
         };
@@ -146,18 +153,22 @@ impl Kept {
         before: &Raw,
         new: &Sum,
     ) -> io::Result<Writing> {
-        if of.is_private {
-            return Ok(Writing::of_nothing());
-        }
-        let copy = self.write(of.path, &before.bytes, Kind::Saved)?;
+        let desk = Desk::ready(&self.folder)?;
+        let copy = if of.is_private {
+            new_file(&desk.copy(), &before.bytes)?;
+            desk.copy()
+        } else {
+            self.write(of.path, &before.bytes, Kind::Saved)?
+        };
         let entry = Entry {
             path: of.path.to_owned(),
+            is_private: of.is_private,
             old: Some(*before.stamp.sum()),
-            new: Some(*new),
+            new: *new,
             fresh: None,
             copy: Some(copy),
         };
-        let writing = Desk::ready(&self.folder)?.begin(&entry)?;
+        let writing = desk.begin(&entry)?;
         self.tidy_now_and_then();
         Ok(writing)
     }

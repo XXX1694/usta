@@ -16,6 +16,7 @@ use crate::stamp::Sum;
 const FOLDER: &str = "writing";
 const ENTRY: &str = "json";
 const FRESH: &str = "fresh";
+const COPY: &str = "copy";
 const LONGEST_WRITING: Duration = Duration::from_secs(600);
 
 static WRITINGS: AtomicU64 = AtomicU64::new(0);
@@ -23,8 +24,9 @@ static WRITINGS: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct Entry {
     pub(super) path: PathBuf,
+    pub(super) is_private: bool,
     pub(super) old: Option<Sum>,
-    pub(super) new: Option<Sum>,
+    pub(super) new: Sum,
     pub(super) fresh: Option<PathBuf>,
     pub(super) copy: Option<PathBuf>,
 }
@@ -35,7 +37,8 @@ pub(super) struct Desk {
 }
 
 pub(crate) struct Writing {
-    entry: Option<PathBuf>,
+    entry: PathBuf,
+    secret: Option<PathBuf>,
     ends_by_itself: bool,
 }
 
@@ -59,6 +62,10 @@ impl Desk {
         self.folder.join(format!("{}.{FRESH}", self.name))
     }
 
+    pub(super) fn copy(&self) -> PathBuf {
+        self.folder.join(format!("{}.{COPY}", self.name))
+    }
+
     pub(super) fn begin(&self, entry: &Entry) -> io::Result<Writing> {
         let path = self.folder.join(format!("{}.{ENTRY}", self.name));
         let in_place = entry.copy.is_some();
@@ -69,20 +76,14 @@ impl Desk {
             fs::write(&path, told)?;
         }
         Ok(Writing {
-            entry: Some(path),
+            entry: path,
+            secret: entry.copy.clone().filter(|_| entry.is_private),
             ends_by_itself: !in_place,
         })
     }
 }
 
 impl Writing {
-    pub(super) fn of_nothing() -> Self {
-        Self {
-            entry: None,
-            ends_by_itself: true,
-        }
-    }
-
     pub(crate) fn ends(mut self) {
         self.ends_by_itself = true;
     }
@@ -90,26 +91,40 @@ impl Writing {
 
 impl Drop for Writing {
     fn drop(&mut self) {
-        if let Some(entry) = self.entry.take().filter(|_| self.ends_by_itself) {
-            fs::remove_file(entry).ok();
+        if self.ends_by_itself {
+            erase(&self.entry, self.secret.as_deref());
         }
     }
 }
 
-pub(super) fn all_in(kept: &Path) -> Vec<(PathBuf, Option<Entry>)> {
-    let inside = fs::read_dir(kept.join(FOLDER))
-        .into_iter()
-        .flatten()
-        .flatten();
+pub(super) fn erase(entry: &Path, secret: Option<&Path>) {
+    for file in secret.into_iter().chain([entry]) {
+        fs::remove_file(file).ok();
+    }
+}
+
+fn files(kept: &Path, end: &str) -> Vec<PathBuf> {
+    let inside = fs::read_dir(kept.join(FOLDER)).into_iter().flatten();
     inside
+        .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|end| end == ENTRY))
-        .map(|path| {
-            let told = fs::read(&path).ok();
-            let entry = told.and_then(|told| serde_json::from_slice(&told).ok());
-            (path, entry)
-        })
+        .filter(|path| path.extension().is_some_and(|known| known == end))
         .collect()
+}
+
+pub(super) fn all_in(kept: &Path) -> Vec<(PathBuf, Option<Entry>)> {
+    let told = |path: PathBuf| {
+        let entry = fs::read(&path).ok();
+        let entry = entry.and_then(|told| serde_json::from_slice(&told).ok());
+        (path, entry)
+    };
+    files(kept, ENTRY).into_iter().map(told).collect()
+}
+
+pub(super) fn copies_nobody_knows(kept: &Path) -> Vec<PathBuf> {
+    let mut copies = files(kept, COPY);
+    copies.retain(|copy| !copy.with_extension(ENTRY).exists());
+    copies
 }
 
 pub(super) fn lies_apart(kept: &Path, fresh: &Path) -> bool {
