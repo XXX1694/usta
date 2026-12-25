@@ -203,6 +203,7 @@ mod status_line;
 mod steady;
 mod still_text;
 mod storage;
+mod strange_folder;
 mod subagent_answers;
 mod support;
 mod task_links;
