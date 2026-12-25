@@ -21,7 +21,9 @@ ade-host/src/link.rs
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs
+ade-host/src/tools.rs
 ade-host/src/windows.rs
+ade-host/src/wire/
 ade-mcp/
 ade-terminal/
 ade-ui/src/brands.rs
