@@ -127,7 +127,7 @@ async fn an_agent_that_falls_goes_on_with_its_conversation() {
     assert_eq!(yard.read("heard"), "this will crash\ncontinue\n");
     let started = yard.read("started");
     let started: Vec<&str> = started.lines().collect();
-    let conversation = format!("--resume talk-{}", done.session_id.unwrap());
+    let conversation = format!("--resume c0de-{}", done.session_id.unwrap());
     assert_eq!(started.len(), 2, "{started:?}");
     assert!(!started[0].contains("--resume"), "{started:?}");
     assert!(started[1].contains(&conversation), "{started:?}");

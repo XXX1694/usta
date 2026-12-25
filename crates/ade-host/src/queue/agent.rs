@@ -15,7 +15,7 @@ use crate::launch::{From, Kit, SETUP_TAB};
 use crate::seats::Seat;
 use crate::wire::Spawn;
 
-const GO_ON: &str = "continue";
+pub(super) const GO_ON: &str = "continue";
 const LAST_LINES: usize = 12;
 
 fn of_its_copy(
@@ -52,11 +52,9 @@ impl Drive {
         kit: &Kit,
         session: &TaskSession,
         conversation: Option<&str>,
-    ) -> Option<SpawnOptions> {
-        let command = match conversation {
-            Some(conversation) => kit.resumes(session, conversation)?,
-            None => kit.starts(session),
-        };
+    ) -> SpawnOptions {
+        let command = conversation.and_then(|known| kit.resumes(session, known));
+        let command = command.unwrap_or_else(|| kit.starts(session));
         let options = SpawnOptions::new(command)
             .in_directory(&session.project_root)
             .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
@@ -64,7 +62,7 @@ impl Drive {
         for (name, value) in &kit.pins {
             options = options.with_env(name, value);
         }
-        Some(options)
+        options
     }
 
     fn is_checked_as_asked(&self, id: QueueTaskId, session: SessionId) {
@@ -86,9 +84,8 @@ impl Drive {
             return;
         };
         let kit = outfit.kit.for_the_queue();
-        let Some(options) = self.options(&kit, session, conversation) else {
-            return;
-        };
+        let conversation = conversation.filter(|known| kit.resumes(session, known).is_some());
+        let options = self.options(&kit, session, conversation);
         self.is_checked_as_asked(id, session.id);
         let terminal = TerminalId::new();
         let from = From::Agent(AgentKind::Claude, conversation.map(str::to_owned));
@@ -193,7 +190,7 @@ impl Drive {
         });
     }
 
-    fn ends_the_agent(&mut self, id: QueueTaskId) {
+    pub(super) fn ends_the_agent(&mut self, id: QueueTaskId) {
         let Some(live) = self.live.get_mut(&id) else {
             return;
         };
@@ -257,7 +254,7 @@ impl Drive {
         self.task(id).is_none_or(|task| task.step.is_over())
     }
 
-    async fn falls(&mut self, id: QueueTaskId, cause: Cause) {
+    pub(super) async fn falls(&mut self, id: QueueTaskId, cause: Cause) {
         let (is_gone, why) = (cause == Cause::ConversationGone, cause.clone());
         let session = self.live.get(&id).map(|live| live.session);
         let session = session.and_then(|id| self.sessions.get(&id).cloned());
@@ -297,13 +294,14 @@ impl Drive {
         self.changes(session, &change);
     }
 
-    fn counts_from_here(&mut self, id: QueueTaskId) {
+    fn begins_another_part(&mut self, id: QueueTaskId) {
         let Some(live) = self.live.get_mut(&id) else {
             return;
         };
         let session = self.sessions.get(&live.session);
         let spent = session.and_then(|session| session.spent.as_ref());
         live.spent_before = spent.map_or(0., |spent| spent.dollars);
+        live.heard = None;
     }
 
     pub(super) async fn goes_on_after_a_limit(&mut self, id: QueueTaskId) {
@@ -319,7 +317,7 @@ impl Drive {
             return;
         };
         if agent_lives {
-            self.counts_from_here(id);
+            self.begins_another_part(id);
             return;
         }
         let session = moved.task.session_id;

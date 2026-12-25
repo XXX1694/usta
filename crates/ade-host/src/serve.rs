@@ -117,6 +117,7 @@ pub async fn run(
         }
     };
     let lock = door.closes();
+    host.clerk.lets_the_queue_rest().await;
     let stopped = end_all(&host.seats).await;
     if let Some(bridge) = bridge {
         bridge.ending().settles().await;

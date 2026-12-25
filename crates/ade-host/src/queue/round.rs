@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use ade_core::{
-    AgentStatus, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, SendWhy,
-    SessionId, TaskSession, TerminalId, time,
+    AgentStatus, Cause, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
+    SendWhy, SessionId, TaskSession, TerminalId, time,
 };
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
@@ -220,6 +220,12 @@ impl Drive {
         live.is_typing = false;
         let (session, ended) = (live.session, live.ended.take());
         match how {
+            Delivered::Heard(at) | Delivered::Before(at) if at < live.since => {
+                live.owes = None;
+                self.ends_the_agent(id);
+                self.falls(id, Cause::Cut).await;
+                return;
+            }
             Delivered::Heard(at) | Delivered::Before(at) => {
                 live.owes = live.owes.filter(|owed| *owed != why);
                 live.heard = Some(at);

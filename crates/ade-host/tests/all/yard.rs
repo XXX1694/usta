@@ -22,15 +22,15 @@ use crate::window::{PATIENCE, Window};
 const SHELL: &str = "#!/bin/sh\nexec /bin/sh -c \"$4\"\n";
 const AGENT: &str = r#"#!/bin/sh
 hook() {
-  printf '{"hook_event_name":"%s","session_id":"talk-%s","cwd":"%s","permission_mode":"default"%s}' "$2" "$USTA_SESSION" "$PWD" "$3" |
+  printf '{"hook_event_name":"%s","session_id":"c0de-%s","cwd":"%s","permission_mode":"default"%s}' "$2" "$USTA_SESSION" "$PWD" "$3" |
     '@HOOK@' "$1" "$2"
 }
 plan() {
-  printf '{"session_id":"talk","rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}}}' "$1" "$(($(date +%s) + 7200))" |
+  printf '{"session_id":"c0de-%s","rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}}}' "$USTA_SESSION" "$1" "$(($(date +%s) + 7200))" |
     '@HOOK@' status > /dev/null
 }
 costs() {
-  printf '{"session_id":"talk","cost":{"total_cost_usd":%s}}' "$1" | '@HOOK@' status > /dev/null
+  printf '{"session_id":"c0de-%s","cost":{"total_cost_usd":%s}}' "$USTA_SESSION" "$1" | '@HOOK@' status > /dev/null
 }
 stty -echo
 printf '\033[?2004h'

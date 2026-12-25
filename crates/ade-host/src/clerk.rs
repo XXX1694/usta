@@ -1,15 +1,19 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{Arrives, BusEvent, EventBus, QueueAsk, StoreAsk, StoreTrouble};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
+use tokio::time::timeout;
 
 use crate::ledger::Ledger;
 use crate::outbox::Outbox;
 use crate::queue::{Grounds, Queue};
 use crate::windows::{Windows, told};
 use crate::wire::{LedgerIs, NotWritten, Outfit, ToWindow};
+
+const QUEUE_RESTS_WITHIN: Duration = Duration::from_secs(1);
 
 pub(crate) enum Errand {
     Tells(Arrives, BusEvent),
@@ -18,6 +22,7 @@ pub(crate) enum Errand {
     Wears(Outfit),
     Reopens,
     Living(Arc<Outbox>, Arc<Windows>),
+    QueueRests(oneshot::Sender<()>),
     Closes(oneshot::Sender<()>),
 }
 
@@ -61,6 +66,12 @@ impl Clerk {
         if self.errands.send(errand).is_err() {
             tracing::error!("nobody takes what a window says any more");
         }
+    }
+
+    pub(crate) async fn lets_the_queue_rest(&self) {
+        let (tell, told) = oneshot::channel();
+        self.takes(Errand::QueueRests(tell));
+        let _ = timeout(QUEUE_RESTS_WITHIN, told).await;
     }
 
     pub(crate) async fn finishes(&self) {
@@ -198,6 +209,10 @@ async fn works(
                 if let Some(queue) = &queue {
                     queue.wears(outfit);
                 }
+            }
+            (Errand::QueueRests(tell), _) => {
+                queue = None;
+                let _ = tell.send(());
             }
             (Errand::Closes(tell), ledger) => {
                 queue = None;
