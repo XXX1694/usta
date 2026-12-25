@@ -1,8 +1,9 @@
 use std::fs;
+use std::io::Write as _;
 use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::Path;
 
-use ade_files::{Ends, Form, Found, Kept, Refused, Save, plain, save};
+use ade_files::{Basis, Ends, Form, Found, Kept, Meeting, Refused, Save, Taken, plain, save};
 
 use crate::support::{Look, Room, make, opened, put, run, set_mode};
 
@@ -117,7 +118,7 @@ fn in_place_when_the_project_asks_for_it() {
             over: &before.stamp,
             in_place: true,
         };
-        before.stamp = save(&ask, &room.kept()).unwrap();
+        before.stamp = save(&ask, &room.kept()).unwrap().stamp;
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
         assert_eq!(fs::metadata(&path).unwrap().ino(), inode);
     }
@@ -172,7 +173,49 @@ fn in_a_folder_that_lets_nobody_delete_nothing_is_left_behind() {
 }
 
 #[test]
+fn a_pasted_line_end_of_windows_does_not_spoil_the_file() {
+    let room = Room::new();
+    for (bytes, pasted, wanted) in [
+        ("a\r\nb\r\n", "a\r\nb\nc\n", "a\r\nb\r\nc\r\n"),
+        ("a\nb\n", "a\nx\r\ny\r\nb\n", "a\nx\ny\nb\n"),
+        ("a\r\nb\n", "a\nx\r\nb\n", "a\r\nx\r\nb\n"),
+        ("a\r\r\nb\r\n", "a\r\nB\n", "a\r\r\nB\r\n"),
+    ] {
+        let path = room.file("total.txt", bytes);
+        put(&path, &opened(&path), pasted, &room.kept()).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), wanted, "{bytes:?}");
+    }
+    let path = room.project().join("new.txt");
+    make(&path, "a\r\nb\n", None, &room.kept()).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), b"a\nb\n");
+}
+
+#[test]
 fn a_pasted_line_end_of_windows_becomes_a_plain_one() {
     assert_eq!(plain("a\r\nb\rc\n"), "a\nb\rc\n");
     assert_eq!(Form::default().ends, Ends::Lf);
+}
+
+#[test]
+fn what_a_late_writer_adds_is_found_a_moment_later_and_meets_the_text() {
+    for name in ["total.txt", ".env"] {
+        let room = Room::new();
+        let path = room.file(name, b"one\ntwo\nthree\n");
+        let mut late = fs::File::options().append(true).open(&path).unwrap();
+        let before = Basis::found(&opened(&path));
+        let mine = "mine\ntwo\nthree\n";
+        let saved = put(&path, &opened(&path), mine, &room.kept()).unwrap();
+        let basis = before.saved(mine.into(), saved.stamp);
+        let taken = saved.taken.expect("the file was exchanged");
+        assert!(taken.late().unwrap().is_none());
+        late.write_all(b"theirs\n").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), mine);
+        let found = taken.late().unwrap().expect("somebody wrote into it");
+        assert_eq!(&*found.text, "one\ntwo\nthree\ntheirs\n");
+        let Some(Meeting::Both(spans)) = basis.meets_late(mine, &found) else {
+            panic!("{name}: they do not meet");
+        };
+        assert_eq!(spans.apply(mine).unwrap(), "mine\ntwo\nthree\ntheirs\n");
+    }
+    assert_eq!(Taken::LOOK_AGAIN_AFTER.as_secs(), 1);
 }

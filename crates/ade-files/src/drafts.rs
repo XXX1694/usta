@@ -8,10 +8,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use ade_words as say;
+
 use crate::apart;
 use crate::basis::Basis;
-use crate::kept::real;
-use crate::open::{Found, open_after};
+use crate::open::{Found, open, open_after};
+use crate::place::name_for_the_shelf;
 use crate::stamp::{hex, sum};
 
 mod page;
@@ -77,7 +79,7 @@ impl Drafts {
     }
 
     pub fn keep(&self, turn: Turn, draft: &Draft<'_>) -> io::Result<bool> {
-        let path = real(draft.path);
+        let path = name_for_the_shelf(draft.path);
         let name = name_of(&path);
         let mut latest = self.latest();
         if !is_newer(&mut latest, &name, turn) {
@@ -93,7 +95,7 @@ impl Drafts {
     }
 
     pub fn forget(&self, turn: Turn, path: &Path) {
-        self.forget_named(turn, &name_of(&real(path)));
+        self.forget_named(turn, &name_of(&name_for_the_shelf(path)));
     }
 
     fn forget_named(&self, turn: Turn, name: &str) {
@@ -104,7 +106,7 @@ impl Drafts {
     }
 
     pub fn of(&self, path: &Path) -> Option<Left> {
-        self.look_at(&self.file_of(&name_of(&real(path))))
+        self.look_at(&self.file_of(&name_of(&name_for_the_shelf(path))))
     }
 
     pub fn left(&self) -> Vec<Left> {
@@ -121,7 +123,10 @@ impl Drafts {
             let _writing = self.latest();
             (self.next(), Page::read(file)?)
         };
-        let found = open_after(&page.path, &page.basis.stamp);
+        let found = match page.has_its_base {
+            true => open_after(&page.path, &page.basis.stamp),
+            false => open(&page.path).map(Some),
+        };
         let is_on_the_disk = match &found {
             Ok(None) => *page.text == *page.basis.text,
             Ok(Some(Found::Text(now))) => *page.text == *now.text,
@@ -223,8 +228,8 @@ fn name_of(path: &Path) -> String {
 }
 
 fn name_in_the_bin(path: &Path) -> OsString {
-    let mut name = path.file_stem().unwrap_or_default().to_owned();
-    name.push(" (unsaved)");
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let mut name = OsString::from(say::files::unsaved_name(&stem));
     if let Some(end) = path.extension() {
         name.push(".");
         name.push(end);

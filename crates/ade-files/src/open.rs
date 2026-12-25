@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use crate::error::FileError;
 use crate::form::{self, Encoding, Form};
+use crate::place::real;
 use crate::stamp::{Seen, Stamp};
 
 const LARGEST: u64 = 50 * 1024 * 1024;
@@ -130,8 +131,11 @@ fn sorted(path: &Path, raw: Raw) -> Found {
     }
     let (text, form) = Form::read(&raw.bytes);
     let access = match form.encoding {
-        Encoding::Other(name) => Access::OnlyRead(Why::NotUtf8(name)),
+        Encoding::Other(name) => Some(Access::OnlyRead(Why::NotUtf8(name))),
         Encoding::Utf8 => access(path, &raw.known),
+    };
+    let Some(access) = access else {
+        return Found::Missing;
     };
     Found::Text(Opened {
         text: text.into(),
@@ -159,21 +163,21 @@ fn is_picture(bytes: &[u8]) -> bool {
 fn leads_to(path: &Path) -> Option<PathBuf> {
     fs::symlink_metadata(path)
         .is_ok_and(|known| known.is_symlink())
-        .then(|| fs::canonicalize(path).ok())
+        .then(|| real(path).ok())
         .flatten()
 }
 
-pub(crate) fn access(path: &Path, known: &Metadata) -> Access {
+pub(crate) fn access(path: &Path, known: &Metadata) -> Option<Access> {
     if is_locked(known) {
-        return Access::OnlyRead(Why::Locked);
+        return Some(Access::OnlyRead(Why::Locked));
     }
     let may_write = CString::new(path.as_os_str().as_bytes())
         .is_ok_and(|path| unsafe { libc::access(path.as_ptr(), libc::W_OK) } == 0);
     if may_write {
-        Access::Free
-    } else {
-        Access::OnlyRead(Why::NoPermission)
+        return Some(Access::Free);
     }
+    let is_there = !is_missing(&io::Error::last_os_error());
+    is_there.then_some(Access::OnlyRead(Why::NoPermission))
 }
 
 #[cfg(target_os = "macos")]
@@ -191,4 +195,20 @@ fn is_locked(_known: &Metadata) -> bool {
 
 pub(crate) fn is_missing(error: &io::Error) -> bool {
     matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_deleted_before_its_rights_are_asked_is_gone_and_not_closed() {
+        let folder = tempfile::TempDir::new().unwrap();
+        let path = folder.path().join("total.txt");
+        fs::write(&path, b"one\n").unwrap();
+        let known = fs::metadata(&path).unwrap();
+        assert_eq!(access(&path, &known), Some(Access::Free));
+        fs::remove_file(&path).unwrap();
+        assert_eq!(access(&path, &known), None);
+    }
 }

@@ -1,6 +1,6 @@
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -8,7 +8,9 @@ use crate::error::FileError;
 use crate::form::Form;
 use crate::kept::{Kept, Subject};
 use crate::open::{Access, Found, Raw, Why, access, is_missing, open, read};
+use crate::place::{end_of_links, real};
 use crate::stamp::{Seen, Stamp, Sum, sum};
+use crate::taken::Taken;
 
 mod exchange;
 mod in_place;
@@ -66,27 +68,43 @@ pub(crate) enum Staged {
 }
 
 enum Way {
-    Done(Stamp),
+    Done(Saved),
     Blocked,
 }
 
-pub fn save(ask: &Save<'_>, kept: &Kept) -> Result<Stamp, Refused> {
-    let target = fs::canonicalize(ask.path)?;
+#[derive(Debug)]
+pub struct Saved {
+    pub stamp: Stamp,
+    pub taken: Option<Taken>,
+}
+
+pub fn save(ask: &Save<'_>, kept: &Kept) -> Result<Saved, Refused> {
+    match tried(ask, kept) {
+        Err(Refused::Changed(_) | Refused::Gone) => Err(changed(ask.path)),
+        saved => saved,
+    }
+}
+
+fn tried(ask: &Save<'_>, kept: &Kept) -> Result<Saved, Refused> {
+    let target = real(ask.path)?;
     let turn = turn::of(&target);
     let _turn = turn.wait();
     let before = read(&target)?;
     if !before.stamp.same_text(ask.over) {
-        return Err(changed(ask.path));
+        return Err(Refused::Changed(Box::new(Found::Missing)));
     }
     let bytes = ask
         .form
         .written(ask.text, &before.bytes)
         .map_err(|name| Refused::OnlyRead(Why::NotUtf8(name)))?;
     if bytes == before.bytes {
-        return Ok(before.stamp);
+        let (stamp, taken) = (before.stamp, None);
+        return Ok(Saved { stamp, taken });
     }
-    if let Access::OnlyRead(why) = access(&target, &before.known) {
-        return Err(Refused::OnlyRead(why));
+    match access(&target, &before.known) {
+        Some(Access::Free) => {}
+        Some(Access::OnlyRead(why)) => return Err(Refused::OnlyRead(why)),
+        None => return Err(Refused::Gone),
     }
     let job = Job {
         target: &target,
@@ -95,40 +113,45 @@ pub fn save(ask: &Save<'_>, kept: &Kept) -> Result<Stamp, Refused> {
         sum: sum(&bytes),
         bytes: &bytes,
     };
-    match written(&job, ask.in_place, kept) {
-        Err(Refused::Changed(_)) => Err(changed(ask.path)),
-        written => written,
-    }
+    let mine = kept.mine(job.subject, &bytes, &job.sum);
+    let saved = written(&job, ask.in_place, kept)?;
+    mine.stands(Some(before.stamp.sum()));
+    Ok(saved)
 }
 
-fn written(job: &Job<'_>, in_place: bool, kept: &Kept) -> Result<Stamp, Refused> {
+fn written(job: &Job<'_>, in_place: bool, kept: &Kept) -> Result<Saved, Refused> {
     if !in_place && exchange::is_possible(job) {
         for staged in [Staged::Apart, Staged::Beside] {
-            if let Way::Done(stamp) = exchange::write(job, staged, kept)? {
-                return Ok(stamp);
+            if let Way::Done(saved) = exchange::write(job, staged, kept)? {
+                return Ok(saved);
             }
         }
     }
-    in_place::write(job, kept)
+    let stamp = in_place::write(job, kept)?;
+    Ok(Saved { stamp, taken: None })
 }
 
 pub fn create(ask: &Create<'_>, kept: &Kept) -> Result<Stamp, Refused> {
     let target = end_of_links(ask.path)?;
-    let turn = turn::of(&target);
-    let _turn = turn.wait();
     let bytes = ask
         .form
         .written(ask.text, &[])
         .map_err(|name| Refused::OnlyRead(Why::NotUtf8(name)))?;
-    let folder = target
-        .parent()
-        .ok_or_else(|| io::Error::from(ErrorKind::InvalidInput))?;
-    fs::create_dir_all(folder)?;
+    if let Some(folder) = target.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let target = real(&target)?;
+    let turn = turn::of(&target);
+    let _turn = turn.wait();
     let subject = kept.subject(ask.path, &target);
-    let mode = ask.like.map(Stamp::mode);
-    match exchange::create(&target, subject, &bytes, mode, kept) {
+    let mine = kept.mine(subject, &bytes, &sum(&bytes));
+    match exchange::create(&target, subject, &bytes, ask.like.map(Stamp::mode), kept) {
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(changed(ask.path)),
-        created => Ok(created?),
+        created => {
+            let stamp = created?;
+            mine.stands(None);
+            Ok(stamp)
+        }
     }
 }
 
@@ -156,18 +179,6 @@ fn settled(path: &Path) -> Result<Found, FileError> {
 
 fn seen(path: &Path) -> Option<Seen> {
     fs::metadata(path).ok().map(|known| Seen::of(&known))
-}
-
-fn end_of_links(path: &Path) -> io::Result<PathBuf> {
-    const MOST_LINKS: usize = 32;
-    let mut path = path.to_owned();
-    for _ in 0..MOST_LINKS {
-        match fs::read_link(&path) {
-            Ok(next) => path = path.parent().unwrap_or(Path::new("/")).join(next),
-            Err(_) => return Ok(path),
-        }
-    }
-    Err(io::Error::from_raw_os_error(libc::ELOOP))
 }
 
 impl From<io::Error> for Refused {

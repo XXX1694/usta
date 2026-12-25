@@ -1,9 +1,12 @@
+use std::borrow::Cow;
+
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use encoding_rs::{UTF_16BE, UTF_16LE};
 
 use crate::ends;
 
 pub(crate) const MARK: &[u8] = b"\xEF\xBB\xBF";
+const DOUBLED: &str = "\r\r\n";
 const MARK_16_LITTLE: &[u8] = b"\xFF\xFE";
 const MARK_16_BIG: &[u8] = b"\xFE\xFF";
 
@@ -53,13 +56,15 @@ impl Form {
         if let Encoding::Other(name) = self.encoding {
             return Err(name);
         }
+        let before = String::from_utf8_lossy(before.strip_prefix(MARK).unwrap_or(before));
+        let text = match before.contains(DOUBLED) {
+            true => Cow::Borrowed(text),
+            false => ends::plain(text),
+        };
         let body = match self.ends {
-            Ends::Lf => text.to_owned(),
-            Ends::Crlf => ends::windows(text),
-            Ends::Mixed => {
-                let before = before.strip_prefix(MARK).unwrap_or(before);
-                ends::as_before(text, &String::from_utf8_lossy(before))
-            }
+            Ends::Lf => text.into_owned(),
+            Ends::Crlf => ends::windows(&text),
+            Ends::Mixed => ends::as_before(&text, &before),
         };
         let mark = if self.bom { MARK } else { &[] };
         Ok([mark, body.as_bytes()].concat())

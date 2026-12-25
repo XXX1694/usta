@@ -29,7 +29,7 @@ fn changes_one_letter(room: &Room, path: &Path) {
     let before = opened(path);
     assert_eq!(before.access, Access::Free);
     let text = before.text.replacen('x', "y", 1);
-    let stamp = put(path, &before, &text, &room.kept()).unwrap();
+    let saved = put(path, &before, &text, &room.kept()).unwrap();
     assert_eq!(
         fs::read(path).unwrap().escape_ascii().to_string(),
         with_the_letter(&bytes).escape_ascii().to_string()
@@ -40,7 +40,7 @@ fn changes_one_letter(room: &Room, path: &Path) {
     let after = opened(path);
     assert_eq!(*after.text, *text);
     assert_eq!(after.form, before.form);
-    assert!(after.stamp.same_text(&stamp));
+    assert!(after.stamp.same_text(&saved.stamp));
 }
 
 fn keeps(bytes: &[u8]) -> ade_files::Opened {

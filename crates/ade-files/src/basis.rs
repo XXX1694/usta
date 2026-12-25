@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -15,6 +16,7 @@ pub struct Basis {
     pub form: Form,
     pub stamp: Stamp,
     is_ours: bool,
+    before: Option<Arc<str>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -25,6 +27,19 @@ pub(crate) struct Told {
     is_ours: bool,
 }
 
+#[derive(Debug)]
+pub struct Met {
+    pub meeting: Meeting,
+    pub saved_text: SavedText,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SavedText {
+    Stands,
+    Kept,
+    OnlyHere,
+}
+
 impl Basis {
     pub fn found(opened: &Opened) -> Self {
         Self {
@@ -32,15 +47,17 @@ impl Basis {
             form: opened.form,
             stamp: opened.stamp.clone(),
             is_ours: false,
+            before: None,
         }
     }
 
-    pub fn saved(text: Arc<str>, form: Form, stamp: Stamp) -> Self {
+    pub fn saved(&self, text: Arc<str>, stamp: Stamp) -> Self {
         Self {
             text,
-            form,
+            form: self.form,
             stamp,
             is_ours: true,
+            before: Some(self.text.clone()),
         }
     }
 
@@ -48,14 +65,28 @@ impl Basis {
         self.is_ours
     }
 
-    pub fn meets(&self, path: &Path, ours: &str, now: &Opened, kept: &Kept) -> Meeting {
-        if self.is_ours
-            && !now.stamp.same_text(&self.stamp)
-            && let Ok(bytes) = self.form.written(&self.text, &[])
-        {
-            kept.keep(path, &bytes).ok();
+    pub fn meets(&self, path: &Path, ours: &str, now: &Opened, kept: &Kept) -> Met {
+        Met {
+            meeting: meet(&self.text, ours, &now.text),
+            saved_text: self.what_became_of_it(path, now, kept),
         }
-        meet(&self.text, ours, &now.text)
+    }
+
+    pub fn meets_late(&self, ours: &str, late: &Opened) -> Option<Meeting> {
+        Some(meet(self.before.as_ref()?, ours, &late.text))
+    }
+
+    fn what_became_of_it(&self, path: &Path, now: &Opened, kept: &Kept) -> SavedText {
+        let before = self.before.as_deref().filter(|_| self.is_ours);
+        let is_taken = before.is_some_and(|before| takes_back(before, &self.text, &now.text));
+        if !is_taken {
+            return SavedText::Stands;
+        }
+        let bytes = self.form.written(&self.text, &[]);
+        match bytes.is_ok_and(|bytes| kept.keep(path, &bytes).unwrap_or(false)) {
+            true => SavedText::Kept,
+            false => SavedText::OnlyHere,
+        }
     }
 
     pub(crate) fn told(&self) -> Told {
@@ -77,6 +108,23 @@ impl Basis {
             },
             stamp: told.stamp,
             is_ours: told.is_ours,
+            before: None,
         }
     }
+}
+
+fn takes_back(before: &str, saved: &str, now: &str) -> bool {
+    let mut lines: HashMap<&str, [usize; 3]> = HashMap::new();
+    for (at, text) in [before, saved, now].into_iter().enumerate() {
+        for line in text
+            .lines()
+            .filter(|line| line.contains(char::is_alphanumeric))
+        {
+            lines.entry(line).or_default()[at] += 1;
+        }
+    }
+    let is_undone = |[before, saved, now]: &[usize; 3]| {
+        (saved > before && now < saved) || (saved < before && now > saved)
+    };
+    lines.values().any(is_undone)
 }

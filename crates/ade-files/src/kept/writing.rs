@@ -5,7 +5,7 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
@@ -43,14 +43,14 @@ pub(crate) struct Writing {
 }
 
 impl Desk {
-    pub(super) fn ready(kept: &Path) -> io::Result<Self> {
+    pub(super) fn ready(kept: &Path, key: &str) -> io::Result<Self> {
         apart::folder(kept)?;
         let folder = kept.join(FOLDER);
         apart::folder(&folder)?;
         let turn = WRITINGS.fetch_add(1, Ordering::Relaxed);
         Ok(Self {
             folder,
-            name: format!("{}-{turn}", process::id()),
+            name: format!("{}-{turn}-{key}", process::id()),
         })
     }
 
@@ -70,10 +70,9 @@ impl Desk {
         let path = self.folder.join(format!("{}.{ENTRY}", self.name));
         let in_place = entry.copy.is_some();
         let told = serde_json::to_vec(entry)?;
+        let written = flush::new_file(&path, &told)?;
         if in_place {
-            flush::onto_the_disk(&flush::new_file(&path, &told)?)?;
-        } else {
-            fs::write(&path, told)?;
+            flush::onto_the_disk(&written)?;
         }
         Ok(Writing {
             entry: path,
@@ -121,10 +120,15 @@ pub(super) fn all_in(kept: &Path) -> Vec<(PathBuf, Option<Entry>)> {
     files(kept, ENTRY).into_iter().map(told).collect()
 }
 
-pub(super) fn copies_nobody_knows(kept: &Path) -> Vec<PathBuf> {
-    let mut copies = files(kept, COPY);
-    copies.retain(|copy| !copy.with_extension(ENTRY).exists());
-    copies
+pub(super) fn left_without_an_entry(kept: &Path) -> Vec<(PathBuf, String)> {
+    let left = [FRESH, COPY].into_iter().flat_map(|end| files(kept, end));
+    left.filter(|file| !file.with_extension(ENTRY).exists())
+        .map(|file| {
+            let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+            let key = stem.rsplit_once('-').map_or("", |(_, key)| key).to_owned();
+            (file, key)
+        })
+        .collect()
 }
 
 pub(super) fn lies_apart(kept: &Path, fresh: &Path) -> bool {
@@ -142,9 +146,11 @@ pub(super) fn is_under_way(entry: &Path) -> bool {
     let writer = entry
         .file_name()
         .and_then(|name| name.to_str()?.split_once('-')?.0.parse().ok());
-    let is_young = fs::metadata(entry)
-        .and_then(|known| known.modified())
-        .is_ok_and(|at| at.elapsed().unwrap_or_default() < LONGEST_WRITING);
+    let is_young = fs::metadata(entry).is_ok_and(|known| {
+        let changed = Duration::from_secs(known.ctime().try_into().unwrap_or(0));
+        let since = (UNIX_EPOCH + changed).elapsed();
+        since.unwrap_or_default() < LONGEST_WRITING
+    });
     writer.is_some_and(|writer: i32| {
         u32::try_from(writer) == Ok(process::id())
             || (is_young && unsafe { libc::kill(writer, 0) } == 0)

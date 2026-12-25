@@ -1,8 +1,9 @@
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
-use super::writing::{Entry, all_in, copies_nobody_knows, erase, is_under_way, lies_apart};
-use super::{Kept, Kind};
+use super::writing::{Entry, all_in, erase, is_under_way, left_without_an_entry, lies_apart};
+use super::{Kept, Kind, is_a_key};
+use crate::apart;
 use crate::error::FileError;
 use crate::open::{Found, open, read};
 use crate::save::{Refused, is_a_fresh_name, overwrite, remove};
@@ -35,9 +36,9 @@ impl Kept {
                 self.look_at(&path, entry)
             })
             .collect();
-        for copy in copies_nobody_knows(&self.folder) {
-            if !is_under_way(&copy) {
-                remove(&copy);
+        for (file, key) in left_without_an_entry(&self.folder) {
+            if !is_under_way(&file) {
+                self.gather_nameless(&file, &key);
             }
         }
         torn
@@ -63,6 +64,18 @@ impl Kept {
                 None
             }
         }
+    }
+
+    fn gather_nameless(&self, file: &Path, key: &str) {
+        if is_a_key(key)
+            && let Ok(found) = read(file)
+        {
+            let folder = self.folder.join(key);
+            apart::folder(&folder).ok();
+            self.shelve(&folder, file, found.stamp.sum(), Kind::Aside)
+                .ok();
+        }
+        remove(file);
     }
 
     fn gather(&self, entry: &Entry, fresh: &Path) {

@@ -308,3 +308,74 @@ fn what_was_left_of_a_private_file_is_thrown_away() {
     assert!(desk(&room).is_empty());
     assert!(kept.versions(&private).is_empty());
 }
+
+#[test]
+fn what_came_out_of_an_exchange_is_found_again_without_its_entry() {
+    for name in FILES {
+        let room = Room::new();
+        let path = room.file(name, long('a'));
+        let has_a_text = |all: &Desk| {
+            let whole =
+                |(name, bytes): &(String, Vec<u8>)| name.ends_with(".fresh") && is_whole(bytes);
+            all.iter().any(whole)
+        };
+        let seen = desk_during_a_save(&room, &path, false, has_a_text);
+        let writing = room.data().join("kept").join("writing");
+        let own = format!("{}-", std::process::id());
+        let (fresh, text) = seen
+            .iter()
+            .find(|(name, _)| name.ends_with(".fresh"))
+            .unwrap();
+        let fresh = fresh.replace(&own, "999999-");
+        let kept = room.kept();
+        kept.keep(&path, b"another\n").ok();
+        let known = kept.versions(&path).len();
+        for entry in [None, Some("")] {
+            fs::write(writing.join(&fresh), text).unwrap();
+            if let Some(entry) = entry {
+                fs::write(writing.join(&fresh).with_extension("json"), entry).unwrap();
+            }
+            assert!(kept.after_a_crash().is_empty());
+            assert!(desk(&room).is_empty(), "{name}: {:?}", desk(&room));
+        }
+        let found = kept.versions(&path).len() - known;
+        let secrets = texts_in(&room.data(), &text_of(text)).len();
+        match name {
+            ".env" => assert_eq!((found, secrets), (0, 0), "a secret was left"),
+            _ => assert!(found > 0, "the text is lost for the person"),
+        }
+    }
+}
+
+fn text_of(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(&bytes[..40]).into_owned()
+}
+
+#[test]
+fn a_private_link_stays_private_after_a_crash() {
+    let room = Room::new();
+    let shared = room.elsewhere().join("shared.dev");
+    fs::write(&shared, b"KEY=0\n").unwrap();
+    let path = room.project().join(".env");
+    std::os::unix::fs::symlink(&shared, &path).unwrap();
+    let has_a_text =
+        |all: &Desk| entry_in(all).is_some() && all.iter().any(|(_, bytes)| is_whole(bytes));
+    let seen = desk_during_a_save(&room, &path, false, has_a_text);
+    let writing = room.data().join("kept").join("writing");
+    let own = format!("{}-", std::process::id());
+    let nobody = |text: &str| text.replace(&own, "999999-");
+    for (name, bytes) in &seen {
+        let bytes = match name.ends_with(".json") {
+            true => nobody(str::from_utf8(bytes).unwrap()).into_bytes(),
+            false => bytes.clone(),
+        };
+        fs::write(writing.join(nobody(name)), bytes).unwrap();
+    }
+    let kept = room.kept();
+    assert!(kept.after_a_crash().is_empty());
+    assert!(desk(&room).is_empty());
+    assert!(
+        kept.versions(&shared).is_empty(),
+        "a secret went to the versions"
+    );
+}

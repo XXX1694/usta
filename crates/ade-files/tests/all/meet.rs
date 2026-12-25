@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
+use std::fs;
 
-use ade_files::{Choice, Clash, Meeting, Piece, meet};
+use ade_files::{Basis, Choice, Clash, Meeting, Piece, SavedText, meet};
 
-use crate::support::Dice;
+use crate::support::{Dice, Room, opened, put};
 
 const EVERY: [Choice; 3] = [Choice::Ours, Choice::Theirs, Choice::Both];
 
@@ -320,4 +321,36 @@ fn settled_place_by_place_it_ends_and_keeps_what_was_chosen() {
         }
     }
     println!("{clashes} clashes, {as_told_at_once} gave the same text in steps and at once");
+}
+
+#[test]
+fn the_answer_says_what_became_of_the_text_one_has_saved() {
+    let first = "one\ntwo\nthree\n";
+    let mine = "one\nmy hour\nthree\n";
+    for (name, theirs, wanted) in [
+        ("total.txt", "one\ntwo\nthree\ntheirs\n", SavedText::Kept),
+        (".env", "one\ntwo\nthree\ntheirs\n", SavedText::OnlyHere),
+        (
+            "total.txt",
+            "one\nmy hour\nthree\ntheirs\n",
+            SavedText::Stands,
+        ),
+        (".env", "zero\none\nmy hour\nthree\n", SavedText::Stands),
+        ("total.txt", mine, SavedText::Stands),
+    ] {
+        let room = Room::new();
+        let kept = room.kept();
+        let path = room.file(name, first);
+        let before = Basis::found(&opened(&path));
+        let saved = put(&path, &opened(&path), mine, &kept).unwrap();
+        let basis = before.saved(mine.into(), saved.stamp);
+        fs::write(&path, theirs).unwrap();
+        let met = basis.meets(&path, mine, &opened(&path), &kept);
+        assert_eq!(met.saved_text, wanted, "{name}: {theirs:?}");
+        let is_same = matches!(met.meeting, Meeting::Same);
+        assert_eq!(is_same, theirs == mine);
+        let found = Basis::found(&opened(&path));
+        let met = found.meets(&path, "x", &opened(&path), &kept);
+        assert_eq!(met.saved_text, SavedText::Stands);
+    }
 }

@@ -8,10 +8,12 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::apart;
 use crate::error::FileError;
 use crate::flush::new_file;
-use crate::open::{Found, Raw, open};
+use crate::open::{Found, Raw, open, read};
+use crate::place::name_for_the_shelf;
 use crate::save::{Staged, forget_rules, fresh_name};
 use crate::stamp::{Sum, hex, sum};
 
+mod mine;
 mod torn;
 mod version;
 mod writing;
@@ -23,7 +25,8 @@ use writing::{Desk, Entry, Writing};
 
 const ONLY_MINE: u32 = 0o600;
 const NAME_OF_THE_PATH: &str = "path";
-const LETTERS_OF_A_FOLDER: usize = 32;
+const LETTERS_OF_A_KEY: usize = 32;
+const OF_A_PRIVATE_FILE: &str = "private";
 const CLOSEST: Duration = Duration::from_secs(60);
 const STILL_WRITTEN: Duration = Duration::from_secs(10);
 const LONGEST: Duration = Duration::from_secs(7 * 86_400);
@@ -63,7 +66,14 @@ impl Kept {
     }
 
     pub fn versions(&self, path: &Path) -> Vec<Version> {
-        Version::all_in(&self.folder_of(&real(path)))
+        let path = name_for_the_shelf(path);
+        let there = read(&path).ok().map(|there| *there.stamp.sum());
+        let mut all = Version::all_in(&self.folder_of(&path));
+        all.retain(|version| {
+            let is_the_file = there.is_some_and(|sum| version.has_the_sum(&sum));
+            version.kind != Kind::Mine || !is_the_file
+        });
+        all
     }
 
     pub(crate) fn subject<'a>(&self, asked: &Path, real: &'a Path) -> Subject<'a> {
@@ -73,18 +83,17 @@ impl Kept {
         }
     }
 
-    pub fn keep(&self, asked: &Path, bytes: &[u8]) -> io::Result<()> {
-        let path = real(asked);
+    pub fn keep(&self, asked: &Path, bytes: &[u8]) -> io::Result<bool> {
+        let path = name_for_the_shelf(asked);
         if self.subject(asked, &path).is_private {
-            return Ok(());
+            return Ok(false);
         }
         let known = Version::all_in(&self.folder_of(&path));
-        if known.iter().any(|version| version.is_aside_with(bytes)) {
-            return Ok(());
+        if !known.iter().any(|version| version.is_safe_with(bytes)) {
+            self.write(&path, bytes, Kind::Aside)?;
+            self.tidy_now_and_then();
         }
-        self.write(&path, bytes, Kind::Aside)?;
-        self.tidy_now_and_then();
-        Ok(())
+        Ok(true)
     }
 
     pub(crate) fn take(&self, of: Subject<'_>, file: &Path, seen: &Sum) {
@@ -99,15 +108,18 @@ impl Kept {
         if of.is_private {
             return Ok(());
         }
-        let folder = self.made_for(of.path)?;
-        let version = Version::free_name(&folder, seen, kind);
+        self.shelve(&self.made_for(of.path)?, file, seen, kind)
+    }
+
+    fn shelve(&self, folder: &Path, file: &Path, seen: &Sum, kind: Kind) -> io::Result<()> {
+        let version = Version::free_name(folder, seen, kind);
         if fs::rename(file, &version).is_ok() {
             fs::set_permissions(&version, Permissions::from_mode(ONLY_MINE)).ok();
             forget_rules(&version).ok();
         } else {
             new_file(&version, &fs::read(file)?)?;
         }
-        thin_out(&folder);
+        thin_out(folder);
         self.tidy_now_and_then();
         Ok(())
     }
@@ -128,7 +140,7 @@ impl Kept {
         old: Option<&Sum>,
         new: &Sum,
     ) -> Option<Exchanging> {
-        let desk = Desk::ready(&self.folder).ok()?;
+        let desk = Desk::ready(&self.folder, &self.key_of(of)).ok()?;
         let fresh = match staged {
             Staged::Beside if of.is_private => return None,
             Staged::Beside => fresh_name(of.path),
@@ -153,7 +165,7 @@ impl Kept {
         before: &Raw,
         new: &Sum,
     ) -> io::Result<Writing> {
-        let desk = Desk::ready(&self.folder)?;
+        let desk = Desk::ready(&self.folder, &self.key_of(of))?;
         let copy = if of.is_private {
             new_file(&desk.copy(), &before.bytes)?;
             desk.copy()
@@ -173,9 +185,15 @@ impl Kept {
         Ok(writing)
     }
 
+    fn key_of(&self, of: Subject<'_>) -> String {
+        match of.is_private {
+            true => OF_A_PRIVATE_FILE.to_owned(),
+            false => key(of.path),
+        }
+    }
+
     fn folder_of(&self, path: &Path) -> PathBuf {
-        let name = hex(&sum(path.as_os_str().as_encoded_bytes()));
-        self.folder.join(&name[..LETTERS_OF_A_FOLDER])
+        self.folder.join(key(path))
     }
 
     fn made_for(&self, path: &Path) -> io::Result<PathBuf> {
@@ -208,8 +226,11 @@ impl Kept {
         let oldest = SystemTime::now() - LONGEST;
         let mut bytes = 0;
         for version in all {
-            bytes += version.size;
-            if version.at < oldest || bytes > MOST_BYTES {
+            if version.kind == Kind::Saved {
+                bytes += version.size;
+            }
+            let is_too_much = version.kind == Kind::Saved && bytes > MOST_BYTES;
+            if version.at < oldest || is_too_much {
                 fs::remove_file(version.file()).ok();
             }
         }
@@ -228,23 +249,24 @@ impl Version {
     }
 }
 
-pub(crate) fn real(path: &Path) -> PathBuf {
-    let whole = fs::canonicalize(path).ok();
-    whole
-        .or_else(|| {
-            let folder = fs::canonicalize(path.parent()?).ok()?;
-            Some(folder.join(path.file_name()?))
-        })
-        .unwrap_or_else(|| path.to_owned())
+fn key(path: &Path) -> String {
+    let mut key = hex(&sum(path.as_os_str().as_encoded_bytes()));
+    key.truncate(LETTERS_OF_A_KEY);
+    key
+}
+
+pub(super) fn is_a_key(name: &str) -> bool {
+    name.len() == LETTERS_OF_A_KEY && name.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn thin_out(folder: &Path) {
     let now = SystemTime::now();
     let since = |later: SystemTime, earlier| later.duration_since(earlier).unwrap_or_default();
     let mut stays: Option<SystemTime> = None;
-    for version in Version::all_in(folder).iter().rev() {
-        let goes = version.kind == Kind::Saved
-            && since(now, version.at) > STILL_WRITTEN
+    let all = Version::all_in(folder);
+    let saved = all.iter().filter(|version| version.kind == Kind::Saved);
+    for version in saved.rev() {
+        let goes = since(now, version.at) > STILL_WRITTEN
             && stays.is_some_and(|before| since(version.at, before) < CLOSEST)
             && version.is_as_it_was_kept();
         if goes {
@@ -256,7 +278,8 @@ fn thin_out(folder: &Path) {
 }
 
 fn is_a_folder_of_versions(folder: &Path) -> bool {
-    folder.join(NAME_OF_THE_PATH).is_file()
+    let name = folder.file_name().and_then(|name| name.to_str());
+    name.is_some_and(is_a_key)
 }
 
 fn folders_in(folder: &Path) -> Vec<PathBuf> {

@@ -20,15 +20,17 @@ pub struct Version {
 pub(super) enum Kind {
     Saved,
     Aside,
+    Mine,
 }
 
 impl Kind {
-    const ALL: [Self; 2] = [Self::Saved, Self::Aside];
+    const ALL: [Self; 3] = [Self::Saved, Self::Aside, Self::Mine];
 
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Kind::Saved => "saved",
             Kind::Aside => "aside",
+            Kind::Mine => "mine",
         }
     }
 }
@@ -74,13 +76,17 @@ impl Version {
         &self.file
     }
 
-    pub(super) fn is_aside_with(&self, bytes: &[u8]) -> bool {
-        self.kind == Kind::Aside
+    pub(super) fn has_the_sum(&self, sum: &Sum) -> bool {
+        hex(sum).starts_with(&self.sum)
+    }
+
+    pub(super) fn is_safe_with(&self, bytes: &[u8]) -> bool {
+        self.kind != Kind::Saved
             && self.size == bytes.len() as u64
             && fs::read(&self.file).is_ok_and(|known| known == bytes)
     }
 
     pub(super) fn is_as_it_was_kept(&self) -> bool {
-        fs::read(&self.file).is_ok_and(|bytes| hex(&sum(&bytes)).starts_with(&self.sum))
+        fs::read(&self.file).is_ok_and(|bytes| self.has_the_sum(&sum(&bytes)))
     }
 }

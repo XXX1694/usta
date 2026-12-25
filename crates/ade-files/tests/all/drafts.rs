@@ -6,7 +6,7 @@ use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
-use ade_files::{Basis, Draft, Drafts, Ends, Found, Left, Meeting, Now, meet};
+use ade_files::{Basis, Draft, Drafts, Ends, Found, Left, Meeting, Now, at_start, meet};
 
 use crate::support::{Room, names, opened, put, run};
 
@@ -96,6 +96,31 @@ fn the_draft_of_a_file_that_is_gone_stays() {
 }
 
 #[test]
+fn a_draft_whose_text_before_is_lost_or_damaged_is_offered_all_the_same() {
+    for damaged in [None, Some("something else\n")] {
+        let room = Room::new();
+        let path = draft_of(&room, "total.txt", b"one\ntwo\n", "an unsaved hour\n");
+        let name = files(&room)
+            .into_iter()
+            .find(|name| name.ends_with(".base"));
+        let base = room.data().join("drafts").join(name.unwrap());
+        match damaged {
+            Some(text) => fs::write(&base, text).unwrap(),
+            None => fs::remove_file(&base).unwrap(),
+        }
+        let left = only(&room);
+        assert_eq!((&*left.text, &*left.basis.text), ("an unsaved hour\n", ""));
+        let Now::Changed(Found::Text(now)) = &left.now else {
+            panic!("{:?}", left.now);
+        };
+        let meeting = meet(&left.basis.text, &left.text, &now.text);
+        assert!(matches!(meeting, Meeting::Clash(_)));
+        fs::write(&path, b"an unsaved hour\n").unwrap();
+        assert!(room.drafts().left().is_empty());
+    }
+}
+
+#[test]
 fn of_a_private_file_nothing_unsaved_is_written() {
     let room = Room::new();
     let path = room.file(".env", b"KEY=one\n");
@@ -154,8 +179,8 @@ fn the_text_before_is_written_once_for_many_drafts() {
     let before = base();
     keep(&drafts, &path, &basis, "b\n");
     assert_eq!(base(), before);
-    let stamp = put(&path, &opened(&path), "b\n", &room.kept()).unwrap();
-    let basis = Basis::saved("b\n".into(), basis.form, stamp);
+    let saved = put(&path, &opened(&path), "b\n", &room.kept()).unwrap();
+    let basis = basis.saved("b\n".into(), saved.stamp);
     keep(&drafts, &path, &basis, "c\n");
     assert_eq!(files(&room).len(), 2, "one draft and one text before");
     assert_eq!(&*only(&room).basis.text, "b\n");
@@ -236,4 +261,27 @@ fn the_folder_of_drafts_is_closed_to_others_and_to_the_backup() {
     }
     let told = run("/usr/bin/tmutil", &["isexcluded"], &folder);
     assert!(told.starts_with("[Excluded]"), "{told}");
+}
+
+#[test]
+fn at_the_start_everything_that_was_left_is_put_in_order() {
+    let room = Room::new();
+    let path = draft_of(&room, "total.txt", b"one\n", "mine\n");
+    let old = draft_of(&room, "old.txt", b"one\n", "forgotten\n");
+    make_older(&room, 31);
+    draft_of(&room, "total.txt", b"one\n", "mine\n");
+    let writing = room.data().join("kept").join("writing");
+    fs::create_dir_all(&writing).unwrap();
+    fs::write(writing.join("999999-3-private.fresh"), b"KEY=one\n").unwrap();
+    let thrown = RefCell::new(0);
+    let bin = |file: &Path| {
+        *thrown.borrow_mut() += 1;
+        fs::remove_file(file)
+    };
+    let start = at_start(&room.kept(), &room.drafts(), bin);
+    assert!(start.torn.is_empty());
+    let left: Vec<_> = start.left.iter().map(|left| &left.path).collect();
+    assert_eq!((left, *thrown.borrow()), (vec![&path], 1));
+    assert!(room.drafts().of(&old).is_none());
+    assert!(names(&writing).is_empty(), "a secret was left");
 }

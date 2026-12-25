@@ -15,6 +15,7 @@ doctest = false
 
 [dependencies]
 ade-core.workspace = true
+ade-words.workspace = true
 chardetng.workspace = true
 encoding_rs.workspace = true
 libc.workspace = true

@@ -1,11 +1,16 @@
 use std::collections::BTreeSet;
+use std::ffi::CString;
 use std::fs::{self, File};
 use std::io::Write as _;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use ade_files::{Basis, Choice, Found, Kept, Meeting, Opened, Refused, open_after, plain};
+use ade_files::{
+    Basis, Choice, Found, Kept, Meeting, Opened, Refused, Saved, Taken, open_after, plain,
+};
 
 use crate::support::{Dice, Room, make, opened, put};
 
@@ -18,6 +23,7 @@ const WAYS: [&str; 4] = ["in place", "in place, slowly", "by a rename", "at the 
 struct Tally {
     saved: usize,
     refused: usize,
+    late: usize,
     brought: usize,
     joined: usize,
     clashes: usize,
@@ -28,6 +34,8 @@ struct Person<'a> {
     path: &'a Path,
     kept: &'a Kept,
     basis: Basis,
+    closes_the_tab: bool,
+    taken: Option<Taken>,
     text: String,
     told: Vec<String>,
     tally: Tally,
@@ -39,7 +47,12 @@ impl Person<'_> {
     }
 
     fn meets(&mut self, now: &Opened) {
-        let meeting = self.basis.meets(self.path, &self.text, now, self.kept);
+        let met = self.basis.meets(self.path, &self.text, now, self.kept);
+        self.follows(met.meeting);
+        self.basis = Basis::found(now);
+    }
+
+    fn follows(&mut self, meeting: Meeting) {
         self.text = match meeting {
             Meeting::Same => self.text.clone(),
             Meeting::Theirs(spans) => {
@@ -56,7 +69,17 @@ impl Person<'_> {
                 clash.resolved(&every).unwrap()
             }
         };
-        self.basis = Basis::found(now);
+    }
+
+    fn looks_at_what_came_out(&mut self) {
+        let Some(taken) = self.taken.take() else {
+            return;
+        };
+        if let Some(late) = taken.late().unwrap() {
+            self.tally.late += 1;
+            let meeting = self.basis.meets_late(&self.text, &late).unwrap();
+            self.follows(meeting);
+        }
     }
 
     fn saves(&mut self) {
@@ -69,13 +92,15 @@ impl Person<'_> {
                 leads_to: None,
             };
             let saved = match put(self.path, &over, &self.text, self.kept) {
-                Err(Refused::Gone) => make(self.path, &self.text, Some(&over), self.kept),
+                Err(Refused::Gone) => make(self.path, &self.text, Some(&over), self.kept)
+                    .map(|stamp| Saved { stamp, taken: None }),
                 saved => saved,
             };
             match saved {
-                Ok(stamp) => {
+                Ok(Saved { stamp, taken }) => {
                     self.tally.saved += 1;
-                    self.basis = Basis::saved(self.text.as_str().into(), self.basis.form, stamp);
+                    self.taken = taken;
+                    self.basis = self.basis.saved(self.text.as_str().into(), stamp);
                     return;
                 }
                 Err(Refused::Changed(now)) => {
@@ -157,6 +182,8 @@ fn race(lane: usize, seed: usize) -> Tally {
         path: &path,
         kept: &kept,
         basis: Basis::found(&opened(&path)),
+        closes_the_tab: lane % 2 == 1,
+        taken: None,
         text: opened(&path).text.to_string(),
         told: Vec::new(),
         tally: Tally::default(),
@@ -171,6 +198,11 @@ fn race(lane: usize, seed: usize) -> Tally {
             thread::sleep(Duration::from_micros(dice.below(8_000) as u64));
             person.saves();
         });
+        person.looks_at_what_came_out();
+        if person.closes_the_tab {
+            person.text = opened(&path).text.to_string();
+            person.basis = Basis::found(&opened(&path));
+        }
         person.looks();
         written.extend([mine, theirs]);
         let there = lines_of([fs::read_to_string(&path).unwrap(), person.text.clone()]);
@@ -183,6 +215,11 @@ fn race(lane: usize, seed: usize) -> Tally {
                 assert!(
                     elsewhere.contains(line),
                     "lane {lane}, round {round}: {line} is lost"
+                );
+                let is_silent = line.starts_with("theirs") && !person.closes_the_tab;
+                assert!(
+                    !is_silent,
+                    "lane {lane}, round {round}: nobody told of {line}"
                 );
             }
         }
@@ -206,5 +243,69 @@ fn in_two_thousand_rounds_against_an_agent_no_line_is_lost() {
         println!("{tally:?}");
         refused += tally.refused;
     }
+    assert!(refused > 0, "the two never met");
+}
+
+fn swapped(one: &Path, other: &Path) -> bool {
+    let spelled = |path: &Path| CString::new(path.as_os_str().as_bytes()).unwrap();
+    let (one, other) = (spelled(one), spelled(other));
+    unsafe { libc::renamex_np(one.as_ptr(), other.as_ptr(), libc::RENAME_SWAP) == 0 }
+}
+
+fn agent_exchanges(path: &Path, spare: &Path, is_over: &AtomicBool) -> (usize, Vec<String>) {
+    let (mut written, mut came_out) = (0, Vec::new());
+    while !is_over.load(Ordering::Relaxed) {
+        written += 1;
+        fs::write(spare, format!("theirs {written}\n")).unwrap();
+        assert!(swapped(spare, path), "the file was away for a moment");
+        came_out.push(fs::read_to_string(spare).unwrap());
+    }
+    (written, came_out)
+}
+
+struct EndsTheAgent<'a>(&'a AtomicBool);
+
+impl Drop for EndsTheAgent<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn nothing_an_agent_wrote_in_the_middle_of_an_exchange_is_lost() {
+    let room = Room::new();
+    let path = room.file("total.txt", "one\n");
+    let spare = room.elsewhere().join("spare");
+    let (kept, is_over) = (room.kept(), AtomicBool::new(false));
+    let (mut refused, mut told) = (0, Vec::new());
+    let (written, came_out) = thread::scope(|scope| {
+        let agent = scope.spawn(|| agent_exchanges(&path, &spare, &is_over));
+        let ends = EndsTheAgent(&is_over);
+        for turn in 0..150 {
+            let before = opened(&path);
+            told.push(before.text.to_string());
+            match put(&path, &before, &format!("mine {turn}\n"), &kept) {
+                Ok(_) => {}
+                Err(Refused::Changed(now)) => {
+                    refused += 1;
+                    if let Found::Text(now) = *now {
+                        told.push(now.text.to_string());
+                    }
+                }
+                Err(other) => panic!("{other:?}"),
+            }
+        }
+        drop(ends);
+        agent.join().unwrap()
+    });
+    let there = fs::read_to_string(&path).unwrap();
+    let elsewhere = [came_out, told, kept_texts(&kept, &path), vec![there]].concat();
+    let elsewhere: BTreeSet<String> = elsewhere.into_iter().collect();
+    let lost: Vec<String> = (1..=written)
+        .map(|number| format!("theirs {number}\n"))
+        .filter(|text| !elsewhere.contains(text))
+        .collect();
+    println!("{written} texts of the agent, {refused} saves of 150 refused, lost {lost:?}");
+    assert!(lost.is_empty());
     assert!(refused > 0, "the two never met");
 }

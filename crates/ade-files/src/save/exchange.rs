@@ -5,11 +5,12 @@ use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _, PermissionsExt as
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::{Job, Refused, Staged, Way, system};
+use super::{Job, Refused, Saved, Staged, Way, system};
 use crate::flush;
 use crate::kept::{Kept, Subject};
 use crate::open::{Found, Raw, is_missing, read};
 use crate::stamp::{Seen, Stamp, sum};
+use crate::taken::Taken;
 
 const TAG: &str = ".usta-";
 const SECOND_FORK: &str = "..namedfork/rsrc";
@@ -96,8 +97,12 @@ pub(super) fn write(job: &Job<'_>, staged: Staged, kept: &Kept) -> Result<Way, R
         put_back(job, &fresh, &taken, kept);
         return Err(Refused::Changed(Box::new(Found::Missing)));
     }
+    let held = Taken::hold(&fresh.path, *taken.stamp.sum()).ok();
     kept.take(job.subject, &fresh.path, taken.stamp.sum());
-    Ok(Way::Done(fresh.stamp(job.bytes, ready)?))
+    Ok(Way::Done(Saved {
+        stamp: fresh.stamp(job.bytes, ready)?,
+        taken: held,
+    }))
 }
 
 fn put_back(job: &Job<'_>, fresh: &Fresh, taken: &Raw, kept: &Kept) {

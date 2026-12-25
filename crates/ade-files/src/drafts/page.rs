@@ -31,12 +31,13 @@ pub(super) struct Page {
     pub(super) path: PathBuf,
     pub(super) text: String,
     pub(super) basis: Basis,
+    pub(super) has_its_base: bool,
     pub(super) cursors: Vec<Range<usize>>,
     pub(super) at: SystemTime,
 }
 
 pub(super) fn write(folder: &Path, name: &str, draft: &Draft<'_>) -> io::Result<()> {
-    let known = &hex(&sum(draft.basis.text.as_bytes()))[..LETTERS_OF_A_SUM];
+    let known = name_of_the_text(&draft.basis.text);
     let base = format!("{name}-{known}.{BASE}");
     if !folder.join(&base).exists() {
         replace(&folder.join(&base), &[draft.basis.text.as_bytes()])?;
@@ -57,6 +58,12 @@ pub(super) fn write(folder: &Path, name: &str, draft: &Draft<'_>) -> io::Result<
         }
     }
     Ok(())
+}
+
+fn name_of_the_text(text: &str) -> String {
+    let mut name = hex(&sum(text.as_bytes()));
+    name.truncate(LETTERS_OF_A_SUM);
+    name
 }
 
 fn replace(path: &Path, parts: &[&[u8]]) -> io::Result<()> {
@@ -83,11 +90,13 @@ impl Page {
         let whole = fs::read_to_string(file).ok()?;
         let (head, text) = whole.split_once('\n')?;
         let head: Head = serde_json::from_str(head).ok()?;
-        let base = fs::read_to_string(file.with_file_name(&head.base)).ok()?;
+        let base = fs::read_to_string(file.with_file_name(&head.base)).ok();
+        let base = base.filter(|base| head.base.contains(&name_of_the_text(base)));
         Some(Self {
             path: head.path,
             text: text.to_owned(),
-            basis: Basis::again(head.basis, base),
+            has_its_base: base.is_some(),
+            basis: Basis::again(head.basis, base.unwrap_or_default()),
             cursors: head.cursors,
             at: head.at,
         })

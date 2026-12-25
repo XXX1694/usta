@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use ade_files::{Found, Kept, Version};
 
-use crate::support::{Room, names, opened, put, run};
+use crate::support::{Room, make, names, opened, put, run};
 
 const MINUTE: u64 = 60_000;
 const DAY: u64 = 24 * 60 * MINUTE;
@@ -54,7 +54,78 @@ fn the_text_before_a_save_is_kept() {
     assert_eq!(versions[0].size, 8);
     assert!(versions[0].at.elapsed().unwrap().as_secs() < 60);
     fs::remove_file(&path).unwrap();
-    assert_eq!(texts(&kept.versions(&path)), ["one\n"]);
+    assert_eq!(texts(&kept.versions(&path)), ["two\n", "one\n"]);
+}
+
+#[test]
+fn a_saved_text_outlives_the_one_who_wrote_over_it_and_the_closed_tab() {
+    for name in ["usual", "in place", "new"] {
+        let room = Room::new();
+        let kept = room.kept();
+        let path = room.file("total.rs", b"one\ntwo\n");
+        let agent_has_read = fs::read_to_string(&path).unwrap();
+        let mine = "one\nmy hour\ntwo\n";
+        match name {
+            "new" => {
+                fs::remove_file(&path).unwrap();
+                make(&path, mine, None, &kept).unwrap();
+            }
+            "in place" => {
+                fs::hard_link(&path, room.elsewhere().join("twin")).unwrap();
+                save_all(&path, &kept, &[mine]);
+            }
+            _ => save_all(&path, &kept, &[mine]),
+        }
+        let before = texts(&kept.versions(&path));
+        assert!(
+            !before.contains(&mine.to_owned()),
+            "{name}: it is the file itself"
+        );
+        fs::write(&path, agent_has_read + "agent\n").unwrap();
+        let after = texts(&kept.versions(&path));
+        assert!(after.contains(&mine.to_owned()), "{name}: {after:?}");
+        make_all_older(&room, 90);
+        save_all(&path, &kept, &["later\n", "and later\n"]);
+        make_all_older(&room, 90);
+        save_all(&path, &kept, &["the last\n"]);
+        let after = texts(&kept.versions(&path));
+        assert!(
+            after.contains(&mine.to_owned()),
+            "{name}, thinned out: {after:?}"
+        );
+        let once = after.iter().filter(|text| *text == "later\n").count();
+        assert!(once < 2, "{name}: kept twice, {after:?}");
+    }
+}
+
+#[test]
+fn what_was_put_aside_stays_a_week_whatever_else_is_saved() {
+    let room = Room::new();
+    let kept = room.kept();
+    let small = room.file("small.rs", b"x\n");
+    kept.keep(&small, b"the only copy of lost lines\n").unwrap();
+    let mine = room.file("mine.rs", b"x\n");
+    save_all(&mine, &kept, &["mine\n"]);
+    fs::write(&mine, b"theirs\n").unwrap();
+    make_all_older(&room, DAY / 1_000);
+    for name in ["a.sql", "b.sql", "c.sql"] {
+        let path = room.file(name, name);
+        save_all(&path, &kept, &["larger\n"]);
+    }
+    for version in versions_of(&room) {
+        if fs::read(&version).unwrap().ends_with(b".sql") {
+            make_large(&version);
+        }
+    }
+    kept.tidy();
+    assert_eq!(
+        texts(&kept.versions(&small)),
+        ["the only copy of lost lines\n"]
+    );
+    assert_eq!(texts(&kept.versions(&mine)), ["mine\n", "x\n"][..1]);
+    make_all_older(&room, 7 * DAY / 1_000);
+    kept.tidy();
+    assert!(versions_of(&room).is_empty());
 }
 
 #[test]
@@ -75,6 +146,11 @@ fn make_all_older(room: &Room, seconds: u64) {
     for version in versions_of(room) {
         make_older(&version, seconds * 1_000);
     }
+}
+
+fn make_large(version: &Path) {
+    let file = fs::File::options().write(true).open(version).unwrap();
+    file.set_len(90 * 1024 * 1024).unwrap();
 }
 
 fn make_older(version: &Path, millis: u64) {
@@ -122,10 +198,10 @@ fn old_versions_go_after_a_week_and_their_folder_with_them() {
     let kept = room.kept();
     let path = room.file("total.txt", b"one\n");
     save_all(&path, &kept, &["two\n"]);
-    make_older(&versions_of(&room)[0], 6 * DAY);
+    make_all_older(&room, 6 * DAY / 1_000);
     kept.tidy();
     assert_eq!(kept.versions(&path).len(), 1);
-    make_older(&versions_of(&room)[0], 8 * DAY);
+    make_all_older(&room, 2 * DAY / 1_000);
     kept.tidy();
     assert!(kept.versions(&path).is_empty());
     assert!(folders(&room).is_empty());
@@ -142,12 +218,10 @@ fn above_two_hundred_megabytes_the_oldest_go_first() {
             .into_iter()
             .find(|file| fs::read(file).unwrap() == name.as_bytes())
             .unwrap();
-        fs::File::options()
-            .write(true)
-            .open(&newest)
-            .unwrap()
-            .set_len(90 * 1024 * 1024)
-            .unwrap();
+        make_large(&newest);
+        let saved = newest.with_extension("saved");
+        fs::rename(&newest, &saved).unwrap();
+        let newest = saved;
         make_older(&newest, (number as u64 + 1) * DAY);
     }
     kept.tidy();

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ade_files::{
-    Create, Drafts, Form, Found, Kept, Opened, Refused, Save, Stamp, create, open, save,
+    Create, Drafts, Form, Found, Kept, Opened, Refused, Save, Saved, Stamp, create, open, save,
 };
 use tempfile::TempDir;
 
@@ -80,7 +80,7 @@ pub fn opened(path: &Path) -> Opened {
     }
 }
 
-pub fn put(path: &Path, before: &Opened, text: &str, kept: &Kept) -> Result<Stamp, Refused> {
+pub fn put(path: &Path, before: &Opened, text: &str, kept: &Kept) -> Result<Saved, Refused> {
     let ask = Save {
         path,
         text,

@@ -291,6 +291,7 @@ name = "ade-files"
 version = "0.5.0"
 dependencies = [
  "ade-core",
+ "ade-words",
  "chardetng",
  "encoding_rs",
  "libc",
