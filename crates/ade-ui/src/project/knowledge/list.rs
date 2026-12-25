@@ -5,11 +5,13 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Role, SharedString, Stateful, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, Context, Div, FontWeight, Role, SharedString, Stateful, TestSupportExt, div,
+};
 
+use super::ProjectView;
 use super::line::{Act, Fold, Line, Removal, Section};
 use super::strip::strip;
-use super::{Fields, ProjectView};
 use crate::cockpit::ProjectSetup;
 use crate::fill;
 use crate::focus::Keyboard as _;
@@ -17,7 +19,7 @@ use crate::ids;
 use crate::page::{self, Leaf};
 use crate::project::kit;
 use crate::project::model::model_word;
-use crate::tokens::{Type, radius, sheet, size, space, width};
+use crate::tokens::{Type, press, radius, size, space, width};
 use crate::widgets::{inline_icon, mono};
 
 pub(super) fn list(
@@ -49,30 +51,21 @@ pub(super) fn list(
     let sections = Section::ALL.into_iter().filter_map(|section| {
         let mut rows: Vec<Stateful<Div>> = Vec::new();
         let lines = fields.lines.iter().filter(|line| line.section == section);
-        let lines: Vec<&Line> = lines.collect();
-        for (at, line) in lines.iter().copied().enumerate() {
-            if line.is_a_word {
-                if !at
-                    .checked_sub(1)
-                    .is_some_and(|before| lines[before].is_a_word)
-                {
-                    let words = lines[at..].iter().copied();
-                    rows.push(acts(
-                        fields,
-                        words.take_while(|line| line.is_a_word),
-                        view,
-                        cx,
-                    ));
-                }
-                continue;
-            }
-            let shown = row(fields, line, model_of(line, setup), cx);
-            let is_here = fields.walk.is_here(line.key());
-            rows.push(shown.when(is_here, |row| {
-                row.relative().child(fields.walk.sight_in(&view.scroll))
-            }));
+        let mut lines = lines.peekable();
+        while let Some(line) = lines.next() {
+            let parts: Vec<&Line> =
+                std::iter::from_fn(|| lines.next_if(|line| line.is_a_part())).collect();
+            let head = row(line, model_of(line, setup), cx);
+            let entry = v_flex()
+                .id(ids::knowledge_entry(&line.id))
+                .child(walked(view, line, head))
+                .when(!parts.is_empty(), |entry| {
+                    entry.child(within(view, &parts, cx))
+                });
+            rows.push(entry);
             if with_tools == Some(line.id.as_str()) {
                 rows.push(kit_tools(project, setup, cx));
+                rows.extend(kit_note(view, cx));
                 rows.extend(kit::suggested(project, setup, cx));
             }
         }
@@ -91,55 +84,6 @@ pub(super) fn list(
         .into_any_element()
 }
 
-fn acts<'a>(
-    fields: &Fields,
-    words: impl Iterator<Item = &'a Line>,
-    view: &ProjectView,
-    cx: &Context<ProjectView>,
-) -> Stateful<Div> {
-    let words: Vec<_> = words
-        .map(|line| {
-            let is_here = fields.walk.is_here(line.key());
-            let word = word(fields, line, cx).when(is_here, |word| {
-                word.relative().child(fields.walk.sight_in(&view.scroll))
-            });
-            word.test_support()
-        })
-        .collect();
-    page::entry(ids::KNOWLEDGE_ACTS)
-        .pl(space::S5 + size::ICON + space::S3 - space::S2)
-        .pb(space::S2)
-        .gap(space::S1)
-        .flex_wrap()
-        .children(words)
-}
-
-fn word(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div> {
-    let key = line.key();
-    let is_live = line.act != Act::Nothing;
-    let ink = match is_live {
-        true => cx.theme().foreground,
-        false => cx.theme().muted_foreground,
-    };
-    let word = h_flex()
-        .id(ids::knowledge_row(&line.id))
-        .h(size::ROW_SM)
-        .px(space::S2)
-        .rounded(radius::MD)
-        .type_body()
-        .text_color(ink)
-        .role(Role::Button)
-        .aria_label(SharedString::from(line.name.clone()))
-        .child(coded(&line.name, cx))
-        .when(is_live, |word| {
-            word.cursor_pointer()
-                .hover(|style| style.bg(fill::hover(cx)))
-                .on_click(cx.listener(move |this, _, window, cx| this.act_on(key, window, cx)))
-        })
-        .keyboard_ring(cx);
-    fields.walk.stop(key, word)
-}
-
 fn shows_the_kit(line: &Line) -> bool {
     matches!(line.act, Act::Fold(Fold::Agents | Fold::Skills)) && line.is_open == Some(true)
 }
@@ -149,6 +93,12 @@ fn kit_tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>
         .py(space::S1)
         .pl(space::S5)
         .child(kit::tools(project, setup, cx))
+}
+
+fn kit_note(view: &ProjectView, cx: &Context<ProjectView>) -> Option<Stateful<Div>> {
+    let said = SharedString::from(view.forms.kit.note.clone()?);
+    let said = div().type_body().text_color(cx.theme().danger).child(said);
+    Some(page::entry(ids::KIT_NOTE).pl(space::S5).child(said))
 }
 
 fn model_of(line: &Line, setup: &ProjectSetup) -> Option<String> {
@@ -162,18 +112,77 @@ fn model_of(line: &Line, setup: &ProjectSetup) -> Option<String> {
         .map(|model| model_word(model).to_owned())
 }
 
-fn row(
-    fields: &Fields,
-    line: &Line,
-    model: Option<String>,
-    cx: &Context<ProjectView>,
-) -> Stateful<Div> {
+fn walked(view: &ProjectView, line: &Line, row: Stateful<Div>) -> impl IntoElement + use<> {
+    let (walk, key) = (&view.forms.knowledge.walk, line.key());
+    let row = row.when(walk.is_here(key), |row| {
+        row.relative().child(walk.sight_in(&view.scroll))
+    });
+    walk.stop(key, row.test_support())
+}
+
+fn within(view: &ProjectView, parts: &[&Line], cx: &Context<ProjectView>) -> Div {
+    let theme = cx.theme();
+    let said = parts.iter().filter(|line| line.is_long).map(|line| {
+        let ink = match line.is_said {
+            true => theme.foreground,
+            false => theme.muted_foreground,
+        };
+        div()
+            .id(ids::knowledge_row(&line.id))
+            .type_body()
+            .text_color(ink)
+            .role(Role::ListItem)
+            .aria_label(SharedString::from(line.name.clone()))
+            .child(SharedString::from(line.name.clone()))
+            .test_support()
+    });
+    let words = parts.iter().filter(|line| line.is_a_word);
+    let words: Vec<_> = words
+        .map(|line| walked(view, line, word(line, cx)))
+        .collect();
+    let acts = (!words.is_empty()).then(|| h_flex().flex_wrap().ml(-press::PAD).children(words));
+    h_flex()
+        .items_start()
+        .pb(space::S3)
+        .pl(space::S5)
+        .gap(space::S3)
+        .child(div().flex_none().w(size::ICON))
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap(space::S2)
+                .children(said)
+                .children(acts),
+        )
+}
+
+fn word(line: &Line, cx: &Context<ProjectView>) -> Stateful<Div> {
+    let key = line.key();
+    h_flex()
+        .id(ids::knowledge_row(&line.id))
+        .flex_none()
+        .h(size::ROW_SM)
+        .px(press::PAD)
+        .rounded(radius::MD)
+        .type_body()
+        .font_weight(FontWeight::MEDIUM)
+        .cursor_pointer()
+        .role(Role::Button)
+        .aria_label(SharedString::from(line.name.clone()))
+        .hover(|style| style.bg(fill::hover(cx)))
+        .keyboard_ring(cx)
+        .on_click(cx.listener(move |this, _, window, cx| this.act_on(key, window, cx)))
+        .child(SharedString::from(line.name.clone()))
+}
+
+fn row(line: &Line, model: Option<String>, cx: &Context<ProjectView>) -> Stateful<Div> {
     let key = line.key();
     let theme = cx.theme();
     let quiet = theme.muted_foreground;
     let is_live = line.act != Act::Nothing;
     let is_aside = matches!(line.act, Act::Quiet(_) | Act::Nothing | Act::AskClaude);
-    let ink = match line.is_missing || (is_aside && !line.is_said) {
+    let ink = match line.is_missing || is_aside {
         true => quiet,
         false => theme.foreground,
     };
@@ -183,14 +192,10 @@ fn row(
     });
     let name = div()
         .min_w_0()
-        .when(line.is_long, |name| name.max_w(sheet::MEASURE))
-        .when(!line.is_long, Styled::truncate)
+        .truncate()
         .type_body()
         .text_color(ink)
-        .map(|name| match line.is_long {
-            true => name.child(SharedString::from(line.name.clone())),
-            false => name.child(coded(&line.name, cx)),
-        });
+        .child(coded(&line.name, cx));
     let is_a_fold = matches!(line.act, Act::Fold(_));
     let count = line.label.clone().filter(|_| is_a_fold);
     let count = count.map(|count| page::hint(count, cx).tabular().flex_none());
@@ -252,18 +257,20 @@ fn row(
     .cloned()
     .collect::<Vec<_>>()
     .join(", ");
-    let entry = h_flex()
+    h_flex()
         .id(match &line.act {
             Act::Kit(kind, name) => ids::kit_row(kind.label(), name),
             _ => ids::knowledge_row(&line.id),
         })
         .min_h(size::ROW_XL)
+        .mx(-space::S3)
+        .px(space::S3)
         .py(space::S2)
-        .pr(space::S2)
         .gap(space::S3)
+        .rounded(radius::MD)
         .role(Role::ListItem)
         .aria_label(SharedString::from(spoken))
-        .when(line.is_inside, |row| row.pl(space::S5))
+        .when(line.is_inside, |row| row.pl(space::S3 + space::S5))
         .child(
             div()
                 .flex_none()
@@ -283,8 +290,7 @@ fn row(
                 .hover(|style| style.bg(fill::hover(cx)))
                 .on_click(cx.listener(move |this, _, window, cx| this.act_on(key, window, cx)))
         })
-        .keyboard_ring(cx);
-    fields.walk.stop(key, entry)
+        .keyboard_ring(cx)
 }
 
 fn coded(said: &str, cx: &Context<ProjectView>) -> Div {

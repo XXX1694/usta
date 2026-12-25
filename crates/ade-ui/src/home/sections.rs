@@ -1,11 +1,11 @@
-use ade_core::{QueueTaskId, SessionId};
+use ade_core::{QueueTaskId, RoutineId, SessionId};
 use gpui_kit::{App, Entity, Pixels, SharedString, Window};
 
 use super::Entry;
 use super::away::Away;
 use super::keys::Spot;
 use super::leaf::{Columns, Leaf};
-use super::queue::{self, Over, QueueLine, QueueTop};
+use super::queue::{self, Over, QueueLine, QueueTop, RoutineLine};
 use super::row::height;
 use super::waiting::Waiting;
 use crate::cockpit::{Cockpit, HomeKey};
@@ -24,11 +24,13 @@ const SECTIONS: [HomeKey; 4] = [
 ];
 
 const QUEUE: &str = "queue";
+const ROUTINES: &str = "routines";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Fold {
     Section(HomeKey),
     Queue,
+    Routines,
 }
 
 impl Fold {
@@ -36,6 +38,7 @@ impl Fold {
         match self {
             Self::Section(key) => key.name(),
             Self::Queue => QUEUE,
+            Self::Routines => ROUTINES,
         }
     }
 }
@@ -47,6 +50,7 @@ pub(super) enum Place {
     More(Fold),
     QueueTop,
     Task(QueueTaskId),
+    Routine(RoutineId),
     AddTask,
     Over(QueueTaskId, HomeKey),
 }
@@ -59,6 +63,7 @@ pub(super) enum Item {
     More(Fold, Option<usize>),
     QueueTop(QueueTop),
     Task(QueueLine),
+    Routine(RoutineLine),
     AddTask,
     Over(Over, HomeKey),
 }
@@ -90,6 +95,7 @@ impl Item {
             | Self::More(..)
             | Self::QueueTop(_)
             | Self::Task(_)
+            | Self::Routine(_)
             | Self::AddTask
             | Self::Over(..) => None,
         }
@@ -103,6 +109,7 @@ impl Item {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
             Self::Task(line) => Some(Spot::Task(line.id)),
+            Self::Routine(line) => Some(Spot::Routine(line.id)),
             Self::AddTask => Some(Spot::AddTask),
             Self::Over(over, _) => Some(Spot::Over(over.id)),
             _ => self.session().map(Spot::Session),
@@ -122,6 +129,7 @@ impl Placed for Item {
             Self::More(key, _) => Place::More(*key),
             Self::QueueTop(_) => Place::QueueTop,
             Self::Task(line) => Place::Task(line.id),
+            Self::Routine(line) => Place::Routine(line.id),
             Self::AddTask => Place::AddTask,
             Self::Over(over, key) => Place::Over(over.id, *key),
         }
@@ -137,6 +145,7 @@ impl Placed for Item {
             Self::More(..) | Self::AddTask => size::ROW_LG.px(),
             Self::QueueTop(top) => top.height(),
             Self::Task(line) => line.height(),
+            Self::Routine(line) => line.height(),
             Self::Over(over, _) => over.height(),
         }
     }
@@ -201,8 +210,8 @@ pub(super) fn items(
     for key in SECTIONS {
         let these = taken(key);
         if key == HomeKey::Review {
-            let is_open = unfolded.contains(&Fold::Queue);
-            items.extend(queue::items(cockpit, columns.leaf, is_open, cx));
+            let is_open = |fold| unfolded.contains(&fold);
+            items.extend(queue::items(cockpit, columns, is_open, window, cx));
         }
         let mut over = queue::over(cockpit, away, key, columns.leaf, cx).peekable();
         if these.is_empty() && over.peek().is_none() {

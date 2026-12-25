@@ -13,5 +13,6 @@ These lines go into `CHANGELOG.md` with the release that opens `Part::Links`.
 - A pull request with green checks is merged from Changes after one question, in the way the repository allows. A commit pushed meanwhile stops the merge, and the sheet shows what is new on the server.
 - A check that did not run or was cancelled is run again from the same place, and a merged branch can be deleted on the server.
 - The pull request of a session opens in Changes when there is nothing to commit: its checks with the failed one unfolded, the lines of the log around the error, and the comments nobody resolved.
+- Running checks stand as a strip of short lines that fill as they end and fold when all have passed.
 - Give to Claude puts the log of a failed check or the comments into the message box, beside what you have already written. Nothing is sent until you send it.
 - Nothing on the screen yet: the services of a project stand behind the door of the links.

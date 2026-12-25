@@ -77,13 +77,15 @@ fn unfolded_one(kept: &KeptDecision, has_place: bool, id: &str, section: Section
     let decision = &kept.decision;
     let line = |name: &str, said: String, act: Act| Line {
         is_inside: true,
-        is_a_word: true,
         ..Line::new(format!("{id}-{name}"), section, said, act)
     };
     let long = |name: &str, said: String| Line {
         is_long: true,
-        is_a_word: false,
         ..line(name, said, Act::Nothing)
+    };
+    let word = |name: &str, said: &str, act: Act| Line {
+        is_a_word: true,
+        ..line(name, said.to_owned(), act)
     };
     let mut told = vec![Line {
         is_said: true,
@@ -94,20 +96,16 @@ fn unfolded_one(kept: &KeptDecision, has_place: bool, id: &str, section: Section
         told.push(long("why", why));
     }
     told.push(match &decision.made_in {
-        Some(made_in) if has_place => line(
+        Some(made_in) if has_place => word(
             "place",
-            say::knowledge::where_it_was_made().to_owned(),
+            say::knowledge::where_it_was_made(),
             Act::Place(made_in.clone(), decision.title.clone()),
         ),
-        _ => line(
-            "place",
-            say::knowledge::not_on_this_mac().to_owned(),
-            Act::Nothing,
-        ),
+        _ => long("place", say::knowledge::not_on_this_mac().to_owned()),
     });
-    told.push(line(
+    told.push(word(
         "file",
-        say::knowledge::open_the_file().to_owned(),
+        say::knowledge::open_the_file(),
         Act::Open(Opens {
             name: decision.title.clone(),
             file: Some(decision.file.clone()),
@@ -117,9 +115,9 @@ fn unfolded_one(kept: &KeptDecision, has_place: bool, id: &str, section: Section
             adds: None,
         }),
     ));
-    told.push(line(
+    told.push(word(
         LAST,
-        say::knowledge::add_to_claude_md().to_owned(),
+        say::knowledge::add_to_claude_md(),
         Act::AddRule(decision.as_a_rule()),
     ));
     told

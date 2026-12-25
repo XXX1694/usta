@@ -232,7 +232,10 @@ impl StartForm {
         let rows: Vec<Stateful<Div>> = all
             .iter()
             .take(board::EARLIER)
-            .map(|past| past::row(&self.cockpit, past, today, cx).min_h(size::ROW_TWO))
+            .map(|past| {
+                let row = past::row(&self.cockpit, past, today, cx);
+                past::entry(past, row.min_h(size::ROW_TWO))
+            })
             .collect();
         (!rows.is_empty()).then(|| page::section(leaf, say::board::earlier_runs(), rows, cx))
     }

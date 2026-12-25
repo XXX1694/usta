@@ -31,11 +31,11 @@
 ## What you get
 
 - **Home.** Who needs you, who works and what is ready, across all your projects, in plain words.
-- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself.
+- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself, and `continue` when a task of the queue goes on after a pause.
 - **Changes.** The diff of a session, a comment on any line, commit, push and pull request. Agents that work side by side get a worktree each.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits.
 - **Checks.** Your own commands run after every turn, only those you approved.
-- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed.
+- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed. The Mac stays awake for them while its lid is open; with the lid closed, or on a battery under 20 %, the queue waits.
 - **Back to here.** Every message of yours leads back to the files as they were before it. What you changed yourself stays.
 - **Trouble in plain words.** No network, a used up plan, a lost sign-in: what happened, and the next step on a button.
 
@@ -50,7 +50,7 @@
 
 All versions are in [Releases](https://github.com/XXX1694/usta/releases), what changed is in the [changelog](CHANGELOG.md).
 
-**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged.
+**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
 
 ## Requirements
 

@@ -70,14 +70,15 @@ impl Drive {
         }
         self.types_what_it_owes();
         self.lets_go_of_who_ended(now);
+        self.puts_in_what_is_due(now).await;
         self.lets_the_next_begin(now).await;
         let is_at_work = |task: &QueuedTask| match task.step {
             QueueStep::Waiting => !self.rules.paused,
             step => !step.is_over(),
         };
-        let has_work = self.tasks.iter().any(is_at_work);
+        let has_work = self.has_a_routine() || self.tasks.iter().any(is_at_work);
         self.desk.seats.serve_a_queue(has_work);
-        let need = need_of(&self.tasks, &self.rules, now);
+        let need = need_of((&self.tasks, self.next_call(now)), &self.rules, now);
         let is_news = |known: &mut Need| std::mem::replace(known, need) != need;
         self.grounds.need.send_if_modified(is_news);
     }
@@ -124,7 +125,7 @@ impl Drive {
             copies,
             free_space,
             battery_is_low: self.grounds.stands.borrow().is_low,
-            is_offline: self.network.is_lost(),
+            is_offline: self.network.holds_back(now),
             now,
         }
     }
@@ -180,16 +181,20 @@ impl Drive {
             if task.step == QueueStep::Limited {
                 let waits_for_the_plan = task.reason == Some(QueueReason::Reserve);
                 let is_offline = task.reason == Some(QueueReason::Fault(Cause::Offline));
-                let is_lost = is_offline && self.network.is_lost();
+                let is_lost = is_offline && self.network.holds_back(now);
                 let is_past = task.continue_at.is_none_or(|at| at <= now);
                 let is_due = waits_for_the_plan || is_past && !is_lost;
                 if is_due && !self.rules.paused && ground.may_go_on(&task) {
+                    self.network.one_goes_on(now);
                     self.goes_on_after_a_limit(id).await;
                 }
                 continue;
             }
             match ground.looks_at(&task) {
-                Look::Goes => self.begins(id).await,
+                Look::Goes => {
+                    self.network.one_goes_on(now);
+                    self.begins(id).await;
+                }
                 Look::Never => drop(self.moves(id, QueueNews::WillNeverBegin).await),
                 Look::Waits(why) if task.reason.as_ref() != Some(&why) => {
                     self.moves(id, QueueNews::MustWait(why)).await;

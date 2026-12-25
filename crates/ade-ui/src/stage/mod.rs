@@ -24,6 +24,7 @@ use crate::cockpit::{Cockpit, ForTheStage, PanelTab};
 use crate::demo;
 use crate::glass::Screen;
 use crate::panel::Panel;
+use crate::quit;
 use crate::shell::Shell;
 use agents::{Agents, Errand};
 
@@ -139,6 +140,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         closed_at: left_at.map(|left| left.timestamp_millis()),
         player,
     };
+    quit::plays_a_host(cx);
     let stage = stand(cast, shell, toolbox.clone(), bus, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let panel = shell.read(cx).panel().clone();

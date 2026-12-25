@@ -36,7 +36,7 @@ pub(in crate::home) struct Over {
     result: SharedString,
     notice: Option<SharedString>,
     is_grave: bool,
-    lasted: SharedString,
+    lasted: Option<SharedString>,
     price: Option<SharedString>,
     diff: Option<SharedString>,
     way: Way,
@@ -58,6 +58,7 @@ impl Over {
         let session = task.session_id.and_then(|id| state.session(id));
         let diff = session.and_then(|session| changed(session.diff));
         let (lasted, price) = known.map(|it| morning::spent(&it.cost)).unwrap_or_default();
+        let morning::Ended { result, more } = morning::ended(task, state.queue());
         let unproven = match task.step {
             QueueStep::Failed => Outcome::Failed,
             QueueStep::Stopped => Outcome::Stopped,
@@ -69,10 +70,12 @@ impl Over {
             task: Arc::clone(task),
             outcome: known.map_or(unproven, |morning| morning.outcome),
             name: queue::name(task).into(),
-            result: morning::result(task, state.queue()).into(),
-            notice: morning::notice(known, task.resets).map(SharedString::from),
+            result: result.into(),
+            notice: morning::notice(known, task.resets)
+                .or(more)
+                .map(SharedString::from),
             is_grave: morning::holds_a_secret(known),
-            lasted: lasted.into(),
+            lasted: lasted.map(SharedString::from),
             price: price.map(SharedString::from),
             way: way_of(task, diff.is_some()),
             diff: diff.map(SharedString::from),
@@ -87,15 +90,23 @@ impl Over {
     pub(in crate::home) fn height(&self) -> Pixels {
         match self.leaf {
             Leaf::Annotated => home::LINE_TWO.px(),
+            Leaf::Plain if self.figures().is_empty() => home::LINE_TWO.px(),
             Leaf::Plain => home::LINE_TWO.px() + size::META_LINE.px(),
         }
+    }
+
+    fn figures(&self) -> Vec<SharedString> {
+        let all = [&self.lasted, &self.price, &self.diff];
+        let has_worked = self.way != Way::Again;
+        let all = all.into_iter().flatten().filter(|_| has_worked);
+        all.cloned().collect()
     }
 
     fn spoken(&self) -> SharedString {
         let result = [Some(&self.result), self.notice.as_ref()];
         let result: Vec<&str> = result.into_iter().flatten().map(|it| &**it).collect();
-        let spent = [Some(&self.lasted), self.price.as_ref()];
-        let spent: Vec<&str> = spent.into_iter().flatten().map(|it| &**it).collect();
+        let spent = [&self.lasted, &self.price].into_iter().flatten();
+        let spent: Vec<&str> = spent.map(|it| &**it).collect();
         say::queue::over_spoken(&*self.name, result.join(" "), spent.join(", ")).into()
     }
 
@@ -131,16 +142,31 @@ impl Over {
             .gap(space::S4)
             .child(sign(self.sign(cx)))
             .child(self.words(cx))
-            .when(self.leaf.annotated(), |row| {
+            .when(self.stands_in_columns(), |row| {
                 row.child(self.spent(cx)).child(self.lines(cx))
             })
-            .child(self.button(goes, cx))
+            .child(
+                self.place_of_the_button()
+                    .child(self.button(goes, keys.is_here(spot, cx), cx)),
+            )
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::queue_over_line(self.id);
         line_frame(frame, self.height(), keys, spot, window, cx)
             .child(row)
             .into_any_element()
+    }
+
+    fn stands_in_columns(&self) -> bool {
+        self.leaf.annotated() && !self.figures().is_empty()
+    }
+
+    fn place_of_the_button(&self) -> Div {
+        let place = h_flex().flex_none().justify_end();
+        match self.way {
+            Way::Again => place,
+            Way::Review | Way::Open => place.w(home::WAY),
+        }
     }
 
     fn sign(&self, cx: &App) -> impl IntoElement {
@@ -194,36 +220,39 @@ impl Over {
                 .child(name.flex_none().w(home::NAME))
                 .child(v_flex().flex_1().min_w_0().child(result).children(notice)),
             Leaf::Plain => {
-                let spent = [
-                    Some(self.lasted.clone()),
-                    self.price.clone(),
-                    self.diff.clone(),
-                ];
-                let spent: Vec<SharedString> = spent.into_iter().flatten().collect();
-                let last =
-                    notice.unwrap_or_else(|| Self::quiet(spent.join(" · ").into(), false, cx));
-                let result = result.type_meta();
+                let told = [Some(&self.result), self.notice.as_ref()];
+                let told: Vec<&str> = told.into_iter().flatten().map(|it| &**it).collect();
+                let told = SharedString::from(told.join(" "));
+                let told = div()
+                    .truncate()
+                    .type_meta()
+                    .child(told.clone())
+                    .test_text(told);
+                let figures = self.figures();
+                let figures = (!figures.is_empty())
+                    .then(|| Self::quiet(figures.join(" · ").into(), false, cx));
                 v_flex()
                     .flex_1()
                     .min_w_0()
                     .child(name)
-                    .child(result)
-                    .child(last)
+                    .child(told)
+                    .children(figures)
             }
         }
     }
 
-    fn spent(&self, cx: &App) -> Div {
+    fn spent(&self, cx: &App) -> impl IntoElement + use<> {
+        let figures = [&self.lasted, &self.price].into_iter().flatten();
+        let figures: Vec<_> = figures
+            .map(|figure| Self::quiet(figure.clone(), false, cx))
+            .collect();
         v_flex()
+            .id(ids::queue_over_spent(self.id))
             .flex_none()
             .w(home::SPENT)
             .items_end()
-            .child(Self::quiet(self.lasted.clone(), false, cx))
-            .children(
-                self.price
-                    .clone()
-                    .map(|price| Self::quiet(price, false, cx)),
-            )
+            .children(figures)
+            .test_support()
     }
 
     fn lines(&self, cx: &App) -> Div {
@@ -231,7 +260,12 @@ impl Over {
         div().flex_none().w(home::LINES).text_right().children(diff)
     }
 
-    fn button(&self, goes: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> Button {
+    fn button(
+        &self,
+        goes: impl Fn(&mut Window, &mut App) + 'static,
+        is_here: bool,
+        cx: &App,
+    ) -> Button {
         let label = match self.way {
             Way::Review => say::home::review(),
             Way::Open => say::home::open(),
@@ -242,7 +276,7 @@ impl Over {
             .word(cx.theme().foreground, cx)
             .flex_none()
             .mr(-press::PAD)
-            .tab_stop(false)
+            .tab_stop(is_here)
             .on_click(move |_, window, cx| {
                 cx.stop_propagation();
                 goes(window, cx);

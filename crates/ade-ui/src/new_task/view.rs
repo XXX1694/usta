@@ -8,18 +8,18 @@ use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, di
 
 use super::{AfterRule, Check, NewTaskForm, Place, Purpose, Start};
 use crate::choice::{Hang, Options, choice};
+use crate::closed::Part;
 use crate::folio::{blank, labelled, lines, measure, parted};
-use crate::page::hint;
-use crate::tokens::{Type, press, size, space, width};
+use crate::ids;
+use crate::tokens::{press, space, width};
 use crate::words::Words as _;
-use crate::{ids, queue};
 
-const SHOWN: usize = 3;
-const STARTS: [Start; 4] = [
+const STARTS: [Start; 5] = [
     Start::WhenFree,
     Start::After(AfterRule::Good),
     Start::After(AfterRule::Any),
     Start::At,
+    Start::Repeats,
 ];
 
 impl Start {
@@ -29,6 +29,7 @@ impl Start {
             Self::After(AfterRule::Good) => say::queue::after_above_good(),
             Self::After(AfterRule::Any) => say::queue::after_above_any(),
             Self::At => say::queue::at_a_time(),
+            Self::Repeats => say::queue::on_a_schedule(),
         }
     }
 }
@@ -54,7 +55,7 @@ impl Check {
 }
 
 impl NewTaskForm {
-    fn sets<T: 'static>(
+    pub(super) fn sets<T: 'static>(
         &self,
         set: fn(&mut Self, T),
         cx: &Context<Self>,
@@ -90,8 +91,7 @@ impl NewTaskForm {
                     let item = PopupMenuItem::new(project.name.clone());
                     menu.item(item.checked(current == Some(id)).on_click(move |_, _, cx| {
                         form.update(cx, |form, cx| {
-                            form.project = Some(id);
-                            cx.notify();
+                            form.takes_the_project(id, cx);
                         })
                         .ok();
                     }))
@@ -100,11 +100,17 @@ impl NewTaskForm {
     }
 
     fn start_row(&self, cx: &Context<Self>) -> Div {
+        if matches!(self.purpose, Purpose::Reschedule(_)) {
+            return self.schedule_row(None::<Div>, cx);
+        }
         let has_above = self.task_above(cx).is_some();
-        let starts: Vec<Start> = STARTS
-            .into_iter()
-            .filter(|start| has_above || !matches!(start, Start::After(_)))
-            .collect();
+        let may_repeat = self.purpose == Purpose::Add && Part::Schedule.is_open();
+        let is_offered = |start: &Start| match start {
+            Start::After(_) => has_above,
+            Start::Repeats => may_repeat,
+            Start::WhenFree | Start::At => true,
+        };
+        let starts: Vec<Start> = STARTS.into_iter().filter(is_offered).collect();
         let field = choice(
             ids::NEW_TASK_START,
             Hang::Start,
@@ -112,6 +118,9 @@ impl NewTaskForm {
             self.sets(|form, start| form.start = start, cx),
             cx,
         );
+        if self.is_on_a_schedule() {
+            return self.schedule_row(Some(field), cx);
+        }
         let clock = (self.start == Start::At).then(|| {
             let clock = blank(ids::NEW_TASK_CLOCK, &self.clock).named(say::queue::at_a_time());
             div().flex_none().w(measure::LABEL).child(clock)
@@ -196,18 +205,10 @@ impl NewTaskForm {
         labelled(say::queue::which_agent(), row, cx)
     }
 
-    fn told(&self, cx: &App) -> Div {
-        let told = self
-            .warning(cx)
-            .unwrap_or_else(|| say::queue::lid_and_power().into());
-        let line = div().id(ids::NEW_TASK_TOLD).role(Role::Status);
-        let line = line.aria_label(told.clone()).child(hint(told, cx));
-        labelled("", line.test_support(), cx).pt(space::S2)
-    }
-
     pub(super) fn answers(&self, cx: &Context<Self>) -> Div {
         let label = match self.purpose {
-            Purpose::Edit(_) => say::queue::save(),
+            Purpose::Edit(_) | Purpose::Reschedule(_) => say::queue::save(),
+            _ if self.is_on_a_schedule() => say::queue::put_on_a_schedule(),
             Purpose::Add | Purpose::Again(..) => say::queue::add_to_the_queue(),
         };
         let is_off = self.is_sending || self.written(cx).is_empty();
@@ -227,38 +228,6 @@ impl NewTaskForm {
             .pt(space::S1)
             .child(parted(add, Some(close.into_any_element())))
     }
-
-    fn added_rows(&self, cx: &Context<Self>) -> Option<Div> {
-        if self.purpose != Purpose::Add {
-            return None;
-        }
-        let added = self.added(cx);
-        let last = added.last()?.id;
-        let theme = cx.theme();
-        let undo = Button::new(ids::NEW_TASK_UNDO)
-            .label(say::queue::undo())
-            .word(theme.foreground, cx)
-            .mr(-press::PAD)
-            .on_click(cx.listener(move |form, _, _, cx| form.takes_back(last, cx)));
-        let mut undo = Some(undo);
-        let rows = added.iter().rev().take(SHOWN).map(|task| {
-            let name = SharedString::from(queue::name(task));
-            h_flex()
-                .id(ids::new_task_added(task.id))
-                .w_full()
-                .h(size::ROW_SM)
-                .gap(space::S3)
-                .type_body()
-                .child(div().flex_1().min_w_0().truncate().child(name))
-                .children(undo.take())
-                .test_support()
-        });
-        let rows: Vec<_> = rows.collect();
-        let more = added.len().saturating_sub(SHOWN);
-        let more = (more > 0).then(|| hint(say::queue::and_more(more), cx));
-        let list = v_flex().w_full().children(rows).children(more);
-        Some(labelled(say::queue::in_the_queue_now(), list, cx).pt(space::S2))
-    }
 }
 
 impl Render for NewTaskForm {
@@ -275,7 +244,7 @@ impl Render for NewTaskForm {
             .child(labelled(say::new_session::task(), text, cx).pb(space::S2))
             .child(labelled(say::new_session::project(), project, cx))
             .child(self.start_row(cx))
-            .child(self.place_row(cx))
+            .children((!self.is_on_a_schedule()).then(|| self.place_row(cx)))
             .child(self.check_row(cx))
             .child(self.agent_row(cx))
             .child(self.told(cx))

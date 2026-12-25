@@ -28,25 +28,25 @@ fn parts(shares: &Shares, cx: &App) -> [Part; 4] {
             id: "yours",
             name: say::knowledge::yours(),
             tokens: shares.ours,
-            ink: fill::control(cx),
+            ink: cx.theme().foreground,
         },
         Part {
             id: "plugins",
             name: say::knowledge::plugins(),
             tokens: shares.plugins,
-            ink: fill::idle(cx),
+            ink: fill::soft(cx),
         },
         Part {
             id: "usta",
             name: say::knowledge::usta(),
             tokens: shares.usta,
-            ink: fill::at_rest(cx),
+            ink: fill::idle(cx),
         },
         Part {
             id: "rest",
             name: say::knowledge::claude_code_and_tools(),
             tokens: shares.rest,
-            ink: fill::menu_row(cx),
+            ink: fill::at_rest(cx),
         },
     ]
 }
@@ -140,4 +140,30 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         .child(bar)
         .child(names);
     leaf.row(body).pt(space::S6)
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_project::knowledge::Shares;
+    use gpui_kit::TestAppContext;
+    use gpui_kit::component::ActiveTheme;
+
+    use super::parts;
+    use crate::look::{self, pairs::MARK, shade::ratio};
+
+    #[gpui_kit::test]
+    fn every_share_is_seen_on_the_page_and_is_quieter_than_the_one_before(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            for look in look::ready() {
+                look::wear(look, false, cx);
+                let page = cx.theme().background;
+                let parts = parts(&Shares::default(), cx);
+                let seen: Vec<f32> = parts.iter().map(|part| ratio(part.ink, page)).collect();
+                assert!(seen.iter().all(|by| *by >= MARK), "{}: {seen:?}", look.id);
+                let falls = seen.windows(2).all(|pair| pair[0] > pair[1]);
+                assert!(falls, "{}: {seen:?}", look.id);
+            }
+        });
+    }
 }

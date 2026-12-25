@@ -68,6 +68,7 @@ mod stumble;
 mod teams;
 mod trouble;
 mod undo;
+mod unopened;
 mod unsent;
 mod whereabouts;
 
@@ -130,7 +131,7 @@ use crate::board::Desk;
 use crate::bridge;
 use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
-use crate::signal::Turns;
+use crate::signal::{Lines, Turns};
 use crate::terminals::Terminals;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -172,6 +173,7 @@ pub struct Cockpit {
     pair: pair::Pair,
     page_focus: FocusHandle,
     turns: Turns,
+    lines: Lines,
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
@@ -201,6 +203,7 @@ pub struct Cockpit {
     decided: decisions::Decisions,
     small: small::Small,
     stand_ins: stand_in::StandIns,
+    unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -251,6 +254,7 @@ impl Cockpit {
             pair: pair::Pair::default(),
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
+            lines: Lines::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
@@ -280,6 +284,7 @@ impl Cockpit {
             decided: decisions::Decisions::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
+            unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -287,6 +292,7 @@ impl Cockpit {
                 cx.observe_self(|this, cx| {
                     this.follow_troubles(cx);
                     this.keep_up_with_the_prs(cx);
+                    this.lines.forget();
                 }),
                 setups,
             ],
@@ -351,6 +357,10 @@ impl Cockpit {
         &self.turns
     }
 
+    pub(crate) fn lines(&self) -> &Lines {
+        &self.lines
+    }
+
     pub fn skipped_events(&self) -> u64 {
         self.skipped
     }
@@ -406,6 +416,7 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_the_queue(&changes, cx);
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);

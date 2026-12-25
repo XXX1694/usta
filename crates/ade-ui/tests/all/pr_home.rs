@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::forge::{Followed, Outcome, Pr, PrState, Repo, Review};
-use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
+use ade_core::{AgentStatus, BusEvent, GateStatus, SessionId, TaskSession};
 use ade_ui::cockpit::{Change, GroupKey, HomeKey, PanelTab, sidebar_groups};
 use ade_ui::ids;
 use gpui_kit::base::test_support::texts;
@@ -10,7 +10,7 @@ use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use crate::support::forge::pr_42;
 use crate::support::settings::click;
-use crate::support::{cockpit, feed, frame, open, project, session};
+use crate::support::{cockpit, feed, frame, open, open_session, project, session};
 
 fn numbered(number: u64, pr: Pr) -> Followed {
     let id = Repo::at("git@github.com:harbor/app.git")

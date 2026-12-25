@@ -2,21 +2,21 @@ use rusqlite::{Connection, Row, named_params};
 
 use crate::error::StoreError;
 use crate::ids::QueueTaskId;
-use crate::queue::{AfterRule, QueuedTask, TaskAfter, TaskCheck, TaskPlace};
+use crate::queue::{AfterRule, OnSchedule, QueuedTask, TaskAfter, TaskCheck, TaskPlace};
 use crate::store::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
 
 const COLUMNS: &str = "id, position, project_id, text, place, place_of, check_kind, own_check, \
     after_kind, after_task, after_rule, after_at, model, effort, mode, phone, state, reason, \
     session_id, again_of, continue_at, stops, mended, resets, created_at, changed_at, \
-    started_at, ended_at, seen_at";
+    started_at, ended_at, seen_at, routine_id, due_at";
 const UPSERT: &str = "INSERT INTO queue_tasks (id, position, project_id, text, place, place_of, \
     check_kind, own_check, after_kind, after_task, after_rule, after_at, model, effort, mode, \
     phone, state, reason, session_id, again_of, continue_at, stops, mended, resets, created_at, \
-    changed_at, started_at, ended_at, seen_at) VALUES (:id, :position, :project_id, :text, \
+    changed_at, started_at, ended_at, seen_at, routine_id, due_at) VALUES (:id, :position, :project_id, :text, \
     :place, :place_of, :check_kind, :own_check, :after_kind, :after_task, :after_rule, \
     :after_at, :model, :effort, :mode, :phone, :state, :reason, :session_id, :again_of, \
     :continue_at, :stops, :mended, :resets, :created_at, :changed_at, :started_at, :ended_at, \
-    :seen_at) ON CONFLICT (id) DO UPDATE SET position = excluded.position, \
+    :seen_at, :routine_id, :due_at) ON CONFLICT (id) DO UPDATE SET position = excluded.position, \
     project_id = excluded.project_id, text = excluded.text, place = excluded.place, \
     place_of = excluded.place_of, check_kind = excluded.check_kind, \
     own_check = excluded.own_check, after_kind = excluded.after_kind, \
@@ -26,7 +26,8 @@ const UPSERT: &str = "INSERT INTO queue_tasks (id, position, project_id, text, p
     reason = excluded.reason, session_id = excluded.session_id, again_of = excluded.again_of, \
     continue_at = excluded.continue_at, stops = excluded.stops, mended = excluded.mended, \
     resets = excluded.resets, changed_at = excluded.changed_at, \
-    started_at = excluded.started_at, ended_at = excluded.ended_at, seen_at = excluded.seen_at";
+    started_at = excluded.started_at, ended_at = excluded.ended_at, seen_at = excluded.seen_at, \
+    routine_id = excluded.routine_id, due_at = excluded.due_at";
 
 struct Place(&'static str, Option<QueueTaskId>);
 
@@ -117,6 +118,8 @@ pub(super) fn upsert(connection: &Connection, task: &QueuedTask) -> Result<(), S
             ":started_at": task.started_at.map(millis),
             ":ended_at": task.ended_at.map(millis),
             ":seen_at": task.seen_at.map(millis),
+            ":routine_id": task.call.map(|call| call.routine.to_string()),
+            ":due_at": task.call.map(|call| millis(call.due)),
         },
     )?;
     Ok(())
@@ -183,6 +186,15 @@ fn after(row: &Row<'_>) -> Result<TaskAfter, StoreError> {
     }
 }
 
+fn call(row: &Row<'_>) -> Result<Option<OnSchedule>, StoreError> {
+    let routine = optional_id(
+        "queue_tasks.routine_id",
+        text(row, "routine_id")?.as_deref(),
+    )?;
+    let called = routine.zip(at(row, "due_at")?);
+    Ok(called.map(|(routine, due)| OnSchedule { routine, due }))
+}
+
 fn read(row: &Row<'_>) -> Result<QueuedTask, StoreError> {
     let id: String = row.get("id")?;
     let project: String = row.get("project_id")?;
@@ -206,6 +218,7 @@ fn read(row: &Row<'_>) -> Result<QueuedTask, StoreError> {
             text(row, "session_id")?.as_deref(),
         )?,
         again_of: optional_id("queue_tasks.again_of", text(row, "again_of")?.as_deref())?,
+        call: call(row)?,
         continue_at: at(row, "continue_at")?,
         stops: row.get("stops")?,
         mended: row.get("mended")?,

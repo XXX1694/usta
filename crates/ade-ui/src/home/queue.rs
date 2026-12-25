@@ -1,24 +1,27 @@
 mod add;
 mod head;
 mod over;
+mod routine;
 mod task;
 
 use std::sync::Arc;
 
 use ade_core::{QueueStep, QueuedTask, SessionId};
-use gpui_kit::{App, Entity};
+use gpui_kit::{App, Entity, Window};
 
 use self::head::Top;
 use self::task::Line;
 use super::away::Away;
-use super::leaf::Leaf;
+use super::leaf::{Columns, Leaf};
 use super::sections::{Fold, Item};
+use crate::closed::Part;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::tokens::home;
 
 pub(super) use add::add_task;
 pub(super) use head::Top as QueueTop;
 pub(super) use over::Over;
+pub(super) use routine::Line as RoutineLine;
 pub(super) use task::Line as QueueLine;
 
 fn stands_here(task: &QueuedTask, cockpit: &Cockpit) -> bool {
@@ -74,7 +77,14 @@ pub(super) fn over(
     all.into_iter()
 }
 
-pub(super) fn items(cockpit: &Entity<Cockpit>, leaf: Leaf, is_open: bool, cx: &App) -> Vec<Item> {
+pub(super) fn items(
+    cockpit: &Entity<Cockpit>,
+    columns: Columns,
+    is_open: impl Fn(Fold) -> bool,
+    window: &Window,
+    cx: &App,
+) -> Vec<Item> {
+    let leaf = columns.leaf;
     let view = cockpit.read(cx);
     let tasks = listed(view);
     let all = tasks.len();
@@ -82,14 +92,36 @@ pub(super) fn items(cockpit: &Entity<Cockpit>, leaf: Leaf, is_open: bool, cx: &A
         return Vec::new();
     }
     let rest = all.saturating_sub(home::TASKS_AT_ONCE);
-    let shown = match is_open {
+    let is_whole = is_open(Fold::Queue);
+    let shown = match is_whole {
         true => all,
         false => home::TASKS_AT_ONCE,
     };
-    let mut items = vec![Item::QueueTop(Top::of(view, all > 0))];
+    let mut items = vec![Item::QueueTop(Top::of(
+        cockpit,
+        all > 0,
+        columns,
+        window,
+        cx,
+    ))];
     let lines = tasks.into_iter().take(shown).enumerate();
     items.extend(lines.map(|(at, task)| Item::Task(Line::of(&task, (at + 1, all), leaf, view))));
-    items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_open).then_some(rest))));
+    items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_whole).then_some(rest))));
+    items.extend(routines(view, leaf, is_open(Fold::Routines)));
     items.push(Item::AddTask);
     items
+}
+
+fn routines(cockpit: &Cockpit, leaf: Leaf, is_whole: bool) -> Vec<Item> {
+    let known = cockpit.state().queue().routines();
+    let all = known.len();
+    if all == 0 || !Part::Schedule.is_open() {
+        return Vec::new();
+    }
+    let rest = all.saturating_sub(home::ROUTINES_AT_ONCE);
+    let shown = all - if is_whole { 0 } else { rest };
+    let lines = known.iter().take(shown);
+    let lines = lines.map(|it| Item::Routine(RoutineLine::of(it, leaf, cockpit)));
+    let more = || Item::More(Fold::Routines, (!is_whole).then_some(rest));
+    lines.chain((rest > 0).then(more)).collect()
 }

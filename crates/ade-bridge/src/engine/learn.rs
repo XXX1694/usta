@@ -125,6 +125,7 @@ impl Live {
         merged.heard_at = ours.heard_at;
         merged.rested_at = ours.rested_at.max(heard.rested_at);
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
+        merged.counts_from = ours.counts_from.max(heard.counts_from);
         merged.turn_started_at = ours.turn_started_at;
         merged.waits_for_subagents = ours.waits_for_subagents;
         merged.commands_left_running = ours.commands_left_running;

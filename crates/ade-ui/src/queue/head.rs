@@ -1,4 +1,4 @@
-use ade_core::{Cause, PlanUsage, QueueDo, QueueReason, QueueStep, QueuedTask, Trouble};
+use ade_core::{Cause, PlanUsage, ProjectId, QueueDo, QueueReason, QueueStep, QueuedTask, Trouble};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 
@@ -29,6 +29,7 @@ pub enum Stands {
     Reserve(Option<DateTime<Utc>>),
     Spends(DateTime<Utc>),
     Battery,
+    Unopened(ProjectId, String),
     AskedMany(usize),
     NotKnownYet,
     Usual,
@@ -131,6 +132,24 @@ impl Head {
         }
     }
 
+    pub fn beside_an_unopened(mut self, unopened: Option<(ProjectId, String)>) -> Self {
+        let stands_still = matches!(
+            self.stands,
+            Stands::HostWasDown | Stands::Trouble(_) | Stands::Paused { .. }
+        );
+        if let Some((project, name)) = unopened.filter(|_| !stands_still) {
+            self.stands = Stands::Unopened(project, name);
+        }
+        self
+    }
+
+    pub fn opens(&self) -> Option<ProjectId> {
+        match self.stands {
+            Stands::Unopened(project, _) => Some(project),
+            _ => None,
+        }
+    }
+
     pub fn shows_a_bar(&self) -> bool {
         matches!(
             self.stands,
@@ -138,10 +157,18 @@ impl Head {
         )
     }
 
+    pub fn has_a_line_over(&self) -> bool {
+        self.shows_a_bar() && self.bar.is_some() || self.act().is_some() || self.opens().is_some()
+    }
+
     pub fn is_bright(&self) -> bool {
         matches!(
             self.stands,
-            Stands::HostWasDown | Stands::Trouble(_) | Stands::Paused { .. } | Stands::Reserve(_)
+            Stands::HostWasDown
+                | Stands::Trouble(_)
+                | Stands::Paused { .. }
+                | Stands::Reserve(_)
+                | Stands::Unopened(..)
         )
     }
 
@@ -162,6 +189,7 @@ impl Head {
             Stands::Reserve(None) => say::queue::reserve(used, self.kept),
             Stands::Spends(until) => say::queue::spends_until(self.kept, clock(*until)),
             Stands::Battery => say::queue::battery().to_owned(),
+            Stands::Unopened(_, name) => say::queue::never_opened_in(name),
             Stands::AskedMany(many) => say::queue::asked_many(*many),
             Stands::NotKnownYet => say::queue::not_known_yet().to_owned(),
             Stands::Usual => match self.bar {

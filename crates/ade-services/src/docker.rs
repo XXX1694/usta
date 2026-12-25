@@ -34,6 +34,7 @@ const FROM_FAR: [&str; 2] = [
     "COMPOSE_EXPERIMENTAL_OCI_REMOTE",
 ];
 const OFF: &str = "0";
+const ENV: &str = "/usr/bin/env";
 const WARNS: &str = "level=warning";
 
 #[derive(Clone, Debug)]
@@ -41,6 +42,11 @@ pub struct Docker {
     program: Program,
     app: PathBuf,
     opener: Program,
+}
+
+pub(crate) fn told_to_stay_near() -> impl Iterator<Item = String> {
+    let told = FROM_FAR.iter().map(|name| format!("{name}={OFF}"));
+    std::iter::once(ENV.to_owned()).chain(told)
 }
 
 impl Docker {

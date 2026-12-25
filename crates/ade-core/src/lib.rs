@@ -73,7 +73,8 @@ pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
-    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId, TerminalId, WindowId,
+    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
+    WindowId,
 };
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
@@ -94,10 +95,11 @@ pub use program::{
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use queue::{
-    AfterRule, Cost, DraftRefused, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow, Notice,
-    Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews,
-    QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES, RunWhy,
-    SendState, SendWhy, TaskAfter, TaskCheck, TaskPlace, may_be_removed,
+    AfterRule, Cost, DraftRefused, Due, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow,
+    Notice, OnSchedule, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft,
+    QueueNews, QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES,
+    Routine, RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, TaskAfter,
+    TaskCheck, TaskPlace, may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;

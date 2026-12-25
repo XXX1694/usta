@@ -111,8 +111,8 @@ pub struct Line {
     pub beneath: Option<String>,
     pub is_missing: bool,
     pub is_long: bool,
-    pub is_said: bool,
     pub is_a_word: bool,
+    pub is_said: bool,
     pub is_open: Option<bool>,
     pub hint: Option<String>,
     pub act: Act,
@@ -138,8 +138,8 @@ impl Line {
             beneath: None,
             is_missing: false,
             is_long: false,
-            is_said: false,
             is_a_word: false,
+            is_said: false,
             is_open: None,
             hint: None,
             act,
@@ -149,6 +149,10 @@ impl Line {
 
     pub fn key(&self) -> u64 {
         key_of(&self.id)
+    }
+
+    pub(super) fn is_a_part(&self) -> bool {
+        self.is_long || self.is_a_word
     }
 }
 

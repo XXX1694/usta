@@ -1,13 +1,14 @@
 use ade_core::{
     AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, Trouble, time, title_of,
 };
-use ade_words as say;
+use ade_words::{self as say, Told};
 use chrono::{DateTime, Utc};
 
 use crate::cockpit::Queued;
 use crate::trouble::{reset_time, told};
 
 const LONGEST_NAME: usize = 40;
+const TESTS: &str = "tests";
 
 pub fn name(task: &QueuedTask) -> String {
     title_of(&task.text).unwrap_or_else(|| task.text.trim().to_owned())
@@ -20,6 +21,18 @@ fn name_of(id: QueueTaskId, queued: &Queued) -> Option<String> {
         true => format!("{}…", short.trim_end()),
         false => whole,
     })
+}
+
+fn checks_failed(told: &str) -> String {
+    let names = match Told::recalled(told) {
+        Some(Told::ChecksFailed { names } | Told::ChecksFailedAgain { names, .. }) => names,
+        _ => told.to_owned(),
+    };
+    match names.as_str() {
+        TESTS => say::queue::tests_failed().to_owned(),
+        many if many.contains(',') => say::queue::some_checks_failed(many),
+        one => say::queue::checks_failed(one),
+    }
 }
 
 pub fn reason(task: &QueuedTask, queued: &Queued) -> String {
@@ -62,7 +75,17 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
                 say::queue::skipped_after,
             )
         }
-        QueueReason::Checks(name) => say::queue::checks_failed(name),
+        QueueReason::Missed(times) | QueueReason::StillGoes(times) => {
+            let at = task.call.map(|call| reset_time(call.due, now));
+            let at = at.unwrap_or_default();
+            match (why, *times) {
+                (QueueReason::Missed(_), ..=1) => say::queue::missed(at),
+                (QueueReason::Missed(_), times) => say::queue::missed_times(times as usize),
+                (_, ..=1) => say::queue::still_went(at),
+                (_, times) => say::queue::still_went_times(times as usize),
+            }
+        }
+        QueueReason::Checks(told) => checks_failed(told),
         QueueReason::ChecksNotRun(name) => say::queue::checks_not_run(name),
         QueueReason::Circles(what) => say::queue::circles(what),
         QueueReason::CrashAgain(cause) if !cause.ended_the_agent() => {
@@ -110,6 +133,8 @@ fn plain(why: &QueueReason) -> &'static str {
         | Why::Checks(_)
         | Why::ChecksNotRun(_)
         | Why::Fault(_)
+        | Why::Missed(_)
+        | Why::StillGoes(_)
         | Why::Circles(_) => "",
     }
 }
@@ -209,6 +234,10 @@ mod tests {
             Why::Circles(text()),
             Why::Silent,
             Why::LimitAgain,
+            Why::Missed(1),
+            Why::Missed(4),
+            Why::StillGoes(1),
+            Why::StillGoes(2),
         ]
     }
 
@@ -277,5 +306,30 @@ mod tests {
         }
         assert_eq!(reason(&first, &queued), "next, when a place is free");
         assert_eq!(reason(&second, &queued), "when a place is free");
+    }
+
+    #[test]
+    fn failed_checks_are_told_as_a_sentence() {
+        for (told, english, russian) in [
+            (
+                "tests failed",
+                "Tests failed after 3 tries.",
+                "Тесты не прошли за 3 попытки.",
+            ),
+            (
+                "lint failed again after 2 retries",
+                "lint failed after 3 tries.",
+                "Проверка lint не прошла за 3 попытки.",
+            ),
+            (
+                "lint, types failed",
+                "lint, types failed after 3 tries.",
+                "Проверки lint, types не прошли за 3 попытки.",
+            ),
+        ] {
+            let said = |tongue| said_in(tongue, || checks_failed(told));
+            assert_eq!(said(Tongue::English), english);
+            assert_eq!(said(Tongue::Russian), russian);
+        }
     }
 }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AfterRule, QueueDo, QueuedTask, Store, TaskAfter};
+use ade_core::{AfterRule, Project, QueueDo, QueuedTask, Store, TaskAfter};
 use ade_ui::{ids, new_task};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -18,11 +18,18 @@ const TEXTS: [&str; 5] = [
     "Shell completions",
 ];
 
-fn paused_queue(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
+pub fn paused_queue(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
+    paused_queue_of(|_| project("shop"), cx)
+}
+
+pub fn paused_queue_of(
+    project: impl FnOnce(&Stand) -> Project,
+    cx: &mut TestAppContext,
+) -> (Stand, &mut VisualTestContext) {
     let (stand, cx) = stand_at_a_host(cx);
     Store::open(&stand.file())
         .unwrap()
-        .upsert_project(&project("shop"))
+        .upsert_project(&project(&stand))
         .unwrap();
     bind(&stand.shell, cx);
     stand.opens(cx);
@@ -42,12 +49,12 @@ fn paused_queue(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContext) {
     (stand, cx)
 }
 
-fn opens_the_form(stand: &Stand, cx: &mut VisualTestContext) {
+pub fn opens_the_form(stand: &Stand, cx: &mut VisualTestContext) {
     cx.update(|window, cx| new_task::open(&stand.cockpit, window, cx));
     frame(cx);
 }
 
-fn tasks(stand: &Stand, cx: &mut VisualTestContext) -> Vec<QueuedTask> {
+pub fn tasks(stand: &Stand, cx: &mut VisualTestContext) -> Vec<QueuedTask> {
     stand.cockpit.read_with(cx, |it, _| {
         let tasks = it.state().queue().tasks().iter();
         tasks.map(|task| QueuedTask::clone(task)).collect()

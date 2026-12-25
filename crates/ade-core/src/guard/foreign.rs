@@ -186,11 +186,17 @@ fn shows_a_talk(call: Call<'_>) -> Option<&'static str> {
         });
         asked || call.has_letter('c')
     };
-    let is_by_me = call.value_of(None, &["--author"]) == Some("@me");
+    let is_by_others_too = || {
+        let mut parts = call.words().flat_map(|word| word.split([',', '=']));
+        parts.any(|part| ["comments", "--comments", "reviews"].contains(&part))
+    };
+    let is_by_me = call.value_of(None, &["--author"]) == Some("@me") && !is_by_others_too();
+    let is_whole = call.value_of(None, &["--json"]).is_none();
     let shows = match (what, how) {
-        ("issue" | "search", _) if is_by_me => false,
+        ("issue" | "pr" | "mr" | "search", _) if is_by_me => false,
         ("issue", "view") | ("search", "issues" | "prs") => true,
-        ("issue", "list" | "status") | ("pr" | "mr", "view") => with_the_talk(),
+        ("pr" | "mr", "view") => is_whole || with_the_talk(),
+        ("issue" | "pr" | "mr", "list" | "status") => with_the_talk(),
         ("api", _) => call
             .words()
             .any(|word| word == "graphql" || TALKS.iter().any(|talk| word.contains(talk))),
