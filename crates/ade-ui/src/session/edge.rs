@@ -18,6 +18,8 @@ use super::setting::arriving;
 use super::sheet::Sheet;
 use crate::tokens::{sheet, size, space};
 
+const MOST_KEPT: usize = 48;
+
 struct Kept {
     state: Entity<TextViewState>,
     drawn_at: u64,
@@ -33,8 +35,14 @@ pub(super) struct Texts {
 impl Texts {
     pub(super) fn turn(&mut self) {
         let last = self.turn;
-        self.kept.retain(|_, text| text.drawn_at >= last);
         self.turn += 1;
+        let Some(over) = self.kept.len().checked_sub(MOST_KEPT) else {
+            return;
+        };
+        let mut drawn: Vec<u64> = self.kept.values().map(|text| text.drawn_at).collect();
+        drawn.sort_unstable();
+        let oldest = drawn.get(over).copied().unwrap_or(last).min(last);
+        self.kept.retain(|_, text| text.drawn_at >= oldest);
     }
 }
 
@@ -70,6 +78,11 @@ impl SessionView {
             drawn_at: turn,
         };
         self.texts.kept.insert(id, kept);
+    }
+
+    pub(super) fn is_still_read(&self, id: EventId, cx: &App) -> bool {
+        let kept = self.texts.kept.get(&id);
+        kept.is_some_and(|kept| kept.state.read(cx).is_parsing())
     }
 
     pub(super) fn kept_text(&self, id: EventId, cx: &App) -> Option<TextView> {
