@@ -188,7 +188,7 @@ fn starting_again_and_a_claude_tab_follow_what_the_session_uses_now(cx: &mut Tes
         });
     });
     wait_until(cx, "the second Claude Code to start", |_| {
-        agent.arguments().ends_with(" --continue")
+        agent.arguments().ends_with(" --continue") && agent.session() != id.to_string()
     });
     let line = agent.arguments();
     assert!(
