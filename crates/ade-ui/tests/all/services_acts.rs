@@ -12,6 +12,7 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use crate::pretend::{Pretend, Says};
+use crate::support::agent::write;
 use crate::support::{
     cockpit, feed, frame, open, open_session, session, use_plain_shell, wait_until,
 };
@@ -280,9 +281,7 @@ fn the_log_goes_into_the_field_once_without_its_keys(cx: &mut TestAppContext) {
         is_there(ids::SERVICE_LOG_GIVE, cx)
     });
     let session = yard.view.read_with(cx, |view, _| view.session().clone());
-    session.update_in(cx, |session, window, cx| {
-        session.write("Please look", window, cx);
-    });
+    write(cx, "Please look", "");
     let message = |cx: &mut VisualTestContext| session.read_with(cx, |view, cx| view.message(cx));
     cx.update(|window, cx| window.click(ids::SERVICE_LOG_GIVE, cx));
     wait_until(cx, "the log to stand in the field", |cx| {
