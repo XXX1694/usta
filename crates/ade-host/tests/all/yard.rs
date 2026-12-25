@@ -131,10 +131,14 @@ while IFS= read -r line; do
     done
     ;;
   *'failed on PR'*)
-    echo "$text" >> kept.txt
-    git add kept.txt
-    git commit -qm "fix: what the check found"
-    git update-ref refs/remotes/origin/splits HEAD
+    if [ -x '@ROOT@/mends' ]; then
+      '@ROOT@/mends' >> '@ROOT@/mended' 2>&1
+    else
+      echo "$text" >> kept.txt
+      git add kept.txt
+      git commit -qm "fix: what the check found"
+      git update-ref refs/remotes/origin/splits HEAD
+    fi
     ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac
@@ -150,7 +154,7 @@ pub struct Yard {
     seen: Vec<QueuedTask>,
 }
 
-fn executable(file: &Path, text: &str) {
+pub fn executable(file: &Path, text: &str) {
     fs::write(file, text).unwrap();
     fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
 }
