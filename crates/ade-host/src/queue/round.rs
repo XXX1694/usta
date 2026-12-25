@@ -10,9 +10,10 @@ use tokio::task::spawn_blocking;
 
 use super::deliver::Delivered;
 use super::drive::Drive;
-use super::need::{Need, need_of};
+use super::need::need_of;
 use super::places::{Ground, Look};
 use super::sight::Sight;
+use crate::awake::Need;
 
 const STARTS_WITHIN: TimeDelta = TimeDelta::seconds(60);
 const STAYS_FOR: TimeDelta = TimeDelta::seconds(60);
@@ -103,7 +104,7 @@ impl Drive {
             roots: &self.roots,
             copies,
             free_space,
-            battery_is_low: *self.grounds.battery_is_low.borrow(),
+            battery_is_low: self.grounds.stands.borrow().is_low,
             now,
         }
     }

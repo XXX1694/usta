@@ -25,6 +25,7 @@ use ade_project::Approvals;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 
+use crate::awake::{Need, Stands};
 use crate::outbox::Outbox;
 use crate::seats::Seats;
 use crate::wire::Outfit;
@@ -33,7 +34,6 @@ use deliver::{Delivered, Desk, HEARD_WITHIN};
 use drive::Drive;
 use said::Carried;
 
-pub(crate) use need::Need;
 pub(crate) use said::picks_up_the_messages;
 
 #[derive(Clone)]
@@ -45,7 +45,7 @@ pub(crate) struct Grounds {
     pub(crate) approvals: Approvals,
     pub(crate) outfit: PathBuf,
     pub(crate) windows: watch::Receiver<usize>,
-    pub(crate) battery_is_low: watch::Receiver<bool>,
+    pub(crate) stands: watch::Receiver<Stands>,
     pub(crate) need: watch::Sender<Need>,
 }
 

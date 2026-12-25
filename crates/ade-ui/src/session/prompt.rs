@@ -15,6 +15,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::back;
 use super::items::{body_of, hour};
 use super::reader::to_the_end;
 use super::sheet::rule;
@@ -23,7 +24,7 @@ use crate::fill;
 use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, face, inner_ring, radius, sheet, size, space};
-use crate::widgets::inline_icon;
+use crate::widgets::{ROW_GROUP, inline_icon};
 
 const ROW_CHARS: usize = 72;
 const FOLDS_OVER: usize = 14;
@@ -249,6 +250,7 @@ pub(super) fn prompt(
     };
     let chapter = opens_a_chapter(text);
     let at = hour(event, size::CHAPTER_LINE.px(), face::CHAPTER.px(), cx);
+    let at = back::sign(view, event, at, cx);
     let column = view.sheet().measure(view.room.get());
     let narrower = chapter
         .then(|| written(text).next())
@@ -288,6 +290,7 @@ pub(super) fn prompt(
                 })
                 .test_support(),
         )
+        .group(ROW_GROUP)
         .into_any_element()
 }
 

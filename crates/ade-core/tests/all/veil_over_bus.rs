@@ -88,6 +88,13 @@ async fn the_store_never_holds_the_mark() {
             assert!(!holds, "{} holds {secret}", place.display());
         }
     }
+    assert!(
+        store
+            .find_spoken("USTA_LEAK_7f3a9c", 20)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(!store.find_spoken("server", 20).unwrap().is_empty());
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept.project_root, session.project_root);
     assert_eq!(kept.prompt, "use <key>");

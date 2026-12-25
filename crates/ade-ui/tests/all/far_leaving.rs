@@ -103,6 +103,7 @@ fn the_question_counts_what_goes_on() {
     let words = |working, asking, others| {
         let staying = Staying {
             working,
+            in_a_turn: working.min(2),
             asking,
             others,
         };
@@ -113,11 +114,17 @@ fn the_question_counts_what_goes_on() {
     let told = [
         (
             (3, 2, 1),
-            Some("3 agents are working. They go on without the window. [Leave them working]"),
+            Some(
+                "3 agents are working. They go on without the window, and this Mac stays awake \
+                 while they work. [Leave them working]",
+            ),
         ),
         (
             (1, 0, 0),
-            Some("1 agent is working. It goes on without the window. [Leave it working]"),
+            Some(
+                "1 agent is working. It goes on without the window, and this Mac stays awake \
+                 while it works. [Leave it working]",
+            ),
         ),
         (
             (0, 2, 0),
@@ -140,4 +147,13 @@ fn the_question_counts_what_goes_on() {
     for ((working, asking, others), expected) in told {
         assert_eq!(words(working, asking, others).as_deref(), expected);
     }
+    let left_behind = Staying {
+        working: 1,
+        ..Staying::default()
+    };
+    let (_, note, _) = left_behind.words().unwrap();
+    assert_eq!(
+        note, "It goes on without the window.",
+        "only a command runs"
+    );
 }

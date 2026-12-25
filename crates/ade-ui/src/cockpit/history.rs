@@ -134,6 +134,7 @@ impl Cockpit {
         self.look_for_earlier(id);
         self.read_what_was_before(id, cx);
         self.read_the_proof(id, cx);
+        self.learn_the_points(id, cx);
         if shown && !self.is_at_a_host() || !self.loaded.insert(id) {
             return;
         }
@@ -299,7 +300,7 @@ impl Cockpit {
         cx.notify();
     }
 
-    fn is_at_a_host(&self) -> bool {
+    pub(crate) fn is_at_a_host(&self) -> bool {
         self.pen.as_ref().is_some_and(Pen::is_at_the_host)
     }
 

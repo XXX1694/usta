@@ -42,7 +42,13 @@ impl Checkpoints {
             left_out: &left_out,
             ignored: &ignored,
         };
-        Ok(self.told(id, seen, (way, hands), &kept, then.head != shadow.head()))
+        let counts = shadow.counted(&wanted)?;
+        let commits_stay = then.head != shadow.head();
+        Ok(Foreseen {
+            counts,
+            commits_stay,
+            ..self.told(id, seen, (way, hands), &kept)
+        })
     }
 
     pub(super) fn ground<'a>(&'a self, shadow: &'a Shadow, then: &'a About) -> Ground<'a> {
@@ -77,7 +83,6 @@ impl Checkpoints {
         seen: String,
         (way, hands): (Way, Hands),
         kept: &Kept<'_>,
-        commits_stay: bool,
     ) -> Foreseen {
         let stands = |path: &String| fs::symlink_metadata(self.root.join(path)).is_ok();
         let changes = way.written.iter().chain(&way.removed);
@@ -109,7 +114,7 @@ impl Checkpoints {
             stay,
             mine,
             knows_mine: hands.is_known,
-            commits_stay,
+            ..Foreseen::default()
         }
     }
 

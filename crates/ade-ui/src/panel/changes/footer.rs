@@ -268,7 +268,7 @@ impl Around<'_> {
         let session = self.session.id;
         let theme = cx.theme();
         let is_named = self.panel.commit_message(cx).is_some();
-        let rests = self.busy || self.view.files.is_empty() || !is_named;
+        let rests = self.busy || !self.view.has_a_commit() || !is_named;
         let leads = self.panel.leads_with_commit(cx);
         let button = Button::new(ids::CHANGES_COMMIT).tooltip(what_goes_in(self.view, is_named));
         let (button, ink) = match (rests, leads) {
@@ -307,7 +307,7 @@ impl Panel {
     }
 
     pub(super) fn commits_next(&self, view: &GitView, cx: &App) -> bool {
-        self.written_message(cx).is_some() && !view.files.is_empty()
+        self.written_message(cx).is_some() && view.has_a_commit()
     }
 
     pub(in crate::panel) fn see_who_writes(&mut self, window: &Window, cx: &App) {

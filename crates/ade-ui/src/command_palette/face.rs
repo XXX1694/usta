@@ -45,6 +45,9 @@ pub(super) enum Face {
         archived: Option<&'static str>,
         excerpt: Rc<Excerpt>,
     },
+    Message {
+        said: SharedString,
+    },
     More,
 }
 
@@ -186,6 +189,12 @@ impl Face {
                     .children(project.clone().map(aside))
                     .children(*archived)
                     .child(age.clone()),
+            ),
+            Face::Message { said } => (
+                row_icon(IconName::Undo2)
+                    .text_color(quiet)
+                    .into_any_element(),
+                h_flex().child(aside(said.clone())),
             ),
             Face::More => (
                 div().flex_none().size(size::ICON).into_any_element(),

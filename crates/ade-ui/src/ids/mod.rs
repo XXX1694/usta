@@ -3,6 +3,7 @@ use gpui_kit::{ElementId, SharedString};
 
 use crate::cockpit::GroupKey;
 
+mod back;
 mod board;
 mod changes;
 mod commits;
@@ -22,6 +23,7 @@ mod subagent;
 mod team;
 mod worktrees;
 
+pub use back::*;
 pub use board::*;
 pub use changes::*;
 pub use commits::*;
@@ -113,6 +115,9 @@ pub const SESSION_NOTICE_COPY: &str = "session-notice-copy";
 pub const SESSION_NOTICE_RAW: &str = "session-notice-raw";
 pub const SESSION_ALONG_MAIN: &str = "session-along-main";
 pub const SESSION_ALONG_ALSO: &str = "session-along-also";
+pub const SESSION_WENT_BACK: &str = "session-went-back";
+pub const SESSION_BACK_UNDO: &str = "session-back-undo";
+pub const SESSION_BACK_AGAIN: &str = "session-back-again";
 pub const SESSION_INSTALL_HOOKS: &str = "session-install-hooks";
 
 pub fn gallery_section(title: &str) -> ElementId {
