@@ -25,6 +25,7 @@ pub(super) enum Shown {
     Is(Condition),
     Stopping,
     NotStarted,
+    New,
 }
 
 impl ServicesView {
@@ -40,6 +41,7 @@ impl ServicesView {
         match &service.condition {
             Condition::Failed(KILLED) if was_stopped => Shown::Is(Condition::Stopped),
             known if is_in_trouble && !known.is_up() => Shown::NotStarted,
+            _ if self.is_new(service) => Shown::New,
             known => Shown::Is(known.clone()),
         }
     }
@@ -60,6 +62,7 @@ pub(super) fn sign(shown: &Shown, cx: &App) -> AnyElement {
         Shown::Is(condition) => condition,
         Shown::Stopping => &Condition::Starting,
         Shown::NotStarted => return cross().into_any_element(),
+        Shown::New => &Condition::Stopped,
     };
     match condition {
         Condition::Healthy | Condition::Running => dot(theme.success).into_any_element(),
@@ -79,6 +82,7 @@ pub(super) fn state(shown: &Shown) -> String {
         Shown::Is(known) => condition(known),
         Shown::Stopping => say::services::stopping().to_owned(),
         Shown::NotStarted => say::services::not_started().to_owned(),
+        Shown::New => say::services::new().to_owned(),
     }
 }
 
@@ -114,6 +118,15 @@ pub(super) fn ports(ports: &[Port]) -> Option<String> {
     (!told.is_empty()).then(|| told.join(", "))
 }
 
+pub(super) fn ports_of(service: &Service) -> Option<String> {
+    if service.condition.is_up() {
+        return ports(&service.ports);
+    }
+    let told = service.ports.iter().map(|port| port.published.to_string());
+    let told: Vec<String> = told.collect();
+    (!told.is_empty()).then(|| told.join(", "))
+}
+
 pub(super) fn file_name(file: &Path) -> String {
     let name = file.file_name().unwrap_or(file.as_os_str());
     name.to_string_lossy().into_owned()
@@ -138,7 +151,7 @@ pub(super) fn spoken_trouble(trouble: &Trouble) -> String {
 }
 
 pub(super) fn spoken(service: &Service, shown: &Shown) -> String {
-    let ports = ports(&service.ports).map(say::services::spoken_port);
+    let ports = ports_of(service).map(say::services::spoken_port);
     let parts = [name(service), state(shown)];
     parts
         .into_iter()

@@ -1,5 +1,5 @@
 use ade_project::ApprovedServices;
-use ade_services::{Act, Blueprint, Danger};
+use ade_services::{Act, Blueprint, Danger, Service};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -106,6 +106,12 @@ fn danger_line((told, place): (String, Option<String>), cx: &App) -> Div {
 }
 
 impl ServicesView {
+    pub(super) fn is_new(&self, service: &Service) -> bool {
+        let before = self.asks.as_ref().and_then(|asks| asks.before.as_ref());
+        let is_known = |before: &ApprovedServices| before.services.contains_key(&service.name);
+        !service.is_made && before.is_some_and(|before| !is_known(before))
+    }
+
     pub(super) fn question(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let asks = self.asks.as_ref()?;
         let file = self.file(cx);

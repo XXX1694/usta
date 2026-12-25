@@ -334,6 +334,9 @@ impl ServicesView {
     }
 
     pub fn for_all(&self) -> Option<Act> {
+        if self.asks.is_some() {
+            return None;
+        }
         let mut services = self.seen()?.services.iter();
         let ours = services
             .by_ref()
