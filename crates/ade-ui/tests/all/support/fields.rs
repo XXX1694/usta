@@ -5,26 +5,33 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::{App, KeyBinding};
 
-pub fn have_the_keys_of_the_mac(cx: &mut App) {
-    const HERE: Option<&str> = Some("Input");
+const FIELD: &str = "Input";
+const PLACES: [&str; 2] = [FIELD, "TextView"];
+
+pub fn have_the_keys_of_a_mac(cx: &mut App) {
     if cfg!(target_os = "macos") {
         return;
     }
+    for place in PLACES.map(Some) {
+        cx.bind_keys([
+            KeyBinding::new("cmd-a", SelectAll, place),
+            KeyBinding::new("cmd-c", Copy, place),
+            KeyBinding::new("cmd-x", Cut, place),
+            KeyBinding::new("cmd-v", Paste, place),
+            KeyBinding::new("cmd-z", Undo, place),
+            KeyBinding::new("cmd-shift-z", Redo, place),
+        ]);
+    }
+    let field = Some(FIELD);
     cx.bind_keys([
-        KeyBinding::new("cmd-a", SelectAll, HERE),
-        KeyBinding::new("cmd-c", Copy, HERE),
-        KeyBinding::new("cmd-x", Cut, HERE),
-        KeyBinding::new("cmd-v", Paste, HERE),
-        KeyBinding::new("cmd-z", Undo, HERE),
-        KeyBinding::new("cmd-shift-z", Redo, HERE),
-        KeyBinding::new("cmd-up", MoveToStart, HERE),
-        KeyBinding::new("cmd-down", MoveToEnd, HERE),
-        KeyBinding::new("cmd-left", MoveHome, HERE),
-        KeyBinding::new("cmd-right", MoveEnd, HERE),
-        KeyBinding::new("shift-cmd-left", SelectToStartOfLine, HERE),
-        KeyBinding::new("shift-cmd-right", SelectToEndOfLine, HERE),
-        KeyBinding::new("cmd-backspace", DeleteToBeginningOfLine, HERE),
-        KeyBinding::new("cmd-delete", DeleteToEndOfLine, HERE),
-        KeyBinding::new("alt-backspace", DeleteToPreviousWordStart, HERE),
+        KeyBinding::new("cmd-up", MoveToStart, field),
+        KeyBinding::new("cmd-down", MoveToEnd, field),
+        KeyBinding::new("cmd-left", MoveHome, field),
+        KeyBinding::new("cmd-right", MoveEnd, field),
+        KeyBinding::new("shift-cmd-left", SelectToStartOfLine, field),
+        KeyBinding::new("shift-cmd-right", SelectToEndOfLine, field),
+        KeyBinding::new("cmd-backspace", DeleteToBeginningOfLine, field),
+        KeyBinding::new("cmd-delete", DeleteToEndOfLine, field),
+        KeyBinding::new("alt-backspace", DeleteToPreviousWordStart, field),
     ]);
 }

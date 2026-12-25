@@ -35,7 +35,7 @@
 - **Changes.** The diff of a session, a comment on any line, commit, push and pull request. Agents that work side by side get a worktree each.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits.
 - **Checks.** Your own commands run after every turn, only those you approved.
-- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed.
+- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed. The Mac stays awake for them while its lid is open; with the lid closed, or on a battery under 20 %, the queue waits.
 - **Back to here.** Every message of yours leads back to the files as they were before it. What you changed yourself stays.
 - **Trouble in plain words.** No network, a used up plan, a lost sign-in: what happened, and the next step on a button.
 

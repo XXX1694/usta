@@ -11,7 +11,6 @@ use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::{Launch, TabId, Terminals, about};
-use crate::closed;
 
 const PROGRAM: &str = "usta-host";
 
@@ -71,10 +70,11 @@ pub fn link_to_the_host(
     data: &Path,
     store: &Path,
     bus: &EventBus,
+    outlives: bool,
 ) -> Option<Arc<Link>> {
     let place = Place::of(data).keeping(store);
     let holds_the_store = ade_host::is_held(&place).unwrap_or(false);
-    if !closed::agents_outlive_the_window() && !holds_the_store {
+    if !outlives && !holds_the_store {
         return None;
     }
     let program = match program() {
