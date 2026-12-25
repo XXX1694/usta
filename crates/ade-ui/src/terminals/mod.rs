@@ -2,6 +2,7 @@ mod agents;
 mod claude;
 mod host;
 mod preset;
+mod relay;
 mod run;
 mod version;
 
@@ -115,6 +116,7 @@ pub enum TerminalsEvent {
     },
     AgentFailed(SessionId),
     AgentClosed(SessionId),
+    NotTyped(SessionId),
 }
 
 pub struct Terminals {
@@ -349,45 +351,6 @@ impl Terminals {
     pub(crate) fn agent_starts_again(&self, session: SessionId, cx: &mut Context<Self>) -> bool {
         let agent = self.agent(session).map(|tab| tab.id);
         agent.is_some_and(|tab| self.starts_again(session, tab, cx))
-    }
-
-    fn relay(
-        &mut self,
-        session: SessionId,
-        tab: TabId,
-        event: TerminalViewEvent,
-        cx: &mut Context<Self>,
-    ) {
-        let is_the_agents = self.tab(session, tab).is_some_and(|tab| tab.agent);
-        if event == TerminalViewEvent::Typed && is_the_agents {
-            cx.emit(TerminalsEvent::AgentTypedTo(session));
-        }
-        if event == TerminalViewEvent::Moved && is_the_agents {
-            cx.emit(TerminalsEvent::AgentMoved(session));
-        }
-        if matches!(
-            event,
-            TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged | TerminalViewEvent::Moved
-        ) {
-            return;
-        }
-        if !is_the_agents && matches!(event, TerminalViewEvent::Exited(_)) {
-            self.starts_again(session, tab, cx);
-        }
-        if is_the_agents {
-            match event {
-                TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),
-                TerminalViewEvent::Printed => cx.emit(TerminalsEvent::AgentPrinted(session)),
-                TerminalViewEvent::Exited(code) => {
-                    cx.emit(TerminalsEvent::AgentExited { session, code });
-                }
-                TerminalViewEvent::Failed => cx.emit(TerminalsEvent::AgentFailed(session)),
-                TerminalViewEvent::Typed
-                | TerminalViewEvent::TitleChanged
-                | TerminalViewEvent::Moved => {}
-            }
-        }
-        cx.notify();
     }
 }
 

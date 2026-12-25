@@ -9,7 +9,7 @@ use std::time::Duration;
 use ade_core::{
     Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId, Writes,
 };
-use ade_terminal::{FarEnd, FarOrder, MOST_UNREAD, SpawnOptions, Terminal, TerminalEvent};
+use ade_terminal::{FarEnd, FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::net::unix::OwnedReadHalf;
@@ -17,10 +17,10 @@ use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::sleep;
 
-use crate::frame::Frame;
+use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::place::Place;
 use crate::serve::BUILD;
-use crate::start::reach;
+use crate::start::enter;
 use crate::wire::{Hello, LedgerIs, NotWritten, PROTOCOL, Spawn, ToHost, ToWindow, Welcome};
 use speech::{Answer, Speech};
 
@@ -28,6 +28,7 @@ const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
 const A_FRAME_IS_WHOLE_WITHIN: Duration = Duration::from_millis(150);
 const MOST_READ_AHEAD: usize = 64;
+const NAMED: usize = 16;
 
 type Opened = (Terminal, mpsc::UnboundedReceiver<TerminalEvent>);
 
@@ -169,10 +170,6 @@ impl Link {
         let orders = self.orders.clone();
         let (terminal, end, events) = Terminal::far(options, move |order| {
             let order = match order {
-                FarOrder::Input(bytes) if bytes.len() > MOST_UNREAD => {
-                    tracing::warn!(bytes = bytes.len(), "too much is pasted at once");
-                    return true;
-                }
                 FarOrder::Input(bytes) => ToHost::Input(id, bytes),
                 FarOrder::Resize(size) => ToHost::Resize(id, size.into()),
                 FarOrder::Leave => ToHost::Detach(id),
@@ -231,8 +228,14 @@ impl Holder {
     async fn holds(mut self) {
         let mut pause = FIRST_PAUSE;
         loop {
-            let error = match reach(&self.place, &self.program).await {
-                Ok(stream) => match self.talks(stream).await {
+            let hello = Hello {
+                protocol: PROTOCOL,
+                build: BUILD.to_owned(),
+                window: self.window,
+                number: String::new(),
+            };
+            let error = match enter(&self.place, &self.program, hello).await {
+                Ok((stream, welcome)) => match self.talks(stream, welcome).await {
                     Ok(Left::ByUs) => return,
                     Ok(Left::ByTheHost) => {
                         pause = FIRST_PAUSE;
@@ -249,25 +252,15 @@ impl Holder {
         }
     }
 
-    async fn talks(&mut self, stream: UnixStream) -> io::Result<Left> {
+    async fn talks(&mut self, stream: UnixStream, welcome: Welcome) -> io::Result<Left> {
         let (from, mut to) = stream.into_split();
         let (tell, mut told) = mpsc::channel(MOST_READ_AHEAD);
         let reading = tokio::spawn(reads(from, tell));
-        let hello = ToHost::Hello(Hello {
-            protocol: PROTOCOL,
-            build: BUILD.to_owned(),
-            window: self.window,
-        });
-        says(&mut to, &hello).await?;
-        let Some(ToWindow::Welcome(welcome)) = told.recv().await else {
-            return Err(io::ErrorKind::UnexpectedEof.into());
-        };
         self.tells.send_replace(None);
         if std::mem::replace(&mut self.is_back, true) {
             self.speech.missed(1);
         }
-        let ledger = welcome.ledger.clone();
-        for said in self.speech.begins_again(welcome.heard, ledger) {
+        for said in self.speech.begins_again(&welcome) {
             says(&mut to, &said).await?;
         }
         for terminal in self.still_there(&welcome) {
@@ -282,8 +275,10 @@ impl Holder {
                 },
                 order = self.given.recv() => match order {
                     Some(Order::Say(order)) => {
-                        self.notes(&order);
-                        says(&mut to, &order).await?;
+                        if self.fits(&order) {
+                            self.notes(&order);
+                            says(&mut to, &order).await?;
+                        }
                     }
                     Some(Order::Write(ask, answer)) => {
                         let ask = self.speech.asks(ask, answer);
@@ -324,6 +319,17 @@ impl Holder {
         }
         let told = ends.iter().filter(|(_, kept)| kept.is_told);
         told.map(|(id, _)| *id).collect()
+    }
+
+    fn fits(&self, order: &ToHost) -> bool {
+        let ToHost::Input(terminal, bytes) = order else {
+            return true;
+        };
+        let is_short = bytes.len() + NAMED < LONGEST_FROM_A_WINDOW;
+        if !is_short && let Some(kept) = held(&self.ends).get(terminal) {
+            kept.end.was_not_given(bytes.len() as u64);
+        }
+        is_short
     }
 
     fn notes(&self, order: &ToHost) {
@@ -386,7 +392,12 @@ impl Holder {
                     None => tracing::warn!(why = refusal.why, "the host refused"),
                 }
             }
-            ToWindow::Welcome(_) | ToWindow::Leaving(..) => {}
+            ToWindow::NotTyped(terminal, bytes) => {
+                if let Some(kept) = ends.get(&terminal) {
+                    kept.end.was_not_given(bytes);
+                }
+            }
+            ToWindow::Challenge(_) | ToWindow::Welcome(_) | ToWindow::Leaving(..) => {}
             other => self.speech.hears(other),
         }
     }

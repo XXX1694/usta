@@ -6,6 +6,7 @@ use gpui_kit::{App, Hsla, Rgba, SharedString};
 
 use super::Look;
 use crate::theme::{MONO_FONT, UI_FONT};
+use crate::tokens::scale::scale;
 use crate::tokens::{kit, motion, radius};
 
 const NAME: &str = "Usta";
@@ -46,8 +47,8 @@ fn config(look: &Look, bundled_fonts: bool) -> ThemeConfig {
     } else {
         ThemeMode::Light
     };
-    config.font_size = Some(kit::FONT_SIZE);
-    config.mono_font_size = Some(kit::MONO_FONT_SIZE);
+    config.font_size = Some(kit::FONT_SIZE * scale());
+    config.mono_font_size = Some(kit::MONO_FONT_SIZE * scale());
     config.radius = Some(f32::from(radius::MD) as usize);
     config.radius_lg = Some(f32::from(radius::LG) as usize);
     config.shadow = Some(false);

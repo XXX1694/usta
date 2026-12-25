@@ -29,6 +29,15 @@ fn the_first_words_never_change() {
     };
     assert_eq!((read.build.as_str(), read.protocol.major), ("0.6.0", 1));
 
+    let challenge = Frame::new(64, &[b"{\"number\":\"7f\"}"]);
+    let Ok(Some(ToWindow::Challenge(read))) = ToWindow::read(&challenge) else {
+        panic!("a number is always read");
+    };
+    assert_eq!(read.number, "7f");
+    let hello = json!({ "protocol": { "major": 1, "minor": 0 }, "build": "x", "number": "7f" });
+    let hello = Frame::new(1, &[&serde_json::to_vec(&hello).unwrap()]);
+    assert!(matches!(ToHost::read(&hello), Ok(Some(ToHost::Hello(it))) if it.number == "7f"));
+
     let terminal = TerminalId::from_u128(7);
     let mut body = 7_u128.to_be_bytes().to_vec();
     body.extend_from_slice(b"ls\r");

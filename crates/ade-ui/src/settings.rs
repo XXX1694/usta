@@ -1,15 +1,14 @@
 use ade_core::{Effort, ModelChoice, PermissionMode, Prefs};
 use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, ScrollHandle, SharedString, TestSupportExt, Window,
-    div,
+    AnyElement, App, Div, ElementId, Entity, ScrollHandle, TestSupportExt, Window, div,
 };
 
+use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
 use crate::fault::{Notice, Pane};
@@ -19,15 +18,14 @@ use crate::key_caps::key_caps;
 use crate::page::{self, Aside, Leaf, Opening};
 use crate::prefs;
 use crate::shortcuts::{self, Command};
-use crate::tokens::{Type, size, space, width};
-use crate::widgets::{Idle as _, inline_icon, mono};
+use crate::tokens::{Type, size, space};
 use crate::words::Words as _;
 
 mod history;
+mod looks;
 mod projects;
+mod stepper;
 mod usta;
-
-const FONT_STEP: f32 = 1.;
 
 fn switch(
     id: &'static str,
@@ -77,50 +75,6 @@ fn motion_aside(chosen: Option<bool>) -> Aside {
         None => Aside::told(say::settings::follows_macos()),
         Some(_) => Aside::default(),
     }
-}
-
-fn font_size(current: f32, cx: &App) -> impl IntoElement {
-    let step = |id: &'static str, icon: IconName, name: &'static str, by: f32| {
-        let wanted = current + by;
-        let allowed = Prefs {
-            terminal_font_size: wanted,
-            ..Prefs::default()
-        }
-        .within_limits()
-        .terminal_font_size
-            == wanted;
-        Button::new(id)
-            .ghost()
-            .icon(inline_icon(icon))
-            .text_color(cx.theme().muted_foreground)
-            .tooltip(name)
-            .idle(cx, !allowed)
-            .on_click(move |_, _, cx| {
-                prefs::change(cx, |prefs| prefs.terminal_font_size = wanted);
-            })
-    };
-    h_flex()
-        .mr(-space::ICON_EDGE)
-        .gap(space::S1)
-        .child(step(
-            ids::SETTINGS_FONT_SMALLER,
-            IconName::Minus,
-            say::settings::smaller(),
-            -FONT_STEP,
-        ))
-        .child(
-            mono(SharedString::from(format!("{current:.0} px")), cx)
-                .id(ids::SETTINGS_FONT_SIZE)
-                .w(width::FIGURE)
-                .text_center()
-                .test_support(),
-        )
-        .child(step(
-            ids::SETTINGS_FONT_LARGER,
-            IconName::Plus,
-            say::settings::larger(),
-            FONT_STEP,
-        ))
 }
 
 fn shortcut(command: &Command, window: &Window, cx: &App) -> Option<Div> {
@@ -260,7 +214,7 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             page::setting(
                 say::settings::font_size,
                 Aside::default(),
-                font_size(chosen.terminal_font_size, cx),
+                Stepper::of_the_terminal(chosen).drawn(cx),
                 cx,
             ),
             page::setting(
@@ -343,6 +297,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(problem)
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
+        .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))

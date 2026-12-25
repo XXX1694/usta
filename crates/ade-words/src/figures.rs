@@ -107,6 +107,12 @@ pub fn month(from_january: usize) -> &'static str {
     of.map(units::month).unwrap_or_default()
 }
 
+pub fn day_in_full(from_january: usize, day: u32) -> String {
+    let of = MONTHS.get(from_january).copied();
+    of.map(|month| units::day_in_full(month, day))
+        .unwrap_or_default()
+}
+
 pub fn day(from_january: usize, day: u32) -> String {
     units::day(day, month(from_january))
 }

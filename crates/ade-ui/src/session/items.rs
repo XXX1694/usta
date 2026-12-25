@@ -70,8 +70,11 @@ pub(super) fn item(
     };
     let body = match item {
         TimelineItem::Prompt(event) => prompt(view, ix, event, window, cx),
-        TimelineItem::Subagent(alone) if crew.len() < 2 => crew::alone(view, ix, alone, window, cx),
-        TimelineItem::Subagent(_) => crew::block(view, ix, &crew, window, cx),
+        TimelineItem::Subagent(_) => match &crew[..] {
+            [] => div().into_any_element(),
+            [alone] => crew::alone(view, ix, alone, window, cx),
+            crew => crew::block(view, ix, crew, window, cx),
+        },
         TimelineItem::Drawing(event) => figure::figure(view, event, window, cx),
         TimelineItem::Text(event) => {
             let kept = view.kept_text(event.id, cx);

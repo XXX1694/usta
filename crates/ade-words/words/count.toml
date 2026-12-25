@@ -1,0 +1,9 @@
+[sessions]
+with = ["n: count"]
+en = { one = "{n} session", other = "{n} sessions" }
+ru = { one = "{n} сессия", few = "{n} сессии", many = "{n} сессий" }
+
+[projects]
+with = ["n: count"]
+en = { one = "{n} project", other = "{n} projects" }
+ru = { one = "{n} проект", few = "{n} проекта", many = "{n} проектов" }

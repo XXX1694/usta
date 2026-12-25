@@ -61,6 +61,7 @@ pub enum TerminalViewEvent {
     TitleChanged,
     Exited(Option<i32>),
     Failed,
+    NotTyped,
 }
 
 enum Link {
@@ -229,6 +230,10 @@ impl TerminalView {
                     has_moved = true;
                 }
                 TerminalEvent::Bell => {}
+                TerminalEvent::NotTyped(bytes) => {
+                    tracing::warn!(bytes, "a program does not read what is typed");
+                    cx.emit(TerminalViewEvent::NotTyped);
+                }
                 TerminalEvent::Signalled(signal) => self.signal = Some(signal),
                 TerminalEvent::Title(title) => {
                     self.title = Some(title);

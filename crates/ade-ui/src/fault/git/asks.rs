@@ -1,3 +1,5 @@
+use ade_git::Halfway;
+
 use std::path::Path;
 
 pub(super) const MOVE_TO_A_BRANCH: &str = "The server refused my push because this branch is protected. Move my unpushed commits to a new branch with a fitting name and leave this branch as it is on the server. Do not force anything.";
@@ -16,4 +18,37 @@ pub(super) const EXPLAIN_GIT: &str = "A git command failed in this project. Look
 
 pub(super) fn there(words: &str, root: &Path) -> String {
     format!("{words} The folder is {}", root.display())
+}
+pub(in crate::fault) const INSTALL: &str =
+    "The app of this project does not start because its packages are not installed. Install them.";
+pub(in crate::fault) const REPAIR: &str = "The app of this project stops right after it starts. Start it, read what it prints, repair the cause and tell me what it was.";
+
+pub(super) fn to_finish(begun: Halfway) -> String {
+    format!("A {begun} is under way in this folder and not finished. {FINISH_IT}")
+}
+
+pub(in crate::fault) fn whose_port(port: Option<u16>) -> String {
+    let door = port.map_or("Its port".to_owned(), |port| format!("Port {port}"));
+    format!(
+        "{door} is taken, so the app of this project does not start. Find out which program listens there and tell me. Stop it only after I say so."
+    )
+}
+
+pub(in crate::fault) fn to_bring(tool: &str) -> String {
+    format!(
+        "The app of this project needs {tool}, and it is not on this Mac. Tell me the usual way to install it and wait for my yes before you do it."
+    )
+}
+
+pub(in crate::fault) fn to_look_for(tool: &str) -> String {
+    format!(
+        "The app of this project stops because {tool} was not found. Find out if it comes with the packages of the project or is a program of its own, and tell me. Wait for my yes before you install anything."
+    )
+}
+
+pub(in crate::fault) fn to_resolve(theirs: &str, files: &[String]) -> String {
+    format!(
+        "Merge {theirs} into this branch and resolve the conflicts in {}, so that both changes keep their meaning. Then run the checks and commit.",
+        files.join(", ")
+    )
 }

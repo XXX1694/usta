@@ -59,6 +59,10 @@ fn a_mistake_names_its_file_its_line_and_its_key() {
             "words/shop.toml:1: open: one name for two values",
         ),
         (
+            "[open]\nwas = [\"Open it\"]\nen = \"Open\"\nru = \"Открыть\"",
+            "words/shop.toml:1: open: only a fact has sentences of earlier versions",
+        ),
+        (
             "[on]\nwith = [\"day: weekday\"]\nen = {}\nru = {}",
             "words/shop.toml:1: on: “weekday” is not in words/choices.toml",
         ),

@@ -1,4 +1,5 @@
 use ade_core::{SessionChange, SessionId};
+use ade_words::{Told, Tongue, said_in};
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::arrival::Vantage;
@@ -92,7 +93,8 @@ impl Cockpit {
     }
 
     fn say_slot_is_gone(&mut self, id: SessionId, fault: &Fault, cx: &mut Context<Self>) {
-        let note = format!("Not resumed. {}", fault.headline());
+        let why = said_in(Tongue::English, || fault.headline());
+        let note = Told::NotResumed { why }.into();
         self.change(id, &SessionChange::Noted(note), cx);
     }
 }

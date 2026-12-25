@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_words::Told;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
@@ -9,10 +10,7 @@ use super::row::{RowKind, RowLabel};
 use super::rows::Rows;
 use crate::ids::EventId;
 use crate::team::launched_agent;
-use crate::trace::{
-    PermissionDecision, STOPPED_BY_THE_PERSON, SUBAGENT_LEFT, SUBAGENT_WROTE, ToolStatus,
-    TraceEvent, TraceKind, TracePayload,
-};
+use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
 const ROWS_KEPT: usize = 40;
 const DEFAULT_KIND: &str = "general-purpose";
@@ -56,7 +54,7 @@ pub(crate) fn is_launch(event: &TraceEvent) -> bool {
 }
 
 fn is_message(event: &TraceEvent) -> bool {
-    event.kind == TraceKind::Subagent && event.summary == SUBAGENT_WROTE
+    event.kind == TraceKind::Subagent && event.is_about(&Told::MessageFromASubagent)
 }
 
 fn is_report(event: &TraceEvent) -> bool {
@@ -227,7 +225,7 @@ impl Subagent {
     fn reported(&mut self, report: Arc<TraceEvent>) {
         self.asks.clear();
         self.ending = Some(Ending {
-            state: verdict(&report.summary),
+            state: verdict(&report),
             at: report.started_at,
         });
         let says_less = text_of(&report) == report.summary && self.report.is_some();
@@ -305,7 +303,9 @@ fn launch_ending(launch: &TraceEvent) -> Option<Ending> {
         return None;
     };
     let state = match status {
-        ToolStatus::Failed if output_of(launch) == Some(STOPPED_BY_THE_PERSON) => {
+        ToolStatus::Failed
+            if output_of(launch).and_then(Told::exactly) == Some(Told::Interrupted) =>
+        {
             SubagentState::Stopped
         }
         ToolStatus::Failed => SubagentState::Failed,
@@ -368,10 +368,10 @@ fn agent_of(event: &TraceEvent) -> Option<String> {
     event.agent_id.clone().or_else(told)
 }
 
-fn verdict(summary: &str) -> SubagentState {
-    if summary == SUBAGENT_LEFT {
+fn verdict(report: &TraceEvent) -> SubagentState {
+    if report.is_about(&Told::EndedWithoutAReport) {
         SubagentState::Left
-    } else if failed_by_its_report(summary) {
+    } else if failed_by_its_report(&report.summary) {
         SubagentState::Failed
     } else {
         SubagentState::Done

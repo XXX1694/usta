@@ -8,7 +8,7 @@ use ade_ui::Shell;
 use ade_ui::cockpit::{Cockpit, PanelTab, SendBlock};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::agent::{ready, settle};
 use crate::support::wakeups::pass;
@@ -204,4 +204,29 @@ fn a_card_without_a_lasting_rule_has_no_line_about_it(cx: &mut TestAppContext) {
         let lasting = ids::permission_action(stage.card, "lasting");
         assert!(window.try_find(lasting).is_none());
     });
+}
+
+#[gpui_kit::test]
+fn deny_stands_right_after_allow_whatever_allow_always_says(cx: &mut TestAppContext) {
+    let long = "\"flutter pub add image_cropper image_picker …\" in this project";
+    let mut seen = Vec::new();
+    for lasting in [None, Some(long.to_owned())] {
+        let mut asked = Asked::new(AskedKind::Command, "flutter pub add image_cropper");
+        asked.always = vec!["allows it without asking".to_owned()];
+        asked.lasting = lasting;
+        let (stage, cx) = stage(cx, permission(asked));
+        cx.simulate_resize(size(px(880.), px(640.)));
+        frame(cx);
+        seen.push(cx.update(|window, _| {
+            let of = |action| {
+                window
+                    .find(ids::permission_action(stage.card, action))
+                    .bounds()
+            };
+            let (allow, deny) = (of("allow"), of("deny"));
+            assert_eq!(allow.center().y, deny.center().y);
+            deny.left() - allow.right()
+        }));
+    }
+    assert_eq!(seen[0], seen[1]);
 }

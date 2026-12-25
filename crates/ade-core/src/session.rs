@@ -1,10 +1,14 @@
 mod building;
+mod doing;
+
+pub use doing::Doing;
 
 use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::fact::{self, Fact};
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
 use crate::spent::Spent;
@@ -201,8 +205,24 @@ pub struct TaskSession {
     pub team_by_size: bool,
     #[serde(default)]
     pub activity: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "fact::if_known"
+    )]
+    pub activity_fact: Option<Fact>,
+    #[serde(default)]
+    pub activity_since: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub activity_note: Option<String>,
     #[serde(default)]
     pub attention: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "fact::if_known"
+    )]
+    pub attention_fact: Option<Fact>,
     #[serde(default)]
     pub trouble: Option<Trouble>,
     #[serde(default)]
@@ -225,6 +245,10 @@ pub struct TaskSession {
     pub cleared_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub turn_started_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub rested_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub seen_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub waits_for_subagents: bool,
     #[serde(default)]
@@ -265,7 +289,11 @@ impl TaskSession {
             orchestrates: false,
             team_by_size: false,
             activity: None,
+            activity_fact: None,
+            activity_since: None,
+            activity_note: None,
             attention: None,
+            attention_fact: None,
             trouble: None,
             tasks: Vec::new(),
             context: None,
@@ -277,6 +305,8 @@ impl TaskSession {
             heard_at: None,
             cleared_at: None,
             turn_started_at: None,
+            rested_at: None,
+            seen_at: None,
             waits_for_subagents: false,
             commands_left_running: 0,
             given_title: None,
@@ -303,11 +333,12 @@ impl TaskSession {
     }
 
     pub fn asks_in_its_terminal(&self) -> bool {
-        let told = self.trouble.as_ref().map(|trouble| trouble.cause.brief());
+        let told = self.trouble.as_ref().map(|trouble| trouble.cause.told());
+        let asks = self.asking();
         self.agent == AgentKind::Claude
             && self.agent_status == AgentStatus::NeedsYou
             && self.attention.is_some()
-            && self.attention.as_deref() != told
+            && !told.is_some_and(|told| asks.is_some_and(|asks| asks.is(&told)))
     }
 
     pub fn waits_for_time(&self, now: DateTime<Utc>) -> bool {
@@ -340,6 +371,11 @@ impl TaskSession {
             self.rename(given.clone());
         }
         self.archived = known.archived && !self.is_active();
+        self.seen_at = self.seen_at.max(known.seen_at);
+    }
+
+    pub fn has_marks(&self) -> bool {
+        self.given_title.is_some() || self.archived || self.seen_at.is_some()
     }
 
     pub fn touch(&mut self) {

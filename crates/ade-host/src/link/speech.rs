@@ -4,7 +4,7 @@ use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, StoreAsk, StoreTr
 use tokio::sync::{oneshot, watch};
 
 use crate::letters::Letters;
-use crate::wire::{LedgerIs, NotWritten, ToHost, ToWindow};
+use crate::wire::{LedgerIs, NotWritten, ToHost, ToWindow, Welcome};
 
 pub(super) enum Answer {
     Written(oneshot::Sender<Result<(), NotWritten>>),
@@ -105,9 +105,11 @@ impl Speech {
         ToHost::Write(self.last_write, ask)
     }
 
-    pub(super) fn begins_again(&mut self, heard: u64, ledger: LedgerIs) -> Vec<ToHost> {
-        self.learns(ledger);
-        let mut said = self.letters.again(heard);
+    pub(super) fn begins_again(&mut self, welcome: &Welcome) -> Vec<ToHost> {
+        self.learns(welcome.ledger.clone());
+        let lost = self.letters.were_refused(&welcome.refused);
+        self.are_lost(lost);
+        let mut said = self.letters.again(welcome.heard);
         let writes = self.writes.iter();
         said.extend(writes.map(|(number, (ask, _))| ToHost::Write(*number, ask.clone())));
         said
@@ -132,10 +134,10 @@ impl Speech {
             ToWindow::Lagged(count) => self.missed(count),
             ToWindow::Refused(refusal) => {
                 let lost = refusal.event.and_then(|it| self.letters.was_refused(it));
-                if let Some(event) = lost {
+                if lost.is_some() {
                     tracing::error!(why = refusal.why, "the host did not take a word");
-                    self.lost.send_modify(|lost| lost.push(event));
                 }
+                self.are_lost(lost);
             }
             ToWindow::Heard(number) => self.letters.were_heard(number),
             ToWindow::Written(number, error) => {
@@ -145,6 +147,13 @@ impl Speech {
             }
             ToWindow::Ledger(ledger) => self.learns(ledger),
             _ => {}
+        }
+    }
+
+    fn are_lost(&self, words: impl IntoIterator<Item = BusEvent>) {
+        let mut words = words.into_iter().peekable();
+        if words.peek().is_some() {
+            self.lost.send_modify(|lost| lost.extend(words));
         }
     }
 

@@ -131,6 +131,31 @@ async fn what_is_typed_into_a_program_that_does_not_read_costs_a_megabyte() {
 }
 
 #[tokio::test]
+async fn a_large_paste_arrives_whole_and_the_window_hears_of_one_that_does_not() {
+    let room = Room::new();
+    let mut window = Window::opens(&room).await;
+    let counts = "stty raw -echo; echo up; head -c 1500000 | wc -c; echo counted; sleep 600";
+    let mut screen = window.runs(counts).await;
+    window.until(&mut screen, "up").await;
+    let terminal = screen.shown.terminal;
+    window
+        .says(ToHost::Input(terminal, vec![b'p'; 1_500_000]))
+        .await;
+    window.until(&mut screen, "1500000").await;
+    for _ in 0..2 {
+        window
+            .says(ToHost::Input(terminal, vec![b'q'; 1_500_000]))
+            .await;
+    }
+    loop {
+        if let ToWindow::NotTyped(whose, count) = window.hears().await {
+            assert_eq!((whose, count), (terminal, 1_500_000));
+            return;
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_word_longer_than_any_window_says_is_not_even_read() {
     let room = Room::new();
     let mut window = Window::opens(&room).await;

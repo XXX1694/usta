@@ -144,7 +144,7 @@ async fn the_one_line_form_shows_what_could_hide_a_command() {
     assert_eq!(held.detail(), "echo ok ⟨U+202E⟩hidden␛[8m");
     rig.quiet().await;
     let attention = rig.latest_session().attention.unwrap();
-    assert_eq!(attention, "Allow Bash: echo ok ⟨U+202E⟩hidden␛[8m");
+    assert_eq!(attention, "Wants to run a command");
 }
 
 #[tokio::test(flavor = "multi_thread")]

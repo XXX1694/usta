@@ -132,6 +132,7 @@ fn members(timeline: &Timeline) -> Vec<Arc<Subagent>> {
 
 fn line(id: ElementId, at: usize, member: &Subagent, cx: &App) -> Stateful<Div> {
     let shown = Shown {
+        counts: true,
         ix: at,
         name: format!("Builder {}", at + 1),
         standing: match state_of(member, AgentStatus::Working) {

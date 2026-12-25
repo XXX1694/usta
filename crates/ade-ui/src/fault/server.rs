@@ -1,3 +1,6 @@
+use ade_words as say;
+
+use super::git::asks;
 use ade_core::SessionId;
 use ade_project::{Ended, why_it_ended};
 use gpui_kit::assets::IconName;
@@ -11,8 +14,8 @@ pub(crate) fn about_an_app_that_never_ran(session: SessionId, command: &str) -> 
     Fault::new(
         "app-never-ran",
         IconName::Play,
-        "Usta can start this project",
-        "Usta keeps this command and runs it again whenever you press Run.",
+        say::fault::usta_can_start_this,
+        say::fault::usta_keeps_this_command,
     )
     .mended_by(Mend::KeepAndRun(session, command.to_owned()))
     .by_command(command)
@@ -23,8 +26,8 @@ pub(crate) fn about_an_app_at_rest(session: SessionId, command: &str) -> Fault {
     Fault::new(
         "app-at-rest",
         IconName::Play,
-        "The app is not running",
-        "Start it, and its page shows here.",
+        say::fault::app_is_not_running,
+        say::fault::start_it_and_its,
     )
     .mended_by(Mend::RunApp(session))
     .by_command(command)
@@ -39,15 +42,15 @@ pub(crate) fn about_an_ended_app(
     let again = Mend::RunApp(session);
     let fault = match why_it_ended(printed) {
         Ended::PortTaken(port) => {
-            let door = port.map_or("Its port".to_owned(), |port| format!("Port {port}"));
-            let words = format!(
-                "{door} is taken, so the app of this project does not start. Find out which program listens there and tell me. Stop it only after I say so."
-            );
+            let words = asks::whose_port(port);
             Fault::new(
                 "port-taken",
                 IconName::EthernetPort,
-                format!("{door} is taken by another program"),
-                "Often it is an older run of the same app. The agent can find out what it is.",
+                move || match port {
+                    Some(port) => say::fault::port_taken(port),
+                    None => say::fault::its_port_is_taken().to_owned(),
+                },
+                say::fault::often_it_is_older,
             )
             .mended_by(Mend::Ask(session, words))
             .or_by(again)
@@ -56,47 +59,43 @@ pub(crate) fn about_an_ended_app(
             let fault = Fault::new(
                 "packages-missing",
                 IconName::PackageOpen,
-                "The packages of this project are missing",
-                "They are downloaded once, before the first start. Then run the app again.",
+                say::fault::packages_of_this_project,
+                say::fault::they_are_downloaded_once,
             )
             .or_by(again);
             match way_to_install {
                 Some(command) => fault
                     .by_command(&command)
                     .mended_by(Mend::InstallPackages(session, command)),
-                None => fault.mended_by(Mend::Ask(session, INSTALL.to_owned())),
+                None => fault.mended_by(Mend::Ask(session, asks::INSTALL.to_owned())),
             }
         }
         Ended::NoTool(tool) if FROM_NODE.contains(&tool.as_str()) => Fault::new(
             "node-missing",
             IconName::Download,
-            "Node.js is not on this Mac",
-            "This project runs on it. It is free, and brings npm along.",
+            say::fault::node_js_is_not,
+            say::fault::this_project_runs_on,
         )
         .mended_by(Mend::OpenPage(NODE.to_owned()))
         .or_by(again),
         Ended::NoTool(tool) => {
-            let words = format!(
-                "The app of this project needs {tool}, and it is not on this Mac. Tell me the usual way to install it and wait for my yes before you do it."
-            );
+            let words = asks::to_bring(&tool);
             Fault::new(
                 "tool-missing",
                 IconName::Download,
-                format!("{tool} is not on this Mac"),
-                "This project runs on it. The agent knows how to get it, and asks you first.",
+                move || say::fault::tool_not_on_this_mac(&tool),
+                say::fault::this_project_runs_on_it,
             )
             .mended_by(Mend::Ask(session, words))
             .or_by(again)
         }
         Ended::NotFound(tool) => {
-            let words = format!(
-                "The app of this project stops because {tool} was not found. Find out if it comes with the packages of the project or is a program of its own, and tell me. Wait for my yes before you install anything."
-            );
+            let words = asks::to_look_for(&tool);
             Fault::new(
                 "command-missing",
                 IconName::SearchX,
-                format!("{tool} was not found"),
-                "It may come with the packages of this project. The agent can find out.",
+                move || say::fault::tool_not_found(&tool),
+                say::fault::it_may_come_with,
             )
             .mended_by(Mend::Ask(session, words))
             .or_by(again)
@@ -104,18 +103,14 @@ pub(crate) fn about_an_ended_app(
         Ended::Unknown => Fault::new(
             "app-ended",
             IconName::PowerOff,
-            "The app of this project has stopped",
-            "Details have its last words. The agent can read them and repair it.",
+            say::fault::app_of_this_project,
+            say::fault::details_have_its_last,
         )
         .mended_by(again)
-        .or_by(Mend::Ask(session, REPAIR.to_owned())),
+        .or_by(Mend::Ask(session, asks::REPAIR.to_owned())),
     };
     fault.said(printed).shows_the_work()
 }
-
-const INSTALL: &str =
-    "The app of this project does not start because its packages are not installed. Install them.";
-const REPAIR: &str = "The app of this project stops right after it starts. Start it, read what it prints, repair the cause and tell me what it was.";
 
 #[cfg(test)]
 mod tests {

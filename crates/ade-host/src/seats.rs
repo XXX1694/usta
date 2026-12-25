@@ -6,6 +6,7 @@ use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError
 use tokio::sync::Notify;
 
 use crate::outbox::Outbox;
+use crate::processes::inhabited;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
 
 const LONGEST_SNAPSHOT: usize = 32 * 1024 * 1024;
@@ -185,6 +186,7 @@ impl Hears for Ear {
 #[derive(Default)]
 pub(crate) struct Seats {
     all: Mutex<BTreeMap<TerminalId, Arc<Seat>>>,
+    sessions: Mutex<BTreeSet<u32>>,
     pub(crate) changes: Arc<Notify>,
 }
 
@@ -197,6 +199,7 @@ impl Seats {
         let seat = Seat::begin(spawn, &self.changes).map_err(|error| error.to_string())?;
         all.insert(spawn.terminal, Arc::clone(&seat));
         drop(all);
+        held(&self.sessions).insert(seat.process());
         self.forgets_the_oldest_ends();
         seat.is_watched_by(to);
         self.changes.notify_waiters();
@@ -227,8 +230,24 @@ impl Seats {
     }
 
     pub(crate) fn sessions(&self) -> BTreeSet<u32> {
-        let all = held(&self.all);
-        all.values().map(|seat| seat.process()).collect()
+        held(&self.sessions).clone()
+    }
+
+    pub(crate) fn is_anybody_left(&self) -> bool {
+        !held(&self.sessions).is_empty()
+    }
+
+    pub(crate) fn forgets_the_gone(&self) {
+        let mut sessions = held(&self.sessions);
+        let live: BTreeSet<u32> = self.live().iter().map(|seat| seat.process()).collect();
+        let ended: BTreeSet<u32> = sessions.difference(&live).copied().collect();
+        if ended.is_empty() {
+            return;
+        }
+        let still = inhabited(&ended);
+        sessions.retain(|session| live.contains(session) || still.contains(session));
+        drop(sessions);
+        self.changes.notify_waiters();
     }
 
     pub(crate) fn seen(&self) -> Vec<Seen> {
@@ -251,5 +270,52 @@ impl Seats {
             }
         }
         self.forgets_the_oldest_ends();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use ade_terminal::{Command, SpawnOptions};
+
+    use super::*;
+
+    const PATIENCE: u32 = 600;
+
+    fn runs(seats: &Seats, script: &str) -> Arc<Seat> {
+        let options = SpawnOptions::new(Command::new("/bin/sh", ["-c", script]));
+        let spawn = Spawn::of(TerminalId::new(), None, &options);
+        seats.begins(&spawn, &Arc::default()).unwrap();
+        seats.seat(spawn.terminal).unwrap()
+    }
+
+    fn until(what: &str, is_so: impl Fn() -> bool) {
+        for _ in 0..PATIENCE {
+            if is_so() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        panic!("waited in vain for {what}");
+    }
+
+    #[test]
+    fn the_number_of_an_ended_program_is_forgotten_once_nobody_is_left_of_it() {
+        let seats = Seats::default();
+        let gone = runs(&seats, "exit 0");
+        let leaves_one_behind = runs(&seats, "nohup /bin/sleep 6 > /dev/null 2>&1 & sleep 1");
+        until("both to end", || seats.live().is_empty());
+        let remembers = |seat: &Seat| {
+            seats.forgets_the_gone();
+            seats.sessions().contains(&seat.process())
+        };
+        assert!(remembers(&leaves_one_behind));
+        until("the first to be forgotten", || !remembers(&gone));
+        assert_eq!(seats.everyone().len(), 2, "both can still be looked at");
+        until("the second to be forgotten", || {
+            !remembers(&leaves_one_behind)
+        });
+        assert!(!seats.is_anybody_left());
     }
 }

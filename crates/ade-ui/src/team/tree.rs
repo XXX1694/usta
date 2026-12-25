@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use ade_words as say;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -16,7 +17,6 @@ use crate::ids;
 use crate::pulse::in_time;
 use crate::tokens::{motion, space, team};
 
-const TRACK: &str = "Moment of the replay";
 const LEAST_ROWS: f32 = 3.;
 
 impl TeamView {
@@ -44,7 +44,7 @@ impl TeamView {
             .absolute()
             .inset_0()
             .role(Aria::Slider)
-            .aria_label(TRACK)
+            .aria_label(say::team::moment())
             .aria_value(words::since(around.picture, around.eye.at))
             .cursor_ew_resize()
             .occlude()
