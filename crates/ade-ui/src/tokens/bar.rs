@@ -11,5 +11,6 @@ pub const MIDDLE: Pixels = px(24.);
 pub const AFTER_A_SIGN: Pixels = px(6.);
 pub const BETWEEN_WORDS: Pixels = px(4.);
 pub const BETWEEN_RUNS: Pixels = px(8.);
+pub const POPOVER: Size = at(320.);
 pub const BRANCH: Range<Size> = at(72.)..at(260.);
 pub const BRANCH_AT_EASE: Size = at(160.);

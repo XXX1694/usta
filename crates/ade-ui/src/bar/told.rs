@@ -1,8 +1,10 @@
+mod around;
 mod machine;
 mod session;
 
+pub(super) use self::around::told_of;
 use super::cell::{Cell, Row, Run, Sign, What};
-use super::facts::Facts;
+use super::facts::{Facts, Goes};
 use ade_words as say;
 
 fn settings() -> Cell {
@@ -11,21 +13,47 @@ fn settings() -> Cell {
     Cell::new(What::Settings, vec![gear], name).tells([name.to_owned()])
 }
 
-pub fn row(facts: &Facts) -> Row {
+fn only_what_is_in_the_way(facts: &Facts) -> Row {
+    let of_the_app = facts.in_the_way.iter();
+    let of_the_app = of_the_app.filter(|_| facts.has_a_fault_of_the_app());
+    Row {
+        left: of_the_app.map(around::in_the_way).collect(),
+        right: Vec::new(),
+    }
+}
+
+pub fn row(facts: &Facts, is_whole: bool) -> Row {
+    if !is_whole {
+        return only_what_is_in_the_way(facts);
+    }
     let agents = machine::agents(&facts.agents);
     let (here, there) = match facts.chat {
         Some(_) => (None, agents),
         None => (agents, None),
     };
     let chat = facts.chat.iter().flat_map(session::cells);
-    let left = [settings()].into_iter().chain(here).chain(chat);
-    let right = there
+    let left = [settings()]
         .into_iter()
-        .chain(machine::limits(&facts.limits))
-        .chain([machine::version(&facts.version, facts.offered.as_ref())]);
+        .chain(facts.in_the_way.as_ref().map(around::in_the_way))
+        .chain(here)
+        .chain(chat);
+    let reading = facts.reading.as_ref();
+    let port = facts.chat.as_ref().and_then(|chat| chat.port.as_ref());
+    let queue = facts.queue.as_ref();
+    let is_told_by_the_queue = queue.is_some_and(|queue| matches!(queue.goes, Goes::Until(_)));
+    let right = [
+        reading.and_then(around::server),
+        reading.map(around::place),
+        facts.services.as_ref().map(around::services),
+        port.map(around::port),
+        queue.map(around::queue),
+        there,
+        machine::limits(&facts.limits, is_told_by_the_queue),
+        Some(machine::version(&facts.version, facts.offered.as_ref())),
+    ];
     Row {
         left: left.collect(),
-        right: right.collect(),
+        right: right.into_iter().flatten().collect(),
     }
 }
 

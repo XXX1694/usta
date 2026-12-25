@@ -1,88 +1,29 @@
 use std::sync::Arc;
 
-use ade_core::{Proof, ProvenCheck, SeenOnDevice, TaskSession, Tone};
+use ade_core::{Proof, TaskSession};
 use ade_words as say;
-use chrono::{DateTime, Local, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Role, SharedString, TestSupportExt, div};
 
 use super::super::SessionView;
 use super::super::sheet::Sheet;
-use crate::evidence::sign;
+use crate::evidence::{parts, sign};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::entering;
 use crate::tokens::{Type, press, size, space};
-use crate::widgets::{inline_icon, mono, section_label};
+use crate::widgets::inline_icon;
 use crate::words::Words as _;
-
-fn hour(at: DateTime<Utc>) -> String {
-    at.with_timezone(&Local).format("%H:%M").to_string()
-}
-
-fn row(tone: Tone, name: Option<String>, what: &str, at: DateTime<Utc>, cx: &App) -> Div {
-    let quiet = cx.theme().muted_foreground;
-    let what = ade_core::asked::revealed(what).into_owned();
-    h_flex()
-        .w_full()
-        .min_h(size::ROW)
-        .gap(space::S2)
-        .type_meta()
-        .child(sign(tone, cx))
-        .children(name.map(|name| div().flex_none().child(SharedString::from(name))))
-        .child(
-            mono(what, cx)
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(quiet),
-        )
-        .child(
-            div()
-                .flex_none()
-                .text_color(fill::idle(cx))
-                .child(SharedString::from(hour(at))),
-        )
-}
-
-fn check(check: &ProvenCheck, cx: &App) -> Div {
-    row(
-        check.tone(),
-        Some(check.said()),
-        &check.command,
-        check.at,
-        cx,
-    )
-}
-
-fn seen(seen: &SeenOnDevice, cx: &App) -> Div {
-    row(seen.tone(), None, &seen.what, seen.at, cx)
-}
-
-fn part(title: &'static str, rows: Vec<Div>, cx: &App) -> Option<Div> {
-    (!rows.is_empty()).then(|| {
-        let title = section_label(title, cx);
-        v_flex().w_full().child(title).children(rows)
-    })
-}
 
 impl SessionView {
     fn proof_told(&self, session: &TaskSession, proof: &Proof, cx: &Context<Self>) -> AnyElement {
         let project = session.project_id;
         let known = project.map(|id| self.cockpit.read(cx).approved_checks(id));
         let has_checks = known.is_some_and(|checks| !checks.is_empty());
-        let checks = proof.checks.iter().map(|it| check(it, cx)).collect();
-        let ran = proof.ran.iter().map(|it| check(it, cx)).collect();
-        let looked = proof.seen.iter().map(|it| seen(it, cx)).collect();
-        let parts = [
-            part(say::proof::project_checks(), checks, cx),
-            part(say::proof::agent_ran(), ran, cx),
-            part(say::proof::seen_there(), looked, cx),
-        ];
         let add = project.filter(|_| !has_checks).map(|project| {
             Button::new(ids::PROOF_ADD_CHECKS)
                 .label(say::proof::add_checks())
@@ -98,7 +39,7 @@ impl SessionView {
             .w_full()
             .pt(space::S2)
             .gap(space::S3)
-            .children(parts.into_iter().flatten())
+            .children(parts(proof, cx))
             .children(add.map(|add| h_flex().child(add)))
             .test_support();
         entering(told, ids::proof_told(session.id), cx)

@@ -70,6 +70,11 @@ fn drawn_sign(sign: Sign, cx: &App) -> AnyElement {
         Sign::Gear => inline_icon(IconName::Settings).into_any_element(),
         Sign::Branch => inline_icon(IconName::GitBranch).into_any_element(),
         Sign::Waits => dot(fill::waiting(cx)).into_any_element(),
+        Sign::Failed => inline_icon(IconName::X)
+            .text_color(cx.theme().danger)
+            .into_any_element(),
+        Sign::Fault(icon) => inline_icon(icon).into_any_element(),
+        Sign::Offline => inline_icon(IconName::WifiOff).into_any_element(),
         Sign::Feather => {
             let is_here = release::has_its_sign(cx);
             let feather = is_here.then(|| release::sign(size::ICON_SM.px(), cx));

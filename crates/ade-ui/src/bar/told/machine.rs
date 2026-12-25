@@ -64,7 +64,7 @@ fn whole(of: Of, limit: &Limit) -> String {
     }
 }
 
-pub(super) fn limits(limits: &Limits) -> Option<Cell> {
+pub(super) fn limits(limits: &Limits, is_told_by_the_queue: bool) -> Option<Cell> {
     let both = [
         (Of::FiveHours, limits.five_hours.as_ref()),
         (Of::Week, limits.week.as_ref()),
@@ -75,7 +75,9 @@ pub(super) fn limits(limits: &Limits) -> Option<Cell> {
     let both: Vec<(Of, &Limit)> = both.collect();
     let (of, fullest) = *both.iter().rev().max_by_key(|(_, limit)| limit.percent)?;
     let short = alone(of, fullest);
-    let long = match (fullest.resets.as_ref(), both.as_slice()) {
+    let resets = fullest.resets.as_ref().filter(|_| !is_told_by_the_queue);
+    let long = match (resets, both.as_slice()) {
+        (_, _) if is_told_by_the_queue && fullest.percent >= NEARLY => None,
         (Some(at), _) if fullest.percent >= NEARLY => Some(say::bar::limit_until(&short, at)),
         (_, [(_, hours), (_, week)]) => {
             let hours = say::bar::five_hours(hours.percent);

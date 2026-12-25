@@ -8,7 +8,7 @@ use gpui_kit::{
 };
 
 use crate::ages;
-use crate::bar::{self, Bar};
+use crate::bar::{self, Around, Bar};
 use crate::board::{self, BoardPage};
 use crate::carried;
 use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
@@ -168,7 +168,12 @@ impl Shell {
             }),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
-        let bar = cx.new(|cx| Bar::new(cockpit.clone(), sidebar.clone(), cx));
+        let around = Around {
+            sidebar: sidebar.clone(),
+            session: session.clone(),
+            services: panel.read(cx).services().clone(),
+        };
+        let bar = cx.new(|cx| Bar::new(cockpit.clone(), around, cx));
         Self {
             home: cx.new(|_| Home::new(cockpit.clone())),
             cockpit,
@@ -365,7 +370,6 @@ impl Render for Shell {
                         ),
                 ),
             )
-            .children(fault::strip(&self.cockpit, cx))
             .children(demo::strip(cx))
             .children(bar::placed(&self.bar, window, cx))
             .children(release::frame(window, cx))

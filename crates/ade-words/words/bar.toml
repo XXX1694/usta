@@ -98,3 +98,60 @@ ru = "Скачать {version}"
 [hide]
 en = "Hide the bar"
 ru = "Скрыть полосу"
+
+[checking]
+en = "Checking"
+ru = "Проверяет"
+
+[so_many_failed]
+with = ["n: count"]
+en = { one = "{n} failed", other = "{n} failed" }
+ru = { one = "{n} не прошла", few = "{n} не прошли", many = "{n} не прошли" }
+
+[not_checked]
+en = "Not checked"
+ru = "Не проверено"
+
+[in_the_queue]
+with = ["n: count"]
+en = { one = "{n} in the queue", other = "{n} in the queue" }
+ru = { one = "{n} в очереди", few = "{n} в очереди", many = "{n} в очереди" }
+
+[queue_is_paused]
+en = "Queue paused"
+ru = "Очередь на паузе"
+
+[queue_waits_until]
+with = ["at"]
+en = "Queue waits until {at}"
+ru = "Очередь ждёт до {at}"
+
+[next_one]
+with = ["name"]
+en = "Next: {name}"
+ru = "Следующая: {name}"
+
+[services_up]
+with = ["n: count", "up"]
+en = { one = "{up} of {n} service", other = "{up} of {n} services" }
+ru = { one = "{up} из {n} службы", few = "{up} из {n} служб", many = "{up} из {n} служб" }
+
+[not_running]
+with = ["names"]
+en = "Not running: {names}"
+ru = "Не работают: {names}"
+
+[page_of_the_app]
+with = ["place"]
+en = "The app, {place}"
+ru = "Приложение, {place}"
+
+[errors_of_the_code]
+with = ["n: count", "server"]
+en = { one = "{server}, {n} error", other = "{server}, {n} errors" }
+ru = { one = "{server}, {n} ошибка", few = "{server}, {n} ошибки", many = "{server}, {n} ошибок" }
+
+[place_in_the_file]
+with = ["line", "column"]
+en = "Line {line}, column {column}"
+ru = "Строка {line}, столбец {column}"

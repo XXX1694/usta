@@ -1,10 +1,21 @@
+use gpui_kit::assets::IconName;
+
 use crate::ids;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum What {
     Settings,
+    Fault,
     Branch,
     Changes,
+    Checks,
+    Pr,
+    Context,
+    Server,
+    Place,
+    Services,
+    Port,
+    Queue,
     Agents,
     Plan,
     Version,
@@ -12,8 +23,17 @@ pub enum What {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Turn {
+    Port,
     LongWords,
+    Context,
+    Services,
     WhoWorks,
+    Server,
+    Place,
+    CalmPr,
+    Queue,
+    FineChecks,
+    WordsOfThePr,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +41,9 @@ pub enum Sign {
     Gear,
     Branch,
     Waits,
+    Failed,
+    Fault(IconName),
+    Offline,
     Feather,
 }
 
@@ -56,8 +79,17 @@ impl What {
     pub fn id(self) -> &'static str {
         match self {
             Self::Settings => ids::BAR_SETTINGS,
+            Self::Fault => ids::BAR_FAULT,
             Self::Branch => ids::BAR_BRANCH,
             Self::Changes => ids::BAR_CHANGES,
+            Self::Checks => ids::BAR_CHECKS,
+            Self::Pr => ids::BAR_PR,
+            Self::Context => ids::BAR_CONTEXT,
+            Self::Server => ids::BAR_SERVER,
+            Self::Place => ids::BAR_PLACE,
+            Self::Services => ids::BAR_SERVICES,
+            Self::Port => ids::BAR_PORT,
+            Self::Queue => ids::BAR_QUEUE,
             Self::Agents => ids::BAR_AGENTS,
             Self::Plan => ids::BAR_PLAN,
             Self::Version => ids::BAR_VERSION,
@@ -109,6 +141,11 @@ impl Cell {
 
     pub fn shorter(mut self, at: Turn, runs: Vec<Run>) -> Self {
         self.shorter = Some((at, runs));
+        self
+    }
+
+    pub fn goes(mut self, at: Turn) -> Self {
+        self.goes = Some(at);
         self
     }
 

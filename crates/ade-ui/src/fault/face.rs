@@ -25,7 +25,7 @@ use crate::{fill, ids};
 
 const COPIED_KEY: &str = "details-copied";
 
-pub(super) fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
+fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
     let ink = match fault.waits {
         true => fill::waiting(cx),
         false => cx.theme().muted_foreground,
