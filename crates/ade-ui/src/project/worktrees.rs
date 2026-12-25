@@ -1,4 +1,5 @@
 use ade_core::ProjectId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -9,13 +10,14 @@ use super::ProjectView;
 use super::left_behind::taken_out;
 use super::limits::picked;
 use crate::choice::{Hang, Options, choice};
-use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow};
+use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow, Worktrees};
 use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::fault::Notice;
 use crate::folio::measure;
 use crate::format::{counted, disk};
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
+use crate::session::along::named;
 use crate::tokens::{Type, leaf as paper, space, width};
 use crate::words::Words as _;
 
@@ -136,6 +138,37 @@ fn limit_row(
     )
 }
 
+fn files_that_go_along(
+    project: ProjectId,
+    known: &Worktrees,
+    cx: &Context<ProjectView>,
+) -> Option<Stateful<Div>> {
+    if known.is_listed {
+        return Some(page::quiet_row(
+            ids::WORKTREES_ALONG,
+            say::along::listed(),
+            cx,
+        ));
+    }
+    if known.stay.is_empty() {
+        return None;
+    }
+    let names = known.stay.clone();
+    let told = say::along::stay_in_the_project(named(&names));
+    let bring = Button::new(ids::WORKTREES_BRING)
+        .label(say::along::bring_them())
+        .word(cx.theme().foreground, cx)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.cockpit.update(cx, |cockpit, cx| {
+                cockpit.lists_what_goes_along(project, names.clone(), cx);
+            });
+        }));
+    let row = page::entry(ids::WORKTREES_ALONG)
+        .child(page::hint(told, cx).flex_1().min_w_0())
+        .child(bring.flex_none());
+    Some(row)
+}
+
 fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
     h_flex()
         .child(
@@ -192,12 +225,15 @@ pub(super) fn worktrees_tab(
         .iter()
         .map(|row| slot_row(view, project, base, row, cx))
         .chain(none);
+    let along = files_that_go_along(project, &known, cx);
+    let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
     frame
         .child(page::tools(leaf, tidying(project, cx)))
         .children(problem)
         .child(page::section(leaf, "Worktrees", rows, cx))
         .children(taken_out(&known.taken_out, leaf, cx))
+        .children(along)
         .child(page::section(leaf, "Limit", [limit], cx))
         .test_support()
         .into_any_element()

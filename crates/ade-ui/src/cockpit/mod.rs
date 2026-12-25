@@ -86,7 +86,7 @@ pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
-pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;

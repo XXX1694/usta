@@ -11,6 +11,7 @@ mod source;
 
 mod about;
 mod after_lag;
+mod along;
 mod app_run;
 mod arriving;
 mod board;

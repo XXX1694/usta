@@ -55,7 +55,9 @@ pub use history::{
 };
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
-pub use include::{LIST as INCLUDE_LIST, LeftOut, Why as WhyLeftOut, stays_in_the_project};
+pub use include::{
+    LIST as INCLUDE_LIST, LeftOut, Why as WhyLeftOut, begin_list, stays_in_the_project,
+};
 pub use lease::Holders;
 pub use limit::Limit;
 pub use merge::MergeOutcome;

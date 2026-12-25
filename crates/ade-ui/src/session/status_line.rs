@@ -43,6 +43,10 @@ impl SessionView {
         let counted = awaited.map(|awaited| awaited.of_claude());
         let at_work = thinking::thinking_bar(session, elapsed, counted, sheet, cx);
         let notice = self.notice(session, sheet, cx);
+        let along = match &notice {
+            None => self.along(session, sheet, cx),
+            Some(_) => None,
+        };
         let quiet = match (&at_work, &notice) {
             (None, None) => line(self.cockpit.read(cx), session, cx),
             _ => None,
@@ -77,6 +81,7 @@ impl SessionView {
                     .gap(space::S2)
                     .children(at_work)
                     .children(notice)
+                    .children(along)
                     .children(waits)
                     .children(quiet)
                     .children(done),
