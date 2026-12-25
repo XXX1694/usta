@@ -22,5 +22,5 @@ month = { january = "қаң", february = "ақп", march = "нау", april = "с
 day_in_full = { january = "{day} қаңтар", february = "{day} ақпан", march = "{day} наурыз", april = "{day} сәуір", may = "{day} мамыр", june = "{day} маусым", july = "{day} шілде", august = "{day} тамыз", september = "{day} қыркүйек", october = "{day} қазан", november = "{day} қараша", december = "{day} желтоқсан" }
 day = "{day} {month}"
 at_clock_tomorrow = "ертең {clock}"
-at_clock_on_weekday = { monday = "дүйсенбі {clock}", tuesday = "сейсенбі {clock}", wednesday = "сәрсенбі {clock}", thursday = "бейсенбі {clock}", friday = "жұма {clock}", saturday = "сенбі {clock}", sunday = "жексенбі {clock}" }
+at_clock_on_weekday = { monday = "дүйсенбіде {clock}", tuesday = "сейсенбіде {clock}", wednesday = "сәрсенбіде {clock}", thursday = "бейсенбіде {clock}", friday = "жұмада {clock}", saturday = "сенбіде {clock}", sunday = "жексенбіде {clock}" }
 at_clock_on_day = "{day}, {clock}"

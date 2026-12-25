@@ -1,0 +1,27 @@
+agents = "{n} агент"
+at_work = { one = "жұмыста", several = "жұмыста" }
+needs_you = { one = "сізді күтеді", several = "сізді күтеді" }
+wait = { one = "басқа агенттерді күтеді", several = "басқа агенттерді күтеді" }
+done = { one = "бітірді", several = "бітірді" }
+failed = { one = "істей алмады", several = "істей алмады" }
+stopped = { one = "тоқтатылды", several = "тоқтатылды" }
+who_does = "{who} {does}"
+and_then = "{first}. {rest}"
+waiting_for = "Күтіп тұрғаны: {names}"
+waiting_for_agents = "Агенттерді күтеді"
+so_many_at_work = "{n} агент жұмыста"
+claude_waits_for = "Claude күтіп тұр: {names}"
+claude_waits = "Claude агенттерді күтіп тұр"
+denied = "тыйым: {n}"
+steps = "{n} қадам"
+starting = "Бастап жатыр"
+working = "Жұмыста"
+asks_you = "Сізді күтеді"
+waits = "Басқа агенттерді күтеді"
+is_done = "Дайын"
+has_failed = "Болмады"
+was_stopped = "Тоқтатылды"
+no_report = "Есепсіз аяқтады"
+no_reason = "Себебін айтпай тоқтады"
+show_the_team = "Топты көрсету"
+claude_does = "Claude {doing}"
