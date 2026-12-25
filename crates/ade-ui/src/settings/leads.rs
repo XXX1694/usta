@@ -1,4 +1,3 @@
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Pixels, Point, ScrollAnchor, ScrollHandle, Window};
 
 use super::usage;
@@ -48,7 +47,7 @@ impl Anchors {
         if let Some(to) = cockpit.update(cx, |cockpit, _| cockpit.leads_to()) {
             led.update(cx, |led, _| {
                 *led = Led {
-                    to: Some(to).filter(|_| !is_counted),
+                    to: (!is_counted).then_some(to),
                     stands_at: None,
                 };
             });
