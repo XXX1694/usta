@@ -45,6 +45,7 @@ pub(crate) mod queue;
 pub(crate) mod reader;
 mod recall;
 mod rows;
+mod rule;
 mod run;
 mod said;
 mod setting;
@@ -140,6 +141,7 @@ pub struct SessionView {
     drafts: drafts::Drafts,
     changes: changing::Changes,
     pencil: FocusHandle,
+    rules: rule::Rules,
     tells_the_way_up: Option<SessionId>,
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
@@ -268,6 +270,7 @@ impl SessionView {
             drafts: drafts::Drafts::default(),
             changes: changing::Changes::default(),
             pencil: cx.focus_handle().tab_stop(true),
+            rules: rule::Rules::new(cx),
             tells_the_way_up: None,
             shelf: shelf::Shelf::default(),
             recall: None,

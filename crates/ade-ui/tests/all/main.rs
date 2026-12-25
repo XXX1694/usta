@@ -171,6 +171,7 @@ mod release_scripts;
 mod release_signing;
 mod report;
 mod roles;
+mod rules;
 mod run;
 mod said;
 mod scenes;

@@ -157,6 +157,7 @@ impl SessionView {
             Change::EarlierRead(session) if Some(session) == self.shown => {
                 self.show_what_was_before(cx);
             }
+            Change::RuleCard(key) => self.the_rule_changed(key, cx),
             Change::SubagentsLeft(session) if Some(session) == self.shown => {
                 self.remeasure(0, usize::MAX);
             }

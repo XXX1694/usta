@@ -55,6 +55,7 @@ mod store_pages;
 mod store_ports;
 mod store_private;
 mod store_projects;
+mod store_prompts;
 mod store_queue;
 mod store_requests;
 mod store_roots;

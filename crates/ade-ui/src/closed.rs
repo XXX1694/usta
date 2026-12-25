@@ -19,6 +19,7 @@ pub enum Part {
     Code,
     Links,
     Collisions,
+    Rules,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -47,11 +48,11 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Collisions];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Collisions, Part::Rules];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Collisions => !IS_RELEASED.get(),
+            Part::Code | Part::Collisions | Part::Rules => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -67,7 +68,7 @@ impl Part {
                 scenes: &["collide"],
                 ..NOTHING
             },
-            Part::Code => NOTHING,
+            Part::Code | Part::Rules => NOTHING,
         }
     }
 }

@@ -56,6 +56,7 @@ impl SessionView {
         self.hold(&item, window, cx);
         self.wake_until_ready(key, window, cx);
         self.count_along(&item, cx);
+        self.hears_an_offer(&item, cx);
         if let TimelineItem::Prompt(event) = &item {
             self.keep_paste(event);
             self.look_at_enclosed(event, cx);
@@ -72,7 +73,8 @@ impl SessionView {
         }
         let is_twice = self.is_told_below(&item, cx) || self.is_told_by_its_call(ix, &item, cx);
         let follows = matches!(self.crew_at(ix, cx), Some(Part::Follows));
-        if self.is_silent(&item, cx) || is_twice || follows {
+        let is_quiet = self.is_a_quiet_offer(&item, cx);
+        if self.is_silent(&item, cx) || is_twice || follows || is_quiet {
             let left = self.left_after(key, window, cx);
             let nothing = v_flex().w_full().children(left).into_any_element();
             return self.held(ix, &item, nothing, cx).into_any_element();

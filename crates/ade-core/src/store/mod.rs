@@ -13,6 +13,7 @@ mod migrations;
 mod pages;
 mod ports;
 mod project;
+mod prompts;
 mod queue;
 mod renew;
 mod requests;

@@ -33,6 +33,7 @@ enum Verb {
     Use,
     Watch,
     WriteTo,
+    Offer,
 }
 
 impl Verb {
@@ -60,6 +61,7 @@ impl Verb {
             (Self::Use, Tense::Asked) => say::deeds::employ_asked(),
             (Self::Watch, Tense::Asked) => say::deeds::watch_asked(),
             (Self::WriteTo, Tense::Asked) => say::deeds::write_to_asked(),
+            (Self::Offer, Tense::Asked) => say::deeds::offer_asked(),
             (Self::Start, Tense::Running) => say::deeds::start_running(),
             (Self::Stop, Tense::Running) => say::deeds::stop_running(),
             (Self::Open, Tense::Running) => say::deeds::open_running(),
@@ -82,6 +84,7 @@ impl Verb {
             (Self::Use, Tense::Running) => say::deeds::employ_running(),
             (Self::Watch, Tense::Running) => say::deeds::watch_running(),
             (Self::WriteTo, Tense::Running) => say::deeds::write_to_running(),
+            (Self::Offer, Tense::Running) => say::deeds::offer_running(),
             (Self::Start, Tense::Done) => say::deeds::start_done(),
             (Self::Stop, Tense::Done) => say::deeds::stop_done(),
             (Self::Open, Tense::Done) => say::deeds::open_done(),
@@ -104,6 +107,7 @@ impl Verb {
             (Self::Use, Tense::Done) => say::deeds::employ_done(),
             (Self::Watch, Tense::Done) => say::deeds::watch_done(),
             (Self::WriteTo, Tense::Done) => say::deeds::write_to_done(),
+            (Self::Offer, Tense::Done) => say::deeds::offer_done(),
         }
     }
 
@@ -132,7 +136,7 @@ const fn deed(
     }
 }
 
-pub const OURS: [Deed; 24] = [
+pub const OURS: [Deed; 25] = [
     deed(("report_progress", ""), Verb::Tell, say::deeds::how_it_goes),
     deed(("list_devices", ""), Verb::LookFor, say::deeds::devices),
     deed(
@@ -205,6 +209,7 @@ pub const OURS: [Deed; 24] = [
     deed(("draw_diagram", ""), Verb::Draw, say::deeds::a_diagram),
     deed(("draw_chart", ""), Verb::Draw, say::deeds::a_chart),
     deed(("draw_picture", ""), Verb::Draw, say::deeds::a_picture),
+    deed(("suggest_rule", ""), Verb::Offer, say::deeds::a_rule),
 ];
 
 pub(super) const FAILED_CHECK: Deed = deed(("", "check_failed"), Verb::Miss, say::deeds::it_itself);

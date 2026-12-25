@@ -14,7 +14,7 @@ use super::crew::Part;
 use super::prompt::prompt;
 use super::said::said;
 use super::sheet::{Sheet, note};
-use super::{SessionView, cards, crew, figure, rows};
+use super::{SessionView, cards, crew, figure, rows, rule};
 use crate::ids;
 use crate::tokens::{Type, drawing, radius, sheet, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
@@ -75,7 +75,11 @@ pub(super) fn item(
         _ => Vec::new(),
     };
     let body = match item {
-        TimelineItem::Prompt(event) => prompt(view, ix, event, window, cx),
+        TimelineItem::Prompt(event) => div()
+            .w_full()
+            .child(prompt(view, ix, event, window, cx))
+            .children(rule::under(view, event.id, window, cx))
+            .into_any_element(),
         TimelineItem::Subagent(_) => match &crew[..] {
             [] => div().into_any_element(),
             [alone] => crew::alone(view, ix, alone, window, cx),

@@ -15,6 +15,7 @@ mod machine;
 mod naming;
 mod picture;
 mod registry;
+mod rule;
 mod screen;
 mod starting;
 mod sweep;
@@ -38,6 +39,7 @@ pub use acts::{Act, Deed, News};
 pub use board::{BoardView, SCENARIO};
 pub use demo::DemoMachine;
 pub use machine::{Listed, Machine, Rules, ThisMac};
+pub use rule::Rulebook;
 
 use crate::catalog::SCENARIO_RUN;
 use crate::reply::Reply;
@@ -59,6 +61,7 @@ struct Shared {
     folders: Mutex<HashMap<SessionId, PathBuf>>,
     boards: Boards,
     drawn: draw::Drawn,
+    rules: rule::Rules,
     names: Arc<Names>,
 }
 
@@ -111,6 +114,7 @@ impl Toolbox {
                 folders: Mutex::default(),
                 boards,
                 drawn: draw::Drawn::default(),
+                rules: rule::Rules::default(),
                 names: Arc::default(),
             }),
         }
@@ -155,6 +159,9 @@ impl Toolbox {
 
     fn answer_until(&self, asked: &Asked, stop: &Stop) -> Reply {
         if let Some(reply) = draw::answer(self, asked) {
+            return reply;
+        }
+        if let Some(reply) = rule::answer(self, asked) {
             return reply;
         }
         let bench = self.bench(asked.session);
