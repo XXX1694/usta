@@ -8,7 +8,7 @@ use ade_core::{
     AgentStatus, BusEvent, Cost, Morning, Notice, Outcome, Project, QueueDraft, QueueReason,
     QueueStep, QueuedTask, SessionId, time,
 };
-use ade_ui::{Shell, ids};
+use ade_ui::{Shell, ids, new_task};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 const WIDTHS: [f32; 3] = [1440., 1000., 880.];
@@ -170,4 +170,21 @@ fn the_morning_tells_what_failed_first_and_forgets_what_was_seen(cx: &mut TestAp
     frame(cx);
     crate::support::wakeups::pass(60, cx);
     assert!(bounds(cx, ids::queue_over(seen.id)).is_none());
+}
+
+#[gpui_kit::test]
+fn a_window_without_a_queue_says_so(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    bind(&shell, cx);
+    let harbor = project("harbor_app");
+    feed(&shell, cx, vec![BusEvent::Project(Arc::new(harbor))]);
+    cx.simulate_resize(size(px(WIDTHS[0]), px(900.)));
+    frame(cx);
+    let form = cockpit(&shell, cx);
+    cx.update(|window, cx| new_task::open(&form, window, cx));
+    pass(UNTIL_IT_STANDS, cx);
+    assert!(
+        bounds(cx, ids::toast(1)).is_some(),
+        "nothing happens in silence"
+    );
 }

@@ -14,7 +14,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window};
 
 use crate::cockpit::{CenterView, Choices, Cockpit};
-use crate::{dialogs, prefs};
+use crate::{demo, dialogs, prefs};
 
 const TASK_LINES: usize = 10;
 const LEAST_LINES: usize = 3;
@@ -90,6 +90,9 @@ fn show(
     cx: &mut App,
 ) {
     if !cockpit.read(cx).has_a_queue() {
+        if !demo::refuses(window, cx) {
+            cockpit.update(cx, |cockpit, cx| cockpit.has_nobody_to_queue_with(cx));
+        }
         return;
     }
     let title = match purpose {

@@ -37,6 +37,11 @@ impl Cockpit {
         .detach();
     }
 
+    pub(crate) fn has_nobody_to_queue_with(&mut self, cx: &mut Context<Self>) {
+        let why = say::host::tries_again();
+        self.report(Trouble::new(REFUSED, say::queue::not_done(), why), cx);
+    }
+
     pub fn is_leaving_the_queue(&self, id: QueueTaskId) -> bool {
         self.at_the_host.leaving.contains_key(&id)
     }
