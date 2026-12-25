@@ -544,7 +544,7 @@
  {
   "command": "git add . && git commit -m x",
   "en": "wants to pick files for a commit and make a commit",
-  "ru": "хочет отобрать файлы для коммита и сделать коммит",
+  "ru": "хочет добавить файлы в коммит и сделать коммит",
   "notes": [],
   "level": 0
  },

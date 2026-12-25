@@ -14,6 +14,7 @@ use gpui_kit::{
 };
 
 use super::clock::Clock;
+use super::spacious::Spacious;
 
 const FOLDER: &str = "USTA_DRIVER_FOLDER";
 
@@ -76,8 +77,6 @@ impl Platform for Unseen {
         fn text_system() -> Arc<dyn PlatformTextSystem>;
         fn quit();
         fn restart(program: Option<PathBuf>, arguments: Vec<OsString>);
-        fn displays() -> Vec<Rc<dyn PlatformDisplay>>;
-        fn primary_display() -> Option<Rc<dyn PlatformDisplay>>;
         fn on_displays_changed(callback: Box<dyn FnMut()>);
         fn active_window() -> Option<AnyWindowHandle>;
         fn window_stack() -> Option<Vec<AnyWindowHandle>>;
@@ -104,6 +103,18 @@ impl Platform for Unseen {
         fn keyboard_layout() -> Box<dyn PlatformKeyboardLayout>;
         fn keyboard_mapper() -> Rc<dyn PlatformKeyboardMapper>;
         fn on_keyboard_layout_change(callback: Box<dyn FnMut()>);
+    }
+
+    fn displays(&self) -> Vec<Rc<dyn PlatformDisplay>> {
+        self.real
+            .displays()
+            .into_iter()
+            .map(Spacious::over)
+            .collect()
+    }
+
+    fn primary_display(&self) -> Option<Rc<dyn PlatformDisplay>> {
+        self.real.primary_display().map(Spacious::over)
     }
 
     fn run(&self, launched: Box<dyn FnOnce()>) {

@@ -246,7 +246,7 @@ async fn every_tool_has_a_state_of_the_agent() {
     ] {
         let called = json!({
             "tool_name": tool,
-            "tool_use_id": format!("toolu_{tool}"),
+            "tool_use_id": format!("toolu_{tool}_{toil:?}"),
             "tool_input": input,
         });
         let session = rig.told("PreToolUse", called.clone()).await;

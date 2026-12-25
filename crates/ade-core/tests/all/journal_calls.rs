@@ -23,7 +23,8 @@ const WRITTEN_FROM: [&str; 8] = [
     "tool = %call.tool",
     "why = %shut",
 ];
-const BESIDE_GIT: [&str; 9] = [
+const BESIDE_GIT: [&str; 10] = [
+    "a proof does not remember that something changed since",
     "the proof of a task could not be written",
     "who made the commits is not known",
     "who made the commit is not kept",

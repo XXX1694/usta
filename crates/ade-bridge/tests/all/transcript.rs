@@ -201,3 +201,44 @@ async fn without_streamed_messages_the_agent_text_and_usage_come_from_the_transc
         (60_000, 200_000)
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_last_message_that_was_read_before_a_late_hook_is_told_once() {
+    let mut rig = rig().await;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("session.jsonl");
+    let send = async |rig: &support::Rig, name: &str, extra: Value| {
+        let (door, body) = (format!("/notify/{name}"), hook(name, &path, extra));
+        assert_eq!(rig.send(&door, &body).await.0, 204);
+    };
+    send(&rig, "SessionStart", json!({ "source": "startup" })).await;
+    for asked in ["List the files", "Once more"] {
+        send(&rig, "UserPromptSubmit", json!({ "prompt": asked })).await;
+        append(&path, &said(&format!("Looking: {asked}."), 50_000));
+        append(&path, &said("Done.", 60_000));
+        let tool = json!({
+            "tool_name": "Bash", "tool_use_id": format!("toolu_{asked}"),
+            "tool_input": { "command": "ls" }
+        });
+        send(&rig, "PreToolUse", tool.clone()).await;
+        let mut finished = tool;
+        finished["tool_response"] = json!({ "stdout": "", "stderr": "", "interrupted": false });
+        send(&rig, "PostToolUse", finished).await;
+        send(&rig, "Stop", json!({ "last_assistant_message": "Done." })).await;
+    }
+    rig.quiet().await;
+    let rows = rig.rows();
+    let said = rows.iter().filter_map(|row| match &row.payload {
+        TracePayload::Text { text } if row.kind == TraceKind::Message => Some(text.as_str()),
+        _ => None,
+    });
+    assert_eq!(
+        said.collect::<Vec<_>>(),
+        [
+            "Looking: List the files.",
+            "Done.",
+            "Looking: Once more.",
+            "Done."
+        ]
+    );
+}
