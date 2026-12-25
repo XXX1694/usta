@@ -10,8 +10,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
 
 use super::Word;
-use super::agent::{GO_ON, own_checks};
+use super::agent::own_checks;
 use super::drive::{Drive, said};
+use crate::own_words::{After, OwnWords};
 
 const GOES_ON_ALONE_AFTER: TimeDelta = TimeDelta::minutes(10);
 
@@ -133,15 +134,16 @@ impl Drive {
             return self.prepares(id);
         };
         let is_the_task = why == SendWhy::Task;
-        let words = match is_the_task {
-            true => task.text.as_str(),
-            false => GO_ON,
+        let words = match why {
+            SendWhy::Mend => OwnWords::that_it_goes_on(After::AFall),
+            SendWhy::Reset => OwnWords::that_it_goes_on(After::APause),
+            _ => OwnWords::of_a_task(task),
         };
         let key = task.send_key(why).unwrap_or_default();
         let known = self.desk.asks(move |store| store.send(&key)).await;
         let typed = known.ok().flatten().and_then(|send| send.typed_at);
         let was_heard = match typed {
-            Some(typed) => self.desk.was_told(&session, words, typed).await,
+            Some(typed) => self.desk.was_told(&session, words.text(), typed).await,
             None => false,
         };
         if !was_heard && !is_the_task {

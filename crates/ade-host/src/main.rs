@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use ade_core::{EventBus, journal};
 use ade_host::parent::{RAISED, Watched, watches_over};
-use ade_host::{Place, READY, Stopped, claim_or_find, run, stop};
+use ade_host::{Place, READY, Stopped, claim_or_find, raises, run, stop_for_the_person};
 use ade_words::{self as say, Tongue};
 use anyhow::{Context as _, bail};
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -43,7 +43,7 @@ fn does(words: &[String]) -> anyhow::Result<()> {
         ["run", "--data", folder, more @ ..] => {
             let place = with(Place::of(Path::new(folder)), more).context(HELP)?;
             match place.store {
-                Some(_) => return watches(&words[1..]),
+                Some(_) => return watches(&place, &words[1..]),
                 None => holds(&place)?,
             }
         }
@@ -93,7 +93,8 @@ fn notes_down(folder: Option<&Path>) {
     }
 }
 
-fn watches(words: &[&str]) -> anyhow::Result<()> {
+fn watches(place: &Place, words: &[&str]) -> anyhow::Result<()> {
+    let _raises = raises(place).context(say::host::no_lock())?;
     let program = env::current_exe()?;
     let words = iter::once(WORKS).chain(words.iter().copied());
     let words: Vec<OsString> = words.map(OsString::from).collect();
@@ -133,7 +134,7 @@ fn holds(place: &Place) -> anyhow::Result<()> {
 }
 
 fn ends(place: &Place) -> anyhow::Result<()> {
-    let said = match runtime()?.block_on(stop(place))? {
+    let said = match runtime()?.block_on(stop_for_the_person(place))? {
         Stopped::NobodyWasThere => say::host::nobody().to_owned(),
         Stopped::Agents(count) => say::host::stopped(count),
         Stopped::ByForce => say::host::by_force().to_owned(),

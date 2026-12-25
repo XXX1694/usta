@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy,
-    SessionChange, SessionId, TaskCheck, TaskSession, TerminalId, Trouble, time,
+    AgentKind, AgentStatus, Cause, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
+    RunWhy, SendWhy, SessionChange, SessionId, TaskCheck, TaskSession, TerminalId, Trouble, time,
 };
 use ade_project::{Check, Gates};
 use ade_terminal::{Command, SpawnOptions};
@@ -12,10 +12,10 @@ use super::Word;
 use super::drive::{Drive, Live};
 use crate::exit::Exit;
 use crate::launch::{From, Kit, SETUP_TAB};
+use crate::own_words::{After, OwnWords};
 use crate::seats::Seat;
 use crate::wire::Spawn;
 
-pub(super) const GO_ON: &str = "continue";
 const LAST_LINES: usize = 12;
 
 fn of_its_copy(
@@ -174,9 +174,10 @@ impl Drive {
         if matches!(task.step, QueueStep::Asked | QueueStep::Limited) {
             return;
         }
-        let words = match live.knows_the_task && why != SendWhy::Task {
-            true => GO_ON.to_owned(),
-            false => task.text.clone(),
+        let words = match (live.knows_the_task, why) {
+            (true, SendWhy::Mend) => OwnWords::that_it_goes_on(After::AFall),
+            (true, SendWhy::Reset) => OwnWords::that_it_goes_on(After::APause),
+            _ => OwnWords::of_a_task(&task),
         };
         let Some(send) = task.send(why, u32::from(live.tries) + 1, time::now()) else {
             return;
@@ -310,8 +311,17 @@ impl Drive {
         if let Some(session) = self.task(id).and_then(|task| task.session_id) {
             self.grounds.halts.lets_go_on(session);
         }
+        let session = live.map(|live| live.session).filter(|_| agent_lives);
+        if let Some(session) = session {
+            self.comes_to_rest(session, Told::Resuming);
+        }
         let news = QueueNews::GoesOn { agent_lives };
-        let moved = self.moves_with(id, news, Some(RunWhy::Reset)).await;
+        let was_a_fall = |task: &QueuedTask| matches!(task.reason, Some(QueueReason::Fault(_)));
+        let run = match self.task(id).is_some_and(was_a_fall) {
+            true => RunWhy::Mend,
+            false => RunWhy::Reset,
+        };
+        let moved = self.moves_with(id, news, Some(run)).await;
         let Some(moved) = moved else {
             return;
         };

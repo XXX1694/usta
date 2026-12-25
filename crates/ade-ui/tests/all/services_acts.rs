@@ -8,7 +8,7 @@ use ade_ui::ServicesView;
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use crate::pretend::{Pretend, Says};
@@ -396,4 +396,19 @@ fn only_the_panel_that_is_seen_asks_docker(cx: &mut TestAppContext) {
         frame(cx);
         assert_eq!(watches(cx), is_asked);
     }
+}
+
+#[gpui_kit::test]
+fn the_window_of_the_panel_knows_its_services_at_once(cx: &mut TestAppContext) {
+    let (yard, cx) = yard(cx, nothing, &[]);
+    yard.cockpit
+        .update(cx, |cockpit, cx| cockpit.panel_stands_apart(true, cx));
+    frame(cx);
+    let chat = yard.view.read_with(cx, |view, _| view.session().clone());
+    let new = cx.update(|_, cx| {
+        let new = cx.new(|cx| ServicesView::new(yard.cockpit.clone(), chat, cx));
+        new.update(cx, |new, cx| new.stands_apart(cx));
+        new
+    });
+    assert!(new.read_with(cx, |new, _| new.is_watching()));
 }

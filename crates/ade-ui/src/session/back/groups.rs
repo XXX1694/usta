@@ -32,10 +32,10 @@ pub(super) struct Row {
 
 impl Group {
     pub(super) const ALL: [Self; 5] = [
+        Self::Mine,
         Self::Change,
         Self::Go,
         Self::ComeAgain,
-        Self::Mine,
         Self::Stay,
     ];
 

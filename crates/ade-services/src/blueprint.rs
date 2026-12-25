@@ -24,6 +24,7 @@ pub struct Blueprint {
     pub project: String,
     pub print: String,
     pub plans: Vec<Plan>,
+    pub are_env_files_known: bool,
 }
 
 impl Blueprint {
@@ -59,6 +60,7 @@ impl Blueprint {
             project: project.unwrap_or_default().to_owned(),
             print: print_of(whole),
             plans: plans.collect(),
+            are_env_files_known: unresolved.is_some(),
         })
     }
 

@@ -1,5 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../../ade-core/tests/shared/own_process.rs"]
+mod own_process;
+
 mod awake;
 mod door;
 mod ends;
@@ -7,12 +10,14 @@ mod events;
 mod falls;
 mod firm;
 mod frames;
+mod guarded;
 mod guests;
 mod heavy;
 mod house;
 mod ledger;
 mod link;
 mod night;
+mod pauses;
 mod queue;
 mod raised;
 mod safe;

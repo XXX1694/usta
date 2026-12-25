@@ -1,12 +1,13 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
-use ade_git::{Unkept, secrets_ignored, secrets_unkept};
+use ade_git::{Unkept, root_of, secrets_ignored, secrets_unkept};
 use ade_words as say;
 use serde_json::Value;
 
 use crate::denial::asks_first;
 
 const EVERYTHING: [&str; 5] = ["-A", "--all", "-u", "--update", "."];
+const FROM_THE_ROOT: &str = ":/";
 const NEXT_IS_A_FOLDER: &str = "-C";
 const GOES_ELSEWHERE: [&str; 2] = ["cd", "pushd"];
 const PARTS_END_AT: [char; 7] = [';', '&', '|', '\n', '(', ')', '`'];
@@ -125,7 +126,16 @@ fn taken_by(takes: &Takes, here: &Path) -> Option<String> {
     if takes.also_ignored {
         new.extend(secrets_ignored(&folder).unwrap_or_default());
     }
-    let is_named = |path: &String| takes.named.iter().any(|name| is_within(path, name));
+    let root = root_of(&folder);
+    let folder = folder.canonicalize().unwrap_or(folder);
+    let is_under = |path: &str, name: &str| {
+        let root = root.as_deref();
+        root.is_some_and(|root| root.join(path).starts_with(meant(root, &folder, name)))
+    };
+    let is_named = |path: &String| {
+        let mut named = takes.named.iter();
+        named.any(|name| is_within(path, name) || is_under(path, name))
+    };
     let staged = staged.into_iter().filter(|_| takes.commits);
     let every_known = takes.everything || takes.every_known;
     let changed = changed
@@ -135,6 +145,22 @@ fn taken_by(takes: &Takes, here: &Path) -> Option<String> {
         .into_iter()
         .filter(|path| takes.everything || is_named(path));
     staged.chain(changed).chain(new).next()
+}
+
+fn meant(root: &Path, folder: &Path, name: &str) -> PathBuf {
+    let whole = match name.strip_prefix(FROM_THE_ROOT) {
+        Some(rest) => root.join(rest),
+        None => folder.join(name),
+    };
+    let mut meant = PathBuf::new();
+    for part in whole.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => drop(meant.pop()),
+            other => meant.push(other),
+        }
+    }
+    meant
 }
 
 fn is_within(path: &str, name: &str) -> bool {
@@ -191,6 +217,23 @@ mod tests {
         ] {
             let all = read(command, Path::new("/work/shop"));
             assert_eq!(all[0].0, Path::new(wanted), "{command}");
+        }
+    }
+
+    #[test]
+    fn every_way_to_write_a_folder_means_the_folder() {
+        let (root, web) = (Path::new("/work/shop"), Path::new("/work/shop/web"));
+        for (folder, name, wanted) in [
+            (root, "./", "/work/shop"),
+            (root, "./.", "/work/shop"),
+            (web, "..", "/work/shop"),
+            (web, "../", "/work/shop"),
+            (web, ":/", "/work/shop"),
+            (web, ":/api", "/work/shop/api"),
+            (web, "/work/shop", "/work/shop"),
+            (web, "../api/../web/src", "/work/shop/web/src"),
+        ] {
+            assert_eq!(meant(root, folder, name), Path::new(wanted), "{name}");
         }
     }
 

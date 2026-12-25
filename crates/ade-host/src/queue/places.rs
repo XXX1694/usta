@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use ade_core::{
-    PlanSeen, PlanWindow, ProjectId, QueueReason, QueueRules, QueueStep, QueuedTask, TaskAfter,
-    TaskPlace,
+    Cause, PlanSeen, PlanWindow, ProjectId, QueueReason, QueueRules, QueueStep, QueuedTask,
+    TaskAfter, TaskPlace,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -24,6 +24,7 @@ pub(crate) struct Ground<'a> {
     pub(crate) copies: &'a HashMap<ProjectId, usize>,
     pub(crate) free_space: Option<u64>,
     pub(crate) battery_is_low: bool,
+    pub(crate) is_offline: bool,
     pub(crate) now: DateTime<Utc>,
 }
 
@@ -134,6 +135,9 @@ impl Ground<'_> {
         }
         if self.battery_is_low {
             return waits(QueueReason::Battery);
+        }
+        if self.is_offline {
+            return waits(QueueReason::Fault(Cause::Offline));
         }
         if self.count(|step| step == QueueStep::Asked) >= MOST_ASKED {
             return waits(QueueReason::AskedMany);

@@ -8,7 +8,7 @@ use ade_git::Checkpoints;
 use ade_ui::cockpit::{BackStands, NoPoint};
 use ade_ui::{Shell, command_palette, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::repo::Repo;
@@ -273,4 +273,84 @@ fn the_sign_of_a_message_is_reached_by_keys(cx: &mut TestAppContext) {
     assert!(has_focus(cx, ids::back_sign(desk.message.id)));
     press(cx, "enter");
     wait_until(cx, "the files to be compared", |cx| sees(ids::BACK_YES, cx));
+}
+
+#[gpui_kit::test]
+fn an_undo_that_cannot_be_compared_touches_nothing(cx: &mut TestAppContext) {
+    let (mut desk, cx) = desk(cx);
+    asks_to_go_back(&desk, cx);
+    click(ids::BACK_YES, cx);
+    let wanted = desk.wants(cx);
+    desk.goes_back(&wanted, cx);
+    desk.repo
+        .write("cart.rs", "one\nwritten after the return\n");
+    let (git, away) = (desk.repo.root.join(".git"), desk.repo.root.join("away"));
+    std::fs::rename(&git, &away).unwrap();
+    click(ids::SESSION_BACK_UNDO, cx);
+    let (known, session) = (cockpit(&desk.shell, cx), desk.session.id);
+    wait_until(cx, "the undo to be refused", |cx| {
+        known.read_with(cx, |cockpit, _| {
+            let stands = cockpit.how_the_return_stands(session);
+            matches!(
+                stands,
+                Some(BackStands::Went {
+                    was_not_compared: true,
+                    ..
+                })
+            )
+        })
+    });
+    assert!(desk.wanted.try_recv().is_none(), "nothing went back");
+    std::fs::rename(&away, &git).unwrap();
+    click(ids::SESSION_BACK_UNDO, cx);
+    let undo = desk.wants(cx);
+    assert!(undo.seen.is_some(), "it is compared again");
+    assert!(undo.leave.contains(&"cart.rs".to_owned()));
+}
+
+#[gpui_kit::test]
+fn enter_does_what_the_main_button_says(cx: &mut TestAppContext) {
+    let (mut desk, cx) = desk(cx);
+    asks_to_go_back(&desk, cx);
+    press(cx, "enter");
+    let wanted = desk.wants(cx);
+    assert_eq!(wanted.checkpoint, desk.point);
+    assert!(wanted.leave.contains(&"notes.md".to_owned()), "mine stay");
+    desk.goes_back(&wanted, cx);
+    assert!(sees(ids::SESSION_WENT_BACK, cx));
+}
+
+#[gpui_kit::test]
+fn enter_waits_while_the_main_button_rests(cx: &mut TestAppContext) {
+    let (mut desk, cx) = desk(cx);
+    asks_to_go_back(&desk, cx);
+    let mut working = desk.session.clone();
+    working.agent_status = AgentStatus::Working;
+    working.touch();
+    feed(&desk.shell, cx, vec![BusEvent::Session(Arc::new(working))]);
+    press(cx, "enter");
+    pass(UNTIL_IT_STANDS, cx);
+    assert!(desk.wanted.try_recv().is_none());
+    assert!(sees(ids::BACK_YES, cx), "the question stays open");
+}
+
+#[gpui_kit::test]
+fn the_answers_stand_in_the_smallest_window(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(cx);
+    for at in 0..14 {
+        desk.repo.write(&format!("page{at}.rs"), "written since\n");
+    }
+    cx.simulate_resize(size(px(880.), px(640.)));
+    frame(cx);
+    asks_to_go_back(&desk, cx);
+    pass(UNTIL_IT_STANDS, cx);
+    let bounds = |id: ElementId, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(id).unwrap().bounds())
+    };
+    let answer = bounds(ids::BACK_YES.into(), cx);
+    let list = bounds(ids::BACK_LIST.into(), cx);
+    assert!(answer.bottom() < px(640.), "{answer:?}");
+    assert!(list.bottom() <= answer.top(), "{list:?} {answer:?}");
+    let mine = bounds(ids::back_group("mine"), cx);
+    assert!(mine.top() >= list.top() && mine.top() < list.top() + px(8.));
 }

@@ -15,7 +15,6 @@ use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId};
 use ade_project::knowledge::Owner;
-use ade_words as say;
 use gpui_kit::{AnyElement, Context, KeyDownEvent, Point, Task, Window};
 
 pub use line::{Act, Fold, Line, Opens, Removal, Section};
@@ -24,7 +23,6 @@ pub use lines::{Unfolded, lines};
 use self::file::{Draft, FilePage};
 use super::kit::Mode;
 use super::{ProjectTab, ProjectView};
-use crate::closed::Part;
 use crate::cockpit::{KeptDecision, Looked, ProjectSetup};
 use crate::focus::Walk;
 use crate::new_session;
@@ -107,24 +105,13 @@ impl Fields {
     }
 }
 
-pub(super) fn is_open() -> bool {
-    Part::Knowledge.is_open()
-}
-
-pub(super) fn tab_name() -> &'static str {
-    match is_open() {
-        true => say::knowledge::title(),
-        false => say::project::agents_and_skills(),
-    }
-}
-
 impl ProjectView {
     pub(super) fn shows_knowledge(&self) -> bool {
-        is_open() && self.tab == ProjectTab::Kit && matches!(self.forms.kit.mode, Mode::List)
+        self.tab == ProjectTab::Kit && matches!(self.forms.kit.mode, Mode::List)
     }
 
     pub(super) fn follow_knowledge(&mut self, cx: &mut Context<Self>) {
-        if self.tab != ProjectTab::Kit || !is_open() {
+        if self.tab != ProjectTab::Kit {
             return;
         }
         let Some(from) = self.knowledge_from(cx) else {
@@ -146,7 +133,7 @@ impl ProjectView {
     }
 
     pub fn look_at_knowledge(&mut self, cx: &mut Context<Self>) {
-        if self.tab != ProjectTab::Kit || !is_open() {
+        if self.tab != ProjectTab::Kit {
             return;
         }
         let Some(project) = self.shown(cx) else {
@@ -177,7 +164,7 @@ impl ProjectView {
     }
 
     pub(super) fn follow_the_decision(&mut self, cx: &mut Context<Self>) {
-        if !is_open() || !self.cockpit.read(cx).asks_for_a_decision() {
+        if !self.cockpit.read(cx).asks_for_a_decision() {
             return;
         }
         let asked = self
@@ -211,7 +198,8 @@ impl ProjectView {
         let fields = &mut self.forms.knowledge;
         fields.decided = decided;
         fields.lines = fields.told();
-        let order = fields.lines.iter().map(Line::key).collect();
+        let stops = fields.lines.iter().filter(|line| !line.is_long);
+        let order = stops.map(Line::key).collect();
         let held = fields.walk.is_focused(window);
         fields.walk.lay(order, None, held);
         let Some(key) = fields.seeks.last().copied() else {
@@ -328,12 +316,15 @@ impl ProjectView {
         let Some(here) = self.forms.knowledge.walk.here() else {
             return;
         };
-        let is_open = self
-            .forms
-            .knowledge
-            .line(here)
-            .and_then(|line| line.is_open);
-        match (event.keystroke.key.as_str(), is_open) {
+        let line = self.forms.knowledge.line(here);
+        let is_open = line.and_then(|line| line.is_open);
+        let is_a_word = line.is_some_and(|line| line.is_a_word);
+        let key = match (event.keystroke.key.as_str(), is_a_word) {
+            ("right", true) => "down",
+            ("left", true) => "up",
+            (key, _) => key,
+        };
+        match (key, is_open) {
             ("right", Some(false)) | ("left", Some(true)) => {
                 self.act_on(here, window, cx);
             }
