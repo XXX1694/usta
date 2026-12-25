@@ -276,3 +276,14 @@ fn surfaces(
         cx,
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_start_shows_its_time_when_it_takes_long() {
+        assert_eq!(starting(Duration::from_millis(2_900)), "Starting…");
+        assert_eq!(starting(Duration::from_secs(4)), "Starting… 4s");
+    }
+}

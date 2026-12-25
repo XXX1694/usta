@@ -309,9 +309,8 @@ fn the_page_is_where_the_server_says_and_not_where_it_was_planned(cx: &mut TestA
     };
     let (desk, cx) = desk(run.clone(), SCRIPT, cx);
     let at = |cx: &mut VisualTestContext| {
-        desk.cockpit.read_with(cx, |cockpit, _| {
-            cockpit.preview_address(desk.session)
-        })
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.preview_address(desk.session))
     };
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.approve_run(desk.project, run, cx));
@@ -343,9 +342,8 @@ fn a_page_somebody_serves_later_is_still_the_planned_one(cx: &mut TestAppContext
     let (desk, cx) = desk(run.clone(), SCRIPT, cx);
     let at = |cx: &mut VisualTestContext| {
         cx.executor().advance_clock(Duration::from_millis(500));
-        desk.cockpit.read_with(cx, |cockpit, _| {
-            cockpit.preview_address(desk.session)
-        })
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.preview_address(desk.session))
     };
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.approve_run(desk.project, run, cx));
