@@ -9,6 +9,7 @@ pub use ade_core::is_private;
 
 use crate::error::GitError;
 use crate::include::{HIDDEN, is_a_folder, paths_in};
+use crate::repo;
 use crate::run::Git;
 
 pub(crate) const SECRETS: [&str; 3] = [".env", ".env.*", "!.env.example"];
