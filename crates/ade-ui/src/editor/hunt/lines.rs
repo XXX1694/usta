@@ -1,12 +1,12 @@
 use std::ops::Range;
 
 use ade_words as say;
-use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Div, HighlightStyle, Hsla, SharedString, StrikethroughStyle, StyledText,
-    TestSupportExt, div,
+    AnyElement, Context, Div, HighlightStyle, Hsla, Role, SharedString, StrikethroughStyle,
+    StyledText, TestSupportExt, Toggled, div,
 };
 
 use super::super::page::CodePage;
@@ -16,6 +16,7 @@ use super::swap::new_line;
 use crate::files::bold;
 use crate::theme::layout;
 use crate::tokens::{Type, hunt as token, radius, size, space, tree};
+use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
 fn lit(words: String, places: Vec<Range<usize>>, ground: Hsla, is_struck: bool) -> StyledText {
@@ -31,19 +32,38 @@ fn lit(words: String, places: Vec<Range<usize>>, ground: Hsla, is_struck: bool) 
     StyledText::new(words).with_highlights(places.map(|place| (place, style)))
 }
 
-fn tick(hunt: &Hunt, at: usize, row: Row, cx: &Context<CodePage>) -> impl IntoElement + use<> {
-    Checkbox::new(ids::hunt_tick(at))
-        .small()
+fn tick(hunt: &Hunt, at: usize, row: Row, cx: &Context<CodePage>) -> AnyElement {
+    let is_chosen = hunt.model.is_chosen(row);
+    let edge = match is_chosen {
+        true => cx.theme().muted_foreground,
+        false => cx.theme().border,
+    };
+    div()
+        .id(ids::hunt_tick(at))
+        .role(Role::CheckBox)
+        .aria_label(say::code::replace())
+        .aria_toggled(match is_chosen {
+            true => Toggled::True,
+            false => Toggled::False,
+        })
         .flex_none()
-        .accessibility_label(say::code::replace())
-        .checked(hunt.model.is_chosen(row))
-        .on_click(cx.listener(move |page, _: &bool, _, cx| {
+        .size(size::ICON)
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(radius::MD)
+        .border(layout::HAIRLINE)
+        .border_color(edge)
+        .when(is_chosen, |tick| tick.child(inline_icon(IconName::Check)))
+        .on_click(cx.listener(move |page, _, _, cx| {
             if let Some(hunt) = &mut page.hunt {
                 hunt.model.ticks(row);
             }
             cx.stop_propagation();
             cx.notify();
         }))
+        .test_support()
+        .into_any_element()
 }
 
 fn number(line: Option<u32>, cx: &Context<CodePage>) -> Div {
