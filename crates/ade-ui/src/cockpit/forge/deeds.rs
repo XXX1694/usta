@@ -93,8 +93,10 @@ impl Cockpit {
         self.forge.deeds.dropped.contains(pr)
     }
 
-    pub(super) fn read_the_rules(&mut self, repo: &Repo, cx: &mut Context<Self>) {
-        if self.forge.deeds.rules.contains_key(repo) {
+    pub fn read_the_rules(&mut self, repo: &Repo, once_more: bool, cx: &mut Context<Self>) {
+        let known = self.forge.deeds.rules.get(repo);
+        let is_missing = matches!(known, Some(Heard::Missing(_)));
+        if known.is_some() && !(once_more && is_missing) {
             return;
         }
         let Some(doors) = self.doors() else {

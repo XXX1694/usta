@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use ade_core::forge::{Check, JobId, Outcome, Pr, PrId, Repo, Rules, Thread};
+use ade_core::forge::{Check, JobId, Merging, Outcome, Pr, PrId, Repo, Rules, Thread};
 use ade_core::{BusEvent, BusRecv, EventBus, SessionId, TaskSession};
-use ade_forge::{Door, Doors, Kind, Lack, Marks, Read};
+use ade_forge::{Door, Doors, Draft, Kind, Lack, Marks, Read};
 use ade_ui::Shell;
 use ade_ui::cockpit::PanelTab;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
@@ -42,6 +42,9 @@ pub struct Server {
     pub asked: Mutex<Vec<String>>,
     pub log: Mutex<Vec<u8>>,
     pub threads: Mutex<Vec<Thread>>,
+    pub rules: Mutex<Rules>,
+    pub does: Mutex<Result<(), Lack>>,
+    pub finds: Mutex<bool>,
 }
 
 impl Server {
@@ -51,11 +54,26 @@ impl Server {
             asked: Mutex::default(),
             log: Mutex::default(),
             threads: Mutex::default(),
+            rules: Mutex::new(Rules {
+                ways: vec![Merging::Squash, Merging::Merge],
+                usual: Merging::Squash,
+                may_merge: true,
+                base: "main".to_owned(),
+                deletes_branch: false,
+            }),
+            does: Mutex::new(Ok(())),
+            finds: Mutex::new(true),
         })
     }
 
     pub fn says(&self, now: Result<Pr, Lack>) {
         *self.says.lock().unwrap() = now;
+    }
+
+    pub fn heard(&self, begins: &str) -> Vec<String> {
+        let asked = self.asked.lock().unwrap();
+        let such = asked.iter().filter(|what| what.starts_with(begins));
+        such.cloned().collect()
     }
 
     fn hears(&self, what: &str) {
@@ -71,7 +89,8 @@ impl Door for Server {
         _is_known_here: &dyn Fn(&str) -> bool,
     ) -> Result<Vec<PrId>, Lack> {
         self.hears(&format!("find {branch}"));
-        Ok(vec![repo.pr(42)])
+        let finds = *self.finds.lock().unwrap();
+        Ok(finds.then(|| repo.pr(42)).into_iter().collect())
     }
 
     fn read(&self, _pr: &PrId, _known: Option<&Marks>) -> Result<Read<Pr>, Lack> {
@@ -91,7 +110,28 @@ impl Door for Server {
     }
 
     fn rules(&self, _repo: &Repo) -> Result<Rules, Lack> {
-        Err(Lack::NoProgram)
+        Ok(self.rules.lock().unwrap().clone())
+    }
+
+    fn create(&self, repo: &Repo, draft: &Draft) -> Result<PrId, Lack> {
+        let kind = if draft.is_draft { "draft" } else { "pr" };
+        self.hears(&format!("create {kind} {}: {}", draft.base, draft.title));
+        self.does.lock().unwrap().clone().map(|()| repo.pr(42))
+    }
+
+    fn merge(&self, pr: &PrId, way: Merging, seen: &str) -> Result<(), Lack> {
+        self.hears(&format!("merge {} {way:?} {seen}", pr.number));
+        self.does.lock().unwrap().clone()
+    }
+
+    fn run_again(&self, _pr: &PrId, job: JobId) -> Result<(), Lack> {
+        self.hears(&format!("again {}", job.job));
+        self.does.lock().unwrap().clone()
+    }
+
+    fn delete_branch(&self, _repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack> {
+        self.hears(&format!("delete {branch} {seen}"));
+        self.does.lock().unwrap().clone()
     }
 }
 

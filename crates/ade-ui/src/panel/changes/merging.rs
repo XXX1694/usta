@@ -89,9 +89,12 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let seen = self.cockpit.read(cx).pr_of(session);
-        let Some(head) = seen.and_then(|known| Some(known.seen.as_ref()?.head.clone())) else {
+        let Some(pr) = seen.and_then(|known| known.seen.as_ref()) else {
             return;
         };
+        let (head, repo) = (pr.head.clone(), pr.id.repo.clone());
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.read_the_rules(&repo, true, cx));
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         self.review.asks = Some(Asks {
@@ -216,11 +219,13 @@ pub(super) fn question(
     let red = is_anyway.then(|| is_red(pr)).flatten();
     let merges = Button::new(ids::PR_MERGES)
         .on_click(cx.listener(|this, _, _, cx| this.answer_the_merge(true, cx)));
-    let merges = match is_anyway {
-        true => merges
+    let is_known = panel.cockpit.read(cx).way_of_merging(&pr.id.repo).is_some();
+    let merges = match (is_anyway, is_known) {
+        (true, true) => merges
             .label(say::pr::merges_anyway())
             .offered(theme.foreground, cx),
-        false => merges.label(say::acts::merge()).commit(false, cx),
+        (true, false) => merges.label(say::pr::merges_anyway()).commit(true, cx),
+        (false, _) => merges.label(say::acts::merge()).commit(!is_known, cx),
     };
     let cancels = Button::new(ids::PR_MERGES_NOT)
         .label(say::common::cancel())
