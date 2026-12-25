@@ -26,6 +26,7 @@ jobs:
       crates: ${{ steps.touched.outputs.crates }}
       warm: ${{ steps.touched.outputs.warm }}
       linux: ${{ steps.touched.outputs.linux }}
+      window: ${{ steps.touched.outputs.window }}
     permissions:
       contents: read
       actions: read
@@ -103,6 +104,139 @@ jobs:
           name: check-crates-linux
           path: target/check
           if-no-files-found: ignore
+
+  window-built:
+    name: window-linux-built
+    needs: quick
+    if: needs.quick.outputs.window != '' || github.ref == 'refs/heads/beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      RUSTFLAGS: "-C link-arg=-fuse-ld=mold"
+      NEEDS: mold jq zstd pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: What a window needs
+        run: sudo apt-get update -q && sudo apt-get install -qy $NEEDS
+
+      - name: Rust
+        env:
+          AS_ON_THE_MAC: 1.100.1
+        run: |
+          rustup toolchain install "$AS_ON_THE_MAC" --profile minimal --no-self-update
+          rustup default "$AS_ON_THE_MAC"
+
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: window-linux-1.100.1-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: window-linux-1.100.1-
+
+      - name: The window and its tests
+        run: ./scripts/check.sh window-built
+
+      - name: Report
+        if: always()
+        run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check-window-linux-built
+          path: target/check
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: window-linux
+          path: target/window.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+      - name: Leave only what others wrote
+        if: steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
+        run: |
+          cargo clean --workspace
+          rm -rf target/check target/window target/window.tar.zst
+
+      - uses: actions/cache/save@v6
+        if: steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  window-shared:
+    name: window-linux-${{ matrix.of.name }}
+    needs: [quick, window-built]
+    if: needs.quick.outputs.window != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        of:
+          - { name: "1", run: window-share, share: 1/5 }
+          - { name: "2", run: window-share, share: 2/5 }
+          - { name: "3", run: window-share, share: 3/5 }
+          - { name: "4", run: window-share, share: 4/5 }
+          - { name: "5", run: window-share, share: 5/5 }
+          - { name: list, run: window-list }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: What a window needs
+        run: sudo apt-get update -q && sudo apt-get install -qy zstd libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 libx11-xcb1 libfontconfig1
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: window-linux
+
+      - name: The tests
+        env:
+          USTA_SHARE: ${{ matrix.of.share }}
+          RUN: ${{ matrix.of.run }}
+        run: |
+          tar --zstd -xf window.tar.zst && rm window.tar.zst
+          for program in $(cat target/window/programs); do ldd "$program" | grep 'not found' && exit 1; done
+          ./scripts/check.sh "$RUN"
+
+      - name: Report
+        if: always()
+        run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check-window-linux-${{ matrix.of.name }}
+          path: target/check
+          if-no-files-found: ignore
+
+  window-linux:
+    needs: [quick, window-built, window-shared]
+    if: always() && needs.quick.outputs.window != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BUILT: ${{ needs.window-built.result }}
+      SHARED: ${{ needs.window-shared.result }}
+    steps:
+      - name: All of the window
+        run: |
+          echo "built: $BUILT, tests: $SHARED" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$BUILT" = success ] && [ "$SHARED" = success ]
 
   part:
     name: ${{ matrix.of.part }}
