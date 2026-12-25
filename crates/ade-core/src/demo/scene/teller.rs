@@ -15,6 +15,7 @@ use crate::wish;
 
 const PERSON: &str = "You";
 pub(super) const BETWEEN: i64 = 2;
+const A_BREATH: TimeDelta = TimeDelta::milliseconds(1);
 
 #[derive(Clone)]
 pub(super) struct Member {
@@ -30,6 +31,7 @@ pub(super) struct Teller {
     pub(super) session: TaskSession,
     pub(super) at: DateTime<Utc>,
     pub(super) now: DateTime<Utc>,
+    is_live: bool,
     told: u32,
     pub(super) duty: Option<Member>,
     pub(super) own: Option<(TraceEvent, &'static Step)>,
@@ -48,6 +50,7 @@ impl Teller {
             session: opened(role, now),
             at: now - TimeDelta::seconds(i64::from(role.began)),
             now,
+            is_live: false,
             told: 0,
             duty: None,
             own: None,
@@ -84,7 +87,8 @@ impl Teller {
     }
 
     pub(super) fn wake(&mut self, now: DateTime<Utc>) {
-        self.at = now;
+        self.at = if self.is_live { self.at.max(now) } else { now };
+        self.is_live = true;
         self.now = now;
         self.session.updated_at = now;
         self.session.heard_at = Some(now);
@@ -329,8 +333,8 @@ impl Teller {
     }
 
     pub(super) fn publish(&mut self, mut event: TraceEvent, seconds: i64) {
+        event.finished_at = Some(self.at + TimeDelta::seconds(seconds));
         self.pass(seconds);
-        event.finished_at = Some(self.at);
         self.traces.push(BusEvent::Trace(event.into()));
     }
 
@@ -339,7 +343,8 @@ impl Teller {
     }
 
     pub(super) fn pass(&mut self, seconds: i64) {
-        self.at += TimeDelta::seconds(seconds);
+        let whole = TimeDelta::seconds(seconds);
+        self.at += if self.is_live { A_BREATH } else { whole };
     }
 }
 

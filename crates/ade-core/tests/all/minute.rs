@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, GateStatus, MINUTE_TASK, Player, QuestionAnswer, SessionId, Shows,
-    SubagentState, Telling, Timeline, TimelineItem, ToolStatus, TracePayload, UserReply, minute,
-    time,
+    Standing, SubagentState, Teams, Telling, Timeline, TimelineItem, ToolStatus, TracePayload,
+    UserReply, minute, time,
 };
+use chrono::TimeDelta;
 
 use crate::common::{sessions, traces};
 
@@ -179,4 +180,27 @@ fn the_minute_ends_with_every_step_closed_and_true_figures() {
     assert_eq!(ended.task_progress().percent(), 100);
     let added: u32 = files.iter().map(|file| file.added).sum();
     assert_eq!((ended.diff.added, ended.diff.files), (added, 4));
+}
+
+#[test]
+fn nobody_goes_back_to_work_after_a_report() {
+    let (star, seen) = whole();
+    let mut told = traces(&seen.events);
+    told.retain(|event| event.session_id == star);
+    let soon = time::now() + TimeDelta::seconds(1);
+    for event in &told {
+        assert!(
+            event.started_at <= soon,
+            "{:?} begins later than it is shown",
+            event.summary
+        );
+    }
+    let teams = Teams::from_events(told.iter().map(|event| &**event));
+    let later = time::now() + TimeDelta::minutes(5);
+    let pictures = teams.all().iter().map(|team| team.picture(later));
+    let everyone: Vec<Standing> = pictures
+        .flat_map(|picture| picture.members)
+        .map(|member| member.standing())
+        .collect();
+    assert_eq!(everyone, [Standing::Done; 4]);
 }
