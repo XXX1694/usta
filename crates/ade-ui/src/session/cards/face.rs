@@ -38,6 +38,8 @@ pub(super) fn is_plan(tool: &str) -> bool {
     tool == PLAN_TOOL
 }
 
+const AT_ONCE: usize = 2;
+
 pub(crate) struct Face<'a> {
     pub id: EventId,
     pub agent: &'a str,
@@ -58,6 +60,7 @@ pub(crate) fn actions(
     tool: &str,
     asked: Option<&Asked>,
     sent: bool,
+    says: bool,
     cx: &App,
 ) -> Vec<(PermissionDecision, Button)> {
     let plan = is_plan(tool);
@@ -90,7 +93,10 @@ pub(crate) fn actions(
         .commit(sent, cx)
         .min_w(press::ANSWER);
     let once = (PermissionDecision::AllowOnce, once);
-    let wider = (wider, wider_button.word(ink, cx).idle(cx, sent));
+    let wider = (
+        wider,
+        wider_button.word(ink, cx).idle(cx, sent || (says && !plan)),
+    );
     let deny = (PermissionDecision::Deny, deny);
     match plan {
         true => vec![once, wider, deny],
@@ -215,12 +221,7 @@ pub(crate) fn face(
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
-    let decide = h_flex()
-        .w_full()
-        .flex_wrap()
-        .gap(space::S1)
-        .opacity(not_yet(ready))
-        .children(buttons);
+    let decide = decide(buttons, lasting, plan).opacity(not_yet(ready));
     slip(cx)
         .child(noted_card(held))
         .child(waits(in_terminal || !sent, cx))
@@ -270,18 +271,31 @@ pub(crate) fn face(
         .when(in_terminal, |card| {
             card.child(moved(ids::permission_action(id, "moved"), cx))
         })
-        .child(
-            v_flex()
-                .w_full()
-                .gap(space::S1)
-                .child(decide)
-                .children(lasting.map(|lasting| {
-                    let under_the_second = is_plan(tool).then(|| press::ANSWER + space::S1);
-                    let left = under_the_second.unwrap_or_default();
-                    div().w_full().pl(left).child(lasting)
-                })),
-        )
+        .child(decide)
         .children(field)
+}
+
+fn row(buttons: impl IntoIterator<Item = Button>) -> Div {
+    h_flex().flex_wrap().gap(space::S1).children(buttons)
+}
+
+fn decide(mut buttons: Vec<Button>, lasting: Option<AnyElement>, plan: bool) -> Div {
+    let Some(lasting) = lasting else {
+        return row(buttons).w_full();
+    };
+    if plan {
+        let under_the_wider = div().w_full().pl(press::ANSWER + space::S1).child(lasting);
+        let rows = v_flex().w_full().gap(space::S1);
+        return rows.child(row(buttons).w_full()).child(under_the_wider);
+    }
+    let wider = buttons.split_off(buttons.len().min(AT_ONCE));
+    let under_the_wider = v_flex().flex_1().min_w_0().gap(space::S1);
+    h_flex()
+        .w_full()
+        .items_start()
+        .gap(space::S1)
+        .child(row(buttons).flex_none())
+        .child(under_the_wider.child(row(wider)).child(lasting))
 }
 
 fn beneath(text: impl Into<SharedString>, cx: &App) -> Div {
