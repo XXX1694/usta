@@ -158,7 +158,7 @@ fn a_decision_of_the_main_folder_is_left_alone_from_a_copy_and_replaced_after_th
         ..one_cart()
     };
     let kept = decide(copy.path(), &new).unwrap();
-    assert!(kept.leaves_the_earlier);
+    assert!(kept.leaves_the_earlier, "it lies in another folder");
     assert_eq!(fs::read_to_string(&before).unwrap(), text);
     assert_eq!(decisions(copy.path()).len(), 1, "one file, not two");
 
