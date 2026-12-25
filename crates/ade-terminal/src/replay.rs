@@ -58,13 +58,19 @@ pub(crate) fn of<T: EventListener>(term: &mut Term<T>) -> Vec<u8> {
     let is_second = probes::is_second_charset_active(term);
     pen.say(&format!("\x1b[{};{}r", region.start + 1, region.end));
     stops(&mut pen, &tabs, term.columns());
-    let origin = match term.mode().contains(TermMode::ORIGIN) {
-        true => region.start,
-        false => 0,
-    };
-    modes(&mut pen, *term.mode());
+    let cursor = &term.grid().cursor;
+    let is_bound = term.mode().contains(TermMode::ORIGIN);
+    if is_bound && !region.contains(&cursor.point.line.0) {
+        stand(&mut pen, term, cursor);
+        pen.say("\x1b7");
+        modes(&mut pen, *term.mode());
+        pen.say("\x1b8");
+    } else {
+        modes(&mut pen, *term.mode());
+        let origin = if is_bound { region.start } else { 0 };
+        stand_in(&mut pen, term, cursor, origin);
+    }
     style(&mut pen, term);
-    stand_in(&mut pen, term, &term.grid().cursor, origin);
     if is_second {
         pen.say("\x0e");
     }
