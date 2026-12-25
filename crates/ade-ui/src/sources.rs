@@ -56,6 +56,8 @@ pub struct Sources {
     running: HashMap<Place, Running>,
     starting: Option<(Place, Task<()>)>,
     pretended: HashSet<Place>,
+    left: HashMap<Place, (SessionId, TabId)>,
+    saving: Option<Task<()>>,
     _follows: Subscription,
 }
 
@@ -81,6 +83,8 @@ impl Sources {
             running: HashMap::new(),
             starting: None,
             pretended: HashSet::new(),
+            left: HashMap::new(),
+            saving: None,
             _follows: follows,
         }
     }
@@ -107,28 +111,37 @@ impl Sources {
         let reads = cx.background_spawn(async move { LogSources::at(&home).load(project) });
         cx.spawn(async move |this, cx| {
             let read = reads.await;
-            let _ = this.update(cx, |this, cx| match read {
-                Ok(sources) => {
-                    this.known.entry(project).or_insert(sources);
-                    cx.notify();
+            let read = read.unwrap_or_else(|error| {
+                tracing::warn!(%error, "the logs of a project were not read");
+                Vec::new()
+            });
+            let _ = this.update(cx, |this, cx| {
+                let known = this.known.entry(project).or_default();
+                for source in read {
+                    if !known.iter().any(|known| known.name == source.name) {
+                        known.push(source);
+                    }
                 }
-                Err(error) => tracing::warn!(%error, "the logs of a project were not read"),
+                cx.notify();
             });
         })
         .detach();
     }
 
-    fn save(&self, project: ProjectId, cx: &mut Context<Self>) {
+    fn save(&mut self, project: ProjectId, cx: &mut Context<Self>) {
         let Some(home) = self.home.clone() else {
             return;
         };
         let sources = self.of(project).to_vec();
-        cx.background_spawn(async move {
+        let before = self.saving.take();
+        self.saving = Some(cx.background_spawn(async move {
+            if let Some(before) = before {
+                before.await;
+            }
             if let Err(error) = LogSources::at(&home).save(project, &sources) {
                 tracing::warn!(%error, "the logs of a project were not kept");
             }
-        })
-        .detach();
+        }));
     }
 
     pub fn keep(&mut self, project: ProjectId, source: LogSource, cx: &mut Context<Self>) {
@@ -249,7 +262,11 @@ impl Sources {
             mut poked,
         } = begun;
         let name = place.name.clone();
+        let left = self.left.remove(&place);
         let tab = self.terminals.update(cx, |terminals, cx| {
+            if let Some((session, tab)) = left {
+                terminals.close(session, tab, cx);
+            }
             terminals.open_log(session, &root, name, &line, window, cx)
         });
         let log = Arc::new(log);
@@ -309,7 +326,10 @@ impl Sources {
     }
 
     fn ends(&mut self, place: &Place, cx: &mut Context<Self>) {
-        if let Some(Running { log, hears, .. }) = self.running.remove(place) {
+        if let Some(running) = self.running.remove(place) {
+            let Running { log, hears, .. } = running;
+            self.left
+                .insert(place.clone(), (running.session, running.tab));
             drop(hears);
             cx.background_spawn(async move { drop(log) }).detach();
             self.ended.insert(place.clone(), time::now());
@@ -322,6 +342,7 @@ impl Sources {
             return;
         };
         self.ends(place, cx);
+        self.left.remove(place);
         self.terminals
             .update(cx, |terminals, cx| terminals.close(session, tab, cx));
         cx.notify();

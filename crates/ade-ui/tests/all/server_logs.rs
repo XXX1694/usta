@@ -158,6 +158,18 @@ fn a_connection_that_ends_is_stopped_and_does_not_come_back(cx: &mut TestAppCont
     let lines: Vec<&str> = page.lines.iter().map(|line| &*line.text).collect();
     assert_eq!(lines, ["ssh: no route"]);
     wait_until(cx, "the end to be kept", |_| !yard.kept()[0].was_on);
+
+    press(ids::far_log_act("harbor-web"), cx);
+    wait_until(cx, "the second connection to end", |cx| {
+        frame(cx);
+        matches!(yard.flowing(cx), Flowing::StoppedAt(_))
+    });
+    let tabs = yard.cockpit.read_with(cx, |cockpit, cx| {
+        let session = cockpit.selected().unwrap();
+        let tabs = cockpit.terminals().read(cx).tabs(session).iter();
+        tabs.map(|tab| tab.name.clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(tabs, ["harbor-web"], "the old tab makes room");
 }
 
 #[gpui_kit::test]
