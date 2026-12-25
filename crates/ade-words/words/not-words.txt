@@ -281,3 +281,6 @@ Process completed with exit code
 panicked at
 Error:
 not ok
+Postgres
+SQLite format 3\0
+Pods

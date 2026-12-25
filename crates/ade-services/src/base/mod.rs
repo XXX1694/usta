@@ -64,7 +64,7 @@ impl std::fmt::Debug for Given {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let variables: Vec<&str> = self.env.iter().map(|(name, _)| name.as_str()).collect();
         formatter
-            .debug_struct("Given")
+            .debug_struct(stringify!(Given))
             .field("variables", &variables)
             .field("names", &self.names)
             .field("files", &self.files)

@@ -20,7 +20,7 @@ pub struct Address {
 impl fmt::Debug for Address {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_struct("Address")
+            .debug_struct(stringify!(Address))
             .field("engine", &self.engine)
             .field("port", &self.port)
             .field("name", &self.name)
