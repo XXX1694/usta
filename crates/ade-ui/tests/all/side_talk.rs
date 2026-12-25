@@ -178,6 +178,23 @@ fn an_answer_that_never_comes_is_said_and_the_line_is_free_again(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn stop_reaches_the_agent_behind_the_open_answer(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    status(&desk.shell, desk.session, AgentStatus::Working, desk.cx);
+    press(desk.cx, KEY);
+    desk.asks("what is left?");
+    desk.reaches_the_agent("^M");
+    let session = desk.session;
+    let stopped = desk
+        .cockpit
+        .update(desk.cx, |cockpit, cx| cockpit.interrupt(session, cx));
+    assert!(stopped);
+    assert!(!desk.screen().contains("^["), "first the answer goes away");
+    desk.reaches_the_agent("^[");
+    assert_eq!(desk.answers(), [Answered::Never]);
+}
+
+#[gpui_kit::test]
 fn the_key_and_escape_close_it_and_the_message_box_has_the_keyboard(cx: &mut TestAppContext) {
     let desk = desk(cx);
     for close in [KEY, "escape"] {

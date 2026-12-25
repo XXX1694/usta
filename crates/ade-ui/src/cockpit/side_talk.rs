@@ -4,6 +4,7 @@ use std::sync::Arc;
 use ade_core::{AgentKind, BusEvent, BusRecv, SessionId};
 use gpui_kit::{App, Context, Entity, Task};
 
+use super::link::ESCAPE;
 use super::{Cockpit, SendBlock};
 use crate::terminal::TerminalView;
 use crate::tokens::waits;
@@ -142,6 +143,37 @@ impl Cockpit {
             this.update(cx, |this, cx| this.nobody_answers(session, cx))
                 .ok();
         })
+    }
+
+    pub(super) fn stops_behind_the_side_talk(
+        &mut self,
+        session: SessionId,
+        view: &Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.is_asked_beside(session) {
+            return false;
+        }
+        if let Some(last) = self.side_talks.last(session)
+            && last.answered == Answered::NotYet
+        {
+            last.answered = Answered::Never;
+        }
+        view.update(cx, |view, cx| view.type_text(PUTS_AWAY, cx));
+        let view = view.clone();
+        let stops = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(waits::PASTE_LANDS).await;
+            this.update(cx, |this, cx| {
+                view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
+                this.lets_the_line_go(session, cx);
+            })
+            .ok();
+        });
+        if let Some(talk) = self.side_talks.0.get_mut(&session) {
+            talk.goes_on = Some(stops);
+        }
+        cx.notify();
+        true
     }
 
     fn may_type_beside(
