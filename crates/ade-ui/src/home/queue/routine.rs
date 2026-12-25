@@ -25,7 +25,6 @@ use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 use crate::{fill, ids, new_task};
 
-
 #[derive(Clone)]
 pub(in crate::home) struct Line {
     pub(in crate::home) id: RoutineId,
