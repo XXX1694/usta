@@ -204,7 +204,10 @@ fn three_agents_of_one_kind_are_three_in_the_chat_too(cx: &mut TestAppContext) {
     set.rest();
     assert_eq!(set.at_work(), 2);
     let headline = set.label(ids::TEAM_FIGURES);
-    assert!(headline.starts_with("1 needs you, 2 at work"), "{headline}");
+    assert!(
+        headline.starts_with("1 agent needs you, 2 at work"),
+        "{headline}"
+    );
     for words in [set.label(ids::crew_told(lead)), set.label(ids::crew(lead))] {
         assert_eq!(words, "Explorer needs you. 2 at work", "nobody is guessed");
     }
