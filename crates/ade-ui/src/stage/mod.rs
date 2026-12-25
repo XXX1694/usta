@@ -126,6 +126,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         left_at,
         player,
         returns,
+        task,
     } = scene.set();
     for device in phones::lent_in(scene) {
         if let Some(Err(error)) = phone.map(|phone| toolbox.hand_over(phone, device)) {
@@ -160,6 +161,11 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             forge::follow(scene, cockpit, cx);
         }
     });
+    if let Some((session, task)) = shown.zip(task) {
+        cockpit.update(cx, |cockpit, cx| cockpit.stand_in_starts(session, cx));
+        let chat = shell.read(cx).session().clone();
+        chat.update(cx, |chat, cx| chat.queue_for(session, task, cx));
+    }
     let of = cockpit
         .read(cx)
         .selected_project()

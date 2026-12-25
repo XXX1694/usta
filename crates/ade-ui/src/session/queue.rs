@@ -103,7 +103,7 @@ impl SessionView {
         true
     }
 
-    pub(super) fn queue_for(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
+    pub(crate) fn queue_for(&mut self, session: SessionId, text: &str, cx: &mut Context<Self>) {
         let queued = self.queue.wrapped(text);
         let pending = self.queue.pending.entry(session).or_default();
         pending.push_back(queued);

@@ -48,6 +48,11 @@ impl Cockpit {
         cx.notify();
     }
 
+    pub(crate) fn stand_in_starts(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.agent_started(session, cx);
+        cx.notify();
+    }
+
     pub(crate) fn holds_commits_of(&mut self, session: SessionId, holds: bool) {
         match holds {
             true => self.stand_ins.not_yet.insert(session),
