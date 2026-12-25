@@ -57,7 +57,7 @@ fn quoted(told: &str) -> String {
     let inside = told
         .strip_prefix('"')
         .and_then(|told| told.strip_suffix('"'));
-    inside.map_or_else(|| told.to_owned(), |inside| say::cards::quoted(inside))
+    inside.map_or_else(|| told.to_owned(), say::cards::quoted)
 }
 
 pub(super) fn is_about_every_edit(told: &str) -> bool {
