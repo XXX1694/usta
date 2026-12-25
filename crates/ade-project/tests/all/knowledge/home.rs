@@ -1,7 +1,10 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ade_project::knowledge::{Knowledge, Places, SaidByUsta, Sort, Source, knowledge};
+use ade_project::knowledge::{
+    Clash, Ground, Knowledge, Places, SaidByUsta, Sort, Source, clashes, knowledge,
+};
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -62,6 +65,28 @@ impl Home {
             hook_mark: HOOK_MARK,
         };
         knowledge(&self.places, &self.tree, &usta)
+    }
+}
+
+impl Home {
+    pub fn clashes(&self, ignored: &[&str]) -> Vec<Clash> {
+        let ignored = |asked: &[String]| -> HashSet<String> {
+            asked
+                .iter()
+                .filter(|path| ignored.contains(&path.as_str()))
+                .cloned()
+                .collect()
+        };
+        let ground = Ground {
+            places: &self.places,
+            tree: &self.tree,
+            ignored: &ignored,
+        };
+        clashes(&self.knows(), &ground)
+    }
+
+    pub fn has(&mut self, files: &[&str]) {
+        self.tree = files.iter().map(|file| (*file).to_owned()).collect();
     }
 }
 

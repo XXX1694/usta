@@ -109,6 +109,7 @@ ade-project/src/detect.rs
 ade-project/src/ended.rs
 ade-project/src/frontmatter.rs
 ade-project/src/ground.rs
+ade-project/src/knowledge/clash/
 ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
