@@ -10,7 +10,7 @@ use ade_core::{
 use ade_host::card_of;
 use ade_host::launch::NightPhone;
 use ade_words as say;
-use gpui_kit::{App, ClipboardItem, Context, Window};
+use gpui_kit::{App, AppContext as _, ClipboardItem, Context, Window};
 
 use super::{Change, Cockpit};
 use crate::closed::Part;

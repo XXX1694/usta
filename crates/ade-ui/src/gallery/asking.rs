@@ -111,6 +111,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         is_final: !plan && wish.weight() == Weight::Final,
         leads: true,
         sent: false,
+        is_shown_elsewhere: false,
         says: false,
         writes: false,
     };
