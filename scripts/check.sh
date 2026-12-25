@@ -108,10 +108,14 @@ if [ "$share" = window ]; then step host cargo build -p ade-host; fi
 if [ "$share" != lint ] && [ "$share" != compile ] && [ -n "${USTA_WARM:-}" ]; then
   step built tests --no-run
 elif [ "$share" != lint ] && [ "$share" != compile ]; then
-  step tests tests --no-fail-fast -- --skip sharp_
+  set -- --no-fail-fast -- --skip sharp_
+  if [ "$(uname)" != Darwin ]; then
+    while read -r name; do set -- "$@" --skip "$name"; done < "$root/scripts/only-on-the-mac.txt"
+  fi
+  step tests tests "$@"
   step tests-ran tests_ran
   if [ "$share" != crates ]; then step smoke smoke; fi
-  step sharp sharp
+  if [ "$(uname)" = Darwin ]; then step sharp sharp; fi
 fi
 
 tests="$(awk '/^test result:/ {passed += $4; failed += $6; ignored += $8}
