@@ -2,13 +2,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{AgentStatus, BusEvent, EventBus, Surface};
-use ade_devices::live::{Act, Awake, Phase, Picture, Place, Touch};
-use ade_devices::{DemoPhone, Device, DeviceError, Target};
+use ade_devices::live::{Act, Phase, Place, Touch};
+use ade_devices::{DemoPhone, Device, DeviceError};
 use ade_mcp::{Listed, Machine, Toolbox};
 use ade_ui::cockpit::PanelTab;
 use ade_ui::glass::Screen;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
-use tokio::sync::watch;
 
 use super::{FRAMES, Frames, steps, within_budget};
 use crate::support::{cockpit, feed, open_on, open_session, project, session, wait_until};
@@ -193,56 +192,15 @@ fn four_live_screens_beside_a_full_chat(cx: &mut TestAppContext) {
     );
 }
 
-struct Beside {
-    phone: DemoPhone,
-    pictures: watch::Receiver<Option<Arc<Picture>>>,
-    _awake: Awake,
-}
-
-impl Beside {
-    fn new() -> Self {
-        let mut phone = DemoPhone::default();
-        phone.tap(&Target::Point { x: 200, y: 625 }).unwrap();
-        let live = phone.live().unwrap();
-        let mut beside = Self {
-            phone,
-            pictures: live.pictures(),
-            _awake: live.keep_awake(),
-        };
-        for _ in 0..4 {
-            beside.draws();
-        }
-        beside
-    }
-
-    fn draws(&mut self) -> Duration {
-        let number = |shown: &Option<Arc<Picture>>| shown.as_ref().map(|it| it.number);
-        let before = number(&self.pictures.borrow());
-        let asked = Instant::now();
-        self.phone.swipe((200, 440), (200, 439)).unwrap();
-        while number(&self.pictures.borrow()) == before {
-            assert!(asked.elapsed() < Duration::from_secs(5), "nothing drawn");
-            std::thread::sleep(Duration::from_micros(200));
-        }
-        let drawn = self.pictures.borrow().as_ref().map(|it| it.taken);
-        drawn.unwrap().saturating_duration_since(asked)
-    }
-}
-
 #[gpui_kit::test]
 fn a_moved_finger_is_seen_in_the_picture_well_within_150_ms(cx: &mut TestAppContext) {
     let mut desk = desk(cx, 1);
     let screen = desk.screens[0].clone();
     let mut delay = Frames::new("hand_to_painted_picture_demo_phone");
-    let mut phone = Frames::new("hand_to_drawn_picture_demo_phone");
-    let mut usta = Frames::new("drawn_to_painted_picture_demo_phone");
-    let mut alone = Frames::new("a_picture_of_another_demo_phone_beside");
-    let mut beside = Beside::new();
     desk.touch(Phase::Down, finger(0));
     desk.settle();
     for at in 1..=120 {
         std::thread::sleep(Duration::from_millis(9 + (at as u64 * 5) % 13));
-        alone.took.push(beside.draws());
         desk.cx.run_until_parked();
         let before = screen.read_with(desk.cx, |screen, _| screen.number());
         let sent = Instant::now();
@@ -252,16 +210,8 @@ fn a_moved_finger_is_seen_in_the_picture_well_within_150_ms(cx: &mut TestAppCont
             std::thread::sleep(Duration::from_micros(200));
             desk.cx.run_until_parked();
         }
-        let took = sent.elapsed();
-        let shown = screen.read_with(desk.cx, |screen, _| screen.last_picture());
-        let by_the_phone = shown.unwrap().taken().saturating_duration_since(sent);
-        phone.took.push(by_the_phone);
-        usta.took.push(took.saturating_sub(by_the_phone));
-        delay.took.push(took);
+        delay.took.push(sent.elapsed());
     }
-    alone.report();
-    phone.report();
-    usta.report();
     let p95 = delay.report();
     assert!(p95 < Duration::from_millis(150), "took {p95:?}");
 }
