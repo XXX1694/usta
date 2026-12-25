@@ -67,11 +67,12 @@ impl Ear {
 
 fn settle_at_the_host(
     cockpit: &Entity<Cockpit>,
-    host: &Link,
+    host: &Arc<Link>,
     ear: Ear,
     heard: &Heard,
     cx: &mut App,
 ) {
+    quit::agents_live_at(Arc::clone(host), cx);
     host.lends(Arc::new(ear.toolbox.clone()));
     let installer = Installer::new(Forwarder::at(&ear.home));
     let (server, toolbox) = (ear.server(), ear.toolbox);

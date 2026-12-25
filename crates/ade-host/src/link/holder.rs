@@ -19,7 +19,7 @@ use crate::frame::Frame;
 use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::reach;
-use crate::wire::{Hello, PROTOCOL, Seen, Spawn, ToHost, ToWindow, Welcome};
+use crate::wire::{Hello, PROTOCOL, Seen, Spawn, ToHost, ToWindow, Welcome, When};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
@@ -43,6 +43,7 @@ pub(super) enum Order {
     Write(StoreAsk, Answer),
     Settle(oneshot::Sender<()>),
     Lend(Arc<dyn Tools>),
+    StopAll(oneshot::Sender<()>),
 }
 
 pub(super) struct Holder {
@@ -56,6 +57,7 @@ pub(super) struct Holder {
     pub(super) speech: Speech,
     pub(super) lent: Lent,
     pub(super) is_back: bool,
+    pub(super) stops: Option<oneshot::Sender<()>>,
 }
 
 enum Left {
@@ -92,6 +94,10 @@ impl Holder {
                 },
                 Err(error) => error.to_string(),
             };
+            if let Some(stopped) = self.stops.take() {
+                let _ = stopped.send(());
+                return;
+            }
             tracing::warn!(why = error, "the host is not there");
             self.tells.send_replace(Some(error));
             sleep(pause).await;
@@ -143,6 +149,10 @@ impl Holder {
                     Some(Order::Write(ask, answer)) => {
                         let ask = self.speech.asks(ask, answer);
                         says(&mut to, &ask).await?;
+                    }
+                    Some(Order::StopAll(answer)) => {
+                        self.stops = Some(answer);
+                        says(&mut to, &ToHost::Stop(When::Now)).await?;
                     }
                     Some(Order::Settle(answer)) => self.speech.settles(answer),
                     Some(Order::Lend(tools)) => {

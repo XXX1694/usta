@@ -6,6 +6,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{AnyWindowHandle, App, Entity, Task, Window};
 use tokio::sync::oneshot;
 
+use super::apart;
 use super::words::Parting;
 use super::{
     LAST_WORDS, LONGEST_SAVE, Why, is_asking, note_the_question, parting_of, ready_within,
@@ -56,7 +57,7 @@ pub fn may_go(
     cx: &mut App,
 ) -> Task<bool> {
     let Some(parting) = parting_of(cockpit, why, cx) else {
-        return once_ready(Task::ready(true), PATIENCE, cx);
+        return once_ready(why, Task::ready(true), PATIENCE, cx);
     };
     offscreen::bring_forward(window, cx);
     if why == Why::Asked {
@@ -70,7 +71,7 @@ pub fn may_go(
         .scenarios_going()
         .is_empty();
     let answered = answered(parting, time_to_answer(gives_back), window, cx);
-    once_ready(answered, PATIENCE, cx)
+    once_ready(why, answered, PATIENCE, cx)
 }
 
 fn time_to_answer(gives_back: bool) -> Duration {
@@ -78,7 +79,7 @@ fn time_to_answer(gives_back: bool) -> Duration {
     PATIENCE.saturating_sub(if gives_back { PUT_BACK } else { saves })
 }
 
-fn once_ready(answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool> {
+fn once_ready(why: Why, answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool> {
     let clock = cx.background_executor().clone();
     let begun = clock.now();
     cx.spawn(async move |cx| {
@@ -86,7 +87,13 @@ fn once_ready(answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool>
             return false;
         }
         let left = whole.saturating_sub(clock.now().saturating_duration_since(begun));
-        if let Some(ready) = cx.update(|cx| ready_within(left, cx)) {
+        let ready = cx.update(|cx| {
+            if why != Why::Asked {
+                apart::stops_all_at_the_end(cx);
+            }
+            ready_within(left, cx)
+        });
+        if let Some(ready) = ready {
             ready.await;
         }
         true

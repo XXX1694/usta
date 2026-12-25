@@ -62,6 +62,7 @@ impl Link {
             speech,
             lent: Lent::default(),
             is_back: false,
+            stops: None,
         };
         runtime.spawn(holder.holds());
         Self {
@@ -103,6 +104,11 @@ impl Link {
 
     pub fn lends(&self, tools: Arc<dyn Tools>) {
         let _ = self.orders.send(Order::Lend(tools));
+    }
+
+    pub async fn stops_all(&self) -> bool {
+        let (answer, stopped) = oneshot::channel();
+        self.orders.send(Order::StopAll(answer)).is_ok() && stopped.await.is_ok()
     }
 
     pub async fn settles(&self) -> bool {
