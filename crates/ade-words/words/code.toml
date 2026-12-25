@@ -476,3 +476,52 @@ ru = "{name} теперь в {folder}"
 [closed_unsaved]
 en = "Closed, not saved. The text is kept: click to open it."
 ru = "Закрыт без сохранения. Текст цел: нажмите, чтобы открыть."
+
+[new_lines]
+en = "New lines"
+ru = "Новые строки"
+
+[changed_lines]
+en = "Changed lines"
+ru = "Изменённые строки"
+
+[removed_lines]
+en = "Lines were removed here"
+ru = "Здесь удалены строки"
+
+[it_was]
+en = "It was"
+ru = "Было"
+
+[find_in_the_file]
+en = "Find in the file"
+ru = "Найти в файле"
+
+[put_instead]
+en = "Replace with"
+ru = "Заменить на"
+
+[replace]
+en = "Replace"
+ru = "Замена"
+
+[replace_all]
+with = ["n"]
+en = "Replace all {n}"
+ru = "Заменить все {n}"
+
+[keep_the_case]
+en = "Match the case"
+ru = "Учитывать регистр"
+
+[whole_words]
+en = "Whole words"
+ru = "Слова целиком"
+
+[an_expression]
+en = "Regular expression"
+ru = "Регулярное выражение"
+
+[expression_is_not_finished]
+en = "The expression is not finished"
+ru = "Выражение не закончено"

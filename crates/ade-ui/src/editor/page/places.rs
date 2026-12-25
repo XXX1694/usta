@@ -5,7 +5,7 @@ use super::CodePage;
 use crate::editor::beside::Block;
 use crate::editor::document::{Document, Kind};
 use crate::editor::settle::Pick;
-use crate::editor::sites;
+use crate::editor::{peek, sites};
 
 impl CodePage {
     pub(super) fn places_in(
@@ -15,7 +15,10 @@ impl CodePage {
         cx: &mut Context<Self>,
     ) -> Vec<Block> {
         let who = self.who_changed(document, cx);
-        let blocks = sites::blocks(document, who.as_deref(), window, cx);
+        let mut blocks = sites::blocks(document, who.as_deref(), window, cx);
+        if blocks.is_empty() {
+            blocks.extend(peek::peek(document, window, cx));
+        }
         let rooms = sites::rooms(&blocks, cx);
         document.update(cx, |document, cx| document.makes_room(rooms, cx));
         blocks

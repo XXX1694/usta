@@ -33,9 +33,9 @@ const USUAL_COLUMNS: usize = 80;
 const TAB: &str = "    ";
 pub(super) const BAR_FROM_TEXT: Pixels = space::S4;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Shape {
-    lines: Vec<String>,
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Shape {
+    pub(super) lines: Vec<String>,
     more: usize,
 }
 
@@ -52,7 +52,7 @@ fn broken(line: &str, columns: usize) -> Vec<String> {
 }
 
 impl Shape {
-    fn of(text: &str, columns: usize, is_unfolded: bool) -> Self {
+    pub(super) fn of(text: &str, columns: usize, is_unfolded: bool) -> Self {
         let mut lines: Vec<String> = text
             .lines()
             .flat_map(|line| broken(line, columns))
@@ -75,7 +75,7 @@ impl Shape {
     }
 }
 
-fn columns(field: &EditorState, window: &Window, cx: &App) -> usize {
+pub(super) fn columns(field: &EditorState, window: &Window, cx: &App) -> usize {
     let theme = cx.theme();
     let (text, size) = (window.text_system(), theme.mono_font_size);
     let face = text.resolve_font(&font(theme.mono_font_family.clone()));
@@ -206,7 +206,7 @@ impl Place {
     }
 }
 
-fn row(origin: Pixels, height: Pixels) -> Div {
+pub(super) fn row(origin: Pixels, height: Pixels) -> Div {
     h_flex()
         .flex_none()
         .w_full()

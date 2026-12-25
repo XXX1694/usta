@@ -1,12 +1,14 @@
 mod after_a_crash;
 mod bringing;
 mod contest;
+mod git_marks;
 mod going;
 mod keeping;
 mod looking;
 mod places;
 mod rooms;
 mod saving;
+mod shaping;
 
 use std::mem;
 use std::path::{Path, PathBuf};
@@ -23,6 +25,7 @@ use gpui_kit::{
 use self::after_a_crash::AfterACrash;
 use self::contest::Contest;
 pub use self::contest::Kind;
+use self::git_marks::GitMarks;
 use self::going::Going;
 use self::keeping::Keeping;
 pub use self::looking::Lit;
@@ -63,6 +66,7 @@ pub struct Document {
     rooms: Rc<Rooms>,
     after_a_crash: AfterACrash,
     going: Going,
+    git: GitMarks,
 }
 
 impl Document {
@@ -83,6 +87,7 @@ impl Document {
             rooms: Rc::default(),
             after_a_crash: AfterACrash::default(),
             going: Going::default(),
+            git: GitMarks::default(),
         }
     }
 
@@ -203,6 +208,7 @@ impl Document {
             self.looks(window, cx);
         }
         self.goes_on(cx);
+        self.reads_what_is_committed(cx);
         cx.notify();
     }
 
@@ -249,6 +255,7 @@ impl Document {
         };
         let text = field.read(cx).text().clone();
         self.steps_back(&text);
+        self.marks_follow(cx);
         self.news.follows(&text);
         let Body::Text(page) = &mut self.body else {
             return;

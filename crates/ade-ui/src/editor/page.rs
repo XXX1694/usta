@@ -4,6 +4,7 @@ pub(crate) mod known;
 pub(crate) mod leaving;
 mod moving;
 mod places;
+mod shaping;
 mod watching;
 
 pub use moving::renames;
@@ -26,9 +27,10 @@ use super::beside::{Block, beside};
 use super::desk::{Desk, How};
 use super::disk::{Disk, Recall, Shut};
 use super::document::Document;
+use super::find::Finding;
 use super::reasons::{Act, told};
 use super::settle::Pick;
-use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, glow, nothing, path, reason};
+use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, glow, gutter, nothing, path, reason};
 use crate::cockpit::{Cockpit, EditFile, FileMoved};
 use crate::tokens::{Type, size, space};
 use crate::{fill, ids};
@@ -52,6 +54,7 @@ pub struct CodePage {
     wants_the_keyboard: bool,
     recalled: Option<Recall>,
     remembering: Option<Task<()>>,
+    pub(super) finding: Option<Finding>,
     _listens: Task<()>,
     _follows: [Subscription; 5],
 }
@@ -95,6 +98,7 @@ impl CodePage {
             wants_the_keyboard: false,
             recalled: None,
             remembering: None,
+            finding: None,
             _listens: listens,
             _follows: follows,
         }
@@ -261,6 +265,9 @@ impl CodePage {
     ) -> Vec<AnyElement> {
         let read = document.read(cx);
         let mut parts = vec![path::path(self, read.path(), cx).into_any_element()];
+        if let Some(finding) = &self.finding {
+            parts.push(find::bar(finding, cx).into_any_element());
+        }
         let who = self.who_changed(document, cx);
         if let Some(told) = told(&read.reasons(), who.as_deref()) {
             parts.push(reason::reason(told, who.as_deref(), cx).into_any_element());
@@ -294,6 +301,7 @@ impl CodePage {
             .with_active_line_number_color(fill::off(cx));
         let name = read.path().file_name().unwrap_or_default();
         let glow = glow::glow(field, read.lit());
+        let marks = gutter::gutter(document, field, cx);
         let blocks = beside(field, blocks);
         let field = Editor::new(field)
             .appearance(false)
@@ -308,6 +316,7 @@ impl CodePage {
             .pl(room)
             .child(glow)
             .child(field)
+            .child(marks)
             .child(blocks)
             .into_any_element()
     }
@@ -342,6 +351,7 @@ impl Render for CodePage {
                 document.shows_where_it_goes(window, cx);
             });
         }
+        self.finds_in_what_is_shown(cx);
         let blocks = front
             .as_ref()
             .map(|front| self.places_in(front, window, cx));

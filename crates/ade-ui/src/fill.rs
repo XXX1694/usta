@@ -75,6 +75,14 @@ pub fn just_changed(left: f32, cx: &App) -> Hsla {
     cx.theme().primary.opacity(share::JUST_CHANGED * left)
 }
 
+pub fn found(cx: &App) -> Hsla {
+    cx.theme().foreground.opacity(share::FOUND)
+}
+
+pub fn found_here(cx: &App) -> Hsla {
+    cx.theme().foreground.opacity(share::FOUND_HERE)
+}
+
 pub fn added(cx: &App) -> Hsla {
     cx.look().diff.added
 }

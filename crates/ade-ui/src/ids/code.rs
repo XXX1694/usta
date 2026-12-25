@@ -28,6 +28,26 @@ pub const FILES_ADD: &str = "files-add";
 pub const FLOOR_FILES: &str = "floor-files";
 pub const FLOOR_COMMITS: &str = "floor-commits";
 
+pub const CODE_CHANGE: &str = "code-change-was";
+pub const CODE_CHANGE_BACK: &str = "code-change-back";
+pub const CODE_CHANGE_LEAVE: &str = "code-change-leave";
+
+pub const FIND: &str = "find";
+pub const FIND_WORDS: &str = "find-words";
+pub const FIND_INSTEAD: &str = "find-instead";
+pub const FIND_CASE: &str = "find-case";
+pub const FIND_WHOLE: &str = "find-whole";
+pub const FIND_EXPRESSION: &str = "find-expression";
+pub const FIND_BEFORE: &str = "find-before";
+pub const FIND_AFTER: &str = "find-after";
+pub const FIND_CLOSE: &str = "find-close";
+pub const FIND_REPLACE: &str = "find-replace";
+pub const FIND_REPLACE_ALL: &str = "find-replace-all";
+
+pub fn code_change(path: &Path, old: usize, new: usize) -> ElementId {
+    scoped("code-change", format!("{}#{old}-{new}", path.display()))
+}
+
 pub fn file_row(path: &Path) -> ElementId {
     scoped("file-row", path.display().to_string())
 }

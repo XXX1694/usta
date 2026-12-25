@@ -10,6 +10,7 @@ pub mod cursor;
 pub mod drawing;
 pub mod feather;
 pub mod folio;
+pub mod gutter;
 pub mod home;
 pub mod kit;
 pub mod motion;

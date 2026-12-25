@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use grep_matcher::Matcher as _;
+use grep_matcher::{Captures as _, Matcher as _};
 use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::{BinaryDetection, Searcher, SearcherBuilder, Sink, SinkMatch};
 use ignore::WalkState;
@@ -66,7 +66,7 @@ pub type Overlay = HashMap<PathBuf, Arc<str>>;
 pub struct Search {
     root: PathBuf,
     ask: Ask,
-    pub(crate) matcher: RegexMatcher,
+    matcher: RegexMatcher,
     files: Override,
 }
 
@@ -159,6 +159,43 @@ impl Search {
             matcher,
             ask: ask.clone(),
         })
+    }
+
+    pub fn places(&self, text: &str) -> Vec<Range<usize>> {
+        let mut places = Vec::new();
+        let read = self.matcher.find_iter(text.as_bytes(), |place| {
+            if !place.is_empty() {
+                places.push(place.start()..place.end());
+            }
+            places.len() < MOST_HITS
+        });
+        match read {
+            Ok(()) => places,
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn instead(&self, text: &str, place: &Range<usize>, with: &str) -> String {
+        if !self.ask.is_an_expression {
+            return with.to_owned();
+        }
+        let filled = || {
+            let mut groups = self.matcher.new_captures().ok()?;
+            let is_met = self
+                .matcher
+                .captures_at(text.as_bytes(), place.start, &mut groups);
+            let mut filled = Vec::new();
+            groups.interpolate(
+                |name| self.matcher.capture_index(name),
+                text.as_bytes(),
+                with.as_bytes(),
+                &mut filled,
+            );
+            String::from_utf8(filled)
+                .ok()
+                .filter(|_| is_met.ok() == Some(true))
+        };
+        filled().unwrap_or_else(|| with.to_owned())
     }
 
     pub fn in_text(&self, text: &str) -> Vec<Hit> {

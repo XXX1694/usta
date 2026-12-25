@@ -32,7 +32,7 @@ actions!(
     ]
 );
 
-pub const BEHIND_CODE: [&str; 14] = [
+pub const BEHIND_CODE: [&str; 25] = [
     "usta::ToggleCode",
     "usta::OpenCodeFile",
     "usta::SaveFile",
@@ -47,6 +47,17 @@ pub const BEHIND_CODE: [&str; 14] = [
     "usta::ShowFiles",
     "usta::NewCodeFile",
     "usta::GoToLine",
+    "usta::MoveLineUp",
+    "usta::MoveLineDown",
+    "usta::DoubleLineUp",
+    "usta::DoubleLineDown",
+    "usta::RemoveLine",
+    "usta::RemarkLines",
+    "usta::ChooseNextSame",
+    "usta::ChooseEverySame",
+    "usta::FindInFile",
+    "usta::FindNext",
+    "usta::ReplaceInFile",
 ];
 
 pub(super) fn commands() -> Vec<Command> {
@@ -108,7 +119,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
     ]
 }
 
-fn on_the_page<A: Action>(
+pub(super) fn on_the_page<A: Action>(
     shell: &Entity<Shell>,
     handle: AnyWindowHandle,
     cx: &mut App,

@@ -504,3 +504,51 @@ ru = "Перейти к строке…"
 [go_to_line_also]
 en = "number jump code"
 ru = "номер прыжок код"
+
+[find_in_file]
+en = "Find in this file"
+ru = "Найти в этом файле"
+
+[replace_in_file]
+en = "Replace in this file"
+ru = "Заменить в этом файле"
+
+[find_in_file_also]
+en = "find search replace text"
+ru = "найти поиск замена текст"
+
+[remark_lines]
+en = "Comment or uncomment the lines"
+ru = "Закомментировать или вернуть строки"
+
+[move_line_up]
+en = "Move the line up"
+ru = "Поднять строку"
+
+[move_line_down]
+en = "Move the line down"
+ru = "Опустить строку"
+
+[double_line]
+en = "Duplicate the line"
+ru = "Удвоить строку"
+
+[remove_line]
+en = "Delete the line"
+ru = "Удалить строку"
+
+[lines_also]
+en = "line comment duplicate move delete"
+ru = "строка комментарий копия перенести удалить"
+
+[choose_next_same]
+en = "Select the next same word"
+ru = "Выделить следующее такое же"
+
+[choose_every_same]
+en = "Select every same word"
+ru = "Выделить все такие же"
+
+[same_also]
+en = "cursor multiple occurrence word"
+ru = "курсор несколько совпадение слово"

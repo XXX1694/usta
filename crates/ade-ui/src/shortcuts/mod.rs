@@ -16,6 +16,7 @@ mod beside;
 mod code;
 mod command;
 mod ide;
+mod lines;
 mod menu;
 mod step;
 mod text;
@@ -24,6 +25,7 @@ pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use code::*;
 pub use command::{Command, commands, every_command, the_palette};
 pub use ide::*;
+pub use lines::*;
 pub use menu::*;
 pub use step::*;
 pub use text::{LargerText, SmallerText, UsualText};
@@ -90,7 +92,8 @@ pub fn bind_keys(cx: &mut App) {
         .chain(ide::bindings())
         .chain(menu::bindings())
         .chain(text::bindings())
-        .chain(code::bindings());
+        .chain(code::bindings())
+        .chain(lines::bindings());
     cx.bind_keys(closed::open_bindings(all));
 }
 
@@ -160,6 +163,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     beside::bind(shell, handle, cx);
     ide::bind(shell, handle, cx);
     code::bind(shell, handle, cx);
+    lines::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();

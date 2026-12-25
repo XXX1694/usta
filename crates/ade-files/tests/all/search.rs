@@ -178,3 +178,24 @@ fn a_word_that_is_everywhere_is_cut_and_a_stopped_search_ends() {
     let tally = search.run(&Overlay::new(), is_secret, &stop, |_| {});
     assert_eq!(tally, Tally::default());
 }
+
+#[test]
+fn the_places_of_one_text_and_what_stands_instead() {
+    let text = "total = 1;\nTotal = 2;\nцена(total)\n";
+    let expression = Ask {
+        is_an_expression: true,
+        ..ask(r"(\w+) = (\d)")
+    };
+    let search = Search::new(Path::new(""), &expression).unwrap();
+    let places = search.places(text);
+    let found: Vec<&str> = places.iter().map(|place| &text[place.clone()]).collect();
+    assert_eq!(found, ["total = 1", "Total = 2"]);
+    let instead = |at: usize| search.instead(text, &places[at], "$2 = ${1}s");
+    assert_eq!(
+        (instead(0), instead(1)),
+        ("1 = totals".into(), "2 = Totals".into())
+    );
+    let plain = Search::new(Path::new(""), &ask("total")).unwrap();
+    assert_eq!(plain.places(text).len(), 3);
+    assert_eq!(plain.instead(text, &plain.places(text)[0], "$1"), "$1");
+}

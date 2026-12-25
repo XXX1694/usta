@@ -36,6 +36,10 @@ pub(super) fn command(
 }
 
 impl Command {
+    pub fn needs_a_file(&self) -> bool {
+        lines::NEED_A_FILE.contains(&(self.action)().name())
+    }
+
     pub fn keywords(&self) -> Vec<&'static str> {
         let Some(also) = self.also else {
             return Vec::new();
@@ -257,6 +261,7 @@ pub fn every_command() -> Vec<Command> {
     let more = ide::commands()
         .into_iter()
         .chain(code::commands())
+        .chain(lines::commands())
         .chain(text::commands());
     let more = beside::commands().into_iter().chain(more);
     all.into_iter().chain(more).collect()

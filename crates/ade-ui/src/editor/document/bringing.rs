@@ -75,6 +75,15 @@ pub(super) fn bring(field: &Entity<EditorState>, edits: &Spans, window: &mut Win
     });
 }
 
+pub(super) fn is_seen(field: &EditorState, place: usize) -> bool {
+    let Some(height) = height_of_a_line(field) else {
+        return false;
+    };
+    let seen = f64::from(f32::from(field.input_bounds().size.height));
+    let top = row_of(field, place) * height + field.scroll_y_f64();
+    top >= height && top + height * 2. <= seen
+}
+
 pub(super) fn shows(field: &Entity<EditorState>, place: usize, cx: &mut App) {
     field.update(cx, |field, cx| {
         let Some(height) = height_of_a_line(field) else {
