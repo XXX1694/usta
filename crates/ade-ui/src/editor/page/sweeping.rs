@@ -192,7 +192,8 @@ impl CodePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        tracing::warn!(error = %stopped, "a change of many files stopped");
+        let error = stopped;
+        tracing::warn!(%error, "a change of many files stopped");
         self.turns_back(swept.turned, window, cx);
         let why = match stopped {
             Refused::NoSpace => Unsaved::DiskFull,
