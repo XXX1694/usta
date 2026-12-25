@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.4-beta, 2026-12-26
+## 0.7.0-beta, not out yet
 
 ### Added
 
