@@ -164,6 +164,19 @@ pub struct DiffStat {
     pub files: u32,
 }
 
+const LONGEST_TITLE: usize = 72;
+
+pub fn title_of(task: &str) -> Option<String> {
+    let mut lines = task.lines().map(str::trim);
+    let line = lines.find(|line| !line.is_empty())?;
+    let mut title: String = line.chars().take(LONGEST_TITLE).collect();
+    if title.len() < line.len() {
+        title.pop();
+        title.push('…');
+    }
+    Some(title)
+}
+
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TaskSession {
@@ -243,6 +256,8 @@ pub struct TaskSession {
     #[serde(default)]
     pub given_title: Option<String>,
     #[serde(default)]
+    pub titled_by_its_task: bool,
+    #[serde(default)]
     pub archived: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -295,6 +310,7 @@ impl TaskSession {
             waits_for_subagents: false,
             commands_left_running: 0,
             given_title: None,
+            titled_by_its_task: false,
             archived: false,
             created_at,
             updated_at: created_at,
@@ -341,6 +357,13 @@ impl TaskSession {
         let title = title.into();
         self.title.clone_from(&title);
         self.given_title = Some(title);
+    }
+
+    pub fn waits_with(&mut self, task: &str) {
+        if let Some(title) = title_of(task) {
+            self.title = title;
+            self.titled_by_its_task = true;
+        }
     }
 
     pub fn keep_marks(&mut self, known: &TaskSession) {
