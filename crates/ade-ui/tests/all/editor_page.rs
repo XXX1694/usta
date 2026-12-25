@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::editor::desk::How;
@@ -49,7 +49,7 @@ impl Bench<'_> {
         path
     }
 
-    fn opens(&mut self, path: &PathBuf) {
+    fn opens(&mut self, path: &Path) {
         self.cx.update(|window, cx| {
             self.page
                 .update(cx, |page, cx| page.open(path, How::ToStay, window, cx));
