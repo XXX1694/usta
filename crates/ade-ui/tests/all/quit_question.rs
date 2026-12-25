@@ -44,7 +44,9 @@ fn quitting_names_the_lines_a_store_in_trouble_has_not_taken(cx: &mut TestAppCon
         scene.stored.recorder.unsaved() == 1
     });
     assert_eq!(
-        cx.update(|_, cx| quit::blocker(&cockpit, cx)).as_deref(),
+        cx.update(|_, cx| quit::parting_of(&cockpit, quit::Why::Asked, cx))
+            .map(|parting| parting.note)
+            .as_deref(),
         Some("One line of your chats is not saved yet and may be lost.")
     );
     scene.runtime.shutdown_background();
