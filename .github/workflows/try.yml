@@ -1,0 +1,52 @@
+name: try
+
+on:
+  push:
+    branches: ["try/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: try-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-none
+          restore-keys: |
+            check-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: A shell profile
+        run: '[ -f "$HOME/.profile" ] || echo true > "$HOME/.profile"'
+
+      - name: A sleep of 15 ms takes 15 ms
+        run: sudo sysctl -w kern.timer.coalescing_enabled=0
+
+      - name: The chosen tests
+        run: |
+          grep -v '^#' scripts/try.txt | xargs cargo test -p ade-ui --features driver --lib --test all -- --nocapture --test-threads 4

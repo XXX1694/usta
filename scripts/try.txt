@@ -1,0 +1,13 @@
+home::tests::away
+news::told
+signal::closing
+git_servers
+live_screen
+panel_pinned
+preview_touch
+roles::
+settings_usage
+two_sessions
+wide_words
+spoken_search
+store_

@@ -198,6 +198,20 @@ fn a_session_opens_beside_from_its_menu_and_by_a_click_with_option(cx: &mut Test
     pass(STANDS, desk.cx);
     assert_eq!(desk.stand(), (splits, Some(third.id)));
 
+    for at in 0..4 {
+        desk.cx.update(|window, _| {
+            for (name, id) in [
+                ("splits", ids::sidebar_session(desk.splits.id)),
+                ("table", ids::sidebar_session(table)),
+                ("third", ids::sidebar_session(third.id)),
+                ("groups", ids::SIDEBAR_GROUPS.into()),
+                ("list", ids::SIDEBAR_LIST.into()),
+            ] {
+                eprintln!("LOOK {at} {name} {:?}", window.try_find(id).map(|it| (it.visible(), it.bounds())));
+            }
+        });
+        pass(STANDS, desk.cx);
+    }
     desk.cx.update(|window, cx| {
         window.click_with_modifiers(ids::sidebar_session(table), Modifiers::alt(), cx);
     });
