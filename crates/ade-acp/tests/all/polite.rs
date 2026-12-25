@@ -79,8 +79,10 @@ async fn a_no_reaches_the_agent_as_a_no_and_a_yes_is_never_for_ever() {
     talk.says("Once more");
     let card = rig.card().await;
     rig.answers(&card, PermissionDecision::AllowAlways);
-    rig.session_that("the second end", |session| !session.main_agent_works())
-        .await;
+    rig.session_that("the second end", |session| {
+        session.activity.as_deref() == Some("The total is right now.")
+    })
+    .await;
     talk.closes();
     over(&talk).await;
     let notes = std::fs::read_to_string(&rig.notes).unwrap();

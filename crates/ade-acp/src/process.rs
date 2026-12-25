@@ -9,7 +9,7 @@ use ade_core::{kill_group, leads_a_session};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::task::JoinHandle;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 const LAST_WORDS: usize = 4 * 1024;
 const LAST_WORDS_COME_WITHIN: Duration = Duration::from_millis(300);
@@ -66,6 +66,11 @@ impl Process {
 
     pub(crate) fn leader(&self) -> Option<u32> {
         self.leader
+    }
+
+    pub(crate) async fn is_gone(&mut self) {
+        let _ = self.child.wait().await;
+        sleep(LAST_WORDS_COME_WITHIN).await;
     }
 
     pub(crate) fn kills(&mut self) {

@@ -170,11 +170,13 @@ async fn a_harmless_deed_without_a_question_is_only_told() {
     let talk = rig.talks("as_told");
     talk.says("silent make lint\nsay Done");
     let rests = rig.rests().await;
-    rig.until("the row", |event| match event {
-        ade_core::BusEvent::Trace(row) if row.kind == TraceKind::Permission => Some(()),
-        _ => None,
-    })
-    .await;
+    if rig.rows_of(TraceKind::Permission).is_empty() {
+        rig.until("the row", |event| match event {
+            ade_core::BusEvent::Trace(row) if row.kind == TraceKind::Permission => Some(()),
+            _ => None,
+        })
+        .await;
+    }
     assert_eq!(rests.trouble, None);
     let rows = rig.rows_of(TraceKind::Permission);
     assert_eq!(rows[0].summary, "Did this without asking: make lint");
