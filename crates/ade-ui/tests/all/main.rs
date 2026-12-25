@@ -57,6 +57,7 @@ mod drop;
 mod e2e;
 mod earlier;
 mod failures;
+mod far_terminal;
 mod feed_keys;
 mod field;
 mod first_chat;
