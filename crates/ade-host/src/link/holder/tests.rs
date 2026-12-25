@@ -1,5 +1,9 @@
 use std::collections::HashMap;
+use std::net::Shutdown;
+use std::os::unix::net;
 use std::sync::Mutex;
+
+
 
 use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;
@@ -45,8 +49,10 @@ fn broken() -> Broken {
         unsaid: Unsaid::default(),
         queue: Queue::default(),
     };
-    let (ours, theirs) = UnixStream::pair().unwrap();
-    drop(theirs);
+    let (ours, _theirs) = net::UnixStream::pair().unwrap();
+    ours.shutdown(Shutdown::Write).unwrap();
+    ours.set_nonblocking(true).unwrap();
+    let ours = UnixStream::from_std(ours).unwrap();
     Broken {
         holder,
         to: ours.into_split().1,
