@@ -15,6 +15,7 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-host/src/files.rs
 ade-host/src/frame.rs
+ade-host/src/link
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs
