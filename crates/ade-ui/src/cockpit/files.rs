@@ -1,6 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId};
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, EventEmitter};
 
@@ -19,9 +19,18 @@ impl EventEmitter<ShowFile> for Cockpit {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditFile {
     pub path: PathBuf,
+    pub is_look: bool,
 }
 
 impl EventEmitter<EditFile> for Cockpit {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileMoved {
+    pub from: PathBuf,
+    pub to: PathBuf,
+}
+
+impl EventEmitter<FileMoved> for Cockpit {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Found {
@@ -90,8 +99,28 @@ impl Cockpit {
     pub fn edit_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {
         if let Some(session) = self.state.session(session) {
             let path = session.project_root.join(path);
-            cx.emit(EditFile { path });
+            self.open_in_code(path, false, cx);
         }
+    }
+
+    pub fn open_in_code(&mut self, path: PathBuf, is_look: bool, cx: &mut Context<Self>) {
+        cx.emit(EditFile { path, is_look });
+    }
+
+    pub fn file_in_front(&self) -> Option<&Path> {
+        self.file_in_front.as_deref()
+    }
+
+    pub fn has_in_front(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
+        if self.file_in_front.as_deref() != path {
+            self.file_in_front = path.map(Path::to_owned);
+            cx.notify();
+        }
+    }
+
+    pub fn root_of_the_files(&self, project: Option<ProjectId>) -> Option<PathBuf> {
+        let session = self.selected_session().map(|it| it.project_root.clone());
+        session.or_else(|| Some(self.state.project(project?)?.root.clone()))
     }
 
     pub fn open_drawn_file(&mut self, path: &str, cx: &mut Context<Self>) {
@@ -116,7 +145,9 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             let found = found.await;
             let _ = this.update(cx, |cockpit, cx| match found {
-                Some(Found::Text(path)) if Part::Code.is_open() => cx.emit(EditFile { path }),
+                Some(Found::Text(path)) if Part::Code.is_open() => {
+                    cockpit.open_in_code(path, false, cx)
+                }
                 Some(Found::Text(file)) => cx.open_with_system(&file),
                 Some(Found::Other(file)) => cx.reveal_path(&file),
                 None => cockpit.report(

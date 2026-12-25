@@ -24,11 +24,13 @@ actions!(
         PreviousPlace,
         TakeMine,
         TakeOther,
-        TakeBoth
+        TakeBoth,
+        ShowFiles,
+        NewCodeFile
     ]
 );
 
-pub const BEHIND_CODE: [&str; 11] = [
+pub const BEHIND_CODE: [&str; 13] = [
     "usta::ToggleCode",
     "usta::OpenCodeFile",
     "usta::SaveFile",
@@ -40,6 +42,8 @@ pub const BEHIND_CODE: [&str; 11] = [
     "usta::TakeMine",
     "usta::TakeOther",
     "usta::TakeBoth",
+    "usta::ShowFiles",
+    "usta::NewCodeFile",
 ];
 
 pub(super) fn commands() -> Vec<Command> {
@@ -58,6 +62,20 @@ pub(super) fn commands() -> Vec<Command> {
             IconName::File,
             say::commands::open_code_file_also,
             || Box::new(OpenCodeFile),
+        ),
+        command(
+            code,
+            say::commands::files,
+            IconName::Folder,
+            say::commands::files_also,
+            || Box::new(ShowFiles),
+        ),
+        command(
+            code,
+            say::commands::new_code_file,
+            IconName::Plus,
+            say::commands::new_code_file_also,
+            || Box::new(NewCodeFile),
         ),
     ]
 }
@@ -91,6 +109,11 @@ fn on_the_page<A: Action>(
     });
 }
 
+fn shows_the_sidebar(shell: &Entity<Shell>, cx: &mut App) {
+    let cockpit = shell.read(cx).cockpit().clone();
+    cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+}
+
 pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
     on::<ToggleCode>(shell, handle, cx, |shell, window, cx| {
         let (cockpit, page, session) = {
@@ -104,6 +127,20 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         } else if cockpit.read(cx).shown_session().is_some() {
             session.update(cx, |session, cx| session.focus_composer(window, cx));
         }
+    });
+    on::<ShowFiles>(shell, handle, cx, |shell, window, cx| {
+        shows_the_sidebar(shell, cx);
+        let sidebar = shell.read(cx).sidebar().clone();
+        sidebar.update(cx, |sidebar, cx| sidebar.focus_files(window, cx));
+    });
+    on::<NewCodeFile>(shell, handle, cx, |shell, window, cx| {
+        shows_the_sidebar(shell, cx);
+        let sidebar = shell.read(cx).sidebar().clone();
+        sidebar.update(cx, |sidebar, cx| {
+            sidebar.focus_files(window, cx);
+            let files = sidebar.files().clone();
+            files.update(cx, |files, cx| files.names_a_new_here(false, window, cx));
+        });
     });
     on_the_page::<OpenCodeFile>(shell, handle, cx, CodePage::asks_for_a_file);
     on_the_page::<SaveFile>(shell, handle, cx, CodePage::save);

@@ -76,6 +76,19 @@ fn a_folder_is_read_in_order_and_knows_what_git_ignores() {
 }
 
 #[test]
+fn folders_with_one_folder_inside_stand_in_one_line() {
+    let room = project(&[
+        ("src/main/java/App.java", ""),
+        ("src/main/java/Cart.java", ""),
+        ("lib/split/split.dart", ""),
+        ("lib/main.dart", ""),
+    ]);
+    let top = read_folder(room.path(), room.path()).unwrap();
+    assert_eq!(shown(&top), ["lib/", "src/main/java/"]);
+    assert_eq!(top[1].path, room.path().join("src/main/java"));
+}
+
+#[test]
 fn a_link_says_where_it_leads_and_a_closed_folder_says_no() {
     let room = project(&[("lib/a.dart", ""), ("shut/b.dart", "")]);
     let root = room.path();

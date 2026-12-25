@@ -1,6 +1,7 @@
 mod again;
 mod closing;
 pub(crate) mod leaving;
+mod moving;
 mod places;
 mod watching;
 
@@ -25,7 +26,7 @@ use super::document::Document;
 use super::reasons::{Act, told};
 use super::settle::Pick;
 use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, glow, nothing, path, reason};
-use crate::cockpit::{Cockpit, EditFile};
+use crate::cockpit::{Cockpit, EditFile, FileMoved};
 use crate::tokens::{Type, size, space};
 use crate::{fill, ids};
 
@@ -49,7 +50,7 @@ pub struct CodePage {
     recalled: Option<Recall>,
     remembering: Option<Task<()>>,
     _listens: Task<()>,
-    _follows: [Subscription; 4],
+    _follows: [Subscription; 5],
 }
 
 impl CodePage {
@@ -57,8 +58,19 @@ impl CodePage {
         let follows = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.subscribe_in(&cockpit, window, |page, _, file: &EditFile, window, cx| {
-                page.open(&file.path, How::ToStay, window, cx);
+                let how = match file.is_look {
+                    true => How::Preview,
+                    false => How::ToStay,
+                };
+                page.open(&file.path, how, window, cx);
             }),
+            cx.subscribe_in(
+                &cockpit,
+                window,
+                |page, _, moved: &FileMoved, window, cx| {
+                    page.follows_a_move(&moved.from, &moved.to, window, cx);
+                },
+            ),
             watching::looks_on_return(window, cx),
             again::ends_well(cx),
         ];
@@ -315,6 +327,10 @@ fn shut(document: &Document, cx: &Context<CodePage>) -> impl IntoElement + use<>
 impl Render for CodePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let front = self.front().cloned();
+        let in_front = self.desk.front().map(Path::to_owned);
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.has_in_front(in_front.as_deref(), cx);
+        });
         let blocks = front
             .as_ref()
             .map(|front| self.places_in(front, window, cx));

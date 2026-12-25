@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
-use ade_files::{Basis, Found, Met, Opened, Watch, open_after};
+use ade_files::{Basis, Found, Met, Opened, Stamp, Watch, open_after};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::{Disk, Read, Shut};
@@ -76,6 +76,10 @@ impl Disk {
             Read::Shut(Shut::NotThere) => None,
             Read::Shut(_) => return,
         };
+        self.follow(path, known);
+    }
+
+    pub fn follow(&self, path: &Path, known: Option<&Stamp>) {
         if let Some(watch) = self.eye.watch() {
             watch.follow(path, known);
         }

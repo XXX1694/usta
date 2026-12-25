@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentKind, BusEvent, BusRecv, SessionId, TaskSession, TracePayload};
+use ade_core::{
+    AgentKind, BusEvent, BusRecv, SessionId, TaskSession, ToolStatus, TraceEvent, TracePayload,
+};
 use gpui_kit::Context;
 
 use super::Cockpit;
@@ -11,16 +13,50 @@ use crate::crew::capitalized;
 use crate::fault::{Fault, about_neighbour};
 
 const AT_ONCE: Duration = Duration::from_secs(5);
+const STAYS: Duration = Duration::from_secs(3);
+const LONGEST: Duration = Duration::from_secs(600);
 
-struct Hand {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Does {
+    Reads,
+    Edits,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hand {
+    pub name: String,
+    pub does: Does,
+}
+
+struct Touch {
     session: SessionId,
     helper: Option<String>,
+    does: Does,
     at: Instant,
+    is_over: bool,
+}
+
+fn touched(event: &TraceEvent) -> Option<(&str, Does, bool)> {
+    match &event.payload {
+        TracePayload::FileEdit { path, .. } => Some((path, Does::Edits, true)),
+        TracePayload::Tool { input, status, .. } => {
+            let path = input
+                .get("file_path")
+                .or_else(|| input.get("notebook_path"));
+            let does = match input.get("content").or_else(|| input.get("old_string")) {
+                Some(_) => Does::Edits,
+                None if input.get("edits").is_some() => Does::Edits,
+                None => Does::Reads,
+            };
+            Some((path?.as_str()?, does, *status != ToolStatus::Running))
+        }
+        _ => None,
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Sharing {
-    hands: HashMap<PathBuf, Hand>,
+    touches: HashMap<PathBuf, Vec<Touch>>,
     edits: HashMap<SessionId, HashSet<String>>,
     changed: HashSet<SessionId>,
     dismissed: HashSet<(SessionId, SessionId)>,
@@ -29,10 +65,20 @@ pub(super) struct Sharing {
 impl Sharing {
     pub(super) fn forget(&mut self, id: SessionId) {
         self.edits.remove(&id);
-        self.hands.retain(|_, hand| hand.session != id);
+        for touches in self.touches.values_mut() {
+            touches.retain(|touch| touch.session != id);
+        }
         self.changed.remove(&id);
         self.dismissed
             .retain(|(viewer, other)| *viewer != id && *other != id);
+    }
+
+    fn touch(&mut self, path: &str, touch: Touch) {
+        let touches = self.touches.entry(PathBuf::from(path)).or_default();
+        let is_the_same =
+            |known: &Touch| (known.session, &known.helper) == (touch.session, &touch.helper);
+        touches.retain(|known| !is_the_same(known));
+        touches.push(touch);
     }
 
     pub(super) fn note_changed_files(&mut self, id: SessionId) {
@@ -54,14 +100,18 @@ impl Cockpit {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
             };
-            if let TracePayload::FileEdit { path, .. } = &event.payload {
-                self.sharing.note_changed_files(event.session_id);
-                let hand = Hand {
+            if let Some((path, does, is_over)) = touched(event) {
+                let touch = Touch {
                     session: event.session_id,
                     helper: event.agent_id.clone(),
+                    does,
                     at,
+                    is_over,
                 };
-                self.sharing.hands.insert(PathBuf::from(path), hand);
+                self.sharing.touch(path, touch);
+            }
+            if let TracePayload::FileEdit { path, .. } = &event.payload {
+                self.sharing.note_changed_files(event.session_id);
                 let edits = self.sharing.edits.entry(event.session_id).or_default();
                 if !edits.contains(path) {
                     edits.insert(path.clone());
@@ -70,15 +120,35 @@ impl Cockpit {
         }
     }
 
-    pub fn hand_in(&self, path: &Path, at: Instant) -> Option<String> {
-        let hand = self.sharing.hands.get(path)?;
-        let apart = hand.at.max(at) - hand.at.min(at);
-        if apart > AT_ONCE {
-            return None;
-        }
-        let helper = hand.helper.as_deref().and_then(|id| self.helper_named(id));
-        let lead = self.state.session(hand.session)?.agent;
+    fn name_of(&self, touch: &Touch) -> Option<String> {
+        let helper = touch.helper.as_deref().and_then(|id| self.helper_named(id));
+        let lead = self.state.session(touch.session)?.agent;
         Some(helper.unwrap_or_else(|| capitalized(lead.label())))
+    }
+
+    pub fn hand_in(&self, path: &Path, at: Instant) -> Option<String> {
+        let touches = self.sharing.touches.get(path)?.iter().rev();
+        let mut edits = touches.filter(|touch| touch.does == Does::Edits);
+        let near = |touch: &&Touch| touch.at.max(at) - touch.at.min(at) <= AT_ONCE;
+        self.name_of(edits.find(near)?)
+    }
+
+    pub fn hands_now(&self, now: Instant) -> HashMap<PathBuf, Vec<Hand>> {
+        let is_there = |touch: &&Touch| {
+            let stood = now.saturating_duration_since(touch.at);
+            stood < if touch.is_over { STAYS } else { LONGEST }
+        };
+        let hand = |touch: &Touch| {
+            Some(Hand {
+                name: self.name_of(touch)?,
+                does: touch.does,
+            })
+        };
+        let all = self.sharing.touches.iter().map(|(path, touches)| {
+            let hands = touches.iter().filter(is_there).filter_map(hand);
+            (path.clone(), hands.collect::<Vec<Hand>>())
+        });
+        all.filter(|(_, hands)| !hands.is_empty()).collect()
     }
 
     pub fn agent_in(&self, project: ade_core::ProjectId) -> Option<&Arc<TaskSession>> {

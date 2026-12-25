@@ -28,6 +28,16 @@ pub(crate) fn would_be_lost(cx: &App) -> Vec<String> {
     paths.into_iter().flatten().map(name).collect()
 }
 
+pub(crate) fn has_unsaved_under(path: &Path, cx: &App) -> bool {
+    page(cx).is_some_and(|page| page.read(cx).has_unsaved_under(path, cx))
+}
+
+pub(crate) fn gives_the_keyboard(window: &mut Window, cx: &mut App) {
+    if let Some(page) = page(cx) {
+        page.update(cx, |page, cx| page.takes_the_keyboard(window, cx));
+    }
+}
+
 pub(crate) fn keeps_everything(cx: &mut App) -> Option<Task<()>> {
     let settled = page(cx)?.update(cx, |page, cx| page.settles(cx));
     if settled.is_empty() {
@@ -57,6 +67,14 @@ impl CodePage {
         };
         let paths = self.desk.tabs().iter().map(|tab| tab.path.clone());
         paths.filter(|path| is_at_stake(path)).collect()
+    }
+
+    fn has_unsaved_under(&self, path: &Path, cx: &App) -> bool {
+        let mut inside = self
+            .opened
+            .iter()
+            .filter(|(open, _)| open.starts_with(path));
+        inside.any(|(_, opened)| opened.document.read(cx).is_edited())
     }
 
     fn settles(&self, cx: &mut Context<Self>) -> Vec<Task<bool>> {

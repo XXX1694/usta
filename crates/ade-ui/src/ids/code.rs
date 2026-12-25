@@ -15,6 +15,23 @@ pub const CODE_PLACE_AFTER: &str = "code-place-after";
 pub const CODE_NOTHING: &str = "code-nothing";
 pub const CODE_OPEN_FILE: &str = "code-open-file";
 
+pub const FILES: &str = "files";
+pub const FILES_LIST: &str = "files-list";
+pub const FILES_FILTER: &str = "files-filter";
+pub const FILES_FILTER_CLEAR: &str = "files-filter-clear";
+pub const FILES_WITH_IGNORED: &str = "files-with-ignored";
+pub const FILES_FIRST: &str = "files-first";
+pub const FILES_NAME: &str = "files-name";
+pub const FILES_UNDO: &str = "files-undo";
+pub const FILES_TOLD: &str = "files-told";
+pub const FILES_ADD: &str = "files-add";
+pub const FLOOR_FILES: &str = "floor-files";
+pub const FLOOR_COMMITS: &str = "floor-commits";
+
+pub fn file_row(path: &Path) -> ElementId {
+    scoped("file-row", path.display().to_string())
+}
+
 pub fn code_tab(path: &Path) -> ElementId {
     scoped("code-tab", path.display().to_string())
 }

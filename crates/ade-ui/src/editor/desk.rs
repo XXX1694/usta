@@ -82,6 +82,14 @@ impl Desk {
         None
     }
 
+    pub fn moves(&mut self, from: &Path, to: &Path) {
+        if self.place_of(to).is_some() {
+            self.close(from);
+        } else if let Some(at) = self.place_of(from) {
+            self.tabs[at].path = to.to_owned();
+        }
+    }
+
     pub fn keep(&mut self, path: &Path) {
         if let Some(at) = self.place_of(path) {
             self.tabs[at].is_preview = false;

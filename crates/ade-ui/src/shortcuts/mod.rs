@@ -239,7 +239,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
             let shell = shell.read(cx);
             (shell.cockpit().clone(), shell.sidebar().clone())
         };
-        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_shown(cx);
+        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_in_view(cx);
         cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
         sidebar.update(cx, |sidebar, cx| match hides {
             true => sidebar.show_commits(false, cx),

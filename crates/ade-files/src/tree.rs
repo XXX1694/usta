@@ -13,6 +13,7 @@ use rules::Rules;
 use crate::error::FileError;
 
 const NEVER_SHOWN: [&str; 2] = [".git", ".DS_Store"];
+const DEEPEST_CHAIN: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
@@ -36,11 +37,16 @@ pub fn read_folder(root: &Path, folder: &Path) -> Result<Vec<Entry>, FileError> 
             Some(_) => path.is_dir(),
             None => found.file_type().is_ok_and(|kind| kind.is_dir()),
         };
+        let is_ignored = rules.ignore(&path, is_folder);
+        let (name, path) = match is_folder && !is_ignored && leads_to.is_none() {
+            true => with_lonely_folders(name, path),
+            false => (name, path),
+        };
         Some(Entry {
-            is_ignored: rules.ignore(&path, is_folder),
             name,
             path,
             is_folder,
+            is_ignored,
             leads_to,
         })
     };
@@ -48,6 +54,28 @@ pub fn read_folder(root: &Path, folder: &Path) -> Result<Vec<Entry>, FileError> 
     let mut entries: Vec<Entry> = found.flatten().filter_map(entry).collect();
     entries.sort_by(in_order);
     Ok(entries)
+}
+
+fn with_lonely_folders(mut name: String, mut path: PathBuf) -> (String, PathBuf) {
+    for _ in 0..DEEPEST_CHAIN {
+        let Some(only) = the_only_folder_in(&path) else {
+            break;
+        };
+        name = format!("{name}/{}", only.file_name().to_string_lossy());
+        path = only.path();
+    }
+    (name, path)
+}
+
+fn the_only_folder_in(folder: &Path) -> Option<DirEntry> {
+    let is_shown = |entry: &DirEntry| {
+        let name = entry.file_name();
+        !NEVER_SHOWN.iter().any(|hidden| name == *hidden)
+    };
+    let mut inside = fs::read_dir(folder).ok()?.flatten().filter(is_shown);
+    let only = inside.next().filter(|_| inside.next().is_none())?;
+    let is_folder = only.file_type().is_ok_and(|kind| kind.is_dir());
+    is_folder.then_some(only)
 }
 
 fn in_order(one: &Entry, other: &Entry) -> Ordering {

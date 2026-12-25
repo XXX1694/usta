@@ -109,6 +109,23 @@ impl Document {
         }
     }
 
+    pub fn is_now_at(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        self.disk.leave(&self.path);
+        self.forgets(cx);
+        self.path = path.to_owned();
+        self.is_private |= super::is_private(path);
+        self.keeping.edited();
+        if self.is_edited {
+            self.keeps_soon(cx);
+        }
+        let stamp = self.page().map(|page| page.basis.stamp.clone());
+        let (disk, path) = (Arc::clone(&self.disk), self.path.clone());
+        cx.background_spawn(async move { disk.follow(&path, stamp.as_ref()) })
+            .detach();
+        self.looks(window, cx);
+        cx.notify();
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }

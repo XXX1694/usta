@@ -30,6 +30,7 @@ pub mod fault;
 mod feather;
 pub mod field;
 pub(crate) mod figures;
+pub mod files;
 mod fill;
 pub(crate) mod first_tasks;
 mod focus;

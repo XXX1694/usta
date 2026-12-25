@@ -59,6 +59,7 @@ mod unsent;
 mod whereabouts;
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_bridge::{Health, Installer};
@@ -76,7 +77,7 @@ pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use devices::surface_of;
-pub use files::{EditFile, ShowFile};
+pub use files::{EditFile, FileMoved, ShowFile};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
 pub use ground::Look;
@@ -93,6 +94,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
+pub use sharing::{Does, Hand};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use start::Link;
@@ -125,6 +127,7 @@ pub struct Cockpit {
     selected: Option<SessionId>,
     view: CenterView,
     before_code: CenterView,
+    file_in_front: Option<PathBuf>,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -193,6 +196,7 @@ impl Cockpit {
             selected: None,
             view: CenterView::Home,
             before_code: CenterView::Home,
+            file_in_front: None,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,

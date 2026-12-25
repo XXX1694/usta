@@ -369,6 +369,22 @@ ru = "Открыть файл…"
 en = "open edit code finder"
 ru = "открыть править код finder"
 
+[files]
+en = "Files"
+ru = "Файлы"
+
+[files_also]
+en = "tree folder project"
+ru = "дерево папка проект"
+
+[new_code_file]
+en = "New file"
+ru = "Новый файл"
+
+[new_code_file_also]
+en = "create file"
+ru = "создать файл"
+
 [update_usta]
 en = "Update Usta"
 ru = "Обновить Usta"
