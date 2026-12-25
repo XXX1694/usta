@@ -189,6 +189,7 @@ impl Cockpit {
         cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
             .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
+        let services = services::Services::beside(&terminals, cx);
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -234,7 +235,7 @@ impl Cockpit {
             servers: server::Servers::default(),
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
-            services: services::Services::default(),
+            services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),

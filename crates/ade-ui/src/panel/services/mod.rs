@@ -1,5 +1,8 @@
 mod acts;
+pub(crate) mod add;
 mod allow;
+mod errors;
+mod far;
 mod give;
 mod lacks;
 mod list;
@@ -35,6 +38,8 @@ use log::OpenLog;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Key(u64);
 
+const OF_A_SOURCE: &str = "source";
+
 pub struct Turned;
 
 impl EventEmitter<Turned> for ServicesView {}
@@ -43,6 +48,12 @@ impl Key {
     fn of(service: &Service) -> Self {
         let mut hasher = DefaultHasher::new();
         (&service.name, &service.copy).hash(&mut hasher);
+        Self(hasher.finish())
+    }
+
+    fn of_a_source(name: &str) -> Self {
+        let mut hasher = DefaultHasher::new();
+        (OF_A_SOURCE, name).hash(&mut hasher);
         Self(hasher.finish())
     }
 }
@@ -72,7 +83,7 @@ pub struct ServicesView {
     walk: Walk<Key>,
     scroll: ScrollHandle,
     _hears: Option<Task<()>>,
-    _follows: [Subscription; 3],
+    _follows: [Subscription; 4],
 }
 
 impl ServicesView {
@@ -82,10 +93,12 @@ impl ServicesView {
         cx: &mut Context<Self>,
     ) -> Self {
         let terminals = cockpit.read(cx).terminals().clone();
+        let sources = cockpit.read(cx).sources().clone();
         let follows = [
             cx.observe(&cockpit, |this, _, cx| this.follow(cx)),
             cx.observe(&terminals, |this, _, cx| this.hear_the_terminal(cx)),
             cx.observe(&session, |this, _, cx| this.see_the_field(cx)),
+            cx.observe(&sources, |this, _, cx| this.follow_a_source(cx)),
         ];
         Self {
             cockpit,
@@ -139,7 +152,7 @@ impl ServicesView {
         if is_there {
             self.starting = None;
             self.follow_the_log(cx);
-        } else {
+        } else if self.far_log().is_none() {
             self.put_the_log_away();
         }
         cx.emit(Turned);
@@ -165,6 +178,7 @@ impl ServicesView {
         self.put_the_log_away();
         if let Some(project) = wanted {
             self.watch_over(project, cx);
+            self.follow_a_source(cx);
         }
         cx.notify();
     }
@@ -181,6 +195,9 @@ impl ServicesView {
         let cockpit = self.cockpit.read(cx);
         if let Some(news) = cockpit.pretended_services(project).cloned() {
             return self.hears(news, cx);
+        }
+        if cockpit.compose_file_of(project).is_none() {
+            return;
         }
         let docker = cockpit.docker();
         let (Some(finds), Some(place)) = (docker, cockpit.place_of_services(project)) else {
@@ -199,6 +216,19 @@ impl ServicesView {
                 }
             }
         }));
+    }
+
+    fn follow_a_source(&mut self, cx: &mut Context<Self>) {
+        if self.of.is_none() {
+            return;
+        }
+        let wanted = self.reopens.filter(|key| self.is_far(*key, cx));
+        if let Some(key) = wanted {
+            self.reopens = None;
+            self.open_a_far_log(key, cx);
+        }
+        self.follow_a_far_log(cx);
+        cx.notify();
     }
 
     fn put_the_log_away(&mut self) {
@@ -264,6 +294,7 @@ impl ServicesView {
 impl Render for ServicesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let news = self.news.as_ref().map(|(_, news)| news.clone());
+        let is_listed = matches!(news, Some(News::Seen(_)));
         let body = match news {
             None => div().into_any_element(),
             Some(News::Lacks {
@@ -272,11 +303,13 @@ impl Render for ServicesView {
             }) => self.lacks(&lack, opens_its_app, cx),
             Some(News::Seen(seen)) => self.list(&seen, window, cx),
         };
+        let alone = (!is_listed).then(|| self.far_alone(window, cx)).flatten();
         v_flex()
             .id(ids::SERVICES)
             .size_full()
             .on_key_down(cx.listener(|this, event, _, cx| this.walked(event, cx)))
             .child(body)
+            .children(alone)
             .children(self.reader(cx))
     }
 }

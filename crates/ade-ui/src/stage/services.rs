@@ -76,6 +76,7 @@ fn log() -> Page {
         lines: (0..).zip(LOG).map(line).collect(),
         skipped: 0,
         is_over: true,
+        groups: Vec::new(),
     }
 }
 

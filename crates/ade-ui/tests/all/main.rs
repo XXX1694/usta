@@ -146,6 +146,7 @@ mod run;
 mod said;
 mod scenes;
 mod second_chances;
+mod server_logs;
 mod servers;
 mod services;
 mod services_acts;

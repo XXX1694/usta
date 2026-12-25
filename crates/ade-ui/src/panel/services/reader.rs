@@ -12,8 +12,8 @@ use gpui_kit::{
     TestSupportExt, Window, div, list,
 };
 
-use super::ServicesView;
 use super::log::OpenLog;
+use super::{ServicesView, errors};
 use crate::fill;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
@@ -70,9 +70,12 @@ fn skipped(log: &OpenLog, cx: &App) -> Option<AnyElement> {
 impl ServicesView {
     pub(super) fn reader(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let log = self.log.as_ref()?;
-        let body = match log.lines.is_empty() {
-            true => empty_state(nothing_yet(log), None, cx).into_any_element(),
-            false => lines(log, cx),
+        let groups = self.groups(log, cx);
+        let is_grouped = groups.is_some();
+        let body = match (groups, log.lines.is_empty()) {
+            (Some(groups), _) => groups,
+            (None, true) => empty_state(nothing_yet(log), None, cx).into_any_element(),
+            (None, false) => lines(log, cx),
         };
         let sheet = div()
             .id(ids::SERVICE_LOG)
@@ -80,8 +83,9 @@ impl ServicesView {
             .flex_1()
             .min_h_0()
             .w_full()
-            .rounded(radius::LG)
-            .bg(fill::inset(cx))
+            .when(!is_grouped, |sheet| {
+                sheet.rounded(radius::LG).bg(fill::inset(cx))
+            })
             .overflow_hidden()
             .child(body)
             .children(new_lines(log, cx))
@@ -125,8 +129,12 @@ fn head(log: &OpenLog, cx: &mut Context<ServicesView>) -> Div {
     let theme = cx.theme();
     let (quiet, line) = (theme.muted_foreground, theme.border);
     let title = SharedString::from(say::services::log_of(&log.name));
+    let faults = match log.errors {
+        Some(_) => errors::count(&log.page),
+        None => log.page.faults(),
+    };
     let faults = Segment::new(say::services::errors())
-        .counted(log.page.faults(), quiet)
+        .counted(faults, quiet)
         .about(&log.name);
     let view = cx.weak_entity();
     let choice = segmented(
@@ -199,7 +207,7 @@ fn lines(log: &OpenLog, cx: &mut Context<ServicesView>) -> AnyElement {
 }
 
 fn new_lines(log: &OpenLog, cx: &mut Context<ServicesView>) -> Option<Div> {
-    if log.unseen == 0 {
+    if log.unseen == 0 || (log.only_faults && log.errors.is_some()) {
         return None;
     }
     let button = Button::new(ids::SERVICE_LOG_LATEST)

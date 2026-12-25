@@ -25,6 +25,7 @@ enum From {
     Preset(Preset),
     Line(String),
     Server(String),
+    Log(String),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -41,6 +42,7 @@ pub(super) fn told(launch: &Launch) -> Value {
         Origin::Preset(preset) => From::Preset(*preset),
         Origin::Line(name) => From::Line((*name).to_owned()),
         Origin::Server(name) => From::Server(name.clone()),
+        Origin::Log(name) => From::Log(name.clone()),
     };
     let about = About {
         from,
@@ -63,6 +65,7 @@ pub(super) fn read(about: Value) -> Option<Launch> {
         From::Preset(preset) => Origin::Preset(preset),
         From::Line(name) => Origin::Line(LINES.into_iter().find(|line| *line == name)?),
         From::Server(name) => Origin::Server(name),
+        From::Log(name) => Origin::Log(name),
     };
     Some(Launch {
         origin,
@@ -88,6 +91,7 @@ mod tests {
             Origin::Line(PUSH_TAB),
             Origin::Line(SERVICES_TAB),
             Origin::Server("harbor-web".to_owned()),
+            Origin::Log("harbor-web".to_owned()),
         ];
         for origin in origins {
             let launch = Launch {

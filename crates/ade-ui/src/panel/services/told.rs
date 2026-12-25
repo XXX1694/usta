@@ -1,8 +1,10 @@
 use std::path::Path;
 
+use ade_core::time;
 use ade_project::ProjectError;
 use ade_services::{Act, Condition, Port, Service};
 use ade_words as say;
+use chrono::{DateTime, Local, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
@@ -13,6 +15,7 @@ use super::trouble::first_line;
 use super::{Key, ServicesView};
 use crate::fill;
 use crate::tokens::size;
+use crate::trouble::when::until;
 use crate::widgets::{dot, inline_icon};
 
 const KILLED: i64 = 137;
@@ -93,6 +96,10 @@ fn condition(condition: &Condition) -> String {
         Condition::Unknown(state) => state.as_str(),
     };
     said.to_owned()
+}
+
+pub(super) fn clock(at: DateTime<Utc>) -> String {
+    until(at, time::now(), &Local)
 }
 
 pub(super) fn port(port: &Port) -> String {

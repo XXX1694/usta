@@ -228,6 +228,20 @@ fn ended(
     let terminals = terminals.clone();
     let session = Arc::clone(session);
     let id = tab.id;
+    let again = (!tab.is_a_log()).then(|| {
+        Button::new(ids::TERMINAL_RESTART)
+            .label(match is_a_server {
+                true => say::servers::connect_again(),
+                false => say::panel::restart(),
+            })
+            .word(theme.foreground, cx)
+            .on_click(move |_, window, cx| {
+                terminals.update(cx, |terminals, cx| {
+                    terminals.start_again(&session, id, window, cx);
+                    terminals.focus_active(session.id, window, cx);
+                });
+            })
+    });
     Some(
         h_flex()
             .id(ids::TERMINAL_ENDED)
@@ -247,20 +261,7 @@ fn ended(
                     .truncate()
                     .child(SharedString::from(text)),
             )
-            .child(
-                Button::new(ids::TERMINAL_RESTART)
-                    .label(match is_a_server {
-                        true => say::servers::connect_again(),
-                        false => say::panel::restart(),
-                    })
-                    .word(theme.foreground, cx)
-                    .on_click(move |_, window, cx| {
-                        terminals.update(cx, |terminals, cx| {
-                            terminals.start_again(&session, id, window, cx);
-                            terminals.focus_active(session.id, window, cx);
-                        });
-                    }),
-            )
+            .children(again)
             .test_support()
             .into_any_element(),
     )

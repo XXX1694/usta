@@ -6,6 +6,7 @@ mod import;
 mod kit;
 mod left_behind;
 mod limits;
+mod logs;
 mod model;
 mod run;
 mod worktrees;

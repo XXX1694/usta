@@ -5,6 +5,7 @@ use std::time::Instant;
 use ade_core::plain;
 
 use crate::faults::{Part, Trail};
+use crate::groups::{Group, Groups};
 
 const MOST_LINES: usize = 5_000;
 const MOST_BYTES: usize = 4 * 1024 * 1024;
@@ -23,6 +24,7 @@ pub struct Page {
     pub lines: Vec<Line>,
     pub skipped: u64,
     pub is_over: bool,
+    pub groups: Vec<Group>,
 }
 
 impl Page {
@@ -42,9 +44,17 @@ pub struct Ring {
     skipped: u64,
     is_over: bool,
     trail: Trail,
+    groups: Option<Groups>,
 }
 
 impl Ring {
+    pub fn that_groups() -> Self {
+        Self {
+            groups: Some(Groups::default()),
+            ..Self::default()
+        }
+    }
+
     pub fn push(&mut self, bytes: &[u8], now: Instant) {
         let mut parts = bytes.split(|byte| *byte == b'\n').peekable();
         while let Some(part) = parts.next() {
@@ -60,6 +70,9 @@ impl Ring {
         if !self.begun.is_empty() {
             self.line_ends(now);
         }
+        if let Some(groups) = &mut self.groups {
+            groups.is_told_whole();
+        }
         self.is_over = true;
     }
 
@@ -69,6 +82,7 @@ impl Ring {
             lines: self.lines.iter().cloned().collect(),
             skipped: self.skipped,
             is_over: self.is_over,
+            groups: self.groups.as_ref().map(Groups::told).unwrap_or_default(),
         }
     }
 
@@ -79,9 +93,13 @@ impl Ring {
         let text = shortened(told.rsplit('\n').find(|part| !part.is_empty()));
         let part = self.trail.part(&text, now);
         self.bytes += text.len();
+        let text: Arc<str> = text.into();
+        if let Some(groups) = &mut self.groups {
+            groups.hears(&text, part);
+        }
         self.lines.push_back(Line {
             number: self.next,
-            text: text.into(),
+            text,
             part,
         });
         self.next += 1;

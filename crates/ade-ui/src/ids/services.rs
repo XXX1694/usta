@@ -18,6 +18,28 @@ pub const SERVICE_LOG_SKIPPED: &str = "service-log-skipped";
 pub fn service_log_line(number: u64) -> ElementId {
     scoped("service-log-line", number.to_string())
 }
+pub const ADD_A_LOG: &str = "add-a-log";
+pub const LOG_NAME: &str = "log-name";
+pub const LOG_COMMAND: &str = "log-command";
+pub const LOG_GROUPS: &str = "log-groups";
+pub fn log_group(title: &str) -> ElementId {
+    scoped("log-group", title.to_owned())
+}
+pub fn far_log(name: &str) -> ElementId {
+    scoped("far-log", name.to_owned())
+}
+pub fn far_log_command(name: &str) -> ElementId {
+    scoped("far-log-command", name.to_owned())
+}
+pub fn far_log_act(name: &str) -> ElementId {
+    scoped("far-log-act", name.to_owned())
+}
+pub fn far_log_remove(name: &str) -> ElementId {
+    scoped("far-log-remove", name.to_owned())
+}
+pub fn far_log_change(name: &str) -> ElementId {
+    scoped("far-log-change", name.to_owned())
+}
 pub const SERVICES_ALL: &str = "services-all";
 pub const SERVICES_ALLOW: &str = "services-allow";
 pub const SERVICES_OPEN_FILE: &str = "services-open-file";

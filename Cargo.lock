@@ -400,6 +400,8 @@ name = "ade-services"
 version = "0.6.1"
 dependencies = [
  "ade-core",
+ "chrono",
+ "libc",
  "serde",
  "serde_json",
  "sha2",

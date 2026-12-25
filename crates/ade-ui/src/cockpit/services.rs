@@ -1,15 +1,16 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, ProjectId, SessionId, TaskSession};
 use ade_project::Approvals;
 use ade_services::{Docker, News, Order, Page, Place, compose_file};
-use gpui_kit::{App, AppContext as _, Context, Task, Window};
+use gpui_kit::{App, AppContext as _, Context, Entity, Task, Window};
 
 use super::{Cockpit, PanelTab};
 use crate::closed::Part;
-use crate::terminals::{SERVICE_SHELL_TAB, SERVICES_TAB};
+use crate::sources::{Place as SourcePlace, Sources};
+use crate::terminals::{SERVICE_SHELL_TAB, SERVICES_TAB, Terminals};
 
 pub type FindsDocker = Arc<dyn Fn() -> Option<Docker> + Send + Sync>;
 
@@ -21,18 +22,36 @@ enum Chosen {
     UntilTheAgentActs,
 }
 
-#[derive(Default)]
 pub(super) struct Services {
+    sources: Entity<Sources>,
     finds: Option<FindsDocker>,
     pretended: HashMap<ProjectId, News>,
     logs: HashMap<(ProjectId, String), Arc<Page>>,
     files: HashMap<ProjectId, PathBuf>,
+    with_logs: HashSet<ProjectId>,
     looked_in: Option<ProjectId>,
     chosen: Chosen,
     _looks: Option<Task<()>>,
 }
 
 impl Services {
+    pub(super) fn beside(terminals: &Entity<Terminals>, cx: &mut Context<Cockpit>) -> Self {
+        let sources = cx.new(|cx| Sources::new(terminals.clone(), cx));
+        cx.observe(&sources, |cockpit, _, cx| cockpit.follow_the_sources(cx))
+            .detach();
+        Self {
+            sources,
+            finds: None,
+            pretended: HashMap::new(),
+            logs: HashMap::new(),
+            files: HashMap::new(),
+            with_logs: HashSet::new(),
+            looked_in: None,
+            chosen: Chosen::No,
+            _looks: None,
+        }
+    }
+
     pub(super) fn a_message_went(&mut self) {
         if self.chosen == Chosen::UntilTheNextMessage {
             self.chosen = Chosen::UntilTheAgentActs;
@@ -51,6 +70,10 @@ impl Services {
 }
 
 impl Cockpit {
+    pub fn sources(&self) -> &Entity<Sources> {
+        &self.services.sources
+    }
+
     pub fn may_ask_docker(&mut self) {
         self.services.finds = Some(Arc::new(Docker::locate));
     }
@@ -97,7 +120,46 @@ impl Cockpit {
 
     pub fn has_services(&self, session: &TaskSession) -> bool {
         let project = self.state.project_of(session);
-        project.is_some_and(|project| self.compose_file_of(project.id).is_some())
+        project.is_some_and(|project| {
+            let has_logs = Part::Links.is_open() && self.services.with_logs.contains(&project.id);
+            has_logs || self.compose_file_of(project.id).is_some()
+        })
+    }
+
+    pub(super) fn follow_the_sources(&mut self, cx: &mut Context<Self>) {
+        let with_logs = self.services.sources.read(cx).have_logs();
+        if self.services.with_logs != with_logs {
+            self.services.with_logs = with_logs;
+            cx.notify();
+        }
+    }
+
+    pub fn start_a_source(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let session = self.selected_session();
+        let known = session.and_then(|session| Some((session.id, session.project_id?)));
+        let Some((session, project)) = known else {
+            return;
+        };
+        let Some(root) = self.state.project(project).map(|known| known.root.clone()) else {
+            return;
+        };
+        let place = SourcePlace {
+            project,
+            name: name.to_owned(),
+        };
+        self.services.sources.update(cx, |sources, cx| {
+            sources.start(place, session, root, window, cx);
+        });
+    }
+
+    pub fn show_the_terminal_of(&mut self, place: &SourcePlace, cx: &mut Context<Self>) {
+        let Some((session, tab)) = self.services.sources.read(cx).tab(place) else {
+            return;
+        };
+        self.open_session(session, cx);
+        self.terminals
+            .update(cx, |terminals, cx| terminals.select(session, tab, cx));
+        self.show_panel(PanelTab::Terminal, cx);
     }
 
     pub fn services_shown(&self) -> Option<ProjectId> {

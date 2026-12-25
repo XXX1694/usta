@@ -5,7 +5,7 @@ mod outputs;
 mod preview;
 mod run_control;
 mod runtime;
-mod services;
+pub(crate) mod services;
 mod terminal;
 mod verification;
 

@@ -80,6 +80,7 @@ pub mod sight;
 mod signal;
 mod smoke;
 pub mod sounds;
+pub mod sources;
 pub mod stage;
 mod status;
 mod steps;

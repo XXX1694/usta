@@ -1,5 +1,5 @@
 use ade_core::{AgentKind, enclosed};
-use ade_services::{Condition, Line};
+use ade_services::{Condition, Group, Line};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -41,7 +41,36 @@ fn told(lines: &[Line]) -> String {
     lines.join("\n")
 }
 
+fn told_of(group: &Group) -> String {
+    let lines: Vec<&str> = group.example.iter().map(|line| &**line).collect();
+    let (first, last) = (group.first.to_rfc3339(), group.last.to_rfc3339());
+    format!(
+        "Seen {} times, first at {first}, last at {last}. One example:\n\n{}",
+        group.count,
+        lines.join("\n")
+    )
+}
+
+fn asks_about(name: &str, count: u64) -> String {
+    format!(
+        "The server log \"{name}\" has an error that came {count} times. One example is in \
+         the file. Find the cause and fix it."
+    )
+}
+
+fn asks_from_afar(name: &str) -> String {
+    format!(
+        "Look at the server log \"{name}\". Its last lines are in the file. Find what is wrong \
+         and fix it."
+    )
+}
+
 impl ServicesView {
+    fn chosen_group(&self) -> Option<&Group> {
+        let log = self.log.as_ref().filter(|log| log.only_faults)?;
+        log.errors.as_ref()?.chosen(&log.page)
+    }
+
     fn agent(&self, cx: &Context<Self>) -> Option<&'static str> {
         let session = self.cockpit.read(cx).selected_session()?;
         name_of(session.agent)
@@ -49,10 +78,12 @@ impl ServicesView {
 
     pub(super) fn foot(&self, log: &OpenLog, cx: &mut Context<Self>) -> Option<AnyElement> {
         let agent = self.agent(cx)?;
-        let count = log.given().len();
-        if count == 0 {
-            return None;
-        }
+        let told = match self.chosen_group() {
+            Some(_) => say::servers::one_example_and_the_count().to_owned(),
+            None if log.errors.is_some() && log.only_faults => return None,
+            None if log.given().is_empty() => return None,
+            None => say::services::lines_without_keys(log.given().len()),
+        };
         let theme = cx.theme();
         let (quiet, line) = (theme.muted_foreground, theme.border);
         let label = match self.given.is_some() {
@@ -66,7 +97,7 @@ impl ServicesView {
             true => button.offered(theme.foreground, cx),
             false => button.commit(false, cx),
         };
-        let told = SharedString::from(say::services::lines_without_keys(count));
+        let told = SharedString::from(told);
         let foot = h_flex()
             .id(ids::SERVICE_LOG_FOOT)
             .flex_none()
@@ -108,8 +139,12 @@ impl ServicesView {
         let Some(session) = cockpit.selected() else {
             return;
         };
-        let text = told(log.given());
         let name = log.name.clone();
+        let group = self.chosen_group();
+        let text = match group {
+            Some(group) => told_of(group),
+            None => told(log.given()),
+        };
         if let Some((given, file)) = &self.gave
             && *given == text
             && self.session.read(cx).attached(session).contains(file)
@@ -119,11 +154,19 @@ impl ServicesView {
             });
         }
         let condition = self.service(log.key).map(|service| &service.condition);
-        let words = asks(&name, condition, log.has_a_choice());
+        let words = match (group, &log.errors) {
+            (Some(group), _) => asks_about(&name, group.count),
+            (None, Some(_)) => asks_from_afar(&name),
+            (None, None) => asks(&name, condition, log.has_a_choice()),
+        };
+        let from = match log.errors {
+            Some(_) => format!("a server, the log \"{name}\""),
+            None => format!("Docker, service \"{name}\""),
+        };
         let gift = Gift {
             kind: Kind::Log,
             name: format!("log of {name}"),
-            from: format!("Docker, service \"{name}\""),
+            from,
             text: text.clone(),
             hold_secrets: cockpit
                 .compose_file_of(of)

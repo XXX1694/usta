@@ -6,6 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, FollowMode, ListAlignment, ListState, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+use super::errors::Errors;
 use super::{Key, ServicesView};
 use crate::text_size;
 use crate::theme::layout;
@@ -19,6 +20,7 @@ pub(super) struct OpenLog {
     pub(super) lines: Vec<Line>,
     pub(super) rows: ListState,
     pub(super) only_faults: bool,
+    pub(super) errors: Option<Errors>,
     pub(super) is_silent: bool,
     pub(super) unseen: usize,
     chosen: Option<(u64, u64)>,
@@ -31,7 +33,7 @@ fn is_shown(line: &Line, only_faults: bool) -> bool {
 }
 
 impl OpenLog {
-    fn new(key: Key, name: &str, project: &str, rows: ListState) -> Self {
+    pub(super) fn new(key: Key, name: &str, project: &str, rows: ListState) -> Self {
         rows.set_follow_mode(FollowMode::Tail);
         Self {
             key,
@@ -41,6 +43,7 @@ impl OpenLog {
             lines: Vec::new(),
             rows,
             only_faults: false,
+            errors: None,
             is_silent: false,
             unseen: 0,
             chosen: None,
@@ -49,7 +52,7 @@ impl OpenLog {
         }
     }
 
-    fn begins_anew(&mut self) {
+    pub(super) fn begins_anew(&mut self) {
         self.page = Arc::default();
         self.lines.clear();
         self.rows.reset(0);
@@ -58,7 +61,7 @@ impl OpenLog {
         self.follows_its_end();
     }
 
-    fn takes(&mut self, page: Arc<Page>) {
+    pub(super) fn takes(&mut self, page: Arc<Page>) {
         let shown = page.lines.iter();
         let fresh: Vec<Line> = shown
             .filter(|line| is_shown(line, self.only_faults))
@@ -169,7 +172,8 @@ impl ServicesView {
     pub fn open_the_log_of(&mut self, name: &str, cx: &mut Context<Self>) {
         let services = self.services();
         let service = services.iter().find(|service| service.name == name);
-        if let Some(key) = service.map(Key::of) {
+        let key = service.map_or_else(|| Key::of_a_source(name), Key::of);
+        if self.service(key).is_some() || self.is_far(key, cx) {
             self.open_the_log(key, cx);
             cx.notify();
         }
@@ -184,6 +188,9 @@ impl ServicesView {
     }
 
     fn open_the_log(&mut self, key: Key, cx: &mut Context<Self>) {
+        if self.is_far(key, cx) {
+            return self.open_a_far_log(key, cx);
+        }
         let service = self.service(key).filter(|service| service.is_made);
         let Some((name, project)) = service.map(|it| (it.name.clone(), it.project.clone())) else {
             self.log = None;
@@ -275,7 +282,7 @@ impl ServicesView {
         if let Some(key) = self.reopens.take() {
             return self.open_the_log(key, cx);
         }
-        let Some(log) = &self.log else {
+        let Some(log) = self.log.as_ref().filter(|log| log.errors.is_none()) else {
             return;
         };
         let is_over = log.page.is_over;

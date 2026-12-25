@@ -54,7 +54,7 @@ impl ServicesView {
             return empty_state(title, None, cx).into_any_element();
         }
         let held = self.walk.is_focused(window);
-        self.walk.lay(self.order.clone(), None, held);
+        self.walk.lay(self.stops(cx), None, held);
         let mut rows = Vec::new();
         for service in self.in_order(seen) {
             rows.push(self.row(service, window, cx));
@@ -87,7 +87,40 @@ impl ServicesView {
             .children(self.question(cx))
             .children(self.shared(cx))
             .children(self.others(seen, window, cx))
+            .children(self.on_servers(window, cx))
+            .children(self.add_a_log(cx))
             .into_any_element()
+    }
+
+    fn stops(&self, cx: &Context<Self>) -> Vec<Key> {
+        let far = self.far(cx).into_iter();
+        let far = far.map(|source| Key::of_a_source(&source.name));
+        self.order.iter().copied().chain(far).collect()
+    }
+
+    pub(super) fn far_alone(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let held = self.walk.is_focused(window);
+        self.walk.lay(self.stops(cx), None, held);
+        let rows = self.on_servers(window, cx)?;
+        let list = v_flex()
+            .id(ids::SERVICES_SCROLL)
+            .w_full()
+            .map(|list| match self.log {
+                Some(_) => list.flex_none().max_h(relative(services::LIST_SHARE)),
+                None => list.flex_1().min_h_0(),
+            })
+            .track_scroll(&self.scroll)
+            .overflow_y_scroll()
+            .px(space::S2)
+            .pb(space::S4)
+            .gap(space::S2)
+            .child(rows)
+            .children(self.add_a_log(cx));
+        Some(list.into_any_element())
     }
 
     fn unread(&self, seen: &Seen, cx: &Context<Self>) -> Option<AnyElement> {

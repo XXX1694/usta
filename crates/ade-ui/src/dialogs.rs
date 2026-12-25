@@ -212,6 +212,28 @@ pub fn ask_for_name(
     });
 }
 
+pub struct Filling {
+    pub title: &'static str,
+    pub answer: &'static str,
+    pub first: Entity<InputState>,
+}
+
+pub fn fill<B: IntoElement + 'static>(
+    filling: Filling,
+    body: impl Fn(&App) -> B + 'static,
+    window: &mut Window,
+    cx: &mut App,
+    filled: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let choice = Choice::new(filling.answer, Weight::Usual, filled, cx);
+    open(filling.title.into(), body, choice, window, cx);
+    window.defer(cx, move |window, cx| {
+        filling
+            .first
+            .update(cx, |field, cx| field.focus(window, cx));
+    });
+}
+
 impl Other {
     fn new(
         label: &'static str,
