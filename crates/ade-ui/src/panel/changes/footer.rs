@@ -320,7 +320,10 @@ fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
     let press = press.map(|press| press.flex_1().min_w_0().h(size::ROW_XL));
     let dots = steps.panel.review.dots.edge(cx);
     let lane = (press::DOTS - space::GLYPH + space::S2) * dots.opened;
-    let others = others.map(|others| div().absolute().right(-space::GLYPH).child(others));
+    let others = others.map(|others| {
+        let place = h_flex().absolute().top_0().h_full();
+        place.right(-space::GLYPH).child(others)
+    });
     let lane = h_flex()
         .relative()
         .flex_none()
