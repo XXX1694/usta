@@ -202,7 +202,7 @@ impl Scanner {
             from,
             ..Line::default()
         };
-        line.link.fed_by = mem::replace(&mut self.passed_in, 0..0);
+        line.link.fed_by = mem::take(&mut self.passed_in);
         while let Some(next) = self.take() {
             if Some(next) == end {
                 self.finish(&mut line);
