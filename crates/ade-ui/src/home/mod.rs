@@ -64,9 +64,12 @@ impl Entry {
     ) -> Self {
         let line = signal::of(session, cockpit, now);
         let section = HomeKey::told_by(line.sign, session);
-        let is_its_own = session.slot.is_some()
-            || (is_alone && section != HomeKey::Idle)
-            || cockpit.has_edited(session);
+        let has_edited = cockpit.has_edited(session);
+        let is_its_own = match has_edited {
+            Some(true) => true,
+            Some(false) => session.slot.is_some() || (is_alone && section != HomeKey::Idle),
+            None => session.slot.is_some() || is_alone,
+        };
         let (works, was_begun) = (section == HomeKey::Working, line.sign != Sign::NotStarted);
         Self {
             session: Arc::clone(session),
