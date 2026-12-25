@@ -304,7 +304,7 @@ fn what_others_make_appears_by_itself(cx: &mut TestAppContext) {
     let files = yard.files.clone();
     wait_until(yard.cx, "the new file to be seen", |cx| {
         files.read_with(cx, |files, _| {
-            files.rows().iter().any(|row| row.name == "CHANGELOG.md")
+            files.rows().iter().any(|row| *row.name == *"CHANGELOG.md")
         })
     });
 }
