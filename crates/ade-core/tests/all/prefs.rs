@@ -1,8 +1,8 @@
 use std::fs;
 
 use ade_core::{
-    Density, Effort, LookChoice, ModelChoice, PermissionMode, Prefs, PrefsError, TEXT_SIZES,
-    TextSize,
+    Density, Effort, LookChoice, ModelChoice, OwnKeys, PermissionMode, Prefs, PrefsError,
+    TEXT_SIZES, TextSize,
 };
 use ade_words::Tongue;
 
@@ -23,6 +23,8 @@ fn a_missing_file_means_the_defaults() {
 fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("nested").join("settings.json");
+    let mut keys = OwnKeys::default();
+    keys.choose("NewSession", vec!["cmd-t".to_owned()]);
     let chosen = Prefs {
         option_as_meta: false,
         terminal_font_size: 15.0,
@@ -47,6 +49,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         text_size: TextSize::nearest(120),
         density: Density::Roomy,
         tongue: Some(Tongue::Russian),
+        keys,
         ..Prefs::default()
     };
 
@@ -257,4 +260,31 @@ fn a_look_of_a_later_usta_keeps_what_it_says_beside_the_theme() {
         serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(kept["look"]["theme"], "light");
     assert_eq!(kept["look"]["accent"], "#ff8800");
+}
+
+#[test]
+fn a_key_that_cannot_be_read_costs_only_itself_and_stays_in_the_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    let text = r#"{ "keys": { "NewSession": "cmd-t", "ShowTeam": [], "Later": { "a": 1 } } }"#;
+    fs::write(&file, text).unwrap();
+
+    let mut read = Prefs::load(&file).unwrap();
+    let written: Vec<_> = read.keys.written().collect();
+    assert_eq!(
+        written,
+        [
+            ("Later", None),
+            ("NewSession", Some(vec!["cmd-t"])),
+            ("ShowTeam", Some(vec![])),
+        ]
+    );
+    read.keys.forget("ShowTeam");
+    read.save(&file).unwrap();
+
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(kept["keys"]["Later"]["a"], 1);
+    assert_eq!(kept["keys"]["NewSession"], "cmd-t");
+    assert!(kept["keys"].get("ShowTeam").is_none());
 }

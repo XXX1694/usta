@@ -34,7 +34,15 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         unmerged: 0,
         remote: true,
         server: Some("GitHub"),
+        repo: None,
         under_way: None,
+    }
+}
+
+pub(super) fn after_the_commit(session: &TaskSession) -> GitView {
+    GitView {
+        remote: false,
+        ..view_of(session, None)
     }
 }
 

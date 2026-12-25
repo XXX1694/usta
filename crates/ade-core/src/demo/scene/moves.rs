@@ -196,7 +196,18 @@ impl Teller {
                 self.session.goes_back_to(Line::recalled(*activity), now);
                 self.session.asks_for_nothing();
             }
-            Move::Calls(..) => {}
+            Move::Calls(..) | Move::Shows(_) | Move::Tells(_) | Move::Rests => {}
+            Move::Puts {
+                question,
+                options,
+                about,
+            } => {
+                self.question(question, (options, about), None);
+                self.session.agent_status = AgentStatus::NeedsYou;
+                let now = self.now;
+                self.session.goes_back_to(WAITING, now);
+                self.session.asks_for(Line::recalled(*question));
+            }
             Move::Hires(by, hire) => self.hires(*by, hire),
             Move::Writes {
                 by,

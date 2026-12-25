@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Store;
 use crate::error::StoreError;
+use crate::forge::{Followed, IssueLink};
 use crate::ids::{ProjectId, SessionId};
 use crate::rested::rested;
 use crate::session::TaskSession;
@@ -43,6 +44,14 @@ pub enum StoreAsk {
     FreePort {
         copy: PathBuf,
     },
+    Pr {
+        session: SessionId,
+        followed: Option<Box<Followed>>,
+    },
+    Issue {
+        session: SessionId,
+        link: Box<IssueLink>,
+    },
     Flush,
 }
 
@@ -61,6 +70,11 @@ impl Store {
             } => self.rehouse_sessions(*project, old, new, stay).map(drop),
             StoreAsk::LendPort { copy, first } => self.lend_port(copy, *first).map(drop),
             StoreAsk::FreePort { copy } => self.free_port_of(copy),
+            StoreAsk::Pr { session, followed } => match followed {
+                Some(followed) => self.keep_pr(*session, followed),
+                None => self.forget_pr(*session),
+            },
+            StoreAsk::Issue { session, link } => self.keep_issue(*session, link),
             StoreAsk::Flush => Ok(()),
             StoreAsk::ChangeOver { file } => self.change_over(file, time::now()).map(drop),
         }

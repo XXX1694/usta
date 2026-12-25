@@ -119,7 +119,7 @@ impl Panel {
         let proposed = session
             .filter(|id| view.has_edits(*id))
             .and_then(|id| view.state().session(id))
-            .and_then(|session| view.commit_subject(session));
+            .and_then(|session| view.commit_draft(session));
         let tongue = say::tongue();
         if proposed == self.review.proposed && tongue == self.review.named_in {
             return;

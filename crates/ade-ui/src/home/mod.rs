@@ -30,7 +30,7 @@ use std::sync::Arc;
 use ade_core::{AgentStatus, TaskSession, time};
 use ade_words as say;
 use chrono::{DateTime, Utc};
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, FocusHandle, TestSupportExt, Window, div};
 
@@ -59,6 +59,7 @@ struct Entry {
     line: Rc<Line>,
     has_its_change: bool,
     asked: Option<String>,
+    way_to_the_pr: Option<&'static str>,
 }
 
 impl Entry {
@@ -83,6 +84,7 @@ impl Entry {
             line: Rc::new(line),
             has_its_change: session.diff.files > 0 && was_begun && is_its_own,
             asked: works.then(|| cockpit.last_request(session)).flatten(),
+            way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
     }
 
@@ -97,7 +99,7 @@ impl Entry {
     fn way(&self) -> &'static str {
         match self.waits_for_an_answer() {
             true => say::home::answer(),
-            false => say::home::open(),
+            false => self.way_to_the_pr.unwrap_or(say::home::open()),
         }
     }
 }
@@ -128,7 +130,11 @@ fn takes_the_keyboard(
     let root = cockpit.read(cx).page_focus().clone();
     if has_just_opened && is_free {
         let opened = root.clone();
-        window.defer(cx, move |window, cx| window.focus(&opened, cx));
+        window.defer(cx, move |window, cx| {
+            if !window.has_active_dialog(cx) {
+                window.focus(&opened, cx);
+            }
+        });
     }
     root
 }

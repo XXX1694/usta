@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, SessionId};
+use ade_core::{AgentStatus, BusEvent, EventBus, Layout, SessionId, WindowPlace};
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::shortcuts::PanelApart;
-use ade_ui::{Shell, ids};
+use ade_ui::{Shell, ids, layout_memory};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AnyWindowHandle, Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{AnyWindowHandle, Entity, TestAppContext, VisualTestContext, point, px, size};
 
 use crate::support::keys::{bind, press};
 use crate::support::wakeups::pass;
-use crate::support::{feed, frame, open, open_session, project, session};
+use crate::support::{feed, frame, open, open_on, open_session, project, session};
 
 const STANDS: usize = 40;
 
@@ -141,4 +141,43 @@ fn the_panel_in_its_window_stays_with_the_session_it_was_left_with(cx: &mut Test
     turns(cx);
     open_session(&shell, cx, desk.running);
     assert_eq!(of_the_panel(cx), (running, running), "at home it follows");
+}
+
+#[gpui_kit::test]
+fn after_a_restart_the_panel_stands_in_its_window_where_it_was(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let running = session(&harbor, "Uneven splits", AgentStatus::Working);
+    let other = session(&harbor, "Coupons", AgentStatus::Idle);
+    let display = cx.update(|cx| cx.displays()[0].uuid().unwrap().to_string());
+    let place = WindowPlace {
+        display,
+        x: 120.,
+        y: 80.,
+        width: 560.,
+        height: 700.,
+    };
+    let layout = Layout {
+        panel_window: Some(place.clone()),
+        panel_stays_with: Some(other.id),
+        ..Layout::default()
+    };
+    cx.update(|cx| layout_memory::install(None, layout, cx));
+    let (shell, cx) = open_on(cx, &EventBus::new(64));
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    bind(&shell, cx);
+    shell.update(cx, |shell, cx| shell.restores_the_panel(cx));
+    pass(STANDS, cx);
+    let (at_work, told) = (running.id, [running, other]);
+    let told = told.map(|session| BusEvent::Session(Arc::new(session)));
+    let known = std::iter::once(BusEvent::Project(Arc::new(harbor))).chain(told);
+    feed(&shell, cx, known.collect());
+    open_session(&shell, cx, at_work);
+
+    let window = panel_window(&shell, cx).expect("the panel has its window again");
+    let stands = window.update(cx, |_, window, _| window.window_bounds().get_bounds());
+    let stands = stands.unwrap();
+    assert_eq!(stands.origin, point(px(place.x), px(place.y)));
+    assert_eq!(stands.size, size(px(place.width), px(place.height)));
+    assert_eq!(told_in(window, cx), "Coupons", "and it keeps its session");
+    assert!(!has_the_panel(cx), "the main window does not show it twice");
 }

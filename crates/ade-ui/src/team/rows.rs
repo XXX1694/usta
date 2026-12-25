@@ -43,10 +43,8 @@ impl TeamView {
         id: impl Into<gpui_kit::ElementId>,
         place: Place,
         label: String,
-        window: &Window,
-        cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let row = v_flex()
+        v_flex()
             .id(id)
             .relative()
             .flex_none()
@@ -60,11 +58,19 @@ impl TeamView {
                 self.walk
                     .is_here(place)
                     .then(|| self.walk.sight_in(&self.rows)),
-            );
-        match self.walked && self.walk.is_focused(window) && self.walk.is_here(place) {
-            true => self.walk.stop(place, row.keyboard_ring(cx)),
-            false => self.walk.stop(place, row),
-        }
+            )
+    }
+
+    pub(super) fn stop<E: InteractiveElement>(
+        &self,
+        place: Place,
+        row: E,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> E {
+        let is_lit = self.walked && self.walk.is_focused(window) && self.walk.is_here(place);
+        let row = self.walk.stop(place, row);
+        if is_lit { row.keyboard_ring(cx) } else { row }
     }
 
     pub(super) fn lit_for(&self, key: Key, around: &Around<'_>) -> f32 {
@@ -109,7 +115,7 @@ impl TeamView {
         let under = self.told_under((member, depth), *spot, around, window, cx);
         let is_a_film = around.eye.is_a_film();
         let opened = if is_a_film { 1.0 } else { came.opened };
-        self.framed(ids::team_member(key), place, label, window, cx)
+        self.framed(ids::team_member(key), place, label)
             .when(opened < 1.0, |line| {
                 line.h(px(team::ROW.points() * opened)).overflow_hidden()
             })
@@ -122,6 +128,7 @@ impl TeamView {
                 this.press_member(key, window, cx);
             }))
             .test_support()
+            .map(|row| self.stop(place, row, window, cx))
             .into_any_element()
     }
 
@@ -135,7 +142,7 @@ impl TeamView {
         let place = row.place();
         let left = space::S2 + px(row.depth() as f32 * team::LANE.points());
         let sign = inline_icon(IconName::ChevronRight).text_color(fill::idle(cx));
-        self.framed(ids::team_fold(place), place, text.clone(), window, cx)
+        self.framed(ids::team_fold(place), place, text.clone())
             .h(px(team::ROW.points()))
             .justify_center()
             .pl(left)
@@ -158,6 +165,7 @@ impl TeamView {
             }))
             .on_click(cx.listener(move |this, _, _, cx| this.open_fold(place, cx)))
             .test_support()
+            .map(|row| self.stop(place, row, window, cx))
             .into_any_element()
     }
 

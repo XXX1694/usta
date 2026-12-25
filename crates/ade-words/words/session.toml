@@ -482,6 +482,10 @@ ru = "Разговор"
 en = "Claude Code forgets all of it. Files and git stay. The goal stops too."
 ru = "Claude Code забудет его целиком. Файлы и git останутся. Цель тоже снимется."
 
+[enter_starts]
+en = "Press Enter to start"
+ru = "Enter, и начнём"
+
 [it_goes]
 with = ["when"]
 en = "It {when}"

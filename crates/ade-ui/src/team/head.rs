@@ -282,6 +282,7 @@ impl TeamView {
             .child(say::team::messages())
             .child(inline_icon(IconName::ChevronDown).text_color(fill::idle(cx)))
             .on_click(cx.listener(|this, _, _, cx| this.turn_the_talk(cx)));
+        let title = title.test_support();
         let title = match self.walked {
             true => self.walk.stop(Place::Talk, title.keyboard_ring(cx)),
             false => self.walk.stop(Place::Talk, title),
@@ -292,7 +293,7 @@ impl TeamView {
             .h(size::ROW_XL)
             .px(space::S2)
             .justify_between()
-            .child(title.test_support())
+            .child(title)
             .children(filter)
     }
 

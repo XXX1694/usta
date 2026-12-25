@@ -12,6 +12,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::fact::{self, Fact};
+use crate::forge::PrId;
 use crate::guest::Guest;
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
@@ -225,6 +226,8 @@ pub struct TaskSession {
     #[serde(default)]
     pub spent: Option<Spent>,
     #[serde(default)]
+    pub pr: Option<PrId>,
+    #[serde(default)]
     pub agent_session: Option<String>,
     #[serde(default)]
     pub transcript: Option<PathBuf>,
@@ -294,6 +297,7 @@ impl TaskSession {
             context: None,
             plan: None,
             spent: None,
+            pr: None,
             agent_session: None,
             transcript: None,
             agent_mode: None,

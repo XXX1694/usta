@@ -1,0 +1,70 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+root="$PWD"
+room="$root/target/window"
+of_the_mac="$root/scripts/window-only-on-the-mac.txt"
+longest=120
+
+built() {
+  cargo test -p ade-ui --features driver --no-run --message-format=json-render-diagnostics |
+    jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null and .target.name != "perf") | .executable' |
+    sed "s|^$root/||" | sort -u
+}
+
+names() {
+  program="$1"
+  "$root/$program" --list --format terse 2>/dev/null | sed -n 's/: test$//p' | sort > "$room/all"
+  "$root/$program" --list --format terse --ignored 2>/dev/null | sed -n 's/: test$//p' | sort > "$room/asleep"
+  comm -23 "$room/all" "$room/asleep"
+}
+
+belongs_to_the_mac() {
+  awk 'NR == FNR { if (/::$/) under[$0]; else one[$0]; next }
+    { mac = $0 in one; for (it in under) if (index($0, it) == 1) mac = 1 }
+    mac == wanted' wanted="$1" "$of_the_mac" -
+}
+
+case "${1:-}" in
+  pack)
+    mkdir -p "$room"
+    built > "$room/programs"
+    [ "$(wc -l < "$room/programs")" -ge 2 ] || { echo "error: the tests of the window were not built" >&2; exit 1; }
+    tar --zstd -cf target/window.tar.zst -T "$room/programs" target/debug/ade-ui target/debug/usta-host target/window/programs
+    ls -l target/window.tar.zst
+    ;;
+  share)
+    share="${2:?usage: window-linux.sh share <which>/<of>}"
+    failed=0
+    for program in $(cat "$room/programs"); do
+      names "$program" | belongs_to_the_mac 0 | awk -v which="${share%/*}" -v of="${share#*/}" 'NR % of == which % of' > "$room/mine"
+      [ -s "$room/mine" ] || continue
+      (cd crates/ade-ui && xargs "$root/$program" --exact < "$room/mine") || failed=1
+    done
+    exit "$failed"
+    ;;
+  list)
+    failed=0
+    for program in $(cat "$room/programs"); do names "$program"; done > "$room/known"
+    while read -r name; do
+      case "$name" in
+        *::) grep -q "^$name" "$room/known" ;;
+        *) grep -qx "$name" "$room/known" ;;
+      esac || { echo "error: no test is called $name"; failed=1; }
+    done < "$of_the_mac"
+    for program in $(cat "$room/programs"); do
+      for name in $(names "$program" | belongs_to_the_mac 1); do
+        if (cd crates/ade-ui && timeout "$longest" "$root/$program" --exact "$name" > /dev/null 2>&1); then
+          echo "error: $name does not need a Mac"
+          failed=1
+        fi
+      done
+    done
+    echo "$(for program in $(cat "$room/programs"); do names "$program"; done | belongs_to_the_mac 1 | wc -l) of $(wc -l < "$room/known") tests need a Mac"
+    exit "$failed"
+    ;;
+  *)
+    echo "usage: window-linux.sh pack | share <which>/<of> | list" >&2
+    exit 2
+    ;;
+esac
