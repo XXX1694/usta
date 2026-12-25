@@ -361,6 +361,10 @@ ru = "Обновить Usta"
 en = "new version release upgrade download check"
 ru = "новая версия выпуск обновление скачать проверить"
 
+[about_also]
+en = "about version what is new history feather"
+ru = "о программе версия что нового история перо"
+
 [sounds]
 en = "Mute or unmute sounds"
 ru = "Выключить или включить звуки"

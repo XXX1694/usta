@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 USAGE = "usage: update-trial.py <ade-ui with the driver> <folder for pictures> [en | ru]"
 IMAGE = "Usta.dmg"
 BESIDE = ".Usta.app.update"
+LAYOUT = "layout.json"
+ABOUT = {"en": "About Usta", "ru": "О программе"}
 OLD, NEW, LAME = 30, 31, 32
 WORDS = {
     "en": {
@@ -227,6 +229,28 @@ class Trial:
             self.window.does(f"screenshot {self.pictures / f'{self.tongue}-{name}-{width}.png'}")
         self.window.does("resize 1440 900")
 
+    def burst(self, name, count):
+        for turn in range(count):
+            with contextlib.suppress(OSError, ValueError):
+                self.window.says(f"screenshot {self.pictures / f'{self.tongue}-{name}-{turn:02}.png'}")
+
+    def remembers(self, seen):
+        self.data.parent.mkdir(parents=True)
+        kept = {"release_asked_at": 1, "release_seen": seen}
+        (self.data.parent / LAYOUT).write_text(json.dumps(kept))
+
+    def looks_around(self):
+        self.window.does("key cmd-k")
+        self.window.does("wait 400")
+        self.window.does(f"type {ABOUT[self.tongue]}")
+        self.window.does("wait 400")
+        self.window.does("key enter")
+        self.until("the wing is there", lambda: self.window.label("about-wing"))
+        self.shoot("wing")
+        self.window.does("key left")
+        self.shoot("wing-left")
+        self.window.does("click id:about-done")
+
     def acts(self):
         self.window.does("click id:sidebar-release-act")
 
@@ -257,7 +281,9 @@ class Trial:
             return closed.is_set() and self.build() == build
 
         self.acts()
+        self.burst(f"folds-{build}", 12)
         self.until(what, is_back, seconds)
+        self.burst(f"unfolds-{build}", 8)
 
     def goes(self):
         own = IDENTITY
@@ -266,8 +292,13 @@ class Trial:
         lame = self.image("lame", LAME, own, "#!/bin/sh\nexit 1\n")
         self.app(self.place, OLD, own)
         self.page.offers(good, NEW, "slow")
+        self.remembers("0.5.2-beta.29")
         self.opens()
         self.until("the old Usta is open", self.window.is_open)
+        self.burst("fall", 16)
+        self.until("what is new is told", lambda: self.window.label("news-done"))
+        self.shoot("news")
+        self.window.does("click id:news-done")
         self.shows("out")
         self.shoot("out")
 
@@ -327,6 +358,7 @@ class Trial:
         self.until("the row is gone", lambda: not self.window.label("sidebar-release"))
         self.until("the image is gone", lambda: not list((self.room / "data/update").glob("*.dmg")))
         self.shoot("new")
+        self.looks_around()
         ranges = [line for line in self.page.asked if "bytes=" in line]
         if not ranges:
             self.fails("a broken download goes on where it was")
