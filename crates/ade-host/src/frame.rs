@@ -3,6 +3,7 @@ use std::io::{self, ErrorKind};
 use tokio::io::{AsyncRead, AsyncReadExt as _};
 
 pub const LONGEST: usize = 64 * 1024 * 1024;
+pub(crate) const LONGEST_FROM_A_WINDOW: usize = 8 * 1024 * 1024;
 const HEAD: usize = 5;
 const AT_ONCE: usize = 256 * 1024;
 

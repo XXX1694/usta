@@ -194,7 +194,7 @@ async fn a_permission_request_puts_the_session_in_needs_you_until_it_is_answered
         .unwrap();
     assert_eq!(
         states[asked].attention.as_deref(),
-        Some("Allow Bash: npm install @tanstack/react-virtual")
+        Some("Wants to install a package")
     );
     let answered = states[asked..]
         .iter()

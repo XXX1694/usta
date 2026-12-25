@@ -1,0 +1,69 @@
+[security]
+en = "Security"
+ru = "Безопасность"
+
+[data]
+en = "Data"
+ru = "Данные"
+
+[release]
+en = "Release"
+ru = "Выпуск"
+
+[designer]
+en = "Designer"
+ru = "Дизайнер"
+
+[tester]
+en = "Tester"
+ru = "Тестер"
+
+[reviewer]
+en = "Reviewer"
+ru = "Ревьюер"
+
+[explorer]
+en = "Explorer"
+ru = "Разведчик"
+
+[planner]
+en = "Planner"
+ru = "Планировщик"
+
+[writer]
+en = "Writer"
+ru = "Автор"
+
+[builder]
+en = "Builder"
+ru = "Сборщик"
+
+[agent]
+en = "Agent"
+ru = "Агент"
+
+[main]
+en = "Main agent"
+ru = "Главный агент"
+
+[an_agent]
+en = "An agent"
+ru = "Агент"
+
+[you]
+en = "You"
+ru = "Вы"
+
+[everyone]
+en = "Everyone"
+ru = "Все"
+
+[two]
+with = ["first", "last"]
+en = "{first} and {last}"
+ru = "{first} и {last}"
+
+[and_more]
+with = ["names", "n: count"]
+en = { one = "{names} and {n} more", other = "{names} and {n} more" }
+ru = { one = "{names} и ещё {n}", few = "{names} и ещё {n}", many = "{names} и ещё {n}" }

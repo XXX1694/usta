@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, StoreAsk, TaskSession};
+use ade_words::Told;
 use gpui_kit::{App, AppContext as _, Context};
 
 use super::{CenterView, Change, Cockpit, Trouble};
 use crate::storage::rested;
 
 const NAME_LIMIT: usize = 72;
-const ENDED_HERE: &str = "Ended in Usta";
 const NOT_KEPT: &str = "The change to the session was not saved";
 const NOT_DELETED: &str = "The session was not deleted";
 
@@ -53,7 +53,7 @@ impl Cockpit {
             .update(cx, |terminals, cx| terminals.forget(id, cx));
         self.links.forget(id);
         self.release_device(id, cx);
-        self.settle_with(id, AgentStatus::Done, ENDED_HERE.to_owned(), None, cx);
+        self.settle_with(id, AgentStatus::Done, Told::EndedInUsta, None, cx);
         cx.notify();
     }
 

@@ -113,7 +113,7 @@ impl Live {
         }
         message.take_piece(index, delta, last, bus);
         let line = said_line(&message.text(), SUMMARY);
-        self.tell(line);
+        self.tell(line.into());
     }
 
     pub(super) fn close_message(&mut self, by: &Agent, bus: &EventBus) {
@@ -161,6 +161,6 @@ impl Live {
         message.publish(true, bus);
         self.message = Some(message);
         self.said = Some(text.to_owned());
-        self.tell(said_line(text, SUMMARY));
+        self.tell(said_line(text, SUMMARY).into());
     }
 }

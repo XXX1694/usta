@@ -59,6 +59,7 @@ impl Picture {
         }
         let everyone = std::mem::take(&mut self.members);
         let mut doubled = Vec::new();
+        let mut told = Vec::new();
         for mut member in everyone {
             let kind = member.kind().to_owned();
             let place = |pool: &mut HashMap<String, usize>| {
@@ -71,18 +72,25 @@ impl Picture {
                 self.members.push(member);
                 continue;
             }
-            doubled.push(kind);
+            doubled.push(kind.clone());
             let is_told = member.report().is_some() || member.standing() == Standing::Failed;
             if member.asks().is_empty() && !is_told {
                 self.unplaced.push(member);
                 continue;
             }
             member.is_a_double = true;
-            match is_at_work {
-                true => self.doubles += 1,
-                false => self.doubles_over += 1,
-            }
+            told.push((kind, is_at_work));
             self.members.push(member);
+        }
+        for (kind, is_at_work) in told {
+            let mut launches = self.members.iter_mut().filter(|it| it.was_never_met());
+            let own = launches.find(|launch| {
+                let is_free = !launch.is_told_by_a_double;
+                is_free && launch.kind() == kind && launch.is_open() == is_at_work
+            });
+            if let Some(launch) = own {
+                launch.is_told_by_a_double = true;
+            }
         }
         for launch in self.members.iter_mut().filter(|it| it.was_never_met()) {
             launch.is_one_of_several = doubled.iter().any(|kind| kind == launch.kind());

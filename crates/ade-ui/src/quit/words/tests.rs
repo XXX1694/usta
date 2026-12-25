@@ -27,11 +27,11 @@ fn the_warning_counts_what_would_be_stopped() {
     );
     assert_eq!(
         warned(1, 2, 0).as_deref(),
-        Some("One agent is still working. 2 terminals are still running and will be stopped.")
+        Some("One session is still working. 2 terminals are still running and will be stopped.")
     );
     assert_eq!(
         warned(2, 3, 0).as_deref(),
-        Some("2 agents are still working. 3 terminals are still running and will be stopped.")
+        Some("2 sessions are still working. 3 terminals are still running and will be stopped.")
     );
     assert_eq!(
         warned(0, 0, 1).as_deref(),
@@ -52,18 +52,18 @@ fn a_command_left_running_is_no_agent_at_work() {
     assert_eq!(
         warning(&left(0, 1, 1)).as_deref(),
         Some(
-            "One agent left a command running. One terminal is still running and will be stopped."
+            "One session left a command running. One terminal is still running and will be stopped."
         )
     );
     assert_eq!(
         warning(&left(1, 2, 3)).as_deref(),
         Some(
-            "One agent is still working. 2 agents left commands running. 3 terminals are still \
+            "One session is still working. 2 sessions left commands running. 3 terminals are still \
              running and will be stopped."
         )
     );
     let told = parting(Why::LogOut, &left(1, 1, 2)).unwrap();
-    assert_eq!(told.title, "2 agents stop when you log out");
+    assert_eq!(told.title, "2 sessions stop when you log out");
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn quitting_and_the_dock_ask_the_same() {
         asked(Why::Asked, &work(1, 1, 0)),
         (
             "Quit Usta?".to_owned(),
-            "One agent is still working. One terminal is still running and will be stopped."
+            "One session is still working. One terminal is still running and will be stopped."
                 .to_owned(),
             "Quit Usta"
         )
@@ -111,7 +111,7 @@ fn the_end_of_the_day_says_who_stops_and_what_stays() {
     assert_eq!(
         asked(Why::LogOut, &work(3, 3, 0)),
         (
-            "3 agents stop when you log out".to_owned(),
+            "3 sessions stop when you log out".to_owned(),
             "Their conversations and changes are saved. Open Usta again to go on.".to_owned(),
             "Stop and log out"
         )
@@ -119,7 +119,7 @@ fn the_end_of_the_day_says_who_stops_and_what_stays() {
     assert_eq!(
         asked(Why::Restart, &work(1, 3, 1)),
         (
-            "1 agent stops when the Mac restarts".to_owned(),
+            "1 session stops when the Mac restarts".to_owned(),
             "Its conversation and changes are saved. Open Usta again to go on. \
              2 more terminals stop too. One queued message will be lost."
                 .to_owned(),
@@ -182,7 +182,7 @@ fn lines_the_disk_has_not_taken_are_named_even_when_nobody_works() {
         "They may be lost when you log out. Cancel leaves the disk time."
     );
     let (title, note, _) = asked(Why::Restart, &unsaved(40, 1));
-    assert_eq!(title, "1 agent stops when the Mac restarts");
+    assert_eq!(title, "1 session stops when the Mac restarts");
     assert!(!note.contains("changes are saved"), "{note}");
     assert!(
         note.contains("40 lines of your chats are not saved yet and may be lost."),

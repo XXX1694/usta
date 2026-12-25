@@ -33,8 +33,12 @@ impl Cards {
         let open = Open::default();
         let known = Arc::clone(&open);
         let hears = bus.listen(move |event| {
-            let BusEvent::Trace(row) = event else {
-                return;
+            let row = match event {
+                BusEvent::Trace(row) => row,
+                BusEvent::SessionDeleted(gone) => {
+                    return held(&known).retain(|_, card| card.session_id != *gone);
+                }
+                _ => return,
             };
             match number_of(row) {
                 Some((number, true)) => {

@@ -50,6 +50,18 @@ ru = "Нажимать и печатать тоже, без вопросов"
 en = "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on"
 ru = "Запуск, чтение экрана, нажатия, ввод, жесты, снимки. Рисунки не спрашивают никогда. Действует для новых агентов"
 
+[look]
+en = "Look"
+ru = "Вид"
+
+[text_size]
+en = "Text size"
+ru = "Размер текста"
+
+[text_grows]
+en = "The terminal keeps a size of its own"
+ru = "У терминала свой размер"
+
 [terminal]
 en = "Terminal"
 ru = "Терминал"

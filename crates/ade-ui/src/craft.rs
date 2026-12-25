@@ -1,20 +1,20 @@
 use std::time::Duration;
 
-use ade_words::figures;
+use ade_words::{self as say, figures};
 use gpui_kit::{HighlightStyle, Hsla, SharedString, StyledText};
 
 use crate::tokens::{mix, motion};
 
-pub const VERBS: [&str; 9] = [
-    "Forging",
-    "Tempering",
-    "Chiseling",
-    "Measuring twice",
-    "Joining",
-    "Sanding",
-    "Sharpening",
-    "Weaving",
-    "Polishing",
+pub const VERBS: [fn() -> &'static str; 9] = [
+    say::status::forging,
+    say::status::tempering,
+    say::status::chiseling,
+    say::status::measuring,
+    say::status::joining,
+    say::status::sanding,
+    say::status::sharpening,
+    say::status::weaving,
+    say::status::polishing,
 ];
 
 const BAND: f32 = 3.0;
@@ -22,7 +22,7 @@ const BAND: f32 = 3.0;
 pub fn verb(elapsed: Duration) -> &'static str {
     let turn = elapsed.as_millis() / motion::VERB.as_millis().max(1);
     let index = usize::try_from(turn).unwrap_or(0) % VERBS.len();
-    VERBS[index]
+    VERBS[index]()
 }
 
 pub fn clock(elapsed: Duration) -> String {

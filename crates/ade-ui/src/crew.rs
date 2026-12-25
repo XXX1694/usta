@@ -3,11 +3,12 @@ use std::collections::HashMap;
 use ade_core::asked::revealed;
 use ade_core::team::Member;
 use ade_core::{EventId, Picture};
+use ade_words as say;
 
 use crate::role::Role;
 
 const COMMON: [&str; 3] = ["", "claude", "general-purpose"];
-const THE_LEAD: [&str; 2] = ["main agent", "claude code"];
+const THE_LEAD: [&str; 2] = ["main-agent", "claude-code"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Names {
@@ -37,15 +38,25 @@ fn noun(member: &Member) -> String {
 
 fn given(member: &Member) -> Option<String> {
     let name = capitalized(&revealed(member.name()?));
-    let is_the_lead = THE_LEAD.contains(&name.to_lowercase().as_str());
+    let is_the_lead = THE_LEAD.contains(&name.to_lowercase().replace(' ', "-").as_str());
     (!is_the_lead).then_some(name)
+}
+
+pub fn together(names: &[String], most: usize) -> String {
+    let told = names.len().min(most);
+    match (names[..told].split_last(), names.len() - told) {
+        (None, _) => String::new(),
+        (Some((only, [])), 0) => only.clone(),
+        (Some((last, first)), 0) => say::roles::two(first.join(", "), last),
+        (Some(_), more) => say::roles::and_more(names[..told].join(", "), more),
+    }
 }
 
 impl Names {
     pub fn of(picture: &Picture) -> Self {
         let mut alike: HashMap<String, usize> = HashMap::new();
-        let nameless = || picture.members.iter().filter(|it| given(it).is_none());
-        for member in nameless() {
+        let nameless = picture.members.iter().filter(|it| given(it).is_none());
+        for member in nameless.filter(|it| !it.stands_for_another()) {
             *alike.entry(noun(member)).or_default() += 1;
         }
         let mut met: HashMap<String, usize> = HashMap::new();
@@ -58,7 +69,10 @@ impl Names {
             }
         };
         let short = picture.members.iter().filter_map(|member| {
-            let name = given(member).unwrap_or_else(|| numbered(noun(member)));
+            let name = given(member).unwrap_or_else(|| match member.stands_for_another() {
+                true => noun(member),
+                false => numbered(noun(member)),
+            });
             Some((member.key()?, name))
         });
         Self {

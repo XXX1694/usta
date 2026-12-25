@@ -15,6 +15,7 @@ use super::plan::{Place, text_left};
 use super::ring::{Mood, state};
 use super::spots::Spot;
 use super::who::mark;
+use super::whole;
 use super::words::{self, Urgent};
 use crate::craft::shimmer;
 use crate::fill;
@@ -94,7 +95,7 @@ fn task(
         return None;
     }
     let told = match (member.is_main(), member.task()) {
-        (true, _) | (_, "") => words::in_the_row(member, around.cast),
+        (true, _) | (_, "") => words::now(member, around.cast),
         (false, task) => around.cast.near(task),
     };
     let theme = cx.theme();
@@ -242,6 +243,7 @@ impl TeamView {
         let line = system.shape_line(whole.clone(), face::META.px(), &runs, None);
         let room = around.lanes.right - text_left(depth);
         let wide = (f32::from(line.width()) + 1.0).min(room);
+        let (shown, runs) = whole::within((whole, runs), urgent.most_lines(), px(wide), window);
         let last = around.lanes.right - team::BAR_PAD.points() - wide;
         let under_the_bar = spot.name.min(last).max(around.lanes.left);
         let (left, ink, opened) = match urgent.is_asked {
@@ -265,9 +267,7 @@ impl TeamView {
                 div()
                     .w(px(wide))
                     .type_code()
-                    .text_ellipsis()
-                    .line_clamp(team::URGENT_LINES)
-                    .child(StyledText::new(whole).with_runs(runs)),
+                    .child(StyledText::new(shown).with_runs(runs)),
             );
         let id = ids::team_told(key, "urgent");
         Some(MotionReveal::new(id, opened, told.into_any_element()))

@@ -6,6 +6,7 @@ use super::Runner;
 use crate::activity::ActivityState;
 use crate::asked::{Asked, AskedKind};
 use crate::bus::{BusEvent, BusRecv};
+use crate::fact::Line;
 use crate::reply::UserReply;
 use crate::session::AgentStatus;
 use crate::trace::{PermissionDecision, QuestionAnswer, TraceKind, TracePayload};
@@ -128,14 +129,14 @@ impl Runner {
     fn wait_for_user(&mut self, attention: String) {
         self.set_activity_state(ActivityState::NeedsYou);
         self.session.agent_status = AgentStatus::NeedsYou;
-        self.session.attention = Some(attention);
+        self.session.asks_for(Line::recalled(attention));
         self.publish_session();
     }
 
     fn resume_work(&mut self) {
         self.set_activity_state(ActivityState::Running);
         self.session.agent_status = AgentStatus::Working;
-        self.session.attention = None;
+        self.session.asks_for_nothing();
         self.publish_session();
     }
 

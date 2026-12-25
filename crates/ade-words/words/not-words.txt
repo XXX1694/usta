@@ -17,6 +17,8 @@ ade-mcp/
 ade-terminal/
 ade-ui/src/brands.rs
 ade-ui/src/contrast.rs
+ade-ui/src/fault/git/asks.rs
+ade-ui/src/fault/report.rs
 ade-ui/src/gallery
 ade-ui/src/ids
 ade-ui/src/instance.rs
@@ -84,7 +86,6 @@ ade-core/src/session.rs
 ade-core/src/team/
 ade-core/src/timeline/
 ade-core/src/trace.rs
-ade-core/src/trouble.rs
 ade-devices/src/android/
 ade-devices/src/device.rs
 ade-devices/src/error.rs
@@ -135,13 +136,10 @@ ade-ui/src/cockpit/
 ade-ui/src/code/
 ade-ui/src/column_head.rs
 ade-ui/src/commits/
-ade-ui/src/craft.rs
-ade-ui/src/crew.rs
 ade-ui/src/demo.rs
 ade-ui/src/detail.rs
 ade-ui/src/dialogs.rs
 ade-ui/src/drawing/
-ade-ui/src/fault/
 ade-ui/src/field/
 ade-ui/src/first_tasks.rs
 ade-ui/src/glass/
@@ -156,13 +154,11 @@ ade-ui/src/projects/
 ade-ui/src/publish.rs
 ade-ui/src/quit/
 ade-ui/src/readiness/
-ade-ui/src/role.rs
 ade-ui/src/segmented.rs
 ade-ui/src/session/
 ade-ui/src/signal.rs
 ade-ui/src/status.rs
 ade-ui/src/storage.rs
-ade-ui/src/team/
 ade-ui/src/terminal/
 ade-ui/src/toasts.rs
 ade-ui/src/trouble/
@@ -173,4 +169,9 @@ ade-git/src/join/
 Usta
 Claude Code
 Codex
-{current:.0} px
+{:.0} px
+sudo xcodebuild -license
+sudo xcode-select --switch /Applications/Xcode.app
+xcodebuild -downloadPlatform iOS
+git config --global --add safe.directory '{quoted}'
+git {command}\n{stderr}

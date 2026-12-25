@@ -70,13 +70,18 @@ impl Window {
                 pid: 0,
                 terminals: Vec::new(),
                 heard: 0,
+                refused: Vec::new(),
                 ledger: LedgerIs::Nowhere,
             },
+        };
+        let ToWindow::Challenge(challenge) = window.hears().await else {
+            panic!("no number");
         };
         let hello = Hello {
             protocol: PROTOCOL,
             build: "test".to_owned(),
             window: id,
+            number: challenge.number,
         };
         window.says(ToHost::Hello(hello)).await;
         let ToWindow::Welcome(welcome) = window.hears().await else {
@@ -199,6 +204,7 @@ impl Screen {
                 *self = Self::of(shown, &ansi);
                 self.snapshots = snapshots;
             }
+            ToWindow::NotTyped(..) => panic!("something typed is lost"),
             ToWindow::Exited(terminal, end) if terminal == self.shown.terminal => {
                 self.ended = Some(end);
             }
