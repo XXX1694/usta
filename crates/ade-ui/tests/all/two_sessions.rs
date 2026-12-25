@@ -177,7 +177,7 @@ fn keys_and_the_list_lead_from_column_to_column(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn who_waits_in_the_other_column_is_reached_there(cx: &mut TestAppContext) {
-    let mut desk = side_by_side(cx);
+    let desk = side_by_side(cx);
     let table = desk.table.id;
     status(&desk.shell, table, AgentStatus::NeedsYou, desk.cx);
     press(desk.cx, "cmd-shift-a");
@@ -187,7 +187,7 @@ fn who_waits_in_the_other_column_is_reached_there(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn what_is_typed_and_pasted_stays_with_the_active_session(cx: &mut TestAppContext) {
-    let mut desk = side_by_side(cx);
+    let desk = side_by_side(cx);
     let (splits, table) = (desk.splits.id, desk.table.id);
     press(desk.cx, "cmd-l");
     desk.cx.update(|window, cx| window.input("round up", cx));
@@ -208,7 +208,7 @@ fn what_is_typed_and_pasted_stays_with_the_active_session(cx: &mut TestAppContex
 
 #[gpui_kit::test]
 fn a_file_dropped_on_the_other_column_goes_to_the_active_one(cx: &mut TestAppContext) {
-    let mut desk = side_by_side(cx);
+    let desk = side_by_side(cx);
     let files = vec![PathBuf::from("/work/harbor_app/lib/split.dart")];
     drop_on(desk.cx, ids::CHAT_COVER, files.clone());
     pass(STANDS, desk.cx);
@@ -267,7 +267,7 @@ fn a_column_closes_with_its_session_and_the_other_stays(cx: &mut TestAppContext)
     pass(STANDS, desk.cx);
     let both = (Some(table), Some(splits));
     assert_eq!((desk.active(), desk.stand()), (Some(table), both));
-    feed(&desk.shell, desk.cx, vec![BusEvent::SessionRemoved(table)]);
+    feed(&desk.shell, desk.cx, vec![BusEvent::SessionDeleted(table)]);
     pass(STANDS, desk.cx);
     assert_eq!(desk.active(), Some(splits));
     frame(desk.cx);
