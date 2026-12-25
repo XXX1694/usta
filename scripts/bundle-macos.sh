@@ -23,7 +23,8 @@ esac
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$root/target/release/ade-ui" "$app/Contents/MacOS/Usta"
 cp "$root/assets/icon/usta-dark.icns" "$app/Contents/Resources/Usta.icns"
-"$app/Contents/MacOS/Usta" --write-sounds "$app/Contents/Resources"
+"$root/target/release/ade-ui" --write-sounds "$app/Contents/Resources"
+cp -R "$root/assets/tongues/" "$app/Contents/Resources/"
 "$root/scripts/release/info-plist.sh" "$version" "$build" > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" >/dev/null
 exec "$root/scripts/release/wrap.sh" "$app"

@@ -49,7 +49,7 @@ pub fn spoken(session: &TaskSession, line: &Line) -> SharedString {
     let steps = line.steps;
     let steps = steps.map(|steps| say::signal::spoken_steps(steps.done, steps.total));
     let parts = [
-        Some(session.title.clone()),
+        Some(session.shown_title().to_owned()),
         state.map(str::to_owned),
         text,
         steps,

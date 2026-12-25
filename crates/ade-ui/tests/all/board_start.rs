@@ -18,6 +18,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 const PASSWORD: &str = "lighthouse-26";
+const A_MOMENT: Duration = Duration::from_millis(20);
 const SCENARIO: &str = include_str!("../../../ade-mcp/assets/add-an-expense.toml");
 
 struct Harbor<'a> {
@@ -227,7 +228,8 @@ fn a_lane_is_taken_over_and_given_back(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_lane_keeps_its_own_last_screen_when_its_phone_is_with_the_next_lane(cx: &mut TestAppContext) {
-    let mut harbor = harbor(cx, Some(SCENARIO));
+    let beats = Beats::by_hand();
+    let mut harbor = harbor_in_time(cx, Some(SCENARIO), beats.clone());
     harbor.open_the_form();
     harbor.type_the_password();
     let cx = &mut *harbor.cx;
@@ -236,6 +238,7 @@ fn a_lane_keeps_its_own_last_screen_when_its_phone_is_with_the_next_lane(cx: &mu
     click(cx, ids::BOARD_START);
     let desk = desk(&harbor.shell, cx);
     wait_until(cx, "a picture of the first lane", |cx| {
+        beats.advance(A_MOMENT);
         let run = desk.read_with(cx, |desk, _| desk.shown());
         let plays = run.is_some_and(|run| matches!(run.lanes[0].state, LaneIs::Playing { .. }));
         plays
@@ -251,6 +254,7 @@ fn a_lane_keeps_its_own_last_screen_when_its_phone_is_with_the_next_lane(cx: &mu
         let begun = Instant::now();
         while !is() {
             assert!(begun.elapsed() < Duration::from_secs(60), "{what}");
+            beats.advance(A_MOMENT);
             std::thread::sleep(Duration::from_millis(1));
         }
         Instant::now()
@@ -258,15 +262,19 @@ fn a_lane_keeps_its_own_last_screen_when_its_phone_is_with_the_next_lane(cx: &mu
     let ended = until("the first lane goes on for ever", &|| {
         !matches!(lane(0), LaneIs::Playing { .. })
     });
-    until("the second lane does not get far", &|| {
-        matches!(lane(1), LaneIs::Playing { step } if step > 1) || lane(1).is_over()
-    });
+    until(
+        "the second lane does not get far",
+        &|| matches!(lane(1), LaneIs::Playing { step } if step > 1),
+    );
     frame(cx);
+    assert_eq!(harbor.run().unwrap().is, RunIs::Going, "the clock stands");
+    let cx = &mut *harbor.cx;
 
     let last = page.read_with(cx, |page, _| page.last_picture(0).cloned());
     let taken = last.expect("the lane had a picture").taken();
     let late = taken.saturating_duration_since(ended);
     assert_eq!(late, Duration::ZERO, "it shows the screen of another lane");
+    beats.end();
 }
 
 #[gpui_kit::test]
