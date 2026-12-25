@@ -144,6 +144,7 @@ mod panel_pinned;
 mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+mod pointing;
 mod ports;
 mod pr_form;
 mod pr_home;

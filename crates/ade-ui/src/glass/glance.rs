@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn a_clock_that_ticks_is_no_change_and_a_list_that_scrolls_is_one() {
-        let list = |by: usize| picture(move |_, y| if (y + by) / 40 % 2 == 0 { 240 } else { 90 });
+        let list = |by: usize| picture(move |_, y| [240, 90][(y + by) / 40 % 2]);
         let ticks = picture(|x, y| match (x, y) {
             (20..60, 0..10) => 90,
             (_, y) => [240, 90][y / 40 % 2],

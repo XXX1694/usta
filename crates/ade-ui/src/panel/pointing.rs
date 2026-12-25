@@ -9,7 +9,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Subscription, Window};
 
 use super::Panel;
