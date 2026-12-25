@@ -67,6 +67,7 @@ mod tests {
             account: Some("anya".to_owned()),
         };
         let old = "Unknown JSON field: \"closingIssuesReferences\"";
+        let with_fields = format!("{old}\nAvailable fields:\n  title");
         for (code, said, lack) in [
             (
                 4,
@@ -91,11 +92,7 @@ mod tests {
                 "GraphQL: API rate limit already exceeded for user ID 1.",
                 Lack::Limited { until: None },
             ),
-            (
-                1,
-                &format!("{old}\nAvailable fields:\n  title"),
-                Lack::TooOld(old.to_owned()),
-            ),
+            (1, with_fields.as_str(), Lack::TooOld(old.to_owned())),
             (
                 1,
                 "GraphQL: Head branch was modified. Review and try the merge again.",
