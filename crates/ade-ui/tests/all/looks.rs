@@ -1,6 +1,7 @@
 use ade_core::LookChoice;
-use ade_ui::look::{self, ActiveLook as _, Look};
-use ade_ui::{ids, prefs, shortcuts};
+use ade_ui::look::{self, ActiveLook as _, Look, shelf};
+use ade_ui::prefs::{self, Loaded};
+use ade_ui::{ids, shortcuts};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Background, Hsla, TestAppContext, VisualTestContext, px, size};
@@ -125,4 +126,44 @@ fn a_chosen_accent_dyes_the_look_that_is_worn(cx: &mut TestAppContext) {
         });
     });
     assert_eq!(accent(cx), own);
+}
+
+#[gpui_kit::test]
+fn a_theme_of_ones_own_is_worn_and_stays_when_its_file_breaks(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let themes = home.path().join("themes");
+    let file = themes.join("kesh.toml");
+    std::fs::create_dir(&themes).unwrap();
+    let kesh = "name = \"Кеш\"\nbase = \"light\"\n[ground]\npage = \"#fff8f0\"\n";
+    std::fs::write(&file, kesh).unwrap();
+    let (shell, cx) = open(cx, None);
+    let settings = home.path().join("settings.json");
+    cx.update(|_, cx| {
+        look::wear(look::usual(), false, cx);
+        prefs::install(Loaded::read(Some(settings)), cx);
+        prefs::change(cx, |prefs| prefs.look.theme = Some("own:kesh".to_owned()));
+    });
+    let worn = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| (cx.look().id.clone(), cx.theme().background))
+    };
+    let own = worn(cx);
+    assert_eq!(own.0, "own:kesh");
+    assert_ne!(own.1, page(look::named("light").unwrap()));
+
+    std::fs::write(&file, "name = \"Кеш\"\n[ground]\npage = \"#fff8\"\n").unwrap();
+    cx.update(|_, cx| shelf::look_again(cx));
+    frame(cx);
+    assert_eq!(worn(cx), own, "the last look stays");
+
+    std::fs::write(&file, kesh.replace("#fff8f0", "#f0f8ff")).unwrap();
+    cx.update(|_, cx| shelf::look_again(cx));
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    assert_ne!(worn(cx), own, "the mended file is worn at once");
+    cx.update(|window, _| {
+        for id in [ids::SETTINGS_ADD_THEME, ids::SETTINGS_SAVE_THEME] {
+            assert!(window.try_find(id).is_some(), "{id}");
+        }
+    });
 }
