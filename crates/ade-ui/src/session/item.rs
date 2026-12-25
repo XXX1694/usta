@@ -78,6 +78,9 @@ impl SessionView {
             return self.held(ix, &item, nothing, cx).into_any_element();
         }
         self.keep_text(&item, cx);
+        if self.is_still_read(key, cx) {
+            self.steady.waits_for(ix);
+        }
         self.keep_figure(&item, cx);
         let body = items::item(self, ix, &item, place, window, cx);
         let body = self.placed(&item, place, body, window, cx);

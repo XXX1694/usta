@@ -50,3 +50,15 @@ ru = "Открывается без предупреждения macOS"
 [russian]
 en = "Usta speaks Russian"
 ru = "Usta говорит по-русски"
+
+[own_looks]
+en = "Themes of your own"
+ru = "Свои темы"
+
+[change_a_message]
+en = "Change a message you sent"
+ru = "Отправленное можно изменить"
+
+[steady_chat]
+en = "The chat stays in place"
+ru = "Чат стоит на месте"

@@ -203,9 +203,9 @@ impl SessionView {
             "escape" => self.focus_composer(window, cx),
             "pageup" => {
                 self.goes_elsewhere();
-                self.list.scroll_by(-page);
+                self.steady.rolls(&self.list, page);
             }
-            "pagedown" => self.list.scroll_by(page),
+            "pagedown" => self.steady.rolls(&self.list, -page),
             "enter" | "space" if !event.is_held => self.press_here(here, window, cx),
             "right" => {
                 let folded = here.filter(|stop| !self.is_unfolded(stop.key));
@@ -298,9 +298,9 @@ impl SessionView {
             "end" => self.goes_to_the_end(),
             "up" => {
                 self.goes_elsewhere();
-                self.list.scroll_by((-size::ROW_TWO).px());
+                self.steady.rolls(&self.list, size::ROW_TWO.px());
             }
-            _ => self.list.scroll_by(size::ROW_TWO.px()),
+            _ => self.steady.rolls(&self.list, (-size::ROW_TWO).px()),
         }
     }
 }
