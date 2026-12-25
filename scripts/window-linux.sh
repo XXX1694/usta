@@ -23,7 +23,7 @@ names() {
 
 runs() {
   [ -s "$2" ] || return 0
-  (cd crates/ade-ui && xargs "$root/$1" --exact < "$2")
+  (cd crates/ade-ui && xargs "$root/$1" "--test-threads=$3" --exact < "$2")
 }
 
 belongs_to_the_mac() {
@@ -47,8 +47,8 @@ case "${1:-}" in
       names "$program" | belongs_to_the_mac 0 | awk -v which="${share%/*}" -v of="${share#*/}" 'NR % of == which % of' > "$room/mine"
       grep -E "$long" "$room/mine" > "$room/long" || true
       grep -vE "$long" "$room/mine" > "$room/short" || true
-      runs "$program" "$room/long" > "$room/told" 2>&1 &
-      runs "$program" "$room/short" || failed=1
+      runs "$program" "$room/long" 2 > "$room/told" 2>&1 &
+      runs "$program" "$room/short" 3 || failed=1
       wait $! || failed=1
       cat "$room/told"
     done
