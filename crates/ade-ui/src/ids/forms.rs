@@ -9,6 +9,25 @@ pub const SIDEBAR_RELEASE_ACT: &str = "sidebar-release-act";
 pub const SIDEBAR_RELEASE_LINE: &str = "sidebar-release-line";
 pub const ABOUT_WING: &str = "about-wing";
 pub const ABOUT_REPORT: &str = "about-report";
+pub const REPORT: &str = "report";
+pub const REPORT_KIND: &str = "report-kind";
+pub const REPORT_WORDS: &str = "report-words";
+pub const REPORT_KEY: &str = "report-key";
+pub const REPORT_TOLD: &str = "report-told";
+pub const REPORT_PUT_BACK: &str = "report-put-back";
+pub const REPORT_OPEN: &str = "report-open";
+pub const REPORT_COPY: &str = "report-copy";
+pub const REPORT_CANCEL: &str = "report-cancel";
+pub const REPORT_COPIED: &str = "report-copied";
+
+pub fn report_group(name: &str) -> ElementId {
+    scoped("report-group", name.to_owned())
+}
+
+pub fn report_drop(name: &str) -> ElementId {
+    scoped("report-drop", name.to_owned())
+}
+
 pub const ABOUT_DONE: &str = "about-done";
 pub const NEWS: &str = "news";
 pub const NEWS_DONE: &str = "news-done";

@@ -9,6 +9,13 @@ use crate::prefs;
 use crate::status::status_label;
 use crate::trouble::report::Versions;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Group {
+    pub name: &'static str,
+    pub told: String,
+    pub can_go: bool,
+}
+
 pub(super) struct Facts {
     account: &'static str,
     prefs: Prefs,
@@ -93,7 +100,7 @@ impl Facts {
         }
     }
 
-    pub(super) fn told(&self, versions: &Versions) -> String {
+    pub(super) fn groups(&self, versions: &Versions) -> Vec<Group> {
         let Prefs {
             default_model,
             default_effort,
@@ -102,28 +109,45 @@ impl Facts {
             ..
         } = &self.prefs;
         let on = |on: bool| if on { "on" } else { "off" };
-        let mut lines = vec![
-            versions.line().replace(", ", "\n"),
-            format!("Account: {}", self.account),
-            format!(
-                "New sessions: {}, {}, {}",
-                default_model.label(),
-                english(|| default_effort.label()),
-                english(|| default_mode.label())
-            ),
-            format!("Orchestrator: {}", on(*orchestrator)),
-            format!("Projects: {}, {} connected", self.projects, self.connected),
-            format!("Open sessions: {}", self.counted()),
-            format!("Window: {} × {}", self.window.0, self.window.1),
-            format!("Reduce motion: {}", on(self.is_still)),
+        let account = format!("Account: {}", self.account);
+        let settings = format!(
+            "New sessions: {}, {}, {}\nOrchestrator: {}\nReduce motion: {}\nWindow: {} × {}",
+            default_model.label(),
+            english(|| default_effort.label()),
+            english(|| default_mode.label()),
+            on(*orchestrator),
+            on(self.is_still),
+            self.window.0,
+            self.window.1,
+        );
+        let sessions = format!(
+            "Projects: {}, {} connected\nOpen sessions: {}",
+            self.projects,
+            self.connected,
+            self.counted()
+        );
+        let missed = (self.missed > 0).then(|| format!("Missed updates: {}", self.missed));
+        let trouble =
+            (!self.troubles.is_empty()).then(|| format!("Trouble: {}", self.troubles.join("; ")));
+        let troubles: Vec<String> = missed.into_iter().chain(trouble).collect();
+        let versions = Group {
+            name: "versions",
+            told: versions.line().replace(", ", "\n"),
+            can_go: false,
+        };
+        let others = [
+            ("account", account),
+            ("settings", settings),
+            ("sessions", sessions),
+            ("troubles", troubles.join("\n")),
         ];
-        if self.missed > 0 {
-            lines.push(format!("Missed updates: {}", self.missed));
-        }
-        if !self.troubles.is_empty() {
-            lines.push(format!("Trouble: {}", self.troubles.join("; ")));
-        }
-        lines.join("\n")
+        let others = others.into_iter().filter(|(_, told)| !told.is_empty());
+        let others = others.map(|(name, told)| Group {
+            name,
+            told,
+            can_go: true,
+        });
+        [versions].into_iter().chain(others).collect()
     }
 
     fn counted(&self) -> String {
@@ -163,19 +187,39 @@ mod tests {
             chip: Some("Apple M3 Pro".to_owned()),
             claude: Some("2.1.357".to_owned()),
         };
+        let groups = facts.groups(&versions);
+        let told: Vec<(&str, &str)> = groups
+            .iter()
+            .map(|group| (group.name, group.told.as_str()))
+            .collect();
         assert_eq!(
-            facts.told(&versions),
-            "Usta 0.2.0 (31)\n\
-             macOS 26.3 on Apple M3 Pro\n\
-             Claude Code 2.1.357\n\
-             Account: signed in with a plan\n\
-             New sessions: Opus, High, Auto\n\
-             Orchestrator: on\n\
-             Projects: 3, 2 connected\n\
-             Open sessions: 2 idle, 1 working, 1 in worktrees\n\
-             Window: 1440 × 900\n\
-             Reduce motion: off\n\
-             Trouble: Plan limit used up (rate_limit)"
+            told,
+            [
+                (
+                    "versions",
+                    "Usta 0.2.0 (31)\nmacOS 26.3 on Apple M3 Pro\nClaude Code 2.1.357"
+                ),
+                ("account", "Account: signed in with a plan"),
+                (
+                    "settings",
+                    "New sessions: Opus, High, Auto\nOrchestrator: on\nReduce motion: off\nWindow: 1440 × 900"
+                ),
+                (
+                    "sessions",
+                    "Projects: 3, 2 connected\nOpen sessions: 2 idle, 1 working, 1 in worktrees"
+                ),
+                ("troubles", "Trouble: Plan limit used up (rate_limit)"),
+            ]
+        );
+        let kept: Vec<&str> = groups
+            .iter()
+            .filter(|group| !group.can_go)
+            .map(|group| group.name)
+            .collect();
+        assert_eq!(
+            kept,
+            ["versions"],
+            "a report without a version helps nobody"
         );
     }
 }
