@@ -58,8 +58,20 @@ fn nothing_chosen_only_leads_to_the_field(cx: &mut TestAppContext) {
     let composer = yard.shell.read_with(yard.cx, |shell, cx| {
         shell.session().read(cx).composer().clone()
     });
+    let page = yard.page.clone();
+    let cockpit = yard
+        .shell
+        .read_with(yard.cx, |shell, _| shell.cockpit().clone());
     yard.cx.update(|window, cx| {
-        assert!(composer.read(cx).focus_handle(cx).is_focused(window));
+        let wanted = composer.read(cx).focus_handle(cx);
+        let field = page.read(cx).front().unwrap().read(cx).field().unwrap();
+        let field = field.read(cx).focus_handle(cx);
+        let view = cockpit.read(cx).view();
+        assert!(
+            wanted.is_focused(window),
+            "{:?} has it, the composer is {wanted:?}, the code {field:?}, {view:?}",
+            window.focused(cx)
+        );
     });
 }
 
