@@ -23,9 +23,10 @@ use crate::{fill, ids, layout_memory};
 
 pub(super) fn said(cockpit: &Entity<Cockpit>, cx: &App) -> Option<(SharedString, Told)> {
     let own = known(cx).filter(|_| is_shown(cx))?;
-    let old = own.here()?.short();
+    let (here, there) = (own.here()?, shown_release(cx)?);
+    let old = here.name_over(&there);
     let holding = Holding::by(cockpit, cx);
-    let name = say::update::usta(shown_release(cx)?.name_over(own.here()?));
+    let name = say::update::usta(there.name_over(here));
     Some((name.into(), told(&own.stage, own.way()?, &old, &holding)))
 }
 
