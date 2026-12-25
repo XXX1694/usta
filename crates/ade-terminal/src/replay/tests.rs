@@ -66,7 +66,11 @@ fn lines_of(term: &Term<VoidListener>, with_wraps: bool) -> Vec<String> {
     while line <= grid.bottommost_line() {
         let row = &grid[line];
         for column in 0..grid.columns() {
-            let goes_on = column + 1 == row.len() && line < grid.bottommost_line() && with_wraps;
+            let is_overwritten = grid.cursor.input_needs_wrap && grid.cursor.point.line == line;
+            let goes_on = column + 1 == row.len()
+                && line < grid.bottommost_line()
+                && with_wraps
+                && !is_overwritten;
             let meant = match goes_on {
                 true => Flags::all(),
                 false => !Flags::WRAPLINE,

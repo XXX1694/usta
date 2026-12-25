@@ -79,8 +79,18 @@ pub(crate) fn of<T: EventListener>(term: &mut Term<T>) -> Vec<u8> {
 
 fn screen<T>(pen: &mut Pen, term: &Term<T>) {
     rows::write(pen, term.grid());
-    stand(pen, term, &term.grid().saved_cursor);
+    let grid = term.grid();
+    let saved = &grid.saved_cursor;
+    stand(pen, term, saved);
     pen.say("\x1b7");
+    let line = saved.point.line;
+    let wrapped = grid[line][grid.last_column()]
+        .flags
+        .contains(Flags::WRAPLINE);
+    if saved.input_needs_wrap && wrapped && line < grid.bottommost_line() {
+        plain_letters(pen);
+        rows::glyph(pen, &grid[line + 1], 0);
+    }
 }
 
 fn plain_letters(pen: &mut Pen) {
