@@ -94,6 +94,9 @@ mod tests {
         place.goes(PathBuf::from("/tmp"));
         assert_eq!(place.stands, Path::new("/shop"));
         place.goes(PathBuf::from(SOMEWHERE));
-        assert!(!place.is_all_of_it(&place.stands), "nobody knows where it is");
+        assert!(
+            !place.is_all_of_it(&place.stands),
+            "nobody knows where it is"
+        );
     }
 }
