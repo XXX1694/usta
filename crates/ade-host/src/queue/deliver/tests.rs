@@ -137,6 +137,21 @@ async fn what_the_hook_did_not_say_is_looked_for_in_the_conversation() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_text_with_a_key_is_heard_although_the_key_is_hidden() {
+    let rig = Rig::with("ready", SOON).await;
+    let words = format!("sign in with ghp_{}", "a1B2".repeat(9));
+    let answers = async {
+        let heard = rig.heard();
+        until("the whole text", || written(&heard).ends_with('\r')).await;
+        rig.says_the_hook(&words);
+    };
+    let send = rig.send.clone();
+    let sent = rig.desk.delivers(send, &words, rig.terminal, &rig.session);
+    let (delivered, ()) = tokio::join!(sent, answers);
+    assert!(matches!(delivered, Delivered::Heard(_)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn nobody_waits_for_an_answer_of_an_agent_that_is_gone() {
     let rig = Rig::with("ready", SOON).await;
     let leaves = async {

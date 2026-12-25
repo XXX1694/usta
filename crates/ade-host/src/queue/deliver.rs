@@ -56,20 +56,6 @@ fn is_of(event: &BusEvent, session: SessionId) -> bool {
         if row.session_id == session && row.kind == TraceKind::Prompt)
 }
 
-async fn hears(prompts: &mut BusQueue, words: &str) -> DateTime<Utc> {
-    let wanted = squeezed(words);
-    loop {
-        let row = match prompts.recv().await {
-            Some(BusEvent::Trace(row)) => row,
-            Some(_) => continue,
-            None => return std::future::pending().await,
-        };
-        if matches!(&row.payload, TracePayload::Text { text } if squeezed(text) == wanted) {
-            return row.started_at;
-        }
-    }
-}
-
 impl Desk {
     pub(crate) async fn asks<T: Send + 'static>(
         &self,
@@ -114,6 +100,25 @@ impl Desk {
         );
         let seat = self.seats.seat(terminal);
         seat.filter(|seat| is_resting && seat.is_free_for_a_message())
+    }
+
+    fn is_said(&self, told: &str, words: &str) -> bool {
+        let told = squeezed(told);
+        let with_a_key_hidden = || self.bus.hidden().veiled(words);
+        told == squeezed(words) || with_a_key_hidden().is_some_and(|it| squeezed(&it) == told)
+    }
+
+    async fn hears(&self, prompts: &mut BusQueue, words: &str) -> DateTime<Utc> {
+        loop {
+            let row = match prompts.recv().await {
+                Some(BusEvent::Trace(row)) => row,
+                Some(_) => continue,
+                None => return std::future::pending().await,
+            };
+            if matches!(&row.payload, TracePayload::Text { text } if self.is_said(text, words)) {
+                return row.started_at;
+            }
+        }
     }
 
     async fn is_gone(&self, seat: &Seat) {
@@ -187,7 +192,7 @@ impl Desk {
         seat.writes(ENTER.to_vec(), why);
         let heard = tokio::select! {
             biased;
-            heard = hears(&mut prompts, words) => Some(heard),
+            heard = self.hears(&mut prompts, words) => Some(heard),
             () = self.is_gone(&seat) => None,
             () = sleep(self.patience) => None,
         };
