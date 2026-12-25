@@ -1,0 +1,4 @@
+# only 1000x700-ru 880x640-en
+# scene queue
+scroll id:home-scroll 0 -2000 pixel
+wait 700

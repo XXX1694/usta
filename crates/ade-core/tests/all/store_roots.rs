@@ -121,6 +121,7 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  DROP TABLE queue_sends;
                  DROP TABLE queue_runs;
                  DROP TABLE queue_tasks;
+                 DROP TABLE queue_routines;
                  DROP TABLE queue_state;
                  DROP TABLE plan_seen;
                  ALTER TABLE trace_events DROP COLUMN fact;
