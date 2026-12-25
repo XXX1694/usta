@@ -17,6 +17,8 @@ ade-mcp/
 ade-terminal/
 ade-ui/src/brands.rs
 ade-ui/src/contrast.rs
+ade-ui/src/fault/git/asks.rs
+ade-ui/src/fault/report.rs
 ade-ui/src/gallery
 ade-ui/src/ids
 ade-ui/src/instance.rs
@@ -138,7 +140,6 @@ ade-ui/src/demo.rs
 ade-ui/src/detail.rs
 ade-ui/src/dialogs.rs
 ade-ui/src/drawing/
-ade-ui/src/fault/
 ade-ui/src/field/
 ade-ui/src/first_tasks.rs
 ade-ui/src/glass/
@@ -168,4 +169,9 @@ Claude Code
 Codex
 Claude Code 2.1.357
 Claude Pro
-{current:.0} px
+{:.0} px
+sudo xcodebuild -license
+sudo xcode-select --switch /Applications/Xcode.app
+xcodebuild -downloadPlatform iOS
+git config --global --add safe.directory '{quoted}'
+git {command}\n{stderr}

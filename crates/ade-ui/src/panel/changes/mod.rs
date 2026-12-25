@@ -36,6 +36,7 @@ use crate::cockpit::{Cockpit, GitAction, ShowFile};
 use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
+use crate::text_size;
 use crate::turning::Deed;
 
 const DISCARD_NOTE: &str = "It goes back to the last commit. A patch is kept.";
@@ -89,6 +90,8 @@ impl ReviewState {
         for field in [&comment, &message] {
             cx.observe(field, |_, _, cx| cx.notify()).detach();
         }
+        let shelf = Shelf::new();
+        text_size::keeps_its_rows_whole(shelf.rows(), cx);
         Self {
             columns: Columns::default(),
             target: None,
@@ -96,7 +99,7 @@ impl ReviewState {
             message,
             proposed: None,
             writes: false,
-            shelf: Shelf::new(),
+            shelf,
             wanted: None,
             walk: Walk::new(cx),
             lit: None,

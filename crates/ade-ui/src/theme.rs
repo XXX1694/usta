@@ -41,6 +41,7 @@ pub mod layout {
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
     pub const PANEL_WIDTH: Pixels = px(480.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
+    const PANEL_WORDS: Size = at(284.);
     pub const CENTER_MIN: Size = at(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
@@ -62,4 +63,8 @@ pub mod layout {
     pub const STAGE_WIDTH: Size = at(720.);
     pub const PALETTE_WIDTH: Size = at(640.);
     pub const PALETTE_HEIGHT: Size = at(420.);
+
+    pub fn panel_range() -> Range<Pixels> {
+        PANEL_RANGE.start.max(PANEL_WORDS.px())..PANEL_RANGE.end
+    }
 }

@@ -66,6 +66,18 @@ ru = "Вид"
 en = "Home"
 ru = "Главная"
 
+[larger_text]
+en = "Larger Text"
+ru = "Крупнее текст"
+
+[smaller_text]
+en = "Smaller Text"
+ru = "Мельче текст"
+
+[usual_text]
+en = "Usual Text Size"
+ru = "Обычный размер текста"
+
 [sidebar]
 en = "Sidebar"
 ru = "Боковая панель"

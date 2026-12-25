@@ -325,7 +325,7 @@ pub mod press {
 
     use super::scale::{Size, at};
 
-    pub const PAD: Pixels = px(9.4);
+    pub const PAD: Size = at(9.4);
     pub const NEARER: Pixels = px(3.);
     pub const SLACK: Pixels = px(4.);
     pub const NOT_YET: f32 = 0.35;
@@ -357,6 +357,7 @@ pub mod width {
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
     pub const COMPOSER_TIGHT: Size = at(400.);
+    pub const COMPOSER_LEAST: Size = at(292.);
 }
 
 pub mod field {

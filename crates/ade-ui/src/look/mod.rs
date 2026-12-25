@@ -32,6 +32,7 @@ pub struct Look {
     pub id: String,
     pub is_dark: bool,
     pub revision: u32,
+    has_own_fonts: bool,
     pub ground: Ground,
     pub line: Line,
     pub ink: Ink,
@@ -69,10 +70,16 @@ pub fn black() -> &'static Look {
 pub fn wear(look: &Look, bundled_fonts: bool, cx: &mut App) {
     let look = Look {
         revision: WORN.fetch_add(1, Ordering::Relaxed),
+        has_own_fonts: bundled_fonts,
         ..look.clone()
     };
     kit::dress(&look, bundled_fonts, cx);
     cx.set_global(look);
+}
+
+pub(crate) fn wear_again(cx: &mut App) {
+    let look = cx.look().clone();
+    wear(&look, look.has_own_fonts, cx);
 }
 
 impl Default for Look {
@@ -81,6 +88,7 @@ impl Default for Look {
             id: String::new(),
             is_dark: true,
             revision: 0,
+            has_own_fonts: false,
             ground: Ground::default(),
             line: Line::default(),
             ink: Ink::default(),
@@ -110,6 +118,7 @@ impl Look {
             id: from.head("id")?,
             is_dark: from.head::<String>("kind")? == DARK,
             revision: 0,
+            has_own_fonts: false,
             ground,
             line: Line::read(from, base.map(|base| &base.line))?,
             ink: Ink::read(from, base.map(|base| &base.ink), &ground)?,

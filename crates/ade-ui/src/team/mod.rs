@@ -26,6 +26,7 @@ mod telling;
 mod tree;
 mod view;
 mod who;
+mod whole;
 mod wires;
 mod words;
 

@@ -1,4 +1,5 @@
 use ade_bridge::{Address, Falls, Unguarded};
+use ade_words as say;
 use chrono::{DateTime, Local, Utc};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::watch;
@@ -53,19 +54,20 @@ impl Stumble {
         let is_new = |rest: &&Unguarded| self.seen_until.is_none_or(|seen| rest.until > seen);
         let new: Vec<&Unguarded> = self.unguarded.iter().filter(is_new).collect();
         let (last, before) = new.split_last()?;
-        Some(about_unguarded_time(&when(last, before.len())))
+        Some(about_unguarded_time(when(last, before.len())))
     }
 }
 
-fn when(last: &Unguarded, before: usize) -> String {
-    let clock = |at: DateTime<Utc>| at.with_timezone(&Local).format("%H:%M");
+fn when(last: &Unguarded, before: usize) -> impl Fn() -> String + Send + Sync + 'static {
+    let clock = |at: DateTime<Utc>| at.with_timezone(&Local).format("%H:%M").to_string();
     let (from, until) = (clock(last.from), clock(last.until));
-    let times = match before {
-        0 => String::new(),
-        1 => " and once before".to_owned(),
-        many => format!(" and {many} times before"),
-    };
-    format!("from {from} to {until}{times}")
+    move || {
+        let last = say::fault::from_until(&from, &until);
+        match before {
+            0 => last,
+            before => say::fault::and_before(last, before),
+        }
+    }
 }
 
 impl Cockpit {
