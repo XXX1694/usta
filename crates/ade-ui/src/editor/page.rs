@@ -21,8 +21,8 @@ use std::sync::Arc;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, PathPromptOptions, Subscription, Task,
-    TestSupportExt, Window, div,
+    AnyElement, App, Context, Entity, FocusHandle, Focusable as _, PathPromptOptions, Subscription,
+    Task, TestSupportExt, Window, div,
 };
 
 use super::beside::Block;
