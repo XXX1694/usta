@@ -65,7 +65,6 @@ pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
-pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use listens::Listens;
 pub use made::{Claim, GitCommand};
