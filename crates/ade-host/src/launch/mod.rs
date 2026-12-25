@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use line::launch_line;
 
-pub use about::{About, From, about_an_agent};
+pub use about::{About, From, SETUP_TAB};
 pub use line::{Conversation, tab_line};
 pub use models::pinned_models;
 

@@ -50,6 +50,12 @@ impl Drive {
         self.types_what_it_owes();
         self.lets_go_of_who_ended(now);
         self.lets_the_next_begin(now).await;
+        let is_at_work = |task: &QueuedTask| match task.step {
+            QueueStep::Waiting => !self.rules.paused,
+            step => !step.is_over(),
+        };
+        let has_work = self.tasks.iter().any(is_at_work);
+        self.desk.seats.serve_a_queue(has_work);
     }
 
     async fn looks_at(&mut self, id: QueueTaskId, now: DateTime<Utc>) {

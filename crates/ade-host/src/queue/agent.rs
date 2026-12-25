@@ -1,22 +1,31 @@
 use std::sync::Arc;
 
 use ade_core::{
-    Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy, SessionId, TaskCheck, TaskSession,
-    TerminalId, time,
+    AgentKind, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy, SessionId, TaskCheck,
+    TaskSession, TerminalId, time,
 };
 use ade_project::{Check, Gates};
-use ade_terminal::SpawnOptions;
+use ade_terminal::{Command, SpawnOptions};
 
 use super::Word;
 use super::drive::{Drive, Live};
 use crate::exit::Exit;
-use crate::launch::{Kit, about_an_agent};
+use crate::launch::{From, Kit, SETUP_TAB};
 use crate::seats::Seat;
 use crate::wire::Spawn;
 
 const GO_ON: &str = "continue";
 const LAST_LINES: usize = 12;
 const OWN_CHECK: &str = "The check of this task";
+
+fn with_shared_caches(mut options: SpawnOptions, session: &TaskSession) -> SpawnOptions {
+    if let Some(home) = std::env::home_dir().filter(|_| session.slot.is_some()) {
+        for (name, value) in ade_git::cache_env(&home) {
+            options = options.with_env(name, value);
+        }
+    }
+    options
+}
 
 impl Drive {
     fn options(
@@ -28,14 +37,10 @@ impl Drive {
             Some(conversation) => kit.resumes(session, conversation)?,
             None => kit.starts(session),
         };
-        let mut options = SpawnOptions::new(command)
+        let options = SpawnOptions::new(command)
             .in_directory(&session.project_root)
             .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
-        if let Some(home) = std::env::home_dir().filter(|_| session.slot.is_some()) {
-            for (name, value) in ade_git::cache_env(&home) {
-                options = options.with_env(name, value);
-            }
-        }
+        let mut options = with_shared_caches(options, session);
         for (name, value) in &kit.pins {
             options = options.with_env(name, value);
         }
@@ -68,39 +73,50 @@ impl Drive {
         };
         self.is_checked_as_asked(id, session.id);
         let terminal = TerminalId::new();
-        let about = about_an_agent(&options, conversation);
-        let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
+        let from = From::Agent(AgentKind::Claude, conversation.map(str::to_owned));
+        let spawn = Spawn::of(terminal, Some(session.id), &options).about(from.about(&options));
         let tries = self.live.get(&id).map_or(0, |live| live.tries);
         let live = Live {
-            terminal,
-            session: session.id,
-            since: time::now(),
             owes,
-            is_typing: false,
             tries,
-            is_let_go: false,
+            ..Live::at(terminal, session.id)
         };
         self.live.insert(id, live);
         let own = self.own.clone();
-        match self.desk.seats.begins(&spawn, None) {
-            Ok(()) => {
-                let seats = Arc::clone(&self.desk.seats);
-                tokio::spawn(async move {
-                    let Some(seat) = seats.seat(terminal) else {
-                        return;
-                    };
-                    let cause = seat.has_ended(&seats.changes).await;
-                    let _ = own.send(Word::Ended(id, terminal, cause));
-                });
-            }
-            Err(error) => {
-                let _ = own.send(Word::Ended(
-                    id,
-                    terminal,
-                    Some(crate::exit::not_opened(&error)),
-                ));
-            }
+        self.watches(&spawn, move |cause, _| {
+            let _ = own.send(Word::Ended(id, terminal, cause));
+        });
+    }
+
+    fn watches(&self, spawn: &Spawn, tell: impl FnOnce(Option<Cause>, String) + Send + 'static) {
+        let seats = Arc::clone(&self.desk.seats);
+        if let Err(error) = seats.begins(spawn, None) {
+            return tell(Some(crate::exit::not_opened(&error)), error);
         }
+        let Some(seat) = seats.seat(spawn.terminal) else {
+            return;
+        };
+        tokio::spawn(async move {
+            let cause = seat.has_ended(&seats.changes).await;
+            tell(cause, seat.last_lines(LAST_LINES));
+        });
+    }
+
+    pub(super) fn sets_up(&mut self, id: QueueTaskId, session: &TaskSession, line: &str) {
+        let Some(outfit) = &self.outfit else {
+            return;
+        };
+        let command = Command::in_login_shell(outfit.kit.shell.as_str(), line);
+        let options = SpawnOptions::new(command).in_directory(&session.project_root);
+        let options = with_shared_caches(options, session);
+        let about = From::Line(SETUP_TAB.to_owned()).about(&options);
+        let terminal = TerminalId::new();
+        let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
+        self.live.insert(id, Live::at(terminal, session.id));
+        let own = self.own.clone();
+        self.watches(&spawn, move |cause, last| {
+            let _ = own.send(Word::SetUp(id, cause.map(|_| last)));
+        });
     }
 
     pub(super) fn types_for(&mut self, id: QueueTaskId) {

@@ -2,10 +2,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy, SessionId,
-    TaskPlace, TaskSession,
+    BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
+    SessionId, TaskPlace, TaskSession,
 };
 use ade_git::{GitError, Holders};
+use ade_project::Approvals;
 use ade_words::Told;
 use tokio::task::spawn_blocking;
 
@@ -20,11 +21,14 @@ pub(crate) struct Ready {
     root: PathBuf,
     slot: Option<u8>,
     branch: Option<String>,
+    setup: Option<String>,
 }
 
 #[derive(Clone)]
 struct Ground {
     yard: Yard,
+    approvals: Approvals,
+    project: ProjectId,
     session: SessionId,
     place: TaskPlace,
     before: Option<TaskSession>,
@@ -62,7 +66,14 @@ impl Ground {
             root: equipped.slot.path,
             slot: Some(equipped.slot.index),
             branch: equipped.slot.branch,
+            setup: self.setup(),
         })
+    }
+
+    fn setup(&self) -> Option<String> {
+        let is_new = self.place == TaskPlace::NewCopy;
+        let run = self.approvals.load_run(self.project);
+        run.ok().flatten()?.setup.filter(|_| is_new)
     }
 
     fn is_the_main_folder(&self) -> Result<Ready, QueueReason> {
@@ -75,6 +86,7 @@ impl Ground {
             root,
             slot: None,
             branch: None,
+            setup: None,
         })
     }
 
@@ -83,6 +95,7 @@ impl Ground {
             root: before.project_root.clone(),
             slot: None,
             branch: before.branch.clone(),
+            setup: None,
         })
     }
 }
@@ -125,6 +138,8 @@ impl Drive {
                 limit: COPIES,
                 hooks: Some(self.grounds.hooks.clone()),
             },
+            approvals: self.grounds.approvals.clone(),
+            project: task.project_id,
             session,
             place: task.place,
             before: owner.and_then(|id| self.sessions.get(&id).map(|it| TaskSession::clone(it))),
@@ -167,9 +182,25 @@ impl Drive {
             .bus
             .publish(BusEvent::Session(Arc::clone(&session)));
         self.sessions.insert(session.id, Arc::clone(&session));
+        match &ready.setup {
+            Some(line) => self.sets_up(id, &session, line),
+            None => self.is_set_up(id, None).await,
+        }
+    }
+
+    pub(super) async fn is_set_up(&mut self, id: QueueTaskId, failed: Option<String>) {
+        let session = self.task(id).and_then(|task| task.session_id);
+        let session = session.and_then(|id| self.sessions.get(&id).cloned());
+        if let Some(last) = failed {
+            self.live.remove(&id);
+            self.moves(id, QueueNews::IsNotReady(QueueReason::Setup(last)))
+                .await;
+            return;
+        }
         let moved = self.moves_with(id, QueueNews::IsReady, Some(RunWhy::First));
-        if let Some(moved) = moved.await {
-            self.starts(id, &session, None, moved.sends);
+        match (moved.await, session) {
+            (Some(moved), Some(session)) => self.starts(id, &session, None, moved.sends),
+            _ => drop(self.live.remove(&id)),
         }
     }
 

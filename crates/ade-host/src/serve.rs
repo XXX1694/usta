@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use ade_bridge::{Bridge, Falls};
 use ade_core::EventBus;
+use ade_project::Approvals;
 use ade_terminal::Why;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
@@ -62,6 +63,7 @@ pub async fn run(
         seats: Arc::clone(&seats),
         checks: bridge.own_checks(),
         hooks: bridge.installer(),
+        approvals: Approvals::at(&place.data),
         outfit: place.outfit(),
     });
     let host = Arc::new(Host {

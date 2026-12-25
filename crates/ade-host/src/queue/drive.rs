@@ -34,6 +34,20 @@ pub(crate) struct Live {
     pub(crate) is_let_go: bool,
 }
 
+impl Live {
+    pub(super) fn at(terminal: TerminalId, session: SessionId) -> Self {
+        Self {
+            terminal,
+            session,
+            since: time::now(),
+            owes: None,
+            is_typing: false,
+            tries: 0,
+            is_let_go: false,
+        }
+    }
+}
+
 pub(crate) struct Drive {
     pub(super) desk: Desk,
     pub(super) grounds: Grounds,
@@ -182,6 +196,7 @@ impl Drive {
             Word::Ready(id, Err(why)) => {
                 self.moves(id, QueueNews::IsNotReady(why)).await;
             }
+            Word::SetUp(id, failed) => self.is_set_up(id, failed).await,
             Word::Delivered(id, why, how) => self.was_delivered(id, why, how).await,
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
         }

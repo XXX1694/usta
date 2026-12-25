@@ -5,6 +5,8 @@ use ade_terminal::SpawnOptions;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+pub const SETUP_TAB: &str = "Setup";
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "of", rename_all = "snake_case")]
 pub enum From {
@@ -21,12 +23,14 @@ pub struct About {
     pub directory: PathBuf,
 }
 
-pub fn about_an_agent(options: &SpawnOptions, conversation: Option<&str>) -> Value {
-    let about = About {
-        from: From::Agent(AgentKind::Claude, conversation.map(str::to_owned)),
-        program: options.command.program.clone(),
-        args: options.command.args.clone(),
-        directory: options.working_directory.clone().unwrap_or_default(),
-    };
-    serde_json::to_value(about).unwrap_or_default()
+impl From {
+    pub fn about(self, options: &SpawnOptions) -> Value {
+        let about = About {
+            from: self,
+            program: options.command.program.clone(),
+            args: options.command.args.clone(),
+            directory: options.working_directory.clone().unwrap_or_default(),
+        };
+        serde_json::to_value(about).unwrap_or_default()
+    }
 }

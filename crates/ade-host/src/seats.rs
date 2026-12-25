@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{SessionId, TerminalId};
@@ -212,6 +213,7 @@ impl Hears for Ear {
 pub(crate) struct Seats {
     all: Mutex<BTreeMap<TerminalId, Arc<Seat>>>,
     sessions: Mutex<BTreeSet<u32>>,
+    has_a_queue: AtomicBool,
     pub(crate) changes: Arc<Notify>,
 }
 
@@ -261,7 +263,13 @@ impl Seats {
     }
 
     pub(crate) fn is_anybody_left(&self) -> bool {
-        !held(&self.sessions).is_empty()
+        self.has_a_queue.load(Ordering::Acquire) || !held(&self.sessions).is_empty()
+    }
+
+    pub(crate) fn serve_a_queue(&self, has_work: bool) {
+        if self.has_a_queue.swap(has_work, Ordering::AcqRel) != has_work {
+            self.changes.notify_waiters();
+        }
     }
 
     pub(crate) fn forgets_the_gone(&self) {

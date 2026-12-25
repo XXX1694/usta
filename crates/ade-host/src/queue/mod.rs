@@ -16,6 +16,7 @@ use ade_core::{
     Cause, DraftRefused, EventBus, QueueAsk, QueueReason, QueueTaskId, SendWhy, Store, StoreError,
     TerminalId,
 };
+use ade_project::Approvals;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
@@ -31,6 +32,7 @@ pub(crate) struct Grounds {
     pub(crate) seats: Arc<Seats>,
     pub(crate) checks: OwnChecks,
     pub(crate) hooks: Installer,
+    pub(crate) approvals: Approvals,
     pub(crate) outfit: PathBuf,
 }
 
@@ -39,6 +41,7 @@ pub(crate) enum Word {
     Outfit(Outfit),
     Tells(Arc<Outbox>),
     Ready(QueueTaskId, Result<Ready, QueueReason>),
+    SetUp(QueueTaskId, Option<String>),
     Delivered(QueueTaskId, SendWhy, Delivered),
     Ended(QueueTaskId, TerminalId, Option<Cause>),
 }
