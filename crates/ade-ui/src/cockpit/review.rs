@@ -9,7 +9,7 @@ use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::at_work::GitWork;
 use super::outlived::Mark;
-use super::{Change, Cockpit, GitView, PanelTab};
+use super::{Change, Cockpit, PanelTab};
 use crate::fault::{Doing, Fault};
 use crate::terminals::PUSH_TAB;
 use perform::perform;
