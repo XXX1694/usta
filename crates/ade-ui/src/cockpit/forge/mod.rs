@@ -41,6 +41,7 @@ pub(super) struct Forge {
     deeds: deeds::Deeds,
     issues: issues::Issues,
     mends: HashMap<SessionId, Arc<Mending>>,
+    is_on_a_stage: bool,
     left: Option<Task<()>>,
 }
 

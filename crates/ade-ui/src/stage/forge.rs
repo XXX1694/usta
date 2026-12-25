@@ -2,8 +2,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::forge::{
-    Author, Check, Gate, Issue, JobId, Joins, Kind, Merging, Note, Outcome, Pr, PrId, PrState,
-    Repo, Review, Rules, Standing, Thread,
+    Author, Check, Gate, Issue, JobId, Joins, Kind, MendStand, Mending, Merging, Note, Outcome, Pr,
+    PrId, PrState, Repo, Review, Rules, Standing, Thread, WhyOff,
 };
 use ade_core::{Lack, Scene};
 use ade_forge::{Body, Door, Doors, Draft, Marks, Read, Sought};
@@ -62,7 +62,7 @@ fn check(name: &str, job: u64, outcome: Outcome, seconds: i64) -> Check {
 impl Pretend {
     fn pr(&self, id: &PrId) -> Pr {
         let test = match self.0 {
-            Scene::PrFailed => Outcome::Failed,
+            Scene::PrFailed | Scene::PrMends | Scene::PrStopped => Outcome::Failed,
             _ => Outcome::Passed,
         };
         let is_asked = self.0 == Scene::PrTalk;
@@ -215,7 +215,21 @@ pub(super) fn sent(view: &mut GitView) {
     view.repo = Repo::at(ADDRESS);
 }
 
+fn mend_of(scene: Scene) -> Option<MendStand> {
+    match scene {
+        Scene::PrMends => Some(MendStand::Fixes {
+            nth: 2,
+            checks: vec!["test".to_owned()],
+        }),
+        Scene::PrStopped => Some(MendStand::Stopped(WhyOff::ThreeTries)),
+        _ => None,
+    }
+}
+
 pub(super) fn follow(scene: Scene, cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
     cockpit.follow_prs(Arc::new(Pretend(scene)), cx);
+    let pr = Repo::at(ADDRESS).map(|repo| repo.pr(NUMBER));
+    let mending = pr.zip(mend_of(scene));
+    cockpit.stages_a_mend(mending.map(|(pr, stand)| Mending { pr, stand }));
     cockpit.show_panel(PanelTab::Changes, cx);
 }

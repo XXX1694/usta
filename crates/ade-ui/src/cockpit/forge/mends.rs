@@ -26,7 +26,19 @@ impl Cockpit {
         let mut failed = pr.checks.iter();
         let has_failed = failed
             .any(|check| check.outcome == Outcome::Failed && check.job.is_some_and(has_a_log));
-        is_claude && !is_on && has_failed && !pr.from_a_fork && self.is_at_a_host()
+        is_claude
+            && !is_on
+            && has_failed
+            && !pr.from_a_fork
+            && (self.is_at_a_host() || self.forge.is_on_a_stage)
+    }
+
+    pub(crate) fn stages_a_mend(&mut self, mending: Option<Mending>) {
+        self.forge.is_on_a_stage = true;
+        let shown = self.selected_session().map(|session| session.id);
+        if let Some((session, mending)) = shown.zip(mending) {
+            self.forge.mends.insert(session, Arc::new(mending));
+        }
     }
 
     fn tells_the_host(&self, session: SessionId, ask: MendAsk) {
