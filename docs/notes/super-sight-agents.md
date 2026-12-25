@@ -1,16 +1,21 @@
 ## Changelog
 
-- The chat names the agents that work: "Builder 1, Builder 2, Reviewer at work". Whoever waits for you comes first.
-- The number of agents is the same on the Team tab, in the panel and in the chat: it counts the helpers, never Claude itself.
-- The line above the message box says who does it: "Claude is reading split_sheet.dart", "Waiting for Builder 2 and Tester".
+- The chat names the agents that work: "Builder 1, Builder 2, Reviewer at work". Whoever waits for you comes first, and the signs beside the line are of those it names.
+- One number of agents on the whole screen, how many are at work: on the Team tab, in the panel, in the chat and in the list of sessions. Three helpers of one kind are three, not six. Claude itself is never counted, it is named: "Claude needs you".
+- The line above the message box says who does it: "Claude is reading split_sheet.dart", "Claude is waiting for Builder 2 and Tester".
+- The question before Usta quits speaks of sessions: "One session is still working".
 
 ## Progress
 
-- `Picture::at_work()` is the one count. The headline, the tab and the chat are compared at every step of the scene `team` (`team_view::count::the_tab_the_headline_and_the_chat_count_the_same_agents`).
-- The words of the team, of the crew in the chat, of the roles and of the status line are in the catalogue (`team.toml`, `crew.toml`, `roles.toml`, `status.toml`), in English and Russian. Roles have Russian names ("Сборщик 2"), so a sentence never inflects them: "Ждёт: Сборщик 2 и Тестер".
+- `Picture::each_agent_once()` is the one way to count: the helpers, and one row for an agent that was launched under one key and heard under another. `at_work()`, the headline, the chat and the list of sessions stand on it. The chat takes its rows from the picture, so a nameless helper that was not placed has no row there, as in the panel.
+- `team_view::count` compares the tab, the headline and the chat at every step of the scene `team`, with three helpers of one kind, with two parties and when Claude itself asks.
+- The words of the team, of the crew in the chat, of the roles and of the status line are in the catalogue (`team.toml`, `crew.toml`, `roles.toml`, `status.toml`), in English and Russian. Roles have Russian names ("Сборщик 2"), so a sentence never inflects them: "Claude ждёт: Сборщик 2 и Тестер".
+- `Told::SubagentsWorking` says "3 agents at work", the old sentence is still recalled. `Told::SavedAgain` is a fact beside `PartNotSaved`.
 
 ## Design
 
-- **An agent in a count is a helper.** The main agent is called Claude and is not counted.
-- The line of a team in the chat has three forms, from the widest that fits: names ("Builder 1, Builder 2 and 5 more at work, 3 done"), counts ("7 agents at work, 3 done"), the least ("7 agents at work"). "At work" is never left out while somebody works. A failure is named in red at the end.
-- `Fact::of_claude` puts "Claude is" before a verb and leaves everything else as it is.
+- **An agent in a count is a helper, and the count is of those at work.** Waiting has no number: one or two awaited agents are named, more are "agents".
+- The line of a team in the chat leaves out, in this order, when it does not fit: who waits for others, the names ("7 agents at work"), what is over. "At work" is never left out while somebody works. A failure is named in red at the end.
+- When it is not known which helper asks, nobody is guessed: "Explorer needs you. 2 at work".
+- Up to four signs stand before the line: of those who need you, else of those at work, else of those who wait; of everybody once all is over.
+- "The question of the Mac" names sessions: "3 sessions stop when you log out". An agent is a helper inside a session.
