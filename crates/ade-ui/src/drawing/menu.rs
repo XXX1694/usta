@@ -81,7 +81,7 @@ pub(super) fn places(
                 .h(px(area.height * scale))
                 .cursor_pointer()
                 .role(Role::Button)
-                .aria_label(say::window::open_a_path(path))
+                .aria_label(say::window::open_a_path(&path))
                 .tooltip(move |window, cx| Tooltip::new(shown.clone()).build(window, cx))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
