@@ -1,0 +1,90 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{AgentStatus, BusEvent, GateStatus, TaskSession, TraceKind, TracePayload};
+use ade_ui::{Shell, ids};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+
+use crate::support::pointer::bounds;
+use crate::support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, live_for, pass};
+use crate::support::{feed, frame, open, open_session, project, session, trace};
+
+const THE_WING: Duration = Duration::from_millis(1_300);
+
+fn desk(cx: &mut TestAppContext) -> (Entity<Shell>, TaskSession, &mut VisualTestContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let harbor = project("harbor_app");
+    let ready = session(&harbor, "Coupons", AgentStatus::ReadyForReview);
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(ready.clone())),
+    ];
+    feed(&shell, cx, events);
+    open_session(&shell, cx, ready.id);
+    (shell, ready, cx)
+}
+
+fn ran(shell: &Entity<Shell>, of: &TaskSession, status: GateStatus, cx: &mut VisualTestContext) {
+    let gate = TracePayload::Gate {
+        check: "tests".to_owned(),
+        command: "cargo test".to_owned(),
+        status,
+        output: String::new(),
+        ended: None,
+    };
+    let row = trace(of, TraceKind::GateCheck, "tests").with_payload(gate);
+    feed(shell, cx, vec![BusEvent::Trace(Arc::new(row.finished()))]);
+    frame(cx);
+}
+
+fn won(cx: &mut VisualTestContext) -> Option<String> {
+    cx.update(|window, _| {
+        let line = window.try_find(ids::SESSION_WON)?;
+        line.label().map(ToString::to_string)
+    })
+}
+
+#[gpui_kit::test]
+fn a_red_check_that_turns_green_is_told_once_and_moves_nothing(cx: &mut TestAppContext) {
+    let (shell, ready, cx) = desk(cx);
+    cx.update(|window, _| window.activate_window());
+    ran(&shell, &ready, GateStatus::Failed, cx);
+    assert_eq!(won(cx), None);
+    ran(&shell, &ready, GateStatus::Passed, cx);
+    assert_eq!(won(cx).as_deref(), Some("Checks pass again"));
+    let place = bounds(cx, ids::COMPOSER).unwrap();
+    live_for(THE_WING / 2, cx);
+    assert_eq!(bounds(cx, ids::COMPOSER), Some(place));
+    live_for(THE_WING, cx);
+    assert_eq!(bounds(cx, ids::COMPOSER), Some(place));
+    assert_eq!(won(cx).as_deref(), Some("Checks pass again"));
+    pass(UNTIL_IT_STANDS, cx);
+    let_the_toolkit_rest(cx);
+    assert_eq!(pass(30, cx), 0, "the wing is folded and asks for nothing");
+
+    let text = "Now the receipts".to_owned();
+    let asked = trace(&ready, TraceKind::Prompt, &text).with_payload(TracePayload::Text { text });
+    feed(
+        &shell,
+        cx,
+        vec![BusEvent::Trace(Arc::new(asked.finished()))],
+    );
+    frame(cx);
+    assert_eq!(won(cx), None, "the next turn has its own words");
+}
+
+#[gpui_kit::test]
+fn a_victory_waits_until_somebody_looks(cx: &mut TestAppContext) {
+    let (shell, ready, cx) = desk(cx);
+    cx.update(|window, _| window.activate_window());
+    cx.deactivate_window();
+    ran(&shell, &ready, GateStatus::Failed, cx);
+    ran(&shell, &ready, GateStatus::Passed, cx);
+    assert_eq!(won(cx), None, "nobody looks");
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    frame(cx);
+    assert_eq!(won(cx).as_deref(), Some("Checks pass again"));
+}

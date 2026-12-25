@@ -82,7 +82,7 @@ impl TeamView {
             true => took,
             false => say::team::so_far(took),
         };
-        let session = self.cockpit.read(cx).selected_session();
+        let session = self.cockpit.read(cx).session_of_the_panel();
         let spent = session.and_then(|session| session.spent.as_ref());
         let paid = spent.filter(|spent| spent.dollars > 0.0);
         match paid {

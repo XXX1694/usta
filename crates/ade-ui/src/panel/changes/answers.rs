@@ -6,6 +6,7 @@ use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, FontWeight, Hsla};
 
+use super::next::{Foot, Next};
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::motion::now;
 use crate::panel::Panel;
@@ -18,6 +19,7 @@ pub(super) enum Act {
     Merge,
     Publish,
     Commit,
+    Get,
 }
 
 struct Acting {
@@ -62,6 +64,25 @@ fn ground_at(turn: Turn, pressed: Hsla, rests: Hsla) -> Hsla {
 }
 
 impl Panel {
+    pub(super) fn foot_while_it_answers(&self, session: SessionId, foot: Foot) -> Foot {
+        let own = self.review.answers.acting.get(&session);
+        let Some(own) = own else {
+            return foot;
+        };
+        let next = match own.act {
+            Act::Merge => Next::Merge,
+            Act::Publish if own.deed == Deed::OPEN_PR => Next::OpenPr,
+            Act::Publish => Next::Push,
+            Act::Commit => Next::Commit,
+            Act::Get => Next::Get,
+        };
+        Foot {
+            next: Some(next),
+            others: Vec::new(),
+            ..foot
+        }
+    }
+
     pub(super) fn answering(&self, session: SessionId, shown: Shown, cx: &App) -> Button {
         let Shown {
             act,
@@ -122,7 +143,7 @@ impl Panel {
     pub(in crate::panel) fn follow_the_acts(&mut self, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.read(cx);
         let is_open = cockpit.panel_shown() && cockpit.panel_tab() == PanelTab::Changes;
-        let open_session = cockpit.shown_session().filter(|_| is_open);
+        let open_session = cockpit.panel_session_in_sight().filter(|_| is_open);
         let open = self.review.answers.acting.iter();
         let ended: Vec<(SessionId, bool, Option<String>)> = open
             .filter(|(session, own)| own.answer.is_open() && !cockpit.git_busy(**session))

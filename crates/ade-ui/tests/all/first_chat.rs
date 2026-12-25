@@ -41,6 +41,16 @@ fn the_examples_stand_still_while_a_question_comes_and_goes(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn the_question_stands_on_the_edge_of_the_text(cx: &mut TestAppContext) {
+    for room in [(1440., 900.), (1000., 700.), (880., 640.)] {
+        let newcomer = Newcomer::begins(cx, room, false);
+        let question = bounds(newcomer.cx, ids::SESSION_QUESTION).unwrap();
+        let writing = bounds(newcomer.cx, ids::COMPOSER).unwrap();
+        assert_eq!(question.left(), writing.left(), "{room:?}");
+    }
+}
+
+#[gpui_kit::test]
 fn the_examples_give_way_together_and_never_slide(cx: &mut TestAppContext) {
     let mut newcomer = Newcomer::begins(cx, (880., 640.), false);
     newcomer.is_asked();

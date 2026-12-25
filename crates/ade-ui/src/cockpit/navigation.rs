@@ -39,7 +39,7 @@ impl Cockpit {
     }
 
     pub fn panel_tabs(&self) -> impl Iterator<Item = PanelTab> + use<> {
-        let has_a_team = self.team().is_some();
+        let has_a_team = self.team_of_the_panel().is_some();
         let is_there = move |tab: &PanelTab| *tab != PanelTab::Team || has_a_team;
         PanelTab::ALL.into_iter().filter(is_there)
     }
@@ -70,13 +70,15 @@ impl Cockpit {
         if self.state.session(id).is_none() {
             return;
         }
-        if self.selected.replace(id) != Some(id) {
+        if self.turns_to(id) {
             self.terminal_maximized = false;
         }
-        self.look_for_a_terminal(id, cx);
+        self.look_for_a_terminal(cx);
         self.turn_from_commit();
         self.view = CenterView::Session;
-        self.load_history(id, cx);
+        for id in self.in_use() {
+            self.load_history(id, cx);
+        }
         self.sees(&[id], cx);
         self.look_at_the_ground(cx);
         self.follow_git(&[], cx);
@@ -92,6 +94,16 @@ impl Cockpit {
             shelf::learn_the_fonts(cx);
             cx.notify();
         }
+    }
+
+    pub fn show_usage(&mut self, cx: &mut Context<Self>) {
+        self.leads_to_usage = true;
+        self.show_settings(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn leads_to_usage(&mut self) -> bool {
+        std::mem::take(&mut self.leads_to_usage)
     }
 
     pub fn listed_sessions(&self) -> Vec<SessionId> {

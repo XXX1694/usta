@@ -209,7 +209,7 @@ pub fn snag(error: &GitError, root: &Path) -> Snag {
         GitError::Conflicted(_) => Snag::Conflicted,
         GitError::NothingToCommit => Snag::NothingToCommit,
         GitError::EmptyMessage => Snag::NoMessage,
-        GitError::NotARepository(_) => Snag::NoRepository,
+        GitError::NotARepository(_) | GitError::NoFolder(_) => Snag::NoRepository,
         GitError::Io(error) => match error.kind() {
             ErrorKind::NotFound if root.is_dir() => Snag::NoGit,
             ErrorKind::StorageFull => Snag::DiskFull,

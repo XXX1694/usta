@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod answer;
+pub mod beside;
 pub mod commits;
 pub mod crew;
 pub mod cursor;
@@ -19,6 +20,7 @@ pub mod share;
 pub mod shelf;
 pub mod team;
 pub mod toc;
+pub mod usage;
 pub mod waits;
 pub mod welcome;
 

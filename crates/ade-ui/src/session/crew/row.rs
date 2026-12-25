@@ -119,7 +119,7 @@ pub(crate) struct Shown {
 impl SessionView {
     pub(super) fn shown_member(&self, ix: usize, member: &Subagent, cx: &App) -> Shown {
         let cockpit = self.cockpit.read(cx);
-        let session = cockpit.selected_session();
+        let session = self.shown.and_then(|id| cockpit.state().session(id));
         Shown {
             ix,
             name: cockpit

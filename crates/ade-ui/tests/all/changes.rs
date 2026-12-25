@@ -1,9 +1,11 @@
 use ade_core::{AgentKind, Project};
 use ade_ui::cockpit::{Choices, PanelTab, Review};
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, px};
 
+use crate::support::pointer::bounds;
+use crate::support::repo::lines;
 use crate::support::review::{FILE, desk};
 use crate::support::settings::{choose, click, typed};
 use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
@@ -167,4 +169,92 @@ fn a_folder_without_git_keeps_the_plain_list_of_edits(cx: &mut TestAppContext) {
         assert!(window.try_find(ids::CHANGES_MESSAGE).is_none());
         assert!(window.try_find(ids::CHANGES_COMMIT).is_none());
     });
+}
+
+#[gpui_kit::test]
+fn one_button_leads_and_the_rest_stands_behind_the_dots(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::CHANGES_COMMIT).is_none());
+        assert!(window.try_find(ids::CHANGES_MESSAGE).is_none());
+        assert!(window.try_find(ids::CHANGES_MORE).is_none());
+        let server = window.find(ids::CHANGES_OPEN_PR);
+        assert_eq!(server.label(), Some("Add a server…"));
+    });
+
+    desk.edit(cx);
+    frame(cx);
+    cx.update(|window, _| {
+        assert!(window.find(ids::CHANGES_COMMIT).visible());
+        assert!(window.find(ids::CHANGES_MESSAGE).visible());
+        assert!(window.try_find(ids::CHANGES_OPEN_PR).is_none());
+    });
+    choose(ids::CHANGES_MORE, 1, cx);
+    cx.update(|window, _| {
+        assert!(window.find(ids::QUESTION_NAME).visible(), "it asks where");
+    });
+}
+
+#[gpui_kit::test]
+fn all_edits_are_discarded_after_a_question_and_come_back(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.edit(cx);
+    let edited = desk.repo.read(FILE);
+    desk.repo.write("src/extra.txt", "new\n");
+    desk.wait_for(cx, "both files", |view| view.files.len() == 2);
+
+    choose(ids::CHANGES_MORE, 2, cx);
+    assert_eq!(desk.repo.read(FILE), edited, "it asks first");
+    click(ids::QUESTION_ANSWER, cx);
+    desk.wait_for(cx, "nothing to be left", |view| view.files.is_empty());
+    assert!(!desk.repo.root.join("src/extra.txt").exists());
+
+    click(ids::CHANGES_UNDO, cx);
+    desk.wait_for(cx, "both files to come back", |view| view.files.len() == 2);
+    assert_eq!(desk.repo.read(FILE), edited);
+    assert_eq!(desk.repo.read("src/extra.txt"), "new\n");
+}
+
+#[gpui_kit::test]
+fn who_stands_on_no_branch_makes_one(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.repo.git(&["checkout", "--quiet", "--detach"]);
+    desk.wait_for(cx, "no branch", |view| view.snapshot.branch.is_none());
+    frame(cx);
+    click(ids::CHANGES_BEGIN_BRANCH, cx);
+    typed(ids::QUESTION_NAME, "coupons", cx);
+    click(ids::QUESTION_ANSWER, cx);
+    desk.wait_for(cx, "the new branch", |view| {
+        view.snapshot.branch.as_deref() == Some("coupons")
+    });
+}
+
+#[gpui_kit::test]
+fn the_list_of_files_leads_to_each_of_them(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.edit(cx);
+    cx.update(|window, _| {
+        let index = window.try_find(ids::CHANGES_INDEX);
+        assert!(index.is_none(), "one file needs no list");
+    });
+    let path = |at: usize| format!("src/part_{at:02}.txt");
+    for at in 0..14 {
+        desk.repo.write(&path(at), &lines(30));
+    }
+    desk.wait_for(cx, "all files", |view| view.files.len() == 15);
+    frame(cx);
+    assert!(bounds(cx, ids::CHANGES_INDEX).is_some());
+    let third = ids::index_file(&path(3));
+    assert!(bounds(cx, third.clone()).is_none(), "many stand folded");
+
+    click(ids::CHANGES_INDEX, cx);
+    click(third, cx);
+    frame(cx);
+    let page = bounds(cx, ids::CHANGES_SCROLL).unwrap();
+    let file = bounds(cx, ids::changed_file(&path(3))).unwrap();
+    assert!((file.top() - page.top()).abs() < px(2.), "{file:?}");
 }

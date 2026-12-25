@@ -128,7 +128,7 @@ impl Cockpit {
             return false;
         }
         self.starts_anew(session);
-        self.show_panel(PanelTab::Preview, cx);
+        self.show_panel_of(session, PanelTab::Preview, cx);
         true
     }
 
@@ -142,7 +142,7 @@ impl Cockpit {
             return false;
         }
         self.turn_the_panel_to(PanelTab::Terminal);
-        self.reveal_panel(cx);
+        self.reveal_panel_of(session, cx);
         cx.notify();
         true
     }
@@ -171,16 +171,24 @@ impl Cockpit {
     }
 
     pub fn run_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.shown_session() else {
-            return;
-        };
+        if let Some(session) = self.shown_session() {
+            self.run_project_of(session, window, cx);
+        }
+    }
+
+    pub(crate) fn run_project_of(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match self.run_state(session, cx) {
             RunState::NoCommand => self.offer_run(session, cx),
             RunState::Unreviewed => self.open_session_project(session, cx),
             RunState::Idle(_) => {
                 self.run_dev(session, window, cx);
             }
-            RunState::Running(_) => self.show_panel(PanelTab::Preview, cx),
+            RunState::Running(_) => self.show_panel_of(session, PanelTab::Preview, cx),
         }
     }
 
