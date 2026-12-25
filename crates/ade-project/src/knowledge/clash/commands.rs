@@ -60,7 +60,7 @@ pub fn commands(texts: &[&Text], ground: &Ground) -> Vec<Clash> {
     let recipes = known_in(ground, &JUSTFILES, recipe_names);
     for text in texts {
         for said in text.said() {
-            if said.has(&ELSEWHERE) || said.has(&MAY_BE_ABSENT) || names_a_folder(&said, ground) {
+            if said.has(&ELSEWHERE) || said.has(&MAY_BE_ABSENT) {
                 continue;
             }
             for command in said.code() {
@@ -79,6 +79,9 @@ pub fn commands(texts: &[&Text], ground: &Ground) -> Vec<Clash> {
                     continue;
                 };
                 let command = short(command, wanted.name);
+                if names_a_folder(&said, ground) {
+                    break;
+                }
                 if met.insert(command.clone()) {
                     let place = ground.places.name_of(&known.file);
                     found.push(Clash {
@@ -102,8 +105,12 @@ fn short(command: &str, name: &str) -> String {
 fn names_a_folder(said: &Said, ground: &Ground) -> bool {
     !said.is_code
         && said.code().into_iter().any(|code| {
-            let folder = code.trim_end_matches('/');
-            !folder.is_empty() && !folder.contains(' ') && ground.places.root.join(folder).is_dir()
+            let folder = code.trim_start_matches("./").trim_end_matches('/');
+            let is_inside = |file: &String| {
+                let rest = file.strip_prefix(folder);
+                rest.is_some_and(|rest| rest.starts_with('/'))
+            };
+            !folder.is_empty() && !folder.contains(' ') && ground.tree.iter().any(is_inside)
         })
 }
 
