@@ -1,0 +1,5 @@
+needs_you = "Сізді күтеді"
+checks_failed = "Тексеру өтпеді"
+ready = "Қарауға дайын"
+finished = "Дайын"
+agent_stopped = "Агент тоқтады"

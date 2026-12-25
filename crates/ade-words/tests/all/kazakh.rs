@@ -4,6 +4,7 @@ use ade_words::{ALL, Entry, KAZAKH_IS_READY};
 
 const KAZAKH: usize = 2;
 const ONLY_TYPED: &str = "_also";
+const AN_AUXILIARY: usize = 5;
 const ONE_PART_IN: usize = 10;
 
 fn letters(text: &str) -> usize {
@@ -17,7 +18,10 @@ fn longest(entry: &Entry, tongue: usize) -> usize {
 
 fn room(entry: &Entry) -> usize {
     let longest = longest(entry, 0).max(longest(entry, 1));
-    longest + longest / ONE_PART_IN
+    match entry.room {
+        Some(_) => longest,
+        None => longest + longest / ONE_PART_IN + AN_AUXILIARY,
+    }
 }
 
 #[test]
