@@ -115,6 +115,7 @@ impl Document {
         let sites = over.places.into_iter().map(|place| Site {
             place: place.now,
             other: place.mine.into(),
+            there: 0..0,
             is_touched: false,
             is_unfolded: false,
         });

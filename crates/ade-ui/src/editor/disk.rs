@@ -19,6 +19,7 @@ use self::looks::Eye;
 pub use self::looks::{Came, Looked, Stirred};
 pub use self::recall::Recall;
 use super::is_private;
+use super::parting::Parting;
 use super::reasons::{Reason, Unsaved};
 
 const KEPT: &str = "kept";
@@ -134,7 +135,9 @@ impl Disk {
         self.begin();
         let read = match self.drafts.of(path) {
             Some(left) => read_left(left),
-            None => open(path).map_or(Read::Shut(Shut::Unreadable), Read::from),
+            None => open(path).map_or(Read::Shut(Shut::Unreadable), |found| {
+                read_parted(path, &found).unwrap_or_else(|| Read::from(found))
+            }),
         };
         self.follows(path, &read);
         read
@@ -223,6 +226,22 @@ impl Disk {
         many.written = back.stuck;
         (back.left, stuck)
     }
+}
+
+fn read_parted(path: &Path, found: &Found) -> Option<Read> {
+    let Found::Text(opened) = found else {
+        return None;
+    };
+    let parting = Parting::in_the_file(path, opened)?;
+    Some(Read::Text(Box::new(Sheet {
+        text: Arc::clone(&parting.ours),
+        basis: parting.basis(opened),
+        access: opened.access,
+        trouble: Some(Reason::NotSaved(Unsaved::ChangedThere)),
+        is_left: false,
+        is_private: opened.leads_to.as_deref().is_some_and(is_private),
+        cursor: 0..0,
+    })))
 }
 
 fn read_left(left: Left) -> Read {

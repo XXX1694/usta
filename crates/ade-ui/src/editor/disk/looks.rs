@@ -5,6 +5,7 @@ use ade_files::{Basis, Found, Meeting, Met, Opened, Spans, Stamp, Watch, open_af
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::{Disk, Read, Shut};
+use crate::editor::parting::Parting;
 
 pub type Stirred = UnboundedReceiver<Vec<PathBuf>>;
 
@@ -18,6 +19,7 @@ pub struct Came {
     pub now: Opened,
     pub met: Met,
     pub after: Arc<str>,
+    pub parting: Option<Arc<Parting>>,
 }
 
 impl Came {
@@ -33,7 +35,12 @@ impl Came {
                 place.now = edits.carry(place.now.start)..edits.carry(place.now.end);
             }
         }
-        Self { now, met, after }
+        Self {
+            now,
+            met,
+            after,
+            parting: None,
+        }
     }
 }
 
@@ -120,7 +127,18 @@ impl Disk {
             }
             Err(_) => return Looked::Became(Shut::Unreadable),
         };
+        let parting = Parting::in_the_file(path, &now).map(Arc::new);
+        let now = match &parting {
+            Some(parting) => Opened {
+                text: Arc::clone(&parting.theirs),
+                ..now
+            },
+            None => now,
+        };
         let met = basis.meets(path, ours, &now, &self.kept);
-        Looked::Came(Box::new(Came::new(ours, now, met)))
+        Looked::Came(Box::new(Came {
+            parting,
+            ..Came::new(ours, now, met)
+        }))
     }
 }

@@ -25,6 +25,7 @@ mod left_locks;
 mod listing;
 mod meanwhile;
 mod merge_tries;
+mod merged_here;
 mod merged_like_git;
 mod pool;
 mod pool_holders;

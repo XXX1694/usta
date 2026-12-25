@@ -9,6 +9,7 @@ const MOST_COMPARED: usize = 2 * 1024 * 1024;
 pub struct Site {
     pub place: Range<usize>,
     pub other: Arc<str>,
+    pub there: Range<usize>,
     pub is_touched: bool,
     pub is_unfolded: bool,
 }
@@ -41,6 +42,7 @@ pub fn sites_of(clash: &Clash) -> Vec<Site> {
     let site = |place: &ade_files::Place| Site {
         place: place.ours.clone(),
         other: clash.theirs()[place.theirs.clone()].into(),
+        there: place.theirs.clone(),
         is_touched: false,
         is_unfolded: false,
     };
@@ -51,7 +53,7 @@ pub fn is_too_large(clash: &Clash) -> bool {
     clash.ours().len().max(clash.theirs().len()) > MOST_COMPARED
 }
 
-fn touch(one: &Range<usize>, other: &Range<usize>) -> bool {
+pub(super) fn touch(one: &Range<usize>, other: &Range<usize>) -> bool {
     one == other || (one.start < other.end && other.start < one.end)
 }
 
@@ -190,6 +192,7 @@ mod tests {
             let mut site = Site {
                 place: 10..20,
                 other: "his\n".into(),
+                there: 0..4,
                 is_touched: false,
                 is_unfolded: false,
             };
@@ -203,6 +206,7 @@ mod tests {
         let mut last = Site {
             place: 10..20,
             other: "his\n".into(),
+            there: 0..4,
             is_touched: false,
             is_unfolded: false,
         };
@@ -211,6 +215,7 @@ mod tests {
         let mut empty = Site {
             place: 10..10,
             other: "his\n".into(),
+            there: 0..4,
             is_touched: false,
             is_unfolded: false,
         };

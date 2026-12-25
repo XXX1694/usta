@@ -15,6 +15,7 @@ pub mod memory;
 mod nothing;
 mod opens;
 pub mod page;
+pub mod parting;
 mod path;
 mod peek;
 mod reason;

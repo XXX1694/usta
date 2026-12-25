@@ -59,6 +59,17 @@ impl Basis {
         }
     }
 
+    pub fn before_a_merge(opened: &Opened, text: Arc<str>) -> Self {
+        Self {
+            stamp: Stamp::new(text.as_bytes(), opened.stamp.mode(), None),
+            form: opened.form,
+            text,
+            is_ours: false,
+            before: None,
+            by_others: None,
+        }
+    }
+
     pub fn saved(&self, text: Arc<str>, stamp: Stamp) -> Self {
         Self {
             text,
