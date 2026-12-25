@@ -6,6 +6,8 @@ use crate::error::GitError;
 use crate::repo;
 use crate::run::Git;
 
+type Place = (Vec<u8>, Option<u64>);
+
 pub(crate) struct Quiet {
     lock: PathBuf,
     merge_head: PathBuf,
@@ -13,7 +15,7 @@ pub(crate) struct Quiet {
     moves: PathBuf,
     theirs: String,
     act: String,
-    stood_at: (Vec<u8>, Option<u64>),
+    stood_at: Place,
     index: PathBuf,
     written: Option<(SystemTime, u64)>,
     sign: PathBuf,
@@ -65,24 +67,44 @@ impl Quiet {
         self.came.as_ref().is_some_and(|came| came.exists())
     }
 
-    fn stands_at(&self) -> (Vec<u8>, Option<u64>) {
-        let moves = fs::metadata(&self.moves).ok().map(|found| found.len());
-        (fs::read(&self.head).unwrap_or_default(), moves)
+    fn stands_at(&self) -> Place {
+        let log = fs::metadata(&self.moves).ok().map(|found| found.len());
+        (fs::read(&self.head).unwrap_or_default(), log)
+    }
+
+    fn moves_since(&self) -> Option<Vec<String>> {
+        let log = fs::read(&self.moves).ok()?;
+        let since = usize::try_from(self.stood_at.1.unwrap_or_default()).unwrap_or(usize::MAX);
+        let since = String::from_utf8_lossy(log.get(since..).unwrap_or_default());
+        let moves = since.lines().filter(|line| leads_elsewhere(line));
+        Some(moves.map(str::to_owned).collect())
+    }
+
+    fn has_moved(&mut self) -> bool {
+        let stands_at = self.stands_at();
+        if stands_at == self.stood_at {
+            return false;
+        }
+        let is_on_the_same_branch = stands_at.0 == self.stood_at.0;
+        if is_on_the_same_branch && self.moves_since().is_some_and(|moves| moves.is_empty()) {
+            self.stood_at = stands_at;
+            return false;
+        }
+        true
     }
 
     fn has_arrived(&mut self, git: &Git<'_>) -> bool {
-        self.is_done = match fs::read(&self.moves) {
-            Ok(moves) => {
-                let stood_at = self.stood_at.1.unwrap_or_default();
-                let since = usize::try_from(stood_at).unwrap_or(usize::MAX);
-                let since = moves.get(since..).unwrap_or_default();
-                let since = String::from_utf8_lossy(since);
-                since.lines().any(|line| line.contains(&self.act))
-            }
-            Err(_) => {
-                let ours = ["merge-base", "--is-ancestor", &self.theirs, "HEAD"];
-                git.succeeds(&ours).unwrap_or(false)
-            }
+        let holds_theirs = |commit: &str| {
+            let ours = ["merge-base", "--is-ancestor", &self.theirs, commit];
+            git.succeeds(&ours).unwrap_or(false)
+        };
+        self.is_done = match self.moves_since() {
+            Some(moves) => moves
+                .iter()
+                .filter(|line| line.contains(&self.act))
+                .filter_map(|line| line.split(' ').nth(1))
+                .any(holds_theirs),
+            None => holds_theirs("HEAD"),
         };
         self.is_done
     }
@@ -128,7 +150,7 @@ impl Quiet {
         let has_come = self.shows_the_sign() || self.a_check_has_begun();
         let is_written = self.lock.exists();
         let merging = fs::read_to_string(&self.merge_head).ok();
-        let has_moved = self.stands_at() != self.stood_at;
+        let has_moved = self.has_moved();
         match merging.as_deref().map(str::trim) {
             Some(merging) if merging == self.theirs => self.has_begun = true,
             Some("") => {}
@@ -148,6 +170,11 @@ impl Quiet {
             false => !self.was_taken_back(is_there),
         }
     }
+}
+
+fn leads_elsewhere(line: &str) -> bool {
+    let mut commits = line.split(' ');
+    commits.next() != commits.next()
 }
 
 #[cfg(test)]
@@ -270,5 +297,27 @@ mod tests {
             quiet.lasts(&git, || false),
             "the sign is from an older merge"
         );
+    }
+
+    #[test]
+    fn a_line_in_the_log_that_leads_nowhere_is_no_arrival() {
+        let folder = folder();
+        let git = Git::at(folder.path());
+        let log = folder.path().join(".git/logs/HEAD");
+        let head = git.text(&["rev-parse", "HEAD"]).unwrap();
+        let mut quiet = Quiet::around(folder.path(), &head, "origin/main", None).unwrap();
+        let says = |from: &str, to: &str| {
+            let mut told = fs::read_to_string(&log).unwrap();
+            told.push_str(&format!(
+                "{from} {to} U <u@example.invalid> 0 +0000\tmerge origin/main: updating HEAD\n"
+            ));
+            fs::write(&log, told).unwrap();
+        };
+        says(&head, &head);
+        assert!(quiet.lasts(&git, || true));
+        assert!(!quiet.is_done, "a reset of the check itself");
+        says(HIS, &head);
+        assert!(quiet.lasts(&git, || true));
+        assert!(quiet.is_done, "told before the branch itself has moved");
     }
 }

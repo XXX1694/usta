@@ -102,6 +102,13 @@ pub fn toiling_mark(
     .into_any_element()
 }
 
+pub fn waiting_mark(agent: AgentKind, side: Pixels, cx: &App) -> AnyElement {
+    if agent == AgentKind::Shell {
+        return glyph(SHELL_ICON, side, true, cx).into_any_element();
+    }
+    berkut(side, ink(fill::waiting(cx), cx), Mood::Still).into_any_element()
+}
+
 pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -> AnyElement {
     if agent == AgentKind::Shell {
         return glyph(SHELL_ICON, size::ICON.px(), true, cx).into_any_element();

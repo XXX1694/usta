@@ -370,7 +370,7 @@ mod tests {
                 "Claude is reading split.rs",
                 "Claude читает split.rs",
             ),
-            (runs, "Claude is running tests", "Claude запускает тесты"),
+            (runs, "Claude is running tests", "Claude прогоняет тесты"),
             (tapping, "Claude is tapping Wait", "Tapping Wait"),
             (checks, "Checking: tests", "Проверяет: tests"),
         ] {

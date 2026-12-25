@@ -58,6 +58,10 @@ impl Placed for Item {
             Place::Session(entry.session.id, entry.section)
         })
     }
+
+    fn room(&self) -> Pixels {
+        self.height()
+    }
 }
 
 pub(super) struct Flow<'a> {
@@ -76,9 +80,8 @@ impl Flow<'_> {
         let waiting = waiting
             .into_iter()
             .map(|entry| Item::Waiting(Waiting::of(entry, self.cockpit, text, window, cx)));
-        let state = self.cockpit.read(cx).state();
         let lines = others.into_iter().map(|entry| {
-            let height = height(&entry.session, state, leaf);
+            let height = height(&entry, leaf);
             Item::Line(entry, height)
         });
         waiting
@@ -123,7 +126,7 @@ impl Flow<'_> {
                     let session = item.session();
                     session.is_some() && rooms.stands(|other| other.session() == session)
                 };
-                let leaves = matches!(block.stay, Stay::Leaves(_));
+                let leaves = matches!(block.stay, Stay::Leaves(_) | Stay::Moves(_));
                 let moved = leaves && block.lines.iter().any(goes_on);
                 (block, moved)
             });
@@ -137,7 +140,7 @@ impl Flow<'_> {
                     continue;
                 }
                 Stay::Comes(since) => (true, since),
-                Stay::Leaves(since) => (false, since),
+                Stay::Leaves(since) | Stay::Moves(since) => (false, since),
             };
             let heights = block.lines.iter().map(Item::height);
             let natural = heights.fold(Pixels::ZERO, |total, height| total + height);

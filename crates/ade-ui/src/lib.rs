@@ -48,6 +48,7 @@ mod lazy;
 pub mod look;
 mod marks;
 mod motion;
+mod names;
 pub mod new_session;
 pub mod notify;
 mod offscreen;

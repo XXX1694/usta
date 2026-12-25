@@ -133,3 +133,46 @@ async fn the_steps_of_a_subagent_do_not_replace_the_main_list() {
         [("Ship the login form", TaskState::Pending)]
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_request_leaves_the_plan_of_the_last_one_behind() {
+    let mut rig = rig().await;
+    told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+    told(&mut rig, "UserPromptSubmit", json!({ "prompt": "Ship it" })).await;
+    for (id, title) in [("1", "Write the form"), ("2", "Cover it with tests")] {
+        let created = json!({ "task_id": id, "task_subject": title });
+        told(&mut rig, "TaskCreated", created).await;
+    }
+    let steps = |rig: &Rig| {
+        let steps = rig.latest_session().steps_now();
+        steps.map(|steps| (steps.done, steps.total))
+    };
+    assert_eq!(steps(&rig), Some((0, 2)));
+
+    let second = json!({ "prompt": "What does the form send?" });
+    told(&mut rig, "UserPromptSubmit", second).await;
+    assert_eq!(steps(&rig), None, "nobody speaks of the plan any more");
+    assert_eq!(rig.latest_session().tasks.len(), 2, "it is not forgotten");
+
+    let update = |id: &str, status: &str| {
+        json!({
+            "tool_name": "TaskUpdate",
+            "tool_use_id": format!("toolu_{id}_{status}"),
+            "tool_input": { "taskId": id, "status": status },
+        })
+    };
+    told(&mut rig, "PreToolUse", update("1", "completed")).await;
+    assert_eq!(steps(&rig), Some((1, 2)), "it goes on with the plan");
+    told(&mut rig, "PreToolUse", update("2", "deleted")).await;
+    told(
+        &mut rig,
+        "Notification",
+        json!({ "message": "", "notification_type": "auth_success" }),
+    )
+    .await;
+    assert_eq!(
+        steps(&rig),
+        Some((1, 1)),
+        "what was struck out does not count"
+    );
+}
