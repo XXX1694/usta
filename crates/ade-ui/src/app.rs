@@ -97,7 +97,7 @@ pub fn run(launch: Launch) -> Result<()> {
     let subscription = bus.subscribe();
     let pretend = launch.demo.then(|| match launch.scene {
         Some(scene) => stage::toolbox_for(scene),
-        None => stage::demo_toolbox(&bus),
+        None => stage::scene_toolbox(),
     });
     let host = launch.bridge_home().zip(launch.store_path());
     let host = host.and_then(|(home, store)| {

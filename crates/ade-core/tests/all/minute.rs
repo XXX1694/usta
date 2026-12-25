@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, GateStatus, MINUTE_TASK, Player, QuestionAnswer, SessionId, Shows,
-    Telling, Timeline, ToolStatus, TracePayload, UserReply, minute, time,
+    SubagentState, Telling, Timeline, TimelineItem, ToolStatus, TracePayload, UserReply, minute,
+    time,
 };
 
 use crate::common::{sessions, traces};
@@ -157,6 +158,12 @@ fn the_minute_ends_with_every_step_closed_and_true_figures() {
         .filter(|event| event.session_id == star);
     let told = Timeline::from_events(own);
     assert!(told.items().iter().all(|item| !item.awaits_user()));
+    let helpers = told.items().iter().filter_map(|item| match item {
+        TimelineItem::Subagent(helper) => Some(helper.state()),
+        _ => None,
+    });
+    let helpers: Vec<SubagentState> = helpers.collect();
+    assert_eq!(helpers, [SubagentState::Done; 4], "nobody is left at work");
     let files = told.file_changes();
     assert_eq!(files.len(), 4);
     for file in &files {

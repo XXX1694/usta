@@ -192,6 +192,14 @@ fn the_demo_waits_for_the_two_things_a_person_decides(cx: &mut TestAppContext) {
         cockpit.git_of(session).unwrap().files.is_empty()
     });
     assert!(is_clean, "what was committed is no change any more");
+    let pushes = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let session = cockpit.state().session(star).unwrap();
+        cockpit.git_of(session).unwrap().remote
+    });
+    assert!(
+        !pushes,
+        "the one thing left to do is the person's own project"
+    );
     assert!(set.sees(ids::DEMO_LEAVE));
 }
 

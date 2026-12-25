@@ -106,6 +106,10 @@ const CUES: &[Cue] = &[
             Move::Does(MAIN, &Step::TaskStart(1)),
             Move::Hires(MAIN, &HIRED[0]),
             Move::Hires(MAIN, &HIRED[1]),
+            Move::Turns {
+                status: AgentStatus::Working,
+                activity: "2 agents at work",
+            },
         ],
     },
     Cue {
@@ -147,6 +151,10 @@ const CUES: &[Cue] = &[
         after: 1_500,
         moves: &[
             Move::Tells(Telling::Checks),
+            Move::Turns {
+                status: AgentStatus::Working,
+                activity: "Walking through sign-in on the phone",
+            },
             Move::Shows(Shows::Phone),
             Move::Begins(QA, &TYPES_THE_EMAIL),
         ],
@@ -245,7 +253,13 @@ const CUES: &[Cue] = &[
     },
     Cue {
         after: 1_200,
-        moves: &[Move::Does(MAIN, &UNLOCK)],
+        moves: &[
+            Move::Does(MAIN, &UNLOCK),
+            Move::Turns {
+                status: AgentStatus::Working,
+                activity: "Writing auth_bloc.dart",
+            },
+        ],
     },
     Cue {
         after: 1_300,
@@ -253,7 +267,13 @@ const CUES: &[Cue] = &[
     },
     Cue {
         after: 900,
-        moves: &[Move::Begins(MAIN, &ALL_TESTS)],
+        moves: &[
+            Move::Begins(MAIN, &ALL_TESTS),
+            Move::Turns {
+                status: AgentStatus::Working,
+                activity: "Running flutter test",
+            },
+        ],
     },
     Cue {
         after: 1_900,
