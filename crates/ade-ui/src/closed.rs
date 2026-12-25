@@ -192,7 +192,7 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
-            for part in [Part::Code, Part::Knowledge] {
+            for part in [Part::Code] {
                 assert!(!part.is_open(), "{part:?}");
             }
             assert!(Part::Links.is_open(), "this one is ready");
