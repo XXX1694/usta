@@ -74,7 +74,9 @@ while IFS= read -r line; do
     ;;
   *reads*)
     said="$(cat '@ROOT@/shop/.env')"
-    hook notify PostToolUse ",\"tool_name\":\"Bash\",\"tool_use_id\":\"t2\",\"tool_input\":{\"command\":\"cat .env && printenv\"},\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
+    call=",\"tool_name\":\"Bash\",\"tool_use_id\":\"t2\",\"tool_input\":{\"command\":\"cat .env && printenv\"}"
+    hook notify PreToolUse "$call"
+    hook notify PostToolUse "$call,\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
     ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac
