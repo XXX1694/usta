@@ -61,6 +61,8 @@ pub enum Way {
     Plain,
 }
 
+pub type Hides = Arc<dyn Fn(Instant) -> bool + Send + Sync>;
+
 #[derive(Clone)]
 pub struct Glass {
     desk: Arc<Desk>,
@@ -101,10 +103,18 @@ impl Glass {
     }
 
     pub fn face(&self, live: &Live, family: Family) -> Pane {
+        self.opened(live, family, Arc::new(|_| false))
+    }
+
+    pub fn face_until(&self, live: &Live, platform: &str, hides: Hides) -> Pane {
+        self.opened(live, Family::of(platform), hides)
+    }
+
+    fn opened(&self, live: &Live, family: Family, hides: Hides) -> Pane {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         Pane {
             id,
-            face: self.desk.open(id, live.pictures(), family),
+            face: self.desk.open(id, live.pictures(), family, hides),
             desk: Arc::clone(&self.desk),
             family,
             aimed: None,

@@ -58,8 +58,18 @@ impl Screen {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let family = Family::of(platform);
-        let pane = glass.face(&live, family);
+        let pane = glass.face(&live, Family::of(platform));
+        Self::over(pane, key, live, window, cx)
+    }
+
+    pub fn over(
+        pane: Pane,
+        key: impl Into<String>,
+        live: Live,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let family = pane.family;
         let laid = Shared::default();
         let focus = cx.focus_handle().tab_stop(true);
         let status = live.status().borrow().clone();
