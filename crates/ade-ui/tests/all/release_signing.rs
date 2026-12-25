@@ -172,6 +172,10 @@ fn what_github_built_and_checked_is_signed_here_and_goes_out() {
     refuses("the image of GitHub is not there yet (it is being built)");
     github("parts", "");
     github("green", "11\n");
+    refuses("GitHub has no green check of ");
+    github("passed", "crates window\n");
+    refuses("GitHub has no green check of ");
+    github("passed", "crates lint window\n");
     refuses("the image of GitHub is not there yet (it is being built)");
     github("ended", "failure\n");
     refuses("the image of GitHub is not there yet (failure)");
