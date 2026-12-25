@@ -1,3 +1,4 @@
+mod server;
 mod told;
 
 use std::collections::{BTreeMap, HashMap};
@@ -11,15 +12,14 @@ use ade_core::Program;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use crate::able::Able;
-use crate::book::{Book, Page};
-use crate::client::{Asked, Client, Heard};
+use crate::book::Page;
+use crate::client::{Asked, Heard};
 use crate::error::LspError;
-use crate::life::{Does, Happened, Keeper, Life};
+use crate::life::{Does, Happened, Life};
 use crate::pool::{Event, Key, Standing, Ways};
-use crate::process::Process;
 use crate::recipe::Tongue;
 use crate::{root, uri};
+use server::Server;
 
 const MOST_WAIT: usize = 64;
 const MOST_OF_RUST: usize = 3;
@@ -59,23 +59,6 @@ pub(crate) enum Job {
     Ends,
 }
 
-#[derive(Default)]
-struct Server {
-    keeper: Keeper,
-    book: Book,
-    able: Able,
-    process: Option<Process>,
-    program: Option<Program>,
-    said: Vec<String>,
-    turn: u64,
-    questions: Vec<Question>,
-    errands: Vec<String>,
-    is_restless: bool,
-    pushed: HashMap<PathBuf, Vec<Value>>,
-    pulled: HashMap<PathBuf, Vec<Value>>,
-    looks_at: BTreeMap<PathBuf, Duration>,
-}
-
 pub(crate) struct Worker {
     ways: Arc<Ways>,
     jobs: Sender<Job>,
@@ -83,74 +66,6 @@ pub(crate) struct Worker {
     servers: BTreeMap<Key, Server>,
     homes: HashMap<PathBuf, Key>,
     began: Instant,
-}
-
-impl Server {
-    fn standing(&self) -> Standing {
-        match self.keeper.life() {
-            Life::Ready if self.is_restless || !self.errands.is_empty() => Standing::Reading,
-            Life::Ready => Standing::Ready,
-            Life::Seeking | Life::Starting => Standing::Starting,
-            Life::Asleep => Standing::Resting,
-            Life::Missing => Standing::Missing {
-                program: "",
-                install: "",
-            },
-            Life::Fallen { again_at } => Standing::Fallen {
-                starts_again: again_at.is_some(),
-                said: self.said.clone(),
-            },
-        }
-    }
-
-    fn client(&self) -> Option<&Client> {
-        let process = self.process.as_ref();
-        process
-            .filter(|_| self.keeper.life() == Life::Ready)
-            .map(|process| &process.client)
-    }
-
-    fn tell(&self, method: &str, params: Option<&Value>) {
-        if let (Some(client), Some(params)) = (self.client(), params) {
-            client.tell(method, params);
-        }
-    }
-
-    fn asks(&self, question: Question) {
-        let Question {
-            path,
-            ability,
-            method,
-            params,
-            gives,
-        } = question;
-        let given = match (self.client(), self.book.page(&path)) {
-            (Some(_), Some(_)) if !self.able.can(ability) => Err(LspError::Unable),
-            (Some(client), Some(page)) => {
-                let asked = client.ask(method, &params(page));
-                Ok((asked, Arc::clone(&page.text)))
-            }
-            (None, _) => Err(LspError::Gone),
-            (_, None) => Err(LspError::Nobody),
-        };
-        gives.send(given).ok();
-    }
-
-    fn forgets_what_was_told(&mut self) {
-        self.able = Able::default();
-        self.errands.clear();
-        self.is_restless = false;
-        self.pushed.clear();
-        self.pulled.clear();
-        self.looks_at.clear();
-    }
-
-    fn forgets_the_process(&mut self) {
-        self.forgets_what_was_told();
-        for question in self.questions.drain(..) {
-            question.gives.send(Err(LspError::Gone)).ok();
-        }
-    }
 }
 
 impl Worker {
