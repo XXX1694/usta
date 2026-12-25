@@ -232,6 +232,7 @@ pub enum Telling {
     Works,
     Checks,
     Calls,
+    Ready,
     Over,
 }
 
