@@ -4,7 +4,7 @@ use gpui_kit::{App, Hsla, Rgba, TestAppContext};
 
 use crate::agent_look::sign_of;
 use crate::drawing::ink as drawn;
-use crate::{fill, look};
+use crate::{berkut, fill, look};
 
 const TEXT: f32 = 4.5;
 const HIGH: f32 = 7.0;
@@ -163,17 +163,26 @@ fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppCon
                 at_least(TEXT, "a plus", look.state.passed, ground, added);
                 at_least(TEXT, "a minus", look.state.failed, ground, removed);
             }
-            for (place, surface) in [
-                ("the page", look.ground.page),
-                ("an inset", look.ground.inset),
-            ] {
+            let (page, inset) = (look.ground.page, look.ground.inset);
+            let stands = [("the page", page), ("an inset", inset)];
+            let bands = [
+                ("an added line", layered(look.diff.added, inset)),
+                ("a removed line", layered(look.diff.removed, inset)),
+            ];
+            let bands = bands.into_iter().filter(|_| !look.is_dark);
+            for (place, surface) in stands.into_iter().chain(bands) {
                 let place = format!("{place} in {}", look.id);
+                let arrow = fill::at_rest(cx);
+                at_least(LARGE_OR_CONTROL, "an arrow at rest", arrow, &place, surface);
+            }
+            if !look.is_dark {
+                let head = fill::idle(cx).opacity(berkut::DENSE);
                 at_least(
                     LARGE_OR_CONTROL,
-                    "an arrow at rest",
-                    fill::at_rest(cx),
-                    &place,
-                    surface,
+                    "the head of an eagle",
+                    head,
+                    &look.id,
+                    page,
                 );
             }
         }
