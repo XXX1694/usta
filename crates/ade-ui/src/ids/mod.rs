@@ -109,6 +109,7 @@ pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
 pub const SESSION_BLANK: &str = "session-blank";
+pub const SESSION_QUESTION: &str = "session-question";
 pub const SESSION_DONE: &str = "session-done";
 pub const SESSION_THINKING: &str = "session-thinking";
 pub const FIELD: &str = "field";
@@ -124,6 +125,8 @@ pub const SESSION_NOTICE_ALSO: &str = "session-notice-also";
 pub const SESSION_NOTICE_DETAILS: &str = "session-notice-details";
 pub const SESSION_NOTICE_COPY: &str = "session-notice-copy";
 pub const SESSION_NOTICE_RAW: &str = "session-notice-raw";
+pub const SESSION_ALONG_MAIN: &str = "session-along-main";
+pub const SESSION_ALONG_ALSO: &str = "session-along-also";
 pub const SESSION_INSTALL_HOOKS: &str = "session-install-hooks";
 
 pub fn gallery_section(title: &str) -> ElementId {

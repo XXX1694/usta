@@ -1,15 +1,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{SessionId, WindowId};
+use ade_core::{EventBus, SessionId, TerminalId, WindowId, journal};
+use ade_host::wire::Seen;
 use ade_host::{Link, Place};
 use ade_terminal::{SpawnOptions, Terminal, TerminalEvent};
 use gpui_kit::{Context, Focusable as _, Window};
+use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::agents::Origin;
-use super::{TabId, Terminals};
+use super::{Launch, TabId, Terminals, about};
 use crate::closed::Part;
 
 const PROGRAM: &str = "usta-host";
@@ -18,17 +19,31 @@ const PROGRAM: &str = "usta-host";
 pub enum Seat {
     #[default]
     Here,
-    AtTheHost(Arc<Link>, SessionId),
+    AtTheHost(Arc<Link>, SessionId, Value),
+    FoundThere(Arc<Link>, TerminalId),
 }
 
 impl Seat {
+    pub(crate) fn was_found(&self) -> bool {
+        matches!(self, Seat::FoundThere(..))
+    }
+
+    pub(crate) fn ends(&self) {
+        if let Seat::FoundThere(link, terminal) = self {
+            link.ends(*terminal);
+        }
+    }
+
     pub async fn opens(
         self,
         options: SpawnOptions,
     ) -> Result<(Terminal, UnboundedReceiver<TerminalEvent>), String> {
         match self {
             Seat::Here => Terminal::spawn(options).map_err(|error| error.to_string()),
-            Seat::AtTheHost(link, session) => link.opens(Some(session), options).await,
+            Seat::AtTheHost(link, session, about) => {
+                link.opens(Some(session), options, about).await
+            }
+            Seat::FoundThere(link, terminal) => link.shows(terminal, options).await,
         }
     }
 }
@@ -38,7 +53,12 @@ fn program() -> Option<PathBuf> {
     Some(own.with_file_name(PROGRAM)).filter(|program| program.is_file())
 }
 
-pub fn link_to_the_host(runtime: &Handle, data: &Path) -> Option<Arc<Link>> {
+pub fn link_to_the_host(
+    runtime: &Handle,
+    data: &Path,
+    store: &Path,
+    bus: &EventBus,
+) -> Option<Arc<Link>> {
     if !Part::Host.is_open() {
         return None;
     }
@@ -46,8 +66,12 @@ pub fn link_to_the_host(runtime: &Handle, data: &Path) -> Option<Arc<Link>> {
         tracing::error!("the host does not lie beside Usta, terminals open here");
         return None;
     };
-    let place = Place::of(data);
-    let link = Link::begins(runtime, place, program, WindowId::new());
+    let place = Place::of(data).keeping(store);
+    let place = match journal::folder() {
+        Some(folder) => place.noting_in(folder),
+        None => place,
+    };
+    let link = Link::begins(runtime, place, program, WindowId::new(), Some(bus));
     Some(Arc::new(link))
 }
 
@@ -56,10 +80,23 @@ impl Terminals {
         self.host = Some(host);
     }
 
-    pub(super) fn seat(&self, session: SessionId, origin: &Origin) -> Seat {
+    pub fn finds(
+        &mut self,
+        host: &Arc<Link>,
+        seen: Seen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<SessionId> {
+        let (session, launch) = (seen.session?, about::read(seen.about)?);
+        let seat = Seat::FoundThere(Arc::clone(host), seen.terminal);
+        self.open_at(seat, session, launch, false, window, cx);
+        Some(session)
+    }
+
+    pub(super) fn seat(&self, session: SessionId, launch: &Launch) -> Seat {
         match &self.host {
-            Some(host) if !origin.is_agent() => Seat::AtTheHost(Arc::clone(host), session),
-            _ => Seat::Here,
+            Some(host) => Seat::AtTheHost(Arc::clone(host), session, about::told(launch)),
+            None => Seat::Here,
         }
     }
 

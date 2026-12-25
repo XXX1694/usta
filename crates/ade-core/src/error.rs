@@ -1,5 +1,6 @@
 use std::io;
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -32,9 +33,16 @@ pub enum StoreError {
         #[source]
         source: Box<StoreError>,
     },
+    #[error("the host: {said}")]
+    AtTheHost {
+        trouble: StoreTrouble,
+        is_damage: bool,
+        said: String,
+    },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StoreTrouble {
     Damaged,
     Newer,
@@ -69,6 +77,7 @@ impl StoreError {
         match self {
             StoreError::SchemaTooNew { .. } => StoreTrouble::Newer,
             StoreError::Files(error) => StoreTrouble::of_the_disk(error),
+            StoreError::AtTheHost { trouble, .. } => *trouble,
             StoreError::NotCopied { source, .. } => match source.trouble() {
                 StoreTrouble::Full => StoreTrouble::NoRoomForACopy,
                 StoreTrouble::Busy => StoreTrouble::Busy,
@@ -97,6 +106,12 @@ impl StoreError {
             self,
             StoreError::Sqlite(rusqlite::Error::SqliteFailure(failure, _))
                 if matches!(failure.code, ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)
+        ) || matches!(
+            self,
+            StoreError::AtTheHost {
+                is_damage: true,
+                ..
+            }
         )
     }
 

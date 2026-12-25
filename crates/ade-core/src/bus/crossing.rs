@@ -125,6 +125,15 @@ impl Crossing {
         self.arrives.clone()
     }
 
+    pub fn is_empty(&self) -> bool {
+        let queue = self.shore.queue();
+        queue.waiting.is_empty() && queue.skipped == 0
+    }
+
+    pub fn leaves_now(&mut self) -> Option<BusRecv> {
+        self.shore.gives()
+    }
+
     pub async fn leaves(&mut self) -> BusRecv {
         loop {
             if let Some(told) = self.shore.gives() {

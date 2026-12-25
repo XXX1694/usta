@@ -41,11 +41,12 @@ impl Steps<'_> {
         let pr = foot.pr.as_ref().map(|pr| pr.id.clone());
         let server = pr.as_ref().map_or("", |pr| pr.repo.kind.name());
         let rests = self.busy || step == PrStep::Merge { rests: true };
-        let leads = matches!(step, PrStep::Merge { .. }) && self.is_free();
+        let leads = self.panel.leads_with_a_step(cx);
         let button = Button::new(ids::CHANGES_PR).label(step.label(server));
-        let button = match rests || leads {
-            true => button.commit(rests, cx),
-            false => button.offered(cx.theme().foreground, cx),
+        let button = match step {
+            PrStep::Merge { .. } => button.first(leads, rests, cx),
+            _ if rests => button.commit(true, cx),
+            _ => button.offered(cx.theme().foreground, cx),
         };
         let session = self.session.id;
         button

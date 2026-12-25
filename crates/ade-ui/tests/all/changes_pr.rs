@@ -1,7 +1,6 @@
 use ade_core::forge::{Outcome, Pr, PrState};
 use ade_forge::Lack;
 use ade_ui::ids;
-use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -13,12 +12,9 @@ use crate::support::{frame, wait_until};
 fn line(cx: &mut VisualTestContext) -> String {
     frame(cx);
     cx.update(|window, _| {
-        let drawn = texts(window);
-        let in_the_line = drawn
-            .iter()
-            .filter(|text| text.path().contains(&ids::CHANGES_REVIEW.into()));
-        let said: Vec<&str> = in_the_line.map(|text| text.text()).collect();
-        said.join(" ")
+        let line = window.try_find(ids::CHANGES_REVIEW);
+        let line = line.and_then(|line| line.label().map(ToOwned::to_owned));
+        line.unwrap_or_default()
     })
 }
 

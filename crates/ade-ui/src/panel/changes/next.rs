@@ -149,10 +149,11 @@ impl Foot {
             };
             let push = can_push.then_some(Other::Push);
             let open = can_open.then_some(Other::OpenPr);
+            let discard = (!is_changing).then_some(Other::DiscardAll);
             return Self::does(
                 line,
                 Next::Commit,
-                known([push, open, merge, server, Some(Other::DiscardAll)]),
+                known([push, open, merge, server, discard]),
             );
         }
         if !has_a_branch {

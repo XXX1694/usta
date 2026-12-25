@@ -1,11 +1,9 @@
 use std::path::PathBuf;
 
-use ade_bridge::Bridge;
 use ade_core::journal::Pen;
 use ade_core::{
     BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
 };
-use ade_forge::OnThisMac;
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -21,7 +19,7 @@ use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::demo;
 use crate::glass;
-use crate::hearing::{Ear, Heard};
+use crate::hearing::{Ear, Heard, Hears};
 use crate::instance;
 use crate::launch::Launch;
 use crate::look;
@@ -49,7 +47,7 @@ struct Feeds {
     subscription: BusSubscription,
     bus: EventBus,
     keeper: Option<Keeper>,
-    hearing: Option<(Result<Bridge, String>, Ear)>,
+    hearing: Option<(Result<Hears, String>, Ear)>,
     pretend: Option<Toolbox>,
     host: Option<std::sync::Arc<ade_host::Link>>,
 }
@@ -111,16 +109,20 @@ pub fn run(launch: Launch) -> Result<()> {
             runtime.spawn(stage::hand_out(bus.subscribe(), toolbox));
             runtime.spawn(DemoFeed::new(bus.clone()).run())
         });
+    let host = launch.bridge_home().zip(launch.store_path());
+    let host = host.and_then(|(home, store)| {
+        terminals::link_to_the_host(runtime.handle(), &home, &store, &bus)
+    });
     let hearing = launch.bridge_home().map(|home| {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);
-        (runtime.block_on(ear.listen()), ear)
+        match &host {
+            Some(host) => (Ok(Hears::AtTheHost(std::sync::Arc::clone(host))), ear),
+            None => (runtime.block_on(ear.listen()).map(Hears::from), ear),
+        }
     });
-    let host = launch
-        .bridge_home()
-        .and_then(|home| terminals::link_to_the_host(runtime.handle(), &home));
     let keeper = launch
         .store_path()
-        .map(|path| Keeper::new(runtime.handle(), bus.clone(), path));
+        .map(|path| Keeper::new(runtime.handle(), bus.clone(), path).at_the_host(host.clone()));
     let feeds = Feeds {
         subscription,
         bus,
@@ -241,7 +243,7 @@ fn learn_the_version(hands: Option<release::Hands>, cx: &App) {
 
 fn connect(
     cockpit: &Entity<Cockpit>,
-    hearing: Option<(Result<Bridge, String>, Ear)>,
+    hearing: Option<(Result<Hears, String>, Ear)>,
     stored: Option<(Result<Stored, Shut>, Keeper)>,
     home: Option<PathBuf>,
     window: &mut Window,
@@ -343,20 +345,23 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.check_readiness(cx);
                 cockpit.look_where_usta_stands(cx);
                 if Part::Links.is_open() {
-                    let shell = cockpit.terminals().read(cx).shell().to_owned();
-                    let doors = OnThisMac::new(shell, ade_git::is_in_the_history);
-                    cockpit.follow_prs(std::sync::Arc::new(doors), cx);
+                    cockpit.follow_the_prs_of_this_mac(cx);
                 }
             });
         }
         match (pretend, launch.scene) {
-            (Some(toolbox), Some(scene)) => stage::set(scene, &shell, toolbox, &bus, cx),
+            (Some(toolbox), Some(scene)) => {
+                stage::set(scene, &shell, toolbox, &bus, cx);
+                stage::remembers(scene, &cockpit, cx);
+            }
             (Some(toolbox), None) => {
                 cockpit.update(cx, |cockpit, cx| cockpit.use_tools(toolbox, None, cx));
             }
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);
+        let opened = shell.clone();
+        cx.defer(move |cx| opened.update(cx, |shell, cx| shell.restores_the_panel(cx)));
         carried::install(inbox.as_deref(), window, cx);
         shell
     });

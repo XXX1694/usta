@@ -37,7 +37,7 @@ ru = "Картинки и файлы над сообщением"
 
 [plain_words]
 en = "Plain words for what a command does"
-ru = "Простые слова о том, что делает команда"
+ru = "Команды агента простыми словами"
 
 [text_size]
 en = "The size of the text is yours"
@@ -46,3 +46,7 @@ ru = "Размер текста выбираете вы"
 [signed]
 en = "Opens without a warning of macOS"
 ru = "Открывается без предупреждения macOS"
+
+[russian]
+en = "Usta speaks Russian"
+ru = "Usta говорит по-русски"
