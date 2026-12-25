@@ -1,3 +1,4 @@
+use super::DEEPEST;
 use super::docker::{self, after};
 use super::on_server::first_after;
 use super::unwrapped::{Inner, begin, called, inner, setting};
@@ -39,15 +40,20 @@ const FIND_CHANGES: [&str; 9] = [
 const TESTS_NGINX: [&str; 5] = ["-t", "-T", "-q", "-v", "-V"];
 
 pub(super) fn only_looks(command: &str) -> bool {
-    steps(command).is_some_and(|steps| !steps.is_empty() && steps.iter().all(looks))
+    all_look(command, 0)
 }
 
-pub(super) fn looks(step: &Step) -> bool {
+fn all_look(command: &str, depth: usize) -> bool {
+    let steps = steps(command).filter(|steps| !steps.is_empty());
+    steps.is_some_and(|steps| steps.iter().all(|step| looks(step, depth + 1)))
+}
+
+pub(super) fn looks(step: &Step, depth: usize) -> bool {
     let writes = step
         .writes
         .iter()
         .any(|path| !NOWHERE.contains(&path.as_str()));
-    if writes || !step.given.is_empty() {
+    if depth > DEEPEST || writes || !step.given.is_empty() {
         return false;
     }
     if asks_where_it_is(&step.words) {
@@ -62,9 +68,9 @@ pub(super) fn looks(step: &Step) -> bool {
         all,
     };
     match inner(call, &[]) {
-        Inner::Script(script) => only_looks(&script),
+        Inner::Script(script) => all_look(&script, depth),
         Inner::Words(_) => false,
-        Inner::Itself => is_a_look(call),
+        Inner::Itself => is_a_look(call, depth),
     }
 }
 
@@ -79,7 +85,7 @@ fn is_a_range(script: &str) -> bool {
     script.ends_with('p') && script.chars().all(is_known)
 }
 
-fn is_a_look(call: Call<'_>) -> bool {
+fn is_a_look(call: Call<'_>, depth: usize) -> bool {
     match call.program {
         program if LOOKS.contains(&program) => true,
         "rg" => !call.has(&["--pre"]),
@@ -117,7 +123,7 @@ fn is_a_look(call: Call<'_>) -> bool {
             matches!(verb, "status" | "show" | "cat" | "is-active" | "is-enabled")
                 || verb.starts_with("list-")
         }
-        "docker" | "podman" | "docker-compose" => docker::looks(call),
+        "docker" | "podman" | "docker-compose" => docker::looks(call, depth),
         "kubectl" => matches!(
             first_after(call, &VALUED_IN_KUBECTL),
             "get" | "describe" | "logs" | "top" | "version" | "explain" | "cluster-info"

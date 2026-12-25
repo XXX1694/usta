@@ -22,13 +22,18 @@ fn plain(name: &str) -> String {
 }
 
 fn meets(known: &mut Vec<String>, others: &[String]) -> bool {
-    let before = known.len();
+    let mut is_somebody_new = false;
     for other in others {
-        if !known.contains(other) && known.len() < MOST_KNOWN {
-            known.push(other.clone());
+        if known.contains(other) {
+            continue;
         }
+        if known.len() == MOST_KNOWN {
+            known.remove(0);
+        }
+        known.push(other.clone());
+        is_somebody_new = true;
     }
-    known.len() > before
+    is_somebody_new
 }
 
 impl Strangers {

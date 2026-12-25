@@ -91,7 +91,8 @@ fn text_of_others_comes_with_a_tracker_and_with_a_talk_on_github() {
     }
     for command in [
         "gh issue view 12",
-        "cd app && gh -R acme/shop issue list --limit 5",
+        "cd app && gh -R acme/shop issue list --json title,body",
+        "gh search issues --repo acme/shop crash",
         "gh pr view 5 --comments",
         "gh api repos/acme/shop/issues/12/comments",
         "body=$(gh issue view 12 --json body)",
@@ -99,7 +100,16 @@ fn text_of_others_comes_with_a_tracker_and_with_a_talk_on_github() {
         let told = from("Bash", Some(command));
         assert_eq!(told, Some(Strangers::place("GitHub")), "{command}");
     }
-    for command in ["gh pr view 5", "gh pr checks 5", "ls issues", "gh run list"] {
+    for command in [
+        "gh pr view 5",
+        "gh pr checks 5",
+        "ls issues",
+        "gh run list",
+        "gh issue list",
+        "gh issue list --assignee @me --state open",
+        "gh issue list --author @me --json title,body",
+        "gh issue status",
+    ] {
         assert_eq!(from("Bash", Some(command)), None, "{command}");
     }
     assert_eq!(from("mcp__usta__device_tap", None), None);
@@ -156,6 +166,23 @@ fn trust_lasts_until_somebody_new_writes() {
     known.meet(&Strangers::person("maria"));
     assert!(known.are_watched());
     assert!(!Strangers::default().are_watched());
+}
+
+#[test]
+fn a_crowd_does_not_hide_a_new_name() {
+    let mut known = Strangers::default();
+    for number in 0..32 {
+        known.meet(&Strangers::person(&format!("person-{number}")));
+    }
+    known.trust();
+    known.meet(&Strangers::person("person-31"));
+    assert!(!known.are_watched());
+    let newcomer = Strangers::person("devon");
+    known.meet(&newcomer);
+    assert!(known.are_watched(), "the 33rd name takes the trust away");
+    known.trust();
+    known.meet(&newcomer);
+    assert!(!known.are_watched(), "and is remembered");
 }
 
 #[test]

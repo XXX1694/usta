@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use ade_core::strangers::Strangers;
 use ade_core::{
     AgentKind, Effort, PermissionMode, SessionChange, SessionId, TaskSession, TimelineItem,
     TracePayload, UserReply, time,
@@ -124,7 +125,10 @@ impl Cockpit {
     pub fn offers_auto(&self, id: SessionId) -> bool {
         let asks_a_person = self.state.session(id).is_some_and(|session| {
             session.agent == AgentKind::Claude
-                && session.strangers.is_none()
+                && !session
+                    .strangers
+                    .as_ref()
+                    .is_some_and(Strangers::are_watched)
                 && matches!(
                     session.permission_mode,
                     PermissionMode::Default | PermissionMode::AcceptEdits
