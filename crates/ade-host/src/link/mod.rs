@@ -245,7 +245,7 @@ impl Holder {
                 },
                 Err(error) => error.to_string(),
             };
-            tracing::warn!(why = error, "the host is not there");
+            tracing::warn!(%error, "the host is not there");
             self.tells.send_replace(Some(error));
             sleep(pause).await;
             pause = (pause * 2).min(LONGEST_PAUSE);
@@ -389,7 +389,10 @@ impl Holder {
                 let refused = refusal.terminal.and_then(|terminal| ends.remove(&terminal));
                 match refused {
                     Some(kept) => kept.ends_because(&refusal.why),
-                    None => tracing::warn!(why = refusal.why, "the host refused"),
+                    None => {
+                        let why = &refusal.why;
+                        tracing::warn!(%why, "the host refused");
+                    }
                 }
             }
             ToWindow::NotTyped(terminal, bytes) => {
