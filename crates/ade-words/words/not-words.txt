@@ -84,7 +84,6 @@ ade-core/src/session.rs
 ade-core/src/team/
 ade-core/src/timeline/
 ade-core/src/trace.rs
-ade-core/src/trouble.rs
 ade-devices/src/android/
 ade-devices/src/device.rs
 ade-devices/src/error.rs
@@ -135,8 +134,6 @@ ade-ui/src/cockpit/
 ade-ui/src/code/
 ade-ui/src/column_head.rs
 ade-ui/src/commits/
-ade-ui/src/craft.rs
-ade-ui/src/crew.rs
 ade-ui/src/demo.rs
 ade-ui/src/detail.rs
 ade-ui/src/dialogs.rs
@@ -156,13 +153,11 @@ ade-ui/src/projects/
 ade-ui/src/publish.rs
 ade-ui/src/quit/
 ade-ui/src/readiness/
-ade-ui/src/role.rs
 ade-ui/src/segmented.rs
 ade-ui/src/session/
 ade-ui/src/signal.rs
 ade-ui/src/status.rs
 ade-ui/src/storage.rs
-ade-ui/src/team/
 ade-ui/src/terminal/
 ade-ui/src/toasts.rs
 ade-ui/src/trouble/

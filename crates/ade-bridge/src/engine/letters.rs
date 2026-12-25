@@ -1,5 +1,6 @@
 use ade_core::letter::{SEND_MESSAGE, agent_reached, line_of};
-use ade_core::{Delivery, EventId, TraceEvent, TraceKind, TracePayload};
+use ade_core::{Delivery, EventId, Line, TraceEvent, TraceKind, TracePayload};
+use ade_words::Told;
 use serde_json::Value;
 
 use super::Live;
@@ -27,9 +28,10 @@ impl Live {
         (name.to_owned(), launch)
     }
 
-    pub(super) fn writing(&self, tool: &str, input: &Value) -> Option<String> {
+    pub(super) fn writing(&self, tool: &str, input: &Value) -> Option<Line> {
         let (to, _) = is_letter(tool).then(|| self.addressee(input))?;
-        Some(format!("Writing to {}", ade_core::letter::addressee(&to)))
+        let who = ade_core::letter::addressee(&to).to_owned();
+        Some(Told::WritingTo { who }.into())
     }
 
     pub(super) fn letter(&self, by: &Agent, input: &Value) -> TraceEvent {

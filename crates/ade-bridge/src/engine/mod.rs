@@ -25,9 +25,12 @@ mod trouble;
 mod turn;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, EventBus, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind};
+use ade_core::{
+    AgentStatus, EventBus, Line, PermissionMode, Stage, TaskSession, TraceEvent, TraceKind,
+};
 use tokio::time::Instant;
 
 use crate::transcript::Tail;
@@ -40,7 +43,7 @@ use loops::Loops;
 use messages::Streaming;
 use roster::Roster;
 use running::Tools;
-use turn::{Compaction, Turn};
+use turn::{Compaction, StepOver, Turn};
 
 pub(crate) use gates::{Checks, Step};
 pub(crate) use keeper::Told;
@@ -80,6 +83,9 @@ pub(crate) struct Live {
     brought_back: Option<String>,
     not_kept: Option<String>,
     at_hand: Option<TaskSession>,
+    stands_at: Option<PathBuf>,
+    real_root: Option<(PathBuf, PathBuf)>,
+    step_over: Option<StepOver>,
 }
 
 impl Live {
@@ -114,6 +120,9 @@ impl Live {
             brought_back: None,
             not_kept: None,
             at_hand: None,
+            stands_at: None,
+            real_root: None,
+            step_over: None,
         }
     }
 
@@ -134,7 +143,7 @@ impl Live {
         self.session.agent_mode = None;
     }
 
-    fn trace(&self, kind: TraceKind, summary: impl Into<String>) -> TraceEvent {
+    fn trace(&self, kind: TraceKind, summary: impl Into<Line>) -> TraceEvent {
         TraceEvent::new(self.session.id, Stage::Direct, AGENT, kind, summary)
     }
 
@@ -144,28 +153,29 @@ impl Live {
         }
     }
 
-    fn working(&mut self, activity: impl Into<String>) {
+    fn working(&mut self, activity: impl Into<Line>) {
         if self.session.agent_status.is_ended() {
             return;
         }
-        self.session.activity = Some(activity.into());
+        self.session.does(activity);
         if self.asks.iter().any(Ask::is_waiting) {
             return;
         }
         self.session.agent_status = AgentStatus::Working;
-        self.session.attention = None;
+        self.session.asks_for_nothing();
     }
 
-    fn needs_you(&mut self, attention: impl Into<String>) {
+    fn needs_you(&mut self, attention: impl Into<Line>) {
         if self.session.agent_status.is_ended() {
             return;
         }
         self.session.agent_status = AgentStatus::NeedsYou;
-        self.session.attention = Some(attention.into());
+        self.session.asks_for(attention);
     }
 
     fn settle(&mut self, before: &TaskSession, bus: &EventBus) {
         self.session.waits_for_subagents = self.waits_for_subagents();
+        self.session.may_have_come_to_rest(before.agent_status);
         if self.session != *before {
             self.session.touch();
             bus.publish_session(self.session.clone());

@@ -192,7 +192,7 @@ async fn a_recorded_command_runs_after_it_is_allowed() {
     let needs_you = rig.seen.iter().any(|event| {
         matches!(event, BusEvent::Session(session)
             if session.agent_status == AgentStatus::NeedsYou
-                && session.attention.as_deref().is_some_and(|text| text.starts_with("Allow Bash: echo usta-probe")))
+                && session.attention.as_deref() == Some("Wants to change files"))
     });
     assert!(needs_you);
 

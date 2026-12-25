@@ -32,6 +32,8 @@ pub enum Toil {
     Thinks,
     Reads,
     Writes,
+    Checks,
+    Waits,
 }
 
 impl Toil {
@@ -52,6 +54,9 @@ impl Toil {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::deeds;
+    use crate::fact::Fact;
+    use ade_words::Told;
 
     #[test]
     fn the_first_word_tells_what_the_agent_does() {
@@ -69,5 +74,37 @@ mod tests {
             assert_eq!(Toil::of(Some(said)), toil, "{said}");
         }
         assert_eq!(Toil::of(None), Toil::Thinks);
+    }
+
+    fn drawn(toil: Toil) -> Toil {
+        match toil {
+            Toil::Checks | Toil::Waits => Toil::Thinks,
+            toil => toil,
+        }
+    }
+
+    #[test]
+    fn a_fact_is_drawn_as_its_sentence_was() {
+        for (key, _) in Told::ENGLISH {
+            let part = |name: &str| match name {
+                "n" | "tries" => Some("2".to_owned()),
+                _ => Some("harbor".to_owned()),
+            };
+            let fact = Fact::Told(Told::of(key, part).unwrap());
+            let said = fact.in_english();
+            assert_eq!(drawn(fact.toil()), Toil::of(Some(&said)), "{said}");
+        }
+        for tool in deeds::tools() {
+            let named = Some("harbor".to_owned());
+            let fact = Fact::Deed { tool, named };
+            let said = fact.in_english();
+            assert_eq!(drawn(fact.toil()), Toil::of(Some(&said)), "{said}");
+        }
+        let checks = Told::Checking {
+            name: "tests".to_owned(),
+        };
+        assert_eq!(Fact::Told(checks).toil(), Toil::Checks);
+        let waits = Told::SubagentsWorking { n: 3 };
+        assert_eq!(Fact::Told(waits).toil(), Toil::Waits);
     }
 }

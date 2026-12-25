@@ -87,7 +87,7 @@ async fn an_interrupt_ends_the_commands_of_the_main_agent_only() {
     assert_eq!(outcome(&stopped), (Some(1), "Interrupted"));
     assert!(!stopped.is_running());
     assert!(rig.row(theirs).is_running());
-    assert_eq!(after.activity.as_deref(), Some("1 subagent working"));
+    assert_eq!(after.activity.as_deref(), Some("1 agent at work"));
 
     rig.told("SubagentStop", by(A, json!({}))).await;
     assert_eq!(running(&rig), Vec::<String>::new());

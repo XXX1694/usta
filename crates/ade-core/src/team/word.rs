@@ -63,7 +63,7 @@ impl Word {
             What::Letter(letter) => &letter.line,
             What::Report(report) => &report.text,
             What::Ask(ask) => &ask.what,
-            What::Fault(why) => why,
+            What::Fault(fault) => &fault.why,
             What::Said(said) => said,
             What::Step(step) => &step.done.text,
         }

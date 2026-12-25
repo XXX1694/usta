@@ -12,6 +12,7 @@ use crate::cockpit::Cockpit;
 use crate::ids;
 
 pub(crate) use dialogs::end_after_a_question;
+pub use dialogs::what_stays;
 
 pub fn menu(
     cockpit: &Entity<Cockpit>,

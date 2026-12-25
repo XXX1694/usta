@@ -1,5 +1,6 @@
 use ade_core::enclosed::told;
-use ade_core::{AgentStatus, EventBus, SessionTask, TaskState, TraceKind, TracePayload};
+use ade_core::{AgentStatus, EventBus, Line, SessionTask, TaskState, TraceKind, TracePayload};
+use ade_words::Told;
 use serde_json::Value;
 
 use super::Live;
@@ -14,7 +15,6 @@ use crate::trouble::Failure;
 
 const TITLE: usize = 72;
 const SUMMARY: usize = 120;
-const CLOSED: &str = "Conversation closed";
 
 impl Live {
     pub(super) fn handle(&mut self, event: HookEvent, bus: &EventBus) {
@@ -35,10 +35,10 @@ impl Live {
                     && !self.session.agent_status.is_ended()
                     && self.session.agent_status != AgentStatus::Working
                 {
-                    self.session.activity = Some(match source.as_str() {
-                        "resume" => "Resumed".to_owned(),
-                        "clear" => "Conversation cleared".to_owned(),
-                        _ => "No messages yet".to_owned(),
+                    self.session.does(match source.as_str() {
+                        "resume" => Told::Resumed,
+                        "clear" => Told::ConversationCleared,
+                        _ => Told::NoMessagesYet,
                     });
                 }
             }
@@ -63,6 +63,7 @@ impl Live {
                     self.session.commands_left_running += 1;
                 }
                 self.call_is_over(tool_use_id.as_deref());
+                self.a_step_is_over(&by);
                 self.a_tool_worked(&by, &tool_name, &tool_input, bus);
             }
             HookKind::PostToolUseFailure {
@@ -81,9 +82,13 @@ impl Live {
                     bus,
                 );
                 self.call_is_over(tool_use_id.as_deref());
+                self.a_step_is_over(&by);
                 self.a_tool_failed(&by, &tool_name, &tool_input, &error, bus);
             }
-            HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
+            HookKind::PermissionDenied(call) => {
+                self.denied_by_claude(&by, &call, bus);
+                self.a_step_is_over(&by);
+            }
             HookKind::Notification {
                 message,
                 notification_type,
@@ -159,7 +164,7 @@ impl Live {
                     self.session.agent_status,
                     AgentStatus::Working | AgentStatus::NeedsYou
                 ) {
-                    self.rest(CLOSED);
+                    self.rest(Told::ConversationClosed);
                 }
             }
             HookKind::TaskCreated { .. }
@@ -256,7 +261,7 @@ impl Live {
         let said = last.map(|last| said_line(last, SUMMARY));
         self.end_turn(
             said.filter(|said| !said.is_empty())
-                .unwrap_or_else(|| "Finished".to_owned()),
+                .map_or_else(|| Told::Finished.into(), Line::from),
         );
     }
 

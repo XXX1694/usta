@@ -19,10 +19,16 @@ fn the_list_of_a_stop_is_the_truth_about_who_works() {
     let asking = [Agent::Sub("c".to_owned())];
     let vanished = crew.listed(&[task("a", SUBAGENT), task("sh", "shell")], &asking);
     assert_eq!(vanished, [Agent::Sub("b".to_owned())]);
-    assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
+    assert_eq!(
+        crew.line().as_ref().map(Line::text),
+        Some("2 agents at work")
+    );
     assert!(!crew.knows("sh"));
     crew.listed(&[task("w", WORKFLOW)], &[]);
-    assert_eq!(crew.line().as_deref(), Some("Workflow working"));
+    assert_eq!(
+        crew.line().as_ref().map(Line::text),
+        Some("Workflow working")
+    );
     crew.listed(&[], &[]);
     assert_eq!(crew.line(), None);
 }
@@ -32,15 +38,24 @@ fn a_teammate_nobody_hears_does_not_keep_the_session_at_work_for_ever() {
     let mut crew = Crew::default();
     let team = [task("t", TEAMMATE), task("s", SUBAGENT)];
     crew.listed(&team, &[]);
-    assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
+    assert_eq!(
+        crew.line().as_ref().map(Line::text),
+        Some("2 agents at work")
+    );
 
     let later = Instant::now() + TEAMMATE_AWAY;
     crew.listed_at(later, &team, &[]);
-    assert_eq!(crew.line().as_deref(), Some("1 subagent working"));
+    assert_eq!(
+        crew.line().as_ref().map(Line::text),
+        Some("1 agent at work")
+    );
 
     crew.member("t").heard = later;
     crew.listed_at(later, &team, &[]);
-    assert_eq!(crew.line().as_deref(), Some("2 subagents working"));
+    assert_eq!(
+        crew.line().as_ref().map(Line::text),
+        Some("2 agents at work")
+    );
 }
 
 #[test]
@@ -64,7 +79,10 @@ fn an_interrupt_takes_only_those_the_turn_was_waiting_for() {
     crew.meet("apart", Some("Explore"));
     crew.launched("apart", EventId::new(), true);
     assert_eq!(crew.turn_interrupted(), [Agent::Sub("waited".to_owned())]);
-    assert_eq!(crew.line().as_deref(), Some("1 subagent working"));
+    assert_eq!(
+        crew.line().as_ref().map(Line::text),
+        Some("1 agent at work")
+    );
 }
 
 #[test]
@@ -106,5 +124,5 @@ fn a_helper_of_claude_code_itself_is_not_counted() {
     crew.works("own");
     assert_eq!(crew.line(), None);
     assert!(!crew.left("own"));
-    assert_eq!(crew.signature("own").0, UNNAMED);
+    assert_eq!(crew.signature("own").0, SUBAGENT);
 }

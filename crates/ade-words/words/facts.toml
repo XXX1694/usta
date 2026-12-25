@@ -1,0 +1,347 @@
+[reading]
+with = ["file"]
+en = "Reading {file}"
+ru = "Читает {file}"
+
+[editing]
+with = ["file"]
+en = "Editing {file}"
+ru = "Правит {file}"
+
+[writing]
+with = ["file"]
+en = "Writing {file}"
+ru = "Пишет {file}"
+
+[searching_the_project]
+en = "Searching the project"
+ru = "Ищет по проекту"
+
+[searching_the_web]
+en = "Searching the web"
+ru = "Ищет в интернете"
+
+[running]
+with = ["command"]
+en = "Running {command}"
+ru = "Выполняет {command}"
+
+[sent_a_subagent]
+with = ["task"]
+en = "Subagent: {task}"
+ru = "Помощник: {task}"
+
+[asking_you]
+en = "Asking you a question"
+ru = "Задаёт вам вопрос"
+
+[plan_ready]
+en = "Plan ready for review"
+ru = "Прочтите план"
+
+[updating_tasks]
+en = "Updating tasks"
+ru = "Обновляет задачи"
+
+[getting_tools]
+en = "Getting its tools ready"
+ru = "Готовит инструменты"
+
+[thinking]
+en = "Thinking"
+ru = "Думает"
+
+[working]
+en = "Working"
+ru = "Работает"
+
+[workflow_working]
+en = "Workflow working"
+ru = "Работает workflow"
+
+[subagents_working]
+with = ["n: count"]
+was = ["{n} subagent working", "{n} subagents working"]
+en = { one = "{n} agent at work", other = "{n} agents at work" }
+ru = { one = "{n} агент работает", few = "{n} агента работают", many = "{n} агентов работают" }
+
+[resumed]
+en = "Resumed"
+ru = "Сессия возобновлена"
+
+[conversation_cleared]
+en = "Conversation cleared"
+ru = "Разговор очищен"
+
+[conversation_closed]
+en = "Conversation closed"
+ru = "Разговор закрыт"
+
+[no_messages_yet]
+en = "No messages yet"
+ru = "Сообщений ещё нет"
+
+[finished]
+en = "Finished"
+ru = "Готово"
+
+[checks_could_not_run]
+with = ["reasons"]
+en = "Checks could not run: {reasons}"
+ru = "Проверки не запустились: {reasons}"
+
+[checks_failed]
+with = ["names"]
+en = "{names} failed"
+ru = "Не прошло: {names}"
+
+[checks_failed_again]
+with = ["names", "tries: count"]
+en = { one = "{names} failed again after {tries} retry", other = "{names} failed again after {tries} retries" }
+ru = { one = "Снова не прошло после {tries} повтора: {names}", few = "Снова не прошло после {tries} повторов: {names}", many = "Снова не прошло после {tries} повторов: {names}" }
+
+[fixing_checks]
+en = "Fixing what the checks found"
+ru = "Чинит то, что нашли проверки"
+
+[checks_stopped]
+en = "Checks stopped"
+ru = "Проверки остановлены"
+
+[checking]
+with = ["name"]
+en = "Checking: {name}"
+ru = "Проверяет: {name}"
+
+[check_runs]
+with = ["name"]
+en = "Checking {name}"
+ru = "Проверка {name}"
+
+[subagent_reported]
+en = "Subagent reported back"
+ru = "Помощник отчитался"
+
+[a_subagent_reported]
+en = "A subagent reported back"
+ru = "Помощник отчитался"
+
+[writing_to]
+with = ["who"]
+en = "Writing to {who}"
+ru = "Пишет для {who}"
+
+[in_another_mode]
+with = ["now", "wanted"]
+en = "Claude Code is in {now} mode, not {wanted}"
+ru = "Claude Code в режиме {now}, а не {wanted}"
+
+[goes_in_circles]
+en = "The agent goes round in circles"
+ru = "Агент ходит по кругу"
+
+[subagent_went_silent]
+en = "A subagent has gone silent"
+ru = "Помощник замолчал"
+
+[waits_in_the_terminal]
+en = "Waiting in the terminal"
+ru = "Ждёт в терминале"
+
+[has_a_question]
+en = "Claude has a question"
+ru = "У Claude вопрос"
+
+[usta_asks_to]
+with = ["act"]
+en = "Usta asks to {act}"
+ru = "Usta просит разрешения: {act}"
+
+[allow_usta_to]
+with = ["act"]
+en = "Allow Usta to {act}"
+ru = "Разрешить Usta: {act}"
+
+[asks_to_use]
+with = ["tool", "what"]
+en = "{tool} asks to use {what}"
+ru = "{tool} просит разрешения: {what}"
+
+[allow_tool]
+with = ["tool", "what"]
+en = "Allow {tool}: {what}"
+ru = "Разрешить {tool}: {what}"
+
+[auto_did_not_allow]
+with = ["tool", "what"]
+en = "Auto mode did not allow {tool}: {what}"
+ru = "Режим «Авто» не разрешил {tool}: {what}"
+
+[goes_on_after_the_limit]
+en = "Going on after the limit"
+ru = "Продолжает после лимита"
+
+[subagents_went_quiet]
+en = "The subagents went quiet"
+ru = "Помощники затихли"
+
+[agent_went_quiet]
+en = "The agent went quiet"
+ru = "Агент затих"
+
+[compacting]
+en = "Compacting context"
+ru = "Сжимает контекст"
+
+[compacted]
+en = "Context compacted"
+ru = "Контекст сжат"
+
+[goes_on_after_compacting]
+en = "Continuing after compacting"
+ru = "Продолжает после сжатия"
+
+[interrupted]
+en = "Interrupted"
+ru = "Прервано"
+
+[did_not_finish]
+en = "Did not finish"
+ru = "Не закончено"
+
+[ended_without_a_report]
+en = "Ended without a report"
+ru = "Закончил без отчёта"
+
+[message_from_a_subagent]
+en = "Message from a subagent"
+ru = "Сообщение от помощника"
+
+[spend_limit]
+en = "Spend limit reached"
+ru = "Лимит расходов исчерпан"
+
+[plan_limit]
+en = "Plan limit used up"
+ru = "Лимит плана исчерпан"
+
+[overloaded]
+en = "Claude is overloaded"
+ru = "Claude перегружен"
+
+[server_error]
+en = "Claude had a server error"
+ru = "Сбой на сервере Claude"
+
+[signed_out]
+en = "Not signed in"
+ru = "Нужно войти"
+
+[sign_in_expired]
+en = "Sign-in expired"
+ru = "Вход устарел"
+
+[account_not_allowed]
+en = "This account is not allowed"
+ru = "Этот аккаунт не допущен"
+
+[account_on_hold]
+en = "Account on hold"
+ru = "Аккаунт приостановлен"
+
+[key_not_accepted]
+en = "API key not accepted"
+ru = "Ключ API не подошёл"
+
+[payment_problem]
+en = "Payment problem"
+ru = "Проблема с оплатой"
+
+[offline]
+en = "No connection to Claude"
+ru = "Нет связи с Claude"
+
+[model_missing]
+en = "Model not available"
+ru = "Модель недоступна"
+
+[conversation_too_long]
+en = "Conversation too long"
+ru = "Разговор слишком длинный"
+
+[answer_cut_off]
+en = "Answer cut off"
+ru = "Ответ оборван"
+
+[request_refused]
+en = "Request not accepted"
+ru = "Запрос не принят"
+
+[no_cloud_access]
+en = "No access to your cloud"
+ru = "Нет доступа к вашему облаку"
+
+[stopped_unknown]
+en = "Stopped, reason unknown"
+ru = "Остановился, причина неизвестна"
+
+[not_installed]
+en = "Claude Code is not installed"
+ru = "Claude Code не установлен"
+
+[not_started]
+en = "Claude Code did not start"
+ru = "Claude Code не запустился"
+
+[folder_missing]
+en = "Project folder is missing"
+ru = "Папки проекта нет на месте"
+
+[folder_not_trusted]
+en = "Folder not trusted"
+ru = "Папке не доверяют"
+
+[conversation_gone]
+en = "Conversation is gone"
+ru = "Разговора больше нет"
+
+[crashed]
+en = "Claude Code closed with an error"
+ru = "Claude Code упал"
+
+[killed]
+en = "Claude Code was stopped"
+ru = "Claude Code остановлен"
+
+[usta_closed]
+en = "Usta closed while it worked"
+ru = "Usta закрылась во время работы"
+
+[ended_when_usta_quit]
+en = "Ended when Usta quit"
+ru = "Закончилась вместе с Usta"
+
+[running_in_the_terminal]
+en = "Running in the terminal"
+ru = "Работает в терминале"
+
+[resuming]
+en = "Resuming"
+ru = "Возобновляется"
+
+[not_resumed]
+with = ["why"]
+en = "Not resumed. {why}"
+ru = "Не возобновилась. {why}"
+
+[ended_in_usta]
+en = "Ended in Usta"
+ru = "Завершена в Usta"
+
+[part_not_saved]
+en = "A part of this chat is not saved"
+ru = "Часть этого чата не сохранена"
+
+[saved_again]
+en = "This chat is saved again"
+ru = "Этот чат снова сохраняется"

@@ -1,14 +1,14 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use ade_core::{EventId, TraceEvent, TraceKind};
+use ade_core::{EventId, Line, TraceEvent, TraceKind};
+use ade_words::Told;
 use tokio::time::Instant;
 
 use super::Live;
 use crate::agent::Agent;
 use crate::event::BackgroundTask;
 
-const UNNAMED: &str = "subagent";
 const SUBAGENT: &str = "subagent";
 const WORKFLOW: &str = "workflow";
 const TEAMMATE: &str = "teammate";
@@ -132,9 +132,9 @@ impl Crew {
     }
 
     pub(super) fn signature(&self, id: &str) -> (&str, Option<EventId>) {
-        self.members.get(id).map_or((UNNAMED, None), |member| {
+        self.members.get(id).map_or((SUBAGENT, None), |member| {
             let kind = member.kind.as_str();
-            let name = if kind.is_empty() { UNNAMED } else { kind };
+            let name = if kind.is_empty() { SUBAGENT } else { kind };
             (name, Some(member.group))
         })
     }
@@ -218,7 +218,7 @@ impl Crew {
         for task in &alive {
             let kind = match task.kind.as_str() {
                 WORKFLOW => WORKFLOW,
-                _ if task.agent_type.is_empty() => UNNAMED,
+                _ if task.agent_type.is_empty() => SUBAGENT,
                 _ => task.agent_type.as_str(),
             };
             self.name(&task.id, Some(kind));
@@ -273,16 +273,15 @@ impl Crew {
             .collect()
     }
 
-    pub(super) fn line(&self) -> Option<String> {
+    pub(super) fn line(&self) -> Option<Line> {
         let working = || {
             self.members
                 .values()
                 .filter(|member| member.duty != Duty::Off)
         };
         match working().filter(|member| member.kind != WORKFLOW).count() {
-            0 => working().next().map(|_| "Workflow working".to_owned()),
-            1 => Some("1 subagent working".to_owned()),
-            many => Some(format!("{many} subagents working")),
+            0 => working().next().map(|_| Told::WorkflowWorking.into()),
+            n => Some(Told::SubagentsWorking { n }.into()),
         }
     }
 }
@@ -303,7 +302,7 @@ impl Live {
         &self,
         by: &Agent,
         kind: TraceKind,
-        summary: impl Into<String>,
+        summary: impl Into<Line>,
     ) -> TraceEvent {
         let mut event = self.trace(kind, summary);
         if let Agent::Sub(id) = by {

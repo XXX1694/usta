@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use ade_core::{BusEvent, EventBus, SUBAGENT_LEFT, Toll, TraceEvent, TraceKind, TracePayload};
+use ade_core::{BusEvent, EventBus, Toll, TraceEvent, TraceKind, TracePayload};
+use ade_words::Told;
 use serde_json::Value;
 
 use super::Live;
@@ -9,7 +10,6 @@ use crate::describe::shorten;
 use crate::report::{Report, Used, reports_in};
 
 const SUMMARY: usize = 120;
-const REPORTED: &str = "Subagent reported back";
 
 impl From<Used> for Toll {
     fn from(used: Used) -> Self {
@@ -43,7 +43,7 @@ fn told(row: &TraceEvent) -> (String, Option<Toll>) {
 impl Live {
     fn row_of_a_report(&self, id: &str, text: String, toll: Option<Toll>) -> TraceEvent {
         let by = Agent::Sub(id.to_owned());
-        self.trace_by(&by, TraceKind::Subagent, REPORTED)
+        self.trace_by(&by, TraceKind::Subagent, Told::SubagentReported)
             .with_payload(TracePayload::Report {
                 agent: Some(id.to_owned()),
                 text,
@@ -73,7 +73,7 @@ impl Live {
             return;
         }
         let mut row = self.row_of_a_report(id, String::new(), None);
-        SUBAGENT_LEFT.clone_into(&mut row.summary);
+        row.says(Told::EndedWithoutAReport);
         self.keeps_and_tells(id, row, bus);
     }
 
