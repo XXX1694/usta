@@ -94,10 +94,11 @@ impl Agent {
         }));
     }
 
-    fn edits(&self) {
+    fn edits(&mut self) {
         let path = self.folder.join("cart.rs");
         let (before, after) = ("fn total() {}\n", "fn total() -> u64 { 0 }\n");
-        std::fs::write(&path, after).unwrap();
+        let about = json!({ "sessionId": self.session, "path": path, "content": after });
+        self.wire.asks("fs/write_text_file", about);
         self.tells(json!({
             "sessionUpdate": "tool_call", "toolCallId": "edit-1", "title": "Edit cart.rs",
             "kind": "edit", "status": "completed",

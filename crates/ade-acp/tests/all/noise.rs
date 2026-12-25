@@ -13,7 +13,8 @@ async fn a_turn_goes_through_noise_and_nothing_foreign_comes_into_the_chat() {
             && !session.main_agent_works()
     })
     .await;
-    let told = rig.told();
+    let mut told = rig.told();
+    told.retain(|(kind, _)| *kind != TraceKind::Permission);
     let kinds: Vec<TraceKind> = told.iter().map(|(kind, _)| *kind).collect();
     let wanted = [TraceKind::Prompt, TraceKind::Command, TraceKind::Message];
     assert_eq!(kinds, wanted, "{told:?}");
