@@ -19,7 +19,7 @@ pub use commit::{Commit, CommitId};
 pub use detail::{CommitDetail, commit_detail};
 pub use lanes::{Line, MOST_LANES, Part};
 pub use log::{End, Log, Telling, log_after, read_log};
-pub use place::{commit_page, create_branch, find_commit};
+pub use place::{begin_branch, commit_page, create_branch, find_commit};
 pub use refs::{Name, NameKind};
 pub use seen::{MOST_OPEN, View};
 pub use standing::{Distance, Standing};

@@ -281,7 +281,7 @@ impl Chronicle {
                     });
                     this.begin(project, root, cx);
                 }
-                Err(error) => this.write(project, trouble(&error, &root), cx),
+                Err(error) => this.write(project, trouble(project, &error, &root), cx),
             })
             .ok();
         })

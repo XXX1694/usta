@@ -66,8 +66,8 @@ impl Cockpit {
             return;
         };
         cx.background_spawn(async move {
-            if let Err(error) = given::forget(&home, session) {
-                tracing::warn!(%error, "what was given to an agent stays on the disk");
+            if given::forget(&home, session).is_err() {
+                tracing::warn!("what was given to an agent stays on the disk");
             }
         })
         .detach();

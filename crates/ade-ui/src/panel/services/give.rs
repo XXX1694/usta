@@ -43,7 +43,7 @@ fn told(lines: &[Line]) -> String {
 
 impl ServicesView {
     fn agent(&self, cx: &Context<Self>) -> Option<&'static str> {
-        let session = self.cockpit.read(cx).selected_session()?;
+        let session = self.cockpit.read(cx).session_of_the_panel()?;
         name_of(session.agent)
     }
 
@@ -62,7 +62,7 @@ impl ServicesView {
         let button = Button::new(ids::SERVICE_LOG_GIVE)
             .label(label)
             .on_click(cx.listener(|this, _, window, cx| this.give(window, cx)));
-        let button = match self.has_words {
+        let button = match self.chat_leads {
             true => button.offered(theme.foreground, cx),
             false => button.commit(false, cx),
         };
@@ -92,10 +92,9 @@ impl ServicesView {
     }
 
     pub(super) fn see_the_field(&mut self, cx: &mut Context<Self>) {
-        let message = self.session.read(cx).message(cx);
-        let has_words = !message.trim().is_empty();
-        if self.has_words != has_words {
-            self.has_words = has_words;
+        let chat_leads = self.session.read(cx).leads(cx);
+        if self.chat_leads != chat_leads {
+            self.chat_leads = chat_leads;
             cx.notify();
         }
     }
@@ -105,7 +104,7 @@ impl ServicesView {
             return;
         };
         let cockpit = self.cockpit.read(cx);
-        let Some(session) = cockpit.selected() else {
+        let Some(session) = cockpit.panel_session() else {
             return;
         };
         let text = told(log.given());

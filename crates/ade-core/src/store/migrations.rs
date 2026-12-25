@@ -170,6 +170,21 @@ const MIGRATIONS: &[&str] = &[
         copy TEXT UNIQUE NOT NULL,
         since INTEGER NOT NULL
     );",
+    "CREATE TABLE IF NOT EXISTS spending (
+        session_id TEXT NOT NULL,
+        project_id TEXT,
+        day TEXT NOT NULL,
+        model TEXT NOT NULL,
+        dollars REAL NOT NULL,
+        PRIMARY KEY (session_id, day, model)
+    );
+    CREATE INDEX IF NOT EXISTS spending_by_day ON spending (day);
+    CREATE TABLE IF NOT EXISTS spending_totals (
+        session_id TEXT PRIMARY KEY NOT NULL,
+        total REAL NOT NULL,
+        cleared_at INTEGER
+    );
+    INSERT OR IGNORE INTO spending_totals (session_id, total) SELECT id, -1 FROM sessions;",
 ];
 
 pub(super) fn supported_version() -> u32 {

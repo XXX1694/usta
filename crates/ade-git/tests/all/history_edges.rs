@@ -248,6 +248,8 @@ fn a_repository_that_cannot_be_read_is_not_a_folder_without_git() {
     let bare = tempfile::tempdir().unwrap();
     let read = read_log(bare.path(), |_| ());
     assert!(matches!(read, Err(GitError::NotARepository(_))));
+    let gone = read_log(&bare.path().join("shop"), |_| ());
+    assert!(matches!(gone, Err(GitError::NoFolder(_))));
 }
 
 #[test]

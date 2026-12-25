@@ -5,9 +5,19 @@ use super::scoped;
 
 pub const SIDEBAR_HEAD: &str = "sidebar-head";
 pub const SESSION_HEAD: &str = "session-head";
+pub const CHAT_COLUMNS: &str = "chat-columns";
+pub const CHAT_FRONT: &str = "chat-front";
+pub const CHAT_BESIDE: &str = "chat-beside";
+pub const CHAT_COVER: &str = "chat-cover";
+pub const CHAT_BORDER: &str = "chat-border";
+pub const CHAT_CLOSE: &str = "chat-close";
+pub const CHAT_LANDING: &str = "chat-landing";
 pub const SESSION_NAME: &str = "session-name";
 pub const SESSION_STATUS: &str = "session-status";
 pub const PANEL_HEAD: &str = "panel-head";
+pub const PANEL_APART: &str = "panel-apart";
+pub const PANEL_STAYS: &str = "panel-stays";
+pub const PANEL_OF: &str = "panel-of";
 pub const PAGE_HEAD: &str = "page-head";
 pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
@@ -54,6 +64,14 @@ pub const HOME_OPTIONS: &str = "home-options";
 
 pub fn home_grant(id: SessionId, answer: &str) -> ElementId {
     scoped("home-grant", format!("{id}-{answer}"))
+}
+
+pub fn steps_of(place: &'static str, id: SessionId) -> ElementId {
+    scoped("steps-of", format!("{place}-{id}"))
+}
+
+pub fn lines_of(place: &'static str, id: SessionId) -> ElementId {
+    scoped("lines-of", format!("{place}-{id}"))
 }
 
 pub fn home_seen(id: SessionId) -> ElementId {
