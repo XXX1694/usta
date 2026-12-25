@@ -75,7 +75,7 @@ async fn told(rig: &mut Rig, event: &str, extra: Value) -> TaskSession {
 fn held(rig: &Rig, event: &str, extra: Value) -> tokio::task::JoinHandle<(u16, String)> {
     let (port, token, session) = (
         rig.bridge.port().unwrap(),
-        rig.bridge.token().to_owned(),
+        rig.bridge.token(),
         rig.session.id.to_string(),
     );
     let (path, body) = (format!("/ask/{event}"), payload(event, extra));

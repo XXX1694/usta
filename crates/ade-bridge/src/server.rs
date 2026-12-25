@@ -2,6 +2,7 @@ mod asking;
 mod body;
 mod gate;
 mod looks;
+mod moving;
 
 use std::io;
 use std::sync::Arc;
@@ -18,7 +19,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::serve::Listener;
 use serde_json::Value;
-use tokio::net::{TcpListener, UnixListener};
+use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::doorstep::Bound;
@@ -26,12 +27,14 @@ use crate::engine::{Step, Told};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
+use crate::key::Key;
 use crate::overwrite::{LONGEST_LOOK, within};
 use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
 use crate::visit::{AskId, Visit};
 use gate::{Gate, Leaves, Shown};
+use moving::Moving;
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
@@ -107,7 +110,7 @@ impl Incoming {
 
 #[derive(Clone)]
 pub(crate) struct Shared {
-    token: Arc<str>,
+    key: Key,
     incoming: mpsc::UnboundedSender<Incoming>,
     guards: Arc<Guards>,
     visits: Arc<AtomicU64>,
@@ -117,14 +120,14 @@ pub(crate) struct Shared {
 
 impl Shared {
     pub(crate) fn new(
-        token: &str,
+        key: Key,
         incoming: mpsc::UnboundedSender<Incoming>,
         guards: Guards,
         tools: Option<Arc<dyn Tools>>,
         patience: Duration,
     ) -> Self {
         Self {
-            token: Arc::from(token),
+            key,
             incoming,
             guards: Arc::new(guards),
             visits: Arc::default(),
@@ -178,7 +181,7 @@ impl Door {
                     Ok(listener) => serves(listener, shared).await,
                     Err(error) => Err(error),
                 },
-                Ok(Bound::Socket(bound, _)) => match UnixListener::from_std(bound) {
+                Ok(Bound::Socket(socket)) => match Moving::with(socket) {
                     Ok(listener) => serves(listener, shared).await,
                     Err(error) => Err(error),
                 },
@@ -223,7 +226,7 @@ fn has_the_key(shared: &Shared, headers: &HeaderMap) -> bool {
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
-    given.is_some_and(|given| same(given.as_bytes(), shared.token.as_bytes()))
+    given.is_some_and(|given| same(given.as_bytes(), shared.key.now().as_bytes()))
 }
 
 fn session_in(headers: &HeaderMap) -> Option<SessionId> {
