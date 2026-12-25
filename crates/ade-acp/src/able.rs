@@ -149,7 +149,7 @@ impl Life {
             choices.any(|choice| choice.value == value)
         });
         if !is_known {
-            tracing::warn!(?setting, %value, "an agent does not know this choice");
+            tracing::warn!("an agent does not know this choice");
             return;
         }
         let (method, mut about) = match &setting {
@@ -169,7 +169,7 @@ impl Life {
             return;
         };
         let Ok(answer) = answer else {
-            tracing::warn!(value = %choice.value, "an agent did not take this choice");
+            tracing::warn!("an agent did not take this choice");
             return;
         };
         let mut news = told_of_settings(answer);
