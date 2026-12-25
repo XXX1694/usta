@@ -179,3 +179,22 @@ ru = "Команда не закончилась. Что она сказала, 
 [go_on_in_the_terminal]
 en = "Go on in the terminal below."
 ru = "Продолжайте в терминале ниже."
+
+[only_jira_cloud]
+en = "Only Jira Cloud can be connected. Paste the text of the task."
+ru = "Подключается только Jira Cloud. Вставьте текст задачи."
+
+[not_checked_here]
+with = ["name"]
+en = "Whether {name} is connected here is not checked yet."
+ru = "Подключено ли здесь {name}, ещё не проверяли."
+
+[claude_cannot_open_it]
+with = ["name"]
+en = "{name} is not connected, so Claude cannot open it."
+ru = "{name} не подключено, поэтому Claude не откроет ссылку."
+
+[sign_in_for_the_task]
+with = ["name"]
+en = "Sign in to {name}, so that Claude can open it."
+ru = "Войдите в {name}, чтобы Claude открыл ссылку."

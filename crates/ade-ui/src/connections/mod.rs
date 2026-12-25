@@ -15,8 +15,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 use serde_json::Value;
 
-pub(crate) use connect::connect;
-pub(crate) use page::connections;
+pub(crate) use connect::{connect, sign_in};
+pub(crate) use page::{check_in, connections};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
