@@ -9,7 +9,6 @@ use super::Live;
 use crate::agent::Agent;
 use crate::event::BackgroundTask;
 
-const UNNAMED: &str = "subagent";
 const SUBAGENT: &str = "subagent";
 const WORKFLOW: &str = "workflow";
 const TEAMMATE: &str = "teammate";
@@ -112,9 +111,9 @@ impl Crew {
     }
 
     pub(super) fn signature(&self, id: &str) -> (&str, Option<EventId>) {
-        self.members.get(id).map_or((UNNAMED, None), |member| {
+        self.members.get(id).map_or((SUBAGENT, None), |member| {
             let kind = member.kind.as_str();
-            let name = if kind.is_empty() { UNNAMED } else { kind };
+            let name = if kind.is_empty() { SUBAGENT } else { kind };
             (name, Some(member.group))
         })
     }
@@ -198,7 +197,7 @@ impl Crew {
         for task in &alive {
             let kind = match task.kind.as_str() {
                 WORKFLOW => WORKFLOW,
-                _ if task.agent_type.is_empty() => UNNAMED,
+                _ if task.agent_type.is_empty() => SUBAGENT,
                 _ => task.agent_type.as_str(),
             };
             self.name(&task.id, Some(kind));
@@ -396,6 +395,6 @@ mod tests {
         crew.works("own");
         assert_eq!(crew.line(), None);
         assert!(!crew.left("own"));
-        assert_eq!(crew.signature("own").0, UNNAMED);
+        assert_eq!(crew.signature("own").0, SUBAGENT);
     }
 }
