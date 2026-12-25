@@ -1,5 +1,6 @@
 use ade_board::Variant;
 use ade_devices::{Orientation, TextSize, Theme};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -14,15 +15,14 @@ use crate::tokens::{press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-const AS_IT_IS: &str = "As it is";
-const LANGUAGES: [(&str, &str); 7] = [
-    ("en", "English"),
-    ("ru", "Russian"),
-    ("kk", "Kazakh"),
-    ("de", "German"),
-    ("ar", "Arabic"),
-    ("zh-Hans", "Chinese"),
-    ("ja", "Japanese"),
+const LANGUAGES: [(&str, fn() -> &'static str); 7] = [
+    ("en", say::board::english),
+    ("ru", say::board::russian),
+    ("kk", say::board::kazakh),
+    ("de", say::board::german),
+    ("ar", say::board::arabic),
+    ("zh-Hans", say::board::chinese),
+    ("ja", say::board::japanese),
 ];
 
 pub(super) fn capital(word: &str) -> String {
@@ -33,7 +33,7 @@ pub(super) fn capital(word: &str) -> String {
 
 fn part<T: Copy + PartialEq + 'static>(
     at: usize,
-    name: &'static str,
+    (id, name): (&'static str, &'static str),
     (current, all): (Option<T>, &[T]),
     word: impl Fn(T) -> String,
     set: impl Fn(&mut Variant, Option<T>) + 'static,
@@ -46,7 +46,7 @@ fn part<T: Copy + PartialEq + 'static>(
     let label = |option: Option<T>| option.map_or_else(|| name.to_owned(), &word);
     let form = cx.entity();
     choice(
-        ids::board_variant(at, name),
+        ids::board_variant(at, id),
         Hang::Start,
         Options::named(current, &options, label).unset(current.is_none()),
         move |wanted, cx| {
@@ -72,7 +72,7 @@ fn variant_row(
     let languages: Vec<&'static str> = known.collect();
     let named = |code: &str| {
         let known = LANGUAGES.iter().find(|(known, _)| *known == code);
-        known.map_or_else(|| code.to_owned(), |(_, name)| (*name).to_owned())
+        known.map_or_else(|| code.to_owned(), |(_, name)| name().to_owned())
     };
     let choices = h_flex()
         .flex_1()
@@ -81,23 +81,23 @@ fn variant_row(
         .gap(space::S3)
         .child(part(
             at,
-            "Theme",
+            ("theme", say::board::theme()),
             (variant.theme, &Theme::ALL),
-            |theme| format!("{} theme", capital(theme.word())),
+            |theme| say::board::a_theme(capital(theme.word())),
             |variant, theme| variant.theme = theme,
             cx,
         ))
         .child(part(
             at,
-            "Text size",
+            ("text-size", say::board::text_size()),
             (variant.text_size, &TextSize::ALL),
-            |size| format!("{} text", capital(size.word())),
+            |size| say::board::a_text(capital(size.word())),
             |variant, size| variant.text_size = size,
             cx,
         ))
         .child(part(
             at,
-            "Language",
+            ("language", say::board::language()),
             (language, languages.as_slice()),
             named,
             |variant, language| variant.language = language.map(str::to_owned),
@@ -105,7 +105,7 @@ fn variant_row(
         ))
         .child(part(
             at,
-            "Orientation",
+            ("orientation", say::board::orientation()),
             (variant.orientation, &Orientation::ALL),
             |way| capital(way.word()),
             |variant, way| variant.orientation = way,
@@ -113,7 +113,7 @@ fn variant_row(
         ));
     let words = variant.words();
     let name = if words.is_empty() {
-        AS_IT_IS.to_owned()
+        say::board::as_it_is().to_owned()
     } else {
         capital(&words)
     };
@@ -122,8 +122,8 @@ fn variant_row(
             .ghost()
             .icon(IconName::X)
             .text_color(cx.theme().muted_foreground)
-            .accessibility_label(format!("Remove {name}"))
-            .tooltip("Remove")
+            .accessibility_label(say::board::remove_a_variant(&name))
+            .tooltip(say::board::remove())
             .on_click(cx.listener(move |this, _, _, cx| this.drop_variant(at, cx)))
     });
     page::entry(ids::board_variant(at, "row"))
@@ -143,7 +143,7 @@ impl StartForm {
             .collect();
         let full = self.variants.len() >= MOST_VARIANTS;
         let add = Button::new(ids::BOARD_ADD_VARIANT)
-            .label("Add variant")
+            .label(say::board::add_variant())
             .word(cx.theme().foreground, cx)
             .ml(-press::PAD)
             .idle(cx, full)
@@ -155,6 +155,6 @@ impl StartForm {
                 this.add_variant(dark, cx);
             }));
         let body = page::ruled(rows, cx).child(h_flex().pt(space::S2).child(add));
-        page::chapter(leaf, "Variants", body, cx)
+        page::chapter(leaf, say::board::variants(), body, cx)
     }
 }

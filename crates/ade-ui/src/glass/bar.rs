@@ -1,4 +1,5 @@
 use ade_devices::live::{Act, Button as Hardware, Side, State};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -15,21 +16,6 @@ use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, row_icon};
 use crate::words::Words as _;
 
-const LIVE: &str = "Live";
-const STILL: &str = "Still";
-const STILL_NOTE: &str = "Nothing changes on the screen";
-const SLOW: &str = "Just started";
-const SLOW_NOTE: &str = "Its first seconds are slow";
-const AGAIN: &str = "Try the live stream again";
-const KEYS: &str = "Keys";
-const TYPING: &str = "Keys go here, Esc leaves";
-const UNPAINTED: &str = "Not drawn";
-const LOST: &str = "The picture is lost";
-const RETRYING: &str = "The picture is lost, trying again";
-const TURN: &str = "Turn";
-const MORE: &str = "Device buttons";
-const CLOSED: &str = "The screen is closed";
-
 struct Said {
     word: SharedString,
     note: Option<SharedString>,
@@ -38,12 +24,16 @@ struct Said {
 
 fn hardware(button: Hardware) -> (&'static str, &'static str, IconName) {
     match button {
-        Hardware::Home => ("home", "Home", IconName::House),
-        Hardware::Lock => ("lock", "Lock", IconName::Lock),
-        Hardware::Back => ("back", "Back", IconName::ArrowLeft),
-        Hardware::Recents => ("recents", "Recent apps", IconName::GalleryHorizontalEnd),
-        Hardware::Louder => ("louder", "Volume up", IconName::Volume2),
-        Hardware::Quieter => ("quieter", "Volume down", IconName::Volume1),
+        Hardware::Home => ("home", say::glass::home(), IconName::House),
+        Hardware::Lock => ("lock", say::glass::lock(), IconName::Lock),
+        Hardware::Back => ("back", say::glass::back(), IconName::ArrowLeft),
+        Hardware::Recents => (
+            "recents",
+            say::glass::recent_apps(),
+            IconName::GalleryHorizontalEnd,
+        ),
+        Hardware::Louder => ("louder", say::glass::volume_up(), IconName::Volume2),
+        Hardware::Quieter => ("quieter", say::glass::volume_down(), IconName::Volume1),
     }
 }
 
@@ -56,38 +46,38 @@ impl Screen {
             color: fill::idle(cx),
         };
         match &self.status().state {
-            State::Starting(_) => quiet("Starting".into()),
-            State::Closed(_) => quiet("Closed".into()),
+            State::Starting(_) => quiet(say::glass::starting().into()),
+            State::Closed(_) => quiet(say::glass::closed().into()),
             State::Lost { .. } => Said {
                 color: theme.danger,
-                ..quiet("Lost".into())
+                ..quiet(say::glass::lost().into())
             },
             State::Live if self.unpainted.is_some() => Said {
                 note: self.unpainted.clone(),
                 color: theme.danger,
-                ..quiet(UNPAINTED.into())
+                ..quiet(say::glass::not_drawn().into())
             },
             State::Live if focused => Said {
                 word: if self.is_narrow() || self.live().hold().is_held() {
-                    KEYS
+                    say::glass::keys()
                 } else {
-                    TYPING
+                    say::glass::keys_go_here_esc()
                 }
                 .into(),
-                note: Some(TYPING.into()),
+                note: Some(say::glass::keys_go_here_esc().into()),
                 color: theme.ring,
             },
             State::Live if self.status().time_slow().is_some() => Said {
-                note: Some(SLOW_NOTE.into()),
-                ..quiet(SLOW.into())
+                note: Some(say::glass::its_first_seconds_are().into()),
+                ..quiet(say::glass::just_started().into())
             },
             State::Live if self.is_still() => Said {
-                note: Some(STILL_NOTE.into()),
-                ..quiet(STILL.into())
+                note: Some(say::glass::nothing_changes_on_screen().into()),
+                ..quiet(say::glass::still().into())
             },
             State::Live => Said {
                 color: theme.success,
-                ..quiet(LIVE.into())
+                ..quiet(say::glass::live().into())
             },
         }
     }
@@ -170,12 +160,16 @@ impl Screen {
                 .on_click(cx.listener(move |this, _, _, _| this.push(button)))
         });
         let turned = grip.turns.then(|| {
-            self.tool("turn", TURN, IconName::RotateCwSquare)
+            self.tool("turn", say::glass::turn(), IconName::RotateCwSquare)
                 .on_click(cx.listener(|this, _, _, _| this.turn()))
         });
         let again = self.status().source.better_after_a_restart.then(|| {
-            self.tool("again", AGAIN, IconName::RefreshCw)
-                .on_click(cx.listener(|this, _, _, _| this.live().restart()))
+            self.tool(
+                "again",
+                say::glass::try_live_stream_again(),
+                IconName::RefreshCw,
+            )
+            .on_click(cx.listener(|this, _, _, _| this.live().restart()))
         });
         let row = h_flex().flex_none().gap(space::S1);
         let row = row.children(again).children(pushed).children(turned);
@@ -189,16 +183,21 @@ impl Screen {
             return None;
         }
         let (live, hand) = (self.live().clone(), self.live().hand().clone());
-        let open = self.tool("more", MORE, IconName::Ellipsis);
+        let open = self.tool("more", say::glass::device_buttons(), IconName::Ellipsis);
         let menu = open.dropdown_menu(move |menu, _, _| {
             let acts = grip.buttons.iter().map(|button| {
                 let (_, label, _) = hardware(*button);
                 (label, Act::Button(*button))
             });
-            let turn = grip.turns.then_some((TURN, Act::Turn(Side::Right)));
+            let turn = grip
+                .turns
+                .then_some((say::glass::turn(), Act::Turn(Side::Right)));
             let menu = if again {
                 let live = live.clone();
-                menu.item(PopupMenuItem::new(AGAIN).on_click(move |_, _, _| live.restart()))
+                menu.item(
+                    PopupMenuItem::new(say::glass::try_live_stream_again())
+                        .on_click(move |_, _, _| live.restart()),
+                )
             } else {
                 menu
             };
@@ -225,16 +224,16 @@ impl Screen {
             State::Lost {
                 why,
                 retrying: true,
-            } => (RETRYING, why, false),
+            } => (say::glass::picture_is_lost_trying(), why, false),
             State::Lost {
                 why,
                 retrying: false,
-            } => (LOST, why, true),
-            State::Closed(why) => (CLOSED, why, false),
+            } => (say::glass::picture_is_lost(), why, true),
+            State::Closed(why) => (say::glass::screen_is_closed(), why, false),
         };
         let restart = again.then(|| {
             Button::new(ids::live_restart(&self.key))
-                .label("Restart")
+                .label(say::glass::restart())
                 .offered(cx.theme().foreground, cx)
                 .on_click(cx.listener(|this, _, _, _| this.live().restart()))
         });

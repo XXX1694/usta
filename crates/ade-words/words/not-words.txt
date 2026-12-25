@@ -36,11 +36,17 @@ ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs
 ade-ui/src/brands.rs
+ade-ui/src/carried/aside.rs
+ade-ui/src/carried/native.rs
+ade-ui/src/commits/demo_story.rs
+ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/fault/git/asks.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
 ade-ui/src/gallery
+ade-ui/src/glass/buffer.rs
+ade-ui/src/glass/metal.rs
 ade-ui/src/ids
 ade-ui/src/instance.rs
 ade-ui/src/launch.rs
@@ -140,11 +146,6 @@ ade-project/src/ground.rs
 ade-project/src/kit.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
-ade-ui/src/board/
-ade-ui/src/carried/
-ade-ui/src/commits/
-ade-ui/src/drawing/
-ade-ui/src/glass/
 # single texts
 Usta
 Claude Code
@@ -204,3 +205,21 @@ Vue
 Svelte
 React
 Vite
+Bitbucket
+Codeberg
+Azure
+origin/{branch}
+usta-look-{}
+{}.svg
+Downloads
+node-{ix}
+detail-{step}
+the picture is too large
+the film has no pictures
+-apple-system, '.SF NS', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif
+ui-monospace, '.SF NS Mono', 'SF Mono', Menlo, monospace
+Walk through the main path of the app on a device with Usta's device tools, between verify_begin and verify_finish, then save it with scenario_save so that it can be repeated on several devices.
+Find the cause and fix it.
+Report: {}
+ passed on 
+ was stopped, 

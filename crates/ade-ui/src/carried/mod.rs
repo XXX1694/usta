@@ -11,6 +11,7 @@ mod seen;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use ade_words as say;
 use gpui_kit::{
     App, AppContext as _, ClipboardEntry, ClipboardItem, DragMoveEvent, ExternalPaths, Global,
     ImageFormat, PlatformInput, Window,
@@ -28,7 +29,6 @@ pub use picture::Failed;
 pub(crate) use picture::{has_to_be_turned, settle, settle_guarded, turned};
 pub(crate) use seen::{Kind, Seen, is_a_picture, look};
 
-pub(crate) const SILENT: &str = "The other app didn't answer";
 const INBOX: &str = "dropped";
 const KEPT_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 

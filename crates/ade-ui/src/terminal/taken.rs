@@ -6,7 +6,7 @@ use gpui_kit::component::input::Paste;
 use gpui_kit::{AppContext as _, Context, ExternalPaths, Window};
 
 use super::{Link, TerminalView};
-use crate::carried::{self, Delivery, Failed, News, SILENT};
+use crate::carried::{self, Delivery, Failed, News};
 use crate::toasts::{self, Toast};
 
 impl TerminalView {
@@ -54,7 +54,7 @@ impl TerminalView {
                     }
                     News::Over(why) if !has_come => {
                         let title = match why {
-                            Failed::Silent => SILENT,
+                            Failed::Silent => say::window::other_app_didnt_answer(),
                             Failed::NotCome | Failed::Forbidden | Failed::NotReadable => {
                                 say::window::picture_didnt_arrive()
                             }

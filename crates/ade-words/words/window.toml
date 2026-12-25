@@ -139,3 +139,85 @@ ru = "Строка {n}"
 with = ["n: count"]
 en = { one = "{n} unchanged line", other = "{n} unchanged lines" }
 ru = { one = "{n} строка без правок", few = "{n} строки без правок", many = "{n} строк без правок" }
+
+[other_app_didnt_answer]
+en = "The other app didn't answer"
+ru = "Другое приложение не ответило"
+
+[picture]
+en = "Picture"
+ru = "Картинка"
+
+[film]
+en = "Film"
+ru = "Видео"
+
+[sound]
+en = "Sound"
+ru = "Звук"
+
+[table]
+en = "Table"
+ru = "Таблица"
+
+[document]
+en = "Document"
+ru = "Документ"
+
+[archive]
+en = "Archive"
+ru = "Архив"
+
+[code]
+en = "Code"
+ru = "Код"
+
+[folder]
+en = "Folder"
+ru = "Папка"
+
+[file]
+en = "File"
+ru = "Файл"
+
+[drawing_was_not_copied]
+en = "The drawing was not copied"
+ru = "Рисунок не скопирован"
+
+[drawing_was_not_saved]
+en = "The drawing was not saved"
+ru = "Рисунок не сохранён"
+
+[fit_to_window]
+en = "Fit to the window"
+ru = "По размеру окна"
+
+[close]
+en = "Close"
+ru = "Закрыть"
+
+[open_large]
+en = "Open large"
+ru = "Открыть крупно"
+
+[copy_as_picture]
+en = "Copy as picture"
+ru = "Скопировать картинкой"
+
+[save_as_svg_dots]
+en = "Save as SVG…"
+ru = "Сохранить как SVG…"
+
+[drawing_actions]
+en = "Drawing actions"
+ru = "Действия с рисунком"
+
+[not_drawn]
+with = ["why"]
+en = "Not drawn: {why}"
+ru = "Не нарисовано: {why}"
+
+[open_a_path]
+with = ["path"]
+en = "Open {path}"
+ru = "Открыть {path}"

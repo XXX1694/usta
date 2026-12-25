@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ade_board::{LaneIs, RunIs, RunState};
+use ade_words as say;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -23,7 +24,6 @@ use crate::tokens::{board, leaf, space};
 use crate::widgets::quiet;
 use crate::{ids, page};
 
-const GONE: &str = "This run is no longer kept";
 const PAGE: &str = "web";
 
 #[derive(Default)]
@@ -270,8 +270,8 @@ impl Render for BoardPage {
                 .size_full()
                 .id(ids::BOARD_GONE)
                 .role(Role::Label)
-                .aria_label(GONE)
-                .child(quiet(GONE, cx))
+                .aria_label(say::board::this_run_is_no())
+                .child(quiet(say::board::this_run_is_no(), cx))
                 .test_support()
                 .into_any_element();
         };

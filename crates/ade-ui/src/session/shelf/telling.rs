@@ -11,7 +11,7 @@ use super::tile::{
     developed, longest_note, name_of, note_of, room_for, short, signed, still, whole_room_for,
 };
 use super::{Piece, Stands};
-use crate::carried::{Failed, Kind, SILENT};
+use crate::carried::{Failed, Kind};
 use crate::pulse::in_time;
 use crate::tokens::{motion as timing, share};
 use crate::widgets::row_icon;
@@ -94,7 +94,10 @@ fn lost(why: Failed, holds_the_message: bool, window: &Window, cx: &App) -> Show
             say::session::didnt_arrive(),
             say::session::save_it_then_drop(),
         ),
-        Failed::Silent => (SILENT, say::session::save_it_then_drop()),
+        Failed::Silent => (
+            say::window::other_app_didnt_answer(),
+            say::session::save_it_then_drop(),
+        ),
         Failed::Forbidden => (
             say::session::macos_didnt_let_usta(),
             say::session::allow_it_in_system(),

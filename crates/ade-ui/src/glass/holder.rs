@@ -1,5 +1,6 @@
 use ade_devices::live::Live;
 use ade_mcp::News;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
@@ -17,14 +18,6 @@ use crate::tokens::size::ROW as LINE;
 use crate::tokens::space;
 use crate::widgets::dot;
 use crate::words::Words as _;
-
-const YOU: &str = "You";
-const AGENT: &str = "Agent";
-const AGENT_WAITS: &str = "You, the agent waits";
-const TAKE_OVER: &str = "Take over";
-const TAKE_OVER_NOTE: &str = "The agent waits while you use the screen";
-const GIVE_BACK: &str = "Give back";
-const GIVE_BACK_NOTE: &str = "The agent goes on";
 
 impl Screen {
     pub(super) fn hear_who_holds(live: &Live, cx: &mut Context<Self>) -> Task<()> {
@@ -81,9 +74,9 @@ impl Screen {
     pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
         if self.live().hold().is_held() {
             let name = if self.is_waited_for() && !self.is_narrow() {
-                AGENT_WAITS
+                say::glass::you_agent_waits()
             } else {
-                YOU
+                say::glass::you()
             };
             return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
         }
@@ -96,7 +89,7 @@ impl Screen {
                 let ink = cx.theme().muted_foreground;
                 self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink))
             }
-            None => self.held_by(sign, SharedString::from(AGENT)),
+            None => self.held_by(sign, SharedString::from(say::glass::agent())),
         }
     }
 
@@ -117,9 +110,9 @@ impl Screen {
         }
         let held = self.live().hold().is_held();
         let (label, note) = if held {
-            (GIVE_BACK, GIVE_BACK_NOTE)
+            (say::glass::give_back(), say::glass::agent_goes_on())
         } else {
-            (TAKE_OVER, TAKE_OVER_NOTE)
+            (say::glass::take_over(), say::glass::agent_waits_while_you())
         };
         let button = Button::new(ids::live_button(&self.key, "hold"))
             .xsmall()

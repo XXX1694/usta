@@ -1,5 +1,6 @@
 use ade_board::Scenario;
 use ade_mcp::Listed;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
@@ -10,10 +11,10 @@ use gpui_kit::{
 };
 
 use super::form::{Home, StartForm, name_of, offered, platform_of};
-use super::past::{self, EARLIER};
+use super::past;
 use super::tip::tip;
 use super::variants::capital;
-use super::words::{lanes, platform};
+use super::words::platform;
 use crate::choice::{Hang, Options, choice};
 use crate::folio::{blank, measure};
 use crate::format::counted;
@@ -23,17 +24,7 @@ use crate::tokens::{Type, board, leaf as paper, size, space};
 use crate::widgets::{Idle as _, empty_state, quiet};
 use crate::words::Words as _;
 
-const TITLE: &str = "New run";
-const NO_PROJECT: &str = "No projects yet";
-const NONE: &str = "No scenarios yet";
-const ASK: &str = "Ask the agent";
 const ASK_TEXT: &str = "Walk through the main path of the app on a device with Usta's device tools, between verify_begin and verify_finish, then save it with scenario_save so that it can be repeated on several devices.";
-const OPEN_A_SESSION: &str = "Open a session of this project first";
-const LOOKING: &str = "Looking for devices";
-const OFF: &str = "Started for the run, then shut down";
-const ON: &str = "Running";
-const START: &str = "Run";
-const SECRET_NOTE: &str = "Used for this run only, never written down";
 
 pub(super) fn about(scenario: &Scenario) -> String {
     let on: Vec<&str> = scenario
@@ -57,12 +48,12 @@ fn note_of(device: &Listed, form: &StartForm, cx: &App) -> String {
         return device.about.clone();
     }
     if !form.plays_on(device, cx) {
-        return format!("The scenario has no app for {kind}");
+        return say::board::no_app_for(kind);
     }
     match kind {
         "web" => String::new(),
-        _ if device.is_on => ON.to_owned(),
-        _ => OFF.to_owned(),
+        _ if device.is_on => say::board::running().to_owned(),
+        _ => say::board::started_for_run_then().to_owned(),
     }
 }
 
@@ -149,7 +140,11 @@ impl StartForm {
 
     fn device_rows(&self, cx: &Context<Self>) -> Vec<Stateful<Div>> {
         let Some(devices) = self.desk.read(cx).devices() else {
-            return vec![page::quiet_row("board-looking", LOOKING, cx)];
+            return vec![page::quiet_row(
+                "board-looking",
+                say::board::looking_for_devices(),
+                cx,
+            )];
         };
         let picked: Vec<&str> = self.picked(cx).iter().map(|it| it.id.as_str()).collect();
         offered(devices)
@@ -166,8 +161,8 @@ impl StartForm {
                 let note = notes.and_then(|notes| notes.get(name)).cloned();
                 let note = note.filter(|note| !note.is_empty());
                 let note = note.map_or_else(
-                    || SECRET_NOTE.to_owned(),
-                    |note| format!("{}. {SECRET_NOTE}", capital(&note)),
+                    || say::board::used_for_this_run().to_owned(),
+                    |note| format!("{}. {}", capital(&note), say::board::used_for_this_run()),
                 );
                 let field = v_flex()
                     .w_full()
@@ -185,14 +180,14 @@ impl StartForm {
         let lacks = self.lacks(cx);
         let words = match (&lacks, count) {
             (Some(lacks), _) => lacks.clone(),
-            (None, count) if count <= together => format!("{count} at once"),
-            (None, _) => format!("{together} at once, the rest waits"),
+            (None, count) if count <= together => say::board::at_once(count),
+            (None, _) => say::board::the_rest_waits(together),
         };
         let note = self.desk.read(cx).limit().words();
         let is_starting = self.desk.read(cx).is_starting();
         let label = match count {
-            0 => START.to_owned(),
-            count => format!("{START} on {}", lanes(count)),
+            0 => say::board::run_it().to_owned(),
+            count => say::board::run_on(count),
         };
         let trouble = self.desk.read(cx).trouble().map(str::to_owned);
         let row = h_flex()
@@ -240,7 +235,7 @@ impl StartForm {
             .take(board::EARLIER)
             .map(|past| past::row(&self.cockpit, past, today, cx).min_h(size::ROW_TWO))
             .collect();
-        (!rows.is_empty()).then(|| page::section(leaf, EARLIER, rows, cx))
+        (!rows.is_empty()).then(|| page::section(leaf, say::board::earlier_runs(), rows, cx))
     }
 }
 
@@ -251,10 +246,12 @@ pub(super) fn ask_the_agent(
 ) -> Button {
     let (cockpit, session) = (cockpit.clone(), home.session);
     Button::new(ids::BOARD_NEW_SCENARIO)
-        .label(ASK)
+        .label(say::board::ask_agent())
         .offered(cx.theme().foreground, cx)
         .idle(cx, session.is_none())
-        .when(session.is_none(), |button| button.tooltip(OPEN_A_SESSION))
+        .when(session.is_none(), |button| {
+            button.tooltip(say::board::open_session_of_this())
+        })
         .on_click(move |_, _, cx| {
             let Some(session) = session else {
                 return;
@@ -276,8 +273,8 @@ pub(super) fn no_scenarios(
         .size_full()
         .id(ids::BOARD_EMPTY)
         .role(Role::Group)
-        .aria_label(NONE)
-        .child(empty_state(NONE, Some(ask), cx))
+        .aria_label(say::board::no_scenarios_yet())
+        .child(empty_state(say::board::no_scenarios_yet(), Some(ask), cx))
         .test_support()
         .into_any_element()
 }
@@ -286,7 +283,7 @@ impl Render for StartForm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.ask_for_secrets(window, cx);
         let Some(home) = self.home(cx) else {
-            return quiet(NO_PROJECT, cx).into_any_element();
+            return quiet(say::board::no_projects_yet(), cx).into_any_element();
         };
         let kept = match self.kept(cx) {
             None => return div().size_full().into_any_element(),
@@ -301,7 +298,7 @@ impl Render for StartForm {
             Err(why) => Some(why.clone()),
             Ok(kept) => kept.iter().find_map(|kept| {
                 let why = kept.scenario.as_ref().err()?;
-                Some(format!("{} cannot be read: {why}", kept.file))
+                Some(say::board::cannot_be_read(&kept.file, why))
             }),
         };
         let leaf = page::leaf(&self.cockpit, cx);
@@ -312,7 +309,7 @@ impl Render for StartForm {
             .child(page::opening(
                 leaf,
                 Opening {
-                    title: TITLE.into(),
+                    title: say::board::new_run().into(),
                     sign: None,
                     under: Some(under.into_any_element()),
                     actions: None,
@@ -321,15 +318,25 @@ impl Render for StartForm {
             .children(broken.map(|why| page::remark(leaf, ids::SCENARIOS_PROBLEM, why, danger)));
         let column = if usable {
             column
-                .child(page::section(leaf, "Scenario", [self.scenario_row(cx)], cx))
-                .child(page::section(leaf, "Devices", self.device_rows(cx), cx))
+                .child(page::section(
+                    leaf,
+                    say::board::scenario(),
+                    [self.scenario_row(cx)],
+                    cx,
+                ))
+                .child(page::section(
+                    leaf,
+                    say::board::devices(),
+                    self.device_rows(cx),
+                    cx,
+                ))
                 .child(self.variant_rows(leaf, cx))
                 .children(self.secret_fields(leaf, cx))
                 .child(self.total(leaf, cx))
         } else {
             let ask = ask_the_agent(&self.cockpit, &home, cx).into_any_element();
             let none = v_flex().items_start().pt(measure::ROW).child(ask);
-            column.child(page::chapter(leaf, "Scenario", none, cx))
+            column.child(page::chapter(leaf, say::board::scenario(), none, cx))
         };
         let column = column.children(self.earlier(leaf, cx));
         page::scrolled("board-form", &self.scroll, column, cx).into_any_element()

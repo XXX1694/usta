@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_git::{CommitDetail, CommitId, FileDiff};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::scroll::ScrollableElement;
@@ -27,10 +28,7 @@ use crate::widgets::{diff_stat, empty_state};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
-const CLOSE: &str = "Close";
 const PAGE: f32 = 0.85;
-const NO_FILES: &str = "No files changed";
-const MADE_IN: &str = "Made in";
 
 pub struct Reader {
     chronicle: Entity<Chronicle>,
@@ -110,7 +108,7 @@ impl Reader {
             .child(self.act(
                 ids::COMMIT_COPY,
                 IconName::Copy,
-                acts::COPY,
+                say::commits::copy_hash(),
                 acts::copy_hash,
                 id,
                 cx,
@@ -120,13 +118,13 @@ impl Reader {
             .child(hash)
             .when(page, |row| {
                 let icon = IconName::ExternalLink;
-                let hint = acts::ON_GITHUB;
+                let hint = say::commits::open_on_github();
                 row.child(self.act(ids::COMMIT_ON_GITHUB, icon, hint, acts::open_page, id, cx))
             })
             .child(self.act(
                 ids::COMMIT_BRANCH,
                 IconName::GitBranchPlus,
-                acts::BRANCH,
+                say::commits::new_branch_here_dots(),
                 acts::name_a_branch,
                 id,
                 cx,
@@ -134,7 +132,7 @@ impl Reader {
             .child(self.act(
                 ids::COMMIT_SESSION,
                 IconName::SquarePen,
-                acts::SESSION,
+                say::commits::new_session_from_here_dots(),
                 acts::begin_a_session,
                 id,
                 cx,
@@ -144,7 +142,7 @@ impl Reader {
                     .ghost()
                     .icon(IconName::X)
                     .text_color(theme.muted_foreground)
-                    .tooltip(CLOSE)
+                    .tooltip(say::commits::close())
                     .on_click(move |_, _, cx| {
                         cockpit.update(cx, |cockpit, cx| {
                             cockpit.leave_commit(cx);
@@ -205,14 +203,14 @@ impl Reader {
         let lead = div()
             .type_meta()
             .text_color(theme.muted_foreground)
-            .child(MADE_IN);
+            .child(say::commits::made_in());
         let chronicle = self.chronicle.clone();
         Some(
             h_flex().children(title.is_some().then_some(lead)).child(
                 Button::new(ids::COMMIT_MAKER)
-                    .label(title.unwrap_or_else(|| acts::MAKER.to_owned()))
+                    .label(title.unwrap_or_else(|| say::commits::go_to_its_session().to_owned()))
                     .word(theme.foreground, cx)
-                    .tooltip(acts::MAKER)
+                    .tooltip(say::commits::go_to_its_session())
                     .on_click(move |_, window, cx| {
                         acts::go_to_maker(&chronicle, id, window, cx);
                     }),
@@ -232,7 +230,7 @@ impl Reader {
             .w_full()
             .child(changed(file, cx))
             .children(left_out.filter(|left_out| *left_out > 0).map(|left_out| {
-                let told = format!("{} more not shown", counted(left_out, "file"));
+                let told = say::commits::files_not_shown(left_out);
                 quiet_line(told, space::S5, cx)
             }))
             .into_any_element()
@@ -341,7 +339,7 @@ impl Render for Reader {
             let nothing = detail
                 .files
                 .is_empty()
-                .then(|| empty_state(NO_FILES, None, cx));
+                .then(|| empty_state(say::commits::no_files_changed(), None, cx));
             v_flex()
                 .size_full()
                 .child(
