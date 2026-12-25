@@ -23,11 +23,6 @@ ru = "Что сделать {agent}?"
 en = "This conversation cannot be continued. It stays to read."
 ru = "Продолжить разговор нельзя. Прочесть можно."
 
-[starts]
-with = ["agent"]
-en = "{agent} is starting"
-ru = "{agent} запускается"
-
 [is_not_here]
 with = ["agent"]
 en = "{agent} is not on this Mac"
