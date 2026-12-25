@@ -140,6 +140,7 @@ impl Screen {
         self.keep_pace(window);
         if !watched {
             self.let_go(cx);
+            self.pointing.update(cx, Pointing::ends);
         }
         cx.notify();
     }

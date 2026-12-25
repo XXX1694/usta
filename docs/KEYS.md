@@ -15,6 +15,7 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 | `⌘R` / `⌘.` | Run / stop the project |
 | ``⌃` `` / ``⌃⇧` `` | Terminal / new terminal tab |
 | `⌘⇧D` | Device board |
+| `⌘⇧S` | Point at an element of the live screen |
 | `⌘⇧A` | The next session that needs you |
 | `⌘⇧G` | Commit |
 | `⌘⇧T` | The team |
