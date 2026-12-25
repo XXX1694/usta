@@ -63,6 +63,7 @@ impl Home {
         let usta = SaidByUsta {
             texts: &[("orchestrator", TOLD)],
             hook_mark: HOOK_MARK,
+            servers: &[],
         };
         knowledge(&self.places, &self.tree, &usta)
     }

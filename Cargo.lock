@@ -415,6 +415,7 @@ dependencies = [
  "ade-core",
  "ade-devices",
  "ade-draw",
+ "ade-files",
  "ade-git",
  "ade-host",
  "ade-mcp",

@@ -52,6 +52,7 @@ fn found_in(root: &Path) -> (Vec<Clash>, Duration) {
     let usta = SaidByUsta {
         texts: &[],
         hook_mark: "",
+        servers: &[],
     };
     let known = knowledge(&places, &tree, &usta);
     let ignored = |asked: &[String]| ignored_in(root, asked);

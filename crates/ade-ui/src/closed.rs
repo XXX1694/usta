@@ -18,6 +18,7 @@ pub enum Part {
     Code,
     Links,
     Host,
+    Knowledge,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -37,18 +38,18 @@ const NOTHING: Behind = Behind {
 };
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Host, Part::Knowledge];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links => !IS_RELEASED.get(),
+            Part::Code | Part::Links | Part::Knowledge => !IS_RELEASED.get(),
             Part::Host => is_asked_for(),
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
-            Part::Code | Part::Links | Part::Host => NOTHING,
+            Part::Code | Part::Links | Part::Host | Part::Knowledge => NOTHING,
         }
     }
 }

@@ -1,0 +1,135 @@
+use ade_core::time;
+use ade_project::knowledge::{Shares, about};
+use ade_words as say;
+use ade_words::figures::grouped;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Div, Hsla, Role, SharedString, TestSupportExt, div, relative};
+
+use super::told::weight;
+use crate::cockpit::Looked;
+use crate::fill;
+use crate::ids;
+use crate::page::{self, Leaf};
+use crate::tokens::{Type, space};
+use crate::trouble::reset_time;
+use crate::widgets::dot;
+
+struct Part {
+    id: &'static str,
+    name: &'static str,
+    tokens: usize,
+    ink: Hsla,
+}
+
+fn parts(shares: &Shares, cx: &App) -> [Part; 4] {
+    [
+        Part {
+            id: "yours",
+            name: say::knowledge::yours(),
+            tokens: shares.ours,
+            ink: fill::control(cx),
+        },
+        Part {
+            id: "plugins",
+            name: say::knowledge::plugins(),
+            tokens: shares.plugins,
+            ink: fill::idle(cx),
+        },
+        Part {
+            id: "usta",
+            name: say::knowledge::usta(),
+            tokens: shares.usta,
+            ink: fill::at_rest(cx),
+        },
+        Part {
+            id: "rest",
+            name: say::knowledge::claude_code_and_tools(),
+            tokens: shares.rest,
+            ink: fill::menu_row(cx),
+        },
+    ]
+}
+
+pub(super) fn phrase(shares: &Shares) -> String {
+    say::knowledge::before_your_first_word(
+        grouped(about(shares.whole())),
+        grouped(about(shares.ours)),
+    )
+}
+
+pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
+    let Some(shares) = &looked.shares else {
+        let later = page::hint(say::knowledge::known_after_the_first(), cx)
+            .id(ids::KNOWLEDGE_WHOLE)
+            .test_support();
+        return leaf.row(None, later).pt(space::S6);
+    };
+    let whole = shares.whole().max(1) as f32;
+    let shown: Vec<Part> = parts(shares, cx)
+        .into_iter()
+        .filter(|part| part.tokens > 0)
+        .collect();
+    let told = shown
+        .iter()
+        .map(|part| format!("{} {}", part.name, weight(part.tokens)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let said = SharedString::from(phrase(shares));
+    let last = looked.last_session.map(|at| {
+        page::hint(
+            say::knowledge::last_session(reset_time(at, time::now())),
+            cx,
+        )
+        .id(ids::KNOWLEDGE_LAST)
+        .flex_none()
+        .test_support()
+    });
+    let bar = h_flex()
+        .id(ids::KNOWLEDGE_STRIP)
+        .w_full()
+        .h(space::S1)
+        .role(Role::Image)
+        .aria_label(SharedString::from(told))
+        .children(shown.iter().map(|part| {
+            let share = part.tokens as f32 / whole;
+            div().h_full().flex_none().w(relative(share)).bg(part.ink)
+        }))
+        .test_support();
+    let names = h_flex()
+        .w_full()
+        .flex_wrap()
+        .gap_x(space::S5)
+        .children(shown.iter().map(|part| {
+            h_flex()
+                .id(ids::knowledge_share(part.id))
+                .gap(space::S2)
+                .child(dot(part.ink))
+                .child(page::hint(part.name, cx))
+                .child(page::hint(weight(part.tokens), cx).tabular())
+                .test_support()
+        }));
+    let body = v_flex()
+        .w_full()
+        .gap(space::S3)
+        .child(
+            h_flex()
+                .w_full()
+                .items_baseline()
+                .gap(space::S5)
+                .child(
+                    div()
+                        .id(ids::KNOWLEDGE_WHOLE)
+                        .flex_1()
+                        .min_w_0()
+                        .type_title()
+                        .text_color(cx.theme().foreground)
+                        .child(said)
+                        .test_support(),
+                )
+                .children(last),
+        )
+        .child(bar)
+        .child(names);
+    leaf.row(None, body).pt(space::S6)
+}

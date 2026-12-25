@@ -21,6 +21,7 @@ const SHARE_OF_THE_WINDOW: f64 = 0.01;
 pub struct SaidByUsta<'a> {
     pub texts: &'a [(&'a str, &'a str)],
     pub hook_mark: &'a str,
+    pub servers: &'a [&'a str],
 }
 
 #[derive(Clone, Debug, Default)]
@@ -45,6 +46,11 @@ pub fn knowledge(places: &Places, tree: &[String], usta: &SaidByUsta) -> Knowled
     sources.extend(agents(places, &plugins));
     sources.extend(servers(places, &settings, &state, &plugins));
     sources.extend(hooks(&settings, &plugins, usta.hook_mark));
+    sources.extend(
+        usta.servers
+            .iter()
+            .map(|name| Source::new(Sort::Server, Owner::Usta, *name, Loads::AtStart)),
+    );
     sources.extend(usta.texts.iter().map(|(name, text)| told(name, text)));
     Knowledge {
         sources,

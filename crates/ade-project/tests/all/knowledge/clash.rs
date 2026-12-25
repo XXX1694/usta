@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use ade_project::knowledge::{About, Clash, Manager, Measure};
+use ade_project::knowledge::{About, Clash, Manager, Measure, keep_quiet, kept_quiet};
 use serde_json::json;
 
 use super::home::Home;
@@ -276,6 +276,19 @@ fn a_hidden_quarrel_comes_back_when_one_of_its_lines_changes() {
             .remove(0)
     };
     assert_eq!(grown(210).mark(), grown(260).mark());
+}
+
+#[test]
+fn what_the_person_hid_stays_hidden_for_this_project_only() {
+    let home = tempfile::tempdir().unwrap();
+    assert!(kept_quiet(home.path(), "harbor").is_empty());
+    for mark in ["one", "two", "one"] {
+        keep_quiet(home.path(), "harbor", mark).unwrap();
+    }
+    let mut kept: Vec<String> = kept_quiet(home.path(), "harbor").into_iter().collect();
+    kept.sort();
+    assert_eq!(kept, ["one", "two"]);
+    assert!(kept_quiet(home.path(), "bay").is_empty());
 }
 
 #[test]

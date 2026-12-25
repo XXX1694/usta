@@ -94,6 +94,7 @@ pub mod toasts;
 mod tokens;
 pub mod tongue;
 mod tools;
+pub mod trash;
 mod trouble;
 pub(crate) mod turning;
 mod widgets;

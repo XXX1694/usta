@@ -83,6 +83,7 @@ mod keyboard_ready;
 mod keys;
 mod keys_dialogs;
 mod kit;
+mod knowledge;
 mod late_ends;
 mod launch;
 mod layout_memory;

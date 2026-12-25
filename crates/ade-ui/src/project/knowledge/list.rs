@@ -1,0 +1,181 @@
+use ade_core::ProjectId;
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, Div, Role, SharedString, Stateful, TestSupportExt, div};
+
+use super::lines::{Act, Fold, Line, Section};
+use super::strip::strip;
+use super::{Fields, ProjectView};
+use crate::cockpit::ProjectSetup;
+use crate::fill;
+use crate::focus::Keyboard as _;
+use crate::ids;
+use crate::page::{self, Leaf};
+use crate::project::kit;
+use crate::tokens::{Type, size, space, width};
+use crate::widgets::inline_icon;
+
+pub(super) fn list(
+    view: &ProjectView,
+    project: ProjectId,
+    setup: &ProjectSetup,
+    leaf: Leaf,
+    cx: &Context<ProjectView>,
+) -> AnyElement {
+    let fields = &view.forms.knowledge;
+    let danger = cx.theme().danger;
+    let quiet = cx.theme().muted_foreground;
+    let looked = fields.looked.as_deref();
+    let unread = looked.into_iter().flat_map(|looked| {
+        let plugins = looked
+            .known
+            .are_plugins_unread
+            .then(|| say::knowledge::plugins_are_not_seen().to_owned());
+        let settings = looked.known.unreadable.iter();
+        let settings =
+            settings.map(|file| say::knowledge::a_setting_is_not_read(looked.places.name_of(file)));
+        plugins.into_iter().chain(settings)
+    });
+    let remarks = unread.map(|said| page::remark(leaf, ids::KNOWLEDGE_REMARK, said, quiet));
+    let problem = fields.problem.clone();
+    let problem = problem.map(|said| page::remark(leaf, ids::KNOWLEDGE_NOTE, said, danger));
+    let with_tools = fields.lines.iter().find(|line| shows_the_kit(line));
+    let with_tools = with_tools.map(|line| line.id.as_str());
+    let sections = Section::ALL.into_iter().filter_map(|section| {
+        let mut rows: Vec<Stateful<Div>> = Vec::new();
+        for line in fields.lines.iter().filter(|line| line.section == section) {
+            rows.push(row(fields, line, cx));
+            if with_tools == Some(line.id.as_str()) {
+                rows.push(kit_tools(project, setup, cx));
+                rows.extend(kit::suggested(project, setup, cx));
+            }
+        }
+        (!rows.is_empty()).then(|| page::section(leaf, section.title(), rows, cx))
+    });
+    v_flex()
+        .id(ids::KNOWLEDGE_LIST)
+        .w_full()
+        .role(Role::List)
+        .on_key_down(cx.listener(|this, event, window, cx| this.knowledge_key(event, window, cx)))
+        .children(problem)
+        .children(looked.map(|looked| strip(looked, leaf, cx)))
+        .children(remarks)
+        .children(sections)
+        .test_support()
+        .into_any_element()
+}
+
+fn shows_the_kit(line: &Line) -> bool {
+    matches!(line.act, Act::Fold(Fold::Agents | Fold::Skills)) && line.is_open == Some(true)
+}
+
+fn kit_tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> Stateful<Div> {
+    page::entry(ids::KNOWLEDGE_TOOLS)
+        .py(space::S1)
+        .pl(space::S5)
+        .child(kit::tools(project, setup, cx))
+}
+
+fn row(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div> {
+    let key = line.key();
+    let theme = cx.theme();
+    let quiet = theme.muted_foreground;
+    let is_live = line.act != Act::Nothing;
+    let ink = match line.is_missing || matches!(line.act, Act::Quiet(_) | Act::Nothing) {
+        true => quiet,
+        false => theme.foreground,
+    };
+    let sign = line.is_open.map(|is_open| match is_open {
+        true => IconName::ChevronDown,
+        false => IconName::ChevronRight,
+    });
+    let name = div()
+        .min_w_0()
+        .truncate()
+        .type_body()
+        .text_color(ink)
+        .child(SharedString::from(line.name.clone()));
+    let label = line.label.clone().map(|label| {
+        page::hint(label, cx)
+            .flex_none()
+            .max_w(width::KNOWN)
+            .truncate()
+    });
+    let note = line.note.clone().map(|note| {
+        h_flex()
+            .min_w_0()
+            .gap(space::S1)
+            .when(line.is_missing, |note| {
+                note.child(inline_icon(IconName::Close).text_color(fill::idle(cx)))
+            })
+            .child(page::hint(note, cx).truncate())
+    });
+    let right = line.right.clone().map(|right| {
+        page::hint(right, cx)
+            .tabular()
+            .flex_none()
+            .max_w(width::KNOWN)
+            .truncate()
+    });
+    let hint = line.hint.clone().map(SharedString::from);
+    let words = h_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(space::S3)
+        .child(name)
+        .children(label)
+        .children(note);
+    let spoken = [
+        Some(&line.name),
+        line.label.as_ref(),
+        line.note.as_ref(),
+        line.right.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .cloned()
+    .collect::<Vec<_>>()
+    .join(", ");
+    let entry = h_flex()
+        .id(ids::knowledge_row(&line.id))
+        .min_h(size::ROW_XL)
+        .gap(space::S3)
+        .role(Role::ListItem)
+        .aria_label(SharedString::from(spoken))
+        .when(line.is_inside, |row| row.pl(space::S5))
+        .child(
+            div()
+                .flex_none()
+                .w(size::ICON)
+                .children(sign.map(|sign| inline_icon(sign).text_color(fill::idle(cx)))),
+        )
+        .child(words)
+        .children(right)
+        .children(line.removal.is_some().then(|| bin(line, key, cx)))
+        .when_some(hint, |row, hint| {
+            row.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        })
+        .when(is_live, |row| {
+            row.cursor_pointer()
+                .hover(|style| style.bg(fill::hover(cx)))
+                .on_click(cx.listener(move |this, _, window, cx| this.act_on(key, window, cx)))
+        })
+        .keyboard_ring(cx);
+    fields.walk.stop(key, entry)
+}
+
+fn bin(line: &Line, key: u64, cx: &Context<ProjectView>) -> Button {
+    Button::new(ids::knowledge_remove(&line.id))
+        .ghost()
+        .icon(IconName::Trash)
+        .text_color(cx.theme().muted_foreground)
+        .tooltip(say::knowledge::delete())
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.remove_at(key, window, cx);
+        }))
+}

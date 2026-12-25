@@ -15,7 +15,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 use tracing_subscriber::util::SubscriberInitExt as _;
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, Person};
 use crate::column_head;
 use crate::demo;
 use crate::glass;
@@ -242,6 +242,7 @@ fn connect(
     hearing: Option<(Result<Bridge, String>, Ear)>,
     stored: Option<(Result<Stored, Shut>, Keeper)>,
     home: Option<PathBuf>,
+    person: Option<Person>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -250,6 +251,7 @@ fn connect(
         if let Some(home) = home {
             cockpit.use_home(home, cx);
         }
+        cockpit.use_person(person);
     });
     let kept = history::Kept::default();
     if let Some((stored, keeper)) = stored {
@@ -307,6 +309,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     };
     let folders = launch.projects.clone();
     let home = launch.bridge_home();
+    let person = launch.person();
     let inbox = home.clone();
     let worktrees = launch.worktrees_home();
     let updates = launch.update_room();
@@ -362,7 +365,15 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
-            connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
+            connect(
+                &cockpit,
+                hearing,
+                stored.zip(keeper),
+                home,
+                person,
+                window,
+                cx,
+            );
             if let Some(updates) = updates {
                 release::begins_here(&cockpit, updates, window, cx);
                 news::soon(window, cx);

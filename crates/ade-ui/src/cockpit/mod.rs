@@ -24,6 +24,7 @@ mod groups;
 mod history;
 mod keeping;
 mod kit;
+mod knowledge;
 mod lacks;
 mod left_open;
 mod link;
@@ -79,6 +80,7 @@ pub use git::{GitView, Review};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
+pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
@@ -156,6 +158,7 @@ pub struct Cockpit {
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
+    person: Option<Person>,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -221,6 +224,7 @@ impl Cockpit {
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
+            person: None,
             stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
@@ -229,6 +233,10 @@ impl Cockpit {
                 setups,
             ],
         }
+    }
+
+    pub fn use_person(&mut self, person: Option<Person>) {
+        self.person = person;
     }
 
     pub fn terminals(&self) -> &Entity<Terminals> {

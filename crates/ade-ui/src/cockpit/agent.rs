@@ -18,7 +18,7 @@ const SUBMIT_DELAY: Duration = Duration::from_millis(150);
 const ESCAPE: &str = "\u{1b}";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
 
-const SCRIPT_NAME: &str = "usta-hook";
+pub(super) const SCRIPT_NAME: &str = "usta-hook";
 
 pub(super) fn lines_stay(project: ProjectId) -> Trouble {
     Trouble::new(

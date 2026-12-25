@@ -345,6 +345,7 @@ pub mod width {
 
     pub const TAG: Size = at(40.);
     pub const FIGURE: Size = at(52.);
+    pub const KNOWN: Size = at(280.);
     pub const LABEL: Size = at(96.);
     pub const FIELD: Size = at(160.);
     pub const NAME: Size = at(184.);
