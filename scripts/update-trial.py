@@ -18,6 +18,7 @@ USAGE = "usage: update-trial.py <ade-ui with the driver> <folder for pictures> [
 IMAGE = "Usta.dmg"
 BESIDE = ".Usta.app.update"
 LAYOUT = "layout.json"
+GALLERY = ["Feathers of versions", "The fall of a feather", "The wing", "Films"]
 ABOUT = {"en": "About Usta", "ru": "О программе"}
 OLD, NEW, LAME = 30, 31, 32
 WORDS = {
@@ -367,6 +368,28 @@ class Trial:
         if not ranges:
             self.fails("a broken download goes on where it was")
         self.told(f"a broken download went on: {ranges[0]}")
+        if self.tongue == "en":
+            self.shows_the_gallery()
+
+    def shows_the_gallery(self):
+        self.window.says("quit")
+        self.until("the window is closed", lambda: not self.window.is_open())
+        environment = {
+            **os.environ,
+            "GPUI_KIT_DRIVER": f"socket:{self.window.door}",
+            "GPUI_KIT_DRIVER_SIZE": "1000x900",
+            "USTA_TONGUE": self.tongue,
+        }
+        shown = subprocess.Popen([self.program, "--gallery"], env=environment, start_new_session=True)
+        threading.Thread(target=shown.wait, daemon=True).start()
+        self.until("the gallery is open", self.window.is_open)
+        for title in GALLERY:
+            named = title.lower().replace(" ", "-")
+            self.window.does(f"click id:gallery-contents-{named}")
+            self.window.does("wait 400")
+            self.window.does(f"screenshot {self.pictures / f'gallery-{named}.png'}")
+            self.window.does("scroll 500 450 0 200000")
+        self.told("the gallery shows the feathers")
 
     def ends(self):
         with contextlib.suppress(OSError, ValueError):
