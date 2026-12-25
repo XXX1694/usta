@@ -38,7 +38,6 @@ pub use cursor::Cursors;
 pub use flat::{Print, flat};
 use glance::Glance;
 use painter::Painter;
-pub(crate) use passing::Before;
 pub use screen::Screen;
 pub use touches::Touches;
 use worker::{Aim, Desk, Face, Trouble};
