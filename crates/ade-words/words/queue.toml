@@ -290,10 +290,19 @@ ru = "Usta не смогла подключиться к проекту."
 en = "The agent did not take the task."
 ru = "Агент не принял задачу."
 
+[tests_failed]
+en = "Tests failed after 3 tries."
+ru = "Тесты не прошли за 3 попытки."
+
 [checks_failed]
 with = ["name"]
 en = "{name} failed after 3 tries."
-ru = "{name}: не прошло за 3 попытки."
+ru = "Проверка {name} не прошла за 3 попытки."
+
+[some_checks_failed]
+with = ["names"]
+en = "{names} failed after 3 tries."
+ru = "Проверки {names} не прошли за 3 попытки."
 
 [checks_not_run]
 with = ["name"]
@@ -557,35 +566,25 @@ ru = "Пока вас не было,"
 en = "Lately"
 ru = "За последнее время"
 
-[so_many_are_done]
+[so_many_are_checked]
 with = ["when", "done", "all", "checked"]
-en = "{when} {done} of {all} are done, {checked} of them checked."
-ru = "{when} закончено {done} из {all}, проверено {checked}."
+en = "{when} {done} of {all} are done, {checked} checked."
+ru = "{when} готово {done} из {all}, проверено {checked}."
+
+[so_many_are_done]
+with = ["when", "done", "all"]
+en = "{when} {done} of {all} are done."
+ru = "{when} готово {done} из {all}."
+
+[nothing_is_done]
+with = ["when"]
+en = "{when} nothing got done."
+ru = "{when} ничего не закончено."
 
 [all_are_good]
 with = ["when", "all"]
 en = "{when} all {all} are done and checked."
 ru = "{when} закончены и проверены все {all}."
-
-[some_failed]
-with = ["n: spelled"]
-en = { one = "{n} failed", other = "{n} failed" }
-ru = { one = "{n} не вышла", few = "{n} не вышли", many = "{n} не вышли" }
-
-[some_stopped]
-with = ["n: spelled"]
-en = { one = "{n} stopped", other = "{n} stopped" }
-ru = { one = "{n} остановлена", few = "{n} остановлены", many = "{n} остановлены" }
-
-[some_skipped]
-with = ["n: spelled"]
-en = { one = "{n} skipped", other = "{n} skipped" }
-ru = { one = "{n} пропущена", few = "{n} пропущены", many = "{n} пропущены" }
-
-[some_still_work]
-with = ["n: spelled"]
-en = { one = "{n} still works", other = "{n} still work" }
-ru = { one = "{n} ещё идёт", few = "{n} ещё идут", many = "{n} ещё идут" }
 
 [over_spoken]
 with = ["name", "result", "spent"]

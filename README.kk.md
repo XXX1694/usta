@@ -50,7 +50,7 @@
 
 Барлық нұсқа [Releases](https://github.com/XXX1694/usta/releases) ішінде, не өзгергені [өзгерістер тізімінде](CHANGELOG.md).
 
-**Жою үшін** Settings → Projects ашып, Remove басыңыз, сосын қолданбаны себетке сүйреңіз. Тарих `~/Library/Application Support/Usta` ішінде, журнал `~/Library/Logs/Usta` ішінде, агенттердің worktree-лері `~/.ade/worktrees` ішінде, өзіңіз жойғанша қалады. Worktree ішінде ешкім біріктірмеген жұмыс болуы мүмкін.
+**Жою үшін** Settings → Projects ашып, Remove басыңыз, сосын қолданбаны себетке сүйреңіз. Тарих `~/Library/Application Support/Usta` ішінде, журнал `~/Library/Logs/Usta` ішінде, агенттердің worktree-лері `~/.ade/worktrees` ішінде, өзіңіз жойғанша қалады. Worktree ішінде ешкім біріктірмеген жұмыс болуы мүмкін. Алдымен ⌘Q басып, «Stop all» таңдаңыз: агенттер терезесіз, қолданба себетте болса да жұмыс істей береді. Қолданба жойылып қойса, Activity Monitor ішінде `usta-host` процесін аяқтаңыз.
 
 ## Не керек
 

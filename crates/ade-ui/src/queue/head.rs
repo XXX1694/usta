@@ -138,6 +138,10 @@ impl Head {
         )
     }
 
+    pub fn has_a_line_over(&self) -> bool {
+        self.shows_a_bar() && self.bar.is_some() || self.act().is_some()
+    }
+
     pub fn is_bright(&self) -> bool {
         matches!(
             self.stands,
