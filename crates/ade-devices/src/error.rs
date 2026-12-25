@@ -1,5 +1,8 @@
 use std::io;
 
+use ade_core::ProgramError;
+use ade_core::program::SILENT;
+
 #[derive(Debug, thiserror::Error)]
 pub enum DeviceError {
     #[error("{tool} is not installed. Install it with: {hint}")]
@@ -26,10 +29,20 @@ pub enum DeviceError {
     Io(#[from] io::Error),
 }
 
-pub(crate) const SILENT: &str = "no output";
 const TOOLS_GONE: &str = "Its tools are no longer on this Mac.";
 const SILENT_DEVICE: &str = "It does not answer. It may have been closed.";
 const NOT_TYPED: &str = "the text could not be typed";
+
+impl From<ProgramError> for DeviceError {
+    fn from(error: ProgramError) -> Self {
+        match error {
+            ProgramError::Failed { program, detail } => Self::Failed { program, detail },
+            ProgramError::TimedOut(program) => Self::TimedOut(program),
+            ProgramError::Io(error) => Self::Io(error),
+            other => Self::Refused(other.to_string()),
+        }
+    }
+}
 
 impl DeviceError {
     pub(crate) fn failed_silently(&self) -> bool {

@@ -7,11 +7,11 @@ use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ade_core::find_program;
 use tempfile::TempDir;
 
 use crate::error::DeviceError;
 use crate::loans::{Loan, Loans, kill_process};
-use crate::program::find_program;
 
 const APPLICATIONS: [&str; 4] = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",

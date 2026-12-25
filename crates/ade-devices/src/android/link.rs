@@ -1,9 +1,10 @@
 use std::process::Stdio;
 use std::time::Duration;
 
+use ade_core::Program;
+
 use crate::error::DeviceError;
 use crate::kept::Kept;
-use crate::program::Program;
 
 use super::{QUICK, is_emulator};
 
@@ -40,11 +41,11 @@ impl Link {
     }
 
     pub(super) fn text(&self, args: &[&str], patience: Duration) -> Result<String, DeviceError> {
-        self.adb.text(&self.addressed(args), patience)
+        Ok(self.adb.text(&self.addressed(args), patience)?)
     }
 
     pub(super) fn bytes(&self, args: &[&str], patience: Duration) -> Result<Vec<u8>, DeviceError> {
-        self.adb.output(&self.addressed(args), patience)
+        Ok(self.adb.output(&self.addressed(args), patience)?)
     }
 
     pub(super) fn shell(&self, words: &[&str], patience: Duration) -> Result<String, DeviceError> {
@@ -60,8 +61,8 @@ impl Link {
 
     pub(super) fn run(&self, script: &str, patience: Duration) -> Result<(), DeviceError> {
         self.adb
-            .fed(&self.addressed(&["shell", "sh"]), script, patience)
-            .map(drop)
+            .fed(&self.addressed(&["shell", "sh"]), script, patience)?;
+        Ok(())
     }
 
     pub(super) fn unwaited(&self, args: &[&str]) -> Result<(), DeviceError> {
