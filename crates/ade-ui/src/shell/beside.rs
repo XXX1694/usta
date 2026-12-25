@@ -38,6 +38,9 @@ impl Shell {
     }
 
     pub fn turn_to(&mut self, half: Half, window: &mut Window, cx: &mut Context<Self>) {
+        if self.cockpit.read(cx).beside_shown().is_none() {
+            return;
+        }
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.turn_to(half, cx));
         self.session
