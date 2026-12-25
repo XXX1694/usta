@@ -170,8 +170,8 @@ impl ServicesView {
             false => row.into_any_element(),
         };
         let name = service.name.as_str();
-        let why = self.why(Some(name).filter(|_| service.copy.is_none()), cx);
-        let why = why.filter(|_| service.copy.is_none());
+        let is_ours = service.copy.is_none();
+        let why = is_ours.then(|| self.why(Some(name), cx)).flatten();
         v_flex()
             .w_full()
             .child(row)
