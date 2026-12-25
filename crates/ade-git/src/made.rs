@@ -38,16 +38,17 @@ impl Made {
             added: 0,
             removed: 0,
         };
-        let counted = lines.filter(|line| !line.is_empty());
-        Some(counted.fold(made, |made, line| {
-            let mut counts = line.split('\t').map(|count| count.parse().unwrap_or(0u32));
-            let mut next = || counts.next().unwrap_or_default();
-            Self {
-                files: made.files.saturating_add(1),
-                added: made.added.saturating_add(next()),
-                removed: made.removed.saturating_add(next()),
-                ..made
-            }
+        let counts = lines.filter_map(|line| {
+            let mut parts = line.splitn(3, '\t');
+            let mut count = || parts.next().map(|count| count.parse().unwrap_or(0u32));
+            let (added, removed) = (count()?, count()?);
+            parts.next().map(|_| (added, removed))
+        });
+        Some(counts.fold(made, |made, (added, removed)| Self {
+            files: made.files.saturating_add(1),
+            added: made.added.saturating_add(added),
+            removed: made.removed.saturating_add(removed),
+            ..made
         }))
     }
 }
