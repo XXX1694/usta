@@ -137,7 +137,10 @@ fn within(view: &ProjectView, parts: &[&Line], cx: &Context<ProjectView>) -> Div
             .test_support()
     });
     let words = parts.iter().filter(|line| line.is_a_word);
-    let words = words.map(|line| walked(view, line, word(line, cx)));
+    let words: Vec<_> = words
+        .map(|line| walked(view, line, word(line, cx)))
+        .collect();
+    let acts = (!words.is_empty()).then(|| h_flex().flex_wrap().ml(-press::PAD).children(words));
     h_flex()
         .items_start()
         .pb(space::S3)
@@ -150,7 +153,7 @@ fn within(view: &ProjectView, parts: &[&Line], cx: &Context<ProjectView>) -> Div
                 .min_w_0()
                 .gap(space::S2)
                 .children(said)
-                .child(h_flex().flex_wrap().ml(-press::PAD).children(words)),
+                .children(acts),
         )
 }
 

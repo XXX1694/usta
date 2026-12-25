@@ -198,6 +198,22 @@ fn memory(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
     if !is_open {
         return told;
     }
+    if !memory.notes.is_empty() {
+        let shared = say::knowledge::shared_by_all();
+        told.push(Line {
+            is_inside: true,
+            is_long: true,
+            ..Line::new("memory-shared", section, shared, Act::Nothing)
+        });
+    }
+    if memory.notes.is_empty() && memory.lost.is_empty() {
+        let nothing = say::knowledge::remembered_nothing();
+        told.push(Line {
+            is_inside: true,
+            is_long: true,
+            ..Line::new("memory-none", section, nothing, Act::Nothing)
+        });
+    }
     if let (Some(index), true) = (&memory.index, memory.left_out > 0) {
         told.push(Line {
             is_inside: true,
@@ -207,20 +223,6 @@ fn memory(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
                 say::knowledge::end_is_not_read(memory.left_out),
                 Act::Open(note_opens("MEMORY.md", index, 1)),
             )
-        });
-    }
-    if !memory.notes.is_empty() {
-        let shared = say::knowledge::shared_by_all();
-        told.push(Line {
-            is_inside: true,
-            ..Line::new("memory-shared", section, shared, Act::Nothing)
-        });
-    }
-    if memory.notes.is_empty() && memory.lost.is_empty() {
-        let nothing = say::knowledge::remembered_nothing();
-        told.push(Line {
-            is_inside: true,
-            ..Line::new("memory-none", section, nothing, Act::Nothing)
         });
     }
     told.extend(memory.notes.iter().map(|note| of_a_note(note, section)));

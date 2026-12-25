@@ -271,3 +271,24 @@ fn what_can_be_done_with_a_decision_stands_in_one_row_under_its_words(cx: &mut T
         assert!(saves, "past the words and on to the rule");
     });
 }
+
+#[gpui_kit::test]
+fn what_a_decision_replaces_begins_where_the_other_answers_begin(cx: &mut TestAppContext) {
+    let (harbor, cx) = harbor(cx);
+    let new = harbor.decided("6020c294-1a2b-4c3d-8e9f-001122334455");
+    decide(harbor.root(), &new).unwrap();
+    let cockpit = cockpit(&harbor.shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.look_at_decisions(cx));
+    open_session(&harbor.shell, cx, harbor.session.id);
+    let view = harbor
+        .shell
+        .read_with(cx, |shell, _| shell.session().clone());
+    let event = harbor.answer.id;
+    view.update_in(cx, |view, window, cx| view.keep_decision(event, window, cx));
+    frame(cx);
+    cx.update(|window, _| {
+        let replaces = window.find(ids::DECISION_REPLACES).bounds();
+        let save = window.find(ids::DECISION_SAVE).bounds();
+        assert!(replaces.left() <= save.left(), "{replaces:?} {save:?}");
+    });
+}
