@@ -134,9 +134,9 @@ en = "Later"
 ru = "Позже"
 
 [says]
-with = ["version", "line"]
-en = "Usta {version}, {line}"
-ru = "Usta {version}, {line}"
+with = ["name", "line"]
+en = "{name}, {line}"
+ru = "{name}, {line}"
 
 [still_works]
 with = ["version"]
