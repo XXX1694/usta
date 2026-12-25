@@ -36,6 +36,7 @@ mod columns;
 mod drops;
 mod holds;
 mod notes;
+mod parts;
 mod slide;
 mod way_back;
 
@@ -192,38 +193,6 @@ impl Shell {
             kept.commits_hidden = commits_hidden;
             kept.commits_height = commits_height.map(f32::from);
         });
-    }
-
-    pub fn cockpit(&self) -> &Entity<Cockpit> {
-        &self.cockpit
-    }
-
-    pub fn sidebar(&self) -> &Entity<Sidebar> {
-        &self.sidebar
-    }
-
-    pub fn session(&self) -> &Entity<SessionView> {
-        &self.session
-    }
-
-    pub fn panel(&self) -> &Entity<Panel> {
-        &self.panel
-    }
-
-    pub fn project(&self) -> &Entity<ProjectView> {
-        &self.project
-    }
-
-    pub fn chronicle(&self) -> &Entity<Chronicle> {
-        &self.chronicle
-    }
-
-    pub fn board(&self) -> &Entity<BoardPage> {
-        &self.board
-    }
-
-    pub fn code(&self) -> &Entity<CodePage> {
-        &self.code
     }
 }
 
