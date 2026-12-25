@@ -2,7 +2,7 @@ name: update
 
 on:
   push:
-    branches: ["super/**"]
+    branches: ["super/**", "trial/**"]
     paths:
       - ".github/workflows/update.yml"
       - "scripts/update-trial.py"
