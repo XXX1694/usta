@@ -4,7 +4,7 @@ use ade_core::{AgentStatus, BusEvent, PlanUsage, Spent};
 use ade_ui::cockpit::CenterView;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, px, size};
+use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use crate::support::kept::{kept, open};
 use crate::support::keys::bind;
@@ -86,4 +86,43 @@ fn a_book_that_cannot_be_read_is_not_told_as_nothing_spent(cx: &mut TestAppConte
         });
         told.as_deref() == Some(ade_words::usage::could_not_be_read())
     });
+}
+
+#[gpui_kit::test]
+fn the_version_leads_to_its_chapter_under_a_long_usage(cx: &mut TestAppContext) {
+    let kept = kept(0);
+    let spent: Vec<_> = (0..6)
+        .map(|at| {
+            let mut one = session(&kept.project, &format!("Work {at}"), AgentStatus::Idle);
+            one.model = Some(format!("Model {at}"));
+            one.spent = Some(Spent {
+                dollars: 1.25,
+                ..Spent::default()
+            });
+            one
+        })
+        .collect();
+    let live: Vec<_> = spent.iter().collect();
+    let (shell, cx) = open(cx, &kept, &live);
+    cx.executor().allow_parking();
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    bind(&shell, cx);
+    pass(3, cx);
+    click(ids::BAR_VERSION, cx);
+    let row = ids::usage_row("usage-session", spent[0].id.to_string());
+    let page = |cx: &mut VisualTestContext| bounds(cx, ids::SETTINGS_SCROLL).unwrap();
+    let chapter = |cx: &mut VisualTestContext| bounds(cx, ids::SETTINGS_USTA_CHAPTER).unwrap();
+    wait_until(cx, "the rows of what was spent", |cx| {
+        frame(cx);
+        cx.update(|window, _| window.try_find(row.clone()).is_some())
+    });
+    pass(6, cx);
+    let (page, chapter) = (page(cx), chapter(cx));
+    assert!(
+        (chapter.top() - page.top()).abs() <= px(1.),
+        "{chapter:?} in {page:?}"
+    );
+    let name = bounds(cx, ids::PAGE_RUNNING_HEAD).expect("the head says what page this is");
+    let head = bounds(cx, ids::PAGE_HEAD).unwrap();
+    assert!(name.top() >= head.top() && name.bottom() <= head.bottom());
 }

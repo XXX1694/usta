@@ -88,7 +88,7 @@ impl Agents {
             match state.section_of(session) {
                 HomeKey::NeedsYou => {
                     agents.waiting.push(name);
-                    agents.waits_out_of_sight |= shown.is_some() && shown != Some(session.id);
+                    agents.waits_out_of_sight |= shown != Some(session.id);
                 }
                 HomeKey::Working => agents.working.push(name),
                 _ => {}
