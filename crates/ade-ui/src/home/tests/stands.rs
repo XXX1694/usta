@@ -1,6 +1,6 @@
 use ade_core::{
-    AgentStatus, BusEvent, Cause, DiffStat, GateStatus, Limit, SessionId, TaskSession, TraceKind,
-    TracePayload, Trouble, time,
+    AgentStatus, BusEvent, Cause, DiffStat, GateStatus, Limit, SessionId, SessionTask, TaskSession,
+    TaskState, TraceKind, TracePayload, Trouble, time,
 };
 use chrono::TimeDelta;
 use gpui_kit::TestAppContext;
@@ -8,7 +8,7 @@ use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 
 use super::super::{PLACE, entries};
-use super::{Desk, RESTED, asks, desk, told};
+use super::{Desk, RESTED, asks, desk, edited, told};
 use crate::cockpit::HomeKey;
 use crate::ids;
 
@@ -19,21 +19,13 @@ fn asked_for(session: &TaskSession, words: &str) -> BusEvent {
     asks(session, TraceKind::Prompt, text)
 }
 
-fn did(session: &TaskSession, kind: TraceKind) -> BusEvent {
-    let payload = match kind {
-        TraceKind::FileEdit => TracePayload::FileEdit {
-            path: "lib/total.dart".to_owned(),
-            diff: String::new(),
-            added: 99,
-            removed: 10,
-        },
-        _ => TracePayload::Command {
-            command: "git commit -m total".to_owned(),
-            exit_code: Some(0),
-            output: String::new(),
-        },
+fn committed(session: &TaskSession) -> BusEvent {
+    let payload = TracePayload::Command {
+        command: "git commit -m total".to_owned(),
+        exit_code: Some(0),
+        output: String::new(),
     };
-    asks(session, kind, payload)
+    asks(session, TraceKind::Command, payload)
 }
 
 impl Desk<'_> {
@@ -105,18 +97,18 @@ fn home_puts_what_needs_you_first(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn work_that_claude_committed_itself_is_ready_and_has_nothing_to_look_at(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    let committed = desk.session("Count the total", AgentStatus::Idle);
+    let done = desk.session("Count the total", AgentStatus::Idle);
     desk.hears(vec![
-        told(&committed),
-        asked_for(&committed, "Count the total and commit it"),
-        did(&committed, TraceKind::FileEdit),
-        did(&committed, TraceKind::Command),
+        told(&done),
+        asked_for(&done, "Count the total and commit it"),
+        edited(&done),
+        committed(&done),
     ]);
     desk.pass(RESTED);
-    let title = committed.title.clone();
+    let title = done.title.clone();
     assert_eq!(desk.sections(), [(HomeKey::Review, title, false)]);
     assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
-    assert!(!desk.sees(ids::home_review(committed.id)));
+    assert!(!desk.sees(ids::home_review(done.id)));
 }
 
 #[gpui_kit::test]
@@ -136,7 +128,7 @@ fn of_three_talks_in_one_folder_only_the_one_that_edited_is_ready(cx: &mut TestA
         events.push(told(session));
         events.push(asked_for(session, "Tell me"));
     }
-    events.push(did(&sessions[0], TraceKind::FileEdit));
+    events.push(edited(&sessions[0]));
     desk.hears(events);
     desk.pass(RESTED);
     let stands = |key, at: usize, change| (key, sessions[at].title.clone(), change);
@@ -167,7 +159,7 @@ fn who_works_without_a_plan_is_told_by_the_last_request(cx: &mut TestAppContext)
         "a name is not said twice"
     );
     desk.hears(vec![
-        did(&works, TraceKind::FileEdit),
+        edited(&works),
         asked_for(&works, "\nNow round it up\nand test it"),
     ]);
     desk.pass(RESTED);
@@ -223,7 +215,7 @@ fn a_change_of_a_shared_folder_stands_only_beside_who_made_it(cx: &mut TestAppCo
     desk.hears(vec![
         told(&other),
         asked_for(&other, "Paint it"),
-        did(&other, TraceKind::FileEdit),
+        edited(&other),
     ]);
     assert_eq!(
         changes(&mut desk),
@@ -253,5 +245,96 @@ fn how_long_a_turn_goes_on_is_told_once(cx: &mut TestAppContext) {
     assert_eq!(
         desk.row_words(works.id),
         "Count the total|Reading total.dart"
+    );
+}
+
+#[gpui_kit::test]
+fn a_change_with_a_step_left_is_ready_and_says_what_is_left(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let mut left = desk.session("Count the total", AgentStatus::Idle);
+    left.tasks = vec![SessionTask::new("Round it up")];
+    left.diff.files = 1;
+    let mut asked = desk.session("What is a trip", AgentStatus::Idle);
+    asked.tasks.clone_from(&left.tasks);
+    desk.hears(vec![
+        told(&left),
+        asked_for(&left, "Count the total"),
+        edited(&left),
+        told(&asked),
+        asked_for(&asked, "What is a trip"),
+    ]);
+    desk.pass(RESTED);
+    let stands = |key, session: &TaskSession, own| (key, session.title.clone(), own);
+    assert_eq!(
+        desk.sections(),
+        [
+            stands(HomeKey::Review, &left, true),
+            stands(HomeKey::Idle, &asked, false),
+        ]
+    );
+    assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
+    assert_eq!(desk.row_words(left.id), "Count the total|1 step left");
+    let answered = "What is a trip|Answered, 1 step left";
+    assert_eq!(desk.row_words(asked.id), answered, "it changed nothing");
+    assert!(desk.sees(ids::home_review(left.id)));
+}
+
+#[gpui_kit::test]
+fn who_changed_a_shared_folder_is_not_guessed_before_the_talk_is_read(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let changed = DiffStat {
+        added: 9,
+        removed: 1,
+        files: 1,
+    };
+    let ready = |desk: &Desk<'_>, title| {
+        desk.session(title, AgentStatus::ReadyForReview)
+            .with_diff(changed)
+    };
+    let (one, other) = (ready(&desk, "Count the total"), ready(&desk, "Dark mode"));
+    desk.hears(vec![told(&one)]);
+    let owns = |desk: &mut Desk<'_>| -> Vec<bool> {
+        let sections = desk.sections().into_iter();
+        sections.map(|(_, _, own)| own).collect()
+    };
+    assert_eq!(owns(&mut desk), [true], "alone in its folder");
+    desk.hears(vec![told(&other)]);
+    assert_eq!(owns(&mut desk), [false, false]);
+    desk.hears(vec![asked_for(&other, "Paint it"), edited(&other)]);
+    assert_eq!(owns(&mut desk), [false, true]);
+}
+
+#[gpui_kit::test]
+fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let mut works = desk.session("Uneven splits", AgentStatus::Working);
+    works.tasks = ["Weights", "The form", "Tests"]
+        .map(SessionTask::new)
+        .to_vec();
+    works.tasks[0].state = TaskState::Done;
+    works.tasks[1].state = TaskState::InProgress;
+    works.diff.added = 99;
+    works.diff.removed = 10;
+    works.diff.files = 2;
+    let asks = desk.session("Rename it", AgentStatus::Working);
+    desk.hears(vec![told(&works), edited(&works), told(&asks)]);
+    desk.pass(RESTED);
+    let said = desk.cx.update(|window, _| {
+        let drawn = texts(window);
+        let on_home = drawn
+            .iter()
+            .filter(|text| text.path().contains(&ids::HOME_SCROLL.into()));
+        let said: Vec<String> = on_home.map(|text| text.text().to_owned()).collect();
+        said.join("|")
+    });
+    assert!(said.contains("1/3"), "{said}");
+    let row = ids::session_menu("home", works.id);
+    let name = desk.cx.update(|window, _| {
+        let row = window.find(row);
+        row.label().map(str::to_owned)
+    });
+    assert_eq!(
+        name.as_deref(),
+        Some("Uneven splits, working, step 2 of 3, The form, 99 added, 10 removed")
     );
 }
