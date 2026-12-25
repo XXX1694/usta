@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+use ade_core::forge::Repo;
+use ade_core::strangers::Strangers;
 use ade_core::{
     AgentKind, AgentStatus, Cause, ContextUsage, DiffStat, Effort, Fact, GateStatus,
     PermissionMode, PlanUsage, ProjectId, SessionTask, Spent, Stage, TaskSession, Trouble, time,
@@ -87,6 +89,9 @@ fn words(works: &TaskSession) -> Vec<(&'static str, TaskSession)> {
         given_title = said("What we owe"),
         titled_by_its_task = true,
         archived = true,
+        pr = Repo::at("git@github.com:harbor/app.git").map(|repo| repo.pr(42)),
+        counts_from = earlier,
+        strangers = Some(Strangers::default()),
         created_at = time::now() - TimeDelta::minutes(200),
     )
 }

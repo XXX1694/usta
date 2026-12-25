@@ -332,3 +332,11 @@ ru = "Прошло {n}"
 with = ["n"]
 en = "{n} failed"
 ru = "Не прошло {n}"
+
+[tab_failed]
+en = "failed"
+ru = "не вышло"
+
+[tab_ended]
+en = "ended"
+ru = "закончился"
