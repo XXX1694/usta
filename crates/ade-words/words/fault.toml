@@ -551,8 +551,8 @@ en = "Your unfinished edits wait in git stash"
 ru = "Ваши незаконченные правки ждут в git stash"
 
 [a_check_put_them_aside]
-en = "A check had put them aside when somebody else worked here, and Usta stepped back. “git stash pop” brings them back."
-ru = "Их отложила проверка, а здесь работал кто-то ещё, и Usta отступила. Вернуть: «git stash pop»."
+en = "A check hid them, somebody else worked here. “git stash pop” brings them back."
+ru = "Их спрятала проверка, а здесь работали. Вернуть: «git stash pop»."
 
 [merge_is_made_and]
 en = "The merge is made, and somebody went on here"
