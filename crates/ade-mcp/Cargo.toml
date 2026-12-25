@@ -39,3 +39,7 @@ harness = false
 [[test]]
 name = "quick_live"
 harness = false
+
+[[test]]
+name = "looks_live"
+harness = false

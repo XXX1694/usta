@@ -5,7 +5,7 @@ use gpui_kit::{AnyElement, App};
 use crate::news;
 use crate::tokens::space;
 
-const MOMENTS: [u32; 4] = [0, 900, 1_700, 2_600];
+const MOMENTS: [u32; 4] = [0, 900, 1_700, 3_400];
 
 pub fn films(cx: &App) -> AnyElement {
     let rows = news::stills(&MOMENTS, cx)

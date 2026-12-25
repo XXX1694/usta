@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use ade_core::git_starts_nothing;
 use tokio::process::Command;
 
 const PATIENCE: Duration = Duration::from_secs(5);
@@ -142,6 +143,7 @@ async fn git(folder: &Path, arguments: &[&str]) -> Option<Vec<u8>> {
         .arg("--no-optional-locks")
         .args(arguments)
         .current_dir(folder)
+        .envs(git_starts_nothing())
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)

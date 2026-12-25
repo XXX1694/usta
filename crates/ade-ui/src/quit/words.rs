@@ -12,6 +12,7 @@ pub struct Work<'a> {
     pub is_kept: bool,
     pub runs: &'a [&'a str],
     pub git: &'a [GitWork],
+    pub files: &'a [String],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,6 +70,10 @@ fn headline(why: Why, work: &Work<'_>) -> String {
         _ if work.agents() > 0 => say::quit::sessions_stop(work.agents(), when),
         Work { running, .. } if *running > 0 => say::quit::terminals_stop(*running, when),
         Work { runs, .. } if !runs.is_empty() => say::quit::scenarios_stop(runs.len(), when),
+        Work { files: [name], .. } => say::quit::changes_are_lost(name, when),
+        Work { files, .. } if !files.is_empty() => {
+            say::quit::changes_in_files_are_lost(files.len(), when)
+        }
         Work { unsaved, .. } if *unsaved > 0 => say::quit::chat_lines_wait(*unsaved),
         Work { queued, .. } => say::quit::queue_is_lost(*queued, when),
     }
@@ -79,6 +84,7 @@ fn what_stays(why: Why, work: &Work<'_>) -> String {
         saved(work),
         others(work),
         played(work.runs),
+        typed(work),
         missing(why, work),
         waits(work),
     ];
@@ -106,8 +112,23 @@ fn stops_nothing(work: &Work<'_>) -> bool {
     work.agents() == 0 && work.running == 0 && work.runs.is_empty()
 }
 
+fn typed(work: &Work<'_>) -> Option<String> {
+    match stops_nothing(work) && !work.files.is_empty() {
+        true => Some(say::quit::cancel_lets_you_save().to_owned()),
+        false => changes_go(work.files),
+    }
+}
+
+fn changes_go(files: &[String]) -> Option<String> {
+    match files {
+        [] => None,
+        [name] => Some(say::quit::changes_will_be_lost(name)),
+        many => Some(say::quit::changes_in_files_will_be_lost(many.len())),
+    }
+}
+
 fn missing(why: Why, work: &Work<'_>) -> Option<String> {
-    match (stops_nothing(work), work.unsaved) {
+    match (stops_nothing(work) && work.files.is_empty(), work.unsaved) {
         (_, 0) => None,
         (true, lines) => Some(say::quit::lines_are_lost(lines, why.when())),
         (false, lines) => Some(say::quit::chat_lines_may_be_lost(lines)),
@@ -115,7 +136,8 @@ fn missing(why: Why, work: &Work<'_>) -> Option<String> {
 }
 
 fn waits(work: &Work<'_>) -> Option<String> {
-    match (stops_nothing(work) && work.unsaved == 0, work.queued) {
+    let is_all = stops_nothing(work) && work.unsaved == 0 && work.files.is_empty();
+    match (is_all, work.queued) {
         (true, 1) => Some(say::quit::cancel_keeps_it_here().to_owned()),
         (true, _) => Some(say::quit::cancel_keeps_them_here().to_owned()),
         (false, queued) => lost(queued),
@@ -149,7 +171,13 @@ pub fn warning(work: &Work<'_>) -> Option<String> {
     let said: Vec<String> = agents
         .into_iter()
         .flatten()
-        .chain([stopped, played(work.runs), unsaved, lost(work.queued)])
+        .chain([
+            stopped,
+            played(work.runs),
+            changes_go(work.files),
+            unsaved,
+            lost(work.queued),
+        ])
         .flatten()
         .collect();
     (!said.is_empty()).then(|| said.join(" "))

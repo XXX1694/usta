@@ -17,10 +17,12 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::by_usta::{ink_of_the_rule, signed};
 use super::chapter::{measure_of, opens_a_chapter};
 use super::items::{body_of, hour};
 use super::message_acts::{self, beside_the_hour};
 use super::reader::to_the_end;
+use super::rule::sign;
 use super::sheet::rule;
 use super::shelf::enclosed_files;
 use crate::fill;
@@ -312,7 +314,9 @@ pub(super) fn prompt(
                         said.type_living()
                     }
                 })
-                .child(rule(cx.theme().input).when(beside < 1.0, |rule| rule.opacity(beside)))
+                .child(
+                    rule(ink_of_the_rule(text, cx)).when(beside < 1.0, |rule| rule.opacity(beside)),
+                )
                 .when(!text.is_empty(), |row| {
                     row.child(div().w_full().when_some(narrower, Div::max_w).child(said))
                 })
@@ -321,6 +325,8 @@ pub(super) fn prompt(
                     said.child(more(key, ix, open, text, paste, keys, cx))
                 })
                 .when(!long, |said| said.children(view.sighted(key)))
+                .children(signed(view, event, text, cx))
+                .children(sign(view, event, view.is_led_to(key, window), cx))
                 .when(!files.is_empty(), |row| {
                     let files = enclosed_files(view, key, &files, window, cx);
                     row.child(

@@ -449,3 +449,78 @@ ru = "Ветка не удалена: на ней есть коммиты нов
 [branch_not_sent]
 en = "The branch was not sent, so there is no PR yet. Push it first."
 ru = "Ветка не отправлена, поэтому PR ещё нет. Сначала отправьте её."
+
+[let_claude_fix]
+en = "Let Claude fix it…"
+ru = "Пусть Claude чинит…"
+
+[claude_fixes_asks]
+with = ["pr"]
+en = "Let Claude fix the checks of {pr}?"
+ru = "Пусть Claude чинит проверки {pr}?"
+
+[claude_fixes_how]
+en = "A failed check goes to Claude with its log, up to 3 times. This spends your plan. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
+ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. Это тратит ваш план. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
+
+[claude_fixes_yes]
+en = "Let Claude fix them"
+ru = "Пусть чинит"
+
+[sent_by_usta]
+with = ["pr"]
+en = "Sent by Usta: you let Claude fix {pr}"
+ru = "Отправила Usta: вы поручили Claude чинить {pr}"
+
+[stop_fixing]
+en = "Stop fixing"
+ru = "Хватит чинить"
+
+[claude_fixes]
+with = ["pr", "checks", "nth", "most"]
+en = "{pr}: Claude fixes {checks}, try {nth} of {most}"
+ru = "{pr}: Claude чинит {checks}, попытка {nth} из {most}"
+
+[fixing_in_short]
+with = ["pr", "checks", "nth", "most"]
+en = "{pr}: fixing {checks}, {nth} of {most}"
+ru = "{pr}: чинит {checks}, {nth} из {most}"
+
+[stopped_after_the_tries]
+with = ["n: count"]
+en = { one = "Claude stopped fixing: {n} try, still failing", other = "Claude stopped fixing: {n} tries, still failing" }
+ru = { one = "Claude больше не чинит: {n} попытка, всё ещё падает", few = "Claude больше не чинит: {n} попытки, всё ещё падает", many = "Claude больше не чинит: {n} попыток, всё ещё падает" }
+
+[stopped_at_the_same_error]
+en = "Claude stopped fixing: the same error twice"
+ru = "Claude больше не чинит: та же ошибка дважды"
+
+[stopped_unheard]
+en = "Claude stopped fixing: the message did not reach it"
+ru = "Claude больше не чинит: сообщение не дошло"
+
+[stopped_without_a_commit]
+en = "Claude stopped fixing: it committed nothing"
+ru = "Claude больше не чинит: новых коммитов нет"
+
+[fixed_here]
+en = "Fixed here, not pushed"
+ru = "Исправлено здесь, не отправлено"
+
+[fixing_waits_for_you]
+en = "Fixing waits while you work here"
+ru = "Починка ждёт, пока вы здесь работаете"
+
+[fixing_waits_for_claude]
+en = "Fixing waits until Claude is running here"
+ru = "Починка ждёт, пока здесь не запущен Claude"
+
+[fixing_waits_for_the_limit]
+with = ["at"]
+en = "Fixing waits for your limit, {at}"
+ru = "Починка ждёт лимита, {at}"
+
+[fixed_in]
+with = ["n: count"]
+en = { one = "Fixed in {n} try", other = "Fixed in {n} tries" }
+ru = { one = "Исправлено с {n}-й попытки", few = "Исправлено с {n}-й попытки", many = "Исправлено с {n}-й попытки" }

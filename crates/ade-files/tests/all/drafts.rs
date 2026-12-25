@@ -163,6 +163,37 @@ fn a_late_write_does_not_bring_a_forgotten_draft_back() {
 }
 
 #[test]
+fn a_draft_goes_along_with_its_file_and_with_its_folder() {
+    let room = Room::new();
+    let folder = room.project().join("lib");
+    fs::create_dir(&folder).unwrap();
+    let path = draft_of(&room, "lib/total.txt", b"one\n", "mine\n");
+    let drafts = room.drafts();
+    let late = drafts.next();
+    let moved = room.project().join("src");
+    fs::rename(&folder, &moved).unwrap();
+    assert_eq!(drafts.go_along(&folder, &moved).unwrap(), 1);
+    let new = moved.join("total.txt");
+    let left = drafts.of(&new).unwrap();
+    assert_eq!((left.path.as_path(), left.text.as_str()), (&*new, "mine\n"));
+    assert_eq!(&*left.basis.text, "one\n");
+    assert!(matches!(left.now, Now::AsItWas));
+    assert!(drafts.of(&path).is_none());
+    let old = Draft {
+        path: &path,
+        text: "older\n",
+        basis: &left.basis,
+        cursors: &[],
+    };
+    drafts.keep(late, &old).unwrap();
+    drafts.forget(drafts.next(), &path);
+    assert_eq!(only(&room).text, "mine\n", "a late write stays out");
+    assert_eq!(&*only(&room).basis.text, "one\n");
+    assert!(drafts.has_any_under(&moved) && drafts.has_any_under(&new));
+    assert!(!drafts.has_any_under(&folder));
+}
+
+#[test]
 fn the_text_before_is_written_once_for_many_drafts() {
     let room = Room::new();
     let path = room.file("total.txt", b"one\n");

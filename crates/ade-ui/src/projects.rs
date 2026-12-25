@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{Project, ProjectId};
+use ade_git::FolderCommand;
 use ade_project::{Concern, Ground, ProjectError, concern};
 use ade_words as say;
 use gpui_kit::component::WindowExt as _;
@@ -13,7 +14,7 @@ use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Task, Window};
 use crate::cockpit::Cockpit;
 use crate::demo;
 use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
-use crate::fault::{Fault, Mend, about_concern, about_place};
+use crate::fault::{Fault, Goes, Mend, Stranger, about_concern, about_place, ask_to_trust};
 use crate::toasts::{self, Toast};
 
 pub(crate) use moving::find_again;
@@ -115,13 +116,27 @@ pub fn begin(cockpit: &Entity<Cockpit>, root: PathBuf, window: &mut Window, cx: 
 struct Seen {
     project: Result<Project, ProjectError>,
     ground: Option<Ground>,
+    brings: Vec<FolderCommand>,
+}
+
+#[derive(Clone)]
+struct Comes {
+    project: Project,
+    ground: Option<Ground>,
+    brings: Vec<FolderCommand>,
 }
 
 impl Seen {
     fn at(root: &Path) -> Self {
+        let ground = ade_project::look(root);
+        let is_there = !ground.as_ref().is_some_and(Ground::is_out_of_reach);
         Self {
             project: ade_project::profile(root),
-            ground: ade_project::look(root),
+            brings: match is_there {
+                true => ade_git::untrusted_commands(root),
+                false => Vec::new(),
+            },
+            ground,
         }
     }
 }
@@ -195,8 +210,13 @@ fn admit(
     let home = std::env::home_dir().and_then(|home| home.canonicalize().ok());
     let roots = known.iter().map(|project| project.root.as_path());
     let doubt = concern(&project.root, home.as_deref(), roots).filter(|_| is_new);
+    let comes = Comes {
+        project,
+        ground: seen.ground,
+        brings: seen.brings,
+    };
     let Some(doubt) = doubt else {
-        return settle(cockpit, project, seen.ground, &then, window, cx);
+        return settle(cockpit, comes, then, window, cx);
     };
     let outer = known
         .iter()
@@ -213,11 +233,11 @@ fn admit(
         },
         weight: Weight::Usual,
     };
-    let (owner, ground) = (cockpit.clone(), seen.ground);
+    let owner = cockpit.clone();
     let settled = {
         let (owner, then) = (owner.clone(), Rc::clone(&then));
         move |window: &mut Window, cx: &mut App| {
-            settle(&owner, project.clone(), ground.clone(), &then, window, cx);
+            settle(&owner, comes.clone(), Rc::clone(&then), window, cx);
         }
     };
     let choose = move |window: &mut Window, cx: &mut App| {
@@ -239,14 +259,27 @@ fn admit(
     }
 }
 
-fn settle(
-    cockpit: &Entity<Cockpit>,
-    project: Project,
-    ground: Option<Ground>,
-    then: &Then,
-    window: &mut Window,
-    cx: &mut App,
-) {
+fn settle(cockpit: &Entity<Cockpit>, comes: Comes, then: Then, window: &mut Window, cx: &mut App) {
+    let (root, brings) = (comes.project.root.clone(), comes.brings.clone());
+    let owner = cockpit.clone();
+    let enters: Goes = Rc::new(move |window, cx| {
+        enter(&owner, comes.clone(), &then, window, cx);
+    });
+    if brings.is_empty() {
+        return enters(window, cx);
+    }
+    let stranger = Stranger {
+        root,
+        brings,
+        without_git: Some(Rc::clone(&enters)),
+    };
+    ask_to_trust(cockpit, stranger, window, cx, enters);
+}
+
+fn enter(cockpit: &Entity<Cockpit>, comes: Comes, then: &Then, window: &mut Window, cx: &mut App) {
+    let Comes {
+        project, ground, ..
+    } = comes;
     let is_deaf = ground.as_ref().is_some_and(Ground::keeps_usta_deaf);
     let id = cockpit.update(cx, |cockpit, cx| {
         let id = cockpit.register_project(project, cx);

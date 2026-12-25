@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use ade_core::{Checkpoint, Moment};
 
+use super::points::moment;
 use super::shadow::Shadow;
 use crate::error::GitError;
 
@@ -33,6 +34,7 @@ impl Shadow {
             before = Some((point.moment, commit));
         }
         hands.takes(self, before.as_ref(), None, now)?;
+        hands.mine.extend(self.saved_by_hand_since(moment(id)));
         Ok(hands)
     }
 }

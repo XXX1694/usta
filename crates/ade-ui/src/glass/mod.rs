@@ -3,6 +3,7 @@ mod body;
 #[cfg(target_os = "macos")]
 mod buffer;
 mod cursor;
+mod curtain;
 mod draw;
 mod ears;
 #[cfg(target_os = "macos")]
@@ -16,6 +17,7 @@ mod metal;
 mod painter;
 mod passing;
 mod plain;
+mod pointing;
 mod screen;
 mod table;
 #[cfg(test)]
@@ -35,9 +37,12 @@ use tokio::sync::watch;
 
 pub use body::Family;
 pub use cursor::Cursors;
+pub use curtain::{Curtain, Hung, curtain};
 pub use flat::{Print, flat};
 use glance::Glance;
 use painter::Painter;
+pub(crate) use pointing::name_of_an_element;
+pub use pointing::{Pick, Pointed, Pointing};
 pub use screen::Screen;
 pub use touches::Touches;
 use worker::{Aim, Desk, Face, Trouble};

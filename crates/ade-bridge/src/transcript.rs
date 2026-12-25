@@ -1,3 +1,5 @@
+mod ends;
+
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -10,6 +12,8 @@ use crate::paste::without_paste_marks;
 use crate::phone::as_a_link;
 use crate::report::is_a_note;
 use crate::status::Usage;
+
+pub use ends::answer_before;
 
 const PIECE: usize = 256 * 1024;
 const LONGEST_LINE: usize = 4 * 1024 * 1024;

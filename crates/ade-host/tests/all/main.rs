@@ -4,6 +4,7 @@
 mod own_process;
 
 mod awake;
+mod bases;
 mod door;
 mod ends;
 mod events;
@@ -15,7 +16,9 @@ mod heavy;
 mod house;
 mod ledger;
 mod link;
+mod live_mend;
 mod live_night;
+mod mends;
 mod night;
 mod pauses;
 mod phone;

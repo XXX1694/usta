@@ -1,8 +1,10 @@
 mod langs;
 mod lexer;
+mod stands;
 
 pub use langs::Lang;
-pub use lexer::{Lexer, Spans, Token};
+pub use lexer::{Lexer, Open, Spans, Token};
+pub use stands::{Stands, open_after, stands};
 
 pub fn highlight(lang: Lang, text: &str) -> Spans {
     let mut lexer = Lexer::new(lang);

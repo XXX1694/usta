@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
-use crate::shortcuts::Command;
+use crate::shortcuts::{self, Command};
 use crate::{gallery, ids};
 
 const HOST: &str = "USTA_HOST";
@@ -16,11 +16,20 @@ thread_local! {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
+    Broke,
     Code,
     Links,
     Phone,
     Schedule,
-    Kazakh,
+    Triage,
+    Fork,
+    SideTalk,
+    Collisions,
+    Rules,
+    Point,
+    Before,
+    Why,
+    OwnBase,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -59,7 +68,11 @@ const OF_THE_LINKS: &[&str] = &[
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
+const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
+const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
+const OF_WHY: &[&str] = &[ids::WHY, ids::WHY_SWITCH];
+const OF_THE_BASES: &[&str] = &[ids::BASES_SWITCH];
 const OF_THE_PRS: &[&str] = &[
     "pr-failed",
     "pr-green",
@@ -70,26 +83,88 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 5] = [
+    pub const ALL: [Part; 14] = [
+        Part::Broke,
         Part::Code,
         Part::Links,
         Part::Phone,
         Part::Schedule,
-        Part::Kazakh,
+        Part::Triage,
+        Part::Fork,
+        Part::SideTalk,
+        Part::Collisions,
+        Part::Rules,
+        Part::Point,
+        Part::Before,
+        Part::Why,
+        Part::OwnBase,
     ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Phone | Part::Schedule | Part::Kazakh => !IS_RELEASED.get(),
-            Part::Links => true,
+            Part::Broke
+            | Part::Code
+            | Part::Phone
+            | Part::Schedule
+            | Part::SideTalk
+            | Part::Point
+            | Part::Before
+            | Part::Why
+            | Part::OwnBase => !IS_RELEASED.get(),
+            Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
+            Part::Broke => Behind {
+                marks: OF_WHEN_IT_BROKE,
+                scenes: SCENES_OF_WHEN_IT_BROKE,
+                ..NOTHING
+            },
+            Part::Why => Behind {
+                marks: OF_WHY,
+                scenes: &["why"],
+                ..NOTHING
+            },
+            Part::Code => Behind {
+                actions: &shortcuts::BEHIND_CODE,
+                marks: &[
+                    ids::CODE_PAGE,
+                    ids::CODE_TABS,
+                    ids::CODE_LEFT,
+                    ids::CODE_RIGHT,
+                    ids::CODE_TO_CHAT,
+                    ids::FILES,
+                    ids::FLOOR_FILES,
+                    ids::FILES_ADD,
+                ],
+                ..NOTHING
+            },
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Triage => Behind {
+                marks: &[ids::TRIAGE],
+                ..NOTHING
+            },
+            Part::Fork => Behind {
+                actions: &["usta::ContinueApart"],
+                ..NOTHING
+            },
+            Part::SideTalk => Behind {
+                actions: &["usta::AskOnTheSide"],
+                marks: &[ids::SIDE_SHEET],
+                ..NOTHING
+            },
+            Part::Collisions => Behind {
+                scenes: &["collide"],
+                ..NOTHING
+            },
+            Part::Rules => Behind {
+                scenes: &["rule"],
                 ..NOTHING
             },
             Part::Schedule => Behind {
@@ -97,7 +172,19 @@ impl Part {
                 ..NOTHING
             },
             Part::Phone => PHONE,
-            Part::Code | Part::Kazakh => NOTHING,
+            Part::Point => Behind {
+                actions: &["usta::PointAtElement"],
+                marks: &[ids::PREVIEW_POINT],
+                ..NOTHING
+            },
+            Part::Before => Behind {
+                scenes: &["looks"],
+                ..NOTHING
+            },
+            Part::OwnBase => Behind {
+                marks: OF_THE_BASES,
+                ..NOTHING
+            },
         }
     }
 }
@@ -225,10 +312,12 @@ mod tests {
 
     #[test]
     fn a_release_opens_no_part_that_is_not_ready() {
-        assert!(Part::Code.is_open() && Part::Links.is_open());
+        assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
+            assert!(!Part::Broke.is_open(), "the search is not ready");
+            assert!(!Part::Why.is_open(), "the reasons are not ready");
             assert!(!Part::Code.is_open(), "the editor is not ready");
-            assert!(Part::Links.is_open(), "this one is ready");
+            assert!([Part::Links, Part::Triage, Part::Fork].map(Part::is_open) == [true; 3]);
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

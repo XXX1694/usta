@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{CommitId, FileDiff, Reverted};
+use ade_git::{CommitId, FileDiff, Reverted, Side};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::at_work::GitWork;
@@ -34,6 +34,14 @@ pub enum GitAction {
     Get,
     GetTheBase(String),
     BringIn(Box<GitAction>),
+    MergeHere(String),
+    MeetTheBase(String),
+    TakeASide {
+        path: String,
+        side: Side,
+    },
+    FinishTheMerge,
+    GiveUpTheMerge,
     JoinIn(Box<GitAction>),
     SetServer(String),
     Introduce {
@@ -94,6 +102,7 @@ struct Done {
     is_whole: bool,
     says_more: bool,
     made: Option<CommitId>,
+    edits: Option<PathBuf>,
 }
 
 impl Done {
@@ -239,6 +248,9 @@ impl Cockpit {
                 }
                 if done.committed {
                     cx.emit(Change::Committed(session));
+                }
+                if let Some(first) = done.edits {
+                    self.open_at(first, None, cx);
                 }
                 if let Some(url) = &done.open {
                     cx.open_url(url);

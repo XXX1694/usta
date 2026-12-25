@@ -86,6 +86,7 @@ fn busy() -> Facts {
                 line: 42,
                 column: 7,
             }),
+            mode: None,
         }),
         services: Some(Services {
             up: 3,

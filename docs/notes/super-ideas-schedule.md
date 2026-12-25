@@ -11,6 +11,7 @@
 - A run that is up to an hour late begins (the lid was opened at 09:20), later it is told as missed. Whether the Mac slept or Usta was closed is not known, so the words name both.
 - `QueuedTask::call` names the schedule and the hour a task came from. Missed hours of one schedule are one line until somebody sees it.
 - A finished run marks the older, unseen runs of its schedule as seen, but only those that were skipped or changed no file and asked nothing: one finding in the morning, the freshest. Runs with changes stay.
+- The proof of a turn is published only when something changed or was checked, so a look around left nothing for the morning. Now the host remembers the commit a worktree began with; when it stands there clean at the end, the morning has `Notice::ChangedNothing` with the last words of the agent. After a restart of the host the beginning is not known, and nothing is claimed.
 - A schedule is kept for long, so it holds no key: the host refuses a text with a known key or with a value of the project's private files.
 - While a schedule is on, the host stays after Usta is quit, also when nobody works, and nothing is asked about it; idle agents end as they did. The Mac is kept awake for its hour as for a task with an hour: on the mains, from six hours before. After a restart of the Mac nobody starts the host before the window is opened.
 - Claude Code has `/loop` and `CronCreate`: they live in one session and only while it is open. Claude Desktop has schedules, without the queue, the reserve and the checks.

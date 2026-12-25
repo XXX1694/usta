@@ -345,7 +345,7 @@ fn the_key_walks_through_the_cards_that_wait_in_one_session(cx: &mut TestAppCont
         [0, 1].map(|at| has_focus(cx, ids::permission_card(found[at])))
     };
     press(cx, "cmd-shift-a");
-    assert_eq!(on(cx), [false, true]);
+    assert_eq!(on(cx), [true, false], "who waits longest is first");
     press(cx, "cmd-shift-a");
-    assert_eq!(on(cx), [true, false]);
+    assert_eq!(on(cx), [false, true]);
 }

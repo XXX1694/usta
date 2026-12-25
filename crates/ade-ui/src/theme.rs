@@ -56,6 +56,7 @@ pub mod layout {
     pub const NOTE_SHARE: f32 = 0.45;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
+    pub const SIDE_QUESTION_LINES: usize = 3;
     pub const TOAST_LINES: usize = 3;
     pub const PR_TITLE_LINES: usize = 3;
     pub const COMMENT_LINES: usize = 6;
@@ -73,10 +74,14 @@ pub mod layout {
     pub const WHEEL_BURST: u32 = 12;
     pub const TERMINAL_CURSOR_STROKE: Pixels = px(2.);
     pub const HAIRLINE: Pixels = px(1.);
+    pub const TWO_CODE_AREAS: Pixels = px(881.);
+    pub const THREE_PARTS: Pixels = px(640.);
     pub const DIALOG_WIDTH: Size = at(520.);
     pub const ALERT_WIDTH: Size = at(420.);
     pub const STAGE_WIDTH: Size = at(720.);
     pub const BACK_WIDTH: Size = at(560.);
+    pub const EDITS_WIDTH: Size = at(760.);
+    pub const EDITS_HEIGHT: Size = at(520.);
     pub const BACK_LIST_HEIGHT: Size = at(360.);
     pub const BACK_AROUND_THE_LIST: Size = at(310.);
     pub const PALETTE_WIDTH: Size = at(640.);

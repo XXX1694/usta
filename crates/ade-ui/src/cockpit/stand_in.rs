@@ -18,6 +18,10 @@ pub(crate) fn pretended() -> CommitId {
     CommitId::numbered(PRETENDED)
 }
 
+pub(crate) fn pretended_merge() -> CommitId {
+    CommitId::numbered(PRETENDED + 1)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ForTheStage {
     Prompt(SessionId, String),
@@ -31,6 +35,7 @@ pub(super) struct StandIns {
     not_yet: HashSet<SessionId>,
     commits: Vec<(SessionId, String)>,
     walks: HashSet<SessionId>,
+    has_merged: bool,
     ear: Option<UnboundedSender<ForTheStage>>,
 }
 
@@ -46,6 +51,7 @@ impl Cockpit {
             not_yet: HashSet::new(),
             commits: Vec::new(),
             walks: HashSet::new(),
+            has_merged: false,
             ear: Some(ear),
         };
         self.watch = std::mem::take(&mut self.watch).stand_in();
@@ -66,6 +72,15 @@ impl Cockpit {
         })
     }
 
+    pub(crate) fn has_pretended_a_merge(&self) -> bool {
+        self.stand_ins.has_merged
+    }
+
+    pub(crate) fn pretends_a_merge(&mut self, cx: &mut Context<Self>) {
+        self.stand_ins.has_merged = true;
+        cx.notify();
+    }
+
     pub(crate) fn may_walk(&mut self, session: SessionId) {
         self.stand_ins.walks.insert(session);
     }
@@ -80,6 +95,10 @@ impl Cockpit {
             true => self.stand_ins.not_yet.insert(session),
             false => self.stand_ins.not_yet.remove(&session),
         };
+    }
+
+    pub(super) fn stands_in(&self, session: SessionId) -> bool {
+        self.stand_ins.sessions.contains(&session)
     }
 
     pub fn has_agent(&self, session: SessionId, cx: &App) -> bool {

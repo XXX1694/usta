@@ -8,7 +8,7 @@ use ade_terminal::Command;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use line::launch_line;
+use line::{copy_line, launch_line};
 
 pub(crate) use about::is_an_agent;
 pub use about::{About, From, SETUP_TAB};
@@ -108,6 +108,17 @@ impl Kit {
     }
 }
 
+pub fn copy_of_a_talk(
+    shell: &str,
+    claude: &str,
+    (from, to): (&str, &str),
+    until: Option<&str>,
+) -> Option<Command> {
+    let ids = [Some(from), Some(to), until];
+    let are_ids = ids.into_iter().flatten().all(is_conversation_id);
+    are_ids.then(|| Command::in_login_shell(shell, copy_line(claude, from, to, until)))
+}
+
 fn is_conversation_id(text: &str) -> bool {
     (8..=64).contains(&text.len())
         && text
@@ -118,6 +129,26 @@ fn is_conversation_id(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_copy_of_a_talk_leaves_the_goal_and_takes_only_ids() {
+        let (from, to) = ("6020c294-1a2b-4c3d-8e9f-001122334455", "7131d3a5-2b3c");
+        let copy = |until: Option<&str>| copy_of_a_talk("/bin/zsh", CLAUDE, (from, to), until);
+        assert_eq!(
+            copy(None).unwrap().args[3],
+            format!(
+                "exec claude -p '/goal clear' --resume {from} --fork-session --session-id {to} \
+                 --output-format json"
+            )
+        );
+        let cut = copy(Some("bc09e781-f597")).unwrap();
+        assert!(cut.args[3].contains(" --resume-session-at bc09e781-f597 "));
+        assert_eq!(copy(Some("x; rm -rf ~")), None);
+        assert_eq!(
+            copy_of_a_talk("/bin/zsh", CLAUDE, ("$(id)", to), None),
+            None
+        );
+    }
 
     #[test]
     fn a_kit_kept_for_the_night_starts_each_session_with_its_own_tools() {

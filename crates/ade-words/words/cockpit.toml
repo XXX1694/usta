@@ -230,3 +230,12 @@ ru = "Программа не приняла то, что вы ввели"
 [not_reading_now]
 en = "It is not reading now. Paste it again in a moment."
 ru = "Сейчас она не читает ввод. Вставьте ещё раз чуть позже."
+
+[merged_with]
+with = ["other", "commit"]
+en = "{other} is merged in as {commit}."
+ru = "Слияние с {other} завершено, {commit}."
+
+[merge_given_up]
+en = "The merge was given up"
+ru = "Слияние отменено"

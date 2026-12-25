@@ -164,7 +164,7 @@ fn no_english_sentence_is_left_on_the_main_screens_after_the_change() {
 }
 
 #[test]
-fn a_tongue_that_is_not_ready_is_not_spoken_in_a_release() {
+fn kazakh_can_be_chosen_in_a_release() {
     if ran_in_its_own_process() {
         return;
     }
@@ -174,13 +174,9 @@ fn a_tongue_that_is_not_ready_is_not_spoken_in_a_release() {
     let heard = Arc::new(Heard::default());
     let mut cx = heard.context();
     let (_, cx) = open(&mut cx, None);
-    let chosen = |cx: &mut VisualTestContext| {
-        let loaded = Loaded::read(Some(file.clone()));
-        cx.update(|_, cx| prefs::install(loaded, cx));
-        ade_words::tongue()
-    };
-    let in_a_release = as_in_a_release(|| chosen(cx));
-    let is_ready = Tongue::Kazakh.is_ready();
-    assert_eq!(in_a_release == Tongue::Kazakh, is_ready, "{in_a_release:?}");
-    assert_eq!(chosen(cx), Tongue::Kazakh);
+    as_in_a_release(|| {
+        cx.update(|_, cx| prefs::install(Loaded::read(Some(file)), cx));
+        assert!(tongue::offered().contains(&Some(Tongue::Kazakh)));
+    });
+    assert_eq!(ade_words::tongue(), Tongue::Kazakh);
 }

@@ -239,6 +239,10 @@ impl Device for AndroidDevice {
         Some(self.live.get_or_init(|| live::over(&self.link)).clone())
     }
 
+    fn mood(&mut self) -> String {
+        settings::mood(&self.link)
+    }
+
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
         match setting {
             Setting::Orientation(wanted) => match self.live() {

@@ -296,6 +296,11 @@ impl Device for IosDevice {
         self.snapshot.as_ref()?.place_of(target)
     }
 
+    fn mood(&mut self) -> String {
+        let speaks = self.speaks.as_deref().unwrap_or_default();
+        format!("{} {speaks}", settings::mood(&self.simctl, &self.udid))
+    }
+
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
         match setting {
             Setting::Language(language) => {

@@ -1,5 +1,6 @@
 mod beat;
 mod board;
+mod broke;
 mod cast;
 mod crew;
 mod crowd;
@@ -28,6 +29,7 @@ mod splits;
 mod splits_crew;
 mod squad;
 mod teller;
+mod why;
 
 use std::time::Duration;
 
@@ -52,9 +54,11 @@ pub enum Scene {
     ChatSent,
     Home,
     HomeAway,
+    Collide,
     Queue,
     Morning,
     Win,
+    Rule,
     Permission,
     PermissionEdit,
     PermissionDelete,
@@ -78,12 +82,20 @@ pub enum Scene {
     TeamCrowd,
     Return,
     ReturnBusy,
+    Broke,
+    BrokeSeeks,
+    BrokeFound,
+    BrokeUnsteady,
+    Why,
     PrFailed,
     PrGreen,
     PrTalk,
     PrMerged,
     PrForm,
+    PrMends,
+    PrStopped,
     Road,
+    Looks,
 }
 
 pub struct Staged {
@@ -98,15 +110,17 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 37] = [
+    pub const ALL: [Scene; 47] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
         Scene::Home,
         Scene::HomeAway,
+        Scene::Collide,
         Scene::Queue,
         Scene::Morning,
         Scene::Win,
+        Scene::Rule,
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
@@ -130,12 +144,20 @@ impl Scene {
         Scene::TeamCrowd,
         Scene::Return,
         Scene::ReturnBusy,
+        Scene::Broke,
+        Scene::BrokeSeeks,
+        Scene::BrokeFound,
+        Scene::BrokeUnsteady,
+        Scene::Why,
         Scene::PrFailed,
         Scene::PrGreen,
         Scene::PrTalk,
         Scene::PrMerged,
         Scene::PrForm,
+        Scene::PrMends,
+        Scene::PrStopped,
         Scene::Road,
+        Scene::Looks,
     ];
 
     pub fn name(self) -> &'static str {
@@ -145,9 +167,11 @@ impl Scene {
             Scene::ChatSent => "chat-sent",
             Scene::Home => "home",
             Scene::HomeAway => "home-away",
+            Scene::Collide => "collide",
             Scene::Queue => "queue",
             Scene::Morning => "morning",
             Scene::Win => "win",
+            Scene::Rule => "rule",
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
@@ -171,12 +195,20 @@ impl Scene {
             Scene::TeamCrowd => "team-crowd",
             Scene::Return => "return",
             Scene::ReturnBusy => "return-busy",
+            Scene::Broke => "broke",
+            Scene::BrokeSeeks => "broke-seeks",
+            Scene::BrokeFound => "broke-found",
+            Scene::BrokeUnsteady => "broke-unsteady",
+            Scene::Why => "why",
             Scene::PrFailed => "pr-failed",
             Scene::PrGreen => "pr-green",
             Scene::PrTalk => "pr-talk",
             Scene::PrMerged => "pr-merged",
             Scene::PrForm => "pr-form",
+            Scene::PrMends => "pr-mends",
+            Scene::PrStopped => "pr-stopped",
             Scene::Road => "road",
+            Scene::Looks => "looks",
         }
     }
 
@@ -187,8 +219,12 @@ impl Scene {
     pub fn is_home(self) -> bool {
         matches!(
             self,
-            Scene::Home | Scene::HomeAway | Scene::Queue | Scene::Morning
+            Scene::Home | Scene::HomeAway | Scene::Collide | Scene::Queue | Scene::Morning
         )
+    }
+
+    pub fn has_a_collision(self) -> bool {
+        self == Scene::Collide
     }
 
     pub fn has_a_phone(self) -> bool {
@@ -210,6 +246,13 @@ impl Scene {
         matches!(self, Scene::Return | Scene::ReturnBusy)
     }
 
+    pub fn seeks_when_it_broke(self) -> bool {
+        matches!(
+            self,
+            Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady
+        )
+    }
+
     pub fn has_a_board(self) -> bool {
         matches!(self, Scene::Board | Scene::BoardReport)
     }
@@ -222,6 +265,8 @@ impl Scene {
                 | Scene::PrTalk
                 | Scene::PrMerged
                 | Scene::PrForm
+                | Scene::PrMends
+                | Scene::PrStopped
                 | Scene::Road
         )
     }
@@ -232,10 +277,10 @@ impl Scene {
 
     fn star(self) -> &'static Role {
         match self {
-            Scene::Chat => &splits::ROLE,
+            Scene::Chat | Scene::Rule => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
             Scene::ChatSent => &others::GIVEN_AT_ONCE,
-            Scene::Home | Scene::HomeAway => &others::PAYMENTS,
+            Scene::Home | Scene::HomeAway | Scene::Collide => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
             Scene::Win => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,
@@ -261,10 +306,19 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
-            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
-                &rested::SENT
-            }
             Scene::Road => &rested::ON_THE_ROAD,
+            Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady => {
+                &broke::ROLE
+            }
+            Scene::Why => &why::ROLE,
+            Scene::PrFailed
+            | Scene::PrGreen
+            | Scene::PrTalk
+            | Scene::PrMerged
+            | Scene::PrForm
+            | Scene::PrMends
+            | Scene::PrStopped
+            | Scene::Looks => &rested::SENT,
         }
     }
 

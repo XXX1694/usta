@@ -1,0 +1,7 @@
+# scene looks
+# only 1440x900-ru 880x640-ru 1440x900-en
+wait 2200
+click id:looks-line-00000008-0000-4000-8000-000000000000
+wait 1200
+click role:tab within=look-lanes nth=2
+wait 1500

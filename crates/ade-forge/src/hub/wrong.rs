@@ -134,10 +134,12 @@ mod tests {
         let signs_in = "To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.";
         let no_network = "Post \"https://api.github.com/graphql\": proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused";
         let again = "job 160101294105 cannot be rerun";
+        let limited = "HTTP 403: API rate limit exceeded for user ID 1. If you reach out to GitHub Support for help, please include the request ID 73D3:E4895 and timestamp 2026-12-25 21:22:28 UTC. (https://api.github.com/repos/harbor/app/pulls/42)";
         let not_seen = || Lack::NotSeen {
             account: Some("anya".to_owned()),
         };
         for (code, said, lack) in [
+            (1, limited, Lack::Limited { until: None }),
             (4, signs_in, Lack::NoSignIn),
             (1, no_network, Lack::Offline),
             (1, nowhere, not_seen()),

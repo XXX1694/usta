@@ -20,8 +20,10 @@ path = "src/main.rs"
 [dependencies]
 ade-bridge.workspace = true
 ade-core.workspace = true
+ade-forge.workspace = true
 ade-git.workspace = true
 ade-project.workspace = true
+ade-services.workspace = true
 ade-terminal.workspace = true
 ade-words.workspace = true
 anyhow.workspace = true

@@ -12,6 +12,7 @@ ade-board/src/lane.rs
 ade-board/src/lane/
 ade-board/src/limit.rs
 ade-board/src/list.rs
+ade-board/src/looks/
 ade-board/src/plan.rs
 ade-board/src/playback.rs
 ade-board/src/reading.rs
@@ -46,15 +47,18 @@ ade-bridge/src/window_guard.rs
 ade-core/src/activity.rs
 ade-core/src/asked.rs
 ade-core/src/bus.rs
+ade-core/src/deeds/mod.rs
 ade-core/src/deeds/names.rs
 ade-core/src/deeds/table.rs
 ade-core/src/demo
 ade-core/src/disk.rs
 ade-core/src/given.rs
+ade-core/src/guard/downloaded.rs
 ade-core/src/guard/foreign.rs
 ade-core/src/handoff.rs
 ade-core/src/journal
 ade-core/src/lack.rs
+ade-core/src/pointed.rs
 ade-core/src/program/
 ade-core/src/proof.rs
 ade-core/src/proof/
@@ -74,6 +78,8 @@ ade-devices/src/ios/
 ade-devices/src/lack.rs
 ade-devices/src/live/
 ade-devices/src/loans.rs
+ade-devices/src/private.rs
+ade-devices/src/sketch/
 ade-devices/src/setting.rs
 ade-devices/src/tree.rs
 ade-devices/src/web/
@@ -123,7 +129,9 @@ ade-project/src/detect.rs
 ade-project/src/ended.rs
 ade-project/src/frontmatter.rs
 ade-project/src/ground.rs
+ade-project/src/knowledge/alike.rs
 ade-project/src/knowledge/clash/
+ade-project/src/knowledge/new_rule.rs
 ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
@@ -150,12 +158,13 @@ ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/demo_ground.rs
+ade-ui/src/cockpit/collisions/letter.rs
+ade-ui/src/cockpit/rules/judge.rs
 ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/fault/git/asks.rs
 ade-ui/src/stage/forge.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
-ade-ui/src/forge/asks.rs
 ade-ui/src/gallery
 ade-ui/src/glass/buffer.rs
 ade-ui/src/glass/metal.rs
@@ -180,6 +189,9 @@ ade-ui/src/trouble/report.rs
 ade-bridge/src/engine/
 ade-bridge/src/phone/refusal.rs
 ade-git/src/error.rs
+ade-lsp/src/recipe.rs
+ade-lsp/src/wire.rs
+ade-ui/src/outside.rs
 ade-project/src/config.rs
 ade-project/src/gates.rs
 ade-project/src/gates/
@@ -267,6 +279,10 @@ Report: {}
  passed on 
  was stopped, 
 '
+CodePage || (CodePage > Input)
+CodePage AtAPlace
+qwertyuiop[]asdfghjkl;'zxcvbnm,.`QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>~
+(CodePage && AtAPlace) || ((CodePage && AtAPlace) > Input)
 usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
 usta-host {}
 The host of Usta {} starts
@@ -279,7 +295,12 @@ Helvetica
 Arial
 IBM Plex Sans
 Lilex
+(?P<path>(?:~|\.{1,2})?/?(?:[\w@+.\-]+/)*[\w@+\-]*\.?[\w@+\-]*(?:\.[\w@+\-]+)*)
+Aa
 Process completed with exit code
 panicked at
 Error:
 not ok
+Postgres
+SQLite format 3\0
+Pods

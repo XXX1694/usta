@@ -57,7 +57,7 @@ impl SessionView {
     }
 }
 
-fn piece_of<'a>(whole: &'a str, selected: &'a str) -> &'a str {
+pub(super) fn piece_of<'a>(whole: &'a str, selected: &'a str) -> &'a str {
     let mut words = selected.split_whitespace().peekable();
     let is_of_it = words.peek().is_some() && words.all(|word| whole.contains(word));
     match is_of_it {

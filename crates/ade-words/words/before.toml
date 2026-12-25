@@ -1,0 +1,75 @@
+[before_and_after]
+en = "Before and after"
+ru = "До и после"
+
+[before]
+en = "Before"
+ru = "Было"
+
+[after]
+en = "After"
+ru = "Стало"
+
+[screens_changed]
+with = ["n: count"]
+en = { one = "{n} screen looks different", other = "{n} screens look different" }
+ru = { one = "{n} экран выглядит иначе", few = "{n} экрана выглядят иначе", many = "{n} экранов выглядят иначе" }
+
+[first_looks]
+with = ["n: count"]
+en = { one = "{n} screen has its first picture", other = "{n} screens have their first pictures" }
+ru = { one = "{n} экран снят впервые", few = "{n} экрана сняты впервые", many = "{n} экранов сняты впервые" }
+
+[places_differ]
+with = ["n: count"]
+en = { one = "{n} place differs", other = "{n} places differ" }
+ru = { one = "{n} место изменилось", few = "{n} места изменились", many = "{n} мест изменилось" }
+
+[not_alike]
+en = "Another size, language or theme, so there is nothing to compare"
+ru = "Другой размер, язык или тема, сравнить не с чем"
+
+[not_alike_short]
+en = "The screens were taken in other conditions"
+ru = "Экраны сняты в других условиях"
+
+[nothing_before]
+en = "Nobody has accepted a look of this screen yet"
+ru = "Этот экран ещё никто не принимал"
+
+[looks_same]
+en = "The screens look as before"
+ru = "Экраны выглядят как раньше"
+
+[accepted]
+en = "The look is accepted"
+ru = "Вид принят"
+
+[right]
+en = "As it should be"
+ru = "Так и надо"
+
+[fix]
+en = "Fix it"
+ru = "Поправить"
+
+[accept_all]
+with = ["n"]
+en = "Accept all {n}"
+ru = "Принять все {n}"
+
+[larger]
+en = "Open large"
+ru = "Открыть крупно"
+
+[curtain]
+en = "Curtain between before and after"
+ru = "Шторка между «было» и «стало»"
+
+[was_not_kept]
+en = "The look was not kept"
+ru = "Вид не сохранён"
+
+[pictures_are_gone]
+en = "The pictures of this run are gone"
+ru = "Снимков этого прогона больше нет"

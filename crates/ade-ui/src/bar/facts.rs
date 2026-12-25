@@ -23,6 +23,7 @@ pub struct Reading {
     pub errors: usize,
     pub first_error: Option<String>,
     pub place: Option<Spot>,
+    pub mode: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -57,7 +58,7 @@ impl Facts {
             agents: Agents::of(view),
             limits: plan.map_or_else(Limits::default, |plan| Limits::of(plan, time::now())),
             version: about::number(cx),
-            offered: release::offered(cockpit, cx),
+            offered: release::offered(cockpit, cx).filter(|_| release::has_room(cx)),
         }
     }
 }

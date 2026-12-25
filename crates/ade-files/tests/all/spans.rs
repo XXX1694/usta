@@ -108,3 +108,18 @@ fn any_two_texts_become_one_another() {
         }
     }
 }
+
+#[test]
+fn edits_are_taken_back_by_what_was_there() {
+    let text = "one two one three";
+    let edit = |old, new: &str| Span {
+        old,
+        new: new.to_owned(),
+    };
+    let edits = vec![edit(0..3, "first"), edit(7..7, "!"), edit(8..12, "")];
+    let edits = Spans::new(edits, text).unwrap();
+    let now = edits.apply(text).unwrap();
+    assert_eq!(now, "first two! three");
+    let back = edits.back(|place| text[place].to_owned());
+    assert_eq!(back.apply(&now).unwrap(), text);
+}

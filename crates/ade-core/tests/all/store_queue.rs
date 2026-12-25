@@ -259,6 +259,7 @@ fn a_morning_is_kept_with_its_task_and_the_last_one_counts() {
             was_alone,
             without_a_phone: None,
             left_a_command: was_alone,
+            without_a_base: false,
             changed_nothing: was_alone,
             said: None,
         };

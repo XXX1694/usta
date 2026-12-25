@@ -5,8 +5,12 @@ use crate::cockpit::GroupKey;
 
 mod back;
 mod bar;
+mod before;
 mod board;
+mod broke;
 mod changes;
+mod code;
+mod collide;
 mod commits;
 mod composer;
 mod connections;
@@ -27,18 +31,26 @@ mod project;
 mod proof;
 mod queue;
 mod readiness;
+mod rule;
 mod services;
 mod shelf;
+mod side_talk;
 mod subagent;
 mod team;
+mod triage;
 mod usage;
+mod why;
 mod win;
 mod worktrees;
 
 pub use back::*;
 pub use bar::*;
+pub use before::*;
 pub use board::*;
+pub use broke::*;
 pub use changes::*;
+pub use code::*;
+pub use collide::*;
 pub use commits::*;
 pub use composer::*;
 pub use connections::*;
@@ -59,11 +71,15 @@ pub use project::*;
 pub use proof::*;
 pub use queue::*;
 pub use readiness::*;
+pub use rule::*;
 pub use services::*;
 pub use shelf::*;
+pub use side_talk::*;
 pub use subagent::*;
 pub use team::*;
+pub use triage::*;
 pub use usage::*;
+pub use why::*;
 pub use win::*;
 pub use worktrees::*;
 
@@ -93,6 +109,7 @@ pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";
 pub const GOAL_SIGN: &str = "goal-sign";
+pub const GOAL_BACK: &str = "goal-back";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const PANEL_TABS: &str = "panel-tabs";
@@ -105,6 +122,7 @@ pub const CHANGES_PR: &str = "changes-pr";
 pub const CHANGES_PR_OVER: &str = "changes-pr-over";
 pub const CHANGES_PR_UNDER: &str = "changes-pr-under";
 pub const CHANGES_MORE: &str = "changes-more";
+pub const CHANGES_FINISH_MERGE: &str = "changes-finish-merge";
 pub const CHANGES_CONFLICTS: &str = "changes-conflicts";
 pub const CHANGES_BEGIN_BRANCH: &str = "changes-begin-branch";
 pub const CHANGES_MERGE_SLOT: &str = "changes-merge-slot";
@@ -216,6 +234,10 @@ pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
 }
 
+pub fn told_place(id: EventId, line: usize) -> ElementId {
+    scoped("told-place", format!("{id}-{line}"))
+}
+
 pub fn emblem(id: EventId) -> ElementId {
     scoped("emblem", id.to_string())
 }
@@ -283,6 +305,10 @@ pub fn prompt_change(id: EventId) -> ElementId {
     scoped("prompt-change", id.to_string())
 }
 
+pub fn prompt_stops(id: EventId) -> ElementId {
+    scoped("prompt-stops", id.to_string())
+}
+
 pub fn prompt_words(id: EventId) -> ElementId {
     scoped("prompt-words", id.to_string())
 }
@@ -345,6 +371,10 @@ pub fn sidebar_waiting(id: SessionId) -> ElementId {
 
 fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
+}
+
+pub fn palette_sign(letter: &str) -> ElementId {
+    scoped("palette-sign", letter.to_owned())
 }
 
 pub fn decided(card: EventId) -> ElementId {

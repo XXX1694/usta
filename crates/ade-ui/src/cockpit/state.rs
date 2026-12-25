@@ -39,6 +39,7 @@ pub enum Change {
     RanAllTheSame(SessionId),
     PrNeedsYou(SessionId),
     PrMade(SessionId),
+    RuleCard(EventId),
     Queue,
 }
 

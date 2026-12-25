@@ -170,6 +170,13 @@ impl Operator {
                 self.pass(span, cx).await?;
                 said["at_ms"] = json!(self.clock.passed().as_millis());
             }
+            Order::Rest(span) => {
+                let began = Instant::now();
+                while began.elapsed() < span {
+                    self.pass(COARSE, cx).await?;
+                    self.real.timer(COARSE).await;
+                }
+            }
             Order::Next(count) => {
                 for _ in 0..count {
                     self.cue(cx)?;

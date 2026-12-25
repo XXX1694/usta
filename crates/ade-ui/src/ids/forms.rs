@@ -101,6 +101,7 @@ pub const SETTINGS_ORCHESTRATOR: &str = "settings-orchestrator";
 pub const SETTINGS_DEVICE_TOOLS: &str = "settings-device-tools";
 pub const SETTINGS_ASKS_BEFORE_FINAL: &str = "settings-asks-before-final";
 pub const SETTINGS_OPTION_META: &str = "settings-option-meta";
+pub const SETTINGS_VIM: &str = "settings-vim";
 pub const SETTINGS_REDUCE_MOTION: &str = "settings-reduce-motion";
 pub const SETTINGS_MOTION_SYSTEM: &str = "settings-motion-system";
 pub const SETTINGS_SYSTEM_NOTES: &str = "settings-system-notes";

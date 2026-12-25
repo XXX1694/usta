@@ -91,7 +91,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
         let columns = h_flex()
             .w_full()
             .items_start()
-            .justify_center()
+            .justify_between()
             .gap(news::GAP)
             .children(columns.collect::<Vec<_>>());
         let done = Button::new(ids::NEWS_DONE)

@@ -174,8 +174,8 @@ fn the_checks_run_in_a_worktree_too() {
 fn files_that_git_keeps_in_another_form_come_and_go_whole() {
     for refuses in [false, true] {
         let repo = side_by_side();
-        repo.git(&["config", "filter.turned.clean", "tr a-z A-Z"]);
-        repo.git(&["config", "filter.turned.smudge", "tr A-Z a-z"]);
+        repo.runs("filter.turned.clean", "tr a-z A-Z");
+        repo.runs("filter.turned.smudge", "tr A-Z a-z");
         repo.git(&["config", "filter.turned.required", "true"]);
         repo.write(".gitattributes", "*.big filter=turned\n");
         repo.write("gone.big", "goes with the merge\n");

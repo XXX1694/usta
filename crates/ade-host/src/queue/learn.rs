@@ -1,5 +1,5 @@
 use ade_core::{
-    BusEvent, PlanSeen, PlanWindow, Proof, QueuedTask, TaskSession, TracePayload, time,
+    BusEvent, PlanSeen, PlanWindow, Proof, QueuedTask, TaskSession, TraceKind, TracePayload, time,
 };
 
 use super::drive::{Drive, said};
@@ -22,7 +22,10 @@ impl Drive {
                 self.proofs.remove(&id);
                 self.carried.remove(&id);
                 self.without_a_phone.remove(&id);
+                self.mends.forgets(id);
             }
+            BusEvent::Mends(id, ask) => self.mends_are_asked(id, &ask).await,
+            BusEvent::Trace(row) if row.kind == TraceKind::Prompt => self.mends_hear_a_prompt(&row),
             BusEvent::Project(project) => {
                 self.roots.insert(project.id, project.root.clone());
             }

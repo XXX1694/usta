@@ -70,11 +70,11 @@ struct Tracking {
 }
 
 pub fn is_repository(path: &Path) -> bool {
-    repo::open(path).is_ok()
+    repo::found(path).is_ok()
 }
 
 pub fn has_commits(path: &Path) -> bool {
-    repo::open(path).is_ok_and(|repo| repo.head().is_ok_and(|head| head.id().is_some()))
+    repo::found(path).is_ok_and(|repo| repo.head().is_ok_and(|head| head.id().is_some()))
 }
 
 pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
@@ -96,6 +96,26 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
 fn committed_at(repo: &gix::Repository, id: gix::ObjectId) -> Option<i64> {
     let commit = repo.find_commit(id).ok()?;
     Some(commit.time().ok()?.seconds)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tip {
+    pub branch: Option<String>,
+    pub head: String,
+    pub is_sent: bool,
+}
+
+pub fn tip(root: &Path) -> Result<Option<Tip>, GitError> {
+    let repo = repo::open(root)?;
+    let Some(head) = repo.head()?.id().map(|id| id.detach()) else {
+        return Ok(None);
+    };
+    let tracking = tracking(&repo, Some(head))?;
+    Ok(Some(Tip {
+        branch: repo::branch(&repo)?,
+        head: head.to_string(),
+        is_sent: tracking.is_some_and(|found| found.ahead == 0),
+    }))
 }
 
 pub fn ahead_of(root: &Path, base: &str) -> Result<u32, GitError> {
