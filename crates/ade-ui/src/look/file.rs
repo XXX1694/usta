@@ -1,5 +1,10 @@
+use std::cell::RefCell;
+use std::collections::HashSet;
+
 use gpui_kit::{Hsla, Rgba};
 use toml::de::{DeTable, DeValue};
+
+use super::kit::written;
 
 const MOST_CONTRAST: f32 = 21.0;
 const HEX: usize = "#rrggbb".len();
@@ -21,10 +26,13 @@ pub struct Mistake {
 pub struct Source<'a> {
     text: &'a str,
     table: DeTable<'a>,
+    asked: RefCell<HashSet<(&'static str, &'static str)>>,
 }
 
 pub trait Written: Sized {
     fn read(value: &DeValue<'_>) -> Option<Self>;
+
+    fn write(&self) -> String;
 
     #[cfg(test)]
     fn colours(&self) -> Vec<Hsla>;
@@ -38,6 +46,10 @@ impl Written for Hsla {
         Some(color.into())
     }
 
+    fn write(&self) -> String {
+        format!("\"{}\"", written(*self))
+    }
+
     #[cfg(test)]
     fn colours(&self) -> Vec<Hsla> {
         vec![*self]
@@ -49,6 +61,11 @@ impl<const N: usize> Written for [Hsla; N] {
         let colours = value.as_array()?.iter();
         let colours: Option<Vec<Hsla>> = colours.map(|one| Hsla::read(one.get_ref())).collect();
         colours?.try_into().ok()
+    }
+
+    fn write(&self) -> String {
+        let colours: Vec<String> = self.iter().map(Written::write).collect();
+        format!("[{}]", colours.join(", "))
     }
 
     #[cfg(test)]
@@ -68,6 +85,10 @@ impl Written for f32 {
         (0.0..=MOST_CONTRAST).contains(&share).then_some(share)
     }
 
+    fn write(&self) -> String {
+        self.to_string()
+    }
+
     #[cfg(test)]
     fn colours(&self) -> Vec<Hsla> {
         Vec::new()
@@ -77,6 +98,10 @@ impl Written for f32 {
 impl Written for String {
     fn read(value: &DeValue<'_>) -> Option<Self> {
         value.as_str().map(str::to_owned)
+    }
+
+    fn write(&self) -> String {
+        format!("{self:?}")
     }
 
     #[cfg(test)]
@@ -94,15 +119,44 @@ impl<'a> Source<'a> {
         Ok(Self {
             text,
             table: table.into_inner(),
+            asked: RefCell::default(),
         })
     }
 
     pub fn head<T: Written>(&self, key: &'static str) -> Result<T, Mistake> {
+        let found = self.head_if_there(key)?;
+        found.ok_or_else(|| missing(key.to_owned()))
+    }
+
+    pub fn head_if_there<T: Written>(&self, key: &'static str) -> Result<Option<T>, Mistake> {
+        self.asked.borrow_mut().insert(("", key));
         let found = self.table.get(key).map(|value| {
             let line = line_of(self.text, value.span().start);
             T::read(value.get_ref()).ok_or_else(|| self.unclear(line, value.span()))
         });
-        found.unwrap_or_else(|| Err(missing(key.to_owned())))
+        found.transpose()
+    }
+
+    pub fn nobody_asked_for(&self) -> Vec<String> {
+        let asked = self.asked.borrow();
+        let is_asked = |group: &str, role: &str| asked.iter().any(|it| *it == (group, role));
+        let mut left = Vec::new();
+        for (key, value) in &self.table {
+            let key: &str = key.get_ref();
+            match value.get_ref().as_table() {
+                Some(roles) => {
+                    for role in roles.keys() {
+                        let role: &str = role.get_ref();
+                        if !is_asked(key, role) {
+                            left.push(format!("{key}.{role}"));
+                        }
+                    }
+                }
+                None if !is_asked("", key) => left.push(key.to_owned()),
+                None => {}
+            }
+        }
+        left
     }
 
     pub fn maybe<T: Written>(
@@ -110,6 +164,7 @@ impl<'a> Source<'a> {
         group: &'static str,
         role: &'static str,
     ) -> Result<Option<T>, Mistake> {
+        self.asked.borrow_mut().insert((group, role));
         let group = self.table.get(group);
         let group = group.and_then(|group| group.get_ref().as_table());
         let Some(value) = group.and_then(|group| group.get(role)) else {

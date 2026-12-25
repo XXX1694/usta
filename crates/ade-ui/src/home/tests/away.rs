@@ -1,10 +1,14 @@
-use ade_core::{AgentStatus, LAYOUT_FILE, Layout, TaskSession, time};
+use ade_core::{AgentStatus, LAYOUT_FILE, Layout, SessionId, TaskSession, time};
 use chrono::{DateTime, TimeDelta, Utc};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, Pixels, TestAppContext};
+use gpui_kit::{Context, ElementId, Entity, Hsla, Pixels, TestAppContext, Window, div};
 
-use super::{Desk, RESTED, desk, edited, told};
+use super::{Desk, RESTED, TICK, desk, edited, told};
 use crate::cockpit::Cockpit;
+use crate::home::row::ink_of;
+use crate::tokens::motion::WORDS_COME;
 use crate::{ids, layout_memory};
 
 impl Desk<'_> {
@@ -144,4 +148,47 @@ fn what_ended_while_usta_was_closed_is_told_by_the_next_start(
     assert!(desk.sees(ids::home_section("away")));
     let left_at = desk.cx.update(|_, cx| layout_memory::current(cx).left_at);
     assert_eq!(left_at, None, "it is told once");
+}
+
+struct Named {
+    of: SessionId,
+    is_seen: bool,
+    ink: Option<Hsla>,
+}
+
+impl Render for Named {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.ink = Some(ink_of(self.of, self.is_seen, window, cx));
+        div()
+    }
+}
+
+#[gpui_kit::test]
+fn a_name_that_was_seen_goes_quiet_in_170_ms(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (name, cx) = cx.add_window_view(|_, _| Named {
+        of: SessionId::new(),
+        is_seen: false,
+        ink: None,
+    });
+    let (bright, quiet) = cx.update(|_, cx| (cx.theme().foreground, cx.theme().muted_foreground));
+    assert_eq!(name.read_with(cx, |name, _| name.ink), Some(bright));
+    name.update(cx, |name, cx| {
+        name.is_seen = true;
+        cx.notify();
+    });
+    let mut inks = Vec::new();
+    for _ in 0..12 {
+        cx.update(|window, cx| window.render_frame(cx));
+        inks.push(name.read_with(cx, |name, _| name.ink).unwrap());
+        cx.executor().advance_clock(TICK);
+        name.update(cx, |_, cx| cx.notify());
+    }
+    let is = |ink: Hsla, like: Hsla| (ink.l - like.l).abs() < 1e-5;
+    let took = inks.iter().position(|ink| is(*ink, quiet)).unwrap();
+    let frames = WORDS_COME.as_millis().div_ceil(TICK.as_millis());
+    assert!(is(inks[0], bright), "{inks:?}");
+    assert_eq!(took as u128, frames, "{inks:?}");
+    let goes_down = inks.windows(2).all(|two| two[1].l <= two[0].l);
+    assert!(goes_down, "it only grows quieter");
 }

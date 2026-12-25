@@ -84,7 +84,7 @@ impl ServicesView {
         let place = self
             .of
             .and_then(|project| Some((project, cockpit.place_of_services(project)?)));
-        let known = (cockpit.selected(), cockpit.docker(), place);
+        let known = (cockpit.panel_session(), cockpit.docker(), place);
         let (Some(session), Some(finds), Some((project, place))) = known else {
             return;
         };
@@ -148,8 +148,8 @@ impl ServicesView {
                     why: Why::Said(why),
                 });
             }
-            Err(lack) => {
-                tracing::warn!(?lack, "a service was not touched");
+            Err(_) => {
+                tracing::warn!("a service was not touched");
                 self.look_again();
             }
         }

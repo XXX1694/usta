@@ -33,7 +33,7 @@ impl Shell {
         let Some(session) = view.state().session(id).cloned() else {
             return;
         };
-        let open = view.shown_session() == Some(id);
+        let open = view.is_in_sight(id);
         let watching = open && window.is_window_active();
         let listed = view.view() == CenterView::Home || view.sidebar_shown();
         if !waits(session.agent_status) {
@@ -72,7 +72,9 @@ impl Shell {
     }
 
     pub(super) fn drop_toasts_of_the_open_session(&self, cx: &mut Context<Self>) {
-        if let Some(open) = self.cockpit.read(cx).shown_session() {
+        let view = self.cockpit.read(cx);
+        let in_sight = [view.shown_session(), view.beside_shown()];
+        for open in in_sight.into_iter().flatten() {
             toasts::dismiss_key(&toasts::of_session(open), cx);
         }
     }

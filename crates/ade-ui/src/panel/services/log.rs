@@ -241,7 +241,7 @@ impl ServicesView {
             };
             let docker = finds()?;
             Log::of_a_service(&docker, &project, &name, services::LOG_BEAT, tells)
-                .map_err(|lack| tracing::warn!(?lack, "a log could not be read"))
+                .map_err(|_| tracing::warn!("a log could not be read"))
                 .ok()
         });
         log.reads = Some(cx.spawn(async move |this, cx| {

@@ -17,7 +17,7 @@ mod spacious;
 
 use std::ffi::OsStr;
 
-use ade_core::TextSize;
+use ade_core::{Density, TextSize};
 use ade_release::Web;
 use ade_words::Tongue;
 use anyhow::{Result, bail};
@@ -36,6 +36,7 @@ const OWN_PAGE: &str = "http://127.0.0.1:";
 const LOOK: &str = "USTA_LOOK";
 const TEXT: &str = "USTA_TEXT";
 const TONGUE: &str = "USTA_TONGUE";
+const DENSITY: &str = "USTA_DENSITY";
 #[cfg(all(feature = "driver", debug_assertions))]
 const STRETCH: &str = "USTA_STRETCH";
 const ABLE: bool = cfg!(all(feature = "driver", debug_assertions));
@@ -139,6 +140,16 @@ pub fn pretended_look() -> Option<String> {
 pub fn pretended_text() -> Option<TextSize> {
     let percent = std::env::var(TEXT).ok()?.parse().ok()?;
     is_driven().then(|| TextSize::nearest(percent))
+}
+
+pub fn pretended_density() -> Option<Density> {
+    let name = std::env::var(DENSITY).ok()?;
+    let known = match name.as_str() {
+        "tight" => Density::Tight,
+        "roomy" => Density::Roomy,
+        _ => Density::Usual,
+    };
+    is_driven().then_some(known)
 }
 
 pub fn is_scripted() -> bool {

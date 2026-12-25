@@ -18,7 +18,7 @@ pub(super) struct Extent {
 
 #[derive(Debug, Default)]
 pub(super) struct Aside {
-    front: Option<SessionId>,
+    in_use: [Option<SessionId>; 3],
     is_stored: bool,
     shortened: HashSet<SessionId>,
 }
@@ -52,8 +52,8 @@ impl Extent {
 }
 
 impl CockpitState {
-    pub(super) fn looks_at(&mut self, front: Option<SessionId>, is_stored: bool) {
-        self.aside.front = front;
+    pub(super) fn looks_at(&mut self, in_use: [Option<SessionId>; 3], is_stored: bool) {
+        self.aside.in_use = in_use;
         self.aside.is_stored = is_stored;
     }
 
@@ -68,7 +68,7 @@ impl CockpitState {
     }
 
     pub(super) fn cut_the_beginning(&mut self, id: SessionId) -> bool {
-        let is_aside = self.aside.is_stored && self.aside.front != Some(id);
+        let is_aside = self.aside.is_stored && !self.aside.in_use.contains(&Some(id));
         let read = self.read_back.get(&id).copied().unwrap_or_default();
         let Some(timeline) = self.timelines.get_mut(&id) else {
             return false;
@@ -100,7 +100,8 @@ impl CockpitState {
 impl Cockpit {
     pub(super) fn looks_at_the_front(&mut self) {
         let is_stored = self.store.is_some() && self.can_be_read_again();
-        self.state.looks_at(self.selected, is_stored);
+        let in_use = [self.selected, self.beside(), self.panel_stays_with()];
+        self.state.looks_at(in_use, is_stored);
     }
 
     pub(super) fn read_what_was_before(&mut self, id: SessionId, cx: &mut Context<Self>) {
