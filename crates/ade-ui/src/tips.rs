@@ -216,7 +216,6 @@ impl RenderOnce for Line {
             .child(h_flex().flex_none().h(size::META_LINE).child(close))
             .test_support();
         let comes = entering_in(motion::BASE, div().w_full().child(line), id, cx);
-        let folded: AnyElement = reveal.wrap(comes);
-        folded
+        reveal.wrap(comes)
     }
 }
