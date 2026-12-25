@@ -29,6 +29,14 @@ pub(crate) fn version(cx: &App) -> String {
     }
 }
 
+pub(crate) fn number(cx: &App) -> String {
+    let here = cx.try_global::<Here>();
+    here.map_or_else(
+        || env!("CARGO_PKG_VERSION").to_owned(),
+        |it| it.0.usta.clone(),
+    )
+}
+
 fn details(
     cockpit: &Entity<Cockpit>,
     window: &Window,

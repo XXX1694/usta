@@ -15,6 +15,7 @@ use crate::support::settings::click;
 use crate::support::{frame, wait_until};
 
 const HEAD: &str = "1a2b3c4d5e6f";
+const STEP: Duration = Duration::from_millis(50);
 
 fn green() -> Arc<Server> {
     Server::saying(pr_42(&[("test", Outcome::Passed)]))
@@ -86,18 +87,34 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
         ..pr_42(&[("test", Outcome::Passed)])
     }));
     click(ids::PR_MERGES, cx);
-    wait_until(cx, "the word that it is merged", |cx| {
-        words_in(cx, ids::CHANGES_REVIEW) == "PR 42 merged"
+    wait_until(cx, "the server to say that it is merged", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let known = cockpit.pr_of(desk.session);
+            let seen = known.and_then(|known| known.seen.as_ref());
+            seen.is_some_and(|pr| pr.state == PrState::Merged)
+        })
     });
+    let is_told = |cx: &mut VisualTestContext| {
+        label(cx, ids::CHANGES_REVIEW).as_deref() == Some("PR 42 merged")
+    };
+    assert!(!is_told(cx), "the head does not run ahead of the button");
     assert_eq!(server.heard("merge"), [format!("merge 42 Squash {HEAD}")]);
     let mut words: Vec<String> = Vec::new();
     for _ in 0..80 {
-        cx.executor().advance_clock(Duration::from_millis(50));
+        cx.executor().advance_clock(STEP);
         cx.run_until_parked();
-        words.extend(label(cx, ids::CHANGES_PR));
-        words.dedup();
+        let word = label(cx, ids::CHANGES_PR);
+        let is_merging = word.as_deref() == Some("Merging");
+        assert_eq!(is_told(cx), !is_merging, "{word:?}");
+        words.extend(word);
     }
+    let stood = words.iter().filter(|word| *word == "Merged").count();
+    let stood = STEP * u32::try_from(stood).unwrap();
+    let read = Duration::from_millis(850);
+    assert!(stood.abs_diff(read) <= STEP, "Merged stood for {stood:?}");
+    words.dedup();
     assert_eq!(words, ["Merging", "Merged", "End session"]);
+    assert_eq!(words_in(cx, ids::CHANGES_REVIEW), "Merged into main");
 }
 
 #[gpui_kit::test]
@@ -215,7 +232,7 @@ fn a_branch_that_could_not_be_deleted_is_told(cx: &mut TestAppContext) {
     desk.cockpit
         .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
     wait_until(cx, "the word that it is merged", |cx| {
-        words_in(cx, ids::CHANGES_REVIEW) == "PR 42 merged"
+        label(cx, ids::CHANGES_REVIEW).as_deref() == Some("PR 42 merged")
     });
     *server.does.lock().unwrap() = Err(Lack::Moved);
     desk.cockpit.update(cx, |cockpit, cx| {

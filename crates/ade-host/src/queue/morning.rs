@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{
@@ -19,6 +20,11 @@ fn private_files_of(proofs: &[Proof]) -> Vec<String> {
     private.sort_unstable();
     private.dedup();
     private
+}
+
+fn stands_as_it_did(root: &Path, head: &str) -> bool {
+    let is_clean = || ade_git::snapshot(root).is_ok_and(|now| now.is_clean());
+    ade_git::stands_at(root).as_deref() == Some(head) && is_clean()
 }
 
 impl Drive {
@@ -72,7 +78,13 @@ impl Drive {
         let proofs = proofs.cloned().unwrap_or_default();
         let private_files = private_files_of(&proofs);
         let left_a_command = self.left_a_command.contains(&id);
+        let without_a_base = self.copies.without_a_base.contains(&id);
+        let last = task.session_id.and_then(|it| self.said.get(&it));
+        let last = last.filter(|last| **last != task.text).cloned();
+        let root = session.map(|session| session.project_root.clone());
+        let begun = self.copies.heads.get(&id).cloned().zip(root);
         let made = self.desk.asks(move |store| {
+            let changed_nothing = begun.is_some_and(|(head, root)| stands_as_it_did(&root, &head));
             let runs = store.runs_of(id)?;
             let facts = Facts {
                 runs: &runs,
@@ -80,6 +92,9 @@ impl Drive {
                 private_files,
                 was_alone,
                 left_a_command,
+                without_a_base,
+                changed_nothing,
+                said: last,
             };
             let morning = Morning::of(&task, facts, time::now());
             store.keep_morning(&morning)?;

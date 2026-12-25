@@ -1,4 +1,5 @@
 mod awake;
+pub mod bases;
 mod caller;
 mod cards;
 mod clerk;
@@ -22,6 +23,7 @@ mod processes;
 mod queue;
 mod seats;
 mod serve;
+mod servers;
 mod signature;
 mod start;
 mod stop;

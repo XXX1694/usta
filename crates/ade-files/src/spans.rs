@@ -109,6 +109,23 @@ impl Spans {
         Some(Span { old, new })
     }
 
+    pub fn back(&self, was: impl Fn(Range<usize>) -> String) -> Self {
+        let mut moved = 0_isize;
+        let spans = self.spans.iter().map(|span| {
+            let start = span.old.start.saturating_add_signed(moved);
+            moved += span.new.len().cast_signed() - span.old.len().cast_signed();
+            Span {
+                old: start..start + span.new.len(),
+                new: was(span.old.clone()),
+            }
+        });
+        let spans = spans.collect();
+        Self {
+            spans,
+            length: self.length.saturating_add_signed(moved),
+        }
+    }
+
     pub fn carry(&self, place: usize) -> usize {
         let mut now = place;
         for span in &self.spans {

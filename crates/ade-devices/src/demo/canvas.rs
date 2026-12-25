@@ -90,6 +90,29 @@ fn changed(usual: &[u8], screen: Screen, look: Look) -> Vec<u8> {
     pixels
 }
 
+pub(super) fn shown_at(scene: Scene, y: f32, is_a_trip: bool) -> Vec<f32> {
+    let list = list_on(scene.turn);
+    if is_a_trip {
+        let from = list.start as f32 + y - ABOVE_THE_TRIPS.start as f32 - scene.offset;
+        let pairs = (0..PAIRS).map(|pair| from + (pair * TWO_TRIPS.len()) as f32);
+        return pairs.collect();
+    }
+    let hidden = match (scene.is_turned(), scene.screen) {
+        (false, _) => 0,
+        (true, Screen::Trips) => LYING_TITLE,
+        (true, _) => LYING_FROM,
+    };
+    vec![y - hidden as f32]
+}
+
+pub(super) fn shown_from(scene: Scene) -> f32 {
+    if scene.is_turned() {
+        LYING_FROM as f32
+    } else {
+        0.0
+    }
+}
+
 fn line(at: usize) -> usize {
     let above = ABOVE_THE_TRIPS.len();
     if at < above {

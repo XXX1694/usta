@@ -10,11 +10,14 @@ mod support;
 mod answers;
 mod beside;
 mod commits;
+mod editor;
 #[cfg(target_os = "macos")]
 mod emulator;
+mod files;
 mod idle;
 mod live;
 mod overview;
+mod page;
 mod pair;
 mod review;
 mod rows;

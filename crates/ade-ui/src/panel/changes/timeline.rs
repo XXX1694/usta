@@ -4,16 +4,19 @@ use ade_core::{DiffStat, SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Pixels, div};
+use gpui_kit::{AnyElement, Context, Div, Pixels, div};
 
 use super::footer::without_git;
 use super::git::noted;
 use super::head::{Listed, pinned_head, section, sunk};
 use crate::code::code_rows;
 use crate::demo;
+use crate::fault::{Fault, Notice};
+use crate::ids;
 use crate::panel::Panel;
 use crate::panel::outputs::FileView;
 use crate::syntax::Lang;
+use crate::tokens::space;
 use crate::widgets::empty_state;
 
 pub(super) fn changes(
@@ -28,6 +31,12 @@ pub(super) fn changes(
         true => say::panel::reading_folder_dots(),
         false => say::panel::no_changes_yet(),
     };
+    if let Some(unread) = cockpit
+        .fault_of_reading(session.id)
+        .filter(|_| files.is_empty())
+    {
+        return unopened(unread, panel).into_any_element();
+    }
     if files.is_empty() && !loose {
         return empty_state(nothing, None, cx).into_any_element();
     }
@@ -52,6 +61,14 @@ pub(super) fn changes(
             cx,
         ))
         .into_any_element()
+}
+
+fn unopened(fault: Fault, panel: &Panel) -> Div {
+    div()
+        .size_full()
+        .px(space::S5)
+        .py(space::S5)
+        .child(Notice::new(ids::GIT, fault, &panel.cockpit))
 }
 
 fn listed(session: SessionId, at: usize, file: &FileView, content: u64) -> Listed<'_> {
@@ -93,7 +110,7 @@ pub(super) fn file_section(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let listed = listed(session, at, file, content);
-    let body = (!listed.viewed(panel))
-        .then(|| sunk(cx).children(code_rows(file.lines(), Lang::of_path(&file.path), cx)));
+    let body = || sunk(cx).children(code_rows(file.lines(), Lang::of_path(&file.path), cx));
+    let body = panel.folded(session, &file.path, listed.viewed(panel), body, cx);
     section(&listed, None, body, panel, cx)
 }

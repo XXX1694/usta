@@ -24,7 +24,7 @@ pub(super) const CONFIG: &str = "[core]\n\tbare = false\n\thooksPath = /dev/null
      \tsplitIndex = false\n\tlogAllRefUpdates = false\n\tautocrlf = false\n\tsafecrlf = false\n\
      \tattributesFile = /dev/null\n\tsparseCheckout = false\n[gc]\n\tauto = 0\n\
      [maintenance]\n\tauto = false\n[index]\n\tsparse = false\n";
-const NOBODY: [(&str, &str); 4] = [
+pub(crate) const NOBODY: [(&str, &str); 4] = [
     ("GIT_AUTHOR_NAME", "Usta"),
     ("GIT_AUTHOR_EMAIL", "usta@example.invalid"),
     ("GIT_COMMITTER_NAME", "Usta"),
@@ -47,7 +47,7 @@ pub(super) fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-pub(super) fn fed(paths: &[String]) -> Vec<u8> {
+pub(crate) fn fed(paths: &[String]) -> Vec<u8> {
     let mut fed = Vec::new();
     for path in paths {
         fed.extend_from_slice(path.as_bytes());
@@ -56,7 +56,7 @@ pub(super) fn fed(paths: &[String]) -> Vec<u8> {
     fed
 }
 
-pub(super) fn quoted(path: &Path) -> String {
+pub(crate) fn quoted(path: &Path) -> String {
     let path = path.to_string_lossy();
     format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -116,8 +116,8 @@ impl Shadow {
         self.own.join(name)
     }
 
-    fn command(&self, arguments: &[&str], index: &str, borrows: bool) -> Command {
-        let mut command = Git::at(&self.root).prepared(arguments);
+    fn command(&self, arguments: &[&str], index: &str, borrows: bool) -> Result<Command, GitError> {
+        let mut command = Git::at(&self.root).prepared(arguments)?;
         command
             .env("GIT_DIR", &self.own)
             .env("GIT_WORK_TREE", &self.root)
@@ -126,20 +126,20 @@ impl Shadow {
         if borrows {
             command.env("GIT_ALTERNATE_OBJECT_DIRECTORIES", quoted(&self.theirs));
         }
-        command
+        Ok(command)
     }
 
     pub(super) fn run(&self, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
-        finished(self.command(arguments, INDEX, true), arguments, input)
+        finished(self.command(arguments, INDEX, true)?, arguments, input)
     }
 
     pub(super) fn run_aside(&self, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
-        let command = self.command(arguments, RETURN_INDEX, true);
+        let command = self.command(arguments, RETURN_INDEX, true)?;
         finished(command, arguments, input)
     }
 
     fn run_alone(&self, arguments: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
-        finished(self.command(arguments, INDEX, false), arguments, input)
+        finished(self.command(arguments, INDEX, false)?, arguments, input)
     }
 
     pub(super) fn known(&self) -> Result<Vec<String>, GitError> {

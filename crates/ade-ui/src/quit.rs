@@ -3,6 +3,7 @@ mod half_done;
 #[cfg(target_os = "macos")]
 mod native;
 mod system;
+mod typed;
 mod words;
 
 use std::rc::{Rc, Weak};
@@ -17,6 +18,7 @@ use tokio::sync::oneshot;
 
 use crate::cockpit::{Cockpit, GitWork};
 use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
+use crate::editor::page::leaving;
 use crate::storage::{self, Stored};
 use crate::terminals::Terminals;
 
@@ -51,12 +53,18 @@ pub fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parti
         Why::Asked => Vec::new(),
         Why::LogOut | Why::Restart | Why::ShutDown => cockpit.read(cx).git_at_work(),
     };
-    parting_beside(cockpit, why, &git, cx)
+    parting_beside(cockpit, why, &git, &leaving::would_be_lost(cx), cx)
 }
 
 fn only_git_is_at_work(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> bool {
     let is_git = why != Why::Asked && !cockpit.read(cx).git_at_work().is_empty();
-    is_git && parting_beside(cockpit, why, &[], cx).is_none()
+    is_git && parting_beside(cockpit, why, &[], &leaving::would_be_lost(cx), cx).is_none()
+}
+
+fn only_files_are_at_stake(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<String>> {
+    let files = Some(leaving::would_be_lost(cx)).filter(|files| !files.is_empty())?;
+    let is_alone = parting_beside(cockpit, Why::Asked, &[], &[], cx).is_none();
+    is_alone.then_some(files)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,6 +75,7 @@ pub struct Holding {
     pub git: bool,
     pub queued: usize,
     pub unsaved: usize,
+    pub files: usize,
 }
 
 impl Holding {
@@ -84,6 +93,7 @@ impl Holding {
                 None => view.queued_messages(),
             },
             unsaved: unsaved(cx),
+            files: leaving::would_be_lost(cx).len(),
         }
     }
 
@@ -151,6 +161,7 @@ fn parting_beside(
     cockpit: &Entity<Cockpit>,
     why: Why,
     git: &[GitWork],
+    files: &[String],
     cx: &App,
 ) -> Option<Parting> {
     let view = cockpit.read(cx);
@@ -166,6 +177,7 @@ fn parting_beside(
         is_kept,
         runs: &going,
         git,
+        files,
     };
     words::parting(why, &work)
 }
@@ -233,11 +245,30 @@ fn runs_ended(end: EndRuns, longest: Duration, cx: &App) -> Task<bool> {
     })
 }
 
-pub fn ready_to_leave(cx: &App) -> Option<Task<()>> {
+pub fn ready_to_leave(cx: &mut App) -> Option<Task<()>> {
     ready_within(LONGEST_PUT_BACK, cx)
 }
 
-fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
+fn ready_within(longest: Duration, cx: &mut App) -> Option<Task<()>> {
+    let texts = leaving::keeps_everything(cx);
+    let others = others_ready_within(longest, cx);
+    let Some(texts) = texts else {
+        return others;
+    };
+    let limit = cx.background_executor().timer(longest.min(LONGEST_SAVE));
+    Some(cx.background_spawn(async move {
+        tokio::select! {
+            biased;
+            () = texts => {}
+            () = limit => tracing::error!("Usta quits before every open text was kept"),
+        }
+        if let Some(others) = others {
+            others.await;
+        }
+    }))
+}
+
+fn others_ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
     let saving = cx.try_global::<Saving>().map(|it| Arc::clone(&it.0));
     let playing = cx.try_global::<Playing>().map(|it| Arc::clone(&it.0));
     let stops = apart::stops(cx);
@@ -347,6 +378,10 @@ fn requested(
         return false;
     }
     let asking = note_the_question(cx);
+    if let Some(files) = only_files_are_at_stake(cockpit, cx) {
+        typed::asks_to_save(&files, asking, is_out_of_the_blue, window, cx);
+        return false;
+    }
     let question = Question {
         title: parting.title.into(),
         note: parting.note.into(),

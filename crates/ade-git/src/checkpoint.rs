@@ -1,4 +1,5 @@
 mod apart;
+mod by_hand;
 mod edits;
 mod files;
 mod foresee;
@@ -25,6 +26,7 @@ use shadow::Shadow;
 
 pub use apart::Apart;
 pub(crate) use heirs::hand_over;
+pub(crate) use shadow::{NOBODY, fed, quoted};
 pub use stands::Stand;
 pub use texts::TextThen;
 

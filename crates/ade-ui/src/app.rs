@@ -385,6 +385,9 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.use_worktrees(worktrees);
                 cockpit.clears_old_copies(cx);
             });
+            shell.update(cx, |shell, cx| {
+                shell.keeps_code_at(home.as_deref(), window, cx)
+            });
             connect(
                 &cockpit,
                 hearing,

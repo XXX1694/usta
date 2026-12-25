@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId, TextSize};
+use ade_ui::closed::as_in_a_release;
 use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use ade_ui::prefs::{self, Loaded};
@@ -102,8 +103,9 @@ struct Stage {
     sessions: [SessionId; 2],
 }
 
-fn whole_sentences() -> HashSet<&'static str> {
-    let differs = |entry: &&Entry| entry.said[0] != entry.said[1];
+fn whole_sentences(here: usize) -> HashSet<&'static str> {
+    let differs =
+        |entry: &&Entry| !entry.said[here].is_empty() && entry.said[0] != entry.said[here];
     let texts = ade_words::ALL.iter().filter(differs);
     let texts = texts.flat_map(|entry| entry.said[0].iter().copied());
     let has_letters = |text: &&str| text.chars().any(char::is_alphabetic);
@@ -144,15 +146,37 @@ fn no_english_sentence_is_left_on_the_main_screens_after_the_change() {
     cx.simulate_resize(size(px(1440.), px(900.)));
     feed(&shell, cx, events);
     walks_through(&shell, cx, &stage);
-    let english = whole_sentences();
-    let is_english = |line: &String| english.contains(line.as_str());
-    assert!(heard.told().iter().filter(|line| is_english(line)).count() > 20);
+    let told = heard.told();
+    for (here, tongue, percent) in [(1, Tongue::Russian, 120), (2, Tongue::Kazakh, 110)] {
+        let english = whole_sentences(here);
+        let is_english = |line: &&String| english.contains(line.as_str());
+        assert!(told.iter().filter(is_english).count() > 20);
+        cx.update(|_, cx| tongue::speak(tongue, cx));
+        let size = TextSize::nearest(percent);
+        cx.update(|_, cx| prefs::change(cx, |prefs| prefs.text_size = size));
+        cx.update(|_, cx| tongue::speak(tongue, cx));
+        heard.told();
+        walks_through(&shell, cx, &stage);
+        let after = heard.told();
+        let left: Vec<&String> = after.iter().filter(is_english).collect();
+        assert!(left.is_empty(), "{tongue:?}: {left:#?}");
+    }
+}
 
-    cx.update(|_, cx| tongue::speak(Tongue::Russian, cx));
-    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.text_size = TextSize::nearest(120)));
-    heard.told();
-    walks_through(&shell, cx, &stage);
-
-    let left: Vec<String> = heard.told().into_iter().filter(is_english).collect();
-    assert!(left.is_empty(), "{left:#?}");
+#[test]
+fn kazakh_can_be_chosen_in_a_release() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("settings.json");
+    std::fs::write(&file, r#"{ "tongue": "kk" }"#).unwrap();
+    let heard = Arc::new(Heard::default());
+    let mut cx = heard.context();
+    let (_, cx) = open(&mut cx, None);
+    as_in_a_release(|| {
+        cx.update(|_, cx| prefs::install(Loaded::read(Some(file)), cx));
+        assert!(tongue::offered().contains(&Some(Tongue::Kazakh)));
+    });
+    assert_eq!(ade_words::tongue(), Tongue::Kazakh);
 }

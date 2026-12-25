@@ -30,10 +30,12 @@
 
 ## What you get
 
-- **Home.** Who needs you, who works and what is ready, across all your projects, in plain words.
+- **Home.** Who needs you, who works and what is ready, across all your projects, in plain words. A thin bar at the bottom of the window keeps the rest in sight: the branch, the checks, who needs you, how much of your plan is used.
 - **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself, and `continue` when a task of the queue goes on after a pause.
-- **Changes.** The diff of a session, a comment on any line, commit, push and pull request. Agents that work side by side get a worktree each.
+- **Changes.** The diff of a session, a comment on any line, commit, push, and the pull request up to its merge: its checks, the log of a failed one and the comments stand in the same place. Agents that work side by side get a worktree each.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits.
+- **Services.** The Docker services of a project and the logs of your servers stand beside the app. One press puts an error into the message for Claude.
+- **Knowledge.** Everything Claude reads before your first word: rules, memory, skills. You see which rules quarrel and mend them right there.
 - **Checks.** Your own commands run after every turn, only those you approved.
 - **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed. The Mac stays awake for them while its lid is open; with the lid closed, or on a battery under 20 %, the queue waits.
 - **Back to here.** Every message of yours leads back to the files as they were before it. What you changed yourself stays.
@@ -50,13 +52,13 @@
 
 All versions are in [Releases](https://github.com/XXX1694/usta/releases), what changed is in the [changelog](CHANGELOG.md).
 
-**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
+**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all and quit: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
 
 ## Requirements
 
 - A Mac with Apple Silicon and macOS 13 or newer.
 - [Claude Code](https://claude.com/claude-code) with your own account. The demo runs without it.
-- For parts you may not need: Google Chrome for web pages, Xcode for iPhone simulators, the Android SDK for emulators. Usta says what is missing.
+- For parts you may not need: Google Chrome for web pages, Xcode for iPhone simulators, the Android SDK for emulators, `gh` or `glab` for pull requests, Docker for services. Usta says what is missing.
 
 ## What leaves your Mac
 
@@ -64,6 +66,7 @@ Usta has no server and no account, and it counts nothing.
 
 - Once a day it asks GitHub whether a newer version is out. You can switch that off in Settings.
 - It opens an empty connection to `api.anthropic.com` to see whether Claude can be reached, and sends nothing over it.
+- About the pull requests of your sessions it asks GitHub or GitLab through your own `gh` or `glab`, and writes there only when you press a button.
 - Claude Code talks to Anthropic as it always does.
 - A report about a problem is a text you see, copy and post yourself.
 
@@ -90,4 +93,4 @@ The parts of the program are in [docs/CRATES.md](docs/CRATES.md), the rules of a
 
 <h2 id="license">License</h2>
 
-[Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), as you like. What you contribute is licensed the same way. The fonts JetBrains Mono and Manrope are under the SIL Open Font License 1.1. The logos of other products belong to their owners ([notice](crates/ade-ui/assets/brands/NOTICE.md)).
+[Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), as you like. What you contribute is licensed the same way. The fonts JetBrains Mono and Manrope are under the SIL Open Font License 1.1. The crate [nucleo-matcher](https://crates.io/crates/nucleo-matcher) inside is under the Mozilla Public License 2.0 and unchanged, its source is there. The logos of other products belong to their owners ([notice](crates/ade-ui/assets/brands/NOTICE.md)).

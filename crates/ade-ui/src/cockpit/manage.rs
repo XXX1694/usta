@@ -238,9 +238,11 @@ impl Cockpit {
         self.backs.forget(id);
         self.hunts.forget(id);
         self.links.forget(id);
+        self.side_talks.forget(id);
         self.forge.forget(id);
         self.repairs.forget(id);
         self.sharing.forget(id);
+        self.collisions.forget(id);
         self.servers.forget(id);
         self.loaded.remove(&id);
         self.pages.forget(id);

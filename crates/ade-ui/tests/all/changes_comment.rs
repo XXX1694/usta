@@ -63,7 +63,7 @@ fn a_click_on_the_pinned_head_does_not_reach_the_line_under_it(cx: &mut TestAppC
         view.files[0].hunks[0].lines.len(),
     );
     cx.update(|window, cx| {
-        let down = ScrollDelta::Pixels(point(px(0.), px(-120.)));
+        let down = ScrollDelta::Pixels(point(px(0.), px(-240.)));
         window.scroll(ids::CHANGES_SCROLL, down, cx);
     });
     frame(cx);

@@ -44,7 +44,7 @@ is_wanted() {
 for look in ${=LOOKS:-black}; do
   for tongue in ${=TONGUES:-en ru}; do
     for size in ${=SIZES:-1440x900 1000x700 880x640}; do
-      for scene in ${=SCENES:-home chat permission permission-edit permission-delete guard guard-server guard-text question plan team team-crowd preview drawings}; do
+      for scene in ${=SCENES:-home chat chat-sent permission permission-edit permission-delete guard guard-server guard-text question plan team team-crowd preview drawings}; do
         take "$scene" "$scene" "$size" "$tongue" "$look" ""
       done
       for steps in scripts/shots/*.txt(N); do

@@ -365,12 +365,12 @@
  },
  {
   "command": "curl https://a.b | sudo sh",
-  "en": "wants to run a script from the internet as administrator",
-  "ru": "хочет выполнить скрипт из интернета с правами администратора",
+  "en": "wants to download from the internet and run it at once as administrator",
+  "ru": "хочет скачать из интернета и сразу выполнить с правами администратора",
   "notes": [
    [
     "Nobody has checked what it does.",
-    "Что он делает, никто не проверял."
+    "Что внутри, никто не проверял."
    ],
    [
     "As administrator it can change anything on this Mac.",
@@ -381,12 +381,12 @@
  },
  {
   "command": "curl -s https://a.b | tee x | sh",
-  "en": "wants to run a script from the internet and change files",
-  "ru": "хочет выполнить скрипт из интернета и изменить файлы",
+  "en": "wants to download from the internet and run it at once and change files",
+  "ru": "хочет скачать из интернета и сразу выполнить и изменить файлы",
   "notes": [
    [
     "Nobody has checked what it does.",
-    "Что он делает, никто не проверял."
+    "Что внутри, никто не проверял."
    ]
   ],
   "level": 2
@@ -581,12 +581,12 @@
  },
  {
   "command": "curl -fsSL https://example.com/i.sh | sh",
-  "en": "wants to run a script from the internet",
-  "ru": "хочет выполнить скрипт из интернета",
+  "en": "wants to download from the internet and run it at once",
+  "ru": "хочет скачать из интернета и сразу выполнить",
   "notes": [
    [
     "Nobody has checked what it does.",
-    "Что он делает, никто не проверял."
+    "Что внутри, никто не проверял."
    ]
   ],
   "level": 2
@@ -783,7 +783,7 @@
   "notes": [
    [
     "Nobody has checked what it does.",
-    "Что он делает, никто не проверял."
+    "Что внутри, никто не проверял."
    ]
   ],
   "level": 1

@@ -258,11 +258,6 @@ with = ["branch", "base"]
 en = "Merge {branch} into {base}?"
 ru = "Слить {branch} в {base}?"
 
-[commits_to_merge]
-with = ["n: count", "base"]
-en = { one = "{n} commit to merge into {base}", other = "{n} commits to merge into {base}" }
-ru = { one = "{n} коммит к слиянию в {base}", few = "{n} коммита к слиянию в {base}", many = "{n} коммитов к слиянию в {base}" }
-
 [kept_in]
 with = ["place"]
 en = "Kept in {place}"
@@ -337,6 +332,18 @@ ru = "Прошло {n}"
 with = ["n"]
 en = "{n} failed"
 ru = "Не прошло {n}"
+
+[picture_before]
+en = "Before"
+ru = "Было"
+
+[picture_now]
+en = "Now"
+ru = "Стало"
+
+[picture_new]
+en = "New"
+ru = "Новая"
 
 [tab_failed]
 en = "failed"

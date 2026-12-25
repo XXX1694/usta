@@ -55,6 +55,9 @@ jobs:
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
+      - name: Films
+        run: command -v ffmpeg || brew install --quiet ffmpeg
+
       - name: Usta without a window
         run: cargo build -p ade-ui --features driver
 

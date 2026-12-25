@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionChange, SessionId, TaskSession};
-use ade_git::{GitError, Watch};
+use ade_git::{FolderCommand, GitError, Watch};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -105,6 +105,9 @@ impl Cockpit {
             .filter(|root| !wanted.contains(*root))
             .cloned()
             .collect();
+        if !dropped.is_empty() {
+            self.look_for_collisions(cx);
+        }
         for root in dropped {
             let watch = self
                 .gits
@@ -285,12 +288,49 @@ impl Cockpit {
                     action: None,
                 };
                 tracked.fault = Some(about_git(&error, &doing));
+                if matches!(error, GitError::Untrusted(_)) {
+                    tracked.view = None;
+                }
                 cx.notify();
             }
         }
         self.publish_git(root, cx);
+        self.look_for_collisions(cx);
         if again {
             self.refresh_git(root, cx);
+        }
+    }
+
+    pub(crate) fn trust_folder(
+        &mut self,
+        root: PathBuf,
+        brings: Vec<FolderCommand>,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let kept = cx.background_spawn(async move { ade_git::trust(&root, &brings) });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = kept.await {
+                tracing::warn!(kind = %error.in_short(), "the trust in a folder lasts only until Usta quits");
+            }
+            this.update(cx, |this, cx| this.opens_git_again(cx)).ok();
+        })
+    }
+
+    fn opens_git_again(&mut self, cx: &mut Context<Self>) {
+        let roots = self.gits.roots.iter();
+        let closed: Vec<PathBuf> = roots
+            .filter(|(_, tracked)| tracked.view.is_none())
+            .map(|(root, _)| root.clone())
+            .collect();
+        for root in closed {
+            self.track(root, cx);
+        }
+        let projects: Vec<ProjectId> = self.state.projects().iter().map(|known| known.id).collect();
+        self.errand_is_done(cx);
+        for project in projects {
+            if self.worktrees(project).is_none() {
+                self.review_worktrees(project, false, cx);
+            }
         }
     }
 

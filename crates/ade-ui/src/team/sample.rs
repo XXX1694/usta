@@ -4,15 +4,12 @@ use ade_core::team::Member;
 use ade_core::{BusEvent, Picture, Scene, Standing, Teams, time};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, SharedString, div, px, relative};
+use gpui_kit::{AnyElement, App, SharedString, div};
 
-use super::bars::{Bar, Lane, stretches};
-use super::paint::sketch;
 use super::ring::{Mood, state};
-use super::scale::{Lanes, Scale};
 use super::who::{Cast, mark};
 use super::words;
-use crate::tokens::{Type, size, space, team, width};
+use crate::tokens::{Type, size, space, width};
 
 const TO_THE_QUESTION: usize = 2;
 const TO_THE_FAILURE: usize = 4;
@@ -64,40 +61,6 @@ fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn bar(member: &Member, cast: &Cast, picture: &Picture, cx: &App) -> AnyElement {
-    let scale = Scale::of(picture, picture.at, None);
-    let bar = Bar::of(member, scale, picture.at, cx);
-    let red = cx.theme().danger;
-    let starts = stretches(member, scale, picture.at);
-    let starts = starts.first().map_or(0.0, |(from, _)| *from);
-    let name = div()
-        .absolute()
-        .left(relative(starts))
-        .pl(px(team::BAR_PAD.points()))
-        .type_body()
-        .font_medium()
-        .child(SharedString::from(cast.name(member.key())));
-    let drawn = sketch(move |bounds| {
-        let lane = Lane {
-            lanes: Lanes {
-                left: 0.0,
-                right: f32::from(bounds.size.width),
-            },
-            middle: f32::from(bounds.size.height) / 2.0,
-            height: team::BAR.points(),
-            radius: team::BAR_CORNER,
-        };
-        bar.marks(lane, 1.0, red)
-    });
-    h_flex()
-        .relative()
-        .w(width::SAMPLE)
-        .h(px(team::ROW.points()))
-        .child(drawn)
-        .child(name)
-        .into_any_element()
-}
-
 fn one_of_each<'a>(
     members: impl Iterator<Item = &'a Member>,
     met: &mut Vec<Standing>,
@@ -128,16 +91,5 @@ pub(crate) fn members(cx: &App) -> AnyElement {
             rows.push(row(member, &cast, cx));
         }
     }
-    let bars = pictures.last().map(|picture| {
-        let cast = Cast::of(picture, Path::new(""));
-        let everyone = std::iter::once(&picture.main).chain(&picture.members);
-        let some = one_of_each(everyone, &mut Vec::new()).into_iter();
-        let bars: Vec<AnyElement> = some.map(|it| bar(it, &cast, picture, cx)).collect();
-        v_flex().children(bars)
-    });
-    v_flex()
-        .gap(space::S6)
-        .child(v_flex().gap(space::S1).children(rows))
-        .children(bars)
-        .into_any_element()
+    v_flex().gap(space::S1).children(rows).into_any_element()
 }

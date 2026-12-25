@@ -1,6 +1,6 @@
 mod edge;
 
-pub use edge::{Edge, closing_since, left, opened, turned_at};
+pub use edge::{Edge, closing_since, left, opened, turned_at, words_shown};
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -85,6 +85,10 @@ pub fn hover_fill(
 
 pub fn glides() -> Transition {
     Transition::new(OPENS).ease(|share| opened(OPENS.mul_f32(share)))
+}
+
+pub fn come(passed: Duration) -> f32 {
+    ease_out(passed.as_secs_f32() / motion::WORDS_COME.as_secs_f32())
 }
 
 pub fn risen<E: Styled>(element: E, shown: f32) -> E {
@@ -189,6 +193,11 @@ impl<K: Hash + Eq + Copy> Toggles<K> {
                 .at
                 .values()
                 .any(|since| now.saturating_duration_since(*since) < OPENS)
+    }
+
+    pub fn moves(&self, key: K, cx: &App) -> bool {
+        let passed = |since| now(cx).saturating_duration_since(since);
+        self.since(key).is_some_and(|since| passed(since) < OPENS)
     }
 
     pub fn since(&self, key: K) -> Option<Instant> {

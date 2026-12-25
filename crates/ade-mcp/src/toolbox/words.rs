@@ -1,25 +1,10 @@
 use ade_core::deeds;
-use ade_devices::{Key, Node};
+use ade_devices::{Key, Node, names_a_password};
 
 const MOST_WORDS: usize = 5;
 const MOST_LETTERS: usize = 32;
 const HIDDEN: &str = "password ••••";
 const UNSAID: &str = "text";
-const SECRETS: [&str; 12] = [
-    "password",
-    "passcode",
-    "passwort",
-    "contraseña",
-    "mot de passe",
-    "пароль",
-    "құпия",
-    "пин-код",
-    "secret",
-    "cvv",
-    "cvc",
-    "one-time",
-];
-const PIN: &str = "pin";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Field {
@@ -32,13 +17,9 @@ pub(super) fn field(node: Option<&Node>, leaves_it: bool) -> Field {
     let Some(node) = node else {
         return Field::Unknown;
     };
-    let name = node.name.to_lowercase();
-    let is_pin = name
-        .split(|letter: char| !letter.is_alphanumeric())
-        .any(|word| word == PIN);
-    if node.secret || is_pin || SECRETS.iter().any(|secret| name.contains(secret)) {
+    if node.secret || names_a_password(&node.name) {
         Field::Secret
-    } else if name.is_empty() || leaves_it || !node.is_field() {
+    } else if node.name.is_empty() || leaves_it || !node.is_field() {
         Field::Unknown
     } else {
         Field::Open

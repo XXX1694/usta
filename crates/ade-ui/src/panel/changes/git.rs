@@ -1,3 +1,4 @@
+use ade_core::forge::{Pr, PrState};
 use ade_core::{SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -5,13 +6,18 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
+use super::Stands;
 use super::comment::without_its_file;
 use super::drafting::form;
 use super::footer::footer;
+use super::made::made;
 use super::merging::question;
+use super::next::Foot;
+use super::road::Road;
 use super::sheet::sheet;
+use super::steps::Steps;
 use crate::cockpit::{GitNote, GitView};
 use crate::fault::{Fault, Notice};
 use crate::format::home_path;
@@ -25,44 +31,78 @@ pub(super) fn review(
     panel: &Panel,
     session: &TaskSession,
     view: &GitView,
+    stands: &Stands,
     cx: &Context<Panel>,
 ) -> AnyElement {
     let cockpit = panel.cockpit.read(cx);
-    let busy = cockpit.git_busy(session.id);
+    let busy = cockpit.git_busy(session.id) || panel.was_just_refused(session.id, cx);
     let followed = panel.sheet_of(session.id, view, cx);
     let seen = followed
         .as_ref()
         .and_then(|followed| followed.seen.as_ref());
+    let road = stands.road.as_ref();
     let body = if let Some(drafting) = panel.shown_form(session.id).filter(|_| seen.is_none()) {
-        form(panel, session.id, drafting, cx)
+        form(panel, session.id, (drafting, road), cx)
     } else if let Some(pr) = seen {
-        sheet(panel, session, view, pr, cx)
-    } else if view.files.is_empty() {
-        clean(view, cx).into_any_element()
-    } else {
+        let stood = panel.is_on_its_way_to_main(session.id, cx).then(|| Pr {
+            state: PrState::Open,
+            ..pr.clone()
+        });
+        sheet(
+            panel,
+            session,
+            view,
+            (stood.as_ref().unwrap_or(pr), road),
+            cx,
+        )
+    } else if !view.files.is_empty() {
         super::why::changes(panel, session.id, cx)
+    } else if let Some(road) = road.filter(|road| tells(panel, session, road, cx)) {
+        made(panel, session, view, (&stands.foot, road), cx)
+    } else {
+        clean(&stands.foot, cx).into_any_element()
     };
     let known = cockpit.pr_of(session.id);
     let known = known.and_then(|known| known.seen.as_ref());
     let asks = known.and_then(|pr| question(panel, session.id, pr, cx));
+    let steps = Steps {
+        panel,
+        session,
+        view,
+        busy,
+    };
     v_flex()
         .size_full()
-        .child(div().flex_1().min_h_0().child(body))
+        .child(
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .overflow_hidden()
+                .child(body)
+                .children(panel.what_leaves(cx)),
+        )
         .children(without_its_file(panel, session.id, &view.files, cx))
         .children(noted(panel, session.id, panel.a_fault_yields(view, cx), cx))
-        .child(match asks {
-            Some(asks) => asks,
-            None => footer(panel, session, view, busy, cx).into_any_element(),
-        })
+        .children(asks.or_else(|| {
+            let foot = footer(&steps, (&stands.answered, road), cx)?;
+            Some(foot.into_any_element())
+        }))
         .into_any_element()
 }
 
-fn clean(view: &GitView, cx: &App) -> Div {
-    let said = match (&view.base, view.unmerged) {
-        (Some(base), commits @ 1..) => say::panel::commits_to_merge(commits as usize, base),
-        _ => say::panel::no_uncommitted_changes().to_owned(),
-    };
-    empty_state(said, None, cx)
+fn tells(panel: &Panel, session: &TaskSession, road: &Road, cx: &App) -> bool {
+    !road.is_over() || panel.cockpit.read(cx).has_new_commits(session)
+}
+
+fn clean(foot: &Foot, cx: &App) -> impl IntoElement + use<> {
+    let said = say::panel::no_uncommitted_changes();
+    div()
+        .id(ids::CHANGES_REVIEW)
+        .aria_label(SharedString::from(foot.line.clone()))
+        .size_full()
+        .child(empty_state(said, None, cx))
+        .test_support()
 }
 
 pub(super) fn noted(

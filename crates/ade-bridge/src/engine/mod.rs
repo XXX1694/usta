@@ -26,6 +26,7 @@ mod transcript;
 mod trouble;
 mod turn;
 mod verdict;
+mod whisper;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

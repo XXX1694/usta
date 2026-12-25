@@ -1,0 +1,181 @@
+use std::fs;
+
+use ade_git::{
+    Begun, GitError, Halfway, Side, Sides, finish_merging, give_up_merging, is_parted, merge_here,
+    merging, settle, take_a_side,
+};
+
+use crate::support::{Repo, git, try_git};
+
+const CART: &str = "one\ntwo\nthree\nfour\nfive\nsix\nseven\n";
+
+fn two_branches() -> Repo {
+    let repo = Repo::new();
+    repo.write("cart.rs", CART);
+    repo.write("left.rs", "left\n");
+    repo.write("taken.rs", "taken\n");
+    repo.write("mark.bin", "\0first");
+    repo.write("цена товара.txt", "цена\n");
+    repo.commit_all("first");
+    repo.git(&["checkout", "--quiet", "-b", "splits"]);
+    repo.write("cart.rs", &CART.replace("two", "TWO").replace("six", "SIX"));
+    repo.write("left.rs", "left, and mine\n");
+    fs::remove_file(repo.path("taken.rs")).unwrap();
+    repo.write("mark.bin", "\0mine");
+    repo.write("цена товара.txt", "моя цена\n");
+    repo.commit_all("mine");
+    repo.git(&["checkout", "--quiet", "main"]);
+    let theirs = CART.replace("two", "2").replace("six", "6");
+    repo.write("cart.rs", &theirs.replace("four", "four, theirs"));
+    fs::remove_file(repo.path("left.rs")).unwrap();
+    repo.write("taken.rs", "taken, and theirs\n");
+    repo.write("mark.bin", "\0theirs");
+    repo.write("цена товара.txt", "их цена\n");
+    repo.write("new.rs", "new\n");
+    repo.commit_all("theirs");
+    repo.git(&["checkout", "--quiet", "splits"]);
+    repo
+}
+
+fn left(repo: &Repo) -> Vec<String> {
+    let merging = merging(&repo.root).unwrap().unwrap();
+    merging.left.into_iter().map(|parted| parted.path).collect()
+}
+
+#[test]
+fn a_merge_with_conflicts_stays_open_and_says_who_has_what() {
+    let repo = two_branches();
+    assert_eq!(merging(&repo.root).unwrap(), None);
+    let all = [
+        "cart.rs",
+        "left.rs",
+        "mark.bin",
+        "taken.rs",
+        "цена товара.txt",
+    ];
+    let begun = merge_here(&repo.root, "main").unwrap();
+    assert_eq!(begun, Begun::Parted(all.map(str::to_owned).to_vec()));
+    let open = merging(&repo.root).unwrap().unwrap();
+    assert_eq!((open.other.as_str(), open.files()), ("main", 5));
+    assert!(!open.is_whole() && open.settled.is_empty());
+    let sides = |path: &str| open.left_at(path).unwrap().sides;
+    assert_eq!(sides("cart.rs"), Sides::Both);
+    assert_eq!(sides("left.rs"), Sides::OnlyOurs);
+    assert_eq!(sides("taken.rs"), Sides::OnlyTheirs);
+    let text = repo.read("cart.rs");
+    assert!(text.contains("<<<<<<< HEAD\nTWO\n||||||| "), "{text}");
+    assert!(text.contains("=======\n2\n>>>>>>> main"), "{text}");
+    assert!(
+        text.contains("four, theirs"),
+        "what does not clash is joined"
+    );
+    assert!(is_parted(&repo.path("цена товара.txt")) && !is_parted(&repo.path("new.rs")));
+    let again = merge_here(&repo.root, "main");
+    assert!(matches!(again, Err(GitError::Unfinished(Halfway::Merge))));
+}
+
+#[test]
+fn every_file_is_settled_in_its_own_way_and_the_merge_is_made() {
+    let repo = two_branches();
+    merge_here(&repo.root, "main").unwrap();
+    let refused = finish_merging(&repo.root);
+    assert!(matches!(refused, Err(GitError::Conflicted(file)) if file == "cart.rs"));
+    repo.write("cart.rs", "one\nTWO\n2\n");
+    assert!(settle(&repo.path("cart.rs")).unwrap());
+    assert!(!settle(&repo.path("cart.rs")).unwrap(), "only once");
+    take_a_side(&repo.root, "left.rs", Side::Theirs).unwrap();
+    take_a_side(&repo.root, "taken.rs", Side::Theirs).unwrap();
+    take_a_side(&repo.root, "mark.bin", Side::Ours).unwrap();
+    assert_eq!(left(&repo), ["цена товара.txt"]);
+    take_a_side(&repo.root, "цена товара.txt", Side::Theirs).unwrap();
+    let open = merging(&repo.root).unwrap().unwrap();
+    assert!(open.is_whole() && open.files() == 5, "{open:?}");
+    assert!(open.is_about("cart.rs") && !open.is_about("new.rs"));
+    let made = finish_merging(&repo.root).unwrap();
+    assert!(repo.git(&["rev-parse", "HEAD"]).starts_with(&made));
+    assert_eq!(merging(&repo.root).unwrap(), None);
+    assert!(!repo.path("left.rs").exists());
+    assert_eq!(repo.read("taken.rs"), "taken, and theirs\n");
+    assert_eq!(repo.read("mark.bin"), "\0mine");
+    assert_eq!(repo.read("цена товара.txt"), "их цена\n");
+    let parents = repo.git(&["log", "-1", "--format=%P"]);
+    assert_eq!(parents.split_whitespace().count(), 2);
+    let words = repo.git(&["log", "-1", "--format=%B"]);
+    assert!(!words.contains('#'), "{words}");
+}
+
+#[test]
+fn a_merge_given_up_leaves_every_byte_as_it_was() {
+    let repo = two_branches();
+    let stands = || {
+        (
+            repo.git(&["rev-parse", "HEAD"]),
+            repo.git(&["ls-files", "-s"]),
+        )
+    };
+    let before = stands();
+    merge_here(&repo.root, "main").unwrap();
+    repo.write("cart.rs", "half done\n");
+    settle(&repo.path("cart.rs")).unwrap();
+    give_up_merging(&repo.root).unwrap();
+    assert_eq!(stands(), before);
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert_eq!(repo.read("left.rs"), "left, and mine\n");
+    assert!(!repo.path("new.rs").exists() && !repo.path("taken.rs").exists());
+    give_up_merging(&repo.root).unwrap();
+}
+
+#[test]
+fn a_merge_without_conflicts_is_made_at_once() {
+    let repo = Repo::new();
+    repo.write("a.rs", "a\n");
+    repo.commit_all("first");
+    repo.git(&["checkout", "--quiet", "-b", "splits"]);
+    repo.write("b.rs", "b\n");
+    repo.commit_all("mine");
+    assert_eq!(merge_here(&repo.root, "main").unwrap(), Begun::Nothing);
+    repo.git(&["checkout", "--quiet", "main"]);
+    repo.write("c.rs", "c\n");
+    repo.commit_all("theirs");
+    repo.git(&["checkout", "--quiet", "splits"]);
+    let begun = merge_here(&repo.root, "main").unwrap();
+    assert!(matches!(begun, Begun::Whole(_)), "{begun:?}");
+    assert!(repo.path("c.rs").exists());
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+}
+
+#[test]
+fn work_nobody_committed_is_not_mixed_into_a_merge() {
+    let repo = two_branches();
+    repo.write("cart.rs", "not saved in git\n");
+    let refused = merge_here(&repo.root, "main");
+    assert!(matches!(refused, Err(GitError::EditsInTheWay(files)) if files == ["cart.rs"]));
+    assert_eq!(repo.read("cart.rs"), "not saved in git\n");
+    repo.git(&["checkout", "--", "cart.rs"]);
+    repo.write("new.rs", "only here\n");
+    let refused = merge_here(&repo.root, "main");
+    assert!(matches!(refused, Err(GitError::EditsInTheWay(files)) if files == ["new.rs"]));
+    assert_eq!(repo.read("new.rs"), "only here\n");
+    assert_eq!(merging(&repo.root).unwrap(), None);
+    let nowhere = merge_here(&repo.root, "--upload-pack=x");
+    assert!(matches!(nowhere, Err(GitError::InvalidName(_))));
+}
+
+#[test]
+fn a_file_that_is_only_here_stays_when_the_merge_is_given_up() {
+    let repo = two_branches();
+    repo.write("draft of mine.txt", "nobody committed it\n");
+    merge_here(&repo.root, "main").unwrap();
+    assert!(left(&repo).iter().all(|path| path != "draft of mine.txt"));
+    give_up_merging(&repo.root).unwrap();
+    assert_eq!(repo.read("draft of mine.txt"), "nobody committed it\n");
+}
+
+#[test]
+fn a_merge_begun_in_the_terminal_is_known_too() {
+    let repo = two_branches();
+    let begun = try_git(&repo.root, &["merge", "main"]);
+    assert!(!begun.status.success());
+    assert_eq!(left(&repo).len(), 5);
+    git(&repo.root, &["merge", "--abort"]);
+}

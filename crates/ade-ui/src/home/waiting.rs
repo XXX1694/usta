@@ -1,17 +1,18 @@
 use std::rc::Rc;
 
 use ade_core::{SessionId, time};
-use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div, point, px,
 };
 
 use super::ask::to_the_chat;
-use super::cut::{Cut, Face, cut};
+use super::cut::{Cut, cut};
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::line::{clock, last_place, line_frame, when};
@@ -20,7 +21,7 @@ use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::signal::{Told, mark, spoken};
-use crate::tokens::{Type, home, size, space};
+use crate::tokens::{Type, home, press, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
@@ -28,16 +29,8 @@ use crate::{ids, session_menu};
 #[derive(Clone)]
 pub(super) struct Waiting {
     pub(super) entry: Entry,
-    wish: Option<SharedString>,
-    face: Face,
-    cut: Rc<Cut>,
-}
-
-fn line_of(face: Face) -> Pixels {
-    match face {
-        Face::Words => size::TITLE_LINE.px(),
-        Face::Code => size::CODE_LINE.px(),
-    }
+    said: SharedString,
+    command: Option<Rc<Cut>>,
 }
 
 impl Waiting {
@@ -49,67 +42,50 @@ impl Waiting {
         cx: &App,
     ) -> Self {
         let wants = Wants::of(&entry, cockpit.read(cx).state());
-        let (wish, text, face) = match wants.command {
-            Some(command) => (Some(wants.title.into()), command, Face::Code),
-            None => (None, wants.title, Face::Words),
-        };
-        let cut = cut(&text, face, home::WAITS_LINES, width, window, cx);
+        let width = width - home::WAY - space::S4;
+        let command = wants.command.as_deref();
+        let command = command.map(|it| cut(it, home::WAITS_LINES, width, window, cx));
+        let command = command.filter(|cut| cut.hidden == 0);
         Self {
             entry,
-            wish,
-            face,
-            cut: Rc::new(cut),
+            said: in_one_line(&wants.title),
+            command: command.map(Rc::new),
         }
     }
 
     pub(super) fn height(&self) -> Pixels {
-        let wish = match self.wish {
-            Some(_) => size::TITLE_LINE.px(),
-            None => Pixels::ZERO,
-        };
-        let text = line_of(self.face) * self.cut.lines as f32;
-        home::WAITS_PAD * 2. + size::TITLE_LINE * 2. + wish + text
+        let command = self.command.as_ref();
+        let command = command.map(|cut| size::CODE_LINE * cut.lines as f32);
+        home::WAITS_PAD * 2. + size::TITLE_LINE * 2. + command.unwrap_or_default()
     }
 
-    fn way(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
+    fn way(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
         let id = self.entry.session.id;
-        let more = self.cut.hidden;
-        let more = (more > 0).then(|| say::home::more_lines(more));
-        let answer = to_the_chat(ids::home_answer(id), cockpit, id)
-            .xsmall()
+        to_the_chat(ids::home_answer(id), cockpit, id)
             .label(self.entry.way())
             .word(cx.theme().foreground, cx)
             .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
-            .tab_stop(false);
-        h_flex()
-            .h(size::TITLE_LINE)
-            .gap(space::S2)
-            .type_meta()
-            .text_color(cx.theme().muted_foreground)
-            .children(more)
-            .child(answer)
+            .mr(-press::PAD)
+            .tab_stop(false)
     }
 
-    fn told(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
+    fn told(&self, cx: &App) -> Div {
         let theme = cx.theme();
-        let text = self.cut.shown.clone();
-        let text = match self.face {
-            Face::Words => div().type_body().text_color(theme.foreground).child(text),
-            Face::Code => mono(text, cx).text_color(theme.muted_foreground),
-        };
-        let wish = self.wish.clone().map(|wish| {
-            div()
-                .h(size::TITLE_LINE)
-                .truncate()
-                .type_body()
-                .text_color(theme.foreground)
-                .child(wish)
+        let command = self.command.as_ref();
+        let command = command.map(|cut| {
+            let command = mono(cut.shown.clone(), cx).w_full();
+            command.text_color(theme.muted_foreground)
         });
+        let said = div()
+            .h(size::TITLE_LINE)
+            .truncate()
+            .type_body()
+            .text_color(theme.foreground)
+            .child(self.said.clone());
         v_flex()
             .w_full()
-            .children(wish)
-            .child(text.w_full())
-            .child(self.way(cockpit, cx))
+            .child(said.test_text(self.said.clone()))
+            .children(command)
     }
 
     pub(super) fn drawn(
@@ -138,33 +114,36 @@ impl Waiting {
             .gap(space::S3)
             .type_body()
             .child(div().min_w_0().truncate().font_medium().child(told.title))
-            .children(place)
-            .child(div().flex_1())
-            .child(last_place(
-                cockpit,
-                (id, PLACE),
-                acts,
-                when(session, now).map(|said| clock(said, cx)),
-            ));
+            .children(place);
         let sign = h_flex()
             .flex_none()
             .w(home::SIGNS)
             .h(size::TITLE_LINE)
             .child(mark(session, self.entry.line.sign, false, PLACE));
+        let age = when(session, now).map(|said| clock(said, cx));
+        let end = h_flex()
+            .flex_none()
+            .h(size::TITLE_LINE * 2.)
+            .gap(space::S4)
+            .child(last_place(cockpit, (id, PLACE), acts, age))
+            .child(self.way(cockpit, cx));
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys
             .walkable(row, spot, spoken(session, &self.entry.line), press, cx)
             .cursor_pointer()
             .items_start()
+            .gap(space::S4)
             .py(home::WAITS_PAD)
-            .child(sign)
             .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(title)
-                    .child(self.told(cockpit, cx)),
+                h_flex().flex_1().min_w_0().items_start().child(sign).child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(title)
+                        .child(self.told(cx)),
+                ),
             )
+            .child(end)
             .test_support()
             .map(|row| keys.stop(spot, row, cx))
             .context_menu(session_menu::menu(cockpit, id))
@@ -176,6 +155,11 @@ impl Waiting {
             .test_support()
             .into_any_element()
     }
+}
+
+fn in_one_line(words: &str) -> SharedString {
+    let words: Vec<&str> = words.split_whitespace().collect();
+    words.join(" ").into()
 }
 
 fn opens(

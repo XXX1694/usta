@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, Cost, Morning, Outcome, Proof, QueueDo, QueueDraft, QueueReason, QueueStep, Routine,
+    BusEvent, Cost, Morning, Notice, Outcome, QueueDo, QueueDraft, QueueReason, QueueStep, Routine,
     RoutineDays, RoutineDo, RoutineDraft, RoutineId, SessionId, time,
 };
 use ade_ui::closed::as_in_a_release;
@@ -109,7 +109,7 @@ fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestA
     wait_until(cx, "it to be on", |cx| routines(&stand, cx).remove(0).is_on);
     pass(UNTIL_IT_STANDS, cx);
     let row = ids::routine(routine.id);
-    for key in ["tab", "down"].into_iter().cycle().take(40) {
+    for key in ["tab", "home"].into_iter().cycle().take(40) {
         if has_focus(cx, row.clone()) {
             break;
         }
@@ -206,24 +206,24 @@ fn a_finding_is_read_in_the_morning(cx: &mut TestAppContext) {
     let mut run = routine.puts(routine.draft.task.clone(), now, 0, now);
     (run.step, run.ended_at) = (QueueStep::Done, Some(now));
     run.session_id = Some(SessionId::new());
-    let mut proof = Proof::begins(SessionId::new(), TEXT, now);
-    proof.said = Some("\n**Two packages** have known holes.\nThe rest is fresh.".to_owned());
+    let found = Notice::ChangedNothing(Some("Two packages have known holes.".to_owned()));
     let missed = routine.skips(QueueReason::Missed(3), now, 1, now);
-    let morning = |task: &ade_core::QueuedTask, outcome, proof| {
+    let morning = |task: &ade_core::QueuedTask, outcome, notices| {
         BusEvent::QueueMorning(Arc::new(Morning {
             task: task.id,
             outcome,
             reason: task.reason.clone(),
-            proof,
-            notices: Vec::new(),
+            proof: None,
+            notices,
             cost: Cost::default(),
+            stretches: Vec::new(),
             made_at: now,
         }))
     };
     let events = vec![
         BusEvent::Project(Arc::new(harbor.clone())),
-        morning(&run, Outcome::NotProven, Some(proof)),
-        morning(&missed, Outcome::Skipped, None),
+        morning(&run, Outcome::NotProven, vec![found]),
+        morning(&missed, Outcome::Skipped, Vec::new()),
         BusEvent::QueueTask(Arc::new(run.clone())),
         BusEvent::QueueTask(Arc::new(missed.clone())),
     ];

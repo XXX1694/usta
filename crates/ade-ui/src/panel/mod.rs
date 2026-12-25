@@ -3,6 +3,7 @@ pub(crate) mod changes;
 mod live;
 pub(crate) mod new_tab;
 mod outputs;
+mod pointing;
 mod preview;
 mod run_control;
 mod runtime;
@@ -13,6 +14,7 @@ mod verification;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
+use std::time::Instant;
 
 use ade_core::{SessionId, Surface, TaskSession};
 use ade_words as say;
@@ -26,10 +28,12 @@ use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::kept::kept;
+use crate::motion::{now, risen};
 use crate::segmented::{Segment, segmented_within};
 use crate::session::SessionView;
 use crate::team::TeamView;
-use crate::tokens::space;
+use crate::tokens::motion::WORDS_COME;
+use crate::tokens::{ease_out, space};
 use crate::widgets::quiet;
 
 pub struct Panel {
@@ -41,6 +45,8 @@ pub struct Panel {
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
+    shown: Option<PanelTab>,
+    turned: Option<Instant>,
     team: Entity<TeamView>,
     services: Entity<ServicesView>,
     _subscriptions: [Subscription; 6],
@@ -58,6 +64,7 @@ impl Panel {
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
+            this.rests_when_nobody_looks(cx);
             this.follow_the_acts(cx);
             this.follow_the_checks(cx);
             this.follow_device(window, cx);
@@ -98,10 +105,27 @@ impl Panel {
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
+            shown: None,
+            turned: None,
             team,
             services,
             _subscriptions: [observer, chat, changes, docks, wanted, turned],
         }
+    }
+
+    fn comes(&mut self, tab: PanelTab, window: &Window, cx: &App) -> f32 {
+        let now = now(cx);
+        let before = self.shown.replace(tab);
+        if before != Some(tab) {
+            self.turned = before.map(|_| now);
+        }
+        let turned = self.turned.filter(|_| !cx.reduce_motion());
+        let passed = turned.map(|turned| now.saturating_duration_since(turned));
+        let Some(passed) = passed.filter(|passed| *passed < WORDS_COME) else {
+            return 1.0;
+        };
+        window.request_animation_frame();
+        ease_out(passed.as_secs_f32() / WORDS_COME.as_secs_f32())
     }
 
     fn watch_run(&mut self, cx: &mut Context<Self>) {
@@ -148,6 +172,7 @@ impl Panel {
         content: Option<u64>,
         cx: &mut Context<Self>,
     ) {
+        self.folds_a_file(session, &path, content.is_none(), cx);
         match content {
             Some(content) => self.viewed.insert((session, path), content),
             None => self.viewed.remove(&(session, path)),
@@ -192,6 +217,8 @@ impl Render for Panel {
             return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
+        let comes = self.comes(tab, window, cx);
+        let view = self.cockpit.read(cx);
         let all: Rc<[PanelTab]> = view.panel_tabs(cx).collect();
         let selected = all
             .iter()
@@ -200,32 +227,29 @@ impl Render for Panel {
         let at_work = self.team.read(cx).at_work(cx);
         let tells_the_team = tab == PanelTab::Team;
         let timeline = view.state().timeline(session.id);
-        let changed = match view.git_of(&session) {
-            Some(git) => git.files.len(),
-            None if tab == PanelTab::Changes => self.outputs.files(&session, timeline).len(),
-            None => self.outputs.count(&session, timeline),
-        };
         let tabs = self.cockpit.clone();
         let pick = Rc::clone(&all);
         let body = match tab {
-            PanelTab::Changes => changes::changes(self, &session, cx),
+            PanelTab::Changes => {
+                let changes = changes::changes(self, &session, cx);
+                self.goes_on_moving(window, cx);
+                changes
+            }
             PanelTab::Preview => {
                 let told = self.outputs.told(&session, timeline);
                 preview::preview(self, &session, &told.steps, &told.checks, (&*window, &*cx))
             }
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
+            PanelTab::Chat => self.chat.clone().into_any_element(),
         };
         let head = segmented_within(
             self.room_for_tabs(window, cx),
             ids::PANEL_TABS,
             all.iter().map(|tab| {
                 let (count, ink) = match tab {
-                    PanelTab::Changes => (changed, theme.muted_foreground),
                     PanelTab::Team if !tells_the_team => (at_work, theme.muted_foreground),
-                    PanelTab::Team | PanelTab::Preview | PanelTab::Terminal => {
-                        (0, theme.muted_foreground)
-                    }
+                    _ => (0, theme.muted_foreground),
                 };
                 Segment::new(tab.label())
                     .counted(count, ink)
@@ -240,25 +264,36 @@ impl Render for Panel {
             (&*window, &**cx),
         );
         let view = self.cockpit.read(cx);
-        let row = if view.terminal_maximized() {
+        let row = if view.panel_is_whole() {
             column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
         } else if view.panel_is_apart() {
             h_flex().pl(column_head::lights_room(window)).pr(space::S3)
         } else {
             h_flex().pl(space::S5).pr(space::S3)
         };
-        let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
+        let way = (!view.panel_is_whole()).then(|| self.way_apart(cx));
+        let back = view
+            .team_is_whole()
+            .then(|| self.team.read(cx).way_back(cx));
         let whose = self.whose_it_is(&session, cx);
         let air = whose.is_none().then(|| div().flex_1());
+        let row = match back.flatten() {
+            Some(back) => row.child(back),
+            None => row.child(head).children(air).children(whose).children(way),
+        };
+        let page = div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body);
         v_flex()
             .size_full()
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head).children(air).children(whose).children(way),
+                row,
                 cx,
             ))
-            .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))
+            .child(match comes < 1.0 {
+                true => risen(page, comes),
+                false => page,
+            })
             .into_any_element()
     }
 }

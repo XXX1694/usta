@@ -4,9 +4,13 @@ use gpui_kit::{ElementId, SharedString};
 use crate::cockpit::GroupKey;
 
 mod back;
+mod bar;
+mod before;
 mod board;
 mod broke;
 mod changes;
+mod code;
+mod collide;
 mod commits;
 mod composer;
 mod connections;
@@ -26,19 +30,26 @@ mod project;
 mod proof;
 mod queue;
 mod readiness;
+mod rule;
 mod services;
 mod shelf;
+mod side_talk;
 mod subagent;
 mod team;
+mod triage;
 mod usage;
 mod why;
 mod win;
 mod worktrees;
 
 pub use back::*;
+pub use bar::*;
+pub use before::*;
 pub use board::*;
 pub use broke::*;
 pub use changes::*;
+pub use code::*;
+pub use collide::*;
 pub use commits::*;
 pub use composer::*;
 pub use connections::*;
@@ -58,10 +69,13 @@ pub use project::*;
 pub use proof::*;
 pub use queue::*;
 pub use readiness::*;
+pub use rule::*;
 pub use services::*;
 pub use shelf::*;
+pub use side_talk::*;
 pub use subagent::*;
 pub use team::*;
+pub use triage::*;
 pub use usage::*;
 pub use why::*;
 pub use win::*;
@@ -87,19 +101,15 @@ pub const FEED_KEYS: &str = "feed-keys";
 pub const SESSION_TIMELINE: &str = "session-timeline";
 pub const SESSION_PANEL_TOGGLE: &str = "session-panel-toggle";
 pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
-pub const TITLE_RELEASE: &str = "title-release";
 pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
-pub const EFFORT_POPOVER: &str = "effort-popover";
 pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";
 pub const GOAL_SIGN: &str = "goal-sign";
+pub const GOAL_BACK: &str = "goal-back";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
-pub const USAGE_COMPACT: &str = "usage-compact";
-pub const USAGE_CONTEXT: &str = "usage-context";
-pub const USAGE_LINE: &str = "usage-line";
 pub const PANEL_TABS: &str = "panel-tabs";
 pub const PANEL_BODY: &str = "panel-body";
 pub const CHANGES_SCROLL: &str = "changes-scroll";
@@ -110,6 +120,7 @@ pub const CHANGES_PR: &str = "changes-pr";
 pub const CHANGES_PR_OVER: &str = "changes-pr-over";
 pub const CHANGES_PR_UNDER: &str = "changes-pr-under";
 pub const CHANGES_MORE: &str = "changes-more";
+pub const CHANGES_FINISH_MERGE: &str = "changes-finish-merge";
 pub const CHANGES_CONFLICTS: &str = "changes-conflicts";
 pub const CHANGES_BEGIN_BRANCH: &str = "changes-begin-branch";
 pub const CHANGES_MERGE_SLOT: &str = "changes-merge-slot";
@@ -128,7 +139,10 @@ pub const GALLERY_SCROLL: &str = "gallery-scroll";
 pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
+pub const PAGE_RUNNING_HEAD: &str = "page-running-head";
 pub const SESSION_BLANK: &str = "session-blank";
+pub const SESSION_FIRST: &str = "session-first";
+pub const SESSION_FIRST_WAITS: &str = "session-first-waits";
 pub const SESSION_QUESTION: &str = "session-question";
 pub const SESSION_DONE: &str = "session-done";
 pub const SESSION_THINKING: &str = "session-thinking";
@@ -218,6 +232,10 @@ pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
 }
 
+pub fn told_place(id: EventId, line: usize) -> ElementId {
+    scoped("told-place", format!("{id}-{line}"))
+}
+
 pub fn emblem(id: EventId) -> ElementId {
     scoped("emblem", id.to_string())
 }
@@ -264,7 +282,6 @@ pub fn qa_capture(id: EventId) -> ElementId {
     scoped("qa-capture", id.to_string())
 }
 pub const SESSION_RUN: &str = "session-run";
-pub const SESSION_CHECKS: &str = "session-checks";
 pub const QA_RESULT: &str = "qa-result";
 pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
@@ -284,6 +301,10 @@ pub fn prompt_more(id: EventId) -> ElementId {
 
 pub fn prompt_change(id: EventId) -> ElementId {
     scoped("prompt-change", id.to_string())
+}
+
+pub fn prompt_stops(id: EventId) -> ElementId {
+    scoped("prompt-stops", id.to_string())
 }
 
 pub fn prompt_words(id: EventId) -> ElementId {
@@ -348,6 +369,10 @@ pub fn sidebar_waiting(id: SessionId) -> ElementId {
 
 fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
+}
+
+pub fn palette_sign(letter: &str) -> ElementId {
+    scoped("palette-sign", letter.to_owned())
 }
 
 pub fn decided(card: EventId) -> ElementId {

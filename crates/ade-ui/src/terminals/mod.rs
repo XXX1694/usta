@@ -1,5 +1,6 @@
 mod about;
 mod agents;
+mod copies;
 mod host;
 mod preset;
 mod relay;
@@ -11,19 +12,21 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId};
+use ade_files::link::Place;
 use ade_host::Link;
 use ade_terminal::{Command, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 use self::agents::Origin;
+pub use self::copies::Copier;
 pub use self::host::{Seat, link_to_the_host};
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
 pub use self::run::{PUSH_TAB, RUN_TAB, SERVICE_SHELL_TAB, SERVICES_TAB, SETUP_TAB};
 use crate::terminal::palette::palette;
-use crate::terminal::{TerminalView, TerminalViewEvent};
+use crate::terminal::{PlacePressed, TerminalView, TerminalViewEvent};
 pub use ade_bridge::readiness::CliVersion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -123,6 +126,7 @@ pub struct Terminals {
     docks: HashMap<SessionId, Dock>,
     shared_caches: HashSet<SessionId>,
     ports: HashMap<PathBuf, u16>,
+    own_env: HashMap<PathBuf, Vec<(String, String)>>,
     next: u64,
     shell: String,
     tools: Option<ToolServer>,
@@ -134,6 +138,13 @@ pub struct Terminals {
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
+
+pub struct PlaceTold {
+    pub session: SessionId,
+    pub place: Place,
+}
+
+impl EventEmitter<PlaceTold> for Terminals {}
 
 impl Default for Terminals {
     fn default() -> Self {
@@ -147,6 +158,7 @@ impl Terminals {
             docks: HashMap::new(),
             shared_caches: HashSet::new(),
             ports: HashMap::new(),
+            own_env: HashMap::new(),
             next: 1,
             shell: shell.into(),
             tools: None,
@@ -273,6 +285,10 @@ impl Terminals {
         cx.notify();
     }
 
+    pub(crate) fn lend_env(&mut self, copy: &Path, env: Vec<(String, String)>) {
+        self.own_env.insert(copy.to_owned(), env);
+    }
+
     pub(crate) fn lend_port(&mut self, copy: &Path, first: u16) {
         self.ports.insert(copy.to_owned(), first);
     }
@@ -346,7 +362,11 @@ impl Terminals {
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);
         });
-        (view, events)
+        let places = cx.subscribe(&view, move |_, _, pressed: &PlacePressed, cx| {
+            let place = pressed.0.clone();
+            cx.emit(PlaceTold { session, place });
+        });
+        (view, Subscription::join(events, places))
     }
 
     fn starts_again(&self, session: SessionId, tab: TabId, cx: &mut Context<Self>) -> bool {

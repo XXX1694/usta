@@ -12,7 +12,7 @@ use tokio::sync::{broadcast, mpsc};
 use crate::activity::ActivityItem;
 use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
-use crate::forge::Followed;
+use crate::forge::{Followed, MendAsk, Mending};
 use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId};
 use crate::project::Project;
@@ -23,6 +23,7 @@ use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
 use crate::veil::Values;
+use crate::whisper::Whisper;
 
 pub use crossing::{Arrives, Crossing, Way};
 
@@ -42,7 +43,10 @@ pub enum BusEvent {
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    Whisper(SessionId, Arc<Whisper>),
     Forge(SessionId, Option<Arc<Followed>>),
+    Mends(SessionId, Arc<MendAsk>),
+    Mending(SessionId, Option<Arc<Mending>>),
     Change(SessionId, Arc<SessionChange>),
     QueueTask(Arc<QueuedTask>),
     QueueTaskRemoved(QueueTaskId),
@@ -67,7 +71,10 @@ impl BusEvent {
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
             | BusEvent::AgentSpent(..)
+            | BusEvent::Whisper(..)
             | BusEvent::Forge(..)
+            | BusEvent::Mends(..)
+            | BusEvent::Mending(..)
             | BusEvent::Change(..)
             | BusEvent::QueueTask(_)
             | BusEvent::QueueTaskRemoved(_)

@@ -1,6 +1,8 @@
+mod picture;
 mod settings;
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -10,15 +12,18 @@ use ade_devices::{Before, Frame, Node};
 use crate::aim::{Aim, Found, Purpose, names_on, short};
 use crate::compare::{Seen, compare, fingerprint, seen_in};
 use crate::hidden::{as_the_page_is_read, hide, hide_in};
+use crate::looks::{Look, calm};
 use crate::outcome::{Done, Outcome, Played};
 use crate::patience::{Patience, Stillness};
 use crate::scenario::{Act, Expect, Platform, Scenario, Step, Way, filled};
 use crate::seat::{Doing, Seat, Stop};
 use crate::stroke::{self, Spot};
 use crate::variant::Variant;
+use picture::{bar_of, covered, kept, pictured};
 
 const MOST_NAMES: usize = 200;
 const STOPPED: &str = "stopped";
+const NOT_THE_SAME: &str = "a private field came or went while the picture was taken";
 const CRASHED: &str = "the app or the page crashed";
 
 pub struct Script<'a> {
@@ -124,6 +129,36 @@ impl<'a> Player<'a> {
 
     pub fn still(&mut self) -> Result<Frame, String> {
         self.seat.still()
+    }
+
+    pub(crate) fn looks(&mut self, file: &Path) -> Result<Look, String> {
+        let private = self.seat.private()?;
+        let pause = self.script.patience.pause * 2;
+        let (seat, stop) = (&mut *self.seat, self.stop);
+        let take = || pictured(&seat.still()?);
+        let waits = || {
+            thread::sleep(pause);
+            match stop.is_wanted() {
+                true => Err(STOPPED.to_owned()),
+                false => Ok(()),
+            }
+        };
+        let (mut picture, mut moves) = calm(take, waits)?;
+        if self.seat.private()? != private {
+            return Err(NOT_THE_SAME.to_owned());
+        }
+        let size = picture.dimensions();
+        for area in private {
+            moves.extend(covered(&mut picture, area));
+        }
+        moves.extend(bar_of(self.script.platform, size));
+        kept(&picture, file)?;
+        Ok(Look {
+            file: file.to_path_buf(),
+            size,
+            mood: self.seat.mood(),
+            moves,
+        })
     }
 
     pub fn play(&mut self, step: &Step) -> Done {

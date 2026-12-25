@@ -20,6 +20,7 @@ pub(crate) enum PrStep {
     Merge { rests: bool },
     Get,
     EndSession,
+    StopFixing,
     SignIn,
     SignInAgain,
     OpenPage,
@@ -33,6 +34,7 @@ pub(crate) enum PrOther {
     MergeAnyway,
     DeleteTheBranch,
     CloseTheIssue,
+    StopFixing,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -202,6 +204,10 @@ impl PrLine {
             is_over: known.is_some_and(Pr::is_over),
             id,
         })
+    }
+
+    pub(crate) fn is_merged(&self) -> bool {
+        self.is_over && self.sign == Some(PrSign::Passed)
     }
 
     pub(crate) fn is_dim(&self) -> bool {

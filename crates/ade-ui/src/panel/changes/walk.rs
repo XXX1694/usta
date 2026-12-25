@@ -1,10 +1,11 @@
-use ade_git::FileDiff;
+use ade_git::{ChangeKind, FileDiff};
 use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, TestSupportExt, Window, div, px};
 
 use super::lines::{place_of, split_rows};
 use super::shelf::Shown;
+use crate::cockpit::GitAction;
 use crate::ids;
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
@@ -124,7 +125,12 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if event.keystroke.modifiers.modified() {
+        let modifiers = event.keystroke.modifiers;
+        let takes_back = modifiers.platform
+            && modifiers.alt
+            && modifiers.number_of_modifiers() == 2
+            && event.keystroke.key == "z";
+        if modifiers.modified() && !takes_back {
             return false;
         }
         let stops = self.diff_stops();
@@ -132,6 +138,10 @@ impl Panel {
         let Some(here) = self.review.walk.here() else {
             return false;
         };
+        if takes_back {
+            self.takes_the_stop_back(here, window, cx);
+            return true;
+        }
         let rows = self.review.shelf.rows().clone();
         let page = rows.viewport_bounds().size.height * PAGE;
         match event.keystroke.key.as_str() {
@@ -140,6 +150,7 @@ impl Panel {
             "pagedown" => rows.scroll_by(page),
             "enter" | "space" if !event.is_held => self.press_stop(here, window, cx),
             "right" if self.is_put_aside(here) => self.press_stop(here, window, cx),
+            "e" if !event.is_held => self.edits_the_stop(here, window, cx),
             "left" => {
                 if let Stop::Line { file, .. } = here {
                     self.go_to_stop(Stop::Head(file));
@@ -199,6 +210,40 @@ impl Panel {
         }
     }
 
+    fn edits_the_stop(&mut self, stop: Stop, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some((session, path, _)), Stop::Line { file, hunk, at }) =
+            (self.stop_file(stop), stop)
+        else {
+            return;
+        };
+        if let Some((line, false)) = self.picked(file, hunk, at) {
+            self.edits_a_line_at((session, path, line), window, cx);
+        }
+    }
+
+    fn takes_the_stop_back(&mut self, stop: Stop, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((session, Shown::Review(view))) = self.review.shelf.shown() else {
+            return;
+        };
+        let (session, file) = (*session, view.files.get(stop.file()).cloned());
+        let Some(file) = file.filter(|file| !file.binary) else {
+            return;
+        };
+        if self.cockpit.read(cx).git_busy(session) {
+            return;
+        }
+        let is_changed = matches!(file.kind, ChangeKind::Modified | ChangeKind::Renamed);
+        match stop {
+            Stop::Line { hunk, .. } if is_changed => {
+                let mut hunks = file.hunks.iter();
+                if let Some(hunk) = hunks.position(|known| known.old_start == hunk) {
+                    self.act(session, GitAction::RevertHunk { file, hunk }, cx);
+                }
+            }
+            _ => self.confirm_discard(session, file, window, cx),
+        }
+    }
+
     fn picked(&self, file: usize, hunk: u32, at: usize) -> Option<(u32, bool)> {
         let (_, Shown::Review(view)) = self.review.shelf.shown()? else {
             return None;
@@ -210,6 +255,21 @@ impl Panel {
             return new.and_then(place_of).or_else(|| old.and_then(place_of));
         }
         lines.get(at).and_then(place_of)
+    }
+
+    pub(crate) fn is_read_from_the_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let session = view.session_of_the_panel();
+        let followed = session.and_then(|session| {
+            let git = view.git_of(session)?;
+            self.sheet_of(session.id, git, cx)
+        });
+        let focus = match followed {
+            Some(_) => self.review.sheet.top(cx),
+            None => self.review.walk.focus().clone(),
+        };
+        window.focus(&focus, cx);
+        cx.notify();
     }
 
     pub(super) fn back_to_the_line(&self, window: &mut Window, cx: &mut App) {

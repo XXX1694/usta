@@ -70,6 +70,7 @@ fn every_way_to_an_agent_is_named() {
         ways,
         [
             ("own_words.rs", "Mend", 1),
+            ("own_words.rs", "Repair", 1),
             ("own_words.rs", "Reset", 1),
             ("own_words.rs", "Said", 1),
             ("own_words.rs", "Task", 1),
@@ -84,15 +85,20 @@ fn every_way_to_an_agent_is_named() {
 }
 
 #[test]
-fn words_of_usta_are_made_in_three_ways_only() {
+fn words_of_usta_are_made_in_four_ways_only() {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/own_words.rs");
     let text = fs::read_to_string(file).unwrap();
     let made = text.lines().filter(|line| line.contains("-> Self {"));
     let named = made.map(|line| line.split(['(', ')']).nth(2).unwrap().trim());
     let named: Vec<&str> = named.map(|name| name.trim_start_matches("fn ")).collect();
-    let three = ["of_a_task", "that_it_goes_on", "put_ahead_by_the_person"];
+    let four = [
+        "of_a_task",
+        "that_it_goes_on",
+        "put_ahead_by_the_person",
+        "of_a_repair",
+    ];
     assert_eq!(
-        named, three,
+        named, four,
         "docs/VISION.md names what Usta sends by itself"
     );
     let fields = text

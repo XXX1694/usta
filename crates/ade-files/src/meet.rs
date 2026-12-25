@@ -213,6 +213,10 @@ impl Clash {
         parted.map(|part| &part.place)
     }
 
+    pub fn is_whole(&self) -> bool {
+        matches!(self.parts.as_slice(), [only] if only.from == Side::Nobody)
+    }
+
     pub fn ours(&self) -> &str {
         &self.ours
     }

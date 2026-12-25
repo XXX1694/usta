@@ -9,9 +9,8 @@ use ade_core::{
 };
 use ade_words::{self as say, Told, Tongue, tongue};
 use chrono::{DateTime, TimeDelta, Utc};
-use gpui_kit::Context;
 
-use super::{Cockpit, CockpitState, PanelTab, rests};
+use super::{Cockpit, CockpitState, rests};
 use crate::crew::{Names, together};
 
 const MOST_AWAITED: usize = 2;
@@ -104,7 +103,6 @@ impl Known {
 pub(super) struct TeamsOf {
     teams: HashMap<SessionId, Teams>,
     known: RefCell<HashMap<SessionId, Rc<Known>>>,
-    replays: bool,
 }
 
 impl TeamsOf {
@@ -274,6 +272,13 @@ impl Cockpit {
         short.map(str::to_owned)
     }
 
+    pub(crate) fn helper_named(&self, agent_id: &str) -> Option<String> {
+        let known = self.known_team()?;
+        let mut members = known.pictures.iter().flat_map(|picture| &picture.members);
+        let member = members.find(|member| member.agent_id() == Some(agent_id))?;
+        self.short_name_of(member.key()?)
+    }
+
     pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {
         Some(self.team_with(member)?.member(member)?.standing())
     }
@@ -315,27 +320,5 @@ impl Cockpit {
 
     pub(crate) fn awaited(&self) -> Option<Awaited> {
         self.state().awaited(self.selected_session()?)
-    }
-
-    pub(crate) fn steps_back(&mut self, replays: bool, cx: &mut Context<Self>) {
-        if self.state.teams.replays != replays {
-            self.state.teams.replays = replays;
-            cx.notify();
-        }
-    }
-
-    pub fn has_stepped_back(&self) -> bool {
-        let is_here = self.panel_session() == self.selected();
-        let is_seen = is_here && self.panel_shown() && self.panel_tab() == PanelTab::Team;
-        self.state.teams.replays && is_seen && !self.asks_something()
-    }
-
-    fn asks_something(&self) -> bool {
-        let session = self.selected_session();
-        session.is_some_and(|session| {
-            let told = self.state().timeline(session.id);
-            let is_open = told.is_some_and(|told| told.awaiting_user().is_some());
-            is_open || session.agent_status == AgentStatus::NeedsYou
-        })
     }
 }

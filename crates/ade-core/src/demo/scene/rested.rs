@@ -73,6 +73,15 @@ pub(super) const SENT: Role = Role {
     ..CURRENCY
 };
 
+pub(super) const ON_THE_ROAD: Role = Role {
+    status: AgentStatus::ReadyForReview,
+    gate: GateStatus::Passed,
+    activity: Some("Ready for review"),
+    heard: 9 * MINUTE,
+    began: 40 * MINUTE,
+    ..CURRENCY
+};
+
 pub(super) const WINNING: Role = Role {
     status: AgentStatus::Working,
     gate: GateStatus::Failed,

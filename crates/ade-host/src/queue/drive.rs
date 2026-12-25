@@ -13,13 +13,13 @@ use tokio::sync::mpsc;
 use tokio::task::spawn_blocking;
 use tokio::time::{MissedTickBehavior, interval};
 
+use super::begin::Copies;
 use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
+use super::mends::Mends;
 use super::network::Network;
 use super::rise::{Rise, rises, waits_for_the_person};
 use super::{Grounds, Word};
-use crate::outbox::Outbox;
-use crate::windows::told as in_a_letter;
 use crate::wire::Outfit;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
@@ -77,12 +77,14 @@ pub(crate) struct Drive {
     pub(super) carried: HashMap<SessionId, Option<DateTime<Utc>>>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) ports: HashMap<PathBuf, u16>,
+    pub(super) copies: Copies,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
     pub(super) network: Network,
     is_at_rest: bool,
     pub(super) left_a_command: HashSet<QueueTaskId>,
+    pub(super) mends: Mends,
 }
 
 fn is_about_the_queue(event: &BusEvent) -> bool {
@@ -91,8 +93,12 @@ fn is_about_the_queue(event: &BusEvent) -> bool {
         | BusEvent::SessionDeleted(_)
         | BusEvent::Project(_)
         | BusEvent::ProjectRemoved(_)
+        | BusEvent::Mends(..)
         | BusEvent::Proof(_) => true,
-        BusEvent::Trace(row) => row.is_a_card() || row.kind == TraceKind::Message || is_a_sign(row),
+        BusEvent::Trace(row) => {
+            let is_said = matches!(row.kind, TraceKind::Message | TraceKind::Prompt);
+            row.is_a_card() || is_said || is_a_sign(row)
+        }
         _ => false,
     }
 }
@@ -145,12 +151,14 @@ impl Drive {
                 .into_iter()
                 .map(|(first, copy)| (copy, first))
                 .collect(),
+            copies: Copies::default(),
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
             network: Network::default(),
             is_at_rest: false,
             left_a_command: HashSet::new(),
+            mends: Mends::default(),
             tasks,
             routines,
         };
@@ -159,7 +167,9 @@ impl Drive {
                 drive.may_have_lost_the_network(&task);
             }
         }
+        drive.knows_the_bases().await;
         drive.rises(&sends).await;
+        drive.mends_rise().await;
         drive.catches_up_with_mornings().await;
         Ok(drive)
     }
@@ -220,6 +230,7 @@ impl Drive {
                 _ = looks.tick() => {
                     self.feels_the_network();
                     self.says_what_waits().await;
+                    self.mends_go_round().await;
                 }
                 _ = signs.tick() => self.gives_a_sign().await,
             }
@@ -257,17 +268,7 @@ impl Drive {
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
             Word::Feels(is_there) => self.network.was_felt(is_there),
             Word::Carried(id, carried) => self.was_carried(id, carried),
-        }
-    }
-
-    fn tells(&self, outbox: &Outbox) {
-        let rules = BusEvent::QueueState(Arc::new(self.rules.clone()));
-        let tasks = self.tasks.iter().cloned().map(Arc::new);
-        let tasks = tasks.map(BusEvent::QueueTask);
-        let routines = self.routines.iter().cloned().map(Arc::new);
-        let routines = routines.map(BusEvent::QueueRoutine);
-        for event in std::iter::once(rules).chain(tasks).chain(routines) {
-            outbox.say(in_a_letter(&event));
+            Word::Mend(word) => self.mend_hears(word).await,
         }
     }
 

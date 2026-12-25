@@ -1,0 +1,4 @@
+# scene looks
+wait 2200
+click id:looks-line-00000008-0000-4000-8000-000000000000
+wait 2200

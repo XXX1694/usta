@@ -47,6 +47,8 @@ pub enum PrefsError {
 #[serde(default)]
 pub struct Prefs {
     pub option_as_meta: bool,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub vim_keys: bool,
     pub terminal_font_size: f32,
     pub system_notifications: bool,
     #[serde(deserialize_with = "on_unless_told")]
@@ -74,6 +76,8 @@ pub struct Prefs {
     pub text_size: TextSize,
     #[serde(deserialize_with = "known_or_usual")]
     pub density: Density,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub status_bar: bool,
     #[serde(deserialize_with = "known_or_usual")]
     pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
@@ -108,6 +112,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             option_as_meta: true,
+            vim_keys: false,
             terminal_font_size: USUAL_FONT,
             system_notifications: true,
             sounds: true,
@@ -124,6 +129,7 @@ impl Default for Prefs {
             look: LookChoice::default(),
             text_size: TextSize::default(),
             density: Density::default(),
+            status_bar: true,
             local_model: LocalModel::default(),
             tongue: None,
             keys: OwnKeys::default(),

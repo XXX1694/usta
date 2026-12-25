@@ -20,6 +20,7 @@ mod snapshot;
 mod spawn;
 mod terminal;
 mod tidy;
+mod whole_line;
 mod why;
 
 pub use asks::Asks;
@@ -37,4 +38,5 @@ pub use screen::{CellPoint, CellSide, Scroll, SelectionKind};
 pub use snapshot::{Cursor, CursorShape, RowRange, Snapshot, Span, Style};
 pub use spawn::{DEFAULT_SCROLLBACK, SpawnOptions, environment};
 pub use terminal::Terminal;
+pub use whole_line::WholeLine;
 pub use why::Why;

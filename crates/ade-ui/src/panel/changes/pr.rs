@@ -10,6 +10,7 @@ use super::answers::{Act, Shown};
 use super::merging::may_merge_anyway;
 use super::next::Foot;
 use super::steps::Steps;
+use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, Heard, PrDeed};
 use crate::fault::{Errand, Mend};
 use crate::forge::{PrOther, PrStep, about_conflicts};
@@ -48,6 +49,7 @@ impl PrStep {
             PrStep::Merge { .. } => say::panel::merge().to_owned(),
             PrStep::Get => say::acts::get_them().to_owned(),
             PrStep::EndSession => say::commands::end_session().to_owned(),
+            PrStep::StopFixing => say::pr::stop_fixing().to_owned(),
             PrStep::SignIn => say::pr::sign_in().to_owned(),
             PrStep::SignInAgain => say::pr::sign_in_again().to_owned(),
             PrStep::OpenPage => say::pr::open_page(server),
@@ -75,6 +77,19 @@ impl Steps<'_> {
             button: Button::new(ids::CHANGES_PR).font_weight(FontWeight::MEDIUM),
             ink,
             ground,
+            rests: None,
+        };
+        self.panel.answering(self.session.id, shown, cx)
+    }
+
+    fn ends_the_session(&self, button: Button, cx: &Context<Panel>) -> Button {
+        let shown = Shown {
+            act: Act::MergePr,
+            deed: Deed::MERGE,
+            button: button.offered(cx.theme().foreground, cx),
+            ink: cx.theme().foreground,
+            ground: fill::menu_row(cx),
+            rests: Some(say::commands::end_session()),
         };
         self.panel.answering(self.session.id, shown, cx)
     }
@@ -98,8 +113,13 @@ impl Steps<'_> {
         if self.panel.is_merging_the_pr(session, cx) {
             return self.merging_word(leads, cx);
         }
-        let button = Button::new(ids::CHANGES_PR).label(label);
+        let button = Button::new(ids::CHANGES_PR);
         let button = match step {
+            PrStep::EndSession if !rests => self.ends_the_session(button, cx),
+            _ => button.label(label),
+        };
+        let button = match step {
+            PrStep::EndSession if !rests => button,
             PrStep::Merge { .. } => button.first(leads, rests, cx),
             _ if rests => button.commit(true, cx),
             _ => button.offered(cx.theme().foreground, cx),
@@ -173,7 +193,12 @@ impl Panel {
                     .update(cx, |cockpit, cx| cockpit.run_the_checks_again(session, cx));
             }
             PrStep::SeeComments => cx.open_url(&page(FILES)),
-            PrStep::SeeConflicts => cx.open_url(&page(CONFLICTS)),
+            PrStep::SeeConflicts => match self.base_of_the_pr(session, cx) {
+                Some(base) if Part::Code.is_open() => {
+                    self.act(session, GitAction::MeetTheBase(base), cx);
+                }
+                _ => cx.open_url(&page(CONFLICTS)),
+            },
             PrStep::Merge { .. } => self.ask_to_merge(session, false, window, cx),
             PrStep::OpenPage => cx.open_url(&page("")),
             PrStep::Get => {
@@ -181,6 +206,9 @@ impl Panel {
                     self.act(session, GitAction::GetTheBase(base), cx);
                 }
             }
+            PrStep::StopFixing => self
+                .cockpit
+                .update(cx, |cockpit, _| cockpit.stops_mending(session)),
             PrStep::EndSession => {
                 let cockpit = self.cockpit.clone();
                 window.defer(cx, move |window, cx| {

@@ -130,6 +130,22 @@ ru = "Боковая панель"
 en = "show hide toggle collapse navigation"
 ru = "показать скрыть свернуть список"
 
+[status_bar]
+en = "Status bar"
+ru = "Полоса внизу"
+
+[status_bar_also]
+en = "bottom line footer branch checks limit version keyboard"
+ru = "низ подвал строка состояние ветка проверки лимит версия"
+
+[hide_or_show_the_bar]
+en = "Hide or show the status bar"
+ru = "Скрыть или показать полосу внизу"
+
+[hide_or_show_the_bar_also]
+en = "toggle bottom line footer"
+ru = "убрать вернуть низ подвал строка состояние"
+
 [commits]
 en = "Commits"
 ru = "Коммиты"
@@ -353,6 +369,38 @@ ru = "Обычный размер текста"
 en = "reset text size zoom font"
 ru = "сбросить размер текста шрифт масштаб"
 
+[code]
+en = "Code"
+ru = "Код"
+
+[code_also]
+en = "editor files edit text"
+ru = "редактор файлы править текст"
+
+[open_code_file]
+en = "Open file…"
+ru = "Открыть файл…"
+
+[open_code_file_also]
+en = "open edit code finder"
+ru = "открыть править код finder"
+
+[files]
+en = "Files"
+ru = "Файлы"
+
+[files_also]
+en = "tree folder project"
+ru = "дерево папка проект"
+
+[new_code_file]
+en = "New file"
+ru = "Новый файл"
+
+[new_code_file_also]
+en = "create file"
+ru = "создать файл"
+
 [update_usta]
 en = "Update Usta"
 ru = "Обновить Usta"
@@ -400,3 +448,308 @@ ru = "Старые разговоры ещё не прочитаны"
 [show_more]
 en = "Show more"
 ru = "Показать ещё"
+
+[files_sessions_commands]
+en = "Files, sessions, commands"
+ru = "Файлы, сессии, команды"
+
+[recent_files]
+en = "Recent files"
+ru = "Недавние файлы"
+
+[so_many_more]
+with = ["n"]
+en = "{n} more"
+ru = "Ещё {n}"
+
+[search_the_text]
+with = ["words"]
+en = "Search the text of the project for “{words}”"
+ru = "Искать «{words}» в тексте проекта"
+
+[new_file_named]
+with = ["name"]
+en = "New file {name}"
+ru = "Новый файл {name}"
+
+[new_file_named_in]
+with = ["name", "folder"]
+en = "New file {name} in {folder}"
+ru = "Новый файл {name} в {folder}"
+
+[sign_commands]
+en = "commands"
+ru = "команды"
+
+[sign_text]
+en = "text"
+ru = "текст"
+
+[sign_line]
+en = "line"
+ru = "строка"
+
+[line_there]
+with = ["n"]
+en = "Line {n}"
+ru = "Строка {n}"
+
+[line_beyond]
+with = ["n", "all"]
+en = "Line {n} of {all}: goes to the last"
+ru = "Строки {n} нет, всего {all}: встану на последнюю"
+
+[which_line]
+with = ["all"]
+en = "Type a line, from 1 to {all}"
+ru = "Введите строку, от 1 до {all}"
+
+[open_a_file_first]
+en = "Open a file first"
+ru = "Сначала откройте файл"
+
+[first_are_shown]
+with = ["n"]
+en = "These are the first {n}. Type more to narrow it down."
+ru = "Это первые {n}. Допишите слово, чтобы сузить."
+
+[go_to_line]
+en = "Go to line…"
+ru = "Перейти к строке…"
+
+[go_to_line_also]
+en = "number jump code"
+ru = "номер прыжок код"
+
+[find_in_file]
+en = "Find in this file"
+ru = "Найти в этом файле"
+
+[replace_in_file]
+en = "Replace in this file"
+ru = "Заменить в этом файле"
+
+[find_in_file_also]
+en = "find search replace text"
+ru = "найти поиск замена текст"
+
+[remark_lines]
+en = "Comment or uncomment the lines"
+ru = "Закомментировать или вернуть строки"
+
+[move_line_up]
+en = "Move the line up"
+ru = "Поднять строку"
+
+[move_line_down]
+en = "Move the line down"
+ru = "Опустить строку"
+
+[double_line]
+en = "Duplicate the line"
+ru = "Удвоить строку"
+
+[remove_line]
+en = "Delete the line"
+ru = "Удалить строку"
+
+[lines_also]
+en = "line comment duplicate move delete"
+ru = "строка комментарий копия перенести удалить"
+
+[choose_next_same]
+en = "Select the next same word"
+ru = "Выделить следующее такое же"
+
+[choose_every_same]
+en = "Select every same word"
+ru = "Выделить все такие же"
+
+[same_also]
+en = "cursor multiple occurrence word"
+ru = "курсор несколько совпадение слово"
+
+[go_to_definition]
+en = "Go to the definition"
+ru = "Перейти к определению"
+
+[go_to_definition_also]
+en = "symbol jump declaration"
+ru = "символ прыжок объявление"
+
+[sign_here]
+en = "in this file"
+ru = "в этом файле"
+
+[sign_symbols]
+en = "symbols"
+ru = "символы"
+
+[no_symbols]
+en = "No symbols: no language server speaks of this file."
+ru = "Символов нет: у этого файла нет языкового сервера."
+
+[no_symbols_without]
+with = ["server"]
+en = "No symbols: {server} is not on this Mac."
+ru = "Символов нет: на Mac нет {server}."
+
+[find_references]
+en = "Find the references"
+ru = "Найти, где используется"
+
+[find_references_also]
+en = "usage symbol where"
+ru = "ссылки символ где"
+
+[symbols_here]
+en = "Symbols of this file"
+ru = "Символы этого файла"
+
+[symbols_of_the_project]
+en = "Symbols of the project"
+ru = "Символы проекта"
+
+[symbols_also]
+en = "function class outline jump"
+ru = "функция класс список прыжок"
+
+[offer_words]
+en = "Suggest how to go on"
+ru = "Подсказать продолжение"
+
+[offer_words_also]
+en = "completion autocomplete hint"
+ru = "дополнение автодополнение подсказка"
+
+[put_back_the_change]
+en = "Put the change back"
+ru = "Вернуть изменение"
+
+[put_back_the_change_also]
+en = "restore revert hunk git discard lines"
+ru = "отменить правку кусок git строки"
+
+[remedies_here]
+en = "Fix it here"
+ru = "Исправить здесь"
+
+[remedies_here_also]
+en = "quick fix code actions refactor"
+ru = "быстрое исправление действия рефакторинг"
+
+[rename_symbol]
+en = "Rename the symbol"
+ru = "Переименовать символ"
+
+[rename_symbol_also]
+en = "refactor name variable"
+ru = "рефакторинг имя переменная"
+
+[format_file]
+en = "Format the file"
+ru = "Отформатировать файл"
+
+[format_file_also]
+en = "prettier tidy indent"
+ru = "форматирование отступы причесать"
+
+[find_in_project]
+en = "Find in the project"
+ru = "Найти в проекте"
+
+[give_to_the_chat]
+en = "Add the selection to the chat"
+ru = "Дать выделенное в чат"
+
+[give_to_the_chat_also]
+en = "reference lines ask agent"
+ru = "ссылка строки спросить агент"
+
+[follow_the_agent]
+en = "Follow the agent"
+ru = "Идти за агентом"
+
+[follow_the_agent_also]
+en = "watch edits live"
+ru = "следить правки смотреть"
+
+[step_back]
+en = "Back to the place before"
+ru = "Назад, где были"
+
+[step_ahead]
+en = "Forward to the next place"
+ru = "Вперёд, куда шли"
+
+[step_also]
+en = "history navigate jump"
+ru = "история место прыжок"
+
+[open_outside]
+en = "Open this file in another program"
+ru = "Открыть этот файл в другой программе"
+
+[open_outside_also]
+en = "external editor xcode studio code"
+ru = "внешний редактор"
+
+[format_on_save]
+en = "Format this language on save, on or off"
+ru = "Форматировать этот язык при сохранении, вкл или выкл"
+
+[fold_here]
+en = "Fold"
+ru = "Свернуть"
+
+[open_here]
+en = "Unfold"
+ru = "Развернуть"
+
+[fold_everything]
+en = "Fold everything"
+ru = "Свернуть всё"
+
+[open_everything]
+en = "Unfold everything"
+ru = "Развернуть всё"
+
+[folds_also]
+en = "collapse expand block lines"
+ru = "складка скрыть блок строки"
+
+[split_code]
+en = "Open a second area of code"
+ru = "Вторая область кода"
+
+[join_code]
+en = "Close the second area of code"
+ru = "Убрать вторую область кода"
+
+[code_to_the_left]
+en = "Go to the left area of code"
+ru = "В левую область кода"
+
+[code_to_the_right]
+en = "Go to the right area of code"
+ru = "В правую область кода"
+
+[split_code_also]
+en = "split two files side by side columns"
+ru = "разделить два файла рядом колонки"
+
+[restart_the_server]
+en = "Restart the language server"
+ru = "Перезапустить языковой сервер"
+
+[restart_the_server_also]
+en = "hints lsp mistakes hangs"
+ru = "подсказки lsp ошибки завис"
+
+[past_versions]
+en = "Past versions of the file"
+ru = "Прошлые версии файла"
+
+[past_versions_also]
+en = "history undo restore earlier back"
+ru = "история вернуть отмена восстановить раньше"

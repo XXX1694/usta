@@ -187,3 +187,27 @@ ru = "Может остаться на полпути. «Отмена» даст
 [they_wont_be_finished]
 en = "They won't be finished. Cancel lets them finish."
 ru = "Они не закончатся. «Отмена» даст закончить."
+
+[changes_are_lost]
+with = ["name", "when"]
+en = "Unsaved changes in {name} are lost {when}"
+ru = "Несохранённые правки в {name} пропадут, {when}"
+
+[changes_in_files_are_lost]
+with = ["n: count", "when"]
+en = { one = "Unsaved changes in {n} file are lost {when}", other = "Unsaved changes in {n} files are lost {when}" }
+ru = { one = "Несохранённые правки в {n} файле пропадут, {when}", few = "Несохранённые правки в {n} файлах пропадут, {when}", many = "Несохранённые правки в {n} файлах пропадут, {when}" }
+
+[changes_will_be_lost]
+with = ["name"]
+en = "Unsaved changes in {name} will be lost."
+ru = "Несохранённые правки в {name} пропадут."
+
+[changes_in_files_will_be_lost]
+with = ["n: count"]
+en = { one = "Unsaved changes in {n} file will be lost.", other = "Unsaved changes in {n} files will be lost." }
+ru = { one = "Несохранённые правки в {n} файле пропадут.", few = "Несохранённые правки в {n} файлах пропадут.", many = "Несохранённые правки в {n} файлах пропадут." }
+
+[cancel_lets_you_save]
+en = "Cancel lets you save them."
+ru = "«Отмена» даст их сохранить."

@@ -170,6 +170,7 @@ fn over(task: &mut QueuedTask, step: QueueStep, outcome: Outcome) -> BusEvent {
             dollars: Some(2.8),
             ..Cost::default()
         },
+        stretches: Vec::new(),
         made_at: time::now(),
     }))
 }

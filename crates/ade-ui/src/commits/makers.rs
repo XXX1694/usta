@@ -8,7 +8,7 @@ use ade_git::{CommitId, Log};
 use gpui_kit::{AppContext as _, Context};
 
 use super::chronicle::Chronicle;
-use super::demo_story::story_of;
+use super::demo_story::{Since, story_of};
 use super::server::Server;
 
 pub(crate) type Makers = HashMap<CommitId, SessionId>;
@@ -70,7 +70,12 @@ impl Chronicle {
         cx: &mut Context<Self>,
     ) {
         let name = root.file_name().and_then(OsStr::to_str).unwrap_or_default();
-        let story = story_of(name);
+        let cockpit = self.cockpit.read(cx);
+        let since = Since {
+            made: cockpit.pretended_commits().last(),
+            is_merged: cockpit.has_pretended_a_merge(),
+        };
+        let story = story_of(name, since);
         self.show(project, story.log, cx);
         let agent = SessionId::new();
         let kept = story.by_agents.iter().map(|id| (id.to_string(), agent));
@@ -83,6 +88,18 @@ impl Chronicle {
             book.known = Arc::new(known);
         }
         self.find_makers(project, cx);
+    }
+
+    pub(super) fn hears_the_demo(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let cockpit = self.cockpit.read(cx);
+        let merges = usize::from(cockpit.has_pretended_a_merge());
+        let made = cockpit.pretended_commits().count() + merges;
+        if std::mem::replace(&mut self.pretended, made) == made {
+            return;
+        }
+        if let Some(root) = self.root_of(project, cx) {
+            self.tell_the_demo(project, &root, cx);
+        }
     }
 
     pub(super) fn learn(&mut self, project: ProjectId, cx: &mut Context<Self>) {

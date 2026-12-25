@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests;
+mod weigh;
 
 use std::rc::Rc;
 
@@ -12,14 +13,16 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
 use crate::fill;
-use crate::folio::{blank, measure};
+use crate::folio::blank;
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::text_size::within;
 use crate::theme::layout;
-use crate::tokens::{Type, press, radius, space};
+use crate::tokens::{Type, radius, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
+
+pub use self::weigh::{Doubt, weigh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
@@ -90,6 +93,21 @@ pub fn ask_with_another_way(
     let mut choice = Choice::new(question.answer, question.weight, answered, cx);
     choice.other = Some(Other::new(label, Weight::Usual, taken, cx));
     put(question.title, question.note, choice, window, cx);
+}
+
+pub fn ask_with_another_way_out_of_the_blue(
+    question: Question,
+    label: &'static str,
+    window: &mut Window,
+    cx: &mut App,
+    answered: impl Fn(&mut Window, &mut App) + 'static,
+    taken: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let mut choice = Choice::new(question.answer, question.weight, answered, cx);
+    choice.other = Some(Other::new(label, Weight::Usual, taken, cx));
+    let safe = choice.no.clone();
+    put(question.title, question.note, choice, window, cx);
+    safe.focus(window, cx);
 }
 
 pub fn tell_with_another_way(
@@ -349,8 +367,6 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
     let cancel = Button::new(ids::QUESTION_CANCEL)
         .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
-        .ml_auto()
-        .mr(-press::PAD)
         .track_focus(&choice.no)
         .on_click(|_, window, cx| window.close_dialog(cx));
     h_flex()
@@ -364,10 +380,7 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
 }
 
 pub fn form(dialog: Dialog, title: &'static str, window: &Window, cx: &App) -> Dialog {
-    let head = div()
-        .pl(measure::LABEL + measure::LABEL_GAP)
-        .type_title()
-        .child(title);
+    let head = div().type_title().child(title);
     dialog
         .entrance(DialogEntrance::Fade)
         .rounded(radius::LG)

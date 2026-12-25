@@ -320,15 +320,20 @@ fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
     let asks = desk.session("Rename it", AgentStatus::Working);
     desk.hears(vec![told(&works), edited(&works), told(&asks)]);
     desk.pass(RESTED);
-    let said = desk.cx.update(|window, _| {
-        let drawn = texts(window);
-        let on_home = drawn
-            .iter()
-            .filter(|text| text.path().contains(&ids::HOME_SCROLL.into()));
-        let said: Vec<String> = on_home.map(|text| text.text().to_owned()).collect();
-        said.join("|")
-    });
-    assert!(said.contains("1/3"), "{said}");
+    let row = ids::home_card(works.id);
+    let words = |desk: &mut Desk<'_>| {
+        let row = row.clone();
+        desk.cx.update(move |window, _| {
+            let drawn = texts(window);
+            let own = drawn.iter().filter(|text| text.path().contains(&row));
+            let own: Vec<&str> = own.map(|text| text.text()).collect();
+            own.join("|")
+        })
+    };
+    let said = words(&mut desk);
+    assert!(said.starts_with("Uneven splits|The form"), "{said}");
+    let is_told_twice = said.contains("1/3") || said.contains("+99");
+    assert!(!is_told_twice, "the steps are drawn: {said}");
     let row = ids::session_menu("home", works.id);
     let name = desk.cx.update(|window, _| {
         let row = window.find(row);
@@ -338,4 +343,9 @@ fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
         name.as_deref(),
         Some("Uneven splits, working, step 2 of 3, The form, 99 added, 10 removed")
     );
+    let many = (0..6).map(|at| SessionTask::new(format!("Round {at}")));
+    works.tasks.extend(many);
+    desk.hears(vec![told(&works)]);
+    let said = words(&mut desk);
+    assert!(said.contains("1/9"), "too many to draw: {said}");
 }

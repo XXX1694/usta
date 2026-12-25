@@ -7,17 +7,21 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
-use ade_core::forge::{Commit, Followed, Pr};
+use ade_core::forge::{Commit, Followed, Pr, PrState};
 use ade_core::{SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, KeyDownEvent, ScrollHandle, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, FocusHandle, KeyDownEvent, ScrollHandle, TestSupportExt, div,
+};
 
 use super::footer::quiet;
+use super::road::Road;
+use super::top::{Heading, heading, heading_comes, over_the_heading};
 use crate::closed::Part;
 use crate::cockpit::GitView;
 use crate::forge::name_of;
@@ -25,7 +29,7 @@ use crate::motion::now;
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::theme::layout;
-use crate::tokens::{Type, press, size, space, waits};
+use crate::tokens::{Type, press, road, size, space, waits};
 use crate::widgets::{inline_icon, plain, section_label};
 use crate::words::Words as _;
 use crate::{figures, ids, page};
@@ -41,9 +45,14 @@ pub(super) struct Sheet {
     given: Option<(SessionId, Instant)>,
     strips: HashMap<SessionId, strip::Strip>,
     scroll: ScrollHandle,
+    top: Option<FocusHandle>,
 }
 
 impl Sheet {
+    pub(super) fn top(&mut self, cx: &App) -> FocusHandle {
+        self.top.get_or_insert_with(|| cx.focus_handle()).clone()
+    }
+
     pub(super) fn forget(&mut self, session: SessionId) {
         self.over_the_files.remove(&session);
         self.strips.remove(&session);
@@ -139,16 +148,50 @@ fn newer(commits: &[Commit], server: &str, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn words_of(pr: &Pr) -> String {
+    let name = name_of(&pr.id);
+    match pr.state {
+        PrState::Merged => say::road::merged_into(&pr.base),
+        PrState::Closed => say::pr::closed(name),
+        _ if pr.is_draft => say::pr::draft(name),
+        _ => say::pr::is_open(name),
+    }
+}
+
+fn counts(pr: &Pr, cx: &App) -> impl IntoElement + use<> {
+    let files = format!("{}{FILES}", pr.id.page());
+    let is_merged = pr.state == PrState::Merged;
+    let commits = match is_merged {
+        true => format!("{}, {}", name_of(&pr.id), say::pr::commits(pr.commit_count)),
+        false => say::pr::into(&pr.base, pr.commit_count),
+    };
+    let told = format!("{commits}, {}", say::next::files(pr.files));
+    let counted = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
+    let (added, removed) = (counted(pr.added), counted(pr.removed));
+    h_flex()
+        .id(ids::PR_FILES)
+        .min_w_0()
+        .flex_1()
+        .gap(space::S2)
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .cursor_pointer()
+        .on_click(move |_, _, cx| cx.open_url(&files))
+        .child(div().min_w_0().truncate().child(plain(told.into())))
+        .child(figures::stat(&ids::PR_STAT.into(), added, removed, cx))
+        .child(inline_icon(IconName::ChevronRight).flex_none())
+}
+
 fn opening(
+    panel: &Panel,
     session: SessionId,
-    pr: &Pr,
+    (pr, road): (&Pr, Option<&Road>),
     covers_the_files: bool,
     cx: &Context<Panel>,
 ) -> impl IntoElement + use<> {
     let theme = cx.theme();
     let server = pr.id.repo.kind.name();
     let page = pr.id.page();
-    let files = format!("{page}{FILES}");
     let back = covers_the_files.then(|| {
         Button::new(ids::PR_BACK)
             .label(say::pr::files())
@@ -157,57 +200,58 @@ fn opening(
             .ml(-press::PAD)
             .on_click(cx.listener(move |this, _, _, cx| this.turn_the_sheet(session, false, cx)))
     });
-    let counted = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
-    let stat = figures::stat(
-        &ids::PR_STAT.into(),
-        counted(pr.added),
-        counted(pr.removed),
-        cx,
-    );
-    let into = format!(
-        "{}, {}",
-        say::pr::into(&pr.base, pr.commit_count),
-        say::next::files(pr.files)
-    );
+    let passage = panel.review.road.passage(cx);
+    let is_merged = pr.state == PrState::Merged;
+    let id = match is_merged {
+        true => ids::CHANGES_REVIEW,
+        false => ids::PR_HEADING,
+    };
+    let words = words_of(pr);
+    let words = Heading {
+        id: id.into(),
+        told: match is_merged {
+            true => say::pr::merged(name_of(&pr.id)),
+            false => words.clone(),
+        },
+        words,
+        is_the_end: is_merged,
+        figures: None,
+    };
+    let there = Button::new(ids::PR_PAGE)
+        .ghost()
+        .flex_none()
+        .icon(IconName::ExternalLink)
+        .text_color(theme.muted_foreground)
+        .tooltip(say::pr::open_page(server))
+        .mr(-space::GLYPH)
+        .on_click(move |_, _, cx| cx.open_url(&page));
     v_flex()
         .w_full()
-        .children(back)
+        .pt(road::TOP)
+        .children(over_the_heading(
+            road.filter(|_| !covers_the_files),
+            &passage,
+            cx,
+        ))
+        .children(back.map(|back| h_flex().pb(space::S2).child(back)))
+        .child(heading(words, &passage, cx))
         .child(
-            h_flex()
+            v_flex()
                 .w_full()
-                .h(size::SUBBAR)
-                .justify_between()
+                .opacity(heading_comes(&passage))
                 .child(
                     div()
-                        .type_running_head()
-                        .child(plain(name_of(&pr.id).into())),
+                        .type_body()
+                        .line_clamp(layout::PR_TITLE_LINES)
+                        .child(plain(pr.title.clone().into())),
                 )
                 .child(
-                    Button::new(ids::PR_PAGE)
-                        .label(say::pr::open_page(server))
-                        .word(theme.muted_foreground, cx)
-                        .child(inline_icon(IconName::ExternalLink))
-                        .mr(-press::PAD)
-                        .on_click(move |_, _, cx| cx.open_url(&page)),
+                    h_flex()
+                        .w_full()
+                        .gap(space::S2)
+                        .child(counts(pr, cx))
+                        .child(there),
                 ),
-        )
-        .child(
-            div()
-                .type_title()
-                .line_clamp(layout::PR_TITLE_LINES)
-                .child(plain(pr.title.clone().into())),
-        )
-        .child(
-            h_flex()
-                .id(ids::PR_FILES)
-                .gap(space::S2)
-                .type_meta()
-                .text_color(theme.muted_foreground)
-                .cursor_pointer()
-                .on_click(move |_, _, cx| cx.open_url(&files))
-                .child(plain(into.into()))
-                .child(stat)
-                .child(inline_icon(IconName::ChevronRight)),
         )
 }
 
@@ -215,13 +259,16 @@ pub(super) fn sheet(
     panel: &Panel,
     session: &TaskSession,
     view: &GitView,
-    pr: &Pr,
+    (pr, road): (&Pr, Option<&Road>),
     cx: &Context<Panel>,
 ) -> AnyElement {
     let newer_there = panel.cockpit.read(cx).newer_there(session.id);
     let is_behind = view.snapshot.behind > 0 && !newer_there.is_empty();
     let (id, covers_the_files) = (session.id, !view.files.is_empty());
     let body = v_flex()
+        .when_some(panel.review.sheet.top.as_ref(), |body, top| {
+            body.track_focus(top)
+        })
         .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
             if event.keystroke.modifiers.modified() {
                 return;
@@ -238,7 +285,7 @@ pub(super) fn sheet(
         .w_full()
         .px(space::S5)
         .pb(space::S5)
-        .child(opening(session.id, pr, covers_the_files, cx))
+        .child(opening(panel, id, (pr, road), covers_the_files, cx))
         .children(is_behind.then(|| newer(newer_there, pr.id.repo.kind.name(), cx)))
         .children(checks::checks(panel, session.id, pr, cx))
         .children(comments::comments(panel, session.id, pr, cx));

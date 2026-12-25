@@ -1,28 +1,51 @@
+mod arranged;
+pub mod asked;
 mod face;
+mod finder;
+mod foot;
+mod found;
+mod found_face;
+mod given;
+mod here;
+mod in_text;
+mod item;
+mod named;
 mod rank;
 mod rows;
 mod talks;
 #[cfg(test)]
 mod tests;
 
+use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
+use ade_files::tree::create_file;
 use ade_words as say;
 use gpui_kit::base::IndexPath;
-use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
+use gpui_kit::base::actions::Confirm;
+use gpui_kit::component::command::{Command, CommandGroup, CommandState};
 use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyWindowHandle, App, Context, Entity, SharedString, Task, TestSupportExt, Window, div,
+};
 
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::editor::page::past::takes_the_past;
 use crate::session::back;
 use crate::text_size::within;
 use crate::theme::layout;
-use crate::tokens::{Type, radius, space};
-use crate::{ids, shortcuts};
+use crate::toasts::{self, Toast};
+use crate::tokens::radius;
+use crate::{files, ids, shortcuts};
 
+use asked::{Asked, Sign};
+use finder::Finder;
+pub(crate) use given::{Places, open_past, open_places};
+use item::item;
 pub use rank::Sought;
-pub use rows::{Earlier, Row, Section, Target, found, sections};
+pub use rows::{Earlier, Kind, Row, Section, Target, found, sections};
 use talks::Talks;
 
 struct Palette {
@@ -33,36 +56,59 @@ struct Palette {
     earlier_stands: Earlier,
     has_read: bool,
     sought: Sought,
+    meant: Sought,
     shown: Vec<Section>,
     talks: Talks,
+    finder: Option<Finder>,
+    window: AnyWindowHandle,
     words: String,
     _reading: Task<()>,
+}
+
+pub(crate) fn open_asking(
+    cockpit: &Entity<Cockpit>,
+    words: String,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    open_with(cockpit, words, window, cx);
 }
 
 pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     open_with(cockpit, String::new(), window, cx);
 }
 
-pub(crate) fn open_with(
+fn open_with(
     cockpit: &Entity<Cockpit>,
     words: String,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> Option<Entity<Palette>> {
     if window.has_active_dialog(cx) {
-        return;
+        return None;
     }
     let palette = cx.new(|cx| Palette::new(cockpit.clone(), words, window, cx));
     let state = palette.read(cx).state.clone();
+    let opened = palette.clone();
     window.open_dialog(cx, move |dialog, window, _| {
+        let heeds = palette.clone();
         dialog
             .w(within(layout::PALETTE_WIDTH, window))
             .rounded(radius::LG)
             .close_button(false)
             .p_0()
-            .child(div().id(ids::PALETTE).child(palette.clone()).test_support())
+            .child(
+                div()
+                    .id(ids::PALETTE)
+                    .capture_action(move |_: &Confirm, _, cx| {
+                        heeds.update(cx, |palette, _| palette.heeds_the_enter());
+                    })
+                    .child(palette.clone())
+                    .test_support(),
+            )
     });
     state.update(cx, |state, cx| state.focus(window, cx));
+    Some(opened)
 }
 
 impl Palette {
@@ -89,6 +135,7 @@ impl Palette {
         });
         let state = cx.new(|cx| CommandState::new(window, cx));
         state.update(cx, |state, cx| state.set_query(words.clone(), window, cx));
+        let finder = Finder::at_hand(&cockpit, cx);
         let mut palette = Self {
             cockpit,
             state,
@@ -98,47 +145,123 @@ impl Palette {
             earlier_stands: Earlier::Last,
             has_read: false,
             sought: Sought::default(),
+            meant: Sought::default(),
             talks: Talks::default(),
+            finder,
+            window: window.window_handle(),
             words: String::new(),
             _reading: reading,
         };
-        if !words.is_empty() {
-            palette.typed(&words, cx);
+        palette.reads_the_files(cx);
+        match words.is_empty() {
+            true => palette.seek(cx),
+            false => palette.typed(&words, cx),
         }
         palette
     }
 
     fn seek(&mut self, cx: &mut Context<Self>) {
-        let earlier = (self.earlier.as_slice(), self.earlier_stands);
-        self.shown = found(&self.sections, earlier, &self.sought);
-        let decided = rows::decided(self.cockpit.read(cx), &self.words);
-        self.shown.extend(decided);
-        self.shown.extend(self.talks.section());
+        if self.finder.is_some() {
+            self.arranges(cx);
+        } else {
+            let earlier = (self.earlier.as_slice(), self.earlier_stands);
+            self.shown = found(&self.sections, earlier, &self.sought);
+            let decided = here::decided(self.cockpit.read(cx), &self.words);
+            self.shown.extend(decided);
+            self.shown.extend(self.talks.section());
+        }
         cx.notify();
     }
 
     fn typed(&mut self, query: &str, cx: &mut Context<Self>) {
-        self.sought = Sought::new(query);
-        query.trim().clone_into(&mut self.words);
+        let asked = match self.finder {
+            Some(_) => Asked::of(query),
+            None => Asked::plainly(query),
+        };
+        self.sought = Sought::new(&asked.words);
+        asked.words.trim().clone_into(&mut self.words);
         self.earlier_stands = match self.has_read {
             true => Earlier::Ranked,
             false => Earlier::Last,
         };
-        self.seek_in_the_talks(query, cx);
-        self.seek(cx);
+        let is_said = asked.sign == Sign::Everything && asked.spot.is_none();
+        self.seek_in_the_talks(if is_said { &asked.words } else { "" }, cx);
+        match self.finder {
+            Some(_) => self.finds(asked, cx),
+            None => self.seek(cx),
+        }
     }
 
     fn row_at(&self, at: IndexPath) -> Option<&Rc<Row>> {
         self.shown.get(at.section)?.rows.get(at.row)
     }
 
-    fn shows_more(&mut self, at: IndexPath, cx: &mut Context<Self>) -> bool {
-        let row = self.row_at(at);
-        let is_more = row.is_some_and(|row| matches!(row.target, Target::More));
-        if is_more {
-            self.show_more_talks(cx);
+    fn first_place(&self) -> Option<IndexPath> {
+        let mut places = self.shown.iter().enumerate().flat_map(|(section, of)| {
+            let rows = of.rows.iter().enumerate();
+            rows.map(move |(row, of)| (IndexPath::new(row).section(section), of))
+        });
+        let first = places.find(|(_, row)| !matches!(row.target, Target::Nowhere));
+        first.map(|(at, _)| at)
+    }
+
+    fn stays(&mut self, at: IndexPath, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let is_first = self.first_place() == Some(at);
+        let is_behind = |finder: &&mut Finder| is_first && finder.is_behind();
+        if let Some(finder) = self.finder.as_mut().filter(is_behind) {
+            finder.goes_when_told = true;
+            return true;
         }
-        is_more
+        let Some(row) = self.row_at(at).cloned() else {
+            return false;
+        };
+        match &row.target {
+            Target::More => self.show_more_talks(cx),
+            Target::Rest(kind) => {
+                if let Some(finder) = &mut self.finder {
+                    finder.open.insert(*kind);
+                }
+                self.seek(cx);
+            }
+            Target::InText(words) => {
+                let query = format!("{}{words}", Sign::Text.letter());
+                self.state
+                    .update(cx, |state, cx| state.set_query(query, window, cx));
+            }
+            Target::Nowhere => {}
+            _ => return false,
+        }
+        true
+    }
+
+    fn goes_if_it_was_told(&mut self, cx: &mut Context<Self>) {
+        let is_told = |finder: &&mut Finder| finder.goes_when_told && !finder.is_behind();
+        let Some(finder) = self.finder.as_mut().filter(is_told) else {
+            return;
+        };
+        finder.goes_when_told = false;
+        if let Some(at) = self.first_place() {
+            let (palette, window) = (cx.entity(), self.window);
+            cx.defer(move |cx| {
+                window
+                    .update(cx, |_, window, cx| chosen(&palette, at, window, cx))
+                    .ok();
+            });
+        }
+    }
+
+    fn creates(&self, folder: PathBuf, name: String, cx: &mut Context<Self>) {
+        let (cockpit, window) = (self.cockpit.clone(), self.window);
+        let created = cx.background_spawn(async move { create_file(&folder, &name) });
+        cx.spawn(async move |_, cx| {
+            let created = created.await;
+            let tells = |window: &mut Window, cx: &mut App| match created {
+                Ok(path) => cockpit.update(cx, |cockpit, cx| cockpit.open_in_code(path, false, cx)),
+                Err(error) => toasts::push(Toast::warning(files::about(&error)), window, cx),
+            };
+            window.update(cx, |_, window, cx| tells(window, cx)).ok();
+        })
+        .detach();
     }
 
     fn go(&self, at: IndexPath, window: &mut Window, cx: &mut Context<Self>) {
@@ -146,7 +269,24 @@ impl Palette {
             return;
         };
         match &row.target {
-            Target::Run(_) | Target::More => {}
+            Target::Run(action) if self.finder.is_some() => window.dispatch_action(action(), cx),
+            Target::Run(_)
+            | Target::More
+            | Target::Rest(_)
+            | Target::InText(_)
+            | Target::Nowhere => {}
+            Target::File { path, spot } => {
+                let (path, spot) = (path.clone(), spot.clone());
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_at(path, spot, cx));
+            }
+            Target::Past(path, text) => {
+                let (path, text) = (path.clone(), Arc::clone(text));
+                window.defer(cx, move |window, cx| {
+                    takes_the_past(&path, &text, window, cx)
+                });
+            }
+            Target::NewFile { folder, name } => self.creates(folder.clone(), name.clone(), cx),
             Target::Services => self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.show_panel(PanelTab::Preview, cx);
                 cockpit.show_services(cx);
@@ -193,62 +333,23 @@ impl Palette {
     }
 }
 
-fn item(row: &Rc<Row>) -> CommandItem {
-    let shown = Rc::clone(row);
-    let item = CommandItem::new()
-        .label(row.label.clone())
-        .child(move |window, cx| shown.face.row(&shown.label, window, cx));
-    match row.target {
-        Target::Run(action) => item.action(action()),
-        Target::Step(..)
-        | Target::Session(_)
-        | Target::Project(_)
-        | Target::Place(_)
-        | Target::Server(_)
-        | Target::Services
-        | Target::Connections
-        | Target::Back(..)
-        | Target::Decision(..)
-        | Target::More => item,
+fn chosen(palette: &Entity<Palette>, at: IndexPath, window: &mut Window, cx: &mut App) {
+    if palette.update(cx, |this, cx| this.stays(at, window, cx)) {
+        return;
     }
-}
-
-fn nothing(typed: &str, cx: &App) -> impl IntoElement + use<> {
-    let words = typed.trim();
-    let told = match words.contains(char::is_whitespace) {
-        true => say::commands::nothing_with_the_words(words),
-        false => say::commands::nothing_with_the_word(words),
-    };
-    div()
-        .id(ids::PALETTE_NOTHING)
-        .w_full()
-        .px(space::S2)
-        .py(space::S6)
-        .truncate()
-        .type_body()
-        .text_color(cx.theme().muted_foreground)
-        .child(SharedString::from(told))
-        .test_support()
-}
-
-fn note(told: &'static str, cx: &App) -> impl IntoElement + use<> {
-    div()
-        .id(ids::PALETTE_NOTE)
-        .w_full()
-        .px(space::S4)
-        .pb(space::S3)
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
-        .child(told)
-        .test_support()
+    window.close_dialog(cx);
+    palette.update(cx, |this, cx| this.go(at, window, cx));
 }
 
 impl Render for Palette {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (typing, choosing) = (cx.weak_entity(), cx.weak_entity());
-        let is_asked = self.talks.is_asked();
+        let is_asked = self.talks.is_asked() || self.finder.is_some();
         let list = Command::new(&self.state)
-            .placeholder(say::commands::go_to())
+            .placeholder(match self.finder {
+                Some(_) => say::commands::files_sessions_commands(),
+                None => say::commands::go_to(),
+            })
             .filterable(false)
             .bordered(false)
             .large()
@@ -257,32 +358,40 @@ impl Render for Palette {
             .max_h(layout::PALETTE_HEIGHT)
             .empty(move |state, _, cx| match is_asked {
                 true => div().into_any_element(),
-                false => nothing(&state.query(cx), cx).into_any_element(),
+                false => foot::nothing(&state.query(cx), cx).into_any_element(),
             })
             .on_query(move |query, _, cx| {
                 typing.update(cx, |this, cx| this.typed(query, cx)).ok();
             })
-            .on_confirm(move |at, window, cx| {
-                let chosen = choosing.upgrade();
-                let more = chosen.as_ref();
-                if more.is_some_and(|it| it.update(cx, |this, cx| this.shows_more(at, cx))) {
-                    return;
-                }
-                window.close_dialog(cx);
-                if let Some(palette) = chosen {
-                    palette.update(cx, |this, cx| this.go(at, window, cx));
-                }
+            .on_confirm(move |at, window, cx| match choosing.upgrade() {
+                Some(palette) => chosen(&palette, at, window, cx),
+                None => window.close_dialog(cx),
             });
-        let list = match self.talks.note() {
-            Some(told) => list.footer(move |_, _, cx| note(told, cx)),
+        let of_the_finder = self.finder.as_ref();
+        let in_text = of_the_finder.and_then(|finder| finder.in_text.note());
+        let told = in_text.map(SharedString::from);
+        let named = of_the_finder.filter(|finder| finder.is_about_symbols());
+        let named = named.and_then(|finder| finder.named.note(cx));
+        let told = told.or_else(|| named.map(SharedString::from));
+        let told = told.or_else(|| self.talks.note().map(SharedString::from));
+        let is_at_rest = of_the_finder.is_some_and(|finder| finder.is_at_rest());
+        let list = match told {
+            Some(told) => list.footer(move |_, _, cx| foot::note(told.clone(), cx)),
+            None if is_at_rest => {
+                let state = self.state.clone();
+                list.footer(move |_, _, cx| foot::signs(&state, cx))
+            }
             None => list,
         };
+        let lit = of_the_finder.map(|_| &self.meant);
         self.shown.iter().fold(list, |list, section| {
-            list.group(
-                CommandGroup::new()
-                    .label(section.title)
-                    .items(section.rows.iter().map(item)),
-            )
+            let rows = section.rows.iter().map(|row| item(row, lit));
+            let group = CommandGroup::new().items(rows);
+            list.group(match (&section.told, section.title) {
+                (Some(told), _) => group.label(told.clone()),
+                (None, "") => group,
+                (None, title) => group.label(title),
+            })
         })
     }
 }

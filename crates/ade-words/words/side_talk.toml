@@ -1,0 +1,35 @@
+[ask]
+en = "Ask on the side"
+ru = "Спросить сбоку"
+
+[ask_also]
+en = "btw side question quick aside without disturbing"
+ru = "вопрос сбоку быстро отдельно не сбивая"
+
+[hint]
+en = "Ask without disturbing the agent"
+ru = "Спросить, не сбивая агента"
+
+[stays_apart]
+en = "Neither the question nor the answer becomes part of the conversation."
+ru = "Ни вопрос, ни ответ не попадут в разговор."
+
+[answers]
+en = "Answering"
+ru = "Отвечает"
+
+[no_answer]
+en = "No answer came. It may stand in the agent's terminal."
+ru = "Ответ не пришёл. Возможно, он в терминале агента."
+
+[not_running]
+en = "The agent is not running."
+ru = "Агент не запущен."
+
+[waits_for_you]
+en = "The agent waits for your answer first."
+ru = "Сначала агент ждёт вашего ответа."
+
+[copy]
+en = "Copy the answer"
+ru = "Скопировать ответ"

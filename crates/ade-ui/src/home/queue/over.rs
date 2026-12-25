@@ -21,7 +21,7 @@ use crate::words::Words as _;
 use crate::{fill, ids, new_task};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Way {
+pub(in crate::home) enum Way {
     Review,
     Open,
     Again,
@@ -31,11 +31,11 @@ enum Way {
 pub(in crate::home) struct Over {
     pub(in crate::home) id: QueueTaskId,
     task: Arc<QueuedTask>,
-    outcome: Outcome,
-    name: SharedString,
-    result: SharedString,
-    notice: Option<SharedString>,
-    is_grave: bool,
+    pub(in crate::home) outcome: Outcome,
+    pub(in crate::home) name: SharedString,
+    pub(in crate::home) result: SharedString,
+    pub(in crate::home) notice: Option<SharedString>,
+    pub(in crate::home) is_grave: bool,
     lasted: Option<SharedString>,
     price: Option<SharedString>,
     diff: Option<SharedString>,
@@ -52,7 +52,7 @@ fn way_of(task: &QueuedTask, has_changes: bool) -> Way {
 }
 
 impl Over {
-    pub(super) fn of(task: &Arc<QueuedTask>, leaf: Leaf, cockpit: &Cockpit) -> Self {
+    pub(in crate::home) fn of(task: &Arc<QueuedTask>, leaf: Leaf, cockpit: &Cockpit) -> Self {
         let state = cockpit.state();
         let known = state.queue().morning(task.id).map(|morning| &**morning);
         let session = task.session_id.and_then(|id| state.session(id));
@@ -95,14 +95,14 @@ impl Over {
         }
     }
 
-    fn figures(&self) -> Vec<SharedString> {
+    pub(in crate::home) fn figures(&self) -> Vec<SharedString> {
         let all = [&self.lasted, &self.price, &self.diff];
         let has_worked = self.way != Way::Again;
         let all = all.into_iter().flatten().filter(|_| has_worked);
         all.cloned().collect()
     }
 
-    fn spoken(&self) -> SharedString {
+    pub(in crate::home) fn spoken(&self) -> SharedString {
         let result = [Some(&self.result), self.notice.as_ref()];
         let result: Vec<&str> = result.into_iter().flatten().map(|it| &**it).collect();
         let spent = [&self.lasted, &self.price].into_iter().flatten();
@@ -110,7 +110,10 @@ impl Over {
         say::queue::over_spoken(&*self.name, result.join(" "), spent.join(", ")).into()
     }
 
-    fn goes(&self, cockpit: &Entity<Cockpit>) -> impl Fn(&mut Window, &mut App) + Clone + 'static {
+    pub(in crate::home) fn goes(
+        &self,
+        cockpit: &Entity<Cockpit>,
+    ) -> impl Fn(&mut Window, &mut App) + Clone + 'static {
         let (cockpit, task, way) = (cockpit.clone(), Arc::clone(&self.task), self.way);
         move |window, cx| {
             cockpit.update(cx, |cockpit, cx| {
@@ -140,8 +143,14 @@ impl Over {
             .walkable(row, spot, self.spoken(), goes.clone(), cx)
             .cursor_pointer()
             .gap(space::S4)
-            .child(sign(self.sign(cx)))
-            .child(self.words(cx))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(sign(self.sign(cx)))
+                    .child(self.words(cx)),
+            )
             .when(self.stands_in_columns(), |row| {
                 row.child(self.spent(cx)).child(self.lines(cx))
             })
@@ -169,7 +178,7 @@ impl Over {
         }
     }
 
-    fn sign(&self, cx: &App) -> impl IntoElement {
+    pub(in crate::home) fn sign(&self, cx: &App) -> impl IntoElement + use<> {
         let (icon, ink) = match self.outcome {
             Outcome::Failed => (IconName::X, cx.theme().danger),
             Outcome::Proven => (IconName::Check, cx.theme().foreground),
@@ -260,7 +269,7 @@ impl Over {
         div().flex_none().w(home::LINES).text_right().children(diff)
     }
 
-    fn button(
+    pub(in crate::home) fn button(
         &self,
         goes: impl Fn(&mut Window, &mut App) + 'static,
         is_here: bool,

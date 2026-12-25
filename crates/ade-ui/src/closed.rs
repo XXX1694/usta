@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
 use crate::ids;
-use crate::shortcuts::Command;
+use crate::shortcuts::{self, Command};
 
 const HOST: &str = "USTA_HOST";
 const OFF: &str = "0";
@@ -20,7 +20,15 @@ pub enum Part {
     Code,
     Links,
     Schedule,
+    Triage,
+    Fork,
+    SideTalk,
+    Collisions,
+    Rules,
+    Point,
+    Before,
     Why,
+    OwnBase,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -50,21 +58,44 @@ const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
 const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
 const OF_WHY: &[&str] = &[ids::WHY, ids::WHY_SWITCH];
-const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
+const OF_THE_BASES: &[&str] = &[ids::BASES_SWITCH];
+const OF_THE_PRS: &[&str] = &[
+    "pr-failed",
+    "pr-green",
+    "pr-talk",
+    "pr-merged",
+    "pr-form",
+    "road",
+];
 
 impl Part {
-    pub const ALL: [Part; 5] = [
+    pub const ALL: [Part; 13] = [
         Part::Broke,
         Part::Code,
         Part::Links,
         Part::Schedule,
+        Part::Triage,
+        Part::Fork,
+        Part::SideTalk,
+        Part::Collisions,
+        Part::Rules,
+        Part::Point,
+        Part::Before,
         Part::Why,
+        Part::OwnBase,
     ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Broke | Part::Code | Part::Schedule | Part::Why => !IS_RELEASED.get(),
-            Part::Links => true,
+            Part::Broke
+            | Part::Code
+            | Part::Schedule
+            | Part::SideTalk
+            | Part::Point
+            | Part::Before
+            | Part::Why
+            | Part::OwnBase => !IS_RELEASED.get(),
+            Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
         }
     }
 
@@ -80,16 +111,63 @@ impl Part {
                 scenes: &["why"],
                 ..NOTHING
             },
+            Part::Code => Behind {
+                actions: &shortcuts::BEHIND_CODE,
+                marks: &[
+                    ids::CODE_PAGE,
+                    ids::CODE_TABS,
+                    ids::CODE_LEFT,
+                    ids::CODE_RIGHT,
+                    ids::CODE_TO_CHAT,
+                    ids::FILES,
+                    ids::FLOOR_FILES,
+                    ids::FILES_ADD,
+                ],
+                ..NOTHING
+            },
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Triage => Behind {
+                marks: &[ids::TRIAGE],
+                ..NOTHING
+            },
+            Part::Fork => Behind {
+                actions: &["usta::ContinueApart"],
+                ..NOTHING
+            },
+            Part::SideTalk => Behind {
+                actions: &["usta::AskOnTheSide"],
+                marks: &[ids::SIDE_SHEET],
+                ..NOTHING
+            },
+            Part::Collisions => Behind {
+                scenes: &["collide"],
+                ..NOTHING
+            },
+            Part::Rules => Behind {
+                scenes: &["rule"],
                 ..NOTHING
             },
             Part::Schedule => Behind {
                 marks: OF_THE_SCHEDULE,
                 ..NOTHING
             },
-            Part::Code => NOTHING,
+            Part::Point => Behind {
+                actions: &["usta::PointAtElement"],
+                marks: &[ids::PREVIEW_POINT],
+                ..NOTHING
+            },
+            Part::Before => Behind {
+                scenes: &["looks"],
+                ..NOTHING
+            },
+            Part::OwnBase => Behind {
+                marks: OF_THE_BASES,
+                ..NOTHING
+            },
         }
     }
 }
@@ -222,7 +300,7 @@ mod tests {
             assert!(!Part::Broke.is_open(), "the search is not ready");
             assert!(!Part::Why.is_open(), "the reasons are not ready");
             assert!(!Part::Code.is_open(), "the editor is not ready");
-            assert!(Part::Links.is_open(), "this one is ready");
+            assert!([Part::Links, Part::Triage, Part::Fork].map(Part::is_open) == [true; 3]);
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

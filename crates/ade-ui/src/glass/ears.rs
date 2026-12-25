@@ -3,6 +3,7 @@ use ade_words as say;
 use gpui_kit::{Context, SharedString, Task, Window};
 
 use super::Pane;
+use super::pointing::Pointing;
 use super::screen::Screen;
 use crate::ids;
 use crate::toasts::{self, Toast};
@@ -46,6 +47,9 @@ impl Screen {
                 let slow = now.time_slow();
                 let told = this.update(cx, |this, cx| {
                     this.status = now;
+                    if !this.can_be_touched() {
+                        this.pointing.update(cx, Pointing::ends);
+                    }
                     cx.notify();
                 });
                 let changed = match slow {

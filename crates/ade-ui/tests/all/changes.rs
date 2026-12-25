@@ -27,7 +27,6 @@ fn an_edit_made_by_someone_else_shows_up_and_one_hunk_is_taken_back(cx: &mut Tes
     assert_eq!(view.branch_label(), "main");
     cx.update(|window, _| {
         assert!(window.find(ids::changed_file(FILE)).visible());
-        assert!(window.find(ids::CHANGES_BRANCH).visible());
     });
     desk.cockpit.read_with(cx, |cockpit, _| {
         let session = cockpit.state().session(desk.session).unwrap();
@@ -63,7 +62,7 @@ fn a_file_is_staged_and_committed_from_the_panel(cx: &mut TestAppContext) {
         assert_eq!(window.find(ids::CHANGES_COMMIT).disabled(), Some(true));
     });
 
-    choose(ids::changed_file_menu(FILE), 1, cx);
+    choose(ids::changed_file_menu(FILE), 2, cx);
     desk.wait_for(cx, "the file to be staged", |view| {
         view.files
             .iter()

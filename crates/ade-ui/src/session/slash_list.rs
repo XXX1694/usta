@@ -72,6 +72,7 @@ impl SessionView {
         let ready = self.cockpit.read(cx).can_send(cx);
         match pick {
             Pick::Goal => self.enter_goal_mode(window, cx),
+            Pick::Beside => self.opens_the_side_sheet(window, cx),
             Pick::Run(command) => return self.run_command(command.text, cx),
             Pick::Effort if ready => self.open_effort(window, cx),
             Pick::Clear if ready => self.confirm_clear(window, cx),

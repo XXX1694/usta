@@ -17,8 +17,9 @@ fn a_host_that_holds_the_history_is_found_also_behind_a_closed_door() {
     let store = data.join("usta.db");
     let links = || link_to_the_host(runtime.handle(), &data, &store, &bus, BEHIND_A_CLOSED_DOOR);
     assert!(links().is_none(), "nobody holds it");
-    let held = claim(&Place::of(&data)).unwrap().unwrap();
+    let holds = || claim(&Place::of(&data)).unwrap().unwrap();
+    drop(holds());
+    assert!(links().is_none(), "who held it has left");
+    let _held = holds();
     assert!(links().is_some(), "two would write one history");
-    drop(held);
-    assert!(links().is_none());
 }
