@@ -156,4 +156,6 @@ fn the_road_says_where_one_stands() {
     let merged = Some(followed(PrState::Merged, "passed"));
     let over = road(&sent(view(1)), false, merged).unwrap();
     assert_eq!(over.spoken(), "Merged");
+    let waits = over.before_its_end();
+    assert_eq!(waits.stop(), Some(Stop::Merged), "until the button says it");
 }

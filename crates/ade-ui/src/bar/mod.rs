@@ -16,8 +16,8 @@ use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, EntityId, FocusHandle, Role, Subscription, Task,
-    TestSupportExt, WeakFocusHandle, Window, div,
+    AnyElement, App, Context, Entity, EntityId, FocusHandle, Role, Size, Subscription, Task,
+    TestSupportExt, WeakFocusHandle, Window, div, point,
 };
 
 use self::cell::{Row, What};
@@ -33,9 +33,9 @@ use crate::panel::ServicesView;
 use crate::prefs::AppPrefs;
 use crate::session::SessionView;
 use crate::sidebar::Sidebar;
-use crate::tokens::bar::{EDGE, HEIGHT, MIDDLE};
+use crate::tokens::bar::{EDGE, HEIGHT, MIDDLE, PAD};
 use crate::tokens::motion::{AGES, SECOND};
-use crate::tokens::{Type, face as letters};
+use crate::tokens::{Type, face as letters, size};
 use crate::{ids, prefs, release};
 
 pub struct Around {
@@ -189,10 +189,29 @@ impl Bar {
         }
     }
 
+    fn shows_the_feather_its_place(&self, window: &Window, cx: &App) {
+        let Size { width, height } = window.viewport_size();
+        let facts = Facts {
+            offered: release::offered(&self.cockpit, cx),
+            ..self.facts.clone()
+        };
+        let row = told::row(&facts, true);
+        let placed = fit::fit(row, width, |cell| face::wide(cell, window, cx));
+        let cell = placed.iter().find(|it| it.cell.what == What::Version);
+        if let Some(cell) = cell {
+            let from_the_right = EDGE + cell.width - PAD - size::ICON_SM.px() / 2.;
+            let place = point(width - from_the_right, height - HEIGHT.px() / 2.);
+            release::lands_at(place, cx);
+        }
+    }
+
     fn lays_out(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Drawn> {
         let is_flying = release::is_on_its_way(cx);
         if std::mem::replace(&mut self.was_flying, is_flying) || is_flying {
             self.looks(cx);
+        }
+        if release::is_falling(cx) {
+            self.shows_the_feather_its_place(window, cx);
         }
         let ground = Ground {
             room: window.viewport_size().width,

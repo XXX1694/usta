@@ -150,6 +150,12 @@ impl Panel {
         }
     }
 
+    pub(super) fn is_on_its_way_to_main(&self, session: SessionId, cx: &App) -> bool {
+        let own = self.review.answers.acting.get(&session);
+        let own = own.filter(|own| own.act == Act::MergePr);
+        own.is_some_and(|own| own.answer.turn(now(cx)).to == Stage::Does)
+    }
+
     pub(super) fn is_merging_the_pr(&self, session: SessionId, cx: &App) -> bool {
         let own = self.review.answers.acting.get(&session);
         let own = own.filter(|own| own.act == Act::MergePr);

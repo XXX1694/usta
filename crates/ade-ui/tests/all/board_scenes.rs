@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,6 +10,7 @@ use ade_mcp::Toolbox;
 use ade_ui::board::BoardPage;
 use ade_ui::cockpit::CenterView;
 use ade_ui::{Shell, ids, stage};
+use gpui_kit::base::test_support::texts;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 struct Set<'a> {
@@ -52,17 +54,21 @@ fn the_board_goes_on_real_time_with_three_devices_at_once(cx: &mut TestAppContex
     wait_until(cx, "the run its own thread tells of", |cx| {
         says(cx, "Add an expense on 6 lanes")
     });
-    let mut went_at_once = false;
-    wait_until(cx, "the pictures of three lanes", |cx| {
-        went_at_once |= says(cx, "3 at once");
+    wait_until(cx, "three lanes at work", |cx| says(cx, "3 at once"));
+    let mut pictured = HashSet::new();
+    wait_until(cx, "their pictures or the end of the run", |cx| {
         set.page.read_with(cx, |page, cx| {
-            let live = page.screens();
-            let live = live.filter(|screen| screen.read(cx).is_filled()).count();
-            let over = (0..6).filter(|lane| page.last_picture(*lane).is_some());
-            live + over.count() >= 3
-        })
+            let live = page.screens().filter(|it| it.read(cx).is_filled());
+            pictured.extend(live.map(Entity::entity_id));
+        });
+        pictured.len() >= 3 || !says(cx, "at once")
     });
-    assert!(went_at_once, "three devices, three lanes");
+    let told = cx.update(|window, _| {
+        let drawn = texts(window);
+        let said: Vec<&str> = drawn.iter().map(|text| text.text()).collect();
+        said.join(", ")
+    });
+    assert!(pictured.len() >= 3, "{} pictures: {told}", pictured.len());
 }
 
 #[gpui_kit::test]
