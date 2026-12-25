@@ -11,6 +11,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
+use crate::support::keys::ALL_OF_IT;
 use crate::support::settings::{Desk, click, desk};
 use crate::support::{frame, open};
 
@@ -80,7 +81,7 @@ impl Reader {
 pub(crate) fn rewrite(text: &str, cx: &mut VisualTestContext) {
     cx.update(|window, cx| {
         window.click(ids::KNOWLEDGE_TEXT, cx);
-        window.press("cmd-a", cx);
+        window.press(ALL_OF_IT, cx);
         window.input(text, cx);
     });
     frame(cx);
@@ -175,7 +176,7 @@ fn my_rule_is_written_in_place_and_a_change_from_outside_is_not_lost(cx: &mut Te
     let typed = |text: &str, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             window.click(ids::KNOWLEDGE_TEXT, cx);
-            window.press("cmd-a", cx);
+            window.press(ALL_OF_IT, cx);
             window.input(text, cx);
         });
         frame(cx);
@@ -212,7 +213,7 @@ fn a_link_stays_a_link_and_its_target_is_written(cx: &mut TestAppContext) {
     reader.press("CLAUDE.md", cx);
     cx.update(|window, cx| {
         window.click(ids::KNOWLEDGE_TEXT, cx);
-        window.press("cmd-a", cx);
+        window.press(ALL_OF_IT, cx);
         window.input("Two.\n", cx);
     });
     frame(cx);
@@ -274,7 +275,7 @@ fn a_file_of_settings_that_is_not_json_is_not_written(cx: &mut TestAppContext) {
     reader.press("Stop", cx);
     cx.update(|window, cx| {
         window.click(ids::KNOWLEDGE_TEXT, cx);
-        window.press("cmd-a", cx);
+        window.press(ALL_OF_IT, cx);
         window.input("{ \"hooks\": ", cx);
     });
     frame(cx);
