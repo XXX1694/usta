@@ -383,6 +383,7 @@ version = "0.6.4"
 dependencies = [
  "ade-core",
  "ade-words",
+ "globset",
  "libc",
  "serde",
  "serde_json",
@@ -421,6 +422,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-small"
+version = "0.6.4"
+dependencies = [
+ "ade-core",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "ade-terminal"
 version = "0.6.4"
 dependencies = [
@@ -443,6 +458,7 @@ dependencies = [
  "ade-core",
  "ade-devices",
  "ade-draw",
+ "ade-files",
  "ade-forge",
  "ade-git",
  "ade-host",
@@ -450,6 +466,7 @@ dependencies = [
  "ade-project",
  "ade-release",
  "ade-services",
+ "ade-small",
  "ade-terminal",
  "ade-words",
  "anyhow",
