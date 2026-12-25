@@ -1,3 +1,4 @@
+mod awake;
 mod caller;
 mod cards;
 mod clerk;

@@ -12,6 +12,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
+use crate::awake::{MacDoor, keeps_awake, who_works};
 use crate::clerk::{Clerk, Errand};
 use crate::door::Door;
 use crate::falls::Fell;
@@ -55,6 +56,7 @@ pub async fn run(
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
         None => None,
     };
+    let _awake = keeps_awake(who_works(&bus), MacDoor::default());
     let mut door = Door::opens(place, lock)?;
     let windows = watch::Sender::new(0);
     let fell = bridge
