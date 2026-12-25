@@ -1,3 +1,4 @@
+mod apart;
 pub(crate) mod changes;
 mod live;
 mod outputs;
@@ -22,7 +23,7 @@ use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
 use crate::kept::kept;
-use crate::segmented::{Segment, segmented};
+use crate::segmented::{Segment, segmented_within};
 use crate::session::SessionView;
 use crate::team::TeamView;
 use crate::tokens::space;
@@ -30,13 +31,15 @@ use crate::widgets::quiet;
 
 pub struct Panel {
     cockpit: Entity<Cockpit>,
+    chat: Entity<SessionView>,
+    chat_leads: bool,
     viewed: HashMap<(SessionId, String), u64>,
     outputs: Outputs,
     watched: Option<(EntityId, Subscription)>,
     live: Option<live::Live>,
     review: changes::ReviewState,
     team: Entity<TeamView>,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
 }
 
 impl Panel {
@@ -46,13 +49,18 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let team = cx.new(|cx| TeamView::new(cockpit.clone(), session, cx));
+        let team = cx.new(|cx| TeamView::new(cockpit.clone(), session.clone(), cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
             this.follow_the_acts(cx);
             this.follow_device(window, cx);
             cx.notify();
+        });
+        let chat = cx.observe(&session, |this, chat, cx| {
+            if this.chat_leads != chat.read(cx).leads(cx) {
+                cx.notify();
+            }
         });
         let terminals = cockpit.read(cx).terminals().clone();
         let docks = cx.observe(&terminals, |_, _, cx| cx.notify());
@@ -76,13 +84,15 @@ impl Panel {
         });
         Self {
             cockpit,
+            chat: session,
+            chat_leads: false,
             viewed: HashMap::new(),
             outputs: Outputs::default(),
             watched: None,
             live: None,
             review: changes::ReviewState::new(window, cx),
             team,
-            _subscriptions: [observer, changes, docks, wanted],
+            _subscriptions: [observer, chat, changes, docks, wanted],
         }
     }
 
@@ -91,7 +101,7 @@ impl Panel {
         let shown = view.panel_tab() == PanelTab::Preview
             && view.active_surface() == Some(Surface::Runtime);
         let run = view
-            .selected_session()
+            .session_of_the_panel()
             .filter(|_| shown)
             .and_then(|session| runtime::run_view(self, session, cx));
         let id = run.as_ref().map(Entity::entity_id);
@@ -105,7 +115,9 @@ impl Panel {
         let view = self.cockpit.read(cx);
         let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
         let surface = view.active_surface().filter(|_| shown);
-        let page = view.selected().filter(|_| surface == Some(Surface::Web));
+        let page = view
+            .panel_session()
+            .filter(|_| surface == Some(Surface::Web));
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
             cockpit.knock_while_shown(page, cx);
@@ -156,12 +168,14 @@ impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.watch_run(cx);
         self.follow_needs(cx);
-        self.measure_columns(cx);
+        self.measure_columns(window, cx);
         self.step_into_diff(window);
         self.see_who_writes(window, cx);
+        self.chat_leads = self.chat.read(cx).leads(cx);
+        self.seats_the_terminal(window, cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
-        let Some(session) = view.selected_session().cloned() else {
+        let Some(session) = view.session_of_the_panel().cloned() else {
             return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
@@ -184,12 +198,13 @@ impl Render for Panel {
             PanelTab::Changes => changes::changes(self, &session, cx),
             PanelTab::Preview => {
                 let told = self.outputs.told(&session, timeline);
-                preview::preview(self, &session, &told.steps, &told.checks, cx)
+                preview::preview(self, &session, &told.steps, &told.checks, (&*window, &*cx))
             }
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
         };
-        let head = segmented(
+        let head = segmented_within(
+            self.room_for_tabs(window, cx),
             ids::PANEL_TABS,
             all.iter().map(|tab| {
                 let (count, ink) = match tab {
@@ -209,19 +224,25 @@ impl Render for Panel {
                     tabs.update(cx, |cockpit, cx| cockpit.pick_panel(tab, window, cx));
                 }
             },
-            cx,
+            (&*window, &**cx),
         );
-        let row = if self.cockpit.read(cx).terminal_maximized() {
+        let view = self.cockpit.read(cx);
+        let row = if view.terminal_maximized() {
             column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
+        } else if view.panel_is_apart() {
+            h_flex().pl(column_head::lights_room(window)).pr(space::S3)
         } else {
-            h_flex().px(space::S5)
+            h_flex().pl(space::S5).pr(space::S3)
         };
+        let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
+        let whose = self.whose_it_is(&session, cx);
+        let air = whose.is_none().then(|| div().flex_1());
         v_flex()
             .size_full()
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head),
+                row.child(head).children(air).children(whose).children(way),
                 cx,
             ))
             .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))

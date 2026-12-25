@@ -1,10 +1,17 @@
-use ade_core::{AgentStatus, Spent};
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, BusEvent, PlanUsage, Spent};
+use ade_ui::cockpit::CenterView;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
+use gpui_kit::px;
 use gpui_kit::test::TestWindowExt;
 
 use crate::support::kept::{kept, open};
-use crate::support::{cockpit, frame, session, wait_until};
+use crate::support::pointer::bounds;
+use crate::support::settings::click;
+use crate::support::wakeups::pass;
+use crate::support::{cockpit, feed, frame, session, wait_until};
 
 #[gpui_kit::test]
 fn the_page_of_spending_names_the_project_the_model_and_the_session(cx: &mut TestAppContext) {
@@ -31,5 +38,54 @@ fn the_page_of_spending_names_the_project_the_model_and_the_session(cx: &mut Tes
             rows.iter()
                 .all(|row| window.try_find(row.clone()).is_some())
         })
+    });
+}
+
+#[gpui_kit::test]
+fn the_limit_at_the_foot_leads_to_where_it_went(cx: &mut TestAppContext) {
+    for nearly in [false, true] {
+        let kept = kept(0);
+        let mut coupons = session(&kept.project, "Coupons", AgentStatus::Idle);
+        let (shell, cx) = open(cx, &kept, &[&coupons]);
+        coupons.plan = Some(PlanUsage {
+            five_hour_percent: Some(if nearly { 93 } else { 41 }),
+            five_hour_resets_at: Some(ade_core::time::now() + chrono::Duration::hours(2)),
+            ..PlanUsage::default()
+        });
+        coupons.touch();
+        feed(&shell, cx, vec![BusEvent::Session(Arc::new(coupons))]);
+        pass(3, cx);
+        let limit = match nearly {
+            true => ids::PLAN_NEAR,
+            false => ids::PLAN_USAGE,
+        };
+        click(limit, cx);
+        pass(6, cx);
+        let view = cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.view());
+        assert_eq!(view, CenterView::Settings);
+        let page = bounds(cx, ids::SETTINGS_SCROLL).unwrap();
+        let chapter = bounds(cx, ids::SETTINGS_USAGE_CHAPTER).unwrap();
+        assert!(
+            chapter.top() >= page.top() - px(1.) && chapter.top() < page.center().y,
+            "{chapter:?} in {page:?}"
+        );
+    }
+}
+
+#[gpui_kit::test]
+fn a_book_that_cannot_be_read_is_not_told_as_nothing_spent(cx: &mut TestAppContext) {
+    let kept = kept(0);
+    kept.loses("spending");
+    let coupons = session(&kept.project, "Coupons", AgentStatus::Idle);
+    let (shell, cx) = open(cx, &kept, &[&coupons]);
+    cx.executor().allow_parking();
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.show_usage(cx));
+    wait_until(cx, "the answer of the book", |cx| {
+        frame(cx);
+        let told = cx.update(|window, _| {
+            let told = window.try_find(ids::SETTINGS_USAGE_TOLD);
+            told.and_then(|told| told.label().map(str::to_owned))
+        });
+        told.as_deref() == Some(ade_words::usage::could_not_be_read())
     });
 }

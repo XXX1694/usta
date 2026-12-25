@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, ElementId, Entity, Focusable as _, FontWeight, ScrollHandle,
-    SharedString, Window, div,
+    SharedString, TestSupportExt, Window, div,
 };
 
 use super::footer::quiet;
@@ -234,7 +234,7 @@ pub(super) fn form(
             h_flex()
                 .gap(space::S3)
                 .type_body()
-                .child(switch)
+                .child(div().id(id).child(switch).test_support())
                 .child(say::pr::as_a_draft()),
         )
         .children(has_a_key.then(|| quiet(say::pr::looks_like_a_key(), cx)))
@@ -259,11 +259,8 @@ pub(super) fn sends(
     };
     let rests = is_going || draft.title.is_empty();
     let button = Button::new(ids::CHANGES_OPEN_PR).label(label);
-    let button = match rests || (leads && !has_a_key) {
-        true => button.commit(rests, cx),
-        false => button.offered(cx.theme().foreground, cx),
-    };
     button
+        .first(leads && !has_a_key, rests, cx)
         .font_weight(FontWeight::MEDIUM)
         .on_click(cx.listener(move |this, _, _, cx| this.send_the_form(session, cx)))
 }

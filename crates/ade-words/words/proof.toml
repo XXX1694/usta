@@ -51,7 +51,7 @@ ru = "Тесты не прошли."
 
 [some_tests_failed]
 en = "Some tests failed."
-ru = "Часть тестов упала."
+ru = "Часть тестов не прошла."
 
 [one_failed]
 with = ["name"]

@@ -86,6 +86,23 @@ fn what_was_said_before_the_index_is_heard_a_page_at_a_time_the_newest_talk_firs
 }
 
 #[test]
+fn what_an_old_session_cost_before_the_update_is_not_told_as_today() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let mut old = told_before_the_index(&file, 1, 1).remove(0);
+    let store = Store::open(&file).unwrap();
+    for (dollars, cents) in [(40.0, 0), (40.5, 50)] {
+        old.spent = Some(crate::spent::Spent {
+            dollars,
+            ..Default::default()
+        });
+        store.upsert_session(&old).unwrap();
+        let all = store.spending_of(30).unwrap();
+        assert_eq!(crate::spending::whole(&all), cents);
+    }
+}
+
+#[test]
 fn a_new_talk_is_heard_at_once_and_never_waits_for_the_old_ones() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("usta.db");

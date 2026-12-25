@@ -209,3 +209,15 @@ fn opening_a_step_near_the_end_does_not_lose_the_end_for_good(cx: &mut TestAppCo
     let shown = cockpit(&desk.shell, desk.cx).read_with(desk.cx, |cockpit, _| cockpit.selected());
     assert_eq!(shown, Some(desk.session.id));
 }
+
+#[gpui_kit::test]
+fn a_long_name_keeps_to_one_line_over_its_project_and_branch(cx: &mut TestAppContext) {
+    let desk = desk(cx, LONG, AgentStatus::Idle);
+    for (width, height) in [(1440., 900.), (1000., 700.), (880., 640.)] {
+        resize(desk.cx, width, height);
+        let head = bounds(desk.cx, ids::SESSION_HEAD);
+        let name = bounds(desk.cx, ids::SESSION_NAME);
+        assert!(name.size.height < px(45.), "{width}: {name:?}");
+        assert!(name.top() >= head.top() && name.bottom() <= head.bottom());
+    }
+}

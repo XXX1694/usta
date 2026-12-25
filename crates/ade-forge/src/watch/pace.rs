@@ -37,7 +37,9 @@ pub(super) fn after_an_answer(
     let seconds = match pr.state {
         PrState::Merged | PrState::Closed => return None,
         PrState::Queued => IN_THE_QUEUE,
-        PrState::Open if pr.joins == Joins::Unknown && thinks < THINKS.len() => THINKS[thinks],
+        PrState::Open if pr.joins == Joins::Unknown && (1..=THINKS.len()).contains(&thinks) => {
+            THINKS[thinks - 1]
+        }
         PrState::Open if pr.is_going() && !sight.is_on_screen => GOING,
         PrState::Open if pr.is_going() => match pr.id.repo.kind {
             Kind::GitHub => GOING_IN_SIGHT,

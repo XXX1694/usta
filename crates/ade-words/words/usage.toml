@@ -57,6 +57,10 @@ ru = "${sum}"
 en = "Nothing was spent in these days."
 ru = "За эти дни ничего не потрачено."
 
+[could_not_be_read]
+en = "What was spent could not be read. Details are in the log."
+ru = "Не удалось прочитать расход. Подробности в журнале."
+
 [counting]
 en = "Counting…"
 ru = "Считаю…"

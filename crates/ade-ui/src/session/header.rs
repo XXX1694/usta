@@ -160,7 +160,7 @@ fn tells(status: AgentStatus) -> bool {
     )
 }
 
-fn place(session: &TaskSession, project: Option<&Project>) -> String {
+pub(super) fn place(session: &TaskSession, project: Option<&Project>) -> String {
     [
         project.map(|project| project.name.clone()),
         session.branch.clone(),

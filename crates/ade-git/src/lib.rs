@@ -4,6 +4,7 @@ mod begin;
 mod checkpoint;
 mod collect;
 mod diff;
+mod discard;
 mod error;
 mod foresight;
 mod halfway;
@@ -49,6 +50,7 @@ pub use begin::{begin, introduce, introduces_everywhere};
 pub use checkpoint::Checkpoints;
 pub use collect::{Collected, Fate};
 pub use diff::{FileDiff, Stamp, changes};
+pub use discard::{Left, Stopped, discard_every, discard_file};
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
@@ -77,7 +79,7 @@ pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
     set_origin,
 };
-pub use revert::{Reverted, discard_every, discard_file, restore, revert_hunk};
+pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen};

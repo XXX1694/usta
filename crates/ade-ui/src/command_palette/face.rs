@@ -132,7 +132,7 @@ impl Face {
                 line,
                 project,
             } => (
-                signal::mark(session, line.sign, true, PLACE, cx),
+                signal::mark(session, line.sign, true, PLACE),
                 h_flex()
                     .gap(space::S3)
                     .children(
