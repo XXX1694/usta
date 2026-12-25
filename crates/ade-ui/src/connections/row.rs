@@ -142,10 +142,7 @@ pub(super) fn of_a_known(
     };
     match servers.of_the(known) {
         Some(server) => of_a_server(server),
-        None => told(
-            say::connections::not_connected(),
-            Some(Way::Connect(known)),
-        ),
+        None => told(say::connections::not_connected(), Some(Way::Connect(known))),
     }
 }
 

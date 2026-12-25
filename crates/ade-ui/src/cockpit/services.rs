@@ -9,6 +9,7 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Task, Window};
 
 use super::{Cockpit, PanelTab};
 use crate::closed::Part;
+use crate::connections::Connections;
 use crate::sources::{Place as SourcePlace, Sources};
 use crate::terminals::{SERVICE_SHELL_TAB, SERVICES_TAB, Terminals};
 
@@ -24,6 +25,7 @@ enum Chosen {
 
 pub(super) struct Services {
     sources: Entity<Sources>,
+    connections: Entity<Connections>,
     finds: Option<FindsDocker>,
     pretended: HashMap<ProjectId, News>,
     logs: HashMap<(ProjectId, String), Arc<Page>>,
@@ -39,8 +41,11 @@ impl Services {
         let sources = cx.new(|cx| Sources::new(terminals.clone(), cx));
         cx.observe(&sources, |cockpit, _, cx| cockpit.follow_the_sources(cx))
             .detach();
+        let connections = cx.new(|_| Connections::default());
+        cx.observe(&connections, |_, _, cx| cx.notify()).detach();
         Self {
             sources,
+            connections,
             finds: None,
             pretended: HashMap::new(),
             logs: HashMap::new(),
@@ -74,8 +79,14 @@ impl Cockpit {
         &self.services.sources
     }
 
-    pub fn may_ask_docker(&mut self) {
+    pub fn connections(&self) -> &Entity<Connections> {
+        &self.services.connections
+    }
+
+    pub fn may_ask_docker(&mut self, cx: &mut Context<Self>) {
         self.services.finds = Some(Arc::new(Docker::locate));
+        let connections = &self.services.connections;
+        connections.update(cx, |connections, _| connections.may_look_around());
     }
 
     pub fn use_docker(&mut self, finds: FindsDocker, cx: &mut Context<Self>) {

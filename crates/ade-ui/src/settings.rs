@@ -11,6 +11,7 @@ use gpui_kit::{
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
+use crate::connections::connections;
 use crate::fault::{Notice, Pane};
 use crate::folio::measure;
 use crate::ids;
@@ -318,6 +319,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(problem)
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
+        .children(connections(leaf, cockpit, cx))
         .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))

@@ -1,0 +1,25 @@
+use gpui_kit::ElementId;
+
+use super::scoped;
+
+pub const CONNECTIONS_HEAD: &str = "connections-head";
+pub const CONNECTIONS_PROJECT: &str = "connections-project";
+pub const CONNECTIONS_CHECK: &str = "connections-check";
+pub const CONNECTIONS_WARNINGS: &str = "connections-warnings";
+pub const SENTRY_ORGANIZATION: &str = "sentry-organization";
+pub const SENTRY_PROJECT: &str = "sentry-project";
+pub const ERRAND_CHECK: &str = "connections-errand-check";
+pub const ERRAND_CLOSE: &str = "connections-errand-close";
+pub const ERRAND_STATE: &str = "connections-errand-state";
+
+pub fn connection(name: &str) -> ElementId {
+    scoped("connection", name.to_owned())
+}
+
+pub fn connection_way(name: &str) -> ElementId {
+    scoped("connection-way", name.to_owned())
+}
+
+pub fn connection_aside(name: &str) -> ElementId {
+    scoped("connection-aside", name.to_owned())
+}

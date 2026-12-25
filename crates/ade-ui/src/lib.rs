@@ -15,6 +15,7 @@ mod code;
 mod column_head;
 pub mod command_palette;
 pub mod commits;
+pub mod connections;
 #[cfg(test)]
 mod contrast;
 pub mod craft;

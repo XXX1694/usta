@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use ade_core::ProjectId;
 use ade_project::LogSource;
 use ade_words as say;
@@ -45,15 +47,20 @@ pub(crate) fn ask(
             )
             .child(page::hint(say::servers::it_runs_in_a_terminal(), cx))
     };
+    let written = move |cx: &App| {
+        let (name, command) = (name.read(cx).value(), command.read(cx).value());
+        LogSource::new(&name, &command)
+    };
+    let kept = written.clone();
     let filling = Filling {
         title: say::servers::log_from_a_server(),
         answer: say::common::save(),
         first,
+        is_whole: Rc::new(move |cx| written(cx).is_some()),
     };
     let sources = sources.clone();
     dialogs::fill(filling, body, window, cx, move |_, cx| {
-        let (name, command) = (name.read(cx).value(), command.read(cx).value());
-        if let Some(source) = LogSource::new(&name, &command) {
+        if let Some(source) = kept(cx) {
             sources.update(cx, |sources, cx| sources.keep(project, source, cx));
         }
     });

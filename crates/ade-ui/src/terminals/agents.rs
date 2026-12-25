@@ -108,6 +108,10 @@ impl Terminals {
         self.claude_program = installed.program();
     }
 
+    pub fn claude_program(&self) -> &str {
+        &self.claude_program
+    }
+
     pub fn lend_the_status_line(&mut self, settings: String) {
         self.status_line = Some(settings);
     }

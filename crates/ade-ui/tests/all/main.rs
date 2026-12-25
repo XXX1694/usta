@@ -56,6 +56,7 @@ mod composer_recall;
 mod composer_room;
 mod composer_stop;
 mod composer_targets;
+mod connections;
 mod devices;
 mod drawings;
 mod drop;
