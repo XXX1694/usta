@@ -7,7 +7,7 @@ use gpui_kit::{App, Entity};
 pub use self::chat::{Branch, Chat, Checked, Checks, Context, Fares, Port, Pr, Server};
 pub use self::machine::{Agents, Goes, InTheWay, Limit, Limits, Queue, Services};
 use crate::about;
-use crate::cockpit::Cockpit;
+use crate::cockpit::{CenterView, Cockpit};
 use crate::panel::ServicesView;
 use crate::release::{self, Offered};
 
@@ -22,6 +22,7 @@ pub struct Reading {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Facts {
+    pub is_in_settings: bool,
     pub in_the_way: Option<InTheWay>,
     pub chat: Option<Chat>,
     pub reading: Option<Reading>,
@@ -42,6 +43,7 @@ impl Facts {
         let view = cockpit.read(cx);
         let plan = view.state().plan();
         Self {
+            is_in_settings: view.view() == CenterView::Settings,
             in_the_way: InTheWay::of(view, cx),
             chat: Chat::of(view, cx),
             reading: None,

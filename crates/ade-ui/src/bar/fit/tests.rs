@@ -75,6 +75,7 @@ fn busy() -> Facts {
         })
     };
     Facts {
+        is_in_settings: false,
         in_the_way: Some(InTheWay::Offline),
         chat: Some(chat()),
         reading: Some(Reading {

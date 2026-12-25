@@ -7,9 +7,12 @@ use super::cell::{Cell, Row, Run, Sign, What};
 use super::facts::{Facts, Goes};
 use ade_words as say;
 
-fn settings() -> Cell {
+fn settings(is_open: bool) -> Cell {
     let name = say::settings::settings();
-    let gear = Run::quiet("").signed(Sign::Gear);
+    let gear = Run {
+        is_bright: is_open,
+        ..Run::quiet("").signed(Sign::Gear)
+    };
     Cell::new(What::Settings, vec![gear], name).tells([name.to_owned()])
 }
 
@@ -32,7 +35,7 @@ pub fn row(facts: &Facts, is_whole: bool) -> Row {
         None => (agents, None),
     };
     let chat = facts.chat.iter().flat_map(session::cells);
-    let left = [settings()]
+    let left = [settings(facts.is_in_settings)]
         .into_iter()
         .chain(facts.in_the_way.as_ref().map(around::in_the_way))
         .chain(here)
