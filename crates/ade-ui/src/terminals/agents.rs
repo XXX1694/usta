@@ -99,7 +99,7 @@ impl Terminals {
         self.claude = version;
     }
 
-    pub fn outfit(&self, worktrees: PathBuf, cx: &App) -> Outfit {
+    pub fn outfit(&self, worktrees: PathBuf, phone: NightPhone, cx: &App) -> Outfit {
         let host = Host {
             shell: &self.shell,
             claude: &self.claude_program,
@@ -115,7 +115,7 @@ impl Terminals {
         Outfit {
             kit,
             worktrees,
-            phone: NightPhone::default(),
+            phone,
         }
     }
 

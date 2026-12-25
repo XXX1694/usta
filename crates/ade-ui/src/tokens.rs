@@ -365,6 +365,7 @@ pub mod width {
     pub const SAMPLE: Size = at(480.);
     pub const CARD_SAMPLE: Size = at(760.);
     pub const POPOVER: Size = at(288.);
+    pub const PHONE: Size = at(296.);
     pub const TOAST: Size = at(360.);
     pub const COMPACT: Size = at(80.);
     pub const BRANCH: Size = at(72.);

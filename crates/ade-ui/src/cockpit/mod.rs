@@ -35,6 +35,7 @@ mod navigation;
 mod outlived;
 mod pages;
 mod pair;
+mod phone;
 mod ports;
 mod proofs;
 mod questions;
@@ -177,6 +178,7 @@ pub struct Cockpit {
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
     at_the_host: queued::AtTheHost,
+    phones: phone::Phones,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -248,6 +250,7 @@ impl Cockpit {
             desk: cx.new(|_| Desk::default()),
             stand_ins: stand_in::StandIns::default(),
             at_the_host: queued::AtTheHost::default(),
+            phones: phone::Phones::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
@@ -357,6 +360,7 @@ impl Cockpit {
             self.look_at_the_ground(cx);
         }
         self.hear_answers(&changes);
+        self.hears_what_is_asked_again(&batch);
         self.confirm_modes(&changes, cx);
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);

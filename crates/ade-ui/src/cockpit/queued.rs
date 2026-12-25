@@ -121,6 +121,8 @@ impl Cockpit {
             leaving: HashMap::new(),
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
+        self.offer_the_phone();
+        self.looks_beside_the_phone(cx);
         self.gives_the_outfit(cx);
     }
 
@@ -131,7 +133,8 @@ impl Cockpit {
         let Some(worktrees) = self.worktrees_home() else {
             return;
         };
-        let outfit = self.terminals.read(cx).outfit(worktrees, cx);
+        let phone = self.night_on_the_phone(cx);
+        let outfit = self.terminals.read(cx).outfit(worktrees, phone, cx);
         if self.at_the_host.outfit.as_ref() != Some(&outfit) {
             host.wears(outfit.clone());
             self.at_the_host.outfit = Some(outfit);

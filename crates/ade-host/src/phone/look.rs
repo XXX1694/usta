@@ -1,6 +1,6 @@
-use std::path::PathBuf;
-
-use ade_bridge::phone::{asks_for_consent, linked_since, refusal, said_by_claude, turned_off_in};
+use ade_bridge::phone::{
+    asks_for_consent, linked_since, own_folder, refusal, said_by_claude, turned_off_in,
+};
 use ade_core::{PhoneLack, PhoneNews, TaskSession, time};
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
@@ -15,12 +15,6 @@ pub(super) struct Look<'a> {
     pub(super) screen: String,
     pub(super) said_before: Option<&'a PhoneLack>,
     pub(super) was_started_without: bool,
-}
-
-fn own_folder() -> PathBuf {
-    let folder = std::env::var_os("CLAUDE_CONFIG_DIR").filter(|folder| !folder.is_empty());
-    let own = || std::env::home_dir().unwrap_or_default().join(".claude");
-    folder.map_or_else(own, PathBuf::from)
 }
 
 impl Look<'_> {

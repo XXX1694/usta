@@ -1,0 +1,197 @@
+use std::cell::RefCell;
+use std::collections::HashSet;
+
+use ade_bridge::phone::{known_before, own_folder, sends_every_session};
+use ade_bridge::readiness::Step;
+use ade_core::{AgentKind, BusEvent, BusRecv, PhoneLack, PhoneLink, PhoneNews, SessionId, UserReply, time};
+use ade_host::card_of;
+use ade_host::launch::NightPhone;
+use ade_words as say;
+use gpui_kit::{App, ClipboardItem, Context, Window};
+
+use super::Cockpit;
+use crate::closed::Part;
+use crate::phone::{Act, Beside, Stand, reason};
+use crate::prefs;
+use crate::toasts::{self, Toast};
+
+const COMMAND: &str = "/remote-control";
+
+#[derive(Default)]
+pub(super) struct Phones {
+    is_offered: bool,
+    beside: Beside,
+    answered: RefCell<HashSet<String>>,
+}
+
+impl Cockpit {
+    pub fn offer_the_phone(&mut self) {
+        self.phones.is_offered = true;
+    }
+
+    pub fn stands_beside_the_phone(&mut self, beside: Beside) {
+        self.phones.beside = beside;
+    }
+
+    pub fn offers_the_phone(&self, id: SessionId, cx: &App) -> bool {
+        let session = self.state.session(id);
+        let is_claude = session.is_some_and(|it| it.agent == AgentKind::Claude);
+        let is_open = Part::Phone.is_open() && self.phones.is_offered;
+        is_open && is_claude && self.has_agent(id, cx)
+    }
+
+    pub fn phone_lack(&self) -> Option<PhoneLack> {
+        known_before(self.readiness())
+    }
+
+    pub(super) fn night_on_the_phone(&self, cx: &App) -> NightPhone {
+        NightPhone {
+            always: prefs::read(cx).queue_phone && Part::Phone.is_open(),
+            lack: self.phone_lack(),
+        }
+    }
+
+    pub fn phone_stand(&self, id: SessionId) -> Option<Stand> {
+        let session = self.state.session(id)?;
+        let comes_by_a_gateway = self.repairs.gateways.has(&session.project_root);
+        let gateway = comes_by_a_gateway.then_some(PhoneLack::Elsewhere);
+        let known = self.phone_lack().or(gateway);
+        Some(Stand::of(session, known, self.phones.beside, time::now()))
+    }
+
+    pub fn looks_beside_the_phone(&mut self, cx: &mut Context<Self>) {
+        if !self.phones.is_offered {
+            return;
+        }
+        let looks = cx.background_spawn(async {
+            Beside {
+                every_session: sends_every_session(&own_folder()),
+                on_battery: ade_host::is_on_battery(),
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let beside = looks.await;
+            let _ = this.update(cx, |this, cx| {
+                if std::mem::replace(&mut this.phones.beside, beside) != beside {
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn tells_the_phone(&self, id: SessionId, news: PhoneNews) {
+        self.reply(UserReply::Phone {
+            session_id: id,
+            news,
+        });
+    }
+
+    pub fn wants_the_phone(&self, id: SessionId) {
+        self.tells_the_phone(id, PhoneNews::Wanted);
+    }
+
+    pub fn takes_the_wish_back(&self, id: SessionId) {
+        self.tells_the_phone(id, PhoneNews::NotWanted);
+    }
+
+    pub fn sends_to_the_phone(
+        &mut self,
+        id: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.phone_stand(id) {
+            Some(Stand::Lacking(lack)) if self.phone_lack().is_some() => {
+                let told = reason(&lack);
+                let toast = match told.advice {
+                    Some(advice) => Toast::warning(advice).title(told.headline),
+                    None => Toast::warning(told.headline),
+                };
+                toasts::push(toast, window, cx);
+            }
+            Some(Stand::On { .. } | Stand::AfterTheTurn | Stand::Connecting) | None => {}
+            Some(_) => self.wants_the_phone(id),
+        }
+    }
+
+    pub fn disconnects_the_phone(
+        &mut self,
+        id: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let session = self.state.session(id);
+        let is_free = session.is_some_and(|it| !it.main_agent_works() && it.phone.link.is_on());
+        self.tells_the_phone(id, PhoneNews::NotWanted);
+        if is_free {
+            self.send_prompt_to(id, COMMAND, cx);
+        }
+        if self.open_agent_terminal(window, cx) {
+            toasts::push(Toast::info(say::phone::press_disconnect()), window, cx);
+        }
+    }
+
+    pub fn copies_the_link(&self, id: SessionId, cx: &mut Context<Self>) {
+        let session = self.state.session(id);
+        if let Some(link) = session.and_then(|session| session.phone.link.url()) {
+            cx.write_to_clipboard(ClipboardItem::new_string(link.to_owned()));
+        }
+    }
+
+    pub fn acts_for_the_phone(
+        &mut self,
+        id: SessionId,
+        act: &Act,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match act {
+            Act::Send | Act::Again | Act::BringBack => self.wants_the_phone(id),
+            Act::Update => {
+                let is_there = self.readiness().claude.installed().is_some();
+                let step = match is_there {
+                    true => Step::Update,
+                    false => Step::Install,
+                };
+                self.take_step(step, window, cx);
+            }
+            Act::SignIn | Act::SignInWithAPlan => self.sign_in(window, cx),
+            Act::Open(address) => cx.open_url(address),
+            Act::OpenFile(file) => cx.open_with_system(file),
+            Act::Terminal => {
+                self.open_agent_terminal(window, cx);
+            }
+        }
+    }
+
+    pub fn answers_once(&self, reply: &UserReply) -> bool {
+        let Some(request) = reply.request_id() else {
+            return true;
+        };
+        let timeline = self.state.timeline(reply.session_id());
+        let cards = timeline.into_iter().flat_map(|it| it.told_events());
+        let mut cards = cards.filter_map(|event| card_of(event));
+        let known = cards.find(|(number, _)| *number == request);
+        known.is_none_or(|(_, is_open)| is_open) && self.phones.answered.borrow_mut().insert(request.to_owned())
+    }
+
+    pub(super) fn hears_what_is_asked_again(&self, batch: &[BusRecv]) {
+        let mut answered = self.phones.answered.borrow_mut();
+        if answered.is_empty() {
+            return;
+        }
+        for message in batch {
+            if let BusRecv::Event(BusEvent::Trace(row)) = message
+                && let Some((number, true)) = card_of(row)
+            {
+                answered.remove(number);
+            }
+        }
+    }
+
+    pub fn is_on_the_phone(&self, id: SessionId) -> bool {
+        let link = self.state.session(id).map(|session| &session.phone.link);
+        link.is_some_and(PhoneLink::is_on) && Part::Phone.is_open()
+    }
+}
