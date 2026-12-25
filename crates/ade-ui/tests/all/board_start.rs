@@ -1,12 +1,14 @@
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use crate::support::agent::written;
 use crate::support::board::{click, company, desk, says, sees};
 use crate::support::{cockpit, feed, frame, open, open_session, session, wait_until};
 use ade_board::{LaneIs, RunIs, RunState};
 use ade_core::{AgentStatus, BusEvent, Project, Surface};
+use ade_devices::Beats;
 use ade_mcp::Toolbox;
 use ade_ui::board::Place;
 use ade_ui::cockpit::CenterView;
@@ -28,6 +30,14 @@ struct Harbor<'a> {
 }
 
 fn harbor<'a>(cx: &'a mut TestAppContext, scenario: Option<&str>) -> Harbor<'a> {
+    harbor_in_time(cx, scenario, Beats::default())
+}
+
+fn harbor_in_time<'a>(
+    cx: &'a mut TestAppContext,
+    scenario: Option<&str>,
+    beats: Beats,
+) -> Harbor<'a> {
     let (shell, cx) = open(cx, None);
     cx.executor().allow_parking();
     cx.simulate_resize(size(px(1440.), px(900.)));
@@ -49,7 +59,7 @@ fn harbor<'a>(cx: &'a mut TestAppContext, scenario: Option<&str>) -> Harbor<'a> 
             BusEvent::Session(Arc::new(resting)),
         ],
     );
-    let toolbox = company(&home.path().join("data"));
+    let toolbox = company(&home.path().join("data"), beats);
     cockpit(&shell, cx).update(cx, |cockpit, cx| {
         cockpit.use_tools(toolbox.clone(), None, cx);
     });
@@ -198,18 +208,65 @@ fn a_lane_and_a_run_are_stopped_from_the_board(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_lane_is_taken_over_and_given_back(cx: &mut TestAppContext) {
-    let mut harbor = harbor(cx, Some(SCENARIO));
+    let beats = Beats::by_hand();
+    let mut harbor = harbor_in_time(cx, Some(SCENARIO), beats.clone());
     harbor.open_the_form();
     harbor.type_the_password();
     let cx = &mut *harbor.cx;
     click(cx, ids::BOARD_START);
     wait_until(cx, "a screen that can be taken", |cx| {
+        beats.advance(Duration::from_millis(20));
         sees(cx, ids::board_lane_tool(0, "hold"))
     });
     click(cx, ids::board_lane_tool(0, "hold"));
     assert!(says(cx, "Yours, the lane waits"));
     click(cx, ids::board_lane_tool(0, "hold"));
     assert!(!says(cx, "Yours, the lane waits"));
+    beats.end();
+}
+
+#[gpui_kit::test]
+fn a_lane_keeps_its_own_last_screen_when_its_phone_is_with_the_next_lane(cx: &mut TestAppContext) {
+    let mut harbor = harbor(cx, Some(SCENARIO));
+    harbor.open_the_form();
+    harbor.type_the_password();
+    let cx = &mut *harbor.cx;
+    click(cx, ids::BOARD_ADD_VARIANT);
+    let page = harbor.shell.read_with(cx, |shell, _| shell.board().clone());
+    click(cx, ids::BOARD_START);
+    let desk = desk(&harbor.shell, cx);
+    wait_until(cx, "a picture of the first lane", |cx| {
+        let run = desk.read_with(cx, |desk, _| desk.shown());
+        let plays = run.is_some_and(|run| matches!(run.lanes[0].state, LaneIs::Playing { .. }));
+        plays
+            && page.read_with(cx, |page, cx| {
+                let screen = page.screens().next();
+                screen.is_some_and(|screen| screen.read(cx).last_picture().is_some())
+            })
+    });
+
+    let engine = harbor.toolbox.board().state();
+    let lane = |at: usize| engine.borrow().runs[0].lanes[at].state.clone();
+    let until = |what: &str, is: &dyn Fn() -> bool| {
+        let begun = Instant::now();
+        while !is() {
+            assert!(begun.elapsed() < Duration::from_secs(60), "{what}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Instant::now()
+    };
+    let ended = until("the first lane goes on for ever", &|| {
+        !matches!(lane(0), LaneIs::Playing { .. })
+    });
+    until("the second lane does not get far", &|| {
+        matches!(lane(1), LaneIs::Playing { step } if step > 1) || lane(1).is_over()
+    });
+    frame(cx);
+
+    let last = page.read_with(cx, |page, _| page.last_picture(0).cloned());
+    let taken = last.expect("the lane had a picture").taken();
+    let late = taken.saturating_duration_since(ended);
+    assert_eq!(late, Duration::ZERO, "it shows the screen of another lane");
 }
 
 #[gpui_kit::test]

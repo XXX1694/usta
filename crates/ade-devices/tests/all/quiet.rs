@@ -64,7 +64,8 @@ fn calm() -> Calm {
 }
 
 #[test]
-fn a_screen_is_quiet_a_moment_after_its_last_strong_change() {
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+fn sharp_a_screen_is_quiet_a_moment_after_its_last_strong_change() {
     let Glass { live, feed, .. } = glass(None);
     show(&feed, |_, _| 200);
     let mut attention = live.attend();
@@ -85,7 +86,8 @@ fn a_screen_is_quiet_a_moment_after_its_last_strong_change() {
 }
 
 #[test]
-fn a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+fn sharp_a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
     let Glass { live, feed, .. } = glass(None);
     show(&feed, |_, _| 200);
     let mut attention = live.attend();
@@ -108,7 +110,8 @@ fn a_screen_that_does_not_react_and_a_blinking_caret_cost_little() {
 }
 
 #[test]
-fn a_change_that_comes_late_is_waited_for_when_there_is_a_doubt() {
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+fn sharp_a_change_that_comes_late_is_waited_for_when_there_is_a_doubt() {
     let Glass { live, feed, .. } = glass(None);
     show(&feed, |_, _| 200);
     let mut attention = live.attend();
@@ -140,7 +143,8 @@ fn a_scroll_bar_that_fades_at_the_edge_is_no_change_of_the_page() {
 }
 
 #[test]
-fn a_video_does_not_make_it_wait_for_ever_and_no_picture_is_said() {
+#[ignore = "sharp: wants the Mac for itself, scripts/check.sh runs it last"]
+fn sharp_a_video_does_not_make_it_wait_for_ever_and_no_picture_is_said() {
     let Glass { live, feed, .. } = glass(None);
     let mut attention = live.attend();
     attention.before_the_act();

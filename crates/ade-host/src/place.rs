@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use ade_core::disk;
+use crate::files::own_folder;
 
 const FOLDER: &str = "host";
 const SOCKET: &str = "host.sock";
@@ -16,6 +16,7 @@ pub struct Place {
     pub data: PathBuf,
     pub folder: PathBuf,
     pub socket: PathBuf,
+    pub journal: Option<PathBuf>,
 }
 
 impl Place {
@@ -36,6 +37,14 @@ impl Place {
             data: data.to_owned(),
             folder,
             socket,
+            journal: None,
+        }
+    }
+
+    pub fn noting_in(self, journal: &Path) -> Self {
+        Self {
+            journal: Some(journal.to_owned()),
+            ..self
         }
     }
 
@@ -49,10 +58,8 @@ impl Place {
 
     pub(crate) fn is_made(&self) -> io::Result<()> {
         let beside = self.socket.parent().unwrap_or(&self.folder);
-        for folder in [self.folder.as_path(), beside] {
-            disk::create_own_folder(folder)?;
-            disk::close_folder(folder)?;
-        }
+        own_folder(&self.folder)?;
+        own_folder(beside)?;
         Ok(())
     }
 }

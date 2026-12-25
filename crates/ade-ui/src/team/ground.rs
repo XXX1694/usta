@@ -64,7 +64,7 @@ impl Ground {
     }
 
     fn line(&self, x: f32, rows: &[(&Strip, Area)], bottom: f32) -> Vec<Mark> {
-        let mut from = team::AXIS - team::AIR;
+        let mut from = team::AXIS.points() - team::AIR;
         let mut marks = Vec::new();
         for (strip, area) in rows {
             let spot = strip.spot.filter(|_| strip.bar.is_some());
@@ -96,11 +96,11 @@ impl Ground {
         }
         let bottom = f32::from(within.size.height);
         for (strip, area) in &rows {
-            let shown = (area.height / team::ROW).min(1.0);
+            let shown = (area.height / team::ROW.points()).min(1.0);
             let lane = Lane {
                 lanes: self.lanes,
-                middle: area.y + team::ROW.min(area.height) / 2.0,
-                height: team::BAR * shown,
+                middle: area.y + team::ROW.points().min(area.height) / 2.0,
+                height: team::BAR.points() * shown,
                 radius: team::BAR_CORNER,
             };
             for bar in strip.to_come.iter().chain(&strip.bar) {
@@ -118,23 +118,31 @@ fn far_from(line: Option<f32>, at: f32, lanes: Lanes) -> f32 {
     let Some(line) = line else {
         return 1.0;
     };
-    let clock = lanes.at(line).min(lanes.right - team::CLOCK_ROOM / 2.0);
+    let clock = lanes
+        .at(line)
+        .min(lanes.right - team::CLOCK_ROOM.points() / 2.0);
     let away = (clock - lanes.at(at)).abs();
-    ((away - team::CLOCK_ROOM) / team::FADES).clamp(0.0, 1.0)
+    ((away - team::CLOCK_ROOM.points()) / team::FADES).clamp(0.0, 1.0)
 }
 
 fn on_the_axis(x: f32, lanes: Lanes, text: String) -> Div {
-    let half = team::CLOCK / 2.0;
+    let half = team::CLOCK.points() / 2.0;
     let spare = (lanes.right - x).clamp(0.0, half);
     let left = (x - half).max(lanes.left - team::AIR);
-    let line = h_flex().absolute().top_0().h(px(team::AXIS - team::AIR));
+    let line = h_flex()
+        .absolute()
+        .top_0()
+        .h(px(team::AXIS.points() - team::AIR));
     let line = match spare < half {
         true => line
-            .left(px(lanes.right - team::CLOCK * 2.0))
-            .w(px(team::CLOCK * 2.0))
+            .left(px(lanes.right - team::CLOCK.points() * 2.0))
+            .w(px(team::CLOCK.points() * 2.0))
             .justify_end(),
         false if x - half < lanes.left => line.left(px(left.max(lanes.left))),
-        false => line.left(px(left)).w(px(team::CLOCK)).justify_center(),
+        false => line
+            .left(px(left))
+            .w(px(team::CLOCK.points()))
+            .justify_center(),
     };
     line.type_note().child(SharedString::from(text))
 }
@@ -179,7 +187,7 @@ impl TeamView {
                 .relative()
                 .flex_none()
                 .w_full()
-                .h(px(team::AXIS * turn.share))
+                .h(px(team::AXIS.points() * turn.share))
                 .overflow_hidden()
                 .opacity(turn.time)
                 .children(ticks)

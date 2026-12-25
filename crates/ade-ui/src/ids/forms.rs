@@ -12,6 +12,7 @@ pub const QUESTION_OTHER: &str = "question-other";
 pub const QUESTION_NAME: &str = "question-name";
 
 pub const NEW_SESSION_FORM: &str = "new-session-form";
+pub const NEW_SESSION_TASK: &str = "new-session-task";
 pub const NEW_SESSION_PROJECT: &str = "new-session-project";
 pub const NEW_SESSION_AGENT: &str = "new-session-agent";
 pub const NEW_SESSION_MODE: &str = "new-session-mode";

@@ -5,7 +5,7 @@ use ade_ui::new_session::{NewSessionForm, Place};
 use ade_ui::{ids, prefs};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ParentElement as _, TestAppContext, VisualTestContext, point};
+use gpui_kit::{AppContext as _, TestAppContext, VisualTestContext, point};
 
 use crate::support::repo::{commit_all, write};
 use crate::support::settings::click;
@@ -147,8 +147,7 @@ fn the_dialog_offers_a_worktree_runs_the_approved_setup_and_explains_a_refusal(
     let form = cx.update(|window, cx| {
         let cockpit = desk.cockpit.clone();
         let form = cx.new(|cx| NewSessionForm::new(cockpit, Some(desk.project), window, cx));
-        let shown = form.clone();
-        window.open_dialog(cx, move |dialog, _, _| dialog.child(shown.clone()));
+        ade_ui::new_session::show(form.clone(), window, cx);
         form
     });
     wait_until(cx, "the project to be known as a repository", |cx| {

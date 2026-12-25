@@ -1,16 +1,20 @@
+use std::collections::BTreeSet;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
 
+use ade_core::WindowId;
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::time::{Instant, sleep, timeout};
 
 use crate::frame::Frame;
-use crate::lock::holder;
+use crate::lock::{holder, is_held};
 use crate::place::Place;
+use crate::processes::{children_of, groups_in, is_anybody_in, number, program_of};
 use crate::seats::Seats;
-use crate::wire::{ToHost, ToWindow, When, WireError};
+use crate::serve::BUILD;
+use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
 
 const GOES_BY_ITSELF: Duration = Duration::from_secs(3);
 const DIES: Duration = Duration::from_secs(2);
@@ -37,31 +41,31 @@ pub enum Stopped {
     ByForce,
 }
 
-fn signals(group: u32, signal: libc::c_int) {
-    if let Ok(group) = libc::pid_t::try_from(group)
-        && group > 1
-    {
+fn signals(sessions: &BTreeSet<u32>, signal: libc::c_int) {
+    for group in groups_in(sessions) {
         unsafe { libc::killpg(group, signal) };
     }
 }
 
-pub(crate) async fn end_all(seats: &Seats) -> usize {
-    let all = seats.live();
-    for seat in &all {
-        signals(seat.process(), libc::SIGHUP);
+async fn end(sessions: &BTreeSet<u32>) {
+    for signal in [libc::SIGHUP, libc::SIGCONT] {
+        signals(sessions, signal);
     }
-    if !are_gone(seats, GOES_BY_ITSELF).await {
-        for seat in seats.live() {
-            signals(seat.process(), libc::SIGKILL);
-        }
-        are_gone(seats, DIES).await;
+    if !are_gone(sessions, GOES_BY_ITSELF).await {
+        signals(sessions, libc::SIGKILL);
+        are_gone(sessions, DIES).await;
     }
-    all.len()
 }
 
-async fn are_gone(seats: &Seats, within: Duration) -> bool {
+pub(crate) async fn end_all(seats: &Seats) -> usize {
+    let all = seats.live().len();
+    end(&seats.sessions()).await;
+    all
+}
+
+async fn are_gone(sessions: &BTreeSet<u32>, within: Duration) -> bool {
     let until = Instant::now() + within;
-    while !seats.live().is_empty() {
+    while is_anybody_in(sessions) {
         if Instant::now() >= until {
             return false;
         }
@@ -71,7 +75,7 @@ async fn are_gone(seats: &Seats, within: Duration) -> bool {
 }
 
 pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
-    if holder(place)?.is_none() {
+    if !is_held(place)? {
         return Ok(Stopped::NobodyWasThere);
     }
     match timeout(ANSWERS, asks(place)).await {
@@ -84,8 +88,14 @@ pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
 
 async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
     let mut stream = UnixStream::connect(&place.socket).await?;
-    let stop = ToHost::Stop(When::Now).frame()?;
-    stream.write_all(&stop.bytes()?).await?;
+    let hello = Hello {
+        protocol: PROTOCOL,
+        build: BUILD.to_owned(),
+        window: WindowId::new(),
+    };
+    for said in [ToHost::Hello(hello), ToHost::Stop(When::Now)] {
+        stream.write_all(&said.frame()?.bytes()?).await?;
+    }
     while let Some(frame) = Frame::read(&mut stream).await? {
         if let Some(ToWindow::Leaving(_, count)) = ToWindow::read(&frame)? {
             return Ok(Some(count));
@@ -96,7 +106,7 @@ async fn asks(place: &Place) -> Result<Option<usize>, StopError> {
 
 async fn is_free(place: &Place, within: Duration) -> io::Result<bool> {
     let until = Instant::now() + within;
-    while holder(place)?.is_some() {
+    while is_held(place)? {
         if Instant::now() >= until {
             return Ok(false);
         }
@@ -112,11 +122,13 @@ async fn forces(place: &Place) -> Result<Stopped, StopError> {
     if !is_a_host(process) {
         return Err(StopError::Stranger(process));
     }
+    let sessions = children_of(process);
     for signal in [libc::SIGTERM, libc::SIGKILL] {
-        if let Ok(process) = libc::pid_t::try_from(process) {
+        if let Some(process) = number(process) {
             unsafe { libc::kill(process, signal) };
         }
         if is_free(place, GOES_BY_ITSELF + DIES).await? {
+            end(&sessions).await;
             return Ok(Stopped::ByForce);
         }
     }
@@ -128,21 +140,4 @@ fn is_a_host(process: u32) -> bool {
         let name = Path::new(&program).file_name();
         name.is_some_and(|name| name == NAME)
     })
-}
-
-#[cfg(target_os = "macos")]
-fn program_of(process: u32) -> Option<String> {
-    const LONGEST: usize = 4 * 1024;
-    let mut path = vec![0_u8; LONGEST];
-    let room = u32::try_from(path.len()).ok()?;
-    let process = libc::c_int::try_from(process).ok()?;
-    let length = unsafe { libc::proc_pidpath(process, path.as_mut_ptr().cast(), room) };
-    path.truncate(usize::try_from(length).ok().filter(|length| *length > 0)?);
-    String::from_utf8(path).ok()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn program_of(process: u32) -> Option<String> {
-    let program = std::fs::read_link(format!("/proc/{process}/exe")).ok()?;
-    program.into_os_string().into_string().ok()
 }

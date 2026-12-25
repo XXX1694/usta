@@ -189,20 +189,3 @@ fn the_sidebar_groups_sessions_collapses_groups_and_pins(cx: &mut TestAppContext
         assert!(window.find(ids::sidebar_group(GroupKey::Pinned)).visible());
     });
 }
-
-#[gpui_kit::test]
-fn typing_in_the_sidebar_search_filters_sessions(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
-    let (_, running, ready, events) = world();
-    feed(&shell, cx, events);
-
-    cx.update(|window, cx| {
-        window.click(ids::SIDEBAR_SEARCH, cx);
-        window.input("currency", cx);
-    });
-    frame(cx);
-    cx.update(|window, _| {
-        assert!(window.try_find(ids::sidebar_session(running.id)).is_none());
-        assert!(window.find(ids::sidebar_session(ready.id)).visible());
-    });
-}

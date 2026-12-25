@@ -1,4 +1,4 @@
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -59,7 +59,11 @@ impl RenderOnce for Blank {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let written = self.state.focus_handle(cx).is_focused(window);
-        let line = if written { theme.ring } else { theme.input };
+        let line = if written {
+            theme.foreground
+        } else {
+            theme.input
+        };
         let input = Input::new(&self.state)
             .appearance(false)
             .px_0()
@@ -78,6 +82,52 @@ impl RenderOnce for Blank {
                     field.child(input.type_body())
                 }
             })
+            .test_support()
+    }
+}
+
+#[derive(IntoElement)]
+pub struct Lines {
+    id: ElementId,
+    state: Entity<TextareaState>,
+    name: SharedString,
+}
+
+pub fn lines(
+    id: impl Into<ElementId>,
+    state: &Entity<TextareaState>,
+    name: impl Into<SharedString>,
+) -> Lines {
+    Lines {
+        id: id.into(),
+        state: state.clone(),
+        name: name.into(),
+    }
+}
+
+impl RenderOnce for Lines {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = cx.theme();
+        let written = self.state.focus_handle(cx).is_focused(window);
+        let line = if written {
+            theme.foreground
+        } else {
+            theme.input
+        };
+        div()
+            .id(self.id)
+            .w_full()
+            .mt(-space::S1)
+            .border_b_1()
+            .border_color(line)
+            .child(
+                div().ml(-size::FIELD_INSET).child(
+                    Textarea::new(&self.state)
+                        .aria_label(self.name)
+                        .appearance(false)
+                        .type_body(),
+                ),
+            )
             .test_support()
     }
 }
@@ -121,8 +171,8 @@ pub fn labelled(label: &'static str, control: impl IntoElement, cx: &App) -> Div
         .gap(measure::LABEL_GAP)
         .child(div().flex_none().w(measure::LABEL).child(aside(
             label,
-            face::META,
-            size::ROW_SM,
+            face::META.px(),
+            size::ROW_SM.px(),
             cx.theme().muted_foreground,
         )))
         .child(div().flex_1().min_w_0().child(control))

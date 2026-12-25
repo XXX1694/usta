@@ -94,7 +94,7 @@ impl Screen {
                 let id = ids::live_button(&self.key, "role");
                 let icon = Role::of(&kind).icon();
                 let ink = cx.theme().muted_foreground;
-                self.held_by(sign, emblem(id, icon, kind, LINE, ink))
+                self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink))
             }
             None => self.held_by(sign, SharedString::from(AGENT)),
         }

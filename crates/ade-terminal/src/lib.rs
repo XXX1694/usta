@@ -28,5 +28,5 @@ pub use held::{Hears, Line, hold};
 pub use probe::{Answer, ask};
 pub use screen::{CellPoint, CellSide, Scroll, SelectionKind};
 pub use snapshot::{Cursor, CursorShape, RowRange, Snapshot, Span, Style};
-pub use spawn::SpawnOptions;
+pub use spawn::{DEFAULT_SCROLLBACK, SpawnOptions, environment};
 pub use terminal::Terminal;

@@ -10,6 +10,7 @@ const GOES_AFTER_OTHERS: &str = "goes after the queued ones";
 pub(super) fn goes_when(wait: Wait) -> &'static str {
     match wait {
         Wait::Start => "goes when Claude Code is ready",
+        Wait::Setup => "goes when the setup is done",
         Wait::Return => "goes when the session runs again",
         Wait::Question => "goes after you answer in the terminal",
         Wait::SignIn => "goes after you sign in",

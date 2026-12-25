@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -12,6 +12,8 @@ use ade_git::{Watch, changes, snapshot, watch};
 const STEP: Duration = Duration::from_millis(50);
 const CALM: Duration = Duration::from_millis(1200);
 const PATIENCE: Duration = Duration::from_secs(60);
+const A_KEY: Duration = Duration::from_millis(100);
+const A_PAUSE: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Default)]
 struct Calls(Arc<AtomicUsize>);
@@ -119,17 +121,35 @@ fn a_commit_made_with_the_command_line_is_reported() {
 #[test]
 fn a_long_burst_is_reported_while_it_is_still_going() {
     let repo = ignoring_repo();
-    let (_watch, calls) = start(&repo.root);
-    let before = calls.count();
+    let typed = repo.root.join("src/main.txt");
+    let reported = Arc::new(Mutex::new(Vec::new()));
+    let hears = Arc::clone(&reported);
+    let _watch = watch(&repo.root, move || {
+        let words = fs::read_to_string(&typed).unwrap_or_default();
+        hears.lock().unwrap().push(words);
+    })
+    .unwrap();
+    let reports = || reported.lock().unwrap().len();
 
-    for number in 0..65 {
+    let deadline = Instant::now() + PATIENCE;
+    let (mut number, mut before, mut wrote) = (0, reports(), Instant::now());
+    while reports() < before + 2 {
+        assert!(Instant::now() < deadline, "a long burst is never reported");
+        number += 1;
         repo.write("src/main.txt", &format!("still typing {number}\n"));
-        thread::sleep(Duration::from_millis(100));
+        if wrote.elapsed() > A_PAUSE {
+            before = reports();
+        }
+        wrote = Instant::now();
+        thread::sleep(A_KEY);
     }
-    let during = calls.count();
 
-    assert!(during >= before + 2, "{before} -> {during}");
-    assert!(calls.calm_count() > during);
+    let last = "the last words\n";
+    repo.write("src/main.txt", last);
+    while reported.lock().unwrap().last().map(String::as_str) != Some(last) {
+        assert!(Instant::now() < deadline + PATIENCE, "the end is not told");
+        thread::sleep(STEP);
+    }
 }
 
 #[test]
