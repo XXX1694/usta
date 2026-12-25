@@ -198,7 +198,7 @@ impl Holder {
             .collect();
         for id in gone {
             if let Some(kept) = ends.remove(&id) {
-                kept.is_over("the host ended");
+                kept.ends_because("the host ended");
             }
         }
         let told = ends.iter().filter(|(_, kept)| kept.is_told);
@@ -258,7 +258,7 @@ impl Holder {
             ToWindow::Refused(refusal) => {
                 let refused = refusal.terminal.and_then(|terminal| ends.remove(&terminal));
                 match refused {
-                    Some(kept) => kept.is_over(&refusal.why),
+                    Some(kept) => kept.ends_because(&refusal.why),
                     None => tracing::warn!(why = refusal.why, "the host refused"),
                 }
             }
@@ -272,7 +272,7 @@ impl Holder {
 }
 
 impl Kept {
-    fn is_over(self, why: &str) {
+    fn ends_because(self, why: &str) {
         match self.begins {
             Some(begins) => drop(begins.send(Err(why.to_owned()))),
             None => self.end.ended(None, None),
