@@ -73,6 +73,7 @@ impl Steps<'_> {
         let label = match deed {
             Some(PrDeed::Merging) => say::acts::merging().to_owned(),
             Some(PrDeed::RunningAgain) => say::pr::starting_again().to_owned(),
+            Some(PrDeed::Creating) => say::pr::opening().to_owned(),
             None if is_given => say::pr::in_the_field().to_owned(),
             None => step.label(server, called(self.session.agent)),
         };

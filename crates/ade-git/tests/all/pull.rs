@@ -5,7 +5,7 @@ use crate::support::{Repo, git};
 use ade_git::{
     Brought, GitError, Snag, begin, bring_in, bring_in_a_stranger, bring_in_the_base, commit,
     has_commits, has_met_origin, introduce, introduces_everywhere, is_in_the_history, push, snag,
-    snapshot,
+    snapshot, subjects_since,
 };
 
 fn colleague(repo: &Repo, file: &str, text: &str) -> PathBuf {
@@ -281,4 +281,21 @@ fn a_branch_behind_its_base_takes_the_commits_of_the_base() {
     assert!(!is_in_the_history(&repo.root, "HEAD"));
     let again = bring_in_the_base(&repo.root, "main").unwrap();
     assert_eq!(again, Brought::Nothing);
+}
+
+#[test]
+fn the_commits_of_a_branch_are_told_from_the_first_to_the_last() {
+    let repo = Repo::with_origin();
+    repo.git(&["switch", "--quiet", "-c", "feature/splits"]);
+    for (file, subject) in [("a.txt", "Split by percent"), ("b.txt", "Round the last")] {
+        repo.write(file, "x\n");
+        repo.commit_all(subject);
+    }
+    let told = subjects_since(&repo.root, "main", 50).unwrap();
+    assert_eq!(told, ["Split by percent", "Round the last"]);
+    assert_eq!(
+        subjects_since(&repo.root, "main", 1).unwrap(),
+        ["Round the last"]
+    );
+    assert!(subjects_since(&repo.root, "nowhere", 50).is_err());
 }

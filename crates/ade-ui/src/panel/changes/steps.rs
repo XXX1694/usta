@@ -11,9 +11,11 @@ use gpui_kit::{
 };
 
 use super::answers::{Act, Shown};
+use super::drafting::sends;
 use super::next::{Foot, Next, Other};
 use super::takes::what_goes_in;
 use crate::choice::menu_of;
+use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
 use crate::forge::PrOther;
 use crate::panel::Panel;
@@ -82,10 +84,21 @@ impl Doer {
         publish::confirm(&self.branch, action, window, cx, pushes);
     }
 
+    fn opens_a_pr(&self, window: &mut Window, cx: &mut App) {
+        if !Part::Links.is_open() {
+            return self.publishes(GitAction::OpenPr, Deed::OPEN_PR, window, cx);
+        }
+        let (session, branch) = (self.session, self.branch.clone());
+        let drafts = |panel: &mut Panel, cx: &mut Context<Panel>| {
+            panel.draft_a_pr(session, branch, window, cx);
+        };
+        self.panel.update(cx, drafts).ok();
+    }
+
     fn does(&self, other: Other, window: &mut Window, cx: &mut App) {
         match other {
             Other::Push => self.publishes(GitAction::Push, Deed::PUSH, window, cx),
-            Other::OpenPr => self.publishes(GitAction::OpenPr, Deed::OPEN_PR, window, cx),
+            Other::OpenPr => self.opens_a_pr(window, cx),
             Other::AddServer => {
                 let own = self.clone();
                 let pushes = move |action: GitAction, cx: &mut App| {
@@ -147,6 +160,21 @@ impl Doer {
                 self.panel.update(cx, shows).ok();
             }
         }
+    }
+}
+
+impl Panel {
+    pub(super) fn publish_the_branch(
+        &mut self,
+        session: ade_core::SessionId,
+        action: GitAction,
+        cx: &mut Context<Self>,
+    ) {
+        let told = (Act::Publish, Deed::OPEN_PR, transparent_black());
+        let does = move |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+            cockpit.git_act(session, action, cx)
+        };
+        self.act_and_answer(session, told, does, cx);
     }
 }
 
@@ -213,6 +241,13 @@ impl Steps<'_> {
 
     pub(super) fn next(&self, foot: &Foot, cx: &Context<Panel>) -> Option<Button> {
         let next = foot.next?;
+        if let Some(form) = self
+            .panel
+            .shown_form(self.session.id)
+            .filter(|_| next == Next::OpenPr)
+        {
+            return Some(sends(self.panel, self.session.id, form, self.is_free(), cx));
+        }
         match next {
             Next::Commit => return Some(self.commit(cx)),
             Next::SeeConflicts => return Some(self.see_conflicts(cx)),

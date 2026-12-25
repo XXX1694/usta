@@ -391,3 +391,35 @@ ru = "Новое на {server}"
 with = ["n: count"]
 en = { one = "{n} commit", other = "{n} commits" }
 ru = { one = "{n} коммит", few = "{n} коммита", many = "{n} коммитов" }
+
+[new]
+en = "New PR"
+ru = "Новый PR"
+
+[its_name]
+en = "Name of the PR"
+ru = "Имя PR"
+
+[its_words]
+en = "What it changes and why"
+ru = "Что меняется и зачем"
+
+[into_branch]
+en = "Into"
+ru = "В ветку"
+
+[as_a_draft]
+en = "Draft"
+ru = "Черновик"
+
+[looks_like_a_key]
+en = "This looks like a key. Everyone who sees the PR will see it."
+ru = "Похоже на ключ. Его увидят все, кто видит PR."
+
+[open_anyway]
+en = "Open anyway"
+ru = "Открыть всё равно"
+
+[opening]
+en = "Opening"
+ru = "Открываю"

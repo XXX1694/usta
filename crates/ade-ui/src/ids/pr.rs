@@ -14,6 +14,12 @@ pub const PR_MERGE_ASKS: &str = "pr-merge-asks";
 pub const PR_MERGES: &str = "pr-merges";
 pub const PR_MERGES_NOT: &str = "pr-merges-not";
 pub const PR_WAY: &str = "pr-way";
+pub const PR_FORM: &str = "pr-form";
+pub const PR_FORM_CLOSE: &str = "pr-form-close";
+pub const PR_TITLE: &str = "pr-title";
+pub const PR_BODY: &str = "pr-body";
+pub const PR_BASE: &str = "pr-base";
+pub const PR_AS_A_DRAFT: &str = "pr-as-a-draft";
 pub const PR_NEW_THERE: &str = "pr-new-there";
 
 pub fn pr_check(group: &str, name: &str) -> ElementId {

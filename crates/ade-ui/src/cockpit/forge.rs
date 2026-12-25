@@ -52,7 +52,10 @@ impl Forge {
         keeper.looks_at(session, place);
         match self.followed.get(&session).filter(|_| is_known) {
             Some(known) => {
-                keeper.remembers(session, Followed::clone(known));
+                match known.number {
+                    Some(_) => keeper.remembers(session, Followed::clone(known)),
+                    None => keeper.again(session),
+                }
                 false
             }
             None => self.followed.remove(&session).is_some(),
@@ -274,6 +277,12 @@ impl Cockpit {
         self.open_session(session, cx);
         if waits_there {
             self.show_panel(PanelTab::Changes, cx);
+        }
+    }
+
+    pub(super) fn name_the_pr(&self, session: SessionId, id: PrId) {
+        if let Some(keeper) = &self.forge.keeper {
+            keeper.numbered(session, id);
         }
     }
 

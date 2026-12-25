@@ -66,6 +66,7 @@ impl Panel {
                         this.review.forget(removed);
                     }
                     Change::Committed(session) => this.committed(session, window, cx),
+                    Change::PrMade(session) => this.review.lets_the_form_go(session),
                     _ => {}
                 },
             );

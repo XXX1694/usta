@@ -7,7 +7,7 @@ use ade_core::{Lack, SessionId, StoreAsk};
 use ade_forge::Door;
 use gpui_kit::{AppContext as _, Context};
 
-use super::{Cockpit, Heard};
+use super::{Change, Cockpit, Heard};
 use crate::motion::now;
 use crate::tokens::waits;
 
@@ -18,6 +18,7 @@ const AFTER_A_START: [i64; 3] = [3, 10, 30];
 pub enum PrDeed {
     Merging,
     RunningAgain,
+    Creating,
 }
 
 #[derive(Clone, Debug)]
@@ -49,6 +50,7 @@ impl Deeds {
         let is_done = match self.going.get(&session) {
             Some(PrDeed::Merging) => PrStage::from(seen.state) != PrStage::Open,
             Some(PrDeed::RunningAgain) => seen.is_going(),
+            Some(PrDeed::Creating) => true,
             None => false,
         };
         if is_done {
@@ -115,6 +117,50 @@ impl Cockpit {
         .detach();
     }
 
+    pub(super) fn begins_a_deed(&mut self, session: SessionId, deed: PrDeed) -> bool {
+        if self.deeds.going.contains_key(&session) {
+            return false;
+        }
+        self.deeds.refused.remove(&session);
+        self.deeds.going.insert(session, deed);
+        true
+    }
+
+    pub(super) fn pr_was_made(
+        &mut self,
+        session: SessionId,
+        made: Result<PrId, Lack>,
+        cx: &mut Context<Self>,
+    ) {
+        match made {
+            Ok(id) => {
+                self.name_the_pr(session, id);
+                self.lets_go_in_a_while(session, cx);
+                cx.emit(Change::PrMade(session));
+            }
+            Err(why) => {
+                self.deeds.going.remove(&session);
+                self.write_the_prs(
+                    vec![StoreAsk::Pr {
+                        session,
+                        followed: None,
+                    }],
+                    cx,
+                );
+                let (head, at) = (String::new(), now(cx));
+                self.deeds
+                    .refused
+                    .insert(session, Refusal { why, head, at });
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn why_no_pr_was_made(&self, session: SessionId) -> Option<&Lack> {
+        let refusal = self.deeds.refused.get(&session)?;
+        refusal.head.is_empty().then_some(&refusal.why)
+    }
+
     fn does_there(
         &mut self,
         session: SessionId,
@@ -126,11 +172,9 @@ impl Cockpit {
         let (Some(doors), Some(pr)) = (self.doors(), seen) else {
             return false;
         };
-        if self.deeds.going.contains_key(&session) {
+        if !self.begins_a_deed(session, deed) {
             return false;
         }
-        self.deeds.refused.remove(&session);
-        self.deeds.going.insert(session, deed);
         let (id, head) = (pr.id.clone(), pr.head.clone());
         let done = cx.background_spawn(async move {
             let door = doors.door(pr.id.repo.kind)?;

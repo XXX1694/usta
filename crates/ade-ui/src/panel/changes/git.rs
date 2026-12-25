@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div};
 
 use super::comment::without_its_file;
+use super::drafting::form;
 use super::footer::footer;
 use super::merging::question;
 use super::sheet::sheet;
@@ -32,7 +33,9 @@ pub(super) fn review(
     let seen = followed
         .as_ref()
         .and_then(|followed| followed.seen.as_ref());
-    let body = if let Some(pr) = seen {
+    let body = if let Some(drafting) = panel.shown_form(session.id).filter(|_| seen.is_none()) {
+        form(panel, session.id, drafting, cx)
+    } else if let Some(pr) = seen {
         sheet(panel, session, view, pr, cx)
     } else if view.files.is_empty() {
         clean(view, cx).into_any_element()

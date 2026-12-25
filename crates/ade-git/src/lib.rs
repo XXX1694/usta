@@ -69,7 +69,9 @@ pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
 pub use ports::{Lent, free_ports_of_the_gone, port_env, port_of, port_to_run};
 pub use private::{is_private, secrets_of};
-pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within, fetch_own_branch};
+pub use pull::{
+    Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within, fetch_own_branch,
+};
 pub use rehouse::rehouse;
 pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
@@ -79,7 +81,7 @@ pub use revert::{Reverted, discard_every, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen};
-pub use since::{is_in_the_history, paths_since, stands_at};
+pub use since::{is_in_the_history, paths_since, stands_at, subjects_since};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,

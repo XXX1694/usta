@@ -1,6 +1,7 @@
 mod answers;
 mod columns;
 mod comment;
+mod drafting;
 mod drafts;
 mod file;
 mod footer;
@@ -36,6 +37,7 @@ pub(crate) use self::lines::side_of;
 
 use self::answers::{Act, Answers};
 use self::columns::Columns;
+use self::drafting::Form;
 use self::drafts::Draft;
 use self::index::Index;
 use self::merging::Asks;
@@ -78,6 +80,7 @@ pub(super) struct ReviewState {
     answers: Answers,
     sheet: Sheet,
     asks: Option<Asks>,
+    forms: HashMap<SessionId, Form>,
 }
 
 impl ReviewState {
@@ -125,7 +128,12 @@ impl ReviewState {
             answers: Answers::default(),
             sheet: Sheet::default(),
             asks: None,
+            forms: HashMap::new(),
         }
+    }
+
+    pub(super) fn lets_the_form_go(&mut self, session: SessionId) {
+        self.forms.remove(&session);
     }
 
     pub(super) fn forget(&mut self, session: SessionId) {
@@ -133,6 +141,7 @@ impl ReviewState {
         self.committing.remove(&session);
         self.answers.forget(session);
         self.sheet.forget(session);
+        self.forms.remove(&session);
         self.shelf.forget(session);
         self.index.forget(session);
         if self

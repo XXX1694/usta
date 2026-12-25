@@ -36,6 +36,7 @@ pub enum Change {
     HistoryRenewed,
     AnswerLost(EventId),
     PrNeedsYou(SessionId),
+    PrMade(SessionId),
 }
 
 #[derive(Debug, Default)]
