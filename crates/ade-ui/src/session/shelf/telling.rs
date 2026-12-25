@@ -7,6 +7,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Hsla, Pixels, SharedString, Window, div};
 
 use super::album::Face;
+use super::flight::in_flight;
 use super::tile::{
     developed, longest_note, name_of, note_of, room_for, short, signed, still, whole_room_for,
 };
@@ -123,7 +124,8 @@ fn here(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
             let note = note_of(path, seen);
             let spoken = format!("{name}, {note}");
             let square = match &seen.still {
-                Some(image) => still(image, developed(*since, window, cx), cx),
+                Some(image) => in_flight(path, image, window, cx)
+                    .unwrap_or_else(|| still(image, developed(*since, window, cx), cx)),
                 None => signed(seen.kind.icon(), cx).into_any_element(),
             };
             if let Some(element) = &seen.element {

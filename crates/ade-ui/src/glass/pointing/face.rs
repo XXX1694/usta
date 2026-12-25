@@ -24,12 +24,18 @@ struct Inks {
     edge: Hsla,
 }
 
-fn placed(laid: &Laid, area: Area) -> Bounds<Pixels> {
+pub(super) fn cut_out(laid: &Laid, area: Area) -> Bounds<Pixels> {
     let corner = |x: f32, y: f32| laid.point_of(Place::new(x, y));
-    let gap = point(size::FRAME_GAP, size::FRAME_GAP);
-    let from = corner(area.left, area.top) - gap;
-    let to = corner(area.left + area.width, area.top + area.height) + gap;
+    let from = corner(area.left, area.top);
+    let to = corner(area.left + area.width, area.top + area.height);
     Bounds::from_corners(from, to).intersect(&laid.picture)
+}
+
+fn placed(laid: &Laid, area: Area) -> Bounds<Pixels> {
+    let bare = cut_out(laid, area);
+    let gap = point(size::FRAME_GAP, size::FRAME_GAP);
+    let grown = Bounds::from_corners(bare.origin - gap, bare.bottom_right() + gap);
+    grown.intersect(&laid.picture)
 }
 
 fn lined(

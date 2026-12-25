@@ -11,13 +11,14 @@ use ade_devices::android::Sdk;
 use ade_devices::ios::{SCREEN_FLAG, Simctl, serve_screen};
 use ade_devices::live::{Live, Pace, Picture};
 use ade_devices::web::WebDevice;
-use ade_devices::{Device, Part, Sketch};
+use ade_devices::{Device, Part, Sketch, Target};
 
 const PATIENCE: Duration = Duration::from_secs(420);
 const COMES_WITHIN: Duration = Duration::from_secs(90);
 const LOOKS_EVERY: Duration = Duration::from_millis(700);
 const COVER: [u8; 3] = [128, 128, 128];
 const TYPED: &str = "hunter2";
+const REFUSES: &str = "No thanks";
 const SHOTS: &str = "USTA_SHOTS";
 const PAGE: &str = "<!doctype html><meta charset=utf-8><meta name=viewport \
     content='width=device-width, initial-scale=1'><title>Ferry</title><style>\
@@ -76,6 +77,14 @@ fn sketched_with(device: &mut dyn Device, name: &str) -> Sketch {
             return sketch.clone();
         }
         assert!(begun.elapsed() < COMES_WITHIN, "no {name}: {sketch:?}");
+        let refuses = sketch.ok().and_then(|sketch| {
+            let (_, button) = called(&sketch, REFUSES)?;
+            Some(button.reference.clone())
+        });
+        if let Some(refuses) = refuses {
+            println!("a sheet of the browser is closed");
+            device.tap(&Target::Element(refuses)).unwrap();
+        }
         sleep(LOOKS_EVERY);
     }
 }

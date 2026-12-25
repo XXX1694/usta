@@ -16,6 +16,7 @@ use crate::closed;
 use crate::cockpit::PanelTab;
 use crate::glass::{Pick, Pointed, Screen};
 use crate::ids;
+use crate::session::shelf::lifts;
 use crate::shortcuts::PointAtElement;
 use crate::toasts::{self, Toast};
 use crate::widgets::inline_icon;
@@ -171,7 +172,7 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let session = place.session;
+        let (session, from) = (place.session, pick.from);
         let (sketch, picture, at) = (pick.sketch.clone(), pick.picture.clone(), pick.at);
         let written = told(pick, place).and_then(|element| {
             let shot = move || sketch.shot(&picture, at);
@@ -185,6 +186,10 @@ impl Panel {
             let written = written.await;
             this.update_in(cx, |this, window, cx| match written {
                 Ok(file) => {
+                    let is_beside = !this.cockpit.read(cx).panel_is_apart();
+                    if let Some(from) = from.filter(|_| is_beside) {
+                        lifts(&file, from, cx);
+                    }
                     let draft = enclosed::enclose("", [file.to_string_lossy()]);
                     this.cockpit
                         .update(cx, |cockpit, cx| cockpit.offer_draft(session, draft, cx));
