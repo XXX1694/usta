@@ -282,8 +282,8 @@ impl SessionView {
                 self.list.scroll_to_reveal_item(0);
             }
             "end" => self.list.scroll_to_end(),
-            "up" => self.list.scroll_by(-size::ROW_TWO),
-            _ => self.list.scroll_by(size::ROW_TWO),
+            "up" => self.list.scroll_by((-size::ROW_TWO).px()),
+            _ => self.list.scroll_by(size::ROW_TWO.px()),
         }
     }
 }

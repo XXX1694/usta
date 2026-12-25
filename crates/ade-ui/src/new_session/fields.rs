@@ -52,7 +52,7 @@ impl Listed {
         h_flex()
             .flex_none()
             .gap(space::S2)
-            .child(stack_mark(self.stack.as_deref(), size::ICON, cx))
+            .child(stack_mark(self.stack.as_deref(), size::ICON.px(), cx))
             .child(
                 div()
                     .flex_none()

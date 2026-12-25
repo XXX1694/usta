@@ -133,6 +133,7 @@ mod shelf;
 mod shelf_waiting;
 mod side_panel;
 mod sidebar_keys;
+mod sizes;
 mod slept;
 mod slide;
 mod starts;

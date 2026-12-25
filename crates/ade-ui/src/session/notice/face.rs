@@ -47,7 +47,7 @@ pub(crate) fn face(face: Face, sheet: Sheet, cx: &App) -> AnyElement {
         ids::SESSION_NOTICE_SIGN.into(),
         face.sign,
         named.clone(),
-        size::LIVING_LINE,
+        size::LIVING_LINE.px(),
         ink,
     )
     .test_support();

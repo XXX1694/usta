@@ -89,7 +89,7 @@ impl Line {
         match self {
             Self::Label { .. } | Self::Projects => toc::OVER_A_CAPTION + size::ROW_SM,
             Self::Session { height, .. } => *height,
-            Self::Project { .. } | Self::Earlier { .. } | Self::More { .. } => size::ROW_SM,
+            Self::Project { .. } | Self::Earlier { .. } | Self::More { .. } => size::ROW_SM.px(),
             Self::Air(_) => space::S2,
         }
     }

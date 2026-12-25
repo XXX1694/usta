@@ -172,7 +172,7 @@ fn beside_mark(session: &TaskSession, cx: &App) -> AnyElement {
     toiling_mark(
         session.agent,
         session.toil(),
-        size::MARK,
+        size::MARK.px(),
         ids::thinking(session.id),
         cx,
     )
