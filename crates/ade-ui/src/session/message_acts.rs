@@ -14,6 +14,7 @@ use super::SessionView;
 use super::apart::apart;
 use super::back;
 use super::items::body_of;
+use crate::closed::Part;
 use crate::fill;
 use crate::ids;
 use crate::tokens::{Type, inner_ring, size, space};
@@ -21,8 +22,8 @@ use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 
 impl SessionView {
-    fn is_led_to(&self, message: EventId, window: &Window) -> bool {
-        let signs = [&self.pencil, &self.way_back];
+    pub(super) fn is_led_to(&self, message: EventId, window: &Window) -> bool {
+        let signs = [&self.pencil, &self.way_back, &self.rules.sign];
         let is_on_a_sign = signs.iter().any(|sign| sign.is_focused(window));
         self.rings(message, window) || (is_on_a_sign && self.walk.is_here(message.into()))
     }
@@ -147,6 +148,7 @@ pub(super) fn menu(
         let selected = TextSelection::selected_text(window, cx);
         let selected = Some(selected.trim().to_owned()).filter(|text| !text.is_empty());
         let piece = selected.clone().unwrap_or_default();
+        let said = piece.clone();
         let menu = match selected {
             Some(selected) => menu.item(copies(say::editing::copy_selected(), selected)),
             None => menu,
@@ -162,6 +164,15 @@ pub(super) fn menu(
         let changes = PopupMenuItem::new(say::editing::change()).on_click(move |_, window, cx| {
             its.update(cx, |view, cx| view.changes_a_message(message, window, cx));
         });
+        let maker = view.clone();
+        let piece = said.clone();
+        let ruled = Part::Rules.is_open().then(|| {
+            PopupMenuItem::new(say::rule::make_it_a_rule()).on_click(move |_, window, cx| {
+                maker.update(cx, |view, cx| {
+                    view.makes_a_rule(message, &piece, window, cx)
+                });
+            })
+        });
         let goes_back = view.read(cx).names_the_return(message, cx).map(|label| {
             let view = view.clone();
             PopupMenuItem::new(label).on_click(move |_, window, cx| {
@@ -173,6 +184,10 @@ pub(super) fn menu(
             .separator()
             .item(changes)
             .item(keeps);
+        let menu = match ruled {
+            Some(ruled) => menu.item(ruled),
+            None => menu,
+        };
         let menu = match goes_back {
             Some(goes_back) => menu.item(goes_back),
             None => menu,

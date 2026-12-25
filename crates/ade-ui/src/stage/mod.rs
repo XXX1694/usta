@@ -1,12 +1,14 @@
 mod agents;
 mod bar;
 mod board;
+mod collide;
 mod forge;
 mod git;
 mod memory;
 mod minute;
 mod phones;
 mod road;
+mod rule;
 mod services;
 mod side_talk;
 
@@ -158,6 +160,12 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     cockpit.update(cx, |cockpit, cx| {
         if let Some(sent) = shown.filter(|_| scene.has_a_pr() && walks.is_none()) {
             show_what_was_sent(cockpit, sent, cx);
+        }
+        if scene.has_a_collision() {
+            collide::set(cockpit, cx);
+        }
+        if let Some(shown) = shown.filter(|_| scene == Scene::Rule) {
+            rule::offer(cockpit, shown, cx);
         }
         if let Some(shown) = shown {
             cockpit.stages_the_points(shown, &returns.points);

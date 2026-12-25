@@ -52,9 +52,11 @@ pub enum Scene {
     ChatSent,
     Home,
     HomeAway,
+    Collide,
     Queue,
     Morning,
     Win,
+    Rule,
     Permission,
     PermissionEdit,
     PermissionDelete,
@@ -106,9 +108,11 @@ impl Scene {
         Scene::ChatSent,
         Scene::Home,
         Scene::HomeAway,
+        Scene::Collide,
         Scene::Queue,
         Scene::Morning,
         Scene::Win,
+        Scene::Rule,
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
@@ -149,9 +153,11 @@ impl Scene {
             Scene::ChatSent => "chat-sent",
             Scene::Home => "home",
             Scene::HomeAway => "home-away",
+            Scene::Collide => "collide",
             Scene::Queue => "queue",
             Scene::Morning => "morning",
             Scene::Win => "win",
+            Scene::Rule => "rule",
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
@@ -193,8 +199,12 @@ impl Scene {
     pub fn is_home(self) -> bool {
         matches!(
             self,
-            Scene::Home | Scene::HomeAway | Scene::Queue | Scene::Morning
+            Scene::Home | Scene::HomeAway | Scene::Collide | Scene::Queue | Scene::Morning
         )
+    }
+
+    pub fn has_a_collision(self) -> bool {
+        self == Scene::Collide
     }
 
     pub fn has_a_phone(self) -> bool {
@@ -240,10 +250,10 @@ impl Scene {
 
     fn star(self) -> &'static Role {
         match self {
-            Scene::Chat => &splits::ROLE,
+            Scene::Chat | Scene::Rule => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
             Scene::ChatSent => &others::GIVEN_AT_ONCE,
-            Scene::Home | Scene::HomeAway => &others::PAYMENTS,
+            Scene::Home | Scene::HomeAway | Scene::Collide => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
             Scene::Win => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,

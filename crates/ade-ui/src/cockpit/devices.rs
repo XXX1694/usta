@@ -17,7 +17,7 @@ const SOONEST: Duration = Duration::from_millis(1);
 
 #[derive(Default)]
 pub(super) struct Devices {
-    toolbox: Option<Toolbox>,
+    pub(super) toolbox: Option<Toolbox>,
     surfaces: HashMap<SessionId, Vec<Surface>>,
     listed: Vec<Listed>,
     places: HashMap<SessionId, Place>,
@@ -63,6 +63,7 @@ impl Cockpit {
         self.desk
             .update(cx, |desk, cx| desk.attach(move || lent.board(), cx));
         self.devices.toolbox = Some(toolbox);
+        self.lends_the_rulebook();
         cx.notify();
         if let Some(server) = server {
             self.terminals

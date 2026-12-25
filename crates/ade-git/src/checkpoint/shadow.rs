@@ -24,7 +24,7 @@ const CONFIG: &str = "[core]\n\tbare = false\n\thooksPath = /dev/null\n\tfsmonit
      \tsplitIndex = false\n\tlogAllRefUpdates = false\n\tautocrlf = false\n\tsafecrlf = false\n\
      \tattributesFile = /dev/null\n\tsparseCheckout = false\n[gc]\n\tauto = 0\n\
      [maintenance]\n\tauto = false\n[index]\n\tsparse = false\n";
-const NOBODY: [(&str, &str); 4] = [
+pub(crate) const NOBODY: [(&str, &str); 4] = [
     ("GIT_AUTHOR_NAME", "Usta"),
     ("GIT_AUTHOR_EMAIL", "usta@example.invalid"),
     ("GIT_COMMITTER_NAME", "Usta"),
@@ -47,7 +47,7 @@ pub(super) fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-pub(super) fn fed(paths: &[String]) -> Vec<u8> {
+pub(crate) fn fed(paths: &[String]) -> Vec<u8> {
     let mut fed = Vec::new();
     for path in paths {
         fed.extend_from_slice(path.as_bytes());
@@ -56,7 +56,7 @@ pub(super) fn fed(paths: &[String]) -> Vec<u8> {
     fed
 }
 
-fn quoted(path: &Path) -> String {
+pub(crate) fn quoted(path: &Path) -> String {
     let path = path.to_string_lossy();
     format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\""))
 }
