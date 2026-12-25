@@ -327,7 +327,7 @@ impl Holder {
                 self.tells_there.send_modify(|there| {
                     let mut there = there.iter_mut().flatten();
                     if let Some(seen) = there.find(|seen| seen.terminal == terminal) {
-                        seen.ended = Some(end.clone());
+                        seen.ended = Some(end);
                     }
                 });
                 if let Some(kept) = ends.get(&terminal) {
