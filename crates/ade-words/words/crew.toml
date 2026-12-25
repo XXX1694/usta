@@ -1,0 +1,122 @@
+[agents]
+with = ["n: count"]
+en = { one = "{n} agent", other = "{n} agents" }
+ru = { one = "{n} агент", few = "{n} агента", many = "{n} агентов" }
+
+[at_work]
+with = ["who: crowd"]
+en = { one = "at work", several = "at work" }
+ru = { one = "работает", several = "работают" }
+
+[needs_you]
+with = ["who: crowd"]
+en = { one = "needs you", several = "need you" }
+ru = { one = "ждёт вас", several = "ждут вас" }
+
+[wait]
+with = ["who: crowd"]
+en = { one = "waits for other agents", several = "wait for other agents" }
+ru = { one = "ждёт других агентов", several = "ждут других агентов" }
+
+[done]
+with = ["who: crowd"]
+en = { one = "done", several = "done" }
+ru = { one = "закончил", several = "закончили" }
+
+[failed]
+with = ["who: crowd"]
+en = { one = "failed", several = "failed" }
+ru = { one = "не справился", several = "не справились" }
+
+[stopped]
+with = ["who: crowd"]
+en = { one = "stopped", several = "stopped" }
+ru = { one = "остановлен", several = "остановлены" }
+
+[who_does]
+with = ["who", "does"]
+en = "{who} {does}"
+ru = "{who} {does}"
+
+[and_then]
+with = ["first", "rest"]
+en = "{first}. {rest}"
+ru = "{first}. {rest}"
+
+[waiting_for]
+with = ["names"]
+en = "Waiting for {names}"
+ru = "Ждёт: {names}"
+
+[waiting_for_agents]
+en = "Waiting for agents"
+ru = "Ждёт агентов"
+
+[so_many_at_work]
+with = ["n: count"]
+en = { one = "{n} agent at work", other = "{n} agents at work" }
+ru = { one = "{n} агент работает", few = "{n} агента работают", many = "{n} агентов работают" }
+
+[claude_waits_for]
+with = ["names"]
+en = "Claude is waiting for {names}"
+ru = "Claude ждёт: {names}"
+
+[claude_waits]
+en = "Claude is waiting for agents"
+ru = "Claude ждёт агентов"
+
+[denied]
+with = ["n"]
+en = "{n} denied"
+ru = "отказов: {n}"
+
+[steps]
+with = ["n: count"]
+en = { one = "{n} step", other = "{n} steps" }
+ru = { one = "{n} шаг", few = "{n} шага", many = "{n} шагов" }
+
+[starting]
+en = "Starting"
+ru = "Начинает"
+
+[working]
+en = "Working"
+ru = "Работает"
+
+[asks_you]
+en = "Needs you"
+ru = "Ждёт вас"
+
+[waits]
+en = "Waits for other agents"
+ru = "Ждёт других агентов"
+
+[is_done]
+en = "Done"
+ru = "Готово"
+
+[has_failed]
+en = "Failed"
+ru = "Не вышло"
+
+[was_stopped]
+en = "Stopped"
+ru = "Остановлен"
+
+[no_report]
+en = "Ended without a report"
+ru = "Закончил без отчёта"
+
+[no_reason]
+en = "Stopped without saying why"
+ru = "Остановился и не сказал почему"
+
+[show_the_team]
+en = "Show the team"
+ru = "Показать команду"
+
+[claude_does]
+with = ["doing"]
+en = "Claude is {doing}"
+ru = "Claude {doing}"

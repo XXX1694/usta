@@ -2,6 +2,8 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
+use crate::wish::Wish;
+
 pub const ASKED_BYTES: usize = 64 * 1024;
 pub const ASKED_LINES: usize = 1_500;
 
@@ -34,6 +36,8 @@ pub struct Asked {
     pub lasting: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub in_terminal: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wish: Option<Wish>,
     #[serde(skip)]
     unsaved: Option<String>,
 }
@@ -56,6 +60,7 @@ impl Asked {
             always: Vec::new(),
             lasting: None,
             in_terminal: false,
+            wish: None,
             unsaved: None,
         }
     }
@@ -72,12 +77,25 @@ impl Asked {
         self
     }
 
+    pub(crate) fn unsaved(&self) -> Option<&str> {
+        self.unsaved.as_deref()
+    }
+
+    pub(crate) fn puts_back(&mut self, unsaved: String) {
+        self.unsaved = Some(unsaved);
+    }
+
     pub fn shown(&self) -> &str {
         self.unsaved.as_deref().unwrap_or(&self.text)
     }
 
     pub fn at(mut self, path: impl Into<String>) -> Self {
         self.path = Some(path.into());
+        self
+    }
+
+    pub fn wishing(mut self, wish: Wish) -> Self {
+        self.wish = Some(wish);
         self
     }
 

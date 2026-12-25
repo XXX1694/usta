@@ -1,7 +1,7 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla};
 
-use crate::look::ActiveLook as _;
+use crate::look::{self, ActiveLook as _};
 
 pub fn card(cx: &App) -> Hsla {
     cx.theme().group_box
@@ -76,6 +76,13 @@ pub fn added(cx: &App) -> Hsla {
 
 pub fn removed(cx: &App) -> Hsla {
     cx.look().diff.removed
+}
+
+pub fn on_bezel(cx: &App) -> Hsla {
+    match cx.look().is_dark {
+        true => cx.theme().muted_foreground,
+        false => look::black().ink.quiet,
+    }
 }
 
 pub fn bezel(cx: &App) -> Hsla {

@@ -132,6 +132,12 @@ fn the_panel_is_never_narrower_than_its_words(cx: &mut TestAppContext) {
     assert_eq!(panel(cx), px(320.));
     press(cx, "cmd-= cmd-= cmd-=");
     assert_eq!(panel(cx), px(369.));
+    press(cx, "cmd-0");
+    assert_eq!(panel(cx), px(320.), "the person's own width is back");
+    press(cx, "cmd-= cmd-= cmd-=");
+    cockpit.update(cx, |cockpit, cx| cockpit.size_panel(px(420.), cx));
+    press(cx, "cmd-0");
+    assert_eq!(panel(cx), px(420.), "a width chosen meanwhile stays");
 }
 
 #[gpui_kit::test]

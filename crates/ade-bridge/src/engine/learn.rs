@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+
+use ade_core::wish::Place;
 use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
 use ade_words::Told;
 
@@ -7,7 +10,29 @@ use crate::agent::Agent;
 use crate::event::Common;
 
 impl Live {
+    pub(super) fn place(&self) -> Place<'_> {
+        let at = self.stands_at.as_deref();
+        let real = self.real_root.as_ref().map(|(_, real)| real.as_path());
+        let real = real.filter(|real| at.is_some_and(|at| at.starts_with(real)));
+        Place {
+            folder: Some(real.unwrap_or(&self.session.project_root)),
+            at,
+        }
+    }
+
+    fn stands(&mut self, at: Option<&PathBuf>) {
+        self.stands_at = at.cloned();
+        let root = &self.session.project_root;
+        let is_elsewhere = at.is_some_and(|at| !at.starts_with(root));
+        let is_known = self.real_root.as_ref().is_some_and(|(of, _)| of == root);
+        if is_elsewhere && !is_known {
+            let real = root.canonicalize().unwrap_or_else(|_| root.clone());
+            self.real_root = Some((root.clone(), real));
+        }
+    }
+
     pub(super) fn absorb(&mut self, common: &Common) -> Option<Told> {
+        self.stands(common.cwd.as_ref());
         if let Agent::Sub(id) = Agent::of(common) {
             self.crew.meet(&id, common.agent_type.as_deref());
             return None;
@@ -78,6 +103,7 @@ impl Live {
         merged.trouble = known_to_both(heard, ours);
         merged.agent_mode = ours.agent_mode;
         merged.heard_at = ours.heard_at;
+        merged.rested_at = ours.rested_at.max(heard.rested_at);
         merged.cleared_at = ours.cleared_at.max(heard.cleared_at);
         merged.turn_started_at = ours.turn_started_at;
         merged.waits_for_subagents = ours.waits_for_subagents;

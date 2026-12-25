@@ -19,7 +19,7 @@ pub fn nothing_was_said(session: &TaskSession) -> bool {
         .is_some_and(|trouble| trouble.cause == Cause::NotStarted);
     session.agent == AgentKind::Claude
         && session.prompt.is_empty()
-        && (never_ran || session.title == NEW_SESSION_TITLE)
+        && (never_ran || session.title == NEW_SESSION_TITLE || session.titled_by_its_task)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -94,10 +94,28 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<SessionId> {
+        self.start_with(project, choices, None, window, cx)
+    }
+
+    pub fn start_with(
+        &mut self,
+        project: ProjectId,
+        choices: Choices,
+        task: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<SessionId> {
         let project = Arc::clone(self.state.project(project)?);
-        let session =
+        let mut session =
             TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone()).with_project(project.id);
-        Some(self.launch(choices.apply(session), true, window, cx))
+        if let Some(task) = &task {
+            session.waits_with(task);
+        }
+        let id = self.launch(choices.apply(session), true, window, cx);
+        if let Some(task) = task {
+            self.say_first(id, task, cx);
+        }
+        Some(id)
     }
 
     pub(super) fn launch(
@@ -233,6 +251,7 @@ impl Cockpit {
                 self.settle_with(session, AgentStatus::Idle, note, cut, cx);
             }
             TerminalsEvent::AgentPrinted(session) => self.agent_printed(session, cx),
+            TerminalsEvent::AgentMoved(session) => self.look_for_a_question(session, cx),
             TerminalsEvent::AgentTypedTo(session) => self.look_after_a_key(session, cx),
             TerminalsEvent::AgentExited { session, .. } if self.starts_again(session, cx) => {}
             TerminalsEvent::AgentExited { session, code } => {
@@ -285,6 +304,7 @@ impl Cockpit {
         }
         let mut session = TaskSession::clone(current);
         session.agent_status = status;
+        session.may_have_come_to_rest(current.agent_status);
         if status.is_ended() && session.gate_status == GateStatus::Running {
             session.gate_status = GateStatus::NotRun;
         }

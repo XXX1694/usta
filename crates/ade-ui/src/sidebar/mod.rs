@@ -14,13 +14,13 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use ade_core::{SessionId, time};
+use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, Focusable as _, Pixels, ScrollHandle, Subscription,
-    TestSupportExt, Window, canvas, div,
+    AnyElement, Context, Entity, FocusHandle, Pixels, ScrollHandle, Subscription, TestSupportExt,
+    Window, canvas, div,
 };
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey};
@@ -29,61 +29,45 @@ use crate::commits::{Chronicle, fade_below};
 use crate::focus::Walk;
 use crate::motion::{self, Reveal};
 use crate::page::scrolled;
-use crate::shortcuts::NewSession;
-use crate::tokens::{Type, space};
-use crate::{ids, new_session};
+use crate::shortcuts::{NewSession, OpenPalette};
+use crate::tokens::space;
+use crate::{command_palette, ids, new_session};
 pub(crate) use group::quiet_logo;
 use keys::Spot;
 use lines::Line;
-use nav::{hint, nav_row};
+use nav::{hint, keys as keys_of, nav_row};
 pub(crate) use room::{Block, Placed, Rooms, Stay};
-
-const NOTHING_FOUND: &str = "No matches";
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,
-    search: Entity<InputState>,
     collapsed: HashSet<GroupKey>,
     rooms: Rooms<Line>,
-    sought: String,
     walk: Walk<Spot>,
+    finder: FocusHandle,
     scroll: ScrollHandle,
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
     over: Option<SessionId>,
     commits: commits::Commits,
-    _subscriptions: [Subscription; 3],
+    _subscription: Subscription,
 }
 
 impl Sidebar {
-    pub fn new(chronicle: Entity<Chronicle>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Self>) -> Self {
         let cockpit = chronicle.read(cx).cockpit().clone();
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
-        let subscriptions = [
-            cx.observe(&cockpit, |_, _, cx| cx.notify()),
-            cx.observe(&search, |_, _, cx| cx.notify()),
-            cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
-                if matches!(
-                    event,
-                    InputEvent::Change | InputEvent::Focus | InputEvent::Blur
-                ) {
-                    cx.notify();
-                }
-            }),
-        ];
+        let subscription = cx.observe(&cockpit, |_, _, cx| cx.notify());
         Self {
             cockpit,
-            search,
             collapsed: HashSet::new(),
             rooms: Rooms::default(),
-            sought: String::new(),
             walk: Walk::new(cx),
+            finder: cx.focus_handle().tab_stop(true),
             scroll: ScrollHandle::new(),
             overflows: Rc::default(),
             pointed: None,
             over: None,
             commits: commits::Commits::new(chronicle, cx),
-            _subscriptions: subscriptions,
+            _subscription: subscription,
         }
     }
 
@@ -101,15 +85,6 @@ impl Sidebar {
         )
         .absolute()
         .size_0()
-    }
-
-    pub fn searching(&self, cx: &App) -> gpui_kit::FocusHandle {
-        self.search.read(cx).focus_handle(cx)
-    }
-
-    pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.search
-            .update(cx, |search, cx| search.focus(window, cx));
     }
 
     pub fn is_collapsed(&self, key: GroupKey) -> bool {
@@ -137,25 +112,11 @@ impl Sidebar {
         cx.notify();
     }
 
-    fn query(&self, cx: &App) -> String {
-        self.search.read(cx).value().trim().to_owned()
-    }
-
-    fn list(
-        &mut self,
-        query: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Vec<AnyElement> {
-        let lines = self.lines(query, cx);
+    fn list(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let lines = self.lines(cx);
         self.walk_along(&lines, window, cx);
         let is_reading = self.cockpit.read(cx).is_reading_the_store();
-        let moves = query.is_empty() && self.sought == query && !is_reading && !cx.reduce_motion();
-        query.clone_into(&mut self.sought);
-        if lines.is_empty() && !query.is_empty() {
-            self.rooms = Rooms::default();
-            return vec![nothing_found(cx)];
-        }
+        let moves = !is_reading && !cx.reduce_motion();
         self.rooms.settle(lines, moves, motion::now(cx));
         let blocks = self.rooms.blocks();
         let mut drawn = Vec::new();
@@ -225,22 +186,30 @@ impl Sidebar {
         let home = nav_row(
             ids::SIDEBAR_HOME,
             IconName::House,
-            "Home",
+            say::commands::home(),
             at_home,
             window,
             cx,
         );
-        let search = self.search_row(window, cx);
+        let search = nav_row(
+            ids::SIDEBAR_SEARCH,
+            IconName::Search,
+            say::sidebar::search(),
+            false,
+            window,
+            cx,
+        );
+        let opens = keys_of(&OpenPalette, window, cx);
         let begin = nav_row(
             ids::SIDEBAR_NEW_SESSION,
             IconName::SquarePen,
-            "New session",
+            say::commands::new_session(),
             false,
             window,
             cx,
         );
         let keys = hint(&NewSession, window, cx);
-        let (homeward, launcher) = (self.cockpit.clone(), self.cockpit.clone());
+        let [homeward, finder, launcher] = [(); 3].map(|()| self.cockpit.clone());
         v_flex()
             .flex_none()
             .px(space::S2)
@@ -250,7 +219,13 @@ impl Sidebar {
                 })
                 .test_support(),
             )
-            .child(search)
+            .child(
+                search
+                    .children(opens)
+                    .on_click(move |_, window, cx| command_palette::open(&finder, window, cx))
+                    .test_support()
+                    .track_focus(&self.finder),
+            )
             .child(
                 begin
                     .children(keys)
@@ -262,22 +237,9 @@ impl Sidebar {
     }
 }
 
-fn nothing_found(cx: &App) -> AnyElement {
-    div()
-        .id(ids::SIDEBAR_NOTHING)
-        .mt(space::S3)
-        .px(space::S3)
-        .type_meta()
-        .text_color(cx.theme().muted_foreground)
-        .child(NOTHING_FOUND)
-        .test_support()
-        .into_any_element()
-}
-
 impl Render for Sidebar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let query = self.query(cx);
-        let blocks = self.list(&query, window, cx);
+        let blocks = self.list(window, cx);
         let navigation = self.navigation(window, cx);
         let foot = self.foot(window, cx);
         let theme = cx.theme();

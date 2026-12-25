@@ -1,0 +1,74 @@
+[session_actions]
+en = "Session actions"
+ru = "Действия с сессией"
+
+[rename]
+en = "Rename…"
+ru = "Переименовать…"
+
+[pin]
+en = "Pin"
+ru = "Закрепить"
+
+[unpin]
+en = "Unpin"
+ru = "Открепить"
+
+[resume]
+en = "Resume"
+ru = "Возобновить"
+
+[archive]
+en = "Archive"
+ru = "Убрать в архив"
+
+[unarchive]
+en = "Unarchive"
+ru = "Вернуть из архива"
+
+[delete]
+en = "Delete…"
+ru = "Удалить…"
+
+[rename_title]
+en = "Rename session"
+ru = "Имя сессии"
+
+[renames]
+en = "Rename"
+ru = "Переименовать"
+
+[end_title]
+with = ["title"]
+en = "End “{title}”?"
+ru = "Завершить «{title}»?"
+
+[delete_title]
+with = ["title"]
+en = "Delete “{title}”?"
+ru = "Удалить «{title}»?"
+
+[deletes]
+en = "Delete"
+ru = "Удалить"
+
+[conversation_stays]
+en = "The conversation stays and can be resumed."
+ru = "Разговор останется, его можно возобновить."
+
+[files_stay]
+en = "It cannot be resumed. The files of the project stay."
+ru = "Возобновить её будет нельзя. Файлы проекта останутся."
+
+[still_working]
+en = "The agent is still working."
+ru = "Агент ещё работает."
+
+[forgotten]
+en = "Its history leaves Usta. A copy from before an update keeps it until newer copies replace it. Claude Code's own transcript stays."
+ru = "История сессии уйдёт из Usta. В копии перед обновлением она останется, пока её не сменят новые копии. Запись самого Claude Code останется."
+
+[keeps_its_files]
+with = ["slot"]
+en = "Worktree {slot} keeps its files."
+ru = "Файлы в рабочей копии {slot} останутся."

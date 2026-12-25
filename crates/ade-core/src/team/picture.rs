@@ -36,8 +36,7 @@ pub struct Picture {
     pub words: Vec<Word>,
     pub files: Vec<Touched>,
     pub(super) unplaced: Vec<Member>,
-    pub(super) doubles: usize,
-    pub(super) doubles_over: usize,
+    pub(super) merged: HashMap<EventId, EventId>,
     pub(super) slept: TimeDelta,
 }
 
@@ -51,8 +50,7 @@ impl Picture {
             words: Vec::new(),
             files: Vec::new(),
             unplaced: Vec::new(),
-            doubles: 0,
-            doubles_over: 0,
+            merged: HashMap::new(),
             slept: TimeDelta::zero(),
         }
     }
@@ -60,6 +58,26 @@ impl Picture {
     pub fn member(&self, key: EventId) -> Option<&Member> {
         let mut all = self.members.iter().chain(&self.unplaced);
         all.find(|member| member.key() == Some(key))
+    }
+
+    pub fn is_unplaced(&self, key: EventId) -> bool {
+        let is_told_by_its_launch = self.merged.contains_key(&key);
+        is_told_by_its_launch || self.unplaced.iter().any(|member| member.key() == Some(key))
+    }
+
+    pub fn also_heard_as(&self, launch: EventId) -> impl Iterator<Item = EventId> {
+        let own = self.merged.iter().filter(move |(_, by)| **by == launch);
+        own.map(|(under, _)| *under)
+    }
+
+    pub fn counts(&self, key: EventId) -> bool {
+        self.each_agent_once()
+            .any(|member| member.key() == Some(key))
+    }
+
+    pub fn each_agent_once(&self) -> impl Iterator<Item = &Member> {
+        let mut members = self.members.iter();
+        std::iter::from_fn(move || members.find(|member| !member.is_told_by_a_double))
     }
 
     pub fn who(&self, key: Option<EventId>) -> Option<&Member> {
@@ -85,15 +103,14 @@ impl Picture {
     }
 
     pub fn at_work(&self) -> usize {
-        let all = self.members.iter().map(Member::standing);
-        let busy = all.filter(|it| matches!(it, Standing::Starts | Standing::Works));
-        busy.count().saturating_sub(self.doubles)
+        let all = self.each_agent_once().map(Member::standing);
+        all.filter(|it| matches!(it, Standing::Starts | Standing::Works))
+            .count()
     }
 
     pub fn stopped(&self) -> usize {
-        let all = self.members.iter().map(Member::standing);
-        let stopped = all.filter(|it| *it == Standing::Stopped);
-        stopped.count().saturating_sub(self.doubles_over)
+        let all = self.each_agent_once().map(Member::standing);
+        all.filter(|it| *it == Standing::Stopped).count()
     }
 
     pub fn busy(&self) -> usize {

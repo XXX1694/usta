@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::assets::IconName;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -213,17 +214,17 @@ impl Role {
 
     pub fn noun(self) -> &'static str {
         match self {
-            Role::Guard => "Security",
-            Role::Data => "Data",
-            Role::Release => "Release",
-            Role::Designer => "Designer",
-            Role::Checker => "Tester",
-            Role::Reviewer => "Reviewer",
-            Role::Explorer => "Explorer",
-            Role::Planner => "Planner",
-            Role::Writer => "Writer",
-            Role::Maker => "Builder",
-            Role::Anyone => "Agent",
+            Role::Guard => say::roles::security(),
+            Role::Data => say::roles::data(),
+            Role::Release => say::roles::release(),
+            Role::Designer => say::roles::designer(),
+            Role::Checker => say::roles::tester(),
+            Role::Reviewer => say::roles::reviewer(),
+            Role::Explorer => say::roles::explorer(),
+            Role::Planner => say::roles::planner(),
+            Role::Writer => say::roles::writer(),
+            Role::Maker => say::roles::builder(),
+            Role::Anyone => say::roles::agent(),
         }
     }
 

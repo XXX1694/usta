@@ -36,7 +36,7 @@ impl Mark {
 }
 
 impl Cockpit {
-    pub(super) fn finish_review(
+    pub(crate) fn finish_review(
         &mut self,
         root: &Path,
         note: Option<GitNote>,

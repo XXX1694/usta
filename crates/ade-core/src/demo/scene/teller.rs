@@ -348,7 +348,8 @@ fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
     session.slot = role.slot;
     session.effort = role.effort;
     if let Some(activity) = role.activity {
-        session.does(Line::recalled(activity));
+        let turned = now - TimeDelta::seconds(i64::from(role.turn));
+        session.goes_back_to(Line::recalled(activity), turned);
     }
     if let Some(attention) = role.attention {
         session.asks_for(Line::recalled(attention));

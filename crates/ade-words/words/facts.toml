@@ -61,8 +61,9 @@ ru = "Работает workflow"
 
 [subagents_working]
 with = ["n: count"]
-en = { one = "{n} subagent working", other = "{n} subagents working" }
-ru = { one = "Работает {n} помощник", few = "Работают {n} помощника", many = "Работают {n} помощников" }
+was = ["{n} subagent working", "{n} subagents working"]
+en = { one = "{n} agent at work", other = "{n} agents at work" }
+ru = { one = "{n} агент работает", few = "{n} агента работают", many = "{n} агентов работают" }
 
 [resumed]
 en = "Resumed"
@@ -340,3 +341,7 @@ ru = "Завершена в Usta"
 [part_not_saved]
 en = "A part of this chat is not saved"
 ru = "Часть этого чата не сохранена"
+
+[saved_again]
+en = "This chat is saved again"
+ru = "Этот чат снова сохраняется"

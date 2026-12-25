@@ -100,7 +100,7 @@ async fn a_note_of_an_earlier_round_does_not_end_the_one_that_goes_on() {
     assert!(docs.is_open(), "it was woken by the main agent");
     assert_eq!(docs.toll().unwrap().tokens, 69_084);
     let (_, still) = rig.stops("It is on it.", &[subagent(B)]).await;
-    assert_eq!(still.activity.as_deref(), Some("1 subagent working"));
+    assert_eq!(still.activity.as_deref(), Some("1 agent at work"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -38,6 +38,7 @@ mod rough;
 mod slow_one;
 mod spent;
 mod stalled;
+mod steps;
 mod strangers;
 mod subagent_asks;
 mod support;

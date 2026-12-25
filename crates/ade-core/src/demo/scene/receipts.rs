@@ -28,7 +28,7 @@ pub(super) const ROLE: Role = Role {
     slot: Some(2),
     status: AgentStatus::Working,
     gate: GateStatus::NotRun,
-    activity: Some("3 subagents working"),
+    activity: Some("3 agents at work"),
     context: 41_800,
     began: 190,
     turn: 146,

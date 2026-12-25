@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentStatus, SessionId, TaskSession, TimelineItem, time};
+use ade_core::{AgentKind, AgentStatus, SessionId, TaskSession, TimelineItem, time};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
@@ -14,8 +15,6 @@ use crate::motion::{entering, now, progress};
 use crate::pulse::in_time;
 use crate::tokens::{Type, motion, size, space};
 use crate::widgets::{still_mark, toiling_mark};
-
-const STILL: &str = "Working";
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Finished {
@@ -74,6 +73,14 @@ impl SessionView {
     }
 }
 
+fn does_now(session: &TaskSession) -> Option<String> {
+    let doing = session.doing();
+    match doing.filter(|_| session.agent == AgentKind::Claude) {
+        Some(doing) => Some(doing.act.of_claude()),
+        None => session.activity_said(),
+    }
+}
+
 pub(super) fn thinking_bar(
     session: &TaskSession,
     elapsed: Duration,
@@ -86,10 +93,10 @@ pub(super) fn thinking_bar(
     }
     let theme = cx.theme();
     let calm = cx.reduce_motion();
-    let doing = counted.or_else(|| session.activity_said());
-    let word = SharedString::from(doing.unwrap_or_else(|| match calm {
-        true => STILL.to_owned(),
-        false => format!("{}…", verb(elapsed)),
+    let word = counted.or_else(|| does_now(session));
+    let word = SharedString::from(word.unwrap_or_else(|| match calm {
+        true => say::status::working().to_owned(),
+        false => say::status::verb(verb(elapsed)),
     }));
     let (quiet, bright) = (theme.muted_foreground, theme.foreground);
     let said = div().min_w_0().truncate();
@@ -145,7 +152,7 @@ pub(super) fn done_line(
         .child(mark)
         .into_any_element();
     let (beside, inline) = sheet.placed(sign);
-    let told = SharedString::from(format!("Done in {}", clock(finished.took)));
+    let told = SharedString::from(say::status::done_in(clock(finished.took)));
     let line = h_flex()
         .id(ids::SESSION_DONE)
         .w_full()

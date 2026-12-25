@@ -52,23 +52,18 @@ pub enum SelectionKind {
     Lines,
 }
 
-pub(crate) fn foot<L>(term: &Term<L>, count: usize) -> Vec<String> {
+pub(crate) fn lines<L>(term: &Term<L>) -> Vec<String> {
     let grid = term.grid();
-    let mut found: Vec<String> = (0..term.screen_lines())
-        .rev()
+    (0..term.screen_lines())
         .filter_map(|line| i32::try_from(line).ok())
         .map(|line| {
             let row = &grid[Line(line)];
             let text: String = (0..term.columns())
                 .map(|column| row[Column(column)].c)
                 .collect();
-            text.trim().to_owned()
+            text.trim_end().to_owned()
         })
-        .filter(|text| !text.is_empty())
-        .take(count)
-        .collect();
-    found.reverse();
-    found
+        .collect()
 }
 
 pub(crate) fn whole_text<L>(term: &Term<L>) -> String {

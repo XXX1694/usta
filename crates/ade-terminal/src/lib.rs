@@ -1,3 +1,4 @@
+mod boundary;
 mod color;
 mod command;
 mod emulator;
@@ -9,6 +10,7 @@ mod locale;
 mod probe;
 mod proxy;
 mod readable;
+mod replay;
 mod screen;
 mod snapshot;
 mod terminal;

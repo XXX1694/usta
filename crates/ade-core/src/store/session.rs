@@ -18,8 +18,8 @@ const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, age
      gate_status, permission_mode, diff_added, diff_removed, diff_files, created_at, updated_at, \
      project_id, agent, model, activity, attention, tasks, context_used, context_window, \
      plan_five_hour, plan_weekly, agent_session, transcript, effort, orchestrates, \
-     trouble, plan_five_hour_resets, plan_weekly_resets, activity_fact, attention_fact";
-const MARKS: &str = "given_title, archived";
+     trouble, plan_five_hour_resets, plan_weekly_resets, activity_fact, attention_fact, rested_at";
+const MARKS: &str = "given_title, archived, seen_at";
 
 const LEADS_NOBODY: u8 = 0;
 const LEADS_WORKERS: u8 = 1;
@@ -62,8 +62,10 @@ struct SessionRow {
     trouble: Option<String>,
     plan_resets: (Option<i64>, Option<i64>),
     facts: (Option<String>, Option<String>),
+    rested_at: Option<i64>,
     given_title: Option<String>,
     archived: bool,
+    seen_at: Option<i64>,
 }
 
 impl SessionRow {
@@ -105,8 +107,10 @@ impl SessionRow {
             trouble: row.get(29)?,
             plan_resets: (row.get(30)?, row.get(31)?),
             facts: (row.get(32)?, row.get(33)?),
-            given_title: row.get(34)?,
-            archived: row.get(35)?,
+            rested_at: row.get(34)?,
+            given_title: row.get(35)?,
+            archived: row.get(36)?,
+            seen_at: row.get(37)?,
         })
     }
 
@@ -159,6 +163,8 @@ impl SessionRow {
             session.rename(given);
         }
         session.archived = self.archived;
+        session.rested_at = self.rested_at.and_then(DateTime::from_timestamp_millis);
+        session.seen_at = self.seen_at.and_then(DateTime::from_timestamp_millis);
         Ok(session)
     }
 }
@@ -168,7 +174,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
         &format!(
             "INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
              ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, \
-             ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34) \
+             ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35) \
              ON CONFLICT (id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt, \
              project_root = excluded.project_root, branch = excluded.branch, \
              slot = excluded.slot, stage = excluded.stage, \
@@ -187,6 +193,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
              plan_weekly_resets = excluded.plan_weekly_resets, \
              activity_fact = excluded.activity_fact, \
              attention_fact = excluded.attention_fact, \
+             rested_at = excluded.rested_at, \
              archived = CASE WHEN excluded.agent_status IN ('done', 'failed') \
              THEN sessions.archived ELSE 0 END"
         ),
@@ -238,6 +245,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
                 .map(millis),
             encode_fact(session.activity_fact.as_ref())?,
             encode_fact(session.attention_fact.as_ref())?,
+            session.rested_at.map(millis),
         ],
     )?;
     Ok(())

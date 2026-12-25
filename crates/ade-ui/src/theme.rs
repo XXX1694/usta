@@ -42,7 +42,7 @@ pub mod layout {
     pub const SIDEBAR_WORDED: Size = at(248.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
     pub const PANEL_WIDTH: Pixels = px(480.);
-    const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
+    pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     const PANEL_WORDS: Size = at(284.);
     pub const CENTER_MIN: Size = at(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);

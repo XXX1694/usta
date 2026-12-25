@@ -4,6 +4,7 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
+use crate::closed;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
@@ -12,11 +13,13 @@ use crate::{about, command_palette, new_session, projects, quit};
 mod command;
 mod ide;
 mod menu;
+mod step;
 mod text;
 
-pub use command::{Command, commands, the_palette};
+pub use command::{Command, commands, every_command, the_palette};
 pub use ide::*;
 pub use menu::*;
+pub use step::*;
 pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(
@@ -49,7 +52,7 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    let own = [
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-n", NewSession, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
@@ -71,10 +74,13 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-i", CycleModel, None),
         KeyBinding::new("cmd-shift-e", OpenEffort, None),
         KeyBinding::new("cmd-shift-.", StopAgent, None),
-    ]);
-    cx.bind_keys(ide::bindings());
-    cx.bind_keys(menu::bindings());
-    cx.bind_keys(text::bindings());
+    ];
+    let all = own
+        .into_iter()
+        .chain(ide::bindings())
+        .chain(menu::bindings())
+        .chain(text::bindings());
+    cx.bind_keys(closed::open_bindings(all));
 }
 
 fn anywhere<A: Action>(
@@ -85,7 +91,10 @@ fn anywhere<A: Action>(
 ) {
     let shell = shell.clone();
     let run = Rc::new(run);
-    cx.on_action(move |_: &A, cx| {
+    cx.on_action(move |action: &A, cx| {
+        if closed::hides(action) {
+            return;
+        }
         let (shell, run) = (shell.clone(), run.clone());
         cx.defer(move |cx| {
             handle
@@ -139,6 +148,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
     ide::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
+    step::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));

@@ -1,0 +1,677 @@
+[wants]
+with = ["deed"]
+en = "Wants to {deed}"
+ru = "Хочет {deed}"
+
+[who_wants]
+with = ["who", "deed"]
+en = "{who} wants to {deed}"
+ru = "{who} хочет {deed}"
+
+[run_a_command]
+en = "run a command"
+ru = "выполнить команду"
+
+[runs_a_command]
+en = "Running a command"
+ru = "Выполняет команду"
+
+[both]
+with = ["first", "second"]
+en = "{first} and {second}"
+ru = "{first} и {second}"
+
+[and_others]
+with = ["first"]
+en = "{first} and run other commands"
+ru = "{first} и выполнить другие команды"
+
+[and_more]
+with = ["first"]
+en = "{first} and more"
+ru = "{first} и другое"
+
+[with_rights]
+with = ["deed"]
+en = "{deed} as administrator"
+ru = "{deed} с правами администратора"
+
+[undone]
+en = "This cannot be undone."
+ru = "Вернуть будет нельзя."
+
+[past_the_trash]
+en = "This cannot be undone. The files do not go to the Trash."
+ru = "Вернуть будет нельзя. Файлы не попадут в Корзину."
+
+[leaves_the_mac]
+en = "This leaves your Mac."
+ru = "Это уйдёт с вашего Mac."
+
+[changes_the_mac]
+en = "This changes the whole Mac, not only the project."
+ru = "Это изменит весь Mac, а не только проект."
+
+[unchecked]
+en = "Nobody has checked what it does."
+ru = "Что он делает, никто не проверял."
+
+[shows_secrets]
+en = "The agent will see what is in them."
+ru = "Агент увидит их содержимое."
+
+[as_administrator]
+en = "As administrator it can change anything on this Mac."
+ru = "С правами администратора можно изменить на этом Mac всё."
+
+[replaces_a_file]
+en = "A file with the same name is replaced."
+ru = "Файл с тем же именем будет заменён."
+
+[loses_work]
+en = "Work that is not saved in them is lost."
+ru = "Несохранённое в них пропадёт."
+
+[somewhere_unsaid]
+en = "The command does not say where exactly."
+ru = "Где именно, из команды не видно."
+
+[to_read_files]
+en = "read files"
+ru = "прочитать файлы"
+
+[now_read_files]
+en = "Reading files"
+ru = "Читает файлы"
+
+[to_look_through_folders]
+en = "look through folders"
+ru = "посмотреть папки"
+
+[now_look_through_folders]
+en = "Looking through folders"
+ru = "Смотрит папки"
+
+[to_search_files]
+en = "search the files"
+ru = "поискать в файлах"
+
+[now_search_files]
+en = "Searching the files"
+ru = "Ищет в файлах"
+
+[to_read_git]
+en = "look at the git history"
+ru = "посмотреть историю git"
+
+[now_read_git]
+en = "Looking at the git history"
+ru = "Смотрит историю git"
+
+[to_read_secrets]
+en = "read files that may hold passwords"
+ru = "прочитать файлы, где могут быть пароли"
+
+[now_read_secrets]
+en = "Reading private files"
+ru = "Читает закрытые файлы"
+
+[to_run_tests]
+en = "run the tests"
+ru = "запустить тесты"
+
+[now_run_tests]
+en = "Running tests"
+ru = "Запускает тесты"
+
+[to_check_code]
+en = "check the code"
+ru = "проверить код"
+
+[now_check_code]
+en = "Checking the code"
+ru = "Проверяет код"
+
+[to_format]
+en = "reformat files"
+ru = "переформатировать файлы"
+
+[now_format]
+en = "Reformatting files"
+ru = "Форматирует файлы"
+
+[to_build]
+en = "build the project"
+ru = "собрать проект"
+
+[now_build]
+en = "Building the project"
+ru = "Собирает проект"
+
+[to_project_script]
+with = ["name"]
+en = "run the project's “{name}” script"
+ru = "запустить скрипт проекта «{name}»"
+
+[now_project_script]
+with = ["name"]
+en = "Running the “{name}” script"
+ru = "Запускает скрипт «{name}»"
+
+[to_script_file]
+with = ["name"]
+en = "run the script {name}"
+ru = "запустить скрипт {name}"
+
+[now_script_file]
+with = ["name"]
+en = "Running {name}"
+ru = "Запускает {name}"
+
+[to_serve]
+en = "start a local server"
+ru = "запустить локальный сервер"
+
+[now_serve]
+en = "Starting a local server"
+ru = "Запускает локальный сервер"
+
+[to_run_on_device]
+en = "run the app on a device"
+ru = "запустить приложение на устройстве"
+
+[now_run_on_device]
+en = "Starting the app on a device"
+ru = "Запускает приложение на устройстве"
+
+[to_add_package]
+en = "install a package"
+ru = "поставить пакет"
+
+[now_add_package]
+en = "Installing a package"
+ru = "Ставит пакет"
+
+[to_add_packages]
+with = ["n: count"]
+en = { one = "install {n} package", other = "install {n} packages" }
+ru = { one = "поставить пакеты ({n})", few = "поставить пакеты ({n})", many = "поставить пакеты ({n})" }
+
+[now_add_packages]
+with = ["n: count"]
+en = { one = "Installing {n} package", other = "Installing {n} packages" }
+ru = { one = "Ставит пакеты ({n})", few = "Ставит пакеты ({n})", many = "Ставит пакеты ({n})" }
+
+[to_install_dependencies]
+en = "install the project's packages"
+ru = "поставить пакеты проекта"
+
+[now_install_dependencies]
+en = "Installing the project's packages"
+ru = "Ставит пакеты проекта"
+
+[to_remove_package]
+en = "remove a package"
+ru = "убрать пакет"
+
+[now_remove_package]
+en = "Removing a package"
+ru = "Убирает пакет"
+
+[to_update_packages]
+en = "update packages"
+ru = "обновить пакеты"
+
+[now_update_packages]
+en = "Updating packages"
+ru = "Обновляет пакеты"
+
+[to_install_program]
+en = "install a program on this Mac"
+ru = "поставить программу на этот Mac"
+
+[now_install_program]
+en = "Installing a program"
+ru = "Ставит программу"
+
+[to_remove_program]
+en = "remove a program from this Mac"
+ru = "удалить программу с этого Mac"
+
+[now_remove_program]
+en = "Removing a program"
+ru = "Удаляет программу"
+
+[to_download_and_run]
+en = "download and run a program"
+ru = "скачать и запустить программу"
+
+[now_download_and_run]
+en = "Running a downloaded program"
+ru = "Запускает скачанную программу"
+
+[to_create_folder]
+en = "create a folder"
+ru = "создать папку"
+
+[now_create_folder]
+en = "Creating a folder"
+ru = "Создаёт папку"
+
+[to_copy_files]
+en = "copy files"
+ru = "скопировать файлы"
+
+[now_copy_files]
+en = "Copying files"
+ru = "Копирует файлы"
+
+[to_move_files]
+en = "move or rename files"
+ru = "переместить или переименовать файлы"
+
+[now_move_files]
+en = "Moving files"
+ru = "Перемещает файлы"
+
+[to_change_files]
+en = "change files"
+ru = "изменить файлы"
+
+[now_change_files]
+en = "Changing files"
+ru = "Меняет файлы"
+
+[to_change_files_outside]
+en = "change files outside this project"
+ru = "изменить файлы вне проекта"
+
+[now_change_files_outside]
+en = "Changing files outside the project"
+ru = "Меняет файлы вне проекта"
+
+[to_link_file]
+en = "make a link to a file"
+ru = "создать ссылку на файл"
+
+[now_link_file]
+en = "Making a link"
+ru = "Создаёт ссылку"
+
+[to_change_rights]
+en = "change who may use files"
+ru = "изменить права на файлы"
+
+[now_change_rights]
+en = "Changing file permissions"
+ru = "Меняет права на файлы"
+
+[to_delete_files]
+en = "delete files"
+ru = "удалить файлы"
+
+[now_delete_files]
+en = "Deleting files"
+ru = "Удаляет файлы"
+
+[to_delete_folder]
+en = "delete a folder with everything in it"
+ru = "удалить папку со всем содержимым"
+
+[now_delete_folder]
+en = "Deleting a folder"
+ru = "Удаляет папку"
+
+[to_delete_outside]
+en = "delete files outside this project"
+ru = "удалить файлы вне проекта"
+
+[now_delete_outside]
+en = "Deleting files outside the project"
+ru = "Удаляет файлы вне проекта"
+
+[to_pick_for_commit]
+en = "pick files for a commit"
+ru = "отобрать файлы для коммита"
+
+[now_pick_for_commit]
+en = "Picking files for a commit"
+ru = "Отбирает файлы для коммита"
+
+[to_commit]
+en = "make a commit"
+ru = "сделать коммит"
+
+[now_commit]
+en = "Committing"
+ru = "Делает коммит"
+
+[to_push]
+en = "send commits to the server"
+ru = "отправить коммиты на сервер"
+
+[now_push]
+en = "Pushing"
+ru = "Отправляет коммиты"
+
+[to_overwrite_branch]
+en = "overwrite a branch on the server"
+ru = "перезаписать ветку на сервере"
+
+[now_overwrite_branch]
+en = "Overwriting a branch"
+ru = "Перезаписывает ветку"
+
+[to_delete_on_server]
+en = "delete a branch or a tag on the server"
+ru = "удалить ветку или метку на сервере"
+
+[now_delete_on_server]
+en = "Deleting on the server"
+ru = "Удаляет на сервере"
+
+[to_fetch_commits]
+en = "get commits from the server"
+ru = "получить коммиты с сервера"
+
+[now_fetch_commits]
+en = "Fetching commits"
+ru = "Получает коммиты"
+
+[to_bring_changes]
+en = "bring changes into this branch"
+ru = "внести изменения в эту ветку"
+
+[now_bring_changes]
+en = "Bringing changes in"
+ru = "Вносит изменения"
+
+[to_rewrite_commits]
+en = "rewrite the commits of this branch"
+ru = "переписать коммиты этой ветки"
+
+[now_rewrite_commits]
+en = "Rewriting commits"
+ru = "Переписывает коммиты"
+
+[to_throw_changes_away]
+en = "throw away changes that are not committed"
+ru = "выбросить незакоммиченные правки"
+
+[now_throw_changes_away]
+en = "Throwing away changes"
+ru = "Выбрасывает правки"
+
+[to_switch_branch]
+en = "switch to another branch"
+ru = "перейти на другую ветку"
+
+[now_switch_branch]
+en = "Switching the branch"
+ru = "Переходит на другую ветку"
+
+[to_delete_branch]
+en = "delete a branch"
+ru = "удалить ветку"
+
+[now_delete_branch]
+en = "Deleting a branch"
+ru = "Удаляет ветку"
+
+[to_put_aside]
+en = "put changes aside"
+ru = "отложить правки"
+
+[now_put_aside]
+en = "Putting changes aside"
+ru = "Откладывает правки"
+
+[to_tag]
+en = "make a tag"
+ru = "поставить метку"
+
+[now_tag]
+en = "Making a tag"
+ru = "Ставит метку"
+
+[to_open_pull_request]
+en = "open a pull request"
+ru = "открыть PR"
+
+[now_open_pull_request]
+en = "Opening a pull request"
+ru = "Открывает PR"
+
+[to_merge_pull_request]
+en = "merge a pull request"
+ru = "влить PR"
+
+[now_merge_pull_request]
+en = "Merging a pull request"
+ru = "Вливает PR"
+
+[to_read_github]
+en = "read from GitHub"
+ru = "прочитать с GitHub"
+
+[now_read_github]
+en = "Reading from GitHub"
+ru = "Читает с GitHub"
+
+[to_change_github]
+en = "change something on GitHub"
+ru = "изменить что-то на GitHub"
+
+[now_change_github]
+en = "Changing something on GitHub"
+ru = "Меняет что-то на GitHub"
+
+[to_download]
+en = "download from the internet"
+ru = "скачать из интернета"
+
+[now_download]
+en = "Downloading"
+ru = "Скачивает"
+
+[to_send_data]
+en = "send data to the internet"
+ru = "отправить данные в интернет"
+
+[now_send_data]
+en = "Sending data"
+ru = "Отправляет данные"
+
+[to_run_from_internet]
+en = "run a script from the internet"
+ru = "выполнить скрипт из интернета"
+
+[now_run_from_internet]
+en = "Running a script from the internet"
+ru = "Выполняет скрипт из интернета"
+
+[to_another_computer]
+en = "connect to another computer"
+ru = "подключиться к другому компьютеру"
+
+[now_another_computer]
+en = "Working on another computer"
+ru = "Работает на другом компьютере"
+
+[to_start_containers]
+en = "start containers"
+ru = "запустить контейнеры"
+
+[now_start_containers]
+en = "Starting containers"
+ru = "Запускает контейнеры"
+
+[to_delete_containers]
+en = "delete containers or their data"
+ru = "удалить контейнеры или их данные"
+
+[now_delete_containers]
+en = "Deleting containers"
+ru = "Удаляет контейнеры"
+
+[to_ask_database]
+en = "run a query on a database"
+ru = "выполнить запрос к базе данных"
+
+[now_ask_database]
+en = "Asking a database"
+ru = "Обращается к базе данных"
+
+[to_delete_data]
+en = "delete data from a database"
+ru = "удалить данные из базы"
+
+[now_delete_data]
+en = "Deleting data"
+ru = "Удаляет данные из базы"
+
+[to_change_database]
+en = "change the structure of a database"
+ru = "изменить структуру базы данных"
+
+[now_change_database]
+en = "Changing a database"
+ru = "Меняет структуру базы"
+
+[to_stop_programs]
+en = "stop running programs"
+ru = "остановить запущенные программы"
+
+[now_stop_programs]
+en = "Stopping programs"
+ru = "Останавливает программы"
+
+[to_publish]
+en = "publish a package for everyone"
+ru = "опубликовать пакет для всех"
+
+[now_publish]
+en = "Publishing a package"
+ru = "Публикует пакет"
+
+[to_deploy]
+en = "deploy to a server"
+ru = "выкатить на сервер"
+
+[now_deploy]
+en = "Deploying"
+ru = "Выкатывает на сервер"
+
+[to_delete_on_a_server]
+en = "delete things on a server"
+ru = "удалить что-то на сервере"
+
+[now_delete_on_a_server]
+en = "Deleting on a server"
+ru = "Удаляет на сервере"
+
+[to_open_thing]
+en = "open a file or an app"
+ru = "открыть файл или программу"
+
+[now_open_thing]
+en = "Opening a file or an app"
+ru = "Открывает файл или программу"
+
+[to_change_mac]
+en = "change settings of this Mac"
+ru = "изменить настройки этого Mac"
+
+[now_change_mac]
+en = "Changing settings of this Mac"
+ru = "Меняет настройки Mac"
+
+[to_erase_disk]
+en = "erase a disk"
+ru = "стереть диск"
+
+[now_erase_disk]
+en = "Erasing a disk"
+ru = "Стирает диск"
+
+[to_edit_file]
+with = ["file"]
+en = "edit {file}"
+ru = "изменить {file}"
+
+[now_edit_file]
+with = ["file"]
+en = "Editing {file}"
+ru = "Правит {file}"
+
+[to_create_file]
+with = ["file"]
+en = "create {file}"
+ru = "создать {file}"
+
+[now_create_file]
+with = ["file"]
+en = "Writing {file}"
+ru = "Пишет {file}"
+
+[to_replace_file]
+with = ["file"]
+en = "replace {file}"
+ru = "заменить {file}"
+
+[now_replace_file]
+with = ["file"]
+en = "Writing {file}"
+ru = "Пишет {file}"
+
+[to_open_page]
+with = ["place"]
+en = "open {place}"
+ru = "открыть {place}"
+
+[now_open_page]
+with = ["place"]
+en = "Reading {place}"
+ru = "Читает {place}"
+
+[to_search_web]
+en = "search the web"
+ru = "поискать в интернете"
+
+[now_search_web]
+en = "Searching the web"
+ru = "Ищет в интернете"
+
+[to_use_tool]
+with = ["tool"]
+en = "use {tool}"
+ru = "использовать {tool}"
+
+[now_use_tool]
+with = ["tool"]
+en = "Using {tool}"
+ru = "Использует {tool}"
+
+[to_empty_files]
+en = "erase what is in files"
+ru = "стереть содержимое файлов"
+
+[now_empty_files]
+en = "Erasing what is in files"
+ru = "Стирает содержимое файлов"
+
+[to_replace_branch]
+en = "overwrite a branch on this Mac"
+ru = "перезаписать ветку на этом Mac"
+
+[now_replace_branch]
+en = "Overwriting a branch"
+ru = "Перезаписывает ветку"
+
+[to_change_data]
+en = "change data in a database"
+ru = "изменить данные в базе"
+
+[now_change_data]
+en = "Changing data in a database"
+ru = "Меняет данные в базе"

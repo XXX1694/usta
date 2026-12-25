@@ -31,7 +31,7 @@ pub(super) const PAYMENTS: Role = Role {
     slot: Some(2),
     model: "Sonnet 5.5",
     orchestrates: false,
-    activity: Some("Writing the PaymentsList test"),
+    activity: Some("Writing PaymentsList.test.tsx"),
     tasks: EMPTY_STATE.tasks,
     context: 17_200,
     began: 5 * MINUTE + 20,

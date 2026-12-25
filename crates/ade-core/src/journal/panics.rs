@@ -46,14 +46,14 @@ fn told(info: &PanicHookInfo<'_>, stack: &Backtrace) -> String {
         words.as_deref().unwrap_or(UNKNOWN)
     );
     let mut told = said(time::now(), &whole);
-    for frame in frames(&stack.to_string()).into_iter().take(MOST_FRAMES) {
-        let _ = writeln!(told, "    {frame}");
-    }
     let _ = writeln!(
         told,
         "    from the start of the program: {}",
         offsets().join(" ")
     );
+    for frame in frames(&stack.to_string()).into_iter().take(MOST_FRAMES) {
+        let _ = writeln!(told, "    {frame}");
+    }
     told
 }
 

@@ -12,6 +12,8 @@ use table::{CLAUDES, FAILED_CHECK};
 use crate::toil::Toil;
 
 const SERVER: &str = "usta";
+pub const SHELL_TOOL: &str = "Bash";
+pub const WRITE_TOOL: &str = "Write";
 const SILENT: [&str; 5] = [
     "ToolSearch",
     "report_progress",
@@ -30,6 +32,10 @@ fn parts(tool: &str) -> Option<(&str, &str)> {
 pub fn of(tool: &str) -> Option<&'static Deed> {
     let (_, name) = parts(tool).filter(|(server, _)| *server == SERVER)?;
     OURS.iter().find(|deed| deed.tool == name)
+}
+
+pub(crate) fn is_known(tool: &str) -> bool {
+    of(tool).or_else(|| of_claude(tool)).is_some()
 }
 
 fn of_claude(tool: &str) -> Option<&'static Deed> {

@@ -44,11 +44,11 @@ fn what_the_check_found_stands_in_for_a_silent_main_agent(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
-fn whoever_has_a_turning_ring_is_counted(cx: &mut TestAppContext) {
+fn the_main_agent_is_never_counted(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     assert_eq!(set.at_work(), 3, "the main agent waits");
     set.main_runs("cargo test");
-    assert_eq!(set.at_work(), 4);
+    assert_eq!(set.at_work(), 3, "it has a name of its own: Claude");
 }
 
 #[gpui_kit::test]

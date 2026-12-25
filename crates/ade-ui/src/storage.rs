@@ -1,6 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ade_core::{
     AgentKind, AgentStatus, Cause, EventBus, GateStatus, Held, Recorder, Store, StoreError,
@@ -59,6 +60,7 @@ pub struct Stored {
     pub store: Arc<Store>,
     pub recorder: Recorder,
     pub aside: Option<PathBuf>,
+    are_requests_closed: AtomicBool,
     _tidies: Tidies,
 }
 
@@ -91,6 +93,7 @@ fn start_telling(
             store,
             recorder,
             aside,
+            are_requests_closed: AtomicBool::new(false),
             _tidies: tidies,
         })
     })
@@ -252,8 +255,14 @@ impl Keeper {
 }
 
 pub async fn put_away(stored: Arc<Stored>) -> bool {
-    let saved = stored.recorder.flush().await;
-    close_requests(&stored.store) && saved
+    stored.store.tidies_no_more();
+    let is_written = stored.recorder.flush().await;
+    let are_closed =
+        stored.are_requests_closed.load(Ordering::SeqCst) || close_requests(&stored.store);
+    stored
+        .are_requests_closed
+        .store(are_closed, Ordering::SeqCst);
+    is_written && are_closed
 }
 
 fn close_requests(store: &Store) -> bool {
@@ -316,10 +325,12 @@ pub fn rested(mut session: TaskSession) -> TaskSession {
             AgentStatus::Idle | AgentStatus::ReadyForReview
         );
         let keeps_its_words = rested && !session.prompt.is_empty() && session.activity.is_some();
+        let before = session.agent_status;
         session.agent_status = match cut {
             Some(_) => AgentStatus::Failed,
             None => AgentStatus::Done,
         };
+        session.may_have_come_to_rest(before);
         match &cut {
             Some(trouble) => session.does(trouble.cause.told()),
             None if keeps_its_words => {}

@@ -211,6 +211,7 @@ impl StepView {
             TerminalViewEvent::Failed => None,
             TerminalViewEvent::Started
             | TerminalViewEvent::Printed
+            | TerminalViewEvent::Moved
             | TerminalViewEvent::Typed
             | TerminalViewEvent::TitleChanged => return,
         };

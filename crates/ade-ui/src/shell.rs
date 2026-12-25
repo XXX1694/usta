@@ -66,7 +66,7 @@ impl Shell {
         let cockpit = cx.new(|cx| Cockpit::new(subscription, replies, cx));
         let chronicle = cx.new(|cx| Chronicle::new(cockpit.clone(), cx));
         let reader = cx.new(|cx| Reader::new(chronicle.clone(), cx));
-        let sidebar = cx.new(|cx| Sidebar::new(chronicle.clone(), window, cx));
+        let sidebar = cx.new(|cx| Sidebar::new(chronicle.clone(), cx));
         let session = cx.new(|cx| SessionView::new(cockpit.clone(), window, cx));
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), session.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
@@ -148,6 +148,7 @@ impl Shell {
     fn remember(&self, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
         let widths = view.fit_widths();
+        let wished_panel = view.wished_panel();
         let sidebar_hidden = view.sidebar_hidden();
         let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
@@ -157,7 +158,7 @@ impl Shell {
         let (commits_hidden, commits_height) = (sidebar.commits_hidden(), sidebar.commits_height());
         layout_memory::change(cx, |kept| {
             kept.sidebar_width = Some(widths.sidebar.into());
-            kept.panel_width = Some(widths.panel.into());
+            kept.panel_width = Some(wished_panel.into());
             kept.sidebar_hidden = sidebar_hidden;
             kept.panel_hidden = panel_hidden;
             kept.panel_waits = panel_waits;

@@ -1,5 +1,6 @@
 use ade_core::asked::revealed;
 use ade_core::deeds::{self, Tense};
+use ade_core::wish::{Place, Request, Wish};
 use ade_core::{Fact, Line};
 use ade_words::Told;
 use serde_json::Value;
@@ -227,7 +228,29 @@ fn shown(text: &str) -> String {
     revealed(text).into_owned()
 }
 
-pub fn activity(tool: &str, input: &Value, named: Option<&str>) -> Line {
+pub fn note(tool: &str, input: &Value) -> Option<String> {
+    let said = text(input, "description").filter(|_| tool == "Bash")?;
+    Some(shown(&first_line(said, SUMMARY_LIMIT)))
+}
+
+pub fn wants(tool: &str, input: &Value, replaces: bool, place: Place<'_>) -> Wish {
+    let what = match tool {
+        deeds::SHELL_TOOL => text(input, "command"),
+        "WebFetch" => text(input, "url"),
+        _ => ["file_path", "notebook_path", "path"]
+            .into_iter()
+            .find_map(|key| text(input, key)),
+    };
+    let request = Request {
+        tool,
+        what: what.unwrap_or_default(),
+        replaces,
+        place,
+    };
+    request.wish()
+}
+
+pub fn activity(tool: &str, input: &Value, named: Option<&str>, place: Place<'_>) -> Line {
     let file = || path_name(input).map(shown);
     let told = |told: Told| Some(Line::from(told));
     let line = match tool {
@@ -237,12 +260,7 @@ pub fn activity(tool: &str, input: &Value, named: Option<&str>) -> Line {
         }
         "Write" => file().and_then(|file| told(Told::Writing { file })),
         "Glob" | "Grep" => told(Told::SearchingTheProject),
-        "Bash" => text(input, "description")
-            .map(|what| Line::from(first_line(what, SUMMARY_LIMIT)))
-            .or_else(|| {
-                let command = shown(&first_line(text(input, "command")?, 72));
-                told(Told::Running { command })
-            }),
+        "Bash" => Some(Fact::Runs(wants(tool, input, false, place)).into()),
         "WebFetch" | "WebSearch" => told(Told::SearchingTheWeb),
         "Agent" | "Task" => text(input, "description")
             .map(shown)

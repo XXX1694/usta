@@ -22,12 +22,16 @@ use crate::status::agent_name;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
-const NOT_INSTALLED: &str = "not installed";
-const NO_PROJECT: &str = "Choose a folder";
-const PLACES: [(&str, Place); 2] = [
-    ("Project folder", Place::Folder),
-    ("New worktree", Place::Worktree),
-];
+const PLACES: [Place; 2] = [Place::Folder, Place::Worktree];
+
+impl Place {
+    fn word(self) -> &'static str {
+        match self {
+            Self::Folder => say::new_session::project_folder(),
+            Self::Worktree => say::new_session::new_worktree(),
+        }
+    }
+}
 
 #[derive(Clone)]
 struct Listed {
@@ -95,7 +99,9 @@ impl NewSessionForm {
         let cockpit = self.cockpit.clone();
         let form = cx.weak_entity();
         let current = self.project;
-        let name = chosen.map_or(NO_PROJECT, |project| project.name.as_str());
+        let name = chosen.map_or(say::new_session::choose_a_folder(), |project| {
+            project.name.as_str()
+        });
         let button = Button::new(ids::NEW_SESSION_PROJECT)
             .word(cx.theme().foreground, cx)
             .ml(-press::PAD)
@@ -104,7 +110,7 @@ impl NewSessionForm {
             Some(project) => button
                 .tooltip(home_path(&project.root))
                 .child(Listed::of(project).name(cx)),
-            None => button.child(NO_PROJECT),
+            None => button.child(say::new_session::choose_a_folder()),
         };
         button.opens(cx).dropdown_menu(move |menu, _, cx| {
             let projects: Vec<Listed> = cockpit
@@ -128,12 +134,14 @@ impl NewSessionForm {
             let menu = if listed { menu.separator() } else { menu };
             let (cockpit, form) = (cockpit.clone(), form.clone());
             menu.item(
-                PopupMenuItem::new("Add project…").on_click(move |_, window, cx| {
-                    let form = form.clone();
-                    projects::pick(&cockpit, window, cx, move |id, _, cx| {
-                        form.update(cx, |form, cx| form.set_project(id, cx)).ok();
-                    });
-                }),
+                PopupMenuItem::new(say::new_session::add_project()).on_click(
+                    move |_, window, cx| {
+                        let form = form.clone();
+                        projects::pick(&cockpit, window, cx, move |id, _, cx| {
+                            form.update(cx, |form, cx| form.set_project(id, cx)).ok();
+                        });
+                    },
+                ),
             )
         })
     }
@@ -150,7 +158,8 @@ impl NewSessionForm {
             ids::NEW_SESSION_AGENT,
             AGENTS.map(|agent| {
                 let missing = cockpit.availability(agent) == Availability::Missing;
-                Segment::new(agent_name(agent)).missing(missing.then_some(NOT_INSTALLED))
+                Segment::new(agent_name(agent))
+                    .missing(missing.then(say::new_session::not_installed))
             }),
             selected,
             move |index: &usize, window, cx| {
@@ -171,7 +180,7 @@ impl NewSessionForm {
         let form = cx.weak_entity();
         let selected = PLACES
             .iter()
-            .position(|(_, known)| *known == place)
+            .position(|known| *known == place)
             .unwrap_or_default();
         div()
             .id(ids::NEW_SESSION_PLACE)
@@ -179,10 +188,10 @@ impl NewSessionForm {
             .flex_none()
             .child(segmented(
                 ids::NEW_SESSION_PLACE_TABS,
-                PLACES.map(|(label, _)| Segment::new(label)),
+                PLACES.map(|place| Segment::new(place.word())),
                 selected,
                 move |index: &usize, window, cx| {
-                    let Some((_, place)) = PLACES.get(*index).copied() else {
+                    let Some(place) = PLACES.get(*index).copied() else {
                         return;
                     };
                     form.update(cx, |form, cx| {
@@ -233,7 +242,7 @@ impl NewSessionForm {
     pub(super) fn orchestrator_field(&self, cx: &Context<Self>) -> impl IntoElement {
         let id = ids::NEW_SESSION_ORCHESTRATOR;
         let switch = Switch::new(ElementId::from((ElementId::from(id), "switch")))
-            .accessibility_label("Orchestrator")
+            .accessibility_label(say::settings::orchestrator())
             .checked(self.choices.orchestrates)
             .small()
             .tooltip(say::settings::orchestrates())

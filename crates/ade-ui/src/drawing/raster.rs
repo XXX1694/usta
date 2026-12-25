@@ -10,7 +10,7 @@ use gpui_kit::{
 use super::laid::Sheet;
 use super::plate::Plate;
 use crate::look::{self, ActiveLook as _};
-use crate::tokens::radius;
+use crate::tokens::{radius, space};
 
 const SHARPER: f32 = 1.35;
 const LARGEST: f32 = 4096.0;
@@ -105,7 +105,14 @@ pub(super) fn ground(cx: &App) -> Option<Hsla> {
 pub(super) fn shown(image: Arc<RenderImage>, develop: f32, cx: &App) -> Div {
     let ground = div().absolute().inset_0().opacity(develop);
     let ground = match self::ground(cx) {
-        Some(dark) => ground.rounded(radius::MD).overflow_hidden().bg(dark),
+        Some(dark) => ground
+            .top(-space::S2)
+            .bottom(-space::S2)
+            .left(-space::S2)
+            .right(-space::S2)
+            .p(space::S2)
+            .rounded(radius::MD)
+            .bg(dark),
         None => ground,
     };
     ground.child(

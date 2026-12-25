@@ -8,7 +8,7 @@ use ade_core::{
 };
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, error::SendError, unbounded_channel};
 use tokio::sync::{Mutex, oneshot};
-use tokio::time::Instant;
+use tokio::time::{Instant, timeout_at};
 
 use super::Live;
 use super::gates::Checks;
@@ -148,7 +148,20 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
     }
     live.settle_what_was_at_hand(&desk.bus);
     seen.is_busy(false);
-    while let Some(errand) = errands.recv().await {
+    loop {
+        let errand = match live.turns_to_thinking_at() {
+            None => errands.recv().await,
+            Some(at) => match timeout_at(at, errands.recv()).await {
+                Ok(errand) => errand,
+                Err(_) => {
+                    live.thinks_again(&desk.bus);
+                    continue;
+                }
+            },
+        };
+        let Some(errand) = errand else {
+            break;
+        };
         if errand.begins_work() {
             seen.begins();
         }
@@ -191,7 +204,11 @@ impl Live {
                 self.at_hand = None;
             }
             Errand::Reply(reply) => {
-                if !matches!(&*reply, UserReply::AnsweredInTerminal { .. }) {
+                let is_from_the_screen = matches!(
+                    &*reply,
+                    UserReply::AsksInTerminal { .. } | UserReply::AnsweredInTerminal { .. }
+                );
+                if !is_from_the_screen {
                     self.asked_lately = Some(Instant::now());
                 }
                 self.reply(&reply, bus);

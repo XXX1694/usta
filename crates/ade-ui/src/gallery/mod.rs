@@ -25,6 +25,7 @@ use gpui_kit::{
     WindowOptions, div, size,
 };
 
+use crate::closed;
 use crate::ids;
 use crate::offscreen;
 use crate::smoke;
@@ -78,6 +79,15 @@ const SECTIONS: [(&str, Sample); 40] = [
 
 const CONTENTS: &str = "Contents";
 
+fn sections() -> impl Iterator<Item = &'static (&'static str, Sample)> {
+    let all = SECTIONS.iter();
+    all.filter(|(title, _)| !closed::hides_sample(title))
+}
+
+pub fn titles() -> Vec<&'static str> {
+    SECTIONS.iter().map(|(title, _)| *title).collect()
+}
+
 pub struct Gallery {
     scroll: ScrollHandle,
 }
@@ -87,7 +97,7 @@ fn column() -> Div {
 }
 
 fn contents(cx: &mut Context<Gallery>) -> Div {
-    let links = SECTIONS.iter().enumerate().map(|(index, (title, _))| {
+    let links = sections().enumerate().map(|(index, (title, _))| {
         Button::new(ids::gallery_contents(title))
             .ghost()
             .label(*title)
@@ -124,8 +134,7 @@ impl Render for Gallery {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let index = contents(cx);
         let theme = cx.theme();
-        let sections: Vec<Stateful<Div>> = SECTIONS
-            .iter()
+        let sections: Vec<Stateful<Div>> = sections()
             .map(|(title, sample)| section(title, sample(cx), cx))
             .collect();
         v_flex()

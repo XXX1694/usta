@@ -1,21 +1,27 @@
-use ade_words::{Told, Tongue, said_in, tongue, turned};
+use ade_words::{self as say, Told, Tongue, said_in, tongue, turned};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::deeds::{self, Tense};
 use crate::toil::Toil;
+use crate::wish::Wish;
 
 const IS: &str = "is";
 const DEED: &str = "deed";
 const TOOL: &str = "tool";
 const NAMED: &str = "named";
+const RUNS: &str = "runs";
+const WANTS: &str = "wants";
+const WISH: &str = "wish";
 const CUT: char = '…';
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fact {
     Told(Told),
     Deed { tool: String, named: Option<String> },
+    Runs(Wish),
+    Wants(Wish),
 }
 
 impl From<Told> for Fact {
@@ -33,6 +39,37 @@ impl Fact {
             }
             Fact::Told(told) => told.say(),
             Fact::Deed { tool, named } => deeds::say(tool, Tense::Running, named.as_deref()),
+            Fact::Runs(wish) => wish.doing(),
+            Fact::Wants(wish) => wish.wants(),
+        }
+    }
+
+    pub fn of_claude(&self) -> String {
+        let said = self.say();
+        let is_an_act = match self {
+            Fact::Runs(_) => true,
+            Fact::Wants(_) => false,
+            Fact::Deed { tool, .. } => tongue() == Tongue::English && deeds::is_known(tool),
+            Fact::Told(told) => matches!(
+                told,
+                Told::Reading { .. }
+                    | Told::Editing { .. }
+                    | Told::Writing { .. }
+                    | Told::WritingTo { .. }
+                    | Told::SearchingTheProject
+                    | Told::SearchingTheWeb
+                    | Told::AskingYou
+                    | Told::UpdatingTasks
+                    | Told::GettingTools
+                    | Told::Thinking
+                    | Told::Working
+                    | Told::FixingChecks
+                    | Told::Compacting
+            ),
+        };
+        match is_an_act {
+            true => say::crew::claude_does(say::small(&said)),
+            false => said,
         }
     }
 
@@ -41,11 +78,19 @@ impl Fact {
     }
 
     pub fn recalled(text: &str) -> Option<Self> {
-        let told = Told::recalled(text).map(Self::Told);
+        let told = Told::recalled(text).map(Self::of_old);
         told.or_else(|| {
             let (tool, named) = deeds::recalled(text)?;
             Some(Self::Deed { tool, named })
         })
+    }
+
+    fn of_old(told: Told) -> Self {
+        match told {
+            Told::Running { command } => Self::Runs(Wish::of_request(deeds::SHELL_TOOL, &command)),
+            Told::AllowTool { tool, what } => Self::Wants(Wish::of_request(&tool, &what)),
+            told => Self::Told(told),
+        }
     }
 
     pub fn is(&self, told: &Told) -> bool {
@@ -63,6 +108,7 @@ impl Fact {
             Fact::Told(told) => {
                 tells(&told.in_english()) || Told::once_said(text).as_ref() == Some(told)
             }
+            Fact::Runs(_) | Fact::Wants(_) => tells(&self.in_english()),
             Fact::Deed { tool, named } => {
                 let say = |tense| deeds::say(tool, tense, named.as_deref());
                 let said = |tense| said_in(Tongue::English, || say(tense));
@@ -76,6 +122,7 @@ impl Fact {
     pub fn toil(&self) -> Toil {
         let told = match self {
             Fact::Deed { tool, .. } => return deeds::toil(tool),
+            Fact::Runs(wish) | Fact::Wants(wish) => return wish.toil(),
             Fact::Told(told) => told,
         };
         match told {
@@ -90,7 +137,9 @@ impl Fact {
             | Told::Working
             | Told::FixingChecks => Toil::Writes,
             Told::Checking { .. } => Toil::Checks,
-            Told::SubagentsWorking { .. } | Told::WorkflowWorking => Toil::Waits,
+            Told::SubagentsWorking { .. } | Told::WorkflowWorking | Told::SentASubagent { .. } => {
+                Toil::Waits
+            }
             _ => Toil::Thinks,
         }
     }
@@ -114,21 +163,37 @@ impl Fact {
                     put(NAMED, named.clone());
                 }
             }
+            Fact::Runs(wish) => {
+                put(IS, RUNS.to_owned());
+                written.extend(kept(wish));
+            }
+            Fact::Wants(wish) => {
+                put(IS, WANTS.to_owned());
+                written.extend(kept(wish));
+            }
         }
         written
     }
 
     fn read(written: &Map<String, Value>) -> Option<Self> {
         let part = |name: &str| written.get(name)?.as_str().map(str::to_owned);
+        let wish = || Wish::deserialize(written.get(WISH)?).ok();
         let key = part(IS)?;
-        if key == DEED {
-            return Some(Fact::Deed {
+        match key.as_str() {
+            DEED => Some(Fact::Deed {
                 tool: part(TOOL)?,
                 named: part(NAMED),
-            });
+            }),
+            RUNS => wish().map(Fact::Runs),
+            WANTS => wish().map(Fact::Wants),
+            _ => Told::of(&key, part).map(Self::Told),
         }
-        Told::of(&key, part).map(Self::Told)
     }
+}
+
+fn kept(wish: &Wish) -> Option<(String, Value)> {
+    let wish = serde_json::to_value(wish).ok()?;
+    Some((WISH.to_owned(), wish))
 }
 
 impl Serialize for Fact {
@@ -165,9 +230,9 @@ impl Line {
 
     pub fn recalled(text: impl Into<String>) -> Self {
         let text = text.into();
-        Self {
-            fact: Fact::recalled(&text),
-            text,
+        match Fact::recalled(&text) {
+            Some(fact @ (Fact::Runs(_) | Fact::Wants(_))) => fact.into(),
+            fact => Self { text, fact },
         }
     }
 
@@ -250,6 +315,7 @@ mod tests {
     use ade_words::here;
 
     use super::*;
+    use crate::wish;
 
     fn reading() -> Fact {
         Told::Reading {
@@ -264,7 +330,9 @@ mod tests {
             tool: "device_tap".to_owned(),
             named: Some("Sign in".to_owned()),
         };
-        for fact in [reading(), Told::Interrupted.into(), deed] {
+        let runs = Fact::Runs(wish::of("npm run build"));
+        let wants = Fact::Wants(wish::of("sudo rm -rf x; ./y"));
+        for fact in [reading(), Told::Interrupted.into(), deed, runs, wants] {
             let kept = serde_json::to_string(&fact).unwrap();
             assert_eq!(serde_json::from_str::<Fact>(&kept).unwrap(), fact, "{kept}");
         }
@@ -287,5 +355,38 @@ mod tests {
         assert_eq!(shown("Editing a.rs"), "Editing a.rs");
         let any = said("Editing a.rs", None, Memory::AnySentence);
         assert_eq!(any, "Правит a.rs");
+    }
+
+    #[test]
+    fn who_does_it_is_named_only_with_a_verb() {
+        let runs = Fact::Runs(wish::of("npm test"));
+        let checks = Fact::from(Told::Checking {
+            name: "tests".to_owned(),
+        });
+        let tapping = Fact::recalled("Tapping Wait").unwrap();
+        for (fact, english, russian) in [
+            (
+                reading(),
+                "Claude is reading split.rs",
+                "Claude читает split.rs",
+            ),
+            (runs, "Claude is running tests", "Claude запускает тесты"),
+            (tapping, "Claude is tapping Wait", "Tapping Wait"),
+            (checks, "Checking: tests", "Проверяет: tests"),
+        ] {
+            assert_eq!(fact.of_claude(), english);
+            let _here = here(Tongue::Russian);
+            assert_eq!(fact.of_claude(), russian);
+        }
+    }
+
+    #[test]
+    fn an_old_command_is_told_by_what_it_does() {
+        let told = |text: &str| Line::recalled(text).text().to_owned();
+        assert_eq!(told("Running npm test"), "Running tests");
+        assert_eq!(told("Running npm test && cu…"), "Running a command");
+        assert_eq!(told("Allow Bash: npm test"), "Wants to run the tests");
+        assert_eq!(told("Allow Edit: lib/a.dart"), "Wants to edit a.dart");
+        assert_eq!(told("Running in the terminal"), "Running in the terminal");
     }
 }
