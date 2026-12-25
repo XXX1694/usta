@@ -194,6 +194,7 @@ mod storage;
 mod subagent_answers;
 mod support;
 mod team_view;
+mod terminal_paths;
 mod terminals;
 mod text_size;
 mod toasts;

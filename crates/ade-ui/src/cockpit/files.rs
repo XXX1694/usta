@@ -3,12 +3,13 @@ use std::path::{Component, Path, PathBuf};
 use ade_core::{ProjectId, SessionId};
 use ade_files::link::Place;
 use ade_words as say;
-use gpui_kit::{AppContext as _, Context, EventEmitter};
+use gpui_kit::{AppContext as _, Context, Entity, EventEmitter, Subscription};
 
 use super::{CenterView, Cockpit, PanelTab, Trouble};
 use crate::closed::Part;
 use crate::editor::spot::{At, Spot};
 use crate::syntax::Lang;
+use crate::terminals::{PlaceTold, Terminals};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShowFile {
@@ -108,6 +109,17 @@ fn runs(_: &std::fs::Metadata) -> bool {
 }
 
 impl Cockpit {
+    pub(super) fn hears_the_terminals(
+        terminals: &Entity<Terminals>,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        let events = cx.subscribe(terminals, Self::on_terminal_event);
+        let places = cx.subscribe(terminals, |cockpit, _, told: &PlaceTold, cx| {
+            cockpit.open_told_place(told.session, &told.place, cx);
+        });
+        Subscription::join(events, places)
+    }
+
     pub fn edit_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {
         if let Some(session) = self.state.session(session) {
             let path = session.project_root.join(path);

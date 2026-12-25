@@ -6,6 +6,7 @@ mod keys;
 mod mouse;
 mod paint;
 pub mod palette;
+mod pointing;
 mod taken;
 mod told;
 
@@ -29,6 +30,8 @@ use gpui_kit::{
 use self::hears::Hears;
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
+pub use self::pointing::PlacePressed;
+use self::pointing::Pointing;
 use crate::closed;
 use crate::fill;
 use crate::look::Look;
@@ -91,6 +94,7 @@ pub struct TerminalView {
     selecting: bool,
     reporting: Option<Reported>,
     hovered: Option<(usize, usize)>,
+    pointing: Pointing,
     marked: String,
     wheel: f32,
     spare: Option<(Seat, SpawnOptions)>,
@@ -127,6 +131,7 @@ impl TerminalView {
         let focus = cx.focus_handle();
         let launched_at = time::now();
         let was_found = seat.was_found();
+        let pointing = Pointing::from(options.working_directory.clone());
         let spare = Some((seat.clone(), options.clone()));
         let pump = Self::pump(seat, options, cx);
         cx.observe_global::<Look>(Self::takes_the_colours).detach();
@@ -148,6 +153,7 @@ impl TerminalView {
             selecting: false,
             reporting: None,
             hovered: None,
+            pointing,
             marked: String::new(),
             wheel: 0.,
             spare,
@@ -198,11 +204,7 @@ impl TerminalView {
 
     fn cursor_bounds(&self) -> Option<Bounds<Pixels>> {
         let cursor = self.snapshot.as_ref()?.cursor?;
-        let origin = point(
-            self.origin.x + self.cell.width * cursor.column as f32,
-            self.origin.y + self.cell.height * cursor.row as f32,
-        );
-        Some(Bounds::new(origin, self.cell))
+        Some(self.cell_bounds(cursor.row, cursor.column))
     }
 
     fn attach(&mut self, terminal: Terminal, cx: &mut Context<Self>) {
@@ -323,6 +325,7 @@ impl TerminalView {
         if resized || self.stale || self.snapshot.is_none() || terminal.take_wakeup() {
             self.snapshot = Some(Rc::new(terminal.snapshot()));
             self.stale = false;
+            self.points_at_what_is_left();
         }
         let snapshot = self.snapshot.as_ref()?;
         let scene = Scene {
@@ -332,6 +335,7 @@ impl TerminalView {
             focused: self.focus.is_focused(window) && self.exit.is_none(),
             marked: &self.marked,
             selection: cx.theme().selection,
+            underlined: self.pointing.underlined(),
         };
         Some(Frame::build(&scene, window))
     }
@@ -355,7 +359,10 @@ impl Render for TerminalView {
             .on_key_down(cx.listener(Self::key_down))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::paste))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+            .when(!self.underlined().is_empty(), |view| view.cursor_pointer())
+            .on_hover(cx.listener(Self::is_pointed_at))
+            .on_modifiers_changed(cx.listener(Self::holds_other_keys))
+            .on_mouse_down(MouseButton::Left, cx.listener(Self::left_down))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::mouse_down))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::mouse_down))
             .on_mouse_move(cx.listener(Self::mouse_move))

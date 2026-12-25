@@ -190,7 +190,7 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> Self {
         let terminals = cx.new(|_| Terminals::default());
-        let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
+        let terminal_events = Self::hears_the_terminals(&terminals, cx);
         cx.observe_global::<crate::look::Look>(Self::holds_the_words)
             .detach();
         cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
