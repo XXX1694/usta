@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use ade_core::{ProjectId, QueueDraft, QueuedTask, Stage, TraceEvent};
+use ade_core::{ProjectId, QueueAsk, QueueDo, QueueDraft, QueuedTask, Stage, TraceEvent};
 use ade_terminal::{Command, SpawnOptions};
 use serde_json::json;
 
@@ -42,7 +42,8 @@ impl Rig {
         );
         let store = Store::open(&folder.path().join("usta.db")).unwrap();
         let task = QueuedTask::new(QueueDraft::new(ProjectId::new(), TEXT), 1, time::now());
-        store.put_in_the_queue(&task, None).unwrap();
+        let request = QueueAsk::new(QueueDo::StopAll).request;
+        store.put_in_the_queue(&task, request).unwrap();
         let desk = Desk {
             store: Arc::new(store),
             bus: EventBus::default(),
