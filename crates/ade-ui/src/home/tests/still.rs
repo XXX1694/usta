@@ -139,8 +139,9 @@ impl Watched<'_> {
 
     fn settles(&mut self) {
         self.notes_what_was_drawn();
-        self.desk.cx.run_until_parked();
-        self.notes_what_was_drawn();
+        while self.desk.cx.executor().tick() {
+            self.notes_what_was_drawn();
+        }
     }
 
     pub(super) fn turns(&mut self, who: Who, change: impl FnOnce(&mut TaskSession)) {
