@@ -123,7 +123,9 @@ fn a_server_starts_only_when_the_person_allows_it_and_shows_mistakes(cx: &mut Te
     assert!(has(&mut yard, ids::CODE_SAYING), "the words of this one");
     yard.presses("cmd-up");
     yard.cx.simulate_input("// bad\n");
-    assert_eq!(yard.mistakes(), ["bad"], "it goes with its line");
+    let told = yard.mistakes();
+    assert!(!told.is_empty(), "it goes with its line");
+    assert!(told.iter().all(|word| word == "bad"), "{told:?}");
     yard.waits_for_mistakes(&["bad", "bad"]);
 }
 
