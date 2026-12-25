@@ -89,6 +89,13 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
         words_in(cx, ids::CHANGES_REVIEW) == "PR 42 merged"
     });
     assert_eq!(server.heard("merge"), [format!("merge 42 Squash {HEAD}")]);
+    assert_eq!(label(cx, ids::CHANGES_PR).as_deref(), Some("Merged"));
+    for _ in 0..40 {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(100));
+        cx.run_until_parked();
+    }
+    assert_eq!(label(cx, ids::CHANGES_PR).as_deref(), Some("End session"));
 }
 
 #[gpui_kit::test]

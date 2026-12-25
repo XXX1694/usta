@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use ade_core::forge::{Outcome, Pr, PrState};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
@@ -13,6 +15,7 @@ test\tflutter test\t2026-12-24T17:42:42.1Z ##[error]Some tests failed.\n";
 
 fn waits_for_the_step(cx: &mut VisualTestContext, wanted: &str) {
     wait_until(cx, wanted, |cx| {
+        cx.executor().advance_clock(Duration::from_millis(50));
         frame(cx);
         cx.update(|window, _| {
             let step = window.try_find(ids::CHANGES_PR);

@@ -9,6 +9,7 @@ use gpui_kit::{
     Window, div,
 };
 
+use super::answers::Act;
 use super::footer::quiet;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
@@ -19,6 +20,7 @@ use crate::motion::now;
 use crate::panel::Panel;
 use crate::surface::Card as _;
 use crate::tokens::{Type, space, waits};
+use crate::turning::Deed;
 use crate::widgets::plain;
 use crate::words::Words as _;
 
@@ -131,10 +133,12 @@ impl Panel {
         let Some((asks, way)) = asks.zip(way).filter(|_| merges) else {
             return;
         };
+        let session = asks.session;
         let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
-            cockpit.merge_the_pr(asks.session, asks.head, way, cx);
+            cockpit.merge_the_pr(session, asks.head, way, cx)
         };
-        self.cockpit.update(cx, does);
+        let told = (Act::MergePr, Deed::MERGE, cx.theme().primary);
+        self.act_and_answer(session, told, does, cx);
     }
 
     pub(super) fn was_just_refused(&self, session: SessionId, cx: &App) -> bool {

@@ -6,17 +6,19 @@ use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, FontWeight, Window};
 
+use super::answers::{Act, Shown};
 use super::merging::may_merge_anyway;
 use super::next::Foot;
 use super::steps::Steps;
 use crate::cockpit::{Cockpit, GitAction, Heard, PrDeed};
 use crate::fault::{Errand, Mend};
 use crate::forge::{PrOther, PrStep, about_conflicts};
-use crate::ids;
 use crate::panel::Panel;
 use crate::session_menu::end_and_put_away;
 use crate::shortcuts::FocusComposer;
+use crate::turning::Deed;
 use crate::words::Words as _;
+use crate::{fill, ids};
 
 const FILES: &str = "/files";
 const CHECKS: &str = "/checks";
@@ -61,6 +63,22 @@ fn called(agent: AgentKind) -> &'static str {
 }
 
 impl Steps<'_> {
+    fn merging_word(&self, leads: bool, cx: &Context<Panel>) -> Button {
+        let theme = cx.theme();
+        let (ink, ground) = match leads {
+            true => (theme.primary_foreground, theme.primary),
+            false => (theme.foreground, fill::menu_row(cx)),
+        };
+        let shown = Shown {
+            act: Act::MergePr,
+            deed: Deed::MERGE,
+            button: Button::new(ids::CHANGES_PR).font_weight(FontWeight::MEDIUM),
+            ink,
+            ground,
+        };
+        self.panel.answering(self.session.id, shown, cx)
+    }
+
     pub(super) fn pr_step(&self, step: PrStep, foot: &Foot, cx: &Context<Panel>) -> Button {
         let pr = foot.pr.as_ref().map(|pr| pr.id.clone());
         let server = pr.as_ref().map_or("", |pr| pr.repo.kind.name());
@@ -77,6 +95,9 @@ impl Steps<'_> {
             None if is_given => say::pr::in_the_field().to_owned(),
             None => step.label(server, called(self.session.agent)),
         };
+        if self.panel.is_merging_the_pr(session) {
+            return self.merging_word(leads, cx);
+        }
         let button = Button::new(ids::CHANGES_PR).label(label);
         let button = match step {
             PrStep::Merge { .. } => button.first(leads, rests, cx),
