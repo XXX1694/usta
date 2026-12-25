@@ -32,6 +32,11 @@ async fn a_hook_of_another_agent_hears_a_no_only_to_what_nobody_allowed() {
     assert_eq!(judged(&rig, "run_shell_command", push.clone()).await, None);
     let other = json!({ "command": "git push --force origin main" });
     assert!(judged(&rig, "run_shell_command", other).await.is_some());
+    let elsewhere = json!({ "command": "git push --force", "dir_path": "/work/other" });
+    let whole = judged(&rig, "run_shell_command", elsewhere.clone()).await;
+    assert!(whole.is_some(), "a yes for here is none for there");
+    speaker.gives("cd /work/other && git push --force".to_owned());
+    assert_eq!(judged(&rig, "run_shell_command", elsewhere).await, None);
     speaker.takes_back();
     assert!(judged(&rig, "run_shell_command", push).await.is_some());
 }

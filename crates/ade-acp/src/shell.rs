@@ -8,13 +8,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
+use ade_bridge::told_whole;
 use ade_core::{kill_group, leads_a_session, plain};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use crate::deed::command_line;
-use crate::place::told_whole;
 use crate::talk::Notes;
 
 const SHELL: &str = "/bin/sh";

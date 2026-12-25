@@ -97,8 +97,14 @@ impl Yard {
     async fn begins(&mut self) -> TaskSession {
         let line = self.folder.join("agent").display().to_string();
         let guest = Guest::named("own-pretend", "Pretend").run_by(line);
-        let session = TaskSession::new("New session", "", &self.folder).with_guest(guest.clone());
+        let session = TaskSession::new("New session", "", &self.folder).with_guest(guest);
         self.tells(BusEvent::Session(session.clone().into())).await;
+        self.starts(&session).await;
+        session
+    }
+
+    async fn starts(&mut self, session: &TaskSession) {
+        let guest = session.guest.clone().unwrap();
         let start = GuestStart {
             guest,
             folder: self.folder.clone(),
@@ -107,9 +113,8 @@ impl Yard {
             tools: None,
             env: Vec::new(),
         };
-        self.wishes(&session, GuestWish::Begin(Box::new(start)))
+        self.wishes(session, GuestWish::Begin(Box::new(start)))
             .await;
-        session
     }
 
     async fn until<T>(&mut self, mut is_it: impl FnMut(BusEvent) -> Option<T>) -> T {
@@ -228,6 +233,31 @@ async fn an_agent_that_is_closed_takes_its_children_along() {
         .await;
     assert_eq!(ended.trouble, None);
     are_gone(&processes).await;
+}
+
+#[tokio::test]
+async fn who_is_called_back_while_it_leaves_comes_back() {
+    let mut yard = Yard::opens().await;
+    let session = yard.begins().await;
+    yard.wishes(&session, GuestWish::Say("a long one".to_owned()))
+        .await;
+    yard.exists("begun").await;
+    let before = yard.processes();
+    yard.wishes(&session, GuestWish::Close).await;
+    yard.starts(&session).await;
+    let comes = async {
+        while yard.processes().len() == before.len() {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(crate::window::PATIENCE, comes)
+        .await
+        .unwrap();
+    are_gone(&before).await;
+    yard.wishes(&session, GuestWish::Say("a short one".to_owned()))
+        .await;
+    yard.session_that(|known| known.activity.as_deref() == Some("It is done"))
+        .await;
 }
 
 #[tokio::test]
