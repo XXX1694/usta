@@ -11,6 +11,7 @@ use crate::bus::BusEvent;
 use crate::change::SessionChange;
 use crate::given;
 use crate::private::is_private;
+use crate::queue::{QueueReason, QueuedTask};
 use crate::trace::{TraceEvent, TracePayload};
 
 pub const HIDDEN: &str = "<hidden, a file with secrets>";
@@ -42,6 +43,8 @@ impl Values {
             BusEvent::Handoff(packet) => BusEvent::Handoff(self.told(packet)),
             BusEvent::Proof(proof) => BusEvent::Proof(self.told(proof)),
             BusEvent::Checkpoint(session, news) => BusEvent::Checkpoint(session, self.told(news)),
+            BusEvent::QueueTask(task) => BusEvent::QueueTask(self.queued(task)),
+            BusEvent::QueueMorning(morning) => BusEvent::QueueMorning(self.told(morning)),
             BusEvent::Change(session, change) if !matches!(*change, SessionChange::Root(_)) => {
                 BusEvent::Change(session, self.told(change))
             }
@@ -50,6 +53,24 @@ impl Values {
             }
             other => other,
         }
+    }
+
+    pub fn queued(&self, task: Arc<QueuedTask>) -> Arc<QueuedTask> {
+        let reason = self.told(Arc::new(task.reason.clone()));
+        let text = Arc::new(task.text.clone());
+        let text = match task.step.is_over() {
+            true => self.told(text),
+            false => text,
+        };
+        if *reason == task.reason && *text == task.text {
+            return task;
+        }
+        let reason = Option::<QueueReason>::clone(&reason);
+        Arc::new(QueuedTask {
+            reason,
+            text: String::clone(&text),
+            ..QueuedTask::clone(&task)
+        })
     }
 
     fn trace(&self, event: Arc<TraceEvent>) -> Arc<TraceEvent> {

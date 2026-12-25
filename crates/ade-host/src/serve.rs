@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::EventBus;
+use ade_project::Approvals;
+use ade_terminal::Why;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -12,6 +14,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
+use crate::awake::{MacDoor, Need, keeps_awake, who_needs_more, who_works};
 use crate::clerk::{Clerk, Errand};
 use crate::door::Door;
 use crate::falls::Fell;
@@ -20,8 +23,9 @@ use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
+use crate::queue::Grounds;
 use crate::seats::Seats;
-use crate::stop::{end_all, end_one};
+use crate::stop::end_all;
 use crate::tools::FarTools;
 use crate::windows::Windows;
 use crate::wire::{Hello, Leaves, LedgerIs, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
@@ -33,7 +37,7 @@ const NOT_HERE: &str = "this terminal is not here";
 const OTHER_PROTOCOL: &str = "this host speaks another protocol";
 
 struct Host {
-    seats: Seats,
+    seats: Arc<Seats>,
     clerk: Clerk,
     tools: Arc<FarTools>,
     known: Arc<Windows>,
@@ -55,14 +59,29 @@ pub async fn run(
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
         None => None,
     };
+    let need = watch::Sender::new(Need::default());
+    let needs = who_needs_more(who_works(&bus), need.subscribe());
+    let awake = keeps_awake(needs, MacDoor::default());
     let mut door = Door::opens(place, lock)?;
+    let seats = Arc::<Seats>::default();
     let windows = watch::Sender::new(0);
+    let grounds = bridge.as_ref().map(|bridge| Grounds {
+        seats: Arc::clone(&seats),
+        checks: bridge.own_checks(),
+        halts: bridge.halts(),
+        hooks: bridge.installer(),
+        approvals: Approvals::at(&place.data),
+        outfit: place.outfit(),
+        windows: windows.subscribe(),
+        stands: awake.stands.clone(),
+        need: need.clone(),
+    });
     let fell = bridge
         .as_ref()
         .map(|it| Fell::with(it.falls(), windows.subscribe()));
     let host = Arc::new(Host {
-        seats: Seats::default(),
-        clerk: Clerk::sits_down(bus.clone(), place.store.clone()),
+        seats,
+        clerk: Clerk::sits_down(bus.clone(), place.store.clone(), grounds),
         tools,
         known: Arc::new(Windows::on(bus)),
         windows,
@@ -98,6 +117,7 @@ pub async fn run(
         }
     };
     let lock = door.closes();
+    host.clerk.lets_the_queue_rest().await;
     let stopped = end_all(&host.seats).await;
     if let Some(bridge) = bridge {
         bridge.ending().settles().await;
@@ -199,6 +219,7 @@ impl Host {
             heard,
             refused,
             ledger,
+            leaves_somebody: self.seats.leaves_somebody(),
         })
     }
 
@@ -233,8 +254,10 @@ impl Host {
             ToHost::LendTools => self.tools.are_lent_by(outbox),
             ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer, outbox),
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),
+            ToHost::Queue(ask) => self.clerk.takes(Errand::Asks(ask, Arc::clone(outbox))),
+            ToHost::Outfit(outfit) => self.clerk.takes(Errand::Wears(outfit)),
             ToHost::Spawn(spawn) => {
-                if let Err(why) = self.seats.begins(&spawn, outbox) {
+                if let Err(why) = self.seats.begins(&spawn, Some(outbox)) {
                     refuses(Some(spawn.terminal), None, why);
                 }
             }
@@ -246,7 +269,7 @@ impl Host {
             ToHost::Input(terminal, bytes) => {
                 let count = bytes.len() as u64;
                 if let Some(seat) = self.seats.seat(terminal)
-                    && !seat.writes(bytes)
+                    && !seat.writes(bytes, Why::Person)
                     && seat.is_live()
                 {
                     outbox.say(ToWindow::NotTyped(terminal, count));
@@ -262,12 +285,7 @@ impl Host {
                     seat.wears(shades.into());
                 }
             }
-            ToHost::End(terminal) => {
-                let seat = self.seats.seat(terminal);
-                if let Some(seat) = seat.filter(|seat| self.seats.may_be_ended(seat)) {
-                    tokio::spawn(end_one(seat));
-                }
-            }
+            ToHost::End(terminal) => self.seats.ends(terminal),
             ToHost::Stop(when) => {
                 self.wants_to_stop.send_replace(Some(when));
             }

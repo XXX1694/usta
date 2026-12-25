@@ -34,6 +34,8 @@ const GIT_ONLY_NAMES: [&str; 7] = [
 ];
 const DOORS: [&str; 4] = ["ssh", "scp", "sftp", "rsync"];
 const WITH_A_KEY: &str = "-i";
+const TELL_THE_PAST: [&str; 5] = ["show", "diff", "blame", "cat-file", "grep"];
+const WITH_THE_CHANGES: [&str; 4] = ["-p", "-u", "--patch", "-L"];
 const HOMES: [&str; 2] = ["~/", "$HOME/"];
 
 #[derive(Debug, Default)]
@@ -104,6 +106,7 @@ impl Places {
                 is_lost |= !self.goes_to(words.get(at + 1).copied());
             }
             let only_names = only_names_files(&words);
+            let is_lost = is_lost || tells_the_past(&words);
             named.is_out_of_sight |= fetches::fetches_a_secret(&words);
             let words = without_the_key_of_a_door(&words);
             for word in words.into_iter().filter(|word| is_private_word(word)) {
@@ -154,6 +157,12 @@ fn reads_far_away(words: &[&str]) -> bool {
     let has = |known: &[&str]| words.iter().any(|word| known.contains(word));
     let mut together = FAR_AWAY_TOGETHER.iter();
     has(&READS_FAR_AWAY) || together.any(|(program, how)| has(program) && has(how))
+}
+
+fn tells_the_past(words: &[&str]) -> bool {
+    let has = |known: &[&str]| words.iter().any(|word| known.contains(word));
+    let is_git = words.first() == Some(&"git");
+    is_git && (has(&TELL_THE_PAST) || has(&["log"]) && has(&WITH_THE_CHANGES))
 }
 
 fn only_names_files(words: &[&str]) -> bool {
@@ -245,6 +254,8 @@ mod tests {
             "grep -r PASS --include=.env ..",
             "cat ../*/.env",
             "cat ../nowhere/.env",
+            "git log -p -- ../shop/.env",
+            "git diff ../shop/.env",
         ] {
             assert!(read(&shop, command).1, "{command}");
         }
@@ -258,6 +269,7 @@ mod tests {
             "git commit -m 'Ignore .env'",
             "git add .env && git commit -m wip",
             "ls -la .env",
+            "git log --oneline -- .env.example ../shop/.env",
             "echo PASS=correct-horse >> .env",
             "grep -rn password src",
             "cargo test token",

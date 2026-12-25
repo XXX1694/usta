@@ -216,3 +216,34 @@ fn a_half_staged_file_nobody_touched_goes_in_as_it_is_staged() {
     assert_eq!(repo.git(&["show", "HEAD:half.js"]), "one\ntwo");
     assert_eq!(repo.read("half.js"), "one\ntwo\nthree\n");
 }
+
+#[test]
+fn a_private_file_is_never_taken_unasked() {
+    let repo = Repo::new();
+    repo.write("cart.js", "one\n");
+    repo.write("web/.env", "KEY=known\n");
+    repo.commit_all("files");
+    repo.write("cart.js", "two\n");
+    repo.write(".env", "KEY=USTA_LEAK_7f3a9c\n");
+    repo.write("web/.env", "KEY=USTA_LEAK_7f3a9c\n");
+
+    let done = commits(&repo, &look(&repo)).unwrap();
+    assert_eq!(made(&repo), ["M\tcart.js"]);
+    assert_eq!(done.secrets, [".env", "web/.env"]);
+    assert!(done.left_out.is_empty());
+    assert_eq!(staged(&repo), "", "they are not left in the index either");
+    let held = repo.git(&["log", "--all", "-p", "--format=%H"]);
+    assert!(!held.contains("USTA_LEAK"), "{held}");
+
+    let alone = commits(&repo, &look(&repo)).unwrap_err();
+    assert!(matches!(alone, GitError::NothingToCommit), "{alone:?}");
+
+    stage(&repo.root, "web/.env").unwrap();
+    let asked = commits(&repo, &look(&repo)).unwrap();
+    assert_eq!(made(&repo), ["M\tweb/.env"], "it was marked by hand");
+    assert!(asked.secrets.is_empty());
+
+    fs::remove_file(repo.path("web/.env")).unwrap();
+    commits(&repo, &look(&repo)).unwrap();
+    assert_eq!(made(&repo), ["D\tweb/.env"], "its removal hides nothing");
+}

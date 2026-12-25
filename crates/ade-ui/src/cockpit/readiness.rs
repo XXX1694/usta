@@ -335,9 +335,11 @@ impl Cockpit {
         }
         let question = known.claude.installed().and_then(account_question);
         match known.claude.installed() {
-            Some(installed) => self
-                .terminals
-                .update(cx, |terminals, _| terminals.use_claude(installed)),
+            Some(installed) => {
+                self.terminals
+                    .update(cx, |terminals, _| terminals.use_claude(installed));
+                self.gives_the_outfit(cx);
+            }
             None => known.account = Account::Checking,
         }
         if known.claude.installed().is_some() && question.is_none() {

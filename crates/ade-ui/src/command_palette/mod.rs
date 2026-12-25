@@ -15,6 +15,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::session::back;
 use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, space};
@@ -157,6 +158,13 @@ impl Palette {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_a_server(name, window, cx));
             }
+            Target::Back(session, point) => {
+                let (session, point) = (*session, Rc::clone(point));
+                let cockpit = self.cockpit.clone();
+                window.defer(cx, move |window, cx| {
+                    back::open(&cockpit, session, &point, window, cx);
+                });
+            }
             Target::Place(place) => {
                 let place = *place;
                 let words = self.state.read(cx).query(cx).to_string();
@@ -201,6 +209,7 @@ fn item(row: &Rc<Row>) -> CommandItem {
         | Target::Services
         | Target::Connections
         | Target::Decision(..)
+        | Target::Back(..)
         | Target::More => item,
     }
 }

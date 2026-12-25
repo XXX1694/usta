@@ -97,6 +97,13 @@ pub fn every_command() -> Vec<Command> {
         ),
         command(
             FOR_EVERYBODY,
+            say::queue::new_task,
+            IconName::ListPlus,
+            say::queue::new_task_also,
+            || Box::new(NewTask),
+        ),
+        command(
+            FOR_EVERYBODY,
             say::commands::next_needs_you,
             IconName::Bell,
             say::commands::next_needs_you_also,

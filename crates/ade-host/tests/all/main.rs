@@ -1,15 +1,23 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod awake;
 mod door;
 mod ends;
 mod events;
 mod falls;
+mod firm;
 mod frames;
 mod heavy;
 mod house;
 mod ledger;
 mod link;
+mod night;
+mod queue;
+mod raised;
 mod safe;
+mod said;
 mod survives;
 mod tools;
+mod ways;
 mod window;
+mod yard;

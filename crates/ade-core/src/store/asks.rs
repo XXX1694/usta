@@ -37,6 +37,13 @@ pub enum StoreAsk {
     ChangeOver {
         file: PathBuf,
     },
+    LendPort {
+        copy: PathBuf,
+        first: u16,
+    },
+    FreePort {
+        copy: PathBuf,
+    },
     Pr {
         session: SessionId,
         followed: Option<Box<Followed>>,
@@ -61,6 +68,8 @@ impl Store {
                 new,
                 stay,
             } => self.rehouse_sessions(*project, old, new, stay).map(drop),
+            StoreAsk::LendPort { copy, first } => self.lend_port(copy, *first).map(drop),
+            StoreAsk::FreePort { copy } => self.free_port_of(copy),
             StoreAsk::Pr { session, followed } => match followed {
                 Some(followed) => self.keep_pr(*session, followed),
                 None => self.forget_pr(*session),

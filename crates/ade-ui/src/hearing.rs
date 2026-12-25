@@ -84,6 +84,7 @@ fn settle_at_the_host(
         cockpit.use_hooks(installer, cx);
         cockpit.use_tools(toolbox, server, cx);
         cockpit.probe_devices(cx);
+        cockpit.queue_lives_at(Arc::clone(host), cx);
     });
 }
 

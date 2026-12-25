@@ -7,7 +7,7 @@ use crate::ids;
 use crate::shortcuts::Command;
 
 const HOST: &str = "USTA_HOST";
-const ON: &str = "1";
+const OFF: &str = "0";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
@@ -18,7 +18,6 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
-    Host,
     Knowledge,
 }
 
@@ -48,12 +47,11 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Host, Part::Knowledge];
+    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Knowledge];
 
     pub fn is_open(self) -> bool {
         match self {
             Part::Code | Part::Links | Part::Knowledge => !IS_RELEASED.get(),
-            Part::Host => is_asked_for(),
         }
     }
 
@@ -68,14 +66,14 @@ impl Part {
                 actions: &["usta::SaveDecision"],
                 ..NOTHING
             },
-            Part::Code | Part::Host => NOTHING,
+            Part::Code => NOTHING,
         }
     }
 }
 
-fn is_asked_for() -> bool {
-    static ASKED: OnceLock<bool> = OnceLock::new();
-    *ASKED.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == ON))
+pub(crate) fn agents_outlive_the_window() -> bool {
+    static SHUT: OnceLock<bool> = OnceLock::new();
+    !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {

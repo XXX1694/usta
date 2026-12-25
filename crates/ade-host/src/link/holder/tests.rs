@@ -44,7 +44,11 @@ fn broken() -> Broken {
         lent: Lent::default(),
         is_back: false,
         stops: None,
+        was_renewed: false,
+        is_earlier: false,
+        looks_left: 0,
         unsaid: Unsaid::default(),
+        queue: Queue::default(),
     };
     let (ours, _theirs) = net::UnixStream::pair().unwrap();
     ours.shutdown(Shutdown::Write).unwrap();
@@ -76,6 +80,7 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
         heard: 0,
         refused: Vec::new(),
         ledger: LedgerIs::Nowhere,
+        leaves_somebody: false,
     }
 }
 
@@ -91,14 +96,44 @@ async fn a_word_that_did_not_go_out_waits_a_moment_and_is_told_back_then() {
     assert_eq!(broken.holder.unsaid.again(&known), [first, second.clone()]);
 
     broken.holder.puts_by(Order::Say(second));
-    broken.holder.was_tried(2, "nobody is there");
+    broken
+        .holder
+        .was_tried(2, StoreTrouble::HostIsSilent, "nobody is there");
     assert!(broken.events.try_recv().is_err(), "it may still come back");
-    broken.holder.was_tried(3, "nobody is there");
+    broken
+        .holder
+        .was_tried(3, StoreTrouble::HostIsSilent, "nobody is there");
     let told = broken.events.try_recv().unwrap();
     assert_eq!(told, TerminalEvent::NotTyped(4));
     assert_eq!(broken.holder.unsaid.again(&known), []);
     let ended = broken.events.try_recv().unwrap();
     assert_eq!(ended, TerminalEvent::Exited(None), "its host is no more");
+}
+
+#[tokio::test]
+async fn a_host_signed_by_somebody_else_is_named_and_not_called_silent() {
+    let mut broken = broken();
+    let tells = Tells::default();
+    let ledger = tells.ledger.subscribe();
+    broken.holder.speech = Speech::over(None, tells);
+    let foreign = StoreTrouble::HostIsForeign;
+    broken.holder.was_tried(2, foreign, "a stranger");
+    assert_eq!(*ledger.borrow(), LedgerIs::Opening { copies: false });
+    broken.holder.was_tried(3, foreign, "a stranger");
+    let known = ledger.borrow().clone();
+    assert!(matches!(known, LedgerIs::Shut(shut) if shut.trouble == foreign));
+}
+
+#[tokio::test]
+async fn a_tab_does_not_wait_for_a_host_that_speaks_otherwise() {
+    let mut broken = broken();
+    let (begins, begun) = oneshot::channel();
+    if let Some(kept) = held(&broken.holder.ends).get_mut(&broken.terminal) {
+        kept.begins = Some(begins);
+    }
+    let earlier = welcome(broken.terminal, None);
+    let said = broken.holder.speaks_otherwise(&earlier);
+    assert_eq!(begun.await.unwrap(), Err(said));
 }
 
 #[tokio::test]

@@ -25,7 +25,8 @@ pub(super) fn opens(events: &[Arc<TraceEvent>]) -> bool {
 fn is_stop(item: &TimelineItem) -> bool {
     match item {
         TimelineItem::Row(row) => {
-            matches!(row.kind(), RowKind::Board | RowKind::Redrawn) || opens(row.events())
+            let leads = [RowKind::Board, RowKind::Redrawn, RowKind::Return];
+            leads.contains(&row.kind()) || opens(row.events())
         }
         TimelineItem::Gate(event) | TimelineItem::Error(event) => {
             opens(std::slice::from_ref(event))
@@ -240,6 +241,9 @@ impl SessionView {
             if self.is_a_short_message(key, cx) {
                 return self.changes_a_message(key, window, cx);
             }
+            if !self.is_a_message(key, cx) && self.opens_the_return(key, window, cx) {
+                return;
+            }
             self.toggle(key, ix, cx);
             self.walk.go(spot);
         }
@@ -255,11 +259,17 @@ impl SessionView {
         }
     }
 
+    fn item_of<'a>(&self, key: EventId, cx: &'a App) -> Option<&'a TimelineItem> {
+        let timeline = self.cockpit.read(cx).state().timeline(self.shown?)?;
+        timeline.items().get(timeline.row_of(key)?)
+    }
+
+    fn is_a_message(&self, key: EventId, cx: &App) -> bool {
+        matches!(self.item_of(key, cx), Some(TimelineItem::Prompt(_)))
+    }
+
     fn is_a_short_message(&self, key: EventId, cx: &App) -> bool {
-        let state = self.cockpit.read(cx).state();
-        let timeline = self.shown.and_then(|session| state.timeline(session));
-        let item = timeline.and_then(|timeline| timeline.items().get(timeline.row_of(key)?));
-        item.is_some_and(|item| matches!(item, TimelineItem::Prompt(_)) && !is_stop(item))
+        self.is_a_message(key, cx) && !self.item_of(key, cx).is_some_and(is_stop)
     }
 
     fn is_unfolded(&self, spot: Spot) -> bool {

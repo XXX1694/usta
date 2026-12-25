@@ -147,6 +147,7 @@ impl Sidebar {
                 count,
             } => self.earlier_line((*project, *archived, *count), window, cx),
             Line::More { project, archived } => self.more_line(*project, *archived, window, cx),
+            Line::Queue(count) => self.queue_line(*count, window, cx),
             Line::Air(_) => div()
                 .flex_none()
                 .w_full()

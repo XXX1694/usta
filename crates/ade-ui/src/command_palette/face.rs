@@ -53,6 +53,9 @@ pub(super) enum Face {
         project: Option<SharedString>,
         date: SharedString,
     },
+    Message {
+        said: SharedString,
+    },
     More,
 }
 
@@ -208,6 +211,12 @@ impl Face {
                     .text_color(quiet)
                     .children(project.clone().map(aside))
                     .child(date.clone()),
+            ),
+            Face::Message { said } => (
+                row_icon(IconName::Undo2)
+                    .text_color(quiet)
+                    .into_any_element(),
+                h_flex().child(aside(said.clone())),
             ),
             Face::More => (
                 div().flex_none().size(size::ICON).into_any_element(),
