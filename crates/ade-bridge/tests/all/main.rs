@@ -34,6 +34,7 @@ mod private;
 mod prompts;
 mod readiness;
 mod replay;
+mod reported_late;
 mod rough;
 mod slow_one;
 mod spent;

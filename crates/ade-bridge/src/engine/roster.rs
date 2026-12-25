@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
-use ade_core::{EventId, TraceEvent};
+use ade_core::{EventId, Toll, TraceEvent, TracePayload};
+use chrono::{DateTime, Utc};
 
 use crate::agent::Agent;
 
@@ -12,7 +13,45 @@ enum HandedIn {
     #[default]
     NotYet,
     Told(Arc<TraceEvent>),
-    LongAgo,
+    LongAgo(Box<Past>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Past {
+    pub(super) id: EventId,
+    pub(super) started_at: DateTime<Utc>,
+    pub(super) finished_at: Option<DateTime<Utc>>,
+    pub(super) toll: Option<Toll>,
+    pub(super) said: Option<String>,
+}
+
+impl Past {
+    fn of(row: &TraceEvent) -> Self {
+        let (said, toll) = match &row.payload {
+            TracePayload::Report { text, toll, .. } => (text.clone(), *toll),
+            TracePayload::Text { text } => (text.clone(), None),
+            _ => (String::new(), None),
+        };
+        Self {
+            id: row.id,
+            started_at: row.started_at,
+            finished_at: row.finished_at,
+            toll,
+            said: Some(said),
+        }
+    }
+
+    fn without_its_words(row: &TraceEvent) -> Self {
+        Self {
+            said: None,
+            ..Self::of(row)
+        }
+    }
+
+    pub(super) fn takes_its_place(&self, row: TraceEvent) -> TraceEvent {
+        row.with_id(self.id)
+            .with_timestamps(self.started_at, self.finished_at)
+    }
 }
 
 #[derive(Debug, Default)]
@@ -27,10 +66,17 @@ impl Round {
         !matches!(self.handed_in, HandedIn::NotYet)
     }
 
-    pub(super) fn report(&self) -> Option<Arc<TraceEvent>> {
+    pub(super) fn report(&self) -> Option<Past> {
         match &self.handed_in {
-            HandedIn::Told(row) => Some(Arc::clone(row)),
-            HandedIn::NotYet | HandedIn::LongAgo => None,
+            HandedIn::NotYet => None,
+            HandedIn::Told(row) => Some(Past::of(row)),
+            HandedIn::LongAgo(past) => Some(Past::clone(past)),
+        }
+    }
+
+    fn forget_the_words(&mut self) {
+        if let HandedIn::Told(row) = &self.handed_in {
+            self.handed_in = HandedIn::LongAgo(Box::new(Past::without_its_words(row)));
         }
     }
 }
@@ -149,7 +195,7 @@ impl Roster {
             };
             let listed = self.listed.get_mut(&of);
             if let Some(past) = listed.and_then(|listed| listed.rounds.get_mut(round)) {
-                past.handed_in = HandedIn::LongAgo;
+                past.forget_the_words();
             }
         }
     }
@@ -241,9 +287,10 @@ mod tests {
         let held = rows.iter().filter(|row| Arc::strong_count(row) > 1);
         assert_eq!(held.count(), REPORTS_KEPT);
         let (first, last) = (format!("a{:016x}", 0), format!("a{:016x}", 499));
-        assert!(roster.round(&last, None).report().is_some());
-        assert!(roster.round(&first, None).report().is_none());
-        assert!(roster.round(&first, None).has_handed_in());
+        let known = roster.round(&last, None).report().unwrap();
+        assert_eq!((known.id, known.said.as_deref()), (rows[499].id, Some("")));
+        let known = roster.round(&first, None).report().unwrap();
+        assert_eq!((known.id, known.said), (rows[0].id, None));
         roster.begins(&first, None);
         assert!(!roster.round(&first, None).has_handed_in(), "it went on");
     }
