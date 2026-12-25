@@ -7,8 +7,7 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, TestSupportExt, Window, canvas,
-    div,
+    AnyElement, App, Div, ElementId, Entity, Pixels, TestSupportExt, Window, canvas, div,
 };
 
 use super::answering::Asker;
@@ -23,7 +22,7 @@ use crate::fill;
 use crate::motion::now;
 use crate::signal::{Told, mark, spoken};
 use crate::tokens::{Type, home, leaf, press, radius, size, space};
-use crate::widgets::{inline_icon, mono};
+use crate::widgets::{inline_icon, mono, plain};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
 
@@ -154,7 +153,7 @@ impl Ask {
             .w_full()
             .pt(space::S1)
             .type_opening()
-            .child(SharedString::from(wants.title.clone()));
+            .child(plain(wants.title.clone().into()));
         let cut = wants.command.as_deref().map(|text| {
             let width = width - space::S4 * 2.;
             cut(text, Face::Code, home::COMMAND_LINES, width, window, cx)
@@ -291,6 +290,6 @@ pub(super) fn to_the_chat(id: ElementId, cockpit: &Entity<Cockpit>, session: Ses
     let opened = cockpit.clone();
     Button::new(id).on_click(move |_, _, cx| {
         cx.stop_propagation();
-        opened.update(cx, |cockpit, cx| cockpit.open_session(session, cx));
+        opened.update(cx, |cockpit, cx| cockpit.open_what_waits(session, cx));
     })
 }

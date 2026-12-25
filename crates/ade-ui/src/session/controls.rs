@@ -7,17 +7,19 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Selectable, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, FontWeight, Hsla, Window, div};
+use gpui_kit::{
+    Anchor, AnyElement, App, Context, Div, Entity, FontWeight, Hsla, SharedString, Window, div,
+};
 
 use super::SessionView;
 use super::slash::{self, CLEAR, COMMANDS, Command};
 use crate::cockpit::Cockpit;
 use crate::ids;
+use crate::key_caps::first_keys;
+use crate::shortcuts::AddFiles;
 use crate::tokens::{Type, press, space};
 use crate::widgets::row_icon;
 use crate::words::Words as _;
-
-const ADD_KEY: &str = "⌘U";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Room {
@@ -68,12 +70,13 @@ impl Controls<'_> {
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 let attach = view.clone();
                 let clear = view.clone();
-                let mention = PopupMenuItem::element(|_, cx| {
+                let mention = PopupMenuItem::element(|window, cx| {
                     let ink = cx.theme().muted_foreground;
+                    let keys = first_keys(&AddFiles, window).unwrap_or_default();
                     menu_line(
                         IconName::Paperclip,
                         say::session::add_files_dots(),
-                        ADD_KEY,
+                        keys,
                         ink,
                         cx,
                     )
@@ -199,7 +202,13 @@ pub fn command_row(command: Command, cx: &App) -> Div {
     menu_line(command.icon, command.label(), command.text, ink, cx)
 }
 
-fn menu_line(icon: IconName, label: &'static str, typed: &'static str, ink: Hsla, cx: &App) -> Div {
+fn menu_line(
+    icon: IconName,
+    label: &'static str,
+    typed: impl Into<SharedString>,
+    ink: Hsla,
+    cx: &App,
+) -> Div {
     let theme = cx.theme();
     h_flex()
         .w_full()
@@ -212,7 +221,7 @@ fn menu_line(icon: IconName, label: &'static str, typed: &'static str, ink: Hsla
                 .type_meta()
                 .font_family(theme.mono_font_family.clone())
                 .text_color(theme.muted_foreground)
-                .child(typed),
+                .child(typed.into()),
         )
 }
 

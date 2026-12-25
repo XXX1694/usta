@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -12,6 +12,7 @@ use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
+use crate::decisions;
 use crate::format::{age, home_path};
 use crate::marks::SHELL_ICON;
 use crate::panel::new_tab::told_of;
@@ -20,6 +21,7 @@ use crate::signal;
 
 const AT_REST: usize = 3;
 const SSH: &str = "ssh";
+const MOST_DECISIONS: usize = 5;
 
 type Act = fn() -> Box<dyn Action>;
 type Said = fn() -> &'static str;
@@ -33,6 +35,7 @@ pub enum Target {
     Server(String),
     Services,
     Connections,
+    Decision(ProjectId, PathBuf),
     More,
 }
 
@@ -91,7 +94,8 @@ fn session_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
         .flat_map(|group| group.sessions)
         .map(Arc::clone)
         .collect();
-    sessions.sort_by_key(|session| HomeKey::of(session) != HomeKey::NeedsYou);
+    let state = cockpit.state();
+    sessions.sort_by_key(|session| state.section_of(session) != HomeKey::NeedsYou);
     let rows = sessions.into_iter();
     rows.map(|session| Rc::new(session_row(cockpit, session)))
         .collect()
@@ -158,6 +162,31 @@ pub(super) fn spoken_row(cockpit: &Cockpit, spoken: Spoken) -> Row {
 pub(super) fn more_row() -> Row {
     let label = say::commands::show_more().to_owned();
     found_in_a_talk(label, Target::More, Face::More)
+}
+
+pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
+    if !decisions::can_be_kept() {
+        return None;
+    }
+    let found = cockpit
+        .decisions()
+        .iter()
+        .filter(|kept| kept.decision.is_about(typed))
+        .take(MOST_DECISIONS)
+        .map(|kept| {
+            let label = kept.decision.title.clone();
+            let target = Target::Decision(kept.project, kept.decision.file.clone());
+            let face = Face::Decision {
+                project: project_of(cockpit, Some(kept.project)),
+                date: decisions::day_of(&kept.decision.date).into(),
+            };
+            Rc::new(found_in_a_talk(label, target, face))
+        });
+    let rows: Vec<Rc<Row>> = found.collect();
+    (!rows.is_empty()).then(|| Section {
+        title: say::knowledge::decisions(),
+        rows,
+    })
 }
 
 fn project_row(project: &Project, has_a_namesake: bool) -> Row {
@@ -289,7 +318,8 @@ impl Row {
             Face::Command { aside, .. } => aside.as_ref(),
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
-            | Face::Spoken { project, .. } => project.as_ref(),
+            | Face::Spoken { project, .. }
+            | Face::Decision { project, .. } => project.as_ref(),
             Face::Here { place, .. } => place.as_ref(),
             Face::More => None,
         }

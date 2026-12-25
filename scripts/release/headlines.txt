@@ -4,3 +4,5 @@
 0.6.2|ru|Два чата рядом
 0.6.3|en|The chat stays in place
 0.6.3|ru|Чат стоит на месте
+0.7.0|en|Agents work at night
+0.7.0|ru|Агенты работают ночью

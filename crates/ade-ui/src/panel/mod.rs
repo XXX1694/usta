@@ -79,6 +79,7 @@ impl Panel {
                         this.review.forget(removed);
                     }
                     Change::Committed(session) => this.committed(session, window, cx),
+                    Change::PrMade(session) => this.review.lets_the_form_go(session),
                     _ => {}
                 },
             );
@@ -190,7 +191,7 @@ impl Render for Panel {
             return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
-        let all: Rc<[PanelTab]> = view.panel_tabs().collect();
+        let all: Rc<[PanelTab]> = view.panel_tabs(cx).collect();
         let selected = all
             .iter()
             .position(|known| *known == tab)

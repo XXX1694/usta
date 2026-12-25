@@ -18,7 +18,10 @@ impl GitAction {
         match self {
             GitAction::Commit(_) => Some(GitWork::Commit),
             GitAction::Push | GitAction::OpenPr | GitAction::SetServer(_) => Some(GitWork::Push),
-            GitAction::Get | GitAction::BringIn(_) | GitAction::JoinIn(_) => Some(GitWork::Merge),
+            GitAction::Get
+            | GitAction::GetTheBase(_)
+            | GitAction::BringIn(_)
+            | GitAction::JoinIn(_) => Some(GitWork::Merge),
             GitAction::DiscardAll(_) => Some(GitWork::Discard),
             GitAction::Introduce { then, .. } => then.as_deref().and_then(GitAction::work),
             GitAction::Stage(_)

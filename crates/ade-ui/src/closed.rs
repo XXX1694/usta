@@ -19,6 +19,7 @@ pub enum Part {
     Code,
     Links,
     Host,
+    Knowledge,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -44,13 +45,14 @@ const OF_THE_LINKS: &[&str] = &[
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
+const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Host, Part::Knowledge];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links => !IS_RELEASED.get(),
+            Part::Code | Part::Links | Part::Knowledge => !IS_RELEASED.get(),
             Part::Host => is_asked_for(),
         }
     }
@@ -59,6 +61,11 @@ impl Part {
         match self {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
+                scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Knowledge => Behind {
+                actions: &["usta::SaveDecision"],
                 ..NOTHING
             },
             Part::Code | Part::Host => NOTHING,

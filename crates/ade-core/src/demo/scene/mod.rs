@@ -6,8 +6,11 @@ mod crowd;
 mod drawings;
 mod invoices;
 mod long;
+mod minute;
+mod minute_steps;
 mod moves;
 mod offline;
+mod opening;
 mod others;
 mod pair;
 mod phones;
@@ -28,7 +31,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-pub use beat::Call;
+pub use beat::{Call, Shows, Telling};
+pub use minute::{MINUTE_TASK, minute};
 pub use player::{Called, Played, Player};
 
 use crate::bus::BusEvent;
@@ -66,6 +70,11 @@ pub enum Scene {
     TeamNamed,
     TeamLong,
     TeamCrowd,
+    PrFailed,
+    PrGreen,
+    PrTalk,
+    PrMerged,
+    PrForm,
 }
 
 pub struct Staged {
@@ -78,7 +87,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 26] = [
+    pub const ALL: [Scene; 31] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -105,6 +114,11 @@ impl Scene {
         Scene::TeamNamed,
         Scene::TeamLong,
         Scene::TeamCrowd,
+        Scene::PrFailed,
+        Scene::PrGreen,
+        Scene::PrTalk,
+        Scene::PrMerged,
+        Scene::PrForm,
     ];
 
     pub fn name(self) -> &'static str {
@@ -135,6 +149,11 @@ impl Scene {
             Scene::TeamNamed => "team-named",
             Scene::TeamLong => "team-long",
             Scene::TeamCrowd => "team-crowd",
+            Scene::PrFailed => "pr-failed",
+            Scene::PrGreen => "pr-green",
+            Scene::PrTalk => "pr-talk",
+            Scene::PrMerged => "pr-merged",
+            Scene::PrForm => "pr-form",
         }
     }
 
@@ -159,6 +178,13 @@ impl Scene {
 
     pub fn has_a_board(self) -> bool {
         matches!(self, Scene::Board | Scene::BoardReport)
+    }
+
+    pub fn has_a_pr(self) -> bool {
+        matches!(
+            self,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm
+        )
     }
 
     pub fn held_at() -> DateTime<Utc> {
@@ -192,6 +218,9 @@ impl Scene {
             Scene::TeamNamed => &receipts::NAMED,
             Scene::TeamLong => &receipts::LONG,
             Scene::TeamCrowd => &crowd::ROLE,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
+                &rested::SENT
+            }
         }
     }
 
@@ -212,6 +241,7 @@ impl Scene {
             if is_away {
                 teller.rested();
             }
+            teller.proves();
             events.extend(teller.take_events());
             if role.turn > 0 {
                 let turn = Duration::from_secs(u64::from(role.turn));

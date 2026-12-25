@@ -4,6 +4,7 @@ mod gate;
 mod hearing;
 mod looks;
 mod moving;
+mod noting;
 
 use std::io;
 use std::sync::Arc;
@@ -29,6 +30,7 @@ use crate::event::HookEvent;
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
 use crate::key::Key;
+use crate::loaded::LoadedRules;
 use crate::status::StatusLine;
 use crate::tools::{Asked, TOOL_USE_HEADER, Tools, as_tool_use};
 use crate::visit::{AskId, Visit};
@@ -121,6 +123,7 @@ pub(crate) struct Shared {
     visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
+    loaded: Option<LoadedRules>,
 }
 
 impl Shared {
@@ -138,6 +141,7 @@ impl Shared {
             visits: Arc::default(),
             tools,
             patience,
+            loaded: None,
         }
     }
 
@@ -272,6 +276,7 @@ async fn notify(
         return StatusCode::NO_CONTENT;
     };
     match event(&name, &body) {
+        Ok(event) if shared.has_noted(session, &event).await => StatusCode::NO_CONTENT,
         Ok(event) => {
             shared.hears(session, event).await;
             StatusCode::NO_CONTENT

@@ -1,0 +1,4 @@
+# scene pr-form
+wait 700
+click id:changes-open-pr
+wait 1200
