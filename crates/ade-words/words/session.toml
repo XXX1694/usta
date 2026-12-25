@@ -556,3 +556,16 @@ ru = "Цель, в работе"
 en = "Over 4,000 characters"
 ru = "Больше 4000 знаков"
 
+[tokens_of]
+with = ["used", "all"]
+en = "{used} of {all} tokens"
+ru = "{used} из {all} токенов"
+
+[context_share]
+with = ["n"]
+en = "Context {n}%"
+ru = "Контекст {n}%"
+
+[compact]
+en = "Compact"
+ru = "Сжать"
