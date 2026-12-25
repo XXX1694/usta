@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -283,6 +285,17 @@ fn spelled(place: &'static str, raw: String, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn folders_in_sight(cockpit: &Cockpit) -> Vec<PathBuf> {
+    let state = cockpit.state();
+    let shown = cockpit.shown_session().and_then(|id| state.session(id));
+    let project = shown.and_then(|session| state.project(session.project_id?));
+    let folders = shown.map(|session| session.project_root.clone());
+    let folders = folders
+        .into_iter()
+        .chain(project.map(|project| project.root.clone()));
+    folders.collect()
+}
+
 fn copy(fault: &Fault, cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     let claude = cockpit
         .read(cx)
@@ -290,8 +303,11 @@ fn copy(fault: &Fault, cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut 
         .read(cx)
         .claude_version()
         .map(|version| version.to_string());
-    let fault = fault.clone();
-    let read = cx.background_spawn(async move { report::report(&fault, &Versions::read(claude)) });
+    let (fault, folders) = (fault.clone(), folders_in_sight(cockpit.read(cx)));
+    let read = cx.background_spawn(async move {
+        let fault = report::hiding(fault, &folders);
+        report::report(&fault, &Versions::read(claude))
+    });
     window
         .spawn(cx, async move |cx| {
             let told = read.await;

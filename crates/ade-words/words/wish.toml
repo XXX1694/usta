@@ -48,6 +48,14 @@ ru = "Вернуть будет нельзя. Файлы не попадут в 
 en = "This leaves your Mac."
 ru = "Это уйдёт с вашего Mac."
 
+[changes_a_server]
+en = "This changes a server, not this Mac."
+ru = "Это изменит сервер, а не этот Mac."
+
+[seen_at_once]
+en = "People may see this at once."
+ru = "Это сразу могут увидеть люди."
+
 [changes_the_mac]
 en = "This changes the whole Mac, not only the project."
 ru = "Это изменит весь Mac, а не только проект."
@@ -67,6 +75,11 @@ ru = "С правами администратора можно изменить
 [replaces_a_file]
 en = "A file with the same name is replaced."
 ru = "Файл с тем же именем будет заменён."
+
+[commits_a_secret]
+with = ["file"]
+en = "{file} looks private, and this would put it into a commit."
+ru = "{file} похож на личный, а команда положит его в коммит."
 
 [loses_work]
 en = "Work that is not saved in them is lost."
@@ -444,11 +457,11 @@ ru = "Открывает PR"
 
 [to_merge_pull_request]
 en = "merge a pull request"
-ru = "влить PR"
+ru = "слить PR"
 
 [now_merge_pull_request]
 en = "Merging a pull request"
-ru = "Вливает PR"
+ru = "Сливает PR"
 
 [to_read_github]
 en = "read from GitHub"
@@ -465,6 +478,38 @@ ru = "изменить что-то на GitHub"
 [now_change_github]
 en = "Changing something on GitHub"
 ru = "Меняет что-то на GitHub"
+
+[to_publish_release]
+en = "publish a release"
+ru = "опубликовать выпуск"
+
+[now_publish_release]
+en = "Publishing a release"
+ru = "Публикует выпуск"
+
+[to_change_repository]
+en = "change the settings of a repository"
+ru = "изменить настройки репозитория"
+
+[now_change_repository]
+en = "Changing the settings of a repository"
+ru = "Меняет настройки репозитория"
+
+[to_change_secret]
+en = "change a secret on GitHub"
+ru = "изменить секрет на GitHub"
+
+[now_change_secret]
+en = "Changing a secret on GitHub"
+ru = "Меняет секрет на GitHub"
+
+[to_start_workflow]
+en = "start a workflow on GitHub"
+ru = "запустить workflow на GitHub"
+
+[now_start_workflow]
+en = "Starting a workflow on GitHub"
+ru = "Запускает workflow на GitHub"
 
 [to_download]
 en = "download from the internet"
@@ -497,6 +542,36 @@ ru = "подключиться к другому компьютеру"
 [now_another_computer]
 en = "Working on another computer"
 ru = "Работает на другом компьютере"
+
+[to_run_on]
+with = ["host"]
+en = "run a command on {host}"
+ru = "выполнить команду на {host}"
+
+[now_run_on]
+with = ["host"]
+en = "Running a command on {host}"
+ru = "Выполняет команду на {host}"
+
+[to_restart_on]
+with = ["what", "host"]
+en = "restart {what} on {host}"
+ru = "перезапустить {what} на {host}"
+
+[now_restart_on]
+with = ["what", "host"]
+en = "Restarting {what} on {host}"
+ru = "Перезапускает {what} на {host}"
+
+[to_copy_to]
+with = ["host"]
+en = "copy files to {host}"
+ru = "скопировать файлы на {host}"
+
+[now_copy_to]
+with = ["host"]
+en = "Copying files to {host}"
+ru = "Копирует файлы на {host}"
 
 [to_start_containers]
 en = "start containers"
@@ -561,6 +636,22 @@ ru = "выкатить на сервер"
 [now_deploy]
 en = "Deploying"
 ru = "Выкатывает на сервер"
+
+[to_deploy_live]
+en = "deploy to production"
+ru = "выкатить на боевой сервер"
+
+[now_deploy_live]
+en = "Deploying to production"
+ru = "Выкатывает на боевой сервер"
+
+[to_change_on_a_server]
+en = "change what runs on a server"
+ru = "изменить то, что работает на сервере"
+
+[now_change_on_a_server]
+en = "Changing what runs on a server"
+ru = "Меняет то, что работает на сервере"
 
 [to_delete_on_a_server]
 en = "delete things on a server"

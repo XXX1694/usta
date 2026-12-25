@@ -95,6 +95,7 @@ pub fn sign(agent: AgentKind, sign: Sign, lit: bool, cx: &App) -> AnyElement {
         Sign::Works(toil) => small_sign(toil, theme.ring).into_any_element(),
         Sign::WaitsForAgents => ring(theme.ring).into_any_element(),
         Sign::Starts | Sign::Silent => ring(fill::idle(cx)).into_any_element(),
+        Sign::GoesThere => dot(theme.muted_foreground).into_any_element(),
         Sign::Paused => icon(IconName::Pause, fill::idle(cx)),
         Sign::Ready => icon(IconName::Check, theme.foreground),
         Sign::Answered => icon(IconName::Check, fill::idle(cx)),

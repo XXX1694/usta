@@ -6,18 +6,23 @@ mod crowd;
 mod drawings;
 mod invoices;
 mod long;
+mod minute;
+mod minute_steps;
 mod moves;
 mod offline;
+mod opening;
 mod others;
 mod pair;
 mod phones;
 mod player;
+mod queue;
 mod receipts;
 mod receipts_crew;
 mod receipts_long;
 mod receipts_steps;
 mod receipts_talk;
 mod rested;
+mod returns;
 mod sign_in;
 mod splits;
 mod splits_crew;
@@ -28,8 +33,10 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-pub use beat::Call;
+pub use beat::{Call, Shows, Telling};
+pub use minute::{MINUTE_TASK, minute};
 pub use player::{Called, Played, Player};
+pub use returns::Returns;
 
 use crate::bus::BusEvent;
 use crate::ids::SessionId;
@@ -44,10 +51,15 @@ pub enum Scene {
     ChatStart,
     Home,
     HomeAway,
+    Queue,
+    Morning,
     Win,
     Permission,
     PermissionEdit,
     PermissionDelete,
+    Guard,
+    GuardServer,
+    GuardText,
     Plan,
     Question,
     Preview,
@@ -63,6 +75,13 @@ pub enum Scene {
     TeamNamed,
     TeamLong,
     TeamCrowd,
+    Return,
+    ReturnBusy,
+    PrFailed,
+    PrGreen,
+    PrTalk,
+    PrMerged,
+    PrForm,
 }
 
 pub struct Staged {
@@ -72,18 +91,24 @@ pub struct Staged {
     pub turns: Vec<(SessionId, Duration)>,
     pub left_at: Option<DateTime<Utc>>,
     pub player: Player,
+    pub returns: Returns,
 }
 
 impl Scene {
-    pub const ALL: [Scene; 23] = [
+    pub const ALL: [Scene; 35] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
         Scene::HomeAway,
+        Scene::Queue,
+        Scene::Morning,
         Scene::Win,
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
+        Scene::Guard,
+        Scene::GuardServer,
+        Scene::GuardText,
         Scene::Plan,
         Scene::Question,
         Scene::Preview,
@@ -99,6 +124,13 @@ impl Scene {
         Scene::TeamNamed,
         Scene::TeamLong,
         Scene::TeamCrowd,
+        Scene::Return,
+        Scene::ReturnBusy,
+        Scene::PrFailed,
+        Scene::PrGreen,
+        Scene::PrTalk,
+        Scene::PrMerged,
+        Scene::PrForm,
     ];
 
     pub fn name(self) -> &'static str {
@@ -107,10 +139,15 @@ impl Scene {
             Scene::ChatStart => "chat-start",
             Scene::Home => "home",
             Scene::HomeAway => "home-away",
+            Scene::Queue => "queue",
+            Scene::Morning => "morning",
             Scene::Win => "win",
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
+            Scene::Guard => "guard",
+            Scene::GuardServer => "guard-server",
+            Scene::GuardText => "guard-text",
             Scene::Plan => "plan",
             Scene::Question => "question",
             Scene::Preview => "preview",
@@ -126,6 +163,13 @@ impl Scene {
             Scene::TeamNamed => "team-named",
             Scene::TeamLong => "team-long",
             Scene::TeamCrowd => "team-crowd",
+            Scene::Return => "return",
+            Scene::ReturnBusy => "return-busy",
+            Scene::PrFailed => "pr-failed",
+            Scene::PrGreen => "pr-green",
+            Scene::PrTalk => "pr-talk",
+            Scene::PrMerged => "pr-merged",
+            Scene::PrForm => "pr-form",
         }
     }
 
@@ -134,7 +178,10 @@ impl Scene {
     }
 
     pub fn is_home(self) -> bool {
-        matches!(self, Scene::Home | Scene::HomeAway)
+        matches!(
+            self,
+            Scene::Home | Scene::HomeAway | Scene::Queue | Scene::Morning
+        )
     }
 
     pub fn has_a_phone(self) -> bool {
@@ -148,8 +195,23 @@ impl Scene {
         )
     }
 
+    pub fn is_after_an_absence(self) -> bool {
+        matches!(self, Scene::HomeAway | Scene::Morning)
+    }
+
+    fn has_points(self) -> bool {
+        matches!(self, Scene::Return | Scene::ReturnBusy)
+    }
+
     pub fn has_a_board(self) -> bool {
         matches!(self, Scene::Board | Scene::BoardReport)
+    }
+
+    pub fn has_a_pr(self) -> bool {
+        matches!(
+            self,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm
+        )
     }
 
     pub fn held_at() -> DateTime<Utc> {
@@ -161,10 +223,14 @@ impl Scene {
             Scene::Chat => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
             Scene::Home | Scene::HomeAway => &others::PAYMENTS,
+            Scene::Queue | Scene::Morning => &splits::ROLE,
             Scene::Win => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
             Scene::PermissionDelete => &offline::DELETING,
+            Scene::Guard => &offline::MERGING,
+            Scene::GuardServer => &offline::RESTARTING,
+            Scene::GuardText => &offline::SEEDING,
             Scene::Plan => &offline::PLANNING,
             Scene::Question => &sign_in::ASKING,
             Scene::Preview => &sign_in::CHECKING,
@@ -180,6 +246,11 @@ impl Scene {
             Scene::TeamNamed => &receipts::NAMED,
             Scene::TeamLong => &receipts::LONG,
             Scene::TeamCrowd => &crowd::ROLE,
+            Scene::Return => &returns::ROLE,
+            Scene::ReturnBusy => &returns::BUSY,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
+                &rested::SENT
+            }
         }
     }
 
@@ -190,10 +261,12 @@ impl Scene {
         let mut events = cast::projects(now);
         let mut tellers = Vec::new();
         let mut turns = Vec::new();
-        let is_away = self == Scene::HomeAway;
-        let company = match is_away {
-            true => cast::who_rested(star),
-            false => cast::company(star),
+        let is_away = self.is_after_an_absence();
+        let company = match self {
+            Scene::HomeAway => cast::who_rested(star),
+            Scene::Queue => queue::AT_WORK.to_vec(),
+            Scene::Morning => queue::AFTER_THE_NIGHT.to_vec(),
+            _ => cast::company(star),
         };
         for role in company {
             let mut teller = Teller::telling(role, now);
@@ -209,7 +282,20 @@ impl Scene {
             tellers.push(teller);
         }
         let shown = (!self.is_home()).then_some(lead);
-        let left = TimeDelta::seconds(i64::from(rested::LEFT));
+        events.extend(match self {
+            Scene::Queue => queue::evening(now),
+            Scene::Morning => queue::morning(now),
+            _ => Vec::new(),
+        });
+        let left = match self {
+            Scene::Morning => queue::NIGHT,
+            _ => rested::LEFT,
+        };
+        let left = TimeDelta::seconds(i64::from(left));
+        let returns = match self.has_points() {
+            true => Returns::of(&events, lead),
+            false => Returns::default(),
+        };
         Staged {
             events,
             shown,
@@ -217,6 +303,7 @@ impl Scene {
             turns,
             left_at: is_away.then(|| now - left),
             player: Player::new(tellers, lead, star.cues),
+            returns,
         }
     }
 }

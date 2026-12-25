@@ -1,4 +1,5 @@
 use ade_core::TaskSession;
+use ade_core::forge::PrId;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
@@ -10,10 +11,13 @@ use gpui_kit::{
 };
 
 use super::answers::{Act, Shown};
+use super::drafting::sends;
 use super::next::{Foot, Next, Other};
 use super::takes::what_goes_in;
 use crate::choice::menu_of;
+use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, GitView};
+use crate::forge::PrOther;
 use crate::panel::Panel;
 use crate::turning::Deed;
 use crate::widgets::{Idle as _, inline_icon};
@@ -33,10 +37,11 @@ struct Doer {
     session: ade_core::SessionId,
     branch: String,
     base: String,
+    pr: Option<PrId>,
 }
 
 impl Other {
-    fn label(self, base: &str) -> String {
+    fn label(self, base: &str, server: &str) -> String {
         match self {
             Other::Push => say::acts::push().to_owned(),
             Other::OpenPr => say::acts::open_pr().to_owned(),
@@ -45,11 +50,21 @@ impl Other {
             Other::Terminal => say::next::open_terminal().to_owned(),
             Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
             Other::DiscardAll => say::next::discard_all().to_owned(),
+            Other::Pr(PrOther::OpenPage) => say::pr::open_page(server),
+            Other::Pr(PrOther::RunAgain) => say::pr::run_again().to_owned(),
+            Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway().to_owned(),
+            Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch().to_owned(),
+            Other::Pr(PrOther::CloseTheIssue) => say::issue::close_dots().to_owned(),
+            Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve().to_owned(),
         }
     }
 }
 
 impl Doer {
+    fn server(&self) -> &'static str {
+        self.pr.as_ref().map_or("", |pr| pr.repo.kind.name())
+    }
+
     fn acts(&self, act: (Act, Deed), action: GitAction, cx: &mut App) {
         let (session, (act, deed)) = (self.session, act);
         let told = (act, deed, transparent_black());
@@ -70,10 +85,21 @@ impl Doer {
         publish::confirm(&self.branch, action, window, cx, pushes);
     }
 
+    fn opens_a_pr(&self, window: &mut Window, cx: &mut App) {
+        if !Part::Links.is_open() {
+            return self.publishes(GitAction::OpenPr, Deed::OPEN_PR, window, cx);
+        }
+        let (session, branch) = (self.session, self.branch.clone());
+        let drafts = |panel: &mut Panel, cx: &mut Context<Panel>| {
+            panel.draft_a_pr(session, branch, window, cx);
+        };
+        self.panel.update(cx, drafts).ok();
+    }
+
     fn does(&self, other: Other, window: &mut Window, cx: &mut App) {
         match other {
             Other::Push => self.publishes(GitAction::Push, Deed::PUSH, window, cx),
-            Other::OpenPr => self.publishes(GitAction::OpenPr, Deed::OPEN_PR, window, cx),
+            Other::OpenPr => self.opens_a_pr(window, cx),
             Other::AddServer => {
                 let own = self.clone();
                 let pushes = move |action: GitAction, cx: &mut App| {
@@ -103,6 +129,29 @@ impl Doer {
                 };
                 self.panel.update(cx, asks).ok();
             }
+            Other::Pr(other) => {
+                let Some(pr) = self.pr.clone() else {
+                    return;
+                };
+                let (session, step) = (self.session, other);
+                let goes = |panel: &mut Panel, cx: &mut Context<Panel>| match step {
+                    PrOther::OpenPage => cx.open_url(&pr.page()),
+                    PrOther::AskToResolve => {
+                        panel.ask_about_the_conflicts(session, &pr, window, cx);
+                    }
+                    PrOther::RunAgain => {
+                        panel
+                            .cockpit
+                            .update(cx, |cockpit, cx| cockpit.run_the_checks_again(session, cx));
+                    }
+                    PrOther::MergeAnyway => panel.ask_to_merge(session, true, window, cx),
+                    PrOther::DeleteTheBranch => {
+                        panel.ask_to_delete_the_branch(session, window, cx);
+                    }
+                    PrOther::CloseTheIssue => panel.ask_to_close_the_issue(session, window, cx),
+                };
+                self.panel.update(cx, goes).ok();
+            }
             Other::Terminal => {
                 let session = self.session;
                 let shows = |panel: &mut Panel, cx: &mut Context<Panel>| {
@@ -117,18 +166,34 @@ impl Doer {
     }
 }
 
+impl Panel {
+    pub(super) fn publish_the_branch(
+        &mut self,
+        session: ade_core::SessionId,
+        action: GitAction,
+        cx: &mut Context<Self>,
+    ) {
+        let told = (Act::Publish, Deed::OPEN_PR, transparent_black());
+        let does = move |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+            cockpit.git_act(session, action, cx)
+        };
+        self.act_and_answer(session, told, does, cx);
+    }
+}
+
 impl Steps<'_> {
-    fn doer(&self, cx: &Context<Panel>) -> Doer {
+    fn doer(&self, foot: &Foot, cx: &Context<Panel>) -> Doer {
         Doer {
             panel: cx.weak_entity(),
             session: self.session.id,
             branch: self.view.branch_label(),
             base: self.view.base.clone().unwrap_or_default(),
+            pr: foot.pr.as_ref().map(|pr| pr.id.clone()),
         }
     }
 
     pub(super) fn others(&self, foot: &Foot, cx: &Context<Panel>) -> Option<AnyElement> {
-        let doer = self.doer(cx);
+        let doer = self.doer(foot, cx);
         let busy = self.busy;
         match (foot.next, foot.others.as_slice()) {
             (_, []) => None,
@@ -139,7 +204,7 @@ impl Steps<'_> {
                     false => cx.theme().foreground,
                 };
                 let button = Button::new(ids::CHANGES_OPEN_PR)
-                    .label(only.label(&doer.base))
+                    .label(only.label(&doer.base, doer.server()))
                     .word(ink, cx)
                     .idle(cx, busy)
                     .on_click(move |_, window, cx| doer.does(only, window, cx));
@@ -158,7 +223,7 @@ impl Steps<'_> {
                 let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
                     others.iter().fold(menu, |menu, other| {
                         let (other, doer) = (*other, doer.clone());
-                        let item = PopupMenuItem::new(other.label(&doer.base));
+                        let item = PopupMenuItem::new(other.label(&doer.base, doer.server()));
                         menu.item(item.on_click(move |_, window, cx| {
                             doer.does(other, window, cx);
                         }))
@@ -172,10 +237,19 @@ impl Steps<'_> {
 
     pub(super) fn next(&self, foot: &Foot, cx: &Context<Panel>) -> Option<Button> {
         let next = foot.next?;
+        if let Some(form) = self
+            .panel
+            .shown_form(self.session.id)
+            .filter(|_| matches!(next, Next::OpenPr | Next::Push))
+        {
+            let leads = self.panel.leads_with_a_step(cx);
+            return Some(sends(self.panel, self.session.id, form, leads, cx));
+        }
         match next {
             Next::Commit => return Some(self.commit(cx)),
             Next::SeeConflicts => return Some(self.see_conflicts(cx)),
             Next::BeginBranch => return Some(self.begin_branch(cx)),
+            Next::Pr(step) => return Some(self.pr_step(step, foot, cx)),
             _ => {}
         }
         let (act, deed) = match next {
@@ -189,7 +263,7 @@ impl Steps<'_> {
             Next::Merge => ids::CHANGES_MERGE_SLOT,
             _ => ids::CHANGES_OPEN_PR,
         };
-        let doer = self.doer(cx);
+        let doer = self.doer(foot, cx);
         let theme = cx.theme();
         let leads = self.panel.leads_with_a_step(cx);
         let (button, ink) = match (self.busy, leads) {
@@ -245,7 +319,7 @@ impl Steps<'_> {
         let session = self.session.id;
         let theme = cx.theme();
         let is_named = self.panel.commit_message(cx).is_some();
-        let rests = self.busy || self.view.files.is_empty() || !is_named;
+        let rests = self.busy || !self.view.has_a_commit() || !is_named;
         let leads = self.panel.leads_with_commit(cx);
         let button = Button::new(ids::CHANGES_COMMIT).tooltip(what_goes_in(self.view, is_named));
         let (button, ink) = match (rests, leads) {

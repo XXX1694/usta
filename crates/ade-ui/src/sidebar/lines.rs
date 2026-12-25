@@ -8,8 +8,8 @@ use super::keys::Spot;
 use super::room::Placed;
 use super::{Sidebar, row};
 use crate::cockpit::{CenterView, Cockpit, GroupKey};
-use crate::signal;
 use crate::tokens::{size, space, toc};
+use crate::{home, signal};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
@@ -39,6 +39,7 @@ pub(super) enum Line {
         project: ProjectId,
         archived: bool,
     },
+    Queue(usize),
     Air(GroupKey),
 }
 
@@ -87,6 +88,7 @@ impl Placed for Line {
                 project, archived, ..
             } => Place::Spot(Spot::Earlier(*project, *archived)),
             Self::More { project, archived } => Place::Spot(Spot::More(*project, *archived)),
+            Self::Queue(_) => Place::Spot(Spot::Queue),
             Self::Air(key) => Place::Air(*key),
         }
     }
@@ -116,7 +118,9 @@ impl Line {
         match self {
             Self::Label { .. } | Self::Projects => toc::OVER_A_CAPTION + size::ROW_SM,
             Self::Session(row) => row.height(),
-            Self::Project { .. } | Self::Earlier { .. } | Self::More { .. } => size::ROW_SM.px(),
+            Self::Project { .. } | Self::Earlier { .. } | Self::More { .. } | Self::Queue(_) => {
+                size::ROW_SM.px()
+            }
             Self::Air(_) => space::S2,
         }
     }
@@ -230,6 +234,8 @@ impl Sidebar {
                 key => above.extend(self.labelled(key, group.title, &sessions, cx)),
             }
         }
+        let queued = home::in_the_queue(view);
+        above.extend((queued > 0).then_some(Line::Queue(queued)));
         above.push(Line::Projects);
         above.extend(projects);
         above.extend(other);

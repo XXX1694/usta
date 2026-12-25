@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../../ade-core/tests/shared/own_process.rs"]
+mod own_process;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 
@@ -22,12 +24,14 @@ mod forwarder;
 mod gate_memory;
 mod gates;
 mod git;
+mod guarded;
 mod hushed;
 mod in_terminal;
 mod install;
 mod killed;
 mod known_results;
 mod leftovers;
+mod loaded;
 mod messages;
 mod newer;
 mod orchestrator;
@@ -40,6 +44,7 @@ mod replay;
 mod reported_late;
 mod returns;
 mod rough;
+mod secret_guard;
 mod slow_one;
 mod sockets;
 mod spent;

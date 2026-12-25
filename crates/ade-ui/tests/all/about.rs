@@ -38,6 +38,14 @@ fn is_on_the_page(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool 
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
+fn told(cx: &mut VisualTestContext) -> String {
+    cx.update(|window, _| {
+        let told = window.try_find(ids::REPORT_TOLD);
+        told.and_then(|told| told.label().map(str::to_owned))
+            .unwrap_or_default()
+    })
+}
+
 fn copied(cx: &mut VisualTestContext) -> Option<String> {
     cx.update(|_, cx| cx.read_from_clipboard()?.text())
 }
@@ -74,18 +82,13 @@ fn the_details_name_versions_and_states_and_nothing_of_the_person(cx: &mut TestA
     open_session(&shell, cx, session.id);
     cx.update(|window, cx| window.dispatch_action(Box::new(ShowAbout), cx));
     wait_until(cx, "the details to be read", |cx| {
-        shows(cx, ids::QUESTION_TOLD)
+        told(cx).contains("macOS")
     });
-    let shown = cx.update(|window, _| {
-        window
-            .find(ids::QUESTION_TOLD)
-            .label()
-            .unwrap_or_default()
-            .to_owned()
-    });
-    click(ids::QUESTION_OTHER, cx);
+    let shown = told(cx);
+    click(ids::REPORT_COPY, cx);
     let told = copied(cx).expect("the details are copied");
     assert_eq!(shown, told, "what is shown is what is copied");
+    assert_eq!(cx.opened_url(), None, "a copy stays on this Mac");
     for secret in SECRETS {
         assert!(!told.contains(secret), "{secret} in {told}");
     }

@@ -57,6 +57,13 @@ pub mod layout {
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;
+    pub const PR_TITLE_LINES: usize = 3;
+    pub const COMMENT_LINES: usize = 6;
+    pub const ISSUE_LINES: usize = 6;
+    pub const ISSUE_LETTERS: usize = 70;
+    pub const ISSUE_ROOM: Pixels = px(240.);
+    pub const PR_LEAST_LINES: usize = 6;
+    pub const PR_MOST_LINES: usize = 24;
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
@@ -69,6 +76,8 @@ pub mod layout {
     pub const DIALOG_WIDTH: Size = at(520.);
     pub const ALERT_WIDTH: Size = at(420.);
     pub const STAGE_WIDTH: Size = at(720.);
+    pub const BACK_WIDTH: Size = at(560.);
+    pub const BACK_LIST_HEIGHT: Size = at(360.);
     pub const PALETTE_WIDTH: Size = at(640.);
     pub const PALETTE_HEIGHT: Size = at(420.);
 

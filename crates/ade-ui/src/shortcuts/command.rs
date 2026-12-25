@@ -36,6 +36,10 @@ pub(super) fn command(
 }
 
 impl Command {
+    pub fn name(&self) -> &'static str {
+        own::name_of(&*(self.action)())
+    }
+
     pub fn keywords(&self) -> Vec<&'static str> {
         let Some(also) = self.also else {
             return Vec::new();
@@ -72,6 +76,12 @@ pub fn the_palette() -> Command {
     }
 }
 
+pub fn titled(name: &str) -> &'static str {
+    let mut all = [the_palette()].into_iter().chain(every_command());
+    let named = all.find(|command| command.name() == name);
+    named.map_or("", |command| command.label)
+}
+
 pub fn commands() -> Vec<Command> {
     closed::open_commands(every_command())
 }
@@ -84,6 +94,13 @@ pub fn every_command() -> Vec<Command> {
             IconName::SquarePen,
             say::commands::new_session_also,
             || Box::new(NewSession),
+        ),
+        command(
+            FOR_EVERYBODY,
+            say::queue::new_task,
+            IconName::ListPlus,
+            say::queue::new_task_also,
+            || Box::new(NewTask),
         ),
         command(
             FOR_EVERYBODY,
@@ -140,6 +157,13 @@ pub fn every_command() -> Vec<Command> {
             IconName::Square,
             say::commands::stop_agent_also,
             || Box::new(StopAgent),
+        ),
+        command(
+            Some(Part::Knowledge),
+            say::knowledge::save_a_decision,
+            IconName::Bookmark,
+            say::knowledge::save_a_decision_also,
+            || Box::new(SaveDecision),
         ),
         command(
             FOR_EVERYBODY,

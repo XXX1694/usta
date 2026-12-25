@@ -1,4 +1,14 @@
-const KEYS: [&str; 40] = [
+const KEYS: [&str; 50] = [
+    "ATATT3",
+    "sntryu_",
+    "figd_",
+    "sbp_",
+    "sb_secret_",
+    "hvs.",
+    "gsk_",
+    "ntn_",
+    "glsa_",
+    "sk_org_",
     "sk-",
     "sk_live_",
     "sk_test_",
@@ -186,6 +196,41 @@ pub(super) fn is_padded(word: &str, after: &str) -> bool {
     let rest = after.trim_start_matches('=');
     let ends = rest.is_empty() || rest.starts_with(|it: char| !it.is_alphanumeric() && it != '"');
     word.len() >= PADDED && rest.len() < after.len() && ends
+}
+
+const OF_A_PLACE: [&str; 16] = [
+    "prod",
+    "production",
+    "dev",
+    "development",
+    "staging",
+    "stage",
+    "test",
+    "live",
+    "old",
+    "new",
+    "main",
+    "admin",
+    "root",
+    "local",
+    "qa",
+    "base",
+];
+
+pub(super) fn names_a_secret_of_a_place(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    let mut left = lower.as_str();
+    while let Some((before, last)) = left.rsplit_once(['_', '-', '.']) {
+        let is_a_number = last
+            .trim_start_matches('v')
+            .chars()
+            .all(|it| it.is_ascii_digit());
+        if !OF_A_PLACE.contains(&last) && !is_a_number {
+            break;
+        }
+        left = before;
+    }
+    names_a_secret(left)
 }
 
 pub fn names_a_secret(word: &str) -> bool {

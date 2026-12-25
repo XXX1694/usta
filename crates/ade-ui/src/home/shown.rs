@@ -87,7 +87,9 @@ fn step_now(session: &TaskSession) -> Option<String> {
 pub(super) fn text_of(entry: &Entry) -> Option<String> {
     let line = &entry.line;
     match entry.section {
-        HomeKey::Working if line.sign == Sign::Silent => line.text.clone(),
+        HomeKey::Working if matches!(line.sign, Sign::Silent | Sign::GoesThere) => {
+            line.text.clone()
+        }
         HomeKey::Working => step_now(&entry.session)
             .or_else(|| entry.asked.clone())
             .or_else(|| line.text.clone()),

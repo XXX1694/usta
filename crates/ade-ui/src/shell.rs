@@ -68,7 +68,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 11],
+    _subscriptions: [Subscription; 12],
 }
 
 impl Shell {
@@ -159,6 +159,7 @@ impl Shell {
             Self::lets_go_of_command(window, cx),
             Self::leads_back_to_the_search(&cockpit, window, cx),
             Self::follows_the_keyboard_beside(&beside_focus, window, cx),
+            Self::keeps_the_keyboard(window, cx),
             cx.subscribe(&cockpit, |this, _, wanted: &PanelWanted, cx| {
                 this.shows_the_panel_window(wanted.types, cx);
             }),
@@ -285,6 +286,7 @@ impl Render for Shell {
         }
         let landing = in_session.then(|| self.landing(cx)).flatten();
         let shut = self.cockpit.read(cx).fault_of_history();
+        let is_at_home = shown == CenterView::Home && !reads_here && shut.is_none();
         let center = if let Some(shut) = shut {
             fault::alone(shut, &self.cockpit, cx).into_any_element()
         } else if reads_here {
@@ -304,9 +306,7 @@ impl Render for Shell {
             let by_the_mouse = !window.last_input_was_keyboard();
             let is_free = left_the_chat || by_the_mouse || window.focused(cx).is_none();
             let is_free = is_free && !window.has_active_dialog(cx);
-            self.home
-                .update(cx, |home, _| home.may_take_the_keyboard(is_free));
-            self.home.clone().into_any_element()
+            home::placed(&self.home, is_free, cx)
         };
         let foot = match in_session {
             true => self.session.read(cx).foot_height(),
@@ -330,9 +330,13 @@ impl Render for Shell {
             false => Side::Top,
         };
         let [aside, beside] = moving;
+        let page = self.cockpit.read(cx).page_focus().clone();
         let center = v_flex()
             .relative()
             .size_full()
+            .when(!is_at_home, |center| {
+                center.child(div().absolute().size_0().track_focus(&page))
+            })
             .children(head)
             .child(
                 div()

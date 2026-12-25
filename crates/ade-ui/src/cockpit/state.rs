@@ -12,7 +12,9 @@ use super::aside::{Aside, Extent};
 use super::first_tasks::FirstTasks;
 use super::groups::HomeKey;
 use super::left_open::LeftOpen;
+use super::queued::Queued;
 use super::teams::TeamsOf;
+use crate::forge::PrMood;
 
 const ENDED_LIMIT: usize = 8;
 const CUT_NEEDS_YOU_FOR: TimeDelta = TimeDelta::days(3);
@@ -34,6 +36,9 @@ pub enum Change {
     Committed(SessionId),
     HistoryRenewed,
     AnswerLost(EventId),
+    PrNeedsYou(SessionId),
+    PrMade(SessionId),
+    Queue,
 }
 
 #[derive(Debug, Default)]
@@ -48,7 +53,9 @@ pub struct CockpitState {
     deleted: HashSet<SessionId>,
     first_tasks: FirstTasks,
     pub(super) left_open: LeftOpen,
+    pub(super) moods: HashMap<SessionId, PrMood>,
     runs_since: DateTime<Utc>,
+    queue: Queued,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -78,6 +85,10 @@ impl CockpitState {
             true => event,
             false => event.settled(),
         }
+    }
+
+    pub fn queue(&self) -> &Queued {
+        &self.queue
     }
 
     pub fn projects(&self) -> &[Arc<Project>] {
@@ -150,17 +161,25 @@ impl CockpitState {
         shown
     }
 
+    pub fn section_of(&self, session: &TaskSession) -> HomeKey {
+        let own = HomeKey::of(session);
+        let is_at_rest = matches!(own, HomeKey::Review | HomeKey::Idle);
+        let may_tell = is_at_rest && self.is_open(session) && !session.waits_for_time(time::now());
+        let mood = self.moods.get(&session.id).filter(|_| may_tell);
+        mood.map_or(own, |mood| mood.section())
+    }
+
     pub fn pending(&self) -> Vec<&Arc<TaskSession>> {
         self.on_home()
             .into_iter()
-            .filter(|session| HomeKey::of(session).waits_for_you())
+            .filter(|session| self.section_of(session).waits_for_you())
             .collect()
     }
 
     pub fn in_progress(&self) -> Vec<&Arc<TaskSession>> {
         self.by_project()
             .into_iter()
-            .filter(|session| !HomeKey::of(session).waits_for_you())
+            .filter(|session| !self.section_of(session).waits_for_you())
             .collect()
     }
 
@@ -197,7 +216,7 @@ impl CockpitState {
     pub fn needs_you_count(&self) -> usize {
         let shown = self.on_home().into_iter();
         shown
-            .filter(|session| HomeKey::of(session) == HomeKey::NeedsYou)
+            .filter(|session| self.section_of(session) == HomeKey::NeedsYou)
             .count()
     }
 
@@ -254,7 +273,11 @@ impl CockpitState {
                     changes.push(Change::TimelineTrimmed(session));
                 }
             }
-            _ => {}
+            other => {
+                if self.queue.hears(other) {
+                    changes.push(Change::Queue);
+                }
+            }
         }
     }
 

@@ -32,6 +32,7 @@ use crate::focus::Walk;
 use crate::names::Names;
 use crate::page::scrolled;
 use crate::shortcuts::{NewSession, OpenPalette};
+use crate::tips::{self, Tip};
 use crate::tokens::space;
 use crate::{command_palette, ids, new_session, release};
 pub(crate) use carried::CarriedSession;
@@ -148,6 +149,7 @@ impl Sidebar {
                 count,
             } => self.earlier_line((*project, *archived, *count), window, cx),
             Line::More { project, archived } => self.more_line(*project, *archived, window, cx),
+            Line::Queue(count) => self.queue_line(*count, window, cx),
             Line::Air(_) => div()
                 .flex_none()
                 .w_full()
@@ -217,6 +219,7 @@ impl Render for Sidebar {
         let blocks = self.list(window, cx);
         let navigation = self.navigation(window, cx);
         let foot = self.foot(window, cx);
+        let tip = tips::line(Tip::NextNeedsYou, &self.cockpit, cx);
         let theme = cx.theme();
         let head = column_head::column_head(
             ids::SIDEBAR_HEAD,
@@ -264,6 +267,7 @@ impl Render for Sidebar {
             .text_color(ink)
             .child(head)
             .child(navigation)
+            .children(tip.map(|tip| div().flex_none().px(space::S5).child(tip)))
             .child(middle)
             .child(foot)
             .children(release::flying(cx))

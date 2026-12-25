@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_words as say;
+use chrono::Local;
 use serde_json::Value;
 
 use super::row::{RowKind, RowLabel};
@@ -39,7 +40,7 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
         RowKind::Subagent => say::labels::subagents(events.len()),
         RowKind::Redrawn => say::labels::drawings(events.len()),
         RowKind::Letter => say::labels::messages(events.len()),
-        RowKind::Tool | RowKind::Work => used(events).unwrap_or_default(),
+        RowKind::Return | RowKind::Tool | RowKind::Work => used(events).unwrap_or_default(),
     };
     let code = match (kind, targets.as_slice()) {
         (RowKind::Read | RowKind::Edit, [only]) => Some(file_name(only).to_owned()),
@@ -188,6 +189,17 @@ pub fn event_label(kind: RowKind, event: &TraceEvent) -> RowLabel {
             note: outcome_of(event),
         },
         RowKind::Letter => letter_label(event),
+        RowKind::Return => RowLabel {
+            text: match &event.payload {
+                TracePayload::WentBack { to, .. } => {
+                    let to = to.with_timezone(&Local).format("%H:%M");
+                    say::labels::went_back_to(to)
+                }
+                _ => event.said(),
+            },
+            code: None,
+            note: None,
+        },
         RowKind::Subagent | RowKind::Redrawn => RowLabel {
             text: event.said(),
             code: None,

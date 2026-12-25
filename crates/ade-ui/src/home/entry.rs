@@ -9,6 +9,7 @@ use chrono::{DateTime, Utc};
 use gpui_kit::{App, Entity};
 
 use super::away::Away;
+use super::queue;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::signal::{self, Line, Sign};
 
@@ -19,6 +20,7 @@ pub(super) struct Entry {
     pub(super) line: Rc<Line>,
     pub(super) has_its_change: bool,
     pub(super) asked: Option<String>,
+    way_to_the_pr: Option<&'static str>,
 }
 
 impl Entry {
@@ -43,6 +45,7 @@ impl Entry {
             line,
             has_its_change: session.diff.files > 0 && was_begun && is_its_own,
             asked: works.then(|| cockpit.last_request(session)).flatten(),
+            way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
     }
 
@@ -57,7 +60,7 @@ impl Entry {
     pub(super) fn way(&self) -> &'static str {
         match self.waits_for_an_answer() {
             true => say::home::answer(),
-            false => say::home::open(),
+            false => self.way_to_the_pr.unwrap_or(say::home::open()),
         }
     }
 }
@@ -72,6 +75,7 @@ pub(super) fn entries(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Vec<E
     let is_alone = |session: &TaskSession| folders.get(&*session.project_root) == Some(&1);
     let mut entries: Vec<Entry> = shown
         .iter()
+        .filter(|session| !queue::tells_of(session.id, cockpit))
         .map(|session| away.places(Entry::of(session, is_alone(session), cockpit, now)))
         .collect();
     entries.sort_by_key(|entry| {

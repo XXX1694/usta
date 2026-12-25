@@ -2,16 +2,17 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::printed::named_in;
+use super::printed::{is_a_place, named_in};
 use super::secrets::{
-    hides_a_key, holds_a_key, is_a_key_with_slashes, is_of_an_environment, names_a_secret,
+    hides_a_key, holds_a_key, is_a_key_with_slashes, is_of_an_environment,
+    names_a_secret_of_a_place,
 };
 use super::{PEM_BEGINS, PEM_ENDS};
 
 pub(super) const SHORTEST: usize = 8;
-const MOST: usize = 2_000;
+const MOST: usize = 10_000;
+const QUOTES: [char; 3] = ['"', '\'', '`'];
 const SIGNS: [char; 4] = ['"', '\'', '`', ' '];
-const PLACES: [&str; 5] = ["/", "~", "./", "../", "file:"];
 const HERE: [&str; 3] = ["localhost", "127.0.0.1", "0.0.0.0"];
 const FOR_EVERYBODY: [&str; 2] = ["CERTIFICATE", "PUBLIC KEY"];
 const DASHES: &str = "-----";
@@ -172,18 +173,64 @@ impl Written {
     }
 
     fn takes(&mut self, name: &str, value: &str) {
-        let value = value.split(" #").next().unwrap_or(value);
-        let value = value
-            .trim()
-            .trim_end_matches([',', ';'])
-            .trim_matches(SIGNS);
+        let value = own_words(value);
         if is_told_of(name, value) {
             self.named.extend(long_enough(value));
+            self.named.extend(long_enough(&without_escapes(value)));
         }
-        let password = password_in_address(value);
-        self.named.extend(password.and_then(long_enough));
+        if let Some(password) = password_in_address(value) {
+            self.named.extend(long_enough(password));
+            self.named.extend(long_enough(&without_percents(password)));
+        }
         self.named.extend(named_in(value).filter_map(long_enough));
     }
+}
+
+fn own_words(value: &str) -> &str {
+    let value = value.trim();
+    let quote = value.chars().next().filter(|first| QUOTES.contains(first));
+    let quoted = quote.and_then(|quote| {
+        let inside = &value[1..];
+        inside.rfind(quote).map(|ends| &inside[..ends])
+    });
+    quoted.unwrap_or_else(|| {
+        let bare = value.split(" #").next().unwrap_or(value);
+        let bare = bare.trim().trim_end_matches([',', ';']);
+        bare.trim_matches(SIGNS)
+    })
+}
+
+fn without_escapes(value: &str) -> String {
+    let mut told = String::with_capacity(value.len());
+    let mut letters = value.chars().peekable();
+    while let Some(letter) = letters.next() {
+        let is_an_escape = letters.peek().is_some_and(char::is_ascii_punctuation);
+        match letter {
+            '\\' if is_an_escape => told.extend(letters.next()),
+            _ => told.push(letter),
+        }
+    }
+    told
+}
+
+fn without_percents(value: &str) -> String {
+    let mut told = Vec::with_capacity(value.len());
+    let mut rest = value.as_bytes();
+    while let [first, after @ ..] = rest {
+        let code = (*first == b'%').then(|| after.get(..2)).flatten();
+        let code = code.and_then(|code| std::str::from_utf8(code).ok());
+        match code.and_then(|code| u8::from_str_radix(code, 16).ok()) {
+            Some(byte) => {
+                told.push(byte);
+                rest = &after[2..];
+            }
+            None => {
+                told.push(*first);
+                rest = after;
+            }
+        }
+    }
+    String::from_utf8_lossy(&told).into_owned()
 }
 
 fn pieces(line: &str) -> impl Iterator<Item = &str> {
@@ -244,10 +291,10 @@ fn is_an_id(value: &str) -> bool {
 }
 
 fn is_told_of(name: &str, value: &str) -> bool {
-    let is_a_place = PLACES.iter().any(|place| value.starts_with(place));
+    let is_a_place = is_a_place(value) || value.starts_with("file:");
     let is_here = HERE.iter().any(|host| value.contains(host)) && !value.contains('@');
     let is_an_address = value.contains("://");
     let is_random = hides_a_key(value) && !is_an_address && !is_an_id(value);
-    let is_secret = names_a_secret(name) || holds_a_key(value) || is_random;
+    let is_secret = names_a_secret_of_a_place(name) || holds_a_key(value) || is_random;
     is_secret && !is_a_place && !is_here
 }

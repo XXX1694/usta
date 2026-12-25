@@ -23,13 +23,17 @@ pub struct EarlierTitle {
     pub updated_at: DateTime<Utc>,
 }
 
-pub(super) const HISTORY: [&str; 6] = [
+pub(super) const HISTORY: [&str; 10] = [
     "trace_events",
     "heard_events",
     "activity_items",
     "handoff_packets",
     "unsent",
     "session_commits",
+    "forge_prs",
+    "forge_watch",
+    "forge_repairs",
+    "issue_links",
 ];
 const NOT_HELD: &str = "id NOT IN (SELECT value FROM json_each(?1))";
 
@@ -41,6 +45,7 @@ pub(super) fn delete(connection: &Connection, id: SessionId) -> Result<(), Store
             params![id],
         )?;
     }
+    super::queue::forget_session(connection, &id)?;
     connection.execute("DELETE FROM sessions WHERE id = ?1", params![id])?;
     connection.execute(
         "INSERT OR IGNORE INTO deleted_sessions (id) VALUES (?1)",

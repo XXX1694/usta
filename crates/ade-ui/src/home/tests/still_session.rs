@@ -9,7 +9,7 @@ use ade_words::Told;
 use chrono::TimeDelta;
 use gpui_kit::TestAppContext;
 
-use super::still::{Who, watched};
+use super::watched::{Who, watched};
 
 const ITS_OWN: [&str; 2] = ["id", "updated_at"];
 

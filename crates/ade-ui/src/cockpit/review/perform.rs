@@ -77,6 +77,15 @@ pub(super) fn perform(
             Brought::Conflicts(files) => Err(Box::new(stands_in_the_way((&files, ""), doing))),
             _ => Ok(Done::told(say::git::newer_are_here())),
         },
+        GitAction::GetTheBase(base) => {
+            match ade_git::bring_in_the_base(root, &base).map_err(stopped)? {
+                Brought::Conflicts(files) => {
+                    let theirs = format!("origin/{base}");
+                    Err(Box::new(about_conflict(&files, &theirs, doing)))
+                }
+                _ => Ok(Done::told(say::git::newer_are_here())),
+            }
+        }
         GitAction::BringIn(then) => go_on(
             ade_git::bring_in(root).map_err(stopped)?,
             "",
@@ -111,10 +120,11 @@ pub(super) fn perform(
 }
 
 fn told_of(done: &Committed) -> String {
-    match done.left_out.as_slice() {
-        [] => say::cockpit::committed_as(&done.commit),
-        [one] => say::cockpit::committed_without_one(&done.commit, one),
-        many => say::cockpit::committed_without(many.len(), &done.commit),
+    match (done.left_out.as_slice(), done.secrets.as_slice()) {
+        ([], []) => say::cockpit::committed_as(&done.commit),
+        ([], [secret, ..]) => say::cockpit::committed_without_a_secret(&done.commit, secret),
+        ([one], _) => say::cockpit::committed_without_one(&done.commit, one),
+        (many, _) => say::cockpit::committed_without(many.len(), &done.commit),
     }
 }
 

@@ -54,7 +54,7 @@ const STACKS: [&str; 30] = [
     "Maven",
 ];
 
-const TOOLS: [RowKind; 12] = [
+const TOOLS: [RowKind; 13] = [
     RowKind::Read,
     RowKind::Edit,
     RowKind::Command,
@@ -65,6 +65,7 @@ const TOOLS: [RowKind; 12] = [
     RowKind::Board,
     RowKind::Redrawn,
     RowKind::Letter,
+    RowKind::Return,
     RowKind::Tool,
     RowKind::Work,
 ];
@@ -140,7 +141,7 @@ pub fn buttons(cx: &App) -> AnyElement {
     .into_any_element()
 }
 
-const SIGNS: [(&str, Sign); 15] = [
+const SIGNS: [(&str, Sign); 16] = [
     ("thinks", Sign::Works(Toil::Thinks)),
     ("reads", Sign::Works(Toil::Reads)),
     ("writes", Sign::Works(Toil::Writes)),
@@ -148,6 +149,7 @@ const SIGNS: [(&str, Sign); 15] = [
     ("waits for agents", Sign::WaitsForAgents),
     ("silent", Sign::Silent),
     ("starts", Sign::Starts),
+    ("goes on the server", Sign::GoesThere),
     ("needs you", Sign::NeedsYou),
     ("failed", Sign::Failed),
     ("paused", Sign::Paused),

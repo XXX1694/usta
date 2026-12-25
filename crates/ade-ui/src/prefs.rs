@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use ade_core::{Prefs, PrefsError, set_aside, time};
+use ade_core::{Prefs, PrefsError, guard, set_aside, time};
 use ade_words as say;
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
 use gpui_kit::{App, AppContext as _, Global, Task, Window};
@@ -12,6 +12,7 @@ use crate::look;
 use crate::look::shelf::{self, Shelf};
 use crate::offscreen;
 use crate::outbox::Outbox;
+use crate::shortcuts;
 use crate::sight;
 use crate::text_size;
 use crate::toasts::{self, Toast};
@@ -97,7 +98,7 @@ impl Loaded {
 }
 
 #[derive(Default)]
-struct AppPrefs {
+pub(crate) struct AppPrefs {
     current: Prefs,
     file: Option<PathBuf>,
     problem: Option<Problem>,
@@ -114,6 +115,7 @@ pub fn install(loaded: Loaded, cx: &mut App) {
     tongue::follow(loaded.prefs.tongue, cx);
     text_size::follow(loaded.prefs.text_size, cx);
     text_size::follow_density(loaded.prefs.density, cx);
+    guard::turn(loaded.prefs.asks_before_final);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,
@@ -193,10 +195,12 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     text_size::follow(current.text_size, cx);
     text_size::follow_density(current.density, cx);
     look::follow(&current.look, cx);
+    guard::turn(current.asks_before_final);
     let prefs = cx.default_global::<AppPrefs>();
     prefs.current = current;
     prefs.file = Some(file);
     prefs.problem = None;
+    shortcuts::follow(cx);
     cx.refresh_windows();
 }
 
@@ -253,8 +257,10 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let motion_changed = prefs.current.reduce_motion != wanted.reduce_motion;
     let look_changed = prefs.current.look != wanted.look;
     let text_changed = prefs.current.text_size != wanted.text_size;
+    let keys_changed = prefs.current.keys != wanted.keys;
     let density_changed = prefs.current.density != wanted.density;
     prefs.current = wanted.clone();
+    guard::turn(wanted.asks_before_final);
     if motion_changed {
         follow_motion(wanted.reduce_motion, cx);
     }
@@ -266,6 +272,9 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     }
     if text_changed {
         text_size::follow(wanted.text_size, cx);
+    }
+    if keys_changed {
+        shortcuts::follow(cx);
     }
     if density_changed {
         text_size::follow_density(wanted.density, cx);

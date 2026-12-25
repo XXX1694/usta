@@ -11,6 +11,7 @@ mod keys;
 pub(crate) mod leaf;
 mod line;
 mod opening;
+mod queue;
 mod quiet;
 mod row;
 mod rows;
@@ -26,7 +27,7 @@ pub(crate) mod welcome;
 
 use ade_core::time;
 use ade_words as say;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, FocusHandle, TestSupportExt, Window, div};
 
@@ -41,6 +42,7 @@ use self::rows::Rows;
 use self::sections::Item;
 use self::stand::Stand;
 use crate::cockpit::{Cockpit, HomeKey};
+use crate::queue::morning::{Night, When};
 use crate::tokens::{Type, home as measure, size, space};
 use crate::{ids, page};
 
@@ -74,7 +76,11 @@ fn takes_the_keyboard(
     let root = cockpit.read(cx).page_focus().clone();
     if has_just_opened && is_free {
         let opened = root.clone();
-        window.defer(cx, move |window, cx| window.focus(&opened, cx));
+        window.defer(cx, move |window, cx| {
+            if !window.has_active_dialog(cx) {
+                window.focus(&opened, cx);
+            }
+        });
     }
     root
 }
@@ -91,10 +97,11 @@ impl Home {
             is_free: false,
         }
     }
+}
 
-    pub(crate) fn may_take_the_keyboard(&mut self, is_free: bool) {
-        self.is_free = is_free;
-    }
+pub(crate) fn placed(home: &Entity<Home>, is_free: bool, cx: &mut App) -> AnyElement {
+    home.update(cx, |home, _| home.is_free = is_free);
+    home.clone().into_any_element()
 }
 
 impl Render for Home {
@@ -115,9 +122,12 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
     let leaf = columns.leaf;
     let away = Away::of(cockpit, window, cx);
     let entries = entries(cockpit, &away, cx);
-    let is_empty = entries.is_empty();
+    let in_the_queue = in_the_queue(cockpit.read(cx));
+    let is_empty = entries.is_empty()
+        && in_the_queue == 0
+        && Night::of(cockpit.read(cx).state().queue()).is_none();
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
-    let stand = Stand::of(&entries);
+    let stand = Stand::of(&entries, in_the_queue, night(cockpit, &away, cx));
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
     let ask = Ask::of(cockpit, &waiting, opening::grows(leaf), window, cx);
@@ -126,7 +136,14 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
     let others: Vec<Entry> = others
         .filter(|entry| Some(entry.session.id) != asked)
         .collect();
-    let items = sections::items(cockpit, others, asked.is_some(), columns, window, cx);
+    let items = sections::items(
+        cockpit,
+        others,
+        (asked.is_some(), &away),
+        columns,
+        window,
+        cx,
+    );
     let listed = items.iter().filter_map(Item::spot);
     let order = asked.into_iter().map(Spot::Session).chain(listed);
     let order = order.chain(quiet.spots(cx)).collect();
@@ -174,6 +191,15 @@ fn home(cockpit: &Entity<Cockpit>, is_free: bool, window: &mut Window, cx: &mut 
         })
         .child(page::scrolled(ids::HOME_SCROLL, &scroll, body, cx))
         .into_any_element()
+}
+
+fn night(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Option<(Night, When)> {
+    let night = Night::of(cockpit.read(cx).state().queue())?;
+    Some((night, away.when()))
+}
+
+pub(crate) fn in_the_queue(cockpit: &Cockpit) -> usize {
+    queue::listed(cockpit).len()
 }
 
 pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pixels {

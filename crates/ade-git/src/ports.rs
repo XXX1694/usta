@@ -1,6 +1,6 @@
 use std::io::ErrorKind;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener, TcpStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,6 +22,26 @@ pub struct Lent {
     pub instead_of: Option<u16>,
 }
 
+pub trait Ports: Send + Sync {
+    fn lent(&self) -> Result<Vec<(u16, PathBuf)>, StoreError>;
+    fn lend(&self, copy: &Path, first: u16) -> Result<bool, StoreError>;
+    fn free(&self, copy: &Path) -> Result<(), StoreError>;
+}
+
+impl Ports for Store {
+    fn lent(&self) -> Result<Vec<(u16, PathBuf)>, StoreError> {
+        self.ports_lent()
+    }
+
+    fn lend(&self, copy: &Path, first: u16) -> Result<bool, StoreError> {
+        self.lend_port(copy, first)
+    }
+
+    fn free(&self, copy: &Path) -> Result<(), StoreError> {
+        self.free_port_of(copy)
+    }
+}
+
 pub fn port_env(first: u16) -> [(&'static str, String); 3] {
     [
         ("USTA_PORT", first.to_string()),
@@ -30,56 +50,56 @@ pub fn port_env(first: u16) -> [(&'static str, String); 3] {
     ]
 }
 
-pub fn port_of(store: &Store, copy: &Path) -> Result<Option<Lent>, StoreError> {
-    match own(store, copy)? {
+pub fn port_of(ports: &(impl Ports + ?Sized), copy: &Path) -> Result<Option<Lent>, StoreError> {
+    match own(ports, copy)? {
         Some(first) => Ok(Some(Lent {
             first,
             instead_of: None,
         })),
-        None => next(store, copy, None, is_free),
+        None => next(ports, copy, None, is_free),
     }
 }
 
 pub fn port_to_run(
-    store: &Store,
+    ports: &(impl Ports + ?Sized),
     copy: &Path,
     patience: Duration,
 ) -> Result<Option<Lent>, StoreError> {
-    let Some(first) = own(store, copy)? else {
-        return next(store, copy, None, is_free);
+    let Some(first) = own(ports, copy)? else {
+        return next(ports, copy, None, is_free);
     };
     match gets_free(first, patience) {
         true => Ok(Some(Lent {
             first,
             instead_of: None,
         })),
-        false => next(store, copy, Some(first), is_free),
+        false => next(ports, copy, Some(first), is_free),
     }
 }
 
-pub fn free_ports_of_the_gone(store: &Store) -> Result<(), StoreError> {
-    let lent = store.ports_lent()?;
+pub fn free_ports_of_the_gone(ports: &(impl Ports + ?Sized)) -> Result<(), StoreError> {
+    let lent = ports.lent()?;
     let mut gone = lent.iter().filter(|(_, copy)| !copy.exists());
-    gone.try_for_each(|(_, copy)| store.free_port_of(copy))
+    gone.try_for_each(|(_, copy)| ports.free(copy))
 }
 
-fn own(store: &Store, copy: &Path) -> Result<Option<u16>, StoreError> {
-    let lent = store.ports_lent()?;
+fn own(ports: &(impl Ports + ?Sized), copy: &Path) -> Result<Option<u16>, StoreError> {
+    let lent = ports.lent()?;
     let own = lent.into_iter().find(|(_, holder)| holder == copy);
     Ok(own.map(|(first, _)| first))
 }
 
 fn next(
-    store: &Store,
+    ports: &(impl Ports + ?Sized),
     copy: &Path,
     taken: Option<u16>,
     is_free: impl Fn(u16) -> bool,
 ) -> Result<Option<Lent>, StoreError> {
-    free_ports_of_the_gone(store)?;
-    let lent = store.ports_lent()?;
+    free_ports_of_the_gone(ports)?;
+    let lent = ports.lent()?;
     let is_lent = |first: u16| lent.iter().any(|(known, _)| *known == first);
     for first in blocks_after(taken) {
-        if !is_lent(first) && is_free(first) && store.lend_port(copy, first)? {
+        if !is_lent(first) && is_free(first) && ports.lend(copy, first)? {
             return Ok(Some(Lent {
                 first,
                 instead_of: taken,
@@ -120,8 +140,6 @@ fn is_free(port: u16) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use tempfile::TempDir;
 
     use super::*;

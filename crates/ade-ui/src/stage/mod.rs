@@ -1,14 +1,18 @@
 mod agents;
 mod board;
+mod forge;
 mod git;
 mod memory;
+mod minute;
 mod phones;
+mod services;
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusRecv, BusSubscription, EventBus, Played, Player, Scene, SessionId, Staged,
+    BusEvent, BusRecv, BusSubscription, EventBus, GoBack, Played, Player, Returns, Scene,
+    SessionId, Staged,
 };
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;
@@ -16,14 +20,16 @@ use gpui_kit::{App, Context, Entity, Global, Task};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::bridge;
-use crate::cockpit::{Cockpit, PanelTab};
+use crate::cockpit::{Cockpit, ForTheStage, PanelTab};
+use crate::demo;
 use crate::glass::Screen;
 use crate::panel::Panel;
 use crate::shell::Shell;
 use agents::{Agents, Errand};
 
 pub use memory::remembers;
-pub use phones::{demo_toolbox, hand_out, pass, scene_toolbox, toolbox_for};
+pub use minute::begin;
+pub use phones::{demo_toolbox, pass, scene_toolbox, toolbox_for};
 
 const COMMAND: char = '/';
 
@@ -32,9 +38,11 @@ pub struct Stage {
     panel: Entity<Panel>,
     agents: Agents,
     player: Player,
+    returns: Returns,
     phone: Option<SessionId>,
     errands: Option<VecDeque<Errand>>,
     board: Option<board::OnTheBoard>,
+    minute: Option<minute::Minute>,
     playing: Option<Task<()>>,
     _heard: [Task<()>; 2],
 }
@@ -42,6 +50,72 @@ pub struct Stage {
 struct OnStage(Entity<Stage>);
 
 impl Global for OnStage {}
+
+struct Cast {
+    events: Vec<BusEvent>,
+    turns: Vec<(SessionId, Duration)>,
+    closed_at: Option<i64>,
+    player: Player,
+}
+
+fn stand(
+    cast: Cast,
+    shell: &Entity<Shell>,
+    toolbox: Toolbox,
+    bus: &EventBus,
+    cx: &mut App,
+) -> Entity<Stage> {
+    let Cast {
+        events,
+        turns,
+        closed_at,
+        player,
+    } = cast;
+    let (ear, prompts) = unbounded_channel();
+    let view = shell.read(cx);
+    let (cockpit, session) = (view.cockpit().clone(), view.session().clone());
+    let panel = view.panel().clone();
+    let agents = minute::sessions_in(&events);
+    let lent = toolbox.clone();
+    cx.on_app_quit(move |_| {
+        phones::end();
+        lent.close_all();
+        async {}
+    })
+    .detach();
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.was_closed_at(closed_at);
+        cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
+        cockpit.stand_in(agents.iter().copied(), ear, cx);
+        for agent in agents {
+            show_git(cockpit, agent, cx);
+        }
+        cockpit.use_tools(toolbox.clone(), None, cx);
+    });
+    session.update(cx, |view, cx| {
+        for (session, turn) in turns {
+            view.clock_from(session, turn, cx);
+        }
+    });
+    let replies = bus.subscribe();
+    cx.new(|cx| Stage {
+        cockpit,
+        panel,
+        agents: Agents::with(toolbox),
+        player,
+        returns: Returns::default(),
+        phone: None,
+        errands: phones::errands_of_the_film(),
+        board: None,
+        minute: None,
+        playing: None,
+        _heard: [listen(replies, cx), hear(prompts, cx)],
+    })
+}
+
+fn put(stage: Entity<Stage>, cx: &mut App) {
+    cx.set_global(OnStage(stage));
+}
 
 pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus, cx: &mut App) {
     let Staged {
@@ -51,39 +125,28 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         turns,
         left_at,
         player,
+        returns,
     } = scene.set();
-    let (ear, prompts) = unbounded_channel();
-    let view = shell.read(cx);
-    let (cockpit, session) = (view.cockpit().clone(), view.session().clone());
-    let panel = view.panel().clone();
-    let agents: Vec<SessionId> = events
-        .iter()
-        .filter_map(|event| match event {
-            BusEvent::Session(session) if session.is_active() => Some(session.id),
-            _ => None,
-        })
-        .collect();
-    let lent = toolbox.clone();
-    cx.on_app_quit(move |_| {
-        phones::end();
-        lent.close_all();
-        async {}
-    })
-    .detach();
     for device in phones::lent_in(scene) {
         if let Some(Err(error)) = phone.map(|phone| toolbox.hand_over(phone, device)) {
             tracing::warn!(%error, "the demo phone was not handed over");
         }
     }
+    let cast = Cast {
+        events,
+        turns,
+        closed_at: left_at.map(|left| left.timestamp_millis()),
+        player,
+    };
+    let stage = stand(cast, shell, toolbox.clone(), bus, cx);
+    let cockpit = shell.read(cx).cockpit().clone();
+    let panel = shell.read(cx).panel().clone();
     cockpit.update(cx, |cockpit, cx| {
-        cockpit.was_closed_at(left_at.map(|left| left.timestamp_millis()));
-        cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
-        cockpit.stand_in(agents.iter().copied(), ear, cx);
-        for agent in agents {
-            show_git(cockpit, agent, cx);
+        if let Some(sent) = shown.filter(|_| scene.has_a_pr()) {
+            show_what_was_sent(cockpit, sent, cx);
         }
-        cockpit.use_tools(toolbox.clone(), None, cx);
         if let Some(shown) = shown {
+            cockpit.stages_the_points(shown, &returns.points);
             cockpit.open_session(shown, cx);
         }
         if let Some(phone) = phone {
@@ -93,28 +156,26 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if scene.has_a_team() {
             cockpit.show_panel(PanelTab::Team, cx);
         }
-    });
-    session.update(cx, |view, cx| {
-        for (session, turn) in turns {
-            view.clock_from(session, turn, cx);
+        if scene.has_a_pr() {
+            forge::follow(scene, cockpit, cx);
         }
     });
+    let of = cockpit
+        .read(cx)
+        .selected_project()
+        .map(|project| project.id);
+    if let Some(project) = of {
+        services::set(project, &cockpit, &panel, cx);
+    }
     let page = shell.read(cx).board().clone();
     let shown = shown.filter(|_| scene.has_a_board());
     let run = shown.and_then(|session| board::set(scene, session, &cockpit, page, &toolbox, cx));
-    let replies = bus.subscribe();
-    let stage = cx.new(|cx| Stage {
-        cockpit,
-        panel,
-        agents: Agents::with(toolbox),
-        player,
-        phone,
-        errands: phones::errands_of_the_film(),
-        board: run,
-        playing: None,
-        _heard: [listen(replies, cx), hear(prompts, cx)],
+    stage.update(cx, |stage, _| {
+        stage.phone = phone;
+        stage.board = run;
+        stage.returns = returns;
     });
-    cx.set_global(OnStage(stage));
+    put(stage, cx);
 }
 
 pub fn current(cx: &App) -> Option<Entity<Stage>> {
@@ -129,11 +190,35 @@ fn show_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>
     cockpit.show_git(known.project_root.clone(), view, cx);
 }
 
+fn show_clean_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>) {
+    if let Some(known) = cockpit.state().session(session).cloned() {
+        cockpit.show_git(
+            known.project_root.clone(),
+            git::after_the_commit(&known),
+            cx,
+        );
+    }
+}
+
+fn show_what_was_sent(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>) {
+    let Some(known) = cockpit.state().session(session).cloned() else {
+        return;
+    };
+    let mut view = git::view_of(&known, None);
+    forge::sent(&mut view);
+    cockpit.show_git(known.project_root.clone(), view, cx);
+}
+
 fn listen(replies: BusSubscription, cx: &mut Context<Stage>) -> Task<()> {
     bridge::pump(replies, cx, |stage, batch, cx| {
         for message in batch {
-            let BusRecv::Event(BusEvent::Reply(reply)) = message else {
-                continue;
+            let reply = match message {
+                BusRecv::Event(BusEvent::Reply(reply)) => reply,
+                BusRecv::Event(BusEvent::GoBack(wanted)) => {
+                    stage.goes_back(&wanted, cx);
+                    continue;
+                }
+                _ => continue,
             };
             let events = stage.player.hear(&reply);
             let card_closed = events
@@ -147,16 +232,17 @@ fn listen(replies: BusSubscription, cx: &mut Context<Stage>) -> Task<()> {
     })
 }
 
-fn hear(mut prompts: UnboundedReceiver<(SessionId, String)>, cx: &mut Context<Stage>) -> Task<()> {
+fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) -> Task<()> {
     cx.spawn(async move |this, cx| {
-        while let Some((session, text)) = prompts.recv().await {
-            let heard = this.update(cx, |stage, cx| {
-                if text.starts_with(COMMAND) {
-                    return;
+        while let Some(heard) = prompts.recv().await {
+            let heard = this.update(cx, |stage, cx| match heard {
+                ForTheStage::Commit(session) => stage.commits(session, cx),
+                ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
+                ForTheStage::Prompt(session, text) => {
+                    let events = stage.player.prompt(session, &text);
+                    stage.tell(events, cx);
+                    stage.go_on(session, cx);
                 }
-                let events = stage.player.prompt(session, &text);
-                stage.tell(events, cx);
-                stage.go_on(session, cx);
             });
             if heard.is_err() {
                 return;
@@ -204,10 +290,22 @@ impl Stage {
     }
 
     fn play(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(Played { events, called }) = self.player.play() else {
+        let Some(played) = self.player.play() else {
             return false;
         };
+        let Played {
+            events,
+            called,
+            shows,
+            tells,
+        } = played;
         self.tell(events, cx);
+        if let Some(telling) = tells {
+            demo::tells(telling, cx);
+        }
+        if let Some(place) = shows {
+            self.shows(place, cx);
+        }
         if let Some(phone) = self.phone {
             let errands: Vec<Errand> = match &mut self.errands {
                 Some(errands) => errands.pop_front().into_iter().collect(),
@@ -238,16 +336,32 @@ impl Stage {
         }));
     }
 
+    fn goes_back(&mut self, wanted: &GoBack, cx: &mut Context<Self>) {
+        let events = self.returns.plays(wanted);
+        self.cockpit.update(cx, |cockpit, _| {
+            cockpit.stages_the_points(wanted.session_id, &self.returns.points);
+        });
+        self.tell(events, cx);
+    }
+
     fn tell(&self, events: Vec<BusEvent>, cx: &mut Context<Self>) {
         let (sessions, traces): (Vec<BusEvent>, Vec<BusEvent>) = events
             .into_iter()
             .partition(|event| matches!(event, BusEvent::Session(_)));
+        let committed: Vec<SessionId> = minute::sessions_in(&sessions)
+            .into_iter()
+            .chain(self.phone)
+            .filter(|session| self.is_committed(*session))
+            .collect();
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.receive(traces.into_iter().map(BusRecv::Event).collect(), cx);
             for event in &sessions {
                 if let BusEvent::Session(session) = event {
                     show_git(cockpit, session.id, cx);
                 }
+            }
+            for session in committed {
+                show_clean_git(cockpit, session, cx);
             }
             cockpit.receive(sessions.into_iter().map(BusRecv::Event).collect(), cx);
         });

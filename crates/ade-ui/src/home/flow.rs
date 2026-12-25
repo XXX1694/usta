@@ -1,6 +1,7 @@
 use ade_core::{SessionId, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -13,8 +14,9 @@ use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::leaf::Columns;
 use super::line::line_frame;
+use super::queue;
 use super::rows::Rows;
-use super::sections::{Item, Unfolded};
+use super::sections::{Fold, Item, Unfolded};
 use super::shown::{Hand, Shown};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
@@ -32,12 +34,20 @@ pub(super) struct Flow<'a> {
     pub(super) rows: &'a Entity<Rows>,
 }
 
-fn heading(key: HomeKey, height: Pixels, aside: Option<impl IntoElement>, cx: &App) -> AnyElement {
-    let title = key.title();
+pub(super) fn heading(
+    (name, title): (&'static str, &'static str),
+    height: Pixels,
+    aside: Option<impl IntoElement>,
+    hint: Option<&'static str>,
+    cx: &App,
+) -> AnyElement {
     v_flex()
-        .id(ids::home_section(key.name()))
+        .id(ids::home_section(name))
         .role(Role::Heading)
         .aria_label(title)
+        .when_some(hint, |heading, hint| {
+            heading.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
+        })
         .flex_none()
         .w_full()
         .h(height)
@@ -67,9 +77,15 @@ impl Flow<'_> {
             Item::Heading(key) => {
                 let aside = self.away.beside_the_title(cockpit, cx);
                 let aside = aside.filter(|_| *key == HomeKey::Away);
-                heading(*key, item.room(), aside, cx)
+                let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
+                let hint = is_kept.then(say::home::stays_awake);
+                heading((key.name(), key.title()), item.room(), aside, hint, cx)
             }
             Item::More(key, rest) => self.more(*key, *rest, window, cx),
+            Item::QueueTop(top) => top.drawn(cockpit, cx),
+            Item::Task(line) => line.drawn(cockpit, keys, window, cx),
+            Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
+            Item::AddTask => queue::add_task(cockpit, keys, window, cx),
         }
     }
 
@@ -88,7 +104,7 @@ impl Flow<'_> {
 
     fn more(
         &self,
-        key: HomeKey,
+        key: Fold,
         rest: Option<usize>,
         window: &mut Window,
         cx: &mut App,

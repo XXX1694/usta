@@ -6,9 +6,9 @@ use gpui_kit::{
 
 use super::text::{LargerText, SmallerText, UsualText};
 use super::{
-    GoHome, LookForUpdate, NewSession, NextNeedsYou, OpenPalette, OpenSettings, Quit, ShowAbout,
-    ShowBoard, ShowChanges, ShowPreview, ShowTeam, ShowVersions, StopAgent, ToggleCommits,
-    TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
+    GoHome, LookForUpdate, NewSession, NewTask, NextNeedsYou, OpenPalette, OpenSettings, Quit,
+    ShowAbout, ShowBoard, ShowChanges, ShowPreview, ShowTeam, ShowVersions, StopAgent,
+    ToggleCommits, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
 };
 use crate::closed;
 use crate::offscreen;
@@ -124,6 +124,7 @@ pub fn menus() -> Vec<Menu> {
             say::menu::session(),
             vec![
                 MenuItem::action(say::menu::new_session(), NewSession),
+                MenuItem::action(say::queue::new_task(), NewTask),
                 MenuItem::action(say::menu::next_needs_you(), NextNeedsYou),
                 MenuItem::separator(),
                 MenuItem::action(say::menu::stop_agent(), StopAgent),

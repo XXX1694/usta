@@ -1,6 +1,7 @@
 use std::fs::{self, File, TryLockError};
 use std::io::{self, Read as _, Seek as _, Write as _};
 use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -99,7 +100,41 @@ pub fn claim_or_find(place: &Place) -> io::Result<Option<Lock>> {
     Err(io::ErrorKind::TimedOut.into())
 }
 
-pub(crate) fn is_held(place: &Place) -> io::Result<bool> {
+pub struct Raises {
+    _file: File,
+}
+
+pub fn raises(place: &Place) -> io::Result<Option<Raises>> {
+    place.is_made()?;
+    let mut file = own_file(&place.raiser())?;
+    if is_taken(&file, false)? {
+        return Ok(None);
+    }
+    signs(&mut file)?;
+    Ok(Some(Raises { _file: file }))
+}
+
+fn written_in(file: PathBuf) -> io::Result<Option<u32>> {
+    let mut told = String::new();
+    match File::open(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        other => other?.read_to_string(&mut told)?,
+    };
+    Ok(told.trim().parse().ok())
+}
+
+pub(crate) fn raiser(place: &Place) -> io::Result<Option<u32>> {
+    let is_there = match File::open(place.raiser()) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        other => is_taken(&other?, true)?,
+    };
+    match is_there {
+        true => written_in(place.raiser()),
+        false => Ok(None),
+    }
+}
+
+pub fn is_held(place: &Place) -> io::Result<bool> {
     match File::open(&place.folder) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error),
@@ -111,10 +146,5 @@ pub fn holder(place: &Place) -> io::Result<Option<u32>> {
     if !is_held(place)? {
         return Ok(None);
     }
-    let mut told = String::new();
-    match File::open(place.lock()) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        other => other?.read_to_string(&mut told)?,
-    };
-    Ok(told.trim().parse().ok())
+    written_in(place.lock())
 }
