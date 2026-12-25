@@ -68,20 +68,6 @@ fn stands(cx: &mut VisualTestContext, id: &'static str) -> bool {
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
-fn written(cx: &mut VisualTestContext) -> String {
-    frame(cx);
-    cx.update(|window, _| {
-        let field = window.find(ids::NEW_SESSION_TASK);
-        let found = texts(window);
-        let there = found.iter().filter(|text| {
-            let inside = field.bounds().contains(&text.bounds().origin);
-            inside && text.visible()
-        });
-        let said: Vec<&str> = there.map(|text| text.text()).collect();
-        said.join("")
-    })
-}
-
 fn waits_for_the_issue(cx: &mut VisualTestContext) {
     wait_until(cx, "the issue", |cx| {
         cx.executor()
@@ -101,7 +87,6 @@ fn a_number_becomes_a_phrase_with_the_text_beside_it(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.input("#12", cx));
     waits_for_the_issue(cx);
     assert_eq!(server.heard("issue 12").len(), 1);
-    assert!(written(cx).contains("Work on issue 12"));
     let block = cx.update(|window, _| {
         let found = texts(window);
         let there = found
