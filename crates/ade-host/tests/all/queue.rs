@@ -157,6 +157,17 @@ async fn an_agent_that_falls_twice_is_left_and_its_session_says_why() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_project_without_git_is_worked_on_in_its_own_folder() {
+    let (folder, shop) = a_folder_with_a_shop();
+    fs::remove_dir_all(shop.root.join(".git")).unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    let id = yard.adds(yard.draft("Fix the rounding")).await;
+    let done = yard.is_in(id, QueueStep::Done).await;
+    assert_eq!(done.place, TaskPlace::Main);
+    assert!(yard.shop.root.join("result.txt").exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_setup_that_fails_ends_the_task_before_an_agent_starts() {
     let (folder, shop) = a_folder_with_a_shop();
     let run = Run {

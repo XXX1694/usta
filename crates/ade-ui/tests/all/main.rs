@@ -67,6 +67,7 @@ mod far_history;
 mod far_kill;
 mod far_leaving;
 mod far_lost;
+mod far_queue;
 mod far_reopen;
 mod far_terminal;
 mod feed_keys;

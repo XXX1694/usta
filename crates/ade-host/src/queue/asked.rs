@@ -1,7 +1,8 @@
 use ade_core::{
     BusEvent, DraftRefused, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueTaskId,
-    QueuedTask, TaskAfter, may_be_removed, time,
+    QueuedTask, TaskAfter, TaskPlace, may_be_removed, time,
 };
+use tokio::task::spawn_blocking;
 use uuid::Uuid;
 
 use super::drive::{Drive, said};
@@ -10,6 +11,18 @@ impl Drive {
     fn next_position(&self) -> u32 {
         let next = self.tasks.iter().map(|task| task.position + 1).max();
         next.unwrap_or_default()
+    }
+
+    async fn placed(&self, mut draft: QueueDraft) -> QueueDraft {
+        let root = self.roots.get(&draft.project_id).cloned();
+        let Some(root) = root.filter(|_| draft.place == TaskPlace::NewCopy) else {
+            return draft;
+        };
+        let may_be_copied = spawn_blocking(move || ade_git::has_commits(&root)).await;
+        if matches!(may_be_copied, Ok(false)) {
+            draft.place = TaskPlace::Main;
+        }
+        draft
     }
 
     async fn puts_in(&mut self, task: QueuedTask, request: Uuid) {
@@ -121,10 +134,14 @@ impl Drive {
         match ask.wants {
             QueueDo::Add(draft) => {
                 draft.fits(None, &self.tasks)?;
+                let draft = self.placed(draft).await;
                 let task = QueuedTask::new(draft, self.next_position(), time::now());
                 self.puts_in(task, ask.request).await;
             }
-            QueueDo::Edit(id, draft) => self.edits(id, draft).await?,
+            QueueDo::Edit(id, draft) => {
+                let draft = self.placed(draft).await;
+                self.edits(id, draft).await?;
+            }
             QueueDo::Move { task, before } => self.puts_before(task, before).await,
             QueueDo::Remove(id) => self.takes_out(id).await?,
             QueueDo::Start(id) => self.starts_now(id).await,
