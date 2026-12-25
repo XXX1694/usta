@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::forge::{Gate, Merging, Outcome, Pr, PrState};
 use ade_forge::Lack;
@@ -89,13 +90,17 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
         words_in(cx, ids::CHANGES_REVIEW) == "PR 42 merged"
     });
     assert_eq!(server.heard("merge"), [format!("merge 42 Squash {HEAD}")]);
-    assert_eq!(label(cx, ids::CHANGES_PR).as_deref(), Some("Merged"));
-    for _ in 0..40 {
-        cx.executor()
-            .advance_clock(std::time::Duration::from_millis(100));
+    let mut words: Vec<String> = Vec::new();
+    for _ in 0..80 {
+        cx.executor().advance_clock(Duration::from_millis(50));
         cx.run_until_parked();
+        words.extend(label(cx, ids::CHANGES_PR));
+        words.dedup();
     }
-    assert_eq!(label(cx, ids::CHANGES_PR).as_deref(), Some("End session"));
+    assert!(
+        words.ends_with(&["Merged".to_owned(), "End session".to_owned()]),
+        "{words:?}"
+    );
 }
 
 #[gpui_kit::test]
