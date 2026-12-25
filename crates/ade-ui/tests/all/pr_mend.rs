@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::forge::{MendAsk, MendStand, Mending, Outcome, Wait, WhyOff};
@@ -16,6 +17,8 @@ use crate::support::forge::{Server, followed_on, pr_42};
 use crate::support::review::Desk;
 use crate::support::settings::click;
 use crate::support::{frame, trace, wait_until};
+
+const LOG: &[u8] = b"test\tflutter test\t2026-12-24T17:42:42.1Z ##[error]Some tests failed.\n";
 
 fn all(cx: &mut VisualTestContext) -> String {
     frame(cx);
@@ -55,6 +58,22 @@ fn what_was_asked(asked: &mut BusSubscription) -> Option<(SessionId, Arc<MendAsk
     })
 }
 
+fn at_a_host(
+    desk: &Desk,
+    (runtime, folder, bus): (&Runtime, &Path, &EventBus),
+    cx: &mut VisualTestContext,
+) {
+    let link = Link::begins(
+        runtime.handle(),
+        Place::of(folder),
+        "/nowhere/usta-host".into(),
+        WindowId::new(),
+        Some(bus),
+    );
+    desk.cockpit
+        .update(cx, |it, cx| it.write_at_the_host(Arc::new(link), cx));
+}
+
 fn offers(cx: &mut VisualTestContext) -> bool {
     frame(cx);
     cx.update(|window, _| window.try_find(ids::PR_LET_CLAUDE_FIX).is_some())
@@ -67,22 +86,18 @@ fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
     let server = Server::saying(pr_42(&[("test", Outcome::Failed)]));
     let bus = EventBus::default();
     let mut asked = bus.subscribe();
+    *server.log.lock().unwrap() = LOG.to_vec();
     let (desk, _shell, cx) = followed_on(cx, &server, &bus);
-    let link = Link::begins(
-        runtime.handle(),
-        Place::of(folder.path()),
-        "/nowhere/usta-host".into(),
-        WindowId::new(),
-        Some(&bus),
-    );
-    desk.cockpit
-        .update(cx, |it, cx| it.write_at_the_host(Arc::new(link), cx));
+    at_a_host(&desk, (&runtime, folder.path(), &bus), cx);
     wait_until(cx, "the offer under the log", offers);
 
     click(ids::PR_LET_CLAUDE_FIX, cx);
-    let told = all(cx);
+    frame(cx);
+    let told = cx.update(|window, _| {
+        let told = window.find(ids::QUESTION_TOLD);
+        told.label().unwrap_or_default().to_owned()
+    });
     for words in [
-        "Let Claude fix the checks of PR 42?",
         "This spends your plan. Comments are never sent.",
         "Other programs may write in the log too",
     ] {
@@ -163,16 +178,18 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
 fn a_message_that_usta_sent_is_signed_and_mine_is_not(cx: &mut TestAppContext) {
     let server = Server::saying(pr_42(&[("test", Outcome::Failed)]));
     let (desk, _shell, cx) = followed_on(cx, &server, &EventBus::default());
-    let says = |text: &str, cx: &mut VisualTestContext| {
+    let says = |text: &str, cx: &mut VisualTestContext| -> EventId {
         let session = desk.cockpit.read_with(cx, |cockpit, _| {
             cockpit.selected_session().cloned().unwrap()
         });
         let text = text.to_owned();
         let row = trace(&session, TraceKind::Prompt, &text);
         let row = row.with_payload(TracePayload::Text { text }).finished();
+        let id = row.id;
         let told = BusRecv::Event(BusEvent::Trace(Arc::new(row)));
         desk.cockpit
             .update(cx, |cockpit, cx| cockpit.receive(vec![told], cx));
+        id
     };
     let pr = pr_42(&[]);
     let mine = "The check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it.";
@@ -180,17 +197,12 @@ fn a_message_that_usta_sent_is_signed_and_mine_is_not(cx: &mut TestAppContext) {
     let signed = "Sent by Usta: you let Claude fix PR 42";
     says(mine, cx);
     assert!(!all(cx).contains(signed));
-    says(&of_usta, cx);
+    let row = says(&of_usta, cx);
     let told = all(cx);
     assert!(told.contains(signed), "{told}");
-    let on_the_row = "prompt-stops";
     let stops = |cx: &mut VisualTestContext| {
         frame(cx);
-        cx.update(|window, _| {
-            let all = texts(window);
-            let mut paths = all.iter().map(|text| format!("{:?}", text.path()));
-            paths.any(|path| path.contains(on_the_row))
-        })
+        cx.update(|window, _| window.try_find(ids::prompt_stops(row)).is_some())
     };
     assert!(!stops(cx), "nothing goes on");
     let fixes = MendStand::Fixes {
@@ -237,4 +249,18 @@ fn green_checks_are_ready_to_merge_before_the_host_has_heard_of_them(cx: &mut Te
         step(cx).as_deref() == Some("Merge")
     });
     assert!(!all(cx).contains("Claude fixes"));
+}
+
+#[gpui_kit::test]
+fn a_check_without_a_log_is_not_offered_to_be_mended(cx: &mut TestAppContext) {
+    let runtime = Runtime::new().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let server = Server::saying(pr_42(&[("test", Outcome::Failed)]));
+    let bus = EventBus::default();
+    let (desk, _shell, cx) = followed_on(cx, &server, &bus);
+    at_a_host(&desk, (&runtime, folder.path(), &bus), cx);
+    wait_until(cx, "the word that there is no log", |cx| {
+        all(cx).contains("GitHub kept no log")
+    });
+    assert!(!offers(cx), "there is nothing to give");
 }

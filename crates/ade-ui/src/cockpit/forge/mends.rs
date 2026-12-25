@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::forge::{MendAsk, MendStand, Mending, Outcome, Pr, PrId};
+use ade_core::forge::{MendAsk, MendStand, Mending, Pr, PrId};
 use ade_core::{AgentKind, BusEvent, SessionId};
 
 use crate::cockpit::Cockpit;
@@ -29,13 +29,9 @@ impl Cockpit {
         let is_on = self
             .mending_of(session)
             .is_some_and(|mending| mending.is_on());
-        let has_a_log = |job| self.log_of(job).is_some();
-        let mut failed = pr.checks.iter();
-        let has_failed = failed
-            .any(|check| check.outcome == Outcome::Failed && check.job.is_some_and(has_a_log));
         is_claude
             && !is_on
-            && has_failed
+            && self.log_to_give(pr).is_some()
             && !pr.from_a_fork
             && (self.is_at_a_host() || self.forge.is_on_a_stage)
     }
