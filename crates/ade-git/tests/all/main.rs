@@ -9,6 +9,7 @@ mod actions;
 mod after_the_merge;
 mod checkpoint;
 mod checkpoint_safe;
+mod checks_that_stash;
 mod commit_hooks;
 mod commit_seen;
 mod diff;
