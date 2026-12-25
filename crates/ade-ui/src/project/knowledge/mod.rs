@@ -1,6 +1,7 @@
 mod audit;
 mod decided;
 mod file;
+mod file_page;
 mod forget;
 mod line;
 mod lines;
@@ -8,7 +9,7 @@ mod list;
 mod strip;
 mod told;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -20,7 +21,7 @@ use gpui_kit::{AnyElement, Context, KeyDownEvent, Point, Task, Window};
 pub use line::{Act, Fold, Line, Opens, Removal, Section};
 pub use lines::{Unfolded, lines};
 
-use self::file::FilePage;
+use self::file::{Draft, FilePage};
 use super::kit::Mode;
 use super::{ProjectTab, ProjectView};
 use crate::closed::Part;
@@ -43,6 +44,7 @@ pub(super) struct Fields {
     walk: Walk<u64>,
     seeks: Vec<u64>,
     file: Option<FilePage>,
+    drafts: HashMap<PathBuf, Draft>,
     problem: Option<String>,
     from: Option<From>,
 }
@@ -78,6 +80,7 @@ impl Fields {
             walk: Walk::new(cx),
             seeks: Vec::new(),
             file: None,
+            drafts: HashMap::new(),
             problem: None,
             from: None,
         }
@@ -180,12 +183,12 @@ impl ProjectView {
         let asked = self
             .cockpit
             .update(cx, |cockpit, _| cockpit.take_the_decision());
+        self.leave_the_page(cx);
         let forms = &mut self.forms;
         forms.knowledge.folds.insert(Fold::Decisions);
         let sought = asked.as_deref().map(decided::whole_of);
         forms.knowledge.seeks = sought.map_or_else(Vec::new, Vec::from);
         forms.knowledge.decision = asked;
-        forms.knowledge.file = None;
         forms.kit.show(Mode::List);
         self.tab = ProjectTab::Kit;
         self.look_at_knowledge(cx);
@@ -359,7 +362,7 @@ pub(super) fn knowledge_tab(
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     match &view.forms.knowledge.file {
-        Some(page) => file::page_of(page, leaf, cx),
+        Some(page) => file_page::page_of(page, leaf, cx),
         None => list::list(view, project, setup, leaf, cx),
     }
 }

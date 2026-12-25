@@ -5,40 +5,37 @@ use ade_files::{Access, Create, Form, Found, Kept, Opened, Refused, Save, create
 use ade_project::knowledge::Owner;
 use ade_words as say;
 use ade_words::figures::grouped;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{Context, Entity, Window};
 
 use super::{Opens, ProjectView};
-use crate::fill;
-use crate::format::home_path;
-use crate::ids;
-use crate::page::{self, Leaf};
-use crate::tokens::{Type, press, radius, space};
-use crate::words::Words as _;
 
 const KEPT: &str = "versions";
 const JSON: &str = "json";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Said {
+pub(super) enum Said {
     Saved,
     ChangedOutside,
+    DraftIsBack,
     Failed(String),
 }
 
-pub(super) struct FilePage {
-    opens: Opens,
-    text: Entity<TextareaState>,
+pub(super) struct Draft {
+    text: String,
     opened: Option<Opened>,
-    only_read: Option<String>,
-    said: Option<Said>,
-    has_moved: bool,
-    is_saving: bool,
-    is_new: bool,
+}
+
+pub(super) struct FilePage {
+    pub(super) opens: Opens,
+    pub(super) text: Entity<TextareaState>,
+    pub(super) opened: Option<Opened>,
+    pub(super) only_read: Option<String>,
+    pub(super) said: Option<Said>,
+    pub(super) has_moved: bool,
+    pub(super) is_saving: bool,
+    pub(super) is_new: bool,
 }
 
 impl FilePage {
@@ -89,16 +86,15 @@ impl ProjectView {
         cx.subscribe(&text, |this, _, event: &InputEvent, cx| {
             if let (InputEvent::Change, Some(page)) = (event, &mut this.forms.knowledge.file) {
                 page.has_moved = true;
-                page.said = page
-                    .said
-                    .take()
-                    .filter(|said| *said == Said::ChangedOutside);
+                let stays = |said: &Said| matches!(said, Said::ChangedOutside | Said::DraftIsBack);
+                page.said = page.said.take().filter(stays);
                 cx.notify();
             }
         })
         .detach();
         let known = opens.text.clone();
         let file = opens.file.clone();
+        self.leave_the_page(cx);
         self.forms.knowledge.file = Some(FilePage {
             only_read: why_only_read(&opens.owner),
             opens,
@@ -136,7 +132,18 @@ impl ProjectView {
             let read = read.await;
             this.update_in(cx, |this, window, cx| {
                 let is_shown = |page: &&mut FilePage| page.opens.file.as_ref() == Some(&file);
-                let Some(page) = this.forms.knowledge.file.as_mut().filter(is_shown) else {
+                if !this
+                    .forms
+                    .knowledge
+                    .file
+                    .as_mut()
+                    .is_some_and(|page| is_shown(&page))
+                {
+                    return;
+                }
+                let draft = this.forms.knowledge.drafts.remove(&file);
+                let has_draft = draft.is_some();
+                let Some(page) = this.forms.knowledge.file.as_mut() else {
                     return;
                 };
                 let text = match read {
@@ -149,7 +156,7 @@ impl ProjectView {
                         page.said = None;
                         text
                     }
-                    Ok(Found::Missing) if page.opens.adds.is_some() => {
+                    Ok(Found::Missing) if page.opens.adds.is_some() || has_draft => {
                         page.is_new = true;
                         String::new()
                     }
@@ -162,11 +169,19 @@ impl ProjectView {
                         String::new()
                     }
                 };
+                let text = match draft {
+                    Some(draft) => {
+                        page.opened = draft.opened.or(page.opened.take());
+                        draft.text
+                    }
+                    None => text,
+                };
                 let added = page.opens.adds.take();
-                let has_added = added.is_some();
+                let has_moved = added.is_some() || has_draft;
                 this.show_text(with_a_line(text, added), window, cx);
-                if let (Some(page), true) = (&mut this.forms.knowledge.file, has_added) {
+                if let (Some(page), true) = (&mut this.forms.knowledge.file, has_moved) {
                     page.has_moved = true;
+                    page.said = has_draft.then_some(Said::DraftIsBack);
                 }
             })
             .ok();
@@ -176,6 +191,8 @@ impl ProjectView {
 
     pub fn save_knowledge(&mut self, cx: &mut Context<Self>) {
         let home = self.cockpit.read(cx).data_home();
+        let looked = self.forms.knowledge.looked.as_deref();
+        let memory = looked.map(|looked| looked.memory.folder.clone());
         let Some(page) = &mut self.forms.knowledge.file else {
             return;
         };
@@ -191,13 +208,18 @@ impl ProjectView {
             cx.notify();
             return;
         }
+        let is_a_note = memory.is_some_and(|memory| file.starts_with(memory));
+        let is_closed: fn(&Path) -> bool = match is_a_note {
+            true => |_| true,
+            false => is_private,
+        };
         page.is_saving = true;
         let versions = home.unwrap_or_else(std::env::temp_dir).join(KEPT);
         let written: Arc<str> = text.into();
         let saving = {
             let (file, text) = (file.clone(), Arc::clone(&written));
             cx.background_spawn(async move {
-                let kept = Kept::new(versions, is_private);
+                let kept = Kept::new(versions, is_closed);
                 let Some(opened) = opened else {
                     let ask = Create {
                         path: &file,
@@ -255,14 +277,14 @@ impl ProjectView {
         .detach();
     }
 
-    fn take_theirs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn take_theirs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let page = self.forms.knowledge.file.as_ref();
         if let Some(file) = page.and_then(|page| page.opens.file.clone()) {
             self.read_knowledge(file, window, cx);
         }
     }
 
-    fn keep_mine(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn keep_mine(&mut self, cx: &mut Context<Self>) {
         let page = self.forms.knowledge.file.as_ref();
         let Some(file) = page.and_then(|page| page.opens.file.clone()) else {
             return;
@@ -271,107 +293,41 @@ impl ProjectView {
         cx.spawn(async move |this, cx| {
             let read = read.await;
             this.update(cx, |this, cx| {
-                if let (Ok(Found::Text(now)), Some(page)) = (read, &mut this.forms.knowledge.file) {
-                    page.opened = Some(now);
-                    this.save_knowledge(cx);
+                let Some(page) = &mut this.forms.knowledge.file else {
+                    return;
+                };
+                match read {
+                    Ok(Found::Text(now)) => page.opened = Some(now),
+                    Ok(Found::Missing) => {
+                        page.opened = None;
+                        page.is_new = true;
+                    }
+                    _ => return,
                 }
+                this.save_knowledge(cx);
             })
             .ok();
         })
         .detach();
     }
 
+    pub(super) fn leave_the_page(&mut self, cx: &mut Context<Self>) {
+        let fields = &mut self.forms.knowledge;
+        let Some(page) = fields.file.take().filter(|page| page.has_moved) else {
+            return;
+        };
+        if let Some(file) = page.opens.file {
+            let draft = Draft {
+                text: page.text.read(cx).value().to_string(),
+                opened: page.opened,
+            };
+            fields.drafts.insert(file, draft);
+        }
+    }
+
     pub fn close_knowledge(&mut self, cx: &mut Context<Self>) {
-        self.forms.knowledge.file = None;
+        self.leave_the_page(cx);
         self.look_at_knowledge(cx);
         cx.notify();
     }
-}
-
-pub(super) fn page_of(page: &FilePage, leaf: Leaf, cx: &Context<ProjectView>) -> AnyElement {
-    let theme = cx.theme();
-    let is_kept = !page.can_be_written();
-    let is_raced = page.said == Some(Said::ChangedOutside);
-    let back = Button::new(ids::KNOWLEDGE_BACK)
-        .icon(IconName::ArrowLeft)
-        .label(say::knowledge::back())
-        .word(theme.muted_foreground, cx)
-        .on_click(cx.listener(|this, _, _, cx| this.close_knowledge(cx)));
-    let place = page.opens.file.as_deref().map(home_path);
-    let goes_to = page
-        .opened
-        .as_ref()
-        .and_then(|opened| opened.leads_to.as_deref());
-    let goes_to = goes_to.map(|file| say::knowledge::leads_to(home_path(file)));
-    let told = [page.only_read.clone(), goes_to].into_iter().flatten();
-    let head = v_flex()
-        .w_full()
-        .child(h_flex().ml(-press::PAD).child(back))
-        .child(
-            div()
-                .type_title()
-                .truncate()
-                .child(SharedString::from(page.opens.name.clone())),
-        )
-        .children(place.map(|place| page::hint(place, cx).truncate()))
-        .children(told.map(|said| page::hint(said, cx)));
-    let text = div()
-        .id(ids::KNOWLEDGE_TEXT)
-        .w_full()
-        .rounded(radius::LG)
-        .bg(fill::inset(cx))
-        .p(space::S3)
-        .child(
-            Textarea::new(&page.text)
-                .aria_label(page.opens.name.clone())
-                .appearance(false)
-                .readonly(is_kept)
-                .type_code(),
-        )
-        .test_support();
-    let said = page.said.as_ref().map(|said| {
-        let (said, ink) = match said {
-            Said::Saved => (
-                say::knowledge::new_sessions_see_it().to_owned(),
-                theme.muted_foreground,
-            ),
-            Said::ChangedOutside => (say::knowledge::changed_outside().to_owned(), theme.danger),
-            Said::Failed(why) => (why.clone(), theme.danger),
-        };
-        page::remark(leaf, ids::KNOWLEDGE_NOTE, said, ink)
-    });
-    let actions = h_flex()
-        .gap(space::S2)
-        .when(is_raced, |row| {
-            row.child(
-                Button::new(ids::KNOWLEDGE_THEIRS)
-                    .label(say::knowledge::take_theirs())
-                    .word(theme.foreground, cx)
-                    .on_click(cx.listener(|this, _, window, cx| this.take_theirs(window, cx))),
-            )
-            .child(
-                Button::new(ids::KNOWLEDGE_MINE)
-                    .label(say::knowledge::keep_mine())
-                    .word(theme.foreground, cx)
-                    .on_click(cx.listener(|this, _, _, cx| this.keep_mine(cx))),
-            )
-        })
-        .when(!is_raced, |row| {
-            let is_idle = !page.has_moved || page.is_saving;
-            row.child(
-                Button::new(ids::KNOWLEDGE_SAVE)
-                    .label(say::common::save())
-                    .commit(is_idle, cx)
-                    .on_click(cx.listener(|this, _, _, cx| this.save_knowledge(cx))),
-            )
-        });
-    v_flex()
-        .w_full()
-        .child(leaf.row(None, head).pt(space::S6))
-        .child(leaf.row(None, text).pt(space::S4))
-        .children(said)
-        .when(!is_kept, |body| {
-            body.child(leaf.row(None, actions).pt(space::S4))
-        })
-        .into_any_element()
 }

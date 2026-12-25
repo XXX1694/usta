@@ -449,3 +449,7 @@ ru = "Спросить Claude…"
 [spends_your_plan]
 en = "this spends your plan"
 ru = "это тратит ваш план"
+
+[draft_is_back]
+en = "Your unsaved text is back"
+ru = "Ваш несохранённый текст на месте"
