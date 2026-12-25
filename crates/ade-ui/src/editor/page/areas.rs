@@ -316,6 +316,7 @@ mod tests {
         assert_eq!(after(Some("b"), "c", &all), told("b", Side::Left));
         assert_eq!(after(None, "c", &all), told("a", Side::Right));
         assert_eq!(after(None, "a", &all), told("", Side::Left));
+        assert_eq!(after(None, "c", &["c"]), None, "an empty area goes too");
         assert_eq!(after(Some("b"), "a", &["a"]), None, "it was closed");
         assert_eq!(after(Some("b"), "b", &["b"]), None, "the front was closed");
     }
