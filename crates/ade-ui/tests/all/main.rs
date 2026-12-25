@@ -67,6 +67,7 @@ mod far_history;
 mod far_kill;
 mod far_leaving;
 mod far_lost;
+#[cfg(feature = "driver")]
 mod far_queue;
 mod far_reopen;
 mod far_terminal;
