@@ -332,3 +332,39 @@ fn comments_stay_when_they_could_not_be_read_again(cx: &mut TestAppContext) {
         "and not asked in a circle"
     );
 }
+
+#[gpui_kit::test]
+fn running_checks_stand_as_a_strip_that_folds_when_all_have_passed(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Runs), ("lint", Outcome::Passed)]));
+    let (desk, _shell, cx) = followed(cx, &server);
+    let strip = |cx: &mut VisualTestContext| {
+        frame(cx);
+        cx.update(|window, _| {
+            let strip = window.try_find(ids::PR_STRIP)?;
+            Some((strip.label()?.to_owned(), strip.bounds().size.height))
+        })
+    };
+    wait_until(cx, "the strip", |cx| strip(cx).is_some());
+    let (told, whole) = strip(cx).unwrap();
+    assert_eq!(told, "PR 42, checks: 1 of 2");
+
+    server.says(Ok(pr_42(&[
+        ("test", Outcome::Passed),
+        ("lint", Outcome::Passed),
+    ])));
+    desk.cockpit
+        .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
+    wait_until(cx, "the last check", |cx| {
+        strip(cx).is_some_and(|(told, _)| told == "PR 42, checks: 2 of 2")
+    });
+    let passes = |millis: u64, cx: &mut VisualTestContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(millis));
+        cx.run_until_parked();
+        strip(cx).map(|(_, height)| height)
+    };
+    assert_eq!(passes(450, cx), Some(whole), "it stands for half a second");
+    let folding = passes(150, cx).unwrap();
+    assert!(folding < whole, "then it folds");
+    assert_eq!(passes(400, cx), None);
+}

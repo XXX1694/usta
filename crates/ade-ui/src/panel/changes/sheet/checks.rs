@@ -10,6 +10,7 @@ use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, SharedString, TestS
 
 use super::super::footer::quiet;
 use super::head;
+use super::strip::strip;
 use crate::cockpit::{Cockpit, Heard, order_of};
 use crate::focus::Keyboard as _;
 use crate::panel::Panel;
@@ -20,7 +21,7 @@ use crate::{fill, ids};
 
 const ERROR: &str = "##[error]";
 
-fn key_of(check: &Check) -> String {
+pub(super) fn key_of(check: &Check) -> String {
     format!("{}/{}", check.group, check.name)
 }
 
@@ -302,6 +303,7 @@ pub(super) fn checks(
     let list = v_flex()
         .w_full()
         .child(head(say::pr::checks(), None, cx))
+        .children(strip(panel, session, pr, cx))
         .children(before.map(draw).collect::<Vec<_>>())
         .children((count > 0).then(|| passed(panel, session, count, cx)))
         .children(these.map(draw).collect::<Vec<_>>())

@@ -1,7 +1,8 @@
 mod checks;
 mod comments;
+mod strip;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -37,12 +38,14 @@ pub(super) struct Sheet {
     shows_the_passed: HashSet<SessionId>,
     shows_every_comment: HashSet<SessionId>,
     given: Option<(SessionId, Instant)>,
+    strips: HashMap<SessionId, strip::Strip>,
     scroll: ScrollHandle,
 }
 
 impl Sheet {
     pub(super) fn forget(&mut self, session: SessionId) {
         self.over_the_files.remove(&session);
+        self.strips.remove(&session);
         self.shows_the_passed.remove(&session);
         self.shows_every_comment.remove(&session);
         self.turned.retain(|(owner, _)| *owner != session);

@@ -59,6 +59,7 @@ impl Panel {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
             this.follow_the_acts(cx);
+            this.follow_the_checks(cx);
             this.follow_device(window, cx);
             cx.notify();
         });
