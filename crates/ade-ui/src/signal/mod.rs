@@ -12,7 +12,7 @@ use gpui_kit::{AnyElement, App, Div, Hsla, SharedString, TestSupportExt, div};
 
 pub use around::Around;
 pub use line::{Line, Sign, line};
-pub use told::Told;
+pub use told::{Told, changed};
 
 use crate::cockpit::Cockpit;
 use crate::fill;
@@ -125,6 +125,7 @@ mod tests {
                 sign,
                 text: text.map(str::to_owned),
                 lasts: None,
+                proof: None,
                 steps: steps.map(|(done, total)| TaskProgress { done, total }),
             };
             spoken(&session, &line).to_string()

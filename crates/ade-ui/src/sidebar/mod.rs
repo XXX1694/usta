@@ -40,7 +40,7 @@ pub(crate) use lines::Row;
 use moves::{Plate, Plated};
 use nav::{hint, keys as keys_of, nav_row};
 pub(crate) use room::{Block, Placed, Rooms, Stay};
-pub(crate) use row::{Look, room_for_a_name, words};
+pub(crate) use row::{Look, name_script, room_for_a_name, words};
 
 pub struct Sidebar {
     cockpit: Entity<Cockpit>,

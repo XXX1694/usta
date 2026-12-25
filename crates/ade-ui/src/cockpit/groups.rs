@@ -49,11 +49,10 @@ impl GroupKey {
     }
 
     fn of(session: &TaskSession) -> Option<Self> {
-        let waits_for_time = session.waits_for_time(time::now());
         match HomeKey::of(session) {
             HomeKey::NeedsYou => Some(Self::NeedsYou),
             HomeKey::Working => Some(Self::Working),
-            _ => waits_for_time.then_some(Self::Working),
+            HomeKey::Review | HomeKey::Idle => None,
         }
     }
 }
@@ -140,16 +139,25 @@ impl HomeKey {
 
     pub fn title(self) -> &'static str {
         match self {
-            HomeKey::NeedsYou => "Needs you",
-            HomeKey::Working => "Working",
-            HomeKey::Review => "Ready for review",
-            HomeKey::Idle => "Idle",
+            HomeKey::NeedsYou => say::signal::needs_you(),
+            HomeKey::Working => say::home::working(),
+            HomeKey::Review => say::home::ready(),
+            HomeKey::Idle => say::home::at_rest(),
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            HomeKey::NeedsYou => "needs-you",
+            HomeKey::Working => "working",
+            HomeKey::Review => "review",
+            HomeKey::Idle => "at-rest",
         }
     }
 
     pub fn of(session: &TaskSession) -> Self {
         if session.waits_for_time(time::now()) {
-            return HomeKey::Idle;
+            return HomeKey::Working;
         }
         let checks_failed = session.is_active() && session.gate_status == GateStatus::Failed;
         match session.agent_status {

@@ -31,6 +31,7 @@ pub struct Line {
     pub sign: Sign,
     pub text: Option<String>,
     pub lasts: Option<String>,
+    pub proof: Option<String>,
     pub steps: Option<TaskProgress>,
 }
 
@@ -107,6 +108,22 @@ fn passed(names: &[String]) -> String {
         [one] if TESTS.contains(&one.as_str()) => say::signal::ready_tests_passed().to_owned(),
         [one] => say::signal::ready_check_passed(one),
         _ => say::signal::ready_checks_passed().to_owned(),
+    }
+}
+
+fn proof(session: &TaskSession, around: &Around) -> String {
+    let steps = session.task_progress();
+    let left = steps.total.saturating_sub(steps.done);
+    if left > 0 {
+        return say::home::steps_left(left);
+    }
+    match (session.gate_status, around.checks.as_slice()) {
+        (GateStatus::Passed, [one]) if TESTS.contains(&one.as_str()) => {
+            say::home::tests_passed().to_owned()
+        }
+        (GateStatus::Passed, [one]) => say::home::check_passed(one),
+        (GateStatus::Passed, _) => say::home::checks_passed().to_owned(),
+        _ => say::home::not_checked().to_owned(),
     }
 }
 
@@ -201,6 +218,7 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         sign,
         text: None,
         lasts: None,
+        proof: None,
         steps: None,
     };
     let status = session.agent_status;
@@ -239,6 +257,7 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         sign,
         text: Some(text),
         lasts,
+        proof: (sign == Sign::Ready).then(|| proof(session, around)),
         steps: steps.filter(|_| tells_steps),
     }
 }

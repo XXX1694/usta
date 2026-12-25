@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -38,8 +39,11 @@ impl Path {
         };
         Self([
             place(words::claude_there(readiness), "Claude Code"),
-            place(words::account_there(readiness), "Account"),
-            place(project.map(|name| name.clone().into()), "Project"),
+            place(words::account_there(readiness), say::home::account()),
+            place(
+                project.map(|name| name.clone().into()),
+                say::home::project(),
+            ),
         ])
     }
 
@@ -71,7 +75,7 @@ impl Path {
         h_flex()
             .id(ids::WELCOME_PATH)
             .role(Role::List)
-            .aria_label("Steps to the first answer")
+            .aria_label(say::home::steps_to_the_first_answer())
             .gap(space::S2)
             .children(lanes)
             .test_support()
@@ -91,21 +95,25 @@ pub(crate) fn samples(cx: &App) -> Vec<AnyElement> {
             Now::Claude,
             [
                 place("Claude Code", false),
-                place("Account", false),
-                place("Project", false),
+                place(say::home::account(), false),
+                place(say::home::project(), false),
             ],
         ),
         (
             Now::Account,
             [
                 claude.clone(),
-                place("Account", false),
-                place("Project", false),
+                place(say::home::account(), false),
+                place(say::home::project(), false),
             ],
         ),
         (
             Now::Project,
-            [claude, place("Claude Pro", true), place("Project", false)],
+            [
+                claude,
+                place("Claude Pro", true),
+                place(say::home::project(), false),
+            ],
         ),
     ];
     steps

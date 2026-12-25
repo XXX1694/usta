@@ -1,4 +1,4 @@
-use ade_core::{TaskSession, TimelineItem, TracePayload};
+use ade_core::{DiffStat, TaskSession, TimelineItem, TracePayload};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -34,13 +34,19 @@ fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
     Some(words).filter(|words| !words.is_empty())
 }
 
-fn figures(session: &TaskSession) -> String {
-    let steps = session.task_progress();
-    let steps = (steps.total > 0).then(|| format!("{}/{}", steps.done, steps.total));
-    let lines = [("+", session.diff.added), ("−", session.diff.removed)]
+pub fn changed(diff: DiffStat) -> Option<String> {
+    let lines = [("+", diff.added), ("−", diff.removed)]
         .into_iter()
         .filter(|(_, count)| *count > 0)
         .map(|(sign, count)| format!("{sign}{}", tokens(u64::from(count))));
+    let lines: Vec<String> = lines.collect();
+    (!lines.is_empty()).then(|| lines.join(" "))
+}
+
+fn figures(session: &TaskSession) -> String {
+    let steps = session.task_progress();
+    let steps = (steps.total > 0).then(|| format!("{}/{}", steps.done, steps.total));
+    let lines = changed(session.diff);
     steps.into_iter().chain(lines).collect::<Vec<_>>().join(" ")
 }
 
@@ -92,7 +98,7 @@ impl Told {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{DiffStat, SessionTask, TaskState};
+    use ade_core::{SessionTask, TaskState};
 
     use super::*;
 

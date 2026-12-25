@@ -8,6 +8,9 @@ pub(crate) mod leaf;
 mod line;
 mod opening;
 mod quiet;
+mod row;
+mod sections;
+mod stand;
 #[cfg(test)]
 mod tests;
 mod turn;
@@ -19,6 +22,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, TaskSession, time};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, Window, div};
@@ -28,6 +32,8 @@ use self::flow::Flow;
 use self::keys::{Keys, Spot};
 use self::leaf::Columns;
 use self::quiet::Quiet;
+use self::sections::Item;
+use self::stand::Stand;
 use crate::cockpit::{Cockpit, HomeKey, home_sections};
 use crate::signal::{self, Line};
 use crate::tokens::{Type, home as measure, size, space};
@@ -36,7 +42,6 @@ use crate::{ids, page};
 pub use crate::tokens::leaf::PAGE;
 
 const PLACE: &str = "home";
-const COPYING: &str = "Copying your session history";
 
 #[derive(Clone)]
 struct Entry {
@@ -49,6 +54,13 @@ impl Entry {
     fn waits_for_an_answer(&self) -> bool {
         self.session.agent_status == AgentStatus::NeedsYou && self.session.trouble.is_none()
     }
+
+    fn way(&self) -> &'static str {
+        match self.waits_for_an_answer() {
+            true => say::home::answer(),
+            false => say::home::open(),
+        }
+    }
 }
 
 fn still_reading(is_copying: bool, cx: &App) -> AnyElement {
@@ -56,7 +68,7 @@ fn still_reading(is_copying: bool, cx: &App) -> AnyElement {
         .id(ids::HISTORY_COPIED)
         .type_prose()
         .text_color(cx.theme().muted_foreground)
-        .child(COPYING)
+        .child(say::home::copying())
         .test_support();
     h_flex()
         .size_full()
@@ -79,6 +91,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let entries = entries(cockpit, cx);
     let is_empty = entries.is_empty();
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
+    let stand = Stand::of(&entries);
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
     let ask = Ask::of(cockpit, &waiting, opening::grows(leaf), window, cx);
@@ -87,15 +100,16 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     let others: Vec<Entry> = others
         .filter(|entry| Some(entry.session.id) != asked)
         .collect();
-    let listed = others.iter().map(|entry| entry.session.id);
-    let order = asked.into_iter().chain(listed).map(Spot::Session);
+    let items = sections::items(cockpit, others, asked.is_some(), columns, window, cx);
+    let listed = items.iter().filter_map(Item::spot);
+    let order = asked.into_iter().map(Spot::Session).chain(listed);
     let order = order.chain(quiet.spots(cx)).collect();
     let keys = Keys::of(order, window, cx);
     let next = ask.held.update(cx, |held, _| held.goes_on_to(asked));
     if let Some((from, to)) = next {
         keys.go_on(Spot::Session(from), Spot::Session(to), cx);
     }
-    let sentence = opening::headline(cockpit, leaf, &ask, window, cx);
+    let sentence = opening::headline(&stand, leaf, &ask, window, cx);
     let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
     let question = ask.drawn(cockpit, &keys, columns.text, window, cx);
     let flow = Flow {
@@ -104,7 +118,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         keys: &keys,
         columns,
     };
-    let rows = flow.rows(others, window, cx);
+    let rows = flow.rows(items, window, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
     let rows = div()
         .w_full()

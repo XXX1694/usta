@@ -1,68 +1,25 @@
 use ade_core::SessionId;
-use gpui_kit::component::v_flex;
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, Pixels, Window, div};
+use gpui_kit::{
+    AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
+};
 
 use super::Entry;
 use super::held::Held;
-use super::keys::Keys;
+use super::keys::{Keys, Spot};
 use super::leaf::Columns;
-use super::line::{height, session_line};
-use super::waiting::Waiting;
+use super::line::line_frame;
+use super::row::session_row;
+use super::sections::{Item, Unfolded};
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::ids;
 use crate::motion::{Reveal, now};
-use crate::sidebar::{Block, Placed, Rooms, Stay};
-use crate::tokens::{home, leaf as paper, space};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(super) enum Place {
-    Session(SessionId, HomeKey),
-    Air,
-}
-
-#[derive(Clone)]
-pub(super) enum Item {
-    Waiting(Waiting),
-    Line(Entry, Pixels),
-    Air,
-}
-
-impl Item {
-    fn entry(&self) -> Option<&Entry> {
-        match self {
-            Self::Waiting(waiting) => Some(&waiting.entry),
-            Self::Line(entry, _) => Some(entry),
-            Self::Air => None,
-        }
-    }
-
-    fn session(&self) -> Option<SessionId> {
-        self.entry().map(|entry| entry.session.id)
-    }
-
-    fn height(&self) -> Pixels {
-        match self {
-            Self::Waiting(waiting) => waiting.height(),
-            Self::Line(_, height) => *height,
-            Self::Air => home::APART,
-        }
-    }
-}
-
-impl Placed for Item {
-    type Place = Place;
-
-    fn place(&self) -> Place {
-        self.entry().map_or(Place::Air, |entry| {
-            Place::Session(entry.session.id, entry.section)
-        })
-    }
-
-    fn room(&self) -> Pixels {
-        self.height()
-    }
-}
+use crate::sidebar::{Block, Placed as _, Rooms, Stay};
+use crate::tokens::{Type, home, leaf as paper, size, space};
+use crate::widgets::inline_icon;
+use crate::{fill, ids};
 
 pub(super) struct Flow<'a> {
     pub(super) cockpit: &'a Entity<Cockpit>,
@@ -71,38 +28,81 @@ pub(super) struct Flow<'a> {
     pub(super) columns: Columns,
 }
 
-impl Flow<'_> {
-    fn items(&self, entries: Vec<Entry>, window: &Window, cx: &App) -> Vec<Item> {
-        let waits = |entry: &Entry| entry.section == HomeKey::NeedsYou;
-        let Columns { leaf, text, .. } = self.columns;
-        let (waiting, others): (Vec<_>, Vec<_>) = entries.into_iter().partition(waits);
-        let has_both = !waiting.is_empty() && !others.is_empty();
-        let waiting = waiting
-            .into_iter()
-            .map(|entry| Item::Waiting(Waiting::of(entry, self.cockpit, text, window, cx)));
-        let lines = others.into_iter().map(|entry| {
-            let height = height(&entry, leaf);
-            Item::Line(entry, height)
-        });
-        waiting
-            .chain(has_both.then_some(Item::Air))
-            .chain(lines)
-            .collect()
-    }
+fn heading(key: HomeKey, height: Pixels, cx: &App) -> AnyElement {
+    let title = key.title();
+    v_flex()
+        .id(ids::home_section(key.name()))
+        .role(Role::Heading)
+        .aria_label(title)
+        .flex_none()
+        .w_full()
+        .h(height)
+        .justify_end()
+        .child(
+            div()
+                .pb(home::UNDER_A_SECTION)
+                .border_b_1()
+                .border_color(cx.theme().border)
+                .type_caption()
+                .line_height(size::META_LINE)
+                .text_color(cx.theme().muted_foreground)
+                .child(title),
+        )
+        .test_support()
+        .into_any_element()
+}
 
+impl Flow<'_> {
     fn drawn(&self, item: &Item, window: &mut Window, cx: &mut App) -> AnyElement {
         let (cockpit, keys) = (self.cockpit, self.keys);
         match item {
             Item::Waiting(waiting) => waiting.drawn(cockpit, self.held, keys, window, cx),
-            Item::Line(entry, height) => {
-                session_line(cockpit, entry, *height, keys, self.columns, cx).into_any_element()
+            Item::Row(entry, name, _) => {
+                session_row(cockpit, entry, name, keys, self.columns, cx).into_any_element()
             }
-            Item::Air => div()
-                .flex_none()
-                .w_full()
-                .h(item.height())
-                .into_any_element(),
+            Item::Heading(key) => heading(*key, item.room(), cx),
+            Item::More(key, rest) => self.more(*key, *rest, window, cx),
         }
+    }
+
+    fn more(
+        &self,
+        key: HomeKey,
+        rest: Option<usize>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let spot = Spot::More(key);
+        let unfolded = Unfolded::kept(window, cx);
+        let press = move |_: &mut Window, cx: &mut App| {
+            unfolded.update(cx, |unfolded, cx| {
+                unfolded.turn(key);
+                cx.notify();
+            });
+        };
+        let (told, icon) = match rest {
+            Some(rest) => (say::home::more(rest), IconName::ChevronDown),
+            None => (say::home::fewer().to_owned(), IconName::ChevronUp),
+        };
+        let told = SharedString::from(told);
+        let row = h_flex().id(ids::home_more(key.name())).size_full();
+        let row = self
+            .keys
+            .walkable(row, spot, told.clone(), press, cx)
+            .cursor_pointer()
+            .aria_expanded(rest.is_none())
+            .pl(home::SIGNS)
+            .gap(space::S1)
+            .type_body()
+            .text_color(cx.theme().muted_foreground)
+            .child(told)
+            .child(inline_icon(icon).text_color(fill::idle(cx)))
+            .test_support()
+            .map(|row| self.keys.stop(spot, row, cx));
+        let frame = ids::home_more_line(key.name());
+        line_frame(frame, size::ROW_LG.px(), self.keys, spot, window, cx)
+            .child(row)
+            .into_any_element()
     }
 
     fn block(&self, block: &Block<Item>, window: &mut Window, cx: &mut App) -> Vec<AnyElement> {
@@ -112,18 +112,17 @@ impl Flow<'_> {
 
     pub(super) fn rows(
         &self,
-        entries: Vec<Entry>,
+        items: Vec<Item>,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let items = self.items(entries, window, cx);
         let rooms = window.use_keyed_state(ids::HOME_ROOMS, cx, |_, _| Rooms::<Item>::default());
         let (moves, at) = (!cx.reduce_motion(), now(cx));
         let blocks = rooms.update(cx, |rooms, _| {
             rooms.settle(items, moves, at);
             let blocks = rooms.blocks().into_iter().map(|block| {
                 let goes_on = |item: &Item| {
-                    let session = item.session();
+                    let session: Option<SessionId> = item.session();
                     session.is_some() && rooms.stands(|other| other.session() == session)
                 };
                 let leaves = matches!(block.stay, Stay::Leaves(_) | Stay::Moves(_));
@@ -142,7 +141,7 @@ impl Flow<'_> {
                 Stay::Comes(since) => (true, since),
                 Stay::Leaves(since) | Stay::Moves(since) => (false, since),
             };
-            let heights = block.lines.iter().map(Item::height);
+            let heights = block.lines.iter().map(Item::room);
             let natural = heights.fold(Pixels::ZERO, |total, height| total + height);
             let reveal = Reveal::new(&ids::HOME_ROOMS.into(), open, Some(since), window, cx);
             let body = match moved {

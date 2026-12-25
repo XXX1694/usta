@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -18,17 +19,12 @@ use super::wants::Wants;
 use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
 use crate::fill;
-use crate::format::counted;
 use crate::motion::now;
 use crate::signal::{Told, mark, spoken};
 use crate::tokens::{Type, home, leaf, press, radius, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
-
-pub(super) const ANSWER: &str = "Answer";
-const OPEN: &str = "Open";
-const CHAT: &str = "Open the chat";
 
 pub(super) struct Ask {
     pub(super) held: Entity<Held>,
@@ -167,18 +163,14 @@ impl Ask {
             };
             options.drawn(window, cx)
         });
-        let label = match (options.is_some(), entry.waits_for_an_answer()) {
-            (true, _) => None,
-            (false, true) => Some(ANSWER),
-            (false, false) => Some(OPEN),
-        };
+        let label = options.is_none().then(|| entry.way());
         let way = match label {
             Some(label) => to_the_chat(ids::home_answer(id), cockpit, id)
                 .label(label)
                 .offered(cx.theme().foreground, cx)
                 .min_w(leaf::ACTION),
             None => to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
-                .label(CHAT)
+                .label(say::home::open_the_chat())
                 .control(cx)
                 .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
                 .ml(-press::PAD),
@@ -249,7 +241,7 @@ fn command(cut: &Cut, cx: &App) -> Div {
         div()
             .type_meta()
             .text_color(cx.theme().muted_foreground)
-            .child(counted(cut.hidden, "more line"))
+            .child(say::home::more_lines(cut.hidden))
     });
     v_flex()
         .w_full()
