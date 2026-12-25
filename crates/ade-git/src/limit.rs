@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 const POLL: Duration = Duration::from_millis(40);
 const WATCHFUL: Duration = Duration::from_millis(10);
+const ALONE: Duration = Duration::from_secs(2);
 const GRACE: Duration = Duration::from_secs(5);
 const DRAIN: Duration = Duration::from_secs(1);
 const PROBE: i32 = 0;
@@ -69,7 +70,6 @@ pub(crate) fn output_while(
             break status;
         }
         if !is_alone() {
-            child.kill()?;
             stop(&mut child)?;
             return Ok(Ended::Disturbed);
         }
@@ -107,6 +107,7 @@ fn lead_a_session_that_can_be_interrupted(command: &mut Command) {
 
 fn stop(child: &mut Child) -> io::Result<()> {
     let group = child.id();
+    ends_first(child)?;
     signal(group, libc::SIGINT);
     let deadline = Instant::now() + GRACE;
     while Instant::now() < deadline {
@@ -119,6 +120,17 @@ fn stop(child: &mut Child) -> io::Result<()> {
     signal(group, libc::SIGKILL);
     child.kill()?;
     child.wait().map(|_| ())
+}
+
+fn ends_first(child: &mut Child) -> io::Result<()> {
+    if let Ok(leader) = i32::try_from(child.id()) {
+        unsafe { libc::kill(leader, libc::SIGINT) };
+    }
+    let deadline = Instant::now() + ALONE;
+    while child.try_wait()?.is_none() && Instant::now() < deadline {
+        thread::sleep(WATCHFUL);
+    }
+    Ok(())
 }
 
 fn signal(group: u32, signal: i32) -> bool {

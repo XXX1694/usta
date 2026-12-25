@@ -3,7 +3,7 @@ mod gate;
 mod reserve;
 
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use self::gate::Gate;
 use self::reserve::Reserved;
@@ -84,9 +84,13 @@ fn join_foreseen(
         Some(gate) => gate.leads(Git::at(root))?,
         None => Git::at(root),
     };
+    let began = SystemTime::now();
     let ended = runs.output_while(&merge, limit, || quiet.lasts(&git, is_there))?;
     let is_refused = gate.as_ref().is_some_and(Gate::has_refused);
     drop((gate, reserved));
+    if !matches!(ended, Ended::Itself(_)) {
+        let _ = before.clears_locks(root, began);
+    }
     let stopped = match ended {
         Ended::Itself(output) if output.status.success() => return before.arrives(&git),
         Ended::Itself(_) if is_refused => GitError::Disturbed,
