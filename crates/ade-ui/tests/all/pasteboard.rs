@@ -3,6 +3,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Once;
 use std::time::{Duration, Instant};
 
 use ade_ui::carried::{
@@ -22,6 +23,7 @@ use crate::support::wait_until;
 
 const HOLDS: &str = "USTA_TEST_HOLDS_A_BOARD";
 const READY: &str = "USTA_TEST_SAYS_READY_IN";
+const READER: &str = env!("CARGO_BIN_EXE_ade-ui");
 const PNG: &str = "public.png";
 const SEVERAL: [&str; 3] = [PNG, "public.jpeg", "com.compuserve.gif"];
 const WORDS: &str = "public.utf8-plain-text";
@@ -37,8 +39,17 @@ impl Drop for Hung {
     }
 }
 
+fn macos_knows_the_reader() {
+    static KNOWN: Once = Once::new();
+    KNOWN.call_once(|| {
+        let first = Command::new(READER).arg(DOOR).output().unwrap();
+        assert!(!first.status.success(), "it was asked for nothing");
+        read_with(PathBuf::from(READER));
+    });
+}
+
 fn own_board() -> Retained<NSPasteboard> {
-    read_with(PathBuf::from(env!("CARGO_BIN_EXE_ade-ui")));
+    macos_knows_the_reader();
     let board = NSPasteboard::pasteboardWithUniqueName();
     board.clearContents();
     board
@@ -133,7 +144,7 @@ fn a_reader_nobody_waits_for_ends_by_itself() {
     let home = tempfile::tempdir().unwrap();
     let (_app, board) = hung_board(home.path());
     let asked = on(&board, home.path());
-    let mut reader = Command::new(env!("CARGO_BIN_EXE_ade-ui"))
+    let mut reader = Command::new(READER)
         .args([DOOR, &asked.name, &asked.written.to_string()])
         .arg(&asked.folder)
         .stdout(Stdio::piped())
