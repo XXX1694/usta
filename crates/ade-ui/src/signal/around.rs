@@ -27,8 +27,8 @@ impl Around {
         let has_rested = !is_asked && !session.main_agent_works();
         let turn = timeline.filter(|_| has_rested);
         let turn = turn.map(|timeline| cockpit.turns().of(session.id, timeline));
-        let is_clean = cockpit.git_of(session).is_some()
-            && session.diff.files == 0
+        let is_clean = session.diff.files == 0
+            && cockpit.git_of(session).is_some()
             && !cockpit.has_new_commits(session);
         let approved = session.project_id.map(|id| cockpit.approved_checks(id));
         let approved = approved.unwrap_or_default().iter();

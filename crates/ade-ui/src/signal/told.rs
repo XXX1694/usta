@@ -1,8 +1,11 @@
+use std::rc::Rc;
+use std::sync::Arc;
+
 use ade_core::{DiffStat, TaskSession, TimelineItem, TracePayload};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyView, App, Div, SharedString, Window, div};
+use gpui_kit::{AnyView, App, Div, Entity, SharedString, Window, div};
 
 use super::Line;
 use crate::cockpit::{Cockpit, CockpitState};
@@ -66,6 +69,19 @@ impl Told {
             note: note.map(SharedString::from),
             place: place.map(|project| SharedString::from(project.name.clone())),
             figures: (!figures.is_empty()).then(|| SharedString::from(figures)),
+        }
+    }
+
+    pub fn when_asked(
+        session: &Arc<TaskSession>,
+        line: &Rc<Line>,
+        cockpit: &Entity<Cockpit>,
+    ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let (session, line) = (Arc::clone(session), Rc::clone(line));
+        let cockpit = cockpit.clone();
+        move |window, cx| {
+            let told = Self::of(&session, &line, cockpit.read(cx));
+            told.card()(window, cx)
         }
     }
 

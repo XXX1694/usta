@@ -1,9 +1,16 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::Arc;
 
 use ade_core::{
-    EventId, GateStatus, RowKind, SessionId, Timeline, TimelineItem, TracePayload, enclosed,
+    EventId, GateStatus, RowKind, SessionId, TaskSession, Timeline, TimelineItem, TracePayload,
+    enclosed,
 };
+use chrono::{DateTime, Utc};
+
+use super::known::Lines;
+use super::{Around, Line};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Files {
@@ -79,6 +86,7 @@ pub(crate) struct Turns {
     turns: Known<Turn>,
     requests: Known<Option<String>>,
     edits: Known<bool>,
+    lines: Lines,
 }
 
 fn kept<T: Clone>(
@@ -135,7 +143,17 @@ impl Turns {
         })
     }
 
+    pub(super) fn line(
+        &self,
+        session: &Arc<TaskSession>,
+        around: Around,
+        now: DateTime<Utc>,
+    ) -> Rc<Line> {
+        self.lines.of(session, around, now)
+    }
+
     pub(crate) fn forget(&self, session: SessionId) {
+        self.lines.forget(session);
         self.turns.borrow_mut().remove(&session);
         self.requests.borrow_mut().remove(&session);
         self.edits.borrow_mut().remove(&session);

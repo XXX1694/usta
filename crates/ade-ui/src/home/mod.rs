@@ -66,7 +66,7 @@ impl Entry {
         cockpit: &Cockpit,
         now: DateTime<Utc>,
     ) -> Self {
-        let line = signal::of(session, cockpit, now);
+        let line = signal::kept(session, cockpit, now);
         let section = HomeKey::told_by(line.sign, session);
         let has_edited = cockpit.has_edited(session);
         let is_its_own = match has_edited {
@@ -78,7 +78,7 @@ impl Entry {
         Self {
             session: Arc::clone(session),
             section,
-            line: Rc::new(line),
+            line,
             has_its_change: session.diff.files > 0 && was_begun && is_its_own,
             asked: works.then(|| cockpit.last_request(session)).flatten(),
         }

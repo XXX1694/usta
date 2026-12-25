@@ -242,7 +242,7 @@ fn whole(
     let (session, line) = (&entry.session, &entry.line);
     let id = session.id;
     let spot = Spot::Session(id);
-    let told = Told::of(session, line, cockpit.read(cx));
+    let told = Told::when_asked(session, line, cockpit);
     let acts = keys.acts(spot, window, cx);
     let entered = cockpit.clone();
     let press = move |_: &mut Window, cx: &mut App| {
@@ -252,8 +252,10 @@ fn whole(
     let text = text_of(entry).map(SharedString::from);
     let steps = steps_of(entry, columns, cx).filter(|_| entry.section == HomeKey::Working);
     let way = way_on(cockpit, entry, keys, cx);
-    let is_seen = entry.section == HomeKey::Away && !session.has_news();
-    let bright = ink_of(id, is_seen, window, cx);
+    let bright = match entry.section {
+        HomeKey::Away => ink_of(id, !session.has_news(), window, cx),
+        _ => cx.theme().foreground,
+    };
     let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
     let row = keys
         .walkable(row, spot, spoken(entry), press, cx)
@@ -267,7 +269,7 @@ fn whole(
                 .h_full()
                 .child(sign(mark(session, line.sign, false, PLACE)))
                 .child(words(name, text, (columns.leaf, is_asked, bright), cx))
-                .tooltip(told.card()),
+                .tooltip(told),
         )
         .children(way)
         .children(steps)

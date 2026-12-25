@@ -1,8 +1,12 @@
 mod around;
 mod closing;
+mod known;
 mod line;
 mod told;
 mod turn;
+
+use std::rc::Rc;
+use std::sync::Arc;
 
 use ade_core::{AgentKind, TaskSession};
 use ade_words as say;
@@ -30,6 +34,11 @@ use crate::widgets::{dot, glyph, inline_icon};
 
 pub fn of(session: &TaskSession, cockpit: &Cockpit, now: DateTime<Utc>) -> Line {
     line(session, &Around::of(session, cockpit), now)
+}
+
+pub fn kept(session: &Arc<TaskSession>, cockpit: &Cockpit, now: DateTime<Utc>) -> Rc<Line> {
+    let around = Around::of(session, cockpit);
+    cockpit.turns().line(session, around, now)
 }
 
 fn in_the_middle(text: &str) -> String {
