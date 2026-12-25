@@ -11,7 +11,6 @@ on:
       - "scripts/release/**"
       - "assets/dmg/**"
       - "assets/icon/**"
-      - "Cargo.toml"
   workflow_dispatch:
 
 permissions:
