@@ -10,6 +10,7 @@ ade-acp/src/lacks.rs
 ade-acp/src/may.rs
 ade-acp/src/requests.rs
 ade-acp/src/start.rs
+ade-bridge/src/place.rs
 ade-bench/
 ade-board/src/aim.rs
 ade-board/src/archive.rs
@@ -188,7 +189,6 @@ ade-ui/src/theme.rs
 ade-ui/src/trouble/report.rs
 # not moved yet
 ade-bridge/src/engine/
-ade-bridge/src/place.rs
 ade-git/src/error.rs
 ade-project/src/config.rs
 ade-project/src/gates.rs
