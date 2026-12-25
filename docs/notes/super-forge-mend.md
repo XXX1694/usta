@@ -17,7 +17,7 @@
 - `gh run view --log`, `--log-failed`, `gh pr diff`, `gh release view` and the logs of jobs mark the session (`guard/foreign.rs`).
 
 ## Known issues
-- An agent that mends and asks for a log itself with `gh run view --log` gets the mark, and in the night its next command waits for the person.
+- An agent that mends is told that Usta brings the next log. If it fetches one itself with `gh run view --log`, the session gets the mark, and in the night its next command waits for the person.
 - What an archive holds (`curl … | tar xz && ./install.sh`), and what a program downloads by itself, is not seen.
 - While it is on, the window and the host each ask the server about the same PR.
 - A commit the person pushes by hand does not pause it, a message does.

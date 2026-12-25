@@ -5,7 +5,7 @@ use ade_core::forge::{Author, IssueId, IssueLink, Kind, Note, PrId, Standing, Th
 const SHORT_SHA: usize = 7;
 const MARK: usize = 8;
 const FAILED_ON: &str = " failed on ";
-const AND_PUSH: &str = "Find the cause and fix it. Commit and push when it is fixed.";
+const AND_PUSH: &str = "Find the cause and fix it. Commit and push when it is fixed. The log is attached. If a check fails again, Usta sends the new log: do not fetch one yourself.";
 
 fn called(pr: &PrId) -> String {
     match pr.repo.kind {
@@ -156,7 +156,8 @@ mod tests {
         assert_eq!(
             one,
             "The check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it. \
-             Commit and push when it is fixed."
+             Commit and push when it is fixed. The log is attached. If a check fails again, \
+             Usta sends the new log: do not fetch one yourself."
         );
         assert_eq!(was_sent_to_mend(&one), Some("PR 42"));
         let both = to_mend(&pr, "1a2b3c4d5e6f", &["test", "lint @.env"]);

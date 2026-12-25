@@ -208,6 +208,7 @@ async fn a_failed_check_goes_to_the_agent_once_and_green_checks_end_the_work() {
     let first = sent(&yard);
     assert_eq!(first.len(), 1, "{first:?}");
     assert!(first[0].contains("Commit and push when it is fixed."));
+    assert!(first[0].contains("do not fetch one yourself"));
     let file = ade_core::enclosed::opened(&first[0]).files[0].to_owned();
     let given = std::fs::read_to_string(file).unwrap();
     assert!(given.starts_with("From GitHub, job \"test\"."), "{given}");

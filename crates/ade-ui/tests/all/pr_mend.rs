@@ -170,11 +170,13 @@ fn a_message_that_usta_sent_is_signed_and_mine_is_not(cx: &mut TestAppContext) {
         desk.cockpit
             .update(cx, |cockpit, cx| cockpit.receive(vec![told], cx));
     };
-    let words = "The check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it.";
+    let pr = pr_42(&[]);
+    let mine = "The check \"test\" failed on PR 42 at 1a2b3c4. Find the cause and fix it.";
+    let of_usta = ade_forge::asks::to_mend(&pr.id, &pr.head, &["test"]);
     let signed = "Sent by Usta: you let Claude fix PR 42";
-    says(words, cx);
+    says(mine, cx);
     assert!(!all(cx).contains(signed));
-    says(&format!("{words} Commit and push when it is fixed."), cx);
+    says(&of_usta, cx);
     let told = all(cx);
     assert!(told.contains(signed), "{told}");
     let on_the_row = "prompt-stops";
