@@ -9,6 +9,7 @@ use tokio::process::Command;
 
 use crate::denial::denied;
 use crate::doorstep::Doorstep;
+use crate::refusals::{FROZEN, NOBODY_CHECKS, NOT_CHECKED};
 
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
@@ -16,11 +17,6 @@ pub const SESSION_HEADER: &str = "x-usta-session";
 pub(crate) const ASK_HEADER: &str = "x-usta-ask";
 pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
-const NOT_CHECKED: &str = "Usta could not finish checking this call, so the call did not run. \
-Do the same once more.";
-const NOBODY_CHECKS: &str = "The part of Usta that runs this session does not answer. Nobody could \
-check this call against what the person forbids, so it did not run. Do not repeat it and do not \
-try another way. Tell the person to open Usta and to continue this session there.";
 const TRIES_AT_A_SOCKET: u32 = 8;
 const PAUSE_SECONDS: u32 = 10;
 const MOST_SILENT: u32 = 3;
@@ -110,8 +106,9 @@ impl Forwarder {
     }
 
     fn forget_marks(&self) {
-        let _ = fs::remove_file(self.stalled());
-        let _ = fs::remove_file(self.unheard());
+        for mark in [self.stalled(), self.frozen(), self.unheard()] {
+            let _ = fs::remove_file(mark);
+        }
         for mode in MODES {
             let _ = fs::remove_file(self.gone(mode));
         }
@@ -123,6 +120,10 @@ impl Forwarder {
 
     pub fn stalled(&self) -> PathBuf {
         self.endpoint.with_extension("stalled")
+    }
+
+    pub fn frozen(&self) -> PathBuf {
+        self.endpoint.with_extension("frozen")
     }
 
     pub fn unheard(&self) -> PathBuf {
@@ -169,6 +170,7 @@ fn script(endpoint: &Path, pass: &Path) -> String {
     let endpoint = quote(&endpoint.to_string_lossy());
     let pass = quote(&pass.to_string_lossy());
     let refusal = quote(&denied(NOT_CHECKED).to_string());
+    let still = quote(&denied(FROZEN).to_string());
     let nobody = quote(&denied(NOBODY_CHECKS).to_string());
     format!(
         r#"#!/bin/sh
@@ -176,6 +178,7 @@ fn script(endpoint: &Path, pass: &Path) -> String {
 endpoint={endpoint}
 pass={pass}
 stalled="$endpoint.stalled"
+frozen="$endpoint.frozen"
 unheard="$endpoint.unheard"
 rested="$endpoint.rested"
 gone="$endpoint.gone-$1"
@@ -223,6 +226,7 @@ rests() {{
 
 is_heard() {{
   [ ! -e "$unheard" ] || rm -f "$unheard"
+  [ ! -e "$frozen" ] || rm -f "$frozen"
   [ -e "$stalled" ] || return 0
   since=
   {{ IFS= read -r since; }} < "$stalled"
@@ -325,17 +329,18 @@ if [ "$1" = ask ]; then
   exit 0
 fi
 
-ask= guards= route="$1" limit=5 patience={TRIES_OF_A_NOTE}
+ask= what="$1 ${{2:-}}" guards=no route="$1" limit=5 patience={TRIES_OF_A_NOTE}
+[ "$what" != "guard PreToolUse" ] || guards=yes
 case "$1" in
 guard) route=ask limit={GUARD_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 status) limit=2 patience=1 ;;
 esac
-if [ "$1" != notify ] && is_recent "$stalled"; then
-  finds_usta || lets_go "$1 ${{2:-}}"
-  exit 0
+if [ "$1" != notify ] && ! needs_its_host "$what"; then
+  ! is_recent "$stalled" || exit 0
+  [ $guards = yes ] || ! is_recent "$frozen" || exit 0
 fi
-waits_for_usta "$patience" || lets_go "$1 ${{2:-}}"
+waits_for_usta "$patience" || lets_go "$what"
 [ -z "$socket" ] || body="$(cat)"
 answer="$(sends "$limit" "$route/${{2:-}}")"
 code=$?
@@ -346,27 +351,27 @@ while [ $code = {CURL_FOUND_NOBODY} ] && [ -n "$socket" ] && [ "$again" -lt {TRI
   answer="$(sends "$limit" "$route/${{2:-}}")"
   code=$?
 done
+refusal={refusal}
 if [ $code = {CURL_TIMED_OUT} ]; then
   reached="$("$curl" -q --noproxy '*' ${{socket:+--unix-socket "$socket"}} -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
   case "$?:$reached" in
   {CURL_TIMED_OUT}:*[1-9]*)
-    rests
-    exit 0
+    refusal={still}
+    date +%s > "$frozen"
     ;;
   esac
 fi
 if [ $code != 0 ]; then
-  finds_usta || lets_go "$1 ${{2:-}}"
-  [ $code != {CURL_FOUND_NOBODY} ] || ! needs_its_host "$1 ${{2:-}}" || lets_go "$1 ${{2:-}}"
-  [ "$1 ${{2:-}}" = "guard PreToolUse" ] || guards=no
-  [ "$guards$code" != no{CURL_WAS_REFUSED} ] || exit 0
+  finds_usta || lets_go "$what"
+  [ $code != {CURL_FOUND_NOBODY} ] || ! needs_its_host "$what" || lets_go "$what"
+  [ $guards$code != no{CURL_WAS_REFUSED} ] || exit 0
   counts_the_silence
-  [ "$guards" != no ] || exit 0
+  [ $guards = yes ] || exit 0
   if [ "$silence" -gt {LONGEST_SILENCE} ]; then
-    rests
-  else
-    printf '%s' {refusal}
+    needs_its_host "$what" || rests
+    lets_go "$what"
   fi
+  printf '%s' "$refusal"
   exit 0
 fi
 is_heard

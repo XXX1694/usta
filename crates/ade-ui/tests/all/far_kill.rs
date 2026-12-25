@@ -290,7 +290,6 @@ fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_ca
     );
 
     let second = house.opens();
-    second.does("click label:Answer");
     let answer = until("the answer", || {
         second.tries("click label:Allow");
         sleep(Duration::from_secs(1));
