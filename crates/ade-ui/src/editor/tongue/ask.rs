@@ -14,9 +14,7 @@ use lsp_types::{
     ShowDocumentParams, Uri,
 };
 
-use super::remedies::Remedies;
 use crate::cockpit::Cockpit;
-use crate::editor::page::CodePage;
 use crate::editor::spot::{At, Spot};
 
 #[derive(Clone)]
@@ -112,16 +110,7 @@ fn shows(params: &ShowDocumentParams) -> Option<(PathBuf, Spot)> {
 }
 
 impl Asker {
-    pub(in crate::editor) fn teaches(
-        self,
-        lsp: &mut Lsp,
-        cockpit: WeakEntity<Cockpit>,
-        page: WeakEntity<CodePage>,
-    ) {
-        lsp.code_action_providers = vec![Rc::new(Remedies {
-            asker: self.clone(),
-            page,
-        })];
+    pub(in crate::editor) fn teaches(self, lsp: &mut Lsp, cockpit: WeakEntity<Cockpit>) {
         let asker = Rc::new(self);
         lsp.hover_provider = Some(asker.clone());
         lsp.definition_provider = Some(asker);

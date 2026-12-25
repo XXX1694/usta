@@ -1,7 +1,8 @@
 use ade_files::{Span, Spans};
-use ade_ui::toasts;
-use gpui_kit::TestAppContext;
+use ade_ui::editor::tongue::Mending;
+use ade_ui::{ids, toasts};
 use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{TestAppContext, px};
 
 use crate::files_tree::{Yard, yard};
 use crate::support::{frame, wait_until};
@@ -14,10 +15,7 @@ impl Yard<'_> {
         self.presses("cmd-.");
         let page = self.page.clone();
         wait_until(self.cx, "the menu of remedies", |cx| {
-            page.read_with(cx, |page, cx| {
-                let field = page.front().unwrap().read(cx).field().unwrap();
-                field.read(cx).code_action_menu_state().open
-            })
+            page.read_with(cx, |page, _| page.mending().is_some())
         });
         frame(self.cx);
     }
@@ -89,4 +87,36 @@ fn a_fix_that_was_counted_on_an_earlier_text_changes_nothing(cx: &mut TestAppCon
         !cx.update(|_, cx| toasts::shown(cx)).is_empty()
     });
     assert_eq!(yard.text(), "// his\nfn total() {}\nbad\n");
+}
+
+#[gpui_kit::test]
+fn the_menu_of_remedies_is_walked_shut_and_forgets_itself(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_ready_server(TEXT);
+    yard.waits_for_one_mistake();
+    yard.presses("cmd-up down right");
+    yard.is_offered_remedies();
+    let at = |yard: &Yard<'_>| {
+        yard.page
+            .read_with(yard.cx, |page, _| page.mending().map(Mending::at))
+    };
+    let count = yard.page.read_with(yard.cx, |page, _| {
+        page.mending().map(|mending| mending.titles().len())
+    });
+    let last = count.unwrap() - 1;
+    yard.presses("up");
+    assert_eq!(at(&yard), Some(last));
+    yard.presses("down");
+    assert_eq!(at(&yard), Some(0));
+    let bounds = yard
+        .cx
+        .update(|window, _| window.find(ids::CODE_REMEDIES).bounds());
+    assert!(bounds.size.width < px(480.), "as wide as its words");
+    yard.presses("escape");
+    assert_eq!(at(&yard), None);
+    assert_eq!(yard.text(), TEXT);
+    yard.is_offered_remedies();
+    yard.presses("left");
+    frame(yard.cx);
+    assert_eq!(at(&yard), None, "it was about another place");
 }

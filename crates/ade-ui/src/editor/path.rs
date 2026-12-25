@@ -48,6 +48,12 @@ pub(super) fn path(
     });
     let is_the_agents = page.place_of_the_agent(cx) == Some(path);
     let follows = is_the_agents.then(|| page.label_of_following(cx)).flatten();
+    let is_front = page.path_in_front() == Some(path);
+    let ink = match is_front {
+        true => cx.theme().muted_foreground,
+        false => fill::idle(cx),
+    };
+    let is_told_below = is_front && bar::is_shown(page.cockpit.read(cx), cx);
     h_flex()
         .id(ids::CODE_PATH)
         .flex_none()
@@ -59,14 +65,9 @@ pub(super) fn path(
         .type_note()
         .text_color(fill::idle(cx))
         .children(folders)
-        .child(
-            div()
-                .flex_none()
-                .text_color(cx.theme().muted_foreground)
-                .child(file),
-        )
+        .child(div().flex_none().text_color(ink).child(file))
         .child(div().flex_1())
-        .children(told(page, document, cx))
+        .children(told(page, document, is_told_below, cx))
         .children(mode(page, document, cx))
         .children(follows)
         .test_support()
@@ -81,11 +82,18 @@ fn mode(page: &CodePage, document: &Document, cx: &Context<CodePage>) -> Option<
     Some(mode.test_support().into_any_element())
 }
 
-fn told(page: &CodePage, document: &Document, cx: &Context<CodePage>) -> Option<AnyElement> {
+fn told(
+    page: &CodePage,
+    document: &Document,
+    is_told_below: bool,
+    cx: &Context<CodePage>,
+) -> Option<AnyElement> {
     let errors = document.count_of(Weight::Error);
     let (words, ink) = match page.tongues().is_reading(document.path()) {
         true => (say::code::reads_the_project().to_owned(), fill::idle(cx)),
-        false if errors > 0 => (say::code::so_many_errors(errors), cx.theme().danger),
+        false if errors > 0 && !is_told_below => {
+            (say::code::so_many_errors(errors), cx.theme().danger)
+        }
         false => return None,
     };
     let told = div().id(ids::CODE_MISTAKES).flex_none();

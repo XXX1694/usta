@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 
 pub(super) use self::face::{block, told_mode};
-use self::keys::{is_for_the_window, key_of};
+use self::keys::{is_for_a_menu, is_for_the_window, key_of};
 use self::lights::Lit;
 use self::steps::{Stops, Way};
 use super::document::Document;
@@ -133,6 +133,7 @@ impl CodePage {
         if self.pilot.is_none()
             || self.cockpit.read(cx).view() != CenterView::Code
             || is_for_the_window(&event.keystroke, cx)
+            || self.mending().is_some() && is_for_a_menu(&event.keystroke)
         {
             return;
         }

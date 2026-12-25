@@ -8,7 +8,7 @@ use ade_ui::bar::cell::What;
 use ade_ui::editor::desk::How;
 use ade_ui::editor::facts::{self, Facts, Place, Speaker, Speaks};
 use ade_ui::editor::reasons::Reason;
-use ade_ui::ids;
+use ade_ui::{ids, prefs};
 use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
@@ -145,7 +145,14 @@ fn a_server_starts_only_when_the_person_allows_it_and_shows_mistakes(cx: &mut Te
         frame(yard.cx);
         yard.cx.update(|window, _| window.try_find(id).is_some())
     };
-    assert!(has(&mut yard, ids::CODE_MISTAKES), "how many of them");
+    let below = (What::Server, "rust-analyzer, 1 error".to_owned());
+    for is_shown in [false, true] {
+        yard.cx.update(|_, cx| {
+            prefs::change(cx, |prefs| prefs.status_bar = is_shown);
+        });
+        assert_eq!(has(&mut yard, ids::CODE_MISTAKES), !is_shown, "told once");
+    }
+    assert!(yard.told_below().contains(&below), "how many of them");
     assert!(!has(&mut yard, ids::CODE_SAYING), "the cursor is elsewhere");
     yard.presses("f8");
     let place = TEXT.find("bad").unwrap();

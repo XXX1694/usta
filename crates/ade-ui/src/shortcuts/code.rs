@@ -33,7 +33,7 @@ actions!(
     ]
 );
 
-pub const BEHIND_CODE: [&str; 49] = [
+pub const BEHIND_CODE: [&str; 50] = [
     "usta::ToggleCode",
     "usta::OpenCodeFile",
     "usta::SaveFile",
@@ -63,6 +63,7 @@ pub const BEHIND_CODE: [&str; 49] = [
     "usta::FindTheReferences",
     "usta::SymbolsHere",
     "usta::SymbolsOfTheProject",
+    "usta::OfferRemedies",
     "usta::OfferWords",
     "usta::RenameSymbol",
     "usta::FormatFile",

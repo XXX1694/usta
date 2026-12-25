@@ -102,8 +102,7 @@ impl CodePage {
         let text = field.read(cx).text().clone();
         servers.opens(&path, &home.within, move || text.to_string().into());
         let (asker, cockpit) = (Asker { servers, path }, self.cockpit.downgrade());
-        let page = cx.weak_entity();
-        field.update(cx, |field, _| asker.teaches(field.lsp_mut(), cockpit, page));
+        field.update(cx, |field, _| asker.teaches(field.lsp_mut(), cockpit));
     }
 
     fn listens_to_the_servers(&mut self, cx: &mut Context<Self>) {

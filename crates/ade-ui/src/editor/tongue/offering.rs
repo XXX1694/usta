@@ -7,6 +7,7 @@ use gpui_kit::component::input::{EditorState, Rope, RopeExt as _};
 use gpui_kit::{Context, Entity, Focusable as _, Window};
 
 use super::choice::{Chosen, choose};
+use super::mending::Mending;
 use super::put::{Placed, placed, word_start};
 use super::snippet::Snippet;
 use crate::editor::document::Document;
@@ -83,7 +84,8 @@ impl CodePage {
 
     pub(in crate::editor) fn offers_no_more(&mut self, cx: &mut Context<Self>) {
         self.asking_for_offers = None;
-        if self.offering.take().is_some() {
+        let was_mending = self.mending.take().is_some();
+        if self.offering.take().is_some() || was_mending {
             cx.notify();
         }
     }
@@ -213,10 +215,17 @@ impl CodePage {
     }
 
     pub(in crate::editor) fn offering_still_stands(&mut self, cx: &mut Context<Self>) {
+        let front = self.front().map(|front| front.read(cx));
+        let stands = |mending: &mut Mending| {
+            let cursor = front.and_then(|front| Some(front.field()?.read(cx).cursor()));
+            let path = front.map(Document::path);
+            path.zip(cursor)
+                .is_none_or(|(path, cursor)| !mending.stands(path, cursor))
+        };
+        self.mending.take_if(stands);
         let Some(offering) = &self.offering else {
             return;
         };
-        let front = self.front().map(|front| front.read(cx));
         let front = front.filter(|front| front.path() == offering.of);
         let cursor = front.and_then(|front| Some(front.field()?.read(cx).cursor()));
         if cursor != Some(offering.start + offering.typed.len()) {
@@ -225,6 +234,9 @@ impl CodePage {
     }
 
     pub fn walks_the_offers(&mut self, by: isize, cx: &mut Context<Self>) -> bool {
+        if self.walks_the_remedies(by, cx) {
+            return true;
+        }
         let Some(offering) = &mut self.offering else {
             return false;
         };
@@ -237,6 +249,9 @@ impl CodePage {
 
     pub fn takes_the_offer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.asking_for_offers = None;
+        if self.takes_the_remedy(window, cx) {
+            return true;
+        }
         let (Some(offering), Some(front)) = (self.offering.take(), self.front().cloned()) else {
             return false;
         };

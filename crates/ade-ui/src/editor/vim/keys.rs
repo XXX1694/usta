@@ -5,6 +5,12 @@ const OF_VIM: [char; 12] = ['[', 'b', 'c', 'd', 'f', 'i', 'j', 'n', 'o', 'p', 'r
 
 const OF_A_CHOICE: [&str; 6] = ["left", "right", "up", "down", "home", "end"];
 
+const OF_A_MENU: [&str; 4] = ["up", "down", "enter", "escape"];
+
+pub(super) fn is_for_a_menu(stroke: &Keystroke) -> bool {
+    OF_A_MENU.contains(&stroke.key.as_str())
+}
+
 pub(super) fn is_for_the_window(stroke: &Keystroke, cx: &App) -> bool {
     let held = &stroke.modifiers;
     if held.shift && OF_A_CHOICE.contains(&stroke.key.as_str()) {

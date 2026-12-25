@@ -3,6 +3,7 @@ mod choice;
 mod consent;
 mod form;
 mod leads;
+mod mending;
 mod menu;
 mod naming;
 mod offering;
@@ -24,6 +25,8 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 pub(super) use self::ask::Asker;
 pub use self::consent::Consent;
+pub use self::mending::Mending;
+pub(super) use self::mending::remedies;
 pub(super) use self::menu::menu;
 pub(super) use self::naming::naming;
 pub use self::offering::Offering;
