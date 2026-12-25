@@ -14,6 +14,7 @@ use gpui_kit::component::input::Paste;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use objc2::rc::Retained;
+use objc2::{ClassType, define_class, msg_send};
 use objc2_app_kit::NSPasteboard;
 use objc2_foundation::{NSArray, NSData, NSObject, NSString};
 
@@ -29,6 +30,18 @@ const SEVERAL: [&str; 3] = [PNG, "public.jpeg", "com.compuserve.gif"];
 const WORDS: &str = "public.utf8-plain-text";
 const MACOS_ALONE_WOULD_WAIT: Duration = Duration::from_secs(60);
 const HANGS_FOR: Duration = Duration::from_secs(120);
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    struct Hangs;
+
+    impl Hangs {
+        #[unsafe(method(pasteboard:provideDataForType:))]
+        fn hands_over(&self, _: &NSPasteboard, _: &NSString) {
+            std::thread::sleep(HANGS_FOR);
+        }
+    }
+);
 
 struct Hung(Child);
 
@@ -62,6 +75,7 @@ fn puts(board: &NSPasteboard, kind: &str, bytes: &[u8]) {
 
 fn hung_board(home: &Path) -> (Hung, Retained<NSPasteboard>) {
     let board = own_board();
+    let before = board.changeCount();
     let ready = home.join("ready");
     let app = Command::new(std::env::current_exe().unwrap())
         .args([
@@ -76,7 +90,10 @@ fn hung_board(home: &Path) -> (Hung, Retained<NSPasteboard>) {
         .unwrap();
     let app = Hung(app);
     let begun = Instant::now();
-    while !ready.exists() {
+    let promised = NSArray::from_retained_slice(&SEVERAL.map(NSString::from_str));
+    let has_promised =
+        || board.changeCount() != before && board.availableTypeFromArray(&promised).is_some();
+    while !(ready.exists() && has_promised()) {
         assert!(begun.elapsed() < HANGS_FOR / 2, "it never began");
         std::thread::sleep(Duration::from_millis(10));
     }
@@ -97,7 +114,7 @@ fn an_app_that_promised_a_picture_and_hangs() {
         return;
     };
     let board = NSPasteboard::pasteboardWithName(&NSString::from_str(&name));
-    let owner = NSObject::new();
+    let owner: Retained<Hangs> = unsafe { msg_send![Hangs::class(), new] };
     let kinds = NSArray::from_retained_slice(&SEVERAL.map(NSString::from_str));
     unsafe { board.declareTypes_owner(&kinds, Some(&owner)) };
     std::fs::write(std::env::var_os(READY).unwrap(), "").unwrap();
@@ -156,12 +173,14 @@ fn a_reader_nobody_waits_for_ends_by_itself() {
     assert_eq!(&said, b"reads\n");
     let begun = Instant::now();
     let ended = reader.wait().unwrap();
-    assert_eq!(ended.signal(), Some(libc::SIGALRM), "{:?}", begun.elapsed());
-    assert!(
-        begun.elapsed() < MACOS_ALONE_WOULD_WAIT,
-        "{:?}",
-        begun.elapsed()
+    let left = begun.elapsed();
+    let (asked, now) = (asked.written, board.changeCount());
+    assert_eq!(
+        ended.signal(),
+        Some(libc::SIGALRM),
+        "{ended:?} after {left:?}, asked for {asked}, the pasteboard is at {now}"
     );
+    assert!(left < MACOS_ALONE_WOULD_WAIT, "{left:?}");
 }
 
 fn says(chat: &mut Chat<'_>, words: &str) {
