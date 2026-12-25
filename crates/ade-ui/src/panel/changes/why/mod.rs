@@ -24,11 +24,13 @@ use crate::tokens::{size, space};
 
 const FEWEST_MESSAGES: usize = 2;
 
+type Sorted = (SessionId, Arc<GitView>, Option<Arc<Vec<Group>>>);
+
 #[derive(Default)]
 pub(super) struct Reasons {
     asked: Option<(Target, Option<Why>, bool)>,
     by_messages: HashSet<SessionId>,
-    groups: Option<(SessionId, Arc<GitView>, Option<Arc<Vec<Group>>>)>,
+    groups: Option<Sorted>,
     reads: Option<Task<()>>,
     sorts: Option<Task<()>>,
 }
