@@ -19,6 +19,7 @@ pub mod commits;
 mod contrast;
 pub mod craft;
 pub mod crew;
+pub mod decisions;
 pub mod demo;
 pub mod detail;
 mod dialogs;

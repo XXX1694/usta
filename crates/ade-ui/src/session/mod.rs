@@ -14,6 +14,7 @@ mod composer_keys;
 mod composer_state;
 pub(crate) mod controls;
 pub(crate) mod crew;
+mod decided;
 mod drafts;
 mod edge;
 pub(crate) mod effort;

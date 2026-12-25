@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
 use ade_core::{TimelineItem, TraceEvent, TracePayload};
+use ade_words as say;
+use gpui_kit::assets::IconName;
 use gpui_kit::base::TextView;
 use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, Window, div, px};
 
@@ -11,8 +14,10 @@ use super::prompt::prompt;
 use super::said::said;
 use super::sheet::{Sheet, note};
 use super::{SessionView, cards, crew, figure, rows};
+use crate::decisions;
 use crate::ids;
 use crate::tokens::{Type, drawing, radius, sheet, space};
+use crate::widgets::ROW_GROUP;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shape {
@@ -78,7 +83,8 @@ pub(super) fn item(
         TimelineItem::Drawing(event) => figure::figure(view, event, window, cx),
         TimelineItem::Text(event) => {
             let kept = view.kept_text(event.id, cx);
-            text(event, view.sheet(), kept, cx)
+            let mark = decision_mark(view, event, cx);
+            text(event, view.sheet(), kept, mark, cx)
         }
         other => step(view, ix, other, view.sheet(), window, cx),
     };
@@ -103,7 +109,9 @@ pub(super) fn step(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     match item {
-        TimelineItem::Prompt(event) | TimelineItem::Text(event) => text(event, sheet, None, cx),
+        TimelineItem::Prompt(event) | TimelineItem::Text(event) => {
+            text(event, sheet, None, None, cx)
+        }
         TimelineItem::Row(row) => rows::tools(view, ix, row, sheet, window, cx),
         TimelineItem::Gate(event) => rows::check(view, ix, event, sheet, window, cx),
         TimelineItem::Error(event) => rows::error(view, ix, event, sheet, window, cx),
@@ -136,20 +144,52 @@ pub(super) fn first_word(text: &str) -> &str {
     &text[..end]
 }
 
-fn text(event: &Arc<TraceEvent>, sheet: Sheet, kept: Option<TextView>, cx: &App) -> AnyElement {
+fn decision_mark(
+    view: &SessionView,
+    event: &TraceEvent,
+    cx: &Context<SessionView>,
+) -> Option<AnyElement> {
+    if !decisions::can_be_kept() {
+        return None;
+    }
+    let id = event.id;
+    let is_kept = view.cockpit.read(cx).decided_at(id).is_some();
+    let word = match is_kept {
+        true => say::knowledge::decision(),
+        false => say::knowledge::save_a_decision(),
+    };
+    let button = Button::new(ids::decision_mark(id))
+        .ghost()
+        .icon(IconName::Bookmark)
+        .text_color(cx.theme().muted_foreground)
+        .tooltip(word)
+        .on_click(cx.listener(move |this, _, window, cx| this.keep_decision(id, window, cx)));
+    let mark = div().child(button).when(!is_kept, |mark| {
+        mark.invisible()
+            .group_hover(ROW_GROUP, |mark| mark.visible())
+    });
+    Some(mark.into_any_element())
+}
+
+fn text(
+    event: &Arc<TraceEvent>,
+    sheet: Sheet,
+    kept: Option<TextView>,
+    mark: Option<AnyElement>,
+    cx: &App,
+) -> AnyElement {
     let written = kept.unwrap_or_else(|| said(event.id, body_of(event), cx));
-    sheet
-        .row(
-            None,
-            div()
-                .id(ids::timeline_event(event.id))
-                .w_full()
-                .map(|text| match sheet {
-                    Sheet::Inner => text.type_body(),
-                    _ => text.type_prose(),
-                })
-                .child(written)
-                .test_support(),
-        )
-        .into_any_element()
+    let row = sheet.row(
+        mark,
+        div()
+            .id(ids::timeline_event(event.id))
+            .w_full()
+            .map(|text| match sheet {
+                Sheet::Inner => text.type_body(),
+                _ => text.type_prose(),
+            })
+            .child(written)
+            .test_support(),
+    );
+    row.group(ROW_GROUP).into_any_element()
 }

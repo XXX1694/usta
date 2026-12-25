@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_files::{Access, Found, Kept, Opened, Refused, Save, open, save};
+use ade_files::{Access, Create, Form, Found, Kept, Opened, Refused, Save, create, open, save};
 use ade_project::knowledge::Owner;
 use ade_words as say;
 use ade_words::figures::grouped;
@@ -38,11 +38,12 @@ pub(super) struct FilePage {
     said: Option<Said>,
     has_moved: bool,
     is_saving: bool,
+    is_new: bool,
 }
 
 impl FilePage {
     pub(super) fn can_be_written(&self) -> bool {
-        self.only_read.is_none() && self.opened.is_some()
+        self.only_read.is_none() && (self.opened.is_some() || self.is_new)
     }
 }
 
@@ -53,6 +54,18 @@ fn why_only_read(owner: &Owner) -> Option<String> {
         Owner::Usta => Some(say::knowledge::usta_adds_this().to_owned()),
         Owner::Mine | Owner::Project | Owner::MineHere => None,
     }
+}
+
+fn with_a_line(mut text: String, line: Option<String>) -> String {
+    let Some(line) = line else {
+        return text;
+    };
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&line);
+    text.push('\n');
+    text
 }
 
 fn is_private(file: &Path) -> bool {
@@ -94,6 +107,7 @@ impl ProjectView {
             said: None,
             has_moved: false,
             is_saving: false,
+            is_new: false,
         });
         match (known, file) {
             (Some(known), _) => self.show_text(known, window, cx),
@@ -135,6 +149,10 @@ impl ProjectView {
                         page.said = None;
                         text
                     }
+                    Ok(Found::Missing) if page.opens.adds.is_some() => {
+                        page.is_new = true;
+                        String::new()
+                    }
                     Ok(_) => {
                         page.only_read = Some(say::knowledge::unreadable().to_owned());
                         String::new()
@@ -144,7 +162,12 @@ impl ProjectView {
                         String::new()
                     }
                 };
-                this.show_text(text, window, cx);
+                let added = page.opens.adds.take();
+                let has_added = added.is_some();
+                this.show_text(with_a_line(text, added), window, cx);
+                if let (Some(page), true) = (&mut this.forms.knowledge.file, has_added) {
+                    page.has_moved = true;
+                }
             })
             .ok();
         })
@@ -156,7 +179,7 @@ impl ProjectView {
         let Some(page) = &mut self.forms.knowledge.file else {
             return;
         };
-        let (Some(file), Some(opened)) = (page.opens.file.clone(), page.opened.clone()) else {
+        let (Some(file), opened) = (page.opens.file.clone(), page.opened.clone()) else {
             return;
         };
         if !page.can_be_written() || page.is_saving {
@@ -174,6 +197,16 @@ impl ProjectView {
         let saving = {
             let (file, text) = (file.clone(), Arc::clone(&written));
             cx.background_spawn(async move {
+                let kept = Kept::new(versions, is_private);
+                let Some(opened) = opened else {
+                    let ask = Create {
+                        path: &file,
+                        text: &text,
+                        form: &Form::default(),
+                        like: None,
+                    };
+                    return create(&ask, &kept);
+                };
                 let ask = Save {
                     path: &file,
                     text: &text,
@@ -181,7 +214,7 @@ impl ProjectView {
                     over: &opened.stamp,
                     in_place: false,
                 };
-                save(&ask, &Kept::new(versions, is_private))
+                save(&ask, &kept).map(|saved| saved.stamp)
             })
         };
         cx.spawn(async move |this, cx| {
@@ -191,11 +224,22 @@ impl ProjectView {
                 if let Some(page) = this.forms.knowledge.file.as_mut().filter(is_shown) {
                     page.is_saving = false;
                     page.said = Some(match saved {
-                        Ok(saved) => {
-                            if let Some(opened) = &mut page.opened {
-                                opened.stamp = saved.stamp;
-                                opened.text = Arc::clone(&written);
-                            }
+                        Ok(stamp) => {
+                            page.is_new = false;
+                            page.opened = Some(match page.opened.take() {
+                                Some(opened) => Opened {
+                                    stamp,
+                                    text: Arc::clone(&written),
+                                    ..opened
+                                },
+                                None => Opened {
+                                    stamp,
+                                    text: Arc::clone(&written),
+                                    form: Form::default(),
+                                    access: Access::Free,
+                                    leads_to: None,
+                                },
+                            });
                             page.has_moved = *page.text.read(cx).value() != *written;
                             Said::Saved
                         }

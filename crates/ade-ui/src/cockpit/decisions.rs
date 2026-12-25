@@ -19,6 +19,7 @@ pub struct Kept {
 pub(super) struct Decisions {
     known: Vec<Arc<Kept>>,
     looking: Option<Task<()>>,
+    asked_for: Option<PathBuf>,
 }
 
 impl Cockpit {
@@ -37,6 +38,30 @@ impl Cockpit {
             let made_in = kept.decision.made_in.as_ref();
             made_in.is_some_and(|made_in| made_in.event == event)
         })
+    }
+
+    pub fn show_decision(&mut self, project: ProjectId, file: PathBuf, cx: &mut Context<Self>) {
+        self.decided.asked_for = Some(file);
+        self.open_project(project, cx);
+    }
+
+    pub fn asks_for_a_decision(&self) -> bool {
+        self.decided.asked_for.is_some()
+    }
+
+    pub fn take_the_decision(&mut self) -> Option<PathBuf> {
+        self.decided.asked_for.take()
+    }
+
+    pub fn go_where_it_was_decided(
+        &mut self,
+        made_in: &MadeIn,
+        words: String,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(place) = self.place_of(made_in) {
+            self.reach_place(place, words, cx);
+        }
     }
 
     pub fn look_at_decisions(&mut self, cx: &mut Context<Self>) {
@@ -69,8 +94,10 @@ impl Cockpit {
         new: NewDecision,
         cx: &mut Context<Self>,
     ) -> Task<Result<Decided, String>> {
-        let kept = cx
-            .background_spawn(async move { decide(&root, &new).map_err(|error| error.to_string()) });
+        let kept =
+            cx.background_spawn(
+                async move { decide(&root, &new).map_err(|error| error.to_string()) },
+            );
         cx.spawn(async move |this, cx| {
             let kept = kept.await;
             this.update(cx, |this, cx| this.look_at_decisions(cx)).ok();
@@ -98,9 +125,9 @@ fn all_in(places: Vec<(ProjectId, PathBuf)>) -> Vec<Arc<Kept>> {
     for (project, root) in places {
         for decision in decisions(&root) {
             let name = decision.file.file_name();
-            let is_known = found.iter().any(|kept| {
-                kept.project == project && kept.decision.file.file_name() == name
-            });
+            let is_known = found
+                .iter()
+                .any(|kept| kept.project == project && kept.decision.file.file_name() == name);
             if !is_known {
                 found.push(Arc::new(Kept { project, decision }));
             }

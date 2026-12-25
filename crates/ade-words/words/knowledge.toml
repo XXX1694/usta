@@ -428,3 +428,7 @@ ru = "заменено: «{name}»"
 [needs_both]
 en = "A decision needs a title and what was decided."
 ru = "Решению нужны заголовок и сам текст."
+
+[save_a_decision_also]
+en = "keep bookmark remember why"
+ru = "запомнить закладка почему"

@@ -54,7 +54,8 @@ actions!(
         CycleMode,
         CycleModel,
         OpenEffort,
-        StopAgent
+        StopAgent,
+        SaveDecision
     ]
 );
 
@@ -208,6 +209,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<OpenEffort>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.open_effort(window, cx));
+    });
+    on::<SaveDecision>(shell, handle, cx, |shell, window, cx| {
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.keep_the_last_decision(window, cx));
     });
     on::<StopAgent>(shell, handle, cx, |shell, _, cx| {
         let session = shell.read(cx).session().clone();

@@ -1,4 +1,6 @@
+mod decided;
 mod file;
+mod line;
 mod lines;
 mod list;
 mod strip;
@@ -9,25 +11,30 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId};
-use ade_project::knowledge::{Memory, Note};
+use ade_project::knowledge::{Memory, Note, Owner};
 use ade_words as say;
 use gpui_kit::{AnyElement, Context, KeyDownEvent, Task, Window};
 
-pub use lines::{Act, Fold, Line, Opens, Removal, Section, Unfolded, lines};
+pub use line::{Act, Fold, Line, Opens, Removal, Section};
+pub use lines::{Unfolded, lines};
 
 use self::file::FilePage;
 use super::kit::Mode;
 use super::{ProjectTab, ProjectView};
 use crate::closed::Part;
-use crate::cockpit::{Looked, ProjectSetup};
+use crate::cockpit::{KeptDecision, Looked, ProjectSetup};
 use crate::dialogs::{Question, Weight, ask_out_of_the_blue};
 use crate::focus::Walk;
 use crate::page::Leaf;
+
+const RULES: &str = "CLAUDE.md";
 
 pub(super) struct Fields {
     folds: HashSet<Fold>,
     clash: Option<String>,
     all_clashes: bool,
+    decision: Option<PathBuf>,
+    decided: Vec<(Arc<KeptDecision>, bool)>,
     looked: Option<Arc<Looked>>,
     looking: Option<Task<()>>,
     lines: Vec<Line>,
@@ -60,6 +67,8 @@ impl Fields {
             folds: HashSet::new(),
             clash: None,
             all_clashes: false,
+            decision: None,
+            decided: Vec::new(),
             looked: None,
             looking: None,
             lines: Vec::new(),
@@ -75,6 +84,8 @@ impl Fields {
             folds: &self.folds,
             clash: self.clash.as_deref(),
             all_clashes: self.all_clashes,
+            decision: self.decision.as_deref(),
+            decided: &self.decided,
         };
         let looked = self.looked.as_deref();
         looked.map_or_else(Vec::new, |looked| lines(looked, &unfolded))
@@ -106,6 +117,7 @@ impl ProjectView {
     }
 
     pub(super) fn follow_knowledge(&mut self, cx: &mut Context<Self>) {
+        self.follow_the_decision(cx);
         if self.tab != ProjectTab::Kit || !is_open() {
             return;
         }
@@ -158,11 +170,41 @@ impl ProjectView {
         }
     }
 
-    pub(super) fn lay_knowledge(&mut self, window: &Window) {
+    fn follow_the_decision(&mut self, cx: &mut Context<Self>) {
+        if !is_open() || !self.cockpit.read(cx).asks_for_a_decision() {
+            return;
+        }
+        let Some(project) = self.shown(cx) else {
+            return;
+        };
+        let asked = self
+            .cockpit
+            .update(cx, |cockpit, _| cockpit.take_the_decision());
+        if let Some(forms) = self.forms_of(project) {
+            forms.knowledge.folds.insert(Fold::Decisions);
+            forms.knowledge.decision = asked;
+            forms.knowledge.file = None;
+            forms.kit.show(Mode::List);
+        }
+        self.show(ProjectTab::Kit, cx);
+    }
+
+    pub(super) fn lay_knowledge(&mut self, window: &Window, cx: &Context<Self>) {
         if !self.shows_knowledge() {
             return;
         }
+        let decided = self.shown(cx).map_or_else(Vec::new, |project| {
+            let cockpit = self.cockpit.read(cx);
+            let of_the_project = cockpit.decisions_of(project);
+            let with_place = |kept: &Arc<KeptDecision>| {
+                let made_in = kept.decision.made_in.as_ref();
+                let place = made_in.and_then(|made_in| cockpit.place_of(made_in));
+                (Arc::clone(kept), place.is_some())
+            };
+            of_the_project.map(with_place).collect()
+        });
         let fields = &mut self.forms.knowledge;
+        fields.decided = decided;
         fields.lines = fields.told();
         let order = fields.lines.iter().map(Line::key).collect();
         let held = fields.walk.is_focused(window);
@@ -198,6 +240,14 @@ impl ProjectView {
             Act::AllClashes => fields.all_clashes = true,
             Act::Quiet(mark) => self.hide_clash(mark, cx),
             Act::Open(opens) => self.open_knowledge(opens, window, cx),
+            Act::Decision(file) => {
+                let is_same = fields.decision.as_ref() == Some(&file);
+                fields.decision = (!is_same).then_some(file);
+            }
+            Act::Place(made_in, words) => self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.go_where_it_was_decided(&made_in, words, cx);
+            }),
+            Act::AddRule(rule) => self.add_a_rule(rule, window, cx),
             Act::Kit(kind, name) => {
                 if let Some(project) = project {
                     self.edit_kit_item(project, kind, name, window, cx);
@@ -205,6 +255,22 @@ impl ProjectView {
             }
         }
         cx.notify();
+    }
+
+    fn add_a_rule(&mut self, rule: String, window: &mut Window, cx: &mut Context<Self>) {
+        let looked = self.forms.knowledge.looked.as_ref();
+        let Some(root) = looked.map(|looked| looked.places.root.clone()) else {
+            return;
+        };
+        let opens = Opens {
+            name: RULES.to_owned(),
+            file: Some(root.join(RULES)),
+            text: None,
+            owner: Owner::Project,
+            line: 1,
+            adds: Some(rule),
+        };
+        self.open_knowledge(opens, window, cx);
     }
 
     fn hide_clash(&mut self, mark: String, cx: &mut Context<Self>) {

@@ -49,7 +49,11 @@ impl Part {
 
     pub fn behind(self) -> Behind {
         match self {
-            Part::Code | Part::Links | Part::Host | Part::Knowledge => NOTHING,
+            Part::Code | Part::Links | Part::Host => NOTHING,
+            Part::Knowledge => Behind {
+                actions: &["usta::SaveDecision"],
+                ..NOTHING
+            },
         }
     }
 }

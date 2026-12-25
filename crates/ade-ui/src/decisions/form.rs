@@ -176,7 +176,7 @@ impl Render for DecisionForm {
                     ids::DECISION_REPLACES,
                     Hang::Start,
                     options,
-                    move |at, _, cx| {
+                    move |at, cx| {
                         form.update(cx, |form, cx| form.replace(at, cx)).ok();
                     },
                     cx,

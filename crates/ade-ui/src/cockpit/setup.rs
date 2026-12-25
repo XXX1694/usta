@@ -190,6 +190,7 @@ impl Cockpit {
         if !changes.contains(&Change::Projects) {
             return;
         }
+        self.look_at_decisions(cx);
         if let CenterView::Project(shown) = self.view
             && self.state.project(shown).is_none()
         {

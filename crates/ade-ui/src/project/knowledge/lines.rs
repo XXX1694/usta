@@ -1,149 +1,24 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use ade_project::KitKind;
 use ade_project::knowledge::{Loads, Note, Owner, Sort, Source};
+use ade_project::{KitKind, MadeIn};
 use ade_words as say;
 use ade_words::figures::grouped;
 
-use super::told;
-use crate::cockpit::Looked;
+use super::line::{Act, Fold, Line, Opens, Removal, Section};
+use super::{decided, told};
+use crate::cockpit::{KeptDecision, Looked};
 
 const MOST_CLASHES: usize = 5;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Fold {
-    Memory,
-    Skills,
-    Agents,
-    Servers,
-    Usta,
-    Hooks,
-}
-
-impl Fold {
-    pub fn id(self) -> &'static str {
-        match self {
-            Fold::Memory => "memory",
-            Fold::Skills => "skills",
-            Fold::Agents => "agents",
-            Fold::Servers => "servers",
-            Fold::Usta => "usta",
-            Fold::Hooks => "hooks",
-        }
-    }
-
-    fn title(self) -> &'static str {
-        match self {
-            Fold::Memory => say::knowledge::memory(),
-            Fold::Skills => say::project::skills(),
-            Fold::Agents => say::project::agents(),
-            Fold::Servers => say::knowledge::servers(),
-            Fold::Usta => say::knowledge::added_by_usta(),
-            Fold::Hooks => say::knowledge::hooks(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Section {
-    WorthALook,
-    AtStart,
-    OnTouch,
-    NotLoaded,
-}
-
-impl Section {
-    pub const ALL: [Section; 4] = [
-        Section::WorthALook,
-        Section::AtStart,
-        Section::OnTouch,
-        Section::NotLoaded,
-    ];
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Section::WorthALook => say::knowledge::worth_a_look(),
-            Section::AtStart => say::knowledge::at_the_start(),
-            Section::OnTouch => say::knowledge::when_a_file_is_touched(),
-            Section::NotLoaded => say::knowledge::not_loaded_but_there(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Opens {
-    pub name: String,
-    pub file: Option<PathBuf>,
-    pub text: Option<String>,
-    pub owner: Owner,
-    pub line: usize,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Act {
-    Nothing,
-    Fold(Fold),
-    Clash(String),
-    AllClashes,
-    Quiet(String),
-    Open(Opens),
-    Kit(KitKind, String),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Removal {
-    Note(PathBuf),
-    Kit(KitKind, String),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Line {
-    pub id: String,
-    pub section: Section,
-    pub is_inside: bool,
-    pub name: String,
-    pub label: Option<String>,
-    pub right: Option<String>,
-    pub note: Option<String>,
-    pub is_missing: bool,
-    pub is_open: Option<bool>,
-    pub hint: Option<String>,
-    pub act: Act,
-    pub removal: Option<Removal>,
-}
-
-impl Line {
-    fn new(id: impl Into<String>, section: Section, name: impl Into<String>, act: Act) -> Self {
-        Self {
-            id: id.into(),
-            section,
-            is_inside: false,
-            name: name.into(),
-            label: None,
-            right: None,
-            note: None,
-            is_missing: false,
-            is_open: None,
-            hint: None,
-            act,
-            removal: None,
-        }
-    }
-
-    pub fn key(&self) -> u64 {
-        let mut key: u64 = 0xcbf2_9ce4_8422_2325;
-        for byte in self.id.bytes() {
-            key = (key ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        key
-    }
-}
 
 pub struct Unfolded<'a> {
     pub folds: &'a HashSet<Fold>,
     pub clash: Option<&'a str>,
     pub all_clashes: bool,
+    pub decision: Option<&'a Path>,
+    pub decided: &'a [(Arc<KeptDecision>, bool)],
 }
 
 pub fn lines(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
@@ -174,6 +49,7 @@ pub fn lines(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
         }
         line
     }));
+    told.extend(decided::decided(unfolded, Section::NotLoaded));
     told.extend(folded(
         looked,
         unfolded,
@@ -229,6 +105,7 @@ fn clashes(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
                         text: None,
                         owner,
                         line: spot.line,
+                        adds: None,
                     }),
                 )
             });
@@ -359,6 +236,7 @@ fn note_opens(name: &str, file: &Path, line: usize) -> Opens {
         text: None,
         owner: Owner::Mine,
         line,
+        adds: None,
     }
 }
 
@@ -404,6 +282,7 @@ fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
             text: source.file.is_none().then(|| source.about.clone()),
             owner: source.owner.clone(),
             line: 1,
+            adds: None,
         }),
     };
     let hint = match source.sort {

@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Role, SharedString, Stateful, TestSupportExt, div};
 
-use super::lines::{Act, Fold, Line, Section};
+use super::line::{Act, Fold, Line, Section};
 use super::strip::strip;
 use super::{Fields, ProjectView};
 use crate::cockpit::ProjectSetup;
@@ -95,7 +95,7 @@ fn row(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div>
     });
     let name = div()
         .min_w_0()
-        .truncate()
+        .when(!line.is_long, Styled::truncate)
         .type_body()
         .text_color(ink)
         .child(SharedString::from(line.name.clone()));

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -9,11 +9,13 @@ use gpui_kit::{Action, App, SharedString};
 use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
 use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
+use crate::decisions;
 use crate::format::{age, home_path};
 use crate::shortcuts;
 use crate::signal;
 
 const AT_REST: usize = 3;
+const MOST_DECISIONS: usize = 5;
 
 type Act = fn() -> Box<dyn Action>;
 
@@ -23,6 +25,7 @@ pub enum Target {
     Session(SessionId),
     Project(ProjectId),
     Place(SpokenPlace),
+    Decision(ProjectId, PathBuf),
     More,
 }
 
@@ -148,6 +151,31 @@ pub(super) fn spoken_row(cockpit: &Cockpit, spoken: Spoken) -> Row {
 pub(super) fn more_row() -> Row {
     let label = say::commands::show_more().to_owned();
     found_in_a_talk(label, Target::More, Face::More)
+}
+
+pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
+    if !decisions::can_be_kept() {
+        return None;
+    }
+    let found = cockpit
+        .decisions()
+        .iter()
+        .filter(|kept| kept.decision.is_about(typed))
+        .take(MOST_DECISIONS)
+        .map(|kept| {
+            let label = kept.decision.title.clone();
+            let target = Target::Decision(kept.project, kept.decision.file.clone());
+            let face = Face::Decision {
+                project: project_of(cockpit, Some(kept.project)),
+                date: kept.decision.date.clone().into(),
+            };
+            Rc::new(found_in_a_talk(label, target, face))
+        });
+    let rows: Vec<Rc<Row>> = found.collect();
+    (!rows.is_empty()).then(|| Section {
+        title: say::knowledge::decisions(),
+        rows,
+    })
 }
 
 fn project_row(project: &Project, has_a_namesake: bool) -> Row {
