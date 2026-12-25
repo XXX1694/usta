@@ -55,7 +55,7 @@ impl House {
         Window::greets_as(window, stream).await
     }
 
-    pub async fn is_told_to_stop(mut self) -> tempfile::TempDir {
+    pub async fn stops(mut self) -> tempfile::TempDir {
         let mut window = self.lets_in(WindowId::new()).await;
         window.says(ToHost::Stop(When::Now)).await;
         (&mut self.host).await.unwrap().unwrap();

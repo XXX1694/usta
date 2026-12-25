@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use ade_core::EventBus;
-use ade_host::{Place, READY, Stopped, claim, run, stop};
+use ade_host::{Place, READY, Stopped, claim_or_find, run, stop};
 use anyhow::{Context as _, bail};
 
 const IDLE: Duration = Duration::from_secs(60);
@@ -54,7 +54,8 @@ fn is_ready() {
 }
 
 fn holds(place: &Place) -> anyhow::Result<()> {
-    let Some(_lock) = claim(place).context("the folder of the host cannot be locked")? else {
+    let found = claim_or_find(place).context("the folder of the host cannot be locked")?;
+    let Some(_lock) = found else {
         is_ready();
         return Ok(());
     };

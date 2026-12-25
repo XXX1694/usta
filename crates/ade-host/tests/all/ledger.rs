@@ -213,7 +213,7 @@ async fn a_new_host_puts_everyone_to_rest_whom_the_last_one_took_along() {
     let new = BusEvent::Session(Arc::new(last.clone()));
     window.says(Letters::default().writes(&new).unwrap()).await;
     while !matches!(window.hears().await, ToWindow::Heard(1)) {}
-    let folder = house.is_told_to_stop().await;
+    let folder = house.stops().await;
     let found = store(folder.path()).session(last.id).unwrap().unwrap();
     assert!(!found.is_active(), "it ended with its host");
 }
