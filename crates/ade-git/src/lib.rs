@@ -49,8 +49,8 @@ pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
     Commit, CommitDetail, CommitId, Distance, End, History, Line, Log, MOST_LANES, MOST_OPEN, Name,
-    NameKind, Part, Standing, Telling, View, commit_detail, commit_page, create_branch,
-    find_commit, log_after, read_log, watch_for_git, watch_history,
+    NameKind, Part, Standing, Telling, View, begin_branch, commit_detail, commit_page,
+    create_branch, find_commit, log_after, read_log, watch_for_git, watch_history,
 };
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
@@ -68,7 +68,7 @@ pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
     set_origin,
 };
-pub use revert::{Reverted, discard_file, restore, revert_hunk};
+pub use revert::{Reverted, discard_every, discard_file, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen};

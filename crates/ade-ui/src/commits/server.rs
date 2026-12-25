@@ -10,7 +10,7 @@ const HOSTS: [(&str, &str); 6] = [
 const OWN_GITLAB: &str = "gitlab.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Server(&'static str);
+pub(crate) struct Server(&'static str);
 
 impl Default for Server {
     fn default() -> Self {
@@ -31,7 +31,11 @@ fn host_of(address: &str) -> Option<&str> {
 impl Server {
     pub(super) const GITHUB: Self = Self("GitHub");
 
-    pub(super) fn at(address: &str) -> Self {
+    pub(crate) fn name(self) -> Option<&'static str> {
+        Some(self.0).filter(|name| *name != SOMEWHERE)
+    }
+
+    pub(crate) fn at(address: &str) -> Self {
         let host = host_of(address).unwrap_or_default().to_ascii_lowercase();
         let known = HOSTS.iter().find(|(known, _)| *known == host);
         match known {

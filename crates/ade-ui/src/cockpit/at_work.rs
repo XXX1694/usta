@@ -22,7 +22,9 @@ impl GitAction {
             GitAction::Stage(_)
             | GitAction::Unstage(_)
             | GitAction::RevertHunk { .. }
-            | GitAction::Discard(_) => None,
+            | GitAction::Discard(_)
+            | GitAction::DiscardAll(_)
+            | GitAction::BeginBranch(_) => None,
         }
     }
 }
