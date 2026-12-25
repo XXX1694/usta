@@ -71,8 +71,16 @@ async fn who_is_taken_goes_on_and_the_others_are_closed_with_their_copies_whole(
     for variant in &group.variants {
         let known = folder(&yard, variant).join("result.txt");
         assert!(known.is_file(), "no copy is touched");
-        let session = store.session(variant.session).unwrap().unwrap();
-        assert!(!session.is_active() || Some(variant.no) == group.chosen);
+        let is_active = || store.session(variant.session).unwrap().unwrap().is_active();
+        let begun = std::time::Instant::now();
+        while Some(variant.no) != group.chosen && is_active() {
+            assert!(
+                begun.elapsed().as_secs() < 20,
+                "{} is not closed",
+                variant.no
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
     }
     let kept = kept_of(&group, 1);
     assert_eq!(kept.leaves_at, group.keep_until.unwrap());

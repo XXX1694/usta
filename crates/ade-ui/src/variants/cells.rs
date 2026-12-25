@@ -80,7 +80,7 @@ pub(super) fn head(
     let opens = page.cockpit.clone();
     v_flex()
         .id(ids::variant_head(no))
-        .role(Role::Button)
+        .role(Role::ColumnHeader)
         .aria_label(spoken)
         .w_full()
         .gap(space::S1)

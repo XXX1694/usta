@@ -23,6 +23,7 @@ use gpui_kit::{
 use self::grid::Grid;
 use crate::cockpit::{CenterView, Cockpit, name_of};
 use crate::home::center_width;
+use crate::session::shelf::open_large;
 use crate::tokens::space;
 use crate::{ids, page};
 
@@ -113,7 +114,7 @@ impl VariantsPage {
             VariantPicture::Taken { file, .. } => Some(PathBuf::from(file)),
             VariantPicture::NotYet | VariantPicture::Missing(_) => None,
         });
-        taken.collect()
+        taken.filter(|file| file.is_absolute()).collect()
     }
 
     pub(super) fn compares(&mut self, of: (u8, u8), cx: &mut Context<Self>) {
@@ -160,6 +161,15 @@ impl VariantsPage {
                 self.focus.focus(window, cx);
                 cx.stop_propagation();
                 return cx.notify();
+            }
+            "space" if self.focus.is_focused(window) => {
+                let picture = group.variant(at).map(|variant| &variant.proof.picture);
+                if let Some(VariantPicture::Taken { file, .. }) = picture {
+                    let (all, file) = (Self::pictures(group), PathBuf::from(file));
+                    cx.stop_propagation();
+                    open_large(&all, &file, window, cx);
+                }
+                return;
             }
             "enter" if self.focus.is_focused(window) => {
                 if let Some(variant) = group.variant(at) {
