@@ -1,4 +1,5 @@
 mod answer;
+mod environment;
 mod flow;
 mod leash;
 mod quiet;
@@ -13,7 +14,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 pub use answer::{Answer, ProgramError, SILENT};
-pub use flow::{Flow, Piece};
+pub use environment::Environment;
+pub use flow::{Flow, Piece, end_all_flows};
 pub use leash::Leash;
 
 use crate::child_output::ChildOutput;
@@ -56,6 +58,8 @@ pub struct Program {
     leading: Vec<String>,
     folder: Option<PathBuf>,
     shell: Option<PathBuf>,
+    environment: Option<Environment>,
+    told: Vec<(&'static str, &'static str)>,
     most: usize,
     is_unattended: bool,
 }
@@ -67,6 +71,8 @@ impl Program {
             leading: Vec::new(),
             folder: None,
             shell: None,
+            environment: None,
+            told: Vec::new(),
             most: MOST,
             is_unattended: false,
         }
@@ -103,6 +109,18 @@ impl Program {
         self.unattended()
     }
 
+    #[must_use]
+    pub fn within(mut self, environment: Environment) -> Self {
+        self.environment = Some(environment);
+        self
+    }
+
+    #[must_use]
+    pub fn told(mut self, name: &'static str, value: &'static str) -> Self {
+        self.told.push((name, value));
+        self
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -120,12 +138,16 @@ impl Program {
             None => {
                 let mut command = Command::new(&self.path);
                 command.args(&self.leading).args(args);
+                if let Some(environment) = &self.environment {
+                    command.env_clear().envs(environment.all());
+                }
                 if self.is_unattended {
                     quiet::asks_nobody(&mut command);
                 }
                 command
             }
         };
+        command.envs(self.told.iter().copied());
         if let Some(folder) = &self.folder {
             command.current_dir(folder);
         }

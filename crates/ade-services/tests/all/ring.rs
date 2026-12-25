@@ -85,3 +85,10 @@ fn a_trace_belongs_to_the_fault_above_it() {
     let parts = ring.page().lines;
     assert_eq!(parts.last().unwrap().part, Plain, "silence ends a trace");
 }
+
+#[test]
+fn a_mark_that_nobody_sees_does_not_come_to_the_screen() {
+    let mut ring = Ring::default();
+    ring.push("pay\u{202e}load\u{200b} ok\n".as_bytes(), Instant::now());
+    assert_eq!(texts(&ring.page()), ["payload ok"]);
+}

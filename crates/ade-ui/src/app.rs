@@ -264,6 +264,7 @@ fn connect(
     }
     cx.on_app_quit(move |cx| {
         ade_project::gates::stop_all();
+        ade_core::end_all_flows();
         let (stored, (bridge, toolbox)) = (kept.take(), heard.take());
         let saved = stored.map(|stored| cx.background_spawn(storage::put_away(stored)));
         let retired = quit::at_once(move || {

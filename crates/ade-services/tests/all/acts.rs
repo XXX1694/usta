@@ -1,10 +1,9 @@
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use ade_core::{Lack, Program};
 use ade_services::{
-    Act, Blueprint, Danger, Docker, Holder, Lsof, Ready, Service, Taken, port_that_was_taken,
-    reason_in,
+    Act, Blueprint, Docker, Holder, Lsof, Ready, Service, Taken, port_that_was_taken, reason_in,
 };
 
 use crate::pretend::{Says, Tool};
@@ -68,9 +67,9 @@ fn a_service_starts_as_it_was_or_is_made_anew() {
     let same = shop.keeps("db", "exited", "Exited (0) now").line();
     let old = same.replace("8965", "0000");
     for (listed, wanted) in [
-        (same.as_str(), "compose start db"),
-        (old.as_str(), "compose up -d db"),
-        ("", "compose up -d db"),
+        (same.as_str(), "compose start -- db"),
+        (old.as_str(), "compose up -d -- db"),
+        ("", "compose up -d -- db"),
     ] {
         let docker = at(with_a_file(&shop, WHOLE, listed));
         assert_eq!(line_of(started(&shop, &docker, "db")), wanted);
@@ -102,9 +101,9 @@ fn nothing_starts_before_the_file_is_allowed_and_stop_always_works() {
     let seen = docker.look(&shop.place()).unwrap();
     let db = seen.services.iter().find(|it| it.name == "db").unwrap();
     for (act, wanted) in [
-        (Act::Stop(db.clone()), "compose -p harbor stop db"),
-        (Act::Restart(db.clone()), "compose -p harbor restart db"),
-        (Act::Shell(db.clone()), "compose -p harbor exec db sh"),
+        (Act::Stop(db.clone()), "compose -p harbor stop -- db"),
+        (Act::Restart(db.clone()), "compose -p harbor restart -- db"),
+        (Act::Shell(db.clone()), "compose -p harbor exec -- db sh"),
         (Act::StopAll, "compose stop"),
     ] {
         let ready = docker.prepare(&act, &shop.place(), |_| false, None);
@@ -186,52 +185,64 @@ fn a_taken_port_names_its_holder_and_nothing_goes() {
         |_| true,
         Some(&lsof),
     );
-    assert_eq!(line_of(free), "compose up -d db");
+    assert_eq!(line_of(free), "compose up -d -- db");
 }
 
 #[test]
-fn what_is_dangerous_in_a_file_is_found() {
+fn a_project_of_the_same_name_in_another_folder_is_never_touched() {
     let shop = Shop::open();
-    let inside = shop.root.join("data");
-    fs::create_dir_all(&inside).unwrap();
-    let whole = serde_json::json!({
-        "services": {
-            "calm": {
-                "volumes": [
-                    { "type": "bind", "source": inside, "target": "/data" },
-                    { "type": "volume", "source": "kept", "target": "/kept" }
-                ]
-            },
-            "worker": { "volumes": [
-                { "type": "bind", "source": "/var/run/docker.sock", "target": "/s" }
-            ] },
-            "db": { "volumes": [{ "type": "bind", "source": "/Users/anya", "target": "/h" }] },
-            "sly": { "volumes": [{ "type": "volume", "source": "far", "target": "/h" }] },
-            "keys": { "secrets": [{ "source": "id" }] },
-            "api": { "privileged": true, "network_mode": "host" },
-            "net": { "cap_add": ["NET_ADMIN"] },
-            "own": { "provider": { "type": "fetcher" } }
-        },
-        "volumes": {
-            "kept": {},
-            "far": { "driver_opts": { "type": "none", "o": "bind", "device": "/etc" } }
-        },
-        "secrets": { "id": { "file": "/Users/anya/.ssh/id_ed25519" } }
-    });
-    let docker = at(with_a_file(&shop, &whole.to_string(), ""));
-    let blueprint = docker.blueprint(&shop.root).unwrap().unwrap();
-    let dangers = |name: &str| blueprint.plan(name).unwrap().dangers.clone();
-    let outside = |folder: &str| vec![Danger::SeesOutside(PathBuf::from(folder))];
-    assert!(dangers("calm").is_empty());
-    let socket = Danger::ControlsDocker(PathBuf::from("/var/run/docker.sock"));
-    assert_eq!(dangers("worker"), [socket]);
-    assert_eq!(dangers("db"), outside("/Users/anya"));
-    assert_eq!(dangers("sly"), outside("/etc"));
-    assert_eq!(dangers("keys"), outside("/Users/anya/.ssh/id_ed25519"));
-    let api = [Danger::HasFullRights, Danger::SharesTheNetwork];
-    assert_eq!(dangers("api"), api);
-    assert_eq!(dangers("net"), [Danger::HasFullRights]);
-    assert_eq!(dangers("own"), [Danger::RunsHere("fetcher".to_owned())]);
+    let far = shop.root.parent().unwrap().join("far/harbor");
+    fs::create_dir_all(&far).unwrap();
+    let store = Kept {
+        service: "db",
+        state: "running",
+        status: "Up 2 days",
+        ports: "",
+        project: "harbor",
+        dir: &far,
+    };
+    let docker = at(with_a_file(&shop, WHOLE, &store.line()));
+    let taken = Ready::NameIsTaken {
+        project: "harbor".to_owned(),
+        folder: Some(far.clone()),
+    };
+    for act in [
+        Act::Start("db".to_owned()),
+        Act::Start("web".to_owned()),
+        Act::StartAll,
+        Act::StopAll,
+    ] {
+        let ready = docker.prepare(&act, &shop.place(), |_| true, None);
+        assert_eq!(ready, Ok(taken.clone()), "{act:?}");
+    }
+    fs::remove_dir_all(&far).unwrap();
+    assert_eq!(
+        line_of(started(&shop, &docker, "db")),
+        "compose up -d -- db",
+        "a folder that is gone was this one before it moved"
+    );
+}
+
+#[test]
+fn a_start_says_whom_it_makes_anew() {
+    let shop = Shop::open();
+    let db = shop.keeps("db", "running", "Up 1 day").line();
+    let old = db.replace("8965", "0000");
+    let all = |listed: &str, act: Act| {
+        let docker = at(with_a_file(&shop, WHOLE, listed));
+        match docker.prepare(&act, &shop.place(), |_| true, None) {
+            Ok(Ready::Goes(order)) => order.restarts,
+            other => panic!("{other:?}"),
+        }
+    };
+    let web = || Act::Start("web".to_owned());
+    assert!(all(&db, web()).is_empty());
+    assert_eq!(all(&old, web()), ["db"]);
+    assert_eq!(all(&old, Act::StartAll), ["db"]);
+    let stopped = old
+        .replace("running", "exited")
+        .replace("Up 1", "Exited (0) 1");
+    assert!(all(&stopped, web()).is_empty());
 }
 
 #[test]

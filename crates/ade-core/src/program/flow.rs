@@ -1,12 +1,29 @@
 use std::io::{self, ErrorKind, PipeReader, Read};
 use std::process::{Child, Stdio};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 
+use super::leash::Loose;
 use super::quiet;
 use super::{Leash, Program, ProgramError};
 
 const THREAD: &str = "usta-listens";
 const PART: usize = 64 * 1024;
+
+static OPEN: Mutex<Vec<Loose>> = Mutex::new(Vec::new());
+
+pub fn end_all_flows() {
+    let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
+    for flow in open.drain(..) {
+        flow.cut();
+    }
+}
+
+fn remembers(leash: &Leash) {
+    let mut open = OPEN.lock().unwrap_or_else(PoisonError::into_inner);
+    open.retain(Loose::is_held);
+    open.push(leash.loose());
+}
 
 #[derive(Debug)]
 pub enum Piece<'a> {
@@ -46,6 +63,7 @@ impl Program {
             leash: Leash::default(),
         };
         flow.leash.hold(child.id());
+        remembers(&flow.leash);
         let leash = flow.leash.clone();
         thread::Builder::new()
             .name(THREAD.to_owned())

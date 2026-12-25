@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Instant;
 
+use ade_core::asked::is_plain;
 use ade_core::plain;
 
 use crate::faults::{Part, Trail};
@@ -121,7 +122,7 @@ fn shortened(line: Option<&str>) -> String {
     }
     let mut text: String = line[..to]
         .chars()
-        .filter(|letter| *letter == '\t' || !letter.is_control())
+        .filter(|letter| *letter != '\n' && is_plain(*letter))
         .collect();
     if to < line.len() {
         text.push(CUT);

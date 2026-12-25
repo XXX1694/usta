@@ -7,6 +7,8 @@ mod pretend;
 mod script;
 
 mod acts;
+mod dangers;
+mod environment;
 mod faults;
 mod holders;
 mod log;

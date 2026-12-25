@@ -47,6 +47,7 @@ impl Service {
 pub struct Other {
     pub name: String,
     pub project: Option<String>,
+    pub folder: Option<PathBuf>,
     pub is_up: bool,
     pub ports: Vec<Port>,
 }
@@ -102,6 +103,7 @@ impl Seen {
             self.others.push(Other {
                 name: container.service.unwrap_or(container.name),
                 project: container.project,
+                folder: container.dir,
                 is_up: container.condition.is_up(),
                 ports: container.ports,
             });
@@ -138,6 +140,16 @@ impl Seen {
             print: container.print,
             is_made: true,
         });
+    }
+
+    pub(crate) fn who_else_is_named(&self, project: &str) -> Option<Option<PathBuf>> {
+        let is_there = |folder: &PathBuf| folder.is_dir();
+        let mut others = self.others.iter();
+        let other = others.find(|other| {
+            let is_named_so = other.project.as_deref() == Some(project);
+            is_named_so && other.folder.as_ref().is_none_or(is_there)
+        })?;
+        Some(other.folder.clone())
     }
 
     pub fn troubles(&self) -> usize {

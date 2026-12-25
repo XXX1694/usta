@@ -75,7 +75,9 @@ pub use open_files::allow_many_files;
 pub use plain::plain;
 pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
 pub use private::is_private;
-pub use program::{Answer, Flow, Leash, Piece, Program, ProgramError, find_program};
+pub use program::{
+    Answer, Environment, Flow, Leash, Piece, Program, ProgramError, end_all_flows, find_program,
+};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use recorder::{Recorder, Writes, spawn_recorder};

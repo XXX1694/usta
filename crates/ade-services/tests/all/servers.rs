@@ -57,7 +57,7 @@ fn names_come_with_the_first_value_that_fits() {
          host \"quoted\"\n  hostname 10.0.0.4 # by address\n\
          Host shop-*\n  User deploy\n  Port 22\n\
          Host a !a\n  User nobody\n\
-         Host -oProxyCommand=evil \"two words\"\n  User evil\n\
+         Host -oProxyCommand=evil \"two words\" \"$(id)\" `id`\n  User evil\n\
          Host *\n  User anya\n  IdentityFile ~/.ssh/secret_key\n  ProxyCommand nc %h\n",
     )]);
     let servers = home.servers();

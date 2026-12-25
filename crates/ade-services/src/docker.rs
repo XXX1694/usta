@@ -2,7 +2,7 @@ use std::env;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ade_core::{Flow, Lack, Piece, Program, ProgramError, find_program};
+use ade_core::{Environment, Flow, Lack, Piece, Program, ProgramError, find_program};
 
 use crate::container::{Container, FORM, containers_in};
 use crate::place::{Place, compose_file};
@@ -29,6 +29,11 @@ const CHANGES: [&str; 10] = [
 ];
 const TAIL: &str = "200";
 const BEGINS_AN_EVENT: u8 = b'{';
+const FROM_FAR: [&str; 2] = [
+    "COMPOSE_EXPERIMENTAL_GIT_REMOTE",
+    "COMPOSE_EXPERIMENTAL_OCI_REMOTE",
+];
+const OFF: &str = "0";
 
 #[derive(Clone, Debug)]
 pub struct Docker {
@@ -47,8 +52,12 @@ impl Docker {
     }
 
     pub fn at(program: Program) -> Self {
+        let program = program.unattended();
+        let program = FROM_FAR
+            .iter()
+            .fold(program, |program, name| program.told(name, OFF));
         Self {
-            program: program.unattended(),
+            program,
             app: PathBuf::from(APP),
             opener: Program::at(OPENER),
         }
@@ -56,6 +65,12 @@ impl Docker {
 
     pub(crate) fn program(&self) -> &Program {
         &self.program
+    }
+
+    pub fn as_in_the_terminal(mut self, shell: &Path, folder: &Path) -> Result<Self, Lack> {
+        let environment = Environment::of_the_terminal(shell, folder, QUICK)?;
+        self.program = self.program.within(environment);
+        Ok(self)
     }
 
     #[must_use]
@@ -148,6 +163,7 @@ impl Docker {
             TAIL,
             "--no-color",
             "--no-log-prefix",
+            "--",
             service,
         ];
         self.program.flows(&words, hears)

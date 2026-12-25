@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_core::Lack;
 
-use crate::blueprint::Blueprint;
+use crate::blueprint::{Blueprint, Plan};
 use crate::docker::Docker;
 use crate::holder::{Holder, Lsof};
 use crate::place::Place;
@@ -37,34 +37,58 @@ pub enum Ready {
         taken: Taken,
     },
     Differs(Blueprint),
+    NameIsTaken {
+        project: String,
+        folder: Option<PathBuf>,
+    },
     IsGone,
     Unread(String),
+    NotUnderstood,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Order {
     pub line: String,
     pub folder: PathBuf,
+    pub restarts: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unread {
+    Said(String),
+    InAnotherForm,
+}
+
+impl From<Unread> for Ready {
+    fn from(unread: Unread) -> Self {
+        match unread {
+            Unread::Said(why) => Ready::Unread(why),
+            Unread::InAnotherForm => Ready::NotUnderstood,
+        }
+    }
 }
 
 impl Docker {
-    pub fn blueprint(&self, root: &Path) -> Result<Result<Blueprint, String>, Lack> {
+    pub fn blueprint(&self, root: &Path) -> Result<Result<Blueprint, Unread>, Lack> {
         let here = self.program().clone().in_folder(root);
         let every = ["compose", "--profile", "*", "config"];
         let whole = [&every[..], &["--format", "json"]].concat();
+        let unresolved = [&whole[..], &["--no-env-resolution"]].concat();
         let prints = [&every[..], &["--hash", "*"]].concat();
         let whole = match here.asked(&whole, PATIENCE) {
             Ok(answer) => answer.printed,
-            Err(Lack::Said(why)) => return Ok(Err(why)),
+            Err(Lack::Said(why)) => return Ok(Err(Unread::Said(why))),
             Err(lack) => return Err(lack),
         };
         let prints = match here.asked(&prints, PATIENCE) {
             Ok(answer) => answer.text(),
-            Err(Lack::Said(why)) => return Ok(Err(why)),
+            Err(Lack::Said(why)) => return Ok(Err(Unread::Said(why))),
             Err(lack) => return Err(lack),
         };
-        let read = Blueprint::read(root, &whole, &prints);
-        Ok(read.ok_or_else(|| String::from_utf8_lossy(&whole).chars().take(80).collect()))
+        let unresolved = here.asked(&unresolved, PATIENCE).ok();
+        let unresolved = unresolved.as_ref().map(|answer| answer.printed.as_slice());
+        let read = Blueprint::read(root, &whole, unresolved, &prints);
+        Ok(read.ok_or(Unread::InAnotherForm))
     }
 
     pub fn prepare(
@@ -89,12 +113,21 @@ impl Docker {
                     false => Ready::IsGone,
                 });
             }
-            Act::StopAll => return Ok(Ready::Goes(self.order(act, &place, false))),
+            Act::StopAll => None,
         };
         let blueprint = match self.blueprint(place.root())? {
             Ok(blueprint) => blueprint,
-            Err(why) => return Ok(Ready::Unread(why)),
+            Err(unread) => return Ok(unread.into()),
         };
+        if let Some(folder) = seen.who_else_is_named(&blueprint.project) {
+            return Ok(Ready::NameIsTaken {
+                project: blueprint.project,
+                folder,
+            });
+        }
+        if *act == Act::StopAll {
+            return Ok(Ready::Goes(self.order(act, &place, false)));
+        }
         if wanted.is_some_and(|name| blueprint.plan(name).is_none()) {
             return Ok(Ready::IsGone);
         }
@@ -110,7 +143,11 @@ impl Docker {
             let mut own = made.filter(|known| known.copy.is_none() && known.name == name);
             own.any(|known| known.print.as_deref() == print)
         });
-        Ok(Ready::Goes(self.order(act, &place, is_as_it_was)))
+        let mut order = self.order(act, &place, is_as_it_was);
+        if !is_as_it_was {
+            order.restarts = made_anew(&blueprint, wanted, &seen);
+        }
+        Ok(Ready::Goes(order))
     }
 
     fn order(&self, act: &Act, place: &Place, is_as_it_was: bool) -> Order {
@@ -119,13 +156,13 @@ impl Docker {
             if let Some(project) = &service.project {
                 words.extend(["-p".to_owned(), project.clone()]);
             }
-            words.extend([verb.to_owned(), service.name.clone()]);
+            words.extend([verb.to_owned(), "--".to_owned(), service.name.clone()]);
             words
         };
         let plain = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect();
         let words: Vec<String> = match act {
-            Act::Start(name) if is_as_it_was => plain(&["compose", "start", name]),
-            Act::Start(name) => plain(&["compose", "up", "-d", name]),
+            Act::Start(name) if is_as_it_was => plain(&["compose", "start", "--", name]),
+            Act::Start(name) => plain(&["compose", "up", "-d", "--", name]),
             Act::StartAll => plain(&["compose", "up", "-d"]),
             Act::StopAll => plain(&["compose", "stop"]),
             Act::Stop(service) => of(service, "stop"),
@@ -142,12 +179,30 @@ impl Docker {
         Order {
             line: line.join(" "),
             folder: place.root().to_owned(),
+            restarts: Vec::new(),
         }
     }
 }
 
 fn is_the_same(known: &Service, wanted: &Service) -> bool {
     known.is_made && (&known.name, &known.project) == (&wanted.name, &wanted.project)
+}
+
+fn made_anew(blueprint: &Blueprint, wanted: Option<&str>, seen: &Seen) -> Vec<String> {
+    let has_changed = |plan: &&Plan| {
+        let mut services = seen.services.iter();
+        services.any(|known| {
+            let is_ours = known.is_made && known.copy.is_none() && known.name == plan.name;
+            is_ours
+                && known.condition.is_up()
+                && known.print.as_deref() != Some(plan.print.as_str())
+        })
+    };
+    let plans = blueprint.all_that_start_with(wanted).into_iter();
+    plans
+        .filter(has_changed)
+        .map(|plan| plan.name.clone())
+        .collect()
 }
 
 fn first_taken(

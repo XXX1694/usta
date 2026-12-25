@@ -21,18 +21,26 @@ pub struct Plan {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Blueprint {
+    pub project: String,
     pub print: String,
     pub plans: Vec<Plan>,
 }
 
 impl Blueprint {
-    pub(crate) fn read(root: &Path, whole: &[u8], prints: &str) -> Option<Self> {
+    pub(crate) fn read(
+        root: &Path,
+        whole: &[u8],
+        unresolved: Option<&[u8]>,
+        prints: &str,
+    ) -> Option<Self> {
         let read: Value = serde_json::from_slice(whole).ok()?;
         let prints: BTreeMap<&str, &str> = prints
             .lines()
             .filter_map(|line| line.trim().rsplit_once(' '))
             .collect();
         let shared = Shared::of(root, &read);
+        let unresolved = unresolved.and_then(|told| serde_json::from_slice::<Value>(told).ok());
+        let files = |name: &str| unresolved.as_ref()?.get("services")?.get(name);
         let services = read.get("services")?.as_object()?;
         let plans = services.iter().map(|(name, service)| Plan {
             name: name.clone(),
@@ -43,10 +51,12 @@ impl Blueprint {
                 .to_owned(),
             ports: ports_of(service),
             needs: needs_of(service),
-            dangers: shared.dangers_of(service),
+            dangers: shared.dangers_of(service, files(name)),
             is_on_demand: has_a_profile(service),
         });
+        let project = read.get("name").and_then(Value::as_str);
         Some(Self {
+            project: project.unwrap_or_default().to_owned(),
             print: print_of(whole),
             plans: plans.collect(),
         })

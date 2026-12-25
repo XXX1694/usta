@@ -1,4 +1,7 @@
 const NOT: char = '!';
+const SPOKEN_BY_A_SHELL: [char; 14] = [
+    '`', '$', '\'', '"', '\\', ';', '|', '&', '<', '>', '(', ')', '{', '}',
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Holds {
@@ -88,7 +91,9 @@ pub(super) fn is_exact(name: &str) -> bool {
 }
 
 pub(super) fn may_be_shown(name: &str) -> bool {
-    let is_odd = |letter: char| letter.is_whitespace() || letter.is_control();
+    let is_odd = |letter: char| {
+        letter.is_whitespace() || letter.is_control() || SPOKEN_BY_A_SHELL.contains(&letter)
+    };
     is_exact(name) && !name.starts_with('-') && !name.contains(is_odd)
 }
 

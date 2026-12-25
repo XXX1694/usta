@@ -38,7 +38,7 @@ fn both_voices_of_a_service_come_and_the_end_is_told() {
     assert_eq!(page.faults(), 1);
     assert_eq!(
         shop.pretend.lines(),
-        ["docker compose -p harbor logs -f --tail 200 --no-color --no-log-prefix api"]
+        ["docker compose -p harbor logs -f --tail 200 --no-color --no-log-prefix -- api"]
     );
 }
 

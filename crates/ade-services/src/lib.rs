@@ -17,7 +17,7 @@ mod seen;
 mod ssh;
 mod watch;
 
-pub use act::{Act, Order, Ready, Taken, port_that_was_taken, reason_in};
+pub use act::{Act, Order, Ready, Taken, Unread, port_that_was_taken, reason_in};
 pub use blueprint::{Blueprint, Plan};
 pub use condition::Condition;
 pub use container::Container;
