@@ -481,3 +481,17 @@ fn a_panic_keeps_only_the_words_of_rust() {
         assert_eq!(panicked(said).as_deref(), clean, "{said}");
     }
 }
+
+#[test]
+fn ordinary_paths_and_words_stay_in_the_search() {
+    for text in [
+        "crates/ade-ui/tests/all/two_sessions_2024.rs",
+        "https://example.com/blog/how-to-fix-the-2024-problem",
+        "Sources/HarborApp/SignInView/BiometricUnlock/Body",
+        "docs/2026-12-25-release-notes.md",
+        "пароля нет, ключевой вопрос решён",
+        "кодовое слово дня",
+    ] {
+        assert_eq!(without_keys(text), text);
+    }
+}
