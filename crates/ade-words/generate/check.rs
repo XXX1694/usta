@@ -38,6 +38,7 @@ fn says_something(piece: &Piece) -> bool {
 
 pub fn mistakes(word: &Word, choices: &Choices) -> Vec<String> {
     let mut wrong = Vec::new();
+    let mut of_tongues = Vec::new();
     if !is_name(&word.key) {
         wrong.push("a key is a Rust name in small letters".to_owned());
     }
@@ -61,7 +62,11 @@ pub fn mistakes(word: &Word, choices: &Choices) -> Vec<String> {
     }
     for (at, said) in word.said.iter().enumerate() {
         match said {
-            Some(said) => wrong.extend(of_a_tongue(word, at, said, choices)),
+            Some(said) => {
+                let place = word.place_in(at);
+                let found = of_a_tongue(word, at, said, choices).into_iter();
+                of_tongues.extend(found.map(|said| format!("{place}: {said}")));
+            }
             None if at < NEEDED => wrong.push(format!("“{}” is missing", TONGUES[at])),
             None => {}
         }
@@ -70,6 +75,7 @@ pub fn mistakes(word: &Word, choices: &Choices) -> Vec<String> {
     wrong
         .into_iter()
         .map(|said| format!("{place}: {said}"))
+        .chain(of_tongues)
         .collect()
 }
 

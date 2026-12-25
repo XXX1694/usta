@@ -352,6 +352,7 @@ pub mod press {
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);
     pub const ANSWER: Size = at(68.);
+    pub const LASTING: Size = at(150.);
 }
 
 pub mod width {
@@ -373,10 +374,8 @@ pub mod width {
     pub const CARD_SAMPLE: Size = at(760.);
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
-    pub const COMPACT: Size = at(80.);
     pub const CHOICES: Size = at(464.);
     pub const EFFORT: Size = at(104.);
-    pub const BRANCH: Size = at(72.);
     pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
