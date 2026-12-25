@@ -40,7 +40,7 @@ fn page(look: &Look) -> Map<String, Value> {
     ];
     roles
         .into_iter()
-        .map(|(name, color)| (name.to_owned(), written(color).to_string().into()))
+        .map(|(name, color)| (name.to_owned(), Value::String(written(color).to_string())))
         .collect()
 }
 

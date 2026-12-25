@@ -17,7 +17,7 @@ pub fn field(
     window: &mut Window,
     cx: &mut Context<EditorState>,
 ) -> EditorState {
-    let text = text.into();
+    let text: SharedString = text.into();
     let language = langs::of_path(path);
     let mut field = EditorState::new(window, cx)
         .language(language)
