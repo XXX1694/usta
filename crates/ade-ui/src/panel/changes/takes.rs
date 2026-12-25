@@ -77,6 +77,7 @@ mod tests {
             base: None,
             unmerged: 0,
             remote: false,
+            server: None,
             under_way: None,
         }
     }

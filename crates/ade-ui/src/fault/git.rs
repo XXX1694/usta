@@ -10,6 +10,7 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 
 use self::around::Around;
+pub(crate) use self::asks::RESOLVE_THE_MERGE;
 use self::asks::*;
 use self::names::{name_of, names_nobody};
 use super::{Errand, Fault, Mend, Pane};

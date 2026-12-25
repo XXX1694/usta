@@ -12,12 +12,14 @@ use crate::{about, command_palette, new_session, new_task, projects, quit, relea
 
 const SOUNDS: &str = "sounds";
 
+mod beside;
 mod command;
 mod ide;
 mod menu;
 mod step;
 mod text;
 
+pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use command::{Command, commands, every_command, the_palette};
 pub use ide::*;
 pub use menu::*;
@@ -84,6 +86,7 @@ pub fn bind_keys(cx: &mut App) {
     ];
     let all = own
         .into_iter()
+        .chain(beside::bindings())
         .chain(ide::bindings())
         .chain(menu::bindings())
         .chain(text::bindings());
@@ -153,6 +156,7 @@ fn toggle_beside_the_chat(
 
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
+    beside::bind(shell, handle, cx);
     ide::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
@@ -251,7 +255,8 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<ShowChanges>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         cockpit.update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx));
-        if cockpit.read(cx).can_commit() {
+        let view = cockpit.read(cx);
+        if view.can_commit() && !view.panel_is_apart() {
             let panel = shell.read(cx).panel().clone();
             panel.update(cx, |panel, cx| panel.write_the_commit(window, cx));
         }
@@ -268,6 +273,9 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
                 window,
                 cx,
             );
+            return;
+        }
+        if cockpit.read(cx).panel_is_apart() {
             return;
         }
         let team = shell.read(cx).panel().read(cx).team().clone();

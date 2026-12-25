@@ -69,7 +69,7 @@ mod tests {
     fn the_report_never_holds_the_mark() {
         const MARK: &str = "usta-leak-of-words";
         let project = tempfile::tempdir().unwrap();
-        let env = format!("SHOP={MARK}\n");
+        let env = format!("SHOP_PASSWORD={MARK}\n");
         std::fs::write(project.path().join(".env"), env).unwrap();
         let raw = format!("remote: the hook printed {MARK} and stopped");
         let bare = told(refused(&raw));

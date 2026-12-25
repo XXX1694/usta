@@ -1,0 +1,166 @@
+use ade_git::Halfway;
+use ade_words as say;
+
+use crate::cockpit::GitView;
+
+const ORIGIN: &str = "origin/";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Next {
+    Commit,
+    Get,
+    Push,
+    OpenPr,
+    Merge,
+    SeeConflicts,
+    BeginBranch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Other {
+    Push,
+    OpenPr,
+    Merge,
+    AddServer,
+    Terminal,
+    AskToResolve,
+    DiscardAll,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Foot {
+    pub(super) line: String,
+    pub(super) next: Option<Next>,
+    pub(super) others: Vec<Other>,
+}
+
+fn is_on_a_copy_of_its_own(view: &GitView) -> bool {
+    let snapshot = &view.snapshot;
+    let own = snapshot
+        .branch
+        .as_ref()
+        .map(|branch| format!("{ORIGIN}{branch}"));
+    own.is_some() && snapshot.upstream == own
+}
+
+fn unfinished(what: Halfway) -> &'static str {
+    match what {
+        Halfway::Merge => say::next::a_merge(),
+        Halfway::Rebase => say::next::a_rebase(),
+        _ => say::next::half_done(),
+    }
+}
+
+fn known(all: impl IntoIterator<Item = Option<Other>>) -> Vec<Other> {
+    all.into_iter().flatten().collect()
+}
+
+impl Foot {
+    fn stands(line: impl Into<String>) -> Self {
+        Self {
+            line: line.into(),
+            next: None,
+            others: Vec::new(),
+        }
+    }
+
+    fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
+        Self {
+            line: line.into(),
+            next: Some(next),
+            others,
+        }
+    }
+
+    fn offers(line: impl Into<String>, others: Vec<Other>) -> Self {
+        Self {
+            others,
+            ..Self::stands(line)
+        }
+    }
+
+    pub(super) fn of(view: &GitView, can_merge: bool, is_changing: bool) -> Self {
+        let snapshot = &view.snapshot;
+        let clashes = snapshot.files.iter().filter(|file| file.is_conflicted());
+        let clashes = clashes.count();
+        if clashes > 0 {
+            let line = say::next::conflicts(clashes);
+            return Self::does(line, Next::SeeConflicts, vec![Other::AskToResolve]);
+        }
+        if let Some(what) = view.under_way {
+            return Self::offers(unfinished(what), vec![Other::Terminal]);
+        }
+        let has_a_branch = snapshot.branch.is_some() && snapshot.head.is_some();
+        let own_copy = is_on_a_copy_of_its_own(view);
+        let on_base = view.base.is_none() || view.on_base();
+        let commits = view.unmerged as usize;
+        let unsent = match (own_copy, on_base) {
+            (true, _) => Some(snapshot.ahead as usize),
+            (false, true) => None,
+            (false, false) => Some(commits),
+        };
+        let can_push = view.remote && has_a_branch && unsent != Some(0);
+        let can_open = view.remote && has_a_branch && !on_base && commits > 0;
+        let merge = can_merge.then_some(Other::Merge);
+        let server = (!view.remote && has_a_branch).then_some(Other::AddServer);
+        if !view.files.is_empty() {
+            let files = say::next::files(view.files.len());
+            let line = match is_changing {
+                true => say::next::still_changing(files),
+                false => files,
+            };
+            let push = can_push.then_some(Other::Push);
+            let open = can_open.then_some(Other::OpenPr);
+            let discard = (!is_changing).then_some(Other::DiscardAll);
+            return Self::does(
+                line,
+                Next::Commit,
+                known([push, open, merge, server, discard]),
+            );
+        }
+        if !has_a_branch {
+            return match snapshot.head.is_some() {
+                true => Self::does(say::next::no_branch(), Next::BeginBranch, Vec::new()),
+                false => Self::stands(say::next::no_changes()),
+            };
+        }
+        if own_copy && snapshot.behind > 0 {
+            let line = say::next::newer_there(snapshot.behind as usize);
+            let push = can_push.then_some(Other::Push);
+            return Self::does(line, Next::Get, known([push, merge]));
+        }
+        if can_push {
+            let open = can_open.then_some(Other::OpenPr);
+            let line = unsent.map(say::next::to_push);
+            let line = line.unwrap_or_else(|| say::next::not_sent().to_owned());
+            return Self::does(line, Next::Push, known([open, merge]));
+        }
+        if can_open {
+            let line = match view.server {
+                Some(server) => say::next::all_there(commits, server),
+                None => say::next::all_on_the_server(commits),
+            };
+            return Self::does(line, Next::OpenPr, known([merge]));
+        }
+        if can_merge {
+            let line = say::next::only_here(commits);
+            return Self::does(line, Next::Merge, known([server]));
+        }
+        if !on_base {
+            return match commits {
+                0 => Self::stands(say::next::no_changes()),
+                many => Self::offers(say::next::only_here(many), known([server])),
+            };
+        }
+        match view.remote {
+            true => Self::stands(match view.server {
+                Some(server) => say::next::everything_there(server),
+                None => say::next::everything_on_the_server().to_owned(),
+            }),
+            false => Self::offers(say::next::everything_here(), known([server])),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

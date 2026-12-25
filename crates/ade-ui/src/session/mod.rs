@@ -30,10 +30,12 @@ mod item;
 mod items;
 mod jump;
 mod keys;
+mod leads;
 mod leaving;
 mod life;
 pub(crate) mod notice;
 mod pages;
+mod pair;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
@@ -55,10 +57,10 @@ mod thinking;
 mod unsent;
 pub(crate) mod usage;
 mod walk;
+mod win;
 
 use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
-use items::{Place, Shape};
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
@@ -69,22 +71,19 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TimelineItem};
+use ade_core::{AgentKind, EventId, SessionId};
 use gpui_kit::component::input::{InputEvent, TextareaState};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FocusHandle, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    TestSupportExt, Window, div, list,
+    Context, Entity, FocusHandle, FollowMode, ListAlignment, ListState, Pixels, Subscription,
+    Window,
 };
 
 use crate::board::Moved;
 use crate::cockpit::{Change, Cockpit};
-use crate::column_head;
 use crate::focus::Walk;
-use crate::ids;
 use crate::look::Look;
 use crate::motion::{Edge, Toggles};
 use crate::text_size;
@@ -143,8 +142,9 @@ pub struct SessionView {
     notice: notice::NoticeState,
     blank: blank::Blank,
     keeping: unsent::Keeping,
+    pair: pair::Paired,
     life: life::Life,
-    _subscriptions: [Subscription; 9],
+    _subscriptions: [Subscription; 10],
 }
 
 impl SessionView {
@@ -168,12 +168,16 @@ impl SessionView {
         let subscriptions =
             [
                 cx.observe_in(&cockpit, window, |this, _, window, cx| {
+                    if this.is_behind() {
+                        return;
+                    }
                     this.follow_selection(window, cx);
                     this.follow_the_agent(window, cx);
                     this.flush_queue(cx);
                 }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
+                        Change::Draft(_) | Change::HistoryRenewed if this.is_behind() => {}
                         Change::Draft(_) => this.take_drafts(window, cx),
                         Change::HistoryRenewed => this.keep_all_unsent(cx),
                         change => this.apply(change, window, cx),
@@ -204,6 +208,7 @@ impl SessionView {
                     this.effort_slid(event, cx);
                 }),
                 cx.observe(&composer, |_, _, cx| cx.notify()),
+                cx.observe_window_activation(window, |_, _, cx| cx.notify()),
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
@@ -259,6 +264,7 @@ impl SessionView {
             notice: notice::NoticeState::default(),
             blank: blank::Blank::default(),
             keeping: unsent::Keeping::default(),
+            pair: pair::Paired::default(),
             life: life::Life::default(),
             _subscriptions: subscriptions,
         }
@@ -275,40 +281,19 @@ impl SessionView {
     pub fn composer(&self) -> &Entity<TextareaState> {
         &self.composer
     }
-
-    fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Place)> {
-        let cockpit = self.cockpit.read(cx);
-        let session = cockpit.state().session(self.shown?)?;
-        let items = cockpit.state().timeline(session.id)?.items();
-        let item = items.get(ix)?.clone();
-        let before = ix.checked_sub(1).and_then(|before| items.get(before));
-        let leads_before = ix.checked_sub(1).and_then(|at| self.crew_lead(at, cx));
-        let place = Place {
-            before: match leads_before {
-                Some(_) => Some(Shape::Block),
-                None => before.map(Shape::of),
-            },
-        };
-        Some((item, place))
-    }
-
-    fn shown_status(&self, cx: &App) -> AgentStatus {
-        self.shown
-            .and_then(|id| self.cockpit.read(cx).state().session(id))
-            .map_or(AgentStatus::Idle, |session| session.agent_status)
-    }
 }
 
 impl Render for SessionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.is_behind() {
+            return self.stands_behind(window, cx);
+        }
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
             return quiet(say::session::no_session_open(), cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
-        if self.folds.moving(cx) || self.crews_move(cx) {
-            self.list.pause_following_tail();
-        }
+        self.stand_while_rows_open(window, cx);
         self.stand_while_it_settles();
         self.texts.turn();
         self.step_into_feed(window, cx);
@@ -337,7 +322,7 @@ impl Render for SessionView {
                 |at| at.size.width,
                 cx.entity(),
             ))
-            .child(self.header(&session, project.as_deref(), window, cx))
+            .child(self.head(&session, project.as_deref(), window, cx))
             .children(tasks::checklist(
                 &session,
                 (
@@ -348,33 +333,9 @@ impl Render for SessionView {
                 cx,
             ))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(if self.list.item_count() == 0 {
-                blank::blank(self, &session, window, cx)
-            } else {
-                div()
-                    .id(ids::SESSION_TIMELINE)
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.feed_keys(cx))
-                    .child(self.measured_feed())
-                    .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
-                    .child(sheet::measured(
-                        self.feed.clone(),
-                        |at| at.size.height,
-                        cx.entity(),
-                    ))
-                    .child(edge::clean_start(sheet, cx))
-                    .when(self.scrolled_under(&session), |feed| {
-                        feed.child(column_head::edge(cx).top_0())
-                    })
-                    .when(!self.follows_the_end(), |feed| {
-                        feed.child(column_head::edge(cx).bottom_0())
-                    })
-                    .test_support()
-                    .vertical_scrollbar(&self.list)
-                    .child(jump::watched(self, cx))
-                    .into_any_element()
+            .child(match self.list.item_count() {
+                0 => blank::blank(self, &session, window, cx),
+                _ => self.timeline(&session, sheet, window, cx),
             })
             .child(
                 v_flex()

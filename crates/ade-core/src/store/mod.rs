@@ -16,6 +16,7 @@ mod queue;
 mod renew;
 mod requests;
 mod session;
+mod spending;
 mod spoken;
 mod trace;
 mod unsent;
@@ -115,6 +116,7 @@ fn once_the_others_let(change: impl Fn() -> rusqlite::Result<()>) -> rusqlite::R
 fn dressed(connection: Connection) -> Result<Connection, StoreError> {
     once_the_others_let(|| connection.pragma_update(None, "journal_mode", "WAL"))?;
     connection.pragma_update(None, "foreign_keys", true)?;
+    connection.pragma_update(None, "secure_delete", true)?;
     Ok(connection)
 }
 

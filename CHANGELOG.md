@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.6.2-beta, 2026-12-25
+
+### Added
+
+- Two sessions stand side by side. ⌘\\ opens the last one beside the one you read, so does "Open beside" in its menu, a click with ⌥, or dragging its row onto the right half. ⌘⌥← and ⌘⌥→ go from column to column, ⌘⇧\\ closes one; the agent goes on.
+- The panel can stand in a window of its own: the button at the end of its tabs or the palette. It follows the session that is open; ⌘J brings the window forward, ⌘W puts the panel back.
+- Changes has one button, the next step: Commit, Push, Open PR, Merge or Get them. The line over it says why: "3 commits to push", "The server has 2 newer commits", "Everything is on the server". The rest stands behind the dots.
+- All edits can be discarded at once, with one undo. Without a branch the button makes one. In a conflict it leads to the first file, and Claude can be asked to resolve it.
+- Changes begins with the list of files: a click leads to the file. Up to 12 files it stands open, more are folded into one line.
+- One button of the window is filled at a time. Commit, Push and the others give way to a card, to a message you have begun and to a comment on a line.
+- A click on the plan limit at the foot of the sidebar opens Usage. Every line there says its share as a number.
+- The panel in its own window names its session and can stay with it while you go on elsewhere.
+- "Discard all" writes one patch before the first file goes. If a file changes on the way, what was discarded comes back; what cannot come back is named, with Undo. It is not offered while an agent works in the folder, and quitting asks first.
+- In Preview the outline of one phone turns into the outline of the next. The circle of a session that begins to wait closes once. Numbers in the lists roll like the others.
+- Settings has Usage: where the money of the last 7 or 30 days went, by project, model and session. It is an estimate in API prices.
+- When a check that failed passes again, the eagle opens a wing beside the state line, once, for a second.
+- Settings, Look, Accent: the colour of the agent and of the main button. The one of the theme or seven more, each reads in every theme.
+- Settings, Look, Font: as in the theme, the system one, New York, a monospaced one and those of Helvetica Neue, PT Sans, Georgia and Charter that stand on this Mac. A font this Mac lacks gives way to the system one, and the row says so.
+- Themes of your own. A theme is a small text file: a name, a theme to start from and what differs, colours, accent, fonts, density. Settings add it, save the one you wear and show what is wrong with a broken one, the last look stays.
+- Settings, Look, Density: tight, usual or roomy. It changes the height of rows and the air between them, the letters stay.
+- Keys and passwords from `.env` and files like it are hidden in the chat, the history and the data of Usta, also when a command prints them.
+- Two sessions of one web project can run at the same time: every worktree has a port of its own, and the preview shows the page of its own session.
+- The preview says "Not running" when nothing runs in a worktree, instead of the page of another session, and "Starting…" while a server comes up.
+- A new worktree says when `.env` and files like it stayed in the project, and brings them along when asked.
+- In the opened list of agents everyone stands under the agent that sent it.
+- The opened list of agents stays in sight: the chat goes up with it.
+- The bar over a phone says who has it: "Agent is using it", "You have it".
+- The row of a new version says what the version is good for, in a few words.
+
+### Fixed
+
+- A message sent after Stop no longer sticks to the one you stopped. Claude Code gives the stopped words back into its own line; Usta clears that line first.
+- What you delete is erased from the file of the history: the text is overwritten, not only forgotten.
+- The question of an empty chat stands on the left edge of the text. In a narrow window the name of the session keeps to one line, with the project and the branch under it.
+- Commits of a project whose folder is gone offers to find the folder, not to set up git.
+- What you forbid holds while Usta stands still. Until now an Usta that had stopped answering let every command and edit of an agent pass after three seconds. Now they are refused for up to a minute, and the agent is told what happened and to try again.
+- The time nobody checked what an agent does is told as it was. When several calls gave up at once, Usta used to say up to forty seconds where it was thirteen.
+- With large text in a small window the tabs of the right panel, the buttons under the changes, the views of the team and the board of devices no longer lie on one another or run out of the window.
+
 ## 0.6.1-beta, 2026-12-25
 
 ### Added

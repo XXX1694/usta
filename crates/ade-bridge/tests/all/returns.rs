@@ -93,7 +93,7 @@ async fn a_message_that_came_while_a_return_waits_calls_it_off() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_message_waits_for_a_return_that_has_begun() {
+async fn a_message_hears_of_a_return_that_is_not_over() {
     let mut rig = rig().await;
     let folder = repository();
     let point = a_point_and_a_later_change(&mut rig, folder.path()).await;
@@ -103,12 +103,14 @@ async fn a_message_waits_for_a_return_that_has_begun() {
     wants(&rig, &point);
     rig.quiet().await;
     let asked = rig.hold("UserPromptSubmit", json!({ "prompt": "Go on" }));
-    tokio::time::sleep(Duration::from_secs(7)).await;
-    assert!(!asked.is_finished(), "the agent began under a return");
+    let (status, body) = asked.await.unwrap();
+    assert!(
+        status < 300 && body.contains("not over yet"),
+        "{status} {body}"
+    );
     drop(lock);
 
     let told = after_the_snapshots(&mut rig).await;
     assert!(matches!(told, CheckpointNews::WentBack(_)), "{told:?}");
     assert_eq!(fs::read_to_string(&cart).unwrap(), "one\n");
-    assert!(asked.await.unwrap().0 < 300);
 }

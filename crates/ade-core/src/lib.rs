@@ -14,6 +14,7 @@ pub mod fact;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
+pub mod lack;
 pub mod layout;
 pub mod letter;
 pub mod listens;
@@ -22,6 +23,7 @@ pub mod model;
 pub mod open_files;
 pub mod prefs;
 mod private;
+pub mod program;
 pub mod project;
 pub mod proof;
 pub mod queue;
@@ -30,6 +32,7 @@ pub mod reply;
 pub mod rested;
 pub mod session;
 mod shell;
+pub mod spending;
 pub mod spent;
 pub mod store;
 pub mod team;
@@ -63,7 +66,8 @@ pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
     ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId, TerminalId, WindowId,
 };
-pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
+pub use lack::{Lack, Remedy};
+pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use listens::Listens;
 pub use made::{Claim, GitCommand};
@@ -71,6 +75,7 @@ pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
 pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
 pub use private::is_private;
+pub use program::{Answer, Leash, Program, ProgramError, find_program};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use queue::{
@@ -86,6 +91,7 @@ pub use session::{
     AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
     title_of,
 };
+pub use spending::Spending;
 pub use spent::{AgentSpent, Spent};
 pub use store::{
     EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,

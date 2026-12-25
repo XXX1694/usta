@@ -1,6 +1,7 @@
 mod agents;
 mod board;
 mod git;
+mod memory;
 mod phones;
 
 use std::collections::VecDeque;
@@ -22,6 +23,7 @@ use crate::panel::Panel;
 use crate::shell::Shell;
 use agents::{Agents, Errand};
 
+pub use memory::remembers;
 pub use phones::{demo_toolbox, hand_out, pass, scene_toolbox, toolbox_for};
 
 const COMMAND: char = '/';
@@ -49,6 +51,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         shown,
         phone,
         turns,
+        left_at,
         player,
         returns,
     } = scene.set();
@@ -76,6 +79,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         }
     }
     cockpit.update(cx, |cockpit, cx| {
+        cockpit.was_closed_at(left_at.map(|left| left.timestamp_millis()));
         cockpit.receive(events.into_iter().map(BusRecv::Event).collect(), cx);
         cockpit.stand_in(agents.iter().copied(), ear, cx);
         for agent in agents {

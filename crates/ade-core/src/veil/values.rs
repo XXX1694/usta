@@ -4,8 +4,9 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::address::without_credentials;
+use super::printed::named_in;
 use super::secrets::holds_a_key;
-use super::written::Written;
+use super::written::{SHORTEST, Written};
 use super::{KEY, PEM_BEGINS, PEM_ENDS};
 
 const SHORTEST_KEY: usize = 20;
@@ -22,7 +23,32 @@ impl fmt::Debug for Values {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Reading {
+    pub values: Values,
+    pub is_whole: bool,
+}
+
+impl Reading {
+    pub fn of(text: &str) -> Self {
+        let mut found = Written::default();
+        found.reads(text);
+        Self {
+            is_whole: !found.has_missed(),
+            values: Values::of(found.all()),
+        }
+    }
+}
+
 impl Values {
+    pub fn named_in(printed: &str) -> Self {
+        let told = named_in(printed).filter(|value| {
+            let is_a_word = value.chars().all(char::is_alphabetic);
+            value.chars().count() >= SHORTEST && !is_a_word
+        });
+        Self::of(told.map(str::to_owned).collect())
+    }
+
     pub fn written_in(texts: impl IntoIterator<Item = String>) -> Self {
         let mut found = Written::default();
         for text in texts {

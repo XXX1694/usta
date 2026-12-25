@@ -1,4 +1,5 @@
 mod again;
+mod hears;
 mod ime;
 mod keys;
 mod mouse;
@@ -20,10 +21,11 @@ use gpui_kit::component::input::{Copy, Paste};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, ClipboardItem, Context, ElementId, EventEmitter, ExternalPaths, FocusHandle,
-    Focusable, KeyBinding, KeyDownEvent, MouseButton, NoAction, Pixels, Point, Size, Subscription,
-    Task, TestSupportExt, Window, canvas, div, point, size,
+    Focusable, KeyBinding, KeyDownEvent, MouseButton, NoAction, Pixels, Point, Size, Task,
+    TestSupportExt, Window, canvas, div, point, size,
 };
 
+use self::hears::Hears;
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
 use crate::closed;
@@ -93,7 +95,7 @@ pub struct TerminalView {
     spare: Option<(Seat, SpawnOptions)>,
     was_found: bool,
     _pump: Task<()>,
-    _focus: [Subscription; 2],
+    hears: Hears,
 }
 
 impl EventEmitter<TerminalViewEvent> for TerminalView {}
@@ -127,10 +129,7 @@ impl TerminalView {
         let spare = Some((seat.clone(), options.clone()));
         let pump = Self::pump(seat, options, cx);
         cx.observe_global::<Look>(Self::takes_the_colours).detach();
-        let focus_changes = [
-            cx.on_focus(&focus, window, |this, _, cx| this.focus_changed(true, cx)),
-            cx.on_blur(&focus, window, |this, _, cx| this.focus_changed(false, cx)),
-        ];
+        let hears = Hears::focus_of(&focus, window, cx);
         Self {
             key,
             focus,
@@ -153,7 +152,7 @@ impl TerminalView {
             spare,
             was_found,
             _pump: pump,
-            _focus: focus_changes,
+            hears,
         }
     }
 
@@ -259,16 +258,6 @@ impl TerminalView {
         }
         if has_moved {
             cx.emit(TerminalViewEvent::Moved);
-        }
-        cx.notify();
-    }
-
-    fn focus_changed(&mut self, focused: bool, cx: &mut Context<Self>) {
-        if let Link::Live(terminal) = &self.link {
-            terminal.focus(focused);
-        }
-        if !focused {
-            self.marked.clear();
         }
         cx.notify();
     }

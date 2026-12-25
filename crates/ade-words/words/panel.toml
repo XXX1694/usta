@@ -54,26 +54,6 @@ ru = "Отменить правки файла"
 en = "Discard this change"
 ru = "Отменить эту правку"
 
-[push_and_open_pull]
-en = "Push and open a pull request"
-ru = "Запушить и открыть PR"
-
-[switch_to_branch_first]
-en = "Switch to a branch first"
-ru = "Сначала перейдите на ветку"
-
-[commit_something_first]
-en = "Commit something first"
-ru = "Сначала закоммитьте что-нибудь"
-
-[this_project_has_no]
-en = "This project has no server yet"
-ru = "У проекта ещё нет сервера"
-
-[every_commit_is_pushed]
-en = "Every commit is pushed"
-ru = "Все коммиты запушены"
-
 [without_git_only_agents]
 en = "Without git: only the agent's edits"
 ru = "Без git: только правки агента"
@@ -273,20 +253,10 @@ with = ["seen", "all"]
 en = "{seen} of {all} viewed"
 ru = "Просмотрено {seen} из {all}"
 
-[push_a_branch]
-with = ["branch"]
-en = "Push {branch} to origin"
-ru = "Запушить {branch} в origin"
-
 [merge_a_branch]
 with = ["branch", "base"]
 en = "Merge {branch} into {base}?"
 ru = "Слить {branch} в {base}?"
-
-[merge_into]
-with = ["base"]
-en = "Merge into {base}"
-ru = "Слить в {base}"
 
 [commits_to_merge]
 with = ["n: count", "base"]

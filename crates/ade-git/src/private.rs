@@ -3,7 +3,7 @@ mod within;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ade_core::veil::Values;
+use ade_core::veil::{Reading, Values};
 
 pub use ade_core::is_private;
 
@@ -33,6 +33,15 @@ pub fn secrets_of(folder: &Path) -> Values {
         .map(|place| secrets_in(private_files(&place).unwrap_or_else(|_| beside(&place))))
         .collect();
     Values::together(&learned)
+}
+
+pub fn read_secrets(file: &Path) -> Reading {
+    let is_small = fs::metadata(file).is_ok_and(|about| about.len() <= LARGEST);
+    let text = is_small.then(|| fs::read(file).ok()).flatten();
+    let text = text.filter(|text| !text.contains(&0));
+    text.map_or_else(Reading::default, |text| {
+        Reading::of(&String::from_utf8_lossy(&text))
+    })
 }
 
 pub fn secrets_in(files: impl IntoIterator<Item = PathBuf>) -> Values {

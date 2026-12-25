@@ -1,7 +1,7 @@
 use std::env;
 use std::path::PathBuf;
 
-use crate::program::Program;
+use ade_core::Program;
 
 use super::QUICK;
 

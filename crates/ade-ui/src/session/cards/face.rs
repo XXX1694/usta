@@ -58,6 +58,7 @@ pub(crate) struct Asks<'a> {
     pub tool: &'a str,
     pub asked: Option<&'a Asked>,
     pub is_final: bool,
+    pub leads: bool,
     pub sent: bool,
     pub says: bool,
     pub writes: bool,
@@ -69,6 +70,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         tool,
         asked,
         is_final,
+        leads,
         sent,
         says,
         writes,
@@ -84,7 +86,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         })
         .track_focus(&held.deny);
     let deny = match goes_back {
-        true => deny.commit(sent, cx),
+        true => deny.first(leads, sent, cx),
         false => deny.word(ink, cx).idle(cx, sent),
     };
     let wider = match plan {
@@ -115,7 +117,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
     });
     let once = match is_final && !sent {
         true => once.offered(ink, cx),
-        false => once.commit(sent || goes_back, cx),
+        false => once.first(leads, sent || goes_back, cx),
     };
     let once = once.ml(press::TIGHT).px(space::S4).min_w(press::ANSWER);
     let once = (PermissionDecision::AllowOnce, once);

@@ -24,6 +24,7 @@ pub(super) struct Lent {
 impl Cockpit {
     pub fn terminal_maximized(&self) -> bool {
         self.terminal_maximized
+            && !self.frame.panel_is_apart
             && !self.panel_collapsed
             && self.panel_tab() == PanelTab::Terminal
             && self.view == CenterView::Session
@@ -31,7 +32,7 @@ impl Cockpit {
 
     pub fn panel_tab(&self) -> PanelTab {
         match self.panel_tab {
-            PanelTab::Team if self.team().is_none() => PanelTab::Changes,
+            PanelTab::Team if self.team_of_the_panel().is_none() => PanelTab::Changes,
             PanelTab::Terminal if self.frame.has_no_terminal => PanelTab::Changes,
             tab => tab,
         }
@@ -42,16 +43,16 @@ impl Cockpit {
         self.frame.has_no_terminal = false;
     }
 
-    pub(super) fn look_for_a_terminal(&mut self, session: SessionId, cx: &App) {
-        self.frame.has_no_terminal = self.terminals.read(cx).active(session).is_none();
+    pub(super) fn look_for_a_terminal(&mut self, cx: &App) {
+        let terminals = self.terminals.read(cx);
+        let session = self.panel_session();
+        self.frame.has_no_terminal = session.is_some_and(|id| terminals.active(id).is_none());
     }
 
     pub fn active_surface(&self) -> Option<Surface> {
-        let project = self.selected_project()?;
-        let devices = self
-            .selected
-            .map(|id| self.device_surfaces(id))
-            .unwrap_or_default();
+        let session = self.session_of_the_panel()?;
+        let project = self.state.project_of(session)?;
+        let devices = self.device_surfaces(session.id);
         [self.surface_of_the_agent(), self.surface]
             .into_iter()
             .flatten()
@@ -163,8 +164,8 @@ impl Cockpit {
             if let Some(tab) = terminals.agent(session).map(|tab| tab.id) {
                 terminals.select(session, tab, cx);
             }
-            terminals.focus_active(session, window, cx);
         });
+        self.types_in_the_terminal(session, window, cx);
         cx.notify();
     }
 

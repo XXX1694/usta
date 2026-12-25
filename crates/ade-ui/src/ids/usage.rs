@@ -1,0 +1,12 @@
+use gpui_kit::ElementId;
+
+use super::scoped;
+
+pub const SETTINGS_USAGE: &str = "settings-usage";
+pub const SETTINGS_USAGE_CHAPTER: &str = "settings-usage-chapter";
+pub const SETTINGS_USAGE_DAYS: &str = "settings-usage-days";
+pub const SETTINGS_USAGE_TOLD: &str = "settings-usage-told";
+
+pub fn usage_row(list: &'static str, key: String) -> ElementId {
+    scoped(list, key)
+}

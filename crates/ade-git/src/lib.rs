@@ -4,6 +4,7 @@ mod begin;
 mod checkpoint;
 mod collect;
 mod diff;
+mod discard;
 mod error;
 mod foresight;
 mod halfway;
@@ -49,12 +50,13 @@ pub use begin::{begin, introduce, introduces_everywhere};
 pub use checkpoint::Checkpoints;
 pub use collect::{Collected, Fate};
 pub use diff::{FileDiff, Stamp, changes};
+pub use discard::{Left, Stopped, discard_every, discard_file};
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
     Commit, CommitDetail, CommitId, Distance, End, History, Line, Log, MOST_LANES, MOST_OPEN, Name,
-    NameKind, Part, Standing, Telling, View, commit_detail, commit_page, create_branch,
-    find_commit, log_after, read_log, watch_for_git, watch_history,
+    NameKind, Part, Standing, Telling, View, begin_branch, commit_detail, commit_page,
+    create_branch, find_commit, log_after, read_log, watch_for_git, watch_history,
 };
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
@@ -68,14 +70,14 @@ pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
 pub use ports::{Lent, Ports, free_ports_of_the_gone, port_env, port_of, port_to_run};
-pub use private::{Unkept, is_private, secrets_in, secrets_of, secrets_unkept};
+pub use private::{Unkept, is_private, read_secrets, secrets_in, secrets_of, secrets_unkept};
 pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_within};
 pub use rehouse::rehouse;
 pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
     set_origin,
 };
-pub use revert::{Reverted, discard_file, restore, revert_hunk};
+pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen, is_a_secret};

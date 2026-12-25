@@ -1,0 +1,272 @@
+use ade_core::TaskSession;
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    Anchor, AnyElement, App, Context, FontWeight, WeakEntity, Window, transparent_black,
+};
+
+use super::answers::{Act, Shown};
+use super::next::{Foot, Next, Other};
+use super::takes::what_goes_in;
+use crate::choice::menu_of;
+use crate::cockpit::{Cockpit, GitAction, GitView};
+use crate::panel::Panel;
+use crate::turning::Deed;
+use crate::widgets::{Idle as _, inline_icon};
+use crate::words::Words as _;
+use crate::{fill, ids, publish};
+
+pub(super) struct Steps<'a> {
+    pub(super) panel: &'a Panel,
+    pub(super) session: &'a TaskSession,
+    pub(super) view: &'a GitView,
+    pub(super) busy: bool,
+}
+
+#[derive(Clone)]
+struct Doer {
+    panel: WeakEntity<Panel>,
+    session: ade_core::SessionId,
+    branch: String,
+    base: String,
+}
+
+impl Other {
+    fn label(self, base: &str) -> String {
+        match self {
+            Other::Push => say::acts::push().to_owned(),
+            Other::OpenPr => say::acts::open_pr().to_owned(),
+            Other::Merge => say::next::merge_here(base),
+            Other::AddServer => say::next::add_a_server().to_owned(),
+            Other::Terminal => say::next::open_terminal().to_owned(),
+            Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
+            Other::DiscardAll => say::next::discard_all().to_owned(),
+        }
+    }
+}
+
+impl Doer {
+    fn acts(&self, act: (Act, Deed), action: GitAction, cx: &mut App) {
+        let (session, (act, deed)) = (self.session, act);
+        let told = (act, deed, transparent_black());
+        let does = move |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+            cockpit.git_act(session, action, cx)
+        };
+        let acts = |panel: &mut Panel, cx: &mut Context<Panel>| {
+            panel.act_and_answer(session, told, does, cx);
+        };
+        self.panel.update(cx, acts).ok();
+    }
+
+    fn publishes(&self, action: GitAction, deed: Deed, window: &mut Window, cx: &mut App) {
+        let own = self.clone();
+        let pushes = move |action: GitAction, cx: &mut App| {
+            own.acts((Act::Publish, deed), action, cx);
+        };
+        publish::confirm(&self.branch, action, window, cx, pushes);
+    }
+
+    fn does(&self, other: Other, window: &mut Window, cx: &mut App) {
+        match other {
+            Other::Push => self.publishes(GitAction::Push, Deed::PUSH, window, cx),
+            Other::OpenPr => self.publishes(GitAction::OpenPr, Deed::OPEN_PR, window, cx),
+            Other::AddServer => {
+                let own = self.clone();
+                let pushes = move |action: GitAction, cx: &mut App| {
+                    own.acts((Act::Publish, Deed::PUSH), action, cx);
+                };
+                publish::ask_for_a_server(None, window, cx, pushes);
+            }
+            Other::Merge => {
+                let question = say::panel::merge_a_branch(&self.branch, &self.base);
+                let session = self.session;
+                let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.confirm_merge(session, question, window, cx);
+                };
+                self.panel.update(cx, asks).ok();
+            }
+            Other::AskToResolve => {
+                let session = self.session;
+                let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.ask_to_resolve(session, window, cx);
+                };
+                self.panel.update(cx, asks).ok();
+            }
+            Other::DiscardAll => {
+                let session = self.session;
+                let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.confirm_discard_all(session, window, cx);
+                };
+                self.panel.update(cx, asks).ok();
+            }
+            Other::Terminal => {
+                let session = self.session;
+                let shows = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    let shows = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+                        cockpit.open_terminal_of(session, window, cx);
+                    };
+                    panel.cockpit.update(cx, shows);
+                };
+                self.panel.update(cx, shows).ok();
+            }
+        }
+    }
+}
+
+impl Steps<'_> {
+    fn doer(&self, cx: &Context<Panel>) -> Doer {
+        Doer {
+            panel: cx.weak_entity(),
+            session: self.session.id,
+            branch: self.view.branch_label(),
+            base: self.view.base.clone().unwrap_or_default(),
+        }
+    }
+
+    pub(super) fn others(&self, foot: &Foot, cx: &Context<Panel>) -> Option<AnyElement> {
+        let doer = self.doer(cx);
+        let busy = self.busy;
+        match (foot.next, foot.others.as_slice()) {
+            (_, []) => None,
+            (None, [only]) => {
+                let only = *only;
+                let ink = match busy {
+                    true => fill::off(cx),
+                    false => cx.theme().foreground,
+                };
+                let button = Button::new(ids::CHANGES_OPEN_PR)
+                    .label(only.label(&doer.base))
+                    .word(ink, cx)
+                    .idle(cx, busy)
+                    .on_click(move |_, window, cx| doer.does(only, window, cx));
+                Some(button.into_any_element())
+            }
+            (_, others) => {
+                let others = others.to_vec();
+                let sign = inline_icon(IconName::Ellipsis);
+                let button = Button::new(ids::CHANGES_MORE)
+                    .ghost()
+                    .flex_none()
+                    .child(sign.text_color(cx.theme().muted_foreground))
+                    .tooltip(say::next::more())
+                    .accessibility_label(say::next::more())
+                    .idle(cx, busy);
+                let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
+                    others.iter().fold(menu, |menu, other| {
+                        let (other, doer) = (*other, doer.clone());
+                        let item = PopupMenuItem::new(other.label(&doer.base));
+                        menu.item(item.on_click(move |_, window, cx| {
+                            doer.does(other, window, cx);
+                        }))
+                    })
+                };
+                let menu = menu_of(ids::CHANGES_MORE, button, Anchor::BottomRight, build);
+                Some(menu.into_any_element())
+            }
+        }
+    }
+
+    pub(super) fn next(&self, foot: &Foot, cx: &Context<Panel>) -> Option<Button> {
+        let next = foot.next?;
+        match next {
+            Next::Commit => return Some(self.commit(cx)),
+            Next::SeeConflicts => return Some(self.see_conflicts(cx)),
+            Next::BeginBranch => return Some(self.begin_branch(cx)),
+            _ => {}
+        }
+        let (act, deed) = match next {
+            Next::Get => (Act::Get, Deed::GET),
+            Next::Push => (Act::Publish, Deed::PUSH),
+            Next::OpenPr => (Act::Publish, Deed::OPEN_PR),
+            _ => (Act::Merge, Deed::MERGE),
+        };
+        let id = match next {
+            Next::Get => ids::CHANGES_GET,
+            Next::Merge => ids::CHANGES_MERGE_SLOT,
+            _ => ids::CHANGES_OPEN_PR,
+        };
+        let doer = self.doer(cx);
+        let theme = cx.theme();
+        let leads = self.panel.leads_with_a_step(cx);
+        let (button, ink) = match (self.busy, leads) {
+            (true, _) => (Button::new(id).commit(true, cx), fill::off(cx)),
+            (_, true) => (Button::new(id).commit(false, cx), theme.primary_foreground),
+            _ => {
+                let button = Button::new(id).offered(theme.foreground, cx);
+                (button, theme.foreground)
+            }
+        };
+        let ground = match (self.busy, leads) {
+            (true, _) => transparent_black(),
+            (_, true) => theme.primary,
+            _ => fill::menu_row(cx),
+        };
+        let button =
+            button
+                .font_weight(FontWeight::MEDIUM)
+                .on_click(move |_, window, cx| match next {
+                    Next::Get => doer.acts((act, deed), GitAction::Get, cx),
+                    Next::Push => doer.does(Other::Push, window, cx),
+                    Next::OpenPr => doer.does(Other::OpenPr, window, cx),
+                    _ => doer.does(Other::Merge, window, cx),
+                });
+        let shown = Shown {
+            act,
+            deed,
+            button,
+            ink,
+            ground,
+        };
+        Some(self.panel.answering(self.session.id, shown, cx))
+    }
+
+    fn see_conflicts(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        Button::new(ids::CHANGES_CONFLICTS)
+            .label(say::next::see_conflicts())
+            .offered(cx.theme().foreground, cx)
+            .on_click(cx.listener(move |this, _, _, cx| this.see_the_conflicts(session, cx)))
+    }
+
+    fn begin_branch(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let button = Button::new(ids::CHANGES_BEGIN_BRANCH).label(say::next::make_a_branch());
+        let button = button.first(self.panel.leads_with_a_step(cx), self.busy, cx);
+        button.on_click(cx.listener(move |this, _, window, cx| {
+            this.name_a_branch(session, window, cx);
+        }))
+    }
+
+    fn commit(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let theme = cx.theme();
+        let is_named = self.panel.commit_message(cx).is_some();
+        let rests = self.busy || !self.view.has_a_commit() || !is_named;
+        let leads = self.panel.leads_with_commit(cx);
+        let button = Button::new(ids::CHANGES_COMMIT).tooltip(what_goes_in(self.view, is_named));
+        let (button, ink) = match (rests, leads) {
+            (true, _) => (button.commit(true, cx), fill::off(cx)),
+            (false, true) => (button.commit(false, cx), theme.primary_foreground),
+            (false, false) => (button.offered(theme.foreground, cx), theme.foreground),
+        };
+        let ground = match rests {
+            true => transparent_black(),
+            false => self.panel.ground_of_commit(cx),
+        };
+        let button = button
+            .font_weight(FontWeight::MEDIUM)
+            .on_click(cx.listener(move |this, _, _, cx| this.commit(session, cx)));
+        let shown = Shown {
+            act: Act::Commit,
+            deed: Deed::COMMIT,
+            button,
+            ink,
+            ground,
+        };
+        self.panel.answering(session, shown, cx)
+    }
+}

@@ -10,7 +10,7 @@ use crate::demo::harbor_fixes::TRIP_TOTALS as JOB;
 use crate::demo::script::Step;
 use crate::ids::SessionId;
 use crate::proof::ProvenChange;
-use crate::session::{AgentStatus, DiffStat, GateStatus, Stage};
+use crate::session::{AgentStatus, GateStatus, Stage};
 use crate::time;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
@@ -23,11 +23,6 @@ pub(super) const ROLE: Role = Role {
     slot: Some(3),
     status: AgentStatus::ReadyForReview,
     gate: GateStatus::Passed,
-    diff: DiffStat {
-        added: 34,
-        removed: 10,
-        files: 2,
-    },
     activity: Some("Ready for review"),
     tasks: JOB.tasks,
     context: 38_600,

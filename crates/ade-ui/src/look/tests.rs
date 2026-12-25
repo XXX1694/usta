@@ -219,6 +219,19 @@ fn black_is_what_it_was(cx: &mut TestAppContext) {
 }
 
 #[test]
+fn pale_inks_are_mixed_anew_only_when_what_they_come_from_is_named() {
+    let light = super::named("light").unwrap();
+    let ink = |named: &str| {
+        let text = format!("id = \"mine\"\nkind = \"light\"\n{named}");
+        Look::read(&text, Some(light)).ok().unwrap().ink
+    };
+    assert_eq!(ink("[accent]\nagent = \"#0a6b8f\"\n"), light.ink);
+    let warm = ink("[ground]\npage = \"#fbf6ec\"\n");
+    assert_eq!(warm.quiet, light.ink.quiet);
+    assert_ne!(warm.idle, light.ink.idle);
+}
+
+#[test]
 fn a_look_of_another_kind_starts_from_the_whole_one() {
     let text = "id = \"mine\"\nkind = \"light\"\n[accent]\nagent = \"#0a6b8f\"\n";
     assert!(matches!(

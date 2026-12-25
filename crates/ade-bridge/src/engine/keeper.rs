@@ -21,6 +21,10 @@ use super::{Live, brief};
 use crate::report::reports_in;
 
 const LONGEST_WAIT: Duration = Duration::from_secs(5);
+const LAST_MOMENT: Duration = Duration::from_millis(500);
+const STILL_GOES_BACK: &str = "The person is bringing the files of this folder back to an earlier \
+state through Usta, and it is not over yet. Change no file now: wait a little and read again what \
+you need before you go on.";
 const AT_WORK: &str = "The agent is still at work. Stop it first, then bring the files back.";
 const OTHERS_AT_WORK: &str = "Another session is at work in this folder. Stop it first, then bring \
 the files back.";
@@ -114,9 +118,11 @@ impl Live {
             });
             let quick = tokio::time::timeout(LONGEST_WAIT, &mut taking).await;
             begun.store(quick.is_err(), Ordering::SeqCst);
-            if quick.is_err() {
-                way_back::closes(&ways_back).await;
-            }
+            let is_quiet = quick.is_ok() || way_back::closes(&ways_back, LAST_MOMENT).await;
+            let fact = match is_quiet {
+                true => fact,
+                false => Some(brief::context("UserPromptSubmit", STILL_GOES_BACK)),
+            };
             let _ = answer.send(fact);
             let news = match quick {
                 Ok(news) => news,
@@ -219,7 +225,7 @@ fn quietly(
     work: impl FnOnce() -> Result<(), GitError> + Send + 'static,
 ) -> JoinHandle<()> {
     tokio::task::spawn_blocking(move || match work() {
-        Err(GitError::NotARepository(_)) | Ok(()) => {}
+        Err(GitError::NotARepository(_) | GitError::NoFolder(_)) | Ok(()) => {}
         Err(error) => tracing::debug!(%error, what, "a point to go back to was not looked after"),
     })
 }

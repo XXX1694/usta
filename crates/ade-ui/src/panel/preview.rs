@@ -7,7 +7,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, FontWeight, TestSupportExt, Window, div, px};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
@@ -18,8 +18,9 @@ use crate::format::is_web_address;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
+use crate::team::measure::width_of;
 use crate::theme::layout;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, face, press, size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
@@ -122,7 +123,7 @@ pub(super) fn in_the_middle(place: &'static str, fault: Fault, panel: &Panel) ->
             div()
                 .w_full()
                 .max_w(width::NOTE)
-                .child(Notice::new(place, fault, &panel.cockpit)),
+                .child(Notice::new(place, fault, &panel.cockpit).yields_when(panel.chat_leads)),
         )
         .into_any_element()
 }
@@ -135,7 +136,7 @@ pub(super) fn below_it(place: &'static str, fault: Fault, panel: &Panel, cx: &Ap
         .py(space::S3)
         .border_t_1()
         .border_color(cx.theme().border)
-        .child(Notice::new(place, fault, &panel.cockpit))
+        .child(Notice::new(place, fault, &panel.cockpit).yields_when(panel.chat_leads))
         .into_any_element()
 }
 
@@ -144,7 +145,7 @@ pub(super) fn preview(
     session: &TaskSession,
     steps: &[Arc<TraceEvent>],
     checks: &[Arc<TraceEvent>],
-    cx: &Context<Panel>,
+    (window, cx): (&Window, &Context<Panel>),
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
     if view.state().project_of(session).is_none() {
@@ -166,7 +167,8 @@ pub(super) fn preview(
     let steps = steps_on(active, &view.surfaces_of(session), steps);
     let surfaces = surfaces(panel, session, active, cx);
     let control = strip_control(&run, stage.runs_here, cx);
-    let board = (active != Surface::Runtime).then(|| several_devices(panel, cx));
+    let is_named = has_room_for_the_board(panel, session, window, cx);
+    let board = (active != Surface::Runtime).then(|| several_devices(panel, is_named, cx));
     let strip = (surfaces.is_some() || control.is_some() || board.is_some()).then(|| {
         h_flex()
             .flex_none()
@@ -208,12 +210,28 @@ fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec
     steps.iter().filter(is_here).cloned().collect()
 }
 
-fn several_devices(panel: &Panel, cx: &App) -> Button {
+fn has_room_for_the_board(panel: &Panel, session: &TaskSession, window: &Window, cx: &App) -> bool {
+    let cockpit = panel.cockpit.read(cx);
+    let surfaces = cockpit.surfaces_of(session);
+    let words = surfaces.iter().map(|surface| surface.label());
+    let words = words.chain([say::panel::device_board()]);
+    let words = words.map(|word| {
+        let size = face::META.px();
+        width_of(word, size, FontWeight::MEDIUM, window, cx)
+    });
+    let between = space::S6 * surfaces.len() as f32;
+    let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
+    let wide = panel.width(window, cx);
+    let room = wide - space::S5 * 2. - between - button;
+    let is_wide = wide >= layout::PANEL_WIDTH;
+    is_wide && px(words.sum()) <= room
+}
+
+fn several_devices(panel: &Panel, is_named: bool, cx: &App) -> Button {
     let cockpit = panel.cockpit.clone();
-    let roomy = panel.cockpit.read(cx).fit_widths().panel >= layout::PANEL_WIDTH;
     Button::new(ids::PREVIEW_BOARD)
         .icon(inline_icon(IconName::Columns3))
-        .when(roomy, |button| button.label(say::panel::device_board()))
+        .when(is_named, |button| button.label(say::panel::device_board()))
         .accessibility_label(say::panel::device_board())
         .tooltip_with_action(say::panel::device_board(), &ShowBoard, None)
         .word(cx.theme().muted_foreground, cx)

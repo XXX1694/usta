@@ -103,8 +103,8 @@ impl Notice {
         leaf.row(beside, notice).pt(space::S6)
     }
 
-    pub(crate) fn yields_to_another_button(mut self) -> Self {
-        self.yields = true;
+    pub(crate) fn yields_when(mut self, yields: bool) -> Self {
+        self.yields = yields;
         self
     }
 
