@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 const POLL: Duration = Duration::from_millis(40);
 const WATCHFUL: Duration = Duration::from_millis(10);
 const ALONE: Duration = Duration::from_secs(2);
+const UNTIL_IT_STANDS: Duration = Duration::from_millis(2);
+const MAY_WRITE_ON: Duration = Duration::from_secs(60);
 const GRACE: Duration = Duration::from_secs(5);
 const DRAIN: Duration = Duration::from_secs(1);
 const PROBE: i32 = 0;
@@ -40,6 +42,23 @@ impl Limit {
     }
 }
 
+pub(crate) trait Watch {
+    fn is_alone(&mut self) -> bool;
+    fn writes(&self) -> bool;
+}
+
+struct Nobody;
+
+impl Watch for Nobody {
+    fn is_alone(&mut self) -> bool {
+        true
+    }
+
+    fn writes(&self) -> bool {
+        false
+    }
+}
+
 pub(crate) enum Ended {
     Itself(Output),
     TooLate,
@@ -47,7 +66,7 @@ pub(crate) enum Ended {
 }
 
 pub(crate) fn output_within(command: &mut Command, limit: &Limit) -> io::Result<Option<Output>> {
-    Ok(match output_while(command, limit, || true)? {
+    Ok(match output_while(command, limit, &mut Nobody)? {
         Ended::Itself(output) => Some(output),
         Ended::TooLate | Ended::Disturbed => None,
     })
@@ -56,7 +75,7 @@ pub(crate) fn output_within(command: &mut Command, limit: &Limit) -> io::Result<
 pub(crate) fn output_while(
     command: &mut Command,
     limit: &Limit,
-    mut is_alone: impl FnMut() -> bool,
+    watch: &mut impl Watch,
 ) -> io::Result<Ended> {
     lead_a_session_that_can_be_interrupted(command);
     let mut child = command
@@ -65,17 +84,26 @@ pub(crate) fn output_while(
         .spawn()?;
     let complaints = child.stderr.take().map(Complaints::gather);
     let begun = Instant::now();
+    let mut stops: Option<(Ended, Instant)> = None;
     let status = loop {
         if let Some(status) = child.try_wait()? {
             break status;
         }
-        if !is_alone() {
-            stop(&mut child)?;
-            return Ok(Ended::Disturbed);
+        if stops.is_none() {
+            let why = match watch.is_alone() {
+                false => Some(Ended::Disturbed),
+                true => limit.is_over(begun).then_some(Ended::TooLate),
+            };
+            stops = why.map(|why| (why, Instant::now()));
         }
-        if limit.is_over(begun) {
-            stop(&mut child)?;
-            return Ok(Ended::TooLate);
+        if let Some((why, since)) = stops.take() {
+            holds_still(&child);
+            if !watch.writes() || since.elapsed() >= MAY_WRITE_ON {
+                stop(&mut child)?;
+                return Ok(why);
+            }
+            goes_on(&child);
+            stops = Some((why, since));
         }
         thread::sleep(WATCHFUL);
     };
@@ -122,10 +150,24 @@ fn stop(child: &mut Child) -> io::Result<()> {
     child.wait().map(|_| ())
 }
 
-fn ends_first(child: &mut Child) -> io::Result<()> {
+fn tell(child: &Child, signal: i32) {
     if let Ok(leader) = i32::try_from(child.id()) {
-        unsafe { libc::kill(leader, libc::SIGINT) };
+        unsafe { libc::kill(leader, signal) };
     }
+}
+
+fn holds_still(child: &Child) {
+    tell(child, libc::SIGSTOP);
+    thread::sleep(UNTIL_IT_STANDS);
+}
+
+fn goes_on(child: &Child) {
+    tell(child, libc::SIGCONT);
+}
+
+fn ends_first(child: &mut Child) -> io::Result<()> {
+    tell(child, libc::SIGINT);
+    goes_on(child);
     let deadline = Instant::now() + ALONE;
     while child.try_wait()?.is_none() && Instant::now() < deadline {
         thread::sleep(WATCHFUL);

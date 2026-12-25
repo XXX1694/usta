@@ -11,7 +11,7 @@ use crate::error::GitError;
 use crate::foresight::{Foresight, foresee};
 use crate::halfway::halfway;
 use crate::hidden;
-use crate::limit::{Ended, Limit};
+use crate::limit::{Ended, Limit, Watch};
 use crate::quiet::Quiet;
 use crate::repo;
 use crate::run::{Git, args, failure};
@@ -72,7 +72,6 @@ fn join_foreseen(
     let before = Before::seen(&git, theirs, merged)?;
     let merge = args(&[&MERGE, options, &[theirs]]);
     let mut quiet = Quiet::around(root, before.theirs(), theirs, before.foretold())?;
-    let is_there = || before.holds_theirs(&git);
     let gate = match before.foretold() {
         Some(_) => Some(Gate::before(root, &before)?),
         None => None,
@@ -85,7 +84,12 @@ fn join_foreseen(
         None => Git::at(root),
     };
     let began = SystemTime::now();
-    let ended = runs.output_while(&merge, limit, || quiet.lasts(&git, is_there))?;
+    let mut watched = Watched {
+        quiet,
+        git: &git,
+        before: &before,
+    };
+    let ended = runs.output_while(&merge, limit, &mut watched)?;
     let is_refused = gate.as_ref().is_some_and(Gate::has_refused);
     drop((gate, reserved));
     if !matches!(ended, Ended::Itself(_)) {
@@ -99,6 +103,23 @@ fn join_foreseen(
         Ended::Disturbed => GitError::Disturbed,
     };
     before.restore(root, stopped)
+}
+
+struct Watched<'a> {
+    quiet: Quiet,
+    git: &'a Git<'a>,
+    before: &'a Before,
+}
+
+impl Watch for Watched<'_> {
+    fn is_alone(&mut self) -> bool {
+        let is_there = || self.before.holds_theirs(self.git);
+        self.quiet.lasts(self.git, is_there)
+    }
+
+    fn writes(&self) -> bool {
+        self.quiet.writes()
+    }
 }
 
 #[cfg(test)]
