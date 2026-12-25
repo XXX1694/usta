@@ -212,6 +212,7 @@ mod text_size;
 mod tips;
 mod toasts;
 mod tongue;
+mod triage;
 mod troubles;
 mod troubles_kept;
 mod two_sessions;

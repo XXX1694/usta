@@ -167,6 +167,7 @@ impl Shell {
                 this.shows_the_panel_window(wanted.types, cx);
             }),
         ];
+        let triage = Self::follows_the_triage((&cockpit, &session, &panel), window, cx);
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
             home: cx.new(|_| Home::new(cockpit.clone())),
@@ -176,7 +177,7 @@ impl Shell {
             beside,
             beside_focus,
             halves: Halves::default(),
-            triage: Self::follows_the_triage((&cockpit, &session, &panel), window, cx),
+            triage,
             panel,
             apart: None,
             window: window.window_handle(),

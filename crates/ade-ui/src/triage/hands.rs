@@ -44,18 +44,13 @@ impl Triage {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Subscription {
-        let (this, own) = (cx.weak_entity(), window.window_handle());
-        cx.observe_keystrokes(move |event, window, cx| {
+        let own = window.window_handle();
+        cx.observe_keystrokes(move |this, event, window, cx| {
             let key = &event.keystroke;
             let is_escape = key.key == "escape" && !key.modifiers.modified();
             let is_free = event.action.is_none() && !window.has_active_dialog(cx);
-            if window.window_handle() == own && is_escape && is_free {
-                this.update(cx, |this, cx| {
-                    if this.is_on() {
-                        this.leaves(cx);
-                    }
-                })
-                .ok();
+            if window.window_handle() == own && is_escape && is_free && this.is_on() {
+                this.leaves(cx);
             }
         })
     }

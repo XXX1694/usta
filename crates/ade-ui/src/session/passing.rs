@@ -1,4 +1,3 @@
-use ade_core::EventId;
 use gpui_kit::{AnyElement, App, Context, Entity, Focusable as _, Window};
 
 use super::sheet::Sheet;
@@ -19,25 +18,6 @@ impl SessionView {
     ) -> Option<AnyElement> {
         let triage = self.triage.as_ref()?.upgrade()?;
         triage::strip(&triage, sheet, window, cx)
-    }
-
-    pub(crate) fn reach_card(
-        &mut self,
-        card: EventId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let cockpit = self.cockpit.read(cx);
-        let shown = cockpit.shown_session();
-        let timeline = shown.and_then(|session| cockpit.state().timeline(session));
-        let mut rows = timeline
-            .into_iter()
-            .flat_map(|it| it.items())
-            .cloned()
-            .enumerate();
-        if let Some((row, item)) = rows.find(|(_, item)| item.key() == card) {
-            self.reach(row, &item, window, cx);
-        }
     }
 
     pub(crate) fn reach_the_notice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
