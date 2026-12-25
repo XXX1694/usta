@@ -87,8 +87,7 @@ fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + 
 
 impl SessionView {
     fn is_of_the_latest_team(&self, member: EventId, cx: &App) -> bool {
-        let picture = self.cockpit.read(cx).picture_of_the_team();
-        picture.is_some_and(|picture| picture.member(member).is_some())
+        self.cockpit.read(cx).is_of_the_latest_team(member)
     }
 
     fn came(&self, member: EventId, cx: &App) -> Edge {

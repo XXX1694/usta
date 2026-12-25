@@ -64,13 +64,15 @@ impl Cockpit {
         if self.state.session(id).is_none() {
             return;
         }
-        if self.selected.replace(id) != Some(id) {
+        if self.turns_to(id) {
             self.terminal_maximized = false;
         }
         self.look_for_a_terminal(id, cx);
         self.turn_from_commit();
         self.view = CenterView::Session;
-        self.load_history(id, cx);
+        for id in self.in_columns() {
+            self.load_history(id, cx);
+        }
         self.sees(&[id], cx);
         self.look_at_the_ground(cx);
         self.follow_git(&[], cx);

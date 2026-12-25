@@ -11,12 +11,31 @@ pub enum Lead {
     Sidebar,
     #[default]
     Panel,
+    Beside,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    Sidebar,
+    Panel,
+    Beside,
+}
+
+impl Lead {
+    fn gives_way(self) -> [Part; 3] {
+        match self {
+            Self::Sidebar => [Part::Panel, Part::Beside, Part::Sidebar],
+            Self::Panel => [Part::Sidebar, Part::Beside, Part::Panel],
+            Self::Beside => [Part::Panel, Part::Sidebar, Part::Beside],
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Want {
     pub sidebar: bool,
     pub panel: bool,
+    pub beside: bool,
     pub lead: Lead,
 }
 
@@ -24,6 +43,44 @@ pub struct Want {
 pub struct Fit {
     pub sidebar: bool,
     pub panel: bool,
+    pub beside: bool,
+}
+
+impl Fit {
+    fn chats(self) -> Pixels {
+        let least = layout::CENTER_MIN.px();
+        match self.beside {
+            true => least + least,
+            false => least,
+        }
+    }
+
+    fn takes(self, widths: Widths) -> Pixels {
+        let mut taken = self.chats();
+        if self.sidebar {
+            taken += widths.sidebar;
+        }
+        if self.panel {
+            taken += match self.beside {
+                true => widths.panel.min(layout::panel_range().start),
+                false => widths.panel,
+            };
+        }
+        taken
+    }
+
+    fn without(mut self, part: Part) -> Self {
+        match part {
+            Part::Sidebar => self.sidebar = false,
+            Part::Panel => self.panel = false,
+            Part::Beside => self.beside = false,
+        }
+        self
+    }
+
+    fn has_one_beside_the_chat(self) -> bool {
+        !self.beside && !(self.sidebar && self.panel)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,32 +101,18 @@ impl Default for Widths {
 }
 
 pub fn fit(want: Want, widths: Widths) -> Fit {
-    let room = |sidebar: bool, panel: bool| {
-        let mut taken = layout::CENTER_MIN.px();
-        if sidebar {
-            taken += widths.sidebar;
-        }
-        if panel {
-            taken += widths.panel;
-        }
-        widths.window >= taken
+    let mut fit = Fit {
+        sidebar: want.sidebar,
+        panel: want.panel,
+        beside: want.beside,
     };
-    if !(want.sidebar && want.panel) || room(true, true) {
-        return Fit {
-            sidebar: want.sidebar,
-            panel: want.panel,
-        };
+    for part in want.lead.gives_way() {
+        if fit.has_one_beside_the_chat() || widths.window >= fit.takes(widths) {
+            break;
+        }
+        fit = fit.without(part);
     }
-    match want.lead {
-        Lead::Panel => Fit {
-            sidebar: false,
-            panel: true,
-        },
-        Lead::Sidebar => Fit {
-            sidebar: true,
-            panel: false,
-        },
-    }
+    fit
 }
 
 #[derive(Debug, Default)]
@@ -90,12 +133,14 @@ impl Cockpit {
             return Want {
                 sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
                 panel: true,
+                beside: false,
                 lead: Lead::Sidebar,
             };
         }
         Want {
             sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
             panel: in_session && !self.panel_collapsed && !self.terminal_maximized(),
+            beside: in_session && self.beside().is_some() && !self.terminal_maximized(),
             lead: self.frame.lead,
         }
     }
@@ -109,21 +154,21 @@ impl Cockpit {
     }
 
     pub(super) fn has_room_for_the_panel(&self) -> bool {
-        let Widths {
-            window,
-            sidebar,
-            panel,
-        } = self.frame.widths;
-        let beside = match self.sidebar_shown() {
-            true => sidebar,
-            false => Pixels::ZERO,
+        let opened = Fit {
+            panel: true,
+            ..self.fit()
         };
-        window >= beside + layout::CENTER_MIN + panel
+        self.frame.widths.window >= opened.takes(self.frame.widths)
     }
 
     pub fn widest_panel(&self) -> Pixels {
         let Range { start, end } = layout::panel_range();
-        (self.frame.widths.window - layout::CENTER_MIN).clamp(start, end)
+        let (fit, widths) = (self.fit(), self.frame.widths);
+        let aside = match fit.beside && fit.sidebar {
+            true => widths.sidebar,
+            false => Pixels::ZERO,
+        };
+        (widths.window - aside - fit.chats()).clamp(start, end)
     }
 
     pub fn panel_width(&self) -> Pixels {

@@ -186,7 +186,7 @@ impl Cockpit {
     pub fn open_earlier(&mut self, session: Arc<TaskSession>, cx: &mut Context<Self>) {
         let id = session.id;
         if self.state.session(id).is_none() {
-            if self.selected.replace(id) != Some(id) {
+            if self.turns_to(id) {
                 self.terminal_maximized = false;
             }
             self.admit(session, cx);

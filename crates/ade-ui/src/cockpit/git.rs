@@ -152,8 +152,7 @@ impl Cockpit {
     }
 
     fn shows_git_of(&self, session: &TaskSession) -> bool {
-        (session.is_active() || self.selected == Some(session.id))
-            && !self.left_its_worktree(session)
+        (session.is_active() || self.has_a_column(session.id)) && !self.left_its_worktree(session)
     }
 
     pub(super) fn track(&mut self, root: PathBuf, cx: &mut Context<Self>) {

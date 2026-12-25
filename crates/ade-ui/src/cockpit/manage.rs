@@ -76,7 +76,7 @@ impl Cockpit {
         }
         if archived {
             self.pinned.retain(|pinned| *pinned != id);
-            if self.shown_session() == Some(id) {
+            if !self.leaves_its_column(id) && self.shown_session() == Some(id) {
                 self.view = CenterView::Home;
             }
         }

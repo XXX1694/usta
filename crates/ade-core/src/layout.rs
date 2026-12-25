@@ -19,6 +19,14 @@ pub struct WindowPlace {
     pub height: f32,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Beside {
+    pub session: SessionId,
+    pub other: SessionId,
+    pub share: f32,
+    pub is_right: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
@@ -42,6 +50,8 @@ pub struct Layout {
     pub commits_height: Option<f32>,
     #[serde(deserialize_with = "readable")]
     pub left_at: Option<i64>,
+    #[serde(deserialize_with = "readable")]
+    pub beside: Option<Beside>,
     #[serde(deserialize_with = "readable")]
     pub release_asked_at: Option<i64>,
     #[serde(deserialize_with = "readable")]

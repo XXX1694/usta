@@ -140,7 +140,7 @@ impl Cockpit {
         }
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
         if front {
-            self.selected = Some(id);
+            self.turns_to(id);
             self.terminal_maximized = false;
             self.view = CenterView::Session;
             self.look_for_a_terminal(id, cx);

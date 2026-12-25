@@ -1,13 +1,48 @@
-use ade_core::TimelineItem;
+use ade_core::{AgentStatus, EventId, TimelineItem};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Window, div};
+use gpui_kit::{AnyElement, App, Context, Window, div};
 
 use super::crew::Part;
+use super::items::{Place, Shape};
 use super::reader::Reading;
 use super::{SessionView, cards, items};
+use crate::ids;
+use crate::motion::Reveal;
 
 impl SessionView {
+    pub(super) fn item_at(&self, ix: usize, cx: &App) -> Option<(TimelineItem, Place)> {
+        let cockpit = self.cockpit.read(cx);
+        let session = cockpit.state().session(self.shown?)?;
+        let items = cockpit.state().timeline(session.id)?.items();
+        let item = items.get(ix)?.clone();
+        let before = ix.checked_sub(1).and_then(|before| items.get(before));
+        let leads_before = ix.checked_sub(1).and_then(|at| self.crew_lead(at, cx));
+        let place = Place {
+            before: match leads_before {
+                Some(_) => Some(Shape::Block),
+                None => before.map(Shape::of),
+            },
+        };
+        Some((item, place))
+    }
+
+    pub(super) fn shown_status(&self, cx: &App) -> AgentStatus {
+        self.shown
+            .and_then(|id| self.cockpit.read(cx).state().session(id))
+            .map_or(AgentStatus::Idle, |session| session.agent_status)
+    }
+
+    pub(super) fn reveal(&self, key: EventId, window: &Window, cx: &App) -> Reveal {
+        Reveal::new(
+            &ids::timeline_detail(key),
+            self.is_expanded(key),
+            self.folds.since(key),
+            window,
+            cx,
+        )
+    }
+
     pub(super) fn render_item(
         &mut self,
         ix: usize,

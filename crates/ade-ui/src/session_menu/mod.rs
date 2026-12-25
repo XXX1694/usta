@@ -75,6 +75,16 @@ fn items(
             },
         ))
     };
+    let menu = match archived || view.has_a_column(id) {
+        true => menu,
+        false => menu.item(entry(
+            say::columns::open_beside(),
+            cockpit,
+            move |cockpit, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.open_beside(id, cx));
+            },
+        )),
+    };
     if running {
         return menu.separator().item(entry(
             say::commands::end_session(),

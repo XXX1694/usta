@@ -5,6 +5,13 @@ use super::scoped;
 
 pub const SIDEBAR_HEAD: &str = "sidebar-head";
 pub const SESSION_HEAD: &str = "session-head";
+pub const CHAT_COLUMNS: &str = "chat-columns";
+pub const CHAT_FRONT: &str = "chat-front";
+pub const CHAT_BESIDE: &str = "chat-beside";
+pub const CHAT_COVER: &str = "chat-cover";
+pub const CHAT_BORDER: &str = "chat-border";
+pub const CHAT_CLOSE: &str = "chat-close";
+pub const CHAT_LANDING: &str = "chat-landing";
 pub const SESSION_NAME: &str = "session-name";
 pub const SESSION_STATUS: &str = "session-status";
 pub const PANEL_HEAD: &str = "panel-head";

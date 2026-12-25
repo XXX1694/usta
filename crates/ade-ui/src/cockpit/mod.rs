@@ -30,6 +30,7 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod pair;
 mod questions;
 mod readiness;
 mod rehouse;
@@ -81,6 +82,7 @@ pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
+pub use pair::Half;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -133,6 +135,7 @@ pub struct Cockpit {
     earlier: earlier::Earlier,
     steady: steady::Steady,
     away: away::Away,
+    pair: pair::Pair,
     turns: Turns,
     resync: history::Resync,
     search: spoken::Search,
@@ -194,6 +197,7 @@ impl Cockpit {
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),
             away: away::Away::default(),
+            pair: pair::Pair::default(),
             turns: Turns::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
@@ -289,11 +293,9 @@ impl Cockpit {
         let mut changes = Vec::new();
         let busy = self.terminals.read(cx).busy_sessions(cx);
         self.state.protect(
-            self.selected
-                .iter()
-                .chain(&self.earlier.wanted)
-                .chain(&self.pinned)
-                .copied()
+            self.in_columns()
+                .chain(self.earlier.wanted)
+                .chain(self.pinned.iter().copied())
                 .chain(busy),
         );
         self.looks_at_the_front();
@@ -323,7 +325,7 @@ impl Cockpit {
                 self.pages.forget(id);
                 self.turns.forget(id);
                 self.pinned.retain(|pinned| *pinned != id);
-                if self.selected == Some(id) {
+                if !self.leaves_its_column(id) && self.selected == Some(id) {
                     self.selected = None;
                     self.view = CenterView::Home;
                 }

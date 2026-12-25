@@ -10,12 +10,14 @@ use crate::shell::Shell;
 use crate::toasts::{self, Toast};
 use crate::{about, command_palette, new_session, projects, quit};
 
+mod beside;
 mod command;
 mod ide;
 mod menu;
 mod step;
 mod text;
 
+pub use beside::{CloseColumn, OpenBeside, ToTheLeft, ToTheRight};
 pub use command::{Command, commands, every_command, the_palette};
 pub use ide::*;
 pub use menu::*;
@@ -77,6 +79,7 @@ pub fn bind_keys(cx: &mut App) {
     ];
     let all = own
         .into_iter()
+        .chain(beside::bindings())
         .chain(ide::bindings())
         .chain(menu::bindings())
         .chain(text::bindings());
@@ -146,6 +149,7 @@ fn toggle_beside_the_chat(
 
 pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let handle = window.window_handle();
+    beside::bind(shell, handle, cx);
     ide::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
