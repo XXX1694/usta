@@ -2,7 +2,7 @@ use std::fs;
 use std::time::Duration;
 
 use ade_core::{QueueReason, QueueStep, time};
-use chrono::TimeDelta;
+use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::own_process::ran_in_its_own_process;
 use crate::yard::Yard;
@@ -77,6 +77,6 @@ async fn a_command_left_running_is_waited_for() {
     fs::write(yard.at("built"), "").unwrap();
     let done = yard.is_in(id, QueueStep::Done).await;
     let built = fs::metadata(yard.at("built")).unwrap().modified().unwrap();
-    let ended = done.ended_at.unwrap();
-    assert!(ended > built.into(), "it was over while its build went on");
+    let (ended, built) = (done.ended_at.unwrap(), DateTime::<Utc>::from(built));
+    assert!(ended > built, "it was over while its build went on");
 }
