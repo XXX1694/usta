@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use ade_core::{Project, Store, StoreTrouble, TaskSession};
 use ade_ui::cockpit::CenterView;
-use ade_ui::hearing::{self, Ear, Heard};
+use ade_ui::hearing::{self, Ear, Heard, Hears};
 use ade_ui::prefs::{self, Loaded};
 use ade_ui::storage::{Keeper, Opening};
 use ade_ui::{ids, instance, toasts};
@@ -16,12 +16,22 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 use tokio::sync::watch;
 
 use crate::support::settings::click;
-use crate::support::stored::{files, stand};
+use crate::support::stored::{Stand, files, stand, stand_at_a_host};
 use crate::support::{frame, wait_until};
 
 #[gpui_kit::test]
 fn a_damaged_history_is_kept_and_a_new_one_begins_on_a_press(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
+    begins_anew_on_a_press(&stand, cx);
+}
+
+#[gpui_kit::test]
+fn a_damaged_history_of_a_host_is_kept_and_a_new_one_begins_on_a_press(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    begins_anew_on_a_press(&stand, cx);
+}
+
+fn begins_anew_on_a_press(stand: &Stand, cx: &mut VisualTestContext) {
     let broken = "these are only words, not a database at all. ".repeat(40);
     fs::write(stand.file(), &broken).unwrap();
     stand.opens(cx);
@@ -85,6 +95,16 @@ fn sqlite(file: &Path, asked: &str) {
 #[gpui_kit::test]
 fn a_newer_history_offers_the_copy_and_goes_back_to_it(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
+    goes_back_to_the_copy(&stand, cx);
+}
+
+#[gpui_kit::test]
+fn a_host_goes_back_to_the_copy_as_well(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    goes_back_to_the_copy(&stand, cx);
+}
+
+fn goes_back_to_the_copy(stand: &Stand, cx: &mut VisualTestContext) {
     let store = Store::open(&stand.file()).unwrap();
     let shop = Project::new("shop", "/work/shop");
     let (kept, later) = (
@@ -251,6 +271,16 @@ fn a_kill_in_the_middle_does_not_hide_where_the_old_history_is(cx: &mut TestAppC
 #[gpui_kit::test]
 fn a_history_that_may_not_be_opened_goes_on_by_itself(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
+    goes_on_by_itself(&stand, cx);
+}
+
+#[gpui_kit::test]
+fn a_host_that_may_not_open_its_history_goes_on_by_itself(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    goes_on_by_itself(&stand, cx);
+}
+
+fn goes_on_by_itself(stand: &Stand, cx: &mut VisualTestContext) {
     fs::create_dir(stand.file()).unwrap();
     stand.opens(cx);
     let trouble = stand
@@ -274,7 +304,7 @@ fn a_bridge_that_did_not_start_tries_again_by_itself(cx: &mut TestAppContext) {
     let heard = Heard::default();
     let bridge = stand.runtime.block_on(ear.listen());
     assert!(bridge.is_err());
-    cx.update(|_, cx| hearing::settle(&stand.cockpit, bridge, ear, &heard, cx));
+    cx.update(|_, cx| hearing::settle(&stand.cockpit, bridge.map(Hears::Here), ear, &heard, cx));
     frame(cx);
     let told = |cx: &mut VisualTestContext| {
         stand.cockpit.update(cx, |cockpit, cx| {

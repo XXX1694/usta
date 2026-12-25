@@ -6,7 +6,7 @@ use ade_ui::{ids, toasts};
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::settings::click;
-use crate::support::stored::{files, stand};
+use crate::support::stored::{Stand, files, stand, stand_at_a_host};
 use crate::support::{self, frame, wait_until};
 
 fn hurt(file: &Path) {
@@ -115,6 +115,16 @@ fn one_row_that_cannot_be_read_is_not_a_damaged_history(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn a_history_damaged_at_work_has_a_way_out_and_keeps_what_is_open(cx: &mut TestAppContext) {
     let (stand, cx) = stand(cx);
+    has_a_way_out(&stand, cx);
+}
+
+#[gpui_kit::test]
+fn a_history_damaged_under_a_host_has_the_same_way_out(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    has_a_way_out(&stand, cx);
+}
+
+fn has_a_way_out(stand: &Stand, cx: &mut VisualTestContext) {
     stand.opens(cx);
     let shop = Project::new("shop", "/work/shop");
     let session = support::session(&shop, "Fix the total", AgentStatus::Idle);
