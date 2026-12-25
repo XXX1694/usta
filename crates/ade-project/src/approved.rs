@@ -1,8 +1,10 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use ade_core::ProjectId;
+use serde::{Deserialize, Serialize};
 
 use crate::config::{Gates, Run};
 use crate::error::ProjectError;
@@ -11,6 +13,7 @@ use crate::safe::{private_folder, replace_as};
 const FOLDER: &str = "gates";
 const RUN_FOLDER: &str = "runs";
 const LEFT_FOLDER: &str = "files-left";
+const SERVICES_FOLDER: &str = "services";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
@@ -30,11 +33,19 @@ pub fn standing(configured: Option<&Gates>, approved: Option<&Gates>) -> Standin
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApprovedServices {
+    pub print: String,
+    #[serde(default)]
+    pub services: BTreeMap<String, String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Approvals {
     folder: PathBuf,
     runs: PathBuf,
     left: PathBuf,
+    services: PathBuf,
 }
 
 impl Approvals {
@@ -43,6 +54,7 @@ impl Approvals {
             folder: home.join(FOLDER),
             runs: home.join(RUN_FOLDER),
             left: home.join(LEFT_FOLDER),
+            services: home.join(SERVICES_FOLDER),
         }
     }
 
@@ -137,6 +149,44 @@ impl Approvals {
             reason: error.to_string(),
         })?;
         private_folder(&self.runs)
+            .and_then(|()| replace_as(&path, text.as_bytes(), Some(0o600)))
+            .map_err(|source| ProjectError::Unwritable { path, source })
+    }
+
+    fn services_path(&self, project: ProjectId) -> PathBuf {
+        self.services.join(format!("{project}.toml"))
+    }
+
+    pub fn load_services(
+        &self,
+        project: ProjectId,
+    ) -> Result<Option<ApprovedServices>, ProjectError> {
+        let path = self.services_path(project);
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(source) => return Err(ProjectError::Unreadable { path, source }),
+        };
+        match toml::from_str(&text) {
+            Ok(approved) => Ok(Some(approved)),
+            Err(error) => Err(ProjectError::Config {
+                path,
+                reason: error.message().to_owned(),
+            }),
+        }
+    }
+
+    pub fn approve_services(
+        &self,
+        project: ProjectId,
+        services: &ApprovedServices,
+    ) -> Result<(), ProjectError> {
+        let path = self.services_path(project);
+        let text = toml::to_string_pretty(services).map_err(|error| ProjectError::Config {
+            path: path.clone(),
+            reason: error.to_string(),
+        })?;
+        private_folder(&self.services)
             .and_then(|()| replace_as(&path, text.as_bytes(), Some(0o600)))
             .map_err(|source| ProjectError::Unwritable { path, source })
     }

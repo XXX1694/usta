@@ -1,0 +1,5 @@
+# scene preview
+# only 1440x900-en 880x640-ru
+# tips
+next 2
+wait 1500

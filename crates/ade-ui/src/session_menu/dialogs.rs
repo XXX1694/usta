@@ -44,8 +44,41 @@ pub(super) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window,
         return;
     };
     match ask_to_end(view.ending(id, cx)) {
-        Some(note) => ask_and_end(cockpit, &session, note, window, cx),
-        None => cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx)),
+        Some(note) => ask_and_end(cockpit, &session, note, After::Stays, window, cx),
+        None => After::Stays.ends(cockpit, id, cx),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum After {
+    Stays,
+    IsPutAway,
+}
+
+impl After {
+    fn ends(self, cockpit: &Entity<Cockpit>, id: SessionId, cx: &mut App) {
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.end_session(id, cx);
+            if self == After::IsPutAway {
+                cockpit.archive_session(id, true, cx);
+            }
+        });
+    }
+}
+
+pub(crate) fn end_and_put_away(
+    cockpit: &Entity<Cockpit>,
+    id: SessionId,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let view = cockpit.read(cx);
+    let Some(session) = view.known_session(id) else {
+        return;
+    };
+    match ask_to_end(view.ending(id, cx)) {
+        Some(note) => ask_and_end(cockpit, &session, note, After::IsPutAway, window, cx),
+        None => After::IsPutAway.ends(cockpit, id, cx),
     }
 }
 
@@ -68,13 +101,14 @@ pub(crate) fn end_after_a_question(
     };
     let note = ask_to_end(view.ending(id, cx));
     let note = note.unwrap_or_else(|| what_stays(view, id).to_owned());
-    ask_and_end(cockpit, &session, note, window, cx);
+    ask_and_end(cockpit, &session, note, After::Stays, window, cx);
 }
 
 fn ask_and_end(
     cockpit: &Entity<Cockpit>,
     session: &TaskSession,
     note: String,
+    after: After,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -87,7 +121,7 @@ fn ask_and_end(
     };
     let cockpit = cockpit.clone();
     ask(question, window, cx, move |_, cx| {
-        cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx));
+        after.ends(&cockpit, id, cx)
     });
 }
 

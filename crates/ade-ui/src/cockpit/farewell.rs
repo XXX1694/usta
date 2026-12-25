@@ -1,13 +1,32 @@
 use std::sync::Arc;
 
 use ade_bridge::Health;
-use ade_core::{Project, ProjectId};
+use ade_core::{Project, ProjectId, SessionId};
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
-use super::{Cockpit, Trouble};
+use super::{CenterView, Cockpit, Trouble};
 
 impl Cockpit {
+    pub(super) fn says_farewell(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.links.forget(id);
+        self.forge.forget(id);
+        self.repairs.forget(id);
+        self.sharing.forget(id);
+        self.servers.forget(id);
+        self.loaded.remove(&id);
+        self.pages.forget(id);
+        self.turns.forget(id);
+        self.pinned.retain(|pinned| *pinned != id);
+        if !self.leaves_its_column(id) && self.selected == Some(id) {
+            self.selected = None;
+            self.view = CenterView::Home;
+        }
+        self.terminals
+            .update(cx, |terminals, cx| terminals.forget(id, cx));
+        self.release_device(id, cx);
+    }
+
     pub fn projects_with_hooks(&self) -> usize {
         self.health
             .values()

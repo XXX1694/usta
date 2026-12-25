@@ -1,0 +1,61 @@
+name: usta-test-shop
+x-ours: &ours
+  image: postgres:16-alpine
+  labels: { usta-test: "1" }
+services:
+  db:
+    <<: *ours
+    environment: { POSTGRES_PASSWORD: USTA_LEAK_7f3a_db }
+    ports: ["127.0.0.1:48010:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 2s, retries: 15 }
+  web:
+    <<: *ours
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while :; do
+          printf 'HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nusta\n' | nc -l -p 8080
+          echo 'GET / 200'
+        done
+    ports: ["127.0.0.1:48011:8080"]
+    depends_on: { db: { condition: service_healthy } }
+  crash:
+    <<: *ours
+    entrypoint:
+      - sh
+      - -c
+      - echo 'ERROR cannot read config, token=ghp_USTALEAK7f3a7f3a7f3a7f3a7f3a7f3a7f3a' >&2; exit 3
+  sleeper:
+    <<: *ours
+    entrypoint:
+      - sh
+      - -c
+      - |
+        trap 'exit 0' TERM
+        echo ready
+        while :; do sleep 1; done
+  sick:
+    <<: *ours
+    entrypoint: ["sleep", "3600"]
+    healthcheck: { test: ["CMD", "false"], interval: 1s, retries: 2 }
+  busy:
+    <<: *ours
+    profiles: ["busy"]
+    entrypoint: ["sleep", "3600"]
+    ports: ["127.0.0.1:48010:9999"]
+  loud:
+    <<: *ours
+    profiles: ["loud"]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        i=0
+        while :; do
+          awk -v r=$$i 'BEGIN { for (n = 1; n <= 1000; n++) print r, "line", n }'
+          i=$$((i+1))
+          sleep 0.1
+        done
+networks:
+  default: { labels: { usta-test: "1" } }

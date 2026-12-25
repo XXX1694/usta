@@ -57,6 +57,13 @@ pub mod layout {
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;
+    pub const PR_TITLE_LINES: usize = 3;
+    pub const COMMENT_LINES: usize = 6;
+    pub const ISSUE_LINES: usize = 6;
+    pub const ISSUE_LETTERS: usize = 70;
+    pub const ISSUE_ROOM: Pixels = px(240.);
+    pub const PR_LEAST_LINES: usize = 6;
+    pub const PR_MOST_LINES: usize = 24;
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
