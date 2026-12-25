@@ -25,6 +25,8 @@ pub enum Consequence {
     SomewhereUnsaid,
     RunsByItself,
     BringsScripts,
+    ChangesAServer,
+    SeenAtOnce,
 }
 
 impl Consequence {
@@ -46,6 +48,8 @@ impl Consequence {
             Consequence::SomewhereUnsaid => say::wish::somewhere_unsaid(),
             Consequence::RunsByItself => say::wish::runs_by_itself(),
             Consequence::BringsScripts => say::wish::brings_scripts(),
+            Consequence::ChangesAServer => say::wish::changes_a_server(),
+            Consequence::SeenAtOnce => say::wish::seen_at_once(),
         }
     }
 }
@@ -107,10 +111,17 @@ pub enum Act {
     MergePullRequest,
     ReadGithub,
     ChangeGithub,
+    PublishRelease,
+    ChangeRepository,
+    ChangeSecret,
+    StartWorkflow,
     Download,
     SendData,
     RunFromInternet,
     AnotherComputer,
+    RunOn(String),
+    RestartOn(String, String),
+    CopyTo(String),
     StartContainers,
     DeleteContainers,
     AskDatabase,
@@ -120,6 +131,8 @@ pub enum Act {
     StopPrograms,
     Publish,
     Deploy,
+    DeployLive,
+    ChangeOnAServer,
     DeleteOnAServer,
     OpenThing,
     ChangeMac,
@@ -133,7 +146,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub const FINAL: [Act; 19] = [
+    pub const FINAL: [Act; 25] = [
         Act::DeleteFiles,
         Act::DeleteFolder,
         Act::DeleteFilesAndFolders,
@@ -147,10 +160,16 @@ impl Act {
         Act::EmptyFiles,
         Act::ChangeData,
         Act::MergePullRequest,
+        Act::PublishRelease,
+        Act::ChangeRepository,
+        Act::ChangeSecret,
+        Act::StartWorkflow,
         Act::RunFromInternet,
         Act::DeleteContainers,
         Act::DeleteData,
         Act::Publish,
+        Act::DeployLive,
+        Act::ChangeOnAServer,
         Act::DeleteOnAServer,
         Act::EraseDisk,
     ];
@@ -158,6 +177,7 @@ impl Act {
     pub fn weight(&self) -> Weight {
         match self {
             act if Act::FINAL.contains(act) => Weight::Final,
+            Act::RunOn(_) | Act::RestartOn(..) | Act::CopyTo(_) => Weight::Final,
             Act::ReadSecrets
             | Act::InstallProgram
             | Act::RemoveProgram
@@ -200,12 +220,19 @@ impl Act {
             | Act::Publish
             | Act::DeleteOnAServer
             | Act::EraseDisk => Consequence::Undone,
+            Act::PublishRelease | Act::DeployLive => Consequence::SeenAtOnce,
+            Act::RunOn(_) | Act::RestartOn(..) | Act::CopyTo(_) | Act::ChangeOnAServer => {
+                Consequence::ChangesAServer
+            }
             Act::RunFromInternet | Act::DownloadAndRun => Consequence::Unchecked,
             Act::ReadSecrets => Consequence::ShowsSecrets,
             Act::InstallProgram | Act::RemoveProgram | Act::ChangeMac => Consequence::ChangesTheMac,
             Act::Push
             | Act::OpenPullRequest
             | Act::ChangeGithub
+            | Act::ChangeRepository
+            | Act::ChangeSecret
+            | Act::StartWorkflow
             | Act::SendData
             | Act::AnotherComputer
             | Act::Deploy => Consequence::LeavesTheMac,

@@ -3,6 +3,7 @@ use gpui_kit::{ElementId, SharedString};
 
 pub const COMPOSER: &str = "composer";
 pub const COMPOSER_MODE: &str = "composer-mode";
+pub const COMPOSER_BEGINS: &str = "composer-begins";
 pub const COMPOSER_SEND: &str = "composer-send";
 pub const COMPOSER_STOP: &str = "composer-stop";
 pub const COMPOSER_MODEL: &str = "composer-model";

@@ -221,8 +221,6 @@ impl TeamView {
                 ids::TEAM_LAST,
                 Place::Talk,
                 format!("{}, {all}", say::team::show_all()),
-                window,
-                cx,
             )
             .h(team::NEWEST)
             .justify_center()
@@ -247,7 +245,8 @@ impl TeamView {
                     }))
                     .child(icon(IconName::ChevronRight)),
             );
-        Some(row.test_support().into_any_element())
+        let row = self.stop(Place::Talk, row.test_support(), window, cx);
+        Some(row.into_any_element())
     }
 
     pub(super) fn light_up(&mut self, word: EventId, over: bool, cx: &mut Context<Self>) {

@@ -37,6 +37,15 @@ const NOTHING: Behind = Behind {
     scenes: &[],
 };
 
+const OF_THE_LINKS: &[&str] = &[
+    ids::SERVICES,
+    ids::SERVICES_ALL,
+    ids::CONNECTIONS_HEAD,
+    ids::ADD_A_LOG,
+    ids::TASK_LINK,
+];
+const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
+
 impl Part {
     pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
 
@@ -61,7 +70,12 @@ impl Part {
                 ],
                 ..NOTHING
             },
-            Part::Links | Part::Host => NOTHING,
+            Part::Links => Behind {
+                marks: OF_THE_LINKS,
+                scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Host => NOTHING,
         }
     }
 }
