@@ -14,6 +14,7 @@ use tokio::time::timeout;
 use crate::caller::{Caller, Stranger};
 use crate::door::Door;
 use crate::frame::Frame;
+use crate::letters::LONGEST_EVENT;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
@@ -26,6 +27,7 @@ pub const BUILD: &str = env!("CARGO_PKG_VERSION");
 const LAST_WORDS: Duration = Duration::from_secs(1);
 const SAYS_HELLO_WITHIN: Duration = Duration::from_secs(5);
 const LONGEST_HELLO: usize = 64 * 1024;
+const LONGEST_FROM_A_WINDOW: usize = 2 * LONGEST_EVENT;
 const NO_HELLO: &str = "say hello first";
 const NOT_HERE: &str = "this terminal is not here";
 const OTHER_PROTOCOL: &str = "this host speaks another protocol";
@@ -233,7 +235,7 @@ impl Host {
 async fn hears(host: &Host, who: &Hello, reads: OwnedReadHalf, outbox: &Arc<Outbox>) {
     let mut reads = BufReader::new(reads);
     loop {
-        let frame = match Frame::read(&mut reads).await {
+        let frame = match Frame::read_up_to(&mut reads, LONGEST_FROM_A_WINDOW).await {
             Ok(Some(frame)) => frame,
             Ok(None) => return,
             Err(error) => {

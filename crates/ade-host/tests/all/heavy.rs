@@ -131,6 +131,26 @@ async fn what_is_typed_into_a_program_that_does_not_read_costs_a_megabyte() {
 }
 
 #[tokio::test]
+async fn a_word_longer_than_any_window_says_is_not_even_read() {
+    let room = Room::new();
+    let mut window = Window::opens(&room).await;
+    let host = window.welcome.pid;
+    let mut screen = window.runs("stty raw -echo; echo up; sleep 600").await;
+    window.until(&mut screen, "up").await;
+    let before = weighs(host);
+    for _ in 0..4 {
+        let mut rude = Window::opens(&room).await;
+        let typed = vec![b'x'; 32 * 1024 * 1024];
+        rude.tries(ToHost::Input(screen.shown.terminal, typed))
+            .await;
+        rude.is_shown_out().await;
+    }
+    answers(&mut window).await;
+    let after = weighs(host);
+    assert!(after < before + MOST_MORE, "{before} -> {after} KB");
+}
+
+#[tokio::test]
 async fn a_window_that_asks_for_nonsense_and_does_not_read_is_let_go() {
     let room = Room::new();
     let mut window = Window::opens(&room).await;

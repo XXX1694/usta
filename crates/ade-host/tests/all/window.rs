@@ -102,7 +102,7 @@ impl Window {
     }
 
     pub async fn is_shown_out(&mut self) {
-        let left = async { while Frame::read(&mut self.stream).await.unwrap().is_some() {} };
+        let left = async { while let Ok(Some(_)) = Frame::read(&mut self.stream).await {} };
         tokio::time::timeout(PATIENCE, left).await.unwrap();
     }
 
