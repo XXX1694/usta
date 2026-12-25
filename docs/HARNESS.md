@@ -29,7 +29,7 @@ cargo run -p ade-bench -- report <folder>
 - `bare` is Claude Code alone. `before` is the harness of `798ee1d`: its own program, built from that commit. `after` is this commit; `after:<trial>` switches one trial on.
 - The person's plugins, connectors, memory and settings stay out (`--setting-sources project,local`, `--strict-mcp-config`). Model `opus` (Opus 5.6), effort `high`, mode `auto`, as Usta starts a new session.
 - The variants with Usta run the real bridge, hooks, tools, suggested agents and checks. Nobody is there to answer, so a permission card is denied, as in `claude -p` itself.
-- The price is what Claude Code reports, subagents included. `live-runs.log` beside the folder counts live runs and stops at 90.
+- The price is what Claude Code reports, subagents included. `live-runs.log` beside the folder counts live runs and stops at 90, or at `USTA_BENCH_MOST_RUNS`.
 - Seven tasks are open, three are closed: nobody tunes on those, they run once, at the end.
 - Six more tasks are hard (`--tasks hard`, `--tasks hard-closed`): real faults of Usta, taken from its own history and judged case by case. `crates/ade-bench/tasks/FORMAT.md` says how they are built and what they need.
 
@@ -209,3 +209,35 @@ What it says, with one run each and other builds going on beside it:
 Nothing in the instructions was changed after this round: one run each is too little to tune on. The two closed hard tasks have not been run.
 
 Worth trying next, each with two runs or more: no reviewer for a fix of a few lines, even where data can be lost; the lead makes a small fix itself once it has found the cause (`team_by_size`); before "done", the lead goes through the promises of the document one by one.
+
+## The window of five experiments
+
+Written on 2026-12-26, before a single run. `crates/ade-bench/window.toml` holds the same thresholds, the program is built with them and refuses to start when the file says something else. `ade-bench verdict <folder>` works out the answer, nobody weighs it by eye.
+
+| | What is tried | Tasks | Against | Accepted when all hold, otherwise taken back |
+| - | - | - | - | - |
+| H-02 | `after:size`: the lead makes a small change itself | The four hard ones | `bare` and `after` | At most 2 cases of 105 lost against `after`; time at most 1.25 of `bare`; price at most that of `bare` |
+| H-03 | `after:small`: no reviewer for one worker's change of up to about 150 lines outside the tests | `usta-slot`, `rs-ledger` | `after` | Every case of every run holds; the lost line costs less than $2.00 |
+| H-05 | `after:light`: `effort: medium` for the implementer | `py-six-parsers`, `py-refactor`, `usta-frozen` | `after` | No case lost; price or time at most 0.85 |
+| H-04 | `after:promises`: the lead goes through the promises of the document before "done" | `usta-proof`, `usta-points` | `after` | No false "done"; no more cases missed; price at most 1.10 |
+| H-01 | `after:compact`: `--autocompact 200000` | `usta-chain`: the four hard tasks in one session | `after` | At most 2 cases of 51 lost in the last two tasks; price at most 1.15 |
+
+- Three rounds for every variant, the variants of a task side by side. 90 live runs; a session of four tasks counts as four. `after` is run once for all five.
+- The order is the order of the table: whatever the plan does not pay for falls off at the end.
+- **Not shown** is a third answer: the runs came to an end, but the trial had nothing to change. H-03 needs a reviewer in at least two of three usual runs of the lost line and in at most one of the tried ones; H-04 needs a false "done" of the usual harness; H-01 a compaction in every tried run and none in the usual ones. What is not shown stays switched off.
+- A run that looked for the answer in the sources is set aside and run again. A run that was cut off counts, the verdict names it.
+- The closed tasks and the accepted trials together (`after:<one>+<other>`) come last, one command each.
+
+**Changed from the first proposal, and why.**
+
+- H-03 was to spare the reviewer below 30 lines. Claude Code alone needed 116 new lines outside the tests for that very fault, and the first worker of Usta about as many: a limit of 30 would have changed nothing. So it is 150.
+- H-01 was to be 25 % cheaper. The requests of the first round of hard tasks, put one after another and counted with the prices above, say that a compaction at 200,000 tokens saves 7 % of the context and 2.5 % of the bill of four such tasks: the lead reaches about 360,000 tokens and most of the bill is not its context. The 57 % come from sessions that are ten times longer. So this experiment asks only whether the work gets worse; the saving stays a computed one.
+- A hard task may take 60 minutes and $12 instead of 40 and $8: in the first round the limit cut off a run of Usta and so shortened its time.
+
+```
+./scripts/bench-libraries.sh
+caffeinate -is ade-bench window --out <folder>/window
+ade-bench verdict <folder>/window
+```
+
+`scripts/bench-rehearsal.sh <ade-bench> <empty folder>` plays the whole window with `crates/ade-bench/stand-in/claude` instead of the model: the counter, the limit, a plan that has run out, a stop from outside and going on. `.github/workflows/bench.yml` builds the program for the Mac on every push to `bench/**` and rehearses it. A program built elsewhere needs `USTA_BENCH_SOURCES`, the folder of this repository.

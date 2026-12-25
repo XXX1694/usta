@@ -43,3 +43,7 @@ run = "cargo test --quiet"
 Every run gets its libraries already built, as a copy that takes no room (APFS). Build them once, where `USTA_BENCH_LIBRARIES` or `~/.cache/usta-bench-libraries` says.
 
 An agent that looks into the history or the sources of Usta outside its own folder has seen the answer: such a run does not count. `ade-bench` names it in the report.
+
+## A session of several tasks
+
+`parts = ["usta-points", ...]` makes one long session out of tasks that are there: the prompt goes on with their prompts, their checks run in their folders. `check.sh` prints a line `PART <task> right/all` for each of them before the `SCORE` of all. Such a session is on the shelf `chain` and counts as many live runs as it has parts.

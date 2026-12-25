@@ -1,7 +1,10 @@
+use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
+use std::time::Duration;
 
 use anyhow::{Context as _, Result, bail};
 
@@ -17,7 +20,8 @@ use crate::variant::Variant;
 
 const ASIDE: &str = "aside";
 const STOP: &str = "stop";
-const MOST_FAULTS: usize = 3;
+const MOST_FAULTS: usize = 5;
+const SECONDS_AFTER_A_FAULT: u32 = 60;
 
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -111,14 +115,15 @@ pub fn work(settings: &Settings, jobs: Vec<Job>) -> Result<()> {
         settings,
         limits: Limits::new(&settings.out, settings.plan_most),
         ledger,
-        next: AtomicUsize::new(0),
+        waiting: Mutex::new(jobs.iter().collect()),
         done: AtomicUsize::new(0),
         faults: AtomicUsize::new(0),
         halted: AtomicBool::new(false),
+        all: jobs.len(),
     };
     thread::scope(|scope| {
         for _ in 0..settings.parallel.min(jobs.len()) {
-            scope.spawn(|| crew.take_from(&jobs));
+            scope.spawn(|| crew.work());
         }
     });
     if crew.done.into_inner() < jobs.len() {
@@ -131,22 +136,27 @@ struct Crew<'a> {
     settings: &'a Settings,
     limits: Limits,
     ledger: Ledger,
-    next: AtomicUsize,
+    waiting: Mutex<VecDeque<&'a Job>>,
     done: AtomicUsize,
     faults: AtomicUsize,
     halted: AtomicBool,
+    all: usize,
 }
 
-impl Crew<'_> {
+impl<'a> Crew<'a> {
     fn stops(&self) -> bool {
         self.halted.load(Ordering::Relaxed)
             || process::is_asked_to_stop()
             || self.settings.out.join(STOP).exists()
     }
 
-    fn take_from(&self, jobs: &[Job]) {
+    fn next(&self) -> Option<&'a Job> {
+        self.waiting.lock().ok()?.pop_front()
+    }
+
+    fn work(&self) {
         while !self.stops() {
-            let Some(job) = jobs.get(self.next.fetch_add(1, Ordering::Relaxed)) else {
+            let Some(job) = self.next() else {
                 return;
             };
             let ran = self
@@ -156,16 +166,28 @@ impl Crew<'_> {
             match ran {
                 Ok(told) => {
                     let done = self.done.fetch_add(1, Ordering::Relaxed) + 1;
-                    println!("{told}, {done} of {}", jobs.len());
+                    println!("{told}, {done} of {}", self.all);
                 }
-                Err(error) => {
-                    println!("{} did not run: {error:#}", job.name());
-                    let faults = self.faults.fetch_add(1, Ordering::Relaxed) + 1;
-                    if error.downcast_ref::<Halt>().is_some() || faults >= MOST_FAULTS {
-                        self.halted.store(true, Ordering::Relaxed);
-                    }
-                }
+                Err(error) => self.did_not_run(job, &error),
             }
+        }
+    }
+
+    fn did_not_run(&self, job: &'a Job, error: &anyhow::Error) {
+        println!("{} did not run: {error:#}", job.name());
+        let faults = self.faults.fetch_add(1, Ordering::Relaxed) + 1;
+        if error.downcast_ref::<Halt>().is_some() || faults >= MOST_FAULTS {
+            self.halted.store(true, Ordering::Relaxed);
+            return;
+        }
+        for _ in 0..SECONDS_AFTER_A_FAULT {
+            if self.stops() {
+                return;
+            }
+            thread::sleep(Duration::from_secs(1));
+        }
+        if let Ok(mut waiting) = self.waiting.lock() {
+            waiting.push_back(job);
         }
     }
 }

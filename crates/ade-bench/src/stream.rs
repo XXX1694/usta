@@ -307,8 +307,11 @@ mod tests {
     fn a_limit_of_the_plan_is_not_a_failure_of_the_agent() {
         let hit = json!({ "type": "result", "is_error": true, "result": "You've hit your session limit" });
         assert!(read(&hit.to_string()).ran_into_a_limit());
-        let failed = json!({ "type": "result", "is_error": true, "result": "It broke" });
-        assert!(!read(&failed.to_string()).ran_into_a_limit());
+        for said in ["It broke", "API Error: Overloaded"] {
+            let failed = json!({ "type": "result", "is_error": true, "result": said });
+            let told = read(&failed.to_string());
+            assert!(!told.ran_into_a_limit() && told.broke_off());
+        }
     }
 
     #[test]

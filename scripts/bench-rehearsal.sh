@@ -69,11 +69,11 @@ cat "$yard/stopped.txt"
 expect "agents left behind" "$(pgrep -f "$root/crates/ade-bench/stand-in/claude" | wc -l | tr -d ' ')" 0
 expect "results after a stop from outside" "$(runs)" 4
 
-echo "== the same command goes on where it stopped"
-wish '{"unsolved": ["usta-proof after"]}'
+echo "== the same command goes on where it stopped, a run that broke off comes again"
+wish '{"unsolved": ["usta-proof after"], "breaks_at": 7}'
 USTA_BENCH_MOST_RUNS=140 begin || failed=1
 expect "results at the end" "$(runs)" "$all"
-expect "runs counted in all, two were lost" "$(counted)" "$((to_go + 2))"
+expect "runs counted in all, three were lost" "$(counted)" "$((to_go + 3))"
 
 echo "== a finished folder starts nothing"
 before="$(counted)"
