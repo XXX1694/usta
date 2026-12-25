@@ -3,8 +3,8 @@ use std::sync::OnceLock;
 
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
-use crate::ids;
 use crate::shortcuts::Command;
+use crate::{gallery, ids};
 
 const HOST: &str = "USTA_HOST";
 const OFF: &str = "0";
@@ -46,7 +46,7 @@ const PHONE: Behind = Behind {
         ids::SETTINGS_PHONE_ASKS,
         ids::SETTINGS_QUEUE_PHONE,
     ],
-    samples: &["Phone"],
+    samples: &[gallery::PHONE],
     scenes: &[],
 };
 

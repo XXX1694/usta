@@ -39,6 +39,8 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
+pub(crate) const PHONE: &str = "Phone";
+
 const SECTIONS: [(&str, Sample); 46] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
@@ -66,7 +68,7 @@ const SECTIONS: [(&str, Sample); 46] = [
     ("What stands in the way", faults::faults),
     ("Pages", pages::rows),
     ("First run", first_run::steps),
-    ("Phone", phone::phone),
+    (PHONE, phone::phone),
     ("Answers", pages::answers),
     ("Rows", components::rows),
     ("Past sessions", sessions::past),
