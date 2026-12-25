@@ -71,8 +71,8 @@ fn drawn_sign(sign: Sign, cx: &App) -> AnyElement {
         Sign::Branch => inline_icon(IconName::GitBranch).into_any_element(),
         Sign::Waits => dot(fill::waiting(cx)).into_any_element(),
         Sign::Feather => {
-            let has_landed = release::landing(cx).is_none_or(|flight| flight.has_landed());
-            let feather = has_landed.then(|| release::sign(size::ICON_SM.px(), cx));
+            let is_here = release::has_its_sign(cx);
+            let feather = is_here.then(|| release::sign(size::ICON_SM.px(), cx));
             div()
                 .relative()
                 .size(size::ICON_SM)
@@ -148,7 +148,7 @@ impl Bar {
         let runs = (0..drawn.cell.runs.len()).map(|at| self.run(drawn, at, cx));
         let runs: Vec<Div> = runs.collect();
         let landing = match what {
-            What::Version => release::landing(cx).map_or(1.0, |flight| flight.words()),
+            What::Version => release::words(cx),
             _ => 1.0,
         };
         let line = h_flex()

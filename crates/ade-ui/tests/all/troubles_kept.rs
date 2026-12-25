@@ -11,6 +11,7 @@ use ade_ui::cockpit::HomeKey;
 use ade_ui::storage::rested;
 use ade_ui::{Shell, ids};
 use chrono::TimeDelta;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::failing::{headline, offers, shows};

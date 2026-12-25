@@ -132,7 +132,7 @@ impl Bar {
     }
 
     fn lays_out(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Drawn> {
-        let is_flying = release::landing(cx).is_some();
+        let is_flying = release::is_on_its_way(cx);
         if is_flying {
             self.looks(cx);
         }

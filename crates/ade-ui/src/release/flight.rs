@@ -18,7 +18,7 @@ const STEPS: u32 = 12;
 pub(super) type Slot = Rc<Cell<Option<Point<Pixels>>>>;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Flight(Duration);
+pub(super) struct Flight(Duration);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Fallen {
@@ -41,12 +41,12 @@ impl Flight {
         large + (small - large) * opened(self.0.saturating_sub(FALL_ROOM))
     }
 
-    pub(crate) fn words(self) -> f32 {
+    pub(super) fn words(self) -> f32 {
         let since = self.0.saturating_sub(FALL + WORDS_WAIT);
         (since.as_secs_f32() / WORDS_COME.as_secs_f32()).min(1.0)
     }
 
-    pub(crate) fn has_landed(self) -> bool {
+    pub(super) fn has_landed(self) -> bool {
         self.0 >= FALL
     }
 
