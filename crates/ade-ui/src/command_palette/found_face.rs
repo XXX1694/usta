@@ -62,6 +62,7 @@ impl FileFace {
         let letters = cut(&self.letters, self.name.len());
         let mark = self.mark;
         line()
+            .pl(space::S3 * self.depth as f32)
             .child(
                 div()
                     .min_w_0()

@@ -560,3 +560,40 @@ ru = "Перейти к определению"
 [go_to_definition_also]
 en = "symbol jump declaration"
 ru = "символ прыжок объявление"
+
+[sign_here]
+en = "in this file"
+ru = "в этом файле"
+
+[sign_symbols]
+en = "symbols"
+ru = "символы"
+
+[no_symbols]
+en = "No symbols: no language server speaks of this file."
+ru = "Символов нет: у этого файла нет языкового сервера."
+
+[no_symbols_without]
+with = ["server"]
+en = "No symbols: {server} is not on this Mac."
+ru = "Символов нет: на Mac нет {server}."
+
+[find_references]
+en = "Find the references"
+ru = "Найти, где используется"
+
+[find_references_also]
+en = "usage symbol where"
+ru = "ссылки символ где"
+
+[symbols_here]
+en = "Symbols of this file"
+ru = "Символы этого файла"
+
+[symbols_of_the_project]
+en = "Symbols of the project"
+ru = "Символы проекта"
+
+[symbols_also]
+en = "function class outline jump"
+ru = "функция класс список прыжок"

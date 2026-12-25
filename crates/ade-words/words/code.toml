@@ -577,3 +577,17 @@ ru = "Определение не нашлось"
 with = ["n: count"]
 en = { one = "{n} error", other = "{n} errors" }
 ru = { one = "{n} ошибка", few = "{n} ошибки", many = "{n} ошибок" }
+
+[no_references]
+en = "Nothing refers to it"
+ru = "Нигде не используется"
+
+[so_many_references]
+with = ["n: count"]
+en = { one = "Used in {n} place", other = "Used in {n} places" }
+ru = { one = "Используется в {n} месте", few = "Используется в {n} местах", many = "Используется в {n} местах" }
+
+[so_many_definitions]
+with = ["n: count"]
+en = { one = "{n} definition", other = "{n} definitions" }
+ru = { one = "{n} определение", few = "{n} определения", many = "{n} определений" }

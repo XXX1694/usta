@@ -27,7 +27,7 @@ impl Shell {
             let goes_back = key.key == "escape" && !key.modifiers.modified();
             if let Some(words) = words.filter(|_| goes_back) {
                 cx.stop_propagation();
-                command_palette::open_with(&cockpit, words, window, cx);
+                command_palette::open_asking(&cockpit, words, window, cx);
             }
         })
     }

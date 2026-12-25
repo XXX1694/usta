@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use ade_files::search::Hit;
+use ade_lsp::Symbol;
 use ade_words as say;
 use gpui_kit::SharedString;
 
@@ -21,6 +22,7 @@ pub(super) struct FileFace {
     pub folder: SharedString,
     pub letters: Vec<Range<usize>>,
     pub mark: Option<Mark>,
+    pub depth: usize,
     pub who: Option<SharedString>,
 }
 
@@ -74,6 +76,7 @@ impl Look {
             folder: folder.to_owned().into(),
             letters: letters_of_the_name(path, letters),
             mark,
+            depth: 0,
             who,
         };
         let target = Target::File { path: whole, spot };
@@ -99,6 +102,32 @@ impl Look {
         let label = format!("{}, {path}:{line}", hit.shown);
         found_row(label, target, Face::Line(Rc::new(face)))
     }
+}
+
+pub(super) fn symbol_row(symbol: &Symbol, is_here: bool, letters: Vec<Range<usize>>) -> Row {
+    let spot = Spot {
+        line: symbol.target.place.start.line + 1,
+        at: At::Wide(symbol.target.place.start.wide..symbol.target.place.start.wide),
+    };
+    let file = symbol.target.path.file_name().unwrap_or_default();
+    let place = match is_here {
+        true => spot.line.to_string(),
+        false => format!("{}:{}", file.to_string_lossy(), spot.line),
+    };
+    let of = symbol.of.clone().filter(|_| !is_here);
+    let face = FileFace {
+        name: symbol.name.clone().into(),
+        folder: of.unwrap_or_default().into(),
+        letters,
+        mark: None,
+        depth: if is_here { symbol.depth } else { 0 },
+        who: Some(place.into()),
+    };
+    let target = Target::File {
+        path: symbol.target.path.clone(),
+        spot: Some(spot),
+    };
+    found_row(symbol.name.clone(), target, Face::File(Rc::new(face)))
 }
 
 pub(super) fn rest_row(kind: Kind, left: usize) -> Row {

@@ -1,11 +1,13 @@
+use ade_lsp::Lead;
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::{AnyWindowHandle, App, Entity, KeyBinding, actions};
+use gpui_kit::{AnyWindowHandle, App, Entity, KeyBinding, Window, actions};
 
-use super::Command;
 use super::code::on_the_page;
 use super::command::command;
+use super::{Command, on};
 use crate::closed::Part;
+use crate::command_palette::{self, asked::Sign};
 use crate::editor::ON_THE_PAGE;
 use crate::editor::lines::Way;
 use crate::shell::Shell;
@@ -24,11 +26,17 @@ actions!(
         FindInFile,
         FindNext,
         ReplaceInFile,
-        GoToTheDefinition
+        GoToTheDefinition,
+        FindTheReferences,
+        SymbolsHere,
+        SymbolsOfTheProject
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 14] = [
+pub(super) const NEED_A_FILE: [&str; 17] = [
+    "usta::FindTheReferences",
+    "usta::SymbolsHere",
+    "usta::SymbolsOfTheProject",
     "usta::GoToTheDefinition",
     "usta::MoveLineUp",
     "usta::MoveLineDown",
@@ -109,6 +117,24 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::go_to_definition_also,
             || Box::new(GoToTheDefinition),
         ),
+        line(
+            say::commands::find_references,
+            IconName::Search,
+            say::commands::find_references_also,
+            || Box::new(FindTheReferences),
+        ),
+        line(
+            say::commands::symbols_here,
+            IconName::Search,
+            say::commands::symbols_also,
+            || Box::new(SymbolsHere),
+        ),
+        line(
+            say::commands::symbols_of_the_project,
+            IconName::Search,
+            say::commands::symbols_also,
+            || Box::new(SymbolsOfTheProject),
+        ),
     ]
 }
 
@@ -127,7 +153,15 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-g", FindNext, here),
         KeyBinding::new("cmd-alt-f", ReplaceInFile, here),
         KeyBinding::new("f12", GoToTheDefinition, here),
+        KeyBinding::new("shift-f12", FindTheReferences, here),
+        KeyBinding::new("cmd-shift-o", SymbolsHere, here),
+        KeyBinding::new("cmd-t", SymbolsOfTheProject, here),
     ]
+}
+
+pub(super) fn asks_by(sign: Sign, shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
+    let cockpit = shell.read(cx).cockpit().clone();
+    command_palette::open_asking(&cockpit, sign.letter().to_owned(), window, cx);
 }
 
 pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
@@ -170,7 +204,16 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         page.goes_to_a_found_place(1, cx);
     });
     on_the_page::<GoToTheDefinition>(shell, handle, cx, |page, window, cx| {
-        page.goes_to_the_definition(window, cx);
+        page.leads(Lead::Definition, window, cx);
+    });
+    on_the_page::<FindTheReferences>(shell, handle, cx, |page, window, cx| {
+        page.leads(Lead::References, window, cx);
+    });
+    on::<SymbolsHere>(shell, handle, cx, |shell, window, cx| {
+        asks_by(Sign::Here, shell, window, cx);
+    });
+    on::<SymbolsOfTheProject>(shell, handle, cx, |shell, window, cx| {
+        asks_by(Sign::Symbols, shell, window, cx);
     });
     on_the_page::<ReplaceInFile>(shell, handle, cx, |page, window, cx| {
         page.finds(true, window, cx);

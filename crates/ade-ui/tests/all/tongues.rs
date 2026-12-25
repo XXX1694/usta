@@ -177,3 +177,43 @@ fn a_refusal_is_remembered_for_the_project(cx: &mut TestAppContext) {
     assert_eq!(yard.reason(), None);
     assert!(!yard.room.path().join("log").exists());
 }
+
+#[gpui_kit::test]
+fn symbols_and_references_are_found_in_the_palette(cx: &mut TestAppContext) {
+    const TWO: &str = "fn total() {}\nfn rate() { total() }\ntotal();\n";
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_server("knows-all");
+    yard.opens_the_crate(TWO);
+    yard.presses("cmd-shift-o");
+    frame(yard.cx);
+    yard.presses("escape escape");
+    yard.answers(0);
+    yard.waits_until_it_stands(|it| *it == Standing::Ready);
+    let is_shut = |yard: &mut Yard<'_>| {
+        wait_until(yard.cx, "the palette to go", |cx| {
+            cx.update(|window, _| window.try_find(ids::PALETTE).is_none())
+        });
+        frame(yard.cx);
+    };
+    for (key, typed) in [("cmd-shift-o", "rat"), ("cmd-t", "rate")] {
+        yard.presses("cmd-up");
+        yard.presses(key);
+        yard.types(typed);
+        yard.cx
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(200));
+        yard.presses("enter");
+        is_shut(&mut yard);
+        let at = TWO.find("rate").unwrap();
+        assert_eq!(yard.cursor(), (at, at), "{key}");
+    }
+    yard.presses("cmd-up right right right");
+    yard.presses("shift-f12");
+    wait_until(yard.cx, "the places", |cx| {
+        cx.update(|window, _| window.try_find(ids::PALETTE).is_some())
+    });
+    yard.presses("down enter");
+    is_shut(&mut yard);
+    let second = TWO.match_indices("total").nth(1).unwrap().0;
+    assert_eq!(yard.cursor(), (second, second + 5));
+}

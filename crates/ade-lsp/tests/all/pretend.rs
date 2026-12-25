@@ -106,6 +106,27 @@ fn definition(text: &str, address: &Value, position: &Value) -> Value {
     json!([{ "uri": address, "range": range(&lines, at + 3, at + 3 + word.len()) }])
 }
 
+fn functions(text: &str, address: &Value) -> Value {
+    let lines = Lines::of(text);
+    let found = text.match_indices("fn ").map(|(at, word)| {
+        let start = at + word.len();
+        let name: String = text[start..].chars().take_while(|it| *it != '(').collect();
+        let place = range(&lines, start, start + name.len());
+        let location = json!({ "uri": address, "range": place });
+        json!({ "name": name, "kind": 12, "location": location })
+    });
+    found.collect()
+}
+
+fn references(text: &str, address: &Value, position: &Value) -> Value {
+    let word = word_at(text, position);
+    let lines = Lines::of(text);
+    let found = text.match_indices(word.as_str());
+    let found = found
+        .map(|(at, word)| json!({ "uri": address, "range": range(&lines, at, at + word.len()) }));
+    found.collect()
+}
+
 #[test]
 fn serves() {
     let (Ok(mode), Some(log)) = (env::var(MODE), env::var_os(LOG)) else {
@@ -116,6 +137,7 @@ fn serves() {
     let says = Says(Arc::new(Mutex::new(io::stdout())));
     let mut from = BufReader::new(io::stdin());
     let mut text = String::new();
+    let mut address = Value::Null;
     let mut is_first_question = true;
     writeln!(log, "began {}", std::process::id()).unwrap();
     if is("refuses") {
@@ -138,6 +160,11 @@ fn serves() {
                     "hoverProvider": true,
                     "textDocumentSync": 2,
                 });
+                if is("knows-all") {
+                    able["referencesProvider"] = json!(true);
+                    able["documentSymbolProvider"] = json!(true);
+                    able["workspaceSymbolProvider"] = json!(true);
+                }
                 if is("pulls") {
                     able["diagnosticProvider"] = json!({});
                 }
@@ -147,6 +174,7 @@ fn serves() {
                 }
             }
             "textDocument/didOpen" => {
+                address = params["textDocument"]["uri"].clone();
                 params["textDocument"]["text"]
                     .as_str()
                     .unwrap()
@@ -167,6 +195,12 @@ fn serves() {
                     }
                     says.answers(&id, &answer);
                 });
+            }
+            "textDocument/references" => {
+                says.answers(&id, &references(&text, &address, &params["position"]));
+            }
+            "textDocument/documentSymbol" | "workspace/symbol" => {
+                says.answers(&id, &functions(&text, &address));
             }
             "textDocument/hover" => {
                 let word = word_at(&text, &params["position"]);

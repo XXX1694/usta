@@ -7,6 +7,8 @@ pub enum Sign {
     #[default]
     Everything,
     Commands,
+    Here,
+    Symbols,
     Text,
     Line,
 }
@@ -19,12 +21,20 @@ pub struct Asked {
 }
 
 impl Sign {
-    pub const SHOWN: [Sign; 3] = [Sign::Commands, Sign::Text, Sign::Line];
+    pub const SHOWN: [Sign; 5] = [
+        Sign::Commands,
+        Sign::Here,
+        Sign::Symbols,
+        Sign::Text,
+        Sign::Line,
+    ];
 
     pub fn letter(self) -> &'static str {
         match self {
             Sign::Everything => "",
             Sign::Commands => ">",
+            Sign::Here => "@",
+            Sign::Symbols => "#",
             Sign::Text => "%",
             Sign::Line => ":",
         }
@@ -34,6 +44,8 @@ impl Sign {
         match self {
             Sign::Everything => "",
             Sign::Commands => say::commands::sign_commands(),
+            Sign::Here => say::commands::sign_here(),
+            Sign::Symbols => say::commands::sign_symbols(),
             Sign::Text => say::commands::sign_text(),
             Sign::Line => say::commands::sign_line(),
         }
@@ -117,6 +129,8 @@ mod tests {
             ("http://a", Sign::Everything, "http://a", None),
             ("> commit ", Sign::Commands, "commit", None),
             (" %a: 5", Sign::Text, "a: 5", None),
+            ("@weigh", Sign::Here, "weigh", None),
+            ("# Split", Sign::Symbols, "Split", None),
             (":", Sign::Line, "", None),
             (":42", Sign::Line, "", spot(42, At::Start)),
             (":42:7", Sign::Line, "", spot(42, At::Column(7))),

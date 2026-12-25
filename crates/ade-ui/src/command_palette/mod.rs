@@ -5,7 +5,9 @@ mod finder;
 mod foot;
 mod found;
 mod found_face;
+mod given;
 mod in_text;
+mod named;
 mod rank;
 mod rows;
 mod stop;
@@ -35,6 +37,7 @@ use crate::{files, ids, shortcuts};
 
 use asked::{Asked, Sign};
 use finder::Finder;
+pub(crate) use given::{Places, open_places};
 pub use rank::Sought;
 pub use rows::{Earlier, Kind, Row, Section, Target, found, sections};
 use talks::Talks;
@@ -55,21 +58,31 @@ struct Palette {
     _reading: Task<()>,
 }
 
-pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
-    open_with(cockpit, String::new(), window, cx);
-}
-
-pub(crate) fn open_with(
+pub(crate) fn open_asking(
     cockpit: &Entity<Cockpit>,
     words: String,
     window: &mut Window,
     cx: &mut App,
 ) {
+    open_with(cockpit, words, window, cx);
+}
+
+pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
+    open_with(cockpit, String::new(), window, cx);
+}
+
+fn open_with(
+    cockpit: &Entity<Cockpit>,
+    words: String,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Entity<Palette>> {
     if window.has_active_dialog(cx) {
-        return;
+        return None;
     }
     let palette = cx.new(|cx| Palette::new(cockpit.clone(), words, window, cx));
     let state = palette.read(cx).state.clone();
+    let opened = palette.clone();
     window.open_dialog(cx, move |dialog, window, _| {
         dialog
             .w(within(layout::PALETTE_WIDTH, window))
@@ -79,6 +92,7 @@ pub(crate) fn open_with(
             .child(div().id(ids::PALETTE).child(palette.clone()).test_support())
     });
     state.update(cx, |state, cx| state.focus(window, cx));
+    Some(opened)
 }
 
 impl Palette {
@@ -317,8 +331,11 @@ impl Render for Palette {
         let of_the_finder = self.finder.as_ref();
         let in_text = of_the_finder.and_then(|finder| finder.in_text.note());
         let told = in_text.map(SharedString::from);
+        let named = of_the_finder.filter(|finder| finder.is_about_symbols());
+        let named = named.and_then(|finder| finder.named.note(cx));
+        let told = told.or_else(|| named.map(SharedString::from));
         let told = told.or_else(|| self.talks.note().map(SharedString::from));
-        let is_at_rest = of_the_finder.is_some_and(|finder| finder.asked == Asked::default());
+        let is_at_rest = of_the_finder.is_some_and(|finder| finder.is_at_rest());
         let list = match told {
             Some(told) => list.footer(move |_, _, cx| foot::note(told.clone(), cx)),
             None if is_at_rest => {

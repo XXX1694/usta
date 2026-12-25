@@ -14,7 +14,9 @@ use super::arranged::{Sources, arranged, only_commands, resting, section};
 use super::asked::{Asked, Sign};
 use super::foot::nothing_with;
 use super::found::{Look, in_text_row, new_file_row, nothing_row, nowhere_row, spot_row};
+use super::given::Given;
 use super::in_text::InText;
+use super::named::Named;
 use super::rows::{Kind, Row, Section};
 use super::stop::Stop;
 use crate::closed::Part;
@@ -33,6 +35,8 @@ pub(super) struct Finder {
     pub(super) look: Look,
     pub(super) asked: Asked,
     pub(super) in_text: InText,
+    pub(super) named: Named,
+    pub(super) given: Given,
     pub(super) open: HashSet<Kind>,
     pub(super) goes_when_told: bool,
     in_front: Option<PathBuf>,
@@ -96,6 +100,8 @@ impl Finder {
             in_front,
             asked: Asked::default(),
             in_text: InText::default(),
+            named: Named::default(),
+            given: Given::default(),
             open: HashSet::new(),
             goes_when_told: false,
             found: Vec::new(),
@@ -108,7 +114,15 @@ impl Finder {
     }
 
     pub(super) fn is_behind(&self) -> bool {
-        self.is_ranking || self.in_text.is_behind()
+        self.is_ranking || self.in_text.is_behind() || self.named.is_behind()
+    }
+
+    pub(super) fn is_at_rest(&self) -> bool {
+        self.asked == Asked::default() && !self.given.is_there()
+    }
+
+    pub(super) fn is_about_symbols(&self) -> bool {
+        matches!(self.asked.sign, Sign::Here | Sign::Symbols)
     }
 
     fn sources<'a>(&'a self, of: &'a Palette) -> Sources<'a> {
@@ -205,6 +219,11 @@ impl Palette {
         finder._ranking = None;
         match finder.asked.sign {
             Sign::Text => self.seeks_in_the_text(cx),
+            Sign::Here | Sign::Symbols => {
+                finder.in_text = InText::default();
+                self.names(cx);
+            }
+            Sign::Everything if finder.given.is_there() => self.seek(cx),
             Sign::Everything if !finder.asked.is_nothing() && finder.index.is_some() => {
                 finder.in_text = InText::default();
                 self.ranks(cx);
@@ -259,6 +278,13 @@ impl Palette {
         let (mut best, mut meant) = (None, self.sought.clone());
         let mut shown: Vec<Section> = match finder.asked.sign {
             Sign::Text => vec![section(Kind::Best, finder.in_text.rows())],
+            Sign::Here | Sign::Symbols => {
+                let rows = finder.named.rows(finder.asked.sign, &self.sought, cx);
+                vec![section(Kind::Best, rows)]
+            }
+            Sign::Everything if finder.given.is_there() => {
+                vec![finder.given.section(&self.sought, &finder.asked.words)]
+            }
             Sign::Line => vec![section(Kind::Best, vec![Rc::new(finder.at_a_line(cx))])],
             Sign::Commands => {
                 let mut rows = only_commands(&from, &self.sought);

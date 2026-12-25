@@ -4,10 +4,11 @@ use gpui_kit::assets::IconName;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
 use super::command::command;
+use super::lines::asks_by;
 use super::{Command, on};
 use crate::closed::Part;
 use crate::cockpit::CenterView;
-use crate::command_palette::{self, asked::Sign};
+use crate::command_palette::asked::Sign;
 use crate::editor::page::CodePage;
 use crate::editor::{AT_A_PLACE, ON_THE_PAGE};
 use crate::shell::Shell;
@@ -32,7 +33,7 @@ actions!(
     ]
 );
 
-pub const BEHIND_CODE: [&str; 26] = [
+pub const BEHIND_CODE: [&str; 29] = [
     "usta::ToggleCode",
     "usta::OpenCodeFile",
     "usta::SaveFile",
@@ -59,6 +60,9 @@ pub const BEHIND_CODE: [&str; 26] = [
     "usta::FindNext",
     "usta::ReplaceInFile",
     "usta::GoToTheDefinition",
+    "usta::FindTheReferences",
+    "usta::SymbolsHere",
+    "usta::SymbolsOfTheProject",
 ];
 
 pub(super) fn commands() -> Vec<Command> {
@@ -166,9 +170,7 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         });
     });
     on::<GoToLine>(shell, handle, cx, |shell, window, cx| {
-        let cockpit = shell.read(cx).cockpit().clone();
-        let sign = Sign::Line.letter().to_owned();
-        command_palette::open_with(&cockpit, sign, window, cx);
+        asks_by(Sign::Line, shell, window, cx);
     });
     on_the_page::<OpenCodeFile>(shell, handle, cx, CodePage::asks_for_a_file);
     on_the_page::<SaveFile>(shell, handle, cx, CodePage::save);

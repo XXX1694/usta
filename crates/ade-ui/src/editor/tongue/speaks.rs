@@ -2,16 +2,15 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_lsp::{Event, Lead, LspError, Standing};
+use ade_lsp::{Event, Standing};
 use gpui_kit::prelude::*;
-use gpui_kit::{ClipboardItem, Context, Entity, Window};
+use gpui_kit::{ClipboardItem, Context, Entity};
 
 use super::{Asker, Finds, Home, Tongues, home_of};
 use crate::closed::Part;
 use crate::editor::document::{Document, Happening};
 use crate::editor::page::CodePage;
 use crate::editor::reasons::{Act, Reason};
-use crate::editor::tongue::ask::spot_of;
 
 impl CodePage {
     pub fn tongues(&self) -> &Tongues {
@@ -234,53 +233,6 @@ impl CodePage {
         if let Some(servers) = self.tongues.servers() {
             for key in self.tongues.missing() {
                 servers.asks_again(key);
-            }
-        }
-    }
-
-    pub fn goes_to_the_definition(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let Some(front) = self.front().cloned() else {
-            return;
-        };
-        let read = front.read(cx);
-        let (Some(field), Some(servers)) = (read.field(), self.tongues.servers()) else {
-            return;
-        };
-        let (path, cursor) = (read.path().to_owned(), field.read(cx).cursor());
-        let found = servers.leads(&path, cursor, Lead::Definition);
-        let handle = window.window_handle();
-        cx.spawn(async move |page, cx| {
-            let found = found.await;
-            handle
-                .update(cx, |_, window, cx| {
-                    page.update(cx, |page, cx| page.has_been_led(found, window, cx))
-                        .ok();
-                })
-                .ok();
-        })
-        .detach();
-    }
-
-    fn has_been_led(
-        &mut self,
-        found: Result<Vec<ade_lsp::Target>, LspError>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match found.unwrap_or_default().as_slice() {
-            [] => {
-                let words = match self.front().map(|front| front.read(cx).path()) {
-                    Some(path) if self.tongues.is_reading(path) => {
-                        ade_words::code::reads_the_project()
-                    }
-                    _ => ade_words::code::no_definition(),
-                };
-                crate::toasts::push(crate::toasts::Toast::info(words), window, cx);
-            }
-            [first, ..] => {
-                let (path, spot) = (first.path.clone(), spot_of(first));
-                self.cockpit
-                    .update(cx, |cockpit, cx| cockpit.open_at(path, Some(spot), cx));
             }
         }
     }

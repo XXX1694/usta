@@ -100,6 +100,11 @@ fn hit(line: u32, text: &str, places: Vec<Range<usize>>) -> Option<Hit> {
     })
 }
 
+pub fn hit_at(line: u32, text: &str, place: Range<usize>) -> Option<Hit> {
+    text.get(place.clone())?;
+    hit(line, text, Vec::from([place]))
+}
+
 struct Gathers<'a> {
     matcher: &'a RegexMatcher,
     hits: Vec<Hit>,

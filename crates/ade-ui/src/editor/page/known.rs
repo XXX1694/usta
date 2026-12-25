@@ -1,5 +1,7 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
+use ade_lsp::{Servers, Standing};
 use gpui_kit::App;
 use gpui_kit::component::input::{Rope, RopeExt as _};
 
@@ -22,6 +24,27 @@ pub(crate) fn lines_in_front(cx: &App) -> Option<usize> {
     let page = page(cx)?;
     let field = page.read(cx).front()?.read(cx).field()?;
     Some(field.read(cx).text().lines_len())
+}
+
+pub(crate) struct Speaker {
+    pub(crate) path: PathBuf,
+    pub(crate) servers: Option<Arc<Servers>>,
+    pub(crate) standing: Option<Standing>,
+}
+
+pub(crate) fn speaker(cx: &App) -> Option<Speaker> {
+    let page = page(cx)?;
+    let page = page.read(cx);
+    let path = page.desk.front()?.to_owned();
+    Some(Speaker {
+        servers: page.tongues().servers().cloned(),
+        standing: page.tongues().standing(&path).cloned(),
+        path,
+    })
+}
+
+pub(in crate::editor) fn unsaved_texts_of(page: &CodePage, cx: &App) -> Vec<(PathBuf, Rope)> {
+    page.unsaved_texts(cx)
 }
 
 impl CodePage {
