@@ -12,6 +12,7 @@
 - `StoreAsk::Fork` copies the rows of the chat with ids of their own (`EventId::derived`), so nothing of the copy shows in the original. What the original had spent is not counted again. An older host does not know this ask: then the chat of the copy begins empty and says so.
 - In a worktree of its own the copy begins at the commit of the original and takes its uncommitted files along (`ade_git::bring_edits`), but only when it goes on from the last message: the files of an earlier moment are not known. What stayed is told in a line. A session that already has a worktree always gets a new one.
 - Text from strangers in the conversation is remembered for the copy too, so the guard asks there as in the first one.
+- The menu asks for the copy only after it has closed: with the keyboard still in the menu Usta would take the person for gone elsewhere and leave the new session in the background. A test of the menu found it.
 - No checkpoint of its own for a goal: `/goal` fires `UserPromptSubmit`, so the point is taken already. The goal card got the sign that leads to it.
 
 ## Design

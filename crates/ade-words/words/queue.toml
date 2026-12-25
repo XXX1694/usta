@@ -75,7 +75,7 @@ ru = "Ничего"
 [percent]
 with = ["share"]
 en = "{share}%"
-ru = "{share}\u00A0%"
+ru = "{share}%"
 
 [host_was_down]
 en = "Usta did not run for a while. The tasks are kept."
@@ -107,21 +107,21 @@ ru = "Лимит исчерпан. Очередь продолжит после 
 [reserve_until]
 with = ["used", "kept", "at"]
 en = "{used}% used. The last {kept}% are yours, the queue goes on at {at}."
-ru = "Израсходовано {used}\u00A0%. Последние {kept}\u00A0% ваши, очередь продолжит в {at}."
+ru = "Израсходовано {used}%. Последние {kept}% ваши, очередь продолжит в {at}."
 
 [reserve]
 with = ["used", "kept"]
 en = "{used}% used. The last {kept}% are yours."
-ru = "Израсходовано {used}\u00A0%. Последние {kept}\u00A0% ваши."
+ru = "Израсходовано {used}%. Последние {kept}% ваши."
 
 [spends_until]
 with = ["kept", "at"]
 en = "Spending your {kept}% until {at}."
-ru = "Тратит ваши {kept}\u00A0% до {at}."
+ru = "Тратит ваши {kept}% до {at}."
 
 [battery]
 en = "Battery under 20%. New tasks wait for the power."
-ru = "Батарея ниже 20\u00A0%. Новые задачи ждут питания."
+ru = "Батарея ниже 20%. Новые задачи ждут питания."
 
 [asked_many]
 with = ["n: spelled"]
@@ -135,12 +135,12 @@ ru = "Расход пока не известен. Первая задача е�
 [used_of_five_hours]
 with = ["used", "stops"]
 en = "{used}% of the 5-hour limit used. The queue stops at {stops}%."
-ru = "Израсходовано {used}\u00A0% пятичасового лимита. Очередь остановится на {stops}\u00A0%."
+ru = "Израсходовано {used}% пятичасового лимита. Очередь остановится на {stops}%."
 
 [used_of_the_week]
 with = ["used", "stops"]
 en = "{used}% of the weekly limit used. The queue stops at {stops}%."
-ru = "Израсходовано {used}\u00A0% недельного лимита. Очередь остановится на {stops}\u00A0%."
+ru = "Израсходовано {used}% недельного лимита. Очередь остановится на {stops}%."
 
 [next]
 en = "next, when a place is free"

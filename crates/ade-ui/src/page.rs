@@ -107,10 +107,12 @@ pub fn running_head(
     let corner = !cockpit.read(cx).sidebar_shown();
     is_past_its_title(scroll).then(|| {
         let name = div()
+            .id(ids::PAGE_RUNNING_HEAD)
             .min_w_0()
             .truncate()
             .type_running_head()
-            .child(name.into());
+            .child(name.into())
+            .test_support();
         let line = h_flex()
             .w_full()
             .max_w(paper::PAGE)
@@ -121,7 +123,7 @@ pub fn running_head(
             .child(entering(name, ids::PAGE_RUNNING_HEAD.into(), cx));
         let head = div()
             .absolute()
-            .top(-size::HEAD)
+            .top_0()
             .left_0()
             .right_0()
             .h(size::HEAD)

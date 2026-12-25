@@ -3,12 +3,11 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use ade_core::{
-    BusEvent, GroupHeld, GroupState, ModelChoice, NoPicture, PermissionDecision, QueueDo,
-    QueueReason, QueueStep, QueuedTask, SessionId, Store, TaskCheck, TracePayload, UserReply,
-    VariantChecks, VariantDraft, VariantGroup, VariantPicture, VariantsDo, VariantsDraft,
+    GroupHeld, GroupState, ModelChoice, NoPicture, QueueDo, QueueReason, QueueStep, QueuedTask,
+    SessionId, Store, TaskCheck, VariantChecks, VariantDraft, VariantGroup, VariantPicture,
+    VariantsDo, VariantsDraft,
 };
 use ade_git::{CommitId, Pool, Wanted};
-use ade_host::wire::ToHost;
 use uuid::Uuid;
 
 use crate::yard::{Yard, a_folder_with_a_shop};
@@ -187,17 +186,7 @@ async fn every_line_of_the_comparison_comes_from_its_own_source() {
     draft.check = TaskCheck::Own("! grep -q broken result.txt".to_owned());
     yard.tries(draft).await;
     let card = yard.shows_a_card().await;
-    let TracePayload::Permission { request_id, .. } = card.payload else {
-        unreachable!("a card of a permission was waited for");
-    };
-    let reply = UserReply::Permission {
-        session_id: card.session_id,
-        request_id,
-        decision: PermissionDecision::AllowOnce,
-        reason: None,
-    };
-    let written = ade_core::wire::write(&BusEvent::Reply(reply.into())).unwrap();
-    yard.window.says(ToHost::Publish(1, written)).await;
+    yard.allows(card).await;
     let ready = yard.until_ways("the judgement", is_judged).await;
     let [first, second, third] = &ready.variants[..] else {
         panic!("three were tried");

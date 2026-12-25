@@ -113,8 +113,7 @@ impl Drive {
         told: mpsc::UnboundedReceiver<Word>,
     ) -> Result<Self, StoreError> {
         let heard = desk.bus.queue(is_about_the_queue);
-        let store = Arc::clone(&desk.store);
-        let kept = grounds.outfit.clone();
+        let (store, kept) = (Arc::clone(&desk.store), grounds.outfit.clone());
         let read = spawn_blocking(move || {
             let outfit = std::fs::read(&kept).ok();
             let outfit = outfit.and_then(|outfit| serde_json::from_slice(&outfit).ok());

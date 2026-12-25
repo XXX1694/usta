@@ -9,7 +9,7 @@ use ade_bridge::Forwarder;
 use ade_core::{
     AgentKind, BusEvent, PermissionDecision, Project, QueueAsk, QueueDo, QueueDraft, QueueStep,
     QueueTaskId, QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent,
-    TracePayload, Unsent, UserReply, VariantGroup, VariantsDo, VariantsDraft, WindowId,
+    TracePayload, Unsent, UserReply, VariantGroup, WindowId,
 };
 use ade_forge::Doors;
 use ade_host::Letters;
@@ -162,6 +162,8 @@ $more"
   while hook ask Stop ',"last_assistant_message":"It is done"' | grep -q '"block"'; do sleep 0.1; done
 done
 "#;
+
+mod tried;
 
 pub struct Yard {
     pub house: House,
@@ -352,35 +354,6 @@ impl Yard {
         let what = format!("the task to be in {step:?}");
         self.until(&what, |task| task.id == id && task.step == step)
             .await
-    }
-
-    pub async fn tries(&mut self, draft: VariantsDraft) -> VariantGroup {
-        let text = draft.text.clone();
-        self.asks(QueueDo::Variants(VariantsDo::Add(Box::new(draft))))
-            .await;
-        self.until_ways("the group to be there", |group| group.text == text)
-            .await
-    }
-
-    pub fn ways_told(&self) -> &[VariantGroup] {
-        &self.ways
-    }
-
-    pub async fn until_ways(
-        &mut self,
-        what: &str,
-        is_so: impl Fn(&VariantGroup) -> bool,
-    ) -> VariantGroup {
-        let begun = Instant::now();
-        loop {
-            if let Some(found) = self.ways.last().filter(|group| is_so(group)) {
-                return found.clone();
-            }
-            let is_late = begun.elapsed() >= PATIENCE;
-            let last = self.ways.last();
-            assert!(!is_late, "{what}: {last:#?}\n{}", self.how_it_stands());
-            self.hears().await;
-        }
     }
 
     pub fn steps_of(&self, id: QueueTaskId) -> Vec<QueueStep> {

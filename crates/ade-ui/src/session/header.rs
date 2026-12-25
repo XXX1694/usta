@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, Project, TaskSession, time};
+use ade_core::{AgentStatus, GateStatus, Project, TaskSession, Tone as Proven, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -9,8 +9,11 @@ use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
+use crate::bar;
+use crate::cockpit::Cockpit;
 use crate::column_head::{self, Rule};
 use crate::figures::quiet_stat;
+use crate::forge::PrMood;
 use crate::ids;
 use crate::status::{Tone, status_label};
 use crate::theme::layout;
@@ -51,6 +54,11 @@ impl SessionView {
             true => AgentStatus::Idle,
             false => session.agent_status,
         };
+        let is_alone = !view.sidebar_shown() && !bar::is_shown(view, cx);
+        let status = match status == AgentStatus::ReadyForReview && has_fallen(session, view) {
+            true => AgentStatus::GateFailed,
+            false => status,
+        };
         let beside = self.sheet().annotated() && view.sidebar_shown();
         let tight = room <= Room::Tight;
         let title = v_flex()
@@ -89,7 +97,7 @@ impl SessionView {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
                 .child(title)
                 .children(changed)
-                .children((!view.sidebar_shown() && tells(status)).then(|| {
+                .children((is_alone && tells(status)).then(|| {
                     h_flex()
                         .flex_none()
                         .px(space::S1)
@@ -142,6 +150,14 @@ impl SessionView {
         );
         column_head::column_head(ids::SESSION_HEAD, Rule::Open, row, cx)
     }
+}
+
+fn has_fallen(session: &TaskSession, cockpit: &Cockpit) -> bool {
+    let evidence = cockpit.evidence_of(session);
+    let is_broken = evidence.is_some_and(|evidence| evidence.tone == Proven::Failed);
+    let pr = cockpit.pr_told(session.id);
+    let waits = pr.is_some_and(|(mood, _)| mood == PrMood::NeedsYou);
+    session.gate_status == GateStatus::Failed || is_broken || waits
 }
 
 fn tells(status: AgentStatus) -> bool {
