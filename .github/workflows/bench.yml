@@ -1,0 +1,76 @@
+name: bench
+
+on:
+  push:
+    branches: ["bench/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-crates-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            check-crates-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: The program of the bench
+        run: |
+          cargo build -p ade-bench --locked
+          mkdir -p bench
+          cp target/debug/ade-bench bench/ade-bench
+          git rev-parse HEAD > bench/commit
+          rustc --version > bench/rustc
+          (cd bench && shasum -a 256 ade-bench > ade-bench.sha256 && cat ade-bench.sha256)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ade-bench
+          path: bench
+          if-no-files-found: error
+
+      - name: The tests that need a Mac
+        run: cargo test -p ade-bench --locked
+
+      - name: Libraries for the hard tasks
+        run: ./scripts/bench-libraries.sh
+
+      - name: Every task can be solved and is not solved yet
+        run: bench/ade-bench prove usta-chain,usta-ended,usta-store,rs-ledger,py-refactor,py-six-parsers
+
+      - name: The window with a stand-in for the model
+        run: ./scripts/bench-rehearsal.sh "$PWD/bench/ade-bench" "$RUNNER_TEMP/rehearsal" window 2>&1 | tee bench/rehearsal.txt; exit "${PIPESTATUS[0]}"
+        shell: bash
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rehearsal
+          path: |
+            bench/rehearsal.txt
+            ${{ runner.temp }}/rehearsal/runs
+          if-no-files-found: ignore

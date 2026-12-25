@@ -63,10 +63,6 @@ impl Experiment {
             .chain([&self.usual, &self.tried])
             .map(String::as_str)
     }
-
-    pub fn rules(&self) -> impl Iterator<Item = &Rule> {
-        self.shown.iter().chain(&self.accept).chain(&self.either)
-    }
 }
 
 #[derive(Deserialize)]
@@ -135,7 +131,8 @@ mod tests {
             for name in &variants {
                 Variant::named(name, None).unwrap();
             }
-            for rule in experiment.rules() {
+            let rules = experiment.shown.iter().chain(&experiment.accept);
+            for rule in rules.chain(&experiment.either) {
                 let limits = [
                     rule.against.is_some(),
                     rule.at_most.is_some(),

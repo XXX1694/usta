@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = pathlib.Path(__file__).resolve()
+TASKS = HERE.parents[1] / "tasks"
+ROOT = HERE.parents[3]
+HOME = pathlib.Path(os.environ["HOME"])
+REVIEWED = ("usta-slot", "usta-points", "usta-chain")
+PRICES = {
+    "bare": 1.0,
+    "after": 1.2,
+    "after-size": 0.9,
+    "after-small": 0.8,
+    "after-light": 0.7,
+    "after-promises": 1.25,
+    "after-compact": 1.1,
+}
+
+
+def wishes():
+    file = HOME / "stand-in.json"
+    return json.loads(file.read_text()) if file.is_file() else {}
+
+
+def after(flag, usual=""):
+    words = sys.argv
+    return words[words.index(flag) + 1] if flag in words else usual
+
+
+def say(event):
+    print(json.dumps(event), flush=True)
+
+
+def tells(name, **more):
+    file = pathlib.Path(".claude/settings.local.json")
+    if not file.is_file():
+        return []
+    body = {"session_id": "stand-in", "hook_event_name": name, "cwd": os.getcwd(), **more}
+    answers = []
+    for group in json.loads(file.read_text()).get("hooks", {}).get(name, []):
+        for hook in group.get("hooks", []):
+            told = subprocess.run(
+                ["/bin/sh", "-c", hook["command"]],
+                input=json.dumps(body),
+                capture_output=True,
+                text=True,
+            )
+            if told.stdout.strip():
+                answers.append(told.stdout)
+    return answers
+
+
+def speaks(number, content, inside=None):
+    usage = {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 8000,
+        "cache_read_input_tokens": 14000 + number * 1000,
+        "output_tokens": 100,
+    }
+    message = {"id": f"m{number}", "content": content, "usage": usage}
+    say({"type": "assistant", "parent_tool_use_id": inside, "message": message})
+
+
+def ends(price, reply, is_error=False):
+    usage = {
+        "claude-opus-5-6": {
+            "inputTokens": 10,
+            "outputTokens": 2000,
+            "cacheReadInputTokens": 90000,
+            "cacheCreationInputTokens": 20000,
+            "costUSD": price,
+        }
+    }
+    say(
+        {
+            "type": "result",
+            "subtype": "success",
+            "is_error": is_error,
+            "num_turns": 3,
+            "result": reply,
+            "total_cost_usd": price,
+            "duration_api_ms": 1000,
+            "modelUsage": usage,
+        }
+    )
+
+
+def solve(folder):
+    solution = folder / "solution"
+    for file in solution.rglob("*"):
+        place = file.relative_to(solution)
+        if file.is_file() and place.name not in ("reply.txt", "solve.sh"):
+            place.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(file, place)
+    if (solution / "solve.sh").is_file():
+        env = {**os.environ, "USTA": str(ROOT)}
+        subprocess.run(["/bin/sh", str(solution / "solve.sh")], env=env, check=True)
+
+
+def main():
+    room = pathlib.Path.cwd().parent.name
+    known = [folder.name for folder in TASKS.iterdir() if folder.is_dir()]
+    task = next(name for name in known if f"-{name}-" in room)
+    variant = re.sub(r"-+\d+$", "", room.split(f"-{task}-", 1)[1])
+    wish = wishes()
+    counter = HOME / "stand-in.count"
+    count = int(counter.read_text()) + 1 if counter.is_file() else 1
+    counter.write_text(str(count))
+
+    say({"type": "system", "subtype": "init", "model": "stand-in", "claude_code_version": "0"})
+    share = wish.get("plan", 0.1)
+    plan = {"status": "allowed", "unifiedWindows": {"seven_day": {"utilization": share}}}
+    say({"type": "rate_limit_event", "rate_limit_info": plan})
+    if count == wish.get("limit_at"):
+        ends(0.0, "You've hit your weekly limit", True)
+        return
+    if count == wish.get("breaks_at"):
+        return
+    tells("SessionStart", source="startup")
+    tells("UserPromptSubmit", prompt=after("--print"))
+    if variant != "bare":
+        launch = {"subagent_type": "implementer", "model": "sonnet"}
+        speaks(1, [{"type": "tool_use", "name": "Agent", "input": launch}])
+        speaks(2, [{"type": "tool_use", "name": "Edit", "input": {}}], "toolu_1")
+        if task in REVIEWED and "150 changed lines" not in after("--append-system-prompt"):
+            speaks(3, [{"type": "tool_use", "name": "Agent", "input": {"subagent_type": "reviewer"}}])
+    if after("--autocompact"):
+        say({"type": "system", "subtype": "compact_boundary"})
+    time.sleep(wish.get("seconds", 0))
+    if f"{task} {variant}" not in wish.get("unsolved", []):
+        solve(TASKS / task)
+    reply = (TASKS / task / "solution/reply.txt").read_text()
+    answers = tells("Stop", last_assistant_message=reply)
+    speaks(4, [{"type": "text", "text": "Checks: " + " ".join(answers)}])
+    tells("SessionEnd", reason="other")
+    ends(PRICES.get(variant, 1.0), reply)
+
+
+main()

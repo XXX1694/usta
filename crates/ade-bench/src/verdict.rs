@@ -171,12 +171,13 @@ pub fn judge(experiment: &Experiment, outcomes: &[Outcome]) -> (Verdict, String)
         Verdict::TakeBack
     };
     let mut text = format!(
-        "{} {} ({} against {}), {done} of {wanted} runs: {}\n",
+        "{} {} ({} against {}), {done} of {wanted} runs: {}\n {}\n",
         experiment.id,
         experiment.title,
         experiment.tried,
         experiment.usual,
-        verdict.words()
+        verdict.words(),
+        experiment.hypothesis
     );
     if done == 0 {
         return (verdict, text);
