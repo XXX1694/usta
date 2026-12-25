@@ -15,7 +15,7 @@ take() {
   mkdir -p "${file:h}"
   {
     print "wait 2500"
-    [ -z "$steps" ] || grep -v '^#' "$steps"
+    [ -z "$steps" ] || grep -v '^#' "$steps" | sed "s#@OUT@#${file%.png}#g"
     print "move 1 1"
     print "wait 1300"
     print "screenshot $file"
@@ -29,6 +29,11 @@ take() {
   fi
 }
 
+is_wanted() {
+  local only="$(sed -n 's/^# only //p' "$1")"
+  [ -z "$only" ] || [[ " $only " == *" $2 "* ]]
+}
+
 for look in ${=LOOKS:-black}; do
   for tongue in ${=TONGUES:-en ru}; do
     for size in ${=SIZES:-1440x900 1000x700 880x640}; do
@@ -36,6 +41,7 @@ for look in ${=LOOKS:-black}; do
         take "$scene" "$scene" "$size" "$tongue" "$look" ""
       done
       for steps in scripts/shots/*.txt(N); do
+        is_wanted "$steps" "$size-$tongue" || continue
         take "${steps:t:r}" "$(sed -n 's/^# scene //p' "$steps")" "$size" "$tongue" "$look" "$steps"
       done
     done

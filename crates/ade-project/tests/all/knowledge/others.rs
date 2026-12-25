@@ -132,7 +132,7 @@ fn a_server_of_the_project_waits_for_a_yes_and_no_key_of_a_hook_is_told() {
     let told = json!({
         "enabledMcpjsonServers": ["crm"],
         "hooks": {
-            "PreToolUse": hook(&format!("TOKEN={secret} check.sh")),
+            "PreToolUse": hook(&format!("check.sh --token {secret}")),
             "PostToolUse": hook("/tmp/usta-forward post"),
         },
     });

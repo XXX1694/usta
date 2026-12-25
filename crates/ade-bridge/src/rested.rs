@@ -3,13 +3,14 @@ use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, TimeDelta, Utc};
+use serde::{Deserialize, Serialize};
 
 use crate::forwarder::{Forwarder, STALLED_SECONDS};
 
 const A_DAY: u64 = 24 * 60 * 60;
 const MOST_KEPT: usize = 20;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unguarded {
     pub from: DateTime<Utc>,
     pub until: DateTime<Utc>,
@@ -24,14 +25,18 @@ impl Unguarded {
         })
     }
 
-    pub(crate) fn joins(self, all: &mut Vec<Self>) {
+    fn told_as_one(self, all: &mut Vec<Self>, apart: TimeDelta) {
         match all.last_mut() {
-            Some(last) if self.from - last.until <= TimeDelta::minutes(1) => {
+            Some(last) if self.from - last.until <= apart => {
                 last.from = last.from.min(self.from);
                 last.until = last.until.max(self.until);
             }
             _ => all.push(self),
         }
+    }
+
+    pub(crate) fn joins(self, all: &mut Vec<Self>) {
+        self.told_as_one(all, TimeDelta::minutes(1));
         let spare = all.len().saturating_sub(MOST_KEPT);
         all.drain(..spare);
     }
@@ -58,10 +63,19 @@ impl Rests {
             return;
         }
         let longest = from + u64::from(STALLED_SECONDS);
-        let until = said.next().and_then(Result::ok).unwrap_or(longest);
-        let until = until.clamp(from, longest);
+        let answered = said.next().and_then(Result::ok);
+        if let Some(answered) = answered {
+            self.are_over_at(answered);
+        }
+        let until = answered.unwrap_or(longest).clamp(from, longest);
         let known = self.until.entry(from).or_insert(until);
         *known = until.min(*known);
+    }
+
+    fn are_over_at(&mut self, answered: u64) {
+        for (_, until) in self.until.range_mut(..answered) {
+            *until = answered.min(*until);
+        }
     }
 
     fn over(&mut self, now: u64) -> Vec<Unguarded> {
@@ -70,9 +84,13 @@ impl Rests {
         self.until = still;
         let over: BTreeMap<u64, u64> = over;
         self.told_up_to = over.keys().copied().fold(self.told_up_to, u64::max);
-        over.into_iter()
-            .filter_map(|(from, until)| Unguarded::between(from, until))
-            .collect()
+        let mut told = Vec::new();
+        for (from, until) in over {
+            if let Some(rest) = Unguarded::between(from, until) {
+                rest.told_as_one(&mut told, TimeDelta::zero());
+            }
+        }
+        told
     }
 
     pub(crate) fn look(&mut self, forwarder: &Forwarder) -> Vec<Unguarded> {
@@ -118,6 +136,18 @@ mod tests {
         assert_eq!(told(&mut rests, 1012), [(1000, 1010)]);
         rests.learn("2000 9000", 9001);
         assert_eq!(told(&mut rests, 9001), [(2000, 2030)]);
+    }
+
+    #[test]
+    fn an_answer_ends_the_rest_of_every_hook_that_gave_up_before_it() {
+        let mut rests = Rests::default();
+        for line in ["1000", "1001", "1001 1001", "1006", "1010", "1011"] {
+            rests.learn(line, 1012);
+        }
+        rests.learn("1011 1013", 1013);
+        rests.learn("1014", 1015);
+        assert_eq!(told(&mut rests, 1015), [(1000, 1001), (1006, 1013)]);
+        assert_eq!(told(&mut rests, 1045), [(1014, 1044)], "nobody answered it");
     }
 
     #[test]

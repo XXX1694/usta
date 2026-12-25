@@ -9,6 +9,7 @@ use crate::color::Palette;
 use crate::event::TerminalEvent;
 use crate::grid_size::GridSize;
 use crate::proxy::{Order, Proxy, Shared, Way};
+use crate::screen::{self, Scroll};
 use crate::spawn::SpawnOptions;
 use crate::terminal::{Terminal, blank};
 
@@ -76,7 +77,15 @@ impl FarEnd {
         let mut fresh = blank(&self.options, size, Proxy(Arc::clone(&self.shared)));
         parser.advance(&mut fresh, ansi);
         self.shared.set_size(size);
-        *self.term.lock() = fresh;
+        let mut term = self.term.lock();
+        let looks_above = screen::above(&term);
+        let grown = screen::history(&fresh).saturating_sub(screen::history(&term));
+        *term = fresh;
+        if looks_above > 0 {
+            let lines = i32::try_from(looks_above + grown).unwrap_or(i32::MAX);
+            screen::scroll(&mut term, Scroll::Lines(lines));
+        }
+        drop(term);
         self.shared.emit(match title {
             Some(title) => TerminalEvent::Title(title),
             None => TerminalEvent::TitleReset,

@@ -22,29 +22,31 @@ pub enum Stage {
 pub enum Deed {
     Commit,
     Push,
-    PushSomewhere,
     OpenPr,
+    Get,
     Merge,
 }
 
 impl Deed {
     pub const COMMIT: Self = Self::Commit;
     pub const PUSH: Self = Self::Push;
-    pub const PUSH_SOMEWHERE: Self = Self::PushSomewhere;
     pub const OPEN_PR: Self = Self::OpenPr;
+    pub const GET: Self = Self::Get;
     pub const MERGE: Self = Self::Merge;
 
     pub fn word(self, stage: Stage) -> &'static str {
         match (stage, self) {
             (Stage::Rests, Self::Commit) => say::acts::commit(),
             (Stage::Rests, Self::Push) => say::acts::push(),
-            (Stage::Rests, Self::PushSomewhere) => say::acts::push_somewhere(),
             (Stage::Rests, Self::OpenPr) => say::acts::open_pr(),
+            (Stage::Rests, Self::Get) => say::acts::get_them(),
             (Stage::Rests, Self::Merge) => say::acts::merge(),
             (Stage::Does, Self::Commit) => say::acts::committing(),
+            (Stage::Does, Self::Get) => say::acts::getting(),
             (Stage::Does, Self::Merge) => say::acts::merging(),
             (Stage::Does, _) => say::acts::pushing(),
             (Stage::Did, Self::Commit) => say::acts::committed(),
+            (Stage::Did, Self::Get) => say::acts::got_them(),
             (Stage::Did, Self::Merge) => say::acts::merged(),
             (Stage::Did, _) => say::acts::pushed(),
         }

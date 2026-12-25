@@ -1,9 +1,9 @@
 use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::backup;
-use crate::diff::{self, FileDiff};
+use crate::diff::FileDiff;
+use crate::discard::discard_file;
 use crate::error::GitError;
 use crate::hunk::Hunk;
 use crate::patch;
@@ -23,7 +23,7 @@ pub(crate) const PATCH_FORMAT: [&str; 6] = [
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reverted {
     pub backup: PathBuf,
-    unstaged: Vec<u8>,
+    pub(crate) unstaged: Vec<u8>,
 }
 
 pub fn revert_hunk(root: &Path, file: &FileDiff, hunk: usize) -> Result<Reverted, GitError> {
@@ -33,46 +33,6 @@ pub fn revert_hunk(root: &Path, file: &FileDiff, hunk: usize) -> Result<Reverted
         ChangeKind::Modified | ChangeKind::Renamed => revert_lines(root, &file.path, selected),
         _ => discard_file(root, file),
     }
-}
-
-pub fn discard_file(root: &Path, file: &FileDiff) -> Result<Reverted, GitError> {
-    if file.kind == ChangeKind::Conflicted {
-        return Err(GitError::Conflicted(file.path.clone()));
-    }
-    let path = repo::relative(&file.path)?;
-    let repo = repo::open(root)?;
-    let root = repo::root(&repo)?;
-    let current = diff::change(&repo, path)?.ok_or(GitError::Stale)?;
-    if !same_change(&current, file) {
-        return Err(GitError::Stale);
-    }
-    let mut paths = vec![path];
-    if let Some(old) = &current.old_path {
-        paths.push(repo::relative(old)?);
-    }
-    let committed = diff::is_committed(&repo, current.old_path.as_deref().unwrap_or(path))?;
-    let target = root.join(path);
-    let literal = Git::at(&root).literal();
-    let patch = if committed {
-        literal.run(&args(&[&["diff"], &PATCH_FORMAT, &["HEAD", "--"], &paths]))?
-    } else if fs::symlink_metadata(&target).is_ok() {
-        let compared = ["--", "/dev/null", path];
-        Git::at(&root).differences(&args(&[&["diff", "--no-index"], &PATCH_FORMAT, &compared]))?
-    } else {
-        Vec::new()
-    };
-    let staged = ["diff", "--cached"];
-    let unstaged = literal.run(&args(&[&staged, &PATCH_FORMAT, &["--"], &paths]))?;
-    let backup = backup::write(&repo::git_dir(&repo)?, &patch)?;
-    if committed {
-        let restore = ["restore", "--source=HEAD", "--staged", "--worktree", "--"];
-        literal.run(&args(&[&restore, &paths]))?;
-    } else {
-        let forget = ["rm", "--cached", "--force", "--quiet", "--ignore-unmatch"];
-        literal.run(&args(&[&forget, &["--", path]]))?;
-        remove(&target)?;
-    }
-    Ok(Reverted { backup, unstaged })
 }
 
 pub fn restore(root: &Path, reverted: &Reverted) -> Result<(), GitError> {
@@ -160,7 +120,7 @@ fn staged_side(
     Err(GitError::PartlyStaged(path.to_owned()))
 }
 
-fn same_change(current: &FileDiff, seen: &FileDiff) -> bool {
+pub(crate) fn same_change(current: &FileDiff, seen: &FileDiff) -> bool {
     class(current.kind) == class(seen.kind)
         && current.old_path == seen.old_path
         && current.binary == seen.binary
@@ -173,13 +133,5 @@ fn class(kind: ChangeKind) -> ChangeKind {
         ChangeKind::Added
     } else {
         kind
-    }
-}
-
-fn remove(path: &Path) -> Result<(), GitError> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.into()),
     }
 }

@@ -10,7 +10,7 @@ use gpui_kit::{
 
 use super::flight::{Flight, keeps_its_place, over_the_sidebar};
 use super::frame::Frame;
-use super::known::{is_put_off, is_shown, known, shown_release};
+use super::known::{headline, is_put_off, is_shown, known, shown_release};
 use super::told::{Act, Told, told};
 use super::{perform, update, window};
 use crate::cockpit::Cockpit;
@@ -27,7 +27,13 @@ pub(super) fn said(cockpit: &Entity<Cockpit>, cx: &App) -> Option<(SharedString,
     let old = here.name_over(&there);
     let holding = Holding::by(cockpit, cx);
     let name = say::update::usta(there.name_over(here));
-    Some((name.into(), told(&own.stage, own.way()?, &old, &holding)))
+    let mut told = told(&own.stage, own.way()?, &old, &holding);
+    if told.act == Some(Act::Update)
+        && let Some(headline) = headline(cx)
+    {
+        told.line = headline;
+    }
+    Some((name.into(), told))
 }
 
 fn sign(extent: Pixels, cx: &App) -> Option<AnyElement> {

@@ -31,10 +31,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use ade_core::{Leash, Program, find_program};
+
 use crate::error::DeviceError;
-use crate::leash::Leash;
 use crate::loans::{Loan, Loans};
-use crate::program::{Program, find_program};
 
 pub use boots::Boots;
 pub use device::IosDevice;
@@ -186,7 +186,7 @@ impl Simctl {
     }
 
     fn wait_for(&self, words: &[&str], patience: Duration) -> Result<String, DeviceError> {
-        self.simctl.text_on(&self.under_way, words, patience)
+        Ok(self.simctl.text_on(&self.under_way, words, patience)?)
     }
 
     fn note(&self, udid: &str) {
@@ -232,7 +232,8 @@ impl Simctl {
     }
 
     pub fn shut_down(&self, udid: &str) -> Result<(), DeviceError> {
-        settled(self.simctl.text(&["shutdown", udid], SLOW), &["shutdown"])?;
+        let asked = self.simctl.text(&["shutdown", udid], SLOW);
+        settled(asked.map_err(DeviceError::from), &["shutdown"])?;
         self.boots.ended(udid);
         Ok(())
     }
@@ -245,7 +246,7 @@ impl Simctl {
             let both = self
                 .simctl
                 .through(shell, CLIPBOARD_THEN_SHUT_DOWN, &[udid]);
-            return both.fed_unwaited(&[], &text);
+            return Ok(both.fed_unwaited(&[], &text)?);
         }
         self.simctl
             .command(&["shutdown", udid])

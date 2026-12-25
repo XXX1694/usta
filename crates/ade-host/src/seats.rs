@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{SessionId, TerminalId};
 use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, hold};
+use serde_json::Value;
 use tokio::sync::Notify;
 
 use crate::outbox::Outbox;
@@ -38,6 +39,7 @@ impl Page {
 pub(crate) struct Seat {
     terminal: TerminalId,
     session: Option<SessionId>,
+    about: Value,
     line: Line,
     page: Mutex<Page>,
     changes: Arc<Notify>,
@@ -57,6 +59,7 @@ impl Seat {
             let seat = Arc::new(Self {
                 terminal: spawn.terminal,
                 session: spawn.session,
+                about: spawn.about.clone(),
                 line: line.clone(),
                 page: Mutex::new(Page {
                     emulator,
@@ -115,6 +118,7 @@ impl Seat {
             title: page.title.clone(),
             size: page.emulator.size().into(),
             ended: page.ended,
+            about: self.about.clone(),
         }
     }
 

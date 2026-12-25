@@ -1,6 +1,7 @@
+use ade_core::Program;
+
 use super::QUICK;
 use crate::error::DeviceError;
-use crate::program::Program;
 use crate::setting::{Before, Setting, TextSize};
 
 const THEME: &str = "appearance";
@@ -25,7 +26,7 @@ pub(super) fn set(simctl: &Program, udid: &str, setting: &Setting) -> Result<Bef
         if let Err(also) = put_back(simctl, udid, &before) {
             tracing::warn!(%also, setting = before.setting, "a half set setting stayed");
         }
-        return Err(error);
+        return Err(error.into());
     }
     Ok(before)
 }
@@ -36,9 +37,8 @@ pub(super) fn put_back(simctl: &Program, udid: &str, before: &Before) -> Result<
         "text size" => TEXT,
         other => return Err(DeviceError::Unsupported(other)),
     };
-    simctl
-        .text(&["ui", udid, key, before.was()], QUICK)
-        .map(drop)
+    simctl.text(&["ui", udid, key, before.was()], QUICK)?;
+    Ok(())
 }
 
 fn category_of(size: TextSize) -> &'static str {

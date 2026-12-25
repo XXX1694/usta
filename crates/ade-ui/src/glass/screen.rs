@@ -13,6 +13,7 @@ use super::body::Family;
 use super::cursor::{Cursors, SomebodyElse};
 use super::draw::{Laid, Paints, Shared, room_in};
 use super::input::Wheels;
+use super::passing::{Face, Passing};
 use super::touches::Touches;
 use super::typing::Typed;
 use super::{Glass, Pane, Shown};
@@ -34,13 +35,14 @@ pub struct Screen {
     pub(super) middle: Place,
     pub(super) pointer: Option<Place>,
     pub(super) wheels: Wheels,
-    family: Family,
+    pub(super) family: Family,
     pane: Pane,
-    shown: Option<Arc<Shown>>,
+    pub(super) shown: Option<Arc<Shown>>,
     pub(super) status: Status,
-    watched: bool,
+    pub(super) watched: bool,
     arrived: Option<Instant>,
     opened: Option<Instant>,
+    pub(super) passing: Option<Passing>,
     still: bool,
     settling: Option<Task<()>>,
     pub(super) unpainted: Option<SharedString>,
@@ -116,6 +118,7 @@ impl Screen {
             watched: false,
             arrived: None,
             opened: None,
+            passing: None,
             still: false,
             settling: None,
             unpainted: None,
@@ -261,7 +264,7 @@ impl Screen {
         self.status.state == State::Live
     }
 
-    fn face(&self) -> ((u32, u32), Turn) {
+    pub(super) fn face(&self) -> ((u32, u32), Turn) {
         self.shown.as_ref().map_or_else(
             || (self.family.usual_size(), Turn::Upright),
             |shown| (shown.size, shown.held),
@@ -310,8 +313,13 @@ impl Render for Screen {
         let focused = self.focus.is_focused(window) && self.can_be_touched();
         let paints = self.paints(focused, cx);
         let (size, held) = self.face();
-        let masked = self.status.source.not_the_best.is_none();
-        let body = self.family.body_of(self.live.shape(), size, masked);
+        let body = self.body();
+        let at = motion::now(cx);
+        self.passing.take_if(|passing| passing.step(at).is_none());
+        let passing = self.passing.clone();
+        if passing.is_some() {
+            window.request_animation_frame();
+        }
         let (shown, laid) = (self.shown.clone(), self.laid.clone());
         let (this, measured) = (cx.entity(), cx.weak_entity());
         let typed = Typed::by(cx.entity());
@@ -330,15 +338,14 @@ impl Render for Screen {
                 let Some(placed) = placed else {
                     return;
                 };
-                match &shown {
-                    Some(shown) => shown.paint(placed.picture, window),
-                    None => window.paint_quad(gpui_kit::fill(placed.picture, paints.bezel)),
-                }
-                if developed < 1.0 {
-                    let veil = paints.bezel.opacity(1.0 - developed);
-                    window.paint_quad(gpui_kit::fill(placed.picture, veil));
-                }
-                placed.paint_body(&body, held, paints, window);
+                let face = Face {
+                    laid: placed,
+                    body,
+                    held,
+                    picture: shown.as_ref(),
+                    shown: developed,
+                };
+                face.on_its_way(passing.as_ref(), at).paint(paints, window);
                 Self::follow_the_pointer(&this, hitbox, window);
                 if types {
                     window.handle_input(&focus, typed.within(bounds), cx);

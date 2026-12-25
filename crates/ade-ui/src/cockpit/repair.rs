@@ -3,7 +3,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::readiness::{Account, ClaudeCode, Method, Step};
-use ade_core::{AgentKind, BusEvent, Cause, ModelChoice, SessionId, TaskSession, Trouble, time};
+use ade_core::{
+    AgentKind, Cause, ModelChoice, SessionChange, SessionId, TaskSession, Trouble, time,
+};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
@@ -169,16 +171,8 @@ impl Cockpit {
     }
 
     pub fn keep_model(&mut self, id: SessionId, model: ModelChoice, cx: &mut Context<Self>) {
-        let Some(mut session) = self
-            .state
-            .session(id)
-            .map(|known| TaskSession::clone(known))
-        else {
-            return;
-        };
-        session.model = Some(model.label().to_owned());
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let model = SessionChange::Model(model.label().to_owned());
+        self.change(id, &model, cx);
     }
 
     pub(crate) fn step_is_done(&mut self, step: Step) {
@@ -207,7 +201,7 @@ impl Cockpit {
         self.state
             .sessions()
             .iter()
-            .filter(|session| session.is_active() || self.selected == Some(session.id))
+            .filter(|session| session.is_active() || self.is_in_use(session.id))
     }
 
     fn follow_the_account(&mut self, cx: &mut Context<Self>) {
