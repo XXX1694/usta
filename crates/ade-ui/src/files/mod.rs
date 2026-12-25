@@ -160,6 +160,7 @@ impl Files {
         let open = self.kept_open.get(root).cloned().unwrap_or_default();
         self.model = Model::new(root, open);
         self.at = None;
+        self.waits_for_a_place = true;
         self.naming = None;
         self.last_deed = None;
         self.told = None;
