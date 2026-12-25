@@ -57,8 +57,9 @@ impl Net {
         let places = self.places.borrow();
         let spots = self.knots.iter().filter_map(|knot| {
             let row = places.get(&knot.place)?;
-            let x = f32::from(space::S2 + team::SLOT / 2.) + knot.depth as f32 * team::LANE;
-            let middle = team::ROW.min(f32::from(row.size.height)) / 2.0;
+            let x =
+                f32::from(space::S2 + team::SLOT / 2.) + knot.depth as f32 * team::LANE.points();
+            let middle = team::ROW.points().min(f32::from(row.size.height)) / 2.0;
             let y = f32::from(row.top() - within.top()) + middle;
             Some((knot.place, Spot::new(x, y)))
         });
@@ -102,7 +103,7 @@ impl Net {
     }
 
     fn bend(&self, across: f32) -> f32 {
-        (team::ROW * team::WIRE_BEND).min(across)
+        (team::ROW.points() * team::WIRE_BEND).min(across)
     }
 
     fn family(&self, outer: Place, spots: &Spots) -> Vec<Mark> {
@@ -151,7 +152,7 @@ impl Net {
         let behind = (ahead - team::LIGHT_SHARE).max(0.0) / ahead.clamp(f32::EPSILON, 1.0);
         lit.reverse();
         let kept = trimmed(&lit, 1.0 - behind.min(1.0));
-        let across = self.bend(team::LANE);
+        let across = self.bend(team::LANE.points());
         (whole > 1.0).then(|| line(kept, across, self.bright))
     }
 

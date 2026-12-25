@@ -192,3 +192,46 @@ fn how_long_a_long_session_takes_to_open() {
     println!("packed in {packed:?}, given back in {:?}", began.elapsed());
     times("packed");
 }
+
+#[test]
+#[ignore = "measures how long leaving waits for the space of a store of 400 MB to be given back"]
+fn how_long_leaving_waits_for_a_vacuum() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    Store::open(&file).unwrap();
+    let blobs = |table: &str, megabytes: u32| {
+        format!(
+            "CREATE TABLE {table} (words); \
+             WITH RECURSIVE every(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM every \
+             WHERE n < {megabytes}) INSERT INTO {table} SELECT randomblob(1000000) FROM every;"
+        )
+    };
+    let raw = rusqlite::Connection::open(&file).unwrap();
+    raw.execute_batch(&blobs("kept", 400)).unwrap();
+    for after in [
+        0, 200, 400, 500, 600, 700, 800, 900, 1_000, 1_100, 1_200, 1_400, 1_600, 1_800,
+    ] {
+        raw.execute_batch(&blobs("gone", 60)).unwrap();
+        raw.execute_batch("DROP TABLE gone").unwrap();
+        let store = Store::open(&file).unwrap();
+        std::thread::scope(|scope| {
+            let given = scope.spawn(|| {
+                let begun = Instant::now();
+                (store.give_space_back().unwrap(), begun.elapsed())
+            });
+            std::thread::sleep(std::time::Duration::from_millis(after));
+            store.tidies_no_more();
+            let asked = Instant::now();
+            store.schema_version().unwrap();
+            let waited = asked.elapsed();
+            let (given, whole) = given.join().unwrap();
+            println!(
+                "leaving after {after} ms: waited {waited:?}, given back: {given} in {whole:?}"
+            );
+        });
+        let state: String = raw
+            .query_row("PRAGMA quick_check", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(state, "ok");
+    }
+}

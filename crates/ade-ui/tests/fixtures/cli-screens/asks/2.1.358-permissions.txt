@@ -1,0 +1,40 @@
+❯ Run exactly one Bash command: mkdir -p
+  /Users/dev/work/harbor_app/tools/release/checks/every/night_ && touch
+  /Users/dev/work/harbor_app/tools/release/checks/every/night_/a.txt . Then reply ok.
+
+  Ran 1 shell command
+  ⎿  Allowed by PermissionRequest hook
+
+⏺ ok
+
+✻ Cooked for 10s · done 12:46 AM
+
+❯ With the Write tool create the file
+  /Users/dev/work/harbor_app/tools/release/checks/every/night_/b.txt with the text one. Then reply
+  ok.
+
+⏺ Write(/Users/dev/work/harbor_app/tools/release/checks/every/night_/b.txt)
+  ⎿  Rejected write to /Users/dev/work/harbor_app/tools/release/checks/every/night_/b.txt
+      1 one
+
+❯ /model
+  ⎿  Kept model as Haiku 5.5
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Permissions  Recently blocked   Allow   Ask   Deny   Auto mode   Workspace
+
+  Claude Code won't ask before using allowed tools.
+
+  ⌕ type to search
+
+  ❯ Add a new rule…
+    Bash(ls *)
+    Bash(cat *)
+    Bash(npm run *)
+    Bash(npm test)
+    Bash(git status)
+    Bash(git diff *)
+    Bash(wc *)
+    Bash(head *)
+    ↓ 12 more
+
+  ↓ to navigate · ←/→ to switch · / to search · esc to close

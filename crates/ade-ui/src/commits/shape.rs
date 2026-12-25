@@ -41,7 +41,7 @@ impl Shape {
     }
 
     pub(crate) fn top(&self, at: usize) -> Pixels {
-        token::ROW * at as f32 + token::NAMES * self.named_before(at) as f32
+        (token::ROW * at as f32 + token::NAMES * self.named_before(at) as f32).px()
     }
 
     pub(crate) fn height(&self, at: usize) -> Pixels {

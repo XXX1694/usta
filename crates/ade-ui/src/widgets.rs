@@ -1,9 +1,7 @@
 use ade_core::{AgentKind, AgentStatus, GateStatus, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, Sizable, Size, StyledExt, h_flex, v_flex,
-};
+use gpui_kit::component::{ActiveTheme, Disableable, Icon, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div, svg};
 
@@ -15,11 +13,11 @@ use crate::status::gate_word;
 use crate::tokens::{Type, mix, motion, share, size, space, width};
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
-    Icon::new(icon).with_size(Size::Size(size::ICON))
+    Icon::new(icon).size(size::ICON)
 }
 
 pub fn inline_icon(icon: impl Into<Icon>) -> Icon {
-    Icon::new(icon).with_size(Size::Size(size::ICON_SM))
+    Icon::new(icon).size(size::ICON_SM)
 }
 
 pub fn dot(color: Hsla) -> Div {
@@ -59,17 +57,17 @@ pub fn list_mark(
 ) -> AnyElement {
     let working = status == AgentStatus::Working;
     if working {
-        return toiling_mark(agent, toil, size::ICON, id, cx);
+        return toiling_mark(agent, toil, size::ICON.px(), id, cx);
     }
     if agent == AgentKind::Shell {
-        return glyph(SHELL_ICON, size::ICON, lit, cx).into_any_element();
+        return glyph(SHELL_ICON, size::ICON.px(), lit, cx).into_any_element();
     }
     let color = if lit {
         cx.theme().foreground
     } else {
         cx.theme().muted_foreground
     };
-    berkut(size::ICON, ink(color, cx), Mood::Still).into_any_element()
+    berkut(size::ICON.px(), ink(color, cx), Mood::Still).into_any_element()
 }
 
 pub fn toiling_mark(
@@ -80,7 +78,7 @@ pub fn toiling_mark(
     cx: &App,
 ) -> AnyElement {
     if agent == AgentKind::Shell {
-        return glyph(SHELL_ICON, size::ICON, true, cx).into_any_element();
+        return glyph(SHELL_ICON, size::ICON.px(), true, cx).into_any_element();
     }
     let id = id.into();
     let phase = berkut::phase(&id);
@@ -97,7 +95,7 @@ pub fn toiling_mark(
 
 pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -> AnyElement {
     if agent == AgentKind::Shell {
-        return glyph(SHELL_ICON, size::ICON, true, cx).into_any_element();
+        return glyph(SHELL_ICON, size::ICON.px(), true, cx).into_any_element();
     }
     let theme = cx.theme();
     let (color, mood) = match status {
@@ -106,7 +104,7 @@ pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -
         AgentStatus::ReadyForReview => (theme.ring, Mood::Proud(proud)),
         _ => (theme.muted_foreground, Mood::Still),
     };
-    berkut(size::ICON, ink(color, cx), mood).into_any_element()
+    berkut(size::ICON.px(), ink(color, cx), mood).into_any_element()
 }
 
 pub fn gate_label(status: GateStatus) -> String {

@@ -14,6 +14,7 @@ use crate::own_process::ran_in_its_own_process;
 
 const FOLDER: &str = "USTA_TEST_JOURNAL";
 const LINES: u32 = 3_000;
+const PROMISED: u32 = 64;
 
 fn begin(folder: &Path) {
     tracing_subscriber::registry().with(Pen::layer()).init();
@@ -184,17 +185,16 @@ fn the_last_line_before_a_crash_is_written() {
             .unwrap();
         assert_eq!(died.status.signal(), Some(signal), "{way}");
         let told = written(folder.path());
-        let last: Vec<&str> = told.lines().rev().take(2).collect();
-        assert_eq!(
-            last[0],
-            format!("Usta was ended by signal {signal}"),
-            "{way}"
-        );
-        assert!(
-            last[1].ends_with(&format!("on the way number={}", LINES - 1)),
-            "{way}: {}",
-            last[1]
-        );
+        let ended = format!("Usta was ended by signal {signal}");
+        assert_eq!(told.lines().last(), Some(ended.as_str()), "{way}");
+        let mut lines = told.lines();
+        for number in LINES - PROMISED..LINES {
+            let words = format!("on the way number={number}");
+            assert!(
+                lines.any(|line| line.ends_with(&words)),
+                "{way}: {number} of {LINES} is not in its place"
+            );
+        }
     }
 }
 

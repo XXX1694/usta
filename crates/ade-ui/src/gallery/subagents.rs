@@ -159,7 +159,7 @@ pub fn subagents(cx: &App) -> AnyElement {
     let members = crew();
     let unfolded = members.first().map(|member| {
         let head = line(gallery_id("subagent", "open"), 0, member, cx);
-        let told = report(member, None, size::PLAN, cx);
+        let told = report(member, None, size::PLAN.px(), cx);
         v_flex()
             .w_full()
             .child(head)

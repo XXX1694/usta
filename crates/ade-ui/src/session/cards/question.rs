@@ -153,7 +153,7 @@ pub(in super::super) fn question(
         ids::emblem(id),
         ASKS,
         WAITS,
-        size::HEADLINE,
+        size::HEADLINE.px(),
         cx.theme().muted_foreground,
     );
     let sign = sign.into_any_element();
