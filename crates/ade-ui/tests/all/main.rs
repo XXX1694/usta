@@ -167,6 +167,7 @@ mod troubles_kept;
 mod unsent;
 mod update;
 mod usage;
+mod wide_words;
 mod window;
 mod window_asks;
 mod window_cards;
