@@ -20,7 +20,9 @@ pub(crate) use git::{Doing, RESOLVE_THE_MERGE, about_an_address, about_git, lead
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use phrase::{Phrase, Phrased};
 pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};
-pub(crate) use server::{about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
+pub(crate) use server::{
+    about_a_copy_at_rest, about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app,
+};
 pub(crate) use stage::alone;
 pub(crate) use storage::{
     MISLED, ONE_UNHEARD, STUMBLE, UNGUARDED, about_a_changed_address, about_a_hurt_history,

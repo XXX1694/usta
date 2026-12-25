@@ -175,6 +175,11 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX IF NOT EXISTS spending_by_day ON spending (day);
     CREATE TABLE IF NOT EXISTS spending_totals (session_id TEXT PRIMARY KEY NOT NULL, total REAL NOT NULL);",
+    "CREATE TABLE copy_ports (
+        first INTEGER PRIMARY KEY NOT NULL,
+        copy TEXT UNIQUE NOT NULL,
+        since INTEGER NOT NULL
+    );",
     "CREATE TABLE forge_prs (
         session_id TEXT PRIMARY KEY NOT NULL,
         kind TEXT NOT NULL,

@@ -1,16 +1,14 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use ade_core::forge::{Followed, PrId};
-use ade_core::{BusEvent, BusRecv, EventBus, SessionId, Store, TaskSession};
+use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreAsk, TaskSession};
 use ade_forge::{Doors, Keeper, News, Place};
-use gpui_kit::{AppContext as _, Context};
+use gpui_kit::{AppContext as _, Context, Task};
 
 use super::{Cockpit, GitView};
 
 const ORIGIN: &str = "origin/";
-
-type Shelf = Arc<Mutex<Option<Arc<Store>>>>;
 
 struct Told {
     place: Option<Place>,
@@ -21,29 +19,10 @@ struct Told {
 #[derive(Default)]
 pub(super) struct Forge {
     keeper: Option<Keeper>,
-    shelf: Shelf,
     followed: HashMap<SessionId, Arc<Followed>>,
     told: HashMap<SessionId, Told>,
     shown: Option<SessionId>,
-}
-
-fn stored(shelf: &Shelf) -> Option<Arc<Store>> {
-    let shelf = shelf.lock().unwrap_or_else(PoisonError::into_inner);
-    shelf.clone()
-}
-
-fn takes(shelf: &Shelf, bus: &EventBus, news: News) {
-    let News { session, followed } = news;
-    if let Some(store) = stored(shelf) {
-        let kept = match &followed {
-            Some(followed) => store.keep_pr(session, followed),
-            None => store.forget_pr(session),
-        };
-        if let Err(error) = kept {
-            tracing::warn!(%error, "what is known of a PR was not kept");
-        }
-    }
-    bus.publish(BusEvent::Forge(session, followed.map(Arc::new)));
+    writing: Option<Task<()>>,
 }
 
 fn place_in(git: &GitView, session: &TaskSession) -> Option<Place> {
@@ -81,8 +60,11 @@ impl Cockpit {
         let Some(bus) = self.bus.clone() else {
             return;
         };
-        let shelf = Arc::clone(&self.forge.shelf);
-        match Keeper::start(doors, move |news| takes(&shelf, &bus, news)) {
+        let tells = move |news: News| {
+            let followed = news.followed.map(Arc::new);
+            bus.publish(BusEvent::Forge(news.session, followed));
+        };
+        match Keeper::start(doors, tells) {
             Ok(keeper) => {
                 keeper.window(true);
                 self.forge.keeper = Some(keeper);
@@ -99,8 +81,6 @@ impl Cockpit {
     }
 
     pub(super) fn read_the_prs(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
-        let shelf = self.forge.shelf.lock();
-        *shelf.unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&store));
         let read = cx.background_spawn(async move { store.prs() });
         cx.spawn(async move |this, cx| match read.await {
             Ok(prs) => {
@@ -120,14 +100,19 @@ impl Cockpit {
         .detach();
     }
 
-    pub(super) fn hear_prs(&mut self, batch: &[BusRecv]) {
+    pub(super) fn hear_prs(&mut self, batch: &[BusRecv], cx: &Context<Self>) {
+        let mut asks = Vec::new();
         for message in batch {
             match message {
-                BusRecv::Event(BusEvent::Forge(session, Some(followed))) => {
-                    self.forge.followed.insert(*session, Arc::clone(followed));
-                }
-                BusRecv::Event(BusEvent::Forge(session, None)) => {
-                    self.forge.followed.remove(session);
+                BusRecv::Event(BusEvent::Forge(session, news)) => {
+                    match news {
+                        Some(news) => self.forge.followed.insert(*session, Arc::clone(news)),
+                        None => self.forge.followed.remove(session),
+                    };
+                    asks.push(StoreAsk::Pr {
+                        session: *session,
+                        followed: news.as_ref().map(|news| Box::new(Followed::clone(news))),
+                    });
                 }
                 BusRecv::Event(BusEvent::SessionDeleted(session)) => {
                     self.forge.followed.remove(session);
@@ -139,6 +124,26 @@ impl Cockpit {
                 _ => {}
             }
         }
+        if self.forge.keeper.is_some() {
+            self.write_the_prs(asks, cx);
+        }
+    }
+
+    fn write_the_prs(&mut self, asks: Vec<StoreAsk>, cx: &Context<Self>) {
+        let Some(pen) = self.pen.clone().filter(|_| !asks.is_empty()) else {
+            return;
+        };
+        let before = self.forge.writing.take();
+        self.forge.writing = Some(cx.background_spawn(async move {
+            if let Some(before) = before {
+                before.await;
+            }
+            for ask in asks {
+                if let Err(error) = pen.clone().writes(ask).await {
+                    tracing::warn!(%error, "what is known of a PR was not kept");
+                }
+            }
+        }));
     }
 
     pub(super) fn follow_the_branches(&mut self, cx: &mut Context<Self>) {
@@ -149,16 +154,12 @@ impl Cockpit {
         let let_go = sessions
             .iter()
             .filter(|session| self.follow_the_branch(&keeper, session))
-            .map(|session| session.id)
-            .collect::<Vec<_>>();
-        if let Some(store) = stored(&self.forge.shelf).filter(|_| !let_go.is_empty()) {
-            cx.background_spawn(async move {
-                for session in let_go {
-                    store.forget_pr(session).ok();
-                }
+            .map(|session| StoreAsk::Pr {
+                session: session.id,
+                followed: None,
             })
-            .detach();
-        }
+            .collect();
+        self.write_the_prs(let_go, cx);
         let shown = self.shown_session();
         if self.forge.shown != shown {
             self.forge.shown = shown;

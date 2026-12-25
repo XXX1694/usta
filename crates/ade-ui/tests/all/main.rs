@@ -11,6 +11,7 @@ mod source;
 
 mod about;
 mod after_lag;
+mod along;
 mod app_run;
 mod arriving;
 mod board;
@@ -59,6 +60,12 @@ mod drop;
 mod e2e;
 mod earlier;
 mod failures;
+mod far_history;
+#[cfg(feature = "driver")]
+mod far_kill;
+mod far_leaving;
+mod far_lost;
+mod far_reopen;
 mod far_terminal;
 mod feed_keys;
 mod field;
@@ -115,6 +122,7 @@ mod pages_beside;
 mod palette;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+mod ports;
 mod preview_follows;
 mod preview_touch;
 mod project;

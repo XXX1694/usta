@@ -25,7 +25,6 @@ use gpui_kit::{
     Task, TestSupportExt, Window, canvas, div, point, size,
 };
 
-pub(crate) use self::choice::without_gaps;
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
 use crate::closed;
@@ -57,13 +56,14 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalViewEvent {
     Started,
+    Found,
     Printed,
     Moved,
     Typed,
     TitleChanged,
     Exited(Option<i32>),
     Failed,
-    NotTyped,
+    NotTyped(u64),
 }
 
 enum Link {
@@ -92,6 +92,7 @@ pub struct TerminalView {
     marked: String,
     wheel: f32,
     spare: Option<(Seat, SpawnOptions)>,
+    was_found: bool,
     _pump: Task<()>,
     _focus: [Subscription; 2],
 }
@@ -123,6 +124,7 @@ impl TerminalView {
     ) -> Self {
         let focus = cx.focus_handle();
         let launched_at = time::now();
+        let was_found = seat.was_found();
         let spare = Some((seat.clone(), options.clone()));
         let pump = Self::pump(seat, options, cx);
         cx.observe_global::<Look>(Self::takes_the_colours).detach();
@@ -150,26 +152,10 @@ impl TerminalView {
             marked: String::new(),
             wheel: 0.,
             spare,
+            was_found,
             _pump: pump,
             _focus: focus_changes,
         }
-    }
-
-    pub(crate) fn ends(&self) {
-        if let Link::Live(terminal) = &self.link {
-            terminal.ends();
-        }
-    }
-
-    fn takes_the_colours(&mut self, cx: &mut Context<Self>) {
-        let palette = palette::palette(cx);
-        if let Link::Live(terminal) = &self.link {
-            terminal.set_palette(palette);
-        }
-        let spare = self.spare.take();
-        self.spare = spare.map(|(seat, options)| (seat, options.with_palette(palette)));
-        self.stale = true;
-        cx.notify();
     }
 
     pub fn is_running(&self) -> bool {
@@ -224,7 +210,10 @@ impl TerminalView {
         terminal.set_palette(palette::palette(cx));
         self.link = Link::Live(terminal);
         self.stale = true;
-        cx.emit(TerminalViewEvent::Started);
+        cx.emit(match self.was_found {
+            true => TerminalViewEvent::Found,
+            false => TerminalViewEvent::Started,
+        });
         cx.notify();
     }
 
@@ -247,7 +236,7 @@ impl TerminalView {
                 TerminalEvent::Bell => {}
                 TerminalEvent::NotTyped(bytes) => {
                     tracing::warn!(bytes, "a program does not read what is typed");
-                    cx.emit(TerminalViewEvent::NotTyped);
+                    cx.emit(TerminalViewEvent::NotTyped(bytes));
                 }
                 TerminalEvent::Signalled(signal) => self.signal = Some(signal),
                 TerminalEvent::Title(title) => {

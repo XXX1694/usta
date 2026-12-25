@@ -21,6 +21,7 @@ mod only_here;
 mod passing;
 mod patch;
 mod pool;
+mod ports;
 mod private;
 #[cfg(target_os = "macos")]
 mod processes;
@@ -57,14 +58,17 @@ pub use history::{
 };
 pub use hunk::{DiffLine, Hunk, LineKind};
 pub use ignored::ignored_directories;
-pub use include::{LIST as INCLUDE_LIST, LeftOut, Why as WhyLeftOut, stays_in_the_project};
+pub use include::{
+    LIST as INCLUDE_LIST, LeftOut, Why as WhyLeftOut, begin_list, stays_in_the_project,
+};
 pub use lease::Holders;
 pub use limit::Limit;
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
-pub use private::is_private;
+pub use ports::{Lent, free_ports_of_the_gone, port_env, port_of, port_to_run};
+pub use private::{is_private, secrets_of};
 pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within};
 pub use rehouse::rehouse;
 pub use remote::{

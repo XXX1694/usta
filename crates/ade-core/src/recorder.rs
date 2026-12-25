@@ -26,6 +26,13 @@ pub struct Writes {
 }
 
 impl Writes {
+    pub fn asked_through(asks: mpsc::UnboundedSender<oneshot::Sender<bool>>) -> Self {
+        Self {
+            asks,
+            count: Arc::default(),
+        }
+    }
+
     pub fn flush(&self) -> impl Future<Output = bool> + Send + use<> {
         let (done, flushed) = oneshot::channel();
         let asked = self.asks.send(done).is_ok();

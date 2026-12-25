@@ -5,6 +5,7 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use ade_core::SessionId;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpStream, UnixStream};
@@ -17,13 +18,13 @@ const LONGEST_ID: usize = 128;
 
 pub type Answering = Pin<Box<dyn Future<Output = Value> + Send>>;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Caller {
     pub agent: Option<String>,
     pub kind: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Asked {
     pub session: SessionId,
     pub tool: String,
