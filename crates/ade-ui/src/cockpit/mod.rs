@@ -70,6 +70,7 @@ mod stumble;
 mod teams;
 mod trouble;
 mod undo;
+mod unopened;
 mod unsent;
 mod whereabouts;
 
@@ -209,6 +210,7 @@ pub struct Cockpit {
     decided: decisions::Decisions,
     small: small::Small,
     stand_ins: stand_in::StandIns,
+    unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -291,6 +293,7 @@ impl Cockpit {
             decided: decisions::Decisions::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
+            unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [

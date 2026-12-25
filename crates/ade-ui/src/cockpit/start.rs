@@ -228,6 +228,13 @@ impl Cockpit {
             }
             cx.notify();
         }
+        let project = self
+            .state
+            .session(id)
+            .and_then(|session| session.project_id);
+        if let Some(project) = project {
+            self.learns_whether_it_waits(project, found.is_some(), cx);
+        }
         found.is_some() && !is_heard
     }
 }

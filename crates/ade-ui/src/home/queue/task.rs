@@ -294,7 +294,7 @@ impl Line {
     }
 }
 
-fn entry(
+pub(super) fn entry(
     menu: PopupMenu,
     told: &'static str,
     cockpit: &Entity<Cockpit>,
