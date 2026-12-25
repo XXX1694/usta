@@ -76,7 +76,7 @@ async fn ask_with(rig: &mut Rig, tool: &str, input: Value, suggestions: Value) -
     .to_string();
     let (port, token, session) = (
         rig.bridge.port().unwrap(),
-        rig.bridge.token().to_owned(),
+        rig.bridge.token(),
         rig.session.id.to_string(),
     );
     let answer = tokio::spawn(async move {
