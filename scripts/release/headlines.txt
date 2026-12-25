@@ -4,3 +4,5 @@
 0.6.2|ru|Два чата рядом
 0.6.3|en|The chat stays in place
 0.6.3|ru|Чат стоит на месте
+0.6.4|en|Asks before the risky
+0.6.4|ru|Спросит перед опасным

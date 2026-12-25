@@ -4,12 +4,12 @@ use ade_core::{SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Entity, SharedString, TestSupportExt, div};
 
 use super::Panel;
+use super::new_tab::new_tab;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::terminals::{Preset, TabId, TerminalTab, Terminals};
@@ -78,7 +78,7 @@ fn strip(
                 .h_full()
                 .ml(-space::S2)
                 .justify_between()
-                .child(new_tab(terminals, session, cx))
+                .child(new_tab(cockpit, terminals, session, cx))
                 .child(
                     Button::new(ids::TERMINAL_MAXIMIZE)
                         .ghost()
@@ -185,33 +185,6 @@ fn close_button(terminals: &Entity<Terminals>, session: SessionId, tab: TabId, c
         })
 }
 
-fn new_tab(
-    terminals: &Entity<Terminals>,
-    session: &Arc<TaskSession>,
-    cx: &App,
-) -> impl IntoElement {
-    let terminals = terminals.clone();
-    let session = Arc::clone(session);
-    Button::new(ids::TERMINAL_NEW)
-        .ghost()
-        .icon(IconName::Plus)
-        .text_color(cx.theme().muted_foreground)
-        .tooltip(say::panel::new_terminal())
-        .dropdown_menu(move |menu, _, _| {
-            Preset::ALL.into_iter().fold(menu, |menu, preset| {
-                let terminals = terminals.clone();
-                let session = Arc::clone(&session);
-                menu.item(
-                    PopupMenuItem::new(preset.label()).on_click(move |_, window, cx| {
-                        terminals.update(cx, |terminals, cx| {
-                            terminals.open_preset(&session, preset, window, cx);
-                        });
-                    }),
-                )
-            })
-        })
-}
-
 fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) -> AnyElement {
     let terminals = terminals.clone();
     let session = Arc::clone(session);
@@ -245,7 +218,9 @@ fn ended(
         return None;
     }
     let theme = cx.theme();
+    let is_a_server = tab.is_a_server();
     let text = match view.exit() {
+        Some(_) if is_a_server => say::servers::connection_closed().to_owned(),
         Some(Some(code)) if code != 0 => say::panel::exited_with_code(&tab.name, code),
         Some(_) => say::panel::exited(&tab.name),
         None => say::panel::did_not_start(&tab.name),
@@ -253,6 +228,20 @@ fn ended(
     let terminals = terminals.clone();
     let session = Arc::clone(session);
     let id = tab.id;
+    let again = (!tab.is_a_log()).then(|| {
+        Button::new(ids::TERMINAL_RESTART)
+            .label(match is_a_server {
+                true => say::servers::connect_again(),
+                false => say::panel::restart(),
+            })
+            .word(theme.foreground, cx)
+            .on_click(move |_, window, cx| {
+                terminals.update(cx, |terminals, cx| {
+                    terminals.start_again(&session, id, window, cx);
+                    terminals.focus_active(session.id, window, cx);
+                });
+            })
+    });
     Some(
         h_flex()
             .id(ids::TERMINAL_ENDED)
@@ -272,17 +261,7 @@ fn ended(
                     .truncate()
                     .child(SharedString::from(text)),
             )
-            .child(
-                Button::new(ids::TERMINAL_RESTART)
-                    .label(say::panel::restart())
-                    .word(theme.foreground, cx)
-                    .on_click(move |_, window, cx| {
-                        terminals.update(cx, |terminals, cx| {
-                            terminals.start_again(&session, id, window, cx);
-                            terminals.focus_active(session.id, window, cx);
-                        });
-                    }),
-            )
+            .children(again)
             .test_support()
             .into_any_element(),
     )

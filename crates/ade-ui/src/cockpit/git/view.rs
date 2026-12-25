@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use ade_core::DiffStat;
+use ade_core::forge::Repo;
 use ade_git::{ChangeKind, FileDiff, GitError, Halfway, Seen, Snapshot};
 use ade_words as say;
 
@@ -35,6 +36,7 @@ pub struct GitView {
     pub unmerged: u32,
     pub remote: bool,
     pub server: Option<&'static str>,
+    pub repo: Option<Repo>,
     pub under_way: Option<Halfway>,
 }
 
@@ -49,13 +51,15 @@ impl GitView {
             }
             _ => 0,
         };
+        let address = ade_git::origin_address(root);
         Ok(Self {
             snapshot,
             files,
             base,
             unmerged,
             remote: ade_git::has_origin(root).unwrap_or_default(),
-            server: ade_git::origin_address(root).and_then(|at| Server::at(&at).name()),
+            server: address.as_deref().and_then(|at| Server::at(at).name()),
+            repo: address.as_deref().and_then(Repo::at),
             under_way: ade_git::under_way(root),
         })
     }

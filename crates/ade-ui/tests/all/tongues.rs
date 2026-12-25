@@ -11,7 +11,7 @@ use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
-use crate::pretend::{LOG, MODE};
+use crate::pretend_server::{LOG, MODE};
 use crate::support::{frame, wait_until};
 
 const CRATE: [&str; 2] = ["Cargo.toml", "src/total.rs"];
@@ -28,7 +28,7 @@ impl Yard<'_> {
                 &format!("{LOG}={}", log.display()),
                 &me.to_string_lossy(),
                 "--exact",
-                "pretend::serves",
+                "pretend_server::serves",
                 "--nocapture",
                 "--test-threads=1",
             ]);

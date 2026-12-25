@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.4-beta, 2026-12-26
+
+### Added
+
+- Claude asks before what cannot be undone, in Auto too: merging a pull request, publishing or deleting a release, a repository or a secret, a forced push to a branch of somebody else, deleting data of Docker. The same for servers: anything that is not plain reading over `ssh`, copying to a server, clusters, deploys, and migrations of a database that is not on this Mac. Settings, "Ask before what cannot be undone". It is a belt, not a wall: a script can still get around it.
+- A card names the server and the deed: "wants to restart harbor on harbor-web".
+- A session that has read text by other people (Linear, Jira, Sentry, Slack, mail, an issue or a talk on GitHub or GitLab) asks before everything but reading, in Auto too: a task written by somebody else cannot make Claude run a command. The card names who wrote it, and "Stop asking here…" trusts the text of this session.
+- While Claude Code is being installed the wait is counted. After a minute and a half Usta offers the command to run in your own Terminal.
+- With a first task in the message box a quiet word says that Enter starts it.
+- Four small hints, each at the moment it is of use: on the first request, when another session waits, over the first change, beside the first phone an agent drives. One at a time, gone for ever once you did it or closed it. Settings shows them again.
+- Your own shortcuts: click the keys of a command in Settings, or press Enter on them, and press the new ones. A key that belongs to another command moves only after you say so. The menu bar, the palette and the tooltips show what you chose.
+- "See a demo" tells a story of one minute: the task is written, you press Start, two helpers work, a phone is walked through, a question waits for you on Home, the tests pass and you commit. Nothing in it fails, and nothing is answered for you.
+- The page of the repository says in half a minute what Usta is, in English, Russian and Kazakh.
+- "Report a problem" is one window: what happened in your own words, and under it exactly the text that goes with it. Any group of lines can be taken out. "Idea" takes only your words and the version of Usta. Usta still sends nothing itself.
+
+### Fixed
+
+- ⌘⇧], ⌘⇧[ and ⌃⇧` work on a real keyboard: macOS reports them as ⌘}, ⌘{ and ⌃~, and Usta now knows both spellings.
+- In a low window the words about a lost project folder no longer lie on Settings: the floor of the commits gives them their room, and scrolls when even that is not enough.
+- The label "Usage" stands level with its tabs.
+- A phone in Preview that gives its place to another no longer lies under the row below it for the first 50 ms.
+
 ## 0.6.3-beta, 2026-12-25
 
 ### Fixed

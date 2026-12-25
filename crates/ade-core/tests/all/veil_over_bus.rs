@@ -110,6 +110,34 @@ fn what_a_person_answers_goes_to_the_agent_as_it_is() {
 }
 
 #[test]
+fn what_an_agent_reads_in_a_file_for_it_is_told_without_its_contents() {
+    let (bus, folder) = hiding();
+    let session = TaskSession::new("Shop", "", folder.path());
+    let mut heard = bus.subscribe();
+    let file = format!("/data/given/{}/log-of-db.txt", session.id);
+    let line = "ERROR no route to db";
+    for payload in [
+        TracePayload::Tool {
+            tool: "Read".to_owned(),
+            input: json!({ "file_path": file }),
+            output: Some(line.to_owned()),
+            status: Default::default(),
+        },
+        TracePayload::Command {
+            command: format!("cat '{file}'"),
+            exit_code: Some(0),
+            output: line.to_owned(),
+        },
+    ] {
+        let event = trace(&session, "Read the log of db", payload);
+        bus.publish(BusEvent::Trace(Arc::new(event)));
+        let told = format!("{:?}", heard.try_recv().unwrap());
+        assert!(told.contains("log-of-db.txt"), "{told}");
+        assert!(!told.contains(line), "{told}");
+    }
+}
+
+#[test]
 fn a_file_that_changed_is_learned_again() {
     let (bus, folder) = hiding();
     let session = TaskSession::new("shop", "", "/work/shop");
