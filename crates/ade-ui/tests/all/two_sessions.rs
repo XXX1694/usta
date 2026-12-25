@@ -6,29 +6,29 @@ use ade_ui::cockpit::{Cockpit, Half};
 use ade_ui::{Shell, ids, layout_memory};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    ClipboardItem, ElementId, Entity, Modifiers, TestAppContext, VisualTestContext, point, px, size,
+    ClipboardItem, ElementId, Entity, Modifiers, TestAppContext, VisualTestContext, px, size,
 };
 
-use crate::support::agent::{permission, ready, start, status, write, written};
+use crate::support::agent::{ready, start, status, write, written};
 use crate::support::kept::{BESIDE, choose};
 use crate::support::keys::{bind, press};
-use crate::support::pointer::{bounds, carry, click_twice, drop_on};
-use crate::support::wakeups::{let_cards_rest, pass};
+use crate::support::pointer::drop_on;
+use crate::support::wakeups::pass;
 use crate::support::{
     agent_says, agent_screen, feed, frame, open, open_on, open_session, project, session,
     use_fake_agent, wait_until,
 };
 
-const STANDS: usize = 40;
+pub const STANDS: usize = 40;
 const ESC: &str = "^[";
 
-struct Desk<'a> {
-    shell: Entity<Shell>,
-    cockpit: Entity<Cockpit>,
-    harbor: Project,
-    splits: TaskSession,
-    table: TaskSession,
-    cx: &'a mut VisualTestContext,
+pub struct Desk<'a> {
+    pub shell: Entity<Shell>,
+    pub cockpit: Entity<Cockpit>,
+    pub harbor: Project,
+    pub splits: TaskSession,
+    pub table: TaskSession,
+    pub cx: &'a mut VisualTestContext,
 }
 
 fn two(harbor: &Project) -> [TaskSession; 2] {
@@ -45,7 +45,7 @@ fn told(harbor: &Project, sessions: &[TaskSession]) -> Vec<BusEvent> {
     std::iter::once(project).chain(sessions).collect()
 }
 
-fn side_by_side(cx: &mut TestAppContext) -> Desk<'_> {
+pub fn side_by_side(cx: &mut TestAppContext) -> Desk<'_> {
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(1440.), px(900.)));
     let cockpit = bind(&shell, cx);
@@ -79,22 +79,22 @@ fn stand(
 }
 
 impl Desk<'_> {
-    fn active(&self) -> Option<SessionId> {
+    pub fn active(&self) -> Option<SessionId> {
         self.cockpit
             .read_with(self.cx, |cockpit, _| cockpit.shown_session())
     }
 
-    fn stand(&self) -> (Option<SessionId>, Option<SessionId>) {
+    pub fn stand(&self) -> (Option<SessionId>, Option<SessionId>) {
         stand(&self.cockpit, self.cx)
     }
 
-    fn width(&mut self, id: impl Into<ElementId>) -> f32 {
+    pub fn width(&mut self, id: impl Into<ElementId>) -> f32 {
         let id = id.into();
         self.cx
             .update(|window, _| window.find(id).bounds().size.width.into())
     }
 
-    fn has(&mut self, id: impl Into<ElementId>) -> bool {
+    pub fn has(&mut self, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
@@ -203,82 +203,6 @@ fn a_session_opens_beside_from_its_menu_and_by_a_click_with_option(cx: &mut Test
     });
     pass(STANDS, desk.cx);
     assert_eq!(desk.stand(), (splits, Some(table)));
-}
-
-#[gpui_kit::test]
-fn a_row_carried_to_the_right_half_of_the_chat_opens_there(cx: &mut TestAppContext) {
-    let mut desk = side_by_side(cx);
-    let (splits, table) = (Some(desk.splits.id), desk.table.id);
-    press(desk.cx, "cmd-alt-right");
-    press(desk.cx, "cmd-shift-\\");
-    pass(STANDS, desk.cx);
-    assert_eq!(desk.stand(), (splits, None));
-    let row = bounds(desk.cx, ids::sidebar_session(table)).unwrap();
-    let head = bounds(desk.cx, ids::SESSION_HEAD).unwrap();
-    let middle = head.bottom() + px(260.);
-    let left = point(head.left() + head.size.width * 0.25, middle);
-    carry(desk.cx, row.center(), left);
-    pass(STANDS, desk.cx);
-    assert_eq!(desk.stand(), (splits, None), "the left half takes nothing");
-
-    let right = point(head.right() - head.size.width * 0.2, middle);
-    carry(desk.cx, row.center(), right);
-    pass(STANDS, desk.cx);
-    assert_eq!(desk.stand(), (splits, Some(table)));
-    assert!(
-        !desk.has(ids::CHAT_LANDING),
-        "the outline goes with the row"
-    );
-}
-
-#[gpui_kit::test]
-fn the_border_goes_with_the_pointer_and_two_clicks_share_evenly(cx: &mut TestAppContext) {
-    let mut desk = side_by_side(cx);
-    let border = bounds(desk.cx, ids::CHAT_BORDER).unwrap().center();
-    carry(desk.cx, border, border + point(px(100.), px(0.)));
-    pass(STANDS, desk.cx);
-    let (left, right) = (desk.width(ids::CHAT_FRONT), desk.width(ids::CHAT_BESIDE));
-    assert!(
-        (left - 688.).abs() < 3. && (left + right - 1176.).abs() < 1.,
-        "{left}, {right}"
-    );
-    let far = border - point(px(900.), px(0.));
-    let border = bounds(desk.cx, ids::CHAT_BORDER).unwrap().center();
-    carry(desk.cx, border, far);
-    pass(STANDS, desk.cx);
-    assert_eq!(desk.width(ids::CHAT_FRONT), 440., "never narrower");
-
-    let border = bounds(desk.cx, ids::CHAT_BORDER).unwrap().center();
-    click_twice(desk.cx, border);
-    pass(STANDS, desk.cx);
-    assert_eq!(desk.width(ids::CHAT_FRONT), 588.);
-}
-
-#[gpui_kit::test]
-fn a_card_in_the_quiet_column_is_answered_by_the_second_click(cx: &mut TestAppContext) {
-    let desk = side_by_side(cx);
-    let table = desk.table.id;
-    permission(&desk.shell, table, desk.cx);
-    let_cards_rest(desk.cx);
-    let card = desk.cockpit.read_with(desk.cx, |cockpit, _| {
-        let timeline = cockpit.state().timeline(table).unwrap();
-        timeline.awaiting_user().unwrap().key()
-    });
-    let allow = ids::permission_action(card, "allow");
-    let place = bounds(desk.cx, allow.clone()).expect("the card is seen whole");
-    let is_sent = |cx: &mut VisualTestContext| {
-        desk.shell
-            .read_with(cx, |shell, cx| shell.session().read(cx).has_replied(card))
-    };
-    desk.cx.simulate_click(place.center(), Modifiers::default());
-    pass(STANDS, desk.cx);
-    assert!(!is_sent(desk.cx), "the first click only turns to it");
-    assert_eq!(desk.active(), Some(table));
-
-    let_cards_rest(desk.cx);
-    let place = bounds(desk.cx, allow).unwrap();
-    desk.cx.simulate_click(place.center(), Modifiers::default());
-    assert!(is_sent(desk.cx));
 }
 
 #[gpui_kit::test]
