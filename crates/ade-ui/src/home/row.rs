@@ -1,4 +1,4 @@
-use ade_core::{SessionId, TaskProgress, TaskSession, TaskState, time};
+use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -6,75 +6,28 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, Entity, Hsla, Pixels, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Entity, Hsla, Pixels, SharedString, TestSupportExt, Window, div,
 };
 
+use super::PLACE;
 use super::ask::to_the_chat;
 use super::keys::{Keys, Spot};
-use super::leaf::{Columns, Leaf};
+use super::leaf::Leaf;
 use super::line::{clock, last_place, line_frame, sign};
+use super::shown::{Shown, Steps, Way};
 use super::turn::{turned, words as comes};
-use super::{Entry, PLACE};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::figures::figures;
 use crate::fill;
-use crate::lazy::{Lazy, lazy};
-use crate::signal::{self, Sign, Told, changed, mark};
+use crate::signal::{Told, flag};
 use crate::tokens::{Type, home, mix, press, size, space};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
-
-const MOST_SEGMENTS: usize = 8;
-
-fn step_now(session: &TaskSession) -> Option<String> {
-    session.steps_now()?;
-    let is = |state: TaskState| session.tasks.iter().find(move |task| task.state == state);
-    let step = is(TaskState::InProgress).or_else(|| is(TaskState::Pending))?;
-    Some(step.title.clone())
-}
-
-pub(super) fn text_of(entry: &Entry) -> Option<String> {
-    let line = &entry.line;
-    match entry.section {
-        HomeKey::Working if matches!(line.sign, Sign::Silent | Sign::GoesThere) => {
-            line.text.clone()
-        }
-        HomeKey::Working => step_now(&entry.session)
-            .or_else(|| entry.asked.clone())
-            .or_else(|| line.text.clone()),
-        HomeKey::Review | HomeKey::Away if line.sign == Sign::Ready => {
-            line.proof.clone().or_else(|| line.said())
-        }
-        _ => line.said(),
-    }
-}
 
 pub(super) fn height(leaf: Leaf) -> Pixels {
     match leaf {
         Leaf::Annotated => home::LINE.px(),
         Leaf::Plain => home::LINE_TWO.px(),
-    }
-}
-
-fn spoken(entry: &Entry) -> SharedString {
-    let session = &entry.session;
-    let whole = signal::spoken(session, &entry.line).to_string();
-    let steps = session.steps_now().unwrap_or_default();
-    let is_told_by_step = entry.section == HomeKey::Working && steps.total > 0;
-    let told = match text_of(entry).filter(|_| is_told_by_step) {
-        Some(text) => {
-            let at = (steps.done + 1).min(steps.total);
-            let step = say::home::spoken_step(at, steps.total);
-            let working = say::signal::spoken_working();
-            [session.shown_title(), working, &step, &text].join(", ")
-        }
-        None => whole,
-    };
-    let diff = session.diff;
-    let lines = say::home::spoken_lines(diff.added, diff.removed);
-    match entry.has_its_change {
-        false => told.into(),
-        true => [told, lines].join(", ").into(),
     }
 }
 
@@ -85,103 +38,6 @@ fn segment(ink: Hsla) -> Div {
         .h(size::STRIPE)
         .rounded_full()
         .bg(ink)
-}
-
-fn segments_width(steps: TaskProgress) -> Pixels {
-    home::SEGMENT * steps.total as f32 + space::S1 * steps.total as f32 + space::S1
-}
-
-fn has_room_for_segments(steps: TaskProgress, columns: Columns) -> bool {
-    let taken = home::NAME + space::S4 * 4. + home::STEPS + home::LINES + home::AGE;
-    let left = columns.text - taken - segments_width(steps);
-    columns.leaf.annotated() && steps.total <= MOST_SEGMENTS && left >= home::LEAST_TEXT
-}
-
-fn steps_of(entry: &Entry, columns: Columns, cx: &App) -> Option<Div> {
-    let steps = entry.session.steps_now().filter(|steps| steps.total > 0)?;
-    let theme = cx.theme();
-    let works = entry.line.sign.works();
-    let drawn = has_room_for_segments(steps, columns).then(|| {
-        let inks = (0..steps.total).map(|at| match at.cmp(&steps.done) {
-            std::cmp::Ordering::Less => theme.muted_foreground,
-            std::cmp::Ordering::Equal if works => theme.ring,
-            _ => fill::off(cx),
-        });
-        h_flex().gap(space::S1).children(inks.map(segment))
-    });
-    let told = SharedString::from(format!("{}/{}", steps.done, steps.total));
-    Some(
-        h_flex().flex_none().gap(space::S2).children(drawn).child(
-            h_flex()
-                .min_w(home::STEPS)
-                .justify_end()
-                .type_meta()
-                .tabular()
-                .text_color(fill::idle(cx))
-                .child(figures(
-                    ids::steps_of(PLACE, entry.session.id),
-                    told.clone(),
-                ))
-                .test_text(told),
-        ),
-    )
-}
-
-fn lines_of(entry: &Entry, cx: &App) -> Div {
-    let told = changed(entry.session.diff).filter(|_| entry.has_its_change);
-    let id = ids::lines_of(PLACE, entry.session.id);
-    h_flex()
-        .flex_none()
-        .w(home::LINES)
-        .justify_end()
-        .type_meta()
-        .tabular()
-        .text_color(fill::idle(cx))
-        .children(told.map(|told| figures(id, told)))
-}
-
-fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Option<Button> {
-    let id = entry.session.id;
-    let here = keys.is_here(Spot::Session(id), cx);
-    let ink = cx.theme().foreground;
-    let ways = cockpit.read(cx).state().ways();
-    let group = ways.open_one(id).filter(|group| group.is_judged);
-    if let Some(group) = group.map(|group| group.id) {
-        let opens = cockpit.clone();
-        let button = Button::new(ids::home_review(id))
-            .label(say::variants::compare())
-            .word(ink, cx)
-            .mr(-press::PAD)
-            .tab_stop(here)
-            .on_click(move |_, _, cx| {
-                cx.stop_propagation();
-                opens.update(cx, |cockpit, cx| cockpit.open_variants(group, cx));
-            });
-        return Some(button);
-    }
-    match entry.section {
-        HomeKey::Review | HomeKey::Away if entry.can_be_reviewed() => {
-            let reviewer = cockpit.clone();
-            let button = Button::new(ids::home_review(id))
-                .label(say::home::review())
-                .word(ink, cx)
-                .mr(-press::PAD)
-                .tab_stop(here)
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    reviewer.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
-                });
-            Some(button)
-        }
-        HomeKey::NeedsYou | HomeKey::Away if entry.line.sign != Sign::Ready => Some(
-            to_the_chat(ids::home_answer(id), cockpit, id)
-                .label(entry.way())
-                .word(ink, cx)
-                .mr(-press::PAD)
-                .tab_stop(here),
-        ),
-        _ => None,
-    }
 }
 
 fn words(
@@ -231,86 +87,148 @@ pub(super) fn ink_of(id: SessionId, is_seen: bool, window: &mut Window, cx: &mut
     }
 }
 
-pub(super) fn session_row(
-    cockpit: &Entity<Cockpit>,
-    entry: &Entry,
-    name: &SharedString,
-    keys: &Keys,
-    columns: Columns,
-    cx: &App,
-) -> Lazy {
-    let here = keys.is_here(Spot::Session(entry.session.id), cx);
-    let (cockpit, entry, name) = (cockpit.clone(), entry.clone(), name.clone());
-    let keys = keys.clone();
-    lazy(height(columns.leaf), here, move |window, cx| {
-        whole(&cockpit, &entry, name, &keys, columns, window, cx)
-    })
+pub(super) struct Row {
+    cockpit: Entity<Cockpit>,
+    keys: Keys,
+    pub(super) shown: Shown,
 }
 
-fn whole(
-    cockpit: &Entity<Cockpit>,
-    entry: &Entry,
-    name: SharedString,
-    keys: &Keys,
-    columns: Columns,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let (session, line) = (&entry.session, &entry.line);
-    let id = session.id;
-    let spot = Spot::Session(id);
-    let told = Told::of(session, line, cockpit.read(cx));
-    let acts = keys.acts(spot, window, cx);
-    let entered = cockpit.clone();
-    let press = move |_: &mut Window, cx: &mut App| {
-        entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
-    };
-    let is_asked = entry.section == HomeKey::NeedsYou;
-    let text = text_of(entry).map(SharedString::from);
-    let steps = steps_of(entry, columns, cx).filter(|_| entry.section == HomeKey::Working);
-    let way = way_on(cockpit, entry, keys, cx);
-    let is_seen = entry.section == HomeKey::Away && !session.has_news();
-    let bright = ink_of(id, is_seen, window, cx);
-    let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
-    let row = keys
-        .walkable(row, spot, spoken(entry), press, cx)
-        .cursor_pointer()
-        .gap(space::S4)
-        .child(
-            h_flex()
-                .id(ids::session_words(PLACE, id))
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .child(sign(mark(session, line.sign, false, PLACE)))
-                .child(words(name, text, (columns.leaf, is_asked, bright), cx))
-                .tooltip(told.card()),
-        )
-        .children(way)
-        .children(steps)
-        .when(!is_asked, |row| row.child(lines_of(entry, cx)))
-        .child(last_place(
+impl Row {
+    pub(super) fn new(cockpit: Entity<Cockpit>, keys: Keys, shown: Shown) -> Self {
+        Self {
             cockpit,
-            (id, PLACE),
-            acts,
-            clock(session, time::now(), cx),
-        ))
-        .test_support()
-        .map(|row| keys.stop(spot, row, cx))
-        .context_menu(session_menu::menu(cockpit, id))
-        .occlude(true);
-    let opened = cockpit.clone();
-    line_frame(
-        ids::home_card(id),
-        height(columns.leaf),
-        keys,
-        spot,
-        window,
-        cx,
-    )
-    .cursor_pointer()
-    .on_click(move |_, _, cx| opened.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
-    .child(row)
-    .test_support()
-    .into_any_element()
+            keys,
+            shown,
+        }
+    }
+
+    pub(super) fn takes(&mut self, shown: Shown) -> bool {
+        let is_the_same = self.shown == shown;
+        self.shown = shown;
+        is_the_same
+    }
+
+    fn steps(&self, steps: Steps, cx: &App) -> Div {
+        let theme = cx.theme();
+        let (all, works) = (steps.all, self.shown.sign.works());
+        let drawn = steps.are_drawn.then(|| {
+            let inks = (0..all.total).map(|at| match at.cmp(&all.done) {
+                std::cmp::Ordering::Less => theme.muted_foreground,
+                std::cmp::Ordering::Equal if works => theme.ring,
+                _ => fill::off(cx),
+            });
+            h_flex().gap(space::S1).children(inks.map(segment))
+        });
+        let told = SharedString::from(format!("{}/{}", all.done, all.total));
+        h_flex().flex_none().gap(space::S2).children(drawn).child(
+            h_flex()
+                .min_w(home::STEPS)
+                .justify_end()
+                .type_meta()
+                .tabular()
+                .text_color(fill::idle(cx))
+                .child(figures(ids::steps_of(PLACE, self.shown.id), told.clone()))
+                .test_text(told),
+        )
+    }
+
+    fn lines(&self, cx: &App) -> Div {
+        let id = ids::lines_of(PLACE, self.shown.id);
+        let told = self.shown.changed.clone();
+        h_flex()
+            .flex_none()
+            .w(home::LINES)
+            .justify_end()
+            .type_meta()
+            .tabular()
+            .text_color(fill::idle(cx))
+            .children(told.map(|told| figures(id, told)))
+    }
+
+    fn way(&self, way: Way, cx: &App) -> Button {
+        let (id, cockpit) = (self.shown.id, &self.cockpit);
+        let button = match way {
+            Way::Compare(group) => {
+                let opens = cockpit.clone();
+                Button::new(ids::home_review(id))
+                    .label(say::variants::compare())
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        opens.update(cx, |cockpit, cx| cockpit.open_variants(group, cx));
+                    })
+            }
+            Way::Review => {
+                let reviewer = cockpit.clone();
+                Button::new(ids::home_review(id))
+                    .label(say::home::review())
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        reviewer.update(cx, |cockpit, cx| cockpit.review_session(id, cx));
+                    })
+            }
+            Way::Chat(label) => to_the_chat(ids::home_answer(id), cockpit, id).label(label),
+        };
+        button
+            .word(cx.theme().foreground, cx)
+            .mr(-press::PAD)
+            .tab_stop(self.shown.hand.is_here)
+    }
+
+    fn whole(&self, window: &mut Window, cx: &mut App) -> AnyElement {
+        let shown = &self.shown;
+        let (cockpit, keys, id, leaf) = (&self.cockpit, &self.keys, shown.id, shown.leaf);
+        let spot = Spot::Session(id);
+        let told = Told::when_asked(id, shown.name.clone(), cockpit);
+        let entered = cockpit.clone();
+        let press = move |_: &mut Window, cx: &mut App| {
+            entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+        };
+        let is_asked = shown.section == HomeKey::NeedsYou;
+        let bright = match shown.section {
+            HomeKey::Away => ink_of(id, shown.is_seen, window, cx),
+            _ => cx.theme().foreground,
+        };
+        let (name, text) = (shown.name.clone(), shown.text.clone());
+        let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
+        let row = keys
+            .walkable(row, spot, shown.spoken.clone(), press, cx)
+            .cursor_pointer()
+            .gap(space::S4)
+            .child(
+                h_flex()
+                    .id(ids::session_words(PLACE, id))
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(sign(flag((id, shown.agent), shown.sign, false, PLACE)))
+                    .child(words(name, text, (leaf, is_asked, bright), cx))
+                    .tooltip(told),
+            )
+            .children(shown.way.map(|way| self.way(way, cx)))
+            .children(shown.steps.map(|steps| self.steps(steps, cx)))
+            .when(!is_asked, |row| row.child(self.lines(cx)))
+            .child(last_place(
+                cockpit,
+                (id, PLACE),
+                shown.hand.acts,
+                shown.age.clone().map(|age| clock(age, cx)),
+            ))
+            .test_support()
+            .map(|row| keys.stop(spot, row, cx))
+            .context_menu(session_menu::menu(cockpit, id))
+            .occlude(true);
+        let opened = cockpit.clone();
+        line_frame(ids::home_card(id), height(leaf), keys, spot, window, cx)
+            .cursor_pointer()
+            .on_click(move |_, _, cx| opened.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
+            .child(row)
+            .test_support()
+            .into_any_element()
+    }
+}
+
+impl Render for Row {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.whole(window, cx))
+    }
 }

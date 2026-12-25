@@ -39,6 +39,7 @@ impl Drive {
             }
             BusEvent::Proof(proof) => self.keeps_the_proof(Proof::clone(&proof)).await,
             BusEvent::Trace(row) if is_a_sign(&row) => {
+                self.network.somebody_worked(row.started_at);
                 Signs::learn(&mut self.signs, &row);
             }
             BusEvent::Trace(row) => match number_of(&row) {

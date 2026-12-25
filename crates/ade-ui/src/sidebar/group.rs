@@ -20,8 +20,8 @@ use crate::cockpit::GroupKey;
 use crate::fault::sign_in_a_list;
 use crate::fill;
 use crate::shortcuts::AddProject;
-use crate::surface::list_row;
-use crate::tokens::{Type, radius, size, space, toc};
+use crate::surface::pointed_row;
+use crate::tokens::{Type, kit, radius, size, space, toc};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 use crate::{ids, projects};
@@ -111,6 +111,12 @@ impl Sidebar {
         under_air(row)
     }
 
+    fn points_at_a_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        if self.pointed_project.replace(project) != Some(project) {
+            cx.notify();
+        }
+    }
+
     fn mark_of(&self, project: &Project, cx: &App) -> AnyElement {
         match self.cockpit.read(cx).fault_of_project(project.id) {
             Some(fault) if fault.waits => sign_in_a_list(ids::GROUND_IN_LIST, &fault, cx),
@@ -143,10 +149,20 @@ impl Sidebar {
         let key = GroupKey::Project(id);
         let spot = Spot::Group(key);
         let selected = plate.is_selected();
-        let row = list_row(ids::sidebar_project(id), selected, window, cx);
+        let sidebar = cx.entity();
+        let pointed = move |is_over: bool, cx: &mut App| {
+            if is_over {
+                sidebar.update(cx, |sidebar, cx| sidebar.points_at_a_project(id, cx));
+            }
+        };
+        let row = pointed_row(ids::sidebar_project(id), selected, pointed, window, cx);
         let here = self.walk.is_here(spot);
         let near = here && self.walk.holds(window, cx);
-        let menu = self.project_menu(id, here, cx);
+        let is_asked = here || self.pointed_project == Some(id) || window.is_a11y_active();
+        let menu = match is_asked {
+            true => self.project_menu(id, here, cx).into_any_element(),
+            false => room_for_a_menu().into_any_element(),
+        };
         let earlier = (holds.live && holds.open && !holds.all && holds.earlier > 0)
             .then(|| self.way_to_earlier(id, holds.earlier, here, cx));
         let ink = match selected {
@@ -196,6 +212,10 @@ impl Sidebar {
             .map(|row| self.walk.stop(spot, row))
             .into_any_element()
     }
+}
+
+fn room_for_a_menu() -> Div {
+    div().flex_none().size(kit::ICON_BUTTON)
 }
 
 fn under_air(row: impl IntoElement) -> AnyElement {

@@ -134,10 +134,9 @@ impl Line {
 
 impl Sidebar {
     fn session_line(&self, session: &Arc<TaskSession>, cx: &App) -> Line {
-        let line = signal::of(session, self.cockpit.read(cx), time::now());
         Line::Session(Row {
             session: Arc::clone(session),
-            line: Rc::new(line),
+            line: signal::known(session, self.cockpit.read(cx), time::now()),
             name: SharedString::default(),
         })
     }

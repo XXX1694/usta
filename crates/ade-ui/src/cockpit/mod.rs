@@ -133,7 +133,7 @@ use crate::board::Desk;
 use crate::bridge;
 use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
-use crate::signal::Turns;
+use crate::signal::{Lines, Turns};
 use crate::terminals::Terminals;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -176,6 +176,7 @@ pub struct Cockpit {
     pair: pair::Pair,
     page_focus: FocusHandle,
     turns: Turns,
+    lines: Lines,
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
@@ -256,6 +257,7 @@ impl Cockpit {
             pair: pair::Pair::default(),
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
+            lines: Lines::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
@@ -293,6 +295,7 @@ impl Cockpit {
                 cx.observe_self(|this, cx| {
                     this.follow_troubles(cx);
                     this.keep_up_with_the_prs(cx);
+                    this.lines.forget();
                 }),
                 setups,
             ],
@@ -355,6 +358,10 @@ impl Cockpit {
 
     pub(crate) fn turns(&self) -> &Turns {
         &self.turns
+    }
+
+    pub(crate) fn lines(&self) -> &Lines {
+        &self.lines
     }
 
     pub fn skipped_events(&self) -> u64 {

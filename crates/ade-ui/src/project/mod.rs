@@ -56,7 +56,7 @@ impl ProjectTab {
             ProjectTab::Run => say::project::run_it(),
             ProjectTab::Checks => say::project::checks(),
             ProjectTab::Scenarios => say::project::scenarios(),
-            ProjectTab::Kit => knowledge::tab_name(),
+            ProjectTab::Kit => say::knowledge::title(),
             ProjectTab::Worktrees => say::project::worktrees(),
         }
     }
@@ -264,9 +264,6 @@ impl Render for ProjectView {
             ProjectTab::Scenarios => {
                 let place = (id, project.name.as_str(), project.root.as_path());
                 board::saved(&self.cockpit, place, leaf, cx)
-            }
-            ProjectTab::Kit if self.shows_knowledge() => {
-                knowledge::knowledge_tab(self, id, &setup, leaf, cx)
             }
             ProjectTab::Kit => kit::kit_tab(self, id, &setup, leaf, cx),
             ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, leaf, cx),

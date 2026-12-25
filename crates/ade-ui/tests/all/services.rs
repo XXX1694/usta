@@ -169,11 +169,11 @@ fn a_docker_that_is_not_there_is_one_line(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_release_shows_no_services_yet(cx: &mut TestAppContext) {
+fn a_release_shows_the_services_too(cx: &mut TestAppContext) {
     as_in_a_release(|| {
         let (desk, cx) = desk(cx, &[Surface::IosSim], &[]);
         desk.pretends(shown(vec![service("db", Condition::Running)]), cx);
-        assert!(!is_there(ids::SERVICES_LIST, cx));
+        assert!(is_there(ids::SERVICES_LIST, cx));
     });
 }
 

@@ -1,5 +1,5 @@
 use ade_core::ProjectId;
-use ade_project::{LogSource, LogSources};
+use ade_project::{LogSource, LogSources, ProjectError};
 use gpui_kit::Context;
 use gpui_kit::prelude::*;
 
@@ -16,11 +16,12 @@ impl Sources {
         let reads = cx.background_spawn(async move { LogSources::at(&home).load(project) });
         cx.spawn(async move |this, cx| {
             let read = reads.await;
-            let read = read.unwrap_or_else(|error| {
-                tracing::warn!(%error, "the logs of a project were not read");
-                Vec::new()
-            });
             let _ = this.update(cx, |this, cx| {
+                let read = read.unwrap_or_else(|error| {
+                    tracing::warn!(%error, "the logs of a project were not read");
+                    this.unread.insert(project, error);
+                    Vec::new()
+                });
                 let known = this.known.entry(project).or_default();
                 for source in read {
                     if !known.iter().any(|known| known.name == source.name) {
@@ -33,10 +34,17 @@ impl Sources {
         .detach();
     }
 
+    pub fn unread(&self, project: ProjectId) -> Option<&ProjectError> {
+        self.unread.get(&project)
+    }
+
     pub(super) fn save(&mut self, project: ProjectId, cx: &mut Context<Self>) {
         let Some(home) = self.home.clone() else {
             return;
         };
+        if self.unread.contains_key(&project) {
+            return;
+        }
         let sources = self.of(project).to_vec();
         let before = self.saving.take();
         self.saving = Some(cx.background_spawn(async move {

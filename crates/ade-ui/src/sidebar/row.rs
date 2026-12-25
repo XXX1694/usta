@@ -203,15 +203,15 @@ impl Sidebar {
             false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
         };
         let more = (self.pointed == Some(id)).then(|| self.more(id, near, under));
+        let told = Told::when_asked(id, shown.name.clone(), &self.cockpit);
         let cockpit = self.cockpit.read(cx);
-        let told = Told::of(session, line, cockpit);
         let look = Look {
             selected,
             near: near || self.over == Some(id),
             in_a_pair: cockpit.beside_shown().is_some() && cockpit.has_a_column(id),
             sidebar: cockpit.fit_widths().sidebar,
         };
-        let words = words(shown, look, now, window, cx).tooltip(told.card());
+        let words = words(shown, look, now, window, cx).tooltip(told);
         let menu = session_menu::menu(&self.cockpit, id);
         let carried = CarriedSession {
             id,

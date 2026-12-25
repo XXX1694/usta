@@ -1,10 +1,14 @@
 mod around;
 mod closing;
+mod known;
 mod line;
 mod told;
 mod turn;
 
-use ade_core::{AgentKind, TaskSession};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
@@ -13,6 +17,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Hsla, SharedString, TestSupportExt, div};
 
 pub use around::Around;
+pub(crate) use known::Lines;
 pub use line::{Line, Sign, line};
 pub use told::{Told, changed};
 pub(crate) use turn::Turns;
@@ -32,6 +37,12 @@ use crate::widgets::{dot, glyph, inline_icon};
 pub fn of(session: &TaskSession, cockpit: &Cockpit, now: DateTime<Utc>) -> Line {
     told_in_a_list(session, cockpit, now)
         .unwrap_or_else(|| line(session, &Around::of(session, cockpit), now))
+}
+
+pub fn known(session: &Arc<TaskSession>, cockpit: &Cockpit, now: DateTime<Utc>) -> Rc<Line> {
+    cockpit
+        .lines()
+        .of(session, now, || of(session, cockpit, now))
 }
 
 fn in_the_middle(text: &str) -> String {
@@ -106,14 +117,23 @@ pub fn ended(agent: AgentKind, cx: &App) -> AnyElement {
 }
 
 pub fn mark(session: &TaskSession, drawn: Sign, lit: bool, place: &'static str) -> AnyElement {
+    flag((session.id, session.agent), drawn, lit, place)
+}
+
+pub fn flag(
+    (session, agent): (SessionId, AgentKind),
+    drawn: Sign,
+    lit: bool,
+    place: &'static str,
+) -> AnyElement {
     h_flex()
-        .id(ids::flag(place, session.id))
+        .id(ids::flag(place, session))
         .flex_none()
         .size(size::ICON)
         .justify_center()
         .child(Flag {
-            session: session.id,
-            agent: session.agent,
+            session,
+            agent,
             sign: drawn,
             lit,
         })

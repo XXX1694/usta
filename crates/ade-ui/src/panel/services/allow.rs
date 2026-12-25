@@ -90,7 +90,10 @@ impl Asks {
             let dangers = plan.dangers.iter();
             dangers.map(|it| danger(&plan.name, it))
         });
-        dangers.collect()
+        let is_silent = !self.file.are_env_files_known;
+        let not_checked =
+            is_silent.then(|| (say::services::env_files_are_not_known().to_owned(), None));
+        dangers.chain(not_checked).collect()
     }
 }
 
@@ -206,6 +209,7 @@ mod tests {
     fn a_changed_file_says_what_is_new_other_and_gone() {
         let before = Blueprint {
             project: String::new(),
+            are_env_files_known: true,
             print: "a".to_owned(),
             plans: vec![
                 plan("db", "1", Vec::new()),
@@ -216,6 +220,7 @@ mod tests {
         let socket = Danger::ControlsDocker(PathBuf::from("/var/run/docker.sock"));
         let after = Blueprint {
             project: String::new(),
+            are_env_files_known: true,
             print: "b".to_owned(),
             plans: vec![
                 plan("db", "1", Vec::new()),
@@ -239,6 +244,13 @@ mod tests {
             asks.title("compose.yaml"),
             "compose.yaml changed since you allowed it"
         );
+        let by_an_old_compose = Blueprint {
+            are_env_files_known: false,
+            ..before
+        };
+        let asks = Asks::of(Act::StartAll, by_an_old_compose, None);
+        let told = "Not checked: which env files are read. This Docker Compose is too old to tell.";
+        assert_eq!(asks.dangers(), [(told.to_owned(), None)]);
         let first = Asks::of(Act::StartAll, after, None);
         assert_eq!(first.facts(), ["db, api, worker"]);
         assert_eq!(first.title(""), "Allow Usta to start these services?");

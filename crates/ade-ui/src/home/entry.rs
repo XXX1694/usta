@@ -1,0 +1,91 @@
+use std::collections::HashMap;
+use std::path::Path;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use ade_core::{AgentStatus, TaskSession, VariantGroupId, time};
+use ade_words as say;
+use chrono::{DateTime, Utc};
+use gpui_kit::{App, Entity};
+
+use super::away::Away;
+use super::queue;
+use crate::cockpit::{Cockpit, HomeKey};
+use crate::signal::{self, Line, Sign};
+
+#[derive(Clone)]
+pub(super) struct Entry {
+    pub(super) session: Arc<TaskSession>,
+    pub(super) section: HomeKey,
+    pub(super) line: Rc<Line>,
+    pub(super) has_its_change: bool,
+    pub(super) asked: Option<String>,
+    pub(super) compares: Option<VariantGroupId>,
+    way_to_the_pr: Option<&'static str>,
+}
+
+impl Entry {
+    fn of(
+        session: &Arc<TaskSession>,
+        is_alone: bool,
+        cockpit: &Cockpit,
+        now: DateTime<Utc>,
+    ) -> Self {
+        let line = signal::known(session, cockpit, now);
+        let section = HomeKey::told_by(line.sign, session);
+        let has_edited = cockpit.has_edited(session);
+        let is_its_own = match has_edited {
+            Some(true) => true,
+            Some(false) => session.slot.is_some() || (is_alone && section != HomeKey::Idle),
+            None => session.slot.is_some() || is_alone,
+        };
+        let ways = cockpit.state().ways().open_one(session.id);
+        let ways = ways.filter(|group| group.is_judged);
+        let (works, was_begun) = (section == HomeKey::Working, line.sign != Sign::NotStarted);
+        Self {
+            session: Arc::clone(session),
+            section,
+            line,
+            has_its_change: session.diff.files > 0 && was_begun && is_its_own,
+            asked: works.then(|| cockpit.last_request(session)).flatten(),
+            compares: ways.map(|group| group.id),
+            way_to_the_pr: cockpit.way_to_the_pr(session.id),
+        }
+    }
+
+    pub(super) fn can_be_reviewed(&self) -> bool {
+        self.line.sign == Sign::Ready && self.has_its_change
+    }
+
+    pub(super) fn waits_for_an_answer(&self) -> bool {
+        self.session.agent_status == AgentStatus::NeedsYou && self.session.trouble.is_none()
+    }
+
+    pub(super) fn way(&self) -> &'static str {
+        match self.waits_for_an_answer() {
+            true => say::home::answer(),
+            false => self.way_to_the_pr.unwrap_or(say::home::open()),
+        }
+    }
+}
+
+pub(super) fn entries(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Vec<Entry> {
+    let (cockpit, now) = (cockpit.read(cx), time::now());
+    let shown = cockpit.state().on_home();
+    let mut folders: HashMap<&Path, usize> = HashMap::new();
+    for session in &shown {
+        *folders.entry(&session.project_root).or_default() += 1;
+    }
+    let is_alone = |session: &TaskSession| folders.get(&*session.project_root) == Some(&1);
+    let mut entries: Vec<Entry> = shown
+        .iter()
+        .filter(|session| !queue::tells_of(session.id, cockpit))
+        .map(|session| away.places(Entry::of(session, is_alone(session), cockpit, now)))
+        .collect();
+    entries.sort_by_key(|entry| {
+        let section = HomeKey::ORDER.iter().position(|key| *key == entry.section);
+        let is_fine = entry.section == HomeKey::Away && entry.line.sign != Sign::Failed;
+        (section, is_fine)
+    });
+    entries
+}

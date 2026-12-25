@@ -72,7 +72,7 @@ const fn runner_by_itself(name: &'static str, verbs: &'static [&'static str]) ->
     }
 }
 
-const WRAPPERS: [Wrapper; 28] = [
+const WRAPPERS: [Wrapper; 30] = [
     valued(
         "sudo",
         &[
@@ -122,6 +122,19 @@ const WRAPPERS: [Wrapper; 28] = [
     runner_by_itself("uvx", &[]),
     runner_by_itself("yarn", &["dlx", "exec", "run"]),
     runner_by_itself("pnpm", &["exec", "dlx", "x", "run"]),
+    Wrapper {
+        verbs: &["run"],
+        needs_a_verb: true,
+        ..valued("dotenvx", &["-e", "-f", "-fk", "--env", "--env-file"])
+    },
+    Wrapper {
+        verbs: &["run"],
+        needs_a_verb: true,
+        ..valued(
+            "railway",
+            &["-e", "-p", "-s", "--environment", "--project", "--service"],
+        )
+    },
     runner("bun", &["x", "run"]),
     runner("npm", &["exec", "x"]),
     runner("uv", &["run"]),
@@ -129,13 +142,17 @@ const WRAPPERS: [Wrapper; 28] = [
     runner("pipenv", &["run"]),
     runner("bundle", &["exec"]),
 ];
-const RUNS_AFTER_DASHES: [&str; 8] = [
+const RUNS_WITH_LIVE_SETTINGS: [&str; 1] = ["railway"];
+const RUNS_AFTER_DASHES: [&str; 11] = [
     "aws-vault",
     "chamber",
     "doppler",
     "dotenv",
+    "dotenvx",
     "infisical",
+    "mise",
     "op",
+    "railway",
     "teller",
     "vaulted",
 ];
@@ -150,12 +167,13 @@ const ALSO_CALLED: [(&str, &str); 5] = [
 pub(super) struct Begun<'a> {
     pub(super) settings: Vec<(&'a str, &'a str)>,
     pub(super) passed: Vec<&'a str>,
+    pub(super) is_live: bool,
     pub(super) words: &'a [String],
 }
 
 pub(super) fn begin(words: &[String]) -> Begun<'_> {
     let (mut settings, mut passed) = (Vec::new(), Vec::new());
-    let (mut rest, mut by_env) = (words, false);
+    let (mut rest, mut by_env, mut is_live) = (words, false, false);
     while let Some((word, following)) = rest.split_first() {
         if let Some(setting) = setting(word) {
             settings.push(setting);
@@ -167,6 +185,7 @@ pub(super) fn begin(words: &[String]) -> Begun<'_> {
             rest = following;
         } else if let Some(skipped) = wraps(called(word), following) {
             by_env = called(word) == "env";
+            is_live |= RUNS_WITH_LIVE_SETTINGS.contains(&called(word));
             let (over, after) = following.split_at(skipped.min(following.len()));
             passed.extend(over.iter().map(String::as_str));
             rest = after;
@@ -177,6 +196,7 @@ pub(super) fn begin(words: &[String]) -> Begun<'_> {
     Begun {
         settings,
         passed,
+        is_live,
         words: rest,
     }
 }

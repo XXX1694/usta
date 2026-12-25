@@ -18,7 +18,6 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
-    Knowledge,
     Variants,
 }
 
@@ -48,11 +47,12 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Knowledge, Part::Variants];
+    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Variants];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links | Part::Knowledge | Part::Variants => !IS_RELEASED.get(),
+            Part::Code | Part::Variants => !IS_RELEASED.get(),
+            Part::Links => true,
         }
     }
 
@@ -61,10 +61,6 @@ impl Part {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
-                ..NOTHING
-            },
-            Part::Knowledge => Behind {
-                actions: &["usta::SaveDecision"],
                 ..NOTHING
             },
             Part::Code => NOTHING,
@@ -202,9 +198,8 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
-            for part in Part::ALL {
-                assert!(!part.is_open(), "{part:?}");
-            }
+            assert!(!Part::Code.is_open(), "the editor is not ready");
+            assert!(Part::Links.is_open(), "this one is ready");
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

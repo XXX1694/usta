@@ -132,20 +132,49 @@ fn kind_of(said: &str) -> Option<NoteKind> {
     }
 }
 
+struct Link<'a> {
+    from: usize,
+    target: &'a str,
+}
+
+fn links_in(line: &str) -> Vec<Link<'_>> {
+    let mut found = Vec::new();
+    let mut seen = 0;
+    while let Some(named) = line[seen..].find("](").map(|at| seen + at) {
+        let leads = named + 2;
+        let Some(ends) = line[leads..].find(')').map(|at| leads + at) else {
+            break;
+        };
+        if let Some(from) = begins_at(&line[seen..named]) {
+            found.push(Link {
+                from: seen + from,
+                target: line[leads..ends].trim().trim_start_matches("./"),
+            });
+        }
+        seen = ends + 1;
+    }
+    found
+}
+
+fn begins_at(before: &str) -> Option<usize> {
+    let mut inner = 0usize;
+    for (at, letter) in before.char_indices().rev() {
+        match letter {
+            ']' => inner += 1,
+            '[' if inner == 0 => return Some(at),
+            '[' => inner -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
 fn links_of(index: &str) -> Vec<(usize, String)> {
+    let is_a_note = |link: &Link| link.target.ends_with(".md") && !link.target.contains("://");
     let mut found = Vec::new();
     for (at, line) in index.lines().enumerate() {
-        let mut rest = line;
-        while let Some((_, after)) = rest.split_once("](") {
-            let Some((target, then)) = after.split_once(')') else {
-                break;
-            };
-            let target = target.trim().trim_start_matches("./");
-            if target.ends_with(".md") && !target.contains("://") {
-                found.push((at + 1, target.to_owned()));
-            }
-            rest = then;
-        }
+        let notes = links_in(line).into_iter().filter(is_a_note);
+        found.extend(notes.map(|link| (at + 1, link.target.to_owned())));
     }
     found
 }
@@ -220,38 +249,28 @@ fn take_out(index: &Path, name: &str) -> io::Result<()> {
 fn without(index: &str, name: &str) -> String {
     let mut kept = String::with_capacity(index.len());
     for line in index.split_inclusive('\n') {
-        let links = links_of(line);
-        let (own, others): (Vec<_>, Vec<_>) = links.iter().partition(|(_, target)| target == name);
-        match (own.is_empty(), others.is_empty()) {
-            (true, _) => kept.push_str(line),
-            (false, true) => {}
-            (false, false) => kept.push_str(&without_link(line, name)),
+        let links = links_in(line);
+        let own = links.iter().filter(|link| link.target == name).count();
+        match own {
+            0 => kept.push_str(line),
+            own if own == links.len() => {}
+            _ => kept.push_str(&without_link(line, &links, name)),
         }
     }
     kept
 }
 
-fn without_link(line: &str, name: &str) -> String {
-    let mut kept = String::new();
-    let mut rest = line;
-    while let Some((before, name_begins)) = rest.split_once('[') {
-        let link = name_begins.split_once("](").and_then(|(_, after)| {
-            let (target, then) = after.split_once(')')?;
-            Some((target.trim().trim_start_matches("./"), then))
-        });
-        kept.push_str(before);
-        match link {
-            Some((target, then)) if target == name => {
-                rest = then.trim_start_matches([',', ';', ' ']);
-            }
-            _ => {
-                kept.push('[');
-                rest = name_begins;
-            }
+fn without_link(line: &str, links: &[Link<'_>], name: &str) -> String {
+    let mut kept = String::with_capacity(line.len());
+    let mut seen = 0;
+    for (at, link) in links.iter().enumerate() {
+        if link.target == name {
+            kept.push_str(&line[seen..link.from]);
+            seen = links.get(at + 1).map_or(line.len(), |next| next.from);
         }
     }
-    kept.push_str(rest);
-    let ends = if line.ends_with('\n') { "\n" } else { "" };
+    kept.push_str(&line[seen..]);
+    let ends = &line[line.trim_end_matches(['\r', '\n']).len()..];
     let kept = kept.trim_end().trim_end_matches([',', ';']);
     format!("{kept}{ends}")
 }
