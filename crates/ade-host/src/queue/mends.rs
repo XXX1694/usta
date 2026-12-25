@@ -39,7 +39,8 @@ fn squeezed(text: &str) -> String {
 
 impl Mends {
     pub(super) fn told(&self) -> Vec<BusEvent> {
-        let all = self.known.iter();
+        let has_news = |mend: &Mend| mend.repair.why_off.is_none() || mend.pr.is_some();
+        let all = self.known.iter().filter(|(_, mend)| has_news(mend));
         all.map(|(session, mend)| mend.told(*session)).collect()
     }
 

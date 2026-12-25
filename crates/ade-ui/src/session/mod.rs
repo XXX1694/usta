@@ -5,6 +5,7 @@ pub(crate) mod back;
 pub(crate) mod beside;
 mod blank;
 mod board_line;
+mod by_usta;
 pub(crate) mod cards;
 mod changing;
 mod chapter;

@@ -230,6 +230,10 @@ pub(super) fn follow(scene: Scene, cockpit: &mut Cockpit, cx: &mut Context<Cockp
     cockpit.follow_prs(Arc::new(Pretend(scene)), cx);
     let pr = Repo::at(ADDRESS).map(|repo| repo.pr(NUMBER));
     let mending = pr.zip(mend_of(scene));
-    cockpit.stages_a_mend(mending.map(|(pr, stand)| Mending { pr, stand }));
+    cockpit.stages_a_mend(mending.map(|(pr, stand)| Mending {
+        pr,
+        head: Some(HEAD.to_owned()),
+        stand,
+    }));
     cockpit.show_panel(PanelTab::Changes, cx);
 }

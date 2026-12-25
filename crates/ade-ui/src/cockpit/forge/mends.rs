@@ -9,9 +9,12 @@ impl Cockpit {
     pub fn mending_of(&self, session: SessionId) -> Option<&Arc<Mending>> {
         let mending = self.forge.mends.get(&session)?;
         let seen = self.pr_of(session).and_then(|known| known.seen.as_ref());
-        let is_red = seen.is_none_or(|pr| pr.failed().next().is_some());
-        let is_over = matches!(mending.stand, MendStand::Stopped(_)) && !is_red;
-        (!is_over).then_some(mending)
+        let is_about = |pr: &Pr| {
+            let is_same = mending.head.as_ref().is_none_or(|head| *head == pr.head);
+            is_same && pr.failed().next().is_some()
+        };
+        let has_stopped = matches!(mending.stand, MendStand::Stopped(_));
+        (!has_stopped || seen.is_none_or(is_about)).then_some(mending)
     }
 
     pub fn may_let_claude_mend(&self, session: SessionId, pr: &Pr) -> bool {

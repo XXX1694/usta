@@ -17,4 +17,4 @@
 {"event":"change","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"type":"settled","to":{"status":"failed","note":{"text":"Usta closed while it worked"},"trouble":null}}]}
 {"event":"queue_morning","of":{"task":"01a2aa92-0f01-70e7-b20f-bae0b2a0c002","outcome":"not_proven","reason":{"why":"asks_in_words"},"proof":null,"notices":[{"what":"private_files","of":[".env"]},{"what":"no_checks_chosen"}],"cost":{"seconds":3240,"dollars":2.8,"five_hour":{"from":12,"to":31},"weekly":{"from":null,"to":null},"was_alone":true},"made_at":"2026-12-25T04:10:00Z"}}
 {"event":"mends","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"type":"on","to":{"repo":{"kind":"github","domain":"github.com","path":"harbor/app"},"number":42}}]}
-{"event":"mending","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"pr":{"repo":{"kind":"github","domain":"github.com","path":"harbor/app"},"number":42},"stand":{"type":"waits","to":{"plan":"2026-12-25T00:20:28.545Z"}}}]}
+{"event":"mending","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"pr":{"repo":{"kind":"github","domain":"github.com","path":"harbor/app"},"number":42},"head":"3f9c2ab7","stand":{"type":"waits","to":{"plan":"2026-12-25T00:20:28.545Z"}}}]}

@@ -23,6 +23,7 @@ pub enum MendStand {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mending {
     pub pr: PrId,
+    pub head: Option<String>,
     pub stand: MendStand,
 }
 

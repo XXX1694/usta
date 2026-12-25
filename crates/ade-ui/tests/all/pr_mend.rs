@@ -35,8 +35,14 @@ fn step(cx: &mut VisualTestContext) -> Option<String> {
 }
 
 fn stands(desk: &Desk, stand: Option<MendStand>, cx: &mut VisualTestContext) {
-    let pr = pr_42(&[]).id;
-    let told = stand.map(|stand| Arc::new(Mending { pr, stand }));
+    let pr = pr_42(&[]);
+    let told = stand.map(|stand| {
+        Arc::new(Mending {
+            pr: pr.id,
+            head: Some(pr.head),
+            stand,
+        })
+    });
     let told = BusRecv::Event(BusEvent::Mending(desk.session, told));
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.receive(vec![told], cx));
@@ -170,4 +176,43 @@ fn a_message_that_usta_sent_is_signed_and_mine_is_not(cx: &mut TestAppContext) {
     says(&format!("{words} Commit and push when it is fixed."), cx);
     let told = all(cx);
     assert!(told.contains(signed), "{told}");
+    let on_the_row = "prompt-stops";
+    let stops = |cx: &mut VisualTestContext| {
+        frame(cx);
+        cx.update(|window, _| {
+            let all = texts(window);
+            let mut paths = all.iter().map(|text| format!("{:?}", text.path()));
+            paths.any(|path| path.contains(on_the_row))
+        })
+    };
+    assert!(!stops(cx), "nothing goes on");
+    let fixes = MendStand::Fixes {
+        nth: 1,
+        checks: vec!["test".to_owned()],
+    };
+    stands(&desk, Some(fixes), cx);
+    assert!(stops(cx), "it is stopped where it is told");
+}
+
+#[gpui_kit::test]
+fn a_reason_stands_until_the_next_commit(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Failed)]));
+    let (desk, _shell, cx) = followed_on(cx, &server, &EventBus::default());
+    wait_until(cx, "the failed check", |cx| {
+        all(cx).contains("PR 42: test failed")
+    });
+    let reason = "Claude stopped fixing: 3 tries, still failing";
+    stands(&desk, Some(MendStand::Stopped(WhyOff::ThreeTries)), cx);
+    assert!(all(cx).contains(reason));
+    let known = desk.cockpit.read_with(cx, |cockpit, _| {
+        cockpit.pr_of(desk.session).unwrap().clone()
+    });
+    let mut newer = ade_core::forge::Followed::clone(&known);
+    if let Some(seen) = &mut newer.seen {
+        seen.head = "99fe12".to_owned();
+    }
+    let told = BusRecv::Event(BusEvent::Forge(desk.session, Some(Arc::new(newer))));
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.receive(vec![told], cx));
+    assert!(!all(cx).contains(reason), "a new commit is a new story");
 }

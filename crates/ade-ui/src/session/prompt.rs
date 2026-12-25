@@ -3,10 +3,9 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use ade_core::{EventId, TraceEvent, enclosed};
-use ade_forge::asks::was_sent_to_mend;
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{ElementExt as _, SelectableText, TestTextExt as _};
+use gpui_kit::base::{ElementExt as _, SelectableText};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::scroll::ScrollableElement;
@@ -18,6 +17,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::by_usta::{ink_of_the_rule, signed};
 use super::chapter::{measure_of, opens_a_chapter};
 use super::items::{body_of, hour};
 use super::message_acts::{self, beside_the_hour};
@@ -255,7 +255,6 @@ pub(super) fn prompt(
     let key = event.id;
     let text = enclosed::opened(body_of(event)).words;
     let files = view.enclosed_in(event, cx);
-    let by_usta = was_sent_to_mend(text).map(say::pr::sent_by_usta);
     let long = folds(text);
     let open = long && view.is_expanded(key);
     let paste = view.pastes.get(&key).filter(|_| open);
@@ -294,7 +293,7 @@ pub(super) fn prompt(
                         said.type_living()
                     }
                 })
-                .child(rule(cx.theme().input))
+                .child(rule(ink_of_the_rule(text, cx)))
                 .when(!text.is_empty(), |row| {
                     row.child(div().w_full().when_some(narrower, Div::max_w).child(said))
                 })
@@ -303,15 +302,7 @@ pub(super) fn prompt(
                     said.child(more(key, ix, open, text, paste, keys, cx))
                 })
                 .when(!long, |said| said.children(view.sighted(key)))
-                .children(by_usta.map(|told| {
-                    let told = SharedString::from(told);
-                    div()
-                        .pt(space::S1)
-                        .type_note()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(told.clone())
-                        .test_text(told)
-                }))
+                .children(signed(view, event, text, cx))
                 .when(!files.is_empty(), |row| {
                     let files = enclosed_files(view, key, &files, window, cx);
                     row.child(

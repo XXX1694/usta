@@ -122,6 +122,7 @@ fn one_of_each() -> Vec<BusEvent> {
     followed.lack = Some(Lack::Limited { until: Some(now) });
     let mending = Mending {
         pr: shop.pr(42),
+        head: Some("3f9c2ab7".to_owned()),
         stand: MendStand::Waits(Wait::Plan(now)),
     };
     vec![

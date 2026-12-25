@@ -282,6 +282,10 @@ pub fn prompt_change(id: EventId) -> ElementId {
     scoped("prompt-change", id.to_string())
 }
 
+pub fn prompt_stops(id: EventId) -> ElementId {
+    scoped("prompt-stops", id.to_string())
+}
+
 pub fn prompt_words(id: EventId) -> ElementId {
     scoped("prompt-words", id.to_string())
 }

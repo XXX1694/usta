@@ -44,6 +44,7 @@ impl Mend {
     pub(super) fn told(&self, session: SessionId) -> BusEvent {
         let mending = Mending {
             pr: self.repair.pr.clone(),
+            head: self.pr.as_ref().map(|pr| pr.head.clone()),
             stand: self.stand.clone(),
         };
         BusEvent::Mending(session, Some(Arc::new(mending)))
