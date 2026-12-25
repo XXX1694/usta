@@ -1,27 +1,47 @@
-mod tag;
+mod acts;
+mod asks;
+mod begin;
+mod flight;
+mod frame;
+mod hands;
+mod known;
+mod row;
+mod stage;
+mod stays;
+mod told;
+mod update;
+mod window;
 
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{ChildOutput, time};
-use gpui_kit::{App, AppContext as _, Global, Task};
+use ade_core::ChildOutput;
+use ade_release::Web;
 
-pub(crate) use self::tag::Release;
-use self::tag::tag_in;
-use crate::{demo, layout_memory, offscreen, prefs};
+pub(crate) use self::acts::look_now;
+use self::acts::perform;
+pub(crate) use self::begin::{finish, hands_for};
+pub(crate) use self::flight::steps_of_a_fall;
+pub(crate) use self::frame::frame;
+pub use self::hands::{Brought, Hands, Way};
+pub(crate) use self::known::{here, turns};
+pub(crate) use self::row::{beside_the_toggle, flying, row, setting};
+pub(crate) use self::stays::begins_here;
+pub use self::stays::{PROVES_ITSELF, begins, has_its_history};
+pub use self::update::watch;
+pub(crate) use self::update::{unfolds, update};
+use crate::{demo, offscreen};
 
 const CURL: &str = "/usr/bin/curl";
-const LATEST: &str = "https://api.github.com/repos/XXX1694/usta/releases/latest";
-const PAGE: &str = "https://github.com/XXX1694/usta/releases/latest";
+const GITHUB: &str = "https://api.github.com/repos/XXX1694/usta/releases/latest";
+const PRETENDED: &str = "latest";
 const AGENT: &str = "Usta";
 const LONGEST: &str = "10";
 const MOST_BYTES: usize = 1024 * 1024;
 const LOOK: Duration = Duration::from_millis(20);
 const ANSWERED_WITH_AN_ERROR: i32 = 22;
 const ANSWERED_TOO_MUCH: i32 = 63;
-const A_DAY: i64 = 24 * 60 * 60;
-const LOOKS_EVERY: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Heard {
@@ -32,20 +52,12 @@ pub enum Heard {
 
 pub type Door = Arc<dyn Fn() -> Heard + Send + Sync>;
 
-#[derive(Default)]
-struct Watch {
-    here: Option<Release>,
-    _looks: Option<Task<()>>,
-}
-
-impl Global for Watch {}
-
-fn ask_github() -> Heard {
+fn ask(address: &str, speaks: &str) -> Heard {
     let mut asked = Command::new(CURL);
     asked
-        .args(["-q", "-s", "-f", "--max-time", LONGEST, "--proto", "=https"])
+        .args(["-q", "-s", "-f", "--max-time", LONGEST, "--proto", speaks])
         .args(["--max-filesize", &MOST_BYTES.to_string()])
-        .args(["-A", AGENT, LATEST]);
+        .args(["-A", AGENT, address]);
     heard_from(asked)
 }
 
@@ -75,6 +87,11 @@ fn heard_from(mut asked: Command) -> Heard {
 }
 
 pub(crate) fn door() -> Option<Door> {
+    if let Some(web) = offscreen::pretended_web() {
+        return Some(Arc::new(move || {
+            ask(&format!("{}{PRETENDED}", web.home), web.speaks)
+        }));
+    }
     if offscreen::is_driven() {
         let tag = offscreen::pretended_release()?;
         let answer = serde_json::json!({ "tag_name": tag }).to_string();
@@ -82,64 +99,7 @@ pub(crate) fn door() -> Option<Door> {
     }
     let program = std::env::current_exe().ok()?;
     demo::bundle_of(&program)?;
-    Some(Arc::new(ask_github))
-}
-
-pub fn watch(version: &str, build: Option<&str>, door: Door, cx: &mut App) {
-    let here = Release::installed(version, build);
-    let looks = cx.spawn(async move |cx| {
-        loop {
-            if cx.update(|cx| is_due(cx)) {
-                let door = Arc::clone(&door);
-                let heard = cx.background_spawn(async move { door() }).await;
-                cx.update(|cx| note(heard, cx));
-            }
-            cx.background_executor().timer(LOOKS_EVERY).await;
-        }
-    });
-    cx.set_global(Watch {
-        here,
-        _looks: Some(looks),
-    });
-}
-
-fn is_due(cx: &App) -> bool {
-    let asked = layout_memory::current(cx).release_asked_at;
-    let now = time::now().timestamp();
-    let is_old = asked.is_none_or(|asked| !(0..A_DAY).contains(&(now - asked)));
-    prefs::read(cx).look_for_releases && is_old
-}
-
-fn note(heard: Heard, cx: &mut App) {
-    if heard == Heard::Nobody {
-        return;
-    }
-    let now = time::now().timestamp();
-    layout_memory::change(cx, |kept| {
-        kept.release_asked_at = Some(now);
-        if let Heard::Answer(answer) = &heard {
-            kept.release = tag_in(answer).or(kept.release.take());
-        }
-    });
-    cx.refresh_windows();
-}
-
-pub(crate) fn newer(cx: &App) -> Option<Release> {
-    let here = cx.try_global::<Watch>()?.here.as_ref()?;
-    let tag = layout_memory::current(cx).release?;
-    let there = Release::tagged(&tag)?;
-    (prefs::read(cx).look_for_releases && there.is_newer_than(here)).then_some(there)
-}
-
-pub(crate) fn unread(cx: &App) -> Option<Release> {
-    let kept = layout_memory::current(cx);
-    newer(cx).filter(|_| kept.release_opened != kept.release)
-}
-
-pub(crate) fn open_the_page(cx: &mut App) {
-    cx.open_url(PAGE);
-    layout_memory::change(cx, |kept| kept.release_opened.clone_from(&kept.release));
-    cx.refresh_windows();
+    Some(Arc::new(|| ask(GITHUB, Web::github().speaks)))
 }
 
 #[cfg(test)]

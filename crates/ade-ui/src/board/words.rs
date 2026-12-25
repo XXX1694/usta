@@ -1,9 +1,8 @@
 use std::time::Duration;
 
 use ade_board::{Difference, DifferenceIs, LaneIs, LaneState, Limit, RunIs, RunState, StepIs};
-use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
-
-use crate::format::counted;
+use ade_words as say;
+use chrono::{Datelike, NaiveDate, NaiveDateTime, TimeDelta};
 
 const WAITS: &str = "Waits: ";
 const BEGUN: &str = "%Y-%m-%d %H:%M";
@@ -37,10 +36,6 @@ pub enum Tone {
     Loud,
 }
 
-pub fn lanes(count: usize) -> String {
-    counted(count, "lane")
-}
-
 fn passed(run: &RunState) -> usize {
     let passed = |lane: &&LaneState| lane.state == LaneIs::Passed;
     run.lanes.iter().filter(passed).count()
@@ -49,20 +44,20 @@ fn passed(run: &RunState) -> usize {
 pub fn result(run: &RunState) -> String {
     let (all, passed) = (run.lanes.len(), passed(run));
     match (run.is, all) {
-        (RunIs::Going, _) if passed == 0 => format!("running on {}", lanes(all)),
-        (RunIs::Passed, 1) => "passed".to_owned(),
-        (RunIs::Failed, 1) => "failed".to_owned(),
-        (RunIs::Stopped, _) if passed == 0 => "stopped".to_owned(),
-        (RunIs::Stopped, _) => format!("stopped, {passed} of {all} lanes passed"),
-        (RunIs::Passed, 2) if passed == all => "both lanes passed".to_owned(),
-        (RunIs::Passed, _) if passed == all => format!("all {all} lanes passed"),
-        _ => format!("{passed} of {all} lanes passed"),
+        (RunIs::Going, _) if passed == 0 => say::board::running_on(all),
+        (RunIs::Passed, 1) => say::board::passed().to_owned(),
+        (RunIs::Failed, 1) => say::board::failed().to_owned(),
+        (RunIs::Stopped, _) if passed == 0 => say::board::stopped().to_owned(),
+        (RunIs::Stopped, _) => say::board::stopped_with(passed, all),
+        (RunIs::Passed, 2) if passed == all => say::board::both_passed().to_owned(),
+        (RunIs::Passed, _) if passed == all => say::board::all_passed(all),
+        _ => say::board::some_passed(passed, all),
     }
 }
 
 pub fn headline(run: &RunState) -> String {
     if run.is == RunIs::Going && passed(run) == 0 {
-        return format!("{} on {}", run.scenario, lanes(run.lanes.len()));
+        return say::board::named_on(&run.scenario, run.lanes.len());
     }
     format!("{}, {}", run.scenario, result(run))
 }
@@ -75,15 +70,14 @@ pub fn queue(run: &RunState) -> Option<String> {
     let waiting = run.lanes.iter().filter(|lane| is_waiting(lane)).count();
     let over = run.lanes.iter().filter(|lane| lane.state.is_over()).count();
     let going = run.lanes.len() - waiting - over;
-    let wait = if waiting == 1 { "waits" } else { "wait" };
     match (going, waiting) {
-        (0, 0) if run.is == RunIs::Going => Some("Writes the report".to_owned()),
+        (0, 0) if run.is == RunIs::Going => Some(say::board::writes_report().to_owned()),
         (0, 0) => None,
-        (1, 0) => Some("The last lane runs".to_owned()),
-        (going, 0) => Some(format!("{going} at once")),
-        (0, waiting) => Some(format!("{waiting} {wait} for a place")),
-        (1, waiting) => Some(format!("1 runs, {waiting} {wait}")),
-        (going, waiting) => Some(format!("{going} at once, {waiting} {wait}")),
+        (1, 0) => Some(say::board::last_lane_runs().to_owned()),
+        (going, 0) => Some(say::board::at_once(going)),
+        (0, waiting) => Some(say::board::wait_for_a_place(waiting)),
+        (1, waiting) => Some(say::board::one_runs(waiting)),
+        (going, waiting) => Some(say::board::some_run(going, waiting)),
     }
 }
 
@@ -107,17 +101,20 @@ pub fn queue_note(run: &RunState, limit: Limit) -> String {
         LaneIs::Waiting { why } => Some(format!("{}: {}.", lane.name, why_it_waits(why))),
         _ => None,
     });
-    let lines: Vec<String> = [limit.words()].into_iter().chain(waiting).collect();
+    let lines: Vec<String> = [say::again(&limit.words()).into_owned()]
+        .into_iter()
+        .chain(waiting)
+        .collect();
     lines.join("\n")
 }
 
 pub fn seconds(time: Duration) -> String {
     let whole = time.as_secs();
     match whole {
-        0 => format!("{:.1} s", time.as_secs_f32()),
-        1..=59 => format!("{whole} s"),
-        _ if whole.is_multiple_of(60) => format!("{} min", whole / 60),
-        _ => format!("{} min {} s", whole / 60, whole % 60),
+        0 => say::board::parts_of_a_second(format!("{:.1}", time.as_secs_f32())),
+        1..=59 => say::board::parts_of_a_second(whole),
+        _ if whole.is_multiple_of(60) => say::units::whole_minutes(whole / 60),
+        _ => say::project::minutes_and_seconds(whole / 60, whole % 60),
     }
 }
 
@@ -127,23 +124,23 @@ fn took(lane: &LaneState) -> Duration {
 
 pub fn lane_says(run: &RunState, lane: &LaneState, is_yours: bool) -> (Sign, String) {
     if is_yours && !lane.state.is_over() {
-        return (Sign::Yours, "Yours, the lane waits".to_owned());
+        return (Sign::Yours, say::board::yours_lane_waits().to_owned());
     }
     match &lane.state {
-        LaneIs::New => (Sign::Rests, "Not begun".to_owned()),
+        LaneIs::New => (Sign::Rests, say::board::not_begun().to_owned()),
         LaneIs::Waiting { why } => (Sign::Rests, in_short(&why_it_waits(why)).to_owned()),
-        LaneIs::Preparing => (Sign::Works, "Gets ready".to_owned()),
+        LaneIs::Preparing => (Sign::Works, say::board::gets_ready().to_owned()),
         LaneIs::Playing { step } => {
             let words = run.steps.get(*step).cloned().unwrap_or_default();
             (Sign::Works, words)
         }
-        LaneIs::Tidying => (Sign::Works, "Puts the settings back".to_owned()),
-        LaneIs::Passed => (Sign::Passed, format!("Passed in {}", seconds(took(lane)))),
-        LaneIs::Failed { step: None, .. } => (Sign::Failed, "Did not begin".to_owned()),
+        LaneIs::Tidying => (Sign::Works, say::board::puts_settings_back().to_owned()),
+        LaneIs::Passed => (Sign::Passed, say::board::passed_in(seconds(took(lane)))),
+        LaneIs::Failed { step: None, .. } => (Sign::Failed, say::board::did_not_begin().to_owned()),
         LaneIs::Failed {
             step: Some(step), ..
-        } => (Sign::Failed, format!("Failed at step {}", step + 1)),
-        LaneIs::Stopped => (Sign::Stopped, "Stopped".to_owned()),
+        } => (Sign::Failed, say::board::failed_at_step(step + 1)),
+        LaneIs::Stopped => (Sign::Stopped, say::board::stopped_too().to_owned()),
     }
 }
 
@@ -174,13 +171,13 @@ pub fn cell_says(run: &RunState, lane: usize, step: usize) -> String {
     let state = known.steps.get(step).cloned().unwrap_or_default();
     let time = state.took.map(seconds).unwrap_or_default();
     let words = match cell(run, lane, step) {
-        Cell::Ahead => "still ahead".to_owned(),
-        Cell::Now => "at it now".to_owned(),
-        Cell::Passed if time.is_empty() => "passed".to_owned(),
-        Cell::Passed => format!("passed in {time}"),
-        Cell::NotCompared => "done, nothing to compare with".to_owned(),
-        Cell::NotReached => "not reached".to_owned(),
-        Cell::Failed => format!("failed, {}", state.why.unwrap_or_default()),
+        Cell::Ahead => say::board::still_ahead().to_owned(),
+        Cell::Now => say::board::at_it_now().to_owned(),
+        Cell::Passed if time.is_empty() => say::board::passed().to_owned(),
+        Cell::Passed => say::board::a_step_passed_in(time),
+        Cell::NotCompared => say::board::done_nothing_to_compare().to_owned(),
+        Cell::NotReached => say::board::not_reached().to_owned(),
+        Cell::Failed => say::board::failed_because(state.why.unwrap_or_default()),
         Cell::Differs => {
             let differs = told_apart(run, step).find(|it| it.lane == lane);
             return differs.map_or_else(String::new, |it| it.words.clone());
@@ -190,12 +187,11 @@ pub fn cell_says(run: &RunState, lane: usize, step: usize) -> String {
         .differences
         .iter()
         .any(|it| it.step == step && it.lane == lane && it.is == DifferenceIs::Time);
-    let slow = if slow {
-        ", much slower than the others"
-    } else {
-        ""
+    let words = match slow {
+        true => say::board::much_slower(words),
+        false => words,
     };
-    format!("{}: {words}{slow}", known.name)
+    format!("{}: {words}", known.name)
 }
 
 pub fn tone(run: &RunState, step: usize) -> Tone {
@@ -244,11 +240,12 @@ pub fn when(begun: Option<NaiveDateTime>, today: NaiveDate) -> String {
     let clock = begun.format("%H:%M");
     let day = begun.date();
     if day == today {
-        format!("Today {clock}")
+        say::board::today_at(clock)
     } else if Some(day) == today.checked_sub_signed(TimeDelta::days(1)) {
-        format!("Yesterday {clock}")
+        say::board::yesterday_at(clock)
     } else {
-        format!("{} {clock}", day.format("%-d %b"))
+        let month = say::figures::month(day.month0() as usize);
+        format!("{} {month} {clock}", day.day())
     }
 }
 

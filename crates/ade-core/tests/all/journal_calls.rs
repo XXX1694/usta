@@ -13,16 +13,18 @@ const WRITTEN_AS_THEY_ARE: [&str; 14] = [
     "also", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason", "refused",
     "scene", "since", "until", "why",
 ];
-const WRITTEN_FROM: [&str; 7] = [
+const WRITTEN_FROM: [&str; 8] = [
     "kind = %error.in_short()",
     "kind = ?shut.trouble",
     "kind = ?trouble",
+    "kind = fault.kind()",
     "setting = before.setting",
     "setting = debt.setting",
     "tool = %call.tool",
     "why = %shut",
 ];
-const BESIDE_GIT: [&str; 6] = [
+const BESIDE_GIT: [&str; 7] = [
+    "a proof does not remember that something changed since",
     "the proof of a task could not be written",
     "who made the commits is not known",
     "who made the commit is not kept",

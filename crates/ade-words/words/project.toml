@@ -1,0 +1,502 @@
+[name]
+en = "Name"
+ru = "Имя"
+
+[command]
+en = "Command"
+ru = "Команда"
+
+[not_approved]
+en = "not approved"
+ru = "не одобрены"
+
+[run_when_agent_finishes]
+en = "Run when the agent finishes"
+ru = "Запускать, когда агент закончит"
+
+[approve_these_checks]
+en = "Approve these checks"
+ru = "Одобрите эти проверки"
+
+[they_came_with_project]
+en = "They came with the project or changed outside Usta, and run each time the agent finishes."
+ru = "Они пришли с проектом или изменились вне Usta и запускаются каждый раз, когда агент заканчивает."
+
+[changed_since_you_approved]
+en = "Changed since you approved"
+ru = "Изменились после одобрения"
+
+[version_you_approved_still]
+en = "The version you approved still runs."
+ru = "Пока работает версия, которую вы одобрили."
+
+[approve]
+en = "Approve"
+ru = "Одобрить"
+
+[turn_off]
+en = "Turn off"
+ru = "Выключить"
+
+[remove]
+en = "Remove"
+ru = "Убрать"
+
+[name_of_check]
+en = "Name of the check"
+ru = "Имя проверки"
+
+[command_of_check]
+en = "Command of the check"
+ru = "Команда проверки"
+
+[add]
+en = "Add"
+ru = "Добавить"
+
+[use_all]
+en = "Use all"
+ru = "Добавить все"
+
+[suggested]
+en = "Suggested"
+ru = "Предложено"
+
+[checks]
+en = "Checks"
+ru = "Проверки"
+
+[still_running]
+en = "Still running"
+ru = "Ещё идут"
+
+[limits]
+en = "Limits"
+ru = "Ограничения"
+
+[name_takes_lowercase_letters]
+en = "The name takes lowercase letters, digits and dashes only."
+ru = "В имени можно только строчные латинские буквы, цифры и дефис."
+
+[add_one_line_description]
+en = "Add a one-line description."
+ru = "Добавьте описание в одну строку."
+
+[replace_copy_in_library]
+en = "Replace the copy in the library"
+ru = "Заменить копию в библиотеке"
+
+[also_add_to_library]
+en = "Also add to the library"
+ru = "Добавить и в библиотеку"
+
+[model]
+en = "Model"
+ru = "Модель"
+
+[description]
+en = "Description"
+ru = "Описание"
+
+[instructions]
+en = "Instructions"
+ru = "Инструкции"
+
+[start_session_first]
+en = "Start a session first"
+ru = "Сначала начните сессию"
+
+[set_dev_command_first]
+en = "Set a dev command first"
+ru = "Сначала задайте команду запуска"
+
+[approve_commands_first]
+en = "Approve the commands first"
+ru = "Сначала одобрите команды"
+
+[run_in_latest_session]
+en = "Run in the latest session"
+ru = "Запустить в последней сессии"
+
+[stop_app]
+en = "Stop the app"
+ru = "Остановить приложение"
+
+[folder_is_out_of]
+en = "The folder is out of reach"
+ru = "Папка недоступна"
+
+[stop]
+en = "Stop"
+ru = "Остановить"
+
+[run_it]
+en = "Run"
+ru = "Запустить"
+
+[new_session]
+en = "New session"
+ru = "Новая сессия"
+
+[import_prompts_as_skills]
+en = "Import prompts as skills"
+ru = "Импорт промптов как навыков"
+
+[no_prompts_in_that]
+en = "No prompts in that folder: .md, .markdown, .txt or .prompt."
+ru = "В этой папке нет промптов: .md, .markdown, .txt или .prompt."
+
+[import_prompts]
+en = "Import prompts"
+ru = "Импорт промптов"
+
+[when_claude_code_should]
+en = "When Claude Code should use it"
+ru = "Когда Claude Code его берёт"
+
+[its_file_in_projects]
+en = "Its file in the project's .claude folder is deleted."
+ru = "Его файл в папке .claude проекта будет удалён."
+
+[its_folder_in_projects]
+en = "Its folder in the project's .claude folder is deleted, with every file in it."
+ru = "Его папка в .claude проекта будет удалена со всеми файлами."
+
+[agents]
+en = "Agents"
+ru = "Агенты"
+
+[skills]
+en = "Skills"
+ru = "Навыки"
+
+[no_agents_or_skills]
+en = "No agents or skills yet"
+ru = "Агентов и навыков ещё нет"
+
+[agent]
+en = "Agent"
+ru = "Агент"
+
+[skill]
+en = "Skill"
+ru = "Навык"
+
+[remove_agent]
+en = "Remove agent"
+ru = "Убрать агента"
+
+[remove_skill]
+en = "Remove skill"
+ru = "Убрать навык"
+
+[add_from_library]
+en = "Add from library"
+ru = "Добавить из библиотеки"
+
+[all_of_it_is]
+en = "All of it is here"
+ru = "Всё уже здесь"
+
+[new]
+en = "New"
+ru = "Новый"
+
+[edit]
+en = "Edit"
+ru = "Изменить"
+
+[import_prompts_dots]
+en = "Import prompts…"
+ru = "Импорт промптов…"
+
+[move_files_out]
+en = "Move files out"
+ru = "Вынести файлы"
+
+[delete_files_too]
+en = "Delete files too"
+ru = "Удалить и файлы"
+
+[git_ignores_these_files]
+en = "Git ignores these files, so only this worktree has them."
+ru = "Git не учитывает эти файлы, они есть только в этой рабочей копии."
+
+[this_folder_has_no]
+en = "This folder has no link to git any more, so only it has these files."
+ru = "Папка больше не связана с git, эти файлы есть только в ней."
+
+[this_folder]
+en = "this folder"
+ru = "эту папку"
+
+[moved_out]
+en = "Moved out"
+ru = "Вынесены"
+
+[retries]
+en = "Retries"
+ru = "Повторы"
+
+[how_often_agent_may]
+en = "How often the agent may try again after a failure"
+ru = "Сколько раз агент может пробовать снова после неудачи"
+
+[time]
+en = "Time"
+ru = "Время"
+
+[for_all_checks_together]
+en = "For all checks together"
+ru = "На все проверки вместе"
+
+[your_own_status_line]
+en = "Your own status line stays, so the chats here show no limits and no context"
+ru = "Ваша строка статуса остаётся, поэтому чаты здесь не показывают лимиты и контекст"
+
+[scenarios]
+en = "Scenarios"
+ru = "Сценарии"
+
+[agents_and_skills]
+en = "Agents and skills"
+ru = "Агенты и навыки"
+
+[worktrees]
+en = "Worktrees"
+ru = "Рабочие копии"
+
+[no_project_open]
+en = "No project open"
+ru = "Проект не открыт"
+
+[project_removed]
+en = "Project removed"
+ru = "Проект убран"
+
+[sessions]
+en = "The session's"
+ru = "Как в сессии"
+
+[none]
+en = "None"
+ru = "Нет"
+
+[approve_these_commands]
+en = "Approve these commands"
+ru = "Одобрите эти команды"
+
+[they_came_with_project_or]
+en = "They came with the project or changed outside Usta. Approval covers exactly this text."
+ru = "Они пришли с проектом или изменились вне Usta. Одобрение относится ровно к этому тексту."
+
+[setup]
+en = "Setup"
+ru = "Подготовка"
+
+[dev]
+en = "Dev"
+ru = "Запуск"
+
+[to_use]
+en = "Use"
+ru = "Выбрать"
+
+[preview_address]
+en = "Preview address"
+ru = "Адрес превью"
+
+[not_git_repository]
+en = "Not a git repository"
+ru = "Это не репозиторий git"
+
+[edits_git_does_not]
+en = "edits git does not show"
+ru = "правки, которых git не показывает"
+
+[no_worktrees_yet]
+en = "No worktrees yet"
+ru = "Рабочих копий ещё нет"
+
+[uncommitted_changes]
+en = "uncommitted changes"
+ru = "незакоммиченные правки"
+
+[nothing_to_merge]
+en = "nothing to merge"
+ru = "сливать нечего"
+
+[this_worktree]
+en = "this worktree"
+ru = "эту рабочую копию"
+
+[base_branch]
+en = "the base branch"
+ru = "основную ветку"
+
+[free]
+en = "Free"
+ru = "Свободна"
+
+[deleted_session]
+en = "Deleted session"
+ru = "Удалённая сессия"
+
+[no_branch]
+en = "no branch"
+ru = "без ветки"
+
+[merge]
+en = "Merge"
+ru = "Слить"
+
+[remove_dots]
+en = "Remove…"
+ru = "Убрать…"
+
+[remove_unused]
+en = "Remove unused"
+ru = "Убрать ненужные"
+
+[deletes_free_merged_worktrees]
+en = "Deletes free, merged worktrees and asks about files only they have"
+ru = "Удалит свободные слитые копии и спросит о файлах, которые есть только в них"
+
+[refresh]
+en = "Refresh"
+ru = "Обновить"
+
+[limit]
+en = "Limit"
+ru = "Ограничение"
+
+[cannot_be_a_skill_name]
+with = ["name"]
+en = "{name} cannot be a skill name: use lowercase letters, digits and dashes."
+ru = "{name} не годится как имя навыка: можно строчные латинские буквы, цифры и дефис."
+
+[skill_needs_a_description]
+with = ["name"]
+en = "The skill {name} needs a one-line description."
+ru = "Навыку {name} нужно описание в одну строку."
+
+[two_prompts_are_named]
+with = ["name"]
+en = "Two of the chosen prompts are named {name}."
+ru = "Два выбранных промпта названы {name}."
+
+[has_this_skill]
+with = ["name"]
+en = "This project already has the skill {name}."
+ru = "В проекте уже есть навык {name}."
+
+[has_this_agent]
+with = ["name"]
+en = "This project already has the agent {name}."
+ru = "В проекте уже есть агент {name}."
+
+[edit_agent]
+en = "Edit agent"
+ru = "Изменить агента"
+
+[edit_skill]
+en = "Edit skill"
+ru = "Изменить навык"
+
+[new_agent]
+en = "New agent"
+ru = "Новый агент"
+
+[new_skill]
+en = "New skill"
+ru = "Новый навык"
+
+[import_skills]
+with = ["n: count"]
+en = { one = "Import {n} skill", other = "Import {n} skills" }
+ru = { one = "Импортировать {n} навык", few = "Импортировать {n} навыка", many = "Импортировать {n} навыков" }
+
+[remove_the_agent]
+with = ["name"]
+en = "Remove the agent {name}?"
+ru = "Убрать агента {name}?"
+
+[remove_the_skill]
+with = ["name"]
+en = "Remove the skill {name}?"
+ru = "Убрать навык {name}?"
+
+[remove_what]
+with = ["what"]
+en = "Remove {what}?"
+ru = "Убрать {what}?"
+
+[and_more_files]
+with = ["n: count"]
+en = { one = "and {n} more file", other = "and {n} more files" }
+ru = { one = "и ещё {n} файл", few = "и ещё {n} файла", many = "и ещё {n} файлов" }
+
+[more_build_folders]
+with = ["n: count"]
+en = { one = "{n} more build folder", other = "{n} more build folders" }
+ru = { one = "ещё {n} папка сборки", few = "ещё {n} папки сборки", many = "ещё {n} папок сборки" }
+
+[deleted_with_it]
+with = ["n: count", "names"]
+en = { one = "{names} is deleted with it.", other = "{names} are deleted with it." }
+ru = { one = "Вместе с ней удалится {names}.", few = "Вместе с ней удалятся {names}.", many = "Вместе с ней удалятся {names}." }
+
+[one_and_another]
+with = ["others", "last"]
+en = "{others} and {last}"
+ru = "{others} и {last}"
+
+[minutes_and_seconds]
+with = ["minutes", "seconds"]
+en = "{minutes} min {seconds} s"
+ru = "{minutes} мин {seconds} с"
+
+[use_this]
+with = ["command"]
+en = "Use {command}"
+ru = "Выбрать {command}"
+
+[writes_the_file]
+with = ["file"]
+en = "Writes {file}"
+ru = "Запишет {file}"
+
+[files_only_here]
+with = ["n: count"]
+en = { one = "{n} file only here", other = "{n} files only here" }
+ru = { one = "{n} файл только здесь", few = "{n} файла только здесь", many = "{n} файлов только здесь" }
+
+[commits_to_merge]
+with = ["n: count"]
+en = { one = "{n} commit to merge", other = "{n} commits to merge" }
+ru = { one = "{n} коммит к слиянию", few = "{n} коммита к слиянию", many = "{n} коммитов к слиянию" }
+
+[and_pushed]
+with = ["merge"]
+en = "{merge}, pushed"
+ru = "{merge}, запушено"
+
+[merge_into]
+with = ["branch", "base"]
+en = "Merge {branch} into {base}?"
+ru = "Слить {branch} в {base}?"
+
+[new_branches_start]
+with = ["base"]
+en = "New branches start from {base}"
+ru = "Новые ветки начинаются от {base}"
+
+[agent_exists]
+with = ["name"]
+en = "a agent named {name} already exists"
+ru = "Агент {name} уже есть"
+
+[skill_exists]
+with = ["name"]
+en = "a skill named {name} already exists"
+ru = "Навык {name} уже есть"

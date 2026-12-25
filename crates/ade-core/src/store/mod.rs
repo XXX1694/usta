@@ -13,13 +13,15 @@ mod project;
 mod renew;
 mod requests;
 mod session;
+mod spoken;
 mod trace;
 mod unsent;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use rusqlite::Connection;
+use tokio::sync::Notify;
 
 use crate::bus::BusEvent;
 use crate::disk;
@@ -36,12 +38,14 @@ pub use manage::{EarlierCount, EarlierTitle};
 pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
 pub use renew::{Held, go_back, left_aside, renew};
+pub use spoken::{Excerpt, Hearing, Spoken};
 
 #[derive(Debug)]
 pub struct Store {
     connection: Mutex<Connection>,
     not_open: Mutex<Option<PathBuf>>,
     hurry: Hurry,
+    deletions: Arc<Notify>,
 }
 
 fn keep_project(connection: &Connection, project: &Project) -> Result<(), StoreError> {
@@ -119,6 +123,7 @@ impl Store {
             connection: Mutex::new(connection),
             not_open: Mutex::new(None),
             hurry: Hurry::default(),
+            deletions: Arc::default(),
         }
     }
 
@@ -157,6 +162,15 @@ impl Store {
             }
         }
         transaction.commit()?;
+        let deletes = |event: &BusEvent| {
+            matches!(
+                event,
+                BusEvent::ProjectRemoved(_) | BusEvent::SessionDeleted(_)
+            )
+        };
+        if events.iter().any(deletes) {
+            self.deletions.notify_one();
+        }
         Ok(())
     }
 

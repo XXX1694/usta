@@ -1,5 +1,9 @@
+#[cfg(test)]
+mod tests;
+
 use std::rc::Rc;
 
+use ade_words as say;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::dialog::{Dialog, DialogEntrance};
 use gpui_kit::component::input::InputState;
@@ -8,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
 use crate::fill;
-use crate::folio::{blank, measure, parted};
+use crate::folio::{blank, measure};
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::text_size::within;
@@ -17,11 +21,10 @@ use crate::tokens::{Type, press, radius, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
-pub const MERGE_NOTE: &str = "In the project folder. On a conflict nothing changes.";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
     Usual,
+    Bright,
     Destructive,
 }
 
@@ -129,6 +132,28 @@ pub fn decide<B: IntoElement + 'static>(
     choice.other = Some(Other::new(decision.grave, Weight::Destructive, taken, cx));
     let first = choice.yes.clone();
     open(decision.title, body, choice, window, cx);
+    first.focus(window, cx);
+}
+
+pub struct Proposal {
+    pub title: SharedString,
+    pub answer: &'static str,
+    pub other: &'static str,
+    pub weight: Weight,
+}
+
+pub fn propose<B: IntoElement + 'static>(
+    proposal: Proposal,
+    body: impl Fn(&App) -> B + 'static,
+    window: &mut Window,
+    cx: &mut App,
+    answered: impl Fn(&mut Window, &mut App) + 'static,
+    taken: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let mut choice = Choice::new(proposal.answer, Weight::Bright, answered, cx);
+    choice.other = Some(Other::new(proposal.other, proposal.weight, taken, cx));
+    let first = choice.yes.clone();
+    open(proposal.title, body, choice, window, cx);
     first.focus(window, cx);
 }
 
@@ -274,11 +299,12 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
         });
     let answer = match choice.weight {
         Weight::Usual => answer.commit(false, cx),
+        Weight::Bright => answer.bright(cx),
         Weight::Destructive => answer.custom(grave(cx)).font_semibold(),
     };
     let other = choice.other.clone().map(|other| {
         let ink = match other.weight {
-            Weight::Usual => cx.theme().foreground,
+            Weight::Usual | Weight::Bright => cx.theme().foreground,
             Weight::Destructive => cx.theme().danger,
         };
         Button::new(ids::QUESTION_OTHER)
@@ -290,14 +316,21 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
                 (other.taken)(window, cx);
             })
     });
-    let answers = h_flex().gap(space::S1).child(answer).children(other);
     let cancel = Button::new(ids::QUESTION_CANCEL)
-        .label("Cancel")
+        .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
+        .ml_auto()
         .mr(-press::PAD)
         .track_focus(&choice.no)
         .on_click(|_, window, cx| window.close_dialog(cx));
-    parted(answers, Some(cancel.into_any_element()))
+    h_flex()
+        .w_full()
+        .flex_wrap()
+        .gap_x(space::S1)
+        .gap_y(space::S2)
+        .child(answer)
+        .children(other)
+        .child(cancel)
 }
 
 pub fn form(dialog: Dialog, title: &'static str, window: &Window, cx: &App) -> Dialog {

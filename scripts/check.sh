@@ -2,8 +2,8 @@
 set -u
 share="${1:-all}"
 case "$share" in
-  all | lint | crates | window) ;;
-  *) echo "usage: check.sh [lint | crates | window]" >&2; exit 2 ;;
+  all | compile | lint | crates | window) ;;
+  *) echo "usage: check.sh [compile | lint | crates | window]" >&2; exit 2 ;;
 esac
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 1
@@ -48,7 +48,7 @@ step() {
   { echo "== $title: $*"; cat "$part"; } >> "$log"
   say "$(printf '%-14s %-6s %5s s' "$title" "$verdict" "$(($(date +%s) - since))")"
   if [ "$verdict" = FAILED ]; then
-    awk '/^error|\.\.\. FAILED$|^Diff in/ {print; next} /panicked at/ {print; left = 3; next} left > 0 && !/^(note:|stack|$)/ {print "  " $0; left--; next} {left = 0}' "$part" | head -n 60 | sed 's/^/    /'
+    awk '/^error|\.\.\. FAILED$|^Diff in/ {print; next} /panicked at/ {print; left = 3; next} left > 0 && !/^(note:|stack|$)/ {print "  " $0; left--; next} {left = 0}' "$part" | head -n 90 | sed 's/^/    /'
   fi
   rm -f "$part"
 }
@@ -84,21 +84,34 @@ sharp() {
   [ "$code" -eq 0 ] && { [ "$share" = window ] || [ -n "${USTA_CRATES:-}" ] || echo "$told" | grep -q 'sharp_.* \.\.\. ok$'; }
 }
 
+compiles() {
+  told="$(cargo clippy --workspace --all-targets --keep-going --features ade-ui/driver 2>&1)"
+  code=$?
+  echo "$told" | sed -E 's/^warning: (.*[^t])$/error: \1/'
+  [ "$code" -eq 0 ] && ! echo "$told" | grep -q '^warning: '
+}
+
 say "commit         $commit"
 [ "$share" = all ] || say "part           $share"
 say "began          $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+if [ "$share" = compile ]; then
+  step fmt cargo fmt --all -- --check
+  step compiles compiles
+fi
 if [ "$share" = all ] || [ "$share" = lint ]; then
   step fmt cargo fmt --all -- --check
-  step clippy cargo clippy --workspace --all-targets -- -D warnings
-  step clippy-driver cargo clippy -p ade-ui --all-targets --features driver -- -D warnings
+  step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
+  step clippy-driver cargo clippy -p ade-ui --all-targets --keep-going --features driver -- -D warnings
 fi
 if [ "$share" = window ]; then step host cargo build -p ade-host; fi
-if [ "$share" != lint ]; then
+if [ "$share" != lint ] && [ "$share" != compile ] && [ -n "${USTA_WARM:-}" ]; then
+  step built tests --no-run
+elif [ "$share" != lint ] && [ "$share" != compile ]; then
   step tests tests --no-fail-fast -- --skip sharp_
   step tests-ran tests_ran
+  if [ "$share" != crates ]; then step smoke smoke; fi
+  step sharp sharp
 fi
-if [ "$share" = all ] || [ "$share" = window ]; then step smoke smoke; fi
-if [ "$share" != lint ]; then step sharp sharp; fi
 
 tests="$(awk '/^test result:/ {passed += $4; failed += $6; ignored += $8}
   END {printf "passed %d, failed %d, ignored %d", passed, failed, ignored}' "$log")"

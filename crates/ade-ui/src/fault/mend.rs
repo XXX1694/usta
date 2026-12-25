@@ -1,7 +1,7 @@
-use ade_words as say;
 use std::path::{Path, PathBuf};
 
 use ade_core::{ProjectId, SessionId, WayBack};
+use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Entity, Window};
 
@@ -17,6 +17,7 @@ const FOLDERS: &str =
     "x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders";
 const NOTIFICATIONS: &str =
     "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=dev.usta.app";
+const APPS: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles";
 const STORAGE: &str = "x-apple.systempreferences:com.apple.settings.Storage";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +25,7 @@ pub(crate) enum Pane {
     Folders,
     Storage,
     Notifications,
+    Apps,
 }
 
 impl Pane {
@@ -32,12 +34,13 @@ impl Pane {
             Pane::Folders => FOLDERS,
             Pane::Storage => STORAGE,
             Pane::Notifications => NOTIFICATIONS,
+            Pane::Apps => APPS,
         }
     }
 
     fn label(self) -> &'static str {
         match self {
-            Pane::Folders | Pane::Notifications => say::fault::open_system_settings(),
+            Pane::Folders | Pane::Notifications | Pane::Apps => say::fault::open_system_settings(),
             Pane::Storage => say::fault::open_storage_settings(),
         }
     }

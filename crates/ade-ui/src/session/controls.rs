@@ -1,3 +1,5 @@
+use ade_words as say;
+
 use crate::widgets::Idle as _;
 use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
 use gpui_kit::assets::IconName;
@@ -15,14 +17,7 @@ use crate::tokens::{Type, press, space};
 use crate::widgets::row_icon;
 use crate::words::Words as _;
 
-const MODEL_LABEL: &str = "Model";
-const MODEL_HINT: &str = "Model: /model";
-const PLUS_HINT: &str = "Files and commands";
-const ADD_LABEL: &str = "Add files…";
 const ADD_KEY: &str = "⌘U";
-const GOAL_LABEL: &str = "Goal";
-const GOAL_HINT: &str = "Work until it is done: /goal";
-const MODE_HINT: &str = "Permissions";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Room {
@@ -59,7 +54,7 @@ impl Controls<'_> {
                 .map(|button| self.set(button, cx))
                 .icon(IconName::Paperclip)
                 .idle(cx, !self.enabled)
-                .tooltip(self.hint(ADD_LABEL))
+                .tooltip(self.hint(say::session::add_files_dots()))
                 .on_click(move |_, window, cx| {
                     view.update(cx, |view, cx| view.attach(window, cx));
                 })
@@ -69,17 +64,23 @@ impl Controls<'_> {
             .map(|button| self.set(button, cx))
             .icon(IconName::Plus)
             .idle(cx, !self.enabled)
-            .tooltip(self.hint(PLUS_HINT))
+            .tooltip(self.hint(say::session::files_and_commands()))
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 let attach = view.clone();
                 let clear = view.clone();
                 let mention = PopupMenuItem::element(|_, cx| {
                     let ink = cx.theme().muted_foreground;
-                    menu_line(IconName::Paperclip, ADD_LABEL, ADD_KEY, ink, cx)
+                    menu_line(
+                        IconName::Paperclip,
+                        say::session::add_files_dots(),
+                        ADD_KEY,
+                        ink,
+                        cx,
+                    )
                 });
                 let clearing = PopupMenuItem::element(|_, cx| {
                     let ink = cx.theme().danger;
-                    menu_line(CLEAR.icon, CLEAR.label, CLEAR.text, ink, cx).text_color(ink)
+                    menu_line(CLEAR.icon, CLEAR.label(), CLEAR.text, ink, cx).text_color(ink)
                 });
                 let menu = menu
                     .item(mention.on_click(move |_, window, cx| {
@@ -118,7 +119,11 @@ impl Controls<'_> {
             .label(current.label())
             .opens(cx)
             .idle(cx, locked)
-            .tooltip(format!("{MODE_HINT}: {}", current.label()))
+            .tooltip(format!(
+                "{}: {}",
+                say::session::permissions(),
+                current.label()
+            ))
             .flex_shrink_1()
             .min_w_0();
         button
@@ -143,13 +148,13 @@ impl Controls<'_> {
     pub fn model(&self, cx: &App) -> AnyElement {
         let view = self.view.clone();
         let current = self.session.model.as_deref().and_then(ModelChoice::named);
-        let label = current.map_or(MODEL_LABEL, ModelChoice::label);
+        let label = current.map_or(say::session::model(), ModelChoice::label);
         let button = Button::new(ids::COMPOSER_MODEL)
             .map(|button| self.set(button, cx))
             .label(label)
             .opens(cx)
             .idle(cx, !self.enabled)
-            .tooltip(self.hint(MODEL_HINT));
+            .tooltip(self.hint(say::session::model_command()));
         button
             .dropdown_menu_with_anchor(Anchor::BottomLeft, model_menu(view, current))
             .into_any_element()
@@ -158,10 +163,10 @@ impl Controls<'_> {
     pub fn goal(&self, on: bool, cx: &Context<SessionView>) -> AnyElement {
         let button = Button::new(ids::COMPOSER_GOAL)
             .map(|button| self.set(button, cx))
-            .label(GOAL_LABEL)
+            .label(say::session::goal())
             .selected(on)
             .idle(cx, !self.enabled)
-            .tooltip(self.hint(GOAL_HINT))
+            .tooltip(self.hint(say::session::work_until_it_is()))
             .on_click(cx.listener(|view, _, window, cx| view.toggle_goal_mode(window, cx)));
         button.into_any_element()
     }
@@ -191,7 +196,7 @@ fn command_item(command: Command) -> PopupMenuItem {
 
 pub fn command_row(command: Command, cx: &App) -> Div {
     let ink = cx.theme().muted_foreground;
-    menu_line(command.icon, command.label, command.text, ink, cx)
+    menu_line(command.icon, command.label(), command.text, ink, cx)
 }
 
 fn menu_line(icon: IconName, label: &'static str, typed: &'static str, ink: Hsla, cx: &App) -> Div {

@@ -36,6 +36,7 @@ pub mod toll;
 pub mod trace;
 pub mod trouble;
 pub mod unsent;
+mod untitled;
 pub mod veil;
 pub mod wire;
 pub mod wish;
@@ -60,7 +61,7 @@ pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
 pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
 pub use project::{Project, Surface, reordered};
-pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
+pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
@@ -69,8 +70,9 @@ pub use session::{
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
-    EarlierCount, EarlierTitle, Held, LastPage, Packing, Page, PageMark, Since, Store, StoreCopy,
-    StoreSize, WayBack, go_back, left_aside, projects_left_in, renew, set_aside, way_back,
+    EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
+    Spoken, Store, StoreCopy, StoreSize, WayBack, go_back, left_aside, projects_left_in, renew,
+    set_aside, way_back,
 };
 pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
@@ -86,4 +88,5 @@ pub use trace::{
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::Unsent;
+pub use untitled::UNTITLED;
 pub use wish::Wish;

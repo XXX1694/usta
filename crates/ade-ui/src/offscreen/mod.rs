@@ -12,10 +12,13 @@ mod order;
 mod platform;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod script;
+#[cfg(all(feature = "driver", debug_assertions))]
+mod spacious;
 
 use std::ffi::OsStr;
 
 use ade_core::TextSize;
+use ade_release::Web;
 use ade_words::Tongue;
 use anyhow::{Result, bail};
 use gpui_kit::{App, Application, Window};
@@ -27,6 +30,9 @@ const ASKED: &str = "GPUI_KIT_DRIVER";
 const BOARD: &str = "USTA_DRIVER_BOARD";
 const SCRIPT: &str = "USTA_SCRIPT";
 const RELEASE: &str = "USTA_DRIVER_RELEASE";
+const UPDATES: &str = "USTA_DRIVER_UPDATES";
+const TEAM: &str = "USTA_DRIVER_TEAM";
+const OWN_PAGE: &str = "http://127.0.0.1:";
 const LOOK: &str = "USTA_LOOK";
 const TEXT: &str = "USTA_TEXT";
 const TONGUE: &str = "USTA_TONGUE";
@@ -103,6 +109,21 @@ pub fn pasteboard(general: impl FnOnce() -> String) -> Option<String> {
 pub fn pretended_release() -> Option<String> {
     let tag = std::env::var(RELEASE).ok()?;
     (is_driven() && !tag.is_empty()).then_some(tag)
+}
+
+pub fn pretended_web() -> Option<Web> {
+    let home = std::env::var(UPDATES).ok()?;
+    let is_own = is_driven() && home.starts_with(OWN_PAGE) && home.ends_with('/');
+    is_own.then_some(Web {
+        home,
+        speaks: "=http",
+    })
+}
+
+pub fn pretended_team() -> Option<String> {
+    let team = std::env::var(TEAM).ok()?;
+    let is_plain = team.bytes().all(|letter| letter.is_ascii_alphanumeric());
+    (is_driven() && !team.is_empty() && is_plain).then_some(team)
 }
 
 pub fn pretended_tongue() -> Option<Tongue> {

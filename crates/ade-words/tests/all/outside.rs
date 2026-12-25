@@ -25,6 +25,7 @@ const SAID_TO_NOBODY: [&str; 18] = [
     "option_env!",
     "expect",
 ];
+const HEARD: &str = "heard::";
 const OF_ANYHOW: [&str; 2] = ["context", "with_context"];
 const COMPARES: [&str; 10] = [
     "contains",
@@ -129,7 +130,10 @@ pub fn is_word(text: &str) -> bool {
     if text.chars().all(is_plain) || bare.chars().all(is_a_key) || bare.chars().all(is_a_constant) {
         return false;
     }
-    let groups: Vec<&str> = bare.split([' ', '\n']).collect();
+    let groups = bare.split([' ', '\n']);
+    let groups: Vec<&str> = groups
+        .filter(|it| it.contains(char::is_alphabetic))
+        .collect();
     let follow = groups.windows(2).any(|pair| {
         let ends = pair[0].trim_end_matches([',', '.', ':', ';', '?', ')', '”', '’', '"']);
         let is_end = ends.chars().last().is_some_and(char::is_alphabetic);
@@ -299,6 +303,7 @@ fn every_word_is_said() {
     let silent: Vec<&str> = ade_words::ALL
         .iter()
         .map(|entry| entry.name)
+        .filter(|name| !name.starts_with(HEARD))
         .filter(|name| {
             let name = as_it_is_called(name);
             let mut found = read.match_indices(&name);
@@ -325,6 +330,7 @@ fn the_guard_knows_a_word_from_a_name() {
         "Read-only",
         "On/Off",
         "Top 5",
+        "Over 4,000 characters",
     ] {
         assert!(is_word(word), "{word}");
     }

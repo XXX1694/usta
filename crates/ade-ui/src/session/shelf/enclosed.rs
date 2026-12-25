@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use ade_core::EventId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, v_flex};
@@ -14,9 +15,6 @@ use super::{SessionView, large};
 use crate::carried::{Kind, Seen, is_a_picture};
 use crate::ids;
 use crate::tokens::{radius, shelf as shape, size, space};
-
-const GONE: &str = "Not there any more";
-const REVEAL: &str = "Show in Finder";
 
 pub(in crate::session) fn enclosed_files(
     view: &SessionView,
@@ -47,7 +45,9 @@ pub(in crate::session) fn enclosed_files(
             .role(Role::Button)
             .aria_label(name)
             .when(!is_picture, |tile| {
-                tile.tooltip(|window, cx| Tooltip::new(REVEAL).build(window, cx))
+                tile.tooltip(|window, cx| {
+                    Tooltip::new(say::common::show_in_finder()).build(window, cx)
+                })
             })
             .on_click(move |_, window, cx| large::open(&files, &opened, window, cx))
             .child(body)
@@ -101,7 +101,10 @@ fn plain(path: &Path, face: Option<&Face>, window: &Window, cx: &App) -> AnyElem
                 Kind::Picture => IconName::ImageOff,
                 kind => kind.icon(),
             };
-            (signed(sign, cx).into_any_element(), GONE.to_owned())
+            (
+                signed(sign, cx).into_any_element(),
+                say::session::not_there_any_more().to_owned(),
+            )
         }
         _ => {
             let kind = Kind::of(path);

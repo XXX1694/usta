@@ -304,3 +304,12 @@ fn the_limit_of_one_model_counts_down_too(cx: &mut TestAppContext) {
     }
     assert!((1..=4).contains(&woken.get()), "{} times", woken.get());
 }
+
+#[test]
+fn a_session_cut_by_a_quit_rests_since_it_was_last_heard() {
+    let harbor = project("harbor_app");
+    let mut session = support::session(&harbor, "Fix the total", AgentStatus::Working);
+    let last_heard = time::now() - TimeDelta::hours(3);
+    session.updated_at = last_heard;
+    assert_eq!(rested(session).rested_at, Some(last_heard));
+}

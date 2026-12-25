@@ -32,7 +32,7 @@ use crate::names::Names;
 use crate::page::scrolled;
 use crate::shortcuts::{NewSession, OpenPalette};
 use crate::tokens::space;
-use crate::{command_palette, ids, new_session};
+use crate::{command_palette, ids, new_session, release};
 pub(crate) use group::quiet_logo;
 use keys::Spot;
 use lines::Line;
@@ -55,13 +55,17 @@ pub struct Sidebar {
     pointed: Option<SessionId>,
     over: Option<SessionId>,
     commits: commits::Commits,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl Sidebar {
     pub fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Self>) -> Self {
         let cockpit = chronicle.read(cx).cockpit().clone();
-        let subscription = cx.observe(&cockpit, |_, _, cx| cx.notify());
+        let updating = release::update(cx);
+        let subscriptions = [
+            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&updating, |_, _, cx| cx.notify()),
+        ];
         Self {
             cockpit,
             collapsed: HashSet::new(),
@@ -75,7 +79,7 @@ impl Sidebar {
             pointed: None,
             over: None,
             commits: commits::Commits::new(chronicle, cx),
-            _subscription: subscription,
+            _subscriptions: subscriptions,
         }
     }
 
@@ -251,11 +255,13 @@ impl Render for Sidebar {
         let ink = theme.sidebar_foreground;
         let middle = self.with_commits(list, window, cx);
         v_flex()
+            .relative()
             .size_full()
             .text_color(ink)
             .child(head)
             .child(navigation)
             .child(middle)
             .child(foot)
+            .children(release::flying(cx))
     }
 }

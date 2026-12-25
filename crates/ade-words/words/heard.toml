@@ -1,0 +1,660 @@
+[was_stopped]
+with = ["scenario", "passed", "all"]
+en = "{scenario} was stopped, {passed} of {all} lanes had passed."
+ru = "{scenario}: остановлен, прошло {passed} из {all}."
+
+[was_stopped_alone]
+with = ["scenario", "passed"]
+en = "{scenario} was stopped, {passed} of 1 lane had passed."
+ru = "{scenario}: остановлен, прошло {passed} из 1."
+
+[passed_on_some]
+with = ["scenario", "passed", "all"]
+en = "{scenario} passed on {passed} of {all} lanes, the rest was stopped."
+ru = "{scenario}: прошло {passed} из {all}, остальные остановлены."
+
+[passed_on_all]
+with = ["scenario", "all", "time"]
+en = "{scenario} passed on all {all} lanes in {time}."
+ru = "{scenario}: прошли все, {all}, за {time}."
+
+[passed_on_one]
+with = ["scenario", "lane", "time"]
+en = "{scenario} passed on {lane} in {time}."
+ru = "{scenario}: прошло на {lane} за {time}."
+
+[passed_of_all]
+with = ["scenario", "passed", "all"]
+en = "{scenario} passed on {passed} of {all} lanes."
+ru = "{scenario}: прошло {passed} из {all}."
+
+[failed_at_a_step]
+with = ["lane", "step", "words", "why"]
+en = "{lane} failed at step {step} ({words}): {why}."
+ru = "{lane}, не вышло на шаге {step} ({words}): {why}."
+
+[failed_before_a_step]
+with = ["lane", "why"]
+en = "{lane} failed before the first step: {why}."
+ru = "{lane}, не вышло до первого шага: {why}."
+
+[more_failed_apart]
+with = ["n: count"]
+en = { one = "{n} more lane failed, not all at the same step.", other = "{n} more lanes failed, not all at the same step." }
+ru = { one = "Не прошла ещё {n} дорожка, шаги разные.", few = "Не прошли ещё {n} дорожки, шаги разные.", many = "Не прошли ещё {n} дорожек, шаги разные." }
+
+[more_failed_there]
+with = ["n: count"]
+en = { one = "{n} more lane failed at the same step, the rest passed.", other = "{n} more lanes failed at the same step, the rest passed." }
+ru = { one = "На том же шаге не прошла ещё {n} дорожка, остальные прошли.", few = "На том же шаге не прошли ещё {n} дорожки, остальные прошли.", many = "На том же шаге не прошли ещё {n} дорожек, остальные прошли." }
+
+[every_lane_stops]
+en = "Every lane stops at this step: look at the app or the scenario, not at a device."
+ru = "На этом шаге встают все дорожки: дело в приложении или сценарии, а не в устройстве."
+
+[only_this_device]
+en = "Only this device fails."
+ru = "Не проходит только это устройство."
+
+[every_variant_here]
+en = "It fails in every variant on this device and on no other."
+ru = "Не проходит во всех вариантах на этом устройстве и больше нигде."
+
+[only_this_variant]
+with = ["variant"]
+en = "It fails only in the variant {variant}."
+ru = "Не проходит только в варианте «{variant}»."
+
+[differences_found]
+with = ["n: count", "step", "words"]
+en = { one = "{n} difference, the first at step {step}: {words}", other = "{n} differences, the first at step {step}: {words}" }
+ru = { one = "{n} отличие, первое на шаге {step}: {words}", few = "{n} отличия, первое на шаге {step}: {words}", many = "{n} отличий, первое на шаге {step}: {words}" }
+
+[checks_not_compared]
+with = ["n: count"]
+en = { one = "{n} check was not compared: the scenario has nothing to compare with.", other = "{n} checks were not compared: the scenario has nothing to compare with." }
+ru = { one = "{n} проверка без сравнения: в сценарии не с чем сравнить.", few = "{n} проверки без сравнения: в сценарии не с чем сравнить.", many = "{n} проверок без сравнения: в сценарии не с чем сравнить." }
+
+[not_put_back_unset]
+with = ["setting", "why"]
+en = "The {setting} could not be put back ({why}), it was not set before."
+ru = "Не вернулась настройка «{setting}» ({why}), раньше её не меняли."
+
+[not_put_back]
+with = ["setting", "why", "value"]
+en = "The {setting} could not be put back ({why}), it was {value}."
+ru = "Не вернулась настройка «{setting}» ({why}), было «{value}»."
+
+[not_let_go]
+with = ["device", "why"]
+en = "{device} could not be let go: {why}."
+ru = "{device}: не вышло освободить, {why}."
+
+[passed_on_others]
+with = ["n: count", "lane", "why"]
+en = { one = "{lane}: {why}. It passed on {n} other lane.", other = "{lane}: {why}. It passed on {n} other lanes." }
+ru = { one = "{lane}: {why}. Ещё на {n} дорожке прошло.", few = "{lane}: {why}. Ещё на {n} дорожках прошло.", many = "{lane}: {why}. Ещё на {n} дорожках прошло." }
+
+[shows_unlike_the_other]
+with = ["lane", "shown", "other"]
+en = "{lane} shows {shown}, the other {other}."
+ru = "{lane}: {shown}, а на другой {other}."
+
+[shows_unlike_the_others]
+with = ["lane", "shown", "other"]
+en = "{lane} shows {shown}, the others {other}."
+ru = "{lane}: {shown}, а на остальных {other}."
+
+[lacks_what_the_other_has]
+with = ["lane", "shown"]
+en = "{lane} does not show {shown}, the other does."
+ru = "{lane}: не видно {shown}, а на другой видно."
+
+[lacks_what_the_others_have]
+with = ["lane", "shown"]
+en = "{lane} does not show {shown}, the others do."
+ru = "{lane}: не видно {shown}, а на остальных видно."
+
+[slower_than_the_other]
+with = ["lane", "time", "usual"]
+en = "{lane} took {time}, the other about {usual}."
+ru = "{lane}: {time}, а на другой около {usual}."
+
+[slower_than_the_others]
+with = ["lane", "time", "usual"]
+en = "{lane} took {time}, the others about {usual}."
+ru = "{lane}: {time}, а на остальных около {usual}."
+
+[names_and_more]
+with = ["names", "more"]
+en = "{names} and {more} more"
+ru = "{names} и ещё {more}"
+
+[no_text]
+en = "no text"
+ru = "без текста"
+
+[so_many_seconds]
+with = ["number"]
+en = "{number} s"
+ru = "{number} с"
+
+[text_should_be]
+with = ["aim", "wanted", "given"]
+en = "the text of {aim} should be {wanted} and is {given}"
+ru = "{aim}: ожидался текст {wanted}, а там {given}"
+
+[value_should_be]
+with = ["aim", "wanted", "given"]
+en = "the value of {aim} should be {wanted} and is {given}"
+ru = "{aim}: ожидалось значение {wanted}, а там {given}"
+
+[nothing]
+en = "nothing"
+ru = "пусто"
+
+[should_be_gone]
+with = ["aim"]
+en = "{aim} should be gone and is still there"
+ru = "{aim}: ещё на экране, а быть не должно"
+
+[should_be_enabled]
+with = ["aim"]
+en = "{aim} should be enabled and is disabled"
+ru = "{aim}: недоступно, а должно быть доступно"
+
+[should_be_disabled]
+with = ["aim"]
+en = "{aim} should be disabled and is enabled"
+ru = "{aim}: доступно, а не должно быть"
+
+[looked_for]
+with = ["aim", "names"]
+en = "looked for {aim}, the screen shows {names}"
+ru = "не нашлось: {aim}, на экране {names}"
+
+[nothing_with_a_name]
+en = "nothing with a name"
+ru = "ничего с именем"
+
+[a_role_of_a_name]
+with = ["role", "quoted"]
+en = "the {role} {quoted}"
+ru = "{role} {quoted}"
+
+[a_role_of_a_name_and_number]
+with = ["role", "quoted", "number"]
+en = "the {role} {quoted} (number {number})"
+ru = "{role} {quoted} (номер {number})"
+
+[a_name_and_number]
+with = ["quoted", "number"]
+en = "{quoted} (number {number})"
+ru = "{quoted} (номер {number})"
+
+[an_element_of_an_id]
+with = ["id"]
+en = "the element with the identifier {id}"
+ru = "элемент с идентификатором {id}"
+
+[a_place]
+with = ["across", "down"]
+en = "the place {across}%, {down}%"
+ru = "точка {across} %, {down} %"
+
+[role_button]
+en = "button"
+ru = "кнопка"
+
+[role_text]
+en = "text"
+ru = "текст"
+
+[role_textbox]
+en = "textbox"
+ru = "поле"
+
+[role_link]
+en = "link"
+ru = "ссылка"
+
+[role_image]
+en = "image"
+ru = "картинка"
+
+[role_switch]
+en = "switch"
+ru = "переключатель"
+
+[role_checkbox]
+en = "checkbox"
+ru = "флажок"
+
+[role_radio]
+en = "radio"
+ru = "вариант"
+
+[role_slider]
+en = "slider"
+ru = "ползунок"
+
+[role_tab]
+en = "tab"
+ru = "вкладка"
+
+[role_heading]
+en = "heading"
+ru = "заголовок"
+
+[role_cell]
+en = "cell"
+ru = "ячейка"
+
+[role_menuitem]
+en = "menuitem"
+ru = "пункт меню"
+
+[it_crashed]
+en = "the app or the page crashed"
+ru = "приложение или страница упали"
+
+[no_value_for]
+with = ["what"]
+en = "there is no value for {what}"
+ru = "нет значения для {what}"
+
+[no_size_yet]
+en = "the size of the screen is not known"
+ru = "размер экрана неизвестен"
+
+[no_app_for_a_platform]
+with = ["platform", "same"]
+en = "the scenario names no app for {platform}: add {same} under [apps]"
+ru = "в сценарии нет приложения для {platform}: добавьте {same} в [apps]"
+
+[not_set]
+with = ["setting", "why"]
+en = "the {setting} could not be set: {why}"
+ru = "не вышло задать настройку «{setting}»: {why}"
+
+[device_not_used]
+with = ["why"]
+en = "the device could not be used: {why}"
+ru = "устройством не вышло пользоваться: {why}"
+
+[runner_broke]
+en = "the runner itself broke, this is a fault of Usta"
+ru = "сломался сам прогон, это ошибка Usta"
+
+[app_did_not_turn]
+en = "the app did not turn with the device"
+ru = "приложение не повернулось вместе с устройством"
+
+[cannot_be_turned]
+en = "it cannot be turned from here"
+ru = "отсюда его не повернуть"
+
+[no_pictures_are_kept]
+en = "No picture and no film are kept: a value that is never written down may be on them."
+ru = "Снимок и видео не сохранены: на них могло попасть значение, которое нигде не записывается."
+
+[of_another_version]
+en = "Written by another version of Usta"
+ru = "Записан другой версией Usta"
+
+[it_cannot_be_read]
+en = "Cannot be read"
+ru = "Не читается"
+
+[short_of_memory]
+en = "Waits: the Mac is short of memory."
+ru = "Маку не хватает памяти."
+
+[device_is_busy]
+en = "Waits: its device runs another lane."
+ru = "Его устройство занято другой дорожкой."
+
+[waits_its_turn]
+en = "Waits for its turn."
+ru = "Ждёт очереди."
+
+[waits_its_turn_after_one]
+en = "Waits for its turn, one lane is ahead."
+ru = "Ждёт очереди, впереди одна дорожка."
+
+[waits_its_turn_after_many]
+with = ["ahead"]
+en = "Waits for its turn, {ahead} lanes are ahead."
+ru = "Ждёт очереди, впереди дорожек: {ahead}."
+
+[waits_for_a_place_one]
+en = "Waits for a place: 1 device runs."
+ru = "Ждёт места: занято одно устройство."
+
+[waits_for_a_place_one_after_one]
+en = "Waits for a place: 1 device runs, one lane is ahead."
+ru = "Ждёт места: занято одно устройство, впереди одна дорожка."
+
+[waits_for_a_place_one_after_many]
+with = ["ahead"]
+en = "Waits for a place: 1 device runs, {ahead} lanes are ahead."
+ru = "Ждёт места: занято одно устройство, впереди дорожек: {ahead}."
+
+[waits_for_a_place_many]
+with = ["going"]
+en = "Waits for a place: {going} devices run."
+ru = "Ждёт места: занято устройств: {going}."
+
+[waits_for_a_place_many_after_one]
+with = ["going"]
+en = "Waits for a place: {going} devices run, one lane is ahead."
+ru = "Ждёт места: занято устройств: {going}, впереди одна дорожка."
+
+[waits_for_a_place_many_after_many]
+with = ["going", "ahead"]
+en = "Waits for a place: {going} devices run, {ahead} lanes are ahead."
+ru = "Ждёт места: занято устройств: {going}, впереди дорожек: {ahead}."
+
+[this_mac_runs]
+with = ["simulators", "emulators", "pages"]
+en = "This Mac runs about {simulators}, {emulators} or {pages} at once, in half of its memory."
+ru = "В половину памяти этого Mac помещается сразу: {simulators}, {emulators} или {pages}."
+
+[simulators]
+with = ["n: count"]
+en = { one = "{n} simulator", other = "{n} simulators" }
+ru = { one = "{n} симулятор", few = "{n} симулятора", many = "{n} симуляторов" }
+
+[emulators]
+with = ["n: count"]
+en = { one = "{n} emulator", other = "{n} emulators" }
+ru = { one = "{n} эмулятор", few = "{n} эмулятора", many = "{n} эмуляторов" }
+
+[web_pages]
+with = ["n: count"]
+en = { one = "{n} web page", other = "{n} web pages" }
+ru = { one = "{n} веб-страница", few = "{n} веб-страницы", many = "{n} веб-страниц" }
+
+[step_open]
+with = ["app"]
+en = "Open {app}"
+ru = "Открыть {app}"
+
+[step_tap]
+with = ["aim"]
+en = "Tap {aim}"
+ru = "Нажать: {aim}"
+
+[step_type_into]
+with = ["quoted", "aim"]
+en = "Type {quoted} into {aim}"
+ru = "Ввести в {aim}: {quoted}"
+
+[step_type]
+with = ["quoted"]
+en = "Type {quoted}"
+ru = "Ввести {quoted}"
+
+[step_press]
+with = ["key"]
+en = "Press {key}"
+ru = "Клавиша {key}"
+
+[step_swipe_up]
+en = "Swipe up"
+ru = "Смахнуть вверх"
+
+[step_swipe_down]
+en = "Swipe down"
+ru = "Смахнуть вниз"
+
+[step_swipe_left]
+en = "Swipe left"
+ru = "Смахнуть влево"
+
+[step_swipe_right]
+en = "Swipe right"
+ru = "Смахнуть вправо"
+
+[step_wait_for]
+with = ["aim"]
+en = "Wait for {aim}"
+ru = "Дождаться: {aim}"
+
+[step_wait]
+with = ["number"]
+en = "Wait {number} s"
+ru = "Подождать {number} с"
+
+[step_check]
+with = ["name"]
+en = "Check: {name}"
+ru = "Проверить: {name}"
+
+[step_not_checked]
+with = ["name"]
+en = "Not checked: {name}"
+ru = "Без проверки: {name}"
+
+[word_light]
+en = "light"
+ru = "светлая"
+
+[word_dark]
+en = "dark"
+ru = "тёмная"
+
+[word_small]
+en = "small"
+ru = "мелкий"
+
+[word_normal]
+en = "normal"
+ru = "обычный"
+
+[word_large]
+en = "large"
+ru = "крупный"
+
+[word_huge]
+en = "huge"
+ru = "огромный"
+
+[word_small_text]
+en = "small text"
+ru = "мелкий текст"
+
+[word_normal_text]
+en = "normal text"
+ru = "обычный текст"
+
+[word_large_text]
+en = "large text"
+ru = "крупный текст"
+
+[word_huge_text]
+en = "huge text"
+ru = "огромный текст"
+
+[word_portrait]
+en = "portrait"
+ru = "вертикально"
+
+[word_landscape]
+en = "landscape"
+ru = "горизонтально"
+
+[word_theme]
+en = "theme"
+ru = "тема"
+
+[word_text_size]
+en = "text size"
+ru = "размер текста"
+
+[word_language]
+en = "language"
+ru = "язык"
+
+[word_orientation]
+en = "orientation"
+ru = "поворот"
+
+[way_shots]
+en = "Screenshots"
+ru = "Снимки экрана"
+
+[way_emulator]
+en = "Emulator stream"
+ru = "Поток эмулятора"
+
+[way_own]
+en = "The simulator's own screen"
+ru = "Экран самого симулятора"
+
+[way_axe]
+en = "AXe's video stream"
+ru = "Видеопоток AXe"
+
+[way_does_not_work]
+with = ["way", "why"]
+en = "{way} does not work: {why}."
+ru = "{way}, не работает: {why}."
+
+[stopped_so_many_times]
+with = ["number", "why"]
+en = "it stopped {number} times in a minute, at last because {why}"
+ru = "за минуту остановок: {number}, последняя причина: {why}"
+
+[it_did_not_answer]
+en = "it did not answer"
+ru = "нет ответа"
+
+[it_gave_no_picture]
+en = "it gave no picture"
+ru = "нет картинки"
+
+[it_is_not_installed]
+en = "it is not installed"
+ru = "не установлено"
+
+[axe_is_not_installed]
+en = "AXe is not installed"
+ru = "AXe не установлен"
+
+[its_helper_stopped]
+en = "its helper stopped"
+ru = "остановился его помощник"
+
+[its_helper_said]
+with = ["told"]
+en = "its helper stopped, its last words were: {told}"
+ru = "остановился его помощник, его последние слова: {told}"
+
+[shots_instead]
+with = ["shut"]
+en = "{shut}, screenshots instead"
+ru = "{shut}, вместо него снимки"
+
+[shots_for_now]
+with = ["shut"]
+en = "{shut}, screenshots for now"
+ru = "{shut}, пока снимки"
+
+[android_is_starting]
+en = "Android is still starting"
+ru = "Android ещё запускается"
+
+[android_just_started]
+en = "Android just started, slow at first"
+ru = "Android только запустился, сначала медленно"
+
+[no_live_stream]
+en = "This emulator offers no live stream"
+ru = "У этого эмулятора нет живого потока"
+
+[emulator_is_silent]
+en = "This emulator does not answer"
+ru = "Этот эмулятор не отвечает"
+
+[emulator_wants_signed]
+en = "This emulator takes signed requests only"
+ru = "Этот эмулятор принимает только подписанные запросы"
+
+[emulator_lets_nobody_in]
+en = "This emulator does not let Usta in"
+ru = "Этот эмулятор не пускает Usta"
+
+[emulator_is_old]
+en = "This emulator is too old for a live stream"
+ru = "Этот эмулятор стар для живого потока"
+
+[stream_is_silent]
+en = "This emulator's live stream does not answer"
+ru = "Живой поток этого эмулятора не отвечает"
+
+[connecting]
+en = "Connecting"
+ru = "Подключение"
+
+[booting]
+en = "Booting"
+ru = "Загружается"
+
+[opening_the_screen]
+en = "Opening the screen"
+ru = "Открывается экран"
+
+[first_picture_comes]
+en = "Waiting for the first picture"
+ru = "Сейчас придёт первая картинка"
+
+[simulator_was_shut_down]
+en = "The simulator was shut down."
+ru = "Симулятор выключен."
+
+[simulator_was_deleted]
+en = "The simulator was deleted."
+ru = "Симулятор удалён."
+
+[emulator_stopped_answering]
+en = "The emulator stopped answering."
+ru = "Эмулятор перестал отвечать."
+
+[emulator_has_closed]
+en = "The emulator has closed."
+ru = "Эмулятор закрыт."
+
+[device_was_stopped]
+en = "The device was stopped."
+ru = "Устройство остановлено."
+
+[screen_is_not_connected]
+en = "The screen is not connected."
+ru = "Экран не подключён."
+
+[its_tools_are_gone]
+en = "Its tools are no longer on this Mac."
+ru = "Его инструментов больше нет на этом Mac."
+
+[it_may_be_closed]
+en = "It does not answer. It may have been closed."
+ru = "Не отвечает. Возможно, закрыто."
+
+[did_not_answer_in_time]
+with = ["program"]
+en = "{program} did not answer in time"
+ru = "{program} не отвечает"
+
+[no_simulator_exists]
+en = "No iOS simulator exists. Add one in Xcode, Settings, Components."
+ru = "Симулятора iOS нет. Добавьте его в Xcode: Settings, Components."
+
+[no_avd_exists]
+en = "No Android virtual device exists. Create one in Android Studio's Device Manager."
+ru = "Виртуального устройства Android нет. Создайте его в Android Studio: Device Manager."
+
+[a_tool_is_missing]
+with = ["tool", "hint"]
+en = "{tool} is not installed. Install it with: {hint}"
+ru = "{tool} не установлен. Установить: {hint}"

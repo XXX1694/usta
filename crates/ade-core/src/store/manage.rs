@@ -23,8 +23,9 @@ pub struct EarlierTitle {
     pub updated_at: DateTime<Utc>,
 }
 
-pub(super) const HISTORY: [&str; 5] = [
+pub(super) const HISTORY: [&str; 6] = [
     "trace_events",
+    "heard_events",
     "activity_items",
     "handoff_packets",
     "unsent",
@@ -71,6 +72,7 @@ impl Store {
         let transaction = connection.transaction()?;
         delete(&transaction, id)?;
         transaction.commit()?;
+        self.deletions.notify_one();
         Ok(())
     }
 

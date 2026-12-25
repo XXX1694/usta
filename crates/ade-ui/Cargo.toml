@@ -34,6 +34,7 @@ ade-git.workspace = true
 ade-host.workspace = true
 ade-mcp.workspace = true
 ade-project.workspace = true
+ade-release.workspace = true
 ade-terminal.workspace = true
 ade-words.workspace = true
 anyhow.workspace = true
@@ -41,6 +42,7 @@ chrono.workspace = true
 futures-channel = { workspace = true, optional = true }
 gpui-kit.workspace = true
 image.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["net"] }
 toml.workspace = true
@@ -58,6 +60,7 @@ objc2-core-video.workspace = true
 objc2-foundation.workspace = true
 objc2-io-surface.workspace = true
 objc2-metal.workspace = true
+objc2-user-notifications.workspace = true
 raw-window-handle.workspace = true
 
 [dev-dependencies]

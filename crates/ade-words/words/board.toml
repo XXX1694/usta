@@ -1,0 +1,429 @@
+[device_tools_of_usta]
+en = "The device tools of Usta are not ready yet."
+ru = "Инструменты устройств Usta ещё не готовы."
+
+[what_failed]
+en = "What failed"
+ru = "Что не вышло"
+
+[differences]
+en = "Differences"
+ru = "Отличия"
+
+[before_first_step]
+en = "Before the first step"
+ru = "До первого шага"
+
+[play_seconds_before]
+en = "Play the seconds before"
+ru = "Показать секунды до этого"
+
+[pause]
+en = "Pause"
+ru = "Пауза"
+
+[there_is_no_picture]
+en = "There is no picture of this moment"
+ru = "Снимка этого момента нет"
+
+[play]
+en = "Play"
+ru = "Показать"
+
+[web_page]
+en = "Web page"
+ru = "Веб-страница"
+
+[choose_scenario]
+en = "Choose a scenario"
+ru = "Выберите сценарий"
+
+[choose_device]
+en = "Choose a device"
+ru = "Выберите устройство"
+
+[new_run]
+en = "New run"
+ru = "Новый прогон"
+
+[no_projects_yet]
+en = "No projects yet"
+ru = "Проектов ещё нет"
+
+[no_scenarios_yet]
+en = "No scenarios yet"
+ru = "Сценариев ещё нет"
+
+[ask_agent]
+en = "Ask the agent"
+ru = "Попросить агента"
+
+[open_session_of_this]
+en = "Open a session of this project first"
+ru = "Сначала откройте сессию этого проекта"
+
+[looking_for_devices]
+en = "Looking for devices"
+ru = "Поиск устройств"
+
+[started_for_run_then]
+en = "Started for the run, then shut down"
+ru = "Запустится для прогона и выключится"
+
+[running]
+en = "Running"
+ru = "Работает"
+
+[run_it]
+en = "Run"
+ru = "Запустить"
+
+[used_for_this_run]
+en = "Used for this run only, never written down"
+ru = "Нужен только этому прогону, нигде не записывается"
+
+[scenario]
+en = "Scenario"
+ru = "Сценарий"
+
+[devices]
+en = "Devices"
+ru = "Устройства"
+
+[take_over]
+en = "Take over"
+ru = "Взять управление"
+
+[lane_waits_20_seconds]
+en = "The lane waits 20 seconds for you, then it fails"
+ru = "Дорожка подождёт вас 20 секунд, потом упадёт"
+
+[give_back]
+en = "Give back"
+ru = "Вернуть агенту"
+
+[stop_this_lane]
+en = "Stop this lane"
+ru = "Остановить дорожку"
+
+[stop]
+en = "Stop"
+ru = "Остановить"
+
+[stops_every_lane_puts]
+en = "Stops every lane, puts the settings back first"
+ru = "Остановит все дорожки, сначала вернёт настройки"
+
+[add_to_message]
+en = "Add to message"
+ru = "Добавить в сообщение"
+
+[open_session_first]
+en = "Open a session first"
+ru = "Сначала откройте сессию"
+
+[open_report_in_browser]
+en = "Open report in browser"
+ru = "Открыть отчёт в браузере"
+
+[home]
+en = "Home"
+ru = "Главная"
+
+[this_run_is_no]
+en = "This run is no longer kept"
+ru = "Этот прогон больше не хранится"
+
+[earlier_runs]
+en = "Earlier runs"
+ru = "Прежние прогоны"
+
+[show_all]
+en = "Show all"
+ru = "Показать все"
+
+[scenarios]
+en = "Scenarios"
+ru = "Сценарии"
+
+[failed_too]
+en = "Failed"
+ru = "Не вышло"
+
+[differs]
+en = "Differs"
+ru = "Отличается"
+
+[as_it_is]
+en = "As it is"
+ru = "Как есть"
+
+[english]
+en = "English"
+ru = "Английский"
+
+[russian]
+en = "Russian"
+ru = "Русский"
+
+[kazakh]
+en = "Kazakh"
+ru = "Казахский"
+
+[german]
+en = "German"
+ru = "Немецкий"
+
+[arabic]
+en = "Arabic"
+ru = "Арабский"
+
+[chinese]
+en = "Chinese"
+ru = "Китайский"
+
+[japanese]
+en = "Japanese"
+ru = "Японский"
+
+[theme]
+en = "Theme"
+ru = "Тема"
+
+[text_size]
+en = "Text size"
+ru = "Размер текста"
+
+[language]
+en = "Language"
+ru = "Язык"
+
+[orientation]
+en = "Orientation"
+ru = "Поворот"
+
+[remove]
+en = "Remove"
+ru = "Убрать"
+
+[add_variant]
+en = "Add variant"
+ru = "Добавить вариант"
+
+[variants]
+en = "Variants"
+ru = "Варианты"
+
+[writes_report]
+en = "Writes the report"
+ru = "Пишет отчёт"
+
+[last_lane_runs]
+en = "The last lane runs"
+ru = "Идёт последняя дорожка"
+
+[yours_lane_waits]
+en = "Yours, the lane waits"
+ru = "Управляете вы, дорожка ждёт"
+
+[not_begun]
+en = "Not begun"
+ru = "Не начата"
+
+[gets_ready]
+en = "Gets ready"
+ru = "Готовится"
+
+[puts_settings_back]
+en = "Puts the settings back"
+ru = "Возвращает настройки"
+
+[did_not_begin]
+en = "Did not begin"
+ru = "Не началась"
+
+[stopped_too]
+en = "Stopped"
+ru = "Остановлена"
+
+[still_ahead]
+en = "still ahead"
+ru = "ещё впереди"
+
+[at_it_now]
+en = "at it now"
+ru = "идёт сейчас"
+
+[done_nothing_to_compare]
+en = "done, nothing to compare with"
+ru = "сделано, сравнить не с чем"
+
+[not_reached]
+en = "not reached"
+ru = "не дошла"
+
+[step_of]
+with = ["n", "words"]
+en = "Step {n}, {words}"
+ru = "Шаг {n}, {words}"
+
+[step_with_a_note]
+with = ["n", "words", "note"]
+en = "Step {n}, {words}. {note}"
+ru = "Шаг {n}, {words}. {note}"
+
+[when_it_failed]
+with = ["name"]
+en = "{name} at the moment it failed"
+ru = "{name} в момент сбоя"
+
+[fill_in]
+with = ["name"]
+en = "Fill in {name}"
+ru = "Заполните {name}"
+
+[no_app_for]
+with = ["kind"]
+en = "The scenario has no app for {kind}"
+ru = "В сценарии нет приложения для {kind}"
+
+[at_once]
+with = ["n"]
+en = "{n} at once"
+ru = "Сразу {n}"
+
+[the_rest_waits]
+with = ["n"]
+en = "{n} at once, the rest waits"
+ru = "Сразу {n}, остальные ждут"
+
+[run_on]
+with = ["n: count"]
+en = { one = "Run on {n} lane", other = "Run on {n} lanes" }
+ru = { one = "Запустить на {n} дорожке", few = "Запустить на {n} дорожках", many = "Запустить на {n} дорожках" }
+
+[cannot_be_read]
+with = ["file", "why"]
+en = "{file} cannot be read: {why}"
+ru = "{file} не читается: {why}"
+
+[back_to]
+with = ["name"]
+en = "Back to {name}"
+ru = "Назад: {name}"
+
+[a_theme]
+with = ["name"]
+en = "{name} theme"
+ru = "{name} тема"
+
+[a_text]
+with = ["name"]
+en = "{name} text"
+ru = "{name} текст"
+
+[remove_a_variant]
+with = ["name"]
+en = "Remove {name}"
+ru = "Убрать: {name}"
+
+[running_on]
+with = ["n: count"]
+en = { one = "running on {n} lane", other = "running on {n} lanes" }
+ru = { one = "идёт на {n} дорожке", few = "идёт на {n} дорожках", many = "идёт на {n} дорожках" }
+
+[named_on]
+with = ["name", "n: count"]
+en = { one = "{name} on {n} lane", other = "{name} on {n} lanes" }
+ru = { one = "{name}, {n} дорожка", few = "{name}, {n} дорожки", many = "{name}, {n} дорожек" }
+
+[stopped_with]
+with = ["passed", "all"]
+en = "stopped, {passed} of {all} lanes passed"
+ru = "остановлено, прошло {passed} из {all}"
+
+[both_passed]
+en = "both lanes passed"
+ru = "обе дорожки прошли"
+
+[all_passed]
+with = ["all"]
+en = "all {all} lanes passed"
+ru = "все прошли: {all}"
+
+[some_passed]
+with = ["passed", "all"]
+en = "{passed} of {all} lanes passed"
+ru = "прошло {passed} из {all}"
+
+[passed]
+en = "passed"
+ru = "прошло"
+
+[failed]
+en = "failed"
+ru = "не вышло"
+
+[stopped]
+en = "stopped"
+ru = "остановлено"
+
+[wait_for_a_place]
+with = ["n: count"]
+en = { one = "{n} waits for a place", other = "{n} wait for a place" }
+ru = { one = "{n} ждёт места", few = "{n} ждут места", many = "{n} ждут места" }
+
+[one_runs]
+with = ["n: count"]
+en = { one = "1 runs, {n} waits", other = "1 runs, {n} wait" }
+ru = { one = "1 идёт, {n} ждёт", few = "1 идёт, {n} ждут", many = "1 идёт, {n} ждут" }
+
+[some_run]
+with = ["going", "n: count"]
+en = { one = "{going} at once, {n} waits", other = "{going} at once, {n} wait" }
+ru = { one = "Сразу {going}, {n} ждёт", few = "Сразу {going}, {n} ждут", many = "Сразу {going}, {n} ждут" }
+
+[passed_in]
+with = ["time"]
+en = "Passed in {time}"
+ru = "Прошла за {time}"
+
+[a_step_passed_in]
+with = ["time"]
+en = "passed in {time}"
+ru = "прошёл за {time}"
+
+[failed_at_step]
+with = ["n"]
+en = "Failed at step {n}"
+ru = "Не вышло на шаге {n}"
+
+[failed_because]
+with = ["why"]
+en = "failed, {why}"
+ru = "не вышло, {why}"
+
+[much_slower]
+with = ["said"]
+en = "{said}, much slower than the others"
+ru = "{said}, намного медленнее остальных"
+
+[today_at]
+with = ["clock"]
+en = "Today {clock}"
+ru = "Сегодня {clock}"
+
+[yesterday_at]
+with = ["clock"]
+en = "Yesterday {clock}"
+ru = "Вчера {clock}"
+
+[parts_of_a_second]
+with = ["n"]
+en = "{n} s"
+ru = "{n} с"
+
+[took]
+with = ["time"]
+en = "Took {time}."
+ru = "Заняло {time}."

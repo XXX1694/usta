@@ -13,14 +13,6 @@ pub fn is_now(since: DateTime<Utc>, now: DateTime<Utc>) -> bool {
     (now - since).num_minutes() < 1
 }
 
-pub fn counted(count: usize, noun: &str) -> String {
-    if count == 1 {
-        format!("1 {noun}")
-    } else {
-        format!("{count} {noun}s")
-    }
-}
-
 pub fn is_web_address(address: &str) -> bool {
     ["http://", "https://"]
         .iter()
@@ -119,8 +111,6 @@ mod tests {
             ("lib/auth/", "auth_bloc.dart")
         );
         assert_eq!(split_path("pubspec.yaml"), ("", "pubspec.yaml"));
-        assert_eq!(counted(1, "file"), "1 file");
-        assert_eq!(counted(4, "file"), "4 files");
     }
 
     #[test]

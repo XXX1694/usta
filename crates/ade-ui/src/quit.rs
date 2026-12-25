@@ -57,6 +57,94 @@ fn only_git_is_at_work(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> bool {
     is_git && parting_beside(cockpit, why, &[], cx).is_none()
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Holding {
+    pub agents: usize,
+    pub terminals: usize,
+    pub scenarios: usize,
+    pub git: bool,
+    pub queued: usize,
+    pub unsaved: usize,
+}
+
+impl Holding {
+    pub fn by(cockpit: &Entity<Cockpit>, cx: &App) -> Self {
+        let counted = Counted::of(cockpit, Why::Restart, cx);
+        let view = cockpit.read(cx);
+        let agents = counted.working + counted.left_running;
+        Self {
+            agents,
+            terminals: counted.running.saturating_sub(agents),
+            scenarios: view.desk().read(cx).scenarios_going().len(),
+            git: !view.git_at_work().is_empty(),
+            queued: match view.store() {
+                Some(_) => 0,
+                None => view.queued_messages(),
+            },
+            unsaved: unsaved(cx),
+        }
+    }
+
+    pub fn is_nothing(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn is_only_git(&self) -> bool {
+        let only_git = Self {
+            git: true,
+            ..Self::default()
+        };
+        *self == only_git
+    }
+}
+
+struct Counted {
+    working: usize,
+    left_running: usize,
+    running: usize,
+}
+
+impl Counted {
+    fn of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Self {
+        let view = cockpit.read(cx);
+        let terminals = view.terminals().read(cx);
+        let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
+            let sessions = view.state().sessions().iter();
+            sessions
+                .filter(|session| terminals.running_in(session.id, cx) > 0 && is_meant(session))
+                .count()
+        };
+        let is_the_mac = why != Why::Asked;
+        let working = counts(&|session| match session.agent_status {
+            AgentStatus::Working => true,
+            AgentStatus::NeedsYou => is_the_mac,
+            _ => false,
+        });
+        let left_running = counts(&|session| {
+            session.agent_status != AgentStatus::Working
+                && !(is_the_mac && session.agent_status == AgentStatus::NeedsYou)
+                && leaves_a_command_running(session, terminals, cx)
+        });
+        let resting = counts(&|session| {
+            let is_at_work = matches!(
+                session.agent_status,
+                AgentStatus::Working | AgentStatus::NeedsYou
+            );
+            let has_its_agent = terminals.running_agent(session.id, cx).is_some();
+            is_the_mac
+                && session.agent == AgentKind::Claude
+                && has_its_agent
+                && !is_at_work
+                && !leaves_a_command_running(session, terminals, cx)
+        });
+        Self {
+            working,
+            left_running,
+            running: terminals.running(cx).saturating_sub(resting),
+        }
+    }
+}
+
 fn parting_beside(
     cockpit: &Entity<Cockpit>,
     why: Why,
@@ -64,42 +152,13 @@ fn parting_beside(
     cx: &App,
 ) -> Option<Parting> {
     let view = cockpit.read(cx);
-    let terminals = view.terminals().read(cx);
-    let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
-        let sessions = view.state().sessions().iter();
-        sessions
-            .filter(|session| terminals.running_in(session.id, cx) > 0 && is_meant(session))
-            .count()
-    };
-    let is_the_mac = why != Why::Asked;
-    let working = counts(&|session| match session.agent_status {
-        AgentStatus::Working => true,
-        AgentStatus::NeedsYou => is_the_mac,
-        _ => false,
-    });
-    let left_running = counts(&|session| {
-        session.agent_status != AgentStatus::Working
-            && !(is_the_mac && session.agent_status == AgentStatus::NeedsYou)
-            && leaves_a_command_running(session, terminals, cx)
-    });
-    let resting = counts(&|session| {
-        let is_at_work = matches!(
-            session.agent_status,
-            AgentStatus::Working | AgentStatus::NeedsYou
-        );
-        let has_its_agent = terminals.running_agent(session.id, cx).is_some();
-        is_the_mac
-            && session.agent == AgentKind::Claude
-            && has_its_agent
-            && !is_at_work
-            && !leaves_a_command_running(session, terminals, cx)
-    });
+    let counted = Counted::of(cockpit, why, cx);
     let going = view.desk().read(cx).scenarios_going();
     let is_kept = view.store().is_some();
     let work = Work {
-        working,
-        left_running,
-        running: terminals.running(cx).saturating_sub(resting),
+        working: counted.working,
+        left_running: counted.left_running,
+        running: counted.running,
         queued: if is_kept { 0 } else { view.queued_messages() },
         unsaved: unsaved(cx),
         is_kept,
@@ -226,7 +285,7 @@ pub fn saved(stored: Arc<Stored>, cx: &App) -> Task<bool> {
     cx.background_spawn(written(stored, cx.background_executor().clone()))
 }
 
-fn leave(cx: &mut App) -> bool {
+pub(crate) fn leave(cx: &mut App) -> bool {
     let Some(ready) = ready_to_leave(cx) else {
         cx.quit();
         return true;

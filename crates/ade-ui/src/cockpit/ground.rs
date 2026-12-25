@@ -8,6 +8,7 @@ use std::time::Duration;
 use ade_bridge::Health;
 use ade_core::{Project, ProjectId};
 use ade_project::Ground;
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
@@ -18,7 +19,6 @@ const LOOKS_EVERY: Duration = Duration::from_secs(3);
 const LATER_EVERY: Duration = Duration::from_secs(15);
 const OFTEN: usize = 100;
 const PATIENCE: Duration = Duration::from_secs(4);
-const NO_ANSWER: &str = "It did not answer in four seconds.";
 
 pub type Looked = Pin<Box<dyn Future<Output = Option<Ground>> + Send>>;
 pub type Look = Rc<dyn Fn(PathBuf) -> Looked>;
@@ -175,7 +175,7 @@ impl Cockpit {
             }
             let went_on = this.update(cx, |this, cx| {
                 this.grounds.stuck.insert((project, root.clone()));
-                let silent = Ground::Silent(NO_ANSWER.to_owned());
+                let silent = Ground::Silent(say::cockpit::it_did_not_answer().to_owned());
                 this.has_looked(project, &root, Some(silent), cx);
             });
             if went_on.is_err() {

@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.6.1-beta, 2026-12-25
+
+### Added
+
+- Usta speaks Russian. Settings, Look, Language: as in macOS, English or Русский. It changes at once, without a restart. Claude Code and your programs keep the language they speak.
+- Usta updates itself. A new version is one row above Settings: Update downloads it, checks it and says Ready, Restart opens it in the place of the old one.
+- Whatever goes wrong on the way is named in the row, with a button beside it, and the version you have stays whole.
+- A restart never stops an agent without a question: When they finish, Restart now or Cancel.
+- Later hides the row until the next version. Settings keep it.
+- A copy without a signature of its developer says Install by hand: Usta downloads and checks the image, you drag the app.
+- Check for Updates in the menu, Update Usta in the command palette.
+- Every version has a feather of its own, drawn from its number. It falls into its row once, fills while the version comes and breaks when something goes wrong.
+- With the sidebar hidden the feather stands beside its button.
+- A restart folds the window into the feather, and the new version opens out of it.
+- After an update Usta shows once what is new: up to three things, each with a short film.
+- About Usta shows a feather for every version so far. A click or the arrows choose one and say what it brought.
+- Four quiet sounds: a session needs you, it is ready, it stopped, something was won. Only when you look at another session or at another program, and one for everything that comes at once. Settings, System turns them off, the command palette too.
+- After an update that did not work Usta says why: no rights, not allowed by macOS, a wrong signature, or that the new version did not start.
+- A restart into a new version also names queued messages and lines of a chat that would be lost.
+- ⌘K searches what was said in every conversation, the archive too: from the third letter on, "In conversations" shows the talk, its age and the words around what was found.
+- Enter opens the conversation at that place and lights the line for a moment. Escape leads back to the search with the same word.
+- The words of every conversation are indexed on this Mac, the archive too, so they can be searched. Keys and passwords never come into the index.
+- After ten minutes away Home says what happened: "While you were away two got ready, one failed." The sessions stand in a section of their own until they are seen.
+- A command that is seen whole on Home can be allowed or denied there. What cannot be undone, what is cut or what carries a warning is still answered in the chat.
+- On Home a number answers a question at once. No number allows a command.
+- When Claude finishes, one line under its last words says what was checked and what was not: "Tests passed. Nothing changed since.", "Not checked. Nothing ran after the last change.", "Tests failed. Analyze passed.". A click shows every check, its command and its time. The same line stands above Commit in Changes.
+- The eagle shows what Claude does: lines light up at its beak while it reads, the head is written while it writes, thoughts run through it while it thinks, and it fills from below while it checks. When Claude waits for you it opens its eye and blinks once.
+- The list of sessions has small signs of the same meanings: two lines, a stroke, three dots, a square.
+- A plan can be answered step by step: point at a step and press the sign in place of its number, or press the number itself, and write under it. Enter sends everything back as one text, "Step 2: ...".
+- In Russian the device board, the live screen and its reasons speak Russian too. The agent, the report and the disk keep English.
+- Home and the Team tab no longer offer Allow for a command Usta cannot read to its end (`$(…)`, backquotes, `<<`): it is read in the chat.
+- Search in conversations leaves out more keys: those inside an address (Slack, Telegram), between slashes (AWS), and passwords named in Russian and Kazakh.
+- The words of a deleted conversation leave the search file too, in the background.
+- A chat opened from Home can be written to at once.
+- A session cut short by a quit shows when it was last heard, not when Usta started.
+- The line of proof never calls a part of the tests all of them: "Some tests passed. The rest was not run." A run without a single test did not pass, a missing program is not a failed test.
+- It says which check was not run since the last change, and stops saying that a check failed when it was repaired and passed.
+- "Nothing changed since" goes away for good when a file changed, also after a commit or a pull.
+
+### Fixed
+
+- A project whose check hides the changes with `git stash` and gives them back can be merged from Usta.
+- The last message of Claude no longer stands in the chat twice when the Mac is busy.
+- A chat opened from Home has the cursor in its message box.
+- A dialog with three long buttons no longer runs over its own edge: the row goes on to a second line.
+
 ## 0.6.0-beta, 2026-12-25
 
 ### Added

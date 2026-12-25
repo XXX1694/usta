@@ -173,7 +173,7 @@ dependencies = [
 
 [[package]]
 name = "ade-bench"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-bridge",
  "ade-core",
@@ -190,9 +190,10 @@ dependencies = [
 
 [[package]]
 name = "ade-board"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-devices",
+ "ade-words",
  "chrono",
  "image",
  "libc",
@@ -214,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "ade-bridge"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-core",
  "ade-git",
@@ -234,7 +235,7 @@ dependencies = [
 
 [[package]]
 name = "ade-core"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-words",
  "chrono",
@@ -253,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "ade-devices"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-core",
  "base64 0.23.1",
@@ -280,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "ade-draw"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "roxmltree",
  "serde",
@@ -289,7 +290,7 @@ dependencies = [
 
 [[package]]
 name = "ade-files"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-core",
  "ade-words",
@@ -307,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "ade-git"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-core",
  "chrono",
@@ -324,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "ade-host"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-core",
  "ade-terminal",
@@ -343,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "ade-mcp"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-board",
  "ade-bridge",
@@ -363,9 +364,10 @@ dependencies = [
 
 [[package]]
 name = "ade-project"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-core",
+ "ade-words",
  "libc",
  "serde",
  "serde_json",
@@ -376,8 +378,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-release"
+version = "0.6.1"
+dependencies = [
+ "ade-core",
+ "ade-words",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ade-terminal"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-core",
  "alacritty_terminal",
@@ -391,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "ade-ui"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "ade-board",
  "ade-bridge",
@@ -402,6 +418,7 @@ dependencies = [
  "ade-host",
  "ade-mcp",
  "ade-project",
+ "ade-release",
  "ade-terminal",
  "ade-words",
  "anyhow",
@@ -418,7 +435,9 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-io-surface",
  "objc2-metal 0.3.2",
+ "objc2-user-notifications",
  "raw-window-handle",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
@@ -430,7 +449,7 @@ dependencies = [
 
 [[package]]
 name = "ade-words"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "toml 1.2.3+spec-1.1.0",
 ]
@@ -6263,6 +6282,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-core-location"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca347214e24bc973fc025fd0d36ebb179ff30536ed1f80252706db19ee452009"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
 name = "objc2-core-media"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6463,6 +6492,7 @@ dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
  "objc2 0.6.5",
+ "objc2-core-location",
  "objc2-foundation 0.3.2",
 ]
 

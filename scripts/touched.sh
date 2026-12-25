@@ -3,8 +3,20 @@ set -eu
 cd "$(dirname "$0")/.."
 branch="${1:?usage: touched.sh <branch>}"
 whole='[{"part":"lint","run":"lint"},{"part":"crates","run":"crates"},{"part":"window","run":"window"}]'
+if [ "$branch" = beta ] && other="$(git rev-parse -q --verify 'HEAD^2')" &&
+  [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "$other^{tree}")" ] &&
+  [ -n "$(gh run list --workflow check --commit "$other" --status success --limit 1 --json databaseId --jq '.[].databaseId')" ]; then
+  echo "crates="
+  echo "warm=1"
+  echo "parts=$whole"
+  exit 0
+fi
 case "$branch" in
   beta | v* | super/release-*) echo "parts=$whole"; exit 0 ;;
+esac
+
+case "$(git log -1 --format=%s)" in
+  "compile: "*) echo "crates="; echo 'parts=[{"part":"window","run":"compile"}]'; exit 0 ;;
 esac
 
 base=""

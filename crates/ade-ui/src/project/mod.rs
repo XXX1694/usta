@@ -13,6 +13,7 @@ mod worktrees;
 use std::collections::HashMap;
 
 use ade_core::ProjectId;
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -25,10 +26,8 @@ use crate::ids;
 use crate::page;
 use crate::segmented::{Segment, segmented};
 use crate::tokens::space;
+use crate::tongue;
 use crate::widgets::quiet;
-
-const OWN_LINE: &str =
-    "Your own status line stays, so the chats here show no limits and no context";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ProjectTab {
@@ -51,11 +50,11 @@ impl ProjectTab {
 
     pub fn label(self) -> &'static str {
         match self {
-            ProjectTab::Run => "Run",
-            ProjectTab::Checks => "Checks",
-            ProjectTab::Scenarios => "Scenarios",
-            ProjectTab::Kit => "Agents and skills",
-            ProjectTab::Worktrees => "Worktrees",
+            ProjectTab::Run => say::project::run_it(),
+            ProjectTab::Checks => say::project::checks(),
+            ProjectTab::Scenarios => say::project::scenarios(),
+            ProjectTab::Kit => say::project::agents_and_skills(),
+            ProjectTab::Worktrees => say::project::worktrees(),
         }
     }
 }
@@ -185,11 +184,11 @@ impl ProjectView {
 }
 
 fn field(
-    placeholder: &'static str,
+    hint: fn() -> &'static str,
     window: &mut Window,
     cx: &mut Context<ProjectView>,
 ) -> Entity<InputState> {
-    let state = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+    let state = tongue::field(hint, window, cx);
     cx.subscribe(&state, |_, _, event: &InputEvent, cx| {
         if matches!(event, InputEvent::Change) {
             cx.notify();
@@ -206,11 +205,11 @@ fn written(state: &Entity<InputState>, cx: &App) -> String {
 impl Render for ProjectView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(id) = self.shown(cx) else {
-            return quiet("No project open", cx).into_any_element();
+            return quiet(say::project::no_project_open(), cx).into_any_element();
         };
         let view = self.cockpit.read(cx);
         let Some(project) = view.state().project(id).cloned() else {
-            return quiet("Project removed", cx).into_any_element();
+            return quiet(say::project::project_removed(), cx).into_any_element();
         };
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);
@@ -248,7 +247,14 @@ impl Render for ProjectView {
             .cockpit
             .read(cx)
             .keeps_its_own_status_line(id)
-            .then(|| page::remark(leaf, ids::PROJECT_OWN_LINE, OWN_LINE, quiet_ink));
+            .then(|| {
+                page::remark(
+                    leaf,
+                    ids::PROJECT_OWN_LINE,
+                    say::project::your_own_status_line(),
+                    quiet_ink,
+                )
+            });
         let broken = setup
             .broken
             .as_deref()

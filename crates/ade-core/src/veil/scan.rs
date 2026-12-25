@@ -1,7 +1,7 @@
 use super::address::{self, SCHEME};
 use super::secrets::{
-    holds_a_key, is_of_an_environment, is_padded, looks_like_a_key, names_a_secret, names_somebody,
-    opens_a_credential,
+    holds_a_key, is_a_key_with_slashes, is_of_an_environment, is_padded, length_of_a_phrase,
+    looks_like_a_key, names_a_secret, names_somebody, opens_a_credential,
 };
 use super::{EMAIL, KEY, NAME, PATH, PEM_BEGINS};
 
@@ -20,6 +20,7 @@ const LONGEST: usize = 4 * 1024;
 pub(super) enum Care {
     Report,
     Journal,
+    Search,
 }
 
 struct Scan<'a> {
@@ -40,7 +41,10 @@ pub(super) fn cut(line: &str, longest: usize) -> &str {
 }
 
 pub(super) fn clean(line: &str, care: Care) -> String {
-    let short = cut(line, LONGEST);
+    let short = match care {
+        Care::Search => line,
+        Care::Report | Care::Journal => cut(line, LONGEST),
+    };
     let mut scan = Scan {
         rest: short,
         told: String::with_capacity(line.len()),
@@ -75,10 +79,11 @@ impl Scan<'_> {
         let Some(first) = self.rest.chars().next() else {
             return false;
         };
-        if is_a_place(self.rest) {
+        let hides_places = self.care != Care::Search;
+        if hides_places && is_a_place(self.rest) {
             return self.ends_with(PATH);
         }
-        if QUOTES.contains(&first) && is_a_place(&self.rest[1..]) {
+        if hides_places && QUOTES.contains(&first) && is_a_place(&self.rest[1..]) {
             return self.hides_what_is_quoted(first, PATH);
         }
         if first.is_whitespace() || APART.contains(&first) {
@@ -119,10 +124,14 @@ impl Scan<'_> {
 
     fn word(&mut self) -> bool {
         let is_apart = |letter: char| letter.is_whitespace() || APART.contains(&letter);
-        let length = self.rest.find(is_apart).unwrap_or(self.rest.len());
+        let word = self.rest.find(is_apart).unwrap_or(self.rest.len());
+        let length = length_of_a_phrase(self.rest).unwrap_or(word);
         let (word, after) = self.rest.split_at(length);
         if after.starts_with(SCHEME) {
             let whole = &self.rest[..address::length_of(self.rest)];
+            if self.care == Care::Search {
+                return self.puts(&address::told(whole), whole.len());
+            }
             return match address::is_of_a_file(whole) {
                 true => self.ends_with(PATH),
                 false => self.puts(&address::hidden(whole), whole.len()),
@@ -134,6 +143,16 @@ impl Scan<'_> {
         if let Some(sign) = self.length_to_a_secret(word, after) {
             self.keeps(length + sign);
             return self.ends_with(KEY);
+        }
+        if self.care == Care::Search {
+            let is_known = instead_of(word) == Some(KEY) || is_a_key_with_slashes(word);
+            return match is_known || is_padded(word, after) {
+                true => self.puts(KEY, length),
+                false if word.contains('/') => {
+                    self.puts(&address::without_keys_between(word), length)
+                }
+                false => self.keeps(length),
+            };
         }
         if names_somebody(word) && after.starts_with('=') {
             self.keeps(length + 1);
@@ -169,7 +188,7 @@ impl Scan<'_> {
         let is_code = |next: &str| next.contains(|it: char| it.is_ascii_digit());
         let stands_alone = match self.care {
             Care::Journal => is_secret || opens_a_credential(word),
-            Care::Report => {
+            Care::Report | Care::Search => {
                 let is_scheme = opens_a_credential(word) && !word.eq_ignore_ascii_case("basic");
                 let is_basic = opens_a_credential(word) && next.len() >= A_CODE;
                 let is_known = holds_a_key(next) || looks_like_a_key(next);

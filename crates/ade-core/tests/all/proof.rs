@@ -29,6 +29,7 @@ fn gate(second: i64, name: &str, status: GateStatus) -> TraceEvent {
         command: format!("make {name}"),
         status,
         output: String::new(),
+        ended: None,
     };
     event(second, TraceKind::GateCheck, payload)
 }
@@ -291,6 +292,7 @@ fn a_check_that_was_not_run_again_holds_until_something_changes() {
             command: "make tests".to_owned(),
             status: GateStatus::Passed,
             output: ProvenCheck::not_run_again("tests"),
+            ended: None,
         };
         event(second, TraceKind::GateCheck, payload)
     };

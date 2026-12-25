@@ -1,0 +1,132 @@
+[live]
+en = "Live"
+ru = "Живой"
+
+[still]
+en = "Still"
+ru = "Без движения"
+
+[nothing_changes_on_screen]
+en = "Nothing changes on the screen"
+ru = "На экране ничего не меняется"
+
+[just_started]
+en = "Just started"
+ru = "Только начал"
+
+[its_first_seconds_are]
+en = "Its first seconds are slow"
+ru = "Первые секунды он идёт медленно"
+
+[try_live_stream_again]
+en = "Try the live stream again"
+ru = "Попробовать живой поток ещё раз"
+
+[keys]
+en = "Keys"
+ru = "Клавиши"
+
+[keys_go_here_esc]
+en = "Keys go here, Esc leaves"
+ru = "Клавиши идут сюда, Esc — выйти"
+
+[not_drawn]
+en = "Not drawn"
+ru = "Не нарисован"
+
+[picture_is_lost]
+en = "The picture is lost"
+ru = "Картинка пропала"
+
+[picture_is_lost_trying]
+en = "The picture is lost, trying again"
+ru = "Картинка пропала, новая попытка"
+
+[turn]
+en = "Turn"
+ru = "Повернуть"
+
+[device_buttons]
+en = "Device buttons"
+ru = "Кнопки устройства"
+
+[screen_is_closed]
+en = "The screen is closed"
+ru = "Экран закрыт"
+
+[home]
+en = "Home"
+ru = "Домой"
+
+[lock]
+en = "Lock"
+ru = "Заблокировать"
+
+[back]
+en = "Back"
+ru = "Назад"
+
+[recent_apps]
+en = "Recent apps"
+ru = "Недавние приложения"
+
+[volume_up]
+en = "Volume up"
+ru = "Громче"
+
+[volume_down]
+en = "Volume down"
+ru = "Тише"
+
+[starting]
+en = "Starting"
+ru = "Запускается"
+
+[closed]
+en = "Closed"
+ru = "Закрыт"
+
+[lost]
+en = "Lost"
+ru = "Потерян"
+
+[restart]
+en = "Restart"
+ru = "Перезапустить"
+
+[touch_did_not_reach]
+en = "The touch did not reach the device"
+ru = "Касание не дошло до устройства"
+
+[you]
+en = "You"
+ru = "Вы"
+
+[agent]
+en = "Agent"
+ru = "Агент"
+
+[you_agent_waits]
+en = "You, the agent waits"
+ru = "Вы, агент ждёт"
+
+[take_over]
+en = "Take over"
+ru = "Взять управление"
+
+[agent_waits_while_you]
+en = "The agent waits while you use the screen"
+ru = "Агент ждёт, пока вы работаете с экраном"
+
+[give_back]
+en = "Give back"
+ru = "Вернуть агенту"
+
+[agent_goes_on]
+en = "The agent goes on"
+ru = "Агент продолжит"
+
+[restart_the_device]
+with = ["why"]
+en = "Restart the device, then touch the preview again. {why}"
+ru = "Перезапустите устройство и снова коснитесь превью. {why}"

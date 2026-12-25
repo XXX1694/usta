@@ -23,8 +23,10 @@ use crate::hearing::{Ear, Heard};
 use crate::instance;
 use crate::launch::Launch;
 use crate::look;
+use crate::news;
 use crate::offscreen;
 use crate::shell::Shell;
+use crate::sounds;
 use crate::stage;
 use crate::storage::{Keeper, Shut, Stored};
 use crate::terminals;
@@ -61,7 +63,13 @@ pub fn run(launch: Launch) -> Result<()> {
     if let Some(board) = &launch.fetch {
         return carried::serve(board).context("reading the pasteboard");
     }
+    if let Some(folder) = &launch.sounds {
+        return sounds::write_into(folder).context("writing the sounds");
+    }
     offscreen::check()?;
+    if let Some(plan) = &launch.finish {
+        return release::finish(plan);
+    }
     init_tracing();
     ade_core::ready_to_fork();
     if let Err(error) = allow_many_files() {
@@ -202,20 +210,26 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         demo::stand_here(cx);
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
+        if !offscreen::is_driven() {
+            sounds::play_aloud(cx);
+        }
     }
-    learn_the_version(!launch.demo && !launch.smoke, cx);
+    learn_the_version(release::hands_for(&launch), cx);
+    if let Some(room) = launch.update_room() {
+        release::unfolds(&room, cx);
+    }
     open_main_window(launch, feeds, cx);
 }
 
-fn learn_the_version(may_ask: bool, cx: &App) {
+fn learn_the_version(hands: Option<release::Hands>, cx: &App) {
     let read = cx.background_spawn(async { Versions::read(None) });
-    let door = release::door().filter(|_| may_ask);
+    let watched = release::door().zip(hands);
     cx.spawn(async move |cx| {
         let versions = read.await;
         cx.update(|cx| {
             journal::tell(&versions.line());
-            if let Some(door) = door {
-                release::watch(&versions.usta, versions.build.as_deref(), door, cx);
+            if let Some((door, hands)) = watched {
+                release::watch(&versions.usta, versions.build.as_deref(), door, hands, cx);
             }
             about::stand(versions, cx);
         });
@@ -295,6 +309,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
     let home = launch.bridge_home();
     let inbox = home.clone();
     let worktrees = launch.worktrees_home();
+    let updates = launch.update_room();
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         if launch.smoke {
             smoke::arm(window, cx);
@@ -348,6 +363,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
             connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
+            if let Some(updates) = updates {
+                release::begins_here(&cockpit, updates, window, cx);
+                news::soon(window, cx);
+            }
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);
                 projects::add(&cockpit, folder, window, cx).detach();

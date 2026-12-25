@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use ade_core::Scene;
+use ade_release::Plan;
 use anyhow::{Context as _, Result, bail};
 
 use crate::carried::{self, Board};
@@ -9,6 +10,10 @@ use crate::storage;
 
 const WORKTREES: &str = "worktrees";
 const JOURNAL: &str = "usta-logs";
+const UPDATE: &str = "update";
+const SOUNDS: &str = "--write-sounds";
+const SOUNDS_NEED: &str = "`--write-sounds` needs a folder";
+const PLAN_NEEDS: &str = "`--finish-update` needs a plan";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
 const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
 const BOARD_NEEDS: &str = "`--read-pasteboard` needs a name, a count and a folder";
@@ -25,6 +30,8 @@ pub struct Launch {
     pub proxy: Option<Proxying>,
     pub screen: Option<Screening>,
     pub fetch: Option<Board>,
+    pub finish: Option<Plan>,
+    pub sounds: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -77,6 +84,14 @@ impl Launch {
                         folder: PathBuf::from(folder),
                     });
                 }
+                SOUNDS => {
+                    let folder = args.next().map(PathBuf::from);
+                    launch.sounds = Some(folder.context(SOUNDS_NEED)?);
+                }
+                ade_release::FLAG => {
+                    let plan = args.next().and_then(|words| Plan::read(&words));
+                    launch.finish = Some(plan.context(PLAN_NEEDS)?);
+                }
                 ade_mcp::PROXY_FLAG => proxying = true,
                 ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
                 ade_mcp::SESSION_FLAG => session = args.next(),
@@ -122,6 +137,13 @@ impl Launch {
     pub fn layout_file(&self) -> Option<PathBuf> {
         self.prefs_file()
             .map(|file| file.with_file_name(ade_core::LAYOUT_FILE))
+    }
+
+    pub fn update_room(&self) -> Option<PathBuf> {
+        if self.demo {
+            return None;
+        }
+        self.bridge_home().map(|home| home.join(UPDATE))
     }
 
     pub fn journal_folder(&self) -> Option<PathBuf> {

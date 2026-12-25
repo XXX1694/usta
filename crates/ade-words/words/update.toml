@@ -1,0 +1,285 @@
+[usta]
+with = ["version"]
+en = "Usta {version}"
+ru = "Usta {version}"
+
+[new_version]
+room = { px = 130, face = "note" }
+en = "New version"
+ru = "Новая версия"
+
+[update]
+en = "Update"
+ru = "Обновить"
+
+[downloading]
+with = ["percent"]
+en = "Downloading {percent}%"
+ru = "Загрузка {percent}\u00A0%"
+
+[cancel]
+en = "Cancel"
+ru = "Отмена"
+
+[stop_the_download]
+en = "Stop the download"
+ru = "Остановить загрузку"
+
+[checking]
+room = { px = 130, face = "note" }
+en = "Checking the file"
+ru = "Проверка файла"
+
+[ready]
+room = { px = 130, face = "note" }
+en = "Ready"
+ru = "Готово"
+
+[restart]
+en = "Restart"
+ru = "Перезапустить"
+
+[after_agents]
+with = ["n: count"]
+en = { one = "After {n} agent", other = "After {n} agents" }
+ru = { one = "После {n} агента", few = "После {n} агентов", many = "После {n} агентов" }
+
+[after_terminals]
+with = ["n: count"]
+en = { one = "After {n} terminal", other = "After {n} terminals" }
+ru = { one = "После {n} терминала", few = "После {n} терминалов", many = "После {n} терминалов" }
+
+[after_the_scenario]
+room = { px = 130, face = "note" }
+en = "After the scenario"
+ru = "После сценария"
+
+[after_git]
+room = { px = 130, face = "note" }
+en = "After git"
+ru = "После git"
+
+[after_the_disk]
+room = { px = 130, face = "note" }
+en = "After the disk"
+ru = "После записи"
+
+[after_the_queue]
+room = { px = 130, face = "note" }
+en = "After the queue"
+ru = "После очереди"
+
+[now]
+en = "Now"
+ru = "Сейчас"
+
+[damaged]
+room = { px = 130, face = "note" }
+en = "File is damaged"
+ru = "Файл повреждён"
+
+[retry]
+en = "Retry"
+ru = "Ещё раз"
+
+[stopped_at]
+with = ["percent"]
+en = "Stopped at {percent}%"
+ru = "Обрыв на {percent}\u00A0%"
+
+[needs_room]
+with = ["size"]
+en = "Needs {size}"
+ru = "Нужно {size}"
+
+[cannot_write]
+room = { px = 130, face = "note" }
+en = "Can’t write here"
+ru = "Нет доступа"
+
+[show]
+en = "Show"
+ru = "Показать"
+
+[macos_said_no]
+room = { px = 130, face = "note" }
+en = "macOS said no"
+ru = "macOS не пустила"
+
+[allow]
+en = "Allow"
+ru = "Разрешить"
+
+[taken]
+room = { px = 130, face = "note" }
+en = "Taken by another"
+ru = "Занята другой"
+
+[wrong_signature]
+room = { px = 130, face = "note" }
+en = "Wrong signature"
+ru = "Чужая подпись"
+
+[needs_macos]
+with = ["version"]
+en = "Needs macOS {version}"
+ru = "Нужна macOS {version}"
+
+[did_not_start]
+room = { px = 130, face = "note" }
+en = "Did not start"
+ru = "Не запустилась"
+
+[did_not_work]
+room = { px = 130, face = "note" }
+en = "Did not work"
+ru = "Не получилось"
+
+[by_hand]
+room = { px = 130, face = "note" }
+en = "Install by hand"
+ru = "Вручную"
+
+[download]
+en = "Download"
+ru = "Скачать"
+
+[downloaded]
+room = { px = 130, face = "note" }
+en = "Downloaded"
+ru = "Скачано"
+
+[open]
+en = "Open"
+ru = "Открыть"
+
+[later]
+en = "Later"
+ru = "Позже"
+
+[says]
+with = ["name", "line"]
+en = "{name}, {line}"
+ru = "{name}, {line}"
+
+[still_works]
+with = ["version"]
+en = "{version} still works."
+ru = "{version} работает как прежде."
+
+[why_damaged]
+en = "The file is not the one that was published. Usta threw it away."
+ru = "Это не тот файл, что был опубликован. Usta его выбросила."
+
+[why_stopped]
+en = "The connection broke off. The next try goes on from there."
+ru = "Связь оборвалась. Следующая попытка продолжит с этого места."
+
+[why_no_room]
+with = ["folder", "size"]
+en = "The disk with {folder} needs {size} of free space."
+ru = "На диске с {folder} нужно {size} свободного места."
+
+[why_no_rights]
+with = ["folder"]
+en = "You may not change {folder}. Ask who set up this Mac, or move Usta to a folder of yours."
+ru = "Вам нельзя менять {folder}. Спросите того, кто настраивал этот Mac, или перенесите Usta в свою папку."
+
+[why_not_in_applications]
+en = "Usta runs from the disk image or a temporary place. Drag it into Applications and open it there."
+ru = "Usta запущена из образа или временного места. Перетащите её в «Программы» и откройте оттуда."
+
+[why_macos_said_no]
+with = ["folder"]
+en = "macOS keeps apps in {folder} from being changed. Turn on Usta in System Settings, Privacy & Security, App Management, then try again."
+ru = "macOS не даёт менять программы в {folder}. Включите Usta в Системных настройках, «Конфиденциальность и безопасность», «Управление приложениями», и повторите."
+
+[why_taken]
+with = ["folder"]
+en = "Another Usta is updating the app in {folder}, or somebody else keeps the place of the new copy. Close the other one and try again."
+ru = "Программу в {folder} уже обновляет другая Usta, или место новой копии занято. Закройте другую и повторите."
+
+[why_wrong_signature]
+en = "The app inside is not signed by the developer of Usta. It was not installed."
+ru = "Приложение внутри подписано не разработчиком Usta. Оно не установлено."
+
+[why_another_version]
+en = "The file holds another version than the one it was published for."
+ru = "В файле не та версия, для которой он опубликован."
+
+[why_old_macos]
+with = ["version"]
+en = "The new version runs on macOS {version} or newer."
+ru = "Новой версии нужна macOS {version} или новее."
+
+[why_did_not_start]
+en = "The new version did not start, so the old one is back."
+ru = "Новая версия не запустилась, поэтому вернулась старая."
+
+[why_did_not_work]
+en = "macOS did not do what Usta asked for. The log says more."
+ru = "macOS не выполнила просьбу Usta. Подробности в журнале."
+
+[why_by_hand]
+en = "This copy of Usta has no signature of its developer and cannot replace itself. Usta downloads the image and checks it, you drag the app into Applications."
+ru = "У этой копии Usta нет подписи разработчика, сама себя она не заменит. Usta скачает и проверит образ, а вы перетащите приложение в «Программы»."
+
+[why_downloaded]
+en = "Open the image, quit Usta and drag the new one into Applications."
+ru = "Откройте образ, закройте Usta и перетащите новую в «Программы»."
+
+[nothing_told]
+en = "What is new stands on the page of the version."
+ru = "Что нового, написано на странице версии."
+
+[agents_are_working]
+with = ["n: count"]
+en = { one = "{n} agent is working", other = "{n} agents are working" }
+ru = { one = "{n} агент работает", few = "{n} агента работают", many = "{n} агентов работают" }
+
+[terminals_are_running]
+with = ["n: count"]
+en = { one = "{n} terminal is running", other = "{n} terminals are running" }
+ru = { one = "{n} терминал работает", few = "{n} терминала работают", many = "{n} терминалов работают" }
+
+[a_scenario_plays]
+en = "A scenario is still running"
+ru = "Сценарий ещё идёт"
+
+[restart_stops_them]
+en = "Restarting now stops them."
+ru = "Перезапуск сейчас их остановит."
+
+[restart_stops_it]
+en = "Restarting now stops it."
+ru = "Перезапуск сейчас его остановит."
+
+[terminals_stop_too]
+with = ["n: count"]
+en = { one = "{n} more terminal stops too.", other = "{n} more terminals stop too." }
+ru = { one = "Остановится и ещё {n} терминал.", few = "Остановятся и ещё {n} терминала.", many = "Остановятся и ещё {n} терминалов." }
+
+[when_usta_restarts]
+en = "when Usta restarts"
+ru = "когда Usta перезапустится"
+
+[when_they_finish]
+en = "When they finish"
+ru = "Когда закончат"
+
+[restart_now]
+en = "Restart now"
+ru = "Сейчас"
+
+[newest]
+with = ["version"]
+en = "Usta {version} is the newest version."
+ru = "Usta {version} — последняя версия."
+
+[nobody_answered]
+en = "GitHub did not answer. Usta tries again later."
+ru = "GitHub не ответил. Usta спросит позже."
+
+[looks_off]
+en = "This copy does not look for new versions."
+ru = "Эта копия не ищет новых версий."

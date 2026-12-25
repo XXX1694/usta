@@ -1,4 +1,5 @@
 use ade_core::{AgentKind, Cause, Limit, ModelChoice, SessionId};
+use ade_words as say;
 use gpui_kit::{App, AppContext as _, ClipboardItem, Context, Focusable as _, Window};
 
 use crate::cockpit::Going;
@@ -8,7 +9,6 @@ use crate::toasts::{self, Toast};
 use crate::trouble::report::{Versions, report};
 use crate::trouble::{Act, GO_ON};
 
-const COPIED: &str = "Details copied, without paths and names";
 const COPIED_KEY: &str = "details-copied";
 
 impl SessionView {
@@ -113,7 +113,9 @@ impl SessionView {
         let is_a_chat = shown
             .and_then(|id| view.state().session(id))
             .is_some_and(|session| session.agent == AgentKind::Claude);
-        has_come && is_a_chat && window.focused(cx).is_none()
+        let is_free =
+            window.focused(cx).is_none() || view.page_focus().contains_focused(window, cx);
+        has_come && is_a_chat && is_free
     }
 
     fn forget_what_went_on(&mut self, cx: &mut Context<Self>) {
@@ -193,7 +195,11 @@ impl SessionView {
             let told = read.await;
             cx.update(|window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(told));
-                toasts::push(Toast::info(COPIED).key(COPIED_KEY), window, cx);
+                toasts::push(
+                    Toast::info(say::session::details_copied_without_paths()).key(COPIED_KEY),
+                    window,
+                    cx,
+                );
             })
             .ok();
         })

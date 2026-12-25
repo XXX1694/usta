@@ -223,3 +223,34 @@ async fn a_project_behind_a_link_is_not_outside_of_itself() {
     let session = rig.told("PreToolUse", call).await;
     assert_eq!(session.activity.as_deref(), Some("Deleting a folder"));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_tool_has_a_state_of_the_agent() {
+    let mut rig = begun().await;
+    for (tool, input, toil) in [
+        ("Read", json!({ "file_path": "/w/a.rs" }), Toil::Reads),
+        ("Grep", json!({ "pattern": "fn" }), Toil::Reads),
+        ("Glob", json!({ "pattern": "*.rs" }), Toil::Reads),
+        ("WebFetch", json!({ "url": "https://a.b" }), Toil::Reads),
+        ("WebSearch", json!({ "query": "a" }), Toil::Reads),
+        ("Edit", json!({ "file_path": "/w/a.rs" }), Toil::Writes),
+        ("Write", json!({ "file_path": "/w/a.rs" }), Toil::Writes),
+        (
+            "NotebookEdit",
+            json!({ "notebook_path": "/w/a.ipynb" }),
+            Toil::Writes,
+        ),
+        ("TodoWrite", json!({ "todos": [] }), Toil::Writes),
+        ("Bash", json!({ "command": "cargo test" }), Toil::Checks),
+        ("Bash", json!({ "command": "cargo build" }), Toil::Thinks),
+    ] {
+        let called = json!({
+            "tool_name": tool,
+            "tool_use_id": format!("toolu_{tool}_{toil:?}"),
+            "tool_input": input,
+        });
+        let session = rig.told("PreToolUse", called.clone()).await;
+        assert_eq!(session.toil(), toil, "{tool}");
+        rig.told("PostToolUse", done(called)).await;
+    }
+}

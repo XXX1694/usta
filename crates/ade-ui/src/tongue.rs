@@ -1,17 +1,21 @@
 use ade_words::{self as say, Tongue};
+use gpui_kit::component::input::InputState;
 use gpui_kit::component::set_locale;
-use gpui_kit::{App, Global};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity, Global, Window};
 
 use crate::offscreen;
 use crate::shortcuts;
 use crate::toasts;
 
-const IS_OFFERED: bool = false;
-
 #[derive(Clone, Copy, Default)]
 struct OfMacOs(Option<Tongue>);
 
 impl Global for OfMacOs {}
+
+pub struct Spoken;
+
+impl Global for Spoken {}
 
 pub fn learn_from_macos(cx: &mut App) {
     cx.set_global(OfMacOs(preferred()));
@@ -20,9 +24,6 @@ pub fn learn_from_macos(cx: &mut App) {
 pub fn follow(chosen: Option<Tongue>, cx: &mut App) {
     if let Some(pretended) = offscreen::pretended_tongue() {
         return speak(pretended, cx);
-    }
-    if !IS_OFFERED {
-        return;
     }
     let known = cx.try_global::<OfMacOs>().and_then(|of| of.0);
     let chosen = chosen.filter(|tongue| tongue.is_whole()).or(known);
@@ -37,7 +38,31 @@ pub fn speak(tongue: Tongue, cx: &mut App) {
     set_locale(tongue.code());
     cx.set_menus(shortcuts::menus());
     toasts::clear(cx);
+    cx.set_global(Spoken);
     cx.refresh_windows();
+}
+
+pub fn offered() -> Vec<Option<Tongue>> {
+    let whole = Tongue::ALL.into_iter().filter(|tongue| tongue.is_whole());
+    [None].into_iter().chain(whole.map(Some)).collect()
+}
+
+pub fn name_of(tongue: Option<Tongue>) -> &'static str {
+    tongue.map_or_else(say::settings::as_in_macos, Tongue::own_name)
+}
+
+pub(crate) fn field(
+    hint: fn() -> &'static str,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<InputState> {
+    cx.new(|cx: &mut Context<InputState>| {
+        cx.observe_global_in::<Spoken>(window, move |field, window, cx| {
+            field.set_placeholder(hint(), window, cx);
+        })
+        .detach();
+        InputState::new(window, cx).placeholder(hint())
+    })
 }
 
 #[cfg(target_os = "macos")]

@@ -1,0 +1,147 @@
+use ade_core::{AgentStatus, LAYOUT_FILE, Layout, TaskSession, time};
+use chrono::{DateTime, TimeDelta, Utc};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{ElementId, Entity, Pixels, TestAppContext};
+
+use super::{Desk, RESTED, desk, edited, told};
+use crate::cockpit::Cockpit;
+use crate::{ids, layout_memory};
+
+impl Desk<'_> {
+    fn cockpit(&mut self) -> Entity<Cockpit> {
+        self.shell
+            .read_with(self.cx, |shell, _| shell.cockpit().clone())
+    }
+
+    fn is_away(&mut self, from: DateTime<Utc>, for_minutes: i64) {
+        time::hold(from);
+        self.cockpit().update(self.cx, |cockpit, _| {
+            cockpit.leaves();
+        });
+        time::hold(from + TimeDelta::minutes(for_minutes));
+    }
+
+    fn comes_back(&mut self) {
+        self.cockpit()
+            .update(self.cx, |cockpit, cx| cockpit.comes_back(cx));
+        self.pass(RESTED);
+    }
+
+    fn opens_and_leaves(&mut self, session: &TaskSession) {
+        let id = session.id;
+        self.cockpit()
+            .update(self.cx, |cockpit, cx| cockpit.open_session(id, cx));
+        self.pass(RESTED);
+        self.cockpit()
+            .update(self.cx, |cockpit, cx| cockpit.show_home(cx));
+        self.pass(RESTED);
+    }
+
+    fn top_of(&mut self, id: impl Into<ElementId>) -> Pixels {
+        let id = id.into();
+        self.cx.update(|window, _| window.find(id).bounds().top())
+    }
+}
+
+fn rested(desk: &Desk<'_>, title: &str, status: AgentStatus, at: DateTime<Utc>) -> TaskSession {
+    let mut session = desk.session(title, status);
+    session.diff.files = 1;
+    session.rested_at = Some(at);
+    session
+}
+
+#[gpui_kit::test]
+fn what_ended_while_nobody_looked_stands_apart_until_it_is_seen(cx: &mut TestAppContext) {
+    let start = time::now();
+    let mut desk = desk(cx);
+    let at = |minutes| start + TimeDelta::minutes(minutes);
+    let works = desk.session("Write the test", AgentStatus::Working);
+    let before = rested(&desk, "Old news", AgentStatus::ReadyForReview, at(-5));
+    let ready = rested(&desk, "Rate limits", AgentStatus::ReadyForReview, at(20));
+    let second = rested(
+        &desk,
+        "Widget timeline",
+        AgentStatus::ReadyForReview,
+        at(25),
+    );
+    let failed = rested(&desk, "Currency picker", AgentStatus::GateFailed, at(30));
+    desk.is_away(start, 200);
+    let sessions = [&works, &before, &ready, &second, &failed];
+    let known = sessions.map(told).into_iter();
+    let edits = [&before, &ready, &second, &failed].map(edited);
+    desk.hears(known.chain(edits).collect());
+    desk.comes_back();
+
+    let away = ids::home_section("away");
+    assert!(desk.sees(away.clone()));
+    assert!(desk.sees(ids::HOME_AWAY_MORE));
+    let order = [
+        desk.top_of(away.clone()),
+        desk.top_of(ids::home_card(failed.id)),
+        desk.top_of(ids::home_card(ready.id)),
+        desk.top_of(ids::home_section("working")),
+        desk.top_of(ids::home_section("review")),
+        desk.top_of(ids::home_card(before.id)),
+    ];
+    assert!(order.is_sorted(), "{order:?}");
+    assert!(desk.sees(ids::home_review(ready.id)));
+    assert!(desk.sees(ids::home_answer(failed.id)));
+    let sentence = desk.sentence();
+    let news = "One needs you. While you were away two got ready, one failed. One working.";
+    assert_eq!(sentence, news);
+
+    desk.opens_and_leaves(&ready);
+    let of_the_review = desk.top_of(ids::home_section("review"));
+    assert!(desk.sees(away.clone()), "one is not seen yet");
+    assert!(desk.top_of(ids::home_card(ready.id)) > of_the_review);
+
+    let left = [second.id, failed.id];
+    desk.cockpit()
+        .update(desk.cx, |cockpit, cx| cockpit.sees(&left, cx));
+    desk.pass(RESTED);
+    assert!(desk.sees(away.clone()), "it does not leave under the hand");
+    assert!(!desk.sees(ids::HOME_AWAY_MORE), "everything is seen");
+    desk.opens_and_leaves(&works);
+    assert!(!desk.sees(away));
+}
+
+#[gpui_kit::test]
+fn a_short_absence_is_no_absence(cx: &mut TestAppContext) {
+    let start = time::now();
+    let mut desk = desk(cx);
+    let at = start + TimeDelta::minutes(5);
+    let ready = rested(&desk, "Rate limits", AgentStatus::ReadyForReview, at);
+    desk.is_away(start, 9);
+    desk.hears(vec![told(&ready), edited(&ready)]);
+    desk.comes_back();
+    assert!(!desk.sees(ids::home_section("away")));
+    assert!(desk.sees(ids::home_section("review")));
+}
+
+#[gpui_kit::test]
+fn what_ended_while_usta_was_closed_is_told_by_the_next_start(
+    cx: &mut TestAppContext,
+    next: &mut TestAppContext,
+) {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join(LAYOUT_FILE);
+    let closed = time::now();
+    time::hold(closed);
+    cx.executor().allow_parking();
+    let kept = file.clone();
+    cx.update(|cx| layout_memory::install(Some(kept), Layout::default(), cx));
+    cx.quit();
+    let left = Layout::load(&file);
+    assert_eq!(left.left_at, Some(closed.timestamp_millis()));
+
+    time::hold(closed + TimeDelta::minutes(200));
+    next.update(|cx| layout_memory::install(None, left, cx));
+    let mut desk = desk(next);
+    let ended = closed + TimeDelta::minutes(20);
+    let ready = rested(&desk, "Rate limits", AgentStatus::ReadyForReview, ended);
+    desk.hears(vec![told(&ready), edited(&ready)]);
+    desk.pass(RESTED);
+    assert!(desk.sees(ids::home_section("away")));
+    let left_at = desk.cx.update(|_, cx| layout_memory::current(cx).left_at);
+    assert_eq!(left_at, None, "it is told once");
+}

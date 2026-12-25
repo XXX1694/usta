@@ -1,5 +1,6 @@
 use crate::widgets::Idle as _;
 use ade_core::{Effort, SessionId};
+use ade_words as say;
 use gpui_kit::base::transition;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
@@ -12,14 +13,12 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::controls::Controls;
-use super::effort_face::{LABEL, face};
+use super::effort_face::face;
 use super::slash::Scale;
 use crate::ids;
 use crate::motion::glides;
 use crate::tokens::space;
 use crate::words::Words as _;
-
-const HINT: &str = "Effort: /effort";
 
 fn level(view: &SessionView, session: SessionId, scale: Scale, cx: &App) -> Option<f32> {
     view.effort
@@ -50,11 +49,11 @@ pub(super) fn chip(
     let open = state.effort.open;
     let scale = Scale::of(model_of(state, session, cx).as_deref());
     let target = level(state, session, scale, cx);
-    let label = target.map_or(LABEL, |at| scale.at(at).label());
+    let label = target.map_or(say::session::effort(), |at| scale.at(at).label());
     let trigger = Button::new(ids::COMPOSER_EFFORT)
         .map(|button| controls.set(button, cx))
         .idle(cx, !controls.enabled)
-        .tooltip(controls.hint(HINT))
+        .tooltip(controls.hint(say::session::effort_command()))
         .label(label)
         .opens(cx);
     let opened = view.clone();
@@ -89,7 +88,7 @@ fn panel(
     let keys = view.clone();
     let pressed = view.clone();
     let overlay = Slider::new(&slider)
-        .accessibility_label(LABEL)
+        .accessibility_label(say::session::effort())
         .w_full()
         .bg(transparent_black())
         .text_color(transparent_black())

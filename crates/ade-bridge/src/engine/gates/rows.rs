@@ -1,9 +1,11 @@
-use ade_core::{GateStatus, ProvenCheck, TraceEvent, TracePayload};
+use ade_core::{Ended, GateStatus, ProvenCheck, TraceEvent, TracePayload};
 use ade_project::Check;
 use ade_project::gates::{self, Checked, Outcome, Report};
 use ade_words::Told;
 
 const SHOWN_OUTPUT: usize = 16 * 1024;
+const NO_SUCH_PROGRAM: i32 = 127;
+const NOT_FOUND: &str = "command not found";
 
 pub(super) fn not_run_again(row: TraceEvent, check: &Check) -> TraceEvent {
     let said = ProvenCheck::not_run_again(&check.name);
@@ -13,6 +15,7 @@ pub(super) fn not_run_again(row: TraceEvent, check: &Check) -> TraceEvent {
             command: check.run.clone(),
             status: GateStatus::Passed,
             output: said,
+            ended: Some(Ended::Passed),
         })
         .finished()
 }
@@ -22,6 +25,14 @@ pub(super) fn settled(row: TraceEvent, checked: &Checked) -> TraceEvent {
         Outcome::Passed => GateStatus::Passed,
         Outcome::Skipped => GateStatus::NotRun,
         _ => GateStatus::Failed,
+    };
+    let ended = match &checked.outcome {
+        Outcome::Passed => Ended::Passed,
+        Outcome::Failed(Some(NO_SUCH_PROGRAM)) => Ended::NotStarted(NOT_FOUND.to_owned()),
+        Outcome::Failed(_) => Ended::Failed,
+        Outcome::TimedOut => Ended::TooLong(checked.took.as_secs()),
+        Outcome::Skipped => Ended::LeftOut,
+        Outcome::Unstartable(why) => Ended::NotStarted(why.clone()),
     };
     let output = gates::ending(&checked.output, SHOWN_OUTPUT).to_owned();
     row.with_summary(format!(
@@ -34,6 +45,7 @@ pub(super) fn settled(row: TraceEvent, checked: &Checked) -> TraceEvent {
         command: checked.check.run.clone(),
         status,
         output,
+        ended: Some(ended),
     })
     .finished()
 }

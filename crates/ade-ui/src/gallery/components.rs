@@ -140,8 +140,11 @@ pub fn buttons(cx: &App) -> AnyElement {
     .into_any_element()
 }
 
-const SIGNS: [(&str, Sign); 12] = [
-    ("works", Sign::Works(Toil::Thinks)),
+const SIGNS: [(&str, Sign); 15] = [
+    ("thinks", Sign::Works(Toil::Thinks)),
+    ("reads", Sign::Works(Toil::Reads)),
+    ("writes", Sign::Works(Toil::Writes)),
+    ("checks", Sign::Works(Toil::Checks)),
     ("waits for agents", Sign::WaitsForAgents),
     ("silent", Sign::Silent),
     ("starts", Sign::Starts),
@@ -191,6 +194,7 @@ pub fn agents(cx: &App) -> AnyElement {
         at_work("thinks", Toil::Thinks),
         at_work("reads", Toil::Reads),
         at_work("writes", Toil::Writes),
+        at_work("checks", Toil::Checks),
         settled("still", AgentStatus::Working),
         settled("needs you", AgentStatus::NeedsYou),
         settled("ready", AgentStatus::ReadyForReview),

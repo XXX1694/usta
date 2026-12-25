@@ -1,4 +1,5 @@
 use ade_board::{LaneState, RunIs, RunState};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::InteractiveElementExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -22,10 +23,6 @@ use crate::{fill, ids};
 
 const HEADS: &str = "heads";
 const RESULTS: &str = "results";
-const TAKE_OVER: &str = "Take over";
-const TAKE_OVER_NOTE: &str = "The lane waits 20 seconds for you, then it fails";
-const GIVE_BACK: &str = "Give back";
-const STOP: &str = "Stop this lane";
 
 pub(super) fn name_of(lane: &LaneState) -> &str {
     let suffix = format!(", {}", lane.variant);
@@ -133,12 +130,16 @@ fn hold(at: usize, screen: &Entity<Screen>, cx: &App) -> Button {
     if held {
         button
             .offered(cx.theme().foreground, cx)
-            .accessibility_label(GIVE_BACK)
-            .tooltip(GIVE_BACK)
+            .accessibility_label(say::board::give_back())
+            .tooltip(say::board::give_back())
     } else {
         button
-            .accessibility_label(TAKE_OVER)
-            .tooltip(format!("{TAKE_OVER}. {TAKE_OVER_NOTE}"))
+            .accessibility_label(say::board::take_over())
+            .tooltip(format!(
+                "{}. {}",
+                say::board::take_over(),
+                say::board::lane_waits_20_seconds()
+            ))
     }
     .on_click(move |_, _, _| {
         if held {
@@ -168,8 +169,8 @@ fn head(
     let stop = (going && !lane.state.is_over()).then(|| {
         let id = run.id.clone();
         tool(at, "stop", IconName::CircleStop, cx)
-            .accessibility_label(STOP)
-            .tooltip(STOP)
+            .accessibility_label(say::board::stop_this_lane())
+            .tooltip(say::board::stop_this_lane())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.desk.update(cx, |desk, cx| desk.stop_lane(&id, at, cx));
             }))

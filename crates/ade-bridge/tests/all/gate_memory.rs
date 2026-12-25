@@ -5,7 +5,7 @@ use std::process::Command;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, GateStatus, ProjectId, Proof, TaskSession, TraceEvent, TraceKind, TracePayload,
+    BusEvent, Ended, GateStatus, ProjectId, Proof, TaskSession, TraceEvent, TraceKind, TracePayload,
 };
 use ade_project::{Approvals, Check, Gates};
 use serde_json::{Value, json};
@@ -131,6 +131,7 @@ async fn checks_that_passed_are_not_run_again_until_a_file_changes() {
             command: run.to_owned(),
             status: GateStatus::Passed,
             output: said.clone(),
+            ended: Some(Ended::Passed),
         };
         assert_eq!((&row.summary, &row.payload), (&said, &payload));
         assert!(!row.is_running());
