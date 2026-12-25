@@ -10,6 +10,7 @@ mod back;
 mod before;
 mod begin;
 mod board;
+mod broke;
 mod choices;
 mod code;
 mod collisions;
@@ -99,6 +100,7 @@ pub use at_work::GitWork;
 pub use away::Absence;
 pub use back::{BackStands, NoPoint, hour};
 pub use before::{Comparison, Judged};
+pub use broke::{Hunt, Hunted};
 pub use choices::Choices;
 pub use collisions::{Between, Both, Collision, Ground as Collides};
 pub use commands::{Availability, nothing_was_said};
@@ -217,6 +219,7 @@ pub struct Cockpit {
     ssh: ssh::Ssh,
     ports: ports::Ports,
     backs: back::Backs,
+    hunts: broke::Hunts,
     services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
@@ -306,6 +309,7 @@ impl Cockpit {
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
             backs: back::Backs::default(),
+            hunts: broke::Hunts::default(),
             services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),

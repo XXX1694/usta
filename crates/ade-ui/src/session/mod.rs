@@ -6,6 +6,7 @@ pub(crate) mod back;
 pub(crate) mod beside;
 mod blank;
 mod board_line;
+mod broke;
 mod by_usta;
 pub(crate) mod cards;
 mod changing;
@@ -197,6 +198,7 @@ impl SessionView {
                     }
                     this.follow_selection(window, cx);
                     this.follow_the_agent(window, cx);
+                    this.asks_when_it_broke(cx);
                     this.flush_queue(cx);
                 }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {

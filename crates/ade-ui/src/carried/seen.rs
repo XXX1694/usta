@@ -175,6 +175,7 @@ pub(crate) fn look_at(bytes: Vec<u8>, longest: u32) -> Option<Seen> {
         bytes: length,
         size: Some((picture.width(), picture.height())),
         still: Some(drawn(picture, longest)),
+        element: None,
     })
 }
 

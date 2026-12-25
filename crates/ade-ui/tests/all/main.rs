@@ -24,6 +24,7 @@ mod board;
 mod board_scenes;
 mod board_start;
 mod bridge;
+mod broke;
 mod busy_window;
 mod cached_columns;
 mod cached_panel;

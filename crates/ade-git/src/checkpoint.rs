@@ -1,4 +1,6 @@
+mod apart;
 mod by_hand;
+mod edits;
 mod files;
 mod foresee;
 mod going;
@@ -6,6 +8,7 @@ mod heirs;
 mod mine;
 mod points;
 mod shadow;
+mod stands;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,8 +23,10 @@ use files::{Seen, ignored_by_git, seen_by_git};
 use points::About;
 use shadow::Shadow;
 
+pub use apart::Apart;
 pub(crate) use heirs::hand_over;
 pub(crate) use shadow::{NOBODY, fed, quoted};
+pub use stands::Stand;
 
 const KEPT_DAYS: i64 = 30;
 const KEPT_IN_A_SESSION: usize = 200;

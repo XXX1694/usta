@@ -9,7 +9,7 @@ use crate::repo;
 use crate::snapshot::{self, ChangeKind, FileStatus};
 
 const BINARY_PROBE: usize = 8000;
-const LARGEST: u64 = 1024 * 1024;
+pub(crate) const LARGEST: u64 = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileDiff {

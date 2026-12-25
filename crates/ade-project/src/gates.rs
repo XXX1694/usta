@@ -1,4 +1,5 @@
 mod digest;
+mod fault;
 mod running;
 #[cfg(unix)]
 mod state;
@@ -14,6 +15,7 @@ use tokio::process::Command;
 use crate::config::{Check, Gates};
 pub use ade_core::plain;
 use digest::digest;
+pub use fault::{Fault, fault_in};
 pub use running::stop_all;
 use running::{Group, stopped};
 #[cfg(unix)]

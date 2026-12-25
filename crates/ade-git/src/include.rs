@@ -15,7 +15,7 @@ use gix::ignore::{Search, search::Ignore};
 
 pub use arrive::{LeftOut, Why};
 pub(crate) use arrive::{Place, arrive};
-pub(crate) use place::leave_no_empty_folder;
+pub(crate) use place::{leads_out, leave_no_empty_folder};
 pub(crate) use print::Print;
 
 use crate::error::GitError;
@@ -58,7 +58,7 @@ pub fn begin_list(project: &Path, names: &[String]) -> Result<(), GitError> {
     }
 }
 
-fn as_a_pattern(name: &str) -> String {
+pub(crate) fn as_a_pattern(name: &str) -> String {
     let mut pattern = String::from("/");
     for letter in name.chars() {
         if ['\\', '*', '?', '['].contains(&letter) {

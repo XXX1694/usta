@@ -16,6 +16,7 @@ thread_local! {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
+    Broke,
     Code,
     Links,
     Schedule,
@@ -51,6 +52,8 @@ const OF_THE_LINKS: &[&str] = &[
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
+const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
+const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
 const OF_THE_PRS: &[&str] = &[
     "pr-failed",
@@ -62,7 +65,8 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 10] = [
+    pub const ALL: [Part; 11] = [
+        Part::Broke,
         Part::Code,
         Part::Links,
         Part::Schedule,
@@ -77,15 +81,23 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule | Part::SideTalk | Part::Point | Part::Before => {
-                !IS_RELEASED.get()
-            }
+            Part::Broke
+            | Part::Code
+            | Part::Schedule
+            | Part::SideTalk
+            | Part::Point
+            | Part::Before => !IS_RELEASED.get(),
             Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
+            Part::Broke => Behind {
+                marks: OF_WHEN_IT_BROKE,
+                scenes: SCENES_OF_WHEN_IT_BROKE,
+                ..NOTHING
+            },
             Part::Code => Behind {
                 actions: &shortcuts::BEHIND_CODE,
                 marks: &[
@@ -266,8 +278,9 @@ mod tests {
 
     #[test]
     fn a_release_opens_no_part_that_is_not_ready() {
-        assert!(Part::Code.is_open() && Part::Links.is_open());
+        assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
+            assert!(!Part::Broke.is_open(), "the search is not ready");
             assert!(!Part::Code.is_open(), "the editor is not ready");
             assert!([Part::Links, Part::Triage, Part::Fork].map(Part::is_open) == [true; 3]);
         });

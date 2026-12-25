@@ -1,5 +1,6 @@
 mod beat;
 mod board;
+mod broke;
 mod cast;
 mod crew;
 mod crowd;
@@ -80,6 +81,10 @@ pub enum Scene {
     TeamCrowd,
     Return,
     ReturnBusy,
+    Broke,
+    BrokeSeeks,
+    BrokeFound,
+    BrokeUnsteady,
     PrFailed,
     PrGreen,
     PrTalk,
@@ -103,7 +108,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 42] = [
+    pub const ALL: [Scene; 46] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
@@ -137,6 +142,10 @@ impl Scene {
         Scene::TeamCrowd,
         Scene::Return,
         Scene::ReturnBusy,
+        Scene::Broke,
+        Scene::BrokeSeeks,
+        Scene::BrokeFound,
+        Scene::BrokeUnsteady,
         Scene::PrFailed,
         Scene::PrGreen,
         Scene::PrTalk,
@@ -183,6 +192,10 @@ impl Scene {
             Scene::TeamCrowd => "team-crowd",
             Scene::Return => "return",
             Scene::ReturnBusy => "return-busy",
+            Scene::Broke => "broke",
+            Scene::BrokeSeeks => "broke-seeks",
+            Scene::BrokeFound => "broke-found",
+            Scene::BrokeUnsteady => "broke-unsteady",
             Scene::PrFailed => "pr-failed",
             Scene::PrGreen => "pr-green",
             Scene::PrTalk => "pr-talk",
@@ -227,6 +240,13 @@ impl Scene {
 
     fn has_points(self) -> bool {
         matches!(self, Scene::Return | Scene::ReturnBusy)
+    }
+
+    pub fn seeks_when_it_broke(self) -> bool {
+        matches!(
+            self,
+            Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady
+        )
     }
 
     pub fn has_a_board(self) -> bool {
@@ -283,6 +303,9 @@ impl Scene {
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
             Scene::Road => &rested::ON_THE_ROAD,
+            Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady => {
+                &broke::ROLE
+            }
             Scene::PrFailed
             | Scene::PrGreen
             | Scene::PrTalk

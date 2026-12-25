@@ -236,6 +236,7 @@ impl Cockpit {
 
     pub(super) fn lets_go_of(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.backs.forget(id);
+        self.hunts.forget(id);
         self.links.forget(id);
         self.side_talks.forget(id);
         self.forge.forget(id);

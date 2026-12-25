@@ -55,7 +55,7 @@ mod watch;
 
 pub use actions::{commit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
-pub use checkpoint::Checkpoints;
+pub use checkpoint::{Apart, Checkpoints, Stand};
 pub use collect::{Collected, Fate};
 pub use collide::{Held, Met, Trial};
 pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
