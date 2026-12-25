@@ -6,14 +6,15 @@
 
 - Before an update changes your session history, Usta keeps a copy of it, the three last ones. When you go back to an older Usta that cannot read the newer history, it offers the copy and says what is in it and what is missing; this works from 0.5.1 on. Nothing is deleted.
 - A question of the agent is on its card, in the terminal and, with Remote Control, on the phone at the same moment. Answer where you are: the others close by themselves.
-- Usta keeps a log in `~/Library/Logs/Usta`: what went wrong inside it, also a crash. Settings, Usta, Show log opens the folder. No messages, keys or folder names are in it.
+- Usta keeps a log in `~/Library/Logs/Usta`: what went wrong inside it, also a crash, down to its last lines. Settings, Usta, Show log opens the folder. No messages, keys or folder names are in it.
 - Settings, Usta, Session history says what your history weighs and how much of it is old.
 
 ### Changed
 
 - A worktree that holds files git ignores is no longer removed silently, neither after 14 days nor by Remove unused. Usta shows the files and asks: move them out, delete them, or leave everything as it is.
 - Quit in the Dock asks what `⌘Q` asks while agents work.
-- Logging out, restarting and shutting down the Mac wait for your answer while an agent works: Usta says who stops and what is saved. When nobody works, nobody asks.
+- Logging out, restarting and shutting down the Mac wait for your answer while an agent works: Usta says who stops and what is saved. When nothing is at work, nobody asks.
+- A logout, restart or shutdown also waits while a merge, a commit or a push is being made: a moment without a word, and when git needs longer, Usta asks. Until now a merge could stay half done.
 - When you quit while the disk does not take your chats, Usta asks first and says how many lines would be lost.
 - A long chat opens at once: Usta reads its end, and the rest comes while you scroll up.
 - Details of sessions older than 30 days are packed in the background. Nothing is deleted and nothing reads differently.
@@ -34,7 +35,10 @@
 - Usta says so when another program changed the way agents reach it.
 - A merge that somebody took back while the checks of the project ran is never made, however quickly the check ends.
 - A file that git ignores is not written over by a merge, nor when Usta takes a refused merge back.
-- A merge that Usta stops leaves nothing half done, also when Usta was started from a script.
+- A merge that Usta stops leaves nothing half done: not while git is writing files, and not when Usta was started from a script.
+- A merge that Usta had to stop no longer leaves a lock of git behind that refuses the next merge, commit or switch.
+- `git add` or a commit of yours could be refused while Usta was looking, in the very moment you took a merge back. Not any more.
+- A merge somebody begins while Usta waits for a check of the project keeps its own commit.
 - A commit while git is busy in the same project says so at once, also when the files of the project are old.
 - A picture you paste or drop from another app no longer holds the window when that app hangs. After two seconds Usta says "The other app didn't answer".
 - Now and then an agent, a terminal or a check failed to start. A program that ends before its first word is now started once more by itself; if that fails too, Usta says that it did not start.
