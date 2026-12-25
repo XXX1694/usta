@@ -1,0 +1,29 @@
+## Changelog
+
+- A folder that came in an archive or from a shared disk can carry git settings that run a command of their own. Usta now reads those settings before it calls git, shows the command and asks: "Trust this folder?" Until the answer nothing of it runs.
+- Copies of the session history from before an update are deleted after 30 days. When a session or a project is deleted, the older copies go at once, only the copy from before the last update stays for its 30 days.
+
+## Progress
+
+- **Trust in a folder** (`ade-git/src/trust.rs`). `git clone` brings no `.git/config`, an archive, a shared disk or a USB stick does.
+  - What was proven (`strange_config.rs`, and the same calls with git 2.52 by hand) before the change, by only looking at a folder: `core.fsmonitor` ran in almost every call, even `ls-files` and `check-ignore`; `filter.*.clean` and `filter.*.process` ran in gix and in `status`, `diff`, `diff-files`, `hash-object`; both also from a submodule, a linked worktree, `config.worktree`, `include.path` and `includeIf` (gix does not follow `hasconfig:`, git does). `core.sshCommand`, `credential.helper`, `merge.*.driver`, `core.hooksPath` and the hooks in `.git/hooks` run when something is fetched, merged, committed or checked out. `diff.external`, `diff.*.command`, `diff.*.textconv`, `core.pager` and the editor never ran: every diff of Usta says `--no-ext-diff --no-textconv`.
+  - One gate: `repo::open` and `run::Git::command` both ask `trust::allows` first, so no call of git and no reading by gix can pass by it. The config is read with the parser of gix, includes are followed whatever their condition says, submodules are found by the index. A config that cannot be read closes git as well. What was read is remembered by the stamps of the files, a second look costs a few `stat`.
+  - **Never started instead of asked about**: `core.fsmonitor` is switched off by the environment (`ade_core::git_starts_nothing`) in every git Usta starts, also the two outside of `ade-git` (`brief.rs`, `gates/state.rs`). It reaches submodules too. The price: a big repository with the watcher of git is read without it.
+  - **What counts as usual** (`trust/usual.rs`) and why: Git LFS and git-crypt, exact words and a program by its bare name or in a folder of installed programs, because the archive cannot put a program there; `core.hooksPath` inside the project (husky, lefthook, `.githooks`), because it can do no more than `.git/hooks`, which every program of git runs as well, and both run only when the person commits, pushes, merges or starts a session in a worktree; `ssh -i <key>` with harmless options; the usual keepers of passwords, `gh` and `glab`; `gpg` and 1Password; `merge.ours.driver = true`. Any sign of a shell (`;`, `$`, a new line) makes the line strange. `nbstripout` is asked about: `python -m` takes a module from the folder itself.
+  - Also asked about, by the documentation of git: `core.gitProxy`, `core.askPass`, `core.alternateRefsCommand`, `gc.recentObjectsHook`, `hook.*.command`, `gpg.*.defaultKeyCommand`, `remote.*.uploadpack`, `receivepack`, `vcs`, an address `ext::`, `protocol.ext.allow`, `lfs.extension.*`, `lfs.customtransfer.*`.
+  - The answer is kept in `trusted-folders.json` of the data folder: the folder of the repository and a SHA-256 of every line, never the line, which may hold a password. A new or changed line is asked about again, a line that went is not. One answer serves all worktrees.
+  - While git is closed: `is_repository` and `has_commits` still answer, so nobody is offered to begin a new repository; secrets are looked for by walking through the folder; the night does not start an agent there.
+- **Copies of the store** (`store/copies.rs`): older than 30 days go once a day (`Tidies`), all but the way back go together with a deleted session or project. The way back is the newest copy with an older schema.
+
+## Known issues
+
+- Hooks that came in the archive (`.git/hooks`, or `core.hooksPath` inside the project) are not asked about. They run at the first commit, push, merge or worktree, as in every other program of git.
+- An agent and the person's own terminal call git themselves, with the folder's settings. For the agent Claude Code asks its own question first.
+- There is no list of trusted folders in Settings yet. To forget all answers, delete `trusted-folders.json` while Usta is closed.
+- The copy from before the last update still holds a deleted session for up to 30 days. The dialog says so.
+
+## Design
+
+- **A question about safety** (`dialogs::weigh`): title, one sentence, the exact command on the inset ground (whole, scrolled from 320 on), one quiet line with what follows. The keyboard stands on the safe answer, so Enter never says yes. "Trust the folder" is the one turquoise action, "Open without git" a word, Cancel at the end.
+- Signs nobody can see and long gaps in such a command are shown: `⟨U+202E⟩`, `⟨␣×500⟩`.
+- Changes of a folder whose git is closed hold the notice alone, at the top: no "No changes yet", which would not be true.

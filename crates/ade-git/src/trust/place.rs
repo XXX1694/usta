@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use gix::discover::repository;
+use gix::discover::upwards::Options;
 
 const GIT: &str = ".git";
 const COMMON: &str = "commondir";
@@ -23,7 +24,11 @@ impl Place {
     }
 
     pub(crate) fn around(folder: &Path) -> Option<Self> {
-        let (found, _) = gix::discover::upwards(folder).ok()?;
+        let options = Options {
+            cross_fs: true,
+            ..Options::default()
+        };
+        let (found, _) = gix::discover::upwards_opts(folder, options).ok()?;
         Some(match found {
             repository::Path::LinkedWorkTree { work_dir, git_dir } => {
                 Self::at(git_dir, Some(work_dir))

@@ -80,6 +80,10 @@ impl Ground {
 
     fn is_the_main_folder(&self) -> Result<Ready, QueueReason> {
         let root = self.yard.root.clone();
+        let brings = ade_git::untrusted_commands(&root);
+        if !brings.is_empty() {
+            return Err(not_ready(&GitError::Untrusted(brings)));
+        }
         if let Some(hooks) = &self.yard.hooks {
             let installed = hooks.install(&root);
             installed.map_err(|error| QueueReason::Hooks(error.to_string()))?;
