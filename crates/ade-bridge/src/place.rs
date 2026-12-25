@@ -2,9 +2,6 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::deed::quoted;
-use crate::said::word;
-
 const FOLDERS: [&str; 6] = [
     "cwd",
     "workdir",
@@ -30,6 +27,14 @@ const HARMLESS: [&str; 13] = [
 ];
 const PAGERS: [&str; 2] = ["PAGER", "GIT_PAGER"];
 
+pub fn quoted(part: &str) -> String {
+    let is_simple = |byte: u8| byte.is_ascii_alphanumeric() || b"_-./=:,+@%".contains(&byte);
+    match !part.is_empty() && part.bytes().all(is_simple) {
+        true => part.to_owned(),
+        false => format!("'{}'", part.replace('\'', r"'\''")),
+    }
+}
+
 fn changes_nothing(name: &str, value: &str) -> bool {
     HARMLESS.contains(&name) || PAGERS.contains(&name) && value == "cat"
 }
@@ -39,7 +44,7 @@ fn is_the_same(folder: &Path, other: &Path) -> bool {
     folder == other || real(folder).is_some_and(|folder| Some(folder) == real(other))
 }
 
-pub(crate) fn told_whole<'a>(
+pub fn told_whole<'a>(
     command: &str,
     folder: &Path,
     runs_in: Option<&Path>,
@@ -55,8 +60,8 @@ pub(crate) fn told_whole<'a>(
     parts.join(" && ")
 }
 
-pub(crate) fn told_by(command: &str, folder: &Path, input: &Value) -> String {
-    let runs_in = FOLDERS.iter().find_map(|key| word(input, key));
+pub fn told_by(command: &str, folder: &Path, input: &Value) -> String {
+    let runs_in = FOLDERS.iter().find_map(|key| input.get(key)?.as_str());
     let variables = input.get("env").and_then(Value::as_object);
     let variables = variables.into_iter().flatten();
     let variables = variables.filter_map(|(name, value)| Some((name.as_str(), value.as_str()?)));

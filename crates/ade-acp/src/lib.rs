@@ -14,7 +14,6 @@ mod lacks;
 mod life;
 mod link;
 mod may;
-mod place;
 mod process;
 mod requests;
 mod said;

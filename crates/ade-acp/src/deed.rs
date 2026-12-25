@@ -1,9 +1,9 @@
 use std::path::Path;
 
+use ade_bridge::{quoted, told_by};
 use ade_git::{Hunk, LineKind, hunks};
 use serde_json::{Map, Value, json};
 
-use crate::place::told_by;
 use crate::said::{Call, Kind, seen_line, word};
 
 const COMMANDS: [&str; 4] = ["command", "cmd", "script", "commandLine"];
@@ -33,14 +33,6 @@ struct Change<'a> {
 
 fn first<'a>(input: &'a Value, keys: &[&str]) -> Option<&'a str> {
     keys.iter().find_map(|key| word(input, key))
-}
-
-pub(crate) fn quoted(part: &str) -> String {
-    let is_simple = |byte: u8| byte.is_ascii_alphanumeric() || b"_-./=:,+@%".contains(&byte);
-    match !part.is_empty() && part.bytes().all(is_simple) {
-        true => part.to_owned(),
-        false => format!("'{}'", part.replace('\'', r"'\''")),
-    }
 }
 
 pub(crate) fn command_line(program: &str, args: &[&str]) -> String {

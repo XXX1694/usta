@@ -32,7 +32,20 @@ pub(crate) struct Guests {
     home: PathBuf,
     seats: Arc<Seats>,
     errands: mpsc::UnboundedSender<Errand>,
-    all: Mutex<HashMap<SessionId, Arc<Talk>>>,
+    all: Mutex<HashMap<SessionId, Sits>>,
+}
+
+struct Sits {
+    talk: Arc<Talk>,
+    is_leaving: bool,
+    next: Option<Box<GuestStart>>,
+}
+
+impl Sits {
+    fn leaves(&mut self) {
+        self.is_leaving = true;
+        self.talk.closes();
+    }
 }
 
 struct Ground {
@@ -147,16 +160,29 @@ impl Guests {
     }
 
     fn does(self: &Arc<Self>, session: SessionId, wish: GuestWish) {
-        let talk = held(&self.all).get(&session).cloned();
-        match (wish, talk) {
-            (GuestWish::Begin(start), None) => self.begins(session, *start),
+        if let GuestWish::Begin(start) = wish {
+            return self.is_called(session, start);
+        }
+        match (wish, held(&self.all).get_mut(&session)) {
+            (GuestWish::Say(text), Some(sits)) => sits.talk.says(text),
+            (GuestWish::Choose { setting, value }, Some(sits)) => {
+                sits.talk.chooses(setting, value);
+            }
+            (GuestWish::Stop, Some(sits)) => sits.talk.stops(),
+            (GuestWish::Close, Some(sits)) => sits.leaves(),
             (GuestWish::Begin(_), Some(_)) => {}
-            (GuestWish::Say(text), Some(talk)) => talk.says(text),
-            (GuestWish::Choose { setting, value }, Some(talk)) => talk.chooses(setting, value),
-            (GuestWish::Stop, Some(talk)) => talk.stops(),
-            (GuestWish::Close, Some(talk)) => talk.closes(),
             (_, None) => tracing::warn!(%session, "a window speaks to an agent that is not here"),
         }
+    }
+
+    fn is_called(self: &Arc<Self>, session: SessionId, start: Box<GuestStart>) {
+        if let Some(sits) = held(&self.all).get_mut(&session) {
+            if sits.is_leaving {
+                sits.next = Some(start);
+            }
+            return;
+        }
+        self.begins(session, *start);
     }
 
     fn begins(self: &Arc<Self>, session: SessionId, start: GuestStart) {
@@ -180,7 +206,12 @@ impl Guests {
         };
         let speaker = self.speakers.of(session);
         let talk = Arc::new(Talk::begins(ground.prepares(start), speaker));
-        held(&self.all).insert(session, Arc::clone(&talk));
+        let sits = Sits {
+            talk: Arc::clone(&talk),
+            is_leaving: false,
+            next: None,
+        };
+        held(&self.all).insert(session, sits);
         self.seats.changes.notify_waiters();
         let guests = Arc::downgrade(self);
         tokio::spawn(async move {
@@ -193,10 +224,13 @@ impl Guests {
         });
     }
 
-    fn is_gone(&self, session: SessionId, over: &Over) {
+    fn is_gone(self: &Arc<Self>, session: SessionId, over: &Over) {
         tracing::info!(%session, "a guest left");
-        held(&self.all).remove(&session);
-        self.settles(session, settled(over));
+        let gone = held(&self.all).remove(&session);
+        match gone.and_then(|sits| sits.next) {
+            Some(next) => self.begins(session, *next),
+            None => self.settles(session, settled(over)),
+        }
         self.seats.changes.notify_waiters();
     }
 
@@ -205,8 +239,9 @@ impl Guests {
     }
 
     fn closes(&self, session: SessionId) {
-        if let Some(talk) = held(&self.all).get(&session) {
-            talk.closes();
+        if let Some(sits) = held(&self.all).get_mut(&session) {
+            sits.next = None;
+            sits.leaves();
         }
     }
 
@@ -215,10 +250,12 @@ impl Guests {
     }
 
     pub(crate) async fn all_leave(&self) -> usize {
-        let all: Vec<Arc<Talk>> = held(&self.all).values().cloned().collect();
-        for talk in &all {
-            talk.closes();
-        }
+        let leaving = held(&self.all).values_mut().map(|sits| {
+            sits.next = None;
+            sits.leaves();
+            Arc::clone(&sits.talk)
+        });
+        let all: Vec<Arc<Talk>> = leaving.collect();
         let leave = async {
             for talk in &all {
                 talk.is_over().await;
