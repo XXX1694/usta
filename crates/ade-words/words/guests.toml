@@ -41,6 +41,10 @@ ru = "Вход в {agent} не выполнен"
 en = "Sign in to it in the terminal, then start again."
 ru = "Войдите в него в терминале и начните снова."
 
+[sign_in_with_a_key]
+en = "It takes an API key, Vertex or Code Assist. A personal account works in Antigravity."
+ru = "Нужен ключ API, Vertex или Code Assist. С личным аккаунтом работает Antigravity."
+
 [account_not_let_in]
 with = ["agent"]
 en = "{agent} does not let this account in"

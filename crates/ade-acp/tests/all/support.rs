@@ -8,7 +8,8 @@ use ade_acp::{Begins, Over, Talk};
 use ade_bridge::{Bridge, Speaker};
 use ade_core::{
     AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, EventId, Guest, PermissionDecision,
-    QuestionAnswer, SessionId, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
+    ProjectId, QuestionAnswer, SessionId, TaskSession, TraceEvent, TraceKind, TracePayload,
+    UserReply,
 };
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -24,7 +25,7 @@ pub struct Rig {
     last_turn: Option<DateTime<Utc>>,
     heard: BusSubscription,
     bridge: Bridge,
-    _home: tempfile::TempDir,
+    pub home: tempfile::TempDir,
 }
 
 impl Rig {
@@ -58,8 +59,17 @@ impl Rig {
             last_turn: None,
             heard,
             bridge,
-            _home: home,
+            home,
         }
+    }
+
+    pub async fn belongs_to(&mut self, project: ProjectId) {
+        self.session.project_id = Some(project);
+        self.session.touch();
+        self.session.updated_at += Duration::from_millis(5);
+        self.bus.publish_session(self.session.clone());
+        self.session_that("its project", |session| session.project_id == Some(project))
+            .await;
     }
 
     pub fn id(&self) -> SessionId {

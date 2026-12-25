@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod able;
+mod checked;
 mod ends;
 mod guarded;
 mod lacking;

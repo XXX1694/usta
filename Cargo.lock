@@ -178,6 +178,7 @@ dependencies = [
  "ade-bridge",
  "ade-core",
  "ade-git",
+ "ade-project",
  "base64 0.23.1",
  "chrono",
  "serde",

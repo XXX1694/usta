@@ -44,6 +44,11 @@ ru = "Прочее"
 en = "Unknown model"
 ru = "Неизвестная модель"
 
+[does_not_tell]
+with = ["agent"]
+en = "{agent} does not tell what it spends."
+ru = "{agent} не сообщает, сколько тратит."
+
 [total]
 en = "Total"
 ru = "Всего"

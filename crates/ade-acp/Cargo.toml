@@ -30,5 +30,6 @@ toml.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+ade-project.workspace = true
 chrono.workspace = true
 tempfile.workspace = true

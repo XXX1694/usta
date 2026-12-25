@@ -12,6 +12,14 @@ fn after_it_ended(trouble: &Trouble, case: Case) -> &'static str {
     }
 }
 
+fn how_to_sign_in(id: &str) -> &'static str {
+    let known = ade_host::known_guest(id);
+    match known.is_some_and(|known| known.instead.is_some()) {
+        true => say::guests::sign_in_with_a_key(),
+        false => say::guests::sign_in_there_then_start(),
+    }
+}
+
 pub fn told_of_a_guest(trouble: &Trouble, guest: &Guest, now: DateTime<Utc>, case: Case) -> Told {
     let name = guest.name.as_str();
     let ended = after_it_ended(trouble, case);
@@ -24,18 +32,18 @@ pub fn told_of_a_guest(trouble: &Trouble, guest: &Guest, now: DateTime<Utc>, cas
             say::guests::ran_another(name),
             say::guests::usta_stopped_it().to_owned(),
         ),
-        Cause::Guest(guest) => match guest {
+        Cause::Guest(lacks) => match lacks {
             GuestTrouble::Program => (
                 say::guests::is_not_here(name),
                 say::guests::install_it_then_start().to_owned(),
             ),
             GuestTrouble::SignIn => (
                 say::guests::not_signed_in(name),
-                say::guests::sign_in_there_then_start().to_owned(),
+                how_to_sign_in(&guest.id).to_owned(),
             ),
             GuestTrouble::Access => (
                 say::guests::account_not_let_in(name),
-                say::guests::sign_in_there_then_start().to_owned(),
+                how_to_sign_in(&guest.id).to_owned(),
             ),
             GuestTrouble::Trust => (
                 say::guests::asks_to_trust(name),
