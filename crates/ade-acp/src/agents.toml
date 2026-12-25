@@ -6,6 +6,7 @@ args = ["--acp"]
 install = "brew install gemini-cli"
 update = "brew upgrade gemini-cli"
 always_asks = true
+settings = "gemini"
 instead = "antigravity"
 keys = ["GEMINI_", "GOOGLE_", "CLOUDSDK_"]
 

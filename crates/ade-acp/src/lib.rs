@@ -7,6 +7,7 @@ mod deed;
 mod files;
 mod form;
 mod frame;
+mod gemini;
 mod lacks;
 mod life;
 mod link;

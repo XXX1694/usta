@@ -40,6 +40,9 @@ impl Life {
                 what,
                 decision,
             } => {
+                if choices.is_a_yes(&decision) {
+                    what.iter().for_each(|what| self.speaker.gives(what.told()));
+                }
                 if !self.is_answered(&id, Ok(choices.outcome(&decision))) {
                     return;
                 }

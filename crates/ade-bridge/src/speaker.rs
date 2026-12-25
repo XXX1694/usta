@@ -47,6 +47,14 @@ impl Speaker {
         self.shared.judges(self.session, &event).await
     }
 
+    pub fn gives(&self, what: String) {
+        self.shared.gives(self.session, what);
+    }
+
+    pub fn takes_back(&self) {
+        self.shared.takes_back(self.session);
+    }
+
     pub fn did_unasked(&self, call: ToolCall) {
         let session = self.session;
         self.shared.takes(Incoming::Unasked { session, call });

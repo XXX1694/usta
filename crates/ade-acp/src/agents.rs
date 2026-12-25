@@ -40,6 +40,8 @@ pub struct Described {
     #[serde(default)]
     pub instead: Option<String>,
     #[serde(default)]
+    pub(crate) settings: Option<String>,
+    #[serde(default)]
     keys: Vec<String>,
 }
 
@@ -80,6 +82,7 @@ impl Described {
             update: None,
             always_asks: false,
             instead: None,
+            settings: None,
             keys: Vec::new(),
         })
     }

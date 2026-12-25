@@ -96,6 +96,7 @@ impl Life {
         self.tells_what_no_call_told().await;
         self.calls.turn_is_over();
         self.yes.turn_is_over();
+        self.speaker.takes_back();
         self.watch.turn_is_over();
         self.shells.turn_is_over();
         self.lets_go_of_questions();

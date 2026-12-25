@@ -1,6 +1,8 @@
 mod asking;
+mod before;
 mod body;
 mod gate;
+mod given;
 mod hearing;
 mod looks;
 mod moving;
@@ -33,6 +35,7 @@ use crate::status::StatusLine;
 use crate::tools::{Asked, TOOL_USE_HEADER, Tools, as_tool_use};
 use crate::visit::{AskId, Visit};
 use gate::{Gate, Leaves, Shown};
+use given::Given;
 use moving::Moving;
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
@@ -131,6 +134,7 @@ pub(crate) struct Shared {
     visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
+    given: Given,
 }
 
 impl Shared {
@@ -148,6 +152,7 @@ impl Shared {
             visits: Arc::default(),
             tools,
             patience,
+            given: Given::default(),
         }
     }
 
