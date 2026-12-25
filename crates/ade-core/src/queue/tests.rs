@@ -163,7 +163,7 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
                 ("passed", Done),
                 ("did not pass", Failed),
                 ("did not run", Failed),
-                ("crashed", Checking),
+                ("crashed", Starting),
                 ("stopped", Stopped),
             ],
         ),

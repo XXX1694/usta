@@ -340,6 +340,11 @@ impl Drive {
             .asks(move |store| store.keep_queued(&[kept], run.as_ref(), send.as_ref()))
             .await;
         said(written);
+        if task.step.is_over()
+            && let Some(session) = task.session_id
+        {
+            self.grounds.halts.lets_go_on(session);
+        }
         self.is_now(task);
         if let Some(cause) = &moved.pauses {
             (self.rules.paused, self.rules.why) = (true, Some(cause.clone()));

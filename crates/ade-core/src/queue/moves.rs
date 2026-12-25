@@ -187,7 +187,10 @@ impl QueuedTask {
             {
                 return Ok(self.falls(cause, at));
             }
-            (Step::Limited | Step::Checking, News::Fell(cause)) if cause.ended_the_agent() => task,
+            (Step::Checking, News::Fell(cause)) if cause.ended_the_agent() => {
+                return Ok(self.falls(cause, at));
+            }
+            (Step::Limited, News::Fell(cause)) if cause.ended_the_agent() => task,
             (step, News::StoppedBy(why)) if !step.is_over() && why.may_be_given(Step::Stopped) => {
                 task.goes(Step::Stopped, Some(why), at)
             }

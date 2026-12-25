@@ -230,3 +230,23 @@ fn a_limit_is_waited_for_until_the_last_empty_window_is_reset() {
         .collect();
     assert_eq!(tries, [30, 60, 120, 300, 300, 300]);
 }
+
+#[test]
+fn checks_nobody_waits_for_any_more_are_told_a_moment_later() {
+    let left = session(AgentStatus::Idle, GateStatus::NotRun);
+    let checking = task(QueueStep::Checking);
+    assert_eq!(
+        sees(&left).news(&checking),
+        None,
+        "its agent may be gone, that is told first"
+    );
+    let later = Sight {
+        now: time::now() + TimeDelta::seconds(6),
+        ..sees(&left)
+    };
+    let news = later.news(&checking);
+    assert!(
+        matches!(news, Some(QueueNews::ChecksDidNotRun(_))),
+        "{news:?}"
+    );
+}
