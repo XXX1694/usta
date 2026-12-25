@@ -1,0 +1,9 @@
+# scene home
+# only 1440x900-en 880x640-ru
+key cmd-,
+wait 900
+scroll id:settings-scroll 0 -1450 pixel
+wait 600
+click id:keys-search
+type side
+wait 600

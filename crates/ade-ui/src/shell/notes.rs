@@ -22,7 +22,7 @@ fn waits(status: AgentStatus) -> bool {
 impl Shell {
     pub(super) fn announce(&mut self, change: Change, window: &mut Window, cx: &mut Context<Self>) {
         let id = match change {
-            Change::Session(id) => id,
+            Change::Session(id) | Change::PrNeedsYou(id) => id,
             Change::SessionRemoved(id) => {
                 toasts::dismiss_key(&toasts::of_session(id), cx);
                 return self.notifier.forget(id);
@@ -36,16 +36,31 @@ impl Shell {
         let open = view.is_in_sight(id);
         let watching = open && window.is_window_active();
         let listed = view.view() == CenterView::Home || view.sidebar_shown();
-        if !waits(session.agent_status) {
+        let of_the_pr = matches!(change, Change::PrNeedsYou(_));
+        let told = view.pr_told(id).filter(|_| of_the_pr);
+        if !waits(session.agent_status) && !of_the_pr {
             toasts::dismiss_question(id, cx);
         }
-        let Some(note) = self.notifier.session(&session) else {
+        let note = match told {
+            Some((_, message)) => Some(Note {
+                title: session.shown_title().to_owned(),
+                message,
+                urgent: true,
+            }),
+            None if of_the_pr => None,
+            None => self.notifier.session(&session),
+        };
+        let Some(note) = note else {
             return;
         };
         if watching {
             return;
         }
-        if let Some(sound) = Sound::of(session.agent_status, note.urgent) {
+        let status = match of_the_pr {
+            true => AgentStatus::NeedsYou,
+            false => session.agent_status,
+        };
+        if let Some(sound) = Sound::of(status, note.urgent) {
             let person = match window.is_window_active() {
                 true => Person::Here,
                 false => Person::Away,
@@ -65,7 +80,7 @@ impl Shell {
                 .title(note.title)
                 .delivery(NotificationDelivery::System)
                 .on_click(move |_, _, cx| {
-                    cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                    cockpit.update(cx, |cockpit, cx| cockpit.open_what_waits(id, cx));
                 });
             window.push_notification(system, cx);
         }
@@ -91,7 +106,7 @@ impl Shell {
                 .about_session(id, note.urgent)
                 .title(note.title.clone())
                 .on_click(move |_, cx| {
-                    opener.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+                    opener.update(cx, |cockpit, cx| cockpit.open_what_waits(id, cx));
                 }),
             window,
             cx,

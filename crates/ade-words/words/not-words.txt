@@ -94,6 +94,7 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-draw/src/table.rs
 ade-draw/src/write.rs
+ade-forge/
 ade-git/src/actions.rs
 ade-git/src/checkpoint.rs
 ade-git/src/checkpoint/
@@ -106,6 +107,7 @@ ade-git/src/patch.rs
 ade-git/src/pull.rs
 ade-git/src/quiet.rs
 ade-git/src/remote.rs
+ade-git/src/since.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
@@ -122,10 +124,13 @@ ade-host/src/windows.rs
 ade-host/src/wire/
 ade-mcp/
 ade-project/src/concern.rs
+ade-project/src/decisions.rs
 ade-project/src/detect.rs
 ade-project/src/ended.rs
 ade-project/src/frontmatter.rs
 ade-project/src/ground.rs
+ade-project/src/knowledge/clash/
+ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
 ade-release/src
@@ -139,6 +144,8 @@ ade-services/src/mcp.rs
 ade-services/src/mcp/
 ade-services/src/pipe.rs
 ade-services/src/ssh.rs
+ade-small/src/job.rs
+ade-small/src/battery.rs
 ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs
@@ -148,9 +155,13 @@ ade-ui/src/carried/native.rs
 ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
+ade-ui/src/demo_ground.rs
+ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/fault/git/asks.rs
+ade-ui/src/stage/forge.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
+ade-ui/src/forge/asks.rs
 ade-ui/src/gallery
 ade-ui/src/glass/buffer.rs
 ade-ui/src/glass/metal.rs
@@ -179,6 +190,7 @@ ade-project/src/gates.rs
 ade-project/src/gates/
 ade-project/src/kit.rs
 # single texts
+{program} auth login --hostname {domain}
 Usta
 Claude Code
 Codex
@@ -247,6 +259,7 @@ origin/{branch}
 usta-look-{}
 {}.svg
 Downloads
+Input
 node-{ix}
 detail-{step}
 the picture is too large

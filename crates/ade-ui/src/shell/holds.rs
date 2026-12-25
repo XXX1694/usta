@@ -26,13 +26,20 @@ impl Shell {
                 }
                 false => {
                     cockpit.hold_command(false, cx);
-                    Some(cockpit.leaves().timestamp_millis())
+                    Some(cockpit.leaves(cx).timestamp_millis())
                 }
             });
             layout_memory::change(cx, |kept| kept.left_at = left_at);
             if is_here {
                 shelf::look_again(cx);
             }
+        })
+    }
+
+    pub(super) fn keeps_the_keyboard(window: &mut Window, cx: &mut Context<Self>) -> Subscription {
+        cx.on_focus_lost(window, |this, window, cx| {
+            let page = this.cockpit.read(cx).page_focus().clone();
+            window.focus(&page, cx);
         })
     }
 }

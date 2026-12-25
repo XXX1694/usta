@@ -18,6 +18,7 @@ mod greeting;
 mod guards;
 mod install;
 mod key;
+mod loaded;
 mod mended;
 mod orchestrator_guard;
 mod overwrite;
@@ -73,6 +74,7 @@ pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, Tool
 pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
 pub use greeting::{Greeting, config_file, greeting};
 pub use install::{Health, Installer, OBSERVED};
+pub use loaded::{LoadedRule, LoadedRules, first_request};
 pub use patch::{FileChange, file_change};
 pub use proofs::latest_proof;
 pub use reach::reaches_claude;
@@ -177,7 +179,8 @@ impl Bridge {
         let engine = Engine::new(bus.clone(), checks, news.clone(), received);
         let engine = Arc::new(Mutex::new(engine));
         let engine_door = incoming.clone();
-        let served = Shared::new(key.clone(), incoming, Guards::on(&bus), tools, patience);
+        let served = Shared::new(key.clone(), incoming, Guards::on(&bus), tools, patience)
+            .noting(LoadedRules::at(home));
         let address = Address::new(&forwarder, &bound, &key)?;
         let doorstep = address.doorstep().clone();
         let hatch = Door::over(bound, served.clone());

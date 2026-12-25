@@ -9,19 +9,21 @@ members = [
     "crates/ade-devices",
     "crates/ade-draw",
     "crates/ade-files",
+    "crates/ade-forge",
     "crates/ade-git",
     "crates/ade-host",
     "crates/ade-mcp",
     "crates/ade-project",
     "crates/ade-release",
     "crates/ade-services",
+    "crates/ade-small",
     "crates/ade-terminal",
     "crates/ade-ui",
     "crates/ade-words",
 ]
 
 [workspace.package]
-version = "0.6.3"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
@@ -34,12 +36,15 @@ ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
 ade-devices = { path = "crates/ade-devices" }
 ade-draw = { path = "crates/ade-draw" }
+ade-forge = { path = "crates/ade-forge" }
+ade-files = { path = "crates/ade-files" }
 ade-git = { path = "crates/ade-git" }
 ade-host = { path = "crates/ade-host" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-release = { path = "crates/ade-release" }
 ade-services = { path = "crates/ade-services" }
+ade-small = { path = "crates/ade-small" }
 ade-terminal = { path = "crates/ade-terminal" }
 ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
@@ -55,9 +60,13 @@ dispatch2 = "0.3.1"
 encoding_rs = "0.8.44"
 futures-channel = "0.3.34"
 gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
+globset = { version = "0.4.22", default-features = false }
 gpui-kit = "1.0.0"
 h2 = "0.4.21"
 http = "1.6.0"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", default-features = false }
+hyper-util = { version = "0.1.22", default-features = false }
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
 mach2 = "0.8.1"
@@ -104,6 +113,9 @@ strip = "symbols"
 opt-level = 1
 
 [profile.dev.package.ade-draw]
+opt-level = 2
+
+[profile.dev.package.ade-project]
 opt-level = 2
 
 [profile.debugger]

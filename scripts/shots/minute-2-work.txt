@@ -1,0 +1,5 @@
+# scene minute
+# only 1440x900-en
+wait 800
+key enter
+wait 9000
