@@ -7,7 +7,7 @@ use gpui_kit::{
 use super::text::{LargerText, SmallerText, UsualText};
 use super::{
     GoHome, LookForUpdate, NewSession, NewTask, NextNeedsYou, OpenPalette, OpenSettings, Quit,
-    ShowAbout, ShowBoard, ShowChanges, ShowPreview, ShowTeam, ShowVersions, StopAgent,
+    ShowAbout, ShowBoard, ShowChanges, ShowPreview, ShowTeam, ShowVersions, StopAgent, ToggleBar,
     ToggleCommits, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
 };
 use crate::closed;
