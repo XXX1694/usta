@@ -82,7 +82,7 @@ impl Shared {
 
     pub(crate) fn set_palette(&self, palette: Palette) {
         *self.palette.lock().unwrap_or_else(PoisonError::into_inner) = palette;
-        self.dirty.store(true, Ordering::Release);
+        self.wake();
     }
 
     pub(crate) fn size(&self) -> GridSize {
