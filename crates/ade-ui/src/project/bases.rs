@@ -134,3 +134,85 @@ pub(super) fn bases(
     rows.extend(unsure);
     Some(page::section(leaf, say::bases::title(), rows, cx))
 }
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{Engine, Lack};
+    use ade_services::Trouble;
+    use ade_words::{Tongue, said_in};
+
+    use super::*;
+    use crate::cockpit::why_not;
+
+    #[test]
+    fn whatever_is_not_known_is_said_in_both_languages_with_its_name() {
+        let variable = || "DATABASE_URL".to_owned();
+        let all = [
+            Unsure::IsElsewhere {
+                variable: variable(),
+            },
+            Unsure::IsNobodys {
+                variable: variable(),
+                port: 3306,
+            },
+            Unsure::IsBuilt {
+                variable: variable(),
+            },
+            Unsure::HasTwoAnswers {
+                variable: variable(),
+            },
+            Unsure::ComposeUnread {
+                variable: variable(),
+            },
+            Unsure::IsInParts {
+                variable: variable(),
+            },
+        ];
+        for unsure in all {
+            let told =
+                [Tongue::English, Tongue::Russian].map(|it| said_in(it, || why_unsure(&unsure)));
+            assert!(told.iter().all(|it| it.starts_with("DATABASE_URL")));
+            assert_ne!(told[0], told[1]);
+        }
+    }
+
+    #[test]
+    fn whatever_kept_a_base_from_being_made_is_a_sentence() {
+        let name = || "harbor_dev_copy_2".to_owned();
+        for trouble in [
+            Trouble::Docker(Lack::NoProgram),
+            Trouble::Docker(Lack::NotRunning),
+            Trouble::ServiceSleeps {
+                service: "db".to_owned(),
+            },
+            Trouble::Strange { name: name() },
+            Trouble::IsAnother {
+                variable: "DATABASE_URL".to_owned(),
+            },
+            Trouble::Said {
+                name: name(),
+                why: "no space left".to_owned(),
+            },
+        ] {
+            let told =
+                [Tongue::English, Tongue::Russian].map(|it| said_in(it, || why_not(&trouble)));
+            assert!(told.iter().all(|it| it.ends_with('.')), "{told:?}");
+            assert_ne!(told[0], told[1]);
+        }
+    }
+
+    #[test]
+    fn the_example_names_a_base_of_a_server_and_never_a_path() {
+        let file = Base::File {
+            path: "db/dev.sqlite3".to_owned(),
+        };
+        let server = Base::Server {
+            engine: Engine::Postgres,
+            service: "db".to_owned(),
+            name: "harbor_dev".to_owned(),
+            variables: Vec::new(),
+        };
+        assert!(example(&[file.clone(), server]).contains("harbor_dev_copy_2"));
+        assert!(!example(&[file]).contains("db/dev"));
+    }
+}
