@@ -28,6 +28,7 @@ pub mod recorder;
 pub mod reply;
 pub mod session;
 mod shell;
+pub mod spending;
 pub mod spent;
 pub mod store;
 pub mod team;
@@ -73,6 +74,7 @@ pub use session::{
     AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
     title_of,
 };
+pub use spending::Spending;
 pub use spent::{AgentSpent, Spent};
 pub use store::{
     EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,

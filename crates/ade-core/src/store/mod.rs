@@ -14,6 +14,7 @@ mod project;
 mod renew;
 mod requests;
 mod session;
+mod spending;
 mod spoken;
 mod trace;
 mod unsent;

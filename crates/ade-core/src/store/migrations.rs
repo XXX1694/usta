@@ -165,6 +165,16 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN heard INTEGER NOT NULL DEFAULT 1;
     UPDATE sessions SET heard = 0;
     CREATE INDEX sessions_not_heard ON sessions (updated_at) WHERE heard = 0;",
+    "CREATE TABLE IF NOT EXISTS spending (
+        session_id TEXT NOT NULL,
+        project_id TEXT,
+        day TEXT NOT NULL,
+        model TEXT NOT NULL,
+        dollars REAL NOT NULL,
+        PRIMARY KEY (session_id, day, model)
+    );
+    CREATE INDEX IF NOT EXISTS spending_by_day ON spending (day);
+    CREATE TABLE IF NOT EXISTS spending_totals (session_id TEXT PRIMARY KEY NOT NULL, total REAL NOT NULL);",
     "CREATE TABLE forge_prs (
         session_id TEXT PRIMARY KEY NOT NULL,
         kind TEXT NOT NULL,

@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 use crate::support::log::{assert_same, read};
 use crate::support::{self, Repo, git};
 use ade_git::{
-    ChangeKind, Checkpoints, Distance, GitError, History, NameKind, Part, Standing, commit_detail,
-    commit_page, create_branch, find_commit, watch_history,
+    ChangeKind, Checkpoints, Distance, GitError, History, NameKind, Part, Standing, begin_branch,
+    commit_detail, commit_page, create_branch, find_commit, watch_history,
 };
 
 fn standing_of(history: &History, subject: &str) -> Standing {
@@ -271,4 +271,21 @@ fn a_commit_in_any_worktree_is_heard() {
         before,
         "files are not history"
     );
+}
+
+#[test]
+fn a_branch_begins_where_nobody_stands_on_one() {
+    let repo = Repo::new();
+    repo.write("a.txt", "one\n");
+    repo.commit_all("first");
+    repo.git(&["checkout", "--quiet", "--detach"]);
+    repo.write("a.txt", "two\n");
+
+    begin_branch(&repo.root, " coupons ").unwrap();
+
+    let branch = repo.git(&["branch", "--show-current"]);
+    assert_eq!(branch.trim(), "coupons");
+    assert_eq!(repo.read("a.txt"), "two\n", "the edits come along");
+    let again = begin_branch(&repo.root, "coupons");
+    assert!(matches!(again, Err(GitError::BranchExists(_))));
 }

@@ -75,6 +75,29 @@ pub fn discard_file(root: &Path, file: &FileDiff) -> Result<Reverted, GitError> 
     Ok(Reverted { backup, unstaged })
 }
 
+fn kept_together(root: &Path, whole: &[u8], unstaged: Vec<u8>) -> Result<Reverted, GitError> {
+    let repo = repo::open(root)?;
+    let backup = backup::write(&repo::git_dir(&repo)?, whole)?;
+    Ok(Reverted { backup, unstaged })
+}
+
+pub fn discard_every(root: &Path, files: &[FileDiff]) -> Result<Reverted, GitError> {
+    let (mut whole, mut unstaged) = (Vec::new(), Vec::new());
+    for file in files {
+        match discard_file(root, file) {
+            Ok(reverted) => {
+                whole.extend(fs::read(&reverted.backup)?);
+                unstaged.extend(reverted.unstaged);
+            }
+            Err(error) => {
+                restore(root, &kept_together(root, &whole, unstaged)?)?;
+                return Err(error);
+            }
+        }
+    }
+    kept_together(root, &whole, unstaged)
+}
+
 pub fn restore(root: &Path, reverted: &Reverted) -> Result<(), GitError> {
     let repo = repo::open(root)?;
     let root = repo::root(&repo)?;
