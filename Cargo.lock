@@ -376,6 +376,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-release"
+version = "0.5.2"
+dependencies = [
+ "ade-core",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "ade-terminal"
 version = "0.5.2"
 dependencies = [
