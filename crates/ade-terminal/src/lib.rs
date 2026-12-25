@@ -11,6 +11,7 @@ mod proxy;
 mod screen;
 mod snapshot;
 mod terminal;
+mod tidy;
 
 pub use color::{Palette, Rgb};
 pub use command::{Command, default_shell, quote};

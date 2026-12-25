@@ -202,3 +202,24 @@ fn a_person_who_takes_a_shell_sends_the_agents_screen_away(cx: &mut TestAppConte
     frame(cx);
     assert_eq!(laid_out(&desk, id, cx), ["Shell", "Shell 2"]);
 }
+
+#[gpui_kit::test]
+fn the_terminal_behind_a_chat_keeps_a_short_history(cx: &mut TestAppContext) {
+    let stage = Stage::new("start; hear; yes line | head -n 4000; echo printed; rest\n");
+    let (desk, id, cx) = in_a_chat(&stage, cx);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        let view = cockpit.terminals().read(cx).agent(id).unwrap().view.clone();
+        view.update(cx, |view, cx| view.type_text("go\n", cx));
+    });
+    let told = |cx: &mut VisualTestContext| {
+        desk.cockpit.read_with(cx, |cockpit, cx| {
+            let agent = cockpit.terminals().read(cx).agent(id).unwrap();
+            let view = agent.view.read(cx);
+            (view.last_lines(1).unwrap_or_default(), view.history())
+        })
+    };
+    support::wait_until(cx, "the agent to print it all", |cx| {
+        told(cx).0.trim() == "printed"
+    });
+    assert_eq!(told(cx).1, 3_000, "the chat tells the rest");
+}

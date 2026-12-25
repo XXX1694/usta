@@ -9,3 +9,4 @@ mod alone;
 mod input;
 mod pty;
 mod screen;
+mod weight;
