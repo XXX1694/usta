@@ -18,13 +18,15 @@ pub mod layout {
 
     use gpui_kit::{Pixels, Rems, px, rems};
 
+    use crate::tokens::scale::{Size, at};
+
     pub const TRAFFIC_LIGHTS: Pixels = px(19.);
     #[cfg(target_os = "macos")]
     pub const LIGHTS_ROOM: Pixels = px(86.);
     #[cfg(not(target_os = "macos"))]
     pub const LIGHTS_ROOM: Pixels = px(12.);
-    pub const CORNER_ROOM: Pixels = px(180.);
-    pub const HEAD_TAKES: Pixels = px(120.);
+    pub const CORNER_ROOM: Size = at(180.);
+    pub const HEAD_TAKES: Size = at(120.);
     pub const WINDOW_WIDTH: Pixels = px(1440.);
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
@@ -34,11 +36,11 @@ pub mod layout {
     pub const REFUSAL_WIDTH: Pixels = px(440.);
     pub const REFUSAL_HEIGHT: Pixels = px(240.);
     pub const SIDEBAR_WIDTH: Pixels = px(264.);
-    pub const SIDEBAR_WORDED: Pixels = px(248.);
+    pub const SIDEBAR_WORDED: Size = at(248.);
     pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
     pub const PANEL_WIDTH: Pixels = px(480.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
-    pub const CENTER_MIN: Pixels = px(440.);
+    pub const CENTER_MIN: Size = at(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
@@ -54,9 +56,9 @@ pub mod layout {
     pub const WHEEL_BURST: u32 = 12;
     pub const TERMINAL_CURSOR_STROKE: Pixels = px(2.);
     pub const HAIRLINE: Pixels = px(1.);
-    pub const DIALOG_WIDTH: Pixels = px(520.);
-    pub const ALERT_WIDTH: Pixels = px(420.);
-    pub const STAGE_WIDTH: Pixels = px(720.);
-    pub const PALETTE_WIDTH: Pixels = px(640.);
-    pub const PALETTE_HEIGHT: Pixels = px(420.);
+    pub const DIALOG_WIDTH: Size = at(520.);
+    pub const ALERT_WIDTH: Size = at(420.);
+    pub const STAGE_WIDTH: Size = at(720.);
+    pub const PALETTE_WIDTH: Size = at(640.);
+    pub const PALETTE_HEIGHT: Size = at(420.);
 }

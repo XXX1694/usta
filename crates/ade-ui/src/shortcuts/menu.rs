@@ -9,6 +9,7 @@ use super::{
     ShowChanges, ShowPreview, ShowTeam, StopAgent, ToggleCommits, TogglePanel, ToggleSidebar,
     ToggleTerminal, anywhere,
 };
+use crate::closed;
 use crate::offscreen;
 use crate::quit;
 use crate::shell::Shell;
@@ -66,7 +67,7 @@ fn menu(name: &'static str, items: Vec<MenuItem>) -> Menu {
 }
 
 pub fn menus() -> Vec<Menu> {
-    vec![
+    closed::open_menus(vec![
         menu(
             "Usta",
             vec![
@@ -137,5 +138,5 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action(say::menu::on_github(), OpenRepository),
             ],
         ),
-    ]
+    ])
 }

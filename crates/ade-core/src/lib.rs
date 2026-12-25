@@ -35,11 +35,14 @@ pub mod trace;
 pub mod trouble;
 pub mod unsent;
 pub mod veil;
+pub mod wire;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
-pub use bus::{BusEvent, BusQueue, BusRecv, BusSubscription, EventBus, Listening};
+pub use bus::{
+    Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
+};
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
@@ -54,7 +57,7 @@ pub use open_files::allow_many_files;
 pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
-pub use recorder::{Recorder, spawn_recorder};
+pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession, title_of,

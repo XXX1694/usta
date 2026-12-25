@@ -154,7 +154,7 @@ fn sidebar_groups_place_each_session_once() {
         AgentStatus::ReadyForReview,
     );
 
-    let groups = sidebar_groups(&state, &[], "");
+    let groups = sidebar_groups(&state, &[]);
     let layout: Vec<(GroupKey, Vec<String>)> = groups
         .iter()
         .map(|group| (group.key, titles(&group.sessions)))
@@ -176,7 +176,7 @@ fn sidebar_groups_place_each_session_once() {
     );
     assert_eq!(groups[1].title, "harbor_app");
 
-    let groups = sidebar_groups(&state, &[review.id, unlock.id], "");
+    let groups = sidebar_groups(&state, &[review.id, unlock.id]);
     let layout: Vec<(GroupKey, Vec<String>)> = groups
         .iter()
         .map(|group| (group.key, titles(&group.sessions)))
@@ -196,35 +196,6 @@ fn sidebar_groups_place_each_session_once() {
             (GroupKey::Project(atlas.id), vec![]),
         ]
     );
-}
-
-#[test]
-fn searching_the_sidebar_keeps_only_matching_sessions_and_their_groups() {
-    let mut state = CockpitState::default();
-    let harbor = project(&mut state, "harbor_app");
-    let atlas = project(&mut state, "atlas-web");
-    session(
-        &mut state,
-        &harbor,
-        "Biometric unlock",
-        AgentStatus::Working,
-    );
-    session(&mut state, &atlas, "Sticky header", AgentStatus::NeedsYou);
-    session(
-        &mut state,
-        &atlas,
-        "Empty state",
-        AgentStatus::ReadyForReview,
-    );
-
-    let groups = sidebar_groups(&state, &[], "  HEADER ");
-    assert_eq!(groups.len(), 1);
-    assert_eq!(groups[0].key, GroupKey::Active);
-    assert_eq!(titles(&groups[0].sessions), ["Sticky header"]);
-    let groups = sidebar_groups(&state, &[], "empty");
-    assert_eq!(groups.len(), 1);
-    assert_eq!(groups[0].key, GroupKey::Project(atlas.id));
-    assert!(sidebar_groups(&state, &[], "nothing like this").is_empty());
 }
 
 #[test]

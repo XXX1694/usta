@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Haiku 5.5 · Claude Pro  
+ ▝▝   ▝▝   ~/work/harbor_app/tools/release/checks/ever__
+
+
+❯ Use the AskUserQuestion tool once with exactly one question: "Tea or coffee?" with options "Tea"
+  and "Coffee". After the answer, reply with only the chosen word. Do nothing else, use no other
+  tools.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Drink
+
+  Tea or coffee?
+  ❯ 1. Tea
+       Tea
+    2. Coffee
+       Coffee
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

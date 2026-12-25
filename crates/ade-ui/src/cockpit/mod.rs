@@ -1,6 +1,7 @@
 mod agent;
 mod answers;
 mod arrival;
+mod at_work;
 mod begin;
 mod board;
 mod choices;
@@ -60,6 +61,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use answers::Wait;
+pub use at_work::GitWork;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
@@ -123,8 +125,8 @@ pub struct Cockpit {
     store: Option<Arc<Store>>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
+    resync: history::Resync,
     pages: pages::Pages,
-    resyncing: bool,
     links: link::AgentLinks,
     repairs: repair::Repairs,
     kept: unsent::Kept,
@@ -178,8 +180,8 @@ impl Cockpit {
             store: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
+            resync: history::Resync::default(),
             pages: pages::Pages::default(),
-            resyncing: false,
             links: link::AgentLinks::default(),
             repairs: repair::Repairs::default(),
             kept: unsent::Kept::default(),

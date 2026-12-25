@@ -171,8 +171,8 @@ pub fn labelled(label: &'static str, control: impl IntoElement, cx: &App) -> Div
         .gap(measure::LABEL_GAP)
         .child(div().flex_none().w(measure::LABEL).child(aside(
             label,
-            face::META,
-            size::ROW_SM,
+            face::META.px(),
+            size::ROW_SM.px(),
             cx.theme().muted_foreground,
         )))
         .child(div().flex_1().min_w_0().child(control))
