@@ -346,3 +346,17 @@ fn a_wrapped_line_is_told_whole_and_knows_its_cells() {
     assert_eq!((wide.byte_at(2, 0), wide.byte_at(2, 1)), (Some(0), Some(0)));
     assert_eq!(wide.byte_at(2, 3), Some(4));
 }
+
+#[test]
+fn a_wrapped_name_of_two_byte_letters_keeps_its_cells() {
+    let mut emulator = screen(12, 4);
+    emulator.feed("see lib/\u{43a}\u{43e}\u{440}\u{437}\u{438}\u{43d}\u{430}.dart:3");
+    let line = emulator.snapshot().whole_line(0);
+    assert_eq!(line.byte_at(1, 0), Some(16));
+    let cells = line.rows_of(&(4..line.text().len()));
+    let cells: Vec<_> = cells
+        .iter()
+        .map(|cells| (cells.row, cells.start, cells.end))
+        .collect();
+    assert_eq!(cells, [(0, 4, 12), (1, 0, 10)]);
+}
