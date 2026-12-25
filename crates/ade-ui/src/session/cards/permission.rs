@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use ade_core::deeds::SHELL_TOOL;
 use ade_core::{
-    Asked, EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply, Wish,
+    AgentKind, Asked, EventId, PermissionDecision, PermissionMode, TimelineItem, TraceEvent,
+    TracePayload, UserReply, Wish,
 };
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -237,6 +238,10 @@ pub(in super::super) fn permission(
     };
     let card = held.card.clone();
     let wish = wish_of(event);
+    let session = view.cockpit.read(cx).state().session(session_id);
+    let in_auto = session.is_some_and(|session| {
+        session.agent == AgentKind::Claude && session.permission_mode == PermissionMode::Auto
+    });
     let shown = Face {
         id,
         agent: &asker.name,
@@ -247,6 +252,7 @@ pub(in super::super) fn permission(
         asked: asked.as_ref(),
         detail,
         wish: &wish,
+        in_auto,
         held,
         sent,
         ready: view.ready_share(id, cx),

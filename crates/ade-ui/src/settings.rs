@@ -187,22 +187,37 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
         say::settings::claude_code(),
-        [page::setting(
-            say::settings::device_tools,
-            Aside {
-                regret: Some(say::settings::device_tools_reach()),
-                told: Some(say::settings::device_tools_told().into()),
-            },
-            switch(
-                ids::SETTINGS_DEVICE_TOOLS,
-                say::settings::device_tools_spoken(),
-                chosen.allow_device_tools,
-                |prefs, on| {
-                    prefs.allow_device_tools = on;
+        [
+            page::setting(
+                say::settings::device_tools,
+                Aside {
+                    regret: Some(say::settings::device_tools_reach()),
+                    told: Some(say::settings::device_tools_told().into()),
                 },
+                switch(
+                    ids::SETTINGS_DEVICE_TOOLS,
+                    say::settings::device_tools_spoken(),
+                    chosen.allow_device_tools,
+                    |prefs, on| {
+                        prefs.allow_device_tools = on;
+                    },
+                ),
+                cx,
             ),
-            cx,
-        )],
+            page::setting(
+                say::settings::asks_before_final,
+                Aside::told(say::settings::a_script_gets_around()),
+                switch(
+                    ids::SETTINGS_ASKS_BEFORE_FINAL,
+                    say::settings::asks_before_final(),
+                    chosen.asks_before_final,
+                    |prefs, on| {
+                        prefs.asks_before_final = on;
+                    },
+                ),
+                cx,
+            ),
+        ],
         cx,
     )
 }

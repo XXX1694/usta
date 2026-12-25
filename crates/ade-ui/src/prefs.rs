@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::Duration;
 
-use ade_core::{Prefs, PrefsError, set_aside, time};
+use ade_core::{Prefs, PrefsError, guard, set_aside, time};
 use ade_words as say;
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
 use gpui_kit::{App, AppContext as _, Global, Task, Window};
@@ -105,6 +105,7 @@ pub fn install(loaded: Loaded, cx: &mut App) {
     follow_motion(loaded.prefs.reduce_motion, cx);
     tongue::follow(loaded.prefs.tongue, cx);
     text_size::follow(loaded.prefs.text_size, cx);
+    guard::turn(loaded.prefs.asks_before_final);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,
@@ -243,6 +244,7 @@ pub fn change(cx: &mut App, edit: impl FnOnce(&mut Prefs)) {
     let look_changed = prefs.current.look != wanted.look;
     let text_changed = prefs.current.text_size != wanted.text_size;
     prefs.current = wanted.clone();
+    guard::turn(wanted.asks_before_final);
     if motion_changed {
         follow_motion(wanted.reduce_motion, cx);
     }

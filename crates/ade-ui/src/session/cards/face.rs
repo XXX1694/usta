@@ -47,6 +47,7 @@ pub(crate) struct Face<'a> {
     pub asked: Option<&'a Asked>,
     pub detail: &'a str,
     pub wish: &'a Wish,
+    pub in_auto: bool,
     pub held: &'a Held,
     pub sent: bool,
     pub ready: f32,
@@ -237,11 +238,14 @@ pub(crate) fn face(
         asked,
         detail,
         wish,
+        in_auto,
         held,
         sent,
         ready,
         words,
     } = face;
+    let asks_anyway = in_auto && wish.guard().is_some();
+    let asks_anyway = asks_anyway.then(say::cards::asks_in_auto_too);
     let plan = is_plan(tool);
     let title = title(agent, tool, wish);
     let follows = match plan {
@@ -257,6 +261,7 @@ pub(crate) fn face(
     let spoken: Vec<&str> = [first]
         .into_iter()
         .chain(follows_aloud)
+        .chain(asks_anyway)
         .chain(whose)
         .collect();
     let named = SharedString::from(spoken.join(". "));
@@ -317,6 +322,7 @@ pub(crate) fn face(
                 })),
         )
         .children(follows.into_iter().map(|what| consequence(what, cx)))
+        .children(asks_anyway.map(|told| beneath(told, cx)))
         .children(notes.iter().map(|told| warning(note(told), cx)))
         .when(hidden > 0, |card| {
             card.child(

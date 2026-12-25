@@ -48,6 +48,8 @@ pub struct Prefs {
     #[serde(deserialize_with = "on_unless_told")]
     pub sounds: bool,
     pub allow_device_tools: bool,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub asks_before_final: bool,
     pub default_mode: PermissionMode,
     #[serde(deserialize_with = "known_or_usual")]
     pub default_model: ModelChoice,
@@ -82,6 +84,7 @@ impl Default for Prefs {
             system_notifications: true,
             sounds: true,
             allow_device_tools: false,
+            asks_before_final: true,
             default_mode: PermissionMode::Auto,
             default_model: ModelChoice::Opus,
             default_effort: Effort::High,
