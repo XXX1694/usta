@@ -69,11 +69,11 @@ impl Asked {
         let Self {
             text, tail, hidden, ..
         } = Self::new(self.kind, whole);
-        self.unsaved = Some(if hidden == 0 {
-            text
-        } else {
-            format!("{text}\n… {hidden} characters are not shown …\n{tail}")
-        });
+        let shown = match hidden {
+            0 => text,
+            _ => format!("{text}\n… {hidden} characters are not shown …\n{tail}"),
+        };
+        self.unsaved = Some(shown.into());
         self
     }
 
