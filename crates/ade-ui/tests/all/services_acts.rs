@@ -382,3 +382,17 @@ fn a_pinned_panel_asks_about_everybody_but_its_own_session(cx: &mut TestAppConte
         "the panel is still of the first"
     );
 }
+
+#[gpui_kit::test]
+fn only_the_panel_that_is_seen_asks_docker(cx: &mut TestAppContext) {
+    let (yard, cx) = yard(cx, nothing, &[]);
+    let watches =
+        |cx: &mut VisualTestContext| yard.view.read_with(cx, |view, _| view.is_watching());
+    assert!(watches(cx));
+    for (is_apart, is_asked) in [(true, false), (false, true)] {
+        yard.cockpit
+            .update(cx, |cockpit, cx| cockpit.panel_stands_apart(is_apart, cx));
+        frame(cx);
+        assert_eq!(watches(cx), is_asked);
+    }
+}
