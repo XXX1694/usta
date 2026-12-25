@@ -1,4 +1,5 @@
 use ade_project::{choose_model, model_in};
+use ade_words as say;
 use gpui_kit::Context;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
@@ -12,7 +13,6 @@ use crate::tokens::press;
 use crate::words::Words as _;
 
 const MODELS: [(&str, &str); 3] = [("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus")];
-const SAME_MODEL: &str = "The session's";
 
 pub(super) fn model_word(model: &str) -> String {
     let known = MODELS.iter().find(|(id, _)| *id == model);
@@ -22,7 +22,9 @@ pub(super) fn model_word(model: &str) -> String {
 pub(super) fn model_choice(extra: &[String], cx: &Context<ProjectView>) -> impl IntoElement {
     let view = cx.weak_entity();
     let chosen = model_in(extra);
-    let label = chosen.as_deref().map_or(SAME_MODEL.to_owned(), model_word);
+    let label = chosen
+        .as_deref()
+        .map_or(say::project::sessions().to_owned(), model_word);
     Button::new(ids::KIT_MODEL)
         .label(label)
         .word(cx.theme().foreground, cx)
@@ -30,7 +32,9 @@ pub(super) fn model_choice(extra: &[String], cx: &Context<ProjectView>) -> impl 
         .opens(cx)
         .dropdown_menu(move |menu, _, _| {
             let offered = MODELS.iter().map(|(id, word)| (Some(*id), *word));
-            let all = [(None, SAME_MODEL)].into_iter().chain(offered);
+            let all = [(None, say::project::sessions())]
+                .into_iter()
+                .chain(offered);
             all.fold(menu, |menu, (id, word)| {
                 let view = view.clone();
                 let is_chosen = chosen.as_deref() == id;

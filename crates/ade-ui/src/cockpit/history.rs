@@ -5,14 +5,12 @@ use ade_core::{
     BusEvent, BusRecv, LastPage, Page, SessionId, Store, StoreError, TaskSession, TraceEvent,
     Writes,
 };
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
 use super::pages::{newest, settled};
 use super::{Change, Cockpit, Trouble};
 
-const UNREAD: &str = "The session history could not be read";
-const OPEN_AGAIN: &str = "Open the session again to retry.";
-const RESTART: &str = "Restart Usta if the list looks wrong.";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
 const WRITTEN_WITHIN: Duration = Duration::from_millis(100);
 
@@ -65,7 +63,15 @@ impl Cockpit {
             Err(error) => {
                 this.update(cx, |this, cx| {
                     this.loaded.remove(&id);
-                    this.store_failed(&error, Trouble::new("history", UNREAD, OPEN_AGAIN), cx);
+                    this.store_failed(
+                        &error,
+                        Trouble::new(
+                            "history",
+                            say::cockpit::session_history_could_not(),
+                            say::cockpit::open_session_again_to(),
+                        ),
+                        cx,
+                    );
                 })
                 .ok();
             }
@@ -157,7 +163,15 @@ impl Cockpit {
                 match read {
                     Ok((sessions, traces, _)) => this.repair(sessions, shown, traces, cx),
                     Err(error) => {
-                        this.store_failed(&error, Trouble::new("history", UNREAD, RESTART), cx);
+                        this.store_failed(
+                            &error,
+                            Trouble::new(
+                                "history",
+                                say::cockpit::session_history_could_not(),
+                                say::cockpit::restart_usta_if_list(),
+                            ),
+                            cx,
+                        );
                     }
                 }
             })

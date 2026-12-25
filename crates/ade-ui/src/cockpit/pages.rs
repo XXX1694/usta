@@ -4,14 +4,13 @@ use std::sync::Arc;
 use ade_core::{
     EventId, LastPage, Page, PageMark, SessionId, Store, StoreError, TraceEvent, TracePayload,
 };
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
 use super::state::TIMELINE_LIMIT;
 use super::{Change, Cockpit, CockpitState, Trouble, rests};
 
 const PAGE: usize = 300;
-const UNREAD: &str = "Earlier messages could not be read";
-const OPEN_AGAIN: &str = "Open the session again to retry.";
 
 #[derive(Default)]
 pub(super) struct Pages {
@@ -162,7 +161,15 @@ impl Cockpit {
             open.is_reading = false;
             open.is_closed = true;
         }
-        self.store_failed(error, Trouble::new("history", UNREAD, OPEN_AGAIN), cx);
+        self.store_failed(
+            error,
+            Trouble::new(
+                "history",
+                say::cockpit::earlier_messages_could_not(),
+                say::cockpit::open_session_again_to(),
+            ),
+            cx,
+        );
         cx.emit(Change::EarlierRead(id));
     }
 }

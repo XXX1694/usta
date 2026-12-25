@@ -1,5 +1,6 @@
 mod moving;
 
+use ade_words as say;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -20,18 +21,11 @@ pub use moving::move_to;
 
 pub type Then = Rc<dyn Fn(ProjectId, &mut Window, &mut App)>;
 
-const ADD: &str = "Add project";
-const ADD_ANYWAY: &str = "Add it anyway";
-const CHOOSE_ANOTHER: &str = "Choose another folder…";
-const NOT_ADDED: &str = "The folder was not added";
-const REMOVE: &str = "Remove project";
-const REMOVE_NOTE: &str = "Its sessions and their history leave Usta. A copy from before an update keeps them until newer copies replace it. The files on disk stay.";
-
 fn removal_note(running: usize) -> String {
+    let note = say::projects::its_sessions_and_their();
     match running {
-        0 => REMOVE_NOTE.to_owned(),
-        1 => format!("One terminal is still running and will be stopped. {REMOVE_NOTE}"),
-        many => format!("{many} terminals are still running and will be stopped. {REMOVE_NOTE}"),
+        0 => note.to_owned(),
+        running => format!("{} {note}", say::quit::terminals_still_run(running)),
     }
 }
 
@@ -74,9 +68,14 @@ fn pick_for(cockpit: &Entity<Cockpit>, then: Then, window: &mut Window, cx: &mut
         return;
     }
     let cockpit = cockpit.clone();
-    choose_a_folder(ADD, window, cx, move |root, window, cx| {
-        bring(&cockpit, root, then, window, cx).detach();
-    });
+    choose_a_folder(
+        say::projects::add_project(),
+        window,
+        cx,
+        move |root, window, cx| {
+            bring(&cockpit, root, then, window, cx).detach();
+        },
+    );
 }
 
 fn begins(cockpit: &Entity<Cockpit>, project: ProjectId, window: &mut Window, cx: &mut App) {
@@ -166,8 +165,8 @@ pub fn bring(
 
 fn not_added(error: &ProjectError, window: &mut Window, cx: &mut App) {
     let toast = Toast::error(error.to_string())
-        .title(NOT_ADDED)
-        .key(NOT_ADDED);
+        .title(say::projects::folder_was_not_added())
+        .key(say::projects::folder_was_not_added());
     toasts::push(toast, window, cx);
 }
 
@@ -207,7 +206,11 @@ fn admit(
     let question = Question {
         title: fault.headline().to_owned().into(),
         note: fault.advice().to_owned().into(),
-        answer: if outer.is_some() { ADD } else { CHOOSE_ANOTHER },
+        answer: if outer.is_some() {
+            say::projects::add_project()
+        } else {
+            say::projects::choose_another_folder_dots()
+        },
         weight: Weight::Usual,
     };
     let (owner, ground) = (cockpit.clone(), seen.ground);
@@ -223,7 +226,14 @@ fn admit(
     match doubt {
         Concern::WholeMac => ask(question, window, cx, choose),
         Concern::Home | Concern::Shelf => {
-            ask_with_another_way(question, ADD_ANYWAY, window, cx, choose, settled);
+            ask_with_another_way(
+                question,
+                say::projects::add_it_anyway(),
+                window,
+                cx,
+                choose,
+                settled,
+            );
         }
         Concern::Inside(_) => ask(question, window, cx, settled),
     }
@@ -256,7 +266,9 @@ fn refuse(cockpit: &Entity<Cockpit>, fault: Fault, then: Then, window: &mut Wind
     let question = Question {
         title: fault.headline().to_owned().into(),
         note: fault.advice().to_owned().into(),
-        answer: mend.as_ref().map_or(CHOOSE_ANOTHER, Mend::label),
+        answer: mend
+            .as_ref()
+            .map_or(say::projects::choose_another_folder_dots(), Mend::label),
         weight: Weight::Usual,
     };
     let (owner, chooser) = (cockpit.clone(), cockpit.clone());
@@ -266,7 +278,7 @@ fn refuse(cockpit: &Entity<Cockpit>, fault: Fault, then: Then, window: &mut Wind
     match mend {
         Some(mend) => ask_with_another_way(
             question,
-            CHOOSE_ANOTHER,
+            say::projects::choose_another_folder_dots(),
             window,
             cx,
             move |window, cx| mend.run(&owner, window, cx),
@@ -299,9 +311,9 @@ pub fn confirm_removal(
         .map(|session| terminals.running_in(session.id, cx))
         .sum::<usize>();
     let question = Question {
-        title: format!("Remove {name} from Usta?").into(),
+        title: say::projects::remove_from_usta(name).into(),
         note: removal_note(running).into(),
-        answer: REMOVE,
+        answer: say::projects::remove_project(),
         weight: Weight::Destructive,
     };
     let cockpit = cockpit.clone();

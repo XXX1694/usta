@@ -15,6 +15,7 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-mcp/
 ade-terminal/
+ade-ui/src/about/details.rs
 ade-ui/src/brands.rs
 ade-ui/src/contrast.rs
 ade-ui/src/fault/git/asks.rs
@@ -30,6 +31,8 @@ ade-ui/src/stage
 ade-ui/src/syntax
 ade-ui/src/terminals
 ade-ui/src/theme.rs
+ade-ui/src/trouble/report.rs
+
 # not moved yet
 ade-board/src/aim.rs
 ade-board/src/archive.rs
@@ -128,11 +131,9 @@ ade-project/src/ground.rs
 ade-project/src/kit.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
-ade-ui/src/about/
 ade-ui/src/app.rs
 ade-ui/src/board/
 ade-ui/src/carried/
-ade-ui/src/cockpit/
 ade-ui/src/code/
 ade-ui/src/column_head.rs
 ade-ui/src/commits/
@@ -148,20 +149,12 @@ ade-ui/src/home/
 ade-ui/src/marks.rs
 ade-ui/src/panel/
 ade-ui/src/prefs.rs
-ade-ui/src/project/
-ade-ui/src/projects.rs
-ade-ui/src/projects/
-ade-ui/src/publish.rs
-ade-ui/src/quit/
-ade-ui/src/readiness/
 ade-ui/src/segmented.rs
 ade-ui/src/session/
 ade-ui/src/signal.rs
 ade-ui/src/status.rs
-ade-ui/src/storage.rs
 ade-ui/src/terminal/
 ade-ui/src/toasts.rs
-ade-ui/src/trouble/
 ade-ui/src/turning.rs
 ade-ui/src/widgets.rs
 ade-git/src/join/
@@ -175,3 +168,25 @@ sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS
 git config --global --add safe.directory '{quoted}'
 git {command}\n{stderr}
+Usta {usta}
+New session
+the working directory
+isn'ttrusted
+signal {signal}
+exit code {code}
+git push --set-upstream origin HEAD
+git fetch origin
+ (it has a history of its own, so allow unrelated histories)
+Haiku
+Sonnet
+Opus
+Ada Lovelace
+Claude Code {version}
+Claude {}{}
+Amazon Bedrock
+Google Cloud
+Microsoft Foundry
+keeping the old history
+going back to the copy
+Library/Logs/Usta
+Library/Application Support/Usta

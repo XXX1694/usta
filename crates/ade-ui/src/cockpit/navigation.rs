@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::Context;
 
 use super::{CenterView, Cockpit, HomeKey, sidebar_groups};
@@ -22,10 +23,10 @@ impl PanelTab {
 
     pub fn label(self) -> &'static str {
         match self {
-            PanelTab::Changes => "Changes",
-            PanelTab::Preview => "Preview",
-            PanelTab::Terminal => "Terminal",
-            PanelTab::Team => "Team",
+            PanelTab::Changes => say::cockpit::changes(),
+            PanelTab::Preview => say::cockpit::preview(),
+            PanelTab::Terminal => say::cockpit::terminal(),
+            PanelTab::Team => say::cockpit::team(),
         }
     }
 }

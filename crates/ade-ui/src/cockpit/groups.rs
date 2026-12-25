@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, GateStatus, ProjectId, SessionId, TaskSession, time};
+use ade_words as say;
 
 use super::state::CockpitState;
 
@@ -66,14 +67,14 @@ pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<
     if !pinned_sessions.is_empty() {
         groups.push(SidebarGroup {
             key: GroupKey::Pinned,
-            title: "Pinned".to_owned(),
+            title: say::cockpit::pinned().to_owned(),
             sessions: pinned_sessions,
         });
     }
     if !active.is_empty() {
         groups.push(SidebarGroup {
             key: GroupKey::Active,
-            title: "Active".to_owned(),
+            title: say::cockpit::active().to_owned(),
             sessions: active,
         });
     }
@@ -97,7 +98,7 @@ pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<
     if !other.is_empty() {
         groups.push(SidebarGroup {
             key: GroupKey::Other,
-            title: "Other".to_owned(),
+            title: say::cockpit::other().to_owned(),
             sessions: other,
         });
     }
@@ -122,10 +123,10 @@ impl HomeKey {
 
     pub fn title(self) -> &'static str {
         match self {
-            HomeKey::NeedsYou => "Needs you",
-            HomeKey::Working => "Working",
-            HomeKey::Review => "Ready for review",
-            HomeKey::Idle => "Idle",
+            HomeKey::NeedsYou => say::cockpit::needs_you(),
+            HomeKey::Working => say::cockpit::working(),
+            HomeKey::Review => say::cockpit::ready_for_review(),
+            HomeKey::Idle => say::cockpit::idle(),
         }
     }
 

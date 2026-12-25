@@ -1,6 +1,7 @@
 use ade_core::ProjectId;
 use ade_core::asked::revealed;
 use ade_project::Run;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -16,11 +17,6 @@ use crate::tokens::{Type, leaf as paper, size, space, width};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
-const NONE: &str = "None";
-const WAITING: &str = "Approve these commands";
-const WAITING_NOTE: &str =
-    "They came with the project or changed outside Usta. Approval covers exactly this text.";
-
 pub(super) struct RunFields {
     setup: Entity<InputState>,
     dev: Entity<InputState>,
@@ -31,9 +27,9 @@ pub(super) struct RunFields {
 impl RunFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
         Self {
-            setup: field(NONE, window, cx),
-            dev: field(NONE, window, cx),
-            preview: field(NONE, window, cx),
+            setup: field(say::project::none(), window, cx),
+            dev: field(say::project::none(), window, cx),
+            preview: field(say::project::none(), window, cx),
             filled: None,
         }
     }
@@ -117,17 +113,29 @@ fn waiting(project: ProjectId, run: &Run, leaf: Leaf, cx: &Context<ProjectView>)
     };
     let commands = v_flex()
         .gap(space::S1)
-        .children(run.setup.as_deref().map(|command| line("Setup", command)))
-        .children(run.dev.as_deref().map(|command| line("Dev", command)));
+        .children(
+            run.setup
+                .as_deref()
+                .map(|command| line(say::project::setup(), command)),
+        )
+        .children(
+            run.dev
+                .as_deref()
+                .map(|command| line(say::project::dev(), command)),
+        );
     let approve = Button::new(ids::RUN_APPROVE)
-        .label("Approve")
+        .label(say::project::approve())
         .commit(false, cx)
         .on_click(cx.listener(move |this, _, _, cx| this.approve_run(project, cx)));
     let body = slip(cx)
         .id(ids::RUN_WAITING)
-        .child(div().type_title().child(WAITING))
+        .child(
+            div()
+                .type_title()
+                .child(say::project::approve_these_commands()),
+        )
         .child(commands)
-        .child(page::hint(WAITING_NOTE, cx))
+        .child(page::hint(say::project::they_came_with_project_or(), cx))
         .child(h_flex().child(approve))
         .test_support();
     leaf.row(None, body).pt(paper::SECTION).into_any_element()
@@ -153,8 +161,8 @@ fn suggested(
             )
             .child(
                 Button::new(ids::suggestion_use(key))
-                    .label("Use")
-                    .accessibility_label(format!("Use {suggestion}"))
+                    .label(say::project::to_use())
+                    .accessibility_label(say::project::use_this(suggestion))
                     .word(cx.theme().foreground, cx)
                     .flex_none()
                     .on_click(cx.listener(move |_, _, window, cx| {
@@ -184,9 +192,9 @@ pub(super) fn run_tab(
         page::field(leaf, label, line, suggested(id, state, suggestion, cx), cx)
     };
     let save = Button::new(ids::RUN_SAVE)
-        .label("Save")
+        .label(say::common::save())
         .commit(!fields.edited(&setup.config.run, cx), cx)
-        .tooltip(format!("Writes {}", ade_project::CONFIG_FILE))
+        .tooltip(say::project::writes_the_file(ade_project::CONFIG_FILE))
         .on_click(cx.listener(move |this, _, _, cx| this.save_run(project, cx)));
     v_flex()
         .w_full()
@@ -195,14 +203,19 @@ pub(super) fn run_tab(
         })
         .child(row(
             ids::RUN_SETUP,
-            "Setup",
+            say::project::setup(),
             &fields.setup,
             hints.setup.as_deref(),
         ))
-        .child(row(ids::RUN_DEV, "Dev", &fields.dev, hints.dev.as_deref()))
+        .child(row(
+            ids::RUN_DEV,
+            say::project::dev(),
+            &fields.dev,
+            hints.dev.as_deref(),
+        ))
         .child(row(
             ids::RUN_PREVIEW,
-            "Preview address",
+            say::project::preview_address(),
             &fields.preview,
             hints.preview.as_deref(),
         ))

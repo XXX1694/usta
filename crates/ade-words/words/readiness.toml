@@ -1,0 +1,160 @@
+[runs_in_terminal_inside]
+en = "Runs in a terminal inside Usta:"
+ru = "Выполнится в терминале внутри Usta:"
+
+[copy_command]
+en = "Copy the command"
+ru = "Скопировать команду"
+
+[with_anthropic_console_account]
+en = "With an Anthropic Console account"
+ru = "С аккаунтом Anthropic Console"
+
+[install_claude_code]
+en = "Install Claude Code"
+ru = "Установить Claude Code"
+
+[update_claude_code]
+en = "Update Claude Code"
+ru = "Обновить Claude Code"
+
+[sign_in_to_claude]
+en = "Sign in to Claude"
+ru = "Войти в Claude"
+
+[go_on_in_your]
+en = "Go on in your browser"
+ru = "Продолжите в браузере"
+
+[it_shows_no_progress]
+en = "It shows no progress while it downloads, then closes by itself."
+ru = "Пока идёт загрузка, хода не видно. Потом окно закроется само."
+
+[sign_in_to_claude_there]
+en = "Sign in to Claude there. This closes by itself when you are done."
+ru = "Войдите там в Claude. Когда закончите, окно закроется само."
+
+[checking_that_it_starts_dots]
+en = "Checking that it starts…"
+ru = "Проверка запуска…"
+
+[checking_new_version_dots]
+en = "Checking the new version…"
+ru = "Проверка новой версии…"
+
+[checking_that_you_are_signed_in_dots]
+en = "Checking that you are signed in…"
+ru = "Проверка входа…"
+
+[claude_code_is_not]
+en = "Claude Code is not installed yet. The reason is below."
+ru = "Claude Code ещё не установлен. Причина ниже."
+
+[claude_code_was_not]
+en = "Claude Code was not updated. The reason is below."
+ru = "Claude Code не обновлён. Причина ниже."
+
+[you_are_not_signed]
+en = "You are not signed in yet. The reason is below."
+ru = "Вы ещё не вошли. Причина ниже."
+
+[done]
+en = "Done"
+ru = "Готово"
+
+[install_again]
+en = "Install again"
+ru = "Установить снова"
+
+[install]
+en = "Install"
+ru = "Установить"
+
+[update]
+en = "Update"
+ru = "Обновить"
+
+[sign_in]
+en = "Sign in"
+ru = "Войти"
+
+[pay_per_use_instead]
+en = "Pay per use instead"
+ru = "Платить по расходу"
+
+[looking_for_claude_code]
+en = "Looking for Claude Code"
+ru = "Поиск Claude Code"
+
+[agent_usta_works_with]
+en = "The agent Usta works with. Needs a paid Claude plan, or you pay per use."
+ru = "Агент, с которым работает Usta. Нужен платный план Claude или оплата по расходу."
+
+[install_claude_code_again]
+en = "Install Claude Code again"
+ru = "Установить Claude Code снова"
+
+[it_is_on_this]
+en = "It is on this Mac but does not start."
+ru = "Он есть на этом Mac, но не запускается."
+
+[still_looking_for_claude]
+en = "Still looking for Claude Code"
+ru = "Поиск Claude Code ещё идёт"
+
+[your_shell_takes_long]
+en = "Your shell takes long to start. Usta keeps asking."
+ru = "Оболочка терминала долго запускается. Usta продолжает спрашивать."
+
+[waiting_for_claude_code]
+en = "Waiting for Claude Code"
+ru = "Claude Code запускается"
+
+[its_first_start_can]
+en = "Its first start can take a minute."
+ru = "Первый запуск может занять минуту."
+
+[company_cloud]
+en = "Company cloud"
+ru = "Облако компании"
+
+[signed_in]
+en = "Signed in"
+ru = "Вы вошли"
+
+[api_key]
+en = "API key"
+ru = "Ключ API"
+
+[company_gateway]
+en = "Company gateway"
+ru = "Шлюз компании"
+
+[account_not_checked]
+en = "Account not checked"
+ru = "Аккаунт не проверен"
+
+[looking_for_your_account]
+en = "Looking for your account"
+ru = "Поиск вашего аккаунта"
+
+[account]
+en = "Account"
+ru = "Аккаунт"
+
+[opens_your_browser_needs]
+en = "Opens your browser. Needs a paid plan, such as Pro."
+ru = "Откроется браузер. Нужен платный план, например Pro."
+
+[sign_in_to_claude_again]
+en = "Sign in to Claude again"
+ru = "Войти в Claude снова"
+
+[your_sign_in_has]
+en = "Your sign-in has ended. Nothing is lost."
+ru = "Вход истёк. Ничего не потеряно."
+
+[you_have_an_old_one]
+with = ["yours", "needed"]
+en = "You have {yours}. Usta needs {needed} or newer."
+ru = "У вас {yours}. Usta нужна версия {needed} или новее."

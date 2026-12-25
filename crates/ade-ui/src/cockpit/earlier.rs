@@ -4,6 +4,7 @@ use std::sync::Arc;
 use ade_core::{
     BusEvent, BusRecv, EarlierTitle, ProjectId, SessionId, Store, StoreError, TaskSession,
 };
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::{Cockpit, Trouble};
@@ -11,8 +12,6 @@ use crate::storage::rested;
 
 const PAGE: usize = 8;
 const SEARCHABLE: usize = 2_000;
-const UNREAD: &str = "The earlier sessions could not be read";
-const STILL_THERE: &str = "They are still there. Restart Usta to read them again.";
 
 type Shelf = (ProjectId, bool);
 
@@ -319,6 +318,14 @@ impl Cockpit {
     }
 
     fn say_unread(&mut self, error: &StoreError, cx: &mut Context<Self>) {
-        self.store_failed(error, Trouble::new("earlier", UNREAD, STILL_THERE), cx);
+        self.store_failed(
+            error,
+            Trouble::new(
+                "earlier",
+                say::cockpit::earlier_sessions_could_not(),
+                say::cockpit::they_are_still_there(),
+            ),
+            cx,
+        );
     }
 }

@@ -1,5 +1,6 @@
 use ade_core::ProjectId;
 use ade_project::{Check, Gates};
+use ade_words as say;
 use gpui_kit::component::input::InputState;
 use gpui_kit::{App, Context, Entity, Window};
 
@@ -14,8 +15,8 @@ pub(super) struct CheckFields {
 impl CheckFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
         Self {
-            name: field("Name", window, cx),
-            command: field("Command", window, cx),
+            name: field(say::project::name(), window, cx),
+            command: field(say::project::command(), window, cx),
         }
     }
 

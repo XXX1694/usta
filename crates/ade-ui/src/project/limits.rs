@@ -1,5 +1,6 @@
 use ade_core::ProjectId;
 use ade_project::Gates;
+use ade_words as say;
 use gpui_kit::{App, Context, Div, Stateful};
 
 use super::ProjectView;
@@ -12,9 +13,9 @@ const TIME_LIMITS: [u64; 6] = [60, 300, 600, 1_200, 1_800, 3_000];
 
 fn minutes(seconds: u64) -> String {
     match seconds / 60 {
-        0 => format!("{seconds} s"),
-        whole if seconds.is_multiple_of(60) => format!("{whole} min"),
-        whole => format!("{whole} min {} s", seconds % 60),
+        0 => say::units::seconds(seconds),
+        whole if seconds.is_multiple_of(60) => say::units::whole_minutes(whole),
+        whole => say::project::minutes_and_seconds(whole, seconds % 60),
     }
 }
 
@@ -53,11 +54,16 @@ pub(super) fn limit_rows(
     );
     [
         page::setting(
-            || "Retries",
-            Aside::told("How often the agent may try again after a failure"),
+            say::project::retries,
+            Aside::told(say::project::how_often_agent_may()),
             retries,
             cx,
         ),
-        page::setting(|| "Time", Aside::told("For all checks together"), time, cx),
+        page::setting(
+            say::project::time,
+            Aside::told(say::project::for_all_checks_together()),
+            time,
+            cx,
+        ),
     ]
 }

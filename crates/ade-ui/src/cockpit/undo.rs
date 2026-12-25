@@ -2,23 +2,18 @@ use std::path::Path;
 
 use ade_core::SessionId;
 use ade_git::{GitError, Reverted};
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context};
 
 use super::review::{GitNote, sentence, shown_in};
 use super::{Cockpit, Trouble};
 
-const BROUGHT_BACK: &str = "Restored";
-const NOT_BROUGHT_BACK: &str = "Could not undo";
-
 fn explain(error: &GitError, root: &Path, reverted: &Reverted) -> String {
     let why = match error {
-        GitError::Stale => "The file changed since.".to_owned(),
+        GitError::Stale => say::cockpit::changed_since().to_owned(),
         other => sentence(&other.to_string()),
     };
-    format!(
-        "{why} The old text is still in {}",
-        shown_in(root, &reverted.backup)
-    )
+    say::cockpit::old_text_is_in(why, shown_in(root, &reverted.backup))
 }
 
 impl Cockpit {
@@ -38,11 +33,11 @@ impl Cockpit {
             let done = job.await;
             this.update(cx, |this, cx| {
                 let note = match done {
-                    Ok(()) => Some(GitNote::said(BROUGHT_BACK)),
+                    Ok(()) => Some(GitNote::said(say::cockpit::restored())),
                     Err(error) => {
                         let why = explain(&error, &root, &reverted);
                         let key = format!("undo-{}", root.display());
-                        this.report(Trouble::new(key, NOT_BROUGHT_BACK, why), cx);
+                        this.report(Trouble::new(key, say::cockpit::could_not_undo(), why), cx);
                         None
                     }
                 };
