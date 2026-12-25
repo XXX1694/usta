@@ -163,8 +163,8 @@ impl Palette {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_place(place, words, cx));
             }
-            Target::Decision(project, ref file) => {
-                let file = file.clone();
+            Target::Decision(project, file) => {
+                let (project, file) = (*project, file.clone());
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.show_decision(project, file, cx));
             }
