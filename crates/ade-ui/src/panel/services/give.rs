@@ -80,7 +80,7 @@ impl ServicesView {
     pub(super) fn foot(&self, log: &OpenLog, cx: &mut Context<Self>) -> Option<AnyElement> {
         let agent = self.agent(cx)?;
         let told = match self.chosen_group() {
-            Some(_) => say::servers::one_example_and_the_count().to_owned(),
+            Some(group) => say::servers::one_example_goes(group.count),
             None if log.errors.is_some() && log.only_faults => return None,
             None if log.given().is_empty() => return None,
             None => say::services::lines_without_keys(log.given().len()),
@@ -200,7 +200,7 @@ impl ServicesView {
                     }
                     this.cockpit.update(cx, |cockpit, cx| {
                         if let Some(strangers) = strangers {
-                            cockpit.tell_of_strangers(session, strangers);
+                            cockpit.tell_of_strangers(session, strangers, cx);
                         }
                         cockpit.offer_draft(session, draft, cx);
                     });

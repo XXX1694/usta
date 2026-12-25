@@ -2,9 +2,14 @@
 set -eu
 what="${1:?usage: sign.sh <app or image>}"
 identity="${USTA_SIGN:--}"
+host=
+case "$what" in */usta-host) host=1 ;; esac
 if [ "$identity" = - ]; then
   case "$what" in *.dmg) exit 0 ;; esac
-  exec codesign --force --sign - "$what"
+  exec codesign --force ${host:+--identifier usta-host} --sign - "$what"
+fi
+if [ -n "$host" ]; then
+  exec codesign --force --options runtime --timestamp --identifier usta-host --sign "$identity" "$what"
 fi
 case "$what" in
   *.dmg) codesign --force --timestamp --sign "$identity" "$what" ;;

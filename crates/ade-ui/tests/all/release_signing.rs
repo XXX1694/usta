@@ -94,6 +94,27 @@ fn what_apple_refuses_stops_the_image_and_says_why() {
 }
 
 #[test]
+fn the_host_in_the_app_is_signed_under_its_own_name_and_not_told_to_apple() {
+    let yard = Yard::with(&[]);
+    fs::create_dir_all(yard.path("Usta.app/Contents/MacOS")).unwrap();
+    let host = "Usta.app/Contents/MacOS/usta-host";
+    let (told, asked) = signs(&yard, host, "-", "");
+    assert!(told.status.success(), "{told:?}");
+    let begins = "codesign --force --identifier usta-host --sign - ";
+    assert!(asked.starts_with(begins), "{asked}");
+    let (told, asked) = signs(&yard, host, "22BB", "usta-notary");
+    assert!(told.status.success(), "{told:?}");
+    for word in ["--options runtime", "--identifier usta-host", "--sign 22BB"] {
+        assert!(asked.contains(word), "{word} in {asked}");
+    }
+    assert!(
+        !asked.contains("entitlements"),
+        "it needs no rights: {asked}"
+    );
+    assert!(!asked.contains("notarytool"), "the app is told with it");
+}
+
+#[test]
 fn a_ticket_that_does_not_come_at_once_is_asked_for_again() {
     let yard = Yard::with(&[]);
     fs::create_dir_all(yard.path("Usta.app")).unwrap();

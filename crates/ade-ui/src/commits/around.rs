@@ -3,7 +3,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, Icon, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, Pixels, SharedString, Stateful, TestSupportExt, div, linear_color_stop,
+    App, Div, Hsla, Pixels, SharedString, Stateful, TestSupportExt, div, linear_color_stop,
     linear_gradient,
 };
 
@@ -124,8 +124,7 @@ pub(super) fn the_end(said: &'static str, edge: Pixels, cx: &App) -> Div {
         .child(said)
 }
 
-fn fade(angle: f32, cx: &App) -> Div {
-    let ground = cx.theme().background;
+fn fade(angle: f32, ground: Hsla) -> Div {
     div()
         .absolute()
         .left_0()
@@ -139,9 +138,13 @@ fn fade(angle: f32, cx: &App) -> Div {
 }
 
 pub(crate) fn fade_above(cx: &App) -> Div {
-    fade(DOWN, cx).top_0()
+    fade(DOWN, cx.theme().background).top_0()
 }
 
 pub(crate) fn fade_below(cx: &App) -> Div {
-    fade(UP, cx).bottom_0()
+    fade_into(cx.theme().background)
+}
+
+pub(crate) fn fade_into(ground: Hsla) -> Div {
+    fade(UP, ground).bottom_0()
 }

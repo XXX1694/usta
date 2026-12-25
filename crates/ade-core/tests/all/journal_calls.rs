@@ -9,9 +9,9 @@ const HIDDEN_OR_COUNTED: [&str; 30] = [
     "lost", "missed", "name", "number", "owner", "path", "project", "root", "run", "saved",
     "serial", "session", "size", "skipped", "slot", "total", "tries", "udid", "url", "wanted",
 ];
-const WRITTEN_AS_THEY_ARE: [&str; 14] = [
-    "also", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason", "refused",
-    "scene", "since", "until", "why",
+const WRITTEN_AS_THEY_ARE: [&str; 15] = [
+    "also", "build", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason",
+    "refused", "scene", "since", "until", "why",
 ];
 const WRITTEN_FROM: [&str; 8] = [
     "kind = %error.in_short()",
@@ -23,7 +23,9 @@ const WRITTEN_FROM: [&str; 8] = [
     "tool = %call.tool",
     "why = %shut",
 ];
-const BESIDE_GIT: [&str; 13] = [
+const BESIDE_GIT: [&str; 15] = [
+    "the host cannot leave a sign of its life",
+    "the queue is not written down",
     "the text of an issue nobody took stays",
     "the issues of sessions could not be read",
     "a text for an agent was not written",

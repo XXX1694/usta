@@ -13,11 +13,12 @@ use serde_json::Value;
 use tokio::sync::Notify;
 
 use crate::agent::Agent;
-use crate::denial::asked;
+use crate::denial::asks_first;
 use crate::describe::guard_of;
 use crate::event::{HookEvent, HookKind, ToolCall};
 use crate::foreign::does_more_than_read;
-use crate::{orchestrator_guard, window_guard};
+use crate::halts::Halts;
+use crate::{orchestrator_guard, secret_guard, window_guard};
 
 const MEETS_IT_WITHIN: Duration = Duration::from_secs(1);
 
@@ -38,6 +39,7 @@ struct Duties {
 
 pub(crate) struct Guards {
     duties: Arc<Duties>,
+    halts: Halts,
     _listening: Listening,
 }
 
@@ -47,8 +49,13 @@ impl Guards {
         let known = Arc::clone(&duties);
         Self {
             duties,
+            halts: Halts::default(),
             _listening: bus.listen(move |event| learn(&known, event)),
         }
+    }
+
+    pub(crate) fn heeding(self, halts: Halts) -> Self {
+        Self { halts, ..self }
     }
 
     async fn duty(&self, session: SessionId) -> Option<Duty> {
@@ -71,9 +78,15 @@ impl Guards {
     }
 
     pub(crate) async fn verdict(&self, session: SessionId, event: &HookEvent) -> Verdict {
+        if matches!(event.kind, HookKind::UserPromptSubmit { .. }) {
+            self.halts.begins_a_turn(session);
+        }
         let HookKind::PreToolUse(call) = &event.kind else {
             return Verdict::default();
         };
+        if let Some(halt) = self.halts.verdict(session) {
+            return Verdict::refuses(halt);
+        }
         if let Some(ban) = window_guard::verdict(&call.tool_input) {
             return Verdict::refuses(ban);
         }
@@ -94,7 +107,10 @@ impl Guards {
         };
         Verdict {
             refusal: None,
-            question: reason.map(|reason| asked(&reason)),
+            question: match reason {
+                Some(reason) => Some(asks_first(&reason)),
+                None => commits_a_secret(event, call).await,
+            },
         }
     }
 }
@@ -144,6 +160,13 @@ impl Duty {
         let real = tokio::fs::canonicalize(&self.folder).await.ok()?;
         at.starts_with(&real).then_some(real)
     }
+}
+
+async fn commits_a_secret(event: &HookEvent, call: &ToolCall) -> Option<Value> {
+    let folder = event.common.cwd.clone()?;
+    let (tool, input) = (call.tool_name.clone(), call.tool_input.clone());
+    let looks = move || secret_guard::verdict(&tool, &input, &folder);
+    tokio::task::spawn_blocking(looks).await.ok().flatten()
 }
 
 impl Duties {

@@ -356,6 +356,7 @@ dependencies = [
  "ade-bridge",
  "ade-core",
  "ade-git",
+ "ade-project",
  "ade-terminal",
  "ade-words",
  "anyhow",
@@ -370,6 +371,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]

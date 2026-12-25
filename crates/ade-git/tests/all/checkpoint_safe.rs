@@ -304,3 +304,34 @@ fn a_private_file_that_was_deleted_comes_back_private() {
         .mode();
     assert_eq!(mode & 0o777, 0o600);
 }
+
+fn holds_the_mark(folder: &Path) -> bool {
+    let all = [
+        "cat-file",
+        "--batch-all-objects",
+        "--batch-check=%(objectname)",
+    ];
+    let held = git(folder, &all);
+    let mut held = held.lines();
+    held.any(|object| git(folder, &["cat-file", "-p", object]).contains("USTA_LEAK"))
+}
+
+#[test]
+fn a_point_stays_out_of_the_project() {
+    let repo = Repo::new();
+    repo.write("cart.rs", "one\n");
+    repo.commit_all("shop");
+    repo.write(".env", "KEY=USTA_LEAK_7f3a9c\n");
+    let point = kept(&repo.root).take("first").unwrap();
+    fs::remove_file(repo.path(".env")).unwrap();
+    assert!(!holds_the_mark(&repo.root), "the project has it");
+
+    let other = repo.base.join("other.git");
+    let place = other.to_string_lossy().into_owned();
+    repo.git(&["init", "--quiet", "--bare", &place]);
+    repo.git(&["push", "--quiet", "--mirror", &place]);
+    assert!(!holds_the_mark(&other), "a server got it");
+
+    kept(&repo.root).go_back(&point.id).unwrap();
+    assert_eq!(repo.read(".env"), "KEY=USTA_LEAK_7f3a9c\n");
+}

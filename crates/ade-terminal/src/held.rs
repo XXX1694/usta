@@ -14,6 +14,7 @@ use polling::{Event, Events, PollMode, Poller};
 use crate::error::TerminalError;
 use crate::grid_size::GridSize;
 use crate::spawn::{SpawnOptions, open};
+use crate::why::Why;
 
 const AT_ONCE: usize = 64 * 1024;
 const MOST_AT_ONCE: usize = 1024 * 1024;
@@ -44,8 +45,11 @@ impl Line {
         self.process
     }
 
-    pub fn write(&self, bytes: impl Into<Vec<u8>>) -> bool {
+    pub fn write(&self, bytes: impl Into<Vec<u8>>, why: Why) -> bool {
         let bytes = bytes.into();
+        if why.begins_a_turn_for_usta() {
+            tracing::info!(?why, bytes = bytes.len(), "Usta types into an agent");
+        }
         let fits = |unread: usize| {
             let all = unread + bytes.len();
             (unread == 0 || all <= MOST_UNREAD).then_some(all)
@@ -227,16 +231,16 @@ mod tests {
         };
         until("up");
         let taken = (0..64)
-            .filter(|_| line.write(vec![b'x'; 64 * 1024]))
+            .filter(|_| line.write(vec![b'x'; 64 * 1024], Why::Person))
             .count();
         assert!((15..=17).contains(&taken), "{taken} of 64 pieces");
         assert!(
-            !line.write(vec![b'x'; MOST_UNREAD + 1]),
+            !line.write(vec![b'x'; MOST_UNREAD + 1], Why::Person),
             "not in one piece either"
         );
         until("read");
         let begun = Instant::now();
-        while !line.write("word\n") {
+        while !line.write("word\n", Why::Person) {
             assert!(
                 begun.elapsed() < Duration::from_secs(60),
                 "there is room again"
@@ -258,8 +262,11 @@ mod tests {
             }
         };
         until("up");
-        assert!(line.write(vec![b'p'; 3_000_000]));
-        assert!(!line.write(vec![b'p'; MOST_UNREAD]), "one at a time");
+        assert!(line.write(vec![b'p'; 3_000_000], Why::Person));
+        assert!(
+            !line.write(vec![b'p'; MOST_UNREAD], Why::Person),
+            "one at a time"
+        );
         until("3000000");
     }
 }

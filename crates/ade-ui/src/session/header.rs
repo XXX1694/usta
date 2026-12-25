@@ -5,14 +5,16 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
+use crate::cockpit::Cockpit;
 use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
 use crate::figures::quiet_stat;
 use crate::ids;
+use crate::signal;
 use crate::status::gate_label;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
@@ -84,7 +86,7 @@ impl SessionView {
                 .flex_none()
                 .w(margin)
                 .items_end()
-                .children(checks_sign(session, cx));
+                .children(sign_of_the_work(session, view, cx));
             column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
                 .gap(sheet::GAP)
                 .child(notes)
@@ -99,7 +101,7 @@ impl SessionView {
                         .flex_none()
                         .px(space::S1)
                         .gap(space::S3)
-                        .children(checks_sign(session, cx))
+                        .children(sign_of_the_work(session, view, cx))
                         .children(
                             (!view.sidebar_shown() && tells(status))
                                 .then(|| status_dot(status, cx)),
@@ -187,6 +189,22 @@ fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement 
         .child(sign)
         .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
+}
+
+fn sign_of_the_work(session: &TaskSession, view: &Cockpit, cx: &App) -> Option<AnyElement> {
+    if view.pr_told(session.id).is_none() {
+        return checks_sign(session, cx).map(IntoElement::into_any_element);
+    }
+    let line = signal::of(session, view, time::now());
+    let sign = h_flex()
+        .id(ids::SESSION_CHECKS)
+        .size(size::ICON)
+        .justify_center()
+        .role(Role::Image)
+        .aria_label(signal::spoken(session, &line))
+        .child(signal::sign(session.agent, line.sign, false, cx))
+        .test_support();
+    Some(sign.into_any_element())
 }
 
 fn checks_sign(session: &TaskSession, cx: &App) -> Option<impl IntoElement + use<>> {

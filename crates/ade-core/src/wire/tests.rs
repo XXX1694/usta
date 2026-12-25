@@ -14,13 +14,14 @@ use crate::ids::SessionId;
 use crate::lack::Lack;
 use crate::project::Project;
 use crate::proof::Proof;
+use crate::queue::{Facts, Morning, QueueDraft, QueueReason, QueueRules, QueuedTask};
 use crate::reply::UserReply;
 use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 14] = [
+const KINDS: [&str; 18] = [
     "activity",
     "agent_spent",
     "change",
@@ -31,6 +32,10 @@ const KINDS: [&str; 14] = [
     "project",
     "project_removed",
     "proof",
+    "queue_morning",
+    "queue_state",
+    "queue_task",
+    "queue_task_removed",
     "reply",
     "session",
     "session_deleted",
@@ -53,6 +58,10 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::AgentSpent(..) => "agent_spent",
         BusEvent::Forge(..) => "forge",
         BusEvent::Change(..) => "change",
+        BusEvent::QueueTask(_) => "queue_task",
+        BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
+        BusEvent::QueueState(_) => "queue_state",
+        BusEvent::QueueMorning(_) => "queue_morning",
     }
 }
 
@@ -93,10 +102,25 @@ fn one_of_each() -> Vec<BusEvent> {
         decision: PermissionDecision::AllowOnce,
         reason: None,
     };
+    let draft = QueueDraft::new(project.id, "Fix the rounding");
+    let mut queued = QueuedTask::new(draft, 1, now);
+    queued.reason = Some(QueueReason::AfterTask(queued.id));
+    let facts = Facts {
+        runs: &[],
+        proofs: vec![proof.clone()],
+        private_files: vec![".env".to_owned()],
+        was_alone: true,
+        left_a_command: false,
+    };
+    let morning = Morning::of(&queued, facts, now);
     let shop = Repo::at("git@github.com:harbor/app.git").unwrap();
     let mut followed = Followed::found(&shop.pr(42), "feature/splits");
     followed.lack = Some(Lack::Limited { until: Some(now) });
     vec![
+        BusEvent::QueueMorning(Arc::new(morning)),
+        BusEvent::QueueTaskRemoved(queued.id),
+        BusEvent::QueueTask(Arc::new(queued)),
+        BusEvent::QueueState(Arc::new(QueueRules::default())),
         BusEvent::ProjectRemoved(project.id),
         BusEvent::Project(Arc::new(project)),
         BusEvent::Session(Arc::new(session)),
@@ -186,6 +210,8 @@ fn a_new_word_inside_a_known_event_is_no_breakdown() {
         ("reply", "/of/decision", json!("allow_for_an_hour")),
         ("checkpoint", "/of/1/type", json!("folded")),
         ("change", "/of/1/type", json!("painted")),
+        ("queue_task", "/of/step", json!("dreaming")),
+        ("queue_task", "/of/reason", json!({ "why": "rain" })),
     ];
     for (kind, place, word) in news {
         let mut said = of(kind);

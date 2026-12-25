@@ -237,6 +237,8 @@ pub struct TaskSession {
     pub heard_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub cleared_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub counts_from: Option<DateTime<Utc>>,
     #[serde(default)]
     pub turn_started_at: Option<DateTime<Utc>>,
     #[serde(default)]
@@ -303,6 +305,7 @@ impl TaskSession {
             agent_mode: None,
             heard_at: None,
             cleared_at: None,
+            counts_from: None,
             turn_started_at: None,
             rested_at: None,
             seen_at: None,

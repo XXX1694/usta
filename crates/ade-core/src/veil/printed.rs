@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use super::KEY;
-use super::secrets::{hides_a_key, holds_a_key, is_of_an_environment, names_a_secret};
+use super::secrets::{hides_a_key, holds_a_key, is_of_an_environment, names_a_secret_of_a_place};
 use super::written::is_harmless;
 
 const LONG_ENOUGH: usize = 8;
@@ -84,7 +84,7 @@ fn is_a_reference(value: &str) -> bool {
     })
 }
 
-fn is_a_place(value: &str) -> bool {
+pub(super) fn is_a_place(value: &str) -> bool {
     let below = value.strip_prefix('/').unwrap_or_default();
     ["~/", "./", "../"].iter().any(|it| value.starts_with(it)) || below.contains(['/', '.'])
 }
@@ -104,7 +104,11 @@ impl Named<'_> {
         let value = &line[self.value.clone()];
         let name = self.name.to_lowercase();
         let is_open = OPEN_KEYS.iter().any(|known| name.ends_with(known));
-        if !names_a_secret(&name) || is_open || is_harmless(value) || is_a_reference(value) {
+        if !names_a_secret_of_a_place(&name)
+            || is_open
+            || is_harmless(value)
+            || is_a_reference(value)
+        {
             return false;
         }
         let is_loud = is_of_an_environment(self.name);
@@ -195,6 +199,9 @@ mod tests {
             format!("aws_secret_access_key = {MARK}"),
             format!("spring.datasource.password={MARK}"),
             format!("пароль: {MARK}"),
+            format!("DB_PASSWORD_PROD={MARK}"),
+            format!("SECRET_KEY_BASE={MARK}"),
+            format!("API_TOKEN_V2={MARK}"),
         ] {
             let told = without_named(&line);
             assert!(!told.contains(MARK) && told.contains(KEY), "{told}");

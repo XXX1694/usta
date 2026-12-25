@@ -40,7 +40,7 @@ impl PrStep {
         match self {
             PrStep::GiveTheLog { .. } => say::pr::give_to(agent),
             PrStep::GiveTheComments(1) => say::pr::give_to(agent),
-            PrStep::GiveTheComments(count) => say::pr::give_many_to(count, agent),
+            PrStep::GiveTheComments(count) => say::pr::give_comments(count),
             PrStep::SeeWhatFailed => say::pr::see_what_failed().to_owned(),
             PrStep::SeeConflicts => say::next::see_conflicts().to_owned(),
             PrStep::RunAgain => say::pr::run_again().to_owned(),

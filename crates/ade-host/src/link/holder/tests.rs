@@ -3,6 +3,8 @@ use std::net::Shutdown;
 use std::os::unix::net;
 use std::sync::Mutex;
 
+use ade_core::strangers::Strangers;
+use ade_core::{BusEvent, EventBus, SessionId, UserReply};
 use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;
 
@@ -44,7 +46,11 @@ fn broken() -> Broken {
         lent: Lent::default(),
         is_back: false,
         stops: None,
+        was_renewed: false,
+        is_earlier: false,
+        looks_left: 0,
         unsaid: Unsaid::default(),
+        queue: Queue::default(),
     };
     let (ours, _theirs) = net::UnixStream::pair().unwrap();
     ours.shutdown(Shutdown::Write).unwrap();
@@ -76,6 +82,7 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
         heard: 0,
         refused: Vec::new(),
         ledger: LedgerIs::Nowhere,
+        leaves_somebody: false,
     }
 }
 
@@ -91,14 +98,44 @@ async fn a_word_that_did_not_go_out_waits_a_moment_and_is_told_back_then() {
     assert_eq!(broken.holder.unsaid.again(&known), [first, second.clone()]);
 
     broken.holder.puts_by(Order::Say(second));
-    broken.holder.was_tried(2, "nobody is there");
+    broken
+        .holder
+        .was_tried(2, StoreTrouble::HostIsSilent, "nobody is there");
     assert!(broken.events.try_recv().is_err(), "it may still come back");
-    broken.holder.was_tried(3, "nobody is there");
+    broken
+        .holder
+        .was_tried(3, StoreTrouble::HostIsSilent, "nobody is there");
     let told = broken.events.try_recv().unwrap();
     assert_eq!(told, TerminalEvent::NotTyped(4));
     assert_eq!(broken.holder.unsaid.again(&known), []);
     let ended = broken.events.try_recv().unwrap();
     assert_eq!(ended, TerminalEvent::Exited(None), "its host is no more");
+}
+
+#[tokio::test]
+async fn a_host_signed_by_somebody_else_is_named_and_not_called_silent() {
+    let mut broken = broken();
+    let tells = Tells::default();
+    let ledger = tells.ledger.subscribe();
+    broken.holder.speech = Speech::over(None, tells);
+    let foreign = StoreTrouble::HostIsForeign;
+    broken.holder.was_tried(2, foreign, "a stranger");
+    assert_eq!(*ledger.borrow(), LedgerIs::Opening { copies: false });
+    broken.holder.was_tried(3, foreign, "a stranger");
+    let known = ledger.borrow().clone();
+    assert!(matches!(known, LedgerIs::Shut(shut) if shut.trouble == foreign));
+}
+
+#[tokio::test]
+async fn a_tab_does_not_wait_for_a_host_that_speaks_otherwise() {
+    let mut broken = broken();
+    let (begins, begun) = oneshot::channel();
+    if let Some(kept) = held(&broken.holder.ends).get_mut(&broken.terminal) {
+        kept.begins = Some(begins);
+    }
+    let earlier = welcome(broken.terminal, None);
+    let said = broken.holder.speaks_otherwise(&earlier);
+    assert_eq!(begun.await.unwrap(), Err(said));
 }
 
 #[tokio::test]
@@ -181,4 +218,38 @@ async fn the_colours_are_said_once_and_again_to_the_next_host() {
     assert!(!broken.holder.fits(&colours), "every tab says the same");
     let known = welcome(broken.terminal, None);
     assert_eq!(broken.holder.unsaid.again(&known), [colours]);
+}
+
+#[tokio::test]
+async fn a_mark_said_before_the_typing_is_heard_before_it() {
+    let bus = EventBus::default();
+    let mut broken = broken();
+    broken.holder.speech = Speech::over(Some(&bus), Tells::default());
+    bus.publish_reply(UserReply::HasTextOf {
+        session_id: SessionId::new(),
+        strangers: Strangers::person("devon"),
+    });
+    let word = ToHost::Input(broken.terminal, b"go on".to_vec());
+    broken.holder.puts_by(Order::Say(word.clone()));
+
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    let (_kept, mut to) = ours.into_split();
+    let known = welcome(broken.terminal, None);
+    for order in broken.holder.unsaid.again(&known) {
+        broken.holder.gives(&mut to, order).await.unwrap();
+    }
+    let (mut from, _open) = theirs.into_split();
+    let mut heard = Vec::new();
+    for _ in 0..2 {
+        let frame = Frame::read(&mut from).await.unwrap().unwrap();
+        heard.push(ToHost::read(&frame).unwrap().unwrap());
+    }
+    let ToHost::Publish(1, written) = &heard[0] else {
+        panic!("{heard:?}");
+    };
+    let BusEvent::Reply(mark) = ade_core::wire::read(written).unwrap() else {
+        panic!("{written:?}");
+    };
+    assert!(matches!(&*mark, UserReply::HasTextOf { .. }), "{mark:?}");
+    assert_eq!(heard[1], word);
 }

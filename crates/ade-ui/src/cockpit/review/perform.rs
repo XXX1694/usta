@@ -120,10 +120,11 @@ pub(super) fn perform(
 }
 
 fn told_of(done: &Committed) -> String {
-    match done.left_out.as_slice() {
-        [] => say::cockpit::committed_as(&done.commit),
-        [one] => say::cockpit::committed_without_one(&done.commit, one),
-        many => say::cockpit::committed_without(many.len(), &done.commit),
+    match (done.left_out.as_slice(), done.secrets.as_slice()) {
+        ([], []) => say::cockpit::committed_as(&done.commit),
+        ([], [secret, ..]) => say::cockpit::committed_without_a_secret(&done.commit, secret),
+        ([one], _) => say::cockpit::committed_without_one(&done.commit, one),
+        (many, _) => say::cockpit::committed_without(many.len(), &done.commit),
     }
 }
 

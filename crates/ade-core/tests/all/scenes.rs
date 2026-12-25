@@ -72,6 +72,11 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
                     assert!(known.contains(&trace.session_id));
                     assert!(trace.started_at <= Scene::held_at(), "{}", trace.summary);
                 }
+                BusEvent::QueueTask(task) => {
+                    assert!(places.contains(&task.project_id));
+                    assert!(task.session_id.is_none_or(|id| known.contains(&id)));
+                }
+                BusEvent::QueueState(_) | BusEvent::QueueMorning(_) => {}
                 BusEvent::Proof(proof) => {
                     assert!(known.contains(&proof.session_id));
                     assert!(proof.says_something(), "{}", proof.asked);
@@ -80,7 +85,7 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
             }
         }
         assert_eq!(first.shown.is_none(), scene.is_home());
-        assert_eq!(first.left_at.is_some(), scene == Scene::HomeAway);
+        assert_eq!(first.left_at.is_some(), scene.is_after_an_absence());
         assert_eq!(first.phone.is_some(), scene.has_a_phone());
         assert!(first.shown.is_none_or(|shown| known.contains(&shown)));
     }
@@ -313,7 +318,12 @@ fn the_phone_is_being_checked() {
     assert!(!actions.contains(&"verify_finish".to_owned()));
 }
 
-const STILL: [Scene; 2] = [Scene::ChatStart, Scene::Long];
+const STILL: [Scene; 4] = [
+    Scene::ChatStart,
+    Scene::Long,
+    Scene::Return,
+    Scene::ReturnBusy,
+];
 
 #[test]
 fn a_scene_moves_only_when_it_is_told_to() {

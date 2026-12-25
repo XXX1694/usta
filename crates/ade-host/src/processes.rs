@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::caller::Stranger;
 
@@ -40,6 +40,10 @@ pub(crate) fn comes_from(
 
 fn is_a_host(program: &Path) -> bool {
     program.file_name().is_some_and(|name| name == HOST)
+}
+
+pub fn program_of_the_host(process: u32) -> Option<PathBuf> {
+    program_of(process).filter(|program| is_a_host(program))
 }
 
 pub(crate) fn is_named_as_a_host(process: u32) -> bool {
@@ -81,6 +85,10 @@ pub(crate) fn groups_in(sessions: &BTreeSet<u32>) -> BTreeSet<libc::pid_t> {
         }
     }
     groups
+}
+
+pub(crate) fn raiser_of(process: u32) -> Option<u32> {
+    parent_of(process).filter(|parent| is_named_as_a_host(*parent))
 }
 
 pub(crate) fn children_of(process: u32) -> BTreeSet<u32> {

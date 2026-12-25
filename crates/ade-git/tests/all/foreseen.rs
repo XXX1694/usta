@@ -63,6 +63,12 @@ fn a_look_ahead_tells_what_would_change_and_changes_nothing() {
     assert_eq!(foreseen.come_again, ["run.sh"]);
     assert_eq!((foreseen.mine.len(), foreseen.knows_mine), (0, true));
     assert!(!foreseen.is_nothing() && !foreseen.is_only_mine());
+    let count = |path: &str| {
+        let found = foreseen.counts.iter().find(|count| count.path == path);
+        found.map(|count| (count.added, count.removed))
+    };
+    assert_eq!(count("cart.rs"), Some((1, 0)));
+    assert_eq!(count("run.sh"), Some((0, 1)));
 
     let seen = Some(foreseen.seen.as_str());
     let went = kept(&repo).go_back_as_seen(&id, seen, &[]).unwrap();

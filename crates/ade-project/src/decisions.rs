@@ -160,7 +160,8 @@ pub fn decide(root: &Path, new: &NewDecision) -> Result<Decided, ProjectError> {
         new.date
     );
     write_inside(root, &file, &text)?;
-    let is_ours = |earlier: &&Path| earlier.starts_with(root) && !leads_outside(root, earlier);
+    let folder = root.join(FOLDER);
+    let is_ours = |earlier: &&Path| earlier.starts_with(&folder) && !leads_outside(root, earlier);
     let ours = earlier.filter(is_ours);
     if let Some(earlier) = ours {
         replace_by(root, earlier, &file)?;

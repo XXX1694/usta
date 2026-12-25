@@ -102,7 +102,7 @@ fn a_number_becomes_a_phrase_with_the_text_beside_it(cx: &mut TestAppContext) {
         "Percent field accepts 120",
         "goes over the sum",
         "Hidden text",
-        "Claude will ask before every command here",
+        "Claude will ask before each command here.",
     ] {
         assert!(block.contains(words), "{words} in {block}");
     }

@@ -10,6 +10,7 @@ use crate::agent::Agent;
 use crate::describe::{file_name, shorten};
 
 const TOO_OFTEN: u32 = 3;
+const FAR_TOO_OFTEN: u32 = 6;
 const REMEMBERED: usize = 64;
 const COMPARED: usize = 2_000;
 const NAMED: usize = 100;
@@ -53,14 +54,22 @@ impl Loops {
             *known = Failure { output, times: 1 };
         }
         let command = shorten(command, NAMED);
-        (known.times == TOO_OFTEN)
-            .then(|| format!("`{command}` has failed three times in a row with the same output."))
+        let often = match known.times {
+            TOO_OFTEN => "three",
+            FAR_TOO_OFTEN => "six",
+            _ => return None,
+        };
+        Some(format!(
+            "`{command}` has failed {often} times in a row with the same output."
+        ))
     }
 
     fn passed(&mut self, by: &Agent, command: &str) {
         self.failures.remove(&(by.clone(), command.to_owned()));
-        self.told
-            .remove(&(by.clone(), Circle::Command(command.to_owned())));
+        let started = format!("`{}` has failed", shorten(command, NAMED));
+        self.told.retain(|(agent, circle)| {
+            agent != by || !matches!(circle, Circle::Command(told) if told.starts_with(&started))
+        });
     }
 
     fn edited(&mut self, path: &str, before: &str, after: &str) -> Option<String> {
@@ -127,7 +136,7 @@ impl Live {
             .map_or_else(|| error.to_string(), str::to_owned);
         let command = text(input, "command");
         if let Some(fact) = self.loops.failed(by, command, &said)
-            && self.loops.is_news(by, Circle::Command(command.to_owned()))
+            && self.loops.is_news(by, Circle::Command(fact.clone()))
         {
             self.warn(by, Told::GoesInCircles, fact, bus);
         }
@@ -200,6 +209,9 @@ mod tests {
         let fact = loops.failed(&Agent::Main, "make", same).unwrap();
         assert!(fact.starts_with("`make` has failed three times"));
         assert_eq!(loops.failed(&Agent::Main, "make", same), None);
+        assert_eq!(loops.failed(&Agent::Main, "make", same), None);
+        let fact = loops.failed(&Agent::Main, "make", same).unwrap();
+        assert!(fact.starts_with("`make` has failed six times"));
 
         let mut loops = Loops::default();
         for output in ["missing a", "missing b", "missing a", "missing b"] {

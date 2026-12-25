@@ -63,3 +63,20 @@ fn a_name_the_person_wrote_opens_the_branch_that_is_there() {
     assert_eq!(slot.branch.as_deref(), Some("feature"));
     assert!(slot.path.join("somebody.txt").exists());
 }
+
+#[test]
+fn a_copy_with_a_loose_env_is_not_reused() {
+    let repo = Repo::new();
+    repo.write("shared.txt", "base\n");
+    repo.commit_all("project");
+    let pool = Pool::new(&repo.root, &repo.base.join("slots"), 4).unwrap();
+    let slot = pool.acquire("session-a", "usta/a", "main", &[]).unwrap();
+    pool.release(slot.index, "session-a").unwrap();
+    let env = slot.path.join(".env");
+    std::fs::write(&env, "KEY=USTA_LEAK_7f3a9c\n").unwrap();
+
+    let next = pool.acquire("session-b", "usta/b", "main", &[]).unwrap();
+    assert_ne!(next.index, slot.index);
+    let kept = std::fs::read_to_string(&env).unwrap();
+    assert_eq!(kept, "KEY=USTA_LEAK_7f3a9c\n");
+}

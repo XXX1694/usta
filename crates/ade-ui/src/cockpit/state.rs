@@ -12,6 +12,7 @@ use super::aside::{Aside, Extent};
 use super::first_tasks::FirstTasks;
 use super::groups::HomeKey;
 use super::left_open::LeftOpen;
+use super::queued::Queued;
 use super::teams::TeamsOf;
 use crate::forge::PrMood;
 
@@ -37,6 +38,7 @@ pub enum Change {
     AnswerLost(EventId),
     PrNeedsYou(SessionId),
     PrMade(SessionId),
+    Queue,
 }
 
 #[derive(Debug, Default)]
@@ -53,6 +55,7 @@ pub struct CockpitState {
     pub(super) left_open: LeftOpen,
     pub(super) moods: HashMap<SessionId, PrMood>,
     runs_since: DateTime<Utc>,
+    queue: Queued,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -82,6 +85,10 @@ impl CockpitState {
             true => event,
             false => event.settled(),
         }
+    }
+
+    pub fn queue(&self) -> &Queued {
+        &self.queue
     }
 
     pub fn projects(&self) -> &[Arc<Project>] {
@@ -266,7 +273,11 @@ impl CockpitState {
                     changes.push(Change::TimelineTrimmed(session));
                 }
             }
-            _ => {}
+            other => {
+                if self.queue.hears(other) {
+                    changes.push(Change::Queue);
+                }
+            }
         }
     }
 

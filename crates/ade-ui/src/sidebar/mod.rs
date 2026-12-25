@@ -15,7 +15,7 @@ use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use ade_core::{SessionId, time};
+use ade_core::{ProjectId, SessionId, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, v_flex};
@@ -56,6 +56,7 @@ pub struct Sidebar {
     scroll: ScrollHandle,
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
+    pointed_project: Option<ProjectId>,
     over: Option<SessionId>,
     commits: commits::Commits,
     _subscriptions: [Subscription; 2],
@@ -80,6 +81,7 @@ impl Sidebar {
             scroll: ScrollHandle::new(),
             overflows: Rc::default(),
             pointed: None,
+            pointed_project: None,
             over: None,
             commits: commits::Commits::new(chronicle, cx),
             _subscriptions: subscriptions,
@@ -147,6 +149,7 @@ impl Sidebar {
                 count,
             } => self.earlier_line((*project, *archived, *count), window, cx),
             Line::More { project, archived } => self.more_line(*project, *archived, window, cx),
+            Line::Queue(count) => self.queue_line(*count, window, cx),
             Line::Air(_) => div()
                 .flex_none()
                 .w_full()

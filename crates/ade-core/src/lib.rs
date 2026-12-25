@@ -31,6 +31,7 @@ mod private;
 pub mod program;
 pub mod project;
 pub mod proof;
+pub mod queue;
 pub mod recorder;
 pub mod reply;
 pub mod rested;
@@ -66,14 +67,16 @@ pub use change::SessionChange;
 pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{
-    Call, Called, DemoConfig, DemoFeed, MINUTE_TASK, Played, Player, Scene, Shows, Staged, Telling,
-    minute,
+    Call, Called, DemoConfig, DemoFeed, MINUTE_TASK, Played, Player, Returns, Scene, Shows, Staged,
+    Telling, minute,
 };
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use guest::Guest;
 pub use handoff::{GateResult, HandoffPacket};
-pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
+pub use ids::{
+    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId, TerminalId, WindowId,
+};
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
@@ -93,6 +96,12 @@ pub use program::{
 };
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
+pub use queue::{
+    AfterRule, Cost, DraftRefused, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow, Notice,
+    Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews,
+    QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES, RunWhy,
+    SendState, SendWhy, TaskAfter, TaskCheck, TaskPlace, may_be_removed,
+};
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use rested::rested;
@@ -121,6 +130,6 @@ pub use trace::{
     board_platform, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
-pub use unsent::{Changing, Unsent};
+pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
 pub use wish::Wish;

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use ade_core::{AgentStatus, Cause, SessionId, TaskSession, time};
-use ade_words as say;
+use ade_core::{AgentStatus, Cause, Fact, SessionId, TaskSession, time};
+use ade_words::{self as say, Told};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::trouble;
@@ -45,7 +45,8 @@ impl Notifier {
         let rests = session.waits_for_time(at);
         let is_known = self.is_known_from_another(session, at);
         let known = self.seen.insert(session.id, (now, rests))?;
-        if known == (now, rests) || is_known {
+        let goes_on = session.activity_fact == Some(Fact::Told(Told::Resuming));
+        if known == (now, rests) || is_known || goes_on {
             return None;
         }
         let (before, _) = known;
@@ -160,8 +161,44 @@ mod tests {
         let failed = notifier.session(&at(&session, AgentStatus::GateFailed));
         assert_eq!(failed.map(|note| note.urgent), Some(true));
 
+        notifier.session(&at(&session, AgentStatus::Working));
+        let mut again = at(&session, AgentStatus::Idle);
+        again.does(Told::Resuming);
+        assert_eq!(notifier.session(&again), None, "it goes on by itself");
+
         notifier.forget(session.id);
         assert_eq!(notifier.session(&waiting), None);
+    }
+
+    #[test]
+    fn a_notice_never_shows_the_mark() {
+        use ade_core::veil::Values;
+        use ade_core::{BusEvent, EventBus};
+
+        const MARK: &str = "USTA_LEAK_7f3a9c";
+        let bus = EventBus::default();
+        let mut heard = bus.queue(|event| matches!(event, BusEvent::Session(_)));
+        let folder = std::path::Path::new("/work/harbor_app");
+        bus.hides(folder, Values::written_in([format!("API_KEY={MARK}")]));
+        let working = at(
+            &TaskSession::new("Totals", "", folder),
+            AgentStatus::Working,
+        );
+        let mut waiting = at(&working, AgentStatus::NeedsYou);
+        waiting.attention = Some(format!("Allow Bash: curl -H {MARK}"));
+        let mut idle = at(&working, AgentStatus::Idle);
+        idle.activity = Some(format!("The key is {MARK}"));
+        let mut notifier = Notifier::default();
+        let mut notes = Vec::new();
+        for session in [&working, &waiting, &working, &idle] {
+            bus.publish_session(session.clone());
+            let Some(BusEvent::Session(told)) = heard.try_recv() else {
+                panic!("the session was not heard");
+            };
+            notes.extend(notifier.session(&told));
+        }
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(!format!("{notes:?}").contains("USTA_LEAK"), "{notes:?}");
     }
 
     #[test]

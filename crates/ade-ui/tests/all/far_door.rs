@@ -1,0 +1,17 @@
+use ade_core::EventBus;
+use ade_host::{Place, claim};
+use ade_ui::terminals::link_to_the_host;
+use tokio::runtime::Runtime;
+
+#[test]
+fn a_host_that_holds_the_history_is_found_also_behind_a_closed_door() {
+    let (runtime, folder) = (Runtime::new().unwrap(), tempfile::tempdir().unwrap());
+    let (data, bus) = (folder.path().join("data"), EventBus::new(8));
+    let store = data.join("usta.db");
+    let links = || link_to_the_host(runtime.handle(), &data, &store, &bus);
+    assert!(links().is_none(), "nobody holds it");
+    let held = claim(&Place::of(&data)).unwrap().unwrap();
+    assert!(links().is_some(), "two would write one history");
+    drop(held);
+    assert!(links().is_none());
+}

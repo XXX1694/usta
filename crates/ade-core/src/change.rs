@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::fact::Line;
 use crate::model::Effort;
 use crate::session::{AgentStatus, DiffStat, GateStatus, PermissionMode, TaskSession};
+use crate::strangers::Strangers;
 use crate::trouble::Trouble;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -25,6 +26,7 @@ pub enum SessionChange {
         diff: DiffStat,
     },
     Root(PathBuf),
+    Reads(Strangers),
 }
 
 impl SessionChange {
@@ -77,6 +79,13 @@ impl SessionChange {
                 session.branch = Some(branch.clone());
                 session.diff = *diff;
             }
+            SessionChange::Reads(others) => {
+                let strangers = session.strangers.get_or_insert_default();
+                strangers.meet(others);
+                if session.strangers == known.strangers {
+                    return None;
+                }
+            }
             SessionChange::Root(root) => {
                 session.project_root.clone_from(root);
                 return Some(session);
@@ -117,6 +126,7 @@ mod tests {
                     files: 3,
                 },
             },
+            SessionChange::Reads(Strangers::person("devon")),
             SessionChange::Root("/work/other".into()),
         ];
         let mut all = known.clone();
@@ -134,6 +144,17 @@ mod tests {
         assert_eq!(all.branch.as_deref(), Some("fix"));
         assert_eq!(all.agent_status, known.agent_status);
         assert_eq!(all.title, known.title);
+    }
+
+    #[test]
+    fn text_of_somebody_new_takes_the_trust_away_and_known_text_does_not() {
+        let by = |login: &str| SessionChange::Reads(Strangers::person(login));
+        let mut read = by("devon").on(&known()).unwrap();
+        assert!(read.strangers.as_ref().unwrap().are_watched());
+        read.strangers.as_mut().unwrap().trust();
+        assert_eq!(by("devon").on(&read), None);
+        let read = by("maria").on(&read).unwrap();
+        assert!(read.strangers.unwrap().are_watched());
     }
 
     #[test]

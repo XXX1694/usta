@@ -76,6 +76,11 @@ ru = "С правами администратора можно изменить
 en = "A file with the same name is replaced."
 ru = "Файл с тем же именем будет заменён."
 
+[commits_a_secret]
+with = ["file"]
+en = "{file} looks private, and this would put it into a commit."
+ru = "{file} похож на личный, а команда положит его в коммит."
+
 [loses_work]
 en = "Work that is not saved in them is lost."
 ru = "Несохранённое в них пропадёт."

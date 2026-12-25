@@ -159,3 +159,36 @@ fn the_services_and_the_connections_are_a_word_away(cx: &mut TestAppContext) {
     assert_eq!(typed(&desk, "docker", cx), ["Services"]);
     assert_eq!(typed(&desk, "Службы", cx), ["Services"]);
 }
+
+#[gpui_kit::test]
+fn a_held_panel_opens_a_server_beside_its_own_session(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(cx, "Host harbor-web\n  User deploy\n");
+    stands_in_for_the_shell(&desk, "sleep 60", cx);
+    let lagoon = project("lagoon");
+    let other = session(&lagoon, "Tide tables", AgentStatus::Idle);
+    let id = other.id;
+    let events = vec![
+        BusEvent::Project(Arc::new(lagoon)),
+        BusEvent::Session(Arc::new(other)),
+    ];
+    feed(&desk.shell, cx, events);
+    let cockpit = cockpit(&desk.shell, cx);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.panel_stands_apart(true, cx);
+        cockpit.keep_the_panel_with(Some(desk.session), cx);
+        cockpit.open_session(id, cx);
+    });
+    cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| {
+            cockpit.open_a_server("harbor-web", window, cx);
+        });
+    });
+    frame(cx);
+    cockpit.read_with(cx, |cockpit, cx| {
+        let terminals = cockpit.terminals().read(cx);
+        let names = |session| terminals.tabs(session).iter().map(|tab| tab.name.clone());
+        assert_eq!(names(desk.session).collect::<Vec<_>>(), ["harbor-web"]);
+        assert_eq!(names(id).count(), 0);
+        assert_eq!(cockpit.panel_stays_with(), Some(desk.session));
+    });
+}

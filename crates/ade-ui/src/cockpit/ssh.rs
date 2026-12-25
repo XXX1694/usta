@@ -43,10 +43,10 @@ impl Cockpit {
     pub fn open_a_server(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         let mut servers = self.ssh.known.servers.iter();
         let server = servers.find(|server| server.name == name).cloned();
-        let (Some(server), Some(session)) = (server, self.selected_session().cloned()) else {
+        let (Some(server), Some(session)) = (server, self.session_of_the_panel().cloned()) else {
             return;
         };
-        self.show_panel(PanelTab::Terminal, cx);
+        self.show_panel_of(session.id, PanelTab::Terminal, cx);
         self.terminals.update(cx, |terminals, cx| {
             terminals.open_server(&session, &server, window, cx);
         });

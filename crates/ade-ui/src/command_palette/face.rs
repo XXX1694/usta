@@ -49,6 +49,9 @@ pub(super) enum Face {
         icon: IconName,
         place: Option<SharedString>,
     },
+    Message {
+        said: SharedString,
+    },
     Decision {
         project: Option<SharedString>,
         date: SharedString,
@@ -198,6 +201,12 @@ impl Face {
             Face::Here { icon, place } => (
                 row_icon(*icon).text_color(quiet).into_any_element(),
                 h_flex().children(place.clone().map(aside)),
+            ),
+            Face::Message { said } => (
+                row_icon(IconName::Undo2)
+                    .text_color(quiet)
+                    .into_any_element(),
+                h_flex().child(aside(said.clone())),
             ),
             Face::Decision { project, date } => (
                 row_icon(IconName::Bookmark)

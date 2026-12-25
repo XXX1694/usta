@@ -129,6 +129,28 @@ fn a_neighbour_on_the_same_line_stays_and_a_linked_index_stays_a_link() {
 }
 
 #[test]
+fn what_is_said_about_a_note_goes_with_it_and_a_site_beside_it_stays() {
+    let (_home, folder) = with_notes();
+    let index = folder.join("MEMORY.md");
+    let left = |line: &str| {
+        fs::write(&index, line).unwrap();
+        forget(&folder, &folder.join("tests-first.md"), |_| Ok(())).unwrap();
+        fs::read_to_string(&index).unwrap()
+    };
+    let maria = "- [Maria](maria.md) — пьёт чай\n";
+    for line in [
+        "- [Tests](tests-first.md) — до кода, [Maria](maria.md) — пьёт чай\n",
+        "- [Maria](maria.md) — пьёт чай, [Tests](tests-first.md) — до кода\n",
+        "- [[1] Tests](tests-first.md) before code; [Maria](maria.md) — пьёт чай\n",
+    ] {
+        assert_eq!(left(line), maria, "{line}");
+    }
+    let site = "- [Tests](tests-first.md), [the book](https://example.com/tests)\n";
+    assert_eq!(left(site), "- [the book](https://example.com/tests)\n");
+    assert_eq!(left("- [Tests](tests-first.md) before code\n"), "");
+}
+
+#[test]
 fn a_copy_of_the_project_has_the_memory_of_the_project() {
     let home = Home::new();
     let folder = folder_of(&home);

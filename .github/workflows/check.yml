@@ -17,10 +17,10 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/beta' && github.ref_type != 'tag' }}
 
 jobs:
-  quick:
+  what:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     outputs:
       parts: ${{ steps.touched.outputs.parts }}
       crates: ${{ steps.touched.outputs.crates }}
@@ -43,6 +43,15 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: ./scripts/touched.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
 
+  quick:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: actions/cache@v6
         with:
           path: |
@@ -63,8 +72,8 @@ jobs:
 
   linux:
     name: crates-linux
-    needs: quick
-    if: needs.quick.outputs.linux != ''
+    needs: what
+    if: needs.what.outputs.linux != ''
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -91,7 +100,7 @@ jobs:
 
       - name: The crates that do not need a Mac
         env:
-          USTA_CRATES: ${{ needs.quick.outputs.linux }}
+          USTA_CRATES: ${{ needs.what.outputs.linux }}
         run: ./scripts/check.sh crates
 
       - name: Report
@@ -107,8 +116,8 @@ jobs:
 
   window-built:
     name: window-linux-built
-    needs: quick
-    if: needs.quick.outputs.window != '' || github.ref == 'refs/heads/beta'
+    needs: what
+    if: needs.what.outputs.window != '' || github.ref == 'refs/heads/beta'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -177,8 +186,8 @@ jobs:
 
   window-shared:
     name: window-linux-${{ matrix.of.name }}
-    needs: [quick, window-built]
-    if: needs.quick.outputs.window != ''
+    needs: [what, window-built]
+    if: needs.what.outputs.window != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -225,8 +234,8 @@ jobs:
           if-no-files-found: ignore
 
   window-linux:
-    needs: [quick, window-built, window-shared]
-    if: always() && needs.quick.outputs.window != ''
+    needs: [what, window-built, window-shared]
+    if: always() && needs.what.outputs.window != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
@@ -240,14 +249,14 @@ jobs:
 
   part:
     name: ${{ matrix.of.part }}
-    needs: quick
-    if: needs.quick.outputs.parts != '[]'
+    needs: [what, quick]
+    if: needs.what.outputs.parts != '[]'
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        of: ${{ fromJSON(needs.quick.outputs.parts) }}
+        of: ${{ fromJSON(needs.what.outputs.parts) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -281,8 +290,8 @@ jobs:
 
       - name: The check
         env:
-          USTA_CRATES: ${{ needs.quick.outputs.crates }}
-          USTA_WARM: ${{ needs.quick.outputs.warm }}
+          USTA_CRATES: ${{ needs.what.outputs.crates }}
+          USTA_WARM: ${{ needs.what.outputs.warm }}
           RUN: ${{ matrix.of.run }}
         run: |
           for part in $RUN; do ./scripts/check.sh "$part"; done

@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use ade_core::{ProjectId, SessionId};
@@ -14,14 +16,30 @@ use crate::visit::Visit;
 
 const ANSWERED_ELSEWHERE_WITHIN: Duration = Duration::from_secs(1);
 
+type Chosen = Arc<Mutex<HashMap<SessionId, Gates>>>;
+
 #[derive(Clone)]
 pub(crate) struct Checks {
-    pub(crate) approvals: Approvals,
-    pub(crate) shell: String,
-    pub(crate) own: UnboundedSender<Incoming>,
+    approvals: Approvals,
+    shell: String,
+    own: UnboundedSender<Incoming>,
+    chosen: Chosen,
 }
 
 impl Checks {
+    pub(crate) fn of(approvals: Approvals, shell: &str, own: UnboundedSender<Incoming>) -> Self {
+        Self {
+            approvals,
+            shell: shell.to_owned(),
+            own,
+            chosen: Chosen::default(),
+        }
+    }
+
+    pub(crate) fn chosen(&self) -> MutexGuard<'_, HashMap<SessionId, Gates>> {
+        self.chosen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     pub(in crate::engine) async fn approved(&self, project: ProjectId) -> Option<Gates> {
         let approvals = self.approvals.clone();
         let loaded = tokio::task::spawn_blocking(move || approvals.load(project));
@@ -56,12 +74,17 @@ impl Checks {
             approvals,
             shell,
             own,
+            ..
         } = self.clone();
+        let chosen = self.chosen().get(&session).cloned();
         self.watch(session, run, async move {
             let tell = |step: Step| {
                 let _ = own.send(Incoming::Checked { session, run, step });
             };
-            let approved = tokio::task::spawn_blocking(move || approvals.load(project)).await;
+            let approved = match chosen {
+                Some(chosen) => Ok(Ok(Some(chosen))),
+                None => tokio::task::spawn_blocking(move || approvals.load(project)).await,
+            };
             let plan = match approved {
                 Ok(Ok(Some(plan))) if !plan.checks.is_empty() => plan,
                 Ok(Err(error)) => {
@@ -130,11 +153,8 @@ mod tests {
 
     fn checks() -> (Checks, tokio::sync::mpsc::UnboundedReceiver<Incoming>) {
         let (own, told) = unbounded_channel();
-        let checks = Checks {
-            approvals: Approvals::at(std::path::Path::new("/nowhere")),
-            shell: "/bin/sh".to_owned(),
-            own,
-        };
+        let approvals = Approvals::at(std::path::Path::new("/nowhere"));
+        let checks = Checks::of(approvals, "/bin/sh", own);
         (checks, told)
     }
 
