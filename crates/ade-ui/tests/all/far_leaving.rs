@@ -27,7 +27,7 @@ fn an_agent(stand: &Stand, status: AgentStatus, cx: &mut VisualTestContext) -> (
     });
     let settled = SessionChange::Settled {
         status,
-        note: "Counting".to_owned(),
+        note: "Counting".into(),
         trouble: None,
     };
     stand.bus.publish(BusEvent::Change(id, settled.into()));
