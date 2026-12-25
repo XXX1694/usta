@@ -12,6 +12,5 @@ mod ground;
 mod kit;
 mod log_sources;
 mod services;
-mod services;
 mod suggest;
 mod weight;
