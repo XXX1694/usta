@@ -106,7 +106,8 @@ fn holds_a_list(lines: &[String]) -> bool {
 }
 
 fn ends_with_a_list(lines: &[String]) -> bool {
-    rows_after_a_list(lines).is_some_and(|after| after <= ROWS_AFTER_A_LIST)
+    let is_typed = lines.iter().any(|line| line.starts_with(POINTERS));
+    !is_typed && rows_after_a_list(lines).is_some_and(|after| after <= ROWS_AFTER_A_LIST)
 }
 
 fn names_a_way_out(lines: &[String]) -> bool {
@@ -303,6 +304,19 @@ mod tests {
 
     fn screen(lines: &[&str]) -> Vec<String> {
         lines.iter().map(|line| (*line).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_long_message_on_the_screen_is_no_list() {
+        let message = [
+            "❯ fix the total of the basket and the",
+            "  tests that go with it",
+            "",
+        ];
+        let command = ["❯ git status", "  modified: cart.rs"];
+        for lines in [message.as_slice(), command.as_slice()] {
+            assert_eq!(Screen::of(&screen(lines)).reading(), Reading::Unclear);
+        }
     }
 
     #[test]

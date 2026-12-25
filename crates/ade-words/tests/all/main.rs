@@ -1,0 +1,9 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[path = "../../../ade-core/tests/shared/source.rs"]
+mod source;
+
+mod generator;
+mod numbers;
+mod outside;
+mod voice;

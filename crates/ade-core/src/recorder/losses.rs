@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
+use ade_words::{self as say, Tongue};
 use chrono::{DateTime, Utc};
 
 use crate::bus::BusEvent;
@@ -9,8 +10,6 @@ use crate::time;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
 const USTA: &str = "Usta";
-const UNSAVED: &str = "A part of this chat is not saved";
-const SAVED: &str = "This chat is saved again";
 
 struct Lost {
     row: EventId,
@@ -39,25 +38,20 @@ impl Lost {
 
     fn words(&self) -> (&'static str, String) {
         if self.is_nothing() {
-            let text = "What Usta could not save before came again and is written.";
-            return (SAVED, text.to_owned());
+            return (
+                say::losses::is_saved_again(),
+                say::losses::came_again().to_owned(),
+            );
         }
-        let text = match self.lines.len() {
-            _ if self.is_itself => "Usta could not save this session itself. It may be missing \
-                                    from the list after a restart."
-                .to_owned(),
-            1 => "Usta could not save 1 line of this chat. It will be missing after a restart."
-                .to_owned(),
-            many => format!(
-                "Usta could not save {many} lines of this chat. They will be missing after a \
-                 restart."
-            ),
+        let text = match self.is_itself {
+            true => say::losses::session_not_saved().to_owned(),
+            false => say::losses::lines_not_saved(self.lines.len()),
         };
-        (UNSAVED, text)
+        (say::losses::a_part_is_not_saved(), text)
     }
 
     fn told(&self, session: SessionId) -> TraceEvent {
-        let (headline, text) = self.words();
+        let (headline, text) = say::said_in(Tongue::English, || self.words());
         let kind = match self.is_nothing() {
             true => TraceKind::Message,
             false => TraceKind::Error,

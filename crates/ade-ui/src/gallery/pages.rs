@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
@@ -10,7 +11,7 @@ use crate::dialogs::told_text;
 use crate::folio::{parted, slip};
 use crate::key_caps::caps;
 use crate::page::{self, Aside, Leaf};
-use crate::settings::ORCHESTRATES;
+
 use crate::tokens::{Type, leaf as paper, press, sheet, space, width};
 use crate::words::Words as _;
 
@@ -30,12 +31,12 @@ pub fn rows(cx: &App) -> AnyElement {
             "New sessions",
             [
                 page::setting(
-                    "Orchestrator",
-                    Aside::told(ORCHESTRATES),
+                    || "Orchestrator",
+                    Aside::told(say::settings::orchestrates()),
                     switch("on", true),
                     cx,
                 ),
-                page::setting("Search sessions", Aside::default(), caps("⇧⌘F", cx), cx),
+                page::setting(|| "Search sessions", Aside::default(), caps("⇧⌘F", cx), cx),
             ],
             cx,
         )
@@ -47,7 +48,7 @@ pub fn rows(cx: &App) -> AnyElement {
         .child(page::section(
             Leaf::Plain,
             "New sessions",
-            [page::setting("Model", Aside::default(), model, cx)],
+            [page::setting(|| "Model", Aside::default(), model, cx)],
             cx,
         ))
         .into_any_element()

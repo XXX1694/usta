@@ -1,11 +1,11 @@
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::{Action, AnyWindowHandle, App, Entity, KeyBinding, actions};
 
+use super::command::command;
 use super::{Command, in_cockpit, on};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
-
-const NO_AGENT: &str = "No agent runs in this session";
 
 actions!(
     usta,
@@ -30,48 +30,48 @@ actions!(
 
 pub(super) fn commands() -> Vec<Command> {
     vec![
-        Command {
-            label: "Search sessions",
-            icon: IconName::Search,
-            keywords: &["find", "filter", "sidebar"],
-            action: || Box::new(SearchSessions),
-        },
-        Command {
-            label: "First session",
-            icon: IconName::ArrowUpToLine,
-            keywords: &["go", "jump", "tab", "number"],
-            action: || Box::new(GoToSession1),
-        },
-        Command {
-            label: "Run project",
-            icon: IconName::Play,
-            keywords: &["start", "dev", "server", "preview"],
-            action: || Box::new(RunProject),
-        },
-        Command {
-            label: "Stop project",
-            icon: IconName::Square,
-            keywords: &["kill", "dev", "server"],
-            action: || Box::new(StopProject),
-        },
-        Command {
-            label: "New terminal",
-            icon: IconName::SquareTerminal,
-            keywords: &["shell", "console", "tab"],
-            action: || Box::new(NewTerminal),
-        },
-        Command {
-            label: "Add files",
-            icon: IconName::Paperclip,
-            keywords: &["attach", "picture", "photo", "image", "upload", "mention"],
-            action: || Box::new(AddFiles),
-        },
-        Command {
-            label: "Agent terminal",
-            icon: IconName::Bot,
-            keywords: &["show", "claude", "code", "raw", "screen", "cli"],
-            action: || Box::new(ShowAgentTerminal),
-        },
+        command(
+            say::commands::search_sessions,
+            IconName::Search,
+            say::commands::search_sessions_also,
+            || Box::new(SearchSessions),
+        ),
+        command(
+            say::commands::first_session,
+            IconName::ArrowUpToLine,
+            say::commands::first_session_also,
+            || Box::new(GoToSession1),
+        ),
+        command(
+            say::commands::run_project,
+            IconName::Play,
+            say::commands::run_project_also,
+            || Box::new(RunProject),
+        ),
+        command(
+            say::commands::stop_project,
+            IconName::Square,
+            say::commands::stop_project_also,
+            || Box::new(StopProject),
+        ),
+        command(
+            say::commands::new_terminal,
+            IconName::SquareTerminal,
+            say::commands::new_terminal_also,
+            || Box::new(NewTerminal),
+        ),
+        command(
+            say::commands::add_files,
+            IconName::Paperclip,
+            say::commands::add_files_also,
+            || Box::new(AddFiles),
+        ),
+        command(
+            say::commands::agent_terminal,
+            IconName::Bot,
+            say::commands::agent_terminal_also,
+            || Box::new(ShowAgentTerminal),
+        ),
     ]
 }
 
@@ -127,7 +127,11 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     on::<ShowAgentTerminal>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         if !cockpit.update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx)) {
-            toasts::push(Toast::info(NO_AGENT).key(NO_AGENT), window, cx);
+            toasts::push(
+                Toast::info(say::commands::no_agent()).key("no-agent"),
+                window,
+                cx,
+            );
         }
     });
     go_to::<GoToSession1>(shell, handle, 0, cx);

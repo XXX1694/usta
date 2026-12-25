@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use ade_words::figures;
 use gpui_kit::{HighlightStyle, Hsla, SharedString, StyledText};
 
 use crate::tokens::{mix, motion};
@@ -17,7 +18,6 @@ pub const VERBS: [&str; 9] = [
 ];
 
 const BAND: f32 = 3.0;
-const MINUTE: u64 = 60;
 
 pub fn verb(elapsed: Duration) -> &'static str {
     let turn = elapsed.as_millis() / motion::VERB.as_millis().max(1);
@@ -26,12 +26,7 @@ pub fn verb(elapsed: Duration) -> &'static str {
 }
 
 pub fn clock(elapsed: Duration) -> String {
-    let seconds = elapsed.as_secs();
-    if seconds < MINUTE {
-        format!("{seconds}s")
-    } else {
-        format!("{}m {:02}s", seconds / MINUTE, seconds % MINUTE)
-    }
+    figures::clock(elapsed.as_secs())
 }
 
 pub fn shimmer(text: SharedString, base: Hsla, bright: Hsla, at: f32) -> StyledText {
