@@ -18,5 +18,8 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 | `⌘⇧A` | The next session that needs you |
 | `⌘⇧G` | Commit |
 | `⌘⇧T` | The team |
+| `⌘⇧E` | Model, effort and permissions |
+| `⌘\` / `⌘⇧\` | A second chat beside the first / close it |
+| `F6` | The bar at the bottom: ← → walk it, Enter opens |
 | `⌘⇧.` | Stop the agent |
 | `⌘,` | Settings, with every shortcut |
