@@ -103,6 +103,7 @@ mod look;
 mod looks;
 mod lost_agents;
 mod menu;
+mod message_change;
 mod motion;
 mod moved;
 mod names;
