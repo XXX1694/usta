@@ -83,6 +83,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
+pub(crate) use answers::is_announced;
 pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;

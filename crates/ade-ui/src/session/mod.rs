@@ -351,9 +351,10 @@ impl Render for SessionView {
                 cx,
             ))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(match self.list.item_count() {
-                0 => blank::blank(self, &session, window, cx),
-                _ => self.timeline(&session, sheet, window, cx),
+            .child(match self.first_message(session.id, window, cx) {
+                Some(first) => first,
+                None if self.list.item_count() == 0 => blank::blank(self, &session, window, cx),
+                None => self.timeline(&session, sheet, window, cx),
             })
             .child(
                 v_flex()
