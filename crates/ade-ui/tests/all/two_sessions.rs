@@ -194,6 +194,7 @@ fn a_session_opens_beside_from_its_menu_and_by_a_click_with_option(cx: &mut Test
     let third = session(&desk.harbor, "Empty state", AgentStatus::Working);
     let told = vec![BusEvent::Session(Arc::new(third.clone()))];
     feed(&desk.shell, desk.cx, told);
+    pass(STANDS, desk.cx);
     choose(desk.cx, third.id, BESIDE);
     pass(STANDS, desk.cx);
     assert_eq!(desk.stand(), (splits, Some(third.id)));
