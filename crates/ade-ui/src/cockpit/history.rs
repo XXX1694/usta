@@ -16,6 +16,9 @@ const UNREAD: &str = "The session history could not be read";
 const OPEN_AGAIN: &str = "Open the session again to retry.";
 const ANSWER_LOST: &str = "Your answer did not reach the agent";
 const ANSWER_AGAIN: &str = "It still waits. Answer the card again.";
+const HOST_AWAY: &str = "Usta cannot reach its agents";
+const IT_TRIES_AGAIN: &str = "It tries again by itself. New sessions cannot start until then.";
+const BACK_WITHIN: Duration = Duration::from_secs(5);
 const RESTART: &str = "Restart Usta if the list looks wrong.";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
 const WRITTEN_WITHIN: Duration = Duration::from_millis(100);
@@ -49,7 +52,26 @@ impl Cockpit {
         }
     }
 
+    fn tells_when_the_host_is_away(&mut self, host: &Link, cx: &mut Context<Self>) {
+        let mut trouble = host.trouble();
+        self.keeping._host = cx.spawn(async move |this, cx| {
+            while trouble.wait_for(Option::is_some).await.is_ok() {
+                cx.background_executor().timer(BACK_WITHIN).await;
+                if trouble.borrow_and_update().is_none() {
+                    continue;
+                }
+                let told = Trouble::new("host-away", HOST_AWAY, IT_TRIES_AGAIN);
+                let is_told = this.update(cx, |this, cx| this.report(told, cx));
+                let is_back = trouble.wait_for(Option::is_none).await;
+                if is_told.is_err() || is_back.is_err() {
+                    return;
+                }
+            }
+        });
+    }
+
     pub fn write_at_the_host(&mut self, host: Arc<Link>, cx: &mut Context<Self>) {
+        self.tells_when_the_host_is_away(&host, cx);
         let (mut missed, mut lost) = (host.missed(), host.lost());
         self.keeping._lost = cx.spawn(async move |this, cx| {
             let mut told = 0;
