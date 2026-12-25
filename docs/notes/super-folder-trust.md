@@ -24,6 +24,6 @@
 
 ## Design
 
-- **A question about safety** (`dialogs::weigh`): title, one sentence, the exact command on the inset ground (whole, scrolled from 320 on), one quiet line with what follows. The keyboard stands on the safe answer, so Enter never says yes. "Trust the folder" is the one turquoise action, "Open without git" a word, Cancel at the end.
+- **A question about safety** (`dialogs::weigh`): title, one sentence, the exact commands on the inset ground (whole, an empty line between two, scrolled from 320 on), one quiet line with what follows. The keyboard stands on the safe answer, so Enter never says yes. "Trust the folder" is the one turquoise action, "Open without git" a word, Cancel at the end.
 - Signs nobody can see and long gaps in such a command are shown: `⟨U+202E⟩`, `⟨␣×500⟩`.
 - Changes of a folder whose git is closed hold the notice alone, at the top: no "No changes yet", which would not be true.

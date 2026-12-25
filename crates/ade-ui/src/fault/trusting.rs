@@ -52,7 +52,7 @@ fn put(owner: Entity<Cockpit>, stranger: Stranger, window: &mut Window, cx: &mut
         without_git,
     } = stranger;
     let lines: Vec<String> = brings.iter().map(FolderCommand::to_string).collect();
-    let told = SharedString::from(lines.join("\n"));
+    let told = SharedString::from(lines.join("\n\n"));
     let doubt = Doubt {
         title: say::fault::trust_this_folder_question().into(),
         answer: say::fault::trust_the_folder(),
