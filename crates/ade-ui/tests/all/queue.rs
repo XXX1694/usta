@@ -6,7 +6,7 @@ use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{cockpit, feed, frame, open, project, session};
 use ade_core::{
     AgentStatus, BusEvent, Cost, Morning, Notice, Outcome, Project, QueueDraft, QueueReason,
-    QueueStep, QueuedTask, SessionId, time,
+    QueueRules, QueueStep, QueuedTask, SessionId, time,
 };
 use ade_ui::{Shell, ids, new_task};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
@@ -58,6 +58,28 @@ fn the_tasks_of_the_queue_stand_on_home_in_their_order(cx: &mut TestAppContext) 
         assert!(head.right() <= px(width) && head.size.height >= px(38.));
         assert!(rows.windows(2).all(|two| two[0].bottom() <= two[1].top()));
         assert!(rows.iter().all(|row| row.right() <= px(width)), "{width}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_narrow_window_gives_the_head_of_the_queue_lines_of_its_own(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let tasks = [task(&harbor, "Receipts", 0)];
+    let (shell, cx) = home(cx, &harbor, &tasks);
+    let rules = QueueRules {
+        paused: true,
+        ..QueueRules::default()
+    };
+    feed(&shell, cx, vec![BusEvent::QueueState(Arc::new(rules))]);
+    for (width, is_tall) in [(1440., false), (1000., true), (880., true)] {
+        cx.simulate_resize(size(px(width), px(800.)));
+        frame(cx);
+        let head = bounds(cx, ids::QUEUE_STANDS).unwrap();
+        let act = bounds(cx, ids::QUEUE_ACT).unwrap();
+        let row = bounds(cx, ids::queue_task(tasks[0].id)).unwrap();
+        assert_eq!(head.size.height > px(48.), is_tall, "{width} {head:?}");
+        assert!(act.right() <= head.right() + px(1.), "{width} {act:?}");
+        assert!(head.bottom() <= row.top(), "{width} {head:?} {row:?}");
     }
 }
 
