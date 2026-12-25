@@ -49,12 +49,7 @@ const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 4] = [
-        Part::Code,
-        Part::Links,
-        Part::Schedule,
-        Part::Collisions,
-    ];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Schedule, Part::Collisions];
 
     pub fn is_open(self) -> bool {
         match self {
