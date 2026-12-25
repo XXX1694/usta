@@ -220,13 +220,34 @@ impl Yard {
         }
     }
 
+    fn how_it_stands(&self) -> String {
+        let store = Store::open(&self.at("usta.db")).unwrap();
+        let sessions = store.sessions().unwrap();
+        let of = |it: &TaskSession| {
+            let (status, gate) = (it.agent_status, it.gate_status);
+            let times = [it.turn_started_at, it.rested_at, it.heard_at];
+            let (does, id) = (&it.activity, it.id);
+            format!("{id} {status:?} {gate:?} {does:?} turn, rest, heard {times:?}")
+        };
+        let sessions: Vec<String> = sessions.iter().map(of).collect();
+        let sends = store.sends().unwrap();
+        let raw = self.read("raw");
+        format!("{sessions:#?}\n{sends:#?}\nthe agents heard {raw:?}")
+    }
+
     pub async fn until(&mut self, what: &str, is_so: impl Fn(&QueuedTask) -> bool) -> QueuedTask {
         let begun = Instant::now();
         loop {
             if let Some(found) = self.seen.iter().rev().find(|task| is_so(task)) {
                 return found.clone();
             }
-            assert!(begun.elapsed() < PATIENCE, "{what}: {:#?}", self.seen);
+            let is_late = begun.elapsed() >= PATIENCE;
+            assert!(
+                !is_late,
+                "{what}: {:#?}\n{}",
+                self.seen,
+                self.how_it_stands()
+            );
             self.hears().await;
         }
     }

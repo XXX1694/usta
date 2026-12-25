@@ -145,3 +145,31 @@ async fn a_turn_of_an_agent_that_is_gone_is_over_when_its_host_says_so() {
         .await;
     assert_eq!(rig.latest_session().agent_status, AgentStatus::Working);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_that_was_paused_goes_on_and_ends_like_any_other() {
+    let mut rig = rig().await;
+    rig.told("SessionStart", json!({ "source": "startup" }))
+        .await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Fix it" }))
+        .await;
+    let (halts, id) = (rig.bridge.halts(), rig.session.id);
+    halts.stops(id, "the reserve is kept");
+    let call = support::hook("PreToolUse", bash("toolu_1", "ls"));
+    let (_, told) = rig.send("/ask/PreToolUse", &call).await;
+    assert!(told.contains("\"continue\":false"), "{told}");
+    rig.quiet().await;
+    let rest = SessionChange::Settled {
+        status: AgentStatus::Idle,
+        note: Told::PlanLimit.into(),
+        trouble: None,
+    };
+    from_the_window(&mut rig, |session| *session = rest.on(session).unwrap()).await;
+    halts.lets_go_on(id);
+    let goes_on = json!({ "prompt": "continue" });
+    let working = rig.told("UserPromptSubmit", goes_on).await;
+    assert_eq!(working.agent_status, AgentStatus::Working);
+    let (_, ended) = rig.stops("It is done", &[]).await;
+    assert_eq!(ended.agent_status, AgentStatus::Idle);
+    assert!(ended.rested_at > working.turn_started_at, "{ended:?}");
+}
