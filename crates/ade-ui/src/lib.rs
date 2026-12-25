@@ -101,8 +101,7 @@ mod words;
 
 pub use app::run;
 pub use launch::Launch;
-pub use panel::Panel;
-pub use panel::ServicesView;
+pub use panel::{Panel, ServicesView};
 pub use project::ProjectView;
 pub use session::SessionView;
 pub use shell::Shell;
