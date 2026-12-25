@@ -3,6 +3,11 @@ use std::process::{Command, Output};
 
 use crate::support::release_yard::{Yard, a_yard_with_a_tag, checked};
 
+const KEYS: &str = r#"  1) 11AA "Apple Development: Somebody (AAAAAAAAAA)"
+  2) 22BB "Developer ID Application: Somebody (BBBBBBBBBB)"
+     2 valid identities found
+"#;
+
 #[test]
 fn a_release_from_this_mac_is_signed_and_told_to_apple_when_both_are_there() {
     let yard = a_yard_with_a_tag();
