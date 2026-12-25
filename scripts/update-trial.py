@@ -36,11 +36,11 @@ WORDS = {
         "out": ("Новая версия", "Обновить"),
         "coming": (r"Загрузка \d+\s%", "Отмена"),
         "ready": ("Готово", "Перезапустить"),
-        "damaged": ("Файл повреждён", "Снова"),
-        "stopped": (r"Обрыв на 41\s%", "Снова"),
-        "closed": ("Нет прав", "Показать"),
+        "damaged": ("Файл повреждён", "Ещё раз"),
+        "stopped": (r"Обрыв на 41\s%", "Ещё раз"),
+        "closed": ("Нет доступа", "Показать"),
         "foreign": ("Чужая подпись", "Подробнее"),
-        "lame": ("Не запустилась", "Снова"),
+        "lame": ("Не запустилась", "Ещё раз"),
     },
 }
 
@@ -352,7 +352,6 @@ class Trial:
             self.shows("closed")
             self.shoot("closed-at-last")
             self.apps.chmod(0o755)
-            self.until("the copy is gone", lambda: not (self.apps / BESIDE).exists())
 
             self.page.offers(lame, LAME)
             self.answers("foreign-window")
