@@ -1,0 +1,174 @@
+mod said;
+
+use ade_core::TerminalId;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::frame::Frame;
+
+pub use said::{
+    End, Hello, Leaves, Protocol, Refusal, Seen, Shades, Shown, Size, Spawn, Welcome, When,
+};
+
+pub const PROTOCOL: Protocol = Protocol { major: 1, minor: 0 };
+const NAME: usize = 16;
+
+#[derive(Debug, thiserror::Error)]
+pub enum WireError {
+    #[error("a frame of kind {0} is too short")]
+    Short(u8),
+    #[error("a frame cannot be read: {0}")]
+    Broken(#[from] serde_json::Error),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ToHost {
+    Hello(Hello),
+    Spawn(Spawn),
+    Attach(TerminalId),
+    Detach(TerminalId),
+    Input(TerminalId, Vec<u8>),
+    Resize(TerminalId, Size),
+    Palette(Shades),
+    Stop(When),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ToWindow {
+    Welcome(Welcome),
+    Snapshot(Shown, Vec<u8>),
+    Output(TerminalId, u64, Vec<u8>),
+    Exited(TerminalId, End),
+    Leaving(Leaves, usize),
+    Refused(Refusal),
+}
+
+mod kind {
+    pub(super) const HELLO: u8 = 1;
+    pub(super) const SPAWN: u8 = 2;
+    pub(super) const ATTACH: u8 = 3;
+    pub(super) const DETACH: u8 = 4;
+    pub(super) const INPUT: u8 = 5;
+    pub(super) const RESIZE: u8 = 6;
+    pub(super) const PALETTE: u8 = 7;
+    pub(super) const STOP: u8 = 10;
+    pub(super) const WELCOME: u8 = 65;
+    pub(super) const SNAPSHOT: u8 = 66;
+    pub(super) const OUTPUT: u8 = 67;
+    pub(super) const EXITED: u8 = 68;
+    pub(super) const LEAVING: u8 = 71;
+    pub(super) const REFUSED: u8 = 72;
+}
+
+fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
+    Ok(Frame {
+        kind,
+        body: serde_json::to_vec(said)?,
+    })
+}
+
+fn told<T: DeserializeOwned>(body: &[u8]) -> Result<T, WireError> {
+    Ok(serde_json::from_slice(body)?)
+}
+
+fn name(terminal: TerminalId) -> [u8; NAME] {
+    terminal.as_u128().to_be_bytes()
+}
+
+fn named(frame: &Frame) -> Result<(TerminalId, &[u8]), WireError> {
+    let (name, rest) = frame
+        .body
+        .split_first_chunk::<NAME>()
+        .ok_or(WireError::Short(frame.kind))?;
+    Ok((TerminalId::from_u128(u128::from_be_bytes(*name)), rest))
+}
+
+impl ToHost {
+    pub fn frame(&self) -> Result<Frame, WireError> {
+        match self {
+            ToHost::Hello(hello) => json(kind::HELLO, hello),
+            ToHost::Spawn(spawn) => json(kind::SPAWN, spawn),
+            ToHost::Attach(terminal) => Ok(Frame::new(kind::ATTACH, &[&name(*terminal)])),
+            ToHost::Detach(terminal) => Ok(Frame::new(kind::DETACH, &[&name(*terminal)])),
+            ToHost::Input(terminal, bytes) => {
+                Ok(Frame::new(kind::INPUT, &[&name(*terminal), bytes]))
+            }
+            ToHost::Resize(terminal, size) => {
+                let size = serde_json::to_vec(size)?;
+                Ok(Frame::new(kind::RESIZE, &[&name(*terminal), &size]))
+            }
+            ToHost::Palette(shades) => json(kind::PALETTE, shades),
+            ToHost::Stop(when) => json(kind::STOP, when),
+        }
+    }
+
+    pub fn read(frame: &Frame) -> Result<Option<Self>, WireError> {
+        Ok(Some(match frame.kind {
+            kind::HELLO => ToHost::Hello(told(&frame.body)?),
+            kind::SPAWN => ToHost::Spawn(told(&frame.body)?),
+            kind::ATTACH => ToHost::Attach(named(frame)?.0),
+            kind::DETACH => ToHost::Detach(named(frame)?.0),
+            kind::INPUT => {
+                let (terminal, bytes) = named(frame)?;
+                ToHost::Input(terminal, bytes.to_vec())
+            }
+            kind::RESIZE => {
+                let (terminal, size) = named(frame)?;
+                ToHost::Resize(terminal, told(size)?)
+            }
+            kind::PALETTE => ToHost::Palette(told(&frame.body)?),
+            kind::STOP => ToHost::Stop(told(&frame.body)?),
+            _ => return Ok(None),
+        }))
+    }
+}
+
+impl ToWindow {
+    pub fn frame(&self) -> Result<Frame, WireError> {
+        match self {
+            ToWindow::Welcome(welcome) => json(kind::WELCOME, welcome),
+            ToWindow::Snapshot(shown, ansi) => {
+                let mut head = serde_json::to_vec(shown)?;
+                head.push(b'\n');
+                Ok(Frame::new(kind::SNAPSHOT, &[&head, ansi]))
+            }
+            ToWindow::Output(terminal, seq, bytes) => {
+                let head = [&name(*terminal)[..], &seq.to_be_bytes()].concat();
+                Ok(Frame::new(kind::OUTPUT, &[&head, bytes]))
+            }
+            ToWindow::Exited(terminal, end) => {
+                let end = serde_json::to_vec(end)?;
+                Ok(Frame::new(kind::EXITED, &[&name(*terminal), &end]))
+            }
+            ToWindow::Leaving(why, stopped) => json(kind::LEAVING, &(why, stopped)),
+            ToWindow::Refused(refusal) => json(kind::REFUSED, refusal),
+        }
+    }
+
+    pub fn read(frame: &Frame) -> Result<Option<Self>, WireError> {
+        let short = || WireError::Short(frame.kind);
+        Ok(Some(match frame.kind {
+            kind::WELCOME => ToWindow::Welcome(told(&frame.body)?),
+            kind::SNAPSHOT => {
+                let end = frame.body.iter().position(|byte| *byte == b'\n');
+                let (head, ansi) = frame.body.split_at(end.ok_or_else(short)?);
+                ToWindow::Snapshot(told(head)?, ansi[1..].to_vec())
+            }
+            kind::OUTPUT => {
+                let (terminal, rest) = named(frame)?;
+                let (seq, bytes) = rest.split_first_chunk().ok_or_else(short)?;
+                ToWindow::Output(terminal, u64::from_be_bytes(*seq), bytes.to_vec())
+            }
+            kind::EXITED => {
+                let (terminal, end) = named(frame)?;
+                ToWindow::Exited(terminal, told(end)?)
+            }
+            kind::LEAVING => {
+                let (why, stopped) = told(&frame.body)?;
+                ToWindow::Leaving(why, stopped)
+            }
+            kind::REFUSED => ToWindow::Refused(told(&frame.body)?),
+            _ => return Ok(None),
+        }))
+    }
+}

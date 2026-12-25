@@ -24,6 +24,14 @@ macro_rules! define_id {
             pub fn as_uuid(&self) -> Uuid {
                 self.0
             }
+
+            pub fn from_u128(value: u128) -> Self {
+                Self(Uuid::from_u128(value))
+            }
+
+            pub fn as_u128(&self) -> u128 {
+                self.0.as_u128()
+            }
         }
 
         impl Default for $name {
