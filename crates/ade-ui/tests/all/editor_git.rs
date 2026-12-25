@@ -89,9 +89,11 @@ fn the_change_under_the_cursor_is_put_back_by_the_key(cx: &mut TestAppContext) {
     frame(bench.cx);
     bench.compares();
     assert_eq!(bench.changes(), [(1..2, 1..2)]);
-    bench.presses("up cmd-alt-z");
+    bench.presses("up");
+    bench.presses("cmd-alt-z");
     assert_ne!(bench.text(), TEXT, "the line above was never changed");
-    bench.presses("down cmd-alt-z");
+    bench.presses("down");
+    bench.presses("cmd-alt-z");
     assert_eq!(bench.text(), TEXT);
     bench.presses("cmd-z");
     assert_ne!(bench.text(), TEXT, "one step of the undo");

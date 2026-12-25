@@ -131,6 +131,9 @@ fn a_button_of_a_pinned_panel_opens_the_terminal_of_its_own_folder(cx: &mut Test
         head + "\n",
     )
     .unwrap();
+    let root = set.desk.repo.root.clone();
+    set.cockpit
+        .update(set.cx, |cockpit, cx| cockpit.refresh_git(&root, cx));
     set.desk.wait_for(set.cx, "the picking under way", |view| {
         view.under_way.is_some()
     });
