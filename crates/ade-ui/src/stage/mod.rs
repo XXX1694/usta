@@ -19,7 +19,7 @@ use gpui_kit::{App, Context, Entity, Global, Task};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::bridge;
-use crate::cockpit::{Cockpit, Heard, PanelTab};
+use crate::cockpit::{Cockpit, ForTheStage, PanelTab};
 use crate::demo;
 use crate::glass::Screen;
 use crate::panel::Panel;
@@ -221,13 +221,13 @@ fn listen(replies: BusSubscription, cx: &mut Context<Stage>) -> Task<()> {
     })
 }
 
-fn hear(mut prompts: UnboundedReceiver<Heard>, cx: &mut Context<Stage>) -> Task<()> {
+fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         while let Some(heard) = prompts.recv().await {
             let heard = this.update(cx, |stage, cx| match heard {
-                Heard::Commit(session) => stage.commits(session, cx),
-                Heard::Prompt(_, text) if text.starts_with(COMMAND) => {}
-                Heard::Prompt(session, text) => {
+                ForTheStage::Commit(session) => stage.commits(session, cx),
+                ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
+                ForTheStage::Prompt(session, text) => {
                     let events = stage.player.prompt(session, &text);
                     stage.tell(events, cx);
                     stage.go_on(session, cx);

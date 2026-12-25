@@ -14,7 +14,7 @@ use super::{Availability, Change, Cockpit};
 const PRETENDED: &str = "5e1f00d";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Heard {
+pub enum ForTheStage {
     Prompt(SessionId, String),
     Commit(SessionId),
 }
@@ -23,14 +23,14 @@ pub enum Heard {
 pub(super) struct StandIns {
     sessions: HashSet<SessionId>,
     not_yet: HashSet<SessionId>,
-    ear: Option<UnboundedSender<Heard>>,
+    ear: Option<UnboundedSender<ForTheStage>>,
 }
 
 impl Cockpit {
     pub fn stand_in(
         &mut self,
         sessions: impl IntoIterator<Item = SessionId>,
-        ear: UnboundedSender<Heard>,
+        ear: UnboundedSender<ForTheStage>,
         cx: &mut Context<Self>,
     ) {
         self.stand_ins = StandIns {
@@ -60,14 +60,14 @@ impl Cockpit {
             || self.terminals.read(cx).running_agent(session, cx).is_some()
     }
 
-    fn tells_the_stage(&self, heard: Heard) -> bool {
+    fn tells_the_stage(&self, heard: ForTheStage) -> bool {
         let ear = self.stand_ins.ear.as_ref();
         ear.is_some_and(|ear| ear.send(heard).is_ok())
     }
 
     pub(super) fn stand_in_hears(&self, session: SessionId, text: &str) -> bool {
         self.stand_ins.sessions.contains(&session)
-            && self.tells_the_stage(Heard::Prompt(session, text.to_owned()))
+            && self.tells_the_stage(ForTheStage::Prompt(session, text.to_owned()))
     }
 
     pub(super) fn pretends(
@@ -87,7 +87,7 @@ impl Cockpit {
                 GitNote::said(say::demo::not_done_yet())
             }
             GitAction::Commit(_) => {
-                self.tells_the_stage(Heard::Commit(session));
+                self.tells_the_stage(ForTheStage::Commit(session));
                 cx.emit(Change::Committed(session));
                 GitNote::done(say::cockpit::committed_as(PRETENDED))
             }
