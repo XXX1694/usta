@@ -89,7 +89,8 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
                     continue;
                 }
                 let is_there = ground.places.root.join(path).exists() || beside.join(path).exists();
-                let is_known = is_there || may_be_absent(said) || is_about_others(text, said);
+                let is_known =
+                    is_there || may_be_absent(said) || is_about_others(text, said, &folders);
                 if !is_known && met.insert(path) {
                     found.push(gone(text, said.number, said.text, path));
                 }
@@ -105,9 +106,24 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
     found
 }
 
-fn is_about_others(text: &Text, said: &Said) -> bool {
+fn is_about_others(text: &Text, said: &Said, folders: &HashSet<&str>) -> bool {
     let mut beside = text.said.iter().filter(|other| other.part == said.part);
-    beside.any(|other| other.has(&OF_OTHERS))
+    beside.any(|other| {
+        let mut code = other.code.iter();
+        other.has(&OF_OTHERS) || code.any(|code| is_another_repository(code, folders))
+    })
+}
+
+fn is_another_repository(code: &str, folders: &HashSet<&str>) -> bool {
+    let is_a_name = |part: &str| {
+        let mut letters = part.chars();
+        letters.next().is_some_and(char::is_alphanumeric)
+            && letters.all(|letter| letter.is_alphanumeric() || "-_".contains(letter))
+    };
+    let named = code.split_once('/');
+    named.is_some_and(|(owner, name)| {
+        is_a_name(owner) && is_a_name(name) && !folders.contains(owner)
+    })
 }
 
 fn own_code(line: &str) -> Vec<&str> {
