@@ -7,6 +7,7 @@ mod footer;
 mod git;
 mod head;
 mod lines;
+mod more;
 mod next;
 mod shelf;
 mod steps;

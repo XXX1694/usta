@@ -2,7 +2,7 @@ use std::fs;
 
 use crate::support;
 use crate::support::Repo;
-use ade_git::{FileDiff, GitError, changes, discard_file, restore, revert_hunk};
+use ade_git::{FileDiff, GitError, changes, discard_every, discard_file, restore, revert_hunk};
 
 fn diff_of(repo: &Repo, path: &str) -> FileDiff {
     changes(&repo.root)
@@ -61,6 +61,41 @@ fn a_discarded_edit_and_a_discarded_new_file_come_back() {
     assert_eq!(repo.read("new.txt"), "fresh\n");
     assert_eq!(repo.read("staged.txt"), "kept\n");
     assert_eq!(status(&repo), before);
+}
+
+#[test]
+fn everything_discarded_at_once_comes_back_at_once() {
+    let repo = Repo::new();
+    let (_, edited) = story(&repo);
+    repo.write("new.txt", "fresh\n");
+    repo.write("staged.txt", "kept\n");
+    repo.git(&["add", "staged.txt"]);
+    let before = status(&repo);
+
+    let files = changes(&repo.root).unwrap();
+    let taken = discard_every(&repo.root, &files).unwrap();
+    assert!(changes(&repo.root).unwrap().is_empty());
+    restore(&repo.root, &taken).unwrap();
+
+    assert_eq!(repo.read("story.txt"), edited);
+    assert_eq!(repo.read("new.txt"), "fresh\n");
+    assert_eq!(repo.read("staged.txt"), "kept\n");
+    assert_eq!(status(&repo), before);
+}
+
+#[test]
+fn a_file_that_changed_meanwhile_stops_the_whole_discard() {
+    let repo = Repo::new();
+    let (_, edited) = story(&repo);
+    repo.write("zebra.txt", "fresh\n");
+    let files = changes(&repo.root).unwrap();
+    repo.write("zebra.txt", "written since\n");
+
+    let taken = discard_every(&repo.root, &files);
+
+    assert!(matches!(taken, Err(GitError::Stale)));
+    assert_eq!(repo.read("story.txt"), edited);
+    assert_eq!(repo.read("zebra.txt"), "written since\n");
 }
 
 #[test]

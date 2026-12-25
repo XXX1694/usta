@@ -1,23 +1,19 @@
+mod perform;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
-use ade_git::{Brought, CommitId, Committed, FileDiff, GitError, Reverted};
+use ade_git::{CommitId, FileDiff, Reverted};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::at_work::GitWork;
 use super::outlived::Mark;
 use super::{Change, Cockpit, GitView, PanelTab};
-use crate::fault::{Doing, Fault, about_an_address, about_conflict, about_git, leads_nowhere};
+use crate::fault::{Doing, Fault};
 use crate::terminals::PUSH_TAB;
+use perform::perform;
 
-const FALLBACK_BASE: &str = "main";
-const HEAD: &str = "HEAD";
-const HUNK_DISCARDED: &str = "Change discarded";
-const FILE_DISCARDED: &str = "Changes discarded";
-const PUSHED: &str = "Pushed";
-const GOT: &str = "The newer commits are here";
-const PUSHED_ELSEWHERE: &str = "Pushed. Open the pull request on your git host.";
 pub(crate) const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
 pub(crate) const FETCH_LINE: &str = "git fetch origin";
 
@@ -30,6 +26,8 @@ pub enum GitAction {
         hunk: usize,
     },
     Discard(FileDiff),
+    DiscardAll(Vec<FileDiff>),
+    BeginBranch(String),
     Commit(String),
     Push,
     OpenPr,
@@ -132,121 +130,6 @@ pub(super) fn shown_in(root: &Path, backup: &Path) -> String {
         .unwrap_or(backup)
         .display()
         .to_string()
-}
-
-fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box<Fault>> {
-    let doing = &Doing {
-        action: Some(action.clone()),
-        ..doing.clone()
-    };
-    let root = doing.root.as_path();
-    let stopped = |error: GitError| Box::new(about_git(&error, doing));
-    let quiet = |()| Done::default();
-    let kept = |said: &str, reverted: Reverted| Done {
-        note: Some(said.to_owned()),
-        undo: Some(reverted),
-        ..Done::default()
-    };
-    match action {
-        GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet).map_err(stopped),
-        GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet).map_err(stopped),
-        GitAction::RevertHunk { file, hunk } => ade_git::revert_hunk(root, &file, hunk)
-            .map(|reverted| kept(HUNK_DISCARDED, reverted))
-            .map_err(stopped),
-        GitAction::Discard(file) => ade_git::discard_file(root, &file)
-            .map(|reverted| kept(FILE_DISCARDED, reverted))
-            .map_err(stopped),
-        GitAction::Commit(message) => ade_git::commit_seen(root, &message, seen.as_listed())
-            .map(|done| Done {
-                note: Some(told_of(&done)),
-                committed: true,
-                is_whole: done.left_out.is_empty(),
-                made: ade_git::find_commit(root, HEAD).ok(),
-                ..Done::default()
-            })
-            .map_err(stopped),
-        GitAction::Push => ade_git::push(root)
-            .map(|()| Done::told(PUSHED))
-            .map_err(stopped),
-        GitAction::OpenPr => {
-            ade_git::push(root).map_err(stopped)?;
-            let url = ade_git::compare_url(root, seen.base.as_deref().unwrap_or(FALLBACK_BASE))
-                .map_err(stopped)?;
-            Ok(Done {
-                says_more: url.is_none(),
-                open: url.clone(),
-                ..Done::told(url.map_or(PUSHED_ELSEWHERE, |_| PUSHED))
-            })
-        }
-        GitAction::Get => match ade_git::bring_in(root).map_err(stopped)? {
-            Brought::Conflicts(files) => Err(Box::new(stands_in_the_way((&files, ""), doing))),
-            _ => Ok(Done::told(GOT)),
-        },
-        GitAction::BringIn(then) => go_on(
-            ade_git::bring_in(root).map_err(stopped)?,
-            "",
-            *then,
-            doing,
-            seen,
-        ),
-        GitAction::JoinIn(then) => {
-            let brought = ade_git::bring_in_a_stranger(root).map_err(stopped)?;
-            go_on(brought, OF_ITS_OWN, *then, doing, seen)
-        }
-        GitAction::SetServer(address) => {
-            let before = ade_git::set_origin(root, &address).map_err(stopped)?;
-            perform(doing, GitAction::Push, seen).map_err(|fault| match doing.session {
-                Some(session) if leads_nowhere(&fault) => {
-                    if let Err(error) = ade_git::restore_origin(root, before.as_deref()) {
-                        tracing::warn!(kind = %error.in_short(), "a wrong address of the server stays");
-                    }
-                    Box::new(about_an_address(address, session, *fault))
-                }
-                _ => fault,
-            })
-        }
-        GitAction::Introduce { name, email, then } => {
-            ade_git::introduce(root, &name, &email).map_err(stopped)?;
-            match then {
-                Some(then) => perform(doing, *then, seen),
-                None => Ok(Done::default()),
-            }
-        }
-    }
-}
-
-fn told_of(done: &Committed) -> String {
-    let made = format!("Committed as {}", done.commit);
-    match done.left_out.as_slice() {
-        [] => made,
-        [one] => format!("{made} without {one}, it changed since you looked"),
-        many => format!(
-            "{made} without {} files, they changed since you looked",
-            many.len()
-        ),
-    }
-}
-
-const OF_ITS_OWN: &str = " (it has a history of its own, so allow unrelated histories)";
-
-fn go_on(
-    brought: Brought,
-    remark: &str,
-    then: GitAction,
-    doing: &Doing,
-    seen: &GitView,
-) -> Result<Done, Box<Fault>> {
-    let Brought::Conflicts(files) = brought else {
-        return perform(doing, then, seen);
-    };
-    Err(Box::new(stands_in_the_way((&files, remark), doing)))
-}
-
-fn stands_in_the_way((files, remark): (&[String], &str), doing: &Doing) -> Fault {
-    let here = ade_git::snapshot(&doing.root).ok();
-    let branch = here.and_then(|seen| seen.branch).unwrap_or_default();
-    let theirs = format!("origin/{branch}{remark}");
-    about_conflict(files, &theirs, doing)
 }
 
 impl Cockpit {

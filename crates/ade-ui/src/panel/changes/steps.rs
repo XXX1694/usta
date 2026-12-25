@@ -43,6 +43,8 @@ impl Other {
             Other::Merge => say::next::merge_here(base),
             Other::AddServer => say::next::add_a_server().to_owned(),
             Other::Terminal => say::next::open_terminal().to_owned(),
+            Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
+            Other::DiscardAll => say::next::discard_all().to_owned(),
         }
     }
 }
@@ -84,6 +86,20 @@ impl Doer {
                 let session = self.session;
                 let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
                     panel.confirm_merge(session, question, window, cx);
+                };
+                self.panel.update(cx, asks).ok();
+            }
+            Other::AskToResolve => {
+                let session = self.session;
+                let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.ask_to_resolve(session, window, cx);
+                };
+                self.panel.update(cx, asks).ok();
+            }
+            Other::DiscardAll => {
+                let session = self.session;
+                let asks = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.confirm_discard_all(session, window, cx);
                 };
                 self.panel.update(cx, asks).ok();
             }
@@ -162,8 +178,11 @@ impl Steps<'_> {
 
     pub(super) fn next(&self, foot: &Foot, cx: &Context<Panel>) -> Option<Button> {
         let next = foot.next?;
-        if next == Next::Commit {
-            return Some(self.commit(cx));
+        match next {
+            Next::Commit => return Some(self.commit(cx)),
+            Next::SeeConflicts => return Some(self.see_conflicts(cx)),
+            Next::BeginBranch => return Some(self.begin_branch(cx)),
+            _ => {}
         }
         let (act, deed) = match next {
             Next::Get => (Act::Get, Deed::GET),
@@ -198,7 +217,7 @@ impl Steps<'_> {
                     Next::Get => doer.acts((act, deed), GitAction::Get, cx),
                     Next::Push => doer.does(Other::Push, window, cx),
                     Next::OpenPr => doer.does(Other::OpenPr, window, cx),
-                    Next::Merge | Next::Commit => doer.does(Other::Merge, window, cx),
+                    _ => doer.does(Other::Merge, window, cx),
                 });
         let shown = Shown {
             act,
@@ -208,6 +227,26 @@ impl Steps<'_> {
             ground,
         };
         Some(self.panel.answering(self.session.id, shown, cx))
+    }
+
+    fn see_conflicts(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        Button::new(ids::CHANGES_CONFLICTS)
+            .label(say::next::see_conflicts())
+            .offered(cx.theme().foreground, cx)
+            .on_click(cx.listener(move |this, _, _, cx| this.see_the_conflicts(session, cx)))
+    }
+
+    fn begin_branch(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let button = Button::new(ids::CHANGES_BEGIN_BRANCH).label(say::next::make_a_branch());
+        let button = match self.is_free() || self.busy {
+            true => button.commit(self.busy, cx),
+            false => button.offered(cx.theme().foreground, cx),
+        };
+        button.on_click(cx.listener(move |this, _, window, cx| {
+            this.name_a_branch(session, window, cx);
+        }))
     }
 
     fn commit(&self, cx: &Context<Panel>) -> Button {
