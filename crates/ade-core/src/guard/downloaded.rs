@@ -55,6 +55,16 @@ fn takes_its_program_in(call: Call<'_>) -> bool {
     speaks(call.program) && (is_told_to || operand(call).is_none_or(|first| STDIN.contains(&first)))
 }
 
+fn saved_by(call: Call<'_>) -> Vec<&str> {
+    match call.program {
+        "curl" | "wget" => names_what_it_saves(call),
+        _ => call
+            .value_of(Some('o'), &["--output", "--out"])
+            .into_iter()
+            .collect(),
+    }
+}
+
 fn begins_with_it(script: &str) -> bool {
     script.trim_start().starts_with(SUBSTITUTED)
 }
@@ -101,7 +111,7 @@ impl Downloaded {
     pub(super) fn runs(
         &mut self,
         (step, link): (&Step, &Link),
-        words: &[String],
+        known: impl Fn(&[String]) -> Vec<String>,
         brought: &mut Vec<bool>,
     ) -> Option<Guard> {
         let came = |of: &Range<usize>| {
@@ -111,8 +121,10 @@ impl Downloaded {
         let is_named = step.words.iter().any(|word| self.is_named_in(word));
         let is_inside = is_named || came(&link.inside);
         let is_given = is_inside && step.given.iter().any(|text| begins_with_it(text));
-        let is_fed = came(&link.fed_by) || is_given || link.reads.iter().any(|it| self.has(it));
-        let begun = begin(words);
+        let is_fed =
+            came(&link.fed_by) || is_given || known(&link.reads).iter().any(|it| self.has(it));
+        let words = known(&step.words);
+        let begun = begin(&words);
         let Some((first, all)) = begun.words.split_first() else {
             self.names(is_inside, begun.settings.iter().copied());
             brought.push(false);
@@ -131,7 +143,7 @@ impl Downloaded {
         if SETS_A_NAME.contains(&program) {
             self.names(is_inside, call.words().filter_map(setting));
         }
-        self.follows(call, step, (fetches, carries));
+        self.follows(call, &known(&step.writes), (fetches, carries));
         brought.push(carries);
         is_run.then_some(Guard {
             kind: Kind::Final,
@@ -139,12 +151,12 @@ impl Downloaded {
         })
     }
 
-    fn follows(&mut self, call: Call<'_>, step: &Step, (fetches, carries): (bool, bool)) {
+    fn follows(&mut self, call: Call<'_>, writes: &[String], (fetches, carries): (bool, bool)) {
         if fetches {
-            self.keeps(names_what_it_saves(call));
+            self.keeps(saved_by(call));
         }
         if carries {
-            self.keeps(step.writes.iter().map(String::as_str));
+            self.keeps(writes.iter().map(String::as_str));
         }
         if carries && call.program == "tee" {
             self.keeps(call.rest());

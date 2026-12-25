@@ -96,8 +96,9 @@ impl Reader<'_> {
         let (steps, links) = linked(command).unwrap_or_else(|| roughly(command));
         let mut brought = Vec::with_capacity(steps.len());
         for (step, link) in steps.iter().zip(&links) {
-            let words = self.known(&step.words);
-            let from_the_net = self.downloaded.runs((step, link), &words, &mut brought);
+            let settings = &self.settings;
+            let known = |words: &[String]| known(settings, words);
+            let from_the_net = self.downloaded.runs((step, link), known, &mut brought);
             let itself = self.step(step);
             let Some(found) = from_the_net.or(itself) else {
                 continue;
@@ -212,20 +213,7 @@ impl Reader<'_> {
     }
 
     fn known(&self, words: &[String]) -> Vec<String> {
-        let mut known = Vec::with_capacity(words.len());
-        for word in words {
-            let name = word.strip_prefix('$').map(|name| {
-                let braced = name.strip_prefix('{');
-                braced
-                    .and_then(|name| name.strip_suffix('}'))
-                    .unwrap_or(name)
-            });
-            match name.and_then(|name| self.settings.get(name)) {
-                Some(value) => known.extend(value.split_whitespace().map(str::to_owned)),
-                None => known.push(word.clone()),
-            }
-        }
-        known
+        known(&self.settings, words)
     }
 
     fn judged(&self, call: Call<'_>, given: &[String]) -> Option<Guard> {
@@ -250,6 +238,23 @@ impl Reader<'_> {
             .map(Guard::of(Kind::Final))
             .or_else(|| elsewhere().map(Guard::of(Kind::Server)))
     }
+}
+
+fn known(settings: &Settings, words: &[String]) -> Vec<String> {
+    let mut known = Vec::with_capacity(words.len());
+    for word in words {
+        let name = word.strip_prefix('$').map(|name| {
+            let braced = name.strip_prefix('{');
+            braced
+                .and_then(|name| name.strip_suffix('}'))
+                .unwrap_or(name)
+        });
+        match name.and_then(|name| settings.get(name)) {
+            Some(value) => known.extend(value.split_whitespace().map(str::to_owned)),
+            None => known.push(word.clone()),
+        }
+    }
+    known
 }
 
 fn plain(path: &str) -> &str {
