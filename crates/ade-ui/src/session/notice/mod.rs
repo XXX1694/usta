@@ -81,7 +81,7 @@ impl SessionView {
         let is_the_trouble = session
             .trouble
             .as_ref()
-            .is_some_and(|trouble| trouble.cause.brief() == event.summary);
+            .is_some_and(|trouble| event.is_about(&trouble.cause.told()));
         event.kind == TraceKind::Error && is_last && is_the_trouble
     }
 

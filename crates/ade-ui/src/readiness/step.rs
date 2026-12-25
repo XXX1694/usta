@@ -14,6 +14,7 @@ use gpui_kit::{
 use crate::cockpit::{Cockpit, Watching};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
+use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::mono;
@@ -120,13 +121,13 @@ pub(crate) fn open(
 ) -> Entity<StepView> {
     let view = cx.new(|cx| StepView::new(cockpit.clone(), start, window, cx));
     let (shown, escaped) = (view.clone(), view.downgrade());
-    let dialog = window.open_dialog(cx, move |dialog, _, cx| {
+    let dialog = window.open_dialog(cx, move |dialog, window, cx| {
         dialog
             .rounded(radius::LG)
             .bg(cx.theme().popover)
             .px(space::S6)
             .py(space::S5)
-            .w(layout::PALETTE_WIDTH)
+            .w(within(layout::PALETTE_WIDTH, window))
             .close_button(false)
             .overlay_closable(false)
             .title(named(shown.read(cx).headline()))

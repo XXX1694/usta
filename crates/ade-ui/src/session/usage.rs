@@ -45,7 +45,7 @@ pub(super) fn context(
             .gap(space::S1)
             .children(compact)
             .when(room > Room::Tight || !fills_up(context), |line| {
-                line.child(context_figure(context, cx).test_support())
+                line.child(figure_in(room, context, cx).test_support())
             })
             .test_support()
             .into_any_element(),
@@ -62,6 +62,7 @@ pub(super) fn is_full(session: &TaskSession) -> bool {
 
 pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
     let label = match room {
+        Room::Least => format!("{}%", context.percent()),
         Room::Tight => named(context),
         _ => COMPACT.to_owned(),
     };
@@ -75,6 +76,10 @@ fn named(context: ContextUsage) -> String {
 }
 
 pub fn context_figure(context: ContextUsage, cx: &App) -> Stateful<Div> {
+    figure_in(Room::Tight, context, cx)
+}
+
+fn figure_in(room: Room, context: ContextUsage, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
     let whole = SharedString::from(format!(
         "{} of {} tokens",
@@ -92,6 +97,10 @@ pub fn context_figure(context: ContextUsage, cx: &App) -> Stateful<Div> {
         } else {
             fill::idle(cx)
         })
-        .child(SharedString::from(named(context)))
+        .aria_label(named(context))
+        .child(SharedString::from(match room {
+            Room::Least => format!("{}%", context.percent()),
+            _ => named(context),
+        }))
         .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
 }

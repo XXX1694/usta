@@ -1,5 +1,7 @@
+use ade_words::Told;
+
 use super::Live;
-use super::asks::{Ask, NEEDS_THE_TERMINAL};
+use super::asks::Ask;
 use crate::agent::{Agent, Whose};
 use crate::describe::{is_subagent, shorten};
 use crate::event::ToolCall;
@@ -70,7 +72,8 @@ impl Live {
     pub(super) fn was_seen_to_ask(&mut self) {
         let is_known = self.asks.iter().any(Ask::is_waiting) || self.session.trouble.is_some();
         if !is_known {
-            self.asks_in_the_terminal(NEEDS_THE_TERMINAL);
+            self.in_terminal.asks();
+            self.needs_you(Told::WaitsInTheTerminal);
         }
     }
 

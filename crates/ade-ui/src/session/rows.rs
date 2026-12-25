@@ -235,7 +235,7 @@ pub(super) fn check(
         _ => (
             None,
             RowLabel {
-                text: event.summary.clone(),
+                text: event.said(),
                 ..RowLabel::default()
             },
         ),
@@ -281,7 +281,7 @@ pub(super) fn error(
         tint: Some(cx.theme().danger),
         label: RowLabel::default(),
         extra: None,
-        said: Some(event.summary.clone()),
+        said: Some(event.said()),
         toggle: None,
     };
     let events = std::slice::from_ref(event);

@@ -6,6 +6,7 @@ use super::moves::{Shown, seconds_of, shown};
 use crate::asked::Asked;
 use crate::bus::BusEvent;
 use crate::demo::script::{CONTEXT_WINDOW, Step};
+use crate::fact::Line;
 use crate::ids::{EventId, SessionId};
 use crate::session::{DiffStat, GateStatus, Stage, TaskSession};
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskState};
@@ -244,7 +245,7 @@ impl Teller {
         &mut self,
         author: Option<&Member>,
         kind: TraceKind,
-        summary: impl Into<String>,
+        summary: impl Into<Line>,
     ) -> TraceEvent {
         let agent = author.map_or(self.main, |author| author.agent.as_str());
         let agent = agent.to_owned();
@@ -301,7 +302,7 @@ impl Teller {
         &mut self,
         agent: &str,
         kind: TraceKind,
-        summary: impl Into<String>,
+        summary: impl Into<Line>,
     ) -> TraceEvent {
         self.told += 1;
         TraceEvent::new(self.session.id, Stage::Direct, agent, kind, summary)
@@ -346,8 +347,13 @@ fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
         .with_timestamps(began, now);
     session.slot = role.slot;
     session.effort = role.effort;
-    session.activity = role.activity.map(str::to_owned);
-    session.attention = role.attention.map(str::to_owned);
+    if let Some(activity) = role.activity {
+        let turned = now - TimeDelta::seconds(i64::from(role.turn));
+        session.goes_back_to(Line::recalled(activity), turned);
+    }
+    if let Some(attention) = role.attention {
+        session.asks_for(Line::recalled(attention));
+    }
     session.agent_mode = Some(role.mode);
     session.heard_at = Some(now - TimeDelta::seconds(i64::from(role.heard)));
     session.context = (role.context > 0).then_some(ContextUsage {

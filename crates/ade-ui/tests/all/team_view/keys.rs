@@ -39,7 +39,7 @@ fn allow_by_the_keyboard_allows_and_opens_nothing(cx: &mut TestAppContext) {
     set.leave_the_end();
     set.press("cmd-shift-t");
     let mut heard = set.bus.subscribe();
-    set.tab_to(ids::team_ask(card, "Allow"));
+    set.tab_to(ids::team_ask(card, "allow"));
     set.press("enter");
     let UserReply::Permission { decision, .. } = next_reply(&mut heard) else {
         panic!("not an answer to a permission");

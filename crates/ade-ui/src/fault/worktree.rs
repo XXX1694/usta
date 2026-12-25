@@ -1,3 +1,7 @@
+use ade_words as say;
+
+use super::Phrased as _;
+use super::git::{asks, called};
 use std::path::PathBuf;
 
 use ade_core::SessionId;
@@ -18,11 +22,11 @@ pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Faul
     Fault::new(
         "same-files",
         IconName::UsersRound,
-        "Another agent edits the same files",
-        format!(
-            "“{title}” changes {} too, so both are mixed here.",
-            short(path)
-        ),
+        say::fault::another_agent_edits_same,
+        {
+            let file = short(path);
+            move || say::fault::both_change_it(&title, &file)
+        },
     )
     .mended_by(Mend::OpenSession(other))
     .quiet()
@@ -32,22 +36,18 @@ pub(crate) const FULL: &str = "worktrees-full";
 
 pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> Fault {
     let first = files.first().map_or("", String::as_str);
-    let place = match files.len() {
-        0 | 1 => short(first),
-        2 => format!("{} and 1 more", short(first)),
-        many => format!("{} and {} more", short(first), many - 1),
+    let (first, others) = (short(first), files.len().saturating_sub(1));
+    let place = move || match others {
+        0 => first.clone(),
+        others => say::fault::file_and_more(&first, others),
     };
-    let words = format!(
-        "Merge {theirs} into this branch and resolve the conflicts in {}, so that both changes keep their meaning. Then run the checks and commit.",
-        files.join(", ")
-    );
     Fault::new(
         "merge-conflict",
         IconName::GitMerge,
-        "Both sides changed the same lines",
-        format!("In {place}. Nothing was changed, the agent can bring both together."),
+        say::fault::both_sides_changed_same,
+        move || say::fault::conflict_in(place()),
     )
-    .maybe(doing.asks(words))
+    .maybe(doing.asks(asks::to_resolve(theirs, files)))
     .said(files.join("\n"))
     .shows_the_work()
 }
@@ -64,20 +64,26 @@ fn short(path: &str) -> String {
 pub(crate) fn about_the_project_folder(reason: &NotReady, root: PathBuf) -> Fault {
     let (headline, advice) = match reason {
         NotReady::Detached => (
-            "The project folder is not on a branch".to_owned(),
-            "Switch it to its main branch, then merge again.".to_owned(),
+            say::fault::project_folder_is_not_on.phrase(),
+            say::fault::switch_it_to_its.phrase(),
         ),
-        NotReady::OnAnotherBranch { into, .. } => (
-            "The project folder is on another branch".to_owned(),
-            format!("Switch it to {} first, then merge again.", short(into)),
-        ),
-        NotReady::Unfinished(begun) => (
-            format!("A {begun} waits in the project folder"),
-            "Finish it there first, then merge again.".to_owned(),
-        ),
+        NotReady::OnAnotherBranch { into, .. } => {
+            let into = short(into);
+            (
+                say::fault::project_folder_is_on.phrase(),
+                (move || say::fault::switch_it_to(&into)).phrase(),
+            )
+        }
+        NotReady::Unfinished(begun) => {
+            let begun = *begun;
+            (
+                (move || say::fault::waits_in_the_folder(called(begun))).phrase(),
+                say::fault::finish_it_there_first.phrase(),
+            )
+        }
         NotReady::Uncommitted => (
-            "The project folder has uncommitted changes".to_owned(),
-            "Commit them there first, so that nothing gets mixed. Then merge again.".to_owned(),
+            say::fault::project_folder_has_uncommitted.phrase(),
+            say::fault::commit_them_there_first.phrase(),
         ),
     };
     Fault::new(
@@ -93,8 +99,8 @@ pub(crate) fn about_a_changed_worktree() -> Fault {
     Fault::new(
         "worktree-changed",
         IconName::Layers,
-        "This worktree changed while you looked",
-        "Nothing was removed. The list shows what is there now.",
+        say::fault::this_worktree_changed_while,
+        say::fault::nothing_was_removed_list,
     )
     .quiet()
 }
@@ -104,57 +110,60 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
         GitError::PoolFull => Fault::new(
             FULL,
             IconName::Layers,
-            "Every worktree of this project is in use",
-            "Merge or end one of their sessions, or allow more of them in the project.",
+            say::fault::every_worktree_of_this,
+            say::fault::merge_or_end_one,
         )
         .mended_by(Mend::OpenProjectAt(doing.root.clone())),
         GitError::PoolKeeps => Fault::new(
             FULL,
             IconName::Layers,
-            "No worktree is free, one holds files of yours",
-            "Look at them under Worktrees in the project, or allow more worktrees there.",
+            say::fault::no_worktree_is_free,
+            say::fault::look_at_them_under,
         )
         .mended_by(Mend::OpenProjectAt(doing.root.clone())),
         GitError::SlotKeeps(_) => Fault::new(
             "worktree-keeps",
             IconName::Layers,
-            "The worktree of this session holds other files",
-            "Only it has them. Look at them under Worktrees in the project, then resume.",
+            say::fault::worktree_of_this_session,
+            say::fault::only_it_has_them,
         )
         .mended_by(Mend::OpenProjectAt(doing.root.clone())),
         GitError::InvalidName(name) => Fault::new(
             "branch-name",
             IconName::GitBranch,
-            "This name does not fit a branch",
-            format!(
-                "“{}” has signs git does not take. Letters, numbers, - and / do.",
-                short(name)
-            ),
+            say::fault::this_name_does_not,
+            {
+                let name = short(name);
+                move || say::fault::signs_git_does_not_take(&name)
+            },
         ),
         GitError::BranchExists(name) => Fault::new(
             "branch-taken",
             IconName::GitBranch,
-            "This branch exists already",
-            format!("Give the new one another name than “{}”.", short(name)),
+            say::fault::this_branch_exists_already,
+            {
+                let name = short(name);
+                move || say::fault::another_name_than(&name)
+            },
         ),
         GitError::MainNotReady(reason) => about_the_project_folder(reason, doing.root.clone()),
         GitError::SlotTaken(_) => Fault::new(
             "worktree-taken",
             IconName::Layers,
-            "Another session works in this worktree now",
-            "Merge or end that one first, then resume this session.",
+            say::fault::another_session_works_in,
+            say::fault::merge_or_end_that,
         ),
         GitError::NoSuchSlot(_) => Fault::new(
             "worktree-gone",
             IconName::FolderX,
-            "The worktree of this session was removed",
-            "Its commits are still on its branch. Start a new session to go on.",
+            say::fault::worktree_of_this_session_was,
+            say::fault::its_commits_are_still,
         ),
         GitError::SlotDirty => Fault::new(
             "worktree-uncommitted",
             IconName::PencilLine,
-            "This worktree has uncommitted changes",
-            "Commit them, then merge.",
+            say::fault::this_worktree_has_uncommitted,
+            say::fault::commit_them_then_merge,
         ),
         other => about_git(other, doing),
     }

@@ -73,7 +73,7 @@ fn headline(why: Why, work: &Work<'_>) -> String {
         format!("{} {verb} {when}", counted(count, noun))
     };
     match work {
-        _ if work.agents() > 0 => stops(work.agents(), "agent"),
+        _ if work.agents() > 0 => stops(work.agents(), "session"),
         Work { running, .. } if *running > 0 => stops(*running, "terminal"),
         Work { runs, .. } if !runs.is_empty() => stops(runs.len(), "scenario"),
         Work { unsaved, .. } if *unsaved > 0 => waiting(*unsaved),
@@ -174,16 +174,16 @@ fn played(runs: &[&str]) -> Option<String> {
 fn at_work(work: &Work<'_>) -> Option<String> {
     match work.working {
         0 => None,
-        1 => Some("One agent is still working.".to_owned()),
-        many => Some(format!("{many} agents are still working.")),
+        1 => Some("One session is still working.".to_owned()),
+        many => Some(format!("{many} sessions are still working.")),
     }
 }
 
 fn left(work: &Work<'_>) -> Option<String> {
     match work.left_running {
         0 => None,
-        1 => Some("One agent left a command running.".to_owned()),
-        many => Some(format!("{many} agents left commands running.")),
+        1 => Some("One session left a command running.".to_owned()),
+        many => Some(format!("{many} sessions left commands running.")),
     }
 }
 

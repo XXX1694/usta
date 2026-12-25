@@ -58,7 +58,7 @@ fn a_permission_is_answered_from_the_team(cx: &mut TestAppContext) {
     let card = set.question();
     set.leave_the_chat_unrested();
     let mut heard = set.bus.subscribe();
-    let allow = ids::team_ask(card, "Allow");
+    let allow = ids::team_ask(card, "allow");
     set.cx.update(|window, cx| window.click(allow.clone(), cx));
     set.cx.run_until_parked();
     assert!(heard.try_recv().is_none(), "it had only just come");
@@ -86,7 +86,7 @@ fn a_card_that_comes_back_stands_still_again_before_it_is_answered(cx: &mut Test
     set.cue(2);
     set.rest();
     let card = set.question();
-    let allow = ids::team_ask(card, "Allow");
+    let allow = ids::team_ask(card, "allow");
     set.leave_the_end();
     assert!(set.sees(allow.clone()));
     let mut heard = set.bus.subscribe();
@@ -130,8 +130,8 @@ fn a_command_whose_end_is_not_shown_cannot_be_allowed_beside(cx: &mut TestAppCon
     ] {
         set.asks_for(card, command);
         set.rest();
-        assert_eq!(set.sees(ids::team_ask(card, "Allow")), whole, "{command}");
-        assert_eq!(set.sees(ids::team_ask(card, "Deny")), whole);
+        assert_eq!(set.sees(ids::team_ask(card, "allow")), whole, "{command}");
+        assert_eq!(set.sees(ids::team_ask(card, "deny")), whole);
         assert!(set.sees(ids::team_ask(card, "chat")));
     }
 }
@@ -142,7 +142,7 @@ fn a_column_made_narrower_on_a_page_takes_allow_away(cx: &mut TestAppContext) {
     let (narrow, wide) = (px(320.), px(560.));
     set.cue(2);
     let card = set.question();
-    let allow = ids::team_ask(card, "Allow");
+    let allow = ids::team_ask(card, "allow");
     set.leave_the_end();
     let command = format!("echo {} && make", "a word or two ".repeat(20));
     set.asks_for(card, &command);
@@ -194,12 +194,12 @@ fn of_several_requests_one_card_stands_beside_and_none_out_of_sight(cx: &mut Tes
     ];
     set.leave_the_end();
     set.rest();
-    assert!(set.sees(ids::team_ask(first, "Allow")));
+    assert!(set.sees(ids::team_ask(first, "allow")));
     for other in others {
         assert!(!set.sees(ids::team_ask(other, "card")), "one at a time");
-        assert!(!set.sees(ids::team_ask(other, "Allow")));
+        assert!(!set.sees(ids::team_ask(other, "allow")));
     }
-    let allow = ids::team_ask(first, "Allow");
+    let allow = ids::team_ask(first, "allow");
     let lowest = set
         .cx
         .update(|window, _| window.find(allow.clone()).bounds().bottom());

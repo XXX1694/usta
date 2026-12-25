@@ -4,18 +4,17 @@ use std::rc::Rc;
 
 use ade_core::team::Member;
 use ade_core::{
-    AgentStatus, EventId, Picture, STOPPED_BY_THE_PERSON, SessionId, Standing, TaskSession, Team,
-    Teams, Timeline, TraceEvent, time,
+    AgentStatus, EventId, Picture, SessionId, Standing, TaskSession, Team, Teams, Timeline, Toil,
+    TraceEvent, time,
 };
+use ade_words::{self as say, Told, Tongue, tongue};
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
 use super::{Cockpit, CockpitState, PanelTab, rests};
-use crate::crew::Names;
-use crate::format::counted;
+use crate::crew::{Names, together};
 
-const ONE_WORKS: &str = "subagent working";
-const MANY_WORK: &str = "subagents working";
+const MOST_AWAITED: usize = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Repose {
@@ -31,10 +30,12 @@ impl Repose {
         let status = session.agent_status;
         let trouble = session.trouble.as_ref();
         let why = match (status, trouble) {
-            (AgentStatus::GateFailed, _) => session.attention.clone().unwrap_or_default(),
-            (AgentStatus::NeedsYou, Some(trouble)) => trouble.cause.brief().to_owned(),
+            (AgentStatus::GateFailed, _) => session.attention_said().unwrap_or_default(),
+            (AgentStatus::NeedsYou, Some(trouble)) => trouble.cause.said(),
             (AgentStatus::Idle | AgentStatus::ReadyForReview, _)
-                if session.activity.as_deref() == Some(STOPPED_BY_THE_PERSON) =>
+                if session
+                    .doing()
+                    .is_some_and(|doing| doing.act.is(&Told::Interrupted)) =>
             {
                 return Repose::Stopped;
             }
@@ -53,6 +54,7 @@ struct Known {
     revision: u64,
     second: i64,
     repose: Repose,
+    tongue: Tongue,
     pictures: Vec<Rc<Picture>>,
     names: Vec<Names>,
 }
@@ -74,20 +76,27 @@ impl Known {
             revision: teams.revision(),
             second: at.timestamp(),
             repose,
+            tongue: tongue(),
             names: pictures.iter().map(|picture| Names::of(picture)).collect(),
             pictures,
         }
     }
 
     fn is_fresh(&self, teams: &Teams, repose: &Repose, at: DateTime<Utc>) -> bool {
-        let is_the_same = self.revision == teams.revision() && self.repose == *repose;
+        let is_the_same =
+            self.revision == teams.revision() && self.repose == *repose && self.tongue == tongue();
         let stands = matches!(repose, Repose::AtRest | Repose::Stopped | Repose::Stuck(_));
         is_the_same && (stands || self.second == at.timestamp())
     }
 
-    fn member(&self, key: EventId) -> Option<&Member> {
+    fn picture_with(&self, key: EventId) -> Option<&Picture> {
         let mut pictures = self.pictures.iter().rev();
-        pictures.find_map(|picture| picture.member(key))
+        let found = pictures.find(|picture| picture.member(key).is_some());
+        found.map(Rc::as_ref)
+    }
+
+    fn member(&self, key: EventId) -> Option<&Member> {
+        self.picture_with(key)?.member(key)
     }
 }
 
@@ -143,20 +152,55 @@ impl TeamsOf {
     }
 }
 
-impl CockpitState {
-    pub(crate) fn counted_crew(&self, session: &TaskSession, told: &str) -> Option<String> {
-        if !told.ends_with(ONE_WORKS) && !told.ends_with(MANY_WORK) {
-            return None;
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Awaited {
+    Named(String),
+    Many { at_work: usize },
+}
+
+impl Awaited {
+    pub(crate) fn in_a_list(&self) -> String {
+        match self {
+            Self::Named(names) => say::crew::waiting_for(names),
+            Self::Many { at_work: 0 } => say::crew::waiting_for_agents().to_owned(),
+            Self::Many { at_work } => say::crew::so_many_at_work(*at_work),
         }
+    }
+
+    pub(crate) fn of_claude(&self) -> String {
+        match self {
+            Self::Named(names) => say::crew::claude_waits_for(names),
+            Self::Many { .. } => say::crew::claude_waits().to_owned(),
+        }
+    }
+}
+
+impl CockpitState {
+    pub(crate) fn awaited(&self, session: &TaskSession) -> Option<Awaited> {
+        session
+            .doing()
+            .filter(|doing| doing.toil() == Toil::Waits)?;
         self.team(session.id)?;
         let known = self.teams.known(session.id, Repose::of(session))?;
         let picture = known.pictures.last()?;
-        let open = picture.members.iter().filter(|member| member.is_open());
-        let own = picture.main.waits_for().len();
-        match (own, open.count()) {
-            (_, 0) => None,
-            (0, count) | (count, _) => Some(format!("Waiting for {}", counted(count, "agent"))),
+        let open = picture.each_agent_once().filter(|member| member.is_open());
+        let open: Vec<EventId> = open.filter_map(Member::key).collect();
+        let own = picture.main.waits_for();
+        let awaited = if own.is_empty() { &open } else { own };
+        if open.is_empty() {
+            return None;
         }
+        let names = known.names.last()?;
+        let named = awaited.iter().filter_map(|key| names.short(*key));
+        let named: Vec<String> = named.map(str::to_owned).collect();
+        Some(match awaited.len() {
+            1..=MOST_AWAITED if named.len() == awaited.len() => {
+                Awaited::Named(together(&named, MOST_AWAITED))
+            }
+            _ => Awaited::Many {
+                at_work: picture.at_work(),
+            },
+        })
     }
 }
 
@@ -192,6 +236,25 @@ impl Cockpit {
         Some(self.known_team()?.member(member)?.standing())
     }
 
+    pub(crate) fn is_unplaced(&self, member: EventId) -> bool {
+        let known = self.known_team();
+        known.is_some_and(|known| known.pictures.iter().any(|it| it.is_unplaced(member)))
+    }
+
+    pub(crate) fn also_heard_as(&self, launch: EventId) -> Vec<EventId> {
+        let known = self.known_team();
+        let pictures = known.iter().flat_map(|known| &known.pictures);
+        pictures
+            .flat_map(|picture| picture.also_heard_as(launch))
+            .collect()
+    }
+
+    pub(crate) fn counts(&self, member: EventId) -> bool {
+        let known = self.known_team();
+        let picture = known.as_ref().and_then(|known| known.picture_with(member));
+        picture.is_none_or(|picture| picture.counts(member))
+    }
+
     pub(crate) fn depth_of(&self, member: EventId) -> usize {
         let known = self.known_team();
         let pictures = known.iter().flat_map(|known| &known.pictures);
@@ -201,8 +264,8 @@ impl Cockpit {
         depths.next_back().unwrap_or_default()
     }
 
-    pub(crate) fn counted_crew(&self, told: &str) -> Option<String> {
-        self.state().counted_crew(self.selected_session()?, told)
+    pub(crate) fn awaited(&self) -> Option<Awaited> {
+        self.state().awaited(self.selected_session()?)
     }
 
     pub(crate) fn steps_back(&mut self, replays: bool, cx: &mut Context<Self>) {
