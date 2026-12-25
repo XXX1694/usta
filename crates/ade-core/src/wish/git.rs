@@ -1,6 +1,7 @@
 use super::act::Act;
 use super::call::Call;
 use super::step::Found;
+use crate::guard::on_github;
 
 const READS: [&str; 15] = [
     "status",
@@ -178,12 +179,14 @@ fn checkout(call: Call<'_>) -> Option<Act> {
 }
 
 fn github(call: Call<'_>) -> Option<Act> {
+    if let Some(act) = on_github::act(call) {
+        return Some(act);
+    }
     let rest = call.without_values_of(&["-R", "--repo"]);
     let what = rest.first().copied()?;
     let does = rest.get(1).copied().unwrap_or_default();
     Some(match (what, does) {
         ("pr" | "mr", "create") => Act::OpenPullRequest,
-        ("pr" | "mr", "merge") => Act::MergePullRequest,
         ("pr" | "mr", "checkout") => Act::SwitchBranch,
         ("auth", "token") => Act::ReadSecrets,
         ("auth", "status") => Act::ReadGithub,

@@ -49,8 +49,8 @@ impl GroupKey {
         above.into_iter().chain(projects).chain([Self::Other])
     }
 
-    fn of(session: &TaskSession) -> Option<Self> {
-        match HomeKey::of(session) {
+    fn of(section: HomeKey) -> Option<Self> {
+        match section {
             HomeKey::NeedsYou => Some(Self::NeedsYou),
             HomeKey::Working => Some(Self::Working),
             HomeKey::Away | HomeKey::Review | HomeKey::Idle => None,
@@ -88,7 +88,7 @@ impl<'a> SidebarGroup<'a> {
 }
 
 pub fn is_moving(session: &TaskSession) -> bool {
-    session.is_active() && GroupKey::of(session).is_some()
+    session.is_active() && GroupKey::of(HomeKey::of(session)).is_some()
 }
 
 pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<SidebarGroup<'a>> {
@@ -96,11 +96,11 @@ pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<
     let is_free = |session: &&Arc<TaskSession>| !pinned.contains(&session.id);
     let pinned: Sessions<'a> = pinned.iter().filter_map(|id| state.session(*id)).collect();
     let shown = state.on_home().into_iter().filter(is_free);
-    let (needy, others): (Sessions<'a>, Sessions<'a>) =
-        shown.partition(|session| GroupKey::of(session) == Some(GroupKey::NeedsYou));
+    let (needy, others): (Sessions<'a>, Sessions<'a>) = shown
+        .partition(|session| GroupKey::of(state.section_of(session)) == Some(GroupKey::NeedsYou));
     let (working, resting): (Sessions<'a>, Sessions<'a>) = others
         .into_iter()
-        .partition(|session| GroupKey::of(session) == Some(GroupKey::Working));
+        .partition(|session| GroupKey::of(state.section_of(session)) == Some(GroupKey::Working));
 
     let within = |key: GroupKey| -> Sessions<'a> {
         let resting = resting.iter().copied();
