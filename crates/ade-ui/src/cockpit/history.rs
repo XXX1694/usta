@@ -4,10 +4,12 @@ use std::time::Duration;
 use ade_core::{
     BusEvent, BusRecv, LastPage, Page, SessionId, Store, StoreError, TaskSession, TraceEvent,
 };
+use ade_host::Link;
 use gpui_kit::{AppContext as _, Context};
 
 use super::pages::{newest, settled};
 use super::{Change, Cockpit, Trouble};
+use crate::pen::Pen;
 
 const UNREAD: &str = "The session history could not be read";
 const OPEN_AGAIN: &str = "Open the session again to retry.";
@@ -26,6 +28,7 @@ fn whole(events: Vec<TraceEvent>) -> LastPage {
 
 impl Cockpit {
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
+        self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
         self.read_unsent(cx);
         self.hydrate_pins(cx);
@@ -33,6 +36,18 @@ impl Cockpit {
         if let Some(shown) = self.selected {
             self.load_history(shown, cx);
         }
+    }
+
+    pub fn write_at_the_host(&mut self, host: Arc<Link>, cx: &mut Context<Self>) {
+        let mut missed = host.missed();
+        self.pen = Some(Pen::AtTheHost(host));
+        self.keeping._missed = cx.spawn(async move |this, cx| {
+            while missed.changed().await.is_ok() {
+                if this.update(cx, |this, cx| this.resync(cx)).is_err() {
+                    return;
+                }
+            }
+        });
     }
 
     pub(super) fn load_history(&mut self, id: SessionId, cx: &mut Context<Self>) {

@@ -88,6 +88,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::pen::Pen;
 use crate::terminals::Terminals;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -120,6 +121,7 @@ pub struct Cockpit {
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
     store: Option<Arc<Store>>,
+    pen: Option<Pen>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
     pages: pages::Pages,
@@ -174,6 +176,7 @@ impl Cockpit {
             health: HashMap::new(),
             reviewed: HashSet::new(),
             store: None,
+            pen: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
             pages: pages::Pages::default(),

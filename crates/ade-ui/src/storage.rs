@@ -3,13 +3,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
-    EventBus, Held, Recorder, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back,
-    left_aside, renew, spawn_recorder, time, way_back,
+    EventBus, Held, Store, StoreError, StoreTrouble, Tidies, WayBack, disk, go_back, left_aside,
+    renew, spawn_recorder, time, way_back,
 };
+use ade_host::Link;
 use anyhow::{Context as _, Result};
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
+
+mod far;
+
+use crate::pen::Keeps;
 
 const FILE_NAME: &str = "usta.db";
 const KEEPING: &str = "keeping the old history";
@@ -53,9 +58,9 @@ fn data_directory(home: &Path) -> PathBuf {
 
 pub struct Stored {
     pub store: Arc<Store>,
-    pub recorder: Recorder,
+    pub recorder: Keeps,
     pub aside: Option<PathBuf>,
-    _tidies: Tidies,
+    _tidies: Option<Tidies>,
 }
 
 pub fn home_of(store: &Path) -> PathBuf {
@@ -85,9 +90,9 @@ fn start_telling(
         let tidies = Tidies::over(&store);
         Ok(Stored {
             store,
-            recorder,
+            recorder: Keeps::Own(recorder),
             aside,
-            _tidies: tidies,
+            _tidies: Some(tidies),
         })
     })
 }
@@ -165,6 +170,7 @@ pub struct Keeper {
     bus: EventBus,
     file: PathBuf,
     copies: Arc<watch::Sender<bool>>,
+    host: Option<Arc<Link>>,
 }
 
 impl Keeper {
@@ -174,20 +180,37 @@ impl Keeper {
             bus,
             file,
             copies: Arc::default(),
+            host: None,
         }
+    }
+
+    pub fn at_the_host(self, host: Option<Arc<Link>>) -> Self {
+        Self { host, ..self }
     }
 
     pub fn copies(&self) -> watch::Receiver<bool> {
         self.copies.subscribe()
     }
 
-    pub fn open(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
+    fn opened(&self) -> JoinHandle<Result<Stored>> {
         let copies = Arc::clone(&self.copies);
-        let copy_begins = move || {
-            copies.send_replace(true);
+        let copy_begins = move |begins| {
+            copies.send_replace(begins);
         };
-        let (bus, place) = (self.bus.clone(), self.file.clone());
-        let opened = start_telling(&self.runtime, bus, place, copy_begins);
+        let file = self.file.clone();
+        match &self.host {
+            Some(host) => {
+                let read = far::reads(Arc::clone(host), file, copy_begins);
+                self.runtime.spawn(read)
+            }
+            None => start_telling(&self.runtime, self.bus.clone(), file, move || {
+                copy_begins(true);
+            }),
+        }
+    }
+
+    pub fn open(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
+        let opened = self.opened();
         let (runtime, file) = (self.runtime.clone(), self.file.clone());
         async move {
             let opened = opened.await.unwrap_or_else(|error| Err(error.into()));
@@ -236,10 +259,15 @@ impl Keeper {
         held: Held,
     ) -> impl Future<Output = Result<Option<PathBuf>, Shut>> + use<> {
         let (file, place) = (self.file.clone(), self.file.clone());
-        let renewed = self.runtime.spawn_blocking(move || {
-            store.renew(&file, held, time::now()).context(KEEPING)?;
-            Ok(left_aside(&file))
-        });
+        let renewed = match self.host.clone() {
+            Some(host) => self
+                .runtime
+                .spawn(far::changes_over(host, store, file, held)),
+            None => self.runtime.spawn_blocking(move || {
+                store.renew(&file, held, time::now()).context(KEEPING)?;
+                Ok(left_aside(&file))
+            }),
+        };
         async move {
             let renewed = renewed.await.unwrap_or_else(|error| Err(error.into()));
             renewed.map_err(|error| Shut::new(&error, &place))
@@ -249,7 +277,7 @@ impl Keeper {
 
 pub async fn put_away(stored: Arc<Stored>) -> bool {
     let saved = stored.recorder.flush().await;
-    close_requests(&stored.store) && saved
+    stored.recorder.host().is_some() || (close_requests(&stored.store) && saved)
 }
 
 fn close_requests(store: &Store) -> bool {

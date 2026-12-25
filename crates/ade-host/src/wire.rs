@@ -35,6 +35,7 @@ pub enum ToHost {
     Stop(When),
     End(TerminalId),
     Write(u64, StoreAsk),
+    Reopen,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,6 +65,7 @@ mod kind {
     pub(super) const WRITE: u8 = 9;
     pub(super) const STOP: u8 = 10;
     pub(super) const END: u8 = 12;
+    pub(super) const REOPEN: u8 = 13;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
     pub(super) const OUTPUT: u8 = 67;
@@ -133,6 +135,7 @@ impl ToHost {
             }
             ToHost::Write(number, ask) => json_numbered(kind::WRITE, *number, ask),
             ToHost::Stop(when) => json(kind::STOP, when),
+            ToHost::Reopen => Ok(Frame::new(kind::REOPEN, &[])),
             ToHost::End(terminal) => Ok(Frame::new(kind::END, &[&name(*terminal)])),
         }
     }
@@ -161,6 +164,7 @@ impl ToHost {
                 ToHost::Write(number, told(ask)?)
             }
             kind::STOP => ToHost::Stop(told(&frame.body)?),
+            kind::REOPEN => ToHost::Reopen,
             kind::END => ToHost::End(named(frame)?.0),
             _ => return Ok(None),
         }))

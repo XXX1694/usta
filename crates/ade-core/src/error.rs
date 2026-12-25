@@ -106,7 +106,13 @@ impl StoreError {
             self,
             StoreError::Sqlite(rusqlite::Error::SqliteFailure(failure, _))
                 if matches!(failure.code, ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase)
-        ) || matches!(self, StoreError::AtTheHost { is_damage: true, .. })
+        ) || matches!(
+            self,
+            StoreError::AtTheHost {
+                is_damage: true,
+                ..
+            }
+        )
     }
 
     pub(crate) fn is_about_the_data(&self) -> bool {

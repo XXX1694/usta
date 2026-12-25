@@ -54,6 +54,7 @@ mod offscreen;
 mod outbox;
 mod page;
 mod panel;
+pub mod pen;
 mod place;
 pub mod prefs;
 pub mod project;

@@ -33,6 +33,7 @@ pub(super) struct Keeping {
     pub(super) stumble: Stumble,
     stray: Option<Stray>,
     pub(super) put_away: HashSet<&'static str>,
+    pub(super) _missed: Task<()>,
     _follows: Task<()>,
     _tries: Task<()>,
 }
@@ -51,6 +52,7 @@ impl Default for Keeping {
             stumble: Stumble::default(),
             stray: None,
             put_away: HashSet::new(),
+            _missed: Task::ready(()),
             _follows: Task::ready(()),
             _tries: Task::ready(()),
         }

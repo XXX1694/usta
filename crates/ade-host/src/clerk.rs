@@ -12,6 +12,7 @@ use crate::wire::{LedgerIs, NotWritten, ToWindow};
 pub(crate) enum Errand {
     Tells(Arrives, BusEvent),
     Writes(u64, StoreAsk, Arc<Outbox>),
+    Reopens,
     Closes(oneshot::Sender<()>),
 }
 
@@ -97,23 +98,30 @@ async fn follows(
     }
 }
 
+async fn opens_and_follows(
+    file: Option<&PathBuf>,
+    bus: &EventBus,
+    tells: &watch::Sender<LedgerIs>,
+) -> (Result<Ledger, NotWritten>, Option<AbortOnDrop>) {
+    let Some(file) = file else {
+        return (Err(NotWritten::nowhere()), None);
+    };
+    let ledger = opens(file.clone(), bus, tells).await;
+    if let Err(shut) = &ledger {
+        tracing::error!(trouble = ?shut.trouble, "the host writes nothing down");
+    }
+    let outage = ledger.as_ref().ok().map(Ledger::outage);
+    let follows = outage.map(|outage| AbortOnDrop(tokio::spawn(follows(outage, tells.clone()))));
+    (ledger, follows)
+}
+
 async fn works(
     bus: EventBus,
     store: Option<PathBuf>,
     tells: watch::Sender<LedgerIs>,
     mut asked: mpsc::UnboundedReceiver<Errand>,
 ) {
-    let ledger = match store {
-        Some(file) => opens(file, &bus, &tells).await,
-        None => Err(NotWritten::nowhere()),
-    };
-    if let Err(shut) = &ledger {
-        tracing::error!(trouble = ?shut.trouble, "the host writes nothing down");
-    }
-    let _follows = ledger.as_ref().ok().map(|ledger| {
-        let follows = tokio::spawn(follows(ledger.outage(), tells));
-        AbortOnDrop(follows)
-    });
+    let (mut ledger, mut _follows) = opens_and_follows(store.as_ref(), &bus, &tells).await;
     while let Some(errand) = asked.recv().await {
         match (errand, &ledger) {
             (Errand::Tells(_, BusEvent::Change(id, change)), Ok(ledger)) => {
@@ -128,6 +136,12 @@ async fn works(
             }
             (Errand::Writes(number, _, outbox), Err(shut)) => {
                 outbox.say(ToWindow::Written(number, Some(shut.clone())));
+            }
+            (Errand::Reopens, Ok(_)) => {
+                tells.send_replace(LedgerIs::Open);
+            }
+            (Errand::Reopens, Err(_)) => {
+                (ledger, _follows) = opens_and_follows(store.as_ref(), &bus, &tells).await;
             }
             (Errand::Closes(tell), ledger) => {
                 if let Ok(ledger) = ledger {

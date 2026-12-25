@@ -50,9 +50,16 @@ impl Cockpit {
 
     pub(super) fn change(&mut self, id: SessionId, change: &SessionChange, cx: &mut Context<Self>) {
         let known = self.state.session(id);
-        if let Some(session) = known.and_then(|known| change.on(known)) {
-            self.dispatch(BusEvent::Session(Arc::new(session)), cx);
-        }
+        let Some(session) = known.and_then(|known| change.on(known)) else {
+            return;
+        };
+        let session = BusEvent::Session(Arc::new(session));
+        let host = self.pen.as_ref().filter(|pen| pen.is_at_the_host());
+        let Some(bus) = self.bus.as_ref().filter(|_| host.is_some()) else {
+            return self.dispatch(session, cx);
+        };
+        bus.publish(BusEvent::Change(id, Arc::new(change.clone())));
+        self.receive(vec![BusRecv::Event(session)], cx);
     }
 
     pub fn register_project(&mut self, project: Project, cx: &mut Context<Self>) -> ProjectId {

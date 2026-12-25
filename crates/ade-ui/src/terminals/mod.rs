@@ -330,7 +330,7 @@ impl Terminals {
         for (name, model) in self.pins(&launch.origin) {
             options = options.with_env(*name, *model);
         }
-        let seat = self.seat(session, &launch.origin);
+        let seat = self.seat(session);
         let view = cx.new(|cx| TerminalView::at(seat, tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);

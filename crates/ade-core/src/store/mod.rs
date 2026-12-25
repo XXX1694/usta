@@ -35,7 +35,7 @@ pub use details::{Packing, StoreSize};
 pub use manage::{EarlierCount, EarlierTitle};
 pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
-pub use renew::{Held, go_back, left_aside, renew};
+pub use renew::{Held, go_back, left_aside, prepare, renew};
 
 #[derive(Debug)]
 pub struct Store {

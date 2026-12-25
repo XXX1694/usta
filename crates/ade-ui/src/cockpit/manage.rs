@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, SessionId, Store, StoreError, TaskSession};
+use ade_core::{AgentStatus, BusEvent, SessionId, StoreAsk, TaskSession};
 use gpui_kit::{App, AppContext as _, Context};
 
 use super::{CenterView, Change, Cockpit, Trouble};
@@ -100,20 +100,17 @@ impl Cockpit {
         if held {
             cx.emit(Change::Session(id));
         }
-        self.keep(move |store| store.keep_marks(&session), cx);
+        let session = Box::new(session);
+        self.keep(StoreAsk::Marks { session }, cx);
         cx.notify();
         true
     }
 
-    fn keep(
-        &mut self,
-        write: impl FnOnce(&Store) -> Result<(), StoreError> + Send + 'static,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(store) = self.store.clone() else {
+    fn keep(&mut self, ask: StoreAsk, cx: &mut Context<Self>) {
+        let Some(pen) = self.pen.clone() else {
             return;
         };
-        let written = cx.background_spawn(async move { write(&store) });
+        let written = cx.background_spawn(pen.writes(ask));
         cx.spawn(async move |this, cx| {
             let written = written.await;
             this.update(cx, |this, cx| match written {
@@ -136,10 +133,11 @@ impl Cockpit {
         let Some(session) = self.known_session(id) else {
             return;
         };
-        let Some(store) = self.store.clone() else {
+        let Some(pen) = self.pen.clone() else {
             return self.let_go_of(&session, cx);
         };
-        let deleted = cx.background_spawn(async move { store.delete_session(id) });
+        let ask = StoreAsk::Delete { session: id };
+        let deleted = cx.background_spawn(pen.writes(ask));
         cx.spawn(async move |this, cx| {
             let deleted = deleted.await;
             this.update(cx, |this, cx| match deleted {

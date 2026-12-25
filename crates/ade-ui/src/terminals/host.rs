@@ -1,14 +1,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{SessionId, WindowId};
+use ade_core::{EventBus, SessionId, WindowId};
 use ade_host::{Link, Place};
 use ade_terminal::{SpawnOptions, Terminal, TerminalEvent};
 use gpui_kit::{Context, Focusable as _, Window};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::agents::Origin;
 use super::{TabId, Terminals};
 use crate::closed::Part;
 
@@ -38,7 +37,12 @@ fn program() -> Option<PathBuf> {
     Some(own.with_file_name(PROGRAM)).filter(|program| program.is_file())
 }
 
-pub fn link_to_the_host(runtime: &Handle, data: &Path) -> Option<Arc<Link>> {
+pub fn link_to_the_host(
+    runtime: &Handle,
+    data: &Path,
+    store: &Path,
+    bus: &EventBus,
+) -> Option<Arc<Link>> {
     if !Part::Host.is_open() {
         return None;
     }
@@ -46,8 +50,8 @@ pub fn link_to_the_host(runtime: &Handle, data: &Path) -> Option<Arc<Link>> {
         tracing::error!("the host does not lie beside Usta, terminals open here");
         return None;
     };
-    let place = Place::of(data);
-    let link = Link::begins(runtime, place, program, WindowId::new(), None);
+    let place = Place::of(data).keeping(store);
+    let link = Link::begins(runtime, place, program, WindowId::new(), Some(bus));
     Some(Arc::new(link))
 }
 
@@ -56,10 +60,10 @@ impl Terminals {
         self.host = Some(host);
     }
 
-    pub(super) fn seat(&self, session: SessionId, origin: &Origin) -> Seat {
+    pub(super) fn seat(&self, session: SessionId) -> Seat {
         match &self.host {
-            Some(host) if !origin.is_agent() => Seat::AtTheHost(Arc::clone(host), session),
-            _ => Seat::Here,
+            Some(host) => Seat::AtTheHost(Arc::clone(host), session),
+            None => Seat::Here,
         }
     }
 

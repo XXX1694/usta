@@ -7,6 +7,7 @@ use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
 use crate::rested::rested;
 use crate::session::TaskSession;
+use crate::time;
 use crate::unsent::Unsent;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -32,6 +33,9 @@ pub enum StoreAsk {
         new: PathBuf,
         stay: Vec<SessionId>,
     },
+    ChangeOver {
+        file: PathBuf,
+    },
 }
 
 impl Store {
@@ -47,6 +51,7 @@ impl Store {
                 new,
                 stay,
             } => self.rehouse_sessions(*project, old, new, stay).map(drop),
+            StoreAsk::ChangeOver { file } => self.change_over(file, time::now()).map(drop),
         }
     }
 

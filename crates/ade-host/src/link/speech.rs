@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use ade_core::{
-    Arrives, BusEvent, BusRecv, Crossing, EventBus, StoreAsk, StoreTrouble, Way, wire,
-};
+use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, StoreAsk, StoreTrouble, Way, wire};
 use tokio::sync::{oneshot, watch};
 
 use crate::letters::Letters;

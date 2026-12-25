@@ -183,6 +183,7 @@ impl Host {
                 let errand = Errand::Writes(number, ask, Arc::clone(outbox));
                 self.clerk.takes(errand);
             }
+            ToHost::Reopen => self.clerk.takes(Errand::Reopens),
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, outbox) {
                     refuses(Some(spawn.terminal), why);

@@ -5,6 +5,7 @@ use ade_core::{SessionId, Store, Unsent};
 use gpui_kit::{AppContext as _, Context};
 
 use super::Cockpit;
+use crate::pen::Pen;
 
 #[derive(Default)]
 pub(super) struct Kept {
@@ -15,6 +16,10 @@ pub(super) struct Kept {
 impl Cockpit {
     pub fn store(&self) -> Option<Arc<Store>> {
         self.store.clone()
+    }
+
+    pub fn pen(&self) -> Option<Pen> {
+        self.pen.clone()
     }
 
     pub(super) fn read_unsent(&mut self, cx: &mut Context<Self>) {

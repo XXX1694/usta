@@ -54,6 +54,7 @@ pub struct Link {
     ends: Ends,
     trouble: watch::Receiver<Option<String>>,
     ledger: watch::Receiver<LedgerIs>,
+    tells_ledger: watch::Sender<LedgerIs>,
     missed: watch::Receiver<u64>,
     outage: watch::Receiver<Option<StoreTrouble>>,
     here: Option<Arrives>,
@@ -72,7 +73,7 @@ impl Link {
         let (tells_ledger, ledger) = watch::channel(LedgerIs::Opening { copies: false });
         let (tells_missed, missed) = watch::channel(0);
         let (tells_outage, outage) = watch::channel(None);
-        let speech = Speech::over(bus, tells_missed, tells_ledger, tells_outage);
+        let speech = Speech::over(bus, tells_missed, tells_ledger.clone(), tells_outage);
         let here = speech.here();
         let ends = Ends::default();
         let holder = Holder {
@@ -91,6 +92,7 @@ impl Link {
             ends,
             trouble,
             ledger,
+            tells_ledger,
             missed,
             outage,
             here,
@@ -105,6 +107,12 @@ impl Link {
         if let Some(here) = &self.here {
             here.publish(event);
         }
+    }
+
+    pub fn opens_the_ledger_again(&self) {
+        self.tells_ledger
+            .send_replace(LedgerIs::Opening { copies: false });
+        let _ = self.orders.send(Order::Say(ToHost::Reopen));
     }
 
     pub async fn settles(&self) -> bool {
