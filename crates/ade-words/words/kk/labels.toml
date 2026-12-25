@@ -1,7 +1,7 @@
 read_it = "Оқыды"
 read_files = "{n} файл оқыды"
 edited = "Өзгертті"
-edited_files = "{n} файлды өзгертті"
+edited_files = "{n} файл өзгертті"
 tried_to_edit = "{n} файлды өзгертпек болды"
 ran_searches = "{n} рет іздеді"
 ran_commands = "{n} команда орындады"

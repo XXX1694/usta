@@ -48,6 +48,10 @@ impl Tongue {
         self != Tongue::Kazakh || KAZAKH_IS_READY
     }
 
+    pub fn says_the_verb_last(self) -> bool {
+        self == Tongue::Kazakh
+    }
+
     pub fn is_whole(self) -> bool {
         let at = usize::from(self.at());
         crate::ALL.iter().all(|entry| !entry.said[at].is_empty())
