@@ -6,7 +6,7 @@ use std::time::SystemTime;
 use serde_json::Value;
 
 use super::memory::{INDEX, index_read, memory_folder};
-use super::places::Places;
+use super::places::{Places, real};
 use super::settings::{Settings, State};
 use super::weight::tokens;
 use crate::error::ProjectError;
@@ -15,6 +15,7 @@ use crate::safe::replace;
 
 const FIRST_LINES: usize = 3;
 const DEEPEST_FOLDER: usize = 3;
+const TRIES: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoteKind {
@@ -188,16 +189,13 @@ pub fn forget(
         });
     };
     let name = inside.to_string_lossy();
-    let index = folder.join(INDEX);
+    let index = real(&folder.join(INDEX));
     let unwritable = |path: &Path| {
         let path = path.to_path_buf();
         move |source| ProjectError::Unwritable { path, source }
     };
-    if let Ok(text) = fs::read_to_string(&index) {
-        let kept = without(&text, &name);
-        if kept != text {
-            replace(&index, &kept).map_err(unwritable(&index))?;
-        }
+    if index.is_file() {
+        take_out(&index, &name).map_err(unwritable(&index))?;
     }
     if !file.exists() {
         return Ok(());
@@ -205,16 +203,55 @@ pub fn forget(
     throw_away(file).map_err(unwritable(file))
 }
 
+fn take_out(index: &Path, name: &str) -> io::Result<()> {
+    for _ in 0..TRIES {
+        let text = fs::read_to_string(index)?;
+        let kept = without(&text, name);
+        if kept == text {
+            return Ok(());
+        }
+        if fs::read_to_string(index)? == text {
+            return replace(index, &kept);
+        }
+    }
+    Err(io::ErrorKind::ResourceBusy.into())
+}
+
 fn without(index: &str, name: &str) -> String {
-    let named: Vec<usize> = links_of(index)
-        .into_iter()
-        .filter(|(_, target)| target == name)
-        .map(|(line, _)| line)
-        .collect();
-    index
-        .split_inclusive('\n')
-        .enumerate()
-        .filter(|(at, _)| !named.contains(&(at + 1)))
-        .map(|(_, line)| line)
-        .collect()
+    let mut kept = String::with_capacity(index.len());
+    for line in index.split_inclusive('\n') {
+        let links = links_of(line);
+        let (own, others): (Vec<_>, Vec<_>) = links.iter().partition(|(_, target)| target == name);
+        match (own.is_empty(), others.is_empty()) {
+            (true, _) => kept.push_str(line),
+            (false, true) => {}
+            (false, false) => kept.push_str(&without_link(line, name)),
+        }
+    }
+    kept
+}
+
+fn without_link(line: &str, name: &str) -> String {
+    let mut kept = String::new();
+    let mut rest = line;
+    while let Some((before, name_begins)) = rest.split_once('[') {
+        let link = name_begins.split_once("](").and_then(|(_, after)| {
+            let (target, then) = after.split_once(')')?;
+            Some((target.trim().trim_start_matches("./"), then))
+        });
+        kept.push_str(before);
+        match link {
+            Some((target, then)) if target == name => {
+                rest = then.trim_start_matches([',', ';', ' ']);
+            }
+            _ => {
+                kept.push('[');
+                rest = name_begins;
+            }
+        }
+    }
+    kept.push_str(rest);
+    let ends = if line.ends_with('\n') { "\n" } else { "" };
+    let kept = kept.trim_end().trim_end_matches([',', ';']);
+    format!("{kept}{ends}")
 }

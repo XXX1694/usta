@@ -129,6 +129,16 @@ impl Kit {
         })
     }
 
+    pub fn name_of(&self, kind: KitKind, file: &Path) -> Option<String> {
+        let named = match kind {
+            KitKind::Agent => file.file_stem(),
+            KitKind::Skill => file.parent().and_then(Path::file_name),
+        };
+        let name = named?.to_str()?.to_owned();
+        let is_it = self.path(kind, &name).is_ok_and(|path| path == file);
+        is_it.then_some(name)
+    }
+
     pub fn has(&self, kind: KitKind, name: &str) -> bool {
         self.path(kind, name).is_ok_and(|path| path.is_file())
     }

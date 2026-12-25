@@ -102,6 +102,33 @@ fn a_note_goes_with_its_line_and_a_fall_between_the_two_leaves_no_line_to_nowher
 }
 
 #[test]
+fn a_neighbour_on_the_same_line_stays_and_a_linked_index_stays_a_link() {
+    let (home, folder) = with_notes();
+    let shared = home.write(
+        "shared/index.md",
+        "- [Tests](tests-first.md), [Maria](maria.md)\n",
+    );
+    let index = folder.join("MEMORY.md");
+    fs::remove_file(&index).unwrap();
+    std::os::unix::fs::symlink(&shared, &index).unwrap();
+    let gone = |file: &Path| fs::remove_file(file);
+    forget(&folder, &folder.join("tests-first.md"), gone).unwrap();
+    assert!(fs::symlink_metadata(&index).unwrap().is_symlink());
+    assert_eq!(
+        fs::read_to_string(&shared).unwrap(),
+        "- [Maria](maria.md)\n"
+    );
+
+    fs::write(&shared, "- [Maria](maria.md), then [Alone](alone.md)\n").unwrap();
+    forget(&folder, &folder.join("alone.md"), gone).unwrap();
+    assert_eq!(
+        fs::read_to_string(&shared).unwrap(),
+        "- [Maria](maria.md), then\n"
+    );
+    assert!(told(&memory(&home.places), "maria").is_in_the_index);
+}
+
+#[test]
 fn a_copy_of_the_project_has_the_memory_of_the_project() {
     let home = Home::new();
     let folder = folder_of(&home);

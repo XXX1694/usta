@@ -8,6 +8,7 @@ use crate::config::write_inside;
 use crate::error::ProjectError;
 use crate::frontmatter::{quoted, split, value_in};
 use crate::kit::latin_slug;
+use crate::safe::leads_outside;
 
 const FOLDER: &str = ".ade/decisions";
 const LONGEST_NAME: usize = 60;
@@ -37,6 +38,7 @@ pub struct Decision {
     pub made_in: Option<MadeIn>,
     pub what: String,
     pub why: Option<String>,
+    pub replaces: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -52,7 +54,7 @@ pub struct NewDecision {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decided {
     pub file: PathBuf,
-    pub keys_cut: usize,
+    pub leaves_the_earlier: bool,
 }
 
 pub fn decisions(root: &Path) -> Vec<Decision> {
@@ -68,8 +70,36 @@ pub fn decisions(root: &Path) -> Vec<Decision> {
             Some(read(file, &text))
         })
         .collect();
+    mark_the_replaced(&mut found);
     found.sort_by(|left, right| (&right.date, &right.file).cmp(&(&left.date, &left.file)));
     found
+}
+
+pub fn mark_the_replaced(known: &mut [Decision]) {
+    let pairs: Vec<(String, String)> = known
+        .iter()
+        .filter_map(|by| Some((by.replaces.clone()?, file_name(&by.file))))
+        .collect();
+    for one in known.iter_mut() {
+        let name = file_name(&one.file);
+        let by = pairs.iter().find(|(before, _)| *before == name);
+        if let (Some((_, by)), DecisionStatus::Accepted) = (by, &one.status) {
+            one.status = DecisionStatus::Replaced(Some(by.clone()));
+        }
+    }
+}
+
+fn file_name(file: &Path) -> String {
+    let name = file.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
+}
+
+pub fn keys_to_cut(new: &NewDecision) -> usize {
+    let hidden = |text: &str| text.matches(HIDDEN).count();
+    [&new.title, &new.what, &new.why]
+        .into_iter()
+        .map(|text| hidden(&without_keys(text)).saturating_sub(hidden(text)))
+        .sum()
 }
 
 fn read(file: PathBuf, text: &str) -> Decision {
@@ -98,6 +128,7 @@ fn read(file: PathBuf, text: &str) -> Decision {
         made_in,
         what: what.trim().to_owned(),
         why: why.filter(|why| !why.is_empty()),
+        replaces: value("replaces"),
         file,
     }
 }
@@ -115,24 +146,28 @@ pub fn decide(root: &Path, new: &NewDecision) -> Result<Decided, ProjectError> {
     let from = new.made_in.as_ref().map_or_else(String::new, |made_in| {
         format!("from: {}/{}\n", made_in.session, made_in.event)
     });
+    let earlier = new.replaces.as_deref();
+    let replaces = earlier.map_or_else(String::new, |earlier| {
+        format!("replaces: {}\n", quoted(&file_name(earlier)))
+    });
     let why_told = match why.is_empty() {
         true => String::new(),
         false => format!("\n{WHY} {why}\n"),
     };
     let text = format!(
-        "---\ntitle: {}\ndate: {}\nstatus: accepted\n{from}---\n{what}\n{why_told}",
+        "---\ntitle: {}\ndate: {}\nstatus: accepted\n{from}{replaces}---\n{what}\n{why_told}",
         quoted(&title),
         new.date
     );
     write_inside(root, &file, &text)?;
-    if let Some(before) = &new.replaces {
-        replace_by(root, before, &file)?;
+    let is_ours = |earlier: &&Path| earlier.starts_with(root) && !leads_outside(root, earlier);
+    let ours = earlier.filter(is_ours);
+    if let Some(earlier) = ours {
+        replace_by(root, earlier, &file)?;
     }
-    let hidden = |text: &str| text.matches(HIDDEN).count();
-    let cut = |before: &str, after: &str| hidden(after).saturating_sub(hidden(before));
     Ok(Decided {
         file,
-        keys_cut: cut(&new.title, &title) + cut(&new.what, &what) + cut(&new.why, &why),
+        leaves_the_earlier: earlier.is_some() && ours.is_none(),
     })
 }
 
@@ -162,7 +197,7 @@ fn replace_by(root: &Path, before: &Path, after: &Path) -> Result<(), ProjectErr
             });
         }
     };
-    let by = after.file_name().unwrap_or_default().to_string_lossy();
+    let by = file_name(after);
     let told = format!("status: replaced\nby: {by}");
     let text = match split(&text) {
         Some((head, body)) => {

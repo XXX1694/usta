@@ -2,8 +2,8 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_project::KitKind;
 use ade_project::knowledge::{Loads, Note, Owner, Sort, Source};
+use ade_project::{Kit, KitKind};
 use ade_words as say;
 use ade_words::figures::grouped;
 
@@ -269,24 +269,15 @@ fn of_a_note(note: &Note, section: Section) -> Line {
 }
 
 fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
-    let is_kit = source.owner == Owner::Project
-        && source
-            .file
-            .as_deref()
-            .is_some_and(|file| file.starts_with(looked.places.root.join(".claude")));
-    let kit = match source.sort {
-        Sort::Skill if is_kit && is_a_skill(source) => Some(KitKind::Skill),
-        Sort::Agent if is_kit => Some(KitKind::Agent),
-        _ => None,
-    };
+    let kit = kit_item(looked, source);
     let can_be_shown = source.file.is_some() || !source.about.is_empty();
     let is_the_state = source.file.as_ref() == Some(&looked.places.state);
     let named = match source.sort {
         Sort::Told => say::knowledge::instructions_of_the_lead().to_owned(),
         _ => source.name.clone(),
     };
-    let act = match kit {
-        Some(kind) => Act::Kit(kind, source.name.clone()),
+    let act = match &kit {
+        Some((kind, name)) => Act::Kit(*kind, name.clone()),
         None if is_the_state || !can_be_shown => Act::Nothing,
         None => Act::Open(Opens {
             name: named.clone(),
@@ -308,7 +299,7 @@ fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
         note: told::not_loaded(source),
         is_missing: matches!(source.loads, Loads::Not(_)),
         hint,
-        removal: kit.map(|kind| Removal::Kit(kind, source.name.clone())),
+        removal: kit.map(|(kind, name)| Removal::Kit(kind, name)),
         ..Line::new(
             format!("source-{section:?}-{}", source.name),
             section,
@@ -318,7 +309,13 @@ fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
     }
 }
 
-fn is_a_skill(source: &Source) -> bool {
-    let file = source.file.as_deref().and_then(Path::file_name);
-    file.is_some_and(|name| name == "SKILL.md")
+fn kit_item(looked: &Looked, source: &Source) -> Option<(KitKind, String)> {
+    let kind = match source.sort {
+        Sort::Skill => KitKind::Skill,
+        Sort::Agent => KitKind::Agent,
+        _ => return None,
+    };
+    let file = source.file.as_deref()?;
+    let name = Kit::of_project(&looked.places.root).name_of(kind, file)?;
+    (source.owner == Owner::Project).then_some((kind, name))
 }
