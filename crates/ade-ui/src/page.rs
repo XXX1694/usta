@@ -6,7 +6,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, Hsla, Pixels, Role, ScrollHandle, SharedString,
-    Stateful, TestSupportExt, deferred, div,
+    Stateful, TestSupportExt, div,
 };
 
 use crate::cockpit::Cockpit;
@@ -126,7 +126,7 @@ pub fn running_head(
             .right_0()
             .h(size::HEAD)
             .child(line);
-        deferred(head).into_any_element()
+        head.into_any_element()
     })
 }
 

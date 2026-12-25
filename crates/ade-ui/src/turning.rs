@@ -4,7 +4,7 @@ pub use word::{Inks, Word};
 
 use std::time::{Duration, Instant};
 
-use crate::tokens::motion::{ANSWER_STANDS, ENDING_BARE, ENDING_COMES, ENDING_GOES, STANDS};
+use crate::tokens::motion::{DONE_STANDS, ENDING_BARE, ENDING_COMES, ENDING_GOES, STANDS};
 use ade_words as say;
 
 pub const TURNS: Duration = ENDING_GOES
@@ -114,7 +114,7 @@ impl Answer {
             Some(End {
                 at,
                 went_well: true,
-            }) => (Some(at), Some(at + ANSWER_STANDS)),
+            }) => (Some(at), Some(at + DONE_STANDS)),
             Some(End { at, .. }) => (None, Some(at)),
             None => (None, None),
         };
@@ -167,9 +167,10 @@ mod tests {
         answer.ends(true, start + millis(900));
         assert_eq!(at(&answer, 899), Stage::Does);
         assert_eq!(at(&answer, 901), Stage::Did);
-        assert_eq!(at(&answer, 2_600), Stage::Rests);
-        assert!(!answer.is_over(start + millis(2_600)));
-        assert!(answer.is_over(start + millis(2_751)));
+        assert_eq!(at(&answer, 1_499), Stage::Did, "it stands for 0.6 s");
+        assert_eq!(at(&answer, 1_600), Stage::Rests);
+        assert!(!answer.is_over(start + millis(1_600)));
+        assert!(answer.is_over(start + millis(1_751)));
     }
 
     #[test]
