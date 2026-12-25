@@ -97,7 +97,7 @@ impl Life {
         stage.send_replace(Stage::Stands);
         let left = life.talks(&mut orders, &mut words).await;
         life.says_goodbye().await;
-        life.is_over(left, process).await
+        life.ends(left, process).await
     }
 
     pub(crate) fn common(&self) -> Common {
@@ -249,7 +249,7 @@ impl Life {
         self.tells(HookKind::SessionEnd { reason }).await;
     }
 
-    async fn is_over(mut self, over: Option<Over>, mut process: Process) -> Over {
+    async fn ends(mut self, over: Option<Over>, mut process: Process) -> Over {
         self.link.hangs_up();
         if over == Some(Over::Deaf) {
             process.kills();

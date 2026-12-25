@@ -134,10 +134,10 @@ impl Rig {
         let mut order: Vec<EventId> = Vec::new();
         let mut last = std::collections::HashMap::new();
         for event in &self.seen {
-            if let BusEvent::Trace(row) = event {
-                if last.insert(row.id, (**row).clone()).is_none() {
-                    order.push(row.id);
-                }
+            if let BusEvent::Trace(row) = event
+                && last.insert(row.id, (**row).clone()).is_none()
+            {
+                order.push(row.id);
             }
         }
         order.iter().map(|id| last[id].clone()).collect()
