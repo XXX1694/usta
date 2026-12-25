@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::os::fd::AsRawFd as _;
+use std::os::fd::AsRawFd;
 
 use tokio::net::UnixStream;
 
@@ -58,7 +58,7 @@ impl Caller {
 }
 
 #[cfg(target_os = "macos")]
-fn token_of(stream: &UnixStream) -> Option<Token> {
+pub(crate) fn token_of(stream: &impl AsRawFd) -> Option<Token> {
     let mut token = Token::default();
     let mut length = libc::socklen_t::try_from(size_of::<Token>()).ok()?;
     let read = unsafe {
@@ -74,6 +74,6 @@ fn token_of(stream: &UnixStream) -> Option<Token> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn token_of(_: &UnixStream) -> Option<Token> {
+pub(crate) fn token_of(_: &impl AsRawFd) -> Option<Token> {
     None
 }

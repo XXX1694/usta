@@ -98,27 +98,11 @@ mod asked {
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
-    use std::os::fd::AsRawFd as _;
     use std::os::unix::net::UnixListener;
     use std::process::Command;
 
     use super::*;
-
-    fn token_of(stream: &std::os::unix::net::UnixStream) -> Token {
-        let mut token = Token::default();
-        let mut length = libc::socklen_t::try_from(size_of::<Token>()).unwrap();
-        let read = unsafe {
-            libc::getsockopt(
-                stream.as_raw_fd(),
-                libc::SOL_LOCAL,
-                libc::LOCAL_PEERTOKEN,
-                token.as_mut_ptr().cast(),
-                &raw mut length,
-            )
-        };
-        assert_eq!(read, 0);
-        token
-    }
+    use crate::caller::token_of;
 
     #[test]
     fn a_program_is_known_by_its_signature_and_a_build_without_a_team_asks_for_none() {
@@ -131,7 +115,7 @@ mod tests {
             .spawn()
             .unwrap();
         let (stream, _) = door.accept().unwrap();
-        let token = token_of(&stream);
+        let token = token_of(&stream).unwrap();
         assert!(asked::meets(token, "anchor apple"));
         assert!(asked::meets(token, "identifier \"com.apple.nc\""));
         assert!(!asked::meets(token, "identifier \"com.apple.ls\""));

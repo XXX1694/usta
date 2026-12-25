@@ -139,10 +139,9 @@ impl Seat {
         to.shows(self.terminal, all);
     }
 
-    fn leaves(&self, who: &Arc<Outbox>) -> bool {
+    fn is_done_with(&self, who: &Arc<Outbox>) -> bool {
         let mut page = self.page();
         page.watchers.retain(|known| !Arc::ptr_eq(known, who));
-        page.rests();
         page.ended.is_some() && page.watchers.is_empty()
     }
 }
@@ -239,7 +238,7 @@ impl Seats {
     pub(crate) fn leaves(&self, terminal: TerminalId, who: &Arc<Outbox>) {
         who.forgets(terminal);
         if let Some(seat) = self.seat(terminal)
-            && seat.leaves(who)
+            && seat.is_done_with(who)
         {
             held(&self.all).remove(&terminal);
         }
@@ -247,7 +246,9 @@ impl Seats {
 
     pub(crate) fn is_left_by(&self, who: &Arc<Outbox>) {
         for seat in self.everyone() {
-            seat.leaves(who);
+            if seat.is_done_with(who) {
+                seat.page().rests();
+            }
         }
         self.forgets_the_oldest_ends();
     }
