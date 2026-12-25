@@ -4,7 +4,7 @@ ru = "Это демо, в нём нет ничего настоящего. Вы 
 
 [they_work]
 en = "They do the work."
-ru = "Они делают."
+ru = "Агенты работают."
 
 [they_check]
 en = "They check it on a phone."
@@ -13,6 +13,10 @@ ru = "Проверяют на телефоне."
 [they_call]
 en = "They call you when they need you."
 ru = "Зовут, когда нужны вы."
+
+[you_commit]
+en = "All done. Commit it."
+ru = "Всё готово. Закоммитьте."
 
 [it_is_done]
 en = "Done. You decided two things."
