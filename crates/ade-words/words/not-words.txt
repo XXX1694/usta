@@ -13,6 +13,12 @@ ade-devices/src/demo
 ade-draw/src/ask
 ade-draw/src/mermaid
 ade-draw/src/picture.rs
+ade-host/src/files.rs
+ade-host/src/frame.rs
+ade-host/src/seats.rs
+ade-host/src/serve.rs
+ade-host/src/signature.rs
+ade-host/src/windows.rs
 ade-mcp/
 ade-terminal/
 ade-ui/src/brands.rs
@@ -108,6 +114,7 @@ ade-git/src/error.rs
 ade-git/src/foresight.rs
 ade-git/src/halfway.rs
 ade-git/src/history/
+ade-git/src/join/
 ade-git/src/only_here/
 ade-git/src/patch.rs
 ade-git/src/pull.rs
@@ -116,6 +123,7 @@ ade-git/src/remote.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
+ade-host/src/main.rs
 ade-project/src/concern.rs
 ade-project/src/config.rs
 ade-project/src/detect.rs
@@ -163,7 +171,6 @@ ade-ui/src/toasts.rs
 ade-ui/src/trouble/
 ade-ui/src/turning.rs
 ade-ui/src/widgets.rs
-ade-git/src/join/
 # single texts
 Usta
 Claude Code
@@ -174,3 +181,4 @@ sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS
 git config --global --add safe.directory '{quoted}'
 git {command}\n{stderr}
+--exclude-from={LIST}
