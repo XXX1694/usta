@@ -160,7 +160,13 @@ impl ServicesView {
             .child(words)
             .child(ports)
             .child(more)
-            .children(act)
+            .child(
+                h_flex()
+                    .flex_none()
+                    .w(services::ACT)
+                    .justify_end()
+                    .children(act),
+            )
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
         let row = self.walk.stop(key, row.test_support());
         let row = match menu::has_one(service) {

@@ -173,3 +173,20 @@ fn a_decision_of_the_main_folder_is_left_alone_from_a_copy_and_replaced_after_th
     let earlier = merged.iter().find(|one| one.file == before).unwrap();
     assert_eq!(earlier.status, DecisionStatus::Replaced(by));
 }
+
+#[test]
+fn a_decision_in_a_copy_that_lies_inside_the_project_is_left_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let copy = root.path().join(".claude/worktrees/blue");
+    fs::create_dir_all(&copy).unwrap();
+    let before = decide(&copy, &one_cart()).unwrap().file;
+    let text = fs::read_to_string(&before).unwrap();
+    let new = NewDecision {
+        title: "Two carts".to_owned(),
+        replaces: Some(before.clone()),
+        ..one_cart()
+    };
+    let kept = decide(root.path(), &new).unwrap();
+    assert!(kept.leaves_the_earlier, "the copy belongs to its session");
+    assert_eq!(fs::read_to_string(&before).unwrap(), text);
+}

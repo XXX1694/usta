@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, TaskSession, TraceKind, TracePayload};
+use ade_core::{AgentStatus, BusEvent, Line, TaskSession, TraceKind, TracePayload};
 use ade_ui::Shell;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -62,7 +62,7 @@ fn updates(
     let mut home = Frames::new(name);
     for at in 0..FRAMES {
         let mut said = sessions[at % sessions.len()].clone();
-        said.activity = Some(format!("Editing file {at}"));
+        said.does(Line::recalled(format!("Editing file {at}")));
         said.touch();
         said.updated_at += chrono::Duration::milliseconds(i64::try_from(at).unwrap() + 1);
         home.frame(cx, |cx| {
@@ -100,4 +100,15 @@ fn an_overview_with_every_row_built_for_a_screen_reader(cx: &mut TestAppContext)
     cx.simulate_accessibility_activation();
     let name = "overview_48_sessions_under_accessibility";
     updates(name, (&shell, &sessions), cx).report();
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn an_overview_where_nothing_changed_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+    let (shell, _, cx) = overview(cx);
+    let mut home = Frames::new("overview_48_sessions_nothing_changed");
+    for _ in 0..FRAMES {
+        home.drawn_by_itself(cx, |cx| shell.update(cx, |_, cx| cx.notify()));
+    }
+    within_budget(home.report(), "the overview at rest");
 }

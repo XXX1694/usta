@@ -111,7 +111,7 @@ pub(super) fn last_place(
         }))
 }
 
-fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
+pub(super) fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
     let works = HomeKey::of(session) == HomeKey::Working;
     let rests = session.agent_status != AgentStatus::NeedsYou;
     let since = match works {
@@ -122,15 +122,14 @@ fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
     (!works || !is_now(since, now)).then(|| SharedString::from(age(since, now)))
 }
 
-pub(super) fn clock(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> Option<AnyElement> {
-    let said = when(session, now)?;
+pub(super) fn clock(said: SharedString, cx: &App) -> AnyElement {
     let clock = div()
         .type_meta()
         .tabular()
         .text_color(fill::idle(cx))
         .child(said.clone())
         .test_text(said);
-    Some(clock.into_any_element())
+    clock.into_any_element()
 }
 
 pub(super) fn under_the_pointer(acts: Acts, button: Button) -> Div {

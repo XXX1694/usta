@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_files::{Access, Create, Form, Found, Kept, Opened, Refused, Save, create, open, save};
+use ade_files::{
+    Access, Create, Form, Found, Kept, Opened, Refused, Save, Stamp, create, open, save,
+};
 use ade_project::knowledge::Owner;
 use ade_words as say;
 use ade_words::figures::grouped;
@@ -9,7 +11,7 @@ use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Window};
 
-use super::{Opens, ProjectView};
+use super::{Fields, Opens, ProjectView};
 
 const KEPT: &str = "versions";
 const JSON: &str = "json";
@@ -57,6 +59,9 @@ fn with_a_line(mut text: String, line: Option<String>) -> String {
     let Some(line) = line else {
         return text;
     };
+    if text.lines().any(|known| known == line) {
+        return text;
+    }
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }
@@ -73,6 +78,38 @@ fn bad_line(file: &Path, text: &str) -> Option<usize> {
     let is_json = file.extension().is_some_and(|kind| kind == JSON);
     let read = is_json.then(|| serde_json::from_str::<serde_json::Value>(text));
     read?.err().map(|error| error.line())
+}
+
+fn as_written(before: Option<Opened>, stamp: Stamp, written: &Arc<str>) -> Opened {
+    let text = Arc::clone(written);
+    match before {
+        Some(opened) => Opened {
+            stamp,
+            text,
+            ..opened
+        },
+        None => Opened {
+            stamp,
+            text,
+            form: Form::default(),
+            access: Access::Free,
+            leads_to: None,
+        },
+    }
+}
+
+impl Fields {
+    fn settle_the_draft(&mut self, file: &Path, stamp: &Stamp, written: &Arc<str>) {
+        let Some(draft) = self.drafts.remove(file) else {
+            return;
+        };
+        if draft.text == **written {
+            return;
+        }
+        let opened = Some(as_written(draft.opened, stamp.clone(), written));
+        self.drafts
+            .insert(file.to_path_buf(), Draft { opened, ..draft });
+    }
 }
 
 impl ProjectView {
@@ -153,11 +190,13 @@ impl ProjectView {
                         }
                         let text = opened.text.to_string();
                         page.opened = Some(opened);
+                        page.is_new = false;
                         page.said = None;
                         text
                     }
-                    Ok(Found::Missing) if page.opens.adds.is_some() || has_draft => {
+                    Ok(Found::Missing) if page.opens.adds.is_some() || has_draft || page.is_new => {
                         page.is_new = true;
+                        page.said = None;
                         String::new()
                     }
                     Ok(_) => {
@@ -171,7 +210,8 @@ impl ProjectView {
                 };
                 let text = match draft {
                     Some(draft) => {
-                        page.opened = draft.opened.or(page.opened.take());
+                        page.is_new = draft.opened.is_none();
+                        page.opened = draft.opened;
                         draft.text
                     }
                     None => text,
@@ -242,26 +282,17 @@ impl ProjectView {
         cx.spawn(async move |this, cx| {
             let saved = saving.await;
             this.update(cx, |this, cx| {
+                let fields = &mut this.forms.knowledge;
+                if let Ok(stamp) = &saved {
+                    fields.settle_the_draft(&file, stamp, &written);
+                }
                 let is_shown = |page: &&mut FilePage| page.opens.file.as_ref() == Some(&file);
-                if let Some(page) = this.forms.knowledge.file.as_mut().filter(is_shown) {
+                if let Some(page) = fields.file.as_mut().filter(is_shown) {
                     page.is_saving = false;
                     page.said = Some(match saved {
                         Ok(stamp) => {
                             page.is_new = false;
-                            page.opened = Some(match page.opened.take() {
-                                Some(opened) => Opened {
-                                    stamp,
-                                    text: Arc::clone(&written),
-                                    ..opened
-                                },
-                                None => Opened {
-                                    stamp,
-                                    text: Arc::clone(&written),
-                                    form: Form::default(),
-                                    access: Access::Free,
-                                    leads_to: None,
-                                },
-                            });
+                            page.opened = Some(as_written(page.opened.take(), stamp, &written));
                             page.has_moved = *page.text.read(cx).value() != *written;
                             Said::Saved
                         }
