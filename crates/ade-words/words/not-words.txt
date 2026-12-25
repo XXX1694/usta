@@ -8,6 +8,7 @@ ade-core/src/store
 ade-core/src/toil.rs
 ade-core/src/veil
 ade-core/src/veil.rs
+ade-core/src/wire.rs
 ade-devices/src/demo
 ade-draw/src/ask
 ade-draw/src/mermaid
