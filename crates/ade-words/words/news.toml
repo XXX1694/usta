@@ -28,4 +28,12 @@ ru = "Шесть тем"
 
 [looks_line]
 en = "Settings, Look. Day and night too"
-ru = "Настройки, «Вид». Для дня и для ночи"
+ru = "Настройки, Вид: для дня и ночи"
+
+[beside]
+en = "Two chats side by side"
+ru = "Два чата рядом"
+
+[beside_line]
+en = "⌘\\ opens the second one"
+ru = "⌘\\ открывает второй"
