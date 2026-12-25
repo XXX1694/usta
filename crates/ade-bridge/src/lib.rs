@@ -7,6 +7,7 @@ mod always;
 mod asked;
 mod denial;
 mod describe;
+mod doorstep;
 mod effort;
 mod engine;
 mod error;
@@ -53,6 +54,7 @@ use ade_core::EventBus;
 use ade_project::Approvals;
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
 
+use doorstep::Bound;
 use engine::{Checks, Engine};
 use guards::Guards;
 use proofs::Proofs;
@@ -60,6 +62,7 @@ use server::{Door, Incoming, Shared, is_there};
 use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
+pub use doorstep::Doorstep;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};
@@ -75,8 +78,15 @@ pub use transcript::{Entry, Tail};
 
 const FALLBACK_SHELL: &str = "/bin/sh";
 
+fn shell() -> String {
+    std::env::var("SHELL")
+        .ok()
+        .filter(|shell| !shell.trim().is_empty())
+        .unwrap_or_else(|| FALLBACK_SHELL.to_owned())
+}
+
 pub struct Bridge {
-    port: u16,
+    doorstep: Doorstep,
     token: String,
     forwarder: Forwarder,
     address: Address,
@@ -87,11 +97,7 @@ pub struct Bridge {
 
 impl Bridge {
     pub async fn start(home: &Path, bus: EventBus) -> Result<Self, BridgeError> {
-        let shell = std::env::var("SHELL")
-            .ok()
-            .filter(|shell| !shell.trim().is_empty())
-            .unwrap_or_else(|| FALLBACK_SHELL.to_owned());
-        Self::start_with(home, bus, &shell).await
+        Self::start_with(home, bus, &shell()).await
     }
 
     pub async fn start_with(home: &Path, bus: EventBus, shell: &str) -> Result<Self, BridgeError> {
@@ -104,7 +110,7 @@ impl Bridge {
         shell: &str,
         patience: Duration,
     ) -> Result<Self, BridgeError> {
-        let bridge = Self::open(home, bus, shell, None, patience).await?;
+        let bridge = Self::open(home, bus, shell, None, patience, Bound::to_a_port()?).await?;
         bridge.address.announce()?;
         Ok(bridge)
     }
@@ -124,11 +130,18 @@ impl Bridge {
         bus: EventBus,
         tools: Arc<dyn Tools>,
     ) -> Result<Self, BridgeError> {
-        let shell = std::env::var("SHELL")
-            .ok()
-            .filter(|shell| !shell.trim().is_empty())
-            .unwrap_or_else(|| FALLBACK_SHELL.to_owned());
-        Self::open(home, bus, &shell, Some(tools), patience::usual()).await
+        let bound = Bound::to_a_port()?;
+        Self::open(home, bus, &shell(), Some(tools), patience::usual(), bound).await
+    }
+
+    pub async fn start_at_a_socket(
+        socket: &Path,
+        home: &Path,
+        bus: EventBus,
+        tools: Arc<dyn Tools>,
+    ) -> Result<Self, BridgeError> {
+        let bound = Bound::to_a_socket(socket)?;
+        Self::open(home, bus, &shell(), Some(tools), patience::usual(), bound).await
     }
 
     async fn open(
@@ -137,6 +150,7 @@ impl Bridge {
         shell: &str,
         tools: Option<Arc<dyn Tools>>,
         patience: Duration,
+        bound: Bound,
     ) -> Result<Self, BridgeError> {
         let forwarder = Forwarder::at(home);
         if forwarder.write_script()? {
@@ -155,9 +169,9 @@ impl Bridge {
         let engine = Arc::new(Mutex::new(engine));
         let engine_door = incoming.clone();
         let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
-        let hatch = Door::open(served)?;
-        let port = hatch.port()?;
-        let address = Address::new(&forwarder, port, &token);
+        let doorstep = bound.doorstep()?;
+        let hatch = Door::over(bound, served);
+        let address = Address::new(&forwarder, doorstep.clone(), &token);
         let (watched, told) = (address.clone(), news.clone());
         let hears = engine_door.clone();
         let parts = vec![
@@ -196,7 +210,7 @@ impl Bridge {
             }),
         ];
         Ok(Self {
-            port,
+            doorstep,
             token,
             forwarder,
             address,
@@ -220,8 +234,15 @@ impl Bridge {
         self.address.clone()
     }
 
-    pub fn port(&self) -> u16 {
-        self.port
+    pub fn doorstep(&self) -> &Doorstep {
+        &self.doorstep
+    }
+
+    pub fn port(&self) -> Option<u16> {
+        match &self.doorstep {
+            Doorstep::Port(port) => Some(*port),
+            Doorstep::Socket(_) => None,
+        }
     }
 
     pub fn token(&self) -> &str {

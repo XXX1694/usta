@@ -36,6 +36,7 @@ mod readiness;
 mod replay;
 mod rough;
 mod slow_one;
+mod sockets;
 mod spent;
 mod stalled;
 mod strangers;

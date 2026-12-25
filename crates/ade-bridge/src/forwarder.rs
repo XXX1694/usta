@@ -7,6 +7,7 @@ use ade_project::safe::{private_folder, replace_as};
 use tokio::process::Command;
 
 use crate::denial::denied;
+use crate::doorstep::Doorstep;
 
 pub const SCRIPT_NAME: &str = "usta-hook";
 pub const SESSION_VARIABLE: &str = "USTA_SESSION";
@@ -71,26 +72,32 @@ impl Forwarder {
         }
     }
 
-    pub fn publish(&self, port: u16, token: &str) -> io::Result<()> {
+    pub fn publish(&self, doorstep: impl Into<Doorstep>, token: &str) -> io::Result<()> {
+        let announced = announcement(&doorstep.into());
         if let Some(folder) = self.endpoint.parent() {
             private_folder(folder)?;
         }
         self.forget_marks();
         replace_as(&self.pass, pass_of(token).as_bytes(), Some(0o600))?;
-        replace_as(&self.endpoint, announcement(port).as_bytes(), Some(0o600))
+        replace_as(&self.endpoint, announced.as_bytes(), Some(0o600))
     }
 
-    pub(crate) fn says(&self, port: u16, token: &str) -> bool {
+    pub(crate) fn says(&self, doorstep: &Doorstep, token: &str) -> bool {
         let is_so = |file: &Path, text: String| fs::read_to_string(file).is_ok_and(|it| it == text);
-        is_so(&self.endpoint, announcement(port)) && is_so(&self.pass, pass_of(token))
+        is_so(&self.endpoint, announcement(doorstep)) && is_so(&self.pass, pass_of(token))
     }
 
     pub(crate) fn is_gone(&self) -> bool {
         !self.endpoint.exists() || !self.pass.exists()
     }
 
-    pub fn retire(&self, port: u16) {
-        if fs::read_to_string(&self.endpoint).is_ok_and(|text| text == announcement(port)) {
+    pub fn retire(&self, doorstep: &Doorstep, token: &str) {
+        let ours = announcement(doorstep);
+        let is_anothers = |pass: String| pass != pass_of(token);
+        let is_ours = fs::read_to_string(&self.endpoint).is_ok_and(|text| text == ours)
+            && !fs::read_to_string(&self.pass).is_ok_and(is_anothers);
+        if is_ours {
+            doorstep.is_left();
             let _ = fs::remove_file(&self.endpoint);
             let _ = fs::remove_file(&self.pass);
             self.forget_marks();
@@ -135,8 +142,8 @@ fn pass_of(token: &str) -> String {
     format!("Authorization: Bearer {token}\n")
 }
 
-fn announcement(port: u16) -> String {
-    format!("{port}\n{}\n", std::process::id())
+fn announcement(doorstep: &Doorstep) -> String {
+    format!("{}\n{}\n", doorstep.line(), std::process::id())
 }
 
 pub fn ask_timeout_seconds() -> u32 {
@@ -179,14 +186,18 @@ is_a_number() {{
 
 finds_usta() {{
   [ -r "$endpoint" ] && [ -r "$pass" ] || return 1
-  {{ IFS= read -r port && IFS= read -r owner; }} < "$endpoint" || return 1
-  is_a_number "$port" && is_a_number "$owner" || return 1
-  kill -0 "$owner" 2>/dev/null || return 1
-  usta="http://127.0.0.1:$port"
+  {{ IFS= read -r door && IFS= read -r owner; }} < "$endpoint" || return 1
+  is_a_number "$owner" && kill -0 "$owner" 2>/dev/null || return 1
+  if is_a_number "$door"; then
+    socket= usta="http://127.0.0.1:$door"
+  else
+    [ -S "$door" ] || return 1
+    socket="$door" usta=http://usta
+  fi
 }}
 
 call() {{
-  exec "$curl" -q --noproxy '*' -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
+  exec "$curl" -q --noproxy '*' ${{socket:+--unix-socket "$socket"}} -s -f -m "$1" -X POST -H 'Content-Type: application/json' -H 'Expect:' -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" ${{ask:+-H "X-Usta-Ask: $ask"}} --data-binary @- "$usta/$2" 2>/dev/null
 }}
 
 is_recent() {{
@@ -251,7 +262,7 @@ watch() {{
     trap 'kill "$nap" 2>/dev/null; exit 0' TERM
     wait "$nap"
     kill -0 "$1" 2>/dev/null || exit 0
-    if "$curl" -q --noproxy '*' -s -f -m 3 -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
+    if "$curl" -q --noproxy '*' ${{socket:+--unix-socket "$socket"}} -s -f -m 3 -H "@$pass" -H "X-Usta-Session: ${SESSION_VARIABLE}" "$usta/alive"; then
       silent=0
     else
       silent=$((silent + 1))
@@ -297,7 +308,7 @@ waits_for_usta "$patience" || exit 0
 answer="$(call "$limit" "$route/${{2:-}}")"
 code=$?
 if [ $code = {CURL_TIMED_OUT} ]; then
-  reached="$("$curl" -q --noproxy '*' -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
+  reached="$("$curl" -q --noproxy '*' ${{socket:+--unix-socket "$socket"}} -s -f -o /dev/null -m 1 -w '%{{time_connect}}' -H "@$pass" "$usta/alive")"
   case "$?:$reached" in
   {CURL_TIMED_OUT}:*[1-9]*)
     rests

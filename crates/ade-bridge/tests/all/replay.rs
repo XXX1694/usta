@@ -18,7 +18,7 @@ async fn replay(
         match step.route.as_str() {
             "ask" => {
                 let (port, token, session) = (
-                    rig.bridge.port(),
+                    rig.bridge.port().unwrap(),
                     rig.bridge.token().to_owned(),
                     rig.session.id.to_string(),
                 );
@@ -278,7 +278,7 @@ async fn only_requests_with_the_token_and_a_known_session_are_heard() {
         .into_iter()
         .find(|step| step.event == "UserPromptSubmit")
         .unwrap();
-    let (port, body) = (rig.bridge.port(), prompt.body.to_string());
+    let (port, body) = (rig.bridge.port().unwrap(), prompt.body.to_string());
     let path = "/notify/UserPromptSubmit";
     let known = rig.session.id.to_string();
     let stranger = ade_core::SessionId::new().to_string();

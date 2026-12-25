@@ -152,7 +152,7 @@ async fn who_calls_a_tool_of_usta_is_told_from_the_hook_even_for_two_at_once() {
     for line in recorded.lines() {
         let line: Value = serde_json::from_str(line).unwrap();
         if let Some(hook) = line.get("hook") {
-            let (port, session) = (bridge.port(), session.to_string());
+            let (port, session) = (bridge.port().unwrap(), session.to_string());
             let path = "/notify/PreToolUse";
             let token = Some(bridge.token());
             support::post(port, path, token, Some(&session), &hook.to_string()).await;

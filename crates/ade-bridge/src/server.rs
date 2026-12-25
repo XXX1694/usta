@@ -4,7 +4,6 @@ mod gate;
 mod looks;
 
 use std::io;
-use std::net::{Ipv4Addr, SocketAddr, TcpListener as Bound};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -17,10 +16,12 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use axum::serve::Listener;
 use serde_json::Value;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::{mpsc, oneshot};
 
+use crate::doorstep::Bound;
 use crate::engine::{Step, Told};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
@@ -30,7 +31,7 @@ use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
 use crate::visit::{AskId, Visit};
-use gate::{Gate, Shown};
+use gate::{Gate, Leaves, Shown};
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
@@ -155,31 +156,32 @@ pub(crate) struct Door {
     shared: Shared,
 }
 
+async fn serves<L>(listener: L, shared: Shared) -> io::Result<()>
+where
+    L: Listener,
+    L::Io: Leaves,
+{
+    let routes = routes(shared).into_make_service_with_connect_info::<Shown>();
+    axum::serve(Gate::before(listener), routes).await
+}
+
 impl Door {
-    pub(crate) fn open(shared: Shared) -> io::Result<Self> {
-        Self::over(
-            Bound::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?,
-            shared,
-        )
-    }
-
-    pub(crate) fn over(bound: Bound, shared: Shared) -> io::Result<Self> {
-        bound.set_nonblocking(true)?;
-        Ok(Self { bound, shared })
-    }
-
-    pub(crate) fn port(&self) -> io::Result<u16> {
-        Ok(self.bound.local_addr()?.port())
+    pub(crate) fn over(bound: Bound, shared: Shared) -> Self {
+        Self { bound, shared }
     }
 
     pub(crate) fn serve(&self) -> impl Future<Output = ()> + Send + use<> {
-        let (bound, shared) = (self.bound.try_clone(), self.shared.clone());
+        let (bound, shared) = (self.bound.once_more(), self.shared.clone());
         async move {
-            let served = match bound.and_then(TcpListener::from_std) {
-                Ok(listener) => {
-                    let routes = routes(shared).into_make_service_with_connect_info::<Shown>();
-                    axum::serve(Gate::before(listener), routes).await
-                }
+            let served = match bound {
+                Ok(Bound::Port(bound)) => match TcpListener::from_std(bound) {
+                    Ok(listener) => serves(listener, shared).await,
+                    Err(error) => Err(error),
+                },
+                Ok(Bound::Socket(bound, _)) => match UnixListener::from_std(bound) {
+                    Ok(listener) => serves(listener, shared).await,
+                    Err(error) => Err(error),
+                },
                 Err(error) => Err(error),
             };
             if let Err(error) = served {

@@ -2,6 +2,7 @@ use std::io;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use crate::doorstep::Doorstep;
 use crate::forwarder::Forwarder;
 use crate::rested::Rests;
 use crate::supervisor::News;
@@ -20,16 +21,16 @@ enum Told {
 #[derive(Clone)]
 pub struct Address {
     forwarder: Forwarder,
-    port: u16,
+    doorstep: Doorstep,
     token: Arc<str>,
     told: Arc<Mutex<Told>>,
 }
 
 impl Address {
-    pub(crate) fn new(forwarder: &Forwarder, port: u16, token: &str) -> Self {
+    pub(crate) fn new(forwarder: &Forwarder, doorstep: Doorstep, token: &str) -> Self {
         Self {
             forwarder: forwarder.clone(),
-            port,
+            doorstep,
             token: Arc::from(token),
             told: Arc::default(),
         }
@@ -42,7 +43,7 @@ impl Address {
     pub fn announce(&self) -> io::Result<()> {
         let mut told = self.told();
         if *told == Told::NotYet {
-            self.forwarder.publish(self.port, &self.token)?;
+            self.forwarder.publish(self.doorstep.clone(), &self.token)?;
             *told = Told::Once;
         }
         Ok(())
@@ -50,17 +51,19 @@ impl Address {
 
     pub(crate) fn withdraw(&self) {
         *self.told() = Told::Withdrawn;
-        self.forwarder.retire(self.port);
+        self.forwarder.retire(&self.doorstep, &self.token);
     }
 
     fn stands(&self) -> bool {
         let mut told = self.told();
         match *told {
             Told::NotYet | Told::Withdrawn => true,
-            _ if self.forwarder.says(self.port, &self.token) => true,
+            _ if self.forwarder.says(&self.doorstep, &self.token) => true,
             Told::Once if self.forwarder.is_gone() => {
                 *told = Told::PutBack;
-                self.forwarder.publish(self.port, &self.token).is_ok()
+                self.forwarder
+                    .publish(self.doorstep.clone(), &self.token)
+                    .is_ok()
             }
             Told::Once | Told::PutBack => false,
         }
