@@ -1,0 +1,7 @@
+# scene chat
+key cmd-k
+wait 700
+type save as a decision
+wait 900
+key enter
+wait 1500

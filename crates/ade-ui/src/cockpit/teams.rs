@@ -194,10 +194,10 @@ impl Awaited {
 
 impl CockpitState {
     pub(crate) fn awaited(&self, session: &TaskSession) -> Option<Awaited> {
+        self.team(session.id)?;
         session
             .doing()
             .filter(|doing| doing.toil() == Toil::Waits)?;
-        self.team(session.id)?;
         let known = self.teams.known(session.id, Repose::of(session))?;
         let picture = known.pictures.last()?;
         let open = picture.each_agent_once().filter(|member| member.is_open());

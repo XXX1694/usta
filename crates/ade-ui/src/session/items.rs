@@ -15,7 +15,6 @@ use super::prompt::prompt;
 use super::said::said;
 use super::sheet::{Sheet, note};
 use super::{SessionView, cards, crew, figure, rows};
-use crate::decisions;
 use crate::ids;
 use crate::tokens::{Type, drawing, radius, sheet, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
@@ -85,7 +84,7 @@ pub(super) fn item(
         TimelineItem::Drawing(event) => figure::figure(view, event, window, cx),
         TimelineItem::Text(event) => {
             let kept = view.kept_text(event.id, cx);
-            let mark = decision_mark(view, event, cx);
+            let mark = Some(decision_mark(view, event, cx));
             text(event, view.sheet(), kept, mark, cx)
         }
         other => step(view, ix, other, view.sheet(), window, cx),
@@ -146,14 +145,7 @@ pub(super) fn first_word(text: &str) -> &str {
     &text[..end]
 }
 
-fn decision_mark(
-    view: &SessionView,
-    event: &TraceEvent,
-    cx: &Context<SessionView>,
-) -> Option<AnyElement> {
-    if !decisions::can_be_kept() {
-        return None;
-    }
+fn decision_mark(view: &SessionView, event: &TraceEvent, cx: &Context<SessionView>) -> AnyElement {
     let id = event.id;
     let is_kept = view.cockpit.read(cx).decided_at(id).is_some();
     let word = match is_kept {
@@ -178,7 +170,7 @@ fn decision_mark(
             mark.invisible()
                 .group_hover(ROW_GROUP, |mark| mark.visible())
         });
-    Some(div().relative().w_full().child(mark).into_any_element())
+    div().relative().w_full().child(mark).into_any_element()
 }
 
 fn text(

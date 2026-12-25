@@ -31,7 +31,7 @@
 ## What you get
 
 - **Home.** Who needs you, who works and what is ready, across all your projects, in plain words.
-- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself.
+- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself, and `continue` when a task of the queue goes on after a pause.
 - **Changes.** The diff of a session, a comment on any line, commit, push and pull request. Agents that work side by side get a worktree each.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits.
 - **Checks.** Your own commands run after every turn, only those you approved.
@@ -50,7 +50,7 @@
 
 All versions are in [Releases](https://github.com/XXX1694/usta/releases), what changed is in the [changelog](CHANGELOG.md).
 
-**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged.
+**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
 
 ## Requirements
 
@@ -90,4 +90,4 @@ The parts of the program are in [docs/CRATES.md](docs/CRATES.md), the rules of a
 
 <h2 id="license">License</h2>
 
-[Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), as you like. What you contribute is licensed the same way. The fonts JetBrains Mono and Manrope are under the SIL Open Font License 1.1. The logos of other products belong to their owners ([notice](crates/ade-ui/assets/brands/NOTICE.md)).
+[Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), as you like. What you contribute is licensed the same way. The fonts JetBrains Mono and Manrope are under the SIL Open Font License 1.1. The crate [nucleo-matcher](https://crates.io/crates/nucleo-matcher) inside is under the Mozilla Public License 2.0 and unchanged, its source is there. The logos of other products belong to their owners ([notice](crates/ade-ui/assets/brands/NOTICE.md)).

@@ -73,6 +73,7 @@ pub mod size {
     pub const SIGN: Size = at(16.);
     pub const CODE_LINE: Size = at(20.).breathes(18., 22.);
     pub const META_LINE: Size = at(18.);
+    pub const BODY_LINE: Size = at(22.);
     pub const QUESTION_LINE: Size = at(34.);
     pub const TITLE_LINE: Size = at(22.);
     pub const HEADLINE: Size = at(24.);

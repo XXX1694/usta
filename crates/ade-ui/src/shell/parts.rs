@@ -8,6 +8,7 @@ use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::commits::Chronicle;
 use crate::editor::page::CodePage;
+use crate::home::Home;
 use crate::panel::Panel;
 use crate::project::ProjectView;
 use crate::session::SessionView;
@@ -16,6 +17,10 @@ use crate::sidebar::Sidebar;
 impl Shell {
     pub fn cockpit(&self) -> &Entity<Cockpit> {
         &self.cockpit
+    }
+
+    pub fn home(&self) -> &Entity<Home> {
+        &self.home
     }
 
     pub fn sidebar(&self) -> &Entity<Sidebar> {

@@ -66,6 +66,17 @@ impl Frames {
         self.took.push(started.elapsed());
     }
 
+    fn drawn_by_itself(
+        &mut self,
+        cx: &mut VisualTestContext,
+        step: impl FnOnce(&mut VisualTestContext),
+    ) {
+        let started = Instant::now();
+        step(cx);
+        cx.run_until_parked();
+        self.took.push(started.elapsed());
+    }
+
     fn report(mut self) -> Duration {
         self.took.sort();
         let at = |share: f64| {

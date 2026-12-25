@@ -46,10 +46,14 @@ fn with_a_file(shop: &Shop, whole: &str, listed: &str) -> Tool {
         )
 }
 
+const STAYS_NEAR: &str = "/usr/bin/env COMPOSE_EXPERIMENTAL_GIT_REMOTE=0 \
+     COMPOSE_EXPERIMENTAL_OCI_REMOTE=0 ";
+
 fn line_of(ready: Result<Ready, Lack>) -> String {
     match ready.unwrap() {
         Ready::Goes(order) => {
-            let (program, words) = order.line.split_once(' ').unwrap();
+            let near = order.line.strip_prefix(STAYS_NEAR).expect(&order.line);
+            let (program, words) = near.split_once(' ').unwrap();
             assert!(program.ends_with("/docker"), "{program}");
             words.to_owned()
         }

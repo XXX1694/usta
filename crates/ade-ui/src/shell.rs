@@ -19,7 +19,7 @@ use crate::editor::tabs;
 use crate::fault;
 use crate::field;
 use crate::hints;
-use crate::home;
+use crate::home::{self, Home};
 use crate::ids;
 use crate::kept::{kept, side_panel};
 use crate::layout_memory;
@@ -50,6 +50,7 @@ use slide::{Halves, Slides};
 
 pub struct Shell {
     cockpit: Entity<Cockpit>,
+    home: Entity<Home>,
     sidebar: Entity<Sidebar>,
     session: Entity<SessionView>,
     beside: Entity<SessionView>,
@@ -170,6 +171,7 @@ impl Shell {
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
+            home: cx.new(|_| Home::new(cockpit.clone())),
             cockpit,
             sidebar,
             session,
@@ -283,7 +285,7 @@ impl Render for Shell {
             let by_the_mouse = !window.last_input_was_keyboard();
             let is_free = left_the_chat || by_the_mouse || window.focused(cx).is_none();
             let is_free = is_free && !window.has_active_dialog(cx);
-            home::home(&self.cockpit, is_free, window, cx)
+            home::placed(&self.home, is_free, cx)
         };
         let foot = match in_session {
             true => self.session.read(cx).foot_height(),

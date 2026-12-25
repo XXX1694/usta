@@ -1,4 +1,5 @@
 use super::Settings;
+use super::migration::names_this_mac;
 use super::seen::looks as only_looks_at;
 use super::unwrapped::past_flags;
 use crate::shell_steps::Step;
@@ -47,7 +48,13 @@ const VALUED_IN_EXEC: [&str; 16] = [
     "--publish",
     "--platform",
 ];
-const ON_THIS_MAC: [&str; 4] = ["default", "desktop-linux", "orbstack", "colima"];
+const ON_THIS_MAC: [&str; 5] = [
+    "default",
+    "desktop-linux",
+    "orbstack",
+    "colima",
+    "rancher-desktop",
+];
 const LOOKS: [&str; 12] = [
     "ps", "logs", "stats", "images", "inspect", "version", "info", "port", "top", "diff", "events",
     "history",
@@ -153,10 +160,12 @@ pub(super) fn is_far(call: Call<'_>, settings: &Settings) -> bool {
     let context = led.value_of(Some('c'), &["--context"]);
     let host = host.or_else(|| set("DOCKER_HOST"));
     let context = context.or_else(|| set("DOCKER_CONTEXT"));
-    host.is_some_and(|host| !is_a_socket(host))
+    host.is_some_and(|host| !is_on_this_mac(host))
         || context.is_some_and(|name| !ON_THIS_MAC.contains(&name))
 }
 
-fn is_a_socket(host: &str) -> bool {
-    host.is_empty() || host.starts_with("unix://") || host.starts_with("npipe://")
+fn is_on_this_mac(host: &str) -> bool {
+    let is_a_socket =
+        host.is_empty() || host.starts_with("unix://") || host.starts_with("npipe://");
+    is_a_socket || names_this_mac(host)
 }

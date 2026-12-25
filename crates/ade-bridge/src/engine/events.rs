@@ -34,6 +34,7 @@ impl Live {
             HookKind::SessionStart { source } => {
                 if matches!(source.as_str(), "startup" | "resume") {
                     self.session.commands_left_running = 0;
+                    self.session.counts_from = Some(ade_core::time::now());
                 }
                 if source == "clear" {
                     self.session.cleared_at = Some(ade_core::time::now());

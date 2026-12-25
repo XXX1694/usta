@@ -1,5 +1,5 @@
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, StyleRefinement};
+use gpui_kit::{AnyElement, App, Entity, Pixels, StyleRefinement, Window};
 
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::panel::Panel;
@@ -7,6 +7,19 @@ use crate::panel::Panel;
 pub(crate) fn kept<V: Render>(view: &Entity<V>) -> AnyElement {
     let whole = StyleRefinement::default().size_full();
     view.clone().cached(whole).into_any_element()
+}
+
+pub(crate) fn still<V: Render>(
+    view: Entity<V>,
+    height: Pixels,
+    is_the_same: bool,
+    window: &Window,
+) -> AnyElement {
+    if !is_the_same || window.is_a11y_active() {
+        return view.into_any_element();
+    }
+    let place = StyleRefinement::default().w_full().h(height);
+    view.cached(place).into_any_element()
 }
 
 pub(crate) fn side_panel(panel: &Entity<Panel>, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {

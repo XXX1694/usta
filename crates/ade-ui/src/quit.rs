@@ -22,7 +22,7 @@ use crate::editor::page::leaving;
 use crate::storage::{self, Stored};
 use crate::terminals::Terminals;
 
-pub use apart::{Staying, agents_live_at};
+pub use apart::{Staying, agents_live_at, plays_a_host};
 pub use system::{PATIENCE, heed, may_go};
 pub use words::{Parting, Work, warning};
 

@@ -286,3 +286,7 @@ IBM Plex Sans
 Lilex
 (?P<path>(?:~|\.{1,2})?/?(?:[\w@+.\-]+/)*[\w@+\-]*\.?[\w@+\-]*(?:\.[\w@+\-]+)*)
 Aa
+Process completed with exit code
+panicked at
+Error:
+not ok
