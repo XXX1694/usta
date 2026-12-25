@@ -25,6 +25,7 @@ jobs:
       parts: ${{ steps.touched.outputs.parts }}
       crates: ${{ steps.touched.outputs.crates }}
       warm: ${{ steps.touched.outputs.warm }}
+      linux: ${{ steps.touched.outputs.linux }}
     permissions:
       contents: read
       actions: read
@@ -58,6 +59,50 @@ jobs:
 
       - name: The words and the drawings
         run: cargo test -p ade-words -p ade-draw
+
+  linux:
+    name: crates-linux
+    needs: quick
+    if: needs.quick.outputs.linux != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Rust
+        env:
+          AS_ON_THE_MAC: 1.100.1
+        run: |
+          rustup toolchain install "$AS_ON_THE_MAC" --profile minimal --component rustfmt --no-self-update
+          rustup default "$AS_ON_THE_MAC"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: crates-linux-1.100.1-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: crates-linux-1.100.1-
+
+      - name: The crates that do not need a Mac
+        env:
+          USTA_CRATES: ${{ needs.quick.outputs.linux }}
+        run: ./scripts/check.sh crates
+
+      - name: Report
+        if: always()
+        run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check-crates-linux
+          path: target/check
+          if-no-files-found: ignore
 
   part:
     name: ${{ matrix.of.part }}
