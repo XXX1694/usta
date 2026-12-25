@@ -4,7 +4,7 @@ use chrono::TimeDelta;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 
-use super::{Link, TerminalView};
+use super::{Link, TerminalView, palette};
 use crate::terminals::Seat;
 
 const AT_ONCE: TimeDelta = TimeDelta::seconds(2);
@@ -66,13 +66,32 @@ impl TerminalView {
         })
     }
 
+    pub(crate) fn ends(&self) {
+        match (&self.link, &self.spare) {
+            (Link::Live(terminal), _) => drop(terminal.ends()),
+            (Link::Starting, Some((seat, _))) => seat.ends(),
+            _ => {}
+        }
+    }
+
+    pub(super) fn takes_the_colours(&mut self, cx: &mut Context<Self>) {
+        let palette = palette::palette(cx);
+        if let Link::Live(terminal) = &self.link {
+            terminal.set_palette(palette);
+        }
+        let spare = self.spare.take();
+        self.spare = spare.map(|(seat, options)| (seat, options.with_palette(palette)));
+        self.stale = true;
+        cx.notify();
+    }
+
     fn never_ran(&self) -> bool {
         let lived = time::now() - self.launched_at;
         self.signal.is_some() && self.last_lines(1).is_none() && lived <= AT_ONCE
     }
 
     pub(crate) fn starts_again(&mut self, cx: &mut Context<Self>) -> bool {
-        if !self.never_ran() {
+        if self.was_found || !self.never_ran() {
             return false;
         }
         let Some((seat, options)) = self.spare.take() else {

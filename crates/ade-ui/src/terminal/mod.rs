@@ -124,7 +124,7 @@ impl TerminalView {
         let focus = cx.focus_handle();
         let launched_at = time::now();
         let was_found = seat.was_found();
-        let spare = (!was_found).then(|| (seat.clone(), options.clone()));
+        let spare = Some((seat.clone(), options.clone()));
         let pump = Self::pump(seat, options, cx);
         cx.observe_global::<Look>(Self::takes_the_colours).detach();
         let focus_changes = [
@@ -155,25 +155,6 @@ impl TerminalView {
             _pump: pump,
             _focus: focus_changes,
         }
-    }
-
-    pub(crate) fn ends(&self) {
-        match (&self.link, &self.spare) {
-            (Link::Live(terminal), _) => drop(terminal.ends()),
-            (Link::Starting, Some((seat, _))) => seat.ends(),
-            _ => {}
-        }
-    }
-
-    fn takes_the_colours(&mut self, cx: &mut Context<Self>) {
-        let palette = palette::palette(cx);
-        if let Link::Live(terminal) = &self.link {
-            terminal.set_palette(palette);
-        }
-        let spare = self.spare.take();
-        self.spare = spare.map(|(seat, options)| (seat, options.with_palette(palette)));
-        self.stale = true;
-        cx.notify();
     }
 
     pub fn is_running(&self) -> bool {
