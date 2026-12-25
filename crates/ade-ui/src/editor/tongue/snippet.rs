@@ -143,7 +143,7 @@ impl Snippet {
         let end = reading.text.len();
         let mut stops: Vec<Vec<Range<usize>>> = reading.stops.into_values().collect();
         if !stops.is_empty() || last.is_some() {
-            stops.push(last.unwrap_or_else(|| Vec::from([end..end])));
+            stops.push(last.unwrap_or_else(|| std::iter::once(end..end).collect()));
         }
         Self {
             text: reading.text,
