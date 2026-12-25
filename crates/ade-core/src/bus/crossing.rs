@@ -16,13 +16,11 @@ pub enum Way {
 impl Way {
     fn may_skip(self, event: &BusEvent) -> bool {
         self == Way::ToAWindow
-            && matches!(
-                event,
-                BusEvent::Trace(_)
-                    | BusEvent::Session(_)
-                    | BusEvent::Handoff(_)
-                    | BusEvent::Activity(_)
-            )
+            && match event {
+                BusEvent::Trace(row) => !row.is_a_card(),
+                BusEvent::Session(_) | BusEvent::Handoff(_) | BusEvent::Activity(_) => true,
+                _ => false,
+            }
     }
 }
 
@@ -130,6 +128,10 @@ impl Crossing {
     pub fn is_empty(&self) -> bool {
         let queue = self.shore.queue();
         queue.waiting.is_empty() && queue.skipped == 0
+    }
+
+    pub fn leaves_now(&mut self) -> Option<BusRecv> {
+        self.shore.gives()
     }
 
     pub async fn leaves(&mut self) -> BusRecv {

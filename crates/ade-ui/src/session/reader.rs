@@ -80,7 +80,7 @@ pub(crate) fn reader(
         .track_focus(&reading.focus)
         .focus(move |style| style.border_color(ring))
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            if scrolled(&event.keystroke.key, &scroll, size::CODE_LINE * 3.) {
+            if scrolled(&event.keystroke.key, &scroll, (size::CODE_LINE * 3.).px()) {
                 cx.stop_propagation();
                 window.refresh();
             }

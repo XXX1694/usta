@@ -132,6 +132,10 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
 }
 
 pub fn try_git(dir: &Path, args: &[&str]) -> Output {
+    plain_git(dir, args).output().unwrap()
+}
+
+pub fn plain_git(dir: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(GIT);
     command.arg("-C").arg(dir).args(IDENTITY).args(args);
     for name in INHERITED {
@@ -140,9 +144,8 @@ pub fn try_git(dir: &Path, args: &[&str]) -> Output {
     command
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .output()
-        .unwrap()
+        .env("GIT_TERMINAL_PROMPT", "0");
+    command
 }
 
 pub fn lines(count: usize) -> String {

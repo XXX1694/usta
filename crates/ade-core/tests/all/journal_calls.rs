@@ -30,8 +30,9 @@ const BESIDE_GIT: [&str; 6] = [
     "Claude Code hooks were not removed from an unused worktree",
     "Claude Code hooks were not installed in the worktree",
 ];
-const TOLD_IN_WORDS: [&str; 4] = [
+const TOLD_IN_WORDS: [&str; 5] = [
     r#"begin(&folder, &format!("Usta {} starts", env!("CARGO_PKG_VERSION")))"#,
+    r#"begin(folder, &format!("The host of Usta {} starts", env!("CARGO_PKG_VERSION")))"#,
     r#"end(&format!("Usta did not start: {}", noted(&format!("{error:#}"))))"#,
     r#"tell("Usta quits")"#,
     "tell(&versions.line())",

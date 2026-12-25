@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use ade_core::{BusEvent, Held, Store, StoreAsk, StoreError, prepare};
 use ade_host::Link;
@@ -68,6 +69,7 @@ pub(super) async fn reads(
         store: Arc::new(store),
         recorder: Keeps::AtTheHost(host),
         aside,
+        are_requests_closed: AtomicBool::new(true),
         _tidies: None,
     })
 }

@@ -316,6 +316,7 @@ impl Live {
                 request_id, answer, ..
             } => self.question_reply(request_id, *answer, bus),
             UserReply::PermissionMode { mode, .. } => self.ask_mode(*mode),
+            UserReply::AsksInTerminal { .. } => self.was_seen_to_ask(),
             UserReply::AnsweredInTerminal { .. } => self.answered_in_the_terminal(),
         }
     }

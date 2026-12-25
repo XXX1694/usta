@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use ade_core::{ProjectId, SessionId};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -22,7 +23,6 @@ use crate::tokens::{Type, commits as token, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
-const COMMITS: &str = "Commits";
 const LIST_GIVES_WAY: f32 = 1.;
 const TREE_COMES_FIRST: f32 = 10_000.;
 
@@ -305,7 +305,7 @@ impl Sidebar {
             .font_medium()
             .text_color(cx.theme().muted_foreground)
             .aria_expanded(shown)
-            .child(COMMITS)
+            .child(say::commands::commits())
             .child(inline_icon(chevron).text_color(fill::idle(cx)))
             .child(
                 div()

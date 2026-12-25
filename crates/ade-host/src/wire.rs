@@ -125,6 +125,17 @@ fn numbered(frame: &Frame) -> Result<(u64, &[u8]), WireError> {
 }
 
 impl ToHost {
+    pub(crate) fn is_understood_for_ever(&self) -> bool {
+        matches!(
+            self,
+            ToHost::Attach(_)
+                | ToHost::Detach(_)
+                | ToHost::Input(..)
+                | ToHost::Resize(..)
+                | ToHost::Stop(_)
+        )
+    }
+
     pub fn frame(&self) -> Result<Frame, WireError> {
         match self {
             ToHost::Hello(hello) => json(kind::HELLO, hello),

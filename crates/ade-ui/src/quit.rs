@@ -1,3 +1,4 @@
+mod half_done;
 #[cfg(target_os = "macos")]
 mod native;
 mod system;
@@ -13,9 +14,9 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, BackgroundExecutor, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, GitWork};
 use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
-use crate::storage::Stored;
+use crate::storage::{self, Stored};
 use crate::terminals::Terminals;
 
 pub use system::{PATIENCE, heed, may_go};
@@ -43,11 +44,25 @@ pub fn stand_at_the_door() {
     }
 }
 
-pub fn blocker(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
-    parting_of(cockpit, Why::Asked, cx).map(|parting| parting.note)
+pub fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> {
+    let git = match why {
+        Why::Asked => Vec::new(),
+        Why::LogOut | Why::Restart | Why::ShutDown => cockpit.read(cx).git_at_work(),
+    };
+    parting_beside(cockpit, why, &git, cx)
 }
 
-fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> {
+fn only_git_is_at_work(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> bool {
+    let is_git = why != Why::Asked && !cockpit.read(cx).git_at_work().is_empty();
+    is_git && parting_beside(cockpit, why, &[], cx).is_none()
+}
+
+fn parting_beside(
+    cockpit: &Entity<Cockpit>,
+    why: Why,
+    git: &[GitWork],
+    cx: &App,
+) -> Option<Parting> {
     let view = cockpit.read(cx);
     let terminals = view.terminals().read(cx);
     let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
@@ -86,14 +101,21 @@ fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> 
         left_running,
         running: terminals.running(cx).saturating_sub(resting),
         queued: if is_kept { 0 } else { view.queued_messages() },
+        unsaved: unsaved(cx),
         is_kept,
         runs: &going,
+        git,
     };
     words::parting(why, &work)
 }
 
 fn leaves_a_command_running(session: &TaskSession, terminals: &Terminals, cx: &App) -> bool {
     session.commands_left_running > 0 && terminals.running_agent(session.id, cx).is_some()
+}
+
+fn unsaved(cx: &App) -> usize {
+    let saving = cx.try_global::<Saving>();
+    saving.map_or(0, |saving| saving.0.recorder.unsaved())
 }
 
 struct Saving(Arc<Stored>);
@@ -165,6 +187,7 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
         let hears = cx.try_global::<Hearing>().map(|it| Arc::clone(&it.0));
         let executor = cx.background_executor().clone();
         cx.background_spawn(async move {
+            stored.store.tidies_no_more();
             if let Some(hears_out) = hears {
                 hears_out();
             }
@@ -188,7 +211,7 @@ fn ready_within(longest: Duration, cx: &App) -> Option<Task<()>> {
 async fn written(stored: Arc<Stored>, executor: BackgroundExecutor) -> bool {
     let limit = executor.timer(LONGEST_SAVE);
     let written = async {
-        while !stored.recorder.flush().await {
+        while !storage::put_away(Arc::clone(&stored)).await {
             executor.timer(TRY_AGAIN).await;
         }
     };

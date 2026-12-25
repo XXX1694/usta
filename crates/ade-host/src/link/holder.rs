@@ -41,7 +41,6 @@ pub(super) fn held(ends: &Ends) -> MutexGuard<'_, HashMap<TerminalId, Kept>> {
 pub(super) enum Order {
     Say(ToHost),
     Write(StoreAsk, Answer),
-    Settle(oneshot::Sender<()>),
     Lend(Arc<dyn Tools>),
 }
 
@@ -51,6 +50,7 @@ pub(super) struct Holder {
     pub(super) window: WindowId,
     pub(super) ends: Ends,
     pub(super) given: mpsc::UnboundedReceiver<Order>,
+    pub(super) flushed: mpsc::UnboundedReceiver<oneshot::Sender<bool>>,
     pub(super) tells: watch::Sender<Option<String>>,
     pub(super) tells_there: watch::Sender<Vec<Seen>>,
     pub(super) speech: Speech,
@@ -144,12 +144,16 @@ impl Holder {
                         let ask = self.speech.asks(ask, answer);
                         says(&mut to, &ask).await?;
                     }
-                    Some(Order::Settle(answer)) => self.speech.settles(answer),
                     Some(Order::Lend(tools)) => {
                         says(&mut to, &self.lent.are(tools)).await?;
                     }
                     None => break Left::ByUs,
                 },
+                Some(answer) = self.flushed.recv() => {
+                    for said in self.speech.flushes(answer) {
+                        says(&mut to, &said).await?;
+                    }
+                }
                 answer = self.lent.answers() => says(&mut to, &answer).await?,
                 event = self.speech.leaves() => {
                     let letter = event.and_then(|event| self.speech.letter(&event));
@@ -230,6 +234,9 @@ impl Holder {
                 if let Some(kept) = ends.get(&terminal) {
                     kept.end.ended(end.code, end.signal);
                 }
+            }
+            ToWindow::Refused(refusal) if refusal.event.is_some() => {
+                self.speech.hears(ToWindow::Refused(refusal));
             }
             ToWindow::Refused(refusal) => {
                 let refused = refusal.terminal.and_then(|terminal| ends.remove(&terminal));

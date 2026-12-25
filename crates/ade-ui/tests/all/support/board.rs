@@ -180,8 +180,8 @@ pub fn click(cx: &mut VisualTestContext, id: impl Into<ElementId>) {
     frame(cx);
 }
 
-pub fn company(home: &std::path::Path) -> Toolbox {
-    let beats = Beats::default()
+pub fn company(home: &std::path::Path, beats: Beats) -> Toolbox {
+    let beats = beats
         .with_acts_of(Duration::from_millis(30))
         .with_looks_of(Duration::from_millis(15));
     let machine = Arc::new(DemoMachine::with_company(beats));

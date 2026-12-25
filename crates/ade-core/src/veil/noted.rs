@@ -5,6 +5,7 @@ use super::NAME;
 use super::scan::{Care, clean, closing, cut};
 
 const LONGEST: usize = 240;
+const READ_AT_MOST: usize = 1_024;
 const SHORTEST_PERSON: usize = 3;
 const HIDDEN: &str = "…";
 const FILE: &str = "<file>";
@@ -29,7 +30,7 @@ const TABLES: [&str; 6] = [
 pub fn noted(text: &str) -> String {
     let mut lines = text.lines().filter(|line| !line.trim().is_empty());
     let first = lines.next().unwrap_or_default();
-    let first = cut(first).replace(char::is_control, " ");
+    let first = cut(first, READ_AT_MOST).replace(char::is_control, " ");
     let quiet = clean(&without_quotes(without_a_body(&first)), Care::Journal);
     let quiet = without_people(&without_names(&quiet), people());
     let mut told: String = quiet.chars().take(LONGEST).collect();

@@ -1,0 +1,14 @@
+$ npm create vite
+> npx
+> create-vite
+
+Scaffolding project in /Users/dev/work/shop...
+
+> shop@0.0.0 dev
+> vite
+
+  VITE v8.0.1  ready in 212 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: use --host to expose
+  ➜  press h + enter to show help

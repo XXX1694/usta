@@ -1,6 +1,6 @@
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -76,6 +76,25 @@ impl LaneIs {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Curtain(Arc<OnceLock<Instant>>);
+
+impl Curtain {
+    pub fn fall(&self) {
+        let _ = self.0.set(Instant::now());
+    }
+
+    pub fn hides(&self, taken: Instant) -> bool {
+        self.0.get().is_some_and(|fell| taken > *fell)
+    }
+}
+
+impl PartialEq for Curtain {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LaneState {
@@ -85,6 +104,8 @@ pub struct LaneState {
     pub variant: String,
     #[serde(skip)]
     pub screen: Option<String>,
+    #[serde(skip)]
+    pub curtain: Curtain,
     pub state: LaneIs,
     pub steps: Vec<StepState>,
     pub left_changed: Vec<String>,
