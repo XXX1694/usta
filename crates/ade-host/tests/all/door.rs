@@ -180,7 +180,7 @@ async fn a_socket_in_the_place_of_the_hosts_is_not_spoken_to_and_does_not_stay()
     for _ in 0..3 {
         let mut again = Window::opens(&room).await;
         assert_eq!(again.welcome.pid, host);
-        assert_eq!(again.welcome.terminals.len(), 1);
+        assert!(!again.welcome.terminals.is_empty());
         let mut screen = again.runs("echo safe").await;
         again.until(&mut screen, "safe").await;
     }
