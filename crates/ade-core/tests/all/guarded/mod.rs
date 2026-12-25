@@ -170,6 +170,11 @@ fn the_longest_command_is_judged_at_once() {
         long,
         "$(".repeat(20_000),
         "ssh h 'cat a; ".repeat(4_000),
+        "find . -exec ".repeat(5_000),
+        "sudo ".repeat(20_000),
+        format!("ssh h '{}'", "eval ".repeat(5_000)),
+        format!("ssh h '{}'", "docker exec web ".repeat(5_000)),
+        format!("ssh h '{}'", "find . -exec ".repeat(5_000)),
     ] {
         let begun = Instant::now();
         let _ = guard::asks(&command, on(None));

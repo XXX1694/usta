@@ -192,6 +192,7 @@ fn take(current: Prefs, file: PathBuf, cx: &mut App) {
     text_size::follow(current.text_size, cx);
     text_size::follow_density(current.density, cx);
     look::follow(&current.look, cx);
+    guard::turn(current.asks_before_final);
     let prefs = cx.default_global::<AppPrefs>();
     prefs.current = current;
     prefs.file = Some(file);

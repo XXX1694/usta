@@ -88,10 +88,6 @@ struct Reader<'a> {
 
 impl Reader<'_> {
     fn whole(&mut self, command: &str) -> Option<Guard> {
-        if self.depth == DEEPEST {
-            return None;
-        }
-        self.depth += 1;
         let mut most: Option<Guard> = None;
         for step in steps(command).unwrap_or_else(|| roughly(command)) {
             let Some(found) = self.step(&step) else {
@@ -101,8 +97,17 @@ impl Reader<'_> {
                 most = Some(found);
             }
         }
-        self.depth -= 1;
         most
+    }
+
+    fn deeper(&mut self, reads: impl FnOnce(&mut Self) -> Option<Guard>) -> Option<Guard> {
+        if self.depth == DEEPEST {
+            return None;
+        }
+        self.depth += 1;
+        let found = reads(self);
+        self.depth -= 1;
+        found
     }
 
     fn step(&mut self, step: &Step) -> Option<Guard> {
@@ -128,10 +133,10 @@ impl Reader<'_> {
         }
         let file = runs_a_file(call).unwrap_or(first);
         let found = match self.scripts.remove(plain(file)) {
-            Some(script) => self.whole(&script),
+            Some(script) => self.deeper(|reader| reader.whole(&script)),
             None => match inner(call, &step.given) {
-                Inner::Script(script) => self.whole(&script),
-                Inner::Words(words) => self.step(&Step::of(words)),
+                Inner::Script(script) => self.deeper(|reader| reader.whole(&script)),
+                Inner::Words(words) => self.deeper(|reader| reader.step(&Step::of(words))),
                 Inner::Itself => self.judged(call, &step.given),
             },
         };

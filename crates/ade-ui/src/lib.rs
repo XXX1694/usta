@@ -84,6 +84,7 @@ pub mod sounds;
 pub mod sources;
 pub mod stage;
 mod status;
+mod steady;
 mod steps;
 pub mod storage;
 pub(crate) mod surface;

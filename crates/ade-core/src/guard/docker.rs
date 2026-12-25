@@ -114,7 +114,7 @@ pub(super) fn runs_inside(call: Call<'_>) -> Option<&[String]> {
     does.all.get(named + 1..)
 }
 
-pub(super) fn looks(call: Call<'_>) -> bool {
+pub(super) fn looks(call: Call<'_>, depth: usize) -> bool {
     let Some(led) = led(call) else {
         return false;
     };
@@ -123,7 +123,9 @@ pub(super) fn looks(call: Call<'_>) -> bool {
     };
     let what = does.rest().first().copied().unwrap_or_default();
     match (led.program, does.program) {
-        (_, "exec") => runs_inside(call).is_some_and(|words| only_looks_at(&Step::of(words))),
+        (_, "exec") => {
+            runs_inside(call).is_some_and(|words| only_looks_at(&Step::of(words), depth + 1))
+        }
         ("compose", does) => LOOKS_IN_COMPOSE.contains(&does),
         (_, does) if HAS_VERBS.contains(&does) => {
             matches!(what, "ls" | "list" | "inspect" | "df" | "info" | "show")
@@ -135,7 +137,7 @@ pub(super) fn looks(call: Call<'_>) -> bool {
 pub(super) fn on_another_machine(call: Call<'_>, settings: &Settings) -> Option<Act> {
     let led = led(call)?;
     let is_about_this_mac = matches!(led.program, "context" | "login" | "logout" | "help");
-    let changes = is_far(call, settings) && !is_about_this_mac && !looks(call);
+    let changes = is_far(call, settings) && !is_about_this_mac && !looks(call, 0);
     changes.then_some(Act::ChangeOnAServer)
 }
 

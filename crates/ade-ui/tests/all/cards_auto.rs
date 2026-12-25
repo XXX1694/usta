@@ -211,7 +211,7 @@ fn an_account_without_auto_is_asked_only_once(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn beside_the_text_of_others_auto_is_not_offered(cx: &mut TestAppContext) {
+fn beside_the_text_of_others_auto_is_offered_once_it_is_trusted(cx: &mut TestAppContext) {
     let mut desk = desk(PermissionMode::Default, ("Bash", command(TESTS)), cx);
     let auto = ids::permission_action(desk.card, AUTO);
     let is_offered = |desk: &mut Desk<'_>| {
@@ -219,12 +219,18 @@ fn beside_the_text_of_others_auto_is_not_offered(cx: &mut TestAppContext) {
         desk.cx.update(|window, _| window.try_find(auto).is_some())
     };
     assert!(is_offered(&mut desk));
-    desk.session.strangers = Some(Strangers::person("devon"));
-    desk.session.touch();
-    let news = BusEvent::Session(Arc::new(desk.session.clone()));
-    feed(&desk.shell, desk.cx, vec![news]);
-    let_cards_rest(desk.cx);
-    assert!(!is_offered(&mut desk));
+    let mut devon = Strangers::person("devon");
+    for is_trusted in [false, true] {
+        if is_trusted {
+            devon.trust();
+        }
+        desk.session.strangers = Some(devon.clone());
+        desk.session.touch();
+        let news = BusEvent::Session(Arc::new(desk.session.clone()));
+        feed(&desk.shell, desk.cx, vec![news]);
+        let_cards_rest(desk.cx);
+        assert_eq!(is_offered(&mut desk), is_trusted);
+    }
 }
 
 #[gpui_kit::test]
