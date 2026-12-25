@@ -192,7 +192,7 @@ impl Piece {
         let quiet = cx.theme().muted_foreground;
         let icon = match self.collision.ground {
             Collides::OneFolder => IconName::UsersRound,
-            Collides::TwoCopies => IconName::GitMerge,
+            Collides::TwoCopies => IconName::GitMergeConflict,
         };
         let chevron = match is_open {
             true => IconName::ChevronDown,
