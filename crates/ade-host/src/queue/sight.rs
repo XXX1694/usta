@@ -126,6 +126,15 @@ impl Sight<'_> {
         }
     }
 
+    fn goes_on_by_itself(&self, task: &QueuedTask) -> bool {
+        let session = self.session;
+        let by_claude = Some(Fact::Told(Told::GoesOnAfterTheLimit));
+        let turn = session.turn_started_at;
+        let is_a_new_turn = turn.is_some_and(|began| began > task.changed_at);
+        let went_on = is_a_new_turn || session.activity_fact == by_claude;
+        went_on && session.agent_status == AgentStatus::Working
+    }
+
     fn has_just_rested(&self) -> bool {
         let rested = self.session.rested_at;
         rested.is_some_and(|rested| self.now - rested < AGENT_MAY_BE_GONE)
@@ -162,6 +171,7 @@ impl Sight<'_> {
             QueueStep::Asked if !is_asked && task.started_at.is_none() => Some(QueueNews::Answered),
             QueueStep::Working | QueueStep::Asked if !is_asked => self.turn_ended(),
             QueueStep::Checking => self.checked(),
+            QueueStep::Limited if self.goes_on_by_itself(task) => Some(QueueNews::Heard),
             _ => None,
         }
     }

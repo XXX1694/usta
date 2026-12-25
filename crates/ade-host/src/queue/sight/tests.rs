@@ -250,3 +250,19 @@ fn checks_nobody_waits_for_any_more_are_told_a_moment_later() {
         "{news:?}"
     );
 }
+
+#[test]
+fn who_went_on_without_us_is_not_told_to_go_on() {
+    let task = task(QueueStep::Limited);
+    let mut session = session(AgentStatus::Working, GateStatus::NotRun);
+    session.turn_started_at = Some(task.changed_at - TimeDelta::minutes(9));
+    assert_eq!(sees(&session).news(&task), None, "the turn that was cut");
+    session.does(Told::GoesOnAfterTheLimit);
+    let heard = Some(QueueNews::Heard);
+    assert_eq!(sees(&session).news(&task), heard, "Claude Code by itself");
+    session.does(Told::Resuming);
+    session.turn_started_at = Some(task.changed_at + TimeDelta::seconds(1));
+    assert_eq!(sees(&session).news(&task), heard, "the person wrote");
+    session.agent_status = AgentStatus::Idle;
+    assert_eq!(sees(&session).news(&task), None);
+}
