@@ -85,6 +85,7 @@ mod smoke;
 pub mod sounds;
 pub mod stage;
 mod status;
+mod steady;
 mod steps;
 pub mod storage;
 pub(crate) mod surface;

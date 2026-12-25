@@ -50,6 +50,8 @@ pub mod layout {
     const PANEL_WORDS: Size = at(284.);
     pub const CENTER_MIN: Size = at(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
+    pub const LIST_IS_IN_PLACE: Pixels = px(0.5);
+    pub const WHEEL_LINE: Pixels = px(20.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
     pub const DETAIL_LINES: usize = 28;
