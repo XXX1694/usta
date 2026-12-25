@@ -1,9 +1,10 @@
 use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::process::Command;
 
-use ade_release::{Fault, Signer};
+use ade_release::{Fault, Signer, examine};
 
-use crate::yard::{App, Yard, image_of, image_with, put_app, runs};
+use crate::yard::{App, Yard, image_of, image_with, offer, put_app, runs};
 
 fn stands(yard: &Yard) {
     assert_eq!(yard.build(), 30);
@@ -101,10 +102,10 @@ fn a_link_in_the_place_of_the_app_is_not_followed() {
 }
 
 #[test]
-fn a_file_that_is_no_image_is_damaged() {
+fn a_published_file_that_macos_does_not_open_is_not_called_damaged() {
     let yard = Yard::new();
     let refused = yard.staged(&vec![7; 2_000_000], 31, &Signer::nobody());
-    assert_eq!(refused, Err(Fault::Damaged));
+    assert_eq!(refused, Err(Fault::Tool { tool: "hdiutil" }));
     stands(&yard);
 }
 
@@ -148,4 +149,59 @@ fn without_room_it_says_how_much_is_needed() {
         panic!("{refused:?}");
     };
     assert!(needs > 64 * 1024 * 1024 && folder == room, "{needs}");
+}
+
+#[test]
+fn an_image_nobody_of_usta_has_signed_is_not_even_opened() {
+    let yard = Yard::new();
+    let folder = tempfile::tempdir().unwrap();
+    let source = folder.path().join("source");
+    put_app(&source.join("Usta.app"), &App::default());
+    fs::write(source.join("Install Usta"), "#!/bin/sh\n").unwrap();
+    let bytes = image_of(&source);
+    let signer = Signer::on_trial(Some("T"));
+    let refused = yard.staged(&bytes, 31, &signer);
+    assert_eq!(refused, Err(Fault::WrongSignature));
+    stands(&yard);
+    let image = source.with_extension("dmg");
+    let refused = examine(&image, &offer(&bytes, 31), &signer, &yard.room);
+    assert_eq!(refused, Err(Fault::WrongSignature), "by hand as well");
+}
+
+#[test]
+fn an_image_for_installing_by_hand_is_known_to_come_from_the_internet() {
+    let yard = Yard::new();
+    let folder = tempfile::tempdir().unwrap();
+    let source = folder.path().join("source");
+    put_app(&source.join("Usta.app"), &App::default());
+    let bytes = image_of(&source);
+    let image = source.with_extension("dmg");
+    fs::create_dir_all(&yard.room).unwrap();
+    examine(&image, &offer(&bytes, 31), &Signer::nobody(), &yard.room).unwrap();
+    let note = Command::new("/usr/bin/xattr")
+        .args(["-p", "com.apple.quarantine"])
+        .arg(&image)
+        .output()
+        .unwrap();
+    let note = String::from_utf8(note.stdout).unwrap();
+    assert!(
+        note.starts_with("0081;") && note.contains(";Usta;"),
+        "{note}"
+    );
+    assert!(!yard.room.join("disk").exists());
+}
+
+#[test]
+fn a_folder_of_somebody_else_in_the_place_of_the_copy_stops_the_update() {
+    let yard = Yard::new();
+    let beside = yard.place.with_file_name(".Usta.app.update");
+    let kept = beside.join("kept");
+    fs::create_dir_all(&kept).unwrap();
+    fs::write(kept.join("words"), "theirs").unwrap();
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o555)).unwrap();
+    let refused = yard.staged(&image_with(&App::default()), 31, &Signer::nobody());
+    fs::set_permissions(&kept, fs::Permissions::from_mode(0o755)).unwrap();
+    let folder = yard.place.parent().unwrap().to_owned();
+    assert_eq!(refused, Err(Fault::Taken { folder }));
+    assert_eq!(yard.build(), 30);
 }

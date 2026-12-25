@@ -114,7 +114,12 @@ pub fn fetch(web: &Web, offer: &Offer, folder: &Path, going: &Going) -> Result<P
     Ok(whole)
 }
 
-pub fn forget(folder: &Path) {
+pub fn is_whole(image: &Path) -> bool {
+    let named = image.file_stem().and_then(|name| name.to_str());
+    named.is_some_and(|named| hash_of(image).is_some_and(|hash| hash == named))
+}
+
+pub(crate) fn forget(folder: &Path) {
     forget_all_but(folder, &[]);
 }
 

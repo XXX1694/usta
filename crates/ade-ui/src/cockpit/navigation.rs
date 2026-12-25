@@ -1,6 +1,6 @@
 use ade_core::SessionId;
 use ade_words as say;
-use gpui_kit::Context;
+use gpui_kit::{Context, FocusHandle};
 
 use super::{CenterView, Cockpit, HomeKey};
 
@@ -49,6 +49,10 @@ impl Cockpit {
             self.show_panel(PanelTab::Team, cx);
         }
         has_a_team
+    }
+
+    pub fn page_focus(&self) -> &FocusHandle {
+        &self.page_focus
     }
 
     pub fn show_home(&mut self, cx: &mut Context<Self>) {
