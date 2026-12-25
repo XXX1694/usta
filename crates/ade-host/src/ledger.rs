@@ -44,7 +44,7 @@ fn opened(file: &std::path::Path, copy_begins: &mut dyn FnMut()) -> Result<Store
     store.close_requests()?;
     let rested = store.put_the_living_to_rest()?;
     if rested > 0 {
-        tracing::warn!(rested, "sessions were cut when the last host ended");
+        tracing::warn!(count = rested, "sessions were cut when the last host ended");
     }
     Ok(store)
 }

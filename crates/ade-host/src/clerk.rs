@@ -88,7 +88,7 @@ async fn works(
         None => Err(NotWritten::nowhere()),
     };
     if let Err(shut) = &ledger {
-        tracing::error!(trouble = ?shut.trouble, "the host writes nothing down");
+        tracing::error!(kind = ?shut.trouble, "the host writes nothing down");
     }
     while let Some(errand) = asked.recv().await {
         match (errand, &ledger) {
