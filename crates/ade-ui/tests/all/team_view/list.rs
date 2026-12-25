@@ -5,15 +5,15 @@ use ade_core::{AgentStatus, Scene, SessionId, time};
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::{ids, stage};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, px};
+use gpui_kit::{App, TestAppContext, px};
 use std::time::Duration;
 
 #[gpui_kit::test]
 fn a_session_without_a_team_has_no_tab_for_it(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     assert_eq!(set.tab(), PanelTab::Team);
-    let other = set.cockpit.read_with(set.cx, |cockpit, _| {
-        assert_eq!(cockpit.panel_tabs().count(), 4);
+    let other = set.cockpit.read_with(set.cx, |cockpit, cx| {
+        assert_eq!(cockpit.panel_tabs(cx).count(), 4);
         let state = cockpit.state();
         let alone = |id: &SessionId| state.team(*id).is_none();
         state.sessions().iter().map(|it| it.id).find(alone).unwrap()
@@ -22,7 +22,7 @@ fn a_session_without_a_team_has_no_tab_for_it(cx: &mut TestAppContext) {
         .update(set.cx, |cockpit, cx| cockpit.open_session(other, cx));
     set.rest();
     assert_eq!(set.tab(), PanelTab::Changes);
-    let tabs = |cockpit: &Cockpit, _: &_| cockpit.panel_tabs().count();
+    let tabs = |cockpit: &Cockpit, cx: &App| cockpit.panel_tabs(cx).count();
     assert_eq!(set.cockpit.read_with(set.cx, tabs), 3);
     assert!(!set.sees(ids::TEAM));
 }
