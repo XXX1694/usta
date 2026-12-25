@@ -55,7 +55,8 @@ fn page(service: &Service, is_here: bool, cx: &App) -> Option<Div> {
 impl ServicesView {
     fn start(&self, service: &Service, is_here: bool, cx: &mut Context<Self>) -> Option<Div> {
         let is_ours = service.copy.is_none();
-        if service.condition.is_up() || !is_ours || self.covers(service).is_some() {
+        let is_asked = self.asks.is_some() || self.covers(service).is_some();
+        if service.condition.is_up() || !is_ours || is_asked {
             return None;
         }
         let name = service.name.clone();
@@ -102,7 +103,7 @@ impl ServicesView {
         let name = SharedString::from(told::name(service));
         let shown = self.shown(service);
         let state = SharedString::from(told::state(&shown));
-        let ports = told::ports(&service.ports).map(|ports| figure(ports, cx));
+        let ports = told::ports_of(service).map(|ports| figure(ports, cx));
         let ports = h_flex().flex_1().min_w_0().justify_end().children(ports);
         let act = self.start(service, is_here, cx);
         let act = act.or_else(|| page(service, is_here, cx));
@@ -158,8 +159,8 @@ impl ServicesView {
             .child(sign)
             .child(words)
             .child(ports)
-            .children(act)
             .child(more)
+            .children(act)
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
         let row = self.walk.stop(key, row.test_support());
         let row = match menu::has_one(service) {

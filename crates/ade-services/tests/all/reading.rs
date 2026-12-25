@@ -119,7 +119,7 @@ fn a_port_that_the_network_sees_is_marked_once() {
         files.ports,
         [port(9000, 9000, true), port(9001, 9001, false)]
     );
-    assert_eq!(files.page().unwrap().page(), "http://localhost:9000");
+    assert_eq!(files.page().unwrap().page(), "http://localhost:9001");
     let many = named(&seen.services, "many");
     assert_eq!(
         many.ports,

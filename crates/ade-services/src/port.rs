@@ -2,9 +2,8 @@ pub(crate) const MOST_IN_A_RANGE: u16 = 64;
 const HERE_ONLY: [&str; 2] = ["::1", "localhost"];
 const HERE_ONLY_BEGINS: &str = "127.";
 const SECURE: [u16; 2] = [443, 8443];
-const PAGES: [u16; 17] = [
-    80, 443, 1313, 3000, 3001, 4000, 4200, 4321, 5000, 5001, 5173, 5174, 5601, 9000, 9001, 9090,
-    15672,
+const PAGES: [u16; 16] = [
+    80, 443, 1313, 3000, 3001, 4000, 4200, 4321, 5000, 5001, 5173, 5174, 5601, 9001, 9090, 15672,
 ];
 const MORE_PAGES: std::ops::RangeInclusive<u16> = 8000..=8999;
 

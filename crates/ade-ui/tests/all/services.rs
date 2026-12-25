@@ -41,7 +41,7 @@ fn every_service_says_its_state_and_its_port_and_others_only_their_names(cx: &mu
                 ..service("db", Condition::Running)
             },
             Service {
-                ports: vec![port(9000, 9000, true)],
+                ports: vec![port(9001, 9001, true)],
                 ..service("storage", Condition::Healthy)
             },
         ],
@@ -57,7 +57,7 @@ fn every_service_says_its_state_and_its_port_and_others_only_their_names(cx: &mu
     desk.pretends(News::Seen(Arc::new(news)), cx);
     assert_eq!(label(ids::service("api"), cx), "api, failed, exit 3");
     assert_eq!(label(ids::service("db"), cx), "db, running, port 5433");
-    let told = "storage, healthy, port 9000, open to your network";
+    let told = "storage, healthy, port 9001, open to your network";
     assert_eq!(label(ids::service("storage"), cx), told);
     assert!(is_there(ids::service_page("storage"), cx));
     assert!(!is_there(ids::service_page("db"), cx), "it is no page");

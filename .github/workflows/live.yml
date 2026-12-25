@@ -25,6 +25,14 @@ jobs:
           rustup toolchain install 1.100.1 --profile minimal --no-self-update
           rustup default 1.100.1
 
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: compile-1.100.1-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'scripts/for-the-mac.sh') }}
+          restore-keys: compile-1.100.1-
+
       - name: What stands on the machine
         run: |
           docker version --format '{{.Server.Version}}'

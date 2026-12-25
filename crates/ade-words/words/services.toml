@@ -76,7 +76,7 @@ ru = { one = "Общие с {n} сессией", few = "Общие с {n} сес
 [others_here]
 with = ["n: count"]
 en = { one = "{n} other on this Mac", other = "{n} others on this Mac" }
-ru = { one = "Ещё {n} чужая на этом Mac", few = "Ещё {n} чужие на этом Mac", many = "Ещё {n} чужих на этом Mac" }
+ru = { one = "Ещё {n} чужая на этом Mac", few = "Ещё {n} чужих на этом Mac", many = "Ещё {n} чужих на этом Mac" }
 
 [docker_is_not_running]
 en = "Docker is not running"
@@ -351,3 +351,7 @@ ru = "{name} видит всё, что видит {other}"
 with = ["name"]
 en = "{name} uses the SSH keys of this Mac"
 ru = "{name} пользуется ключами SSH этого Mac"
+
+[new]
+en = "new"
+ru = "новая"

@@ -183,6 +183,7 @@ fn the_first_start_asks_and_a_changed_file_asks_again(cx: &mut TestAppContext) {
     yard.rests("the changed file to be read", cx);
     let asked = label(ids::SERVICES_QUESTION, cx);
     assert_eq!(asked, "compose.yaml changed since you allowed it");
+    assert!(!is_there(ids::SERVICES_ALL, cx), "the question comes first");
     assert_eq!(yard.orders().len(), 2);
 }
 
