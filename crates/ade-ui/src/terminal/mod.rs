@@ -26,6 +26,7 @@ use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
 pub(crate) use self::told::without_gaps;
 use crate::fill;
+use crate::look::Look;
 use crate::prefs;
 use crate::theme::layout;
 use crate::widgets::quiet;
@@ -106,6 +107,7 @@ impl TerminalView {
         let launched_at = time::now();
         let spare = Some(options.clone());
         let pump = Self::pump(options, cx);
+        cx.observe_global::<Look>(Self::takes_the_colours).detach();
         let focus_changes = [
             cx.on_focus(&focus, window, |this, _, cx| this.focus_changed(true, cx)),
             cx.on_blur(&focus, window, |this, _, cx| this.focus_changed(false, cx)),
@@ -132,6 +134,16 @@ impl TerminalView {
             _pump: pump,
             _focus: focus_changes,
         }
+    }
+
+    fn takes_the_colours(&mut self, cx: &mut Context<Self>) {
+        let palette = palette::palette(cx);
+        if let Link::Live(terminal) = &self.link {
+            terminal.set_palette(palette);
+        }
+        self.spare = self.spare.take().map(|spare| spare.with_palette(palette));
+        self.stale = true;
+        cx.notify();
     }
 
     pub fn is_running(&self) -> bool {

@@ -192,13 +192,17 @@ impl Terminal {
         self.shared.take_dirty()
     }
 
+    pub fn set_palette(&self, palette: Palette) {
+        self.shared.set_palette(palette);
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         self.shared.take_dirty();
-        snapshot::capture(&self.term.lock(), self.shared.palette())
+        snapshot::capture(&self.term.lock(), &self.shared.palette())
     }
 
     pub fn screen_text(&self) -> String {
-        snapshot::capture(&self.term.lock(), self.shared.palette()).text()
+        snapshot::capture(&self.term.lock(), &self.shared.palette()).text()
     }
 
     pub fn foot(&self, count: usize) -> Vec<String> {

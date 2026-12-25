@@ -1,6 +1,8 @@
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::vte::ansi::{Color, NamedColor, Rgb as AnsiRgb};
 
+use crate::readable::Contrast;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Rgb {
     pub r: u8,
@@ -62,6 +64,7 @@ pub struct Palette {
     pub foreground: Rgb,
     pub background: Rgb,
     pub cursor: Rgb,
+    pub least_contrast: Contrast,
 }
 
 impl Default for Palette {
@@ -88,6 +91,7 @@ impl Default for Palette {
             foreground: Rgb::hex(0xc5c8c6),
             background: Rgb::hex(0x1d1f21),
             cursor: Rgb::hex(0xc5c8c6),
+            least_contrast: Contrast::default(),
         }
     }
 }

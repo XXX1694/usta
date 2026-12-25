@@ -1,0 +1,114 @@
+format = 1
+id = "graphite"
+name = "Graphite"
+kind = "dark"
+
+[ground]
+page = "#1c1c1c"
+inset = "#232323"
+card = "#292929"
+popover = "#2c2c2c"
+hover = "#313131"
+selected = "#393939"
+menu = "#3d3d3d"
+pressed = "#444444"
+scrim = "#0000008c"
+
+[line]
+hair = "#3a3a3a"
+field = "#787878"
+switch = "#828282"
+
+[ink]
+text = "#f2f2f2"
+quiet = "#aeaeae"
+soft = "#d3d3d3"
+idle = "#929292"
+control = "#d6d6d6"
+off = "#737373"
+
+[accent]
+agent = "#3fe0cd"
+agent_hover = "#7fefdf"
+agent_pressed = "#08bbaa"
+on_agent = "#101010"
+mark = "#3fe0cd"
+selection = "#3fe0cd40"
+ring = 0.55
+
+[state]
+waits = "#f9bd4d"
+waits_hover = "#ffd58f"
+waits_pressed = "#dba028"
+failed = "#ff847f"
+failed_hover = "#fea6a0"
+failed_pressed = "#df6864"
+passed = "#74df8f"
+passed_hover = "#97efab"
+passed_pressed = "#56c173"
+
+[diff]
+added = "#00c8531f"
+removed = "#ff2d3d1f"
+added_word = "#00c85338"
+removed_word = "#ff2d3d38"
+
+[code]
+text = "#dedede"
+keyword = "#d0c6fe"
+string = "#9edba6"
+number = "#fcc18d"
+function = "#a9d0ff"
+type = "#e2cc8a"
+property = "#feb9d9"
+tag = "#ffbdad"
+comment = "#acacac"
+operator = "#bdbdbd"
+added = "#7be290"
+removed = "#febdb8"
+
+[drawn]
+edge = "#565656"
+series = ["#1bac9b", "#8890f0", "#d86ba8", "#46a0e2", "#7d7d7d"]
+
+[agents]
+signs = ["#8cbafe", "#c6aafe", "#ff96d5", "#adc15b"]
+
+[team]
+works_share = 0.18
+held = "#404040"
+done = "#323232"
+waited = "#292929"
+future = "#242424"
+wire = "#474747"
+
+[terminal]
+ground = "#232323"
+text = "#f2f2f2"
+cursor = "#f2f2f2"
+least_contrast = 4.5
+black = "#545454"
+white = "#d0d0d0"
+bright_black = "#aeaeae"
+bright_white = "#f2f2f2"
+normal = ["#e87876", "#3aad6d", "#ca8e11", "#5a9bee", "#b286e3", "#03a9b6"]
+bright = ["#feaca8", "#68d694", "#f4b64c", "#97c4fe", "#d5b2ff", "#13d5e5"]
+
+[scroll]
+thumb = "#525252"
+thumb_hover = "#747474"
+
+[device]
+bezel = "#0b0b0b"
+finger = "#ffffff99"
+finger_edge = "#1414144d"
+
+[shares]
+offered = 0.11
+grave = 0.16
+grave_near = 0.24
+back = 0.26
+
+[field]
+strength = 0.32
+glow = 0.55

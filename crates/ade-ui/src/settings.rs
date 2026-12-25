@@ -24,6 +24,7 @@ use crate::widgets::{Idle as _, inline_icon, mono};
 use crate::words::Words as _;
 
 mod history;
+mod looks;
 mod projects;
 mod usta;
 
@@ -163,20 +164,6 @@ impl Stepper {
                 self.larger,
             ))
     }
-}
-
-fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    page::section(
-        leaf,
-        say::settings::look(),
-        [page::setting(
-            say::settings::text_size,
-            Aside::told(say::settings::text_grows()),
-            Stepper::of_the_text(chosen.text_size).drawn(cx),
-            cx,
-        )],
-        cx,
-    )
 }
 
 fn shortcut(command: &Command, window: &Window, cx: &App) -> Option<Div> {
@@ -399,7 +386,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(problem)
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
-        .child(look(leaf, &chosen, cx))
+        .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))
