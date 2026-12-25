@@ -126,7 +126,7 @@ impl<'a> Desk<'a> {
         );
         let always = ids::permission_action(card.id, "always");
         feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(card))]);
-        always.into()
+        always
     }
 }
 
