@@ -86,7 +86,7 @@ async fn a_password_goes_through_hooks_card_and_tool_without_being_written() {
     bus.publish_session(session.clone());
     let hooks = Arc::new(Hooks {
         port: bridge.port().unwrap(),
-        token: bridge.token().to_owned(),
+        token: bridge.token(),
         session: session.id.to_string(),
     });
     toolbox.hand_over(session.id, DEMO_PHONE).unwrap();

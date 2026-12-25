@@ -17,6 +17,7 @@ mod screen;
 mod snapshot;
 mod spawn;
 mod terminal;
+mod tidy;
 
 pub use asks::Asks;
 pub use color::{Palette, Rgb};

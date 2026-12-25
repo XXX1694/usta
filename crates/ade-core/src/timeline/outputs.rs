@@ -1,6 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use super::rows::Rows;
 use super::{RowKind, Timeline, TimelineItem};
 use crate::ids::EventId;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
@@ -32,6 +33,13 @@ pub fn diff_of(edit: &TraceEvent) -> Option<&str> {
     }
 }
 
+fn path_of(edit: &TraceEvent) -> Option<String> {
+    match &edit.payload {
+        TracePayload::FileEdit { path, .. } => Some(path.clone()),
+        _ => None,
+    }
+}
+
 impl<'a> EditedFile<'a> {
     fn new(path: &'a str) -> Self {
         Self {
@@ -51,6 +59,7 @@ impl<'a> EditedFile<'a> {
 pub(super) struct Earlier {
     steps: Vec<Arc<TraceEvent>>,
     outputs: Vec<Arc<TraceEvent>>,
+    files_let_go: HashSet<String>,
 }
 
 pub(super) fn is_output(event: &TraceEvent) -> bool {
@@ -75,7 +84,12 @@ impl Timeline {
         self.outputs_revision += 1;
     }
 
-    pub fn remember_outputs(&mut self, mut earlier: Vec<Arc<TraceEvent>>) {
+    pub fn remember_outputs(&mut self, earlier: Vec<Arc<TraceEvent>>) {
+        self.earlier.files_let_go.clear();
+        self.keep_outputs(earlier);
+    }
+
+    fn keep_outputs(&mut self, mut earlier: Vec<Arc<TraceEvent>>) {
         earlier.sort_by_key(|event| (event.started_at, event.id));
         let surplus = earlier.len().saturating_sub(MOST_OUTPUTS);
         earlier.drain(..surplus);
@@ -103,14 +117,45 @@ impl Timeline {
         earlier.filter(move |event| event.kind == kind && !self.is_told(event.id))
     }
 
-    pub fn keep_last(&mut self, limit: usize) -> bool {
+    pub fn held(&self) -> usize {
+        self.rows.held()
+    }
+
+    pub fn holds_more_than(&self, events: usize) -> bool {
+        self.rows.holds_more_than(events)
+    }
+
+    pub fn keep_last(&mut self, rows: usize) -> bool {
+        self.cut(|told| told.keep_last(rows))
+    }
+
+    pub fn keep_events(&mut self, events: usize) -> bool {
+        self.cut(|told| told.keep_events(events))
+    }
+
+    pub fn forget_what_was_before(&mut self) {
+        let earlier = std::mem::take(&mut self.earlier);
+        let mut files = earlier.files_let_go;
+        files.extend(earlier.outputs.iter().filter_map(|event| path_of(event)));
+        self.earlier.files_let_go = files;
+        self.outputs_revision += 1;
+    }
+
+    pub fn edited_count(&self) -> usize {
+        let files = self.edited_files();
+        let mut paths: HashSet<&str> = files.iter().map(|file| file.path).collect();
+        paths.extend(self.earlier.files_let_go.iter().map(String::as_str));
+        paths.len()
+    }
+
+    fn cut(&mut self, cuts: impl FnOnce(&mut Rows) -> bool) -> bool {
         let told = self.events().filter(|event| is_output(event));
         let earlier = self.earlier.outputs.iter();
         let earlier = earlier.filter(|event| !self.is_told(event.id));
         let outputs: Vec<_> = earlier.chain(told).cloned().collect();
-        let trimmed = self.rows.keep_last(limit);
+        let trimmed = cuts(&mut self.rows);
         if trimmed {
-            self.remember_outputs(outputs);
+            self.keep_outputs(outputs);
         }
         trimmed
     }

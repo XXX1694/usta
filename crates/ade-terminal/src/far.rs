@@ -53,7 +53,12 @@ impl Terminal {
             options,
             parser: Mutex::new(Processor::new()),
         };
-        (Self { term, shared }, end, receiver)
+        let terminal = Self {
+            term,
+            shared,
+            tidying: Arc::default(),
+        };
+        (terminal, end, receiver)
     }
 }
 

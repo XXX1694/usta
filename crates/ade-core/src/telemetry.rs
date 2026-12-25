@@ -14,6 +14,8 @@ pub enum TaskState {
 pub struct SessionTask {
     pub title: String,
     pub state: TaskState,
+    #[serde(default)]
+    pub is_current: bool,
 }
 
 impl SessionTask {
@@ -21,6 +23,7 @@ impl SessionTask {
         Self {
             title: title.into(),
             state: TaskState::Pending,
+            is_current: true,
         }
     }
 }

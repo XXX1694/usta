@@ -154,7 +154,7 @@ async fn guarded(rig: &Rig, session: &TaskSession) -> Duration {
     let (status, _) = support::post(
         rig.bridge.port().unwrap(),
         "/ask/PreToolUse",
-        Some(rig.bridge.token()),
+        Some(&rig.bridge.token()),
         Some(&session.id.to_string()),
         &hook("PreToolUse", bash("toolu_guard", "ls")),
     )
