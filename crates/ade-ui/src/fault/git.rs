@@ -247,8 +247,8 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
         .maybe(doing.again()),
         Snag::DisturbedWhileHidden => fault(
             IconName::UsersRound,
-            say::fault::somebody_else_worked_here,
             say::fault::edits_wait_in_the_stash,
+            say::fault::a_check_put_them_aside,
         )
         .maybe(doing.again()),
         Snag::WentOn => fault(
