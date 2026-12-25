@@ -15,7 +15,7 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use crate::support::keys::bind;
 use crate::support::settings::click;
 use crate::support::yard::desk;
-use crate::support::{cockpit, feed, frame, open};
+use crate::support::{cockpit, feed, frame, open, project};
 
 const DIGEST: &str = "sha256:825030a129e7a9dd119bfe159d6128631464470fbd1fe85cc5263579fc4f006a";
 
@@ -28,7 +28,7 @@ struct Stand {
     begun: Arc<AtomicUsize>,
 }
 
-pub fn answer(tag: &str) -> Heard {
+fn answer(tag: &str) -> Heard {
     let asset = serde_json::json!({ "name": "Usta.dmg", "size": 31_293_975, "digest": DIGEST });
     let body = "## What's Changed\n* A log one can read by @dev in https://example.com/22\n";
     let answer = serde_json::json!({ "tag_name": tag, "assets": [asset], "body": body });
@@ -89,6 +89,13 @@ impl Stand {
     }
 }
 
+fn at_home(cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTestContext) {
+    let (shell, cx) = open(cx, None);
+    let projects = ["harbor", "kiln"].map(|name| BusEvent::Project(Arc::new(project(name))));
+    feed(&shell, cx, projects.into());
+    (shell, cx)
+}
+
 fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     let id = id.into();
     cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
@@ -127,7 +134,7 @@ fn asks(cx: &mut VisualTestContext) -> bool {
 
 #[gpui_kit::test]
 fn an_update_goes_from_its_offer_to_the_restart(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     assert_eq!(says(cx), said("Usta 0.3, New version", "Update"));
     assert!(
@@ -148,7 +155,7 @@ fn an_update_goes_from_its_offer_to_the_restart(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     let folder = PathBuf::from("/work");
     let needs = 240_000_000;
@@ -188,7 +195,7 @@ fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_wrong_signature_does_not_offer_to_try_at_once(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     stand.brings(Err(Fault::WrongSignature));
     click(ids::SIDEBAR_RELEASE_ACT, cx);
@@ -200,7 +207,7 @@ fn a_wrong_signature_does_not_offer_to_try_at_once(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn no_connection_stops_at_nothing(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     stand.answers(Heard::Nobody);
     click(ids::SIDEBAR_RELEASE_ACT, cx);
@@ -210,7 +217,7 @@ fn no_connection_stops_at_nothing(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_release_that_was_taken_back_is_no_longer_offered(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Itself, cx);
     stand.answers(answer("v0.1.0-beta.20"));
     click(ids::SIDEBAR_RELEASE_ACT, cx);
@@ -223,7 +230,7 @@ fn a_release_that_was_taken_back_is_no_longer_offered(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_copy_without_a_signature_says_what_its_button_does(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
+    let (_shell, cx) = at_home(cx);
     let stand = Stand::with(Way::Unsigned, cx);
     assert_eq!(says(cx), said("Usta 0.3, Install by hand", "Download"));
     stand.brings(Ok(Brought::Image(PathBuf::from("/work/Usta.dmg"))));
@@ -234,7 +241,7 @@ fn a_copy_without_a_signature_says_what_its_button_does(cx: &mut TestAppContext)
 
 #[gpui_kit::test]
 fn later_hides_it_until_the_next_version_and_settings_keep_it(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
+    let (shell, cx) = at_home(cx);
     bind(&shell, cx);
     let stand = Stand::with(Way::Itself, cx);
     click(ids::SIDEBAR_RELEASE, cx);
@@ -257,7 +264,7 @@ fn later_hides_it_until_the_next_version_and_settings_keep_it(cx: &mut TestAppCo
 
 #[gpui_kit::test]
 fn the_command_finds_an_update_and_says_when_there_is_none(cx: &mut TestAppContext) {
-    let (shell, cx) = open(cx, None);
+    let (shell, cx) = at_home(cx);
     bind(&shell, cx);
     let look = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| window.dispatch_action(Box::new(LookForUpdate), cx));
@@ -285,41 +292,48 @@ fn works(shell: &Entity<Shell>, id: SessionId, status: AgentStatus, cx: &mut Vis
     feed(shell, cx, vec![BusEvent::Session(Arc::new(said))]);
 }
 
-#[gpui_kit::test]
-fn a_restart_asks_before_it_stops_an_agent_and_can_wait_for_it(cx: &mut TestAppContext) {
+fn asks_before_it_stops(status: AgentStatus, cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
     assert!(desk.start("usta/one", cx));
     let (session, _) = desk.started(None, cx);
-    for status in [AgentStatus::Working, AgentStatus::NeedsYou] {
-        works(&shell, session, status, cx);
-        let stand = Stand::with(Way::Itself, cx);
-        click(ids::SIDEBAR_RELEASE_ACT, cx);
+    works(&shell, session, status, cx);
+    let stand = Stand::with(Way::Itself, cx);
+    click(ids::SIDEBAR_RELEASE_ACT, cx);
 
-        click(ids::SIDEBAR_RELEASE_ACT, cx);
-        assert!(asks(cx), "{status:?}");
-        assert_eq!(label(ids::QUESTION_ANSWER, cx), "When they finish");
-        assert_eq!(label(ids::QUESTION_OTHER, cx), "Restart now");
-        click(ids::QUESTION_CANCEL, cx);
-        assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
-        passes(10, cx);
-        assert_eq!(stand.begun(), 0, "a no is a no");
+    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    assert!(asks(cx), "{status:?}");
+    assert_eq!(label(ids::QUESTION_ANSWER, cx), "When they finish");
+    assert_eq!(label(ids::QUESTION_OTHER, cx), "Restart now");
+    click(ids::QUESTION_CANCEL, cx);
+    assert_eq!(says(cx), said("Usta 0.3, Ready", "Restart"));
+    passes(10, cx);
+    assert_eq!(stand.begun(), 0, "a no is a no");
 
-        click(ids::SIDEBAR_RELEASE_ACT, cx);
-        click(ids::QUESTION_ANSWER, cx);
-        assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "Now"));
-        passes(30, cx);
-        assert_eq!(stand.begun(), 0, "{status:?} still");
+    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::QUESTION_ANSWER, cx);
+    assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "Now"));
+    passes(30, cx);
+    assert_eq!(stand.begun(), 0, "{status:?} still");
 
-        click(ids::SIDEBAR_RELEASE_ACT, cx);
-        assert!(asks(cx), "Now asks as well, a click may be a slip");
-        click(ids::QUESTION_CANCEL, cx);
-        assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "Now"));
+    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    assert!(asks(cx), "Now asks as well, a click may be a slip");
+    click(ids::QUESTION_CANCEL, cx);
+    assert_eq!(says(cx), said("Usta 0.3, After 1 agent", "Now"));
 
-        click(ids::SIDEBAR_RELEASE_ACT, cx);
-        click(ids::QUESTION_OTHER, cx);
-        assert_eq!(stand.begun(), 1);
-    }
+    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::QUESTION_OTHER, cx);
+    assert_eq!(stand.begun(), 1);
+}
+
+#[gpui_kit::test]
+fn a_restart_asks_before_it_stops_an_agent_that_works(cx: &mut TestAppContext) {
+    asks_before_it_stops(AgentStatus::Working, cx);
+}
+
+#[gpui_kit::test]
+fn a_restart_asks_before_it_stops_an_agent_that_waits_for_an_answer(cx: &mut TestAppContext) {
+    asks_before_it_stops(AgentStatus::NeedsYou, cx);
 }
 
 #[gpui_kit::test]
@@ -343,7 +357,7 @@ fn the_restart_comes_by_itself_when_everybody_has_finished(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn a_new_version_that_did_not_start_is_told(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
-    let (_shell, cx) = open(cx, None);
+    let (_shell, cx) = at_home(cx);
     let _stand = Stand::with(Way::Itself, cx);
     let room = tempfile::tempdir().unwrap();
     std::fs::write(room.path().join("came-back"), "").unwrap();
