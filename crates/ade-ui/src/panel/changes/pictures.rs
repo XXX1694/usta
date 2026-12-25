@@ -141,7 +141,7 @@ impl Panel {
             if known.is_some_and(|known| known.stamp == file.stamp) {
                 continue;
             }
-            let before = known.and_then(|_| self.review.pictures.0.remove(&place));
+            let before = self.review.pictures.0.remove(&place);
             let (root, path) = place.clone();
             let old = file.old_path.clone().unwrap_or_else(|| path.clone());
             let looked = cx.background_spawn(async move { look(&root, &path, &old) });
