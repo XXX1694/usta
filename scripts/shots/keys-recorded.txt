@@ -1,4 +1,5 @@
 # scene home
+# only 1440x900-en 880x640-ru
 key cmd-,
 wait 900
 scroll id:settings-scroll 0 -6000 pixel

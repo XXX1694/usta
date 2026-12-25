@@ -202,7 +202,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         demo::open_through(demo::another_usta, cx);
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
-        if launch.scene.is_none() {
+        if launch.scene.is_none() || offscreen::wants_tips() {
             tips::begin(cx);
         }
         if !offscreen::is_driven() {
