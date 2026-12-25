@@ -157,6 +157,7 @@ mod tests {
             assert_eq!(said(Tongue::Russian), russian);
         }
     }
+
     #[test]
     fn the_ready_one_is_named_only_in_a_sentence_of_one_line() {
         let calm = (0, 5, 1);
@@ -169,6 +170,7 @@ mod tests {
             "Ничего не ждёт вас. Пять в работе. Готова одна."
         );
     }
+
     #[test]
     fn what_happened_while_nobody_looked_comes_first() {
         let news = |ready, failed| News {

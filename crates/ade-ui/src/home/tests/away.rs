@@ -58,11 +58,17 @@ fn what_ended_while_nobody_looked_stands_apart_until_it_is_seen(cx: &mut TestApp
     let works = desk.session("Write the test", AgentStatus::Working);
     let before = rested(&desk, "Old news", AgentStatus::ReadyForReview, at(-5));
     let ready = rested(&desk, "Rate limits", AgentStatus::ReadyForReview, at(20));
+    let second = rested(
+        &desk,
+        "Widget timeline",
+        AgentStatus::ReadyForReview,
+        at(25),
+    );
     let failed = rested(&desk, "Currency picker", AgentStatus::GateFailed, at(30));
     desk.is_away(start, 200);
-    let sessions = [&works, &before, &ready, &failed];
+    let sessions = [&works, &before, &ready, &second, &failed];
     let known = sessions.map(told).into_iter();
-    let edits = [&before, &ready, &failed].map(edited);
+    let edits = [&before, &ready, &second, &failed].map(edited);
     desk.hears(known.chain(edits).collect());
     desk.comes_back();
 
@@ -81,7 +87,7 @@ fn what_ended_while_nobody_looked_stands_apart_until_it_is_seen(cx: &mut TestApp
     assert!(desk.sees(ids::home_review(ready.id)));
     assert!(desk.sees(ids::home_answer(failed.id)));
     let sentence = desk.sentence();
-    let news = "One needs you. While you were away one got ready, one failed. One working.";
+    let news = "One needs you. While you were away two got ready, one failed. One working.";
     assert_eq!(sentence, news);
 
     desk.opens_and_leaves(&ready);
@@ -89,9 +95,9 @@ fn what_ended_while_nobody_looked_stands_apart_until_it_is_seen(cx: &mut TestApp
     assert!(desk.sees(away.clone()), "one is not seen yet");
     assert!(desk.top_of(ids::home_card(ready.id)) > of_the_review);
 
-    let left = failed.id;
+    let left = [second.id, failed.id];
     desk.cockpit()
-        .update(desk.cx, |cockpit, cx| cockpit.sees(&[left], cx));
+        .update(desk.cx, |cockpit, cx| cockpit.sees(&left, cx));
     desk.pass(RESTED);
     assert!(desk.sees(away.clone()), "it does not leave under the hand");
     assert!(!desk.sees(ids::HOME_AWAY_MORE), "everything is seen");
