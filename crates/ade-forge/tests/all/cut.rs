@@ -109,3 +109,26 @@ fn an_empty_log_is_no_log() {
     let only_tidying = log(["Post job cleanup.".to_owned(), "##[endgroup]".to_owned()]);
     assert_eq!(cut(&only_tidying, NEAR), None);
 }
+
+#[test]
+fn a_log_as_the_server_really_sends_it_keeps_only_what_failed() {
+    let sent = [
+        "\u{feff}2026-12-25T12:44:34.5303968Z ##[group]Run sh forge/test.sh",
+        "2026-12-25T12:44:34.5305063Z \u{1b}[36;1msh forge/test.sh\u{1b}[0m",
+        "2026-12-25T12:44:34.5344777Z shell: /usr/bin/bash -e {0}",
+        "2026-12-25T12:44:34.5345761Z ##[endgroup]",
+        "2026-12-25T12:44:34.5508382Z Expected: 100",
+        "2026-12-25T12:44:34.5509492Z   Actual: 99",
+        "2026-12-25T12:44:34.5510450Z Some tests failed.",
+        "2026-12-25T12:44:34.5525072Z ##[error]Process completed with exit code 1.",
+    ];
+    let sent = sent.map(|line| format!("test\tshares\t{line}\n")).concat();
+    let cut = cut(&sent, NEAR).unwrap();
+    assert_eq!(cut.step.as_deref(), Some("shares"));
+    assert!(cut.near.ends_with(
+        "Expected: 100\n  Actual: 99\nSome tests failed.\n##[error]Process completed with exit code 1."
+    ));
+    for never in ["\u{feff}", "2026-12-25T", "endgroup", "test\t"] {
+        assert!(!cut.text.contains(never), "{never:?} in {}", cut.text);
+    }
+}
