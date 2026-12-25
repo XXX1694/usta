@@ -15,7 +15,7 @@ mod typing;
 use gpui_kit::component::input::EditorState;
 use gpui_kit::{App, Context, SharedString, Window};
 
-pub(crate) const KEY_CONTEXT: &str = "Code";
+pub(crate) const KEY_CONTEXT: &str = "CodePage";
 
 pub fn prepare(cx: &mut App) {
     langs::learn();
