@@ -50,7 +50,7 @@ fn a_server_that_fell_comes_back_with_the_text_as_it_is_now() {
     let last = desk
         .log()
         .into_iter()
-        .rfind(|line| line.starts_with("text"));
+        .rfind(|line| line.starts_with("text "));
     assert_eq!(last, Some(format!("text {TEXT:?}")));
 }
 
