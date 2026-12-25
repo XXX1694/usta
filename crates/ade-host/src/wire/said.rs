@@ -1,8 +1,10 @@
 use std::path::PathBuf;
 
+use ade_bridge::{Asked, Caller};
 use ade_core::{SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
 use ade_terminal::{Command, GridSize, Palette, Rgb, SpawnOptions};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Protocol {
@@ -225,4 +227,31 @@ pub enum LedgerIs {
     Open,
     Failing(StoreTrouble),
     Shut(NotWritten),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "of", rename_all = "snake_case")]
+pub enum ToolAsked {
+    Call(Asked),
+    Names(Asked),
+    Heard {
+        session: SessionId,
+        tool_use: String,
+        by: Caller,
+    },
+    PlanOf {
+        session: SessionId,
+        tool: String,
+        arguments: Value,
+    },
+    TypesAPassword {
+        session: SessionId,
+        arguments: Value,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ToolAsk {
+    pub call: u64,
+    pub asked: ToolAsked,
 }

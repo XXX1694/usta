@@ -1,16 +1,181 @@
-use ade_bridge::{Answering, Asked, Tools};
-use serde_json::json;
+use std::collections::HashMap;
+use std::sync::mpsc::{SyncSender, sync_channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use ade_bridge::{Answering, Asked, Caller, Tools};
+use ade_core::SessionId;
+use serde_json::{Value, json};
+use tokio::sync::oneshot;
+
+use crate::outbox::Outbox;
+use crate::wire::{ToWindow, ToolAsk, ToolAsked};
 
 const NO_WINDOW: &str = "The Usta window is closed. Devices and the board need it.";
+const WINDOW_GONE: &str = "The Usta window was closed before it answered.";
+const LONGEST_NAME: Duration = Duration::from_millis(500);
+const LONGEST_PLAN: Duration = Duration::from_secs(3);
+const LONGEST_LOOK: Duration = Duration::from_millis(150);
 
-pub(crate) struct NoWindow;
+enum Waits {
+    Calls(oneshot::Sender<Value>),
+    Looks(SyncSender<Value>),
+}
 
-impl Tools for NoWindow {
-    fn call(&self, _: Asked) -> Answering {
-        Box::pin(async { json!({ "text": NO_WINDOW, "failed": true }) })
+impl Waits {
+    fn hears(self, answer: Value) {
+        match self {
+            Waits::Calls(tell) => drop(tell.send(answer)),
+            Waits::Looks(tell) => drop(tell.try_send(answer)),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Bench {
+    lender: Option<Arc<Outbox>>,
+    last: u64,
+    waiting: HashMap<u64, Waits>,
+}
+
+#[derive(Default)]
+pub(crate) struct FarTools(Mutex<Bench>);
+
+fn closed(words: &str) -> Value {
+    json!({ "text": words, "failed": true })
+}
+
+impl FarTools {
+    fn bench(&self) -> MutexGuard<'_, Bench> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn types_a_password(&self, _: ade_core::SessionId, _: &serde_json::Value) -> bool {
-        true
+    pub(crate) fn are_lent_by(&self, window: &Arc<Outbox>) {
+        let mut bench = self.bench();
+        let before = bench.lender.replace(Arc::clone(window));
+        if before.is_some_and(|before| !Arc::ptr_eq(&before, window)) {
+            bench.waiting.clear();
+        }
     }
+
+    pub(crate) fn are_taken_back_by(&self, window: &Arc<Outbox>) {
+        let mut bench = self.bench();
+        if bench
+            .lender
+            .take_if(|lender| Arc::ptr_eq(lender, window))
+            .is_some()
+        {
+            bench.waiting.clear();
+        }
+    }
+
+    pub(crate) fn hear(&self, call: u64, answer: Value) {
+        let waits = self.bench().waiting.remove(&call);
+        if let Some(waits) = waits {
+            waits.hears(answer);
+        }
+    }
+
+    fn asks(&self, asked: ToolAsked, waits: Option<Waits>) -> Option<u64> {
+        let mut bench = self.bench();
+        let window = bench.lender.clone()?;
+        bench.last += 1;
+        let call = bench.last;
+        if let Some(waits) = waits {
+            bench.waiting.insert(call, waits);
+        }
+        drop(bench);
+        window.say(ToWindow::ToolAsk(ToolAsk { call, asked }));
+        Some(call)
+    }
+
+    fn looks(&self, asked: ToolAsked, limit: Duration) -> Option<Value> {
+        let (tell, told) = sync_channel(1);
+        let call = self.asks(asked, Some(Waits::Looks(tell)))?;
+        let answer = told.recv_timeout(limit).ok();
+        if answer.is_none() {
+            self.bench().waiting.remove(&call);
+        }
+        answer
+    }
+}
+
+fn word(answer: Option<Value>) -> Option<String> {
+    answer?.as_str().map(str::to_owned)
+}
+
+impl Tools for FarTools {
+    fn call(&self, asked: Asked) -> Answering {
+        let (tell, told) = oneshot::channel();
+        let is_asked = self.asks(ToolAsked::Call(asked), Some(Waits::Calls(tell)));
+        Box::pin(async move {
+            match is_asked {
+                Some(_) => told.await.unwrap_or_else(|_| closed(WINDOW_GONE)),
+                None => closed(NO_WINDOW),
+            }
+        })
+    }
+
+    fn heard(&self, session: SessionId, tool_use: &str, by: Caller) {
+        let tool_use = tool_use.to_owned();
+        self.asks(
+            ToolAsked::Heard {
+                session,
+                tool_use,
+                by,
+            },
+            None,
+        );
+    }
+
+    fn plan_of(&self, session: SessionId, tool: &str, arguments: &Value) -> Option<String> {
+        let asked = ToolAsked::PlanOf {
+            session,
+            tool: tool.to_owned(),
+            arguments: arguments.clone(),
+        };
+        word(self.looks(asked, LONGEST_PLAN))
+    }
+
+    fn names(&self, asked: &Asked) -> Option<String> {
+        word(self.looks(ToolAsked::Names(asked.clone()), LONGEST_NAME))
+    }
+
+    fn types_a_password(&self, session: SessionId, arguments: &Value) -> bool {
+        let asked = ToolAsked::TypesAPassword {
+            session,
+            arguments: arguments.clone(),
+        };
+        let answer = self.looks(asked, LONGEST_LOOK);
+        answer.and_then(|answer| answer.as_bool()).unwrap_or(true)
+    }
+}
+
+pub(crate) async fn answered(tools: Arc<dyn Tools>, asked: ToolAsked) -> Option<Value> {
+    let looks = |look: Box<dyn FnOnce(&dyn Tools) -> Value + Send>| {
+        tokio::task::spawn_blocking(move || look(&*tools))
+    };
+    let looked = match asked {
+        ToolAsked::Call(asked) => return Some(tools.call(asked).await),
+        ToolAsked::Heard {
+            session,
+            tool_use,
+            by,
+        } => {
+            tools.heard(session, &tool_use, by);
+            return None;
+        }
+        ToolAsked::PlanOf {
+            session,
+            tool,
+            arguments,
+        } => looks(Box::new(move |tools| {
+            json!(tools.plan_of(session, &tool, &arguments))
+        })),
+        ToolAsked::Names(asked) => looks(Box::new(move |tools| json!(tools.names(&asked)))),
+        ToolAsked::TypesAPassword { session, arguments } => looks(Box::new(move |tools| {
+            json!(tools.types_a_password(session, &arguments))
+        })),
+    };
+    looked.await.ok()
 }
