@@ -211,7 +211,7 @@ fn an_account_without_auto_is_asked_only_once(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn in_a_narrow_card_with_large_text_it_takes_a_line_of_its_own(cx: &mut TestAppContext) {
-    let mut desk = desk(PermissionMode::Default, ("Bash", command(TESTS)), cx);
+    let desk = desk(PermissionMode::Default, ("Bash", command(TESTS)), cx);
     for tongue in [Tongue::English, Tongue::Russian] {
         let _here = here(tongue);
         for percent in [100, 130] {
