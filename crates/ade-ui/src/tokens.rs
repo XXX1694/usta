@@ -12,6 +12,7 @@ pub mod feather;
 pub mod folio;
 pub mod gutter;
 pub mod home;
+pub mod hunt;
 pub mod kit;
 pub mod motion;
 pub mod news;

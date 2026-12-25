@@ -199,3 +199,25 @@ fn the_places_of_one_text_and_what_stands_instead() {
     assert_eq!(plain.places(text).len(), 3);
     assert_eq!(plain.instead(text, &plain.places(text)[0], "$1"), "$1");
 }
+
+#[test]
+fn chosen_lines_are_replaced_only_if_they_are_still_there() {
+    let ask = Ask {
+        words: r"(\w+)_id".into(),
+        is_an_expression: true,
+        ..Ask::default()
+    };
+    let search = Search::new(Path::new(""), &ask).unwrap();
+    let text = "shop_id, trip_id\n\u{43d}\u{43e} shop_id\nshop_id\n";
+    let hits = search.in_text(text);
+    let edits = search.edits(text, &hits[..2], "id_of_$1").unwrap();
+    let now = edits.apply(text).unwrap();
+    assert_eq!(
+        now,
+        "id_of_shop, id_of_trip\n\u{43d}\u{43e} id_of_shop\nshop_id\n"
+    );
+    let moved = format!("\n{text}");
+    assert_eq!(search.edits(&moved, &hits[..2], ""), None);
+    let none = search.edits(text, &[], "").unwrap();
+    assert!(none.is_empty());
+}

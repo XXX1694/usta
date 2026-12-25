@@ -5,6 +5,7 @@ pub mod document;
 pub mod find;
 mod glow;
 mod gutter;
+pub mod hunt;
 pub mod langs;
 mod lexed;
 pub mod lines;

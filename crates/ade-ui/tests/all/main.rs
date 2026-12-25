@@ -97,6 +97,7 @@ mod history;
 mod history_damage;
 mod home_ages;
 mod home_keys;
+mod hunt;
 mod ide_keys;
 mod instance;
 mod journal;

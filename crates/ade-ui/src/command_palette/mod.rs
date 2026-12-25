@@ -10,7 +10,6 @@ mod in_text;
 mod named;
 mod rank;
 mod rows;
-mod stop;
 mod talks;
 #[cfg(test)]
 mod tests;

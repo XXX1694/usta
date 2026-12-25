@@ -92,7 +92,7 @@ impl Finding {
     }
 }
 
-fn chosen_words(document: &Entity<Document>, cx: &App) -> Option<(String, usize)> {
+pub(super) fn chosen_words(document: &Entity<Document>, cx: &App) -> Option<(String, usize)> {
     let field = document.read(cx).field()?.read(cx);
     let chosen = field.selected_range();
     let words = field.text().slice(chosen.clone()).to_string();

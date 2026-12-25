@@ -32,7 +32,8 @@ actions!(
         SymbolsOfTheProject,
         OfferWords,
         RenameSymbol,
-        FormatFile
+        FormatFile,
+        FindInProject
     ]
 );
 
@@ -159,6 +160,12 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::format_file_also,
             || Box::new(FormatFile),
         ),
+        line(
+            say::commands::find_in_project,
+            IconName::Search,
+            say::commands::find_in_file_also,
+            || Box::new(FindInProject),
+        ),
     ]
 }
 
@@ -182,6 +189,8 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-t", SymbolsOfTheProject, here),
         KeyBinding::new("ctrl-space", OfferWords, here),
         KeyBinding::new("f2", RenameSymbol, here),
+        KeyBinding::new("cmd-shift-f", FindInProject, None),
+        KeyBinding::new("cmd-shift-f", FindInProject, here),
     ]
 }
 
@@ -240,6 +249,9 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<FormatFile>(shell, handle, cx, |page, window, cx| {
         page.forms(window, cx);
+    });
+    on_the_page::<FindInProject>(shell, handle, cx, |page, window, cx| {
+        page.hunts(window, cx);
     });
     on_the_page::<FindTheReferences>(shell, handle, cx, |page, window, cx| {
         page.leads(Lead::References, window, cx);

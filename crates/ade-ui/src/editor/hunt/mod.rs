@@ -4,6 +4,7 @@ mod model;
 mod stop;
 mod stream;
 mod swap;
+mod tab;
 
 use std::path::{Path, PathBuf};
 
@@ -11,14 +12,15 @@ use ade_files::search::{Ask, AskError, InFile, Search};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FocusHandle, KeyDownEvent, ScrollStrategy, Subscription, Task,
-    UniformListScrollHandle, Window,
+    App, Context, Entity, FocusHandle, Focusable as _, KeyDownEvent, ScrollStrategy, Subscription,
+    Task, UniformListScrollHandle, Window,
 };
 
-pub(super) use self::face::{hunt, tab};
+pub(super) use self::face::hunt;
 pub use self::model::{Model, Row};
 pub(crate) use self::stop::Stop;
 pub(crate) use self::stream::{Quest, stream};
+pub(super) use self::tab::{tab, width};
 use super::page::{CodePage, known};
 use super::spot::{At, Spot};
 use crate::cockpit::CenterView;
@@ -39,6 +41,7 @@ pub struct Hunt {
     is_old: bool,
     is_running: bool,
     trouble: Option<AskError>,
+    search: Option<Search>,
     stop: Stop,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
@@ -65,6 +68,10 @@ fn globs(field: &Entity<InputState>, cx: &App) -> Vec<String> {
 impl Hunt {
     pub fn model(&self) -> &Model {
         &self.model
+    }
+
+    pub(super) fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.words.focus_handle(cx)
     }
 
     pub fn is_running(&self) -> bool {
@@ -179,6 +186,7 @@ impl CodePage {
             is_old: false,
             is_running: false,
             trouble: None,
+            search: None,
             stop: Stop::default(),
             focus: cx.focus_handle(),
             scroll: UniformListScrollHandle::new(),
@@ -197,7 +205,10 @@ impl CodePage {
         hunt.stop = Stop::default();
         hunt.seeking = None;
         hunt.is_running = false;
-        hunt.trouble = Search::new(&hunt.root, &ask).err();
+        (hunt.search, hunt.trouble) = match Search::new(&hunt.root, &ask) {
+            Ok(search) => (Some(search), None),
+            Err(trouble) => (None, Some(trouble)),
+        };
         if hunt.trouble.is_some() {
             return hunt.model.clears();
         }

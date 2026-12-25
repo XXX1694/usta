@@ -36,7 +36,7 @@ pub(crate) struct Speaker {
 pub(crate) fn speaker(cx: &App) -> Option<Speaker> {
     let page = page(cx)?;
     let page = page.read(cx);
-    let path = page.desk.front()?.to_owned();
+    let path = page.path_in_front()?.to_owned();
     Some(Speaker {
         servers: page.tongues().servers().cloned(),
         standing: page.tongues().standing(&path).cloned(),

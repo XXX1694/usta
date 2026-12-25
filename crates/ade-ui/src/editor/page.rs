@@ -29,6 +29,7 @@ use super::desk::{Desk, How};
 use super::disk::{Disk, Recall};
 use super::document::{Document, Happening};
 use super::find::Finding;
+use super::hunt::{Hunt, hunt};
 use super::reasons::told;
 use super::tongue::{Offering, Renaming, Tongues};
 use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, nothing, path, reason};
@@ -59,7 +60,9 @@ pub struct CodePage {
     pub(super) offering: Option<Offering>,
     pub(super) asking_for_offers: Option<Task<()>>,
     pub(super) renaming: Option<Renaming>,
-    swept: Option<Swept>,
+    pub(super) hunt: Option<Hunt>,
+    pub(super) is_hunting: bool,
+    pub(super) swept: Option<Swept>,
     pub(super) seen_by_git: Option<Arc<GitView>>,
     _listens: Task<()>,
     _follows: [Subscription; 5],
@@ -112,6 +115,8 @@ impl CodePage {
             offering: None,
             asking_for_offers: None,
             renaming: None,
+            hunt: None,
+            is_hunting: false,
             swept: None,
             seen_by_git: None,
             _listens: listens,
@@ -134,10 +139,11 @@ impl CodePage {
     }
 
     pub fn front(&self) -> Option<&Entity<Document>> {
-        self.document(self.desk.front()?)
+        self.document(self.path_in_front()?)
     }
 
     pub fn open(&mut self, path: &Path, how: How, window: &mut Window, cx: &mut Context<Self>) {
+        self.is_hunting = false;
         self.wakes(path, window, cx);
         if let Some(left) = self.desk.open(path, how) {
             self.lets_go(&left, window, cx);
@@ -185,9 +191,12 @@ impl CodePage {
         let field = self
             .front()
             .and_then(|front| front.read(cx).field().cloned());
-        self.wants_the_keyboard = field.is_none();
-        match field {
-            Some(field) => field.update(cx, |field, cx| field.focus(window, cx)),
+        self.wants_the_keyboard = field.is_none() && !self.is_hunting();
+        let field = field.map(|field| field.focus_handle(cx));
+        let words = self.hunt.as_ref().filter(|_| self.is_hunting);
+        let words = words.map(|hunt| hunt.focus_handle(cx));
+        match field.or(words) {
+            Some(field) => field.focus(window, cx),
             None => self.focus.focus(window, cx),
         }
     }
@@ -212,7 +221,10 @@ impl CodePage {
     }
 
     pub fn step(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        self.desk.step(by);
+        match self.is_hunting() {
+            true => self.is_hunting = false,
+            false => self.desk.step(by),
+        }
         self.takes_the_keyboard(window, cx);
         self.remembers_soon(cx);
         cx.notify();
@@ -280,7 +292,7 @@ impl CodePage {
 impl Render for CodePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let front = self.front().cloned();
-        let in_front = self.desk.front().map(Path::to_owned);
+        let in_front = self.path_in_front().map(Path::to_owned);
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.has_in_front(in_front.as_deref(), cx);
         });
@@ -296,6 +308,7 @@ impl Render for CodePage {
             .map(|front| self.places_in(front, window, cx));
         let inside = match (&front, blocks) {
             (Some(front), Some(blocks)) => self.shows(front, blocks, cx),
+            _ if self.is_hunting() => hunt(self, cx).into_iter().collect(),
             _ => vec![nothing::nothing(self, cx).into_any_element()],
         };
         let context = match self.place_at_the_cursor(cx) {

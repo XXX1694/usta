@@ -10,8 +10,9 @@ use crate::toasts::{self, Toast};
 
 impl CodePage {
     pub fn close_the_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        match self.desk.front().map(Path::to_owned) {
+        match self.path_in_front().map(Path::to_owned) {
             Some(front) => self.close(&front, window, cx),
+            None if self.is_hunting() => self.hunts_no_more(window, cx),
             None => self
                 .cockpit
                 .update(cx, |cockpit, cx| cockpit.leave_code(cx)),
@@ -97,7 +98,8 @@ impl CodePage {
     fn closes(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         self.desk.close(path);
         self.lets_go(path, window, cx);
-        if self.desk.front().is_some() {
+        if self.desk.front().is_some() || self.hunt.is_some() {
+            self.is_hunting |= self.desk.front().is_none();
             self.takes_the_keyboard(window, cx);
         } else {
             self.cockpit

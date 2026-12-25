@@ -1,19 +1,15 @@
 use std::mem;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
 
-use ade_files::search::{Ask, InFile, Overlay, Search};
+use ade_files::search::{Ask, InFile};
 use ade_words as say;
-use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 
 use super::Palette;
 use super::found::nothing_row;
 use super::rows::Row;
-use super::stop::Stop;
-use crate::editor;
+use crate::editor::hunt::{Quest, Stop, stream};
 use crate::editor::page::known;
-use crate::tokens::motion;
 
 const LEAST_LETTERS: usize = 2;
 const MOST_LINES: usize = 200;
@@ -73,45 +69,16 @@ impl Palette {
             is_asked: true,
             ..InText::default()
         };
-        let stop = finder.in_text.stop.flag();
-        let root = finder.look.root.clone();
-        let unsaved = known::unsaved_texts(cx);
-        finder.in_text._asking = Some(cx.spawn(async move |this, cx| {
-            let clock = cx.background_executor().clone();
-            clock.timer(motion::FAST).await;
-            let heap: Arc<Mutex<Vec<InFile>>> = Arc::default();
-            let puts = Arc::clone(&heap);
-            let mut search = cx.background_spawn(async move {
-                let texts = unsaved.into_iter();
-                let over: Overlay = texts
-                    .map(|(path, text)| (path, text.to_string().into()))
-                    .collect();
-                let ask = Ask {
-                    words,
-                    ..Ask::default()
-                };
-                if let Ok(search) = Search::new(&root, &ask) {
-                    search.run(&over, editor::is_private, &stop, |file| {
-                        if let Ok(mut heap) = puts.lock() {
-                            heap.push(file);
-                        }
-                    });
-                }
-            });
-            loop {
-                let is_over = tokio::select! {
-                    biased;
-                    () = &mut search => true,
-                    () = clock.timer(motion::STEP) => false,
-                };
-                let met = heap.lock().map(|mut heap| mem::take(&mut *heap));
-                let met = met.unwrap_or_default();
-                let is_here = this.update(cx, |this, cx| this.met_in_the_text(met, is_over, cx));
-                if is_over || is_here.is_err() {
-                    return;
-                }
-            }
-        }));
+        let quest = Quest {
+            root: finder.look.root.clone(),
+            ask: Ask {
+                words,
+                ..Ask::default()
+            },
+            unsaved: known::unsaved_texts(cx),
+        };
+        let asking = stream(quest, &finder.in_text.stop, cx, Self::met_in_the_text);
+        finder.in_text._asking = Some(asking);
         self.seek(cx);
     }
 

@@ -43,6 +43,31 @@ pub fn code_offer(at: usize) -> ElementId {
     scoped("code-offer", at.to_string())
 }
 
+pub const HUNT: &str = "hunt";
+pub const HUNT_TAB: &str = "hunt-tab";
+pub const HUNT_CLOSE: &str = "hunt-close";
+pub const HUNT_WORDS: &str = "hunt-words";
+pub const HUNT_INSTEAD: &str = "hunt-instead";
+pub const HUNT_ONLY: &str = "hunt-only";
+pub const HUNT_EXCEPT: &str = "hunt-except";
+pub const HUNT_CASE: &str = "hunt-case";
+pub const HUNT_WHOLE: &str = "hunt-whole";
+pub const HUNT_EXPRESSION: &str = "hunt-expression";
+pub const HUNT_WHERE: &str = "hunt-where";
+pub const HUNT_REPLACE: &str = "hunt-replace";
+pub const HUNT_SWAP: &str = "hunt-swap";
+pub const HUNT_COUNT: &str = "hunt-count";
+pub const HUNT_LIST: &str = "hunt-list";
+pub const HUNT_FOCUS: &str = "hunt-focus";
+
+pub fn hunt_row(at: usize) -> ElementId {
+    scoped("hunt-row", at.to_string())
+}
+
+pub fn hunt_tick(at: usize) -> ElementId {
+    scoped("hunt-tick", at.to_string())
+}
+
 pub const FIND: &str = "find";
 pub const FIND_WORDS: &str = "find-words";
 pub const FIND_INSTEAD: &str = "find-instead";

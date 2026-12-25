@@ -35,7 +35,7 @@ struct Turned {
 
 #[derive(Debug)]
 pub struct Swept {
-    from: PathBuf,
+    from: Option<PathBuf>,
     places: usize,
     files: usize,
     turned: Vec<Turned>,
@@ -50,7 +50,7 @@ fn names(left: &[PathBuf]) -> String {
     names.collect::<Vec<_>>().join(", ")
 }
 
-fn says_what_was_left(left: &[PathBuf], window: &mut Window, cx: &mut App) {
+pub(in crate::editor) fn says_what_was_left(left: &[PathBuf], window: &mut Window, cx: &mut App) {
     if !left.is_empty() {
         let words = say::code::left_as_it_is(left.len(), names(left));
         toasts::push(Toast::warning(words), window, cx);
@@ -66,11 +66,22 @@ fn planned(sweep: Sweep, was: Opened) -> Option<Planned> {
     })
 }
 
+impl Swept {
+    pub(in crate::editor) fn is_of_the_hunt(&self) -> bool {
+        self.from.is_none()
+    }
+
+    fn reason(&self) -> Reason {
+        Reason::Swept {
+            places: self.places,
+            files: self.files,
+        }
+    }
+}
+
 impl CodePage {
     pub fn sweeps(&mut self, all: Vec<Sweep>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(from) = self.desk.front().map(Path::to_owned) else {
-            return;
-        };
+        let from = self.path_in_front().map(Path::to_owned);
         let counts: Vec<(PathBuf, usize)> = all
             .iter()
             .map(|sweep| (sweep.path.clone(), sweep.places))
@@ -173,6 +184,7 @@ impl CodePage {
     fn has_swept(&mut self, swept: Swept, window: &mut Window, cx: &mut Context<Self>) {
         let (disk, written) = (Arc::clone(&self.disk), Arc::clone(&swept.written));
         self.swept = (swept.files > 0).then_some(swept);
+        self.hunts_again(cx);
         cx.notify();
         cx.spawn_in(window, async move |page, cx| {
             cx.background_executor()
@@ -245,10 +257,11 @@ impl CodePage {
             left.extend(disk.writes_many(shut).left);
             left
         });
-        cx.spawn_in(window, async move |_, cx| {
+        cx.spawn_in(window, async move |page, cx| {
             left.extend(put.await);
             cx.update(|window, cx| {
                 says_what_was_left(&left, window, cx);
+                page.update(cx, |page, cx| page.hunts_again(cx)).ok();
             })
             .ok();
         })
@@ -261,10 +274,12 @@ impl CodePage {
     }
 
     pub fn reason_of_the_sweep(&self, path: &Path) -> Option<Reason> {
-        let swept = self.swept.as_ref().filter(|swept| swept.from == path)?;
-        Some(Reason::Swept {
-            places: swept.places,
-            files: swept.files,
-        })
+        let swept = self.swept.as_ref()?;
+        (swept.from.as_deref() == Some(path)).then(|| swept.reason())
+    }
+
+    pub fn reason_of_the_swap(&self) -> Option<Reason> {
+        let swept = self.swept.as_ref()?;
+        swept.is_of_the_hunt().then(|| swept.reason())
     }
 }

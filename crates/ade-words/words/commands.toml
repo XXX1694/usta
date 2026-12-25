@@ -621,3 +621,7 @@ ru = "Отформатировать файл"
 [format_file_also]
 en = "prettier tidy indent"
 ru = "форматирование отступы причесать"
+
+[find_in_project]
+en = "Find in the project"
+ru = "Найти в проекте"

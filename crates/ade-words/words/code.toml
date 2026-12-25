@@ -609,8 +609,8 @@ ru = "Изменено {what}."
 
 [left_as_it_is]
 with = ["n: count", "names"]
-en = { one = "{names} changed meanwhile, left as it is.", other = "{names} changed meanwhile, left as they are." }
-ru = { one = "{names} успел измениться, его не трогали.", few = "{names} успели измениться, их не трогали.", many = "{names} успели измениться, их не трогали." }
+en = { one = "{names} is left as it is: changed meanwhile or read only.", other = "{names} are left as they are: changed meanwhile or read only." }
+ru = { one = "{names} не тронут: успел измениться или только для чтения.", few = "{names} не тронуты: успели измениться или только для чтения.", many = "{names} не тронуты: успели измениться или только для чтения." }
 
 [more_files]
 with = ["n: count"]
@@ -638,3 +638,56 @@ ru = { one = "{n} файл нельзя изменить, поэтому нич�
 [not_formatted]
 en = "Not formatted: the server gave nothing"
 ru = "Не отформатировано: сервер ничего не ответил"
+
+[search]
+en = "Search"
+ru = "Поиск"
+
+[find_in_the_project]
+en = "Find in the project"
+ru = "Найти в проекте"
+
+[where_to_look]
+en = "Where to look"
+ru = "Где искать"
+
+[only_in]
+en = "Only in"
+ru = "Только в"
+
+[except]
+en = "Except"
+ru = "Кроме"
+
+[mask_is_not_finished]
+en = "The mask is not finished"
+ru = "Маска не закончена"
+
+[searching_so_far]
+with = ["n: count"]
+en = { one = "Searching… {n} so far", other = "Searching… {n} so far" }
+ru = { one = "Идёт поиск… {n} пока", few = "Идёт поиск… {n} пока", many = "Идёт поиск… {n} пока" }
+
+[first_places]
+with = ["n: count"]
+en = { one = "First {n}. Narrow the search.", other = "First {n}. Narrow the search." }
+ru = { one = "Первые {n}. Уточните запрос.", few = "Первые {n}. Уточните запрос.", many = "Первые {n}. Уточните запрос." }
+
+[not_found]
+en = "Not found"
+ru = "Не нашлось"
+
+[more_here]
+with = ["n: count"]
+en = { one = "{n} more here", other = "{n} more here" }
+ru = { one = "Ещё {n} здесь", few = "Ещё {n} здесь", many = "Ещё {n} здесь" }
+
+[replace_in_files]
+with = ["n: count", "places"]
+en = { one = "Replace {places} in {n} file", other = "Replace {places} in {n} files" }
+ru = { one = "Заменить {places} в {n} файле", few = "Заменить {places} в {n} файлах", many = "Заменить {places} в {n} файлах" }
+
+[delete_in_files]
+with = ["n: count", "places"]
+en = { one = "Delete {places} in {n} file", other = "Delete {places} in {n} files" }
+ru = { one = "Удалить {places} в {n} файле", few = "Удалить {places} в {n} файлах", many = "Удалить {places} в {n} файлах" }

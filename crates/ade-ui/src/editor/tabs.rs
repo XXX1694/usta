@@ -9,6 +9,7 @@ use gpui_kit::{Anchor, App, Entity, Pixels, SharedString, Window, div};
 
 use super::desk::{How, Name, in_view};
 use super::document::Document;
+use super::hunt;
 use super::page::CodePage;
 use crate::choice::menu_of;
 use crate::home::center_width;
@@ -36,7 +37,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
         read.desk().tabs().get(at)?.clone(),
         read.desk().tabs().len(),
     );
-    let is_front = read.desk().front() == Some(tab.path.as_path());
+    let is_front = read.path_in_front() == Some(tab.path.as_path());
     let document = read.document(&tab.path).map(|document| document.read(cx));
     let is_edited = document.is_some_and(Document::is_edited) || read.is_left_unsaved(&tab.path);
     let is_disputed = document.is_some_and(Document::waits_for_a_choice);
@@ -151,16 +152,21 @@ pub(crate) fn tabs(
         });
         (read.cockpit.clone(), read.first_tab, front.unwrap_or(0))
     };
+    let hunt = hunt::tab(page, cx);
+    let taken = match hunt {
+        Some(_) => hunt::width(window, cx),
+        None => Pixels::ZERO,
+    };
     let room = center_width(&cockpit, cx) - layout::CORNER_ROOM.px() - layout::LIGHTS_ROOM;
+    let room = room - taken;
     let shown = in_view(&widths, front, first, room.into());
     page.update(cx, |page, _| page.first_tab = shown.start);
     let hidden = names.len() - shown.len();
-    let row: Vec<Tab> = names
-        .iter()
-        .enumerate()
+    let files = names.iter().enumerate();
+    let files = files
         .filter(|(at, _)| shown.contains(at))
-        .filter_map(|(at, name)| tab(page, at, name.clone(), cx))
-        .collect();
+        .filter_map(|(at, name)| tab(page, at, name.clone(), cx));
+    let row: Vec<Tab> = hunt.into_iter().chain(files).collect();
     let more = (hidden > 0).then(|| more_tabs(page, names, hidden, cx));
     h_flex()
         .flex_1()

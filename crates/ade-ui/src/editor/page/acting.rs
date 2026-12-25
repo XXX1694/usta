@@ -12,6 +12,11 @@ impl CodePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        match act {
+            Act::SweepBack => return self.sweeps_back(window, cx),
+            Act::ForgetTheSweep => return self.forgets_the_sweep(cx),
+            _ => {}
+        }
         let Some(front) = self.front().cloned() else {
             return;
         };
@@ -44,8 +49,7 @@ impl CodePage {
             Act::ShowRewritten => front.update(cx, |document, cx| {
                 document.shows_what_was_rewritten(cx);
             }),
-            Act::SweepBack => self.sweeps_back(window, cx),
-            Act::ForgetTheSweep => self.forgets_the_sweep(cx),
+            Act::SweepBack | Act::ForgetTheSweep => {}
             Act::StartServer
             | Act::NotHere
             | Act::StartAgain
