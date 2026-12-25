@@ -18,6 +18,9 @@
 
 - The list of sessions has "Needs you" and "Working" instead of one group. A session that needs you goes up, and nothing changes its place while the pointer moves over the list or `⌘` is held.
 - One number of agents on the whole screen, how many are at work, on the Team tab, in the panel, in the chat and in the list. The chat names them: "Builder 1, Builder 2, Reviewer at work", and whoever waits for you comes first. Claude is never counted, it is named.
+- An answer to a card no longer moves the chat. The card folds from below while the line above the message box comes back, and what you read stays where it is.
+- What you denied a helper stays in the chat: "npm install … Denied". What you allowed stands there for a moment and then lives among its steps.
+- While a card waits, the line above the message box says so and for how long: "Waiting for your answer". The line of the closed message box is quiet until you lean into it.
 - Deny always stands right beside Allow and never moves.
 - Search in the sidebar opens the command palette, the one place where everything is found; `⌘⇧F` opens it too. What you type is found by the start of a name first: "comm" gives Commit, not Changes.
 - Long names are cut where their meaning ends; the whole name is in the tooltip and in the chat.

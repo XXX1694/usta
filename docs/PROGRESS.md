@@ -873,6 +873,14 @@ F-04 is closed: run 51710522808 of the check is green on GitHub's `macos-26`.
 
 Not seen by eyes yet: the quit from the real Dock, a logout and a minimised window (F-11), and `⌘V` with the general pasteboard of the person (F-15). Both are a few minutes of the owner's time.
 
+### The answer that moves nothing (S-01, 2026-12-25)
+
+- The jump was 70 pt for 7 frames: the foot of the chat grew by the row of Auto, Opus, High and the status line, and a list that follows its end went up with it. Now the list lets go of its end while a card folds (`session/settling.rs`) and takes it again after; the card gives back exactly what the foot took.
+- A refused request of a helper stays an item of the main flow (`Timeline::place`), after a restart too; what Claude refused by itself goes to the steps of the helper as before.
+- Whoever leaves the end of the feed says so in one place, `goes_elsewhere`; the scrollbar is noticed by the text that has moved.
+- `still_text` looks at every drawn frame, also those between two settled ones: Allow, Always allow, Deny, a question, a plan, the main agent, two answers in a row, words that come with the answer, a reader further up, reduced motion, at three sizes.
+- A card that left in one batch with a new row went away in one frame, without a word. It folds as well now.
+
 ## Also in 0.5.1, beyond Foundation (2026-12-25)
 
 The owner's word on 2026-12-25: what is ready goes out as it lands, without waiting for its stage. So 0.5.1 also carries the first pieces of the next stages. The editor's files, the host and its wire are in the code and show nothing to people yet.

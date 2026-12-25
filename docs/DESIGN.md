@@ -258,6 +258,11 @@ Motion says that something came, changed or left. Nothing moves to be noticed, a
 5. **New words on their own place:** the old ones are cut in the same frame, the new ones come over 170 ms from 4 px below (`motion::entering`). GPUI has no blur for content and none is imitated.
 6. **A finished thing gets smaller:** it stands for a moment so that one sees it end, then folds into its result.
 
+- **An answer moves nothing above the card.** What was asked fades within 60 ms, the plate folds over 360 ms from the height the foot left it, the word of the answer comes at 50 ms over 120.
+- A refusal of a helper's request stays in the feed as a quiet row, it is a decision of the person and the words of the agent after it are about it. An allowed command stands as the same row for 1.6 s and leaves only when nothing is under it; words that are already there are never moved. A new card takes the room of such a row at once.
+- Under an open card the status line has the amber eagle, "Waiting for your answer" and the time. In a window lower than 700 pt there is no such line, the command needs the room.
+- The line of the message box under an open card is `border`; `foreground` once somebody clicked into the box or something is written there. Never turquoise.
+
 | What | How |
 | - | - |
 | The pointer over a row | the fill fades in over `FAST` 120 ms (`motion::hover_fill`) |
