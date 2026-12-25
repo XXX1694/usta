@@ -19,6 +19,7 @@ mod guards;
 mod halts;
 mod install;
 mod key;
+mod loaded;
 mod mended;
 mod orchestrator_guard;
 mod overwrite;
@@ -75,6 +76,7 @@ pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quot
 pub use greeting::{Greeting, config_file, greeting};
 pub use halts::Halts;
 pub use install::{Health, Installer, OBSERVED};
+pub use loaded::{LoadedRule, LoadedRules, first_request};
 pub use patch::{FileChange, file_change};
 pub use proofs::latest_proof;
 pub use reach::reaches_claude;
@@ -194,7 +196,8 @@ impl Bridge {
             Guards::on(&bus).heeding(halts.clone()),
             tools,
             patience,
-        );
+        )
+        .noting(LoadedRules::at(home));
         let address = Address::new(&forwarder, &bound, &key)?;
         let doorstep = address.doorstep().clone();
         let hatch = Door::over(bound, served);

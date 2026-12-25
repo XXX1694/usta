@@ -31,6 +31,7 @@ mod install;
 mod killed;
 mod known_results;
 mod leftovers;
+mod loaded;
 mod messages;
 mod newer;
 mod orchestrator;

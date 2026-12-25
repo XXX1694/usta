@@ -304,6 +304,7 @@ const CUES: &[Cue] = &[
                 status: AgentStatus::ReadyForReview,
                 activity: "Ready for review",
             },
+            Move::Tells(Telling::Ready),
             Move::Shows(Shows::Changes),
             Move::Rests,
         ],

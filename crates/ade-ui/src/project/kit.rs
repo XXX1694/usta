@@ -311,14 +311,8 @@ fn suggestion(
     )
 }
 
-fn list(
-    project: ProjectId,
-    setup: &ProjectSetup,
-    leaf: Leaf,
-    cx: &Context<ProjectView>,
-) -> AnyElement {
-    let missing = missing_agents(setup);
-    let actions = h_flex()
+pub(super) fn tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> Div {
+    h_flex()
         .child(new_menu(cx))
         .child(library_menu(project, setup, cx))
         .child(
@@ -328,7 +322,25 @@ fn list(
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pick_prompts(window, cx);
                 })),
-        );
+        )
+}
+
+pub(super) fn suggested(
+    project: ProjectId,
+    setup: &ProjectSetup,
+    cx: &Context<ProjectView>,
+) -> Option<Stateful<Div>> {
+    suggestion(project, &missing_agents(setup), cx)
+}
+
+fn list(
+    project: ProjectId,
+    setup: &ProjectSetup,
+    leaf: Leaf,
+    cx: &Context<ProjectView>,
+) -> AnyElement {
+    let missing = missing_agents(setup);
+    let actions = tools(project, setup, cx);
     let of = |kind: KitKind| {
         setup
             .kit
