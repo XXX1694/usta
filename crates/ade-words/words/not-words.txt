@@ -234,6 +234,7 @@ Report: {}
 '
 CodePage || (CodePage > Input)
 CodePage AtAPlace
+qwertyuiop[]asdfghjkl;'zxcvbnm,.`QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>~
 (CodePage && AtAPlace) || ((CodePage && AtAPlace) > Input)
 usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
 usta-host {}

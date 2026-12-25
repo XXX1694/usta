@@ -3,6 +3,7 @@ mod filter;
 mod keys;
 pub mod marks;
 pub mod model;
+mod naming;
 mod reads;
 mod rows;
 
@@ -19,10 +20,11 @@ use gpui_kit::{
     TestSupportExt, UniformListScrollHandle, Window, div, uniform_list,
 };
 
-use self::acts::{Deed, Naming};
+use self::acts::Deed;
 use self::filter::Filter;
 use self::marks::Marks;
 use self::model::{Model, Row};
+use self::naming::Naming;
 use crate::cockpit::{Cockpit, GitView, Hand};
 use crate::commits::Chronicle;
 use crate::focus::Keyboard as _;
