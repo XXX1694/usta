@@ -276,6 +276,11 @@ fn a_card_of_the_guard_says_that_it_is_asked_in_auto_too(cx: &mut TestAppContext
         assert!(said.contains(wants), "{said}");
         let is_there = said.contains("Usta asks about this in Auto too");
         assert_eq!(is_there, is_told, "{said}");
+        for wider in ["auto", "always"] {
+            let wider = ids::permission_action(desk.card, wider);
+            let is_offered = desk.cx.update(|window, _| window.try_find(wider).is_some());
+            assert!(!is_offered, "the guard asks each time");
+        }
     }
 }
 
