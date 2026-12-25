@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use ade_core::{AgentKind, SessionId};
 use gpui_kit::prelude::*;
-use gpui_kit::{self as gpui, App, Div, Global, Hsla, Pixels, Window, div, px};
+use gpui_kit::{App, Div, Global, Hsla, IntoElement, Pixels, Window, div, px};
 
 use super::{Sign, sign};
 use crate::fill;
