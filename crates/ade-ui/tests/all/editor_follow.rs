@@ -191,10 +191,10 @@ fn a_new_turn_right_after_the_last_one_is_followed_too(cx: &mut TestAppContext) 
     yard.presses("cmd-alt-f");
     let session = yard.session.id;
     for (now, pace) in [
-        (AgentStatus::Done, Pace::Done),
+        (AgentStatus::ReadyForReview, Pace::Done),
         (AgentStatus::Working, Pace::Goes),
     ] {
-        feed(&yard.shell, yard.cx, vec![status(session, now)]);
+        status(&yard.shell, session, now, yard.cx);
         frame(yard.cx);
         assert_eq!(yard.pace(), Some(pace));
     }
