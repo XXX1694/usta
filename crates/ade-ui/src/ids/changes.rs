@@ -7,6 +7,10 @@ pub const DIFF_KEYS: &str = "diff-keys";
 pub const CHANGES_PINNED: &str = "changes-pinned";
 pub const CHANGES_VIEW: &str = "changes-view";
 pub const CHANGES_REVIEW: &str = "changes-review";
+pub const CHANGES_ROAD: &str = "changes-road";
+pub const CHANGES_PAGE: &str = "changes-page";
+pub const CHANGES_MADE: &str = "changes-made";
+pub const CHANGES_OPENING: &str = "changes-opening";
 pub const CHANGES_BRANCH: &str = "changes-branch";
 pub const CHANGES_NOTE: &str = "changes-note";
 pub const CHANGES_NOTE_TEXT: &str = "changes-note-text";
@@ -36,6 +40,14 @@ pub fn changed_file_figures(session: SessionId, path: &str) -> ElementId {
 
 pub fn changed_figures(session: SessionId) -> ElementId {
     scoped("changed-figures", session.to_string())
+}
+
+pub fn commit_made(id: &str) -> ElementId {
+    scoped("commit-made", id.to_owned())
+}
+
+pub fn leaving_file(path: &str) -> ElementId {
+    scoped("leaving-file", path.to_owned())
 }
 
 pub fn changed_file_menu(path: &str) -> ElementId {

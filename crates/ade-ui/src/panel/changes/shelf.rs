@@ -10,7 +10,6 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, ListAlignment, ListOffset, ListState, Pixels, div, px};
 
 use super::Target;
-use super::index::index;
 use crate::cockpit::GitView;
 use crate::panel::outputs::FileView;
 use crate::panel::{Panel, content_mark};
@@ -250,9 +249,10 @@ impl Panel {
         let target = self.review.target.clone();
         let viewed = &self.viewed;
         let index = self.index_rows(session, &shown);
+        let opening = f32::from(self.height_of_the_opening()).to_bits();
         let first = shown.path(0).map(ToOwned::to_owned);
         let shape = |path: &str, content: u64| {
-            let over = (first.as_deref() == Some(path)).then_some(index);
+            let over = (first.as_deref() == Some(path)).then_some((index, opening));
             let seen = viewed.get(&(session, path.to_owned())) == Some(&content);
             let commented = target
                 .as_ref()
@@ -261,7 +261,7 @@ impl Panel {
             content_mark((content, seen, split, commented, over))
         };
         self.review.shelf.follow(session, shown, shape);
-        let over = self.height_of_the_index();
+        let over = self.height_over_the_files();
         self.review.shelf.wears(over);
     }
 
@@ -331,15 +331,13 @@ impl Panel {
                     };
                     let file =
                         super::file::file_section(self, session, &drawn, file, content, busy, cx);
-                    let contents = self.review.shelf.contents();
-                    let index = (at == 0).then(|| index(self, session, view, contents, cx));
-                    match index.flatten() {
-                        Some(index) => v_flex()
+                    match at {
+                        0 => v_flex()
                             .w_full()
-                            .child(index)
+                            .child(self.over_the_files(session, view, cx))
                             .child(file)
                             .into_any_element(),
-                        None => file,
+                        _ => file,
                     }
                 }
                 None => div().into_any_element(),

@@ -188,7 +188,7 @@ fn hunks(
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
                 .when(is_bare, |line| line.h(size::CODE_LINE))
-                .pr(space::ICON_EDGE)
+                .pr(space::S5 - space::GLYPH)
                 .child(
                     undo(session, drawn, file, index, hunk, busy, cx)
                         .tab_stop(panel.walks_in(drawn.place())),

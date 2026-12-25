@@ -1,8 +1,10 @@
 use ade_core::timeline::FileChange;
-use ade_core::{TaskSession, Timeline};
-use ade_git::{ChangeKind, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Snapshot};
+use ade_core::{DiffStat, TaskSession, Timeline};
+use ade_git::{
+    ChangeKind, CommitId, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Made, Snapshot,
+};
 
-use crate::cockpit::GitView;
+use crate::cockpit::{GitView, PRETENDED};
 
 const BASE: &str = "main";
 const HEAD: &str = "3f9c2ab";
@@ -36,13 +38,31 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         server: Some("GitHub"),
         repo: None,
         under_way: None,
+        made: Vec::new(),
     }
 }
 
-pub(super) fn after_the_commit(session: &TaskSession) -> GitView {
+pub(super) fn made_of(message: &str, stat: DiffStat) -> Option<Made> {
+    let id = CommitId::parse(&format!("{PRETENDED:0<40}"))?;
+    Some(Made {
+        id,
+        subject: message.to_owned(),
+        files: stat.files,
+        added: stat.added,
+        removed: stat.removed,
+    })
+}
+
+pub(super) fn after_the_commit(session: &TaskSession, made: Made) -> GitView {
+    let view = view_of(session, None);
     GitView {
         remote: false,
-        ..view_of(session, None)
+        snapshot: Snapshot {
+            head: Some(made.id.short()),
+            ..view.snapshot
+        },
+        made: vec![made],
+        ..view
     }
 }
 

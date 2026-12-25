@@ -11,12 +11,12 @@ use super::git::{GitView, Tracked};
 use super::review::{GitAction, GitNote};
 use super::{Availability, Change, Cockpit};
 
-const PRETENDED: &str = "5e1f00d";
+pub(crate) const PRETENDED: &str = "5e1f00d";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ForTheStage {
     Prompt(SessionId, String),
-    Commit(SessionId),
+    Commit(SessionId, String),
 }
 
 #[derive(Default)]
@@ -86,8 +86,8 @@ impl Cockpit {
             GitAction::Commit(_) if self.stand_ins.not_yet.contains(&session) => {
                 GitNote::said(say::demo::not_done_yet())
             }
-            GitAction::Commit(_) => {
-                self.tells_the_stage(ForTheStage::Commit(session));
+            GitAction::Commit(message) => {
+                self.tells_the_stage(ForTheStage::Commit(session, message.clone()));
                 cx.emit(Change::Committed(session));
                 GitNote::done(say::cockpit::committed_as(PRETENDED))
             }

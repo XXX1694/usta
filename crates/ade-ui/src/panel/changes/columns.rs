@@ -1,6 +1,12 @@
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Pixels, Window};
 
 use crate::folio::measure;
+use crate::ids;
 use crate::panel::Panel;
 use crate::theme::layout;
 
@@ -16,7 +22,22 @@ impl Panel {
         self.review.columns.split && self.review.columns.roomy
     }
 
-    pub(super) fn can_split(&self, cx: &App) -> bool {
+    pub(in crate::panel) fn way_of_columns(&self, cx: &Context<Self>) -> Option<Button> {
+        let split = self.shows_split();
+        let (icon, hint) = match split {
+            true => (IconName::Rows2, say::panel::one_column()),
+            false => (IconName::Columns2, say::panel::side_by_side()),
+        };
+        let button = Button::new(ids::CHANGES_VIEW)
+            .ghost()
+            .icon(icon)
+            .text_color(cx.theme().muted_foreground)
+            .tooltip(hint)
+            .on_click(cx.listener(move |this, _, _, cx| this.set_split(!split, cx)));
+        self.can_split(cx).then_some(button)
+    }
+
+    pub(in crate::panel) fn can_split(&self, cx: &App) -> bool {
         let view = self.cockpit.read(cx);
         match view.panel_is_apart() {
             true => self.review.columns.roomy,

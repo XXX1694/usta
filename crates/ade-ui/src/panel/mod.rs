@@ -58,6 +58,7 @@ impl Panel {
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
+            this.rests_when_nobody_looks(cx);
             this.follow_the_acts(cx);
             this.follow_the_checks(cx);
             this.follow_device(window, cx);
@@ -208,7 +209,11 @@ impl Render for Panel {
         let tabs = self.cockpit.clone();
         let pick = Rc::clone(&all);
         let body = match tab {
-            PanelTab::Changes => changes::changes(self, &session, cx),
+            PanelTab::Changes => {
+                let changes = changes::changes(self, &session, cx);
+                self.goes_on_moving(window, cx);
+                changes
+            }
             PanelTab::Preview => {
                 let told = self.outputs.told(&session, timeline);
                 preview::preview(self, &session, &told.steps, &told.checks, (&*window, &*cx))
@@ -248,6 +253,8 @@ impl Render for Panel {
             h_flex().pl(space::S5).pr(space::S3)
         };
         let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
+        let is_a_review = tab == PanelTab::Changes && changed > 0;
+        let columns = is_a_review.then(|| self.way_of_columns(cx)).flatten();
         let whose = self.whose_it_is(&session, cx);
         let air = whose.is_none().then(|| div().flex_1());
         v_flex()
@@ -255,7 +262,11 @@ impl Render for Panel {
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head).children(air).children(whose).children(way),
+                row.child(head)
+                    .children(air)
+                    .children(columns)
+                    .children(whose)
+                    .children(way),
                 cx,
             ))
             .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))

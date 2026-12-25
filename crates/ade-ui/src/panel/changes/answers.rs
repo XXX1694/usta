@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::Instant;
 
 use ade_core::SessionId;
 use ade_core::forge::PrState;
@@ -30,6 +31,7 @@ struct Acting {
     deed: Deed,
     ground: Hsla,
     answer: Answer,
+    message: Option<String>,
 }
 
 #[derive(Default)]
@@ -84,7 +86,12 @@ impl Panel {
         let Some(own) = own else {
             return foot;
         };
-        if own.act == Act::MergePr && !self.is_merging_the_pr(session, cx) {
+        let is_turning_back = own.answer.turn(now(cx)).to == Stage::Rests;
+        let is_done = match own.act {
+            Act::MergePr => !self.is_merging_the_pr(session, cx),
+            _ => is_turning_back,
+        };
+        if is_done {
             return foot;
         }
         if own.act == Act::MergePr {
@@ -109,6 +116,36 @@ impl Panel {
         }
     }
 
+    pub(super) fn commits_as(&mut self, session: SessionId, message: String) {
+        if let Some(own) = self.review.answers.acting.get_mut(&session) {
+            own.message = Some(message);
+        }
+    }
+
+    pub(super) fn is_committing(&self, session: SessionId, cx: &App) -> bool {
+        let own = self.review.answers.acting.get(&session);
+        let own = own.filter(|own| own.act == Act::Commit);
+        own.is_some_and(|own| own.answer.turn(now(cx)).to == Stage::Does)
+    }
+
+    pub(super) fn message_on_its_way(&self, session: SessionId, cx: &App) -> Option<String> {
+        let was_taken = !self.review.committing.contains_key(&session);
+        let is_on_its_way = was_taken && self.is_committing(session, cx);
+        let own = self.review.answers.acting.get(&session);
+        own.filter(|_| is_on_its_way)?.message.clone()
+    }
+
+    pub(super) fn committed_at(&self, session: SessionId, now: Instant) -> Option<Instant> {
+        let own = self.review.answers.acting.get(&session);
+        let Some(own) = own.filter(|own| own.act == Act::Commit) else {
+            return Some(now);
+        };
+        match own.answer.is_open() {
+            true => None,
+            false => Some(own.answer.did_at().map_or(now, |at| at.max(now))),
+        }
+    }
+
     pub(super) fn is_merging_the_pr(&self, session: SessionId, cx: &App) -> bool {
         let own = self.review.answers.acting.get(&session);
         let own = own.filter(|own| own.act == Act::MergePr);
@@ -124,19 +161,21 @@ impl Panel {
             ground,
         } = shown;
         let own = self.review.answers.acting.get(&session);
-        let own = own.filter(|own| own.act == act);
-        let turn = own.map_or(Turn::RESTS, |own| own.answer.turn(now(cx)));
-        let deed = own.map_or(deed, |own| own.deed);
+        let own = own.map(|own| (own, own.answer.turn(now(cx))));
+        let own = own.filter(|(own, turn)| own.act == act || turn.to == Stage::Rests);
+        let turn = own.map_or(Turn::RESTS, |(_, turn)| turn);
+        let next = deed.word(Stage::Rests);
+        let deed = own.map_or(deed, |(own, _)| own.deed);
         let theme = cx.theme();
         let inks = Inks {
             rests: ink,
             does: theme.muted_foreground,
             did: theme.foreground,
         };
-        let word = Word::new(deed, turn, inks);
-        let button = button.accessibility_label(deed.word(turn.to)).child(word);
+        let word = Word::new(deed, turn, inks).and_then(next);
+        let button = button.accessibility_label(word.said()).child(word);
         let answers = turn.to != Stage::Rests || turn.moves() && !cx.reduce_motion();
-        let Some(own) = own.filter(|_| answers) else {
+        let Some((own, _)) = own.filter(|_| answers) else {
             return button;
         };
         let ground = ground_at(turn, own.ground, ground);
@@ -165,6 +204,7 @@ impl Panel {
                     deed,
                     ground,
                     answer,
+                    message: None,
                 },
             );
             cx.notify();

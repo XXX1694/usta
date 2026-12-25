@@ -14,6 +14,7 @@ use ade_core::{
     BusEvent, BusRecv, BusSubscription, EventBus, GoBack, Played, Player, Returns, Scene,
     SessionId, Staged,
 };
+use ade_git::Made;
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Task};
@@ -190,13 +191,15 @@ fn show_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>
     cockpit.show_git(known.project_root.clone(), view, cx);
 }
 
-fn show_clean_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>) {
+fn show_clean_git(
+    cockpit: &mut Cockpit,
+    session: SessionId,
+    made: Made,
+    cx: &mut Context<Cockpit>,
+) {
     if let Some(known) = cockpit.state().session(session).cloned() {
-        cockpit.show_git(
-            known.project_root.clone(),
-            git::after_the_commit(&known),
-            cx,
-        );
+        let view = git::after_the_commit(&known, made);
+        cockpit.show_git(known.project_root.clone(), view, cx);
     }
 }
 
@@ -236,7 +239,7 @@ fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) ->
     cx.spawn(async move |this, cx| {
         while let Some(heard) = prompts.recv().await {
             let heard = this.update(cx, |stage, cx| match heard {
-                ForTheStage::Commit(session) => stage.commits(session, cx),
+                ForTheStage::Commit(session, message) => stage.commits(session, &message, cx),
                 ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
                 ForTheStage::Prompt(session, text) => {
                     let events = stage.player.prompt(session, &text);
@@ -348,10 +351,9 @@ impl Stage {
         let (sessions, traces): (Vec<BusEvent>, Vec<BusEvent>) = events
             .into_iter()
             .partition(|event| matches!(event, BusEvent::Session(_)));
-        let committed: Vec<SessionId> = minute::sessions_in(&sessions)
-            .into_iter()
-            .chain(self.phone)
-            .filter(|session| self.is_committed(*session))
+        let told = minute::sessions_in(&sessions).into_iter().chain(self.phone);
+        let committed: Vec<(SessionId, Made)> = told
+            .filter_map(|session| Some((session, self.made_by(session)?)))
             .collect();
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.receive(traces.into_iter().map(BusRecv::Event).collect(), cx);
@@ -360,8 +362,8 @@ impl Stage {
                     show_git(cockpit, session.id, cx);
                 }
             }
-            for session in committed {
-                show_clean_git(cockpit, session, cx);
+            for (session, made) in committed {
+                show_clean_git(cockpit, session, made, cx);
             }
             cockpit.receive(sessions.into_iter().map(BusRecv::Event).collect(), cx);
         });

@@ -106,10 +106,9 @@ fn head(
     panel: &Panel,
     cx: &Context<Panel>,
 ) -> impl IntoElement {
-    let edge = if menu.is_some() {
-        space::ICON_EDGE
-    } else {
-        space::S3
+    let edge = match menu.is_some() {
+        true => space::S5 - space::GLYPH,
+        false => space::S5,
     };
     let viewed = file.viewed(panel);
     let (session, content, path) = (file.session, file.content, file.path.to_owned());
