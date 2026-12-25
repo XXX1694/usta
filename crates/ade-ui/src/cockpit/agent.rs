@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession, enclosed,
+    AgentKind, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed,
 };
 use ade_project::{Ground, has_its_own_status_line};
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
@@ -363,11 +363,12 @@ impl Cockpit {
             let note = RESUMING.to_owned();
             self.settle_with(id, AgentStatus::Done, note, session.trouble.clone(), cx);
         }
-        session.agent_status = AgentStatus::Idle;
-        session.activity = Some(RESUMING.to_owned());
-        session.attention = None;
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let resumed = SessionChange::Settled {
+            status: AgentStatus::Idle,
+            note: RESUMING.to_owned(),
+            trouble: session.trouble,
+        };
+        self.change(id, &resumed, cx);
         cx.notify();
         true
     }

@@ -8,6 +8,7 @@ use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::activity::ActivityItem;
+use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, SessionId};
@@ -36,6 +37,7 @@ pub enum BusEvent {
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    Change(SessionId, Arc<SessionChange>),
 }
 
 impl BusEvent {
@@ -52,7 +54,8 @@ impl BusEvent {
             | BusEvent::Checkpoint(..)
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
-            | BusEvent::AgentSpent(..) => false,
+            | BusEvent::AgentSpent(..)
+            | BusEvent::Change(..) => false,
         }
     }
 }

@@ -145,7 +145,8 @@ impl Store {
                 | BusEvent::Checkpoint(..)
                 | BusEvent::GoBack(_)
                 | BusEvent::Proof(_)
-                | BusEvent::AgentSpent(..) => {}
+                | BusEvent::AgentSpent(..)
+                | BusEvent::Change(..) => {}
             }
         }
         transaction.commit()?;

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, GateStatus, Project, ProjectId, SessionId,
+    AgentKind, AgentStatus, BusEvent, BusRecv, Cause, Project, ProjectId, SessionChange, SessionId,
     TaskSession, Trouble, reordered,
 };
 use gpui_kit::{App, Context, Entity, Focusable as _, Window};
@@ -46,6 +46,13 @@ impl Cockpit {
             bus.publish(event.clone());
         }
         self.receive(vec![BusRecv::Event(event)], cx);
+    }
+
+    pub(super) fn change(&mut self, id: SessionId, change: &SessionChange, cx: &mut Context<Self>) {
+        let known = self.state.session(id);
+        if let Some(session) = known.and_then(|known| change.on(known)) {
+            self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        }
     }
 
     pub fn register_project(&mut self, project: Project, cx: &mut Context<Self>) -> ProjectId {
@@ -273,24 +280,11 @@ impl Cockpit {
         trouble: Option<Trouble>,
         cx: &mut Context<Self>,
     ) {
-        let Some(current) = self.state.session(id) else {
-            return;
+        let settled = SessionChange::Settled {
+            status,
+            note,
+            trouble,
         };
-        if current.agent_status == status
-            && current.activity.as_deref() == Some(note.as_str())
-            && current.trouble == trouble
-        {
-            return;
-        }
-        let mut session = TaskSession::clone(current);
-        session.agent_status = status;
-        if status.is_ended() && session.gate_status == GateStatus::Running {
-            session.gate_status = GateStatus::NotRun;
-        }
-        session.activity = Some(note);
-        session.attention = None;
-        session.trouble = trouble;
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        self.change(id, &settled, cx);
     }
 }

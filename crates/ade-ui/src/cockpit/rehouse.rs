@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_core::{BusEvent, Project, ProjectId, SessionId, TaskSession};
+use ade_core::{BusEvent, Project, ProjectId, SessionChange, SessionId};
 use gpui_kit::{AppContext as _, Context};
 
 use super::Cockpit;
@@ -66,17 +66,17 @@ impl Cockpit {
         stay: Vec<SessionId>,
         cx: &mut Context<Self>,
     ) {
-        let along: Vec<TaskSession> = self
+        let along: Vec<SessionId> = self
             .state
             .sessions()
             .iter()
             .filter(|session| session.project_id == Some(project) && session.project_root == old)
             .filter(|session| !stay.contains(&session.id))
-            .map(|session| TaskSession::clone(session))
+            .map(|session| session.id)
             .collect();
-        for mut session in along {
-            session.project_root = new.to_owned();
-            self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let moved = SessionChange::Root(new.to_owned());
+        for id in along {
+            self.change(id, &moved, cx);
         }
         let store = self.store.clone();
         let pool = self.worktrees_home();

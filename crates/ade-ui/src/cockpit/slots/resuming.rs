@@ -1,6 +1,4 @@
-use std::sync::Arc;
-
-use ade_core::{BusEvent, SessionId, TaskSession};
+use ade_core::{SessionChange, SessionId};
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::arrival::Vantage;
@@ -94,15 +92,7 @@ impl Cockpit {
     }
 
     fn say_slot_is_gone(&mut self, id: SessionId, fault: &Fault, cx: &mut Context<Self>) {
-        let Some(mut session) = self
-            .state
-            .session(id)
-            .map(|known| TaskSession::clone(known))
-        else {
-            return;
-        };
-        session.activity = Some(format!("Not resumed. {}", fault.headline()));
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let note = format!("Not resumed. {}", fault.headline());
+        self.change(id, &SessionChange::Noted(note), cx);
     }
 }
