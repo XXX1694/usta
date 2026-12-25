@@ -353,7 +353,7 @@ pub mod width {
     pub const TOAST: Size = at(360.);
     pub const COMPACT: Size = at(80.);
     pub const BRANCH: Size = at(72.);
-    pub const FOLDER: Size = at(52.);
+    pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
     pub const COMPOSER_TIGHT: Size = at(400.);

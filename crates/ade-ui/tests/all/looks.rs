@@ -13,6 +13,7 @@ fn choice(theme: Option<&str>, follows_system: bool) -> LookChoice {
         by_day: None,
         by_night: None,
         follows_system,
+        ..LookChoice::default()
     }
 }
 
