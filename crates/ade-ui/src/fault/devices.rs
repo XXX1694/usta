@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use ade_devices::Lack;
 use gpui_kit::assets::IconName;
 
+use super::mend::Program;
 use super::{Errand, Fault, Mend};
 
 const XCODE: &str = "https://apps.apple.com/app/xcode/id497799835";
@@ -55,7 +56,7 @@ pub(crate) fn about_lack(lack: Lack, around: &Around) -> Fault {
             say::fault::iphone_simulator_does_not,
             say::fault::open_xcode_once_it,
         )
-        .mended_by(Mend::OpenApp(XCODE_APP.into(), say::fault::open_xcode())),
+        .mended_by(Mend::OpenApp(XCODE_APP.into(), Program::Xcode)),
         Lack::Axe => Fault::new(
             "axe-missing",
             IconName::ScanText,
@@ -80,7 +81,7 @@ pub(crate) fn about_lack(lack: Lack, around: &Around) -> Fault {
             say::fault::make_virtual_one_in,
         )
         .mended_by(match &around.android_studio {
-            Some(studio) => Mend::OpenApp(studio.clone(), say::fault::open_android_studio()),
+            Some(studio) => Mend::OpenApp(studio.clone(), Program::AndroidStudio),
             None => page(STUDIO),
         }),
         Lack::Chrome => Fault::new(
