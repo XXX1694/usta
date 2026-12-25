@@ -65,7 +65,7 @@ raw-window-handle = "0.6.2"
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21.3"
 rusqlite = { version = "0.44.0", features = ["backup", "bundled"] }
-serde = { version = "1.0.230", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 similar = { version = "3.3.0", features = ["inline"] }
 tempfile = "3.27.0"

@@ -1,0 +1,178 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde_json::json;
+
+use super::*;
+use crate::activity::ActivityItem;
+use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack};
+use crate::handoff::HandoffPacket;
+use crate::ids::SessionId;
+use crate::project::Project;
+use crate::proof::Proof;
+use crate::reply::UserReply;
+use crate::session::{Stage, TaskSession};
+use crate::spent::AgentSpent;
+use crate::time;
+use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
+
+const KINDS: [&str; 12] = [
+    "activity",
+    "agent_spent",
+    "checkpoint",
+    "go_back",
+    "handoff",
+    "project",
+    "project_removed",
+    "proof",
+    "reply",
+    "session",
+    "session_deleted",
+    "trace",
+];
+
+fn name(event: &BusEvent) -> &'static str {
+    match event {
+        BusEvent::Trace(_) => "trace",
+        BusEvent::Session(_) => "session",
+        BusEvent::Handoff(_) => "handoff",
+        BusEvent::Project(_) => "project",
+        BusEvent::ProjectRemoved(_) => "project_removed",
+        BusEvent::SessionDeleted(_) => "session_deleted",
+        BusEvent::Activity(_) => "activity",
+        BusEvent::Reply(_) => "reply",
+        BusEvent::Checkpoint(..) => "checkpoint",
+        BusEvent::GoBack(_) => "go_back",
+        BusEvent::Proof(_) => "proof",
+        BusEvent::AgentSpent(..) => "agent_spent",
+    }
+}
+
+fn one_of_each() -> Vec<BusEvent> {
+    let session = TaskSession::new("Checkout totals", "Fix the rounding", "/work/harbor_app");
+    let id = session.id;
+    let project = Project::new("harbor_app", "/work/harbor_app");
+    let now = time::now();
+    let row = TraceEvent::new(
+        id,
+        Stage::Direct,
+        "claude",
+        TraceKind::ToolCall,
+        "Read cart.rs",
+    )
+    .with_payload(TracePayload::Tool {
+        tool: "Read".to_owned(),
+        input: json!({ "file_path": "/work/harbor_app/cart.rs", "limit": 40 }),
+        output: Some("fn total() {}\n\u{1b}[31m\0".to_owned()),
+        status: ToolStatus::Completed,
+    });
+    let proof = Proof {
+        session_id: id,
+        asked: "Fix the rounding".to_owned(),
+        began_at: now,
+        ended_at: now,
+        changes: Vec::new(),
+        checks: Vec::new(),
+        ran: Vec::new(),
+        seen: Vec::new(),
+        helpers: 1,
+        said: Some("Готово 🦀".to_owned()),
+        changed_at: Some(now),
+        shared: false,
+    };
+    let point = Checkpoint {
+        id: "4f1".to_owned(),
+        note: "Before the turn".to_owned(),
+        taken_at: now,
+        left_out: vec!["target".to_owned()],
+        late: false,
+    };
+    let reply = UserReply::Permission {
+        session_id: id,
+        request_id: "request-1".to_owned(),
+        decision: PermissionDecision::AllowOnce,
+        reason: None,
+    };
+    vec![
+        BusEvent::ProjectRemoved(project.id),
+        BusEvent::Project(Arc::new(project)),
+        BusEvent::Session(Arc::new(session)),
+        BusEvent::Trace(Arc::new(row)),
+        BusEvent::Handoff(Arc::new(HandoffPacket::new(
+            id,
+            Stage::Direct,
+            Stage::Direct,
+            "Fix the rounding",
+        ))),
+        BusEvent::Activity(Arc::new(ActivityItem::new(id, "claude", "Reading cart.rs"))),
+        BusEvent::Reply(Arc::new(reply)),
+        BusEvent::Checkpoint(id, Arc::new(CheckpointNews::Taken(point))),
+        BusEvent::GoBack(Arc::new(GoBack {
+            session_id: id,
+            checkpoint: "4f1".to_owned(),
+        })),
+        BusEvent::Proof(Arc::new(proof)),
+        BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::SessionDeleted(id),
+    ]
+}
+
+#[test]
+fn every_event_comes_through_the_wire_whole() {
+    let events = one_of_each();
+    let mut names: Vec<&str> = events.iter().map(name).collect();
+    names.sort_unstable();
+    assert_eq!(names, KINDS, "one of each");
+    for event in &events {
+        let written = write(event).unwrap();
+        assert!(!written.contains(&b'\n'), "one event, one line");
+        let read = read(&written).unwrap();
+        assert_eq!(name(&read), name(event));
+        assert_eq!(format!("{read:?}"), format!("{event:?}"));
+    }
+}
+
+#[test]
+fn what_a_newer_usta_says_is_passed_over_or_read_without_the_news() {
+    let id = SessionId::new();
+    let newer = json!({ "event": "queue_moved", "of": { "task": 4 } });
+    let newer = serde_json::to_vec(&newer).unwrap();
+    assert!(matches!(read(&newer), Err(Unread::Unknown(kind)) if kind == "queue_moved"));
+
+    let mut session = TaskSession::new("One", "", "/work");
+    session.id = id;
+    let mut said: Value = serde_json::to_value(BusEvent::Session(Arc::new(session))).unwrap();
+    said["of"]["mood"] = json!("calm");
+    said["since"] = json!(7);
+    let said = serde_json::to_vec(&said).unwrap();
+    assert!(matches!(read(&said), Ok(BusEvent::Session(session)) if session.id == id));
+
+    for broken in [
+        "",
+        "7",
+        "{}",
+        "{\"event\":\"session\",\"of\":{}}",
+        "{\"event\":\"trace\"",
+    ] {
+        assert!(
+            matches!(read(broken.as_bytes()), Err(Unread::Broken(_))),
+            "{broken}"
+        );
+    }
+}
+
+fn kept() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wire/1.jsonl")
+}
+
+#[test]
+fn what_the_first_host_said_is_still_read() {
+    let told = std::fs::read_to_string(kept()).unwrap();
+    let mut names = Vec::new();
+    for line in told.lines() {
+        let event = read(line.as_bytes()).unwrap_or_else(|error| panic!("{error:?}: {line}"));
+        names.push(name(&event));
+    }
+    names.sort_unstable();
+    assert_eq!(names, KINDS);
+}

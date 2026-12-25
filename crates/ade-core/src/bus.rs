@@ -1,6 +1,9 @@
+mod crossing;
+
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
+use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 use tokio::sync::{broadcast, mpsc};
 
@@ -15,8 +18,11 @@ use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
 
+pub use crossing::{Arrives, Crossing};
+
 #[non_exhaustive]
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "event", content = "of", rename_all = "snake_case")]
 pub enum BusEvent {
     Trace(Arc<TraceEvent>),
     Session(Arc<TaskSession>),
@@ -51,12 +57,22 @@ impl BusEvent {
     }
 }
 
-type Listener = Box<dyn Fn(&BusEvent) + Send + Sync>;
+const FROM_HERE: u64 = 0;
 
-#[derive(Default)]
+type Listener = Box<dyn Fn(&BusEvent, u64) + Send + Sync>;
+
 struct Listeners {
     next: u64,
     all: Vec<(u64, Listener)>,
+}
+
+impl Default for Listeners {
+    fn default() -> Self {
+        Self {
+            next: FROM_HERE + 1,
+            all: Vec::new(),
+        }
+    }
 }
 
 fn held(listeners: &Mutex<Listeners>) -> MutexGuard<'_, Listeners> {
@@ -104,18 +120,26 @@ impl EventBus {
     }
 
     pub fn publish(&self, event: BusEvent) -> usize {
+        self.publish_from(FROM_HERE, event)
+    }
+
+    fn publish_from(&self, who: u64, event: BusEvent) -> usize {
         let listeners = held(&self.listeners);
         for (_, hears) in &listeners.all {
-            hears(&event);
+            hears(&event, who);
         }
         listeners.all.len() + self.sender.send(event).unwrap_or(0)
     }
 
     pub fn listen(&self, hears: impl Fn(&BusEvent) + Send + Sync + 'static) -> Listening {
+        self.listen_as(|_| Box::new(move |event, _| hears(event)))
+    }
+
+    fn listen_as(&self, listener: impl FnOnce(u64) -> Listener) -> Listening {
         let mut listeners = held(&self.listeners);
         let id = listeners.next;
         listeners.next += 1;
-        listeners.all.push((id, Box::new(hears)));
+        listeners.all.push((id, listener(id)));
         Listening {
             at: Arc::downgrade(&self.listeners),
             id,
@@ -174,6 +198,10 @@ impl EventBus {
 
     pub fn record(&self) -> BusQueue {
         self.queue(BusEvent::is_kept)
+    }
+
+    pub fn crossing(&self) -> Crossing {
+        Crossing::over(self)
     }
 
     pub fn subscribe(&self) -> BusSubscription {
