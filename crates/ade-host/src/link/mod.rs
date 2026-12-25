@@ -9,7 +9,7 @@ use std::time::Duration;
 use ade_core::{
     Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId, Writes,
 };
-use ade_terminal::{FarEnd, FarOrder, SpawnOptions, Terminal, TerminalEvent};
+use ade_terminal::{FarEnd, FarOrder, MOST_UNREAD, SpawnOptions, Terminal, TerminalEvent};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::net::unix::OwnedReadHalf;
@@ -169,6 +169,10 @@ impl Link {
         let orders = self.orders.clone();
         let (terminal, end, events) = Terminal::far(options, move |order| {
             let order = match order {
+                FarOrder::Input(bytes) if bytes.len() > MOST_UNREAD => {
+                    tracing::warn!(bytes = bytes.len(), "too much is pasted at once");
+                    return true;
+                }
                 FarOrder::Input(bytes) => ToHost::Input(id, bytes),
                 FarOrder::Resize(size) => ToHost::Resize(id, size.into()),
                 FarOrder::Leave => ToHost::Detach(id),
