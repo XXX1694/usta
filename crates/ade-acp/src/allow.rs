@@ -87,10 +87,6 @@ impl Yes {
         at.map(|at| self.once.remove(at)).is_some()
     }
 
-    pub(crate) fn was_given_once(&self, what: &What) -> bool {
-        self.once.contains(what)
-    }
-
     pub(crate) fn lasts_for(&self, what: &What) -> bool {
         match what {
             What::Command(command) => self.commands.contains(command),

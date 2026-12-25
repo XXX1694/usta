@@ -18,7 +18,7 @@ impl Life {
     fn is_answered(&mut self, id: &Value, answer: Answer) -> bool {
         let at = self.open.iter().position(|(open, _)| open == id);
         if let Some(at) = at {
-            self.open.remove(at);
+            let _ = self.open.remove(at);
             self.link.answers(id, answer);
         }
         at.is_some()

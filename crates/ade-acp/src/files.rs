@@ -12,7 +12,6 @@ const LONGEST: u64 = 16 * 1024 * 1024;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Read {
-    pub(crate) session_id: String,
     pub(crate) path: PathBuf,
     #[serde(default)]
     line: Option<usize>,
@@ -23,7 +22,6 @@ pub(crate) struct Read {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Write {
-    pub(crate) session_id: String,
     pub(crate) path: PathBuf,
     pub(crate) content: String,
 }
@@ -117,7 +115,6 @@ mod tests {
 
     fn read(path: &Path, line: Option<usize>, limit: Option<usize>) -> Read {
         Read {
-            session_id: String::new(),
             path: path.to_owned(),
             line,
             limit,

@@ -154,7 +154,7 @@ impl Life {
         let asked = id.clone();
         self.waits_for_the_person(&id, Ok(cancelled()), async move {
             Errand::Decided {
-                decision: question.is_decided().await,
+                decision: question.decides().await,
                 id: asked,
                 call: named,
                 choices,
@@ -214,7 +214,7 @@ impl Life {
             if !was_granted {
                 question.call = deed.call(&name);
                 question.is_known |= may_be_written_unasked(&write.path, &folder).await;
-                decision = question.is_decided().await;
+                decision = question.decides().await;
             }
             let answer = match &decision {
                 Decision::Yes { .. } => write.is_done().await,
@@ -252,7 +252,7 @@ impl Life {
         let cancelled = Err(Refusal::new(CANCELLED, NOT_ALLOWED));
         self.waits_for_the_person(&id, cancelled, async move {
             Errand::MayRun {
-                decision: question.is_decided().await,
+                decision: question.decides().await,
                 id: asked,
                 run,
                 row,

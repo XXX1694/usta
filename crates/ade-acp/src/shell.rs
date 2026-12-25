@@ -30,7 +30,6 @@ struct Named {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Run {
-    pub(crate) session_id: String,
     command: String,
     #[serde(default)]
     args: Vec<String>,
@@ -223,7 +222,6 @@ mod tests {
 
     fn run(command: &str, args: &[&str]) -> Run {
         serde_json::from_value(json!({
-            "sessionId": "x",
             "command": command,
             "args": args,
             "env": [{ "name": "CART", "value": "full" }],

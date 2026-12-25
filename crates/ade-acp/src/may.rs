@@ -64,7 +64,7 @@ pub(crate) async fn picks(
 }
 
 impl Question {
-    pub(crate) async fn is_decided(self) -> Decision {
+    pub(crate) async fn decides(self) -> Decision {
         let asked = HookKind::PreToolUse(self.call.clone());
         let judged = self.speaker.asks(self.common.clone(), asked).await;
         let judged = judged
