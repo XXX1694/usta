@@ -4,7 +4,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, SharedString, Stateful, TestSupportExt, div};
+use gpui_kit::{Context, SharedString, TestSupportExt, div};
 
 use super::Back;
 use crate::format::split_path;
@@ -108,7 +108,7 @@ pub(super) fn group(
     seen: &Foreseen,
     is_whole: bool,
     cx: &Context<Back>,
-) -> Option<Stateful<Div>> {
+) -> Option<impl IntoElement + use<>> {
     let rows = kind.rows(seen);
     let count = rows.len();
     if count == 0 {
@@ -142,7 +142,12 @@ pub(super) fn group(
     Some(group)
 }
 
-fn file_row(kind: Group, row: Row, seen: &Foreseen, cx: &Context<Back>) -> Stateful<Div> {
+fn file_row(
+    kind: Group,
+    row: Row,
+    seen: &Foreseen,
+    cx: &Context<Back>,
+) -> impl IntoElement + use<> {
     let theme = cx.theme();
     let (folder, name) = split_path(&row.path);
     let folder = SharedString::from(folder.trim_end_matches('/').to_owned());
@@ -180,6 +185,7 @@ fn file_row(kind: Group, row: Row, seen: &Foreseen, cx: &Context<Back>) -> State
         )
         .children(row.why.map(|why| quiet(why.into())))
         .children(count.map(|count| diff_stat(count.added, count.removed, false, cx)))
+        .test_support()
 }
 
 #[cfg(test)]
