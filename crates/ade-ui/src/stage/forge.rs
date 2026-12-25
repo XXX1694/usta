@@ -17,6 +17,7 @@ const NUMBER: u64 = 42;
 const HEAD: &str = "3f9c2ab7d1e04c55";
 const BRANCH: &str = "fix/currency-picker-default";
 const RUN: u64 = 7_741;
+const COMMITS: u32 = 3;
 const LOG: &str = "test\tflutter test\t2026-12-22T09:14:02.1Z 00:41 +212: test/expenses/currency_picker_test.dart
 test\tflutter test\t2026-12-22T09:14:03.4Z 00:42 +212 -1: the picker opens on the last currency [E]
 test\tflutter test\t2026-12-22T09:14:03.4Z   Expected: 'KZT'
@@ -126,7 +127,8 @@ impl Door for Pretend {
         _branch: &str,
         _is_known_here: &dyn Fn(&str) -> bool,
     ) -> Result<Vec<PrId>, Lack> {
-        Ok(vec![repo.pr(NUMBER)])
+        let is_there = self.0 != Scene::PrForm;
+        Ok(is_there.then(|| repo.pr(NUMBER)).into_iter().collect())
     }
 
     fn read(&self, pr: &PrId, _known: Option<&Marks>) -> Result<Read<Pr>, Lack> {
@@ -208,6 +210,7 @@ pub(super) fn sent(view: &mut GitView) {
     view.snapshot.head = Some(HEAD.to_owned());
     view.snapshot.files.clear();
     view.files.clear();
+    view.unmerged = COMMITS;
     view.repo = Repo::at(ADDRESS);
 }
 

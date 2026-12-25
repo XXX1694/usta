@@ -37,7 +37,7 @@ const NOTHING: Behind = Behind {
 };
 
 const PULL_REQUESTS: Behind = Behind {
-    scenes: &["pr-failed", "pr-green", "pr-talk", "pr-merged"],
+    scenes: &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"],
     ..NOTHING
 };
 
