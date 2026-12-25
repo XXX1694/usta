@@ -235,6 +235,13 @@ fn a_project_whose_folder_is_gone_offers_to_find_it(cx: &mut TestAppContext) {
         let find = window.find(ids::fault_main(ids::COMMITS));
         assert_eq!(find.label(), Some("Find the folder…"));
     });
+    cx.simulate_resize(size(px(1000.), px(700.)));
+    frame(cx);
+    cx.update(|window, _| {
+        let find = window.find(ids::fault_main(ids::COMMITS)).bounds();
+        let floor = window.find(ids::COMMITS_FLOOR).bounds();
+        assert!(find.bottom() <= floor.bottom(), "{find:?} in {floor:?}");
+    });
 }
 
 #[gpui_kit::test]
