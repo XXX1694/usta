@@ -151,7 +151,7 @@ impl PermissionMode {
     pub(crate) fn shown(label: &str) -> String {
         let written = |mode: &Self| said_in(Tongue::English, || mode.label()) == label;
         let mode = Self::ALL.into_iter().find(written);
-        mode.map_or(label, Self::label).to_owned()
+        mode.map_or_else(|| label.to_owned(), |mode| mode.label().to_owned())
     }
 
     pub fn label(self) -> &'static str {
