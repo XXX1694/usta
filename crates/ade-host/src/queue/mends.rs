@@ -157,15 +157,18 @@ impl Drive {
         self.mends.keeper.as_ref()
     }
 
-    fn follows_the_pr(&mut self, id: SessionId) {
-        let session = self.sessions.get(&id).cloned();
-        let mend = self.mends.known.get(&id);
-        let pr = mend.map(|mend| mend.repair.pr.clone());
-        let Some((session, pr)) = session.zip(pr) else {
+    async fn follows_the_pr(&mut self, id: SessionId) {
+        let Some(session) = self.sessions.get(&id).cloned() else {
             return;
         };
-        let Some(branch) = session.branch.clone() else {
+        self.learns_the_tip(&session).await;
+        let Some(mend) = self.mends.known.get(&id) else {
             return;
+        };
+        let pr = mend.repair.pr.clone();
+        let branch = mend.tip.as_ref().and_then(|tip| tip.branch.clone());
+        let Some(branch) = branch else {
+            return tracing::warn!("a session without a branch has no PR to follow");
         };
         let place = Place {
             repo: pr.repo.clone(),
@@ -193,7 +196,7 @@ impl Drive {
             let is_on = repair.why_off.is_none();
             self.mends.known.insert(id, Mend::of(repair));
             if is_on {
-                self.follows_the_pr(id);
+                self.follows_the_pr(id).await;
             }
         }
     }
@@ -208,7 +211,7 @@ impl Drive {
                     .unwrap_or_else(|| Repair::of(pr.clone()));
                 (repair.counted, repair.why_off) = (0, None);
                 self.mends.known.insert(id, Mend::of(repair));
-                self.follows_the_pr(id);
+                self.follows_the_pr(id).await;
             }
             MendAsk::Off => {
                 let Some(mend) = self.mends.known.get_mut(&id) else {

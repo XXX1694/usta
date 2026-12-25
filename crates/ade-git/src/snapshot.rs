@@ -100,6 +100,7 @@ fn committed_at(repo: &gix::Repository, id: gix::ObjectId) -> Option<i64> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tip {
+    pub branch: Option<String>,
     pub head: String,
     pub is_sent: bool,
 }
@@ -111,6 +112,7 @@ pub fn tip(root: &Path) -> Result<Option<Tip>, GitError> {
     };
     let tracking = tracking(&repo, Some(head))?;
     Ok(Some(Tip {
+        branch: repo::branch(&repo)?,
         head: head.to_string(),
         is_sent: tracking.is_some_and(|found| found.ahead == 0),
     }))

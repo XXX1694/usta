@@ -340,6 +340,7 @@ version = "0.7.0"
 dependencies = [
  "ade-bridge",
  "ade-core",
+ "ade-forge",
  "ade-git",
  "ade-project",
  "ade-terminal",
