@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{EventBus, SessionId, TerminalId, WindowId, journal};
+use ade_host::wire::Seen;
 use ade_host::{Link, Place};
 use ade_terminal::{SpawnOptions, Terminal, TerminalEvent};
 use gpui_kit::{Context, Focusable as _, Window};
