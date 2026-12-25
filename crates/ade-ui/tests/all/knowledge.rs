@@ -159,6 +159,63 @@ fn my_rule_is_written_in_place_and_a_change_from_outside_is_not_lost(cx: &mut Te
 }
 
 #[gpui_kit::test]
+#[cfg(unix)]
+fn a_link_stays_a_link_and_its_target_is_written(cx: &mut TestAppContext) {
+    let (reader, cx) = reader(
+        |project, _| {
+            write(project, "AGENTS.md", "One.\n");
+            std::os::unix::fs::symlink("AGENTS.md", project.join("CLAUDE.md")).unwrap();
+        },
+        cx,
+    );
+    reader.press("CLAUDE.md", cx);
+    cx.update(|window, cx| {
+        window.click(ids::KNOWLEDGE_TEXT, cx);
+        window.press("cmd-a", cx);
+        window.input("Two.\n", cx);
+    });
+    frame(cx);
+    click(ids::KNOWLEDGE_SAVE, cx);
+    frame(cx);
+    let root = reader.desk.folder.path();
+    let link = fs::symlink_metadata(root.join("CLAUDE.md")).unwrap();
+    assert!(link.file_type().is_symlink());
+    assert_eq!(
+        fs::read_to_string(root.join("AGENTS.md")).unwrap(),
+        "Two.\n"
+    );
+}
+
+#[gpui_kit::test]
+fn a_word_of_a_note_is_kept_nowhere_in_the_data_of_usta(cx: &mut TestAppContext) {
+    const WORD: &str = "zanzibar-lighthouse";
+    let (reader, cx) = reader(|_, _| {}, cx);
+    let folder = reader.notes(reader.desk.folder.path());
+    let note = write(&folder, "tea.md", &format!("---\nname: tea\n---\n{WORD}\n"));
+    reader
+        .desk
+        .view
+        .update(cx, |view, cx| view.look_at_knowledge(cx));
+    frame(cx);
+    reader.unfold(Fold::Memory, cx);
+    reader.press("tea", cx);
+    let mut folders = vec![reader.desk.home.path().to_path_buf()];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(folder).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let kept = fs::read(&path).unwrap_or_default();
+            let kept = String::from_utf8_lossy(&kept).into_owned();
+            assert!(!kept.contains(WORD), "{}", path.display());
+        }
+    }
+    assert!(note.exists());
+}
+
+#[gpui_kit::test]
 fn a_file_of_settings_that_is_not_json_is_not_written(cx: &mut TestAppContext) {
     let good = "{ \"hooks\": { \"Stop\": [{ \"hooks\": [{ \"command\": \"look.sh\" }] }] } }";
     let (reader, cx) = reader(

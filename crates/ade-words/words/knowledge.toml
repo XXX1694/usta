@@ -432,3 +432,11 @@ ru = "Решению нужны заголовок и сам текст."
 [save_a_decision_also]
 en = "keep bookmark remember why"
 ru = "запомнить закладка почему"
+
+[ask_claude]
+en = "Ask Claude…"
+ru = "Спросить Claude…"
+
+[spends_your_plan]
+en = "this spends your plan"
+ru = "это тратит ваш план"

@@ -25,9 +25,11 @@ use crate::closed::Part;
 use crate::cockpit::{KeptDecision, Looked, ProjectSetup};
 use crate::dialogs::{Question, Weight, ask_out_of_the_blue};
 use crate::focus::Walk;
+use crate::new_session;
 use crate::page::Leaf;
 
 const RULES: &str = "CLAUDE.md";
+const AUDIT: &str = "/doctor prompt-audit";
 
 pub(super) struct Fields {
     folds: HashSet<Fold>,
@@ -248,6 +250,11 @@ impl ProjectView {
                 cockpit.go_where_it_was_decided(&made_in, words, cx);
             }),
             Act::AddRule(rule) => self.add_a_rule(rule, window, cx),
+            Act::AskClaude => {
+                if let Some(project) = project {
+                    new_session::open_with_a_task(&self.cockpit, project, AUDIT, window, cx);
+                }
+            }
             Act::Kit(kind, name) => {
                 if let Some(project) = project {
                     self.edit_kit_item(project, kind, name, window, cx);

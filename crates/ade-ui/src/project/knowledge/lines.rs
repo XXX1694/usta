@@ -124,6 +124,17 @@ fn clashes(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
         let more = say::knowledge::more(grouped(all - shown));
         told.push(Line::new("clash-more", section, more, Act::AllClashes));
     }
+    if all > 0 {
+        told.push(Line {
+            right: Some(say::knowledge::spends_your_plan().to_owned()),
+            ..Line::new(
+                "clash-ask",
+                section,
+                say::knowledge::ask_claude(),
+                Act::AskClaude,
+            )
+        });
+    }
     told
 }
 

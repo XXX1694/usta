@@ -67,6 +67,22 @@ pub fn open(
     show(form, window, cx);
 }
 
+pub fn open_with_a_task(
+    cockpit: &Entity<Cockpit>,
+    project: ProjectId,
+    words: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if demo::refuses(window, cx) {
+        return;
+    }
+    let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), Some(project), window, cx));
+    let task = form.read(cx).task.clone();
+    task.update(cx, |task, cx| task.set_value(words.to_owned(), window, cx));
+    show(form, window, cx);
+}
+
 pub fn open_from(
     cockpit: &Entity<Cockpit>,
     project: ProjectId,
