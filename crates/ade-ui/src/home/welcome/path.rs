@@ -146,7 +146,10 @@ fn lane(place: &Place, now: bool, drawn: f32, cx: &App) -> impl IntoElement + us
                 .w(gpui_kit::relative(drawn))
                 .bg(theme.ring),
         );
-    let state = if place.done { "done" } else { "to do" };
+    let state = match place.done {
+        true => say::home::step_done(),
+        false => say::home::step_to_do(),
+    };
     v_flex()
         .id(ids::welcome_place(&place.name))
         .role(Role::ListItem)

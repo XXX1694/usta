@@ -26,7 +26,7 @@ use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
-use crate::toasts::{self, Toast};
+use crate::toasts::{self, Side, Toast};
 use crate::tokens::{space, team};
 
 mod columns;
@@ -53,7 +53,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 6],
+    _subscriptions: [Subscription; 7],
 }
 
 impl Shell {
@@ -124,6 +124,7 @@ impl Shell {
                 }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
+            Self::lets_go_of_command(window, cx),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
@@ -294,6 +295,10 @@ impl Render for Shell {
                 cx,
             )
         });
+        let side = match shown == CenterView::Home {
+            true => Side::Bottom,
+            false => Side::Top,
+        };
         let [aside, beside] = moving;
         let center = v_flex()
             .relative()
@@ -307,7 +312,7 @@ impl Render for Shell {
                     .child(Slides::carry(&moving, center)),
             )
             .children([aside.leaves(cx), beside.leaves(cx)].into_iter().flatten())
-            .children(toasts::layer(cx));
+            .children(toasts::layer(side, cx));
         v_flex()
             .relative()
             .size_full()

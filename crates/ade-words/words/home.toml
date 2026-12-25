@@ -170,3 +170,11 @@ ru = "Проект"
 [steps_to_the_first_answer]
 en = "Steps to the first answer"
 ru = "Шаги до первого ответа"
+
+[step_done]
+en = "done"
+ru = "готово"
+
+[step_to_do]
+en = "to do"
+ru = "впереди"

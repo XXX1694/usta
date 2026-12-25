@@ -6,12 +6,11 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, Entity, FontWeight, Hsla, Pixels, SharedString, TestSupportExt, Window,
-    div,
+    AnyElement, App, Div, Entity, Hsla, Pixels, SharedString, TestSupportExt, Window, div,
 };
 
 use super::ask::to_the_chat;
-use super::keys::{Acts, Keys, Spot};
+use super::keys::{Keys, Spot};
 use super::leaf::{Columns, Leaf};
 use super::line::{clock, last_place, line_frame, sign};
 use super::{Entry, PLACE};
@@ -19,7 +18,7 @@ use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
 use crate::lazy::{Lazy, lazy};
 use crate::signal::{self, Sign, Told, changed, mark};
-use crate::tokens::{Type, home, size, space};
+use crate::tokens::{Type, home, press, size, space};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
 
@@ -31,6 +30,7 @@ fn first_of(prompt: &str) -> Option<String> {
 }
 
 fn step_now(session: &TaskSession) -> Option<String> {
+    session.steps_now()?;
     let is = |state: TaskState| session.tasks.iter().find(move |task| task.state == state);
     let step = is(TaskState::InProgress).or_else(|| is(TaskState::Pending))?;
     Some(step.title.clone())
@@ -60,7 +60,7 @@ pub(super) fn height(leaf: Leaf) -> Pixels {
 fn spoken(entry: &Entry) -> SharedString {
     let session = &entry.session;
     let whole = signal::spoken(session, &entry.line).to_string();
-    let steps = session.task_progress();
+    let steps = session.steps_now().unwrap_or_default();
     let is_told_by_step = entry.section == HomeKey::Working && steps.total > 0;
     let told = match text_of(entry).filter(|_| is_told_by_step) {
         Some(text) => {
@@ -99,10 +99,7 @@ fn has_room_for_segments(steps: TaskProgress, columns: Columns) -> bool {
 }
 
 fn steps_of(entry: &Entry, columns: Columns, cx: &App) -> Option<Div> {
-    let steps = entry.session.task_progress();
-    if steps.total == 0 {
-        return None;
-    }
+    let steps = entry.session.steps_now().filter(|steps| steps.total > 0)?;
     let theme = cx.theme();
     let works = entry.line.sign.works();
     let drawn = has_room_for_segments(steps, columns).then(|| {
@@ -150,6 +147,7 @@ fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Op
             let button = Button::new(ids::home_review(id))
                 .label(say::home::review())
                 .word(ink, cx)
+                .mr(-press::PAD)
                 .tab_stop(here)
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
@@ -161,6 +159,7 @@ fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Op
             to_the_chat(ids::home_answer(id), cockpit, id)
                 .label(entry.way())
                 .word(ink, cx)
+                .mr(-press::PAD)
                 .tab_stop(here),
         ),
         _ => None,

@@ -13,6 +13,7 @@ pub const STEPS: Size = at(28.);
 pub const SEGMENT: Size = at(16.);
 pub const LEAST_TEXT: Size = at(180.);
 pub const OVER_A_SECTION: Pixels = px(36.);
+pub const OVER_THE_PROJECTS: Pixels = px(20.);
 pub const UNDER_A_SECTION: Pixels = px(6.);
 pub const ROWS_AT_ONCE: usize = 6;
 pub const NARROW_SENTENCE: Size = at(36.);

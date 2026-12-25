@@ -114,14 +114,44 @@ fn a_pointer_left_over_the_list_holds_it_for_five_seconds_only(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
-fn the_numbers_mean_the_same_while_command_is_held(cx: &mut TestAppContext) {
+fn the_numbers_mean_the_same_as_long_as_command_is_held(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(3, cx);
     open_session(&crowd.shell, cx, crowd.sessions[0].id);
     cx.simulate_modifiers_change(Modifiers::command());
     crowd.turns(2, AgentStatus::NeedsYou, cx);
-    assert_eq!(crowd.listed(cx), [0, 1, 2]);
+    wait(20_000, cx);
+    assert_eq!(crowd.listed(cx), [0, 1, 2], "it is still held");
+    cx.update(|window, cx| window.hover(crowd.row(0), cx));
+    leaves_the_list(cx);
+    wait(400, cx);
+    assert_eq!(
+        crowd.listed(cx),
+        [0, 1, 2],
+        "the pointer is gone, the key is not"
+    );
     cx.simulate_modifiers_change(Modifiers::default());
-    wait(310, cx);
+    wait(250, cx);
+    assert_eq!(crowd.listed(cx), [0, 1, 2]);
+    wait(60, cx);
+    assert_eq!(crowd.listed(cx), [2, 0, 1]);
+}
+
+#[gpui_kit::test]
+fn a_key_that_comes_up_does_not_take_the_list_from_under_the_pointer(cx: &mut TestAppContext) {
+    let (crowd, cx) = crowd(3, cx);
+    open_session(&crowd.shell, cx, crowd.sessions[0].id);
+    cx.update(|window, cx| window.hover(crowd.row(0), cx));
+    crowd.turns(2, AgentStatus::NeedsYou, cx);
+    for keys in [
+        Modifiers::shift(),
+        Modifiers::command(),
+        Modifiers::default(),
+    ] {
+        cx.simulate_modifiers_change(keys);
+        wait(400, cx);
+        assert_eq!(crowd.listed(cx), [0, 1, 2], "{keys:?}");
+    }
+    wait(5_000, cx);
     assert_eq!(crowd.listed(cx), [2, 0, 1]);
 }
 

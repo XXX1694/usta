@@ -7,7 +7,6 @@ use gpui_kit::{
     AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
 };
 
-use super::Entry;
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::leaf::Columns;

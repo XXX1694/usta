@@ -221,10 +221,10 @@ impl Render for Sidebar {
             .id(ids::SIDEBAR_LIST)
             .relative()
             .size_full()
-            .on_mouse_move(move |_, _, cx| over.update(cx, |over, cx| over.hold_the_list(cx)))
+            .on_mouse_move(move |_, _, cx| over.update(cx, |over, cx| over.point_at_the_list(cx)))
             .on_hover(move |is_over, _, cx| {
                 if !is_over {
-                    under.update(cx, |under, cx| under.let_the_list_go(cx));
+                    under.update(cx, |under, cx| under.point_away_from_the_list(cx));
                 }
             })
             .on_key_down(cx.listener(|this, event, window, cx| {

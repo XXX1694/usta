@@ -1,29 +1,22 @@
-use ade_core::{Project, SessionId, TaskSession, enclosed, time};
+use ade_core::{Project, SessionId, TaskSession};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, Stateful, TestSupportExt,
-    Window, div,
+    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, Stateful, Window, div,
 };
 
 use super::keys::{Acts, Keys, Spot};
-use super::leaf::{Columns, Leaf};
-use super::{Entry, PLACE};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::fill;
 use crate::format::{age, is_now};
-use crate::lazy::{Lazy, lazy};
 use crate::motion::hover_fill;
 use crate::session_menu;
-use crate::signal::{Sign, Told, mark, spoken};
-use crate::tokens::{Type, home, radius, size, space};
+use crate::sidebar::quiet_logo;
+use crate::tokens::{Type, home, radius, space};
 use crate::widgets::ROW_GROUP;
-use crate::words::Words as _;
-use crate::{ids, sidebar::quiet_logo};
 
 pub(super) fn line_frame(
     id: ElementId,

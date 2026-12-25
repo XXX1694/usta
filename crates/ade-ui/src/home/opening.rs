@@ -4,7 +4,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, Entity, HighlightStyle, Pixels, Role, SharedString, Stateful, StyledText, Window, div,
+    App, Entity, HighlightStyle, Pixels, Role, SharedString, StyledText, TestSupportExt, Window,
+    div,
 };
 
 use super::ask::Ask;
@@ -42,7 +43,7 @@ pub(super) fn headline(
     asks: &Ask,
     window: &mut Window,
     cx: &mut App,
-) -> Stateful<Div> {
+) -> impl IntoElement + use<> {
     let (first, second) = kept(stand, asks.stands_still(), window, cx);
     let steps_back = asks.session().is_some();
     let since = turned(ids::HOME_HEADLINE, &(first.clone(), steps_back), window, cx);
@@ -76,6 +77,7 @@ pub(super) fn headline(
             (false, Leaf::Plain) => line.type_heading(),
         })
         .child(drawn.test_text(sentence))
+        .test_support()
 }
 
 pub(super) fn begin(cockpit: &Entity<Cockpit>, cx: &App) -> Button {

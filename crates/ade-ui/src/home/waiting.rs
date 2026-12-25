@@ -20,7 +20,7 @@ use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::signal::{Told, mark, spoken};
-use crate::tokens::{Type, home, press, size, space};
+use crate::tokens::{Type, home, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
@@ -86,7 +86,6 @@ impl Waiting {
             .gap(space::S2)
             .type_meta()
             .text_color(cx.theme().muted_foreground)
-            .when(more.is_none(), |way| way.ml(-press::PAD_XS))
             .children(more)
             .child(answer)
     }

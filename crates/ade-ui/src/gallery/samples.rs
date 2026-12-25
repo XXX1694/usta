@@ -7,7 +7,7 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::cockpit::Awaited;
 use crate::crew::together;
-use crate::signal::{Around, Line, line};
+use crate::signal::{Around, Files, Line, Turn, line};
 
 const DONE: usize = 3;
 const STEPS: usize = 5;
@@ -54,9 +54,12 @@ fn runs(session: &mut TaskSession, command: &str, since: DateTime<Utc>) {
     session.goes_back_to(Fact::Runs(wish::of(command)), since);
 }
 
-fn two() -> String {
+fn two() -> Awaited {
     let names = ["Builder 2", "Tester"].map(str::to_owned);
-    together(&names, names.len())
+    Awaited::Named {
+        names: together(&names, names.len()),
+        at_work: names.len(),
+    }
 }
 
 impl Sample {
@@ -64,6 +67,10 @@ impl Sample {
         let mut session = working(self.title, now);
         let mut around = Around {
             is_open: true,
+            turn: Turn {
+                files: Files::Edited,
+                ..Turn::default()
+            },
             ..Around::default()
         };
         (self.make)(&mut session, &mut around, now);
@@ -141,7 +148,7 @@ pub(crate) const SAMPLES: [Sample; 30] = [
     },
     Sample {
         title: "Receipts from the camera",
-        make: |_, around, _| around.awaited = Some(Awaited::Named(two())),
+        make: |_, around, _| around.awaited = Some(two()),
     },
     Sample {
         title: "Shared trips",
@@ -193,7 +200,7 @@ pub(crate) const SAMPLES: [Sample; 30] = [
         make: |session, around, _| {
             session.agent_status = AgentStatus::GateFailed;
             session.gate_status = GateStatus::Failed;
-            around.checks = vec!["tests".to_owned()];
+            around.turn.failed = vec!["tests".to_owned()];
         },
     },
     Sample {
@@ -232,7 +239,7 @@ pub(crate) const SAMPLES: [Sample; 30] = [
             session.agent_status = AgentStatus::ReadyForReview;
             session.gate_status = GateStatus::Passed;
             session.tasks.clear();
-            around.checks = vec!["tests".to_owned()];
+            around.turn.passed = vec!["tests".to_owned()];
         },
     },
     Sample {
@@ -248,9 +255,9 @@ pub(crate) const SAMPLES: [Sample; 30] = [
     },
     Sample {
         title: "Release notes",
-        make: |session, _, _| {
+        make: |session, around, _| {
             session.agent_status = AgentStatus::Idle;
-            session.diff = DiffStat::default();
+            around.turn.files = Files::Untouched;
             session.tasks.clear();
         },
     },

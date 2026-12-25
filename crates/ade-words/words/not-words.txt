@@ -166,4 +166,6 @@ ade-git/src/join/
 Usta
 Claude Code
 Codex
+Claude Code 2.1.357
+Claude Pro
 {current:.0} px

@@ -50,6 +50,27 @@ pub fn short_title(title: &str, is_given: bool, fits: impl Fn(&str) -> bool) -> 
     named.map_or_else(|| up_to_a_word(title, &fits), str::to_owned)
 }
 
+fn shared_words(titles: &[&str]) -> usize {
+    let Some((first, others)) = titles.split_first() else {
+        return 0;
+    };
+    let is_shared = |at: usize, word: &str| {
+        let mut others = others.iter();
+        others.all(|other| other.split(' ').nth(at) == Some(word))
+    };
+    let words = first.split(' ').enumerate();
+    words.take_while(|(at, word)| is_shared(*at, word)).count()
+}
+
+fn told_apart(title: &str, shared: usize, fits: &impl Fn(&str) -> bool) -> Option<String> {
+    let words: Vec<&str> = title.split(' ').collect();
+    let own = words.get(shared..)?.join(" ");
+    let mut heads = (1..=shared).rev().map(|taken| words[..taken].join(" "));
+    heads
+        .find_map(|head| Some(format!("{head}{CUT} {own}")).filter(|told| fits(told)))
+        .filter(|_| !own.is_empty())
+}
+
 pub fn short_titles<'a>(
     titles: impl IntoIterator<Item = (&'a str, bool)>,
     fits: impl Fn(&str) -> bool,
@@ -59,13 +80,17 @@ pub fn short_titles<'a>(
         .iter()
         .map(|(title, is_given)| short_title(title, *is_given, &fits));
     let short: Vec<String> = short.collect();
-    let alike = |name: &String| short.iter().filter(|other| *other == name).count() > 1;
-    let told = short.iter().zip(&titles);
-    told.map(|(name, (title, _))| match alike(name) && name != title {
-        true => up_to_a_word(title, &fits),
-        false => name.clone(),
-    })
-    .collect()
+    let told = short.iter().zip(&titles).map(|(name, (title, _))| {
+        let alike = short.iter().zip(&titles);
+        let alike = alike.filter(|(other, _)| *other == name);
+        let alike: Vec<&str> = alike.map(|(_, (title, _))| *title).collect();
+        if alike.len() < 2 || name == title {
+            return name.clone();
+        }
+        let apart = told_apart(title, shared_words(&alike), &fits);
+        apart.unwrap_or_else(|| up_to_a_word(title, &fits))
+    });
+    told.collect()
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -176,7 +201,7 @@ mod tests {
     }
 
     #[test]
-    fn two_names_alike_are_told_longer() {
+    fn two_names_alike_are_told_by_what_sets_them_apart() {
         let titles = [
             ("Rate limit headers on /accounts", false),
             ("Rate limit headers on /transfers", false),
@@ -185,11 +210,7 @@ mod tests {
         let told = short_titles(titles, |name| name.chars().count() <= 26);
         assert_eq!(
             told,
-            [
-                "Rate limit headers on…",
-                "Rate limit headers on…",
-                "Sign-in"
-            ]
+            ["Rate limit… /accounts", "Rate limit… /transfers", "Sign-in"]
         );
     }
 }

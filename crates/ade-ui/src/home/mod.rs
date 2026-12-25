@@ -124,7 +124,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         .w_full()
         .pt(measure::OVER_THE_LINES)
         .children(rows)
-        .children(projects);
+        .children(projects.map(|projects| div().pt(measure::OVER_THE_PROJECTS).child(projects)));
     let body = leaf
         .column()
         .child(sentence)
