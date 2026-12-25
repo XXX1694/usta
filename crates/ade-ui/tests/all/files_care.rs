@@ -34,7 +34,7 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         self.page.read_with(self.cx, |page, cx| {
             let front = page.front().unwrap().read(cx);
             front.field().unwrap().read(cx).text().to_string()

@@ -219,13 +219,6 @@ fn symbols_and_references_are_found_in_the_palette(cx: &mut TestAppContext) {
 }
 
 impl Yard<'_> {
-    fn text(&self) -> String {
-        self.page.read_with(self.cx, |page, cx| {
-            let field = page.front().unwrap().read(cx).field().unwrap();
-            field.read(cx).text().to_string()
-        })
-    }
-
     fn labels(&self) -> Vec<String> {
         self.page.read_with(self.cx, |page, _| {
             let offering = page.offering();
