@@ -79,7 +79,7 @@ impl PanelWindow {
     fn is_named(&mut self, window: &mut Window, cx: &App) {
         let view = self.cockpit.read(cx);
         let session = view.selected_session();
-        let session = session.map(|session| session.title.as_str());
+        let session = session.map(|session| session.shown_title());
         let parts = [Some(view.panel_tab().label()), session];
         let title = parts.into_iter().flatten().collect::<Vec<_>>().join(", ");
         if self.title != title {

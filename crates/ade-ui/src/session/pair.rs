@@ -176,7 +176,7 @@ impl SessionView {
             .truncate()
             .type_running_head()
             .text_color(mix(theme.muted_foreground, theme.foreground, bright))
-            .child(SharedString::from(session.title.clone()));
+            .child(SharedString::from(session.shown_title().to_owned()));
         let title = v_flex()
             .id(ids::SESSION_NAME)
             .flex_1()
