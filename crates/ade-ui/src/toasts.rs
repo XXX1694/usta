@@ -1,10 +1,10 @@
 mod stack;
 
-use ade_words as say;
 use std::rc::Rc;
 use std::time::Duration;
 
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};

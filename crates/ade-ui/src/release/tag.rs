@@ -81,6 +81,8 @@ mod tests {
     use std::path::Path;
     use std::process::Command;
 
+    use ade_words::Tongue;
+
     use super::*;
     use crate::trouble::report::plist_value;
 
@@ -128,6 +130,17 @@ mod tests {
         let shown = plist_value(&info, "CFBundleShortVersionString").unwrap();
         let build = plist_value(&info, "CFBundleVersion");
         Release::installed(&shown, build.as_deref()).unwrap()
+    }
+
+    #[test]
+    fn macos_is_told_every_tongue_a_person_can_choose() {
+        let info = told_by("info-plist.sh", &["1.2.3", "4"]).unwrap();
+        let (_, rest) = info.split_once("CFBundleLocalizations").unwrap();
+        let (told, _) = rest.split_once("</array>").unwrap();
+        for tongue in Tongue::ALL {
+            let line = format!("<string>{}</string>", tongue.code());
+            assert_eq!(told.contains(&line), tongue.is_whole(), "{line}");
+        }
     }
 
     #[test]

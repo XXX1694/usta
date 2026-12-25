@@ -8,11 +8,11 @@ mod state;
 mod telling;
 mod tile;
 
-use ade_words as say;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use ade_core::{SessionId, enclosed as text};
+use ade_words as say;
 use gpui_kit::{App, Context, Window};
 
 pub(super) use self::enclosed::enclosed_files;

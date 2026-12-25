@@ -1,4 +1,5 @@
 mod agent;
+mod anew;
 mod answers;
 mod arrival;
 mod aside;
@@ -162,6 +163,8 @@ impl Cockpit {
         let terminals = cx.new(|_| Terminals::default());
         let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
         cx.observe_global::<crate::look::Look>(Self::holds_the_words)
+            .detach();
+        cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
             .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
         Self {

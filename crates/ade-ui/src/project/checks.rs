@@ -15,8 +15,8 @@ pub(super) struct CheckFields {
 impl CheckFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
         Self {
-            name: field(say::project::name(), window, cx),
-            command: field(say::project::command(), window, cx),
+            name: field(say::project::name, window, cx),
+            command: field(say::project::command, window, cx),
         }
     }
 

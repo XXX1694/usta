@@ -82,11 +82,10 @@ impl ProjectView {
                 let rows = drafts
                     .into_iter()
                     .map(|draft| {
-                        let description =
-                            field(say::project::when_claude_code_should(), window, cx);
+                        let description = field(say::project::when_claude_code_should, window, cx);
                         let text = draft.document.description.clone();
                         description.update(cx, |state, cx| state.set_value(text, window, cx));
-                        let name = field("skill-name", window, cx);
+                        let name = field(|| "skill-name", window, cx);
                         let text = draft.document.name.clone();
                         name.update(cx, |state, cx| state.set_value(text, window, cx));
                         DraftRow {

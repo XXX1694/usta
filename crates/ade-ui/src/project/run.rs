@@ -27,9 +27,9 @@ pub(super) struct RunFields {
 impl RunFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
         Self {
-            setup: field(say::project::none(), window, cx),
-            dev: field(say::project::none(), window, cx),
-            preview: field(say::project::none(), window, cx),
+            setup: field(say::project::none, window, cx),
+            dev: field(say::project::none, window, cx),
+            preview: field(say::project::none, window, cx),
             filled: None,
         }
     }

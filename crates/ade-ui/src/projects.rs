@@ -1,12 +1,12 @@
 mod moving;
 
-use ade_words as say;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{Project, ProjectId};
 use ade_project::{Concern, Ground, ProjectError, concern};
+use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Entity, PathPromptOptions, Task, Window};
 

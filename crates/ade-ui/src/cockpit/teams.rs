@@ -127,6 +127,16 @@ impl TeamsOf {
         *teams = teams.retold(events);
     }
 
+    pub(super) fn says_it_anew(&mut self, timelines: &HashMap<SessionId, Timeline>) {
+        for (session, teams) in &mut self.teams {
+            let Some(timeline) = timelines.get(session) else {
+                continue;
+            };
+            let told = timeline.told_events().map(|event| (event.id, &**event));
+            teams.says_it_anew(&told.collect());
+        }
+    }
+
     pub(super) fn rests(&mut self, session: SessionId) {
         if let Some(teams) = self.teams.get_mut(&session) {
             teams.let_go(time::now());

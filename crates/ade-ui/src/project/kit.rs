@@ -53,8 +53,8 @@ impl KitFields {
         let body = cx.new(|cx| TextareaState::new(window, cx).auto_grow(8, 24));
         Self {
             mode: Mode::List,
-            name: field("code-reviewer", window, cx),
-            description: field(say::project::when_claude_code_should(), window, cx),
+            name: field(|| "code-reviewer", window, cx),
+            description: field(say::project::when_claude_code_should, window, cx),
             body,
             keep: false,
             note: None,

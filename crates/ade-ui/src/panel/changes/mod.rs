@@ -12,12 +12,12 @@ mod takes;
 mod timeline;
 mod walk;
 
-use ade_words as say;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use ade_core::{SessionId, TaskSession};
 use ade_git::{ChangeKind, FileDiff};
+use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
@@ -38,6 +38,7 @@ use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
 use crate::text_size;
+use crate::tongue;
 use crate::turning::Deed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +55,7 @@ pub(super) struct ReviewState {
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
     proposed: Option<String>,
+    named_in: say::Tongue,
     writes: bool,
     pub(super) shelf: Shelf,
     pub(super) wanted: Option<ShowFile>,
@@ -67,7 +69,7 @@ pub(super) struct ReviewState {
 
 impl ReviewState {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Panel>) -> Self {
-        let comment = cx.new(|cx| InputState::new(window, cx).placeholder(say::panel::comment()));
+        let comment = tongue::field(say::panel::comment, window, cx);
         let message =
             cx.new(|cx| InputState::new(window, cx).placeholder(say::panel::commit_message()));
         cx.subscribe_in(
@@ -97,6 +99,7 @@ impl ReviewState {
             comment,
             message,
             proposed: None,
+            named_in: say::tongue(),
             writes: false,
             shelf,
             wanted: None,

@@ -10,10 +10,10 @@ mod model;
 mod run;
 mod worktrees;
 
-use ade_words as say;
 use std::collections::HashMap;
 
 use ade_core::ProjectId;
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -26,6 +26,7 @@ use crate::ids;
 use crate::page;
 use crate::segmented::{Segment, segmented};
 use crate::tokens::space;
+use crate::tongue;
 use crate::widgets::quiet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -183,11 +184,11 @@ impl ProjectView {
 }
 
 fn field(
-    placeholder: &'static str,
+    hint: fn() -> &'static str,
     window: &mut Window,
     cx: &mut Context<ProjectView>,
 ) -> Entity<InputState> {
-    let state = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+    let state = tongue::field(hint, window, cx);
     cx.subscribe(&state, |_, _, event: &InputEvent, cx| {
         if matches!(event, InputEvent::Change) {
             cx.notify();

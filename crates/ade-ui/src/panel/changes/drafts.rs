@@ -77,9 +77,11 @@ impl Panel {
             .selected_session()
             .filter(|_| view.can_commit())
             .and_then(|session| view.commit_subject(session));
-        if proposed == self.review.proposed {
+        let tongue = say::tongue();
+        if proposed == self.review.proposed && tongue == self.review.named_in {
             return;
         }
+        self.review.named_in = tongue;
         let shown = proposed
             .clone()
             .unwrap_or_else(|| say::panel::commit_message().to_owned());

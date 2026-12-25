@@ -1,10 +1,10 @@
 mod when;
 
-use ade_words as say;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Instant;
 
 use ade_core::{AgentStatus, SessionId, TaskSession, enclosed};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;

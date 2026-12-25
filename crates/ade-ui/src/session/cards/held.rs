@@ -11,7 +11,6 @@ use ade_core::{
 use ade_words as say;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
 
 use super::super::SessionView;
@@ -19,6 +18,7 @@ use super::rest::Rest;
 use crate::motion::{now, turned_at};
 use crate::session::reader::Reading;
 use crate::tokens::{size, space};
+use crate::tongue;
 
 const ROOM_SHARE: f32 = 0.36;
 
@@ -46,12 +46,12 @@ pub(crate) struct Measured {
 
 impl Held {
     pub(crate) fn new(plan: bool, window: &mut Window, cx: &mut App) -> Self {
-        let placeholder = match plan {
-            true => say::cards::keep_planning_and_say(),
-            false => say::cards::deny_and_say(),
+        let hint = match plan {
+            true => say::cards::keep_planning_and_say,
+            false => say::cards::deny_and_say,
         };
         Self {
-            reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
+            reason: tongue::field(hint, window, cx),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
             field: cx.focus_handle(),
