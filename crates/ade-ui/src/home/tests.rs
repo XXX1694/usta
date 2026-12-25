@@ -278,6 +278,7 @@ fn who_waits_is_named_once_and_opens_in_the_same_place(cx: &mut TestAppContext) 
     };
     assert!(!desk.sees(ids::home_card(port.id)), "it is open");
     assert!(desk.sees(ids::home_card(install.id)));
+    desk.pass(RESTED);
     let place = head(&mut desk, port.id);
     desk.click(ids::home_card(install.id));
     desk.pass(RESTED);

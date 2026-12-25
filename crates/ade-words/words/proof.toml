@@ -142,3 +142,18 @@ ru = "Не удалось проверить. Не хватило времени
 en = "Checks stopped."
 ru = "Проверки остановлены."
 
+[seen_there]
+en = "Seen on a device"
+ru = "Видели на устройстве"
+
+[project_checks]
+en = "Checks of the project"
+ru = "Проверки проекта"
+
+[agent_ran]
+en = "Run by the agent"
+ru = "Запускал агент"
+
+[add_checks]
+en = "Add checks for this project"
+ru = "Добавить проверки проекта"
