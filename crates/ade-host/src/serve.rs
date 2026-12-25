@@ -65,6 +65,7 @@ pub async fn run_feeling(
     is_ready: impl FnOnce(),
     feels: Probe,
 ) -> io::Result<()> {
+    ade_git::keep_trust_in(&place.data);
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),

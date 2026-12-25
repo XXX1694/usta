@@ -11,8 +11,13 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 pub use kept::keep_trust_in;
 pub(crate) use place::Place;
 
+use ade_core::asked::revealed;
+
 use crate::error::GitError;
 use config::Found;
+
+const LONGEST: usize = 4_000;
+const WIDEST_GAP: usize = 4;
 
 static READ: LazyLock<Mutex<HashMap<PathBuf, Found>>> = LazyLock::new(Mutex::default);
 
@@ -26,9 +31,34 @@ pub struct FolderCommand {
 impl fmt::Display for FolderCommand {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !self.module.is_empty() {
-            write!(out, "{}: ", self.module)?;
+            write!(out, "{}: ", in_sight(&self.module))?;
         }
-        write!(out, "{} = {}", self.name, self.runs)
+        write!(out, "{} = {}", in_sight(&self.name), in_sight(&self.runs))
+    }
+}
+
+fn in_sight(told: &str) -> String {
+    let (mut shown, mut blanks) = (String::new(), 0);
+    let mut letters = told.chars();
+    for letter in letters.by_ref().take(LONGEST) {
+        if letter.is_whitespace() {
+            blanks += 1;
+            continue;
+        }
+        shown.push_str(&gap(std::mem::take(&mut blanks)));
+        shown.push(letter);
+    }
+    shown.push_str(&gap(blanks));
+    match letters.count() {
+        0 => revealed(&shown).into_owned(),
+        more => format!("{}⟨+{more}⟩", revealed(&shown)),
+    }
+}
+
+fn gap(blanks: usize) -> String {
+    match blanks {
+        0..=WIDEST_GAP => " ".repeat(blanks),
+        more => format!(" ⟨␣×{more}⟩ "),
     }
 }
 
@@ -37,6 +67,10 @@ pub fn untrusted_commands(folder: &Path) -> Vec<FolderCommand> {
         Err(GitError::Untrusted(commands)) => commands,
         _ => Vec::new(),
     }
+}
+
+pub fn may_run_git(folder: &Path) -> bool {
+    allows_around(folder).is_ok()
 }
 
 pub fn trust(folder: &Path, commands: &[FolderCommand]) -> Result<(), GitError> {

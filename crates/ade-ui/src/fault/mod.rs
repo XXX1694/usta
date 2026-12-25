@@ -10,6 +10,7 @@ mod server;
 mod stage;
 mod storage;
 mod strip;
+mod trusting;
 mod way_back;
 mod worktree;
 
@@ -30,6 +31,7 @@ pub(crate) use storage::{
     about_settings, about_unguarded_time,
 };
 pub(crate) use strip::strip;
+pub(crate) use trusting::{Goes, Stranger, ask as ask_to_trust};
 pub(crate) use worktree::{
     FULL, about_a_changed_worktree, about_conflict, about_neighbour, about_worktree,
 };

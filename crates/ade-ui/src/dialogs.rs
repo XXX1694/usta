@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests;
+mod weigh;
 
 use std::rc::Rc;
 
@@ -20,6 +21,8 @@ use crate::theme::layout;
 use crate::tokens::{Type, press, radius, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
+
+pub use self::weigh::{Doubt, weigh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {

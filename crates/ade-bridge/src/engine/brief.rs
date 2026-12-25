@@ -2,10 +2,11 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
-use ade_core::{GateStatus, TaskState};
+use ade_core::{GateStatus, TaskState, git_starts_nothing};
 use ade_project::Gates;
 use serde_json::{Value, json};
 use tokio::process::Command;
+use tokio::task::spawn_blocking;
 
 use super::Live;
 use crate::agent::Agent;
@@ -24,10 +25,14 @@ pub(super) fn context(event: &str, text: &str) -> Value {
 }
 
 async fn not_committed(folder: &Path) -> Option<String> {
+    if !may_be_read(folder).await {
+        return None;
+    }
     let status = ["--no-optional-locks", "status", "--porcelain", "-z"];
     let asked = Command::new("git")
         .args(status)
         .current_dir(folder)
+        .envs(git_starts_nothing())
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
@@ -45,6 +50,12 @@ async fn not_committed(folder: &Path) -> Option<String> {
         more => format!(" and {more} more"),
     };
     (!paths.is_empty()).then(|| format!("- Files not committed yet: {shown}{more}"))
+}
+
+pub(super) async fn may_be_read(folder: &Path) -> bool {
+    let folder = folder.to_path_buf();
+    let looked = spawn_blocking(move || ade_git::may_run_git(&folder));
+    looked.await.unwrap_or_default()
 }
 
 fn told(event: &str, facts: Vec<String>) -> Option<Value> {
