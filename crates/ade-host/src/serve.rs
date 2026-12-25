@@ -70,11 +70,13 @@ pub async fn run_feeling(
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
         None => None,
     };
+    let seats = Arc::<Seats>::default();
     let need = watch::Sender::new(Need::default());
-    let needs = who_needs_more(who_works(&bus), need.subscribe());
+    let there = Arc::clone(&seats);
+    let works = who_works(&bus, move |session| there.has_lost_its_agent(session));
+    let needs = who_needs_more(works, need.subscribe());
     let awake = keeps_awake(needs, MacDoor::default());
     let mut door = Door::opens(place, lock)?;
-    let seats = Arc::<Seats>::default();
     let windows = watch::Sender::new(0);
     let grounds = bridge.as_ref().map(|bridge| Grounds {
         seats: Arc::clone(&seats),

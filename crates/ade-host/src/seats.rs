@@ -7,6 +7,7 @@ use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError
 use serde_json::Value;
 use tokio::sync::Notify;
 
+use crate::launch::is_an_agent;
 use crate::outbox::Outbox;
 use crate::own_words::OwnWords;
 use crate::processes::inhabited;
@@ -337,6 +338,13 @@ impl Seats {
 
     pub(crate) fn seen(&self) -> Vec<Seen> {
         self.everyone().iter().map(|seat| seat.seen()).collect()
+    }
+
+    pub(crate) fn has_lost_its_agent(&self, session: SessionId) -> bool {
+        let seen = self.seen().into_iter();
+        let agents = seen.filter(|it| it.session == Some(session) && is_an_agent(&it.about));
+        let ends: Vec<bool> = agents.map(|it| it.ended.is_some()).collect();
+        !ends.is_empty() && !ends.contains(&false)
     }
 
     pub(crate) fn leaves(&self, terminal: TerminalId, who: &Arc<Outbox>) {

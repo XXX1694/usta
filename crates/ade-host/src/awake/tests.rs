@@ -1,3 +1,6 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use std::sync::{Arc, Mutex};
 
 use ade_core::TaskSession;
@@ -144,7 +147,7 @@ async fn a_mac_that_does_not_let_itself_be_kept_is_told() {
 #[tokio::test(start_paused = true)]
 async fn who_works_is_heard_from_the_sessions() {
     let bus = EventBus::default();
-    let need = who_works(&bus);
+    let need = who_works(&bus, |_| false);
     let mut one = TaskSession::new("one", "", "/work/shop");
     let two = TaskSession::new("two", "", "/work/shop");
     one.agent_status = AgentStatus::Working;
@@ -180,5 +183,21 @@ async fn the_agents_and_the_queue_keep_the_mac_awake_together() {
     assert_eq!(*need.borrow(), Need::Works, "an agent is still at work");
     agents.send_replace(Need::Nothing);
     passes(1).await;
+    assert_eq!(*need.borrow(), Need::Nothing);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_agent_that_fell_alone_does_not_keep_the_mac_awake() {
+    let bus = EventBus::default();
+    let fell = Arc::<AtomicBool>::default();
+    let asked = Arc::clone(&fell);
+    let need = who_works(&bus, move |_| asked.load(Ordering::SeqCst));
+    let mut one = TaskSession::new("one", "", "/work/shop");
+    one.agent_status = AgentStatus::Working;
+    bus.publish_session(one);
+    passes(5).await;
+    assert_eq!(*need.borrow(), Need::Works);
+    fell.store(true, Ordering::SeqCst);
+    passes(5).await;
     assert_eq!(*need.borrow(), Need::Nothing);
 }
