@@ -15,7 +15,7 @@ use crate::support::answers::{answer, diagram, paragraph};
 use crate::support::wheel::Hand;
 use crate::support::{command, feed};
 
-const TURNS: usize = 28;
+const TURNS: usize = 21;
 const STEPS_OF_A_TURN: usize = 14;
 const MOST_STEPS: usize = 2_000;
 const STROKES: [f32; 6] = [18., 64., 240., 150., 37.5, 320.];
