@@ -25,6 +25,7 @@ use gpui_kit::{
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
 pub(crate) use self::told::without_gaps;
+use crate::closed;
 use crate::fill;
 use crate::prefs;
 use crate::theme::layout;
@@ -33,7 +34,7 @@ use crate::widgets::quiet;
 pub const KEY_CONTEXT: &str = "Terminal";
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    cx.bind_keys(closed::open_bindings([
         KeyBinding::new("enter", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("tab", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-tab", NoAction, Some(KEY_CONTEXT)),
@@ -45,7 +46,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-shift-c", Copy, Some(KEY_CONTEXT)),
         #[cfg(not(target_os = "macos"))]
         KeyBinding::new("ctrl-shift-v", Paste, Some(KEY_CONTEXT)),
-    ]);
+    ]));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

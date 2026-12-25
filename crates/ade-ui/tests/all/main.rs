@@ -32,6 +32,7 @@ mod changes_keys;
 mod changes_list;
 mod changes_race;
 mod changes_undo;
+mod closed;
 mod closing;
 mod cockpit_state;
 mod commit_quick;
