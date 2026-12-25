@@ -41,7 +41,7 @@ fn the_scenes_show_the_three_kinds_of_the_guard() {
         (
             Scene::GuardText,
             Kind::Foreign,
-            "Wants to run the project’s “seed” script",
+            "Wants to run the project's “seed” script",
         ),
     ] {
         let wish = wish_of(scene);
