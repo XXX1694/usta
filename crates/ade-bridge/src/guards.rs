@@ -129,10 +129,9 @@ async fn question(
         Some(duty) => duty.asks(event, tool, input).await,
         None => reason(guard_of(tool, input, Place::default()), None),
     };
-    match reason {
-        Some(reason) => Some(asks_first(&reason)),
-        None => commits_a_secret(event, tool, input).await,
-    }
+    let secret = commits_a_secret(event, tool, input).await;
+    let said: Vec<String> = secret.into_iter().chain(reason).collect();
+    (!said.is_empty()).then(|| asks_first(&said.join(" ")))
 }
 
 #[derive(Default)]
@@ -181,10 +180,10 @@ impl Duty {
     }
 }
 
-async fn commits_a_secret(event: &HookEvent, tool: &str, input: &Value) -> Option<Value> {
+async fn commits_a_secret(event: &HookEvent, tool: &str, input: &Value) -> Option<String> {
     let folder = event.common.cwd.clone()?;
     let (tool, input) = (tool.to_owned(), input.clone());
-    let looks = move || secret_guard::verdict(&tool, &input, &folder);
+    let looks = move || secret_guard::reason(&tool, &input, &folder);
     tokio::task::spawn_blocking(looks).await.ok().flatten()
 }
 

@@ -95,6 +95,10 @@ while IFS= read -r line; do
     while [ ! -e '@ROOT@/built' ]; do sleep 0.05; done
     hook notify UserPromptSubmit ',"prompt":"The build is over"'
     ;;
+  *serves*)
+    hook notify PostToolUse ',"tool_name":"Bash","tool_use_id":"t4","tool_input":{"command":"make serve"},"tool_response":{"stdout":"","stderr":"","backgroundTaskId":"b2"}'
+    while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done
+    ;;
   *leaves*)
     echo "$text" >> result.txt
     hook ask Stop ',"last_assistant_message":"It is done"' > /dev/null &
@@ -121,7 +125,7 @@ while IFS= read -r line; do
     ;;
   *pushes*)
     echo KEY=quiet > .env
-    for command in 'git push -f' 'git add .env'; do
+    for command in 'git push -f origin main' 'git add .env'; do
       call=",\"tool_name\":\"Bash\",\"tool_use_id\":\"t3\",\"tool_input\":{\"command\":\"$command\"}"
       if hook guard PreToolUse "$call" | grep -q '"permissionDecision":"ask"'; then
         hook ask PermissionRequest "$call" >> '@ROOT@/answers'
