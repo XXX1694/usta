@@ -277,3 +277,7 @@ Helvetica
 Arial
 IBM Plex Sans
 Lilex
+Process completed with exit code
+panicked at
+Error:
+not ok

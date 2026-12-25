@@ -159,7 +159,7 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(StopAgent),
         ),
         command(
-            Some(Part::Knowledge),
+            FOR_EVERYBODY,
             say::knowledge::save_a_decision,
             IconName::Bookmark,
             say::knowledge::save_a_decision_also,

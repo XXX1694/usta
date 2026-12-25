@@ -53,6 +53,10 @@ pub fn queue_over_line(id: QueueTaskId) -> ElementId {
     of("queue-over-line", id)
 }
 
+pub fn queue_over_spent(id: QueueTaskId) -> ElementId {
+    of("queue-over-spent", id)
+}
+
 pub fn queue_over_way(id: QueueTaskId) -> ElementId {
     of("queue-over-way", id)
 }

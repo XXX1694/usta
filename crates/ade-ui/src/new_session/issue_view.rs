@@ -161,7 +161,7 @@ impl NewSessionForm {
             .hid_something
             .then(|| line(say::pr::hidden_text_removed().to_owned(), cx));
         let is_mine = taken.issue.author.standing == Standing::Me;
-        let asks = (!is_mine).then(|| line(say::issue::asks_before_commands().to_owned(), cx));
+        let asks = (!is_mine).then(|| line(say::servers::claude_will_ask_here().to_owned(), cx));
         let has_text = !taken.body.text.trim().is_empty();
         v_flex()
             .id(ids::NEW_SESSION_ISSUE)

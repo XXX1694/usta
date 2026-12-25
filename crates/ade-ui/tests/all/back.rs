@@ -8,7 +8,7 @@ use ade_git::Checkpoints;
 use ade_ui::cockpit::{BackStands, NoPoint};
 use ade_ui::{Shell, command_palette, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::repo::Repo;
@@ -306,4 +306,51 @@ fn an_undo_that_cannot_be_compared_touches_nothing(cx: &mut TestAppContext) {
     let undo = desk.wants(cx);
     assert!(undo.seen.is_some(), "it is compared again");
     assert!(undo.leave.contains(&"cart.rs".to_owned()));
+}
+
+#[gpui_kit::test]
+fn enter_does_what_the_main_button_says(cx: &mut TestAppContext) {
+    let (mut desk, cx) = desk(cx);
+    asks_to_go_back(&desk, cx);
+    press(cx, "enter");
+    let wanted = desk.wants(cx);
+    assert_eq!(wanted.checkpoint, desk.point);
+    assert!(wanted.leave.contains(&"notes.md".to_owned()), "mine stay");
+    desk.goes_back(&wanted, cx);
+    assert!(sees(ids::SESSION_WENT_BACK, cx));
+}
+
+#[gpui_kit::test]
+fn enter_waits_while_the_main_button_rests(cx: &mut TestAppContext) {
+    let (mut desk, cx) = desk(cx);
+    asks_to_go_back(&desk, cx);
+    let mut working = desk.session.clone();
+    working.agent_status = AgentStatus::Working;
+    working.touch();
+    feed(&desk.shell, cx, vec![BusEvent::Session(Arc::new(working))]);
+    press(cx, "enter");
+    pass(UNTIL_IT_STANDS, cx);
+    assert!(desk.wanted.try_recv().is_none());
+    assert!(sees(ids::BACK_YES, cx), "the question stays open");
+}
+
+#[gpui_kit::test]
+fn the_answers_stand_in_the_smallest_window(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(cx);
+    for at in 0..14 {
+        desk.repo.write(&format!("page{at}.rs"), "written since\n");
+    }
+    cx.simulate_resize(size(px(880.), px(640.)));
+    frame(cx);
+    asks_to_go_back(&desk, cx);
+    pass(UNTIL_IT_STANDS, cx);
+    let bounds = |id: ElementId, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(id).unwrap().bounds())
+    };
+    let answer = bounds(ids::BACK_YES.into(), cx);
+    let list = bounds(ids::BACK_LIST.into(), cx);
+    assert!(answer.bottom() < px(640.), "{answer:?}");
+    assert!(list.bottom() <= answer.top(), "{list:?} {answer:?}");
+    let mine = bounds(ids::back_group("mine"), cx);
+    assert!(mine.top() >= list.top() && mine.top() < list.top() + px(8.));
 }

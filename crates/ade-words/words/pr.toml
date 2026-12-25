@@ -264,10 +264,10 @@ with = ["agent"]
 en = "Give to {agent}"
 ru = "Отдать {agent}"
 
-[give_many_to]
-with = ["n: count", "agent"]
-en = { one = "Give {n} to {agent}", other = "Give {n} to {agent}" }
-ru = { one = "Отдать {agent} {n} замечание", few = "Отдать {agent} {n} замечания", many = "Отдать {agent} {n} замечаний" }
+[give_comments]
+with = ["n: count"]
+en = { one = "Give {n} comment", other = "Give {n} comments" }
+ru = { one = "Отдать {n} замечание", few = "Отдать {n} замечания", many = "Отдать {n} замечаний" }
 
 [in_the_field]
 en = "In the field"

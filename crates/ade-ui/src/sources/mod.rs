@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId, time};
-use ade_project::LogSource;
+use ade_project::{LogSource, ProjectError};
 use ade_services::{Log, Page, Pipe};
 use chrono::{DateTime, Utc};
 use gpui_kit::prelude::*;
@@ -53,6 +53,7 @@ pub struct Sources {
     terminals: Entity<Terminals>,
     home: Option<PathBuf>,
     known: HashMap<ProjectId, Vec<LogSource>>,
+    unread: HashMap<ProjectId, ProjectError>,
     pages: HashMap<Place, Arc<Page>>,
     ended: HashMap<Place, DateTime<Utc>>,
     running: HashMap<Place, Running>,
@@ -80,6 +81,7 @@ impl Sources {
             terminals,
             home: None,
             known: HashMap::new(),
+            unread: HashMap::new(),
             pages: HashMap::new(),
             ended: HashMap::new(),
             running: HashMap::new(),
