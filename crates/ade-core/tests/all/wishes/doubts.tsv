@@ -53,12 +53,12 @@ Final	erase what is in files	cat /dev/null > package.json
 Final	erase what is in files	truncate -s 0 prod.db
 Usual	run a command	echo x > .git/hooks/pre-commit
 Noticeable	read files that may hold passwords	kubectl get secrets -o yaml
-Usual	run a command	kubectl scale deploy web --replicas=0
+Final	change what runs on a server	kubectl scale deploy web --replicas=0
 Usual	run a command	terraform plan
 Final	delete data from a database	alembic downgrade base
 Final	delete data from a database	goose down-to 0
-Noticeable	change something on GitHub	gh api -XDELETE repos/a/b
-Noticeable	change something on GitHub	gh repo edit --visibility public
+Final	delete things on a server	gh api -XDELETE repos/a/b
+Final	change the settings of a repository	gh repo edit --visibility public
 Usual	run a command	gh extension install a/b
 Noticeable	change something on GitHub	gh pr close 1
 Final	delete a folder with everything in it	pnpm -r exec rm -rf node_modules
@@ -108,7 +108,7 @@ Noticeable	change files outside this project	git diff > ../x.patch
 Usual	change files	sort x -o x
 Noticeable	change files outside this project and install a package	pip install -t ~/x a
 Usual	run a command	rsync -e 'sh x' a b
-Noticeable	connect to another computer	rsync -avz -e ssh dist deploy@host:/srv
+Final	copy files to host	rsync -avz -e ssh dist deploy@host:/srv
 Usual	run a command	sort --compress-program=/tmp/x a
 Usual	run a command	eslint -c /tmp/evil.js .
 Usual	check the code	eslint -c eslint.config.js .

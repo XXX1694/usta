@@ -202,7 +202,7 @@ fn usta_leaves_every_project_on_one_press_and_takes_nothing_else_along(cx: &mut 
     fs::write(&file, "{ \"model\": \"opus\" }").unwrap();
     let ids_of = [stand.add(&shop, cx), stand.add(&blog, cx)];
     assert!(fs::read_to_string(&file).unwrap().contains("usta-hook"));
-    cx.simulate_resize(size(px(1440.), px(1600.)));
+    cx.simulate_resize(size(px(1440.), px(2600.)));
     stand
         .cockpit
         .update(cx, |cockpit, cx| cockpit.show_settings(cx));

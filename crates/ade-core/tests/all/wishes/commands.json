@@ -889,7 +889,7 @@
  {
   "command": "gh pr merge 12 --squash",
   "en": "wants to merge a pull request",
-  "ru": "хочет влить PR",
+  "ru": "хочет слить PR",
   "notes": [
    [
     "This cannot be undone.",
@@ -907,27 +907,27 @@
  },
  {
   "command": "gh release create v1",
-  "en": "wants to change something on GitHub",
-  "ru": "хочет изменить что-то на GitHub",
+  "en": "wants to publish a release",
+  "ru": "хочет опубликовать выпуск",
   "notes": [
    [
-    "This leaves your Mac.",
-    "Это уйдёт с вашего Mac."
+    "People may see this at once.",
+    "Это сразу могут увидеть люди."
    ]
   ],
-  "level": 1
+  "level": 2
  },
  {
   "command": "gh api -X DELETE repos/a/b",
-  "en": "wants to change something on GitHub",
-  "ru": "хочет изменить что-то на GitHub",
+  "en": "wants to delete things on a server",
+  "ru": "хочет удалить что-то на сервере",
   "notes": [
    [
-    "This leaves your Mac.",
-    "Это уйдёт с вашего Mac."
+    "This cannot be undone.",
+    "Вернуть будет нельзя."
    ]
   ],
-  "level": 1
+  "level": 2
  },
  {
   "command": "ssh host uptime",

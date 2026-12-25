@@ -31,6 +31,20 @@ pub fn bring_in_a_stranger(root: &Path) -> Result<Brought, GitError> {
     bring(root, Kin::Stranger, &Limit::of(LIMIT))
 }
 
+pub fn fetch_own_branch(root: &Path) -> Result<(), GitError> {
+    let repo = repo::open(root)?;
+    let branch = repo::branch(&repo)?.ok_or(GitError::Detached)?;
+    let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+    Git::at(&repo::root(&repo)?).runs_within(
+        &["fetch", "--quiet", "origin", &refspec],
+        &Limit::of(FETCH_LIMIT),
+    )
+}
+
+pub fn bring_in_the_base(root: &Path, base: &str) -> Result<Brought, GitError> {
+    bring_from(root, Some(base), Kin::Known, &Limit::of(LIMIT))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kin {
     Known,
@@ -38,6 +52,15 @@ enum Kin {
 }
 
 fn bring(root: &Path, kin: Kin, limit: &Limit) -> Result<Brought, GitError> {
+    bring_from(root, None, kin, limit)
+}
+
+fn bring_from(
+    root: &Path,
+    other: Option<&str>,
+    kin: Kin,
+    limit: &Limit,
+) -> Result<Brought, GitError> {
     let repo = repo::open(root)?;
     gives_back_a_mark(&repo)?;
     if let Some(begun) = halfway(&repo) {
@@ -49,6 +72,7 @@ fn bring(root: &Path, kin: Kin, limit: &Limit) -> Result<Brought, GitError> {
     }
     let root = repo::root(&repo)?;
     let git = Git::at(&root);
+    let branch = other.unwrap_or(&branch);
     let theirs = format!("refs/remotes/origin/{branch}");
     let refspec = format!("+refs/heads/{branch}:{theirs}");
     git.runs_within(

@@ -294,6 +294,7 @@ fn the_folder_of_the_project_is_not_outside_of_it() {
         let place = Place {
             folder: Some(folder),
             at: Some(Path::new(at)),
+            ..Place::default()
         };
         wants(&wish::from(command, place), Tongue::English)
     };
@@ -531,7 +532,10 @@ fn what_runs_from_an_address_is_not_a_script_of_the_project() {
 fn a_file_outside_the_project_is_told_so_before_it_is_changed() {
     let folder = Path::new("/work/atlas/.claude/worktrees/one");
     let told = |tool: &str, what: &str, folder: Option<&Path>| {
-        let place = Place { folder, at: None };
+        let place = Place {
+            folder,
+            ..Place::default()
+        };
         let request = wish::Request {
             tool,
             what,
