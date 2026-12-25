@@ -230,10 +230,7 @@ fn deed_08_a_mistake_is_mended_by_an_offered_deed(cx: &mut TestAppContext) {
     hand.presses("cmd-.", &mut yard);
     let page = yard.page.clone();
     wait_until(yard.cx, "the menu of remedies", |cx| {
-        page.read_with(cx, |page, cx| {
-            let field = page.front().unwrap().read(cx).field().unwrap();
-            field.read(cx).code_action_menu_state().open
-        })
+        page.read_with(cx, |page, _| page.mending().is_some())
     });
     hand.presses("enter", &mut yard);
     wait_until(yard.cx, "the line to be gone", |cx| {
