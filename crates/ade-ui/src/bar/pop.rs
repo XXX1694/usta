@@ -16,11 +16,11 @@ use super::proven::parts;
 use super::rooms::Drawn;
 use super::told::told_of;
 use crate::fault::{Fault, Notice};
+use crate::ids;
 use crate::motion::entering_in;
 use crate::tokens::bar::{EDGE, HEIGHT, POPOVER};
 use crate::tokens::{Type, motion, press, radius, space};
 use crate::words::Words as _;
-use crate::ids;
 
 const COMPACT: &str = "/compact";
 
