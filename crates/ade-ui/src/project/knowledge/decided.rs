@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use ade_project::DecisionStatus;
 use ade_project::knowledge::Owner;
 use ade_words as say;
@@ -6,6 +8,11 @@ use ade_words::figures::grouped;
 use super::line::{Act, Fold, Line, Opens, Section};
 use super::lines::Unfolded;
 use crate::cockpit::KeptDecision;
+use crate::decisions::day_of;
+
+pub(super) fn id_of(file: &Path) -> String {
+    format!("decision-{}", file.display())
+}
 
 pub(super) fn decided(unfolded: &Unfolded, section: Section) -> Vec<Line> {
     if unfolded.decided.is_empty() {
@@ -23,13 +30,13 @@ pub(super) fn decided(unfolded: &Unfolded, section: Section) -> Vec<Line> {
     }
     for (kept, has_place) in unfolded.decided {
         let file = &kept.decision.file;
-        let id = format!("decision-{}", file.display());
+        let id = id_of(file);
         let is_open = unfolded.decision == Some(file.as_path());
         told.push(Line {
             is_inside: true,
             is_open: Some(is_open),
             is_missing: kept.decision.status != DecisionStatus::Accepted,
-            label: Some(kept.decision.date.clone()).filter(|date| !date.is_empty()),
+            label: Some(day_of(&kept.decision.date)).filter(|date| !date.is_empty()),
             note: replaced(kept, unfolded),
             ..Line::new(
                 &id,

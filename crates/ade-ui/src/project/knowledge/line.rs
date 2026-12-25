@@ -144,10 +144,14 @@ impl Line {
     }
 
     pub fn key(&self) -> u64 {
-        let mut key: u64 = 0xcbf2_9ce4_8422_2325;
-        for byte in self.id.bytes() {
-            key = (key ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        key
+        key_of(&self.id)
     }
+}
+
+pub(super) fn key_of(id: &str) -> u64 {
+    let mut key: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in id.bytes() {
+        key = (key ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    key
 }

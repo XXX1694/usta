@@ -17,6 +17,7 @@ use ade_project::knowledge::Owner;
 use ade_words as say;
 use gpui_kit::{AnyElement, Context, KeyDownEvent, Task, Window};
 
+use line::key_of;
 pub use line::{Act, Fold, Line, Opens, Removal, Section};
 pub use lines::{Unfolded, lines};
 
@@ -41,6 +42,7 @@ pub(super) struct Fields {
     looking: Option<Task<()>>,
     lines: Vec<Line>,
     walk: Walk<u64>,
+    seeks: Option<u64>,
     file: Option<FilePage>,
     problem: Option<String>,
     from: Option<From>,
@@ -75,6 +77,7 @@ impl Fields {
             looking: None,
             lines: Vec::new(),
             walk: Walk::new(cx),
+            seeks: None,
             file: None,
             problem: None,
             from: None,
@@ -180,6 +183,8 @@ impl ProjectView {
             .update(cx, |cockpit, _| cockpit.take_the_decision());
         let forms = &mut self.forms;
         forms.knowledge.folds.insert(Fold::Decisions);
+        let sought = asked.as_deref().map(|file| key_of(&decided::id_of(file)));
+        forms.knowledge.seeks = sought;
         forms.knowledge.decision = asked;
         forms.knowledge.file = None;
         forms.kit.show(Mode::List);
@@ -187,7 +192,7 @@ impl ProjectView {
         self.look_at_knowledge(cx);
     }
 
-    pub(super) fn lay_knowledge(&mut self, window: &Window, cx: &Context<Self>) {
+    pub(super) fn lay_knowledge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.shows_knowledge() {
             return;
         }
@@ -207,6 +212,12 @@ impl ProjectView {
         let order = fields.lines.iter().map(Line::key).collect();
         let held = fields.walk.is_focused(window);
         fields.walk.lay(order, None, held);
+        let sought = fields.seeks.filter(|key| fields.line(*key).is_some());
+        if let Some(key) = sought {
+            fields.seeks = None;
+            fields.walk.go(key);
+            window.focus(fields.walk.focus(), cx);
+        }
     }
 
     pub fn knowledge_lines(&self) -> &[Line] {

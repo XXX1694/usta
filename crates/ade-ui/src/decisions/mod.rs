@@ -2,9 +2,10 @@ mod form;
 
 use std::path::{Path, PathBuf};
 
-use ade_core::{EventId, ProjectId, SessionId, TaskSession};
+use ade_core::{EventId, ProjectId, SessionId, TaskSession, time};
 use ade_project::MadeIn;
-use ade_words as say;
+use ade_words::{self as say, figures};
+use chrono::{Datelike as _, Local, NaiveDate};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Window};
@@ -16,6 +17,7 @@ use crate::cockpit::Cockpit;
 use crate::dialogs;
 
 const LONGEST_TITLE: usize = 90;
+pub(crate) const DAY: &str = "%Y-%m-%d";
 
 #[derive(Clone, Debug)]
 pub struct Said {
@@ -48,6 +50,18 @@ pub fn said_in(cockpit: &Cockpit, session: SessionId, event: EventId, text: &str
 
 fn is_a_copy(session: &TaskSession, root: &Path) -> bool {
     session.project_root != root
+}
+
+pub fn day_of(date: &str) -> String {
+    let Ok(day) = NaiveDate::parse_from_str(date, DAY) else {
+        return date.to_owned();
+    };
+    let today = time::now().with_timezone(&Local).date_naive();
+    let named = figures::day(day.month0() as usize, day.day());
+    match day.year() == today.year() {
+        true => named,
+        false => format!("{named} {}", day.year()),
+    }
 }
 
 pub fn title_of(text: &str) -> String {

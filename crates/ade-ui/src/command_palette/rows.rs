@@ -167,7 +167,7 @@ pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
             let target = Target::Decision(kept.project, kept.decision.file.clone());
             let face = Face::Decision {
                 project: project_of(cockpit, Some(kept.project)),
-                date: kept.decision.date.clone().into(),
+                date: decisions::day_of(&kept.decision.date).into(),
             };
             Rc::new(found_in_a_talk(label, target, face))
         });

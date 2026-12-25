@@ -49,7 +49,11 @@ pub(super) fn list(
     let sections = Section::ALL.into_iter().filter_map(|section| {
         let mut rows: Vec<Stateful<Div>> = Vec::new();
         for line in fields.lines.iter().filter(|line| line.section == section) {
-            rows.push(row(fields, line, model_of(line, setup), cx));
+            let shown = row(fields, line, model_of(line, setup), cx);
+            let is_here = fields.walk.is_here(line.key());
+            rows.push(shown.when(is_here, |row| {
+                row.relative().child(fields.walk.sight_in(&view.scroll))
+            }));
             if with_tools == Some(line.id.as_str()) {
                 rows.push(kit_tools(project, setup, cx));
                 rows.extend(kit::suggested(project, setup, cx));
@@ -102,7 +106,9 @@ fn row(
     let theme = cx.theme();
     let quiet = theme.muted_foreground;
     let is_live = line.act != Act::Nothing;
-    let ink = match line.is_missing || matches!(line.act, Act::Quiet(_) | Act::Nothing) {
+    let ink = match line.is_missing
+        || matches!(line.act, Act::Quiet(_) | Act::Nothing | Act::AskClaude)
+    {
         true => quiet,
         false => theme.foreground,
     };
@@ -115,7 +121,10 @@ fn row(
         .when(!line.is_long, Styled::truncate)
         .type_body()
         .text_color(ink)
-        .child(SharedString::from(line.name.clone()));
+        .map(|name| match line.is_long {
+            true => name.child(SharedString::from(line.name.clone())),
+            false => name.child(coded(&line.name, cx)),
+        });
     let is_a_fold = matches!(line.act, Act::Fold(_));
     let count = line.label.clone().filter(|_| is_a_fold);
     let count = count.map(|count| page::hint(count, cx).tabular().flex_none());
@@ -205,6 +214,21 @@ fn row(
         })
         .keyboard_ring(cx);
     fields.walk.stop(key, entry)
+}
+
+fn coded(said: &str, cx: &Context<ProjectView>) -> Div {
+    let pieces = said.split('`').enumerate();
+    h_flex().min_w_0().children(
+        pieces
+            .filter(|(_, piece)| !piece.is_empty())
+            .map(|(at, piece)| {
+                let piece = SharedString::from(piece.replace(' ', "\u{a0}"));
+                match at % 2 {
+                    0 => div().min_w_0().truncate().child(piece),
+                    _ => mono(piece, cx).min_w_0().truncate(),
+                }
+            }),
+    )
 }
 
 fn pencil(line: &Line, key: u64, cx: &Context<ProjectView>) -> Option<Button> {

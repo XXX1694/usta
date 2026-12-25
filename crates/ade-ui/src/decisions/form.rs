@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme, WindowExt as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, Entity, TestSupportExt, Window, div};
 
-use super::{Said, title_of};
+use super::{DAY, Said, title_of};
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{Cockpit, KeptDecision};
 use crate::folio::{blank, labelled, lines, measure, parted};
@@ -22,7 +22,6 @@ use crate::words::Words as _;
 
 const TEXT_LINES: usize = 10;
 const WHY_LINES: usize = 4;
-const DAY: &str = "%Y-%m-%d";
 
 pub struct DecisionForm {
     cockpit: Entity<Cockpit>,

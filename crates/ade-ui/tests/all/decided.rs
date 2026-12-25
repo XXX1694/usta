@@ -143,6 +143,13 @@ fn a_decision_is_found_by_a_russian_word_and_leads_to_its_place(cx: &mut TestApp
     let place = lines.iter().find(|line| matches!(line.act, Act::Place(..)));
     let place = place.expect("the decision is unfolded").clone();
     assert_eq!(place.name, "Where it was made");
+    let row = lines.iter().find(|line| line.name == new.title).unwrap();
+    let row = ids::knowledge_row(&row.id);
+    cx.update(|window, _| {
+        let page = window.find(ids::PROJECT_SCROLL).bounds();
+        let row = window.find(row).bounds();
+        assert!(row.top() >= page.top() && row.bottom() <= page.bottom());
+    });
     assert!(
         lines
             .iter()

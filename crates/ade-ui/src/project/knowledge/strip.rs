@@ -116,13 +116,13 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         .child(
             h_flex()
                 .w_full()
+                .flex_wrap()
                 .items_baseline()
-                .gap(space::S5)
+                .justify_between()
+                .gap_x(space::S5)
                 .child(
                     div()
                         .id(ids::KNOWLEDGE_WHOLE)
-                        .flex_1()
-                        .min_w_0()
                         .type_title()
                         .child(
                             h_flex()
