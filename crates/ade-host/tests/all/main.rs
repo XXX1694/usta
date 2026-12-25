@@ -12,6 +12,7 @@ mod house;
 mod ledger;
 mod link;
 mod night;
+mod phone;
 mod queue;
 mod raised;
 mod safe;

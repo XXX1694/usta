@@ -91,10 +91,11 @@ pub struct Yard {
     pub house: House,
     pub window: Window,
     pub shop: Project,
+    pub terminal: Option<TerminalId>,
     seen: Vec<QueuedTask>,
 }
 
-fn executable(file: &Path, text: &str) {
+pub fn executable(file: &Path, text: &str) {
     fs::write(file, text).unwrap();
     fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
 }
@@ -127,7 +128,7 @@ pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
     (folder, shop)
 }
 
-fn outfit(folder: &Path) -> Outfit {
+pub fn outfit(folder: &Path) -> Outfit {
     let root = folder.canonicalize().unwrap();
     let mut kit = Kit::plain(root.join("shell").display().to_string());
     kit.claude = root.join("claude").display().to_string();
@@ -161,6 +162,7 @@ impl Yard {
             house,
             window,
             shop,
+            terminal: None,
             seen: Vec::new(),
         }
     }
@@ -175,7 +177,9 @@ impl Yard {
             .in_directory(&session.project_root)
             .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
         let about = From::Agent(AgentKind::Claude, None).about(&options);
-        let spawn = Spawn::of(TerminalId::new(), Some(session.id), &options).about(about);
+        let terminal = TerminalId::new();
+        self.terminal = Some(terminal);
+        let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
         self.window.says(ToHost::Spawn(spawn)).await;
         session
     }
