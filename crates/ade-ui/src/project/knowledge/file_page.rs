@@ -98,11 +98,9 @@ pub(super) fn page_of(page: &FilePage, leaf: Leaf, cx: &Context<ProjectView>) ->
         });
     v_flex()
         .w_full()
-        .child(leaf.row(None, head).pt(space::S6))
-        .child(leaf.row(None, text).pt(space::S4))
+        .child(leaf.row(head).pt(space::S6))
+        .child(leaf.row(text).pt(space::S4))
         .children(said)
-        .when(!is_kept, |body| {
-            body.child(leaf.row(None, actions).pt(space::S4))
-        })
+        .when(!is_kept, |body| body.child(leaf.row(actions).pt(space::S4)))
         .into_any_element()
 }

@@ -75,13 +75,9 @@ pub(super) fn header(
     asked: bool,
     cx: &Context<ProjectView>,
 ) -> impl IntoElement {
-    let logo = |size| stack_mark(project.stack.as_deref(), size, cx);
     let path = h_flex()
         .w_full()
         .gap(space::S2)
-        .when(!leaf.annotated(), |line| {
-            line.child(logo(size::ICON_SM.px()))
-        })
         .child(
             mono(home_path(&project.root), cx)
                 .min_w_0()
@@ -117,7 +113,7 @@ pub(super) fn header(
         leaf,
         Opening {
             title: project.name.clone().into(),
-            sign: Some(logo(size::LOGO.px())),
+            sign: Some(stack_mark(project.stack.as_deref(), size::LOGO.px(), cx)),
             under: Some(path),
             actions: Some(actions.into_any_element()),
         },

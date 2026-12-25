@@ -12,7 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
 use crate::fill;
-use crate::folio::{blank, measure};
+use crate::folio::blank;
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::text_size::within;
@@ -349,8 +349,6 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
     let cancel = Button::new(ids::QUESTION_CANCEL)
         .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
-        .ml_auto()
-        .mr(-press::PAD)
         .track_focus(&choice.no)
         .on_click(|_, window, cx| window.close_dialog(cx));
     h_flex()
@@ -364,10 +362,7 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
 }
 
 pub fn form(dialog: Dialog, title: &'static str, window: &Window, cx: &App) -> Dialog {
-    let head = div()
-        .pl(measure::LABEL + measure::LABEL_GAP)
-        .type_title()
-        .child(title);
+    let head = div().type_title().child(title);
     dialog
         .entrance(DialogEntrance::Fade)
         .rounded(radius::LG)

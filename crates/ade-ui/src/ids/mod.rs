@@ -123,6 +123,7 @@ pub const GALLERY_SCROLL: &str = "gallery-scroll";
 pub const HOME_NEW_SESSION: &str = "home-new-session";
 pub const HOME_START: &str = "home-start";
 pub const SESSION_OPEN_TERMINAL: &str = "session-open-terminal";
+pub const PAGE_RUNNING_HEAD: &str = "page-running-head";
 pub const SESSION_BLANK: &str = "session-blank";
 pub const SESSION_FIRST: &str = "session-first";
 pub const SESSION_FIRST_WAITS: &str = "session-first-waits";

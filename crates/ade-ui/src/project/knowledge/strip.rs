@@ -63,7 +63,7 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         let later = page::hint(say::knowledge::known_after_the_first(), cx)
             .id(ids::KNOWLEDGE_WHOLE)
             .test_support();
-        return leaf.row(None, later).pt(space::S6);
+        return leaf.row(later).pt(space::S6);
     };
     let whole = shares.whole().max(1) as f32;
     let shown: Vec<Part> = parts(shares, cx)
@@ -139,5 +139,5 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         )
         .child(bar)
         .child(names);
-    leaf.row(None, body).pt(space::S6)
+    leaf.row(body).pt(space::S6)
 }

@@ -14,6 +14,7 @@ pub const KNOWLEDGE_THEIRS: &str = "knowledge-theirs";
 pub const KNOWLEDGE_MINE: &str = "knowledge-mine";
 pub const KNOWLEDGE_NOTE: &str = "knowledge-note";
 pub const KNOWLEDGE_TOOLS: &str = "knowledge-tools";
+pub const KNOWLEDGE_ACTS: &str = "knowledge-acts";
 
 pub fn knowledge_row(name: &str) -> ElementId {
     scoped("knowledge-row", name.to_owned())

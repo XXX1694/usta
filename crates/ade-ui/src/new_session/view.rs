@@ -255,13 +255,11 @@ impl NewSessionForm {
         let cancel = Button::new(ids::NEW_SESSION_CANCEL)
             .label(say::new_session::cancel())
             .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
             .track_focus(&self.cancel_focus)
             .idle(cx, self.is_waiting())
             .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)));
         div()
             .w_full()
-            .pl(measure::LABEL + measure::LABEL_GAP)
             .pt(space::S1)
             .child(parted(start, Some(cancel.into_any_element())))
     }

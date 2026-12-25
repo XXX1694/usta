@@ -24,8 +24,6 @@ use crate::tokens::{Type, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
-const PERSON: &str = "You";
-
 pub(in crate::session) struct Given {
     message: Option<u64>,
     event: TraceEvent,
@@ -38,7 +36,7 @@ impl Given {
     fn new(session: SessionId, text: &str, message: Option<u64>, came: Instant) -> Self {
         let text = text.trim();
         let title = text.lines().next().unwrap_or_default().to_owned();
-        let event = TraceEvent::new(session, Stage::Direct, PERSON, TraceKind::Prompt, title);
+        let event = TraceEvent::new(session, Stage::Direct, "", TraceKind::Prompt, title);
         Self {
             message,
             event: event.with_payload(TracePayload::Text {

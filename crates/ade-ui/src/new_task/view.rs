@@ -218,14 +218,12 @@ impl NewTaskForm {
         let close = Button::new(ids::NEW_TASK_CLOSE)
             .label(say::queue::close())
             .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
             .on_click(cx.listener(|_, _, window, cx| {
                 use gpui_kit::component::WindowExt as _;
                 window.close_dialog(cx);
             }));
         div()
             .w_full()
-            .pl(measure::LABEL + measure::LABEL_GAP)
             .pt(space::S1)
             .child(parted(add, Some(close.into_any_element())))
     }

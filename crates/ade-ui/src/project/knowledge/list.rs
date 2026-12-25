@@ -17,7 +17,7 @@ use crate::ids;
 use crate::page::{self, Leaf};
 use crate::project::kit;
 use crate::project::model::model_word;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, radius, sheet, size, space, width};
 use crate::widgets::{inline_icon, mono};
 
 pub(super) fn list(
@@ -48,7 +48,24 @@ pub(super) fn list(
     let with_tools = with_tools.map(|line| line.id.as_str());
     let sections = Section::ALL.into_iter().filter_map(|section| {
         let mut rows: Vec<Stateful<Div>> = Vec::new();
-        for line in fields.lines.iter().filter(|line| line.section == section) {
+        let lines = fields.lines.iter().filter(|line| line.section == section);
+        let lines: Vec<&Line> = lines.collect();
+        for (at, line) in lines.iter().copied().enumerate() {
+            if line.is_a_word {
+                if !at
+                    .checked_sub(1)
+                    .is_some_and(|before| lines[before].is_a_word)
+                {
+                    let words = lines[at..].iter().copied();
+                    rows.push(acts(
+                        fields,
+                        words.take_while(|line| line.is_a_word),
+                        view,
+                        cx,
+                    ));
+                }
+                continue;
+            }
             let shown = row(fields, line, model_of(line, setup), cx);
             let is_here = fields.walk.is_here(line.key());
             rows.push(shown.when(is_here, |row| {
@@ -72,6 +89,55 @@ pub(super) fn list(
         .children(sections)
         .test_support()
         .into_any_element()
+}
+
+fn acts<'a>(
+    fields: &Fields,
+    words: impl Iterator<Item = &'a Line>,
+    view: &ProjectView,
+    cx: &Context<ProjectView>,
+) -> Stateful<Div> {
+    let words: Vec<_> = words
+        .map(|line| {
+            let is_here = fields.walk.is_here(line.key());
+            word(fields, line, cx).when(is_here, |word| {
+                word.relative().child(fields.walk.sight_in(&view.scroll))
+            })
+        })
+        .collect();
+    page::entry(ids::KNOWLEDGE_ACTS)
+        .pl(space::S5 + size::ICON + space::S3 - space::S2)
+        .pb(space::S2)
+        .gap(space::S1)
+        .flex_wrap()
+        .children(words)
+}
+
+fn word(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div> {
+    let key = line.key();
+    let is_live = line.act != Act::Nothing;
+    let ink = match is_live {
+        true => cx.theme().foreground,
+        false => cx.theme().muted_foreground,
+    };
+    let word = h_flex()
+        .id(ids::knowledge_row(&line.id))
+        .h(size::ROW_SM)
+        .px(space::S2)
+        .rounded(radius::MD)
+        .type_body()
+        .text_color(ink)
+        .role(Role::Button)
+        .aria_label(SharedString::from(line.name.clone()))
+        .child(coded(&line.name, cx))
+        .when(is_live, |word| {
+            word.cursor_pointer()
+                .hover(|style| style.bg(fill::hover(cx)))
+                .on_click(cx.listener(move |this, _, window, cx| this.act_on(key, window, cx)))
+        })
+        .keyboard_ring(cx)
+        .test_support();
+    fields.walk.stop(key, word)
 }
 
 fn shows_the_kit(line: &Line) -> bool {
@@ -107,7 +173,7 @@ fn row(
     let quiet = theme.muted_foreground;
     let is_live = line.act != Act::Nothing;
     let is_aside = matches!(line.act, Act::Quiet(_) | Act::Nothing | Act::AskClaude);
-    let ink = match line.is_missing || (is_aside && !line.is_said) {
+    let ink = match line.is_missing || is_aside {
         true => quiet,
         false => theme.foreground,
     };
@@ -117,6 +183,7 @@ fn row(
     });
     let name = div()
         .min_w_0()
+        .when(line.is_long, |name| name.max_w(sheet::MEASURE))
         .when(!line.is_long, Styled::truncate)
         .type_body()
         .text_color(ink)
