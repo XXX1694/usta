@@ -163,6 +163,39 @@ mod tests {
     }
 
     #[test]
+    fn whatever_colours_a_file_names_its_text_reads_or_it_is_refused() {
+        let mut seed = 7_u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            seed >> 8
+        };
+        let mut worn = 0;
+        for (base, floor) in [("black", 0), ("light", 0xd0), ("dala", 0)].repeat(150) {
+            let page = [next(), next(), next()].map(|part| floor + part % 0x30);
+            let [text, quiet, agent] = [next(), next(), next()];
+            let file = format!(
+                "name = \"x\"\nbase = \"{base}\"\n[ground]\npage = \"#{:02x}{:02x}{:02x}\"\n\
+                 [ink]\ntext = \"#{text:06x}\"\nquiet = \"#{quiet:06x}\"\n\
+                 [accent]\nagent = \"#{agent:06x}\"\n",
+                page[0], page[1], page[2],
+            );
+            match Own::read("x", &file) {
+                Ok(own) => {
+                    let places = pairs::everywhere(&own.look);
+                    let Look { ink, accent, .. } = &own.look;
+                    for color in [ink.text, ink.quiet, accent.agent] {
+                        assert!(reads_on(color, &places, pairs::TEXT), "{file}");
+                    }
+                    worn += 1;
+                }
+                Err(Refused::NothingReads | Refused::TakenAccent) => {}
+                Err(other) => panic!("{other:?}\n{file}"),
+            }
+        }
+        assert!(worn > 150, "{worn} of 450");
+    }
+
+    #[test]
     fn a_key_nobody_knows_is_named_and_left_alone() {
         let text = "name = \"x\"\nauthor = \"y\"\n[ground]\nglow = \"#ffffff\"\n";
         let own = Own::read("x", text).ok().unwrap();
