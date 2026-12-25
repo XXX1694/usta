@@ -117,7 +117,7 @@ pub(crate) fn words(
             false => theme.muted_foreground,
         })
         .when(is_lit, |title| title.font_medium())
-        .child(mark(session, line.sign, look.selected, PLACE, cx))
+        .child(mark(session, line.sign, look.selected, PLACE))
         .child(
             div()
                 .flex_1()

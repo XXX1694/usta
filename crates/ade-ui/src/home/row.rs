@@ -265,7 +265,7 @@ fn whole(
                 .flex_1()
                 .min_w_0()
                 .h_full()
-                .child(sign(mark(session, line.sign, false, PLACE, cx)))
+                .child(sign(mark(session, line.sign, false, PLACE)))
                 .child(words(name, text, (columns.leaf, is_asked, bright), cx))
                 .tooltip(told.card()),
         )
