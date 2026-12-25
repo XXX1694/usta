@@ -44,6 +44,7 @@ mod spoken;
 mod spoken_weight;
 mod store;
 mod store_cockpit;
+mod store_forge;
 mod store_history;
 mod store_made;
 mod store_packing;

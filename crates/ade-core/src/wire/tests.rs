@@ -7,8 +7,10 @@ use super::*;
 use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack};
+use crate::forge::{Followed, Repo};
 use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
+use crate::lack::Lack;
 use crate::project::Project;
 use crate::proof::Proof;
 use crate::reply::UserReply;
@@ -17,10 +19,11 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 12] = [
+const KINDS: [&str; 13] = [
     "activity",
     "agent_spent",
     "checkpoint",
+    "forge",
     "go_back",
     "handoff",
     "project",
@@ -86,6 +89,9 @@ fn one_of_each() -> Vec<BusEvent> {
         decision: PermissionDecision::AllowOnce,
         reason: None,
     };
+    let shop = Repo::at("git@github.com:harbor/app.git").unwrap();
+    let mut followed = Followed::found(&shop.pr(42), "feature/splits");
+    followed.lack = Some(Lack::Limited { until: Some(now) });
     vec![
         BusEvent::ProjectRemoved(project.id),
         BusEvent::Project(Arc::new(project)),
