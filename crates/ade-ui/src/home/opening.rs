@@ -9,11 +9,12 @@ use gpui_kit::{
 };
 
 use super::ask::Ask;
-use super::leaf::Leaf;
+use super::leaf::{Columns, Leaf};
 use super::stand::Stand;
 use super::turn::{turned, words};
 use crate::cockpit::Cockpit;
-use crate::tokens::{Type, home, mix, size, space};
+use crate::names::Script;
+use crate::tokens::{Type, face, home, mix, size, space};
 use crate::words::Words as _;
 use crate::{ids, new_session};
 
@@ -27,8 +28,7 @@ pub(super) fn grows(leaf: Leaf) -> Pixels {
     (large - size::HEADLINE).px()
 }
 
-fn kept(stand: &Stand, stands_still: bool, window: &mut Window, cx: &mut App) -> Sentence {
-    let fresh = stand.said();
+fn kept(fresh: Sentence, stands_still: bool, window: &mut Window, cx: &mut App) -> Sentence {
     let first = fresh.clone();
     let last = window.use_keyed_state(ids::HOME_SENTENCE, cx, move |_, _| first);
     if !stands_still {
@@ -39,13 +39,19 @@ fn kept(stand: &Stand, stands_still: bool, window: &mut Window, cx: &mut App) ->
 
 pub(super) fn headline(
     stand: &Stand,
-    leaf: Leaf,
+    columns: Columns,
     asks: &Ask,
     window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement + use<> {
-    let (first, second) = kept(stand, asks.stands_still(), window, cx);
-    let steps_back = asks.session().is_some();
+    let (leaf, steps_back) = (columns.leaf, asks.session().is_some());
+    let script = match (steps_back, leaf) {
+        (true, _) => Script::name(face::TITLE.px()),
+        (false, Leaf::Annotated) => Script::title(face::DISPLAY.px()),
+        (false, Leaf::Plain) => Script::title(face::HEADING.px()),
+    };
+    let fresh = stand.said(|whole| script.reaches(whole, window, cx) <= columns.text);
+    let (first, second) = kept(fresh, asks.stands_still(), window, cx);
     let since = turned(ids::HOME_HEADLINE, &(first.clone(), steps_back), window, cx);
     let whole = words(since, window, cx);
     let after = turned(ids::HOME_HEADLINE_REST, &second, window, cx);

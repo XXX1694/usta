@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, TaskSession};
+use ade_core::{AgentStatus, BusEvent, TaskSession, TraceKind, TracePayload};
 use ade_ui::Shell;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use super::{FRAMES, Frames, within_budget};
-use crate::support::{feed, open, project, session};
+use crate::support::{feed, open, project, session, trace};
 
 const PROJECTS: usize = 12;
+const EVENTS: usize = 2_000;
 const STATUSES: [AgentStatus; 4] = [
     AgentStatus::Working,
     AgentStatus::NeedsYou,
@@ -30,6 +31,27 @@ fn overview(cx: &mut TestAppContext) -> (Entity<Shell>, Vec<TaskSession>, &mut V
     events.extend(told.map(|session| BusEvent::Session(Arc::new(session))));
     feed(&shell, cx, events);
     (shell, sessions, cx)
+}
+
+fn talked(session: &TaskSession) -> Vec<BusEvent> {
+    let prompt = trace(session, TraceKind::Prompt, "Begin").with_payload(TracePayload::Text {
+        text: format!("Go on with {}", session.title),
+    });
+    let steps = (0..EVENTS).map(|at| match at % 4 {
+        0 => trace(session, TraceKind::Message, "Next").with_payload(TracePayload::Text {
+            text: format!("Step {at} of the work goes on"),
+        }),
+        _ => trace(session, TraceKind::FileEdit, "Edit").with_payload(TracePayload::FileEdit {
+            path: format!("lib/part_{at}.dart"),
+            diff: String::new(),
+            added: 3,
+            removed: 1,
+        }),
+    });
+    let events = std::iter::once(prompt).chain(steps);
+    events
+        .map(|event| BusEvent::Trace(Arc::new(event.finished())))
+        .collect()
 }
 
 fn updates(
@@ -57,6 +79,18 @@ fn a_full_overview_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     let name = "overview_48_sessions_1_update_a_frame";
     let home = updates(name, (&shell, &sessions), cx);
     within_budget(home.report(), "the overview");
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn an_overview_of_long_talks_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+    let (shell, sessions, cx) = overview(cx);
+    for session in &sessions {
+        feed(&shell, cx, talked(session));
+    }
+    let name = "overview_48_sessions_2000_events_1_update_a_frame";
+    let home = updates(name, (&shell, &sessions), cx);
+    within_budget(home.report(), "the overview of long talks");
 }
 
 #[gpui_kit::test]

@@ -44,7 +44,7 @@ pub fn changed(diff: DiffStat) -> Option<String> {
 }
 
 fn figures(session: &TaskSession) -> String {
-    let steps = session.task_progress();
+    let steps = session.steps_now().unwrap_or_default();
     let steps = (steps.total > 0).then(|| format!("{}/{}", steps.done, steps.total));
     let lines = changed(session.diff);
     steps.into_iter().chain(lines).collect::<Vec<_>>().join(" ")
@@ -110,6 +110,13 @@ mod tests {
         done.state = TaskState::Done;
         session.tasks = vec![done, SessionTask::new("Cover it with tests")];
         assert_eq!(figures(&session), "1/2");
+        for task in &mut session.tasks {
+            task.is_current = false;
+        }
+        assert_eq!(figures(&session), "", "nobody speaks of that plan any more");
+        for task in &mut session.tasks {
+            task.is_current = true;
+        }
         session.diff = DiffStat {
             added: 1_240,
             removed: 4,

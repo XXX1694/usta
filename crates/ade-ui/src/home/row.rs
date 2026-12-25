@@ -1,4 +1,4 @@
-use ade_core::{TaskProgress, TaskSession, TaskState, enclosed, time};
+use ade_core::{TaskProgress, TaskSession, TaskState, time};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -24,11 +24,6 @@ use crate::{ids, session_menu};
 
 const MOST_SEGMENTS: usize = 8;
 
-fn first_of(prompt: &str) -> Option<String> {
-    let mut lines = prompt.lines().map(str::trim);
-    lines.find(|line| !line.is_empty()).map(str::to_owned)
-}
-
 fn step_now(session: &TaskSession) -> Option<String> {
     session.steps_now()?;
     let is = |state: TaskState| session.tasks.iter().find(move |task| task.state == state);
@@ -39,11 +34,8 @@ fn step_now(session: &TaskSession) -> Option<String> {
 pub(super) fn text_of(entry: &Entry) -> Option<String> {
     let line = &entry.line;
     let told = match (entry.section, line.sign) {
-        (HomeKey::Working, Sign::Paused | Sign::Silent) => line.said(),
-        (HomeKey::Working, _) => {
-            let asked = || first_of(&enclosed::told(&entry.session.prompt));
-            step_now(&entry.session).or_else(asked)
-        }
+        (HomeKey::Working, Sign::Silent) => line.said(),
+        (HomeKey::Working, _) => step_now(&entry.session).or_else(|| entry.asked.clone()),
         (HomeKey::Review, _) => line.proof.clone(),
         _ => line.said(),
     };
@@ -73,9 +65,9 @@ fn spoken(entry: &Entry) -> SharedString {
     };
     let diff = session.diff;
     let lines = say::home::spoken_lines(diff.added, diff.removed);
-    match diff.files {
-        0 => told.into(),
-        _ => [told, lines].join(", ").into(),
+    match entry.has_its_change {
+        false => told.into(),
+        true => [told, lines].join(", ").into(),
     }
 }
 
@@ -126,7 +118,7 @@ fn steps_of(entry: &Entry, columns: Columns, cx: &App) -> Option<Div> {
 }
 
 fn lines_of(entry: &Entry, cx: &App) -> Div {
-    let told = changed(entry.session.diff);
+    let told = changed(entry.session.diff).filter(|_| entry.has_its_change);
     div()
         .flex_none()
         .w(home::LINES)
@@ -142,7 +134,7 @@ fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Op
     let here = keys.is_here(Spot::Session(id), cx);
     let ink = cx.theme().foreground;
     match entry.section {
-        HomeKey::Review => {
+        HomeKey::Review if entry.has_its_change => {
             let reviewer = cockpit.clone();
             let button = Button::new(ids::home_review(id))
                 .label(say::home::review())
@@ -173,8 +165,16 @@ fn words(name: SharedString, text: Option<SharedString>, look: (Leaf, bool), cx:
         true => theme.foreground,
         false => theme.muted_foreground,
     };
-    let text = text.map(|text| div().min_w_0().truncate().text_color(ink).child(text));
-    let name = div().truncate().type_body().font_medium().child(name);
+    let text = text.map(|text| {
+        let said = div().min_w_0().truncate().text_color(ink);
+        said.child(text.clone()).test_text(text)
+    });
+    let name = div()
+        .truncate()
+        .type_body()
+        .font_medium()
+        .child(name.clone())
+        .test_text(name);
     match leaf {
         Leaf::Annotated => h_flex()
             .flex_1()

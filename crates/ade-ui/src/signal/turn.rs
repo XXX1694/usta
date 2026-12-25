@@ -1,7 +1,9 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use ade_core::{EventId, GateStatus, RowKind, SessionId, Timeline, TimelineItem, TracePayload};
+use ade_core::{
+    EventId, GateStatus, RowKind, SessionId, Timeline, TimelineItem, TracePayload, enclosed,
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Files {
@@ -70,8 +72,44 @@ impl Turn {
 
 type Mark = (usize, u64, Option<EventId>);
 
+type Known<T> = RefCell<HashMap<SessionId, (Mark, T)>>;
+
 #[derive(Debug, Default)]
-pub(crate) struct Turns(RefCell<HashMap<SessionId, (Mark, Turn)>>);
+pub(crate) struct Turns {
+    turns: Known<Turn>,
+    requests: Known<Option<String>>,
+}
+
+fn kept<T: Clone>(
+    known: &Known<T>,
+    (session, timeline): (SessionId, &Timeline),
+    read: impl FnOnce(&Timeline) -> T,
+) -> T {
+    let mark = mark_of(timeline);
+    let mut known = known.borrow_mut();
+    match known.get(&session) {
+        Some((at, told)) if *at == mark => told.clone(),
+        _ => {
+            let told = read(timeline);
+            known.insert(session, (mark, told.clone()));
+            told
+        }
+    }
+}
+
+fn last_request(timeline: &Timeline) -> Option<String> {
+    let mut items = timeline.items().iter().rev();
+    let asked = items.find_map(|item| match item {
+        TimelineItem::Prompt(event) => Some(event),
+        _ => None,
+    })?;
+    let TracePayload::Text { text } = &asked.payload else {
+        return None;
+    };
+    let told = enclosed::told(text);
+    let mut lines = told.lines().map(str::trim);
+    lines.find(|line| !line.is_empty()).map(str::to_owned)
+}
 
 fn mark_of(timeline: &Timeline) -> Mark {
     let last = timeline.items().last().map(TimelineItem::key);
@@ -80,19 +118,15 @@ fn mark_of(timeline: &Timeline) -> Mark {
 
 impl Turns {
     pub(crate) fn of(&self, session: SessionId, timeline: &Timeline) -> Turn {
-        let mark = mark_of(timeline);
-        let mut known = self.0.borrow_mut();
-        match known.get(&session) {
-            Some((at, turn)) if *at == mark => turn.clone(),
-            _ => {
-                let turn = Turn::of(timeline);
-                known.insert(session, (mark, turn.clone()));
-                turn
-            }
-        }
+        kept(&self.turns, (session, timeline), Turn::of)
+    }
+
+    pub(crate) fn last_request(&self, session: SessionId, timeline: &Timeline) -> Option<String> {
+        kept(&self.requests, (session, timeline), last_request)
     }
 
     pub(crate) fn forget(&self, session: SessionId) {
-        self.0.borrow_mut().remove(&session);
+        self.turns.borrow_mut().remove(&session);
+        self.requests.borrow_mut().remove(&session);
     }
 }

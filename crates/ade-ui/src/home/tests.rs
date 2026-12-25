@@ -1,3 +1,5 @@
+mod stands;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -340,6 +342,7 @@ fn a_section_stands_only_with_somebody_in_it_and_folds_after_six(cx: &mut TestAp
 
     let mut ready = working[0].clone();
     ready.agent_status = AgentStatus::ReadyForReview;
+    ready.diff.files = 1;
     desk.hears(vec![told(&ready)]);
     desk.pass(RESTED);
     assert!(desk.sees(section(HomeKey::Review)));

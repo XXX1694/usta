@@ -4,6 +4,7 @@ use ade_core::{AgentStatus, GateStatus, ProjectId, SessionId, TaskSession, time}
 use ade_words as say;
 
 use super::state::CockpitState;
+use crate::signal::Sign;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GroupKey {
@@ -157,7 +158,7 @@ impl HomeKey {
 
     pub fn of(session: &TaskSession) -> Self {
         if session.waits_for_time(time::now()) {
-            return HomeKey::Working;
+            return HomeKey::Idle;
         }
         let checks_failed = session.is_active() && session.gate_status == GateStatus::Failed;
         match session.agent_status {
@@ -171,29 +172,17 @@ impl HomeKey {
         }
     }
 
+    pub(crate) fn told_by(sign: Sign, session: &TaskSession) -> Self {
+        match (sign, Self::of(session)) {
+            (_, HomeKey::NeedsYou) => HomeKey::NeedsYou,
+            (sign, _) if sign.needs_me() => HomeKey::NeedsYou,
+            (sign, _) if sign.works() => HomeKey::Working,
+            (Sign::Ready, _) => HomeKey::Review,
+            _ => HomeKey::Idle,
+        }
+    }
+
     pub(super) fn waits_for_you(self) -> bool {
         matches!(self, HomeKey::NeedsYou | HomeKey::Review)
     }
-}
-
-#[derive(Debug)]
-pub struct HomeSection<'a> {
-    pub key: HomeKey,
-    pub sessions: Vec<&'a Arc<TaskSession>>,
-}
-
-pub fn home_sections(state: &CockpitState) -> Vec<HomeSection<'_>> {
-    let sessions = state.on_home();
-    HomeKey::ORDER
-        .into_iter()
-        .map(|key| HomeSection {
-            key,
-            sessions: sessions
-                .iter()
-                .copied()
-                .filter(|session| HomeKey::of(session) == key)
-                .collect(),
-        })
-        .filter(|section| !section.sessions.is_empty())
-        .collect()
 }

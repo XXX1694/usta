@@ -151,8 +151,8 @@ const EXPECTED: [Expected; 30] = [
     (
         "21 is at its limit",
         Sign::Paused,
-        "Limit, resets 15:45",
-        "Лимит, сброс в 15:45",
+        "Waiting for the limit, until 15:45",
+        "Ждёт сброса лимита, до 15:45",
         Some((3, 5)),
     ),
     (

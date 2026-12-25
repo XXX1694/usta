@@ -92,11 +92,11 @@ fn held_up(session: &TaskSession, now: DateTime<Utc>) -> Option<(Sign, String)> 
         (Cause::Limit(limit), Some(at)) => {
             let at = reset_time(at, now);
             let words = match limit {
-                Limit::Model(model) => say::signal::limit_of_a_model_until(model, at),
-                _ => say::signal::limit_until(at),
+                Limit::Model(model) => say::signal::limit_of_a_model_until(model, &at),
+                _ => say::signal::limit_until(&at),
             };
             match session.waits_for_time(now) {
-                true => told(Sign::Paused, words),
+                true => told(Sign::Paused, say::signal::waits_for_the_limit(at)),
                 false => told(Sign::NeedsYou, words),
             }
         }
@@ -105,6 +105,22 @@ fn held_up(session: &TaskSession, now: DateTime<Utc>) -> Option<(Sign, String)> 
             trouble::line(session, now).unwrap_or_default(),
         ),
     })
+}
+
+fn shorter(
+    session: &TaskSession,
+    (sign, around): (Sign, &Around),
+    now: DateTime<Utc>,
+) -> Option<String> {
+    match sign {
+        Sign::WaitsForAgents => around.awaited.as_ref().map(Awaited::in_a_number),
+        Sign::Paused => {
+            let trouble = session.trouble.as_ref()?;
+            let at = reset_time(trouble.resets_at?, now);
+            Some(say::signal::limit_until(at))
+        }
+        _ => None,
+    }
 }
 
 fn is_tests(name: &str) -> bool {
@@ -217,7 +233,8 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     if was_stopped {
         return told(Sign::Stopped, say::signal::you_stopped_it());
     }
-    if session.prompt.is_empty() && session.turn_started_at.is_none() {
+    let was_asked = !session.prompt.is_empty() || session.turn_started_at.is_some();
+    if !was_asked && session.agent_status != AgentStatus::ReadyForReview {
         return told(Sign::NotStarted, say::signal::not_started());
     }
     let steps = session.steps_now().unwrap_or_default();
@@ -287,11 +304,7 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         sign,
         text: Some(text),
         lasts,
-        shorter: around
-            .awaited
-            .as_ref()
-            .map(Awaited::in_a_number)
-            .filter(|_| sign == Sign::WaitsForAgents),
+        shorter: shorter(session, (sign, around), now),
         proof: proof(session, &around.turn).filter(|_| has_rested),
         steps: steps.filter(|_| tells_steps),
     }

@@ -114,6 +114,13 @@ impl Script {
         }
     }
 
+    pub fn title(size: Pixels) -> Self {
+        Self {
+            size,
+            weight: FontWeight::SEMIBOLD,
+        }
+    }
+
     pub fn reaches(self, text: &str, window: &Window, cx: &App) -> Pixels {
         let mut style = window.text_style();
         style.font_family = cx.theme().font_family.clone();

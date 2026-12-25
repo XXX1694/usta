@@ -37,14 +37,22 @@ impl Stand {
         }
     }
 
-    pub(super) fn said(&self) -> (String, String) {
+    pub(super) fn said(&self, fits: impl Fn(&str) -> bool) -> (String, String) {
+        let named = self.told(self.the_ready_one.as_deref());
+        match self.ready == 1 && !fits(&[named.0.as_str(), &named.1].concat()) {
+            true => self.told(None),
+            false => named,
+        }
+    }
+
+    fn told(&self, the_ready_one: Option<&str>) -> (String, String) {
         let first = match (self.waiting, self.is_empty) {
             (0, true) => say::home::nothing_is_running().to_owned(),
             (0, false) => say::home::nothing_needs_you().to_owned(),
             (many, _) => say::home::need_you(many),
         };
         let working = (self.working > 0).then(|| say::home::at_work(self.working));
-        let ready = match (self.ready, &self.the_ready_one) {
+        let ready = match (self.ready, the_ready_one) {
             (0, _) => None,
             (1, Some(name)) => Some(say::home::one_is_ready(name)),
             (many, _) => Some(say::home::are_ready(many)),
@@ -60,7 +68,8 @@ mod tests {
 
     use super::*;
 
-    fn told(waiting: usize, working: usize, ready: usize, tongue: Tongue) -> String {
+    fn told_in(room: usize, stand: (usize, usize, usize), tongue: Tongue) -> String {
+        let (waiting, working, ready) = stand;
         let stand = Stand {
             waiting,
             working,
@@ -68,7 +77,8 @@ mod tests {
             the_ready_one: Some("Rate limit headers".to_owned()),
             is_empty: waiting + working + ready == 0,
         };
-        let (first, second) = said_in(tongue, || stand.said());
+        let fits = |whole: &str| whole.chars().count() <= room;
+        let (first, second) = said_in(tongue, || stand.said(fits));
         first + &second
     }
 
@@ -98,10 +108,21 @@ mod tests {
                 "21 задача ждёт вас. 21 в работе. Готова 21.",
             ),
         ] {
-            let (waiting, working, ready) = stand;
-            let said = |tongue| told(waiting, working, ready, tongue);
+            let said = |tongue| told_in(80, stand, tongue);
             assert_eq!(said(Tongue::English), english);
             assert_eq!(said(Tongue::Russian), russian);
         }
+    }
+    #[test]
+    fn the_ready_one_is_named_only_in_a_sentence_of_one_line() {
+        let calm = (0, 5, 1);
+        assert_eq!(
+            told_in(40, calm, Tongue::English),
+            "Nothing needs you. Five working. One ready."
+        );
+        assert_eq!(
+            told_in(40, calm, Tongue::Russian),
+            "Ничего не ждёт вас. Пять в работе. Готова одна."
+        );
     }
 }

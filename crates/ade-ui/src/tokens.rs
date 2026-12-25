@@ -131,6 +131,8 @@ pub mod face {
     pub const TITLE: Size = at(17.);
     pub const CHAPTER: Size = at(15.);
     pub const OPENING: Size = at(20.);
+    pub const HEADING: Size = at(28.);
+    pub const DISPLAY: Size = at(34.);
 }
 
 pub trait Type: Styled + Sized {

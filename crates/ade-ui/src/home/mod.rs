@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, TaskSession, time};
 use ade_words as say;
+use chrono::{DateTime, Utc};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, TestSupportExt, Window, div};
@@ -34,8 +35,8 @@ use self::leaf::Columns;
 use self::quiet::Quiet;
 use self::sections::Item;
 use self::stand::Stand;
-use crate::cockpit::{Cockpit, HomeKey, home_sections};
-use crate::signal::{self, Line};
+use crate::cockpit::{Cockpit, HomeKey};
+use crate::signal::{Around, Files, Line, line as line_of};
 use crate::tokens::{Type, home as measure, size, space};
 use crate::{ids, page};
 
@@ -48,9 +49,26 @@ struct Entry {
     session: Arc<TaskSession>,
     section: HomeKey,
     line: Rc<Line>,
+    has_its_change: bool,
+    asked: Option<String>,
 }
 
 impl Entry {
+    fn of(session: &Arc<TaskSession>, cockpit: &Cockpit, now: DateTime<Utc>) -> Self {
+        let around = Around::of(session, cockpit);
+        let line = line_of(session, &around, now);
+        let section = HomeKey::told_by(line.sign, session);
+        let is_its_own = section == HomeKey::Working || around.turn.files != Files::Untouched;
+        let works = section == HomeKey::Working;
+        Self {
+            session: Arc::clone(session),
+            section,
+            line: Rc::new(line),
+            has_its_change: is_its_own && session.diff.files > 0,
+            asked: works.then(|| cockpit.last_request(session)).flatten(),
+        }
+    }
+
     fn waits_for_an_answer(&self) -> bool {
         self.session.agent_status == AgentStatus::NeedsYou && self.session.trouble.is_none()
     }
@@ -109,7 +127,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
     if let Some((from, to)) = next {
         keys.go_on(Spot::Session(from), Spot::Session(to), cx);
     }
-    let sentence = opening::headline(&stand, leaf, &ask, window, cx);
+    let sentence = opening::headline(&stand, columns, &ask, window, cx);
     let begin = is_empty.then(|| h_flex().pt(space::S5).child(opening::begin(cockpit, cx)));
     let question = ask.drawn(cockpit, &keys, columns.text, window, cx);
     let flow = Flow {
@@ -127,6 +145,7 @@ pub fn home(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Any
         .children(projects.map(|projects| div().pt(measure::OVER_THE_PROJECTS).child(projects)));
     let body = leaf
         .column()
+        .px(columns.side)
         .child(sentence)
         .children(begin)
         .children(question)
@@ -157,14 +176,10 @@ pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pix
 
 fn entries(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<Entry> {
     let (cockpit, now) = (cockpit.read(cx), time::now());
-    let sections = home_sections(cockpit.state()).into_iter();
-    let entries = sections.flat_map(|section| {
-        let sessions = section.sessions.into_iter();
-        sessions.map(move |session| Entry {
-            session: session.clone(),
-            section: section.key,
-            line: Rc::new(signal::of(session, cockpit, now)),
-        })
-    });
-    entries.collect()
+    let shown = cockpit.state().on_home().into_iter();
+    let mut entries: Vec<Entry> = shown
+        .map(|session| Entry::of(session, cockpit, now))
+        .collect();
+    entries.sort_by_key(|entry| HomeKey::ORDER.iter().position(|key| *key == entry.section));
+    entries
 }

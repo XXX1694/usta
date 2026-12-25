@@ -163,25 +163,27 @@ impl Ask {
             };
             options.drawn(window, cx)
         });
-        let label = options.is_none().then(|| entry.way());
-        let way = match label {
-            Some(label) => to_the_chat(ids::home_answer(id), cockpit, id)
-                .label(label)
+        let answer = options.is_none().then(|| {
+            let way = to_the_chat(ids::home_answer(id), cockpit, id)
+                .label(entry.way())
                 .offered(cx.theme().foreground, cx)
-                .min_w(leaf::ACTION),
-            None => to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
+                .min_w(leaf::ACTION);
+            h_flex().pt(space::S3).child(way)
+        });
+        let chat = options.is_some().then(|| {
+            to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
                 .label(say::home::open_the_chat())
-                .control(cx)
+                .word(cx.theme().muted_foreground, cx)
                 .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
-                .ml(-press::PAD),
-        };
+                .mr(-press::PAD)
+        });
         v_flex()
             .w_full()
-            .child(head(cockpit, &self.held, entry, keys, cx))
+            .child(head(cockpit, &self.held, entry, keys, cx).children(chat))
             .child(question)
             .children(command)
             .children(options)
-            .child(h_flex().pt(space::S3).child(way))
+            .children(answer)
     }
 }
 
@@ -231,6 +233,8 @@ fn head(
     h_flex()
         .relative()
         .w_full()
+        .justify_between()
+        .gap(space::S3)
         .h(size::HEADLINE)
         .child(sign)
         .child(who)
