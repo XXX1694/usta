@@ -3,9 +3,10 @@ use serde_json::Value;
 
 const WEB: &str = "web";
 const LONG_ID: usize = 12;
-type Word = fn() -> &'static str;
 
-const APPS: [(&str, Word); 9] = [
+type App = (&'static str, fn() -> &'static str);
+
+const APPS: [App; 9] = [
     ("com.apple.preferences", say::deeds::settings_app),
     ("com.apple.mobilesafari", || "Safari"),
     ("com.apple.mobilesms", say::deeds::messages_app),
@@ -35,7 +36,7 @@ const SPELLED: [(&str, &str); 3] = [
     ("chatgpt", "ChatGPT"),
 ];
 
-fn english(word: Word) -> &'static str {
+fn english(word: fn() -> &'static str) -> &'static str {
     said_in(Tongue::English, word)
 }
 

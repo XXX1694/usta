@@ -36,6 +36,7 @@ pub mod toll;
 pub mod trace;
 pub mod trouble;
 pub mod unsent;
+mod untitled;
 pub mod veil;
 pub mod wire;
 pub mod wish;
@@ -87,4 +88,5 @@ pub use trace::{
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::Unsent;
+pub use untitled::UNTITLED;
 pub use wish::Wish;

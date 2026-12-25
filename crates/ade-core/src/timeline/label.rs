@@ -20,8 +20,6 @@ const TARGET_KEYS: [&str; 8] = [
     "description",
 ];
 
-type Counted = fn(usize) -> String;
-
 pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabel {
     if kind == RowKind::Work || events.iter().any(|event| refused_edit(event)) {
         return work_label(events);
@@ -54,6 +52,8 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
     }
 }
 
+type Counted = (usize, fn(usize) -> String);
+
 fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
     let count = |kinds: &[RowKind]| {
         events
@@ -72,7 +72,7 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
         targets.len()
     };
     let commands = count(&[RowKind::Command, RowKind::Git]);
-    let told: [(usize, Counted); 6] = [
+    let told: [Counted; 6] = [
         (files(RowKind::Edit, false), |n| {
             say::labels::edited_files(n)
         }),

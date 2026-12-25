@@ -35,7 +35,7 @@ pub(super) fn path(
     let file = SharedString::from(names.pop().unwrap_or_default());
     let folders = names.into_iter().map(|name| {
         h_flex()
-            .flex_shrink()
+            .flex_shrink_1()
             .min_w_0()
             .gap(space::S1)
             .child(div().truncate().child(name))
