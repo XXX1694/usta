@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use image::RgbImage;
 use serde::{Deserialize, Serialize};
@@ -11,6 +12,7 @@ use crate::state::{LaneState, RunState};
 
 const DATA: &str = "looks.json";
 const LARGEST: u64 = 64 * 1024 * 1024;
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -148,5 +150,6 @@ pub fn accept(run: &RunState, pair: &Pair, accepted: &Path) -> io::Result<()> {
         .get(pair.lane)
         .filter(|_| pair.step < run.steps.len());
     let lane = lane.ok_or_else(|| io::Error::other("the run has no such lane"))?;
+    let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     Shelf::of(accepted, run, lane).put(run, pair.step, &pair.after)
 }

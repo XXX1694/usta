@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use ade_board::{RunState, Stands, accept, pairs};
+use ade_board::{LaneState, Look, RunState, Stands, StepState, accept, pairs};
 
 use crate::support::{Desk, NINE, TWO, Traits, desk};
 
@@ -122,4 +122,44 @@ fn a_report_read_again_finds_its_pictures_beside_it() {
         .cloned()
         .unwrap();
     assert!(look.look.is_some_and(|look| look.file.is_file()));
+}
+
+#[test]
+fn looks_accepted_at_the_same_moment_are_all_kept() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("looks");
+    let file = folder.path().join("shown.png");
+    image::RgbImage::new(4, 4).save(&file).unwrap();
+    let look = Look {
+        file,
+        size: (4, 4),
+        ..Look::default()
+    };
+    let shown = StepState {
+        look: Some(look),
+        ..StepState::default()
+    };
+    let run = RunState {
+        id: "20261226-0330-pay-aaaaaa".to_owned(),
+        scenario: "Pay".to_owned(),
+        steps: (0..8).map(|at| format!("Step {at}")).collect(),
+        lanes: vec![LaneState {
+            name: "Phone Two".to_owned(),
+            platform: "ios".to_owned(),
+            steps: vec![shown; 8],
+            ..LaneState::default()
+        }],
+        ..RunState::default()
+    };
+    let found = pairs(&run, &place);
+    std::thread::scope(|scope| {
+        for pair in &found {
+            scope.spawn(|| accept(&run, pair, &place).unwrap());
+        }
+    });
+    let stands: Vec<Stands> = pairs(&run, &place)
+        .into_iter()
+        .map(|it| it.stands)
+        .collect();
+    assert_eq!(stands, vec![Stands::Same; 8]);
 }
