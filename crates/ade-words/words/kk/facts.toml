@@ -1,5 +1,5 @@
 reading = "Оқып жатыр: {file}"
-editing = "Өзгертуде: {file}"
+editing = "Өзгертіп жатыр: {file}"
 writing = "Жазып жатыр: {file}"
 searching_the_project = "Жобадан іздеп жатыр"
 searching_the_web = "Интернеттен іздеп жатыр"

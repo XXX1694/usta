@@ -5,6 +5,7 @@ use ade_words::{ALL, Entry, KAZAKH_IS_READY};
 const KAZAKH: usize = 2;
 const ONLY_TYPED: &str = "_also";
 const AN_AUXILIARY: usize = 5;
+const A_NOUN: usize = 7;
 const A_LETTER: usize = 7;
 const ONE_PART_IN: usize = 10;
 
@@ -17,11 +18,18 @@ fn longest(entry: &Entry, tongue: usize) -> usize {
     forms.map(|form| letters(form)).max().unwrap_or_default()
 }
 
+fn beside_a_name(entry: &Entry) -> usize {
+    match entry.said[0].iter().any(|form| form.contains('{')) {
+        true => A_NOUN,
+        false => 0,
+    }
+}
+
 fn room(entry: &Entry) -> usize {
     let longest = longest(entry, 0).max(longest(entry, 1));
     match entry.room {
         Some((px, _)) => usize::from(px) / A_LETTER,
-        None => longest + longest / ONE_PART_IN + AN_AUXILIARY,
+        None => longest + longest / ONE_PART_IN + AN_AUXILIARY + beside_a_name(entry),
     }
 }
 
