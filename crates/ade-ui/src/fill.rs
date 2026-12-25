@@ -39,6 +39,13 @@ pub fn waiting(cx: &App) -> Hsla {
     cx.theme().warning
 }
 
+pub fn waiting_word(cx: &App) -> Hsla {
+    match cx.look().is_dark {
+        true => waiting(cx),
+        false => cx.theme().warning_active,
+    }
+}
+
 pub fn waiting_ring(cx: &App) -> Hsla {
     waiting(cx).opacity(cx.look().accent.ring)
 }

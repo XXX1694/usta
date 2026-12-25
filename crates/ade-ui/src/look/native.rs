@@ -2,8 +2,7 @@
 mod of_macos {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{
-        NSAppearance, NSAppearanceNameAqua,
-        NSAppearanceNameDarkAqua, NSApplication,
+        NSAppearance, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication,
     };
 
     use crate::offscreen;

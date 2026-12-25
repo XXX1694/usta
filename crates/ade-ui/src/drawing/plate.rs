@@ -203,7 +203,7 @@ impl Plate {
             .relative()
             .w(wide)
             .h(tall)
-            .children(picture.map(|picture| raster::shown(picture, develop)))
+            .children(picture.map(|picture| raster::shown(picture, develop, cx)))
             .child(
                 canvas(
                     move |at, _, _| bounds.set(at),

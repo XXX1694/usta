@@ -78,6 +78,13 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
                 at_least(text, "the accent", theme.primary, place, surface);
                 let amber = if look.is_dark { text } else { LARGE_OR_CONTROL };
                 at_least(amber, "amber", fill::waiting(cx), place, surface);
+                at_least(
+                    text,
+                    "a word in amber",
+                    fill::waiting_word(cx),
+                    place,
+                    surface,
+                );
                 at_least(text, "red", theme.danger, place, surface);
                 at_least(text, "green", theme.success, place, surface);
             }

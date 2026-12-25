@@ -10,7 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, Context, CursorStyle, FocusHandle, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, PinchEvent, Pixels, Point, RenderImage, Role, ScrollDelta, ScrollEvent,
-    SharedString, Task, TestSupportExt, Window, canvas, div, point, px,
+    SharedString, Task, TestSupportExt, Window, canvas, div, fill, point, px,
 };
 
 use super::laid::{Laying, Sheet, lay};
@@ -316,6 +316,9 @@ impl Render for Large {
                 };
                 if let Some(picture) = &picture {
                     let whole = ade_draw::Area::new(0.0, 0.0, figure.width, figure.height);
+                    if let Some(dark) = raster::ground(cx) {
+                        window.paint_quad(fill(easel.bounds(whole), dark));
+                    }
                     raster::paint(picture, easel.bounds(whole), window);
                 }
                 if let Some(stop) = stop {

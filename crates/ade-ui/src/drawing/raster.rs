@@ -3,12 +3,14 @@ use std::sync::Arc;
 use ade_draw::Body;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Corners, DevicePixels, Div, Pixels, RenderImage, SvgSize, Task, Window,
-    canvas, div, size,
+    App, Bounds, Context, Corners, DevicePixels, Div, Hsla, Pixels, RenderImage, SvgSize, Task,
+    Window, canvas, div, size,
 };
 
 use super::laid::Sheet;
 use super::plate::Plate;
+use crate::look::{self, ActiveLook as _};
+use crate::tokens::radius;
 
 const SHARPER: f32 = 1.35;
 const LARGEST: f32 = 4096.0;
@@ -96,8 +98,17 @@ pub(super) fn painted(
     }))
 }
 
-pub(super) fn shown(image: Arc<RenderImage>, develop: f32) -> Div {
-    div().absolute().inset_0().opacity(develop).child(
+pub(super) fn ground(cx: &App) -> Option<Hsla> {
+    (!cx.look().is_dark).then(|| look::black().ground.page)
+}
+
+pub(super) fn shown(image: Arc<RenderImage>, develop: f32, cx: &App) -> Div {
+    let ground = div().absolute().inset_0().opacity(develop);
+    let ground = match self::ground(cx) {
+        Some(dark) => ground.rounded(radius::MD).overflow_hidden().bg(dark),
+        None => ground,
+    };
+    ground.child(
         canvas(
             |_, _, _| (),
             move |bounds, (), window, _| paint(&image, bounds, window),
