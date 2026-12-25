@@ -7,12 +7,13 @@ use tempfile::TempDir;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
-const SCRIPTS: [&str; 7] = [
+const SCRIPTS: [&str; 8] = [
     "build-of.sh",
     "tag.sh",
     "upload.sh",
     "identity.sh",
     "notes.sh",
+    "headlines.txt",
     "sign.sh",
     "finish.sh",
 ];
@@ -21,7 +22,7 @@ case "$1 $2" in
 "release list") cat "$0.tags" ;;
 "release view") cat "$0.draft" 2>/dev/null || exit 1 ;;
 "run list") case "$*" in *"--workflow check"*) cat "$0.green" 2>/dev/null ;; *) cat "$0.made" 2>/dev/null ;; esac || true ;;
-"run view") case "$*" in *"check / "*) cat "$0.parts" 2>/dev/null ;; *) cat "$0.ended" 2>/dev/null ;; esac || true ;;
+"run view") case "$*" in *"sort | join"*) cat "$0.passed" 2>/dev/null ;; *"check / "*) cat "$0.parts" 2>/dev/null ;; *) cat "$0.ended" 2>/dev/null ;; esac || true ;;
 "run download") touch "$7/Usta.dmg" ;;
 "api repos/{owner}/{repo}/commits/tags/"*) cat "$0.named" 2>/dev/null || git rev-parse --verify --quiet "refs/tags/${2##*/}^{commit}" ;;
 esac"#;
@@ -64,7 +65,9 @@ impl Yard {
             let to = yard.path("scripts/release").join(name);
             fs::copy(from.join("release").join(name), to).unwrap();
         }
-        fs::copy(from.join("publish.sh"), yard.path("scripts/publish.sh")).unwrap();
+        for name in ["publish.sh", "green.sh"] {
+            fs::copy(from.join(name), yard.path("scripts").join(name)).unwrap();
+        }
         let manifest = format!("[workspace.package]\nversion = \"{VERSION}\"\n");
         fs::write(yard.path("Cargo.toml"), manifest).unwrap();
         fs::write(yard.path(".gitignore"), "bin/\ntarget/\n").unwrap();
