@@ -22,7 +22,7 @@ take() {
     print "quit"
   } > "$room/script.txt"
   USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
-    USTA_HOST=1 USTA_TONGUE="$tongue" USTA_LOOK="$look" \
+    USTA_TONGUE="$tongue" USTA_LOOK="$look" \
     perl -e 'alarm 120; exec @ARGV' "$usta" --demo --scene "$scene" > "$room/told" 2>&1
   if [ -s "$file" ]; then print "ok ${file#$out/}"; else
     print "none ${file#$out/}"; tail -5 "$room/told"; missing=$((missing + 1))

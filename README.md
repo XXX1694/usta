@@ -35,6 +35,9 @@
 - **Terminal.** Real terminals per session, for your own commands. Claude Code runs behind the chat; its own screen comes when it asks something there, or by `Agent terminal` in the palette.
 - **Tools for the agent.** A built-in MCP server for devices, web pages, checks and scenarios. The agent reads screens as text; screenshots are rationed.
 - **Trouble in plain words.** No network, a used up plan, a lost sign-in, a damaged file: Usta says what happened and offers the next step on a button. A merge that would touch your unsaved changes is refused before git starts.
+- **The night.** `⌘⇧N` puts a task in the queue: what to do, in which project, how to check it, after what. Close the window and go: two agents work at a time, each in a worktree of its own, and the last fifth of your plan stays yours. A used up limit ends, and the queue goes on once. An agent that falls goes on once, then it is left with the reason. A question waits for you; Usta answers none. The Mac stays awake while they work, with the lid open.
+- **The morning.** Home says it in one sentence: how many are done, how many of them were checked, what failed. Each task has its result, its time, its price and a button to its diff. What nobody checked is called not checked.
+- **Go back to here.** Every message of yours leads back to the files as they were before it, with a list first. What you changed yourself stays, and the way back can be undone.
 - **New session.** It begins with the task: write what Claude should do and press Enter.
 - **Quiet.** A black, flat window with few words, its text from 90 to 130 %. Turquoise is the agent, amber is what waits for you. A window where nothing happens draws no frames, and Reduce motion stills the rest.
 
@@ -78,12 +81,13 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app   # another store, with a p
 ./scripts/bundle-macos.sh                     # Usta.app and a disk image in target/bundle
 ```
 
-Sessions are kept in `~/Library/Application Support/Usta/usta.db`; before an update changes it, Usta puts a copy in `copies/` beside it and keeps the three last ones. What went wrong inside Usta is in `~/Library/Logs/Usta`. Adding a project writes Claude Code hooks into that project's `.claude/settings.local.json`; they report to a local endpoint on `127.0.0.1` that checks a token.
+Sessions are kept in `~/Library/Application Support/Usta/usta.db`; before an update changes it, Usta puts a copy in `copies/` beside it and keeps the three last ones. What went wrong inside Usta is in `~/Library/Logs/Usta`. Adding a project writes Claude Code hooks into that project's `.claude/settings.local.json`; they report to a socket in Usta's own folder that only your account can open. `cargo run -p ade-ui` keeps agents alive without a window only when `usta-host` lies beside it: `cargo build -p ade-host`. `USTA_HOST=0` runs them inside the window, as before 0.7.0.
 
 | Keys | Does |
 | - | - |
 | `⌘K`, `⌘⇧P`, `⌘P`, `⌘⇧F` | Command palette: sessions, projects, commands |
 | `⌘N` | New session |
+| `⌘⇧N` | New task for the queue |
 | `⌘1` … `⌘9` | The first to ninth session in the sidebar |
 | `⌃Tab`, `⌘⇧]` / `⌃⇧Tab`, `⌘⇧[` | Next / previous session |
 | `⌘U`, `⌘V` | Add files to the message, paste a picture |
@@ -108,6 +112,7 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`; before an upd
 | `ade-bridge` | Claude Code bridge: hook endpoint and installer, status line, transcript tailing, activity mapping |
 | `ade-git` | Status, diffs, stage, commit, revert, worktree pool |
 | `ade-project` | Stack detection, project profiles, agent kit, checks through the Stop hook |
+| `ade-host` | The program that keeps terminals and agents alive without a window, and runs the queue |
 | `ade-mcp` | Built-in MCP server and screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web page: live picture, touch, reading the screen |
 | `ade-board` | Scenarios, the runner of the device board, reports |
@@ -132,6 +137,8 @@ The rules every change follows are in [`CLAUDE.md`](CLAUDE.md). The product and 
 - Codex runs in the terminal tab; its chat is not built.
 - Live devices were proven with one iPhone simulator (iOS 26.4, Xcode 26.4.1) and one Android emulator (API 35). iPads, other versions and several simulators or emulators at once have not been tried. Physical phones are not supported.
 - The live picture of a simulator uses private parts of Xcode, which a new version can change. Usta then says so and falls back to a slower picture.
+- The queue works while the Mac is awake: with the lid closed or the Mac shut down it waits. On a battery under 20 % no new task starts.
+- `usta-host` runs as long as somebody works there. Quitting Usta asks whether to leave them working or to stop all.
 - macOS notifications appear only when Usta runs from the app bundle.
 - A database from before live devices may hold text that an agent typed on a device, passwords too. Delete those sessions if that matters to you.
 
