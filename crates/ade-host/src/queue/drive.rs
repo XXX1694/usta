@@ -267,10 +267,8 @@ impl Drive {
             .asks(move |store| store.keep_queued(&[kept], run.as_ref(), send.as_ref()))
             .await;
         said(written);
-        let has_ended = task.step.is_over() && task.step != QueueStep::Skipped;
-        if task.step.is_over()
-            && let Some(session) = task.session_id
-        {
+        let has_ended = task.step.is_over();
+        if has_ended && let Some(session) = task.session_id {
             self.grounds.halts.lets_go_on(session);
         }
         self.is_now(task);
