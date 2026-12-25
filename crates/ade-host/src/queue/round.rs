@@ -20,6 +20,21 @@ const STARTS_WITHIN: TimeDelta = TimeDelta::seconds(60);
 const STAYS_FOR: TimeDelta = TimeDelta::seconds(60);
 const MOST_TRIES: u8 = 2;
 
+fn is_at_work(session: &TaskSession) -> bool {
+    matches!(
+        session.agent_status,
+        AgentStatus::Working | AgentStatus::NeedsYou
+    )
+}
+
+fn goes_on_for_the_person(task: &QueuedTask, session: &TaskSession) -> bool {
+    let began_later = task
+        .ended_at
+        .zip(session.turn_started_at)
+        .is_some_and(|(ended, began)| began > ended);
+    began_later && is_at_work(session)
+}
+
 impl Drive {
     fn sight<'a>(&'a self, session: &'a TaskSession, now: DateTime<Utc>) -> Sight<'a> {
         let live = self.live.values().find(|live| live.session == session.id);
@@ -122,18 +137,14 @@ impl Drive {
     }
 
     fn busy(&self) -> HashSet<PathBuf> {
-        let of_the_queue: HashSet<SessionId> = self
-            .tasks
-            .iter()
-            .filter_map(|task| task.session_id)
-            .collect();
-        let others = self.sessions.values().filter(|session| {
-            let is_at_work = matches!(
-                session.agent_status,
-                AgentStatus::Working | AgentStatus::NeedsYou
-            );
-            is_at_work && !of_the_queue.contains(&session.id)
-        });
+        let of_the_queue = |session: &TaskSession| {
+            let mut own = self.tasks.iter();
+            own.any(|task| {
+                task.session_id == Some(session.id) && !goes_on_for_the_person(task, session)
+            })
+        };
+        let at_work = self.sessions.values().filter(|session| is_at_work(session));
+        let others = at_work.filter(|session| !of_the_queue(session));
         others.map(|session| session.project_root.clone()).collect()
     }
 
@@ -268,9 +279,16 @@ impl Drive {
         let mut ended = Vec::new();
         for (id, live) in &mut self.live {
             let task = self.tasks.iter().find(|task| task.id == *id);
-            let since = task.and_then(|task| task.ended_at);
+            let session = self.sessions.get(&live.session);
+            let ended_at = task.and_then(|task| task.ended_at);
+            let rested_at = session.and_then(|session| session.rested_at);
+            let since = ended_at.map(|ended| rested_at.map_or(ended, |rested| rested.max(ended)));
             let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
-            let is_past = since.is_some_and(|since| is_stopped || now - since > STAYS_FOR);
+            let is_answered = task
+                .zip(session)
+                .is_some_and(|(task, session)| goes_on_for_the_person(task, session));
+            let is_past =
+                since.is_some_and(|since| is_stopped || !is_answered && now - since > STAYS_FOR);
             if (is_past || task.is_none()) && !live.is_let_go {
                 live.is_let_go = true;
                 ended.push(live.terminal);

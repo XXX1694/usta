@@ -1,10 +1,12 @@
 use std::fs;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_core::{Cause, Notice, QueueReason, QueueStep, QueuedTask, Store, time};
+use ade_host::wire::ToHost;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::own_process::ran_in_its_own_process;
+use crate::window::PATIENCE;
 use crate::yard::Yard;
 
 const A_FEW_ROUNDS: Duration = Duration::from_secs(5);
@@ -124,4 +126,33 @@ async fn a_command_that_never_ends_is_told_in_the_morning() {
         tokio::time::sleep(Duration::from_millis(50)).await;
     };
     assert!(told.notices.contains(&Notice::LeftACommand), "{told:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_is_spoken_to_after_the_end_is_not_cut_off() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let mut yard = Yard::opens().await;
+    let id = yard.adds(yard.draft("one")).await;
+    let session = yard.is_in(id, QueueStep::Done).await.session_id.unwrap();
+    let terminal = yard.terminal_of(session).await.unwrap();
+    let words = b"it broods\r".to_vec();
+    yard.window.says(ToHost::Input(terminal, words)).await;
+    while !yard.read("heard").contains("it broods") {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let beside = yard.adds(yard.draft("two")).await;
+    time::goes_ahead_for_all(TimeDelta::minutes(5));
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    assert_eq!(yard.terminal_of(session).await, Some(terminal), "cut off");
+    fs::write(yard.at("let-go"), "").unwrap();
+    yard.is_in(beside, QueueStep::Done).await;
+    let begun = Instant::now();
+    while yard.terminal_of(session).await.is_some() {
+        assert!(begun.elapsed() < PATIENCE, "it is let go when it rests");
+        time::goes_ahead_for_all(TimeDelta::minutes(2));
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
 }

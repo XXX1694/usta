@@ -320,6 +320,13 @@ impl Yard {
         self.window.says(ToHost::Publish(1, written)).await;
     }
 
+    pub async fn terminal_of(&self, session: SessionId) -> Option<TerminalId> {
+        let window = self.house.lets_in(WindowId::new()).await;
+        let mut there = window.welcome.terminals.iter();
+        let own = there.find(|seen| seen.session == Some(session) && seen.ended.is_none());
+        own.map(|seen| seen.terminal)
+    }
+
     pub async fn shows_a_card(&mut self) -> TraceEvent {
         loop {
             if let Some(row) = self.hears().await
