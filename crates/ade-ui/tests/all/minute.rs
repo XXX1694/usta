@@ -1,8 +1,7 @@
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, EventBus, MINUTE_COMMIT, QuestionAnswer, SessionId, TracePayload,
-    UserReply,
+    AgentStatus, EventBus, MINUTE_COMMIT, QuestionAnswer, SessionId, TracePayload, UserReply,
 };
 use ade_ui::cockpit::{CenterView, Cockpit, GitAction, PanelTab};
 use ade_ui::{demo, ids, stage};
@@ -96,11 +95,11 @@ impl Set<'_> {
                 other => panic!("{other:?}"),
             }
         });
-        self.bus.publish(BusEvent::Reply(UserReply::Question {
+        self.bus.publish_reply(UserReply::Question {
             session_id: star,
             request_id,
             answer: QuestionAnswer::Chosen { index: 0 },
-        }));
+        });
         frame(self.cx);
     }
 }
