@@ -42,10 +42,6 @@ ru = "Прежняя история сохранена"
 en = "Your old settings are kept"
 ru = "Прежние настройки сохранены"
 
-[this_is_demo_nothing]
-en = "This is a demo. Nothing in it is real."
-ru = "Это демо. В нём нет ничего настоящего."
-
 [close_demo]
 en = "Close the demo"
 ru = "Закрыть демо"

@@ -50,6 +50,8 @@ ade-core/src/deeds/names.rs
 ade-core/src/deeds/table.rs
 ade-core/src/demo
 ade-core/src/disk.rs
+ade-core/src/given.rs
+ade-core/src/guard/foreign.rs
 ade-core/src/handoff.rs
 ade-core/src/journal
 ade-core/src/lack.rs
@@ -82,6 +84,7 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-draw/src/table.rs
 ade-draw/src/write.rs
+ade-forge/
 ade-git/src/actions.rs
 ade-git/src/checkpoint.rs
 ade-git/src/checkpoint/
@@ -94,6 +97,7 @@ ade-git/src/patch.rs
 ade-git/src/pull.rs
 ade-git/src/quiet.rs
 ade-git/src/remote.rs
+ade-git/src/since.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
@@ -117,6 +121,16 @@ ade-project/src/ground.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
 ade-release/src
+ade-services/src/act.rs
+ade-services/src/container.rs
+ade-services/src/docker.rs
+ade-services/src/faults.rs
+ade-services/src/groups.rs
+ade-services/src/holder.rs
+ade-services/src/mcp.rs
+ade-services/src/mcp/
+ade-services/src/pipe.rs
+ade-services/src/ssh.rs
 ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs
@@ -127,8 +141,10 @@ ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/fault/git/asks.rs
+ade-ui/src/stage/forge.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
+ade-ui/src/forge/asks.rs
 ade-ui/src/gallery
 ade-ui/src/glass/buffer.rs
 ade-ui/src/glass/metal.rs
@@ -139,6 +155,8 @@ ade-ui/src/look/write.rs
 ade-ui/src/main.rs
 ade-ui/src/marks.rs
 ade-ui/src/offscreen
+ade-ui/src/panel/services/add.rs
+ade-ui/src/panel/services/give.rs
 ade-ui/src/smoke.rs
 ade-ui/src/stage
 ade-ui/src/storage/far.rs
@@ -157,6 +175,7 @@ ade-project/src/gates.rs
 ade-project/src/gates/
 ade-project/src/kit.rs
 # single texts
+{program} auth login --hostname {domain}
 Usta
 Claude Code
 Codex
@@ -164,6 +183,9 @@ Claude Code 2.1.357
 Claude Pro
 {:.0} px
 sudo xcodebuild -license
+gh auth login
+glab auth login
+Docker
 sudo xcode-select --switch /Applications/Xcode.app
 xcodebuild -downloadPlatform iOS
 git config --global --add safe.directory '{quoted}'
@@ -222,6 +244,7 @@ origin/{branch}
 usta-look-{}
 {}.svg
 Downloads
+Input
 node-{ix}
 detail-{step}
 the picture is too large
