@@ -6,7 +6,7 @@ use super::cell::What;
 use crate::cockpit::PanelTab;
 use crate::release;
 use crate::shortcuts::{
-    GoHome, GoToLine, NextNeedsYou, NextPlace, OpenSettings, ShowChanges, ToggleCommits,
+    GoToLine, NextNeedsYou, NextPlace, OpenSettings, ShowChanges, ToggleCommits,
 };
 
 impl Bar {
@@ -25,7 +25,9 @@ impl Bar {
 
     pub(super) fn acts(&mut self, what: What, window: &mut Window, cx: &mut Context<Self>) {
         match what {
-            What::Settings => window.dispatch_action(Box::new(OpenSettings), cx),
+            What::Settings => self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.show_settings(cx)),
             What::Branch => {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
@@ -47,11 +49,16 @@ impl Bar {
                 cockpit.show_panel(PanelTab::Preview, cx);
                 cockpit.show_surface(Surface::Web, cx);
             }),
-            What::Queue => window.dispatch_action(Box::new(GoHome), cx),
+            What::Queue => self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx)),
             What::Agents if self.facts.agents.waiting.is_empty() => {
-                window.dispatch_action(Box::new(GoHome), cx);
+                self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx))
             }
-            What::Agents => window.dispatch_action(Box::new(NextNeedsYou), cx),
+            What::Agents => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
+                self.session
+                    .update(cx, |session, cx| session.reach_request(window, cx));
+            }
             What::Plan => self
                 .cockpit
                 .update(cx, |cockpit, cx| cockpit.show_usage(cx)),

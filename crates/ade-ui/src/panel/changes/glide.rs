@@ -58,6 +58,12 @@ impl Glides {
     pub(super) fn stands_still(&mut self) {
         *self = Self::default();
     }
+
+    pub(super) fn fold_mark(&self, session: SessionId, path: &str, now: Instant) -> u128 {
+        let fold = self.folds.get(&(session, path.to_owned()));
+        let passed = fold.map(|fold| now.saturating_duration_since(fold.since));
+        passed.map_or(0, |passed| 1 + passed.min(OPENS).as_millis())
+    }
 }
 
 impl Panel {

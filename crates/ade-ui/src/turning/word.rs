@@ -43,7 +43,12 @@ struct Ending {
     lower: Pixels,
 }
 
-pub struct Widths([Pixels; STAGES.len()]);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Places {
+    starts: [Pixels; STAGES.len()],
+    next: Option<Pixels>,
+    half: Pixels,
+}
 
 fn stem(one: &str, other: &str) -> usize {
     let letters = one.char_indices().zip(other.chars());
@@ -73,22 +78,45 @@ fn coming(passed: Duration) -> Ending {
     }
 }
 
-impl Widths {
-    fn of(&self, stage: Stage) -> Pixels {
-        let at = STAGES.iter().position(|known| *known == stage);
-        at.map_or(px(0.), |at| self.0[at])
+fn at(stage: Stage) -> usize {
+    match stage {
+        Stage::Rests => 0,
+        Stage::Does => 1,
+        Stage::Did => 2,
+    }
+}
+
+impl Places {
+    fn of(words: [&str; 3], widths: [Pixels; 3], next: Option<Pixels>) -> Self {
+        let [rests, does, did] = words;
+        let centred = widths.map(|width| -width / 2.);
+        let of_does = match stem(rests, does) {
+            0 => centred[1],
+            _ => centred[0],
+        };
+        let of_did = match (stem(does, did), stem(rests, did)) {
+            (1.., _) => of_does,
+            (0, 1..) => centred[0],
+            _ => centred[2],
+        };
+        let starts = [centred[0], of_does, of_did];
+        let reaches = |(start, width): (&Pixels, &Pixels)| (-*start).max(*start + *width);
+        let own = starts.iter().zip(&widths).map(reaches);
+        let half = own.fold(px(0.), Pixels::max);
+        Self {
+            starts,
+            next: next.map(|width| -width / 2.),
+            half: next.map_or(half, |width| half.max(width / 2.)),
+        }
     }
 
-    fn widest(&self) -> Pixels {
-        self.0.into_iter().fold(px(0.), Pixels::max)
+    fn width(&self) -> Pixels {
+        self.half * 2.
     }
 
     fn left(&self, stage: Stage) -> Pixels {
-        let own = match stage {
-            Stage::Rests => self.of(Stage::Rests),
-            Stage::Does | Stage::Did => self.of(Stage::Does).max(self.of(Stage::Did)),
-        };
-        (self.widest() - own) / 2.
+        let next = self.next.filter(|_| stage == Stage::Rests);
+        self.half + next.unwrap_or(self.starts[at(stage)])
     }
 }
 
@@ -132,11 +160,15 @@ impl Word {
         system.shape_line(SharedString::from(text), size, &[run], None)
     }
 
-    fn widths(&self, window: &Window) -> Widths {
-        Widths(STAGES.map(|stage| {
-            let line = self.shaped(self.text(stage), self.inks.rests, window);
+    fn places(&self, window: &Window) -> Places {
+        let width = |text: &'static str| {
+            let line = self.shaped(text, self.inks.rests, window);
             line.width().ceil()
-        }))
+        };
+        let words = STAGES.map(|stage| self.deed.word(stage));
+        let next = self.next.filter(|_| self.turn.to == Stage::Rests);
+        let next = next.filter(|next| *next != words[at(Stage::Rests)]);
+        Places::of(words, words.map(width), next.map(width))
     }
 
     fn put(
@@ -159,7 +191,7 @@ impl Word {
 }
 
 impl Element for Word {
-    type RequestLayoutState = Widths;
+    type RequestLayoutState = Places;
     type PrepaintState = ();
 
     fn id(&self) -> Option<ElementId> {
@@ -176,14 +208,14 @@ impl Element for Word {
         _: Option<&InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (LayoutId, Widths) {
-        let widths = self.widths(window);
+    ) -> (LayoutId, Places) {
+        let places = self.places(window);
         let style = Style {
-            size: size(widths.widest().into(), window.line_height().into()),
+            size: size(places.width().into(), window.line_height().into()),
             flex_shrink: 0.,
             ..Style::default()
         };
-        (window.request_layout(style, [], cx), widths)
+        (window.request_layout(style, [], cx), places)
     }
 
     fn prepaint(
@@ -191,7 +223,7 @@ impl Element for Word {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut Widths,
+        _: &mut Places,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -207,7 +239,7 @@ impl Element for Word {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        widths: &mut Widths,
+        places: &mut Places,
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
@@ -217,23 +249,27 @@ impl Element for Word {
         let whole = stem(before, after);
         let far = passed.min(TURNS);
         let slid = if from == to { 1.0 } else { opened(far) };
-        let (left, right) = (widths.left(from), widths.left(to));
-        let x = bounds.left() + left + (right - left) * slid;
+        let [left, right] = [from, to].map(|stage| bounds.left() + places.left(stage));
+        let x = left + (right - left) * slid;
         let turned = ease_out(since(far, Duration::ZERO, BASE));
         let ink = match to {
             Stage::Does => self.inks.does,
             Stage::Rests | Stage::Did => mix(self.inks.of(from), self.inks.of(to), turned),
         };
         self.put(&after[..whole], ink, point(x, bounds.top()), window, cx);
-        let ends_at = |text: &'static str, window: &Window| {
-            let line = self.shaped(text, ink, window);
-            x + line.x_for_index(whole)
+        let ends_at = |text: &'static str, own: Pixels, window: &Window| match whole {
+            0 => own,
+            _ => x + self.shaped(text, ink, window).x_for_index(whole),
         };
-        for (text, stage, ending) in [(before, from, going(far)), (after, to, coming(far))] {
+        let endings = [
+            (before, from, left, going(far)),
+            (after, to, right, coming(far)),
+        ];
+        for (text, stage, own, ending) in endings {
             if from == to || whole == text.len() || ending.share <= 0.0 {
                 continue;
             }
-            let at = point(ends_at(text, window), bounds.top() + ending.lower);
+            let at = point(ends_at(text, own, window), bounds.top() + ending.lower);
             let ink = self.inks.of(stage).opacity(ending.share);
             self.put(&text[whole..], ink, at, window, cx);
         }
@@ -304,14 +340,23 @@ mod tests {
     }
 
     #[test]
-    fn the_place_is_as_wide_as_the_widest_word_and_the_stem_of_an_answer_stands() {
-        let widths = Widths([px(48.), px(76.), px(74.)]);
-        assert_eq!(widths.widest(), px(76.));
-        assert_eq!(
-            widths.left(Stage::Rests),
-            px(14.),
-            "a word alone is centred"
-        );
-        assert_eq!(widths.left(Stage::Does), widths.left(Stage::Did));
+    fn the_beginning_of_a_word_stands_and_another_word_has_a_place_of_its_own() {
+        let widths = |all: [f32; 3]| all.map(px);
+        let commit = ["Commit", "Committing", "Committed"];
+        let places = Places::of(commit, widths([48., 76., 74.]), None);
+        let begins = places.left(Stage::Rests);
+        assert_eq!(begins + px(24.), places.half, "at rest it is centred");
+        assert_eq!(places.left(Stage::Does), begins);
+        assert_eq!(places.left(Stage::Did), begins);
+        assert!(begins + px(76.) <= places.width(), "the longest one fits");
+
+        let next = Places::of(commit, widths([48., 76., 74.]), Some(px(34.)));
+        assert_eq!(next.left(Stage::Rests) + px(17.), next.half);
+        assert_eq!(next.left(Stage::Did) + px(24.), next.half);
+
+        let merge = ["Слить", "Идёт слияние", "Слито"];
+        let places = Places::of(merge, widths([36., 90., 38.]), None);
+        assert_eq!(places.left(Stage::Does), px(0.), "no letter is the same");
+        assert_eq!(places.left(Stage::Did), places.left(Stage::Rests));
     }
 }

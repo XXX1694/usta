@@ -1,23 +1,26 @@
 use gpui_kit::{App, Context, Entity};
 
 use super::Bar;
-use super::facts::Reading;
-use crate::editor::facts::{Speaks, facts};
+use super::facts::{Reading, Spot};
+use crate::editor::facts::{Facts, Speaks, facts};
 
 impl Reading {
     pub(super) fn of_the_code(cx: &App) -> Option<Self> {
         let told = facts(cx);
-        let place = told.place?;
+        if told == Facts::default() {
+            return None;
+        }
         let speaks = |speaks| matches!(speaks, Speaks::Reading | Speaks::Ready | Speaks::Resting);
         let speaker = told.speaker.filter(|speaker| speaks(speaker.speaks));
-        let number = |number: usize| u32::try_from(number).unwrap_or(u32::MAX);
         Some(Self {
             errors: speaker.as_ref().map_or(0, |speaker| speaker.errors),
             first_error: speaker.as_ref().and_then(|speaker| speaker.first.clone()),
             server: speaker.map(|speaker| speaker.name.to_owned()),
+            place: told.place.map(|place| Spot {
+                line: place.line,
+                column: place.letter,
+            }),
             mode: told.mode,
-            line: number(place.line),
-            column: number(place.letter),
         })
     }
 }

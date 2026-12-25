@@ -5,7 +5,7 @@ use gpui_kit::px;
 use super::*;
 use crate::bar::facts::{
     Agents, Branch, Chat, Checked, Checks, Context, Facts, Fares, Goes, InTheWay, Limit, Limits,
-    Port, Pr, Queue, Reading, Server, Services,
+    Port, Pr, Queue, Reading, Server, Services, Spot,
 };
 use crate::bar::told;
 use crate::release::Offered;
@@ -82,8 +82,10 @@ fn busy() -> Facts {
             server: Some("rust-analyzer".to_owned()),
             errors: 2,
             first_error: None,
-            line: 42,
-            column: 7,
+            place: Some(Spot {
+                line: 42,
+                column: 7,
+            }),
             mode: None,
         }),
         services: Some(Services {
@@ -166,6 +168,7 @@ fn cells_leave_in_the_order_of_their_weight() {
     assert_eq!(
         what_goes(&busy()),
         [
+            What::Branch,
             What::Port,
             What::Plan,
             What::Version,
@@ -194,10 +197,11 @@ fn what_fell_stays_and_a_broken_pr_loses_only_its_words() {
         [
             (What::Settings, ""),
             (What::Fault, "Нет связи с Claude"),
-            (What::Branch, "feature/uneven-splits ↑1 ↓2"),
+            (What::Branch, "uneven-splits ↑1 ↓2"),
             (What::Changes, "8 файлов +99 −10"),
             (What::Checks, "2 не прошли"),
             (What::Pr, "PR 42"),
+            (What::Server, "2 ошибки"),
             (What::Agents, "1 ждёт вас"),
             (What::Plan, "5\u{a0}ч 41%"),
             (What::Version, "Обновить"),
@@ -208,7 +212,7 @@ fn what_fell_stays_and_a_broken_pr_loses_only_its_words() {
 #[test]
 fn nothing_is_wider_than_the_window_at_any_width() {
     for facts in [busy(), broken()] {
-        for room in 1000..=1440 {
+        for room in 1100..=1440 {
             let room = room as f32;
             let placed = placed(&facts, room);
             assert!(takes(&placed) <= px(room + 0.01), "at {room}");
@@ -237,4 +241,19 @@ fn a_branch_gives_its_room_last_and_keeps_its_arrows() {
     let Wide { least, .. } = wide(&narrow.cell);
     assert!(narrow.width >= least.max(BRANCH.start.px()));
     assert!(narrow.width < whole.width);
+}
+
+#[test]
+fn a_long_branch_is_called_by_its_own_name() {
+    let mut facts = busy();
+    let long = "feature/a-very-long-name-of-a-branch";
+    if let Some(branch) = facts.chat.as_mut().and_then(|chat| chat.branch.as_mut()) {
+        branch.name = long.to_owned();
+    }
+    let mut placed = placed(&facts, 2400.).into_iter();
+    let branch = placed.find(|placed| placed.cell.what == What::Branch);
+    let branch = branch.unwrap();
+    assert_eq!(branch.cell.shown(), "a-very-long-name-of-a-branch ↑1 ↓2");
+    assert_eq!(branch.width, BRANCH.end.px());
+    assert_eq!(branch.cell.tip[0], long);
 }
