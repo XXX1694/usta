@@ -243,7 +243,7 @@ ru = "Нужно войти"
 
 [sign_in_expired]
 en = "Sign-in expired"
-ru = "Вход устарел"
+ru = "Вход истёк"
 
 [account_not_allowed]
 en = "This account is not allowed"

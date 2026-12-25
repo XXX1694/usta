@@ -40,7 +40,7 @@ impl Wish {
     pub fn asked(tool: &str, detail: &str, asked: Option<&Asked>) -> Self {
         let known = asked.and_then(|asked| asked.wish.clone());
         known.unwrap_or_else(|| match asked {
-            Some(asked) if asked.hidden > 0 => Self::default(),
+            Some(asked) if asked.hidden > 0 => Self::unread(),
             Some(asked) if asked.kind == AskedKind::Command => Self::of_request(tool, &asked.text),
             _ => Self::of_request(tool, detail),
         })
@@ -50,7 +50,7 @@ impl Wish {
 impl Request<'_> {
     fn of_a_command(self) -> Wish {
         if self.what.ends_with(CUT) || self.what.len() > ASKED_BYTES {
-            return Wish::default();
+            return Wish::unread();
         }
         let command = self.what.replace(LINE_BREAK, "\n");
         from(&command, self.place)

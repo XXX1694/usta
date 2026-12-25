@@ -65,6 +65,8 @@ pub struct Holding {
     pub terminals: usize,
     pub scenarios: usize,
     pub git: bool,
+    pub queued: usize,
+    pub unsaved: usize,
 }
 
 impl Holding {
@@ -77,6 +79,11 @@ impl Holding {
             terminals: counted.running.saturating_sub(agents),
             scenarios: view.desk().read(cx).scenarios_going().len(),
             git: !view.git_at_work().is_empty(),
+            queued: match view.store() {
+                Some(_) => 0,
+                None => view.queued_messages(),
+            },
+            unsaved: unsaved(cx),
         }
     }
 

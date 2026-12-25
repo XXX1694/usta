@@ -71,7 +71,7 @@ pub fn compact_button(context: ContextUsage, room: Room, cx: &App) -> Button {
         .word(cx.theme().foreground, cx)
 }
 
-fn named(context: ContextUsage) -> String {
+pub(super) fn named(context: ContextUsage) -> String {
     say::session::context_share(context.percent())
 }
 

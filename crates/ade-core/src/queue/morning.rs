@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{PlanSpent, QueueReason, QueueRun, QueueStep, QueuedTask, TaskCheck};
 use crate::ids::QueueTaskId;
-use crate::proof::Proof;
+use crate::proof::{Proof, Tone};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -86,7 +86,7 @@ fn cost_of(runs: &[QueueRun], was_alone: bool, now: DateTime<Utc>) -> Cost {
 fn outcome_of(task: &QueuedTask, proof: Option<&Proof>) -> Outcome {
     let has_proof = proof.is_some_and(|proof| {
         let mut checks = proof.checks.iter().chain(&proof.ran);
-        checks.any(|check| check.passed && !check.is_outdated)
+        checks.any(|check| check.tone() == Tone::Proven)
     });
     match task.step {
         QueueStep::Failed => Outcome::Failed,
@@ -172,6 +172,8 @@ mod tests {
             started_at: now,
             is_outdated,
             is_from_earlier: false,
+            suites: Vec::new(),
+            is_part: false,
         });
         proof
     }

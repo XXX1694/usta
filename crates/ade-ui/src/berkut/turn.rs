@@ -86,6 +86,14 @@ impl Turn {
         }
     }
 
+    pub fn follows(&mut self, toil: Toil, done: f32, now: Instant, is_calm: bool) -> Shown {
+        match is_calm {
+            true => *self = Self::new(toil, done, now),
+            false => self.sees(toil, done, now),
+        }
+        self.shown(now)
+    }
+
     pub fn shown(&self, now: Instant) -> Shown {
         let gone = now.saturating_duration_since(self.since);
         if let Some(before) = self.before.filter(|_| gone < GOES) {
@@ -147,6 +155,25 @@ mod tests {
         assert_eq!(coming.toil, Toil::Writes);
         assert!((coming.seen - 0.5).abs() < 0.01, "{coming:?}");
         assert_eq!(turn.shown(after(at, 180)), Shown::of(Toil::Writes));
+    }
+
+    #[test]
+    fn without_motion_the_sign_is_never_a_step_behind() {
+        let start = Instant::now();
+        let mut turn = Turn::new(Toil::Reads, 0.0, start);
+        let at = after(start, 500);
+        assert_eq!(
+            turn.follows(Toil::Writes, 0.0, at, true),
+            Shown::of(Toil::Writes)
+        );
+        let checks = turn.follows(Toil::Checks, 0.5, after(at, 10), true);
+        assert_eq!((checks.toil, checks.done), (Toil::Checks, 0.5));
+        let moving = turn.follows(Toil::Reads, 0.0, after(at, 600), false);
+        assert_eq!(
+            moving.toil,
+            Toil::Checks,
+            "with motion the old one goes first"
+        );
     }
 
     #[test]

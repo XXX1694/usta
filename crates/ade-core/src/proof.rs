@@ -1,9 +1,14 @@
 mod check;
+mod counted;
 mod joined;
+mod page;
+mod place;
 mod ran;
+mod reach;
+mod standing;
 mod told;
 
-use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -11,34 +16,18 @@ use serde::{Deserialize, Serialize};
 pub use check::{Ended, ProvenCheck};
 pub use told::{Evidence, Tone};
 
-use check::verdict;
+use place::Place;
 
 use crate::ids::SessionId;
 use crate::session::GateStatus;
 use crate::time;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
-const SCREENS: [&str; 14] = [
-    "html",
-    "css",
-    "scss",
-    "tsx",
-    "jsx",
-    "vue",
-    "svelte",
-    "swift",
-    "dart",
-    "kt",
-    "xml",
-    "xib",
-    "storyboard",
-    "astro",
-];
 const MOST: usize = 200;
 const LINE: usize = 240;
 const REFUSED: &str = "Not allowed";
-const SHARED: &str =
-    "Another session worked in this folder at the same time, its changes may be counted here";
+const NO_SUCH_PROGRAM: i32 = 127;
+const NOT_FOUND: &str = "command not found";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProvenChange {
@@ -80,6 +69,10 @@ pub struct Proof {
     pub changed_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub shared: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<String>,
+    #[serde(skip)]
+    place: Place,
 }
 
 fn short(text: &str) -> String {
@@ -92,7 +85,10 @@ fn short(text: &str) -> String {
 }
 
 fn latest(checks: &mut Vec<ProvenCheck>, check: ProvenCheck) {
-    checks.retain(|known| known.command != check.command || known.name != check.name);
+    let is_the_same = |known: &ProvenCheck| {
+        known.command == check.command && known.name == check.name && known.suites == check.suites
+    };
+    checks.retain(|known| !is_the_same(known));
     keep(checks, check, |known| !known.passed);
 }
 
@@ -119,7 +115,22 @@ impl Proof {
             said: None,
             changed_at: None,
             shared: false,
+            head: None,
+            place: Place::default(),
         }
+    }
+
+    #[must_use]
+    pub fn works_in(mut self, folder: &Path, stands: Option<PathBuf>) -> Self {
+        self.place = Place::at(folder.to_path_buf());
+        if let Some(stands) = stands {
+            self.place.goes(stands);
+        }
+        self
+    }
+
+    pub fn stands_in(&self) -> &Path {
+        &self.place.stands
     }
 
     pub fn hear(&mut self, event: &TraceEvent) {
@@ -151,13 +162,29 @@ impl Proof {
                 heard.ended.clone_from(ended);
                 heard.is_from_earlier =
                     *output == ProvenCheck::not_run_again(check) && !self.has_run(&heard);
+                let place = Place::at(self.place.root.clone());
+                if let Some(known) = ran::of_the_project(command, &place) {
+                    heard.reaches(&known);
+                    heard.counts(output, known.runs_tests);
+                }
                 latest(&mut self.checks, heard);
             }
             TracePayload::Command {
                 command,
                 exit_code,
                 output,
-            } if output != REFUSED => self.commanded(command, *exit_code, event.started_at, at),
+            } if output != REFUSED => {
+                let is_own = event.agent_id.is_none() && event.parent_id.is_none();
+                let place = match is_own {
+                    true => self.place.clone(),
+                    false => Place::at(self.place.root.clone()),
+                };
+                let reading = ran::read(command, exit_code.map(|code| code == 0), &place);
+                if let Some(stands) = reading.stands.clone().filter(|_| is_own) {
+                    self.place.goes(stands);
+                }
+                self.commanded(reading, (*exit_code, output), event.started_at, at);
+            }
             TracePayload::Device {
                 action,
                 detail,
@@ -195,6 +222,8 @@ impl Proof {
             started_at,
             is_outdated: self.is_outdated(started_at),
             is_from_earlier: false,
+            suites: Vec::new(),
+            is_part: false,
         }
     }
 
@@ -206,27 +235,34 @@ impl Proof {
 
     fn commanded(
         &mut self,
-        command: &str,
-        exit_code: Option<i32>,
+        reading: ran::Reading,
+        (exit_code, output): (Option<i32>, &str),
         started_at: DateTime<Utc>,
         at: DateTime<Utc>,
     ) {
-        let passed = exit_code.map(|code| code == 0);
-        let reading = ran::read(command, passed);
         let heard = self.check_heard(started_at, at);
         if reading.may_change {
             self.may_have_changed(at);
         }
         if !reading.checks.is_empty() {
-            self.ran.retain(|known| known.command != reading.whole);
+            let suites: Vec<&String> = reading.checks.iter().flat_map(|it| &it.suites).collect();
+            let is_the_whole = |known: &ProvenCheck| {
+                known.command == reading.whole && known.suites.iter().eq(suites.iter().copied())
+            };
+            self.ran.retain(|known| !is_the_whole(known));
         }
-        for check in reading.checks {
-            let check = ProvenCheck {
-                command: check.command,
-                passed: passed == Some(true),
-                is_outdated: heard.is_outdated || check.is_followed_by_a_change,
+        for known in reading.checks {
+            let mut check = ProvenCheck {
+                passed: exit_code == Some(0),
+                is_outdated: heard.is_outdated || known.is_followed_by_a_change,
                 ..heard.clone()
             };
+            if exit_code == Some(NO_SUCH_PROGRAM) {
+                check.ended = Some(Ended::NotStarted(NOT_FOUND.to_owned()));
+            }
+            check.reaches(&known);
+            check.counts(output, known.runs_tests);
+            check.command = known.command;
             latest(&mut self.ran, check);
         }
     }
@@ -266,91 +302,9 @@ impl Proof {
         has_run || !(self.changes.is_empty() && self.seen.is_empty())
     }
 
-    pub fn is_proven(&self) -> bool {
-        self.unproven().is_empty()
-    }
-
-    pub fn unproven(&self) -> Vec<String> {
-        let mut open = Vec::new();
-        let failed = self.checks.iter().filter(|check| !check.passed);
-        open.extend(failed.map(ProvenCheck::trouble));
-        let failed = self.ran.iter().filter(|check| !check.passed);
-        open.extend(failed.map(|check| format!("`{}` failed", short(&check.command))));
-        let failed = self.seen.iter().filter(|seen| seen.passed == Some(false));
-        open.extend(failed.map(|seen| format!("Seen to fail on the device: {}", seen.what)));
-        if self.changes.is_empty() {
-            return open;
-        }
-        let checked = self.checks.iter().chain(&self.ran).any(ProvenCheck::holds);
-        if !checked && open.is_empty() {
-            open.push("No check has passed since the last change".to_owned());
-        }
-        let on_a_screen = |change: &&ProvenChange| {
-            let ending = change.path.rsplit('.').next().unwrap_or_default();
-            SCREENS.contains(&ending)
-        };
-        let shown = self.changes.iter().filter(on_a_screen).count();
-        let was_seen = |seen: &SeenOnDevice| seen.passed == Some(true) && !seen.is_outdated;
-        if shown > 0 && !self.seen.iter().any(was_seen) {
-            let unseen = "Files of a screen changed, and nobody has looked at it on a device since";
-            open.push(unseen.to_owned());
-        }
-        if self.shared {
-            open.push(SHARED.to_owned());
-        }
-        open
-    }
-
-    pub fn markdown(&self) -> String {
-        let mut text = format!("# {}\n\n", short(&self.asked));
-        let minutes = (self.ended_at - self.began_at).num_seconds().max(0);
-        let _ = writeln!(
-            text,
-            "{}, {} min {} s{}",
-            self.began_at.format("%Y-%m-%d %H:%M UTC"),
-            minutes / 60,
-            minutes % 60,
-            match self.helpers {
-                0 => String::new(),
-                1 => ", 1 agent".to_owned(),
-                many => format!(", {many} agents"),
-            }
-        );
-        if let Some(said) = &self.said {
-            let _ = writeln!(text, "\n> {}", short(said));
-        }
-        section(&mut text, "Changed", &self.changes, |change| {
-            format!("`{}` +{} −{}", change.path, change.added, change.removed)
-        });
-        section(&mut text, "Checks of the project", &self.checks, |check| {
-            format!("{}: `{}` {}", check.name, check.command, check.verdict())
-        });
-        section(&mut text, "Run by the agent", &self.ran, |check| {
-            format!("`{}` {}", short(&check.command), check.verdict())
-        });
-        section(&mut text, "Seen on a device", &self.seen, |seen| {
-            let picture = seen.picture.as_ref();
-            let picture =
-                picture.map_or_else(String::new, |file| format!(" ([picture](<{file}>))"));
-            let passed = seen.passed.map_or("", |passed| verdict(passed));
-            format!("{} {passed}{picture}", seen.what)
-        });
-        section(&mut text, "Not proven", &self.unproven(), String::clone);
-        text
-    }
-
     pub fn ends(&mut self, said: Option<String>) {
         self.said = said;
         self.ended_at = self.ended_at.max(time::now());
-    }
-}
-
-fn section<T>(text: &mut String, title: &str, items: &[T], line: impl Fn(&T) -> String) {
-    if items.is_empty() {
-        return;
-    }
-    let _ = writeln!(text, "\n## {title}\n");
-    for item in items {
-        let _ = writeln!(text, "- {}", line(item).trim_end());
+        self.place = Place::default();
     }
 }
