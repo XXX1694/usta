@@ -11,6 +11,6 @@ pub mod wire;
 pub use frame::{Frame, LONGEST};
 pub use lock::{Lock, claim, holder};
 pub use place::Place;
-pub use serve::run;
-pub use start::{StartError, reach};
+pub use serve::{BUILD, run};
+pub use start::{READY, StartError, reach};
 pub use stop::{StopError, Stopped, stop};

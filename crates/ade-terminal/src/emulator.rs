@@ -51,6 +51,10 @@ impl Emulator {
         self.parser.advance(&mut self.term, bytes.as_ref());
     }
 
+    pub fn wears(&mut self, palette: Palette) {
+        self.palette = palette;
+    }
+
     pub fn asks(&mut self) -> Vec<Asks> {
         self.listener.asks(&self.palette, self.size)
     }
