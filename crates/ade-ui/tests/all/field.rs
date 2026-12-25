@@ -155,11 +155,11 @@ fn no_line_of_code_is_cut_by_the_head_or_the_foot() {
 
 #[test]
 fn the_craft_verb_turns_every_few_seconds_and_comes_round_again() {
-    assert_eq!(verb(Duration::ZERO), VERBS[0]);
-    assert_eq!(verb(Duration::from_millis(3_199)), VERBS[0]);
-    assert_eq!(verb(Duration::from_millis(3_200)), VERBS[1]);
+    assert_eq!(verb(Duration::ZERO), VERBS[0]());
+    assert_eq!(verb(Duration::from_millis(3_199)), VERBS[0]());
+    assert_eq!(verb(Duration::from_millis(3_200)), VERBS[1]());
     let round = Duration::from_millis(3_200 * VERBS.len() as u64);
-    assert_eq!(verb(round), VERBS[0]);
+    assert_eq!(verb(round), VERBS[0]());
 }
 
 #[test]

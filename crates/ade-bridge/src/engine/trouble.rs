@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use ade_core::{AgentStatus, Cause, EventBus, TaskSession, TraceKind, TracePayload, Trouble};
+use ade_words::Told;
 
 use super::Live;
 use super::asks::Ask;
@@ -9,13 +10,11 @@ use crate::agent::Agent;
 use crate::trouble::Failure;
 
 const NOTICE_COMES_WITHIN: Duration = Duration::from_secs(10);
-const CLEARED: &str = "Conversation cleared";
 const WAIT_IS_STALE: &str = "quota_auto_resume_stale";
 const WAIT_IS_OVER: &str = "quota_auto_resume_fired";
 const SIGNED_IN: &str = "auth_success";
 const FORM_IS_SENT: &str = "elicitation_response";
 const PAGE_IS_DONE: &str = "elicitation_complete";
-const GOES_ON: &str = "Going on after the limit";
 
 impl Live {
     pub(super) fn stop_failed(&mut self, by: &Agent, failure: &Failure<'_>, bus: &EventBus) {
@@ -27,10 +26,10 @@ impl Live {
         let asked = self.waits_on(by);
         self.close_message(by, bus);
         self.turn_is_past(by, bus);
-        let brief = trouble.cause.brief();
+        let brief = trouble.cause.told();
         let text = trouble.said.clone().unwrap_or_default();
         let event = self
-            .trace_by(by, TraceKind::Error, brief)
+            .trace_by(by, TraceKind::Error, brief.clone())
             .with_payload(TracePayload::Text { text });
         bus.publish_trace(event.finished());
         if !by.is_main() {
@@ -55,7 +54,7 @@ impl Live {
     pub(super) fn starts_clean(&mut self) {
         if self.session.trouble.is_some() && !self.session.agent_status.is_ended() {
             self.session.trouble = None;
-            self.rest(CLEARED);
+            self.rest(Told::ConversationCleared);
         }
     }
 
@@ -66,7 +65,7 @@ impl Live {
     pub(super) fn hears_that_it_passed(&mut self, notice: &str) {
         match notice {
             WAIT_IS_STALE => self.trouble_is_over(|cause| matches!(cause, Cause::Limit(_))),
-            WAIT_IS_OVER if self.is_limited() => self.busy(&Agent::Main, GOES_ON),
+            WAIT_IS_OVER if self.is_limited() => self.busy(&Agent::Main, Told::GoesOnAfterTheLimit),
             FORM_IS_SENT | PAGE_IS_DONE => self.answered_in_the_terminal(),
             SIGNED_IN => self.trouble_is_over(Cause::needs_an_account),
             _ => {}

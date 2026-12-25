@@ -94,7 +94,7 @@ fn task(
         return None;
     }
     let told = match (member.is_main(), member.task()) {
-        (true, _) | (_, "") => words::in_the_row(member, around.cast),
+        (true, _) | (_, "") => words::now(member, around.cast),
         (false, task) => around.cast.near(task),
     };
     let theme = cx.theme();

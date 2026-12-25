@@ -27,11 +27,11 @@ fn a_subagent_nobody_hears_again_does_not_keep_the_session_working() {
     let almost = LONGEST_COMMAND - Duration::from_secs(1);
     assert_eq!(
         after(&mut live, almost, &bus),
-        (AgentStatus::Working, "1 subagent working".to_owned())
+        (AgentStatus::Working, "1 agent at work".to_owned())
     );
     assert_eq!(
         after(&mut live, LONGEST_COMMAND, &bus),
-        (AgentStatus::Idle, WENT_QUIET.to_owned())
+        (AgentStatus::Idle, "The subagents went quiet".to_owned())
     );
 }
 
@@ -41,7 +41,7 @@ fn a_report_that_never_comes_is_not_awaited_for_long() {
     live.subagent_stopped(&Agent::Sub(A.to_owned()), &bus);
     assert_eq!(
         after(&mut live, Duration::from_secs(60), &bus),
-        (AgentStatus::Working, REPORTED.to_owned())
+        (AgentStatus::Working, "A subagent reported back".to_owned())
     );
     assert_eq!(after(&mut live, REPORT_DUE, &bus).0, AgentStatus::Idle);
 }
@@ -54,7 +54,7 @@ fn a_compaction_that_never_ends_gives_the_session_back() {
     live.compacting(ON_COMMAND);
     assert_eq!(
         after(&mut live, REPORT_DUE, &bus),
-        (AgentStatus::Working, COMPACTING.to_owned())
+        (AgentStatus::Working, "Compacting context".to_owned())
     );
     assert_eq!(
         after(&mut live, LONGEST_COMMAND, &bus),
@@ -94,7 +94,7 @@ fn a_tool_heard_after_the_turn_does_not_keep_the_session_working_for_ever() {
     assert_eq!(after(&mut live, almost, &bus).0, AgentStatus::Working);
     assert_eq!(
         after(&mut live, LONGEST_COMMAND, &bus),
-        (AgentStatus::Idle, NOTHING_HEARD.to_owned())
+        (AgentStatus::Idle, "The agent went quiet".to_owned())
     );
     let mut running = 0_i32;
     while let Some(BusRecv::Event(event)) = rows.try_recv() {
@@ -112,4 +112,32 @@ fn a_tool_of_an_announced_turn_may_take_as_long_as_it_likes() {
     late_tool(&mut live, &bus);
     let long = LONGEST_COMMAND * 4;
     assert_eq!(after(&mut live, long, &bus).0, AgentStatus::Working);
+}
+
+#[test]
+fn an_edit_from_the_window_leaves_the_fact_with_its_sentence() {
+    let (mut live, bus) = with_a_subagent_at_work();
+    let mut heard = live.session.clone();
+    live.busy(&Agent::Main, Told::Working);
+    live.needs_you(Told::HasAQuestion);
+    heard.title = "A better title".to_owned();
+    heard.does(Told::Resuming);
+    heard.updated_at = live.session.updated_at + chrono::TimeDelta::seconds(1);
+    live.learn(&heard, &bus);
+    assert_eq!(live.session.title, "A better title");
+    for (text, fact, told) in [
+        (
+            &live.session.activity,
+            &live.session.activity_fact,
+            Told::Working,
+        ),
+        (
+            &live.session.attention,
+            &live.session.attention_fact,
+            Told::HasAQuestion,
+        ),
+    ] {
+        assert_eq!(text.as_deref(), Some(told.in_english().as_str()));
+        assert_eq!(fact, &Some(Fact::Told(told)));
+    }
 }

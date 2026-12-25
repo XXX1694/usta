@@ -6,6 +6,7 @@ use ade_core::team::Entry;
 use ade_core::{
     AskedKind, EventId, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload, UserReply,
 };
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -25,10 +26,8 @@ use crate::tokens::{Type, face, press, radius, sheet, size, space, team};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
 
-const ALLOW: &str = "Allow";
-const DENY: &str = "Deny";
-const IN_THE_CHAT: &str = "Read it in the chat";
-const ASKS: &str = "asks you something";
+const ALLOW: &str = "allow";
+const DENY: &str = "deny";
 
 struct Asked {
     session: SessionId,
@@ -60,7 +59,12 @@ fn read(event: &TraceEvent) -> Option<Asked> {
             question,
             answer: None,
             ..
-        } => (request_id, ASKS.to_owned(), question.as_str(), false),
+        } => (
+            request_id,
+            say::team::asks_you().to_owned(),
+            question.as_str(),
+            false,
+        ),
         _ => return None,
     };
     Some(Asked {
@@ -219,9 +223,9 @@ impl TeamView {
         let is_measured = guard.width.get().is_some();
         let is_whole = asked.is_plain && guard.shows_whole(&text, window, cx);
         let request = (asked.session, asked.request.clone());
-        let button = |word: &'static str, decision: PermissionDecision| {
+        let button = |(id_of, word): (&'static str, &'static str), decision: PermissionDecision| {
             let (request, text, guard) = (request.clone(), text.clone(), Rc::clone(&guard));
-            Button::new(ids::team_ask(id, word))
+            Button::new(ids::team_ask(id, id_of))
                 .label(word)
                 .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
                     let card = (id, &*guard, &*text);
@@ -230,19 +234,19 @@ impl TeamView {
         };
         let ink = cx.theme().foreground;
         let in_the_chat = Button::new(ids::team_ask(id, "chat"))
-            .label(IN_THE_CHAT)
+            .label(say::team::read_in_the_chat())
             .on_click(cx.listener(move |this, _, window, cx| this.show_card(id, window, cx)));
         let answers = match is_whole {
             true => h_flex()
                 .gap(space::S2)
                 .opacity(not_yet(ready))
                 .child(
-                    button(ALLOW, PermissionDecision::AllowOnce)
+                    button((ALLOW, say::team::allow()), PermissionDecision::AllowOnce)
                         .commit(is_sent, cx)
                         .min_w(press::ANSWER),
                 )
                 .child(
-                    button(DENY, PermissionDecision::Deny)
+                    button((DENY, say::team::deny()), PermissionDecision::Deny)
                         .offered(ink, cx)
                         .idle(cx, is_sent),
                 )

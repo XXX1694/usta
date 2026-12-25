@@ -11,7 +11,7 @@ mod ground;
 mod head;
 mod keys;
 mod line;
-mod measure;
+pub(crate) mod measure;
 mod opening;
 mod page;
 mod paint;

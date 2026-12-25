@@ -143,7 +143,7 @@ fn not_one_frame_loses_the_text_when_a_notice_comes_and_goes(cx: &mut TestAppCon
     let before = top(&mut desk);
 
     let limit = Trouble::new(Cause::Limit(Limit::FiveHour));
-    let stopped = trace(&desk.session, TraceKind::Error, limit.cause.brief()).finished();
+    let stopped = trace(&desk.session, TraceKind::Error, &limit.cause.brief()).finished();
     desk.session.agent_status = AgentStatus::NeedsYou;
     desk.session.trouble = Some(limit);
     desk.session.updated_at += chrono::Duration::milliseconds(5);

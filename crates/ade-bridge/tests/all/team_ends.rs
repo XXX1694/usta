@@ -39,7 +39,7 @@ fn in_the_chat(rig: &Rig) -> Vec<SubagentState> {
 async fn an_agent_the_end_of_a_turn_no_longer_names_has_left() {
     let mut rig = two_at_work().await;
     let (_, after) = rig.stops("Both are on it.", &[subagent(B)]).await;
-    assert_eq!(after.activity.as_deref(), Some("1 subagent working"));
+    assert_eq!(after.activity.as_deref(), Some("1 agent at work"));
     let seen = picture(&rig);
     assert_eq!(member(&seen, A).standing(), Standing::Left);
     assert_eq!(seen.at_work(), 1);

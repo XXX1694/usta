@@ -1,17 +1,17 @@
+mod told;
+
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::activity::DetailLevel;
 use crate::asked::Asked;
+use crate::fact::{self, Fact, Line};
 use crate::ids::{ActivityId, EventId, HandoffId, SessionId};
 use crate::letter::Delivery;
 use crate::session::{GateStatus, Stage};
 use crate::time;
 use crate::toll::Toll;
 
-pub const SUBAGENT_WROTE: &str = "Message from a subagent";
-pub const SUBAGENT_LEFT: &str = "Ended without a report";
-pub const STOPPED_BY_THE_PERSON: &str = "Interrupted";
 const REFUSED_BY_CLAUDE: &str = "denied-";
 
 pub fn refused_by_claude(call: &str) -> String {
@@ -221,6 +221,12 @@ pub struct TraceEvent {
     pub agent_id: Option<String>,
     pub kind: TraceKind,
     pub summary: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "fact::if_known"
+    )]
+    pub fact: Option<Fact>,
     pub payload: TracePayload,
     pub started_at: DateTime<Utc>,
     pub finished_at: Option<DateTime<Utc>>,
@@ -246,8 +252,9 @@ impl TraceEvent {
         stage: Stage,
         agent: impl Into<String>,
         kind: TraceKind,
-        summary: impl Into<String>,
+        summary: impl Into<Line>,
     ) -> Self {
+        let Line { text, fact } = summary.into();
         Self {
             id: EventId::new(),
             session_id,
@@ -258,7 +265,8 @@ impl TraceEvent {
             agent: agent.into(),
             agent_id: None,
             kind,
-            summary: summary.into(),
+            summary: text,
+            fact,
             payload: TracePayload::None,
             started_at: time::now(),
             finished_at: None,
@@ -290,8 +298,8 @@ impl TraceEvent {
         self
     }
 
-    pub fn with_summary(mut self, summary: impl Into<String>) -> Self {
-        self.summary = summary.into();
+    pub fn with_summary(mut self, summary: impl Into<Line>) -> Self {
+        self.says(summary);
         self
     }
 

@@ -7,6 +7,7 @@ use ade_core::{
     AgentKind, AgentStatus, BusEvent, Cause, ProjectId, SessionId, TaskSession, enclosed,
 };
 use ade_project::{Ground, has_its_own_status_line};
+use ade_words::Told;
 use gpui_kit::{App, AppContext as _, Context, Entity, Window};
 
 use super::{CenterView, Cockpit, Trouble, nothing_was_said};
@@ -22,7 +23,6 @@ const NOT_INSTALLED: &str = "Usta cannot hear Claude Code in this project";
 const NOT_REMOVED: &str = "Usta's lines stay in the project's settings";
 const HARMLESS: &str =
     "They do nothing without Usta. To remove them, open .claude/settings.local.json.";
-const RESUMING: &str = "Resuming";
 const ESCAPE: &str = "\u{1b}";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
 
@@ -360,12 +360,12 @@ impl Cockpit {
             return false;
         }
         if was_running {
-            let note = RESUMING.to_owned();
+            let note = Told::Resuming;
             self.settle_with(id, AgentStatus::Done, note, session.trouble.clone(), cx);
         }
         session.agent_status = AgentStatus::Idle;
-        session.activity = Some(RESUMING.to_owned());
-        session.attention = None;
+        session.does(Told::Resuming);
+        session.asks_for_nothing();
         session.touch();
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
         cx.notify();
