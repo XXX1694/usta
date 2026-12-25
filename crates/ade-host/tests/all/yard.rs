@@ -125,7 +125,7 @@ while IFS= read -r line; do
     ;;
   *pushes*)
     echo KEY=quiet > .env
-    for command in 'git push -f' 'git add .env'; do
+    for command in 'git push -f origin main' 'git add .env'; do
       call=",\"tool_name\":\"Bash\",\"tool_use_id\":\"t3\",\"tool_input\":{\"command\":\"$command\"}"
       if hook guard PreToolUse "$call" | grep -q '"permissionDecision":"ask"'; then
         hook ask PermissionRequest "$call" >> '@ROOT@/answers'

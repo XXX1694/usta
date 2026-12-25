@@ -46,7 +46,7 @@ async fn an_agent_that_commits_the_env_asks_first() {
     assert!(said.starts_with(".env looks private"), "{said}");
     assert!(!said.contains("USTA_LEAK"), "{said}");
     assert!(asked(&rig, shop, "git add .env").await.is_some());
-    let both = asked(&rig, shop, "git add .env && git push -f").await;
+    let both = asked(&rig, shop, "git add .env && git push -f origin main").await;
     let both = both.unwrap();
     assert!(both.starts_with(".env looks private"), "{both}");
     assert!(
