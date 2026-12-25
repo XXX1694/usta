@@ -1,4 +1,4 @@
-use ade_core::{QueueRules, QueueStep, QueuedTask, TaskAfter};
+use ade_core::{QueueReason, QueueRules, QueueStep, QueuedTask, TaskAfter};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::awake::Need;
@@ -8,7 +8,9 @@ const WORTH_WAITING: TimeDelta = TimeDelta::hours(6);
 fn begins_at(task: &QueuedTask) -> Option<DateTime<Utc>> {
     match (task.step, task.after) {
         (QueueStep::Limited, _) => task.continue_at,
-        (QueueStep::Waiting, TaskAfter::Time(at)) => Some(at),
+        (QueueStep::Waiting, TaskAfter::Time(at)) if task.reason != Some(QueueReason::Late) => {
+            Some(at)
+        }
         _ => None,
     }
 }
@@ -76,7 +78,13 @@ mod tests {
         let mut at_two = in_step(QueueStep::Waiting);
         at_two.after = TaskAfter::Time(now + TimeDelta::hours(3));
         assert_eq!(need_of(&[limited(2)], &rules, now), Need::OnlyWhenPlugged);
-        assert_eq!(need_of(&[at_two], &rules, now), Need::OnlyWhenPlugged);
+        assert_eq!(
+            need_of(std::slice::from_ref(&at_two), &rules, now),
+            Need::OnlyWhenPlugged
+        );
+        at_two.reason = Some(QueueReason::Late);
+        let late = need_of(&[at_two], &rules, now);
+        assert_eq!(late, Need::Nothing, "it waits for the person now");
         assert_eq!(need_of(&[limited(70)], &rules, now), Need::Nothing);
         let both = [limited(2), in_step(QueueStep::Working)];
         assert_eq!(need_of(&both, &rules, now), Need::Works);
