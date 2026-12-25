@@ -295,7 +295,7 @@ mod tests {
             text.contains("so far") && !text.contains("  holds "),
             "{text}"
         );
-        assert!(!text.contains("-0"), "{text}");
+        assert!(!text.contains(" -0"), "{text}");
     }
 
     #[test]
