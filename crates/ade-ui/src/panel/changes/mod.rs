@@ -1,4 +1,5 @@
 mod answers;
+mod came;
 mod columns;
 mod comment;
 mod drafting;
@@ -205,7 +206,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
             let view = panel.what_stands(session.id, view, cx);
             let stands = panel.what_it_says(session, &view, cx);
             let listed = panel.what_is_listed(&view, cx);
-            panel.follow_files(session.id, Shown::Review(listed));
+            panel.follow_files(session.id, Shown::Review(listed), cx);
             panel.lead_to_the_wanted(session.id);
             panel.glides_on(cx);
             panel.drop_a_stale_question(session.id, cx);
@@ -223,7 +224,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
         None => {
             panel.review.stands_still();
             let files = panel.edited_files(session, cx);
-            panel.follow_files(session.id, Shown::Edits(files.clone()));
+            panel.follow_files(session.id, Shown::Edits(files.clone()), cx);
             panel.glides_on(cx);
             timeline::changes(panel, session, &files, cx)
         }
@@ -241,7 +242,9 @@ fn file_rows(panel: &Panel, cx: &Context<Panel>) -> AnyElement {
         .child(
             list(
                 rows.clone(),
-                cx.processor(|panel: &mut Panel, at: usize, _, cx| panel.file_row(at, cx)),
+                cx.processor(|panel: &mut Panel, at: usize, window, cx| {
+                    panel.file_row(at, window, cx)
+                }),
             )
             .size_full(),
         )

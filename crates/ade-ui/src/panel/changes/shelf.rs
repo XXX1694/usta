@@ -2,15 +2,20 @@ use std::mem::replace;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use ade_core::SessionId;
 use ade_git::FileDiff;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, ListAlignment, ListOffset, ListState, Pixels, div, px};
+use gpui_kit::{
+    AnyElement, App, Context, ListAlignment, ListOffset, ListState, Pixels, Window, div, px,
+};
 
 use super::Target;
+use super::came::Came;
 use crate::cockpit::GitView;
+use crate::motion::now;
 use crate::panel::outputs::FileView;
 use crate::panel::{Panel, content_mark};
 use crate::theme::layout;
@@ -102,6 +107,7 @@ pub(in crate::panel) struct Shelf {
     names: Vec<u64>,
     contents: Vec<u64>,
     shapes: Vec<u64>,
+    came: Came,
 }
 
 impl Shelf {
@@ -113,6 +119,7 @@ impl Shelf {
             names: Vec::new(),
             contents: Vec::new(),
             shapes: Vec::new(),
+            came: Came::default(),
         }
     }
 
@@ -171,7 +178,12 @@ impl Shelf {
         }
     }
 
-    fn follow(&mut self, session: SessionId, shown: Shown, shape: impl Fn(&str, u64) -> u64) {
+    fn follow(
+        &mut self,
+        (session, now): (SessionId, Instant),
+        shown: Shown,
+        shape: impl Fn(&str, u64) -> u64,
+    ) {
         let known = self.shown.as_ref().filter(|(known, _)| *known == session);
         let unchanged = known.is_some_and(|(_, known)| known.is(&shown));
         let continues = known.is_some_and(|(_, known)| known.is_a_review() == shown.is_a_review());
@@ -188,6 +200,10 @@ impl Shelf {
             .enumerate()
             .map(|(at, content)| shape(shown.path(at).unwrap_or_default(), *content))
             .collect();
+        match continues {
+            true => self.came.sees(&self.names, &names, now),
+            false => self.came.forget(),
+        }
         if continues {
             let (was, now) = (self.names.len(), names.len());
             let (ahead, behind) = kept_ends(&self.names, &names);
@@ -244,7 +260,7 @@ impl Shelf {
 }
 
 impl Panel {
-    pub(in crate::panel) fn follow_files(&mut self, session: SessionId, shown: Shown) {
+    pub(in crate::panel) fn follow_files(&mut self, session: SessionId, shown: Shown, cx: &App) {
         let split = self.shows_split();
         let target = self.review.target.clone();
         let viewed = &self.viewed;
@@ -260,7 +276,7 @@ impl Panel {
                 .map(|Target { line, removed, .. }| (*line, *removed));
             content_mark((content, seen, split, commented, over))
         };
-        self.review.shelf.follow(session, shown, shape);
+        self.review.shelf.follow((session, now(cx)), shown, shape);
         let over = self.height_over_the_files();
         self.review.shelf.wears(over);
     }
@@ -316,11 +332,18 @@ impl Panel {
         })
     }
 
-    pub(super) fn file_row(&mut self, at: usize, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn file_row(
+        &mut self,
+        at: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some((session, shown)) = self.review.shelf.shown.clone() else {
             return div().into_any_element();
         };
         let content = self.review.shelf.contents.get(at).copied();
+        let shelf = &self.review.shelf;
+        let opens = |file: AnyElement| shelf.came.opens(shelf.names.get(at), file, window, cx);
         match (&shown, content) {
             (Shown::Review(view), Some(content)) => match view.files.get(at) {
                 Some(file) => {
@@ -331,6 +354,7 @@ impl Panel {
                     };
                     let file =
                         super::file::file_section(self, session, &drawn, file, content, busy, cx);
+                    let file = opens(file);
                     match at {
                         0 => v_flex()
                             .w_full()
@@ -343,7 +367,9 @@ impl Panel {
                 None => div().into_any_element(),
             },
             (Shown::Edits(files), Some(content)) => match files.get(at) {
-                Some(file) => super::timeline::file_section(self, session, at, file, content, cx),
+                Some(file) => opens(super::timeline::file_section(
+                    self, session, at, file, content, cx,
+                )),
                 None => div().into_any_element(),
             },
             (_, None) => div().into_any_element(),
