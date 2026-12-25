@@ -73,7 +73,9 @@ fn lines_of(term: &Term<VoidListener>, with_wraps: bool) -> Vec<String> {
         let is_overwritten = grid.cursor.input_needs_wrap && grid.cursor.point.line == line;
         let goes_on = with_wraps && line < grid.bottommost_line() && !is_overwritten;
         let begins_wide = line < grid.bottommost_line()
-            && grid[line + 1][Column(0)].flags.contains(Flags::WIDE_CHAR);
+            && grid[line + Line(1)][Column(0)]
+                .flags
+                .contains(Flags::WIDE_CHAR);
         let mut at_the_edge = Flags::all();
         at_the_edge.set(Flags::WRAPLINE, goes_on);
         at_the_edge.set(Flags::LEADING_WIDE_CHAR_SPACER, goes_on && begins_wide);
