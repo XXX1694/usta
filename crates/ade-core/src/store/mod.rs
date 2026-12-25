@@ -92,6 +92,7 @@ fn opened(file: &Path) -> Result<Connection, StoreError> {
 fn dressed(connection: Connection) -> Result<Connection, StoreError> {
     connection.pragma_update(None, "journal_mode", "WAL")?;
     connection.pragma_update(None, "foreign_keys", true)?;
+    connection.pragma_update(None, "secure_delete", true)?;
     Ok(connection)
 }
 
