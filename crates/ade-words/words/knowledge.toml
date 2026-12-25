@@ -1,0 +1,455 @@
+[title]
+en = "Knowledge"
+ru = "Знания"
+
+[before_your_first_word]
+with = ["all"]
+en = "About {all} tokens before your first word."
+ru = "Около {all} токенов до вашего первого слова."
+
+[yours_are]
+with = ["yours"]
+en = "Yours are {yours}."
+ru = "Ваших {yours}."
+
+[known_after_the_first]
+en = "The whole is known after the first session"
+ru = "Целиком станет видно после первой сессии"
+
+[last_session]
+with = ["when"]
+en = "Last session, {when}"
+ru = "Последняя сессия, {when}"
+
+[yours]
+en = "Yours"
+ru = "Ваше"
+
+[plugins]
+en = "Plugins"
+ru = "Плагины"
+
+[usta]
+en = "Usta"
+ru = "Usta"
+
+[claude_code_and_tools]
+en = "Claude Code and tools"
+ru = "Claude Code и инструменты"
+
+[about]
+with = ["n"]
+en = "≈ {n}"
+ru = "≈ {n}"
+
+[plugins_are_not_seen]
+en = "Usta cannot read the list of plugins, so they are not here."
+ru = "Usta не может прочитать список плагинов, поэтому их здесь нет."
+
+[a_setting_is_not_read]
+with = ["file"]
+en = "Usta cannot read {file}, so what it says is not counted."
+ru = "Usta не может прочитать {file}, поэтому сказанное там не учтено."
+
+[worth_a_look]
+en = "Worth a look"
+ru = "Стоит посмотреть"
+
+[at_the_start]
+en = "At the start of every session"
+ru = "В начале каждой сессии"
+
+[when_a_file_is_touched]
+en = "When a file is touched"
+ru = "Когда агент тронет файл"
+
+[not_loaded_but_there]
+en = "Not loaded, but there"
+ru = "Не грузится само"
+
+[memory]
+en = "Memory"
+ru = "Память"
+
+[servers]
+en = "MCP"
+ru = "MCP"
+
+[hooks]
+en = "Hooks"
+ru = "Хуки"
+
+[added_by_usta]
+en = "Added by Usta"
+ru = "Добавляет Usta"
+
+[run_commands]
+en = "run commands"
+ru = "выполняют команды"
+
+[part_of_claude_code]
+en = "part of Claude Code and tools"
+ru = "входит в «Claude Code и инструменты»"
+
+[instructions_of_the_lead]
+en = "Instructions for the lead agent"
+ru = "Указание ведущему агенту"
+
+[mine]
+en = "mine"
+ru = "моё"
+
+[of_the_project]
+en = "project"
+ru = "проекта"
+
+[mine_here]
+en = "mine here"
+ru = "моё в проекте"
+
+[of_a_plugin]
+with = ["name"]
+en = "plugin {name}"
+ru = "плагин {name}"
+
+[of_the_organization]
+en = "organization"
+ru = "организации"
+
+[from_a_line]
+with = ["file", "line"]
+en = "from {file}, line {line}"
+ru = "из {file}, строка {line}"
+
+[did_not_load]
+with = ["why"]
+en = "did not load: {why}"
+ru = "не загрузился: {why}"
+
+[loaded_at]
+with = ["when"]
+en = "Loaded at {when}"
+ru = "Загружен в {when}"
+
+[excluded]
+en = "excluded in settings"
+ru = "исключён в настройках"
+
+[too_big]
+en = "over 4 MB"
+ru = "больше 4 МБ"
+
+[too_deep]
+en = "more than four steps away"
+ru = "дальше четырёх шагов"
+
+[waits_for_approval]
+en = "waits for your approval"
+ru = "ждёт вашего разрешения"
+
+[not_trusted]
+en = "folder not trusted"
+ru = "папке не доверяют"
+
+[switched_off]
+en = "turned off"
+ru = "выключен"
+
+[by_hand_only]
+en = "only when you call it"
+ru = "только когда вы позовёте"
+
+[overshadowed]
+en = "another one has the same name"
+ru = "есть другой с тем же именем"
+
+[unreadable]
+en = "the file cannot be read"
+ru = "файл не читается"
+
+[not_named]
+en = "Claude Code did not name it at the start"
+ru = "Claude Code не назвал его в начале"
+
+[disagree]
+with = ["what"]
+en = "These two rules disagree about {what}"
+ru = "Эти два правила спорят о {what}"
+
+[settings_allow]
+with = ["what"]
+en = "A rule forbids {what}, the settings allow it"
+ru = "Правило запрещает {what}, а настройки разрешают"
+
+[there_is_no]
+with = ["path"]
+en = "There is no {path}"
+ru = "Файла {path} нет"
+
+[no_such_command]
+with = ["what", "file"]
+en = "{what} is not in {file}"
+ru = "Команды {what} нет в {file}"
+
+[other_manager]
+with = ["said", "used"]
+en = "The rules say {said}, the project uses {used}"
+ru = "В правилах {said}, а проект на {used}"
+
+[two_line_lengths]
+with = ["first", "second"]
+en = "Two line lengths: {first} and {second}"
+ru = "Две длины строки: {first} и {second}"
+
+[two_indents]
+with = ["first", "second"]
+en = "Two indents: {first} and {second}"
+ru = "Два отступа: {first} и {second}"
+
+[two_file_lengths]
+with = ["first", "second"]
+en = "Two file lengths: {first} and {second}"
+ru = "Две длины файла: {first} и {second}"
+
+[no_file_fits]
+with = ["pattern"]
+en = "No file fits {pattern}"
+ru = "Под {pattern} нет ни одного файла"
+
+[same_line]
+en = "The same line in two files"
+ru = "Одна и та же строка в двух файлах"
+
+[same_lines]
+with = ["n: count"]
+en = { one = "{n} same line in two files", other = "{n} same lines in two files" }
+ru = { one = "{n} одинаковая строка в двух файлах", few = "{n} одинаковые строки в двух файлах", many = "{n} одинаковых строк в двух файлах" }
+
+[many_lines]
+with = ["file", "n", "most"]
+en = "{file} has {n} lines, {most} is the advice"
+ru = "Строк в {file}: {n}, советуют до {most}"
+
+[many_letters]
+with = ["file", "n", "most"]
+en = "{file} has {n} characters, Claude Code warns from {most}"
+ru = "Знаков в {file}: {n}, Claude Code предупреждает от {most}"
+
+[end_is_not_read]
+with = ["n: count"]
+en = { one = "The last {n} line of MEMORY.md is not read", other = "The last {n} lines of MEMORY.md are not read" }
+ru = { one = "Последняя {n} строка MEMORY.md не читается", few = "Последние {n} строки MEMORY.md не читаются", many = "Последние {n} строк MEMORY.md не читаются" }
+
+[many_skills]
+with = ["n", "most"]
+en = "Skills take {n} tokens, Claude Code reads {most}"
+ru = "Навыки занимают {n} токенов, Claude Code читает {most}"
+
+[many_agents]
+with = ["n", "most"]
+en = "Agents take {n} tokens, Claude Code warns from {most}"
+ru = "Агенты занимают {n} токенов, Claude Code предупреждает от {most}"
+
+[open]
+en = "Open"
+ru = "Открыть"
+
+[do_not_show]
+en = "Do not show"
+ru = "Не показывать"
+
+[more]
+with = ["n"]
+en = "{n} more"
+ru = "Ещё {n}"
+
+[shared_by_all]
+en = "Shared by all worktrees of this project"
+ru = "Одна на все рабочие копии проекта"
+
+[remembered_nothing]
+en = "Claude has remembered nothing here yet"
+ru = "Claude здесь ещё ничего не запомнил"
+
+[will_not_find_it]
+en = "Claude will not find it: no line in MEMORY.md"
+ru = "Claude её не найдёт: нет строки в MEMORY.md"
+
+[line_without_a_note]
+en = "A line in MEMORY.md without its note"
+ru = "Строка в MEMORY.md без заметки"
+
+[memory_is_off]
+en = "Memory is turned off in settings"
+ru = "Память выключена в настройках"
+
+[about_you]
+en = "about you"
+ru = "о вас"
+
+[how_to_work]
+en = "how to work"
+ru = "как работать"
+
+[about_the_project]
+en = "about the project"
+ru = "о проекте"
+
+[where_to_look]
+en = "where to look"
+ru = "куда смотреть"
+
+[delete_note]
+with = ["name"]
+en = "Delete “{name}”?"
+ru = "Удалить «{name}»?"
+
+[goes_to_the_trash]
+en = "It goes to the Trash. Running sessions still remember it."
+ru = "Она уйдёт в Корзину. Работающие сессии её ещё помнят."
+
+[others_point_to_it]
+with = ["n: count", "names"]
+en = { one = "{n} other note points to it: {names}", other = "{n} other notes point to it: {names}" }
+ru = { one = "На неё ссылается ещё {n}: {names}", few = "На неё ссылаются ещё {n}: {names}", many = "На неё ссылаются ещё {n}: {names}" }
+
+[delete]
+en = "Delete"
+ru = "Удалить"
+
+[from_the_plugin]
+with = ["name"]
+en = "From the plugin {name}. Its update would wipe your edit."
+ru = "Из плагина {name}. Его обновление сотрёт правку."
+
+[set_by_your_organization]
+en = "Set by your organization."
+ru = "Задано организацией."
+
+[usta_adds_this]
+en = "Usta adds this to every session."
+ru = "Usta добавляет это в каждую сессию."
+
+[only_to_be_read]
+en = "This file can only be read here."
+ru = "Этот файл здесь можно только читать."
+
+[new_sessions_see_it]
+en = "New sessions see it at once, running ones after a compact or /clear"
+ru = "Новые сессии увидят сразу, работающие после сжатия или /clear"
+
+[not_valid_json]
+with = ["line"]
+en = "Not saved: line {line} is not valid JSON"
+ru = "Не сохранено: строка {line} не читается как JSON"
+
+[changed_outside]
+en = "The file was changed outside Usta while you wrote. Nothing is saved."
+ru = "Пока вы писали, файл изменили вне Usta. Ничего не сохранено."
+
+[take_theirs]
+en = "Take the version on disk"
+ru = "Взять версию с диска"
+
+[keep_mine]
+en = "Save mine over it"
+ru = "Сохранить мою поверх"
+
+[leads_to]
+with = ["file"]
+en = "A link. Saving writes to {file}."
+ru = "Это ссылка. Сохранение пишет в {file}."
+
+[back]
+en = "Back to Knowledge"
+ru = "Назад к «Знаниям»"
+
+[decisions]
+en = "Decisions"
+ru = "Решения"
+
+[decision]
+en = "Decision"
+ru = "Решение"
+
+[save_a_decision]
+en = "Save as a decision…"
+ru = "Сохранить решение…"
+
+[new_decision]
+en = "New decision"
+ru = "Новое решение"
+
+[what_is_decided]
+en = "What"
+ru = "Что решили"
+
+[why_is_it_so]
+en = "Why"
+ru = "Почему"
+
+[replaces]
+en = "Replaces"
+ru = "Заменяет"
+
+[replaces_nothing]
+en = "nothing"
+ru = "ничего"
+
+[a_file_you_commit]
+en = "A file in .ade/decisions. You commit it."
+ru = "Файл в .ade/decisions. Коммитите его вы."
+
+[comes_with_the_merge]
+en = "It reaches the project with the merge."
+ru = "В проект придёт вместе со слиянием."
+
+[keys_will_be_cut]
+with = ["n: count"]
+en = { one = "{n} key will be cut out", other = "{n} keys will be cut out" }
+ru = { one = "{n} ключ будет вырезан", few = "{n} ключа будут вырезаны", many = "{n} ключей будут вырезаны" }
+
+[replaced_with_the_merge]
+en = "The earlier decision is in the project. It counts as replaced after the merge."
+ru = "Прежнее решение лежит в проекте. Заменённым оно станет после слияния."
+
+[where_it_was_made]
+en = "Where it was made"
+ru = "Где принято"
+
+[not_on_this_mac]
+en = "The conversation is not on this Mac"
+ru = "Разговора на этом Mac нет"
+
+[open_the_file]
+en = "Open the file"
+ru = "Открыть файл"
+
+[add_to_claude_md]
+en = "Add to CLAUDE.md…"
+ru = "Добавить в CLAUDE.md…"
+
+[replaced_by]
+with = ["name"]
+en = "replaced by “{name}”"
+ru = "заменено: «{name}»"
+
+[needs_both]
+en = "A decision needs a title and what was decided."
+ru = "Решению нужны заголовок и сам текст."
+
+[save_a_decision_also]
+en = "keep bookmark remember why"
+ru = "запомнить закладка почему"
+
+[ask_claude]
+en = "Ask Claude…"
+ru = "Спросить Claude…"
+
+[spends_your_plan]
+en = "this spends your plan"
+ru = "это тратит ваш план"
+
+[draft_is_back]
+en = "Your unsaved text is back"
+ru = "Ваш несохранённый текст на месте"
