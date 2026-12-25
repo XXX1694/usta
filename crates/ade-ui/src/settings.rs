@@ -26,6 +26,7 @@ mod history;
 mod keys;
 mod looks;
 mod projects;
+mod small;
 mod stepper;
 mod themes;
 mod usage;
@@ -310,6 +311,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
         .children(connections(leaf, cockpit, cx))
+        .child(small::small(leaf, &chosen, window, cx))
         .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
