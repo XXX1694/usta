@@ -30,6 +30,7 @@ mod prefs;
 mod proof;
 mod scenes;
 mod serialization;
+mod spoken;
 mod store;
 mod store_cockpit;
 mod store_history;
