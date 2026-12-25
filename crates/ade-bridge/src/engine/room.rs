@@ -12,6 +12,7 @@ use tokio::time::{Instant, timeout_at};
 
 use super::Live;
 use super::gates::Checks;
+use super::hushed::{Learns, learns, learns_beside};
 use super::keeper::Told;
 use super::neighbours::{Neighbours, Seen};
 use crate::event::HookKind;
@@ -166,6 +167,12 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
             seen.begins();
         }
         seen.is_busy(true);
+        let folder = &live.session.project_root;
+        match errand.learns() {
+            Learns::Nothing => {}
+            Learns::First => learns(&desk.bus, folder.clone()).await,
+            Learns::Meanwhile => learns_beside(&desk.bus, folder),
+        }
         live.does(errand, &desk).await;
         seen.is_busy(false);
         let works = live.session.agent_status == AgentStatus::Working;

@@ -1,6 +1,8 @@
 mod crossing;
 
+use std::collections::HashMap;
 use std::fmt;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use serde::{Deserialize, Serialize};
@@ -17,6 +19,7 @@ use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
+use crate::veil::Values;
 
 pub use crossing::{Arrives, Crossing, Way};
 
@@ -64,6 +67,8 @@ type Listener = Box<dyn Fn(&BusEvent, u64) + Send + Sync>;
 struct Listeners {
     next: u64,
     all: Vec<(u64, Listener)>,
+    secrets: HashMap<PathBuf, Values>,
+    hidden: Values,
 }
 
 impl Default for Listeners {
@@ -71,6 +76,8 @@ impl Default for Listeners {
         Self {
             next: FROM_HERE + 1,
             all: Vec::new(),
+            secrets: HashMap::new(),
+            hidden: Values::default(),
         }
     }
 }
@@ -123,7 +130,15 @@ impl EventBus {
         self.publish_from(FROM_HERE, event)
     }
 
+    pub fn hides(&self, folder: &Path, values: Values) {
+        let mut listeners = held(&self.listeners);
+        listeners.secrets.insert(folder.to_owned(), values);
+        listeners.hidden = Values::together(listeners.secrets.values());
+    }
+
     fn publish_from(&self, who: u64, event: BusEvent) -> usize {
+        let hidden = held(&self.listeners).hidden.clone();
+        let event = hidden.over(event);
         let listeners = held(&self.listeners);
         for (_, hears) in &listeners.all {
             hears(&event, who);

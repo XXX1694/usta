@@ -1,11 +1,14 @@
 mod address;
 mod noted;
+mod over;
 mod scan;
 mod secrets;
+mod values;
 
 pub use address::without_credentials;
 pub use noted::{noted, panicked};
 pub(crate) use secrets::names_a_secret as is_the_name_of_a_secret;
+pub use values::Values;
 
 use scan::{Care, clean};
 
