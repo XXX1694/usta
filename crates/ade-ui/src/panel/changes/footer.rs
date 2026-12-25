@@ -195,6 +195,7 @@ pub(super) fn footer(
     );
     let foot = panel.foot_while_it_answers(session.id, foot);
     let evidence = cockpit.evidence_of(session);
+    let is_short = !shown && foot.next.is_none() && foot.others.is_empty();
     let steps = Steps {
         panel,
         session,
@@ -202,12 +203,13 @@ pub(super) fn footer(
         busy,
     };
     frame(cx)
-        .pb(space::S3)
+        .when(!is_short, |frame| frame.pb(space::S3))
         .child(
             h_flex()
                 .min_h(size::SUBBAR)
                 .gap(space::S3)
                 .child(told(&foot, stat, panel.viewed_files(), session.id, cx))
+                .when(is_short, |row| row.child(branch(view, cx)))
                 .when(shown && panel.can_split(cx), |row| {
                     row.mr(-space::S2)
                         .child(layout_button(panel.shows_split(), cx))
@@ -221,7 +223,7 @@ pub(super) fn footer(
                 .test_support()
         }))
         .when(shown, |foot| foot.child(message(panel, cx)))
-        .child(
+        .children((!is_short).then(|| {
             h_flex()
                 .pt(space::S2)
                 .flex_wrap()
@@ -235,6 +237,6 @@ pub(super) fn footer(
                         .gap(space::S1)
                         .children(steps.others(&foot, cx))
                         .children(steps.next(&foot, cx)),
-                ),
-        )
+                )
+        }))
 }

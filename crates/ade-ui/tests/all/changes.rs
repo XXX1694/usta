@@ -193,3 +193,39 @@ fn one_button_leads_and_the_rest_stands_behind_the_dots(cx: &mut TestAppContext)
         assert!(window.find(ids::QUESTION_NAME).visible(), "it asks where");
     });
 }
+
+#[gpui_kit::test]
+fn all_edits_are_discarded_after_a_question_and_come_back(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.edit(cx);
+    let edited = desk.repo.read(FILE);
+    desk.repo.write("src/extra.txt", "new\n");
+    desk.wait_for(cx, "both files", |view| view.files.len() == 2);
+
+    choose(ids::CHANGES_MORE, 2, cx);
+    assert_eq!(desk.repo.read(FILE), edited, "it asks first");
+    click(ids::QUESTION_ANSWER, cx);
+    desk.wait_for(cx, "nothing to be left", |view| view.files.is_empty());
+    assert!(!desk.repo.root.join("src/extra.txt").exists());
+
+    click(ids::CHANGES_UNDO, cx);
+    desk.wait_for(cx, "both files to come back", |view| view.files.len() == 2);
+    assert_eq!(desk.repo.read(FILE), edited);
+    assert_eq!(desk.repo.read("src/extra.txt"), "new\n");
+}
+
+#[gpui_kit::test]
+fn who_stands_on_no_branch_makes_one(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.repo.git(&["checkout", "--quiet", "--detach"]);
+    desk.wait_for(cx, "no branch", |view| view.snapshot.branch.is_none());
+    frame(cx);
+    click(ids::CHANGES_BEGIN_BRANCH, cx);
+    typed(ids::QUESTION_NAME, "coupons", cx);
+    click(ids::QUESTION_ANSWER, cx);
+    desk.wait_for(cx, "the new branch", |view| {
+        view.snapshot.branch.as_deref() == Some("coupons")
+    });
+}
