@@ -690,6 +690,9 @@ Stage 1 of the new plan, version 0.5.1 (criteria F-01 to F-17 of `.ade/runtime/s
 - The entitlements are what a terminal needs for the programs inside it: Apple events, the microphone, the camera. No library validation is turned off and nothing may write code at run time.
 - `Info.plist` had no word on why a program asks for the microphone, the camera or a folder: macOS refuses the microphone and the camera without a word then.
 - 2026-12-25. Two tests of New session started the real `claude` of this Mac on every run, because they gave their window no agent of their own; on GitHub, where there is none, they failed. Every window of a test now has a shell that knows no agents (`tests/fixtures/shell-without-agents`), `new_session_task::a_test_never_starts_the_agent_of_this_mac` holds it.
+- 2026-12-25. **GitHub checks and builds, a Mac with the key only signs.** `check.sh` takes a part (`lint`, `crates`, `window`), and GitHub runs the three at once for every branch `super/**`; a quick look on Linux (form, words, drawings) stands before them. `again.yml` asks again for a job that GitHub gave no Mac within 15 minutes, up to five times. A tag builds the image on GitHub and is not checked a second time when its commit has a green check already.
+- `bundle-macos.sh` builds the app and hands it to `release/wrap.sh`, which signs it and makes the disk image. `release/finish.sh` takes the image GitHub made for the tag, wraps the app anew with the signature, has Apple check it and publishes it; it refuses without a green check of that commit.
+- The secrets for signing live in the environment `release`, open to tags `v*` only: a job of a branch cannot read them.
 
 ### Parts that are not ready
 
