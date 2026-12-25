@@ -270,23 +270,28 @@ fn first_row(steps: &Steps<'_>, (foot, road): (&Foot, Option<&Road>), cx: &Conte
     } else {
         row.child(branch_of(view.branch_label(), cx))
     };
-    row.children(steps.others(foot, cx))
+    let has_a_button = foot.next.is_some();
+    row.children((!has_a_button).then(|| steps.others(foot, cx)).flatten())
 }
 
-fn button(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
+fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
     let edge = steps.panel.review.presses.edge(cx);
     let natural = space::S3 + size::ROW_XL + space::S5;
     let press = steps.next(foot, cx);
-    let press = press.map(|press| press.w_full().h(size::ROW_XL));
-    let body = div()
+    let others = press.is_some().then(|| steps.others(foot, cx)).flatten();
+    let press = press.map(|press| press.flex_1().min_w_0().h(size::ROW_XL));
+    let body = h_flex()
         .absolute()
         .bottom_0()
         .left_0()
         .right_0()
         .h(natural)
         .pt(space::S3)
+        .pb(space::S5)
+        .gap(space::S2)
         .opacity(edge.words)
-        .children(press);
+        .children(press)
+        .children(others.map(|others| div().flex_none().mr(-space::GLYPH).child(others)));
     let room = div().relative().flex_none().w_full().overflow_hidden();
     (edge.opened > 0.0).then(|| room.h(natural * edge.opened).child(body))
 }
@@ -303,5 +308,5 @@ pub(super) fn footer(
         .children(over(foot, session.id, cx))
         .children(under(foot, (refused, issue), cx))
         .child(first_row(steps, (foot, road), cx))
-        .children(button(steps, foot, cx))
+        .children(buttons(steps, foot, cx))
 }

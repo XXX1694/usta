@@ -278,8 +278,6 @@ impl Render for Panel {
             h_flex().pl(space::S5).pr(space::S3)
         };
         let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
-        let is_a_review = tab == PanelTab::Changes && changed > 0;
-        let columns = is_a_review.then(|| self.way_of_columns(cx)).flatten();
         let whose = self.whose_it_is(&session, cx);
         let air = whose.is_none().then(|| div().flex_1());
         let page = div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body);
@@ -288,11 +286,7 @@ impl Render for Panel {
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head)
-                    .children(air)
-                    .children(columns)
-                    .children(whose)
-                    .children(way),
+                row.child(head).children(air).children(whose).children(way),
                 cx,
             ))
             .child(match comes < 1.0 {

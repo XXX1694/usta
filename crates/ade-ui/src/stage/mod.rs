@@ -5,6 +5,7 @@ mod git;
 mod memory;
 mod minute;
 mod phones;
+mod road;
 mod services;
 
 use std::collections::VecDeque;
@@ -45,6 +46,7 @@ pub struct Stage {
     errands: Option<VecDeque<Errand>>,
     board: Option<board::OnTheBoard>,
     minute: Option<minute::Minute>,
+    walk: road::Walk,
     playing: Option<Task<()>>,
     _heard: [Task<()>; 2],
 }
@@ -110,6 +112,7 @@ fn stand(
         errands: phones::errands_of_the_film(),
         board: None,
         minute: None,
+        walk: road::Walk::default(),
         playing: None,
         _heard: [listen(replies, cx), hear(prompts, cx)],
     })
@@ -144,8 +147,13 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     let stage = stand(cast, shell, toolbox.clone(), bus, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let panel = shell.read(cx).panel().clone();
+    let way = stage.read(cx).walk.way.clone();
+    let walks = shown.filter(|_| scene == Scene::Road);
+    if let Some(walks) = walks {
+        stage.update(cx, |stage, cx| stage.walks(walks, cx));
+    }
     cockpit.update(cx, |cockpit, cx| {
-        if let Some(sent) = shown.filter(|_| scene.has_a_pr()) {
+        if let Some(sent) = shown.filter(|_| scene.has_a_pr() && walks.is_none()) {
             show_what_was_sent(cockpit, sent, cx);
         }
         if let Some(shown) = shown {
@@ -160,7 +168,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             cockpit.show_panel(PanelTab::Team, cx);
         }
         if scene.has_a_pr() {
-            forge::follow(scene, cockpit, cx);
+            forge::follow((scene, way), cockpit, cx);
         }
     });
     let of = cockpit
@@ -241,7 +249,11 @@ fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) ->
     cx.spawn(async move |this, cx| {
         while let Some(heard) = prompts.recv().await {
             let heard = this.update(cx, |stage, cx| match heard {
+                ForTheStage::Commit(session, message) if stage.is_on_the_road(session) => {
+                    stage.commits_on_the_road(session, &message, cx);
+                }
                 ForTheStage::Commit(session, message) => stage.commits(session, &message, cx),
+                ForTheStage::Push(session) => stage.goes_to(road::Place::Pushed, session, cx),
                 ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
                 ForTheStage::Prompt(session, text) => {
                     let events = stage.player.prompt(session, &text);

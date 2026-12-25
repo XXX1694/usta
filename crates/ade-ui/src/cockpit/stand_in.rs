@@ -22,6 +22,7 @@ pub(crate) fn pretended() -> CommitId {
 pub enum ForTheStage {
     Prompt(SessionId, String),
     Commit(SessionId, String),
+    Push(SessionId),
 }
 
 #[derive(Default)]
@@ -29,6 +30,7 @@ pub(super) struct StandIns {
     sessions: HashSet<SessionId>,
     not_yet: HashSet<SessionId>,
     commits: Vec<(SessionId, String)>,
+    walks: HashSet<SessionId>,
     ear: Option<UnboundedSender<ForTheStage>>,
 }
 
@@ -43,6 +45,7 @@ impl Cockpit {
             sessions: sessions.into_iter().collect(),
             not_yet: HashSet::new(),
             commits: Vec::new(),
+            walks: HashSet::new(),
             ear: Some(ear),
         };
         self.watch = std::mem::take(&mut self.watch).stand_in();
@@ -61,6 +64,10 @@ impl Cockpit {
             let session = self.state.session(*session)?;
             Some((session.branch.as_deref()?, message.as_str()))
         })
+    }
+
+    pub(crate) fn may_walk(&mut self, session: SessionId) {
+        self.stand_ins.walks.insert(session);
     }
 
     pub(crate) fn holds_commits_of(&mut self, session: SessionId, holds: bool) {
@@ -106,6 +113,10 @@ impl Cockpit {
                 self.stand_ins.commits.push((session, message.clone()));
                 cx.emit(Change::Committed(session));
                 GitNote::done(say::cockpit::committed_as(pretended().short()))
+            }
+            GitAction::Push if self.stand_ins.walks.contains(&session) => {
+                self.tells_the_stage(ForTheStage::Push(session));
+                GitNote::done(say::cockpit::pushed())
             }
             _ => GitNote::said(say::window::this_is_demo_close()),
         };

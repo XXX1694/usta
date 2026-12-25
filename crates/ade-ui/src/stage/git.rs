@@ -63,6 +63,21 @@ pub(super) fn after_the_commit(session: &TaskSession, made: Made) -> GitView {
     }
 }
 
+pub(super) fn on_the_road(session: &TaskSession, made: &Made, is_sent: bool) -> GitView {
+    let view = after_the_commit(session, made.clone());
+    let branch = session.branch.as_ref().filter(|_| is_sent);
+    GitView {
+        remote: true,
+        unmerged: 1,
+        snapshot: Snapshot {
+            upstream: branch.map(|branch| format!("origin/{branch}")),
+            head: Some(made.id.to_string()),
+            ..view.snapshot
+        },
+        ..view
+    }
+}
+
 fn status(file: &FileDiff) -> FileStatus {
     let kind = Some(file.kind);
     FileStatus {

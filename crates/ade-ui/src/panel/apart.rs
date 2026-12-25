@@ -60,8 +60,7 @@ impl Panel {
             true => (column_head::lights_room(window), 2.),
             false => (space::S5, 1.),
         };
-        let columns = if self.can_split(cx) { 1. } else { 0. };
-        self.width(window, cx) - before - size::ROW_SM * (buttons + columns) - space::S3
+        self.width(window, cx) - before - size::ROW_SM * buttons - space::S3
     }
 
     pub(super) fn whose_it_is(&self, session: &TaskSession, cx: &App) -> Option<Div> {
