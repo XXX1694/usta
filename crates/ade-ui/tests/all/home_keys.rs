@@ -37,6 +37,11 @@ fn home(count: usize, cx: &mut TestAppContext) -> (Entity<Shell>, &mut VisualTes
     (shell, cx)
 }
 
+fn unfold(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.click(ids::home_more("working"), cx));
+    pass(UNFOLDED, cx);
+}
+
 fn row(id: SessionId) -> ElementId {
     ids::session_menu("home", id)
 }
@@ -125,6 +130,7 @@ fn a_project_without_sessions_begins_one_from_its_row(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_row_below_the_fold_scrolls_into_view(cx: &mut TestAppContext) {
     let (shell, cx) = home(30, cx);
+    unfold(cx);
     into_the_rows(&shell, cx);
     for _ in 0..25 {
         press(cx, "down");
@@ -141,6 +147,7 @@ fn a_row_below_the_fold_scrolls_into_view(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_screen_reader_finds_the_rows_below_the_window(cx: &mut TestAppContext) {
     let (shell, cx) = home(48, cx);
+    unfold(cx);
     let all: Vec<SessionId> = cockpit(&shell, cx).read_with(cx, |view, _| {
         let sessions = view.state().sessions();
         sessions.iter().map(|session| session.id).collect()

@@ -1,18 +1,23 @@
 mod agents;
 mod claude;
+mod host;
 mod preset;
+mod relay;
 mod run;
 mod version;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId};
+use ade_host::Link;
 use ade_terminal::{Command, default_shell};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 use self::agents::Origin;
+pub use self::host::{Seat, link_to_the_host};
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
@@ -111,6 +116,7 @@ pub enum TerminalsEvent {
     },
     AgentFailed(SessionId),
     AgentClosed(SessionId),
+    NotTyped(SessionId),
 }
 
 pub struct Terminals {
@@ -124,6 +130,7 @@ pub struct Terminals {
     claude_program: String,
     status_line: Option<String>,
     with_its_own_line: HashSet<ProjectId>,
+    host: Option<Arc<Link>>,
 }
 
 impl EventEmitter<TerminalsEvent> for Terminals {}
@@ -147,6 +154,7 @@ impl Terminals {
             claude_program: self::preset::CLAUDE.to_owned(),
             status_line: None,
             with_its_own_line: HashSet::new(),
+            host: None,
         }
     }
 
@@ -219,6 +227,7 @@ impl Terminals {
             return;
         };
         let launch = known.launch.clone();
+        self.ends(session, tab, cx);
         let (view, events) = self.start(session, tab, &launch, window, cx);
         if let Some(known) = self
             .docks
@@ -247,6 +256,7 @@ impl Terminals {
     }
 
     pub fn close(&mut self, session: SessionId, tab: TabId, cx: &mut Context<Self>) {
+        self.ends(session, tab, cx);
         let Some(dock) = self.docks.get_mut(&session) else {
             return;
         };
@@ -268,14 +278,9 @@ impl Terminals {
 
     pub fn forget(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.shared_caches.remove(&session);
+        self.ends_all(session, cx);
         if self.docks.remove(&session).is_some() {
             cx.notify();
-        }
-    }
-
-    pub fn focus_active(&self, session: SessionId, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(tab) = self.active(session) {
-            tab.view.focus_handle(cx).focus(window, cx);
         }
     }
 
@@ -322,7 +327,8 @@ impl Terminals {
         cx: &mut Context<Self>,
     ) -> (Entity<TerminalView>, Subscription) {
         let options = self.options(session, launch).with_palette(palette(cx));
-        let view = cx.new(|cx| TerminalView::new(tab.0, options, window, cx));
+        let seat = self.seat(session, &launch.origin);
+        let view = cx.new(|cx| TerminalView::at(seat, tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);
         });
@@ -339,45 +345,6 @@ impl Terminals {
     pub(crate) fn agent_starts_again(&self, session: SessionId, cx: &mut Context<Self>) -> bool {
         let agent = self.agent(session).map(|tab| tab.id);
         agent.is_some_and(|tab| self.starts_again(session, tab, cx))
-    }
-
-    fn relay(
-        &mut self,
-        session: SessionId,
-        tab: TabId,
-        event: TerminalViewEvent,
-        cx: &mut Context<Self>,
-    ) {
-        let is_the_agents = self.tab(session, tab).is_some_and(|tab| tab.agent);
-        if event == TerminalViewEvent::Typed && is_the_agents {
-            cx.emit(TerminalsEvent::AgentTypedTo(session));
-        }
-        if event == TerminalViewEvent::Moved && is_the_agents {
-            cx.emit(TerminalsEvent::AgentMoved(session));
-        }
-        if matches!(
-            event,
-            TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged | TerminalViewEvent::Moved
-        ) {
-            return;
-        }
-        if !is_the_agents && matches!(event, TerminalViewEvent::Exited(_)) {
-            self.starts_again(session, tab, cx);
-        }
-        if is_the_agents {
-            match event {
-                TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),
-                TerminalViewEvent::Printed => cx.emit(TerminalsEvent::AgentPrinted(session)),
-                TerminalViewEvent::Exited(code) => {
-                    cx.emit(TerminalsEvent::AgentExited { session, code });
-                }
-                TerminalViewEvent::Failed => cx.emit(TerminalsEvent::AgentFailed(session)),
-                TerminalViewEvent::Typed
-                | TerminalViewEvent::TitleChanged
-                | TerminalViewEvent::Moved => {}
-            }
-        }
-        cx.notify();
     }
 }
 

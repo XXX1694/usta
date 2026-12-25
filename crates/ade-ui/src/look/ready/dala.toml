@@ -1,0 +1,115 @@
+format = 1
+id = "dala"
+name = "Dala"
+kind = "dark"
+
+[ground]
+page = "#0c0e13"
+inset = "#11141a"
+card = "#141b28"
+popover = "#181f2d"
+hover = "#1b2433"
+selected = "#202c42"
+menu = "#233047"
+pressed = "#2b3a55"
+scrim = "#04060aa6"
+
+[line]
+hair = "#262c37"
+field = "#666d7a"
+switch = "#6f7784"
+
+[ink]
+text = "#ece8df"
+quiet = "#a0a099"
+soft = "#cac8c0"
+idle = "#86857f"
+control = "#cdc9be"
+off = "#626a76"
+
+[accent]
+agent = "#37dccb"
+agent_hover = "#7bebdc"
+agent_pressed = "#01b7a7"
+on_agent = "#071012"
+mark = "#37dccb"
+selection = "#37dccb40"
+ring = 0.55
+
+[state]
+waits = "#f3b84f"
+waits_hover = "#ffce7e"
+waits_pressed = "#d59b2c"
+failed = "#fa6860"
+failed_hover = "#ff8a80"
+failed_pressed = "#da4a45"
+passed = "#6ed086"
+passed_hover = "#8fe0a1"
+passed_pressed = "#50b36b"
+
+[diff]
+added = "#4fbf4a1f"
+removed = "#f0503a1f"
+added_word = "#4fbf4a38"
+removed_word = "#f0503a38"
+
+[code]
+text = "#d8d5cc"
+keyword = "#cdc2ff"
+string = "#9ed7a5"
+number = "#f7bf8f"
+function = "#a3cdff"
+type = "#ddc98b"
+property = "#ffb4d7"
+tag = "#ffb9a8"
+comment = "#9f9f98"
+operator = "#b2b2ab"
+added = "#77df8d"
+removed = "#ffb6b0"
+
+[drawn]
+note = "#a0a099"
+edge = "#424b5a"
+series = ["#1fab9b", "#838bee", "#cf689f", "#4a9fdd", "#707885"]
+
+[agents]
+signs = ["#74acfe", "#bc98ff", "#f584c9", "#9fb34d"]
+
+[team]
+works_share = 0.18
+held = "#2c3442"
+done = "#1d2430"
+waited = "#161b25"
+future = "#11151d"
+wire = "#343d4b"
+
+[terminal]
+ground = "#11141a"
+text = "#ece8df"
+cursor = "#ece8df"
+least_contrast = 4.5
+black = "#3e4757"
+white = "#c5c4bc"
+bright_black = "#a0a099"
+bright_white = "#ece8df"
+normal = ["#dc6d6c", "#2ba162", "#bc8409", "#4e90e1", "#a67ad6", "#029da9"]
+bright = ["#ff9895", "#5ac987", "#e6a93c", "#7eb7ff", "#cda1fe", "#0ec7d7"]
+
+[scroll]
+thumb = "#3a4352"
+thumb_hover = "#5b6678"
+
+[device]
+bezel = "#06080c"
+finger = "#ffffff99"
+finger_edge = "#1414144d"
+
+[shares]
+offered = 0.11
+grave = 0.16
+grave_near = 0.24
+back = 0.26
+
+[field]
+strength = 0.34
+glow = 0.55

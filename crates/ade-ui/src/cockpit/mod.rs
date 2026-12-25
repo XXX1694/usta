@@ -59,7 +59,7 @@ use std::sync::Arc;
 use ade_bridge::{Health, Installer};
 use ade_core::{
     AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
-    TaskSession, UserReply, time,
+    TaskSession, UserReply, time, title_of,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
@@ -74,9 +74,7 @@ pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
 pub use ground::Look;
-pub use groups::{
-    GroupKey, HomeKey, HomeSection, SidebarGroup, home_sections, is_moving, sidebar_groups,
-};
+pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
@@ -252,6 +250,19 @@ impl Cockpit {
     pub fn selected_project(&self) -> Option<&Arc<Project>> {
         self.selected_session()
             .and_then(|session| self.state.project_of(session))
+    }
+
+    pub(crate) fn last_request(&self, session: &TaskSession) -> Option<String> {
+        let timeline = self.state.timeline(session.id)?;
+        let asked = self.turns.last_request(session.id, timeline)?;
+        let is_the_name = title_of(&asked).as_deref() == Some(&*session.title);
+        (!is_the_name).then_some(asked)
+    }
+
+    pub(crate) fn has_edited(&self, session: &TaskSession) -> Option<bool> {
+        let timeline = self.state.timeline(session.id);
+        let timeline = timeline.filter(|_| session.agent == AgentKind::Claude)?;
+        Some(self.turns.has_edited(session.id, timeline))
     }
 
     pub(crate) fn turns(&self) -> &Turns {

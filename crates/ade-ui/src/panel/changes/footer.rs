@@ -15,7 +15,7 @@ use super::takes::what_goes_in;
 use crate::cockpit::{Cockpit, GitAction, GitView, Review};
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, size, space, width};
 use crate::turning::Deed;
 use crate::widgets::{Idle as _, dot, inline_icon};
 use crate::words::Words as _;
@@ -121,7 +121,7 @@ fn branch(view: &GitView, cx: &App) -> impl IntoElement {
     h_flex()
         .id(ids::CHANGES_BRANCH)
         .flex_1()
-        .min_w_0()
+        .min_w(width::BRANCH)
         .gap(space::S1)
         .type_meta()
         .text_color(cx.theme().muted_foreground)
@@ -369,11 +369,14 @@ pub(super) fn footer(
         .child(
             h_flex()
                 .pt(space::S2)
-                .gap(space::S3)
+                .flex_wrap()
+                .gap_x(space::S3)
+                .gap_y(space::S1)
                 .child(branch(view, cx))
                 .child(
                     h_flex()
                         .flex_none()
+                        .ml_auto()
                         .gap(space::S1)
                         .children(session.slot.map(|_| around.merge(cx)))
                         .child(around.publish(cx))

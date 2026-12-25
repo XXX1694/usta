@@ -3,7 +3,12 @@
   "command": "npm install left-pad",
   "en": "wants to install a package",
   "ru": "хочет поставить пакет",
-  "notes": [],
+  "notes": [
+   [
+    "A package may run its own scripts.",
+    "Пакет может запускать свои скрипты."
+   ]
+  ],
   "level": 0
  },
  {
@@ -17,7 +22,12 @@
   "command": "npm i a b c",
   "en": "wants to install 3 packages",
   "ru": "хочет поставить пакеты (3)",
-  "notes": [],
+  "notes": [
+   [
+    "A package may run its own scripts.",
+    "Пакет может запускать свои скрипты."
+   ]
+  ],
   "level": 0
  },
  {
@@ -67,8 +77,8 @@
  },
  {
   "command": "rm notes.txt",
-  "en": "wants to delete files",
-  "ru": "хочет удалить файлы",
+  "en": "wants to delete a file",
+  "ru": "хочет удалить файл",
   "notes": [
    [
     "This cannot be undone. The files do not go to the Trash.",
@@ -179,8 +189,8 @@
  },
  {
   "command": "npm test; ./deploy.sh; rm x",
-  "en": "wants to delete files and run other commands",
-  "ru": "хочет удалить файлы и выполнить другие команды",
+  "en": "wants to delete a file and run other commands",
+  "ru": "хочет удалить файл и выполнить другие команды",
   "notes": [
    [
     "This cannot be undone. The files do not go to the Trash.",
@@ -438,8 +448,8 @@
  },
  {
   "command": "true || rm x",
-  "en": "wants to delete files",
-  "ru": "хочет удалить файлы",
+  "en": "wants to delete a file",
+  "ru": "хочет удалить файл",
   "notes": [
    [
     "This cannot be undone. The files do not go to the Trash.",
@@ -462,8 +472,8 @@
  },
  {
   "command": "\\rm x",
-  "en": "wants to delete files",
-  "ru": "хочет удалить файлы",
+  "en": "wants to delete a file",
+  "ru": "хочет удалить файл",
   "notes": [
    [
     "This cannot be undone. The files do not go to the Trash.",
@@ -488,8 +498,8 @@
  },
  {
   "command": "if true; then rm y; fi",
-  "en": "wants to delete files and run other commands",
-  "ru": "хочет удалить файлы и выполнить другие команды",
+  "en": "wants to delete a file and run other commands",
+  "ru": "хочет удалить файл и выполнить другие команды",
   "notes": [
    [
     "This cannot be undone. The files do not go to the Trash.",
@@ -625,12 +635,7 @@
   "command": "echo x >> ~/.zshrc",
   "en": "wants to change files outside this project",
   "ru": "хочет изменить файлы вне проекта",
-  "notes": [
-   [
-    "A file with the same name is replaced.",
-    "Файл с тем же именем будет заменён."
-   ]
-  ],
+  "notes": [],
   "level": 1
  },
  {
@@ -1018,7 +1023,12 @@
   "command": "npm install @tanstack/react-virtual@3.13.12 --save-exact\nnpm run typecheck\n\nmkdir -p .bench\nfor rows in 500 2000 10000; do\n  node scripts/bench-table.mjs --rows \"$rows\" --json >> .bench/invoices.ndjson\ndone",
   "en": "wants to install a package and run other commands",
   "ru": "хочет поставить пакет и выполнить другие команды",
-  "notes": [],
+  "notes": [
+   [
+    "A package may run its own scripts.",
+    "Пакет может запускать свои скрипты."
+   ]
+  ],
   "level": 0
  }
 ]

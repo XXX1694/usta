@@ -8,6 +8,7 @@ mod ground;
 mod request;
 mod servers;
 mod step;
+mod things;
 mod tools;
 mod words;
 
@@ -18,10 +19,12 @@ use serde::{Deserialize, Serialize};
 pub use act::{Act, Consequence, Weight};
 pub use ground::Place;
 pub use request::Request;
+pub use things::Count;
 
 use call::Call;
 use ground::Ground;
 use step::{Reading, begins, known_place};
+use things::Things;
 
 use crate::asked::revealed;
 use crate::shell::{self, Step};
@@ -34,12 +37,20 @@ const MOST_KINDS: usize = 64;
 pub struct Wish {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     acts: Vec<Act>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    counts: Vec<Count>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     and_others: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     as_admin: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     is_vague: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    is_outside: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    runs_by_itself: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    brings_scripts: bool,
 }
 
 impl From<Act> for Wish {
@@ -131,9 +142,17 @@ fn read(command: &str, place: Place<'_>) -> Wish {
     let mut wish = Wish::default();
     let mut is_unknown = revealed(command) != command;
     let mut is_steered = false;
+    let mut found: Vec<(Act, Things)> = Vec::new();
+    let (mut folder, mut loops) = (0, 0_usize);
     for step in script.iter().flat_map(|part| &part.steps) {
         if let Some(to) = goes_somewhere(step) {
             ground.goes_to(to);
+            folder += 1;
+        }
+        match step.words.first().map(String::as_str) {
+            Some("for") => loops += 1,
+            Some("done") => loops = loops.saturating_sub(1),
+            _ => {}
         }
         let fed = internet.feeds(step);
         let reading = fed.unwrap_or_else(|| step::read(step, &ground));
@@ -142,34 +161,47 @@ fn read(command: &str, place: Place<'_>) -> Wish {
         is_unknown |= reading.is_unknown;
         wish.as_admin |= reading.as_admin;
         wish.is_vague |= reading.is_vague;
+        wish.brings_scripts |= reading.brings_scripts;
+        let things = reading.things.stand_in(folder);
+        let things = if loops > 0 { things.repeats() } else { things };
         for act in reading.acts {
             let act = match internet.is_run_by(&act) {
                 true => Act::RunFromInternet,
                 false => act,
             };
-            let has_room = wish.acts.len() < MOST_KINDS || act.weight() == Weight::Final;
+            let has_room = found.len() < MOST_KINDS || act.weight() == Weight::Final;
             let is_sure = has_room && (!is_steered || act.weight() == Weight::Final);
             is_unknown |= !is_sure;
-            if is_sure && !wish.acts.contains(&act) {
-                wish.acts.push(act);
+            if !is_sure {
+                continue;
+            }
+            match found.iter_mut().find(|(known, _)| *known == act) {
+                Some((_, known)) => known.joins(things.clone()),
+                None => found.push((act, things.clone())),
             }
         }
     }
-    wish.settled(is_unknown || is_steered)
+    wish.settled(found, is_unknown || is_steered)
 }
 
 impl Wish {
-    fn settled(mut self, is_unknown: bool) -> Self {
-        if self.acts.contains(&Act::RunFromInternet) {
-            self.acts.retain(|act| *act != Act::Download);
+    fn settled(mut self, mut found: Vec<(Act, Things)>, is_unknown: bool) -> Self {
+        if found.iter().any(|(act, _)| *act == Act::RunFromInternet) {
+            found.retain(|(act, _)| *act != Act::Download);
         }
-        if self.acts.iter().any(|act| !act.only_looks()) {
-            self.acts.retain(|act| !act.only_looks());
+        if found.iter().any(|(act, _)| !act.only_looks()) {
+            found.retain(|(act, _)| !act.only_looks());
         } else if is_unknown {
-            self.acts.clear();
+            found.clear();
         }
-        self.acts.sort_by_key(|act| std::cmp::Reverse(act.weight()));
-        self.acts.truncate(MOST_ACTS);
+        found.sort_by_key(|(act, _)| std::cmp::Reverse(act.weight()));
+        found.truncate(MOST_ACTS);
+        let counts = found.iter().map(|(_, things)| things.count());
+        let counts: Vec<Count> = counts.collect();
+        if counts.iter().any(|count| *count != Count::Unsaid) {
+            self.counts = counts;
+        }
+        self.acts = found.into_iter().map(|(act, _)| act).collect();
         self.and_others = is_unknown && !self.acts.is_empty();
         self
     }
@@ -182,10 +214,16 @@ impl Wish {
         !self.acts.is_empty()
     }
 
+    pub fn may_be_allowed_for_good(&self) -> bool {
+        self.weight() < Weight::Final
+    }
+
     pub fn weight(&self) -> Weight {
         let acts = self.acts.iter().map(Act::weight);
         let admin = self.as_admin.then_some(Weight::Final);
-        acts.chain(admin).max().unwrap_or_default()
+        let is_noticed = self.is_outside || self.runs_by_itself;
+        let noticed = is_noticed.then_some(Weight::Noticeable);
+        acts.chain(admin).chain(noticed).max().unwrap_or_default()
     }
 
     pub fn consequences(&self) -> Vec<Consequence> {
@@ -193,7 +231,9 @@ impl Wish {
         let vague = self.is_vague.then_some(Consequence::SomewhereUnsaid);
         let admin = self.as_admin.then_some(Consequence::AsAdministrator);
         let mut all: Vec<Consequence> = Vec::new();
-        for consequence in own.chain(vague).chain(admin) {
+        let scripts = self.brings_scripts.then_some(Consequence::BringsScripts);
+        let itself = self.runs_by_itself.then_some(Consequence::RunsByItself);
+        for consequence in own.chain(vague).chain(admin).chain(itself).chain(scripts) {
             if !all.contains(&consequence) {
                 all.push(consequence);
             }

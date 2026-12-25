@@ -76,7 +76,7 @@ Noticeable	send commits to the server	git push --no-verify
 Final	overwrite a branch on the server and run other commands	git add -A && git commit -m x && git push -f
 Final	delete files outside this project	rm -rf {build,/etc}/x
 Final	delete files	rm *
-Final	delete a folder with everything in it	rm -rf ./*
+Final	delete folders with everything in them	rm -rf ./*
 Final	overwrite a branch on the server	git push origin HEAD:main --force
 Final	run a command as administrator	sudo -E bash x.sh
 Final	delete files outside this project	find -L / -delete

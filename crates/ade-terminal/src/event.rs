@@ -4,6 +4,7 @@ pub enum TerminalEvent {
     Title(String),
     TitleReset,
     Bell,
+    NotTyped(u64),
     Copy(String),
     Signalled(i32),
     Exited(Option<i32>),

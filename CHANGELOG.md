@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.6.0-beta, 2026-12-25
+
+### Added
+
+- Six looks: Black as before, Graphite, High contrast, Light, and two with a Kazakh character, Kiiz (felt and the dyes of a carpet) and Dala (the steppe at night). Settings, Look. "As in macOS" puts one on by day and another by night, and everything that is open changes at once, the terminal and the drawings of agents too.
+- Home begins with one sentence: "Two need you. Three working, one ready." Below it stand who needs you, who works and what is ready.
+- Home has sections: what needs you, "Working" and "Ready". A row of who works says the step it is at, how many are left, how large the change is and how long it goes on.
+- What a session wants stands above its command, also on Home.
+- Two sessions with names alike are told by what sets them apart: "Rate limit… /accounts".
+- Notices stand at the bottom of Home and no longer cover its first words.
+- The request says how many: "delete 2 folders with everything in them", "install 3 packages". A file outside the project is told so, and a script from an address is a script from the internet.
+- A question shows what stands behind each option, and its number answers at once.
+
+### Changed
+
+- A request says what will happen: "Builder 2 wants to install a package", not "wants to run a command". The card, Home, the list of sessions and the panel of the team use the same words. When Usta is not sure, it still says "a command".
+- What cannot be undone is said under the title: "This cannot be undone. The files do not go to the Trash." Allow is not turquoise there, ⌘⇧A stands on Deny, and nothing of the kind is ever allowed for good.
+- On the Team tab a request that cannot be undone is only read in the chat.
+- A plan does not repeat the name of its session.
+- The panel of the team says whose number it is: "1 agent needs you", next to "3 need you" for the sessions.
+
+### Fixed
+
+- Words that Claude wrote after your answer stay where they are when the next card comes.
+
 ## 0.5.2-beta, 2026-12-25
 
 ### Added
