@@ -2,9 +2,9 @@ use gpui_kit::{Pixels, px};
 
 use super::scale::{Size, at};
 
-pub const WINDOW: Size = at(720.);
+pub const WINDOW: Size = at(706.);
 pub const CELL: Pixels = px(208.);
-pub const HALF: Pixels = px(328.);
+pub const HALF: Pixels = px(320.);
 pub const ALONE: Pixels = px(440.);
 pub const FILM: Pixels = px(132.);
 pub const GAP: Pixels = px(16.);
