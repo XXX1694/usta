@@ -25,6 +25,7 @@ mod splits;
 mod splits_crew;
 mod squad;
 mod teller;
+mod visitors;
 
 use std::time::Duration;
 
@@ -73,6 +74,10 @@ pub enum Scene {
     TeamCrowd,
     Return,
     ReturnBusy,
+    Guest,
+    GuestPoor,
+    GuestAsks,
+    GuestStopped,
 }
 
 pub struct Staged {
@@ -86,7 +91,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 30] = [
+    pub const ALL: [Scene; 34] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -117,6 +122,10 @@ impl Scene {
         Scene::TeamCrowd,
         Scene::Return,
         Scene::ReturnBusy,
+        Scene::Guest,
+        Scene::GuestPoor,
+        Scene::GuestAsks,
+        Scene::GuestStopped,
     ];
 
     pub fn name(self) -> &'static str {
@@ -151,6 +160,10 @@ impl Scene {
             Scene::TeamCrowd => "team-crowd",
             Scene::Return => "return",
             Scene::ReturnBusy => "return-busy",
+            Scene::Guest => "guest",
+            Scene::GuestPoor => "guest-poor",
+            Scene::GuestAsks => "guest-asks",
+            Scene::GuestStopped => "guest-stopped",
         }
     }
 
@@ -222,6 +235,10 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
+            Scene::Guest => &visitors::ABLE,
+            Scene::GuestPoor => &visitors::POOR,
+            Scene::GuestAsks => &visitors::ASKING,
+            Scene::GuestStopped => &visitors::STOPPED,
         }
     }
 

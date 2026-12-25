@@ -1,0 +1,5 @@
+# scene home
+click id:sidebar-new-session
+wait 900
+click id:new-session-agents
+wait 700

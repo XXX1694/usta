@@ -69,7 +69,7 @@ impl Part {
             Part::Code => NOTHING,
             Part::Acp => Behind {
                 marks: OF_THE_GUESTS,
-                scenes: &["guest", "guest-poor", "guest-stopped"],
+                scenes: &["guest", "guest-poor", "guest-asks", "guest-stopped"],
                 ..NOTHING
             },
             Part::Host => Behind {

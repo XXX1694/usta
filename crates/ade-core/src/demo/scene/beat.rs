@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::visitors::Visitor;
 use crate::asked::AskedKind;
 use crate::demo::script::Step;
 use crate::guard;
@@ -55,6 +56,7 @@ pub(super) struct Role {
     pub heard: u32,
     pub turn: u32,
     pub text_by: &'static [&'static str],
+    pub visitor: Option<&'static Visitor>,
     pub beats: &'static [Beat],
     pub cues: &'static [Cue],
 }
@@ -88,6 +90,7 @@ impl Role {
         heard: 4,
         turn: 0,
         text_by: &[],
+        visitor: None,
         beats: &[],
         cues: &[],
     };
