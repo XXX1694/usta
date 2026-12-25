@@ -38,6 +38,7 @@ struct Running {
     log: Arc<Log>,
     hears: Task<()>,
     waits_for_its_end: Option<Task<()>>,
+    _looks: Task<()>,
 }
 
 struct Begun {
@@ -271,10 +272,31 @@ impl Sources {
             log,
             hears,
             waits_for_its_end: None,
+            _looks: Self::looks_until_it_speaks(place.clone(), cx),
         };
         self.ended.remove(&place);
         self.running.insert(place.clone(), running);
         self.is_on(&place, true, cx);
+    }
+
+    fn looks_until_it_speaks(place: Place, cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            loop {
+                let beat = cx.background_executor().timer(services::ASKS_BEAT);
+                beat.await;
+                let is_silent = this.update(cx, |this, cx| {
+                    let page = this.page(&place);
+                    let is_silent = page.is_none_or(|page| page.lines.is_empty());
+                    if is_silent {
+                        cx.notify();
+                    }
+                    is_silent
+                });
+                if !is_silent.unwrap_or(false) {
+                    return;
+                }
+            }
+        })
     }
 
     fn turns(&mut self, place: &Place, page: Arc<Page>, cx: &mut Context<Self>) {
