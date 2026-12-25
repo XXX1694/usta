@@ -1,7 +1,5 @@
 use serde::Deserialize;
 
-const CUBE: i32 = 3;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(super) enum Kind {
@@ -66,7 +64,8 @@ pub(super) struct Posed {
 }
 
 fn eased(share: f32) -> f32 {
-    1.0 - (1.0 - share).powi(CUBE)
+    let left = 1.0 - share;
+    1.0 - left * left * left
 }
 
 impl Actor {
