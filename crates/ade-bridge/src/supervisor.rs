@@ -3,6 +3,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 #[cfg(test)]
 use tokio::task::AbortHandle;
@@ -51,9 +52,11 @@ impl Part {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Falls {
     series: u32,
+    #[serde(skip)]
     last: Option<Instant>,
     down: u32,
     said: String,
