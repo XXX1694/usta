@@ -82,12 +82,26 @@ fn a_window_without_room_for_two_columns_reads_the_diff_in_one(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn a_changed_file_is_opened_for_an_edit_from_its_menu(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.edit(cx);
+    choose(ids::changed_file_menu(FILE), 1, cx);
+    let front = shell.read_with(cx, |shell, cx| {
+        let page = shell.code().read(cx);
+        page.desk().front().map(|front| front.to_owned())
+    });
+    assert!(front.is_some_and(|front| front.ends_with(FILE)));
+    cx.update(|window, _| assert!(window.try_find(ids::CODE_PAGE).is_some()));
+}
+
+#[gpui_kit::test]
 fn a_file_is_discarded_from_its_menu_after_a_question(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
     desk.edit(cx);
 
-    choose(ids::changed_file_menu(FILE), 2, cx);
+    choose(ids::changed_file_menu(FILE), 3, cx);
     cx.update(|window, _| {
         assert_eq!(window.find(ids::QUESTION_ANSWER).focused(), Some(true));
     });
@@ -101,7 +115,7 @@ fn a_file_is_discarded_from_its_menu_after_a_question(cx: &mut TestAppContext) {
         "Enter on Cancel keeps the file"
     );
 
-    choose(ids::changed_file_menu(FILE), 2, cx);
+    choose(ids::changed_file_menu(FILE), 3, cx);
     cx.update(|window, cx| window.press("enter", cx));
     desk.wait_for(cx, "the file to be discarded", |view| view.files.is_empty());
 

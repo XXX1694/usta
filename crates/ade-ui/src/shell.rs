@@ -75,7 +75,7 @@ impl Shell {
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), session.clone(), window, cx));
         let project = cx.new(|cx| ProjectView::new(cockpit.clone(), window, cx));
         let board = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
-        let code = cx.new(|cx| CodePage::new(cockpit.clone(), cx));
+        let code = cx.new(|cx| CodePage::new(cockpit.clone(), window, cx));
         let columns = cx.new(|_| ResizableState::default());
         let width = window.viewport_size().width;
         cockpit.update(cx, |cockpit, cx| {

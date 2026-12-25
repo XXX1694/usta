@@ -1,18 +1,20 @@
 use ade_core::SessionId;
 use ade_git::{ChangeKind, FileDiff, Hunk};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels, Svg, svg};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, Pixels, Svg, svg};
 
 use super::comment::{left_behind, targeted};
 use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
 use super::shelf::Drawn;
 use crate::choice::menu_of;
-use crate::cockpit::GitAction;
+use crate::closed::Part;
+use crate::cockpit::{Cockpit, GitAction};
 use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::fill;
 use crate::format::counted;
@@ -76,7 +78,7 @@ pub(super) fn file_section(
 ) -> AnyElement {
     let listed = listed(session, drawn, file, content);
     let body = (!listed.viewed(panel)).then(|| hunks(panel, session, drawn, file, busy, cx));
-    let menu = file_menu(&listed, drawn, busy, panel, cx).into_any_element();
+    let menu = file_menu(&listed, file.kind, drawn, busy, panel, cx).into_any_element();
     section(&listed, Some(menu), body, panel, cx)
 }
 
@@ -94,12 +96,13 @@ pub(super) fn pinned(
         ..listed(session, drawn, file, content)
     };
     let busy = panel.cockpit.read(cx).git_busy(session);
-    let menu = file_menu(&listed, drawn, busy, panel, cx).into_any_element();
+    let menu = file_menu(&listed, file.kind, drawn, busy, panel, cx).into_any_element();
     pinned_head(&listed, Some(menu), shift, panel, cx)
 }
 
 fn file_menu(
     file: &Listed<'_>,
+    kind: ChangeKind,
     drawn: &Drawn,
     busy: bool,
     shown_in: &Panel,
@@ -108,17 +111,23 @@ fn file_menu(
     let panel = cx.weak_entity();
     let (session, staged) = (file.session, file.staged);
     let (path, drawn) = (file.path.to_owned(), drawn.clone());
+    let can_be_edited = Part::Code.is_open() && kind != ChangeKind::Deleted;
+    let cockpit = shown_in.cockpit.clone();
     let id = file.id(ids::changed_file_menu(file.path));
     let button = Button::new(id.clone())
         .ghost()
         .flex_none()
         .child(tool(IconName::Ellipsis, cx))
-        .tooltip("Stage or discard")
+        .tooltip(say::common::more())
         .tab_stop(shown_in.walks_in(file.place))
         .idle(cx, busy);
     menu_of(id, button, Anchor::TopRight, move |menu, _, _| {
         let (staging, dropping) = (panel.clone(), panel.clone());
         let (path, drawn) = (path.clone(), drawn.clone());
+        let menu = match can_be_edited {
+            true => edited_here(menu, session, path.clone(), cockpit.clone()),
+            false => menu,
+        };
         menu.item(
             PopupMenuItem::new(if staged { "Unstage" } else { "Stage" }).on_click(
                 move |_, _, cx| {
@@ -148,6 +157,18 @@ fn file_menu(
                 }),
         )
     })
+}
+
+fn edited_here(
+    menu: PopupMenu,
+    session: SessionId,
+    path: String,
+    cockpit: Entity<Cockpit>,
+) -> PopupMenu {
+    let edit = PopupMenuItem::new(say::code::edit_here()).on_click(move |_, _, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.edit_file(session, &path, cx));
+    });
+    menu.item(edit).separator()
 }
 
 fn hunks(

@@ -69,7 +69,7 @@ pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use devices::surface_of;
-pub use files::ShowFile;
+pub use files::{EditFile, ShowFile};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
 pub use ground::Look;

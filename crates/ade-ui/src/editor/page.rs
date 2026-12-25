@@ -16,7 +16,7 @@ use super::disk::{Disk, Shut};
 use super::document::Document;
 use super::reasons::{Act, told};
 use super::{KEY_CONTEXT, nothing, path, reason};
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, EditFile};
 use crate::dialogs::{self, Question, Weight};
 use crate::tokens::{Type, size, space};
 use crate::{fill, ids};
@@ -37,12 +37,17 @@ pub struct CodePage {
     opened: HashMap<PathBuf, Opened>,
     focus: FocusHandle,
     wants_the_keyboard: bool,
-    _follows: Subscription,
+    _follows: [Subscription; 2],
 }
 
 impl CodePage {
-    pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
-        let follows = cx.observe(&cockpit, |_, _, cx| cx.notify());
+    pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let follows = [
+            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&cockpit, window, |page, _, file: &EditFile, window, cx| {
+                page.open(&file.path, How::ToStay, window, cx);
+            }),
+        ];
         let trial = format!("{TRIAL_HOME}-{}", std::process::id());
         Self {
             cockpit,

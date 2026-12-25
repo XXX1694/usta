@@ -18,6 +18,10 @@ ru = "Скрыть подробности"
 en = "Copy details"
 ru = "Скопировать подробности"
 
+[more]
+en = "More"
+ru = "Ещё"
+
 [show_in_finder]
 en = "Show in Finder"
 ru = "Показать в Finder"

@@ -4,6 +4,7 @@ use ade_core::SessionId;
 use gpui_kit::{AppContext as _, Context, EventEmitter};
 
 use super::{Cockpit, PanelTab, Trouble};
+use crate::closed::Part;
 use crate::syntax::Lang;
 
 const NOT_THERE: &str = "The file is not in the project";
@@ -15,6 +16,13 @@ pub struct ShowFile {
 }
 
 impl EventEmitter<ShowFile> for Cockpit {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditFile {
+    pub path: PathBuf,
+}
+
+impl EventEmitter<EditFile> for Cockpit {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Found {
@@ -80,6 +88,13 @@ fn runs(_: &std::fs::Metadata) -> bool {
 }
 
 impl Cockpit {
+    pub fn edit_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {
+        if let Some(session) = self.state.session(session) {
+            let path = session.project_root.join(path);
+            cx.emit(EditFile { path });
+        }
+    }
+
     pub fn open_drawn_file(&mut self, path: &str, cx: &mut Context<Self>) {
         let Some(session) = self.selected_session().cloned() else {
             return;
@@ -102,6 +117,7 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             let found = found.await;
             let _ = this.update(cx, |cockpit, cx| match found {
+                Some(Found::Text(path)) if Part::Code.is_open() => cx.emit(EditFile { path }),
                 Some(Found::Text(file)) => cx.open_with_system(&file),
                 Some(Found::Other(file)) => cx.reveal_path(&file),
                 None => cockpit.report(Trouble::new("drawn-file", NOT_THERE, path), cx),

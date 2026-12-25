@@ -2,6 +2,10 @@
 en = "Chat"
 ru = "Чат"
 
+[edit_here]
+en = "Edit here"
+ru = "Править здесь"
+
 [no_open_files]
 en = "No open files"
 ru = "Открытых файлов нет"
