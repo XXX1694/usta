@@ -60,8 +60,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
     let width = |text: &str| Script::words(face::META.px()).reaches(text, window, cx);
     let taken = steps.as_ref().map(|steps| width(steps) + space::S2);
     let room = room_for_a_name(look.sidebar) - taken.unwrap_or_default();
-    let whole = row.line.said().filter(|said| width(said) <= room);
-    let said = whole.or_else(|| row.line.text.clone());
+    let said = row.line.fitted(|said| width(said) <= room);
     let steps = steps.map(|steps| {
         div()
             .flex_none()

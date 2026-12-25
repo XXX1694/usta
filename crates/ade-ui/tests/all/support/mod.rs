@@ -27,8 +27,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, Project, SessionId, SessionTask,
-    Stage, Surface, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
+    AgentStatus, BusEvent, BusRecv, BusSubscription, DiffStat, EventBus, Project, SessionId,
+    SessionTask, Stage, Surface, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
+    UserReply,
 };
 use ade_ui::terminal::TerminalView;
 use ade_ui::{Shell, look, quit};
@@ -123,10 +124,21 @@ pub fn project(name: &str) -> Project {
 }
 
 pub fn session(project: &Project, title: &str, status: AgentStatus) -> TaskSession {
+    let mut step = SessionTask::new("First step");
+    let mut diff = DiffStat::default();
+    if status == AgentStatus::ReadyForReview {
+        step.state = TaskState::Done;
+        diff = DiffStat {
+            added: 12,
+            removed: 3,
+            files: 1,
+        };
+    }
     TaskSession::new(title, "Do the thing", project.root.clone())
         .with_project(project.id)
         .with_agent_status(status)
-        .with_tasks(vec![SessionTask::new("First step")])
+        .with_tasks(vec![step])
+        .with_diff(diff)
 }
 
 pub fn trace(session: &TaskSession, kind: TraceKind, summary: &str) -> TraceEvent {
