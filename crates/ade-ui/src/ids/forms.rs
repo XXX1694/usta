@@ -57,6 +57,8 @@ pub fn shortcut_row(at: usize) -> ElementId {
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_LEAVE: &str = "settings-leave";
+pub const SETTINGS_SOUNDS: &str = "settings-sounds";
+pub const SETTINGS_LISTEN: &str = "settings-listen";
 pub const SETTINGS_MAC_NOTES: &str = "settings-mac-notes";
 pub const SETTINGS_FAULT: &str = "settings";
 pub const SETTINGS_VERSION: &str = "settings-version";

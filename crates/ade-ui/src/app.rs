@@ -26,6 +26,7 @@ use crate::look;
 use crate::news;
 use crate::offscreen;
 use crate::shell::Shell;
+use crate::sounds;
 use crate::stage;
 use crate::storage::{Keeper, Shut, Stored};
 use crate::terminals;
@@ -61,6 +62,9 @@ pub fn run(launch: Launch) -> Result<()> {
     }
     if let Some(board) = &launch.fetch {
         return carried::serve(board).context("reading the pasteboard");
+    }
+    if let Some(folder) = &launch.sounds {
+        return sounds::write_into(folder).context("writing the sounds");
     }
     offscreen::check()?;
     if let Some(plan) = &launch.finish {
@@ -206,6 +210,9 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         demo::stand_here(cx);
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
+        if !offscreen::is_driven() {
+            sounds::play_aloud(cx);
+        }
     }
     learn_the_version(release::hands_for(&launch), cx);
     if let Some(room) = launch.update_room() {

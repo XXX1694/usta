@@ -365,3 +365,19 @@ ru = "Обновить Usta"
 [update_usta_also]
 en = "new version release upgrade download check"
 ru = "новая версия выпуск обновление скачать проверить"
+
+[sounds]
+en = "Mute or unmute sounds"
+ru = "Выключить или включить звуки"
+
+[sounds_are_on]
+en = "Sounds are on"
+ru = "Звуки включены"
+
+[sounds_are_off]
+en = "Sounds are off"
+ru = "Звуки выключены"
+
+[sounds_also]
+en = "sound mute quiet silence volume notification"
+ru = "звук тишина тихо громкость уведомление"

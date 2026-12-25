@@ -61,7 +61,7 @@ mach2 = "0.8.1"
 miniz_oxide = "0.9.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSApplication", "NSFilePromiseReceiver", "NSPasteboard", "NSResponder", "NSWindow", "block2"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSApplication", "NSFilePromiseReceiver", "NSPasteboard", "NSResponder", "NSSound", "NSWindow", "block2"] }
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings", "objc2-core-media", "objc2-core-video"] }
 objc2-core-foundation = "0.3.2"
 objc2-core-media = { version = "0.3.2", default-features = false, features = ["std", "CMSampleBuffer", "CMTime", "objc2-core-video"] }
@@ -69,6 +69,7 @@ objc2-core-video = { version = "0.3.2", features = ["objc2-io-surface", "objc2-m
 objc2-foundation = "0.3.2"
 objc2-io-surface = "0.3.2"
 objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
+objc2-user-notifications = "0.3.2"
 polling = "3.12.0"
 raw-window-handle = "0.6.2"
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }

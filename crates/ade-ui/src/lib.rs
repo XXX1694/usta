@@ -80,6 +80,7 @@ mod smoke;
 pub mod stage;
 mod status;
 mod steps;
+pub mod sounds;
 pub mod storage;
 pub(crate) mod surface;
 pub mod syntax;

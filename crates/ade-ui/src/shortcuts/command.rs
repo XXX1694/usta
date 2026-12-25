@@ -227,6 +227,13 @@ pub fn every_command() -> Vec<Command> {
         ),
         command(
             FOR_EVERYBODY,
+            say::commands::sounds,
+            IconName::Bell,
+            say::commands::sounds_also,
+            || Box::new(ToggleSounds),
+        ),
+        command(
+            FOR_EVERYBODY,
             say::commands::report_a_problem,
             IconName::Bug,
             say::commands::report_a_problem_also,
