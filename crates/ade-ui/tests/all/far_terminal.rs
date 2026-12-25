@@ -99,9 +99,21 @@ fn opens<'a>(
 }
 
 fn process_in(text: &str) -> Option<String> {
-    let mut lines = text.lines();
-    let line = lines.find(|line| line.starts_with("runs as ") && !line.contains('$'))?;
-    line.split(' ').nth(2).map(str::to_owned)
+    let mut answers = text.split("runs as ").skip(1);
+    answers.find_map(|rest| {
+        let process = rest.split(' ').next()?;
+        process.parse::<u32>().is_ok().then(|| process.to_owned())
+    })
+}
+
+#[test]
+fn an_answer_is_found_also_behind_a_prompt_that_came_late() {
+    let typed = "echo \"runs as $$ .\"";
+    let early = format!("$ {typed}\nruns as 48079 .\n$ ");
+    let late = format!("{typed}\n$ runs as 53192 .\n$ ");
+    assert_eq!(process_in(&early).as_deref(), Some("48079"));
+    assert_eq!(process_in(&late).as_deref(), Some("53192"));
+    assert_eq!(process_in(typed), None, "that is only what was typed");
 }
 
 #[gpui_kit::test]

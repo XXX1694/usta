@@ -10,7 +10,7 @@ use gpui_kit::{App, Entity};
 use serde_json::json;
 
 use super::phones::named_in;
-use crate::bar::facts::Reading;
+use crate::bar::facts::{Reading, Spot};
 use crate::cockpit::Cockpit;
 use crate::release::{self, Brought, Hands, Heard, Way};
 use crate::shell::Shell;
@@ -140,8 +140,10 @@ fn plays(part: &str, chat: &TaskSession, shell: &Entity<Shell>, cx: &mut App) {
                 server: Some(SERVER.to_owned()),
                 errors: 2,
                 first_error: Some("expected `;`".to_owned()),
-                line: 42,
-                column: 7,
+                place: Some(Spot {
+                    line: 42,
+                    column: 7,
+                }),
             };
             let bar = shell.read(cx).bar().clone();
             bar.update(cx, |bar, cx| bar.reads(Some(reading), cx));

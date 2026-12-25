@@ -7,6 +7,7 @@ use crate::bar::facts::{Branch, Chat, Checked, Checks, Context, Fares, Pr, Serve
 const AHEAD: char = '↑';
 const BEHIND: char = '↓';
 const MINUS: char = '−';
+const FOLDER: char = '/';
 const FILLS_UP: u8 = 70;
 
 fn count(many: u32) -> usize {
@@ -36,19 +37,29 @@ fn stands(branch: &Branch) -> Option<String> {
     }
 }
 
-fn branch(branch: &Branch) -> Cell {
+fn named(name: &str, branch: &Branch) -> Vec<Run> {
     let name = Run {
         gives_way: true,
-        ..Run::quiet(&branch.name).signed(Sign::Branch)
+        ..Run::quiet(name).signed(Sign::Branch)
     };
+    let arrows = arrows(branch).map(Run::quiet);
+    [name].into_iter().chain(arrows).collect()
+}
+
+fn branch(branch: &Branch) -> Cell {
     let stands = stands(branch);
     let spoken = match &stands {
         Some(stands) => say::bar::branch(&branch.name, stands),
         None => say::bar::branch_alone(&branch.name),
     };
-    let runs = [name].into_iter().chain(arrows(branch).map(Run::quiet));
     let tip = [branch.name.clone()].into_iter().chain(stands);
-    Cell::new(What::Branch, runs.collect(), spoken).tells(tip)
+    let cell = Cell::new(What::Branch, named(&branch.name, branch), spoken).tells(tip);
+    match branch.name.rsplit_once(FOLDER) {
+        Some((_, own)) if !own.is_empty() => {
+            cell.shorter(Turn::NameOfTheBranch, named(own, branch))
+        }
+        _ => cell,
+    }
 }
 
 fn changes(stat: DiffStat) -> Cell {

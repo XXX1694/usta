@@ -54,6 +54,10 @@ fn was_committed(before: &GitView, view: &GitView) -> bool {
     !before.files.is_empty() && view.files.is_empty() && is_another
 }
 
+fn gone_after(passed: Duration) -> f32 {
+    left(passed.saturating_sub(WORDS_GO))
+}
+
 fn ink_after(passed: Duration) -> f32 {
     let rest = LEAVES.saturating_sub(passed).as_secs_f32();
     (rest / (LEAVES - WORDS_WAIT).as_secs_f32()).min(1.0)
@@ -191,14 +195,17 @@ impl Panel {
                 .overflow_hidden();
             layers.push(clip.child(list).into_any_element());
         }
-        let (gone, ink) = (left(passed), ink_after(passed));
+        let (gone, ink) = (gone_after(passed), ink_after(passed));
+        let begins = files.iter().map(|file| file.top);
+        let begins = begins.reduce(Pixels::min).unwrap_or(*room);
+        let down = (*room - begins) * gone;
         layers.extend(files.iter().map(|file| {
             let figures = ids::leaving_file(&format!("{}/figures", file.path));
             h_flex()
                 .absolute()
                 .left_0()
                 .w_full()
-                .top(file.top + (*room - file.top) * gone)
+                .top(file.top + down)
                 .h(file.height)
                 .px(space::S5)
                 .gap(space::S3)
@@ -219,6 +226,8 @@ mod tests {
 
     #[test]
     fn the_names_are_seen_on_their_way_and_gone_at_its_end() {
+        assert_eq!(gone_after(WORDS_GO), 0.0, "the lines go first");
+        assert!(gone_after(LEAVES) > 0.99);
         assert_eq!(ink_after(Duration::ZERO), 1.0);
         assert_eq!(ink_after(WORDS_WAIT), 1.0);
         assert!(ink_after(LEAVES / 2) < 1.0);

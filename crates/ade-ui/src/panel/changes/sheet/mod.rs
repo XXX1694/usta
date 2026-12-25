@@ -240,17 +240,17 @@ fn opening(
                 .w_full()
                 .opacity(heading_comes(&passage))
                 .child(
+                    div()
+                        .type_body()
+                        .line_clamp(layout::PR_TITLE_LINES)
+                        .child(plain(pr.title.clone().into())),
+                )
+                .child(
                     h_flex()
                         .w_full()
                         .gap(space::S2)
                         .child(counts(pr, cx))
                         .child(there),
-                )
-                .child(
-                    div()
-                        .type_body()
-                        .line_clamp(layout::PR_TITLE_LINES)
-                        .child(plain(pr.title.clone().into())),
                 ),
         )
 }

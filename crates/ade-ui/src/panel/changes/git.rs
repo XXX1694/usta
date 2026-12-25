@@ -1,3 +1,4 @@
+use ade_core::forge::{Pr, PrState};
 use ade_core::{SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -41,9 +42,19 @@ pub(super) fn review(
         .and_then(|followed| followed.seen.as_ref());
     let road = stands.road.as_ref();
     let body = if let Some(drafting) = panel.shown_form(session.id).filter(|_| seen.is_none()) {
-        form(panel, session.id, drafting, cx)
+        form(panel, session.id, (drafting, road), cx)
     } else if let Some(pr) = seen {
-        sheet(panel, session, view, (pr, road), cx)
+        let stood = panel.is_on_its_way_to_main(session.id, cx).then(|| Pr {
+            state: PrState::Open,
+            ..pr.clone()
+        });
+        sheet(
+            panel,
+            session,
+            view,
+            (stood.as_ref().unwrap_or(pr), road),
+            cx,
+        )
     } else if !view.files.is_empty() {
         super::file_rows(panel, cx)
     } else if let Some(road) = road.filter(|road| tells(panel, session, road, cx)) {

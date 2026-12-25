@@ -125,7 +125,7 @@ pub use side_talk::{Answered, SideQuestion, question_beside};
 pub use slots::{Along, Fork, Forks, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
-pub(crate) use stand_in::pretended;
+pub(crate) use stand_in::{pretended, pretended_merge};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;

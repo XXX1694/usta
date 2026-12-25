@@ -2,7 +2,7 @@ use ade_core::{Cause, Trouble, time};
 use ade_words as say;
 
 use crate::bar::cell::{Cell, Run, Sign, Turn, What};
-use crate::bar::facts::{Goes, InTheWay, Port, Queue, Reading, Services};
+use crate::bar::facts::{Goes, InTheWay, Port, Queue, Reading, Services, Spot};
 use crate::trouble::{Told, told};
 
 pub(in crate::bar) fn told_of(what: &InTheWay) -> Told {
@@ -79,19 +79,24 @@ pub(super) fn queue(queue: &Queue) -> Cell {
 
 pub(super) fn server(reading: &Reading) -> Option<Cell> {
     let server = reading.server.as_ref()?;
-    let run = match reading.errors {
-        0 => Run::quiet(server),
-        errors => Run::bright(say::bar::errors_of_the_code(errors, server)),
+    let cell = match reading.errors {
+        0 => Cell::new(What::Server, vec![Run::quiet(server)], server).goes(Turn::Server),
+        errors => {
+            let whole = say::bar::errors_of_the_code(errors, server);
+            let short = Run::bright(say::bar::so_many_errors(errors));
+            Cell::new(What::Server, vec![Run::bright(&whole)], &*whole)
+                .shorter(Turn::Server, vec![short])
+        }
     };
-    let spoken = run.text.clone();
-    let cell = Cell::new(What::Server, vec![run], spoken).goes(Turn::Server);
     Some(cell.tells(reading.first_error.clone()))
 }
 
-pub(super) fn place(reading: &Reading) -> Cell {
-    let tip = say::bar::place_in_the_file(reading.line, reading.column);
-    let shown = Run::quiet(format!("{}:{}", reading.line, reading.column));
-    Cell::new(What::Place, vec![shown], &*tip)
+pub(super) fn place(reading: &Reading) -> Option<Cell> {
+    let Spot { line, column } = reading.place?;
+    let tip = say::bar::place_in_the_file(line, column);
+    let shown = Run::quiet(format!("{line}:{column}"));
+    let cell = Cell::new(What::Place, vec![shown], &*tip)
         .tells([tip.clone()])
-        .goes(Turn::Place)
+        .goes(Turn::Place);
+    Some(cell)
 }
