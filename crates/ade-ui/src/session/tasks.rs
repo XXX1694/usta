@@ -1,4 +1,5 @@
 use ade_core::{SessionTask, TaskSession, TaskState};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -16,9 +17,6 @@ use crate::theme::layout;
 use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
-const TITLE: &str = "Tasks";
-const ALL_DONE: &str = "All done";
-
 pub(super) fn checklist(
     session: &TaskSession,
     (open, edge): (bool, Edge),
@@ -30,7 +28,7 @@ pub(super) fn checklist(
     }
     let progress = session.task_progress();
     let (done, total) = (progress.done, progress.total);
-    let whole = SharedString::from(format!("{TITLE} {done} of {total}"));
+    let whole = SharedString::from(say::session::tasks_done(done, total));
     let title = SharedString::from(format!("{done}/{total}"));
     let (quiet, bright) = (cx.theme().muted_foreground, cx.theme().foreground);
     let toggle = h_flex()
@@ -111,7 +109,7 @@ fn now_line(session: &TaskSession, cx: &App) -> Div {
     let at_work = left().find(|task| task.state == TaskState::InProgress);
     match at_work.or_else(|| left().next()) {
         Some(task) => line(task, cx),
-        None => said(ALL_DONE).text_color(cx.theme().muted_foreground),
+        None => said(say::session::all_done()).text_color(cx.theme().muted_foreground),
     }
 }
 

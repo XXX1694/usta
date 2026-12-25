@@ -7,6 +7,7 @@ mod runtime;
 mod terminal;
 mod verification;
 
+use ade_words as say;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
@@ -160,7 +161,7 @@ impl Render for Panel {
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
-            return quiet("No session open", cx).into_any_element();
+            return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
         let all: Rc<[PanelTab]> = view.panel_tabs().collect();

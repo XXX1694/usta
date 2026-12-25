@@ -1,4 +1,5 @@
 use ade_git::FileDiff;
+use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, TestSupportExt, Window, div, px};
 
@@ -10,7 +11,6 @@ use crate::shortcuts::FocusComposer;
 use crate::theme::layout;
 use crate::tokens::size;
 
-const CHANGES: &str = "Changes";
 const PAGE: f32 = 0.85;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,7 +106,7 @@ impl Panel {
             .left_0()
             .size_0()
             .role(Role::List)
-            .aria_label(CHANGES)
+            .aria_label(say::panel::changes())
             .on_key_down(cx.listener(|panel, event, window, cx| {
                 if panel.diff_key(event, window, cx) {
                     cx.stop_propagation();

@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::transition;
 use gpui_kit::component::scroll::ScrollableElement;
@@ -24,7 +25,6 @@ use crate::tokens::{Type, radius, shelf as shape, space};
 use crate::widgets::row_icon;
 
 const PIECE: &str = "piece";
-const REMOVE: &str = "Remove";
 
 fn uncovered(edge: Edge, is_there: bool, natural: Pixels, body: impl IntoElement) -> AnyElement {
     let body = h_flex()
@@ -59,11 +59,11 @@ fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -
         .border_1()
         .border_color(theme.border)
         .text_color(theme.foreground)
-        .group_hover(REMOVE, move |sign| sign.bg(hover))
+        .group_hover(say::session::remove(), move |sign| sign.bg(hover))
         .child(Icon::new(IconName::X).with_size(Size::Size(shape::CLOSE_SIGN)));
     div()
         .id(ids::piece_remove(id))
-        .group(REMOVE)
+        .group(say::session::remove())
         .absolute()
         .top_0()
         .right_0()
@@ -77,7 +77,7 @@ fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -
                 .group_hover(PIECE, |reach| reach.visible())
         })
         .role(Role::Button)
-        .aria_label(REMOVE)
+        .aria_label(say::session::remove())
         .kept_by_keyboard()
         .on_click(cx.listener(move |view, _, window, cx| {
             cx.stop_propagation();

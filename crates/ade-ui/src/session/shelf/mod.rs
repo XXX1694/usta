@@ -8,6 +8,7 @@ mod state;
 mod telling;
 mod tile;
 
+use ade_words as say;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -23,14 +24,12 @@ use crate::carried;
 use crate::motion::{self, turned_at};
 
 const MOST_PROMISED: usize = 512;
-const TO_THE_MESSAGE: &str = "Drop to add to the message";
-const FROM_AN_APP: &str = "A picture from another app";
 
 fn told(paths: &[PathBuf]) -> String {
     match paths {
-        [only] if carried::is_offered(only) => FROM_AN_APP.to_owned(),
+        [only] if carried::is_offered(only) => say::session::picture_from_another_app().to_owned(),
         [only] => text::file_name(&only.to_string_lossy()).to_owned(),
-        many => format!("{} files", many.len()),
+        many => say::session::files_dropped(many.len()),
     }
 }
 
@@ -235,7 +234,7 @@ impl SessionView {
         self.shelf.landing = match paths {
             Some(_) if was_over => landing,
             Some(paths) => Some(Landing {
-                title: TO_THE_MESSAGE,
+                title: say::session::drop_to_add_to(),
                 note: told(paths),
                 is_over: true,
                 since: Some(turned_at(true, since, now)),

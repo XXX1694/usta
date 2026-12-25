@@ -11,7 +11,7 @@ use super::left_behind::taken_out;
 use super::limits::picked;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow};
-use crate::dialogs::{MERGE_NOTE, Question, Weight, ask};
+use crate::dialogs::{Question, Weight, ask};
 use crate::fault::Notice;
 use crate::folio::measure;
 use crate::format::disk;
@@ -223,7 +223,7 @@ impl ProjectView {
     ) {
         let question = Question {
             title: title.into(),
-            note: MERGE_NOTE.into(),
+            note: say::window::in_project_folder_on().into(),
             answer: say::project::merge(),
             weight: Weight::Usual,
         };

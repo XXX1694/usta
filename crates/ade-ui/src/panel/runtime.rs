@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{TaskSession, TraceEvent, TracePayload};
 use ade_project::{Request, requests};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, SharedString, TestSupportExt, div};
@@ -19,7 +20,6 @@ use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, empty_state, mono};
 
 const RECENT_REQUESTS: usize = 6;
-const NOT_RUNNING: &str = "Nothing is running";
 
 pub(super) fn run_view(
     panel: &Panel,
@@ -137,7 +137,7 @@ pub(super) fn runtime(
         .children(ended)
         .when(!recent.is_empty(), |body| {
             body.child(
-                block("Requests", cx)
+                block(say::panel::requests(), cx)
                     .id(ids::RUNTIME_REQUESTS)
                     .children(recent.iter().map(|request| request_row(request, cx)))
                     .test_support(),
@@ -145,7 +145,7 @@ pub(super) fn runtime(
         })
         .when(!checks.is_empty(), |body| {
             body.child(
-                block("Checks", cx)
+                block(say::panel::checks(), cx)
                     .id(ids::RUNTIME_CHECKS)
                     .children(checks.iter().filter_map(|event| check_row(event, cx)))
                     .test_support(),
@@ -157,5 +157,5 @@ pub(super) fn runtime(
 
 fn idle(control: &RunControl, runs_here: bool, cx: &App) -> Div {
     let action = runs_here.then(|| control.button(cx));
-    empty_state(NOT_RUNNING, action, cx)
+    empty_state(say::panel::nothing_is_running(), action, cx)
 }

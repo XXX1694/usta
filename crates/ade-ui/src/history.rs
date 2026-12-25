@@ -3,14 +3,13 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use ade_words as say;
 use gpui_kit::{AnyWindowHandle, App, AsyncApp, Entity, WeakEntity, Window};
 
 use crate::cockpit::{Cockpit, Door};
 use crate::quit;
 use crate::storage::{Keeper, Opening, Shut, Stored};
 use crate::toasts::{self, Toast};
-
-const KEPT_ASIDE: &str = "The history from before is kept";
 
 pub type Kept = Rc<RefCell<Option<Arc<Stored>>>>;
 
@@ -55,8 +54,8 @@ pub fn settle(
 fn say_where_the_old_one_is(aside: PathBuf, window: &mut Window, cx: &mut App) {
     let name = aside.file_name().unwrap_or_default().to_string_lossy();
     let toast = Toast::info(name.into_owned())
-        .title(KEPT_ASIDE)
-        .key(KEPT_ASIDE)
+        .title(say::window::history_from_before_is())
+        .key(say::window::history_from_before_is())
         .on_click(move |_, cx| cx.reveal_path(&aside));
     toasts::push(toast, window, cx);
 }

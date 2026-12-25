@@ -3,6 +3,7 @@ mod face;
 pub(crate) use face::{nested, report, spent, state_of};
 
 use ade_core::Subagent;
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
@@ -13,9 +14,6 @@ use super::sheet::Sheet;
 use crate::format::counted;
 use crate::ids;
 use crate::tokens::{Type, space};
-use face::STARTING;
-
-const NO_STEPS: &str = "No steps seen";
 
 pub(super) fn inside(
     view: &SessionView,
@@ -45,9 +43,9 @@ pub(super) fn inside(
     let written = report(subagent, view.readings.get(&key), view.page_room, cx);
     let empty = steps.is_empty() && written.is_none();
     let nothing = if subagent.is_open() {
-        STARTING
+        say::session::starting()
     } else {
-        NO_STEPS
+        say::session::no_steps_seen()
     };
     nested().child(
         v_flex()
@@ -56,10 +54,7 @@ pub(super) fn inside(
             .min_w_0()
             .gap(space::S2)
             .when(trimmed > 0, |list| {
-                list.child(hint(
-                    format!("{} not kept", counted(trimmed, "earlier row")),
-                    cx,
-                ))
+                list.child(hint(say::session::rows_not_kept(trimmed), cx))
             })
             .when(!steps.is_empty(), |list| {
                 list.child(v_flex().w_full().children(steps))

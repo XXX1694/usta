@@ -1,21 +1,20 @@
+use ade_words as say;
+
 use crate::cockpit::GitView;
 use crate::format::counted;
-
-const NOTHING_NEW: &str = "Every change is committed";
-const SAY_WHAT: &str = "Say in one line what changed";
 
 pub(super) fn what_goes_in(view: &GitView, is_named: bool) -> String {
     let statuses = &view.snapshot.files;
     let staged = statuses.iter().filter(|file| file.staged.is_some()).count();
     let taken = match staged {
-        0 => format!("The {} you see", counted(view.files.len(), "file")),
-        _ => format!("Only the {} that you staged", counted(staged, "file")),
+        0 => say::panel::files_you_see(view.files.len()),
+        _ => say::panel::files_you_staged(staged),
     };
     match (is_named, view.private_file()) {
-        _ if view.files.is_empty() => NOTHING_NEW.to_owned(),
-        (false, Some(private)) => format!("{private} looks private. {SAY_WHAT}"),
-        (false, None) => SAY_WHAT.to_owned(),
-        (true, Some(private)) if staged == 0 => format!("{taken}, {private} too"),
+        _ if view.files.is_empty() => say::panel::every_change_is_committed().to_owned(),
+        (false, Some(private)) => say::panel::looks_private(private),
+        (false, None) => say::panel::say_in_one_line().to_owned(),
+        (true, Some(private)) if staged == 0 => say::panel::and_a_private_one(taken, private),
         (true, _) => taken,
     }
 }

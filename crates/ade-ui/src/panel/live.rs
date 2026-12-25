@@ -1,5 +1,6 @@
 use ade_core::{SessionId, Surface};
 use ade_mcp::Viewport;
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Entity, Task, TestSupportExt, Window, div};
@@ -14,8 +15,6 @@ use crate::ids;
 use crate::tokens::{Type, phone, space, width};
 use crate::widgets::empty_state;
 
-const NO_SIMULATOR: &str = "No simulator running";
-const NO_EMULATOR: &str = "No emulator running";
 const SIDE_BY_SIDE: usize = 2;
 
 pub(super) struct Live {
@@ -43,7 +42,7 @@ fn platform_name(platform: &str) -> &str {
     match platform {
         "ios" => "iOS",
         "android" => "Android",
-        "web" => "Web",
+        "web" => say::panel::web(),
         other => other,
     }
 }
@@ -230,8 +229,8 @@ pub(super) fn waiting(
         return Stage::filled(in_the_middle(ids::DEVICE, fault, panel));
     }
     let title = match surface {
-        Surface::IosSim => NO_SIMULATOR,
-        _ => NO_EMULATOR,
+        Surface::IosSim => say::panel::no_simulator_running(),
+        _ => say::panel::no_emulator_running(),
     };
     let missing = panel
         .cockpit

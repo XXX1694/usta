@@ -14,6 +14,7 @@ use std::rc::Rc;
 use ade_core::time;
 use ade_terminal::input::{Key, MouseButton as Reported};
 use ade_terminal::{GridSize, Scroll, Snapshot, SpawnOptions, Terminal, TerminalEvent};
+use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{Copy, Paste};
@@ -337,7 +338,7 @@ impl TerminalView {
 impl Render for TerminalView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Link::Failed(reason) = &self.link {
-            return quiet(format!("The terminal did not start: {reason}"), cx).into_any_element();
+            return quiet(say::window::terminal_did_not_start(reason), cx).into_any_element();
         }
         let painter = cx.entity();
         let input = cx.entity();

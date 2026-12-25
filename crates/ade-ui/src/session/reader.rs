@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
@@ -29,7 +30,7 @@ impl Reading {
 }
 
 pub(crate) fn to_the_end(lines: usize) -> String {
-    format!("{lines} lines, scroll for the rest")
+    say::session::scroll_for_the_rest(lines)
 }
 
 fn scrolled(key: &str, scroll: &ScrollHandle, offset: Pixels) -> bool {

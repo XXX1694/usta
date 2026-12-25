@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use ade_core::{AgentStatus, Subagent, SubagentState};
+use ade_words as say;
 use chrono::TimeDelta;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
@@ -14,7 +15,6 @@ use crate::fill;
 use crate::ids;
 use crate::tokens::{Type, sheet, space};
 
-pub(super) const STARTING: &str = "Starting";
 const SHORT_REPORT: usize = 280;
 const SHORT_LINES: usize = 3;
 

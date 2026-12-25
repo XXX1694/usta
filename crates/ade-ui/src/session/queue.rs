@@ -1,5 +1,6 @@
 mod when;
 
+use ade_words as say;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Instant;
 
@@ -23,12 +24,6 @@ use crate::tokens::waits;
 use crate::tokens::{Type, sheet, size, space};
 use crate::widgets::{Idle as _, ROW_GROUP, inline_icon};
 use crate::words::Words as _;
-
-const QUEUED: &str = "Queued";
-const GOES: &str = "Sent when the agent finishes";
-const WAITS: &str = "Waits for Send now";
-const SEND_NOW: &str = "Send now";
-const REMOVE: &str = "Remove";
 
 fn takes_messages(session: &TaskSession) -> bool {
     match session.agent_status {
@@ -312,7 +307,7 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
                     .ghost()
                     .icon(inline_icon(IconName::X))
                     .text_color(fill::idle(cx))
-                    .tooltip(REMOVE),
+                    .tooltip(say::session::remove()),
             ),
         )
 }
@@ -323,8 +318,16 @@ pub fn queue_list(
     send_now: Option<Button>,
     cx: &App,
 ) -> Div {
-    let when = if send_now.is_some() { WAITS } else { GOES };
-    let send_now = send_now.map(|button| button.label(SEND_NOW).word(cx.theme().foreground, cx));
+    let when = if send_now.is_some() {
+        say::session::waits_for_send_now()
+    } else {
+        say::session::sent_when_agent_finishes()
+    };
+    let send_now = send_now.map(|button| {
+        button
+            .label(say::session::send_now())
+            .word(cx.theme().foreground, cx)
+    });
     v_flex()
         .w_full()
         .pb(space::S2)
@@ -339,7 +342,7 @@ pub fn queue_list(
                     div()
                         .id(ids::QUEUE_CAPTION)
                         .flex_none()
-                        .child(QUEUED)
+                        .child(say::session::queued())
                         .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
                 )
                 .children(waits.map(|wait| div().min_w_0().truncate().child(goes_when(wait))))

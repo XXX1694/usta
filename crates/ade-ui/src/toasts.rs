@@ -1,5 +1,6 @@
 mod stack;
 
+use ade_words as say;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -24,7 +25,6 @@ use crate::tokens::{Type, size, space, width};
 use crate::widgets::row_icon;
 
 pub(crate) use crate::tokens::waits::SESSION_NOTE;
-const CLOSE_HINT: &str = "Dismiss";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
@@ -258,7 +258,7 @@ fn standing(id: u64, toast: &Toast, cx: &App) -> impl IntoElement + use<> {
     let close = Button::new(ids::toast_close(id))
         .ghost()
         .icon(IconName::X)
-        .tooltip(CLOSE_HINT)
+        .tooltip(say::window::dismiss())
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
             dismiss(id, cx);

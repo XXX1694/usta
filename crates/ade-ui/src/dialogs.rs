@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use ade_words as say;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::dialog::{Dialog, DialogEntrance};
 use gpui_kit::component::input::InputState;
@@ -16,8 +17,6 @@ use crate::theme::layout;
 use crate::tokens::{Type, press, radius, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
-
-pub const MERGE_NOTE: &str = "In the project folder. On a conflict nothing changes.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Weight {
@@ -292,7 +291,7 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
     });
     let answers = h_flex().gap(space::S1).child(answer).children(other);
     let cancel = Button::new(ids::QUESTION_CANCEL)
-        .label("Cancel")
+        .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .track_focus(&choice.no)

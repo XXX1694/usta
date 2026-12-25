@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::{App, Context, Window};
 
 use super::Target;
@@ -6,8 +7,6 @@ use super::answers::Act;
 use crate::cockpit::{Cockpit, GitAction};
 use crate::panel::Panel;
 use crate::turning::Deed;
-
-pub(super) const MESSAGE: &str = "Commit message";
 
 #[derive(Default)]
 pub(super) struct Draft {
@@ -81,7 +80,9 @@ impl Panel {
         if proposed == self.review.proposed {
             return;
         }
-        let shown = proposed.clone().unwrap_or_else(|| MESSAGE.to_owned());
+        let shown = proposed
+            .clone()
+            .unwrap_or_else(|| say::panel::commit_message().to_owned());
         self.review.proposed = proposed;
         self.review.message.update(cx, |message, cx| {
             message.set_placeholder(shown, window, cx);

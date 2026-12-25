@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
@@ -16,8 +17,6 @@ use crate::theme::layout;
 use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::empty_state;
 use crate::words::Words as _;
-
-const NO_TERMINAL: &str = "No terminal open";
 
 pub(super) fn terminal(
     panel: &Panel,
@@ -89,7 +88,11 @@ fn strip(
                         } else {
                             IconName::Maximize2
                         })
-                        .tooltip(if maximized { "Restore" } else { "Maximize" })
+                        .tooltip(if maximized {
+                            say::panel::restore()
+                        } else {
+                            say::panel::maximize()
+                        })
                         .on_click(move |_, _, cx| {
                             toggle.update(cx, |cockpit, cx| {
                                 cockpit.toggle_terminal_maximized(cx);
@@ -176,7 +179,7 @@ fn close_button(terminals: &Entity<Terminals>, session: SessionId, tab: TabId, c
         .flex_none()
         .icon(IconName::X)
         .text_color(cx.theme().muted_foreground)
-        .tooltip("Close")
+        .tooltip(say::common::close())
         .on_click(move |_, _, cx| {
             close.update(cx, |terminals, cx| terminals.close(session, tab, cx));
         })
@@ -193,7 +196,7 @@ fn new_tab(
         .ghost()
         .icon(IconName::Plus)
         .text_color(cx.theme().muted_foreground)
-        .tooltip("New terminal")
+        .tooltip(say::panel::new_terminal())
         .dropdown_menu(move |menu, _, _| {
             Preset::ALL.into_iter().fold(menu, |menu, preset| {
                 let terminals = terminals.clone();
@@ -213,7 +216,7 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
     let terminals = terminals.clone();
     let session = Arc::clone(session);
     let open = Button::new(ids::TERMINAL_OPEN_SHELL)
-        .label("Open shell")
+        .label(say::panel::open_shell())
         .word(cx.theme().foreground, cx)
         .on_click(move |_, window, cx| {
             terminals.update(cx, |terminals, cx| {
@@ -223,7 +226,11 @@ fn empty(terminals: &Entity<Terminals>, session: &Arc<TaskSession>, cx: &App) ->
     div()
         .flex_1()
         .min_h_0()
-        .child(empty_state(NO_TERMINAL, Some(open.into_any_element()), cx))
+        .child(empty_state(
+            say::panel::no_terminal_open(),
+            Some(open.into_any_element()),
+            cx,
+        ))
         .into_any_element()
 }
 
@@ -239,9 +246,9 @@ fn ended(
     }
     let theme = cx.theme();
     let text = match view.exit() {
-        Some(Some(code)) if code != 0 => format!("{} exited with code {code}.", tab.name),
-        Some(_) => format!("{} exited.", tab.name),
-        None => format!("{} did not start.", tab.name),
+        Some(Some(code)) if code != 0 => say::panel::exited_with_code(&tab.name, code),
+        Some(_) => say::panel::exited(&tab.name),
+        None => say::panel::did_not_start(&tab.name),
     };
     let terminals = terminals.clone();
     let session = Arc::clone(session);
@@ -267,7 +274,7 @@ fn ended(
             )
             .child(
                 Button::new(ids::TERMINAL_RESTART)
-                    .label("Restart")
+                    .label(say::panel::restart())
                     .word(theme.foreground, cx)
                     .on_click(move |_, window, cx| {
                         terminals.update(cx, |terminals, cx| {

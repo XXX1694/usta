@@ -23,20 +23,7 @@ use crate::status::agent_with_model;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
 
-const SEND: &str = "Send";
-const RESUMES: &str = "Resumes the session";
-const AT_ONCE: &str = "⌘Enter sends it at once";
-const START_GOAL: &str = "Start goal";
-const START_HINT: &str = "Work until this is done: /goal";
 const TOO_LONG: &str = "Over 4,000 characters";
-const GOAL_MODE: &str = "Goal";
-const STOP_HINT: &str = "Stop agent (Esc)";
-const CANCEL: &str = "Cancel";
-const NOT_RUNNING: &str = "The agent is not running";
-const GOES_LATER: &str = "Goes when Claude Code is ready";
-const GOES_AFTER: &str = "Goes when the session runs again";
-const FILE_COMES: &str = "Sends when the picture arrives";
-const GOES_AFTER_ANSWER: &str = "Goes after you answer in the terminal";
 
 pub fn room(width: Pixels) -> Room {
     if width >= width::COMPOSER_ROOMY {
@@ -103,11 +90,11 @@ pub(super) fn composer(
         view.leans_in || window.last_input_was_keyboard() || !view.has_nothing_to_say(cx);
     let hint = |ready: &'static str| match block {
         None => ready,
-        Some(SendBlock::NotRunning) if takes => GOES_AFTER,
-        Some(SendBlock::NotRunning) => NOT_RUNNING,
-        Some(SendBlock::NotHeard) => GOES_LATER,
+        Some(SendBlock::NotRunning) if takes => say::session::goes_when_session_runs(),
+        Some(SendBlock::NotRunning) => say::session::agent_is_not_running(),
+        Some(SendBlock::NotHeard) => say::session::goes_when_claude_code(),
         Some(SendBlock::CardOpen) => say::composer::answer_above_first(),
-        Some(SendBlock::Asks) => GOES_AFTER_ANSWER,
+        Some(SendBlock::Asks) => say::session::goes_after_you_answer(),
     };
     let picks_mode = session.agent == AgentKind::Claude;
     let modes = view.cockpit.read(cx).offered_modes(session.permission_mode);
@@ -142,18 +129,24 @@ pub(super) fn composer(
     let send = if goal_mode {
         start_goal()
             .commit(!can_send || no_words || too_long || is_waiting, cx)
-            .tooltip(if too_long { TOO_LONG } else { hint(START_HINT) })
+            .tooltip(if too_long {
+                TOO_LONG
+            } else {
+                hint(say::session::work_until_this_is())
+            })
             .on_click(cx.listener(|view, _, window, cx| view.send_goal(window, cx)))
     } else {
         let yields = notice::waits_for_the_terminal(view.cockpit.read(cx), session, cx);
         let when = match (takes, empty) {
-            _ if is_waiting && !goal_mode => Some(FILE_COMES.into()),
+            _ if is_waiting && !goal_mode => {
+                Some(say::session::sends_when_picture_arrives().into())
+            }
             (false, _) => Some(hint("").into()),
             (true, true) => None,
             (true, false) => later(view, session, can_send, cx),
         };
         Button::new(ids::COMPOSER_SEND)
-            .label(SEND)
+            .label(say::session::send())
             .map(|send| match (takes && empty, yields) {
                 (true, _) => send.at_rest(cx),
                 (false, true) if takes => send.word(theme.foreground, cx),
@@ -241,12 +234,12 @@ fn later(
     cx: &Context<SessionView>,
 ) -> Option<SharedString> {
     if view.comes_back(session.id, cx) {
-        return Some(RESUMES.into());
+        return Some(say::session::resumes_session().into());
     }
     let when = view.goes_later(session.id, cx)?;
     Some(match can_send {
-        true => format!("It {when}. {AT_ONCE}").into(),
-        false => format!("It {when}").into(),
+        true => say::session::it_goes_or_at_once(when).into(),
+        false => say::session::it_goes(when).into(),
     })
 }
 
@@ -259,7 +252,7 @@ pub fn stop_button(cx: &App) -> Button {
         .icon(IconName::Square)
         .offered(cx.theme().foreground, cx)
         .min_w(press::STOP)
-        .tooltip(STOP_HINT)
+        .tooltip(say::session::stop_agent_esc())
 }
 
 pub fn edge_of(focused: bool, goal: bool, a_card_waits: bool, cx: &App) -> Hsla {
@@ -291,7 +284,7 @@ pub fn goal_strip(cancel: Button, cx: &App) -> Div {
         .child(emblem(
             ids::COMPOSER_GOAL_SIGN.into(),
             IconName::Target,
-            GOAL_MODE,
+            say::session::goal(),
             size::ROW_SM.px(),
             theme.ring,
         ))
@@ -300,9 +293,11 @@ pub fn goal_strip(cancel: Button, cx: &App) -> Div {
 }
 
 pub fn start_goal() -> Button {
-    Button::new(ids::COMPOSER_SEND).label(START_GOAL)
+    Button::new(ids::COMPOSER_SEND).label(say::session::start_goal())
 }
 
 pub fn goal_cancel() -> Button {
-    Button::new(ids::COMPOSER_GOAL_CANCEL).ghost().label(CANCEL)
+    Button::new(ids::COMPOSER_GOAL_CANCEL)
+        .ghost()
+        .label(say::common::cancel())
 }
