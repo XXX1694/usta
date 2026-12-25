@@ -130,6 +130,14 @@ impl Desk<'_> {
         frame(self.cx);
     }
 
+    fn begins(&mut self, message: EventId) {
+        self.cx.update(|window, cx| {
+            window.hover(ids::prompt(message), cx);
+            window.render_frame(cx);
+        });
+        self.click(ids::rule_sign(message));
+    }
+
     fn sees(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
         let id = id.into();
         self.cx.update(|window, _| window.try_find(id).is_some())
@@ -177,7 +185,7 @@ fn is_kept(stands: &RuleStands) -> bool {
 fn two_presses_lead_from_a_message_to_a_saved_rule(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let message = desk.says(&format!("{FIRST}\n{ISSUE}"));
-    desk.click(ids::rule_sign(message));
+    desk.begins(message);
     desk.waits(message, is_open);
     assert!(desk.sees(ids::RULE_TEXT));
     assert!(
@@ -268,7 +276,7 @@ fn a_rule_that_stands_already_and_one_that_quarrels_lead_to_the_old_one(cx: &mut
     let rules = "- Не трогай сгенерированных файлов\n- Always run `make fmt`.\n";
     fs::write(desk.project.root.join("CLAUDE.md"), rules).unwrap();
     let message = desk.says(FIRST);
-    desk.click(ids::rule_sign(message));
+    desk.begins(message);
     let stands = desk.waits(message, is_open);
     assert!(
         matches!(stands, RuleStands::Open(Meets::TheSame(_))),
@@ -278,7 +286,7 @@ fn a_rule_that_stands_already_and_one_that_quarrels_lead_to_the_old_one(cx: &mut
     desk.click(ids::RULE_NO);
 
     let message = desk.says("Never run `make fmt`.");
-    desk.click(ids::rule_sign(message));
+    desk.begins(message);
     let stands = desk.waits(message, is_open);
     assert!(
         matches!(stands, RuleStands::Open(Meets::Against(_))),
