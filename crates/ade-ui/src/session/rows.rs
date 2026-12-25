@@ -20,7 +20,6 @@ use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, last_line};
 use crate::emblem::deed_icon;
 use crate::ids;
-use crate::motion::Reveal;
 use crate::status::{Tone, gate_sign, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, space};
