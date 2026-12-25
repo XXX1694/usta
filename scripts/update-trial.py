@@ -196,24 +196,26 @@ class Trial:
         old = subprocess.Popen(words, env=environment, stdout=log, stderr=log, start_new_session=True)
         threading.Thread(target=old.wait, daemon=True).start()
 
-    def until(self, what, is_so, seconds=60):
+    def until(self, what, is_so, seconds=60, said=None):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             with contextlib.suppress(OSError, ValueError):
                 if is_so():
                     return self.told(what)
             time.sleep(0.2)
-        self.fails(what)
+        self.fails(f"{what}, but it says {said}" if said else what)
 
     def shows(self, state, seconds=120):
         line, act = WORDS[self.tongue][state]
         named = re.escape(f"Usta {VERSION} (") + r"\d+\), " + line
+        said = {}
 
         def is_so():
-            is_there = re.fullmatch(named, self.window.label("sidebar-release"))
-            return is_there and self.window.label("sidebar-release-act") == act
+            said["row"] = self.window.label("sidebar-release")
+            said["act"] = self.window.label("sidebar-release-act")
+            return re.fullmatch(named, said["row"]) and said["act"] == act
 
-        self.until(f"the row says {line}, {act}", is_so, seconds)
+        self.until(f"the row says {line}, {act}", is_so, seconds, said)
 
     def shoot(self, name):
         for width, height in [(1440, 900), (1000, 700), (880, 640)]:
