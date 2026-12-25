@@ -85,7 +85,7 @@ pub(super) fn is_surely_a_build(folder: &Path) -> bool {
     named(folder).is_some_and(|name| SURELY.contains(&name))
 }
 
-pub(super) fn is_a_build_git_ignores(folder: &Path) -> bool {
+pub(crate) fn is_a_build_git_ignores(folder: &Path) -> bool {
     let Some(name) = named(folder) else {
         return false;
     };
