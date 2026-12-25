@@ -37,6 +37,7 @@ fn why_unsure(unsure: &Unsure) -> String {
         Unsure::IsBuilt { .. } => say::bases::is_built(variable),
         Unsure::HasTwoAnswers { .. } => say::bases::has_two_answers(variable),
         Unsure::ComposeUnread { .. } => say::bases::compose_unread(variable),
+        Unsure::IsInParts { .. } => say::bases::is_in_parts(variable),
     }
 }
 

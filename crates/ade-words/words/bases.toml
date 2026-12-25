@@ -49,6 +49,11 @@ with = ["variable"]
 en = "{variable}: Docker did not answer, so the service is not known."
 ru = "{variable}: Docker не ответил, поэтому служба неизвестна."
 
+[is_in_parts]
+with = ["variable"]
+en = "{variable}: the database is named by separate variables. Usta copies only one that has an address in one variable."
+ru = "{variable}: база задана отдельными переменными. Usta копирует только ту, чей адрес записан в одной."
+
 [have_changed]
 en = "The databases of the project have changed since you turned this on."
 ru = "Базы проекта изменились с тех пор, как вы это включили."

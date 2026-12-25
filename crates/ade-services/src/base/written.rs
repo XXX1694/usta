@@ -11,11 +11,20 @@ const FILES: [&str; 4] = [
     ".env.development.local",
 ];
 
+const NAMES_ALONE: [&str; 5] = [
+    "DB_DATABASE",
+    "DB_NAME",
+    "PGDATABASE",
+    "POSTGRES_DB",
+    "MYSQL_DATABASE",
+];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Value {
     Address(Address),
     Built,
     TwoAnswers,
+    InParts,
 }
 
 fn unquoted(value: &str) -> &str {
@@ -45,7 +54,26 @@ fn looks_like_a_base(value: &str) -> bool {
     scheme.is_some_and(|scheme| known.iter().any(|known| scheme.starts_with(known)))
 }
 
+fn named_in_parts(root: &Path) -> Option<&'static str> {
+    let texts = FILES.map(|file| fs::read_to_string(root.join(file)).unwrap_or_default());
+    let lines = texts.iter().flat_map(|text| text.lines());
+    let mut names = lines
+        .filter_map(assigned)
+        .filter(|(_, value)| !value.is_empty());
+    names.find_map(|(name, _)| NAMES_ALONE.into_iter().find(|known| *known == name))
+}
+
 pub(crate) fn bases_in(root: &Path) -> BTreeMap<String, Value> {
+    let mut read = addresses_in(root);
+    if read.is_empty()
+        && let Some(name) = named_in_parts(root)
+    {
+        read.insert(name.to_owned(), Value::InParts);
+    }
+    read
+}
+
+fn addresses_in(root: &Path) -> BTreeMap<String, Value> {
     let mut told: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for file in FILES {
         let text = fs::read_to_string(root.join(file)).unwrap_or_default();
@@ -117,5 +145,17 @@ mod tests {
         let same = written(&[(".env", one), (".env.local", one)]);
         assert!(matches!(same["DATABASE_URL"], Value::Address(_)));
         assert!(written(&[]).is_empty());
+        let parts = "DB_HOST=127.0.0.1\nDB_DATABASE=harbor\nDB_PASSWORD=x\n";
+        let parts = written(&[(".env", parts)]);
+        assert_eq!(
+            parts.into_iter().collect::<Vec<_>>(),
+            [("DB_DATABASE".to_owned(), Value::InParts)]
+        );
+        let both = format!("{one}DB_NAME=harbor\n");
+        assert_eq!(
+            written(&[(".env", &both)]).len(),
+            1,
+            "the address is enough"
+        );
     }
 }

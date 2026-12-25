@@ -23,6 +23,7 @@ pub enum Unsure {
     IsBuilt { variable: String },
     HasTwoAnswers { variable: String },
     ComposeUnread { variable: String },
+    IsInParts { variable: String },
 }
 
 impl Unsure {
@@ -32,7 +33,8 @@ impl Unsure {
             | Unsure::IsNobodys { variable, .. }
             | Unsure::IsBuilt { variable }
             | Unsure::HasTwoAnswers { variable }
-            | Unsure::ComposeUnread { variable } => variable,
+            | Unsure::ComposeUnread { variable }
+            | Unsure::IsInParts { variable } => variable,
         }
     }
 }
@@ -141,6 +143,10 @@ impl Found {
                     found.unsure.push(Unsure::HasTwoAnswers { variable });
                     continue;
                 }
+                Value::InParts => {
+                    found.unsure.push(Unsure::IsInParts { variable });
+                    continue;
+                }
             };
             if !address.is_here {
                 found.unsure.push(Unsure::IsElsewhere { variable });
@@ -179,7 +185,7 @@ impl Known {
         let read = bases_in(root).into_iter();
         let addresses = read.filter_map(|(name, value)| match value {
             Value::Address(address) => Some((name, address)),
-            Value::Built | Value::TwoAnswers => None,
+            Value::Built | Value::TwoAnswers | Value::InParts => None,
         });
         Self {
             addresses: addresses.collect(),
