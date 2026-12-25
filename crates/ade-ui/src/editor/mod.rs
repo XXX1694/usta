@@ -1,4 +1,6 @@
 pub mod desk;
+pub mod disk;
+pub mod document;
 pub mod langs;
 mod lexed;
 mod opens;
