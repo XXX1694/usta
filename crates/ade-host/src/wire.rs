@@ -42,7 +42,7 @@ pub enum ToHost {
     ToolAnswer(u64, Value),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ToWindow {
     Challenge(Challenge),
     Welcome(Welcome),

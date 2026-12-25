@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use ade_bridge::Falls;
 use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, StoreAsk, StoreTrouble, Way, wire};
 use tokio::sync::{oneshot, watch};
 
@@ -30,20 +31,32 @@ pub(super) struct Speech {
     letters: Letters,
     last_write: u64,
     writes: BTreeMap<u64, (StoreAsk, Answer)>,
-    missed: watch::Sender<u64>,
-    ledger: watch::Sender<LedgerIs>,
-    outage: watch::Sender<Option<StoreTrouble>>,
-    lost: watch::Sender<Vec<BusEvent>>,
+    tells: Tells,
+}
+
+#[derive(Clone)]
+pub(super) struct Tells {
+    pub(super) missed: watch::Sender<u64>,
+    pub(super) ledger: watch::Sender<LedgerIs>,
+    pub(super) outage: watch::Sender<Option<StoreTrouble>>,
+    pub(super) lost: watch::Sender<Vec<BusEvent>>,
+    pub(super) falls: watch::Sender<Falls>,
+}
+
+impl Default for Tells {
+    fn default() -> Self {
+        Self {
+            missed: watch::Sender::default(),
+            ledger: watch::Sender::new(LedgerIs::Opening { copies: false }),
+            outage: watch::Sender::default(),
+            lost: watch::Sender::default(),
+            falls: watch::Sender::default(),
+        }
+    }
 }
 
 impl Speech {
-    pub(super) fn over(
-        bus: Option<&EventBus>,
-        missed: watch::Sender<u64>,
-        ledger: watch::Sender<LedgerIs>,
-        outage: watch::Sender<Option<StoreTrouble>>,
-        lost: watch::Sender<Vec<BusEvent>>,
-    ) -> Self {
+    pub(super) fn over(bus: Option<&EventBus>, tells: Tells) -> Self {
         let side = bus.map(|bus| {
             let crossing = bus.crossing(Way::ToTheHost);
             let arrives = crossing.arrives();
@@ -54,10 +67,7 @@ impl Speech {
             letters: Letters::default(),
             last_write: 0,
             writes: BTreeMap::new(),
-            missed,
-            ledger,
-            outage,
-            lost,
+            tells,
         }
     }
 
@@ -116,7 +126,7 @@ impl Speech {
     }
 
     pub(super) fn missed(&self, count: u64) {
-        self.missed.send_modify(|missed| *missed += count);
+        self.tells.missed.send_modify(|missed| *missed += count);
     }
 
     pub(super) fn hears(&mut self, said: ToWindow) {
@@ -147,6 +157,9 @@ impl Speech {
                 }
             }
             ToWindow::Ledger(ledger) => self.learns(ledger),
+            ToWindow::Falls(falls) => {
+                self.tells.falls.send_replace(falls);
+            }
             _ => {}
         }
     }
@@ -154,15 +167,15 @@ impl Speech {
     fn are_lost(&self, words: impl IntoIterator<Item = BusEvent>) {
         let mut words = words.into_iter().peekable();
         if words.peek().is_some() {
-            self.lost.send_modify(|lost| lost.extend(words));
+            self.tells.lost.send_modify(|lost| lost.extend(words));
         }
     }
 
     fn learns(&self, ledger: LedgerIs) {
-        self.outage.send_replace(match ledger {
+        self.tells.outage.send_replace(match ledger {
             LedgerIs::Failing(trouble) => Some(trouble),
             _ => None,
         });
-        self.ledger.send_replace(ledger);
+        self.tells.ledger.send_replace(ledger);
     }
 }
