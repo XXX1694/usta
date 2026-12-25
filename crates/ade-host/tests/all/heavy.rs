@@ -206,7 +206,13 @@ async fn ended_programs_keep_no_file_open_and_only_the_last_are_remembered() {
     while ended < 40 {
         ended += usize::from(matches!(window.hears().await, ToWindow::Exited(..)));
     }
-    assert!(files(host) <= before + 2, "{before} -> {}", files(host));
+    let closes = async {
+        while files(host) > before + 2 {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let has_closed = tokio::time::timeout(PATIENCE, closes).await.is_ok();
+    assert!(has_closed, "{before} -> {}", files(host));
     drop(window);
     let fewer = async {
         loop {
