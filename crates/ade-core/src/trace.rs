@@ -322,6 +322,13 @@ impl TraceEvent {
         self.parent_id.map(|_| self.agent.as_str())
     }
 
+    pub fn is_a_card(&self) -> bool {
+        matches!(
+            self.payload,
+            TracePayload::Permission { .. } | TracePayload::Question { .. }
+        )
+    }
+
     pub fn awaits_user(&self) -> bool {
         matches!(
             self.payload,

@@ -3,5 +3,7 @@
 mod ends;
 mod events;
 mod frames;
+mod heavy;
+mod safe;
 mod survives;
 mod window;

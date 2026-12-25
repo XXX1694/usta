@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use alacritty_terminal::term::{Config, Term};
 use alacritty_terminal::vte::ansi::Processor;
 
@@ -17,6 +19,7 @@ pub struct Emulator {
     boundary: Boundary,
     palette: Palette,
     size: GridSize,
+    scrollback: usize,
 }
 
 impl Emulator {
@@ -37,6 +40,7 @@ impl Emulator {
             boundary: Boundary::default(),
             palette: Palette::default(),
             size,
+            scrollback,
         }
     }
 
@@ -46,9 +50,19 @@ impl Emulator {
     }
 
     pub fn feed(&mut self, bytes: impl AsRef<[u8]>) {
+        self.takes(bytes.as_ref());
+    }
+
+    pub fn takes<'a>(&mut self, bytes: &'a [u8]) -> Cow<'a, [u8]> {
         self.listener.forgets();
-        self.boundary.passes(bytes.as_ref());
-        self.parser.advance(&mut self.term, bytes.as_ref());
+        let passed = self.boundary.passes(bytes);
+        self.parser.advance(&mut self.term, &passed);
+        passed
+    }
+
+    #[cfg(test)]
+    pub(crate) fn held_back(&self) -> usize {
+        self.boundary.held().len()
     }
 
     pub fn wears(&mut self, palette: Palette) {
@@ -60,11 +74,26 @@ impl Emulator {
     }
 
     pub fn replay(&mut self) -> Vec<u8> {
+        self.replay_of(usize::MAX)
+    }
+
+    pub fn replay_within(&mut self, most: usize) -> Vec<u8> {
+        let mut rows = self.scrollback;
+        loop {
+            let replay = self.replay_of(rows);
+            if replay.len() <= most || rows == 0 {
+                return replay;
+            }
+            rows = rows.saturating_mul(most) / replay.len() / 10 * 9;
+        }
+    }
+
+    fn replay_of(&mut self, rows: usize) -> Vec<u8> {
         if self.parser.sync_bytes_count() > 0 {
             self.parser.stop_sync(&mut self.term);
         }
-        let mut all = replay::of(&mut self.term);
-        all.extend_from_slice(self.boundary.begun());
+        let mut all = replay::of(&mut self.term, rows);
+        all.extend_from_slice(self.boundary.open());
         all
     }
 

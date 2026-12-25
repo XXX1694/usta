@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{SessionId, TerminalId};
@@ -8,12 +8,30 @@ use tokio::sync::Notify;
 use crate::outbox::Outbox;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
 
+const LONGEST_SNAPSHOT: usize = 32 * 1024 * 1024;
+const LAST_WORDS: usize = 256 * 1024;
+const MOST_ENDED: usize = 32;
+
 struct Page {
     emulator: Emulator,
     seq: u64,
     title: Option<String>,
     ended: Option<End>,
     watchers: Vec<Arc<Outbox>>,
+    is_at_rest: bool,
+}
+
+impl Page {
+    fn rests(&mut self) {
+        if self.ended.is_none() || !self.watchers.is_empty() || self.is_at_rest {
+            return;
+        }
+        let last = self.emulator.replay_within(LAST_WORDS);
+        let rows = last.iter().filter(|byte| **byte == b'\n').count();
+        self.emulator = Emulator::with_scrollback(self.emulator.size(), rows);
+        self.emulator.feed(last);
+        self.is_at_rest = true;
+    }
 }
 
 pub(crate) struct Seat {
@@ -45,6 +63,7 @@ impl Seat {
                     title: None,
                     ended: None,
                     watchers: Vec::new(),
+                    is_at_rest: false,
                 }),
                 changes: Arc::clone(changes),
             });
@@ -67,8 +86,8 @@ impl Seat {
         self.line.process()
     }
 
-    pub(crate) fn writes(&self, bytes: Vec<u8>) {
-        self.line.write(bytes);
+    pub(crate) fn writes(&self, bytes: Vec<u8>) -> bool {
+        self.line.write(bytes)
     }
 
     pub(crate) fn resizes(&self, size: GridSize, who: &Arc<Outbox>) {
@@ -78,21 +97,9 @@ impl Seat {
         }
         page.emulator.resize(size);
         self.line.resize(size);
-        let others: Vec<Arc<Outbox>> = page.watchers.clone();
-        for other in others.iter().filter(|other| !Arc::ptr_eq(other, who)) {
-            other.shows(self.snapshot(&mut page), self.terminal);
+        for other in page.watchers.iter().filter(|it| !Arc::ptr_eq(it, who)) {
+            other.wants(self.terminal);
         }
-    }
-
-    fn snapshot(&self, page: &mut Page) -> ToWindow {
-        let ansi = page.emulator.replay();
-        let shown = Shown {
-            terminal: self.terminal,
-            seq: page.seq,
-            title: page.title.clone(),
-            size: Size::from(page.emulator.size()),
-        };
-        ToWindow::Snapshot(shown, ansi)
     }
 
     pub(crate) fn wears(&self, palette: Palette) {
@@ -110,20 +117,32 @@ impl Seat {
         }
     }
 
+    pub(crate) fn is_watched_by(&self, who: &Arc<Outbox>) {
+        let mut page = self.page();
+        if !page.watchers.iter().any(|known| Arc::ptr_eq(known, who)) {
+            page.watchers.push(Arc::clone(who));
+        }
+        who.wants(self.terminal);
+    }
+
     pub(crate) fn shows(&self, to: &Arc<Outbox>) {
         let mut page = self.page();
-        to.shows(self.snapshot(&mut page), self.terminal);
-        if let Some(end) = page.ended {
-            to.say(ToWindow::Exited(self.terminal, end));
-        }
-        if !page.watchers.iter().any(|known| Arc::ptr_eq(known, to)) {
-            page.watchers.push(Arc::clone(to));
-        }
+        let ansi = page.emulator.replay_within(LONGEST_SNAPSHOT);
+        let shown = Shown {
+            terminal: self.terminal,
+            seq: page.seq,
+            title: page.title.clone(),
+            size: Size::from(page.emulator.size()),
+        };
+        let end = page.ended.map(|end| ToWindow::Exited(self.terminal, end));
+        let all = std::iter::once(ToWindow::Snapshot(shown, ansi)).chain(end);
+        to.shows(self.terminal, all);
     }
 
     fn leaves(&self, who: &Arc<Outbox>) -> bool {
         let mut page = self.page();
         page.watchers.retain(|known| !Arc::ptr_eq(known, who));
+        page.rests();
         page.ended.is_some() && page.watchers.is_empty()
     }
 }
@@ -134,7 +153,7 @@ impl Hears for Ear {
     fn output(&mut self, bytes: &[u8]) {
         let seat = &self.0;
         let mut page = seat.page();
-        page.emulator.feed(bytes);
+        let passed = page.emulator.takes(bytes);
         for ask in page.emulator.asks() {
             match ask {
                 Asks::Answer(answer) => {
@@ -145,9 +164,9 @@ impl Hears for Ear {
             }
         }
         let seq = page.seq;
-        page.seq += bytes.len() as u64;
+        page.seq += passed.len() as u64;
         for watcher in &page.watchers {
-            watcher.output(seat.terminal, seq, bytes);
+            watcher.output(seat.terminal, seq, &passed);
         }
     }
 
@@ -158,6 +177,7 @@ impl Hears for Ear {
         for watcher in &page.watchers {
             watcher.say(ToWindow::Exited(self.0.terminal, end));
         }
+        page.rests();
         drop(page);
         self.0.changes.notify_waiters();
     }
@@ -178,9 +198,19 @@ impl Seats {
         let seat = Seat::begin(spawn, &self.changes).map_err(|error| error.to_string())?;
         all.insert(spawn.terminal, Arc::clone(&seat));
         drop(all);
-        seat.shows(to);
+        self.forgets_the_oldest_ends();
+        seat.is_watched_by(to);
         self.changes.notify_waiters();
         Ok(())
+    }
+
+    fn forgets_the_oldest_ends(&self) {
+        let mut all = held(&self.all);
+        let ended = all.values().filter(|seat| seat.page().is_at_rest);
+        let ended: Vec<TerminalId> = ended.map(|seat| seat.terminal).collect();
+        for terminal in ended.iter().take(ended.len().saturating_sub(MOST_ENDED)) {
+            all.remove(terminal);
+        }
     }
 
     pub(crate) fn seat(&self, terminal: TerminalId) -> Option<Arc<Seat>> {
@@ -195,6 +225,11 @@ impl Seats {
         let mut all = self.everyone();
         all.retain(|seat| seat.is_live());
         all
+    }
+
+    pub(crate) fn sessions(&self) -> BTreeSet<u32> {
+        let all = held(&self.all);
+        all.values().map(|seat| seat.process()).collect()
     }
 
     pub(crate) fn seen(&self) -> Vec<Seen> {
@@ -214,5 +249,6 @@ impl Seats {
         for seat in self.everyone() {
             seat.leaves(who);
         }
+        self.forgets_the_oldest_ends();
     }
 }

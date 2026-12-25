@@ -1,16 +1,17 @@
 use std::env;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use ade_core::EventBus;
+use ade_core::{EventBus, journal};
 use ade_host::{Place, READY, Stopped, claim_or_find, run, stop};
 use anyhow::{Context as _, bail};
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::util::SubscriberInitExt as _;
 
 const IDLE: Duration = Duration::from_secs(60);
-const HELP: &str =
-    "usta-host run --data <folder>\nusta-host stop --data <folder>\nusta-host --version";
+const HELP: &str = "usta-host run --data <folder> [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version";
 
 fn main() -> ExitCode {
     let words: Vec<String> = env::args().skip(1).collect();
@@ -27,8 +28,11 @@ fn does(words: &[String]) -> anyhow::Result<()> {
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     match words.as_slice() {
         ["--version"] => println!("usta-host {}", env!("CARGO_PKG_VERSION")),
-        ["run", "--data", folder] => holds(&Place::of(&PathBuf::from(folder)))?,
-        ["stop", "--data", folder] => ends(&Place::of(&PathBuf::from(folder)))?,
+        ["run", "--data", folder] => holds(&Place::of(Path::new(folder)))?,
+        ["run", "--data", folder, "--journal", journal] => {
+            holds(&Place::of(Path::new(folder)).noting_in(Path::new(journal)))?;
+        }
+        ["stop", "--data", folder] => ends(&Place::of(Path::new(folder)))?,
         _ => bail!("{HELP}"),
     }
     Ok(())
@@ -47,14 +51,32 @@ fn is_ready() {
     let _ = out.write_all(&[READY]).and_then(|()| out.flush());
 }
 
+fn notes_down(folder: Option<&Path>) {
+    let installed = tracing_subscriber::registry()
+        .with(journal::Pen::layer())
+        .try_init();
+    let begun = folder.map(|folder| {
+        journal::begin(
+            folder,
+            &format!("The host of Usta {} starts", env!("CARGO_PKG_VERSION")),
+        )
+    });
+    if installed.is_err() || begun.is_some_and(|begun| begun.is_err()) {
+        eprintln!("the host has no journal");
+    }
+}
+
 fn holds(place: &Place) -> anyhow::Result<()> {
     let found = claim_or_find(place).context("the folder of the host cannot be locked")?;
-    let Some(_lock) = found else {
+    let Some(lock) = found else {
         is_ready();
         return Ok(());
     };
+    notes_down(place.journal.as_deref());
+    ade_core::ready_to_fork();
+    let bus = EventBus::default();
     runtime()?
-        .block_on(run(place, EventBus::default(), IDLE, is_ready))
+        .block_on(run(place, Some(lock), bus, IDLE, is_ready))
         .context("the host cannot listen")
 }
 

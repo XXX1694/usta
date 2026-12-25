@@ -7,7 +7,9 @@ use tokio::sync::Notify;
 use crate::wire::ToWindow;
 
 const MOST_WAITING: usize = 1024 * 1024;
+const MOST_IN_ONE: usize = 64 * 1024;
 const MOST_SAID: usize = 256;
+const MOST_UNREAD: usize = 4 * 1024;
 
 pub(crate) enum Next {
     Say(ToWindow),
@@ -30,8 +32,32 @@ pub(crate) struct Outbox {
     room: Notify,
 }
 
-fn is_output_of(said: &ToWindow, terminal: TerminalId) -> bool {
-    matches!(said, ToWindow::Output(own, ..) if *own == terminal)
+fn is_about(said: &ToWindow, terminal: TerminalId) -> bool {
+    match said {
+        ToWindow::Output(own, ..) | ToWindow::Exited(own, _) => *own == terminal,
+        ToWindow::Snapshot(shown, _) => shown.terminal == terminal,
+        _ => false,
+    }
+}
+
+impl Waiting {
+    fn drops_what_is_about(&mut self, terminal: TerminalId) {
+        self.behind.remove(&terminal);
+        self.heavy.remove(&terminal);
+        self.said.retain(|said| !is_about(said, terminal));
+    }
+
+    fn adds(&mut self, terminal: TerminalId, seq: u64, bytes: &[u8]) {
+        if let Some(ToWindow::Output(own, _, last)) = self.said.back_mut()
+            && *own == terminal
+            && last.len() + bytes.len() <= MOST_IN_ONE
+        {
+            last.extend_from_slice(bytes);
+            return;
+        }
+        let said = ToWindow::Output(terminal, seq, bytes.to_vec());
+        self.said.push_back(said);
+    }
 }
 
 impl Outbox {
@@ -40,44 +66,63 @@ impl Outbox {
     }
 
     pub(crate) fn say(&self, said: ToWindow) {
-        self.waiting().said.push_back(said);
-        self.news.notify_one();
+        let mut waiting = self.waiting();
+        if waiting.is_closed {
+            return;
+        }
+        if waiting.said.len() < MOST_UNREAD {
+            waiting.said.push_back(said);
+            drop(waiting);
+            self.news.notify_one();
+            return;
+        }
+        *waiting = Waiting {
+            is_closed: true,
+            ..Waiting::default()
+        };
+        drop(waiting);
+        tracing::warn!("a window that does not read is let go");
+        self.closes();
     }
 
     pub(crate) fn output(&self, terminal: TerminalId, seq: u64, bytes: &[u8]) {
         let mut waiting = self.waiting();
-        if waiting.behind.contains(&terminal) {
+        if waiting.behind.contains(&terminal) || waiting.is_closed || bytes.is_empty() {
             return;
         }
         let heavy = waiting.heavy.entry(terminal).or_default();
         *heavy += bytes.len();
         if *heavy > MOST_WAITING {
-            waiting.heavy.remove(&terminal);
-            waiting.said.retain(|said| !is_output_of(said, terminal));
+            waiting.drops_what_is_about(terminal);
             waiting.behind.insert(terminal);
         } else {
-            let said = ToWindow::Output(terminal, seq, bytes.to_vec());
-            waiting.said.push_back(said);
+            waiting.adds(terminal, seq, bytes);
         }
         drop(waiting);
         self.news.notify_one();
     }
 
-    pub(crate) fn shows(&self, snapshot: ToWindow, terminal: TerminalId) {
+    pub(crate) fn wants(&self, terminal: TerminalId) {
         let mut waiting = self.waiting();
-        waiting.behind.remove(&terminal);
-        waiting.heavy.remove(&terminal);
-        waiting.said.retain(|said| !is_output_of(said, terminal));
-        waiting.said.push_back(snapshot);
+        if waiting.is_closed {
+            return;
+        }
+        waiting.drops_what_is_about(terminal);
+        waiting.behind.insert(terminal);
+        drop(waiting);
+        self.news.notify_one();
+    }
+
+    pub(crate) fn shows(&self, terminal: TerminalId, all: impl IntoIterator<Item = ToWindow>) {
+        let mut waiting = self.waiting();
+        waiting.drops_what_is_about(terminal);
+        waiting.said.extend(all);
         drop(waiting);
         self.news.notify_one();
     }
 
     pub(crate) fn forgets(&self, terminal: TerminalId) {
-        let mut waiting = self.waiting();
-        waiting.behind.remove(&terminal);
-        waiting.heavy.remove(&terminal);
-        waiting.said.retain(|said| !is_output_of(said, terminal));
+        self.waiting().drops_what_is_about(terminal);
     }
 
     pub(crate) fn closes(&self) {
