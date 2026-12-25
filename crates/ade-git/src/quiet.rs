@@ -110,6 +110,17 @@ impl Quiet {
         is_gone
     }
 
+    pub(crate) fn writes(&self) -> bool {
+        self.lock.exists() && !self.a_check_has_begun() && !self.another_merge_stands()
+    }
+
+    fn another_merge_stands(&self) -> bool {
+        fs::read_to_string(&self.merge_head).is_ok_and(|merging| {
+            let merging = merging.trim();
+            !merging.is_empty() && merging != self.theirs
+        })
+    }
+
     pub(crate) fn lasts(&mut self, git: &Git<'_>, is_there: impl Fn() -> bool) -> bool {
         if self.is_done {
             return true;
@@ -184,6 +195,9 @@ mod tests {
             !quiet.lasts(&git, || true),
             "he could not begin while we write"
         );
+        assert!(!quiet.writes(), "the lock is his");
+        fs::remove_file(place("MERGE_HEAD")).unwrap();
+        assert!(quiet.writes());
     }
 
     #[test]

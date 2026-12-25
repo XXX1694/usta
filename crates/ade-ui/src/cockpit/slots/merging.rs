@@ -5,6 +5,7 @@ use gpui_kit::{AppContext as _, Context};
 
 use super::work;
 use crate::cockpit::Cockpit;
+use crate::cockpit::GitWork;
 use crate::cockpit::review::GitNote;
 
 struct MergePlace {
@@ -83,7 +84,7 @@ impl Cockpit {
         let Some(yard) = self.yard(project) else {
             return false;
         };
-        if !self.begin_review(&slot_root) {
+        if !self.begin_review(&slot_root, Some(GitWork::Merge)) {
             return false;
         }
         let main_root = yard.root.clone();

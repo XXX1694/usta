@@ -1,14 +1,22 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, Way, WindowId, wire};
+use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, UserReply, Way, WindowId, wire};
 use tokio::task::JoinHandle;
 
+use crate::cards::{Cards, number_of};
+use crate::frame::LONGEST;
 use crate::letters::LONGEST_EVENT;
 use crate::outbox::Outbox;
 use crate::wire::ToWindow;
 
 const MOST_REMEMBERED: usize = 64;
+const NOT_READ: &str = "the host cannot read this";
+const NOT_ITS_WORD: &str = "a window does not say this";
+const NOT_SHOWN: &str = "this card was not shown here";
+const NO_HELLO: &str = "say hello first";
+
+type Shown = Arc<Mutex<BTreeSet<String>>>;
 
 #[derive(Default)]
 struct Known {
@@ -20,6 +28,7 @@ struct Known {
 struct Bridge {
     arrives: Arrives,
     outbox: Arc<Outbox>,
+    shown: Shown,
     carries: JoinHandle<()>,
 }
 
@@ -38,12 +47,21 @@ struct All {
 
 pub(crate) struct Windows {
     bus: EventBus,
+    cards: Cards,
     all: Mutex<All>,
 }
 
+fn held<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
+    what.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 fn told(event: &BusEvent) -> ToWindow {
+    let longest = match event {
+        BusEvent::Trace(row) if row.is_a_card() => LONGEST,
+        _ => LONGEST_EVENT,
+    };
     match wire::write(event) {
-        Ok(written) if written.len() <= LONGEST_EVENT => ToWindow::Event(written),
+        Ok(written) if written.len() <= longest => ToWindow::Event(written),
         Ok(_) => ToWindow::Lagged(1),
         Err(error) => {
             tracing::error!(%error, "an event cannot be told to a window");
@@ -52,10 +70,24 @@ fn told(event: &BusEvent) -> ToWindow {
     }
 }
 
-async fn carries(mut crossing: Crossing, outbox: Arc<Outbox>) {
+fn notes(shown: &Shown, event: &BusEvent) {
+    let BusEvent::Trace(row) = event else {
+        return;
+    };
+    match number_of(row) {
+        Some((number, true)) => held(shown).insert(number.to_owned()),
+        Some((number, false)) => held(shown).remove(number),
+        None => false,
+    };
+}
+
+async fn carries(mut crossing: Crossing, outbox: Arc<Outbox>, shown: Shown) {
     loop {
         let said = match crossing.leaves().await {
-            BusRecv::Event(event) => told(&event),
+            BusRecv::Event(event) => {
+                notes(&shown, &event);
+                told(&event)
+            }
             BusRecv::Lagged(count) => ToWindow::Lagged(count),
             BusRecv::Closed => return,
         };
@@ -64,16 +96,31 @@ async fn carries(mut crossing: Crossing, outbox: Arc<Outbox>) {
     }
 }
 
+fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
+    match event {
+        BusEvent::Reply(reply) => match &**reply {
+            UserReply::Permission { request_id, .. } | UserReply::Question { request_id, .. } => {
+                let was_shown = held(shown).contains(request_id);
+                was_shown.then_some(()).ok_or(NOT_SHOWN)
+            }
+            UserReply::PermissionMode { .. } | UserReply::AnsweredInTerminal { .. } => Ok(()),
+        },
+        BusEvent::Session(_)
+        | BusEvent::SessionDeleted(_)
+        | BusEvent::Project(_)
+        | BusEvent::ProjectRemoved(_)
+        | BusEvent::GoBack(_) => Ok(()),
+        _ => Err(NOT_ITS_WORD),
+    }
+}
+
 impl Windows {
     pub(crate) fn on(bus: EventBus) -> Self {
         Self {
+            cards: Cards::on(&bus),
             bus,
             all: Mutex::default(),
         }
-    }
-
-    fn all(&self) -> MutexGuard<'_, All> {
-        self.all.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn welcomes(
@@ -82,7 +129,7 @@ impl Windows {
         outbox: &Arc<Outbox>,
         welcome: impl FnOnce(u64) -> ToWindow,
     ) {
-        let mut all = self.all();
+        let mut all = held(&self.all);
         all.clock += 1;
         let now = all.clock;
         let known = all.known.entry(window).or_default();
@@ -90,36 +137,48 @@ impl Windows {
         known.bridge = None;
         let crossing = self.bus.crossing(Way::ToAWindow);
         outbox.say(welcome(known.heard));
+        let shown = Shown::default();
+        for card in self.cards.waiting() {
+            let card = BusEvent::Trace(card);
+            notes(&shown, &card);
+            outbox.say(told(&card));
+        }
         known.bridge = Some(Bridge {
             arrives: crossing.arrives(),
             outbox: Arc::clone(outbox),
-            carries: tokio::spawn(carries(crossing, Arc::clone(outbox))),
+            shown: Arc::clone(&shown),
+            carries: tokio::spawn(carries(crossing, Arc::clone(outbox), shown)),
         });
         all.forgets_the_oldest();
     }
 
-    pub(crate) fn says(&self, window: WindowId, number: u64, written: &[u8]) -> Option<u64> {
-        let mut all = self.all();
-        let known = all.known.get_mut(&window)?;
+    pub(crate) fn says(
+        &self,
+        window: Option<WindowId>,
+        number: u64,
+        written: &[u8],
+    ) -> Result<u64, &'static str> {
+        let mut all = held(&self.all);
+        let known = window.and_then(|window| all.known.get_mut(&window));
+        let known = known.ok_or(NO_HELLO)?;
         if number <= known.heard {
-            return Some(known.heard);
+            return Ok(known.heard);
         }
+        let bridge = known.bridge.as_ref().ok_or(NO_HELLO)?;
+        let (arrives, shown) = (bridge.arrives.clone(), Arc::clone(&bridge.shown));
         known.heard = number;
-        let arrives = known.bridge.as_ref().map(|bridge| bridge.arrives.clone());
         drop(all);
-        match wire::read(written) {
-            Ok(event) => {
-                if let Some(arrives) = arrives {
-                    arrives.publish(event);
-                }
-            }
-            Err(error) => tracing::warn!(%error, "a window said what the host cannot read"),
-        }
-        Some(number)
+        let event = wire::read(written).map_err(|error| {
+            tracing::warn!(%error, "a window said what the host cannot read");
+            NOT_READ
+        })?;
+        may_come(&event, &shown)?;
+        arrives.publish(event);
+        Ok(number)
     }
 
     pub(crate) fn goes(&self, window: WindowId, outbox: &Arc<Outbox>) {
-        if let Some(known) = self.all().known.get_mut(&window) {
+        if let Some(known) = held(&self.all).known.get_mut(&window) {
             let is_this = |bridge: &mut Bridge| Arc::ptr_eq(&bridge.outbox, outbox);
             known.bridge.take_if(is_this);
         }

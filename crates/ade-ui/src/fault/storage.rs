@@ -9,6 +9,7 @@ use crate::storage::{Opening, Shut};
 
 pub(crate) const MISLED: &str = "address-changed";
 pub(crate) const UNGUARDED: &str = "unguarded";
+pub(crate) const ONE_UNHEARD: &str = "one-unheard";
 pub(crate) const STUMBLE: &str = "stumble";
 pub(crate) const NEWEST: &str = "https://github.com/XXX1694/usta/releases/latest";
 
@@ -167,7 +168,7 @@ pub(crate) fn about_a_stumble(said: &str) -> Fault {
 
 pub(crate) fn about_one_unheard(said: &str) -> Fault {
     Fault::new(
-        "one-unheard",
+        ONE_UNHEARD,
         IconName::EarOff,
         "Usta does not hear one of the agents",
         "It works on in its terminal, its chat says where it stopped. Usta keeps trying.",

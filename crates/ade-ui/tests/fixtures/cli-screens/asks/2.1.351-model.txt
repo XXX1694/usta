@@ -1,0 +1,39 @@
+ ▐▛███▛█   Claude Code v2.1.351
+▝▜██████▀  Haiku 5.5 · Claude Ultra
+ ▝▝   ▝▝   ~/work/harbor_app
+
+  Dream even bigger with Opus 5.6 and Sonnet 5.6. Update Claude Code to get started.
+
+❯ Use the AskUserQuestion tool once: question "Which colour?", header "Colour", options "Red" and
+  "Blue" with short descriptions. Nothing else.
+
+⏺ Answered Claude's questions:
+  ⎿  · Which colour? → Blue
+
+⏺ You chose Blue.
+
+✻ Cogitated for 4s · done 3:30 AM
+
+❯ Run exactly one Bash command: mkdir -p target/night_ && touch target/night_/a.txt . Then reply
+  ok.
+
+  Did not run 1 call
+  ⎿  $ mkdir -p target/night_ && touch target/night_/a.txt
+  ⎿  Interrupted · What should Claude do instead?
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  Select model
+  Your pick is the default for new sessions. For other models, use --model.
+
+    1.  Default (recommended)  Opus 5.5 · For complex work and everyday tasks
+    2.  Fable 5.2              For your toughest challenges
+  ❯ 3.  Haiku 5.5 ✔            Fastest for quick answers
+    4.  Opus 5.6               Not supported in this version of Claude Code
+    5.  Sonnet 5.6             Not supported in this version of Claude Code
+    ▸   More models
+
+  ◐ Medium effort (default) ←/→ to adjust
+
+  Use /fast to turn on fast mode (Opus 5.5).
+
+  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel

@@ -108,7 +108,7 @@ fn track(at: Option<f32>, overlay: Option<AnyElement>, scale: Scale, cx: &App) -
                         .bg(theme.foreground)
                         .border(size::STRIPE)
                         .border_color(theme.popover),
-                    size::THUMB,
+                    size::THUMB.px(),
                 )
             }))
             .children(overlay.map(|overlay| {

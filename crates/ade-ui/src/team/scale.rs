@@ -55,7 +55,7 @@ impl Scale {
 
     pub(super) fn ticks(&self, wide: f32) -> Vec<(f32, TimeDelta)> {
         let whole = self.whole.num_milliseconds() as f32 / 1_000.0;
-        let room = |step: &i64| *step as f32 / whole * wide >= team::TICK_ROOM;
+        let room = |step: &i64| *step as f32 / whole * wide >= team::TICK_ROOM.points();
         let Some(step) = STEPS.into_iter().find(room) else {
             return Vec::new();
         };

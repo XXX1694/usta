@@ -2,7 +2,7 @@ use ade_core::{ProjectId, SessionId};
 use ade_project::{ProjectError, Run};
 use gpui_kit::{App, Context, Window};
 
-use super::{CenterView, Cockpit, PanelTab, ProjectSetup};
+use super::{Cockpit, PanelTab, ProjectSetup};
 use crate::terminals::{RUN_TAB, SETUP_TAB};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -237,9 +237,5 @@ impl Cockpit {
         if let Some(project) = project {
             self.open_project(project, cx);
         }
-    }
-
-    pub fn shows_project(&self) -> bool {
-        matches!(self.view, CenterView::Project(_))
     }
 }

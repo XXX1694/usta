@@ -1,7 +1,9 @@
+use std::sync::Arc;
 use std::time::Duration;
 
-use crate::support::board::{click, says, sees};
+use crate::support::board::{click, desk, says, sees};
 use crate::support::{cockpit, frame, open_on, wait_until};
+use ade_board::{BoardState, RunIs, RunState};
 use ade_core::{EventBus, Scene, time};
 use ade_mcp::Toolbox;
 use ade_ui::board::BoardPage;
@@ -86,4 +88,36 @@ fn the_report_of_the_scene_has_a_picture_and_a_film_that_plays(cx: &mut TestAppC
         !film.read_with(cx, |film, _| film.is_running()),
         "it ends on the still"
     );
+}
+
+#[gpui_kit::test]
+fn a_scene_is_ready_when_the_window_shows_its_end_and_not_a_moment_before(cx: &mut TestAppContext) {
+    let set = set(Scene::BoardReport, cx);
+    let cx = &mut *set.cx;
+    let is_ready = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let stage = stage::current(cx).expect("a scene is set");
+            stage.read(cx).is_ready(cx)
+        })
+    };
+    wait_until(cx, "the report", is_ready);
+    let end = set.toolbox.board().state().borrow().clone();
+    let mut run = RunState::clone(&end.runs[0]);
+    run.is = RunIs::Going;
+    let a_moment_before = Arc::new(BoardState {
+        runs: vec![Arc::new(run)],
+        ..BoardState::clone(&end)
+    });
+
+    let desk = desk(&set.shell, cx);
+    desk.update(cx, |desk, cx| desk.receive(a_moment_before, cx));
+    frame(cx);
+    assert!(says(cx, "Add an expense, 5 of 6 lanes passed"));
+    assert!(!says(cx, "Sign in, all 6 lanes passed"), "it still goes on");
+    assert!(!is_ready(cx), "the window does not show the end yet");
+
+    desk.update(cx, |desk, cx| desk.receive(end, cx));
+    frame(cx);
+    assert!(is_ready(cx));
+    assert!(says(cx, "Sign in, all 6 lanes passed"));
 }

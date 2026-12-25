@@ -1,11 +1,17 @@
+mod caller;
+mod cards;
+mod door;
+mod files;
 mod frame;
 mod letters;
 mod link;
 mod lock;
 mod outbox;
 mod place;
+mod processes;
 mod seats;
 mod serve;
+mod signature;
 mod start;
 mod stop;
 mod windows;

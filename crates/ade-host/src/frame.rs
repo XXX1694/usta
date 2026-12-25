@@ -4,6 +4,7 @@ use tokio::io::{AsyncRead, AsyncReadExt as _};
 
 pub const LONGEST: usize = 64 * 1024 * 1024;
 const HEAD: usize = 5;
+const AT_ONCE: usize = 256 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
@@ -36,6 +37,13 @@ impl Frame {
     }
 
     pub async fn read(from: &mut (impl AsyncRead + Unpin)) -> io::Result<Option<Self>> {
+        Self::read_up_to(from, LONGEST).await
+    }
+
+    pub(crate) async fn read_up_to(
+        from: &mut (impl AsyncRead + Unpin),
+        longest: usize,
+    ) -> io::Result<Option<Self>> {
         let mut head = [0; HEAD];
         match from.read_exact(&mut head).await {
             Err(error) if error.kind() == ErrorKind::UnexpectedEof => return Ok(None),
@@ -43,11 +51,15 @@ impl Frame {
         };
         let [a, b, c, d, kind] = head;
         let length = usize::try_from(u32::from_be_bytes([a, b, c, d])).unwrap_or(usize::MAX);
-        if length > LONGEST {
+        if length > longest {
             return Err(too_long());
         }
-        let mut body = vec![0; length];
-        from.read_exact(&mut body).await?;
+        let mut body = Vec::new();
+        while body.len() < length {
+            let begins = body.len();
+            body.resize(length.min(begins + AT_ONCE), 0);
+            from.read_exact(&mut body[begins..]).await?;
+        }
         Ok(Some(Self { kind, body }))
     }
 }

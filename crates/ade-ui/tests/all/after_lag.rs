@@ -1,3 +1,6 @@
+use std::io::{Read as _, Write as _};
+use std::path::Path;
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,6 +15,7 @@ use chrono::SubsecRound as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::leaving::with_a_store;
 use crate::support::wakeups::pass;
 use crate::support::{cockpit, feed, frame, open, open_session, trace, wait_until, world};
 
@@ -142,6 +146,47 @@ fn what_was_missed_is_put_where_it_happened(cx: &mut TestAppContext) {
     assert_eq!(stage.told(cx), names(0..32));
     pass(ARRIVED, cx);
     cx.update(|window, _| assert!(window.find(id).visible()));
+}
+
+fn holds_the_database(folder: &Path) -> Child {
+    let mut other = Command::new("/usr/bin/sqlite3")
+        .arg(folder.join("usta.db"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let commands = b"BEGIN IMMEDIATE;\nSELECT 'held';\n";
+    other.stdin.as_mut().unwrap().write_all(commands).unwrap();
+    let mut said = [0_u8; 4];
+    let told = other.stdout.as_mut().unwrap().read_exact(&mut said);
+    told.unwrap();
+    assert_eq!(&said, b"held");
+    other
+}
+
+#[gpui_kit::test]
+fn a_card_the_disk_has_not_taken_yet_still_comes_to_the_screen(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let scene = with_a_store();
+    let (_, session, _, _) = world();
+    let store = Arc::clone(&scene.stored.store);
+    let (stage, cx) = stage(cx, session, &store, &[]);
+    stage.cockpit.update(cx, |cockpit, _| {
+        cockpit.reads_after(scene.stored.recorder.writes());
+    });
+    let mut other = holds_the_database(scene.folder.path());
+    let missed = trace(&stage.session, TraceKind::Message, "note 0").finished();
+    scene.bus.publish_trace(missed);
+    stage.lags(cx);
+    assert!(stage.told(cx).is_empty(), "nobody has written it yet");
+
+    drop(other.stdin.take());
+    other.wait().unwrap();
+    wait_until(cx, "what was missed", |cx| {
+        cx.executor().advance_clock(Duration::from_millis(100));
+        stage.told(cx) == names(0..1)
+    });
+    scene.runtime.shutdown_background();
 }
 
 fn a_team_after_an_earlier_turn(session: &TaskSession) -> Vec<TraceEvent> {
