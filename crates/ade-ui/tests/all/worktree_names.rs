@@ -2,7 +2,6 @@ use ade_core::{AgentKind, Project, ProjectId};
 use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
 use ade_ui::new_session::{NewSessionForm, Place};
-use gpui_kit::component::WindowExt;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, TestAppContext, VisualTestContext, Window};
 
@@ -21,8 +20,7 @@ fn asks_for_a_worktree(desk: &Desk, cx: &mut VisualTestContext) -> String {
     let form = cx.update(|window, cx| {
         let cockpit = desk.cockpit.clone();
         let form = cx.new(|cx| NewSessionForm::new(cockpit, Some(desk.project), window, cx));
-        let shown = form.clone();
-        window.open_dialog(cx, move |dialog, _, _| dialog.child(shown.clone()));
+        ade_ui::new_session::show(form.clone(), window, cx);
         form
     });
     wait_until(cx, "a name to be offered", |cx| {

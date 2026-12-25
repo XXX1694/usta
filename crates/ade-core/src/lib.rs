@@ -60,7 +60,7 @@ pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
-    AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
+    AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession, title_of,
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{
