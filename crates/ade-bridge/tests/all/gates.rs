@@ -4,9 +4,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use ade_core::{
-    AgentStatus, BusEvent, GateStatus, ProjectId, TaskSession, TraceKind, TracePayload,
+    AgentStatus, Base, BusEvent, GateStatus, ProjectId, Store, TaskSession, TraceKind, TracePayload,
 };
 use ade_project::{Approvals, Check, Gates};
+use ade_services::Bases;
 use serde_json::{Value, json};
 
 use crate::support::{Rig, rig};
@@ -250,4 +251,41 @@ async fn a_check_that_cannot_start_is_the_users_problem_and_not_the_agents() {
         attention.starts_with("Checks could not run: lint could not start"),
         "{attention}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_of_a_worktree_goes_to_the_base_of_that_worktree() {
+    let mut rig = rig().await;
+    let folder = tempfile::tempdir().unwrap();
+    let (root, copy) = (folder.path().join("harbor"), folder.path().join("slot-3"));
+    for place in [&root, &copy] {
+        std::fs::create_dir_all(place).unwrap();
+    }
+    let common = root.join("dev.sqlite3");
+    Store::open(&common).unwrap();
+    let address = format!("DATABASE_URL=sqlite:///{}\n", common.display());
+    for place in [&root, &copy] {
+        std::fs::write(place.join(".env"), &address).unwrap();
+    }
+    let file = Base::File {
+        path: "dev.sqlite3".to_owned(),
+    };
+    let given = Bases::of(&root, None, vec![file]).gives(&copy, None);
+    assert_eq!(given.troubles, []);
+    let gates = Gates::of([Check::new("base", "echo \"$DATABASE_URL\"; exit 1")]);
+    in_project(&mut rig, &copy, Some(gates)).await;
+
+    rig.send("/ask/Stop", &stop("Done.")).await;
+    rig.quiet().await;
+    let own = format!("sqlite:///{}", copy.join("dev.sqlite3").display());
+    let told = gate_rows(&rig);
+    assert_eq!(told[0].2, own, "never the common one");
+
+    std::fs::write(folder.path().join("slot-3.base.json"), "{ half").unwrap();
+    let (status, _) = rig.send("/ask/Stop", &stop("Done again.")).await;
+    assert_eq!(status, 204, "the agent cannot mend this");
+    rig.quiet().await;
+    let told = gate_rows(&rig);
+    let outputs = told.iter().filter(|row| row.2.contains("sqlite:"));
+    assert_eq!(outputs.count(), 1, "unknown is not run: {told:?}");
 }

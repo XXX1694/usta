@@ -136,7 +136,7 @@ async fn checks_run_in_the_folder_and_report_what_failed_with_the_raw_output() {
         ("after", "echo still runs"),
     ]);
     let mut seen = Vec::new();
-    let report = run(SHELL, folder.path(), &plan, |step| seen.push(step)).await;
+    let report = run(SHELL, folder.path(), &[], &plan, |step| seen.push(step)).await;
 
     assert!(!report.passed());
     let outcomes: Vec<&Outcome> = report.checked.iter().map(|done| &done.outcome).collect();
@@ -166,7 +166,7 @@ async fn checks_run_in_the_folder_and_report_what_failed_with_the_raw_output() {
     );
     assert!(!told.contains("still runs"));
 
-    let fine = run(SHELL, folder.path(), &gates(&[("ok", "true")]), |_| {}).await;
+    let fine = run(SHELL, folder.path(), &[], &gates(&[("ok", "true")]), |_| {}).await;
     assert!(fine.passed());
     assert_eq!(fine.for_agent(), None);
 }
@@ -183,7 +183,7 @@ async fn a_check_that_hangs_is_stopped_with_its_children_and_the_rest_is_skipped
     ]);
     plan.timeout_seconds = 1;
     let began = Instant::now();
-    let report = run(SHELL, folder.path(), &plan, |_| {}).await;
+    let report = run(SHELL, folder.path(), &[], &plan, |_| {}).await;
     assert!(began.elapsed() < Duration::from_secs(10));
     assert_eq!(report.checked[0].outcome, Outcome::TimedOut);
     assert_eq!(report.checked[0].output.trim(), "started");
@@ -229,7 +229,7 @@ async fn a_check_that_leaves_a_process_behind_still_ends_and_long_output_keeps_i
         ),
     ]);
     let began = Instant::now();
-    let report = run(SHELL, folder.path(), &plan, |_| {}).await;
+    let report = run(SHELL, folder.path(), &[], &plan, |_| {}).await;
     assert!(began.elapsed() < Duration::from_secs(15));
     assert_eq!(report.checked[0].outcome, Outcome::Passed);
     assert_eq!(report.checked[0].output.trim(), "done");
@@ -328,7 +328,7 @@ async fn a_long_failure_is_told_in_short_and_kept_whole_in_a_file() {
         "{noise}; echo 'error[E0425]: cannot find value `total`'; echo '  --> src/cart.rs:7:5'; exit 1"
     );
     let plan = gates(&[("unit tests", line.as_str())]);
-    let report = run(SHELL, folder.path(), &plan, |_| {}).await;
+    let report = run(SHELL, folder.path(), &[], &plan, |_| {}).await;
     let told = report.for_agent_keeping(Some(logs.path())).unwrap();
     let answer = told.split("exit code 1").nth(1).unwrap();
     assert!(answer.len() < 700, "{}: {answer}", answer.len());
@@ -387,4 +387,16 @@ async fn the_state_of_the_files_tells_whether_anything_changed() {
     git(&["add", "--all"]);
     git(&["commit", "--quiet", "--message=more"]);
     assert_ne!(FilesState::of(root).await, Some(clean));
+}
+
+#[tokio::test]
+async fn a_check_reads_the_addresses_of_its_worktree_and_not_those_of_the_shell() {
+    let folder = tempfile::tempdir().unwrap();
+    let own = "postgres://app:x@localhost/harbor_dev_copy_3".to_owned();
+    let env = [("DATABASE_URL".to_owned(), own.clone())];
+    let plan = gates(&[("base", "echo \"$DATABASE_URL\"")]);
+    let report = run(SHELL, folder.path(), &env, &plan, |_| {}).await;
+    assert_eq!(report.checked[0].output.trim(), own);
+    let report = run(SHELL, folder.path(), &[], &plan, |_| {}).await;
+    assert_eq!(report.checked[0].output.trim(), "");
 }
