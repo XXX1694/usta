@@ -1,6 +1,7 @@
 use std::cell::RefCell;
 use std::cmp::Reverse;
 use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 
 use gpui_kit::App;
