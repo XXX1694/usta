@@ -16,6 +16,7 @@ use tokio::time::{MissedTickBehavior, interval};
 use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
 use super::rise::{Rise, rises, waits_for_the_person};
+use super::variants::Variants;
 use super::{Grounds, Word};
 use crate::outbox::Outbox;
 use crate::windows::told as in_a_letter;
@@ -78,6 +79,7 @@ pub(crate) struct Drive {
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
+    pub(super) variants: Variants,
 }
 
 fn is_about_the_queue(event: &BusEvent) -> bool {
@@ -112,9 +114,10 @@ impl Drive {
             let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
             let (projects, ports) = (store.projects()?, store.ports_lent()?);
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
-            Ok::<_, StoreError>((tasks, sends, sessions, projects, ports, rules, plan, outfit))
+            let ways = (store.variant_groups()?, outfit);
+            Ok::<_, StoreError>((tasks, sends, sessions, projects, ports, rules, plan, ways))
         });
-        let (tasks, sends, sessions, projects, ports, rules, plan, outfit) = read
+        let (tasks, sends, sessions, projects, ports, rules, plan, (groups, outfit)) = read
             .await
             .map_err(|error| StoreError::Files(error.into()))??;
         let mut drive = Self {
@@ -142,6 +145,7 @@ impl Drive {
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
+            variants: Variants::that_were_here(groups),
             tasks,
         };
         drive.rises(&sends).await;
@@ -215,7 +219,9 @@ impl Drive {
                 let _ = tell.send(self.is_asked(ask).await);
             }
             Word::Outfit(outfit) => self.wears(outfit).await,
+            Word::Variants(news) => self.hears_of_variants(news).await,
             Word::Tells(outbox) => {
+                self.tells_the_variants(&outbox);
                 self.tells(&outbox);
                 self.tells_the_mornings(&outbox).await;
             }
@@ -311,6 +317,7 @@ impl Drive {
     }
 
     pub(super) fn is_now(&mut self, task: QueuedTask) {
+        self.variants.sees(&task);
         self.desk
             .bus
             .publish(BusEvent::QueueTask(Arc::new(task.clone())));

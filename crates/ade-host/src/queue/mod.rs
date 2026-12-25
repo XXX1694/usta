@@ -12,6 +12,7 @@ mod rise;
 mod round;
 mod said;
 mod sight;
+mod variants;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -59,6 +60,7 @@ pub(crate) enum Word {
     Delivered(QueueTaskId, TerminalId, SendWhy, Delivered),
     Ended(QueueTaskId, TerminalId, Option<Cause>),
     Carried(SessionId, Result<Carried, String>),
+    Variants(variants::News),
 }
 
 pub(crate) struct Queue {

@@ -1,0 +1,311 @@
+use std::path::PathBuf;
+
+use ade_core::{
+    Folder, Kept, LIES_FOR, QueueTaskId, SessionId, Variant, VariantGroup, VariantGroupId, WhyStays,
+};
+use ade_git::{Checkpoints, GitError, Keepsake, Pool, Retired, StaysFor};
+use chrono::{DateTime, TimeDelta, Utc};
+use tokio::task::spawn_blocking;
+
+use super::pictures::album_of;
+use super::{Back, News, is_here};
+use crate::copies::Yard;
+use crate::queue::Word;
+use crate::queue::drive::Drive;
+
+const NOTE: &str = "Not taken";
+const PUT_OFF_FOR: TimeDelta = TimeDelta::days(1);
+
+struct Copy {
+    yard: Yard,
+    holder: String,
+    base: String,
+}
+
+impl Copy {
+    fn pool(&self) -> Result<Option<Pool>, GitError> {
+        self.yard.pool()
+    }
+
+    fn is_kept(&self) -> Result<Option<Keepsake>, GitError> {
+        let Some(pool) = self.pool()? else {
+            return Ok(None);
+        };
+        let Some((_, path)) = pool.copy_of(&self.holder)? else {
+            return Ok(None);
+        };
+        let points = Checkpoints::of(&path, &self.holder)?;
+        points
+            .keep_for_long(&self.yard.root, NOTE, &self.base)
+            .map(Some)
+    }
+
+    fn leaves(&self, kept: &Kept) -> Result<Retired, GitError> {
+        let Some(pool) = self.pool()? else {
+            return Ok(Retired::WasGone);
+        };
+        let Some((index, _)) = pool.copy_of(&self.holder)? else {
+            return Ok(Retired::WasGone);
+        };
+        let kept = Keepsake {
+            point: kept.point.clone(),
+            print: kept.print.clone(),
+            left_out: kept.left_out.clone(),
+            branch: kept.branch.clone(),
+            head: kept.head.clone(),
+        };
+        let retired = pool.retire(index, &self.holder, &kept, |path| {
+            self.yard.takes_its_hooks_from(path);
+        });
+        self.yard.frees_the_ports();
+        retired
+    }
+
+    fn comes_back(&self, kept: &Kept) -> Result<Back, GitError> {
+        let Yard {
+            root, home, limit, ..
+        } = &self.yard;
+        let pool = Pool::new(root, home, *limit)?;
+        let branch = kept.branch.as_deref().ok_or(GitError::Detached)?;
+        let seed = ade_git::ignored_directories(root)?;
+        let slot = pool.acquire(&self.holder, branch, &self.base, &seed)?;
+        Checkpoints::bring_back(root, (&self.holder, &kept.point), &slot.path)?;
+        Ok(Back {
+            slot: slot.index,
+            root: slot.path,
+        })
+    }
+
+    fn is_forgotten(&self, kept: &Kept) -> Result<(), GitError> {
+        Checkpoints::forget_keepsakes(&self.yard.root, &self.holder)?;
+        if let (Some(branch), Some(head)) = (&kept.branch, &kept.head) {
+            ade_git::forget_branch(&self.yard.root, branch, head)?;
+        }
+        Ok(())
+    }
+}
+
+fn why_it_stays(why: StaysFor) -> Option<WhyStays> {
+    match why {
+        StaysFor::InUse => None,
+        StaysFor::Changed => Some(WhyStays::Changed),
+        StaysFor::NotSaved(file) => Some(WhyStays::NotSaved(file)),
+        StaysFor::OwnFiles(files) => Some(WhyStays::OwnFiles(files)),
+        StaysFor::LooseCommits => Some(WhyStays::LooseCommits),
+    }
+}
+
+impl Drive {
+    fn copy(&self, group: &VariantGroup, session: SessionId) -> Option<Copy> {
+        Some(Copy {
+            yard: self.yard(group.project_id)?,
+            holder: session.to_string(),
+            base: group.base.clone(),
+        })
+    }
+
+    fn does(
+        &mut self,
+        (id, no): (VariantGroupId, u8),
+        work: impl FnOnce(Copy) -> News + Send + 'static,
+    ) {
+        let group = self.variants.group(id);
+        let variant = group.and_then(|group| Some((group, group.variant(no)?.session)));
+        let copy = variant.and_then(|(group, session)| self.copy(group, session));
+        let Some(copy) = copy else {
+            return;
+        };
+        self.variants.busy.insert((id, no));
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            if let Ok(news) = spawn_blocking(move || work(copy)).await {
+                let _ = own.send(Word::Variants(news));
+            }
+        });
+    }
+
+    fn is_alive(&self, task: QueueTaskId) -> bool {
+        self.live.contains_key(&task)
+    }
+
+    fn others_that(
+        &self,
+        id: VariantGroupId,
+        is_so: impl Fn(&Variant) -> bool,
+    ) -> Vec<(u8, Option<Kept>)> {
+        let group = self.variants.group(id).filter(|group| group.is_decided());
+        let others = group.into_iter().flat_map(VariantGroup::others);
+        let others = others.filter(|it| !self.variants.busy.contains(&(id, it.no)));
+        let others = others.filter(|it| is_so(it));
+        others.map(|it| (it.no, it.kept.clone())).collect()
+    }
+
+    pub(super) fn keeps_the_others(&mut self, id: VariantGroupId) {
+        let is_due = |variant: &Variant| {
+            let is_new = is_here(&variant.folder) && variant.kept.is_none();
+            is_new && variant.course.step.is_over() && !self.is_alive(variant.task)
+        };
+        for (no, _) in self.others_that(id, is_due) {
+            self.does((id, no), move |copy| {
+                let kept = copy.is_kept().map_err(|error| error.to_string());
+                News::Kept(id, no, kept)
+            });
+        }
+    }
+
+    pub(super) fn was_kept(
+        &mut self,
+        id: VariantGroupId,
+        no: u8,
+        kept: Result<Option<Keepsake>, String>,
+    ) {
+        self.variants.busy.remove(&(id, no));
+        self.variants.changes(id, |group| {
+            let chosen_at = group.chosen_at.unwrap_or(group.made_at);
+            let is_chosen = group.chosen == Some(no) || !group.is_decided();
+            let Some(variant) = group.variant_mut(no).filter(|_| !is_chosen) else {
+                return;
+            };
+            match kept {
+                Ok(Some(kept)) => {
+                    variant.kept = Some(Kept {
+                        point: kept.point,
+                        print: kept.print,
+                        left_out: kept.left_out,
+                        branch: kept.branch,
+                        head: kept.head,
+                        leaves_at: chosen_at + LIES_FOR,
+                    });
+                }
+                Ok(None) => variant.folder = Folder::WithThePerson,
+                Err(why) => variant.folder = Folder::Stays(WhyStays::Failed(why)),
+            }
+        });
+    }
+
+    fn somebody_works_there(&self, session: SessionId) -> bool {
+        let is_active = |id| self.sessions.get(id).is_some_and(|it| it.is_active());
+        let mut seated = self.desk.seats.live().into_iter();
+        is_active(&session) || seated.any(|seat| seat.session() == Some(session))
+    }
+
+    pub(super) fn lets_the_old_leave(&mut self, id: VariantGroupId, now: DateTime<Utc>) {
+        let is_due = |variant: &Variant| {
+            let kept = variant.kept.as_ref();
+            is_here(&variant.folder) && kept.is_some_and(|kept| kept.leaves_at <= now)
+        };
+        for (no, kept) in self.others_that(id, is_due) {
+            let session = self.variants.group(id).and_then(|it| it.variant(no));
+            let session = session.map(|variant| variant.session);
+            if session.is_some_and(|session| self.somebody_works_there(session)) {
+                self.puts_off(id, no, now);
+                continue;
+            }
+            self.does((id, no), move |copy| {
+                let retired = match &kept {
+                    Some(kept) => copy.leaves(kept).map_err(|error| error.to_string()),
+                    None => Ok(Retired::WasGone),
+                };
+                News::Retired(id, no, retired)
+            });
+        }
+        self.forgets_the_oldest(id, now);
+    }
+
+    fn puts_off(&mut self, id: VariantGroupId, no: u8, now: DateTime<Utc>) {
+        self.variants.changes(id, |group| {
+            let kept = group.variant_mut(no).and_then(|it| it.kept.as_mut());
+            if let Some(kept) = kept {
+                kept.leaves_at = now + PUT_OFF_FOR;
+            }
+        });
+    }
+
+    pub(super) fn was_retired(
+        &mut self,
+        id: VariantGroupId,
+        no: u8,
+        how: Result<Retired, String>,
+        now: DateTime<Utc>,
+    ) {
+        self.variants.busy.remove(&(id, no));
+        let folder = match how {
+            Ok(Retired::Left | Retired::WasGone) => Folder::Gone(now),
+            Ok(Retired::Stays(why)) => match why_it_stays(why) {
+                Some(why) => Folder::Stays(why),
+                None => return self.puts_off(id, no, now),
+            },
+            Err(why) => Folder::Stays(WhyStays::Failed(why)),
+        };
+        self.variants.changes(id, |group| {
+            if let Some(variant) = group.variant_mut(no) {
+                variant.folder = folder;
+            }
+        });
+    }
+
+    fn forgets_the_oldest(&mut self, id: VariantGroupId, now: DateTime<Utc>) {
+        let is_due = |variant: &Variant| {
+            let is_gone = matches!(variant.folder, Folder::Gone(_));
+            let kept = variant.kept.as_ref();
+            is_gone && kept.is_some_and(|kept| kept.comes_back_until() <= now)
+        };
+        for (no, kept) in self.others_that(id, is_due) {
+            self.does((id, no), move |copy| {
+                let forgotten = kept.map_or(Ok(()), |kept| copy.is_forgotten(&kept));
+                if let Err(error) = forgotten {
+                    tracing::warn!(kind = %error.in_short(), "an old variant is not forgotten");
+                }
+                News::Forgotten(id, no)
+            });
+        }
+    }
+
+    pub(super) async fn was_forgotten(&mut self, id: VariantGroupId, no: u8) {
+        self.variants.busy.remove(&(id, no));
+        self.variants.changes(id, |group| {
+            if let Some(variant) = group.variant_mut(no) {
+                variant.kept = None;
+            }
+        });
+        let has_nothing_left = |variant: &Variant| match variant.folder {
+            Folder::Gone(_) => variant.kept.is_none(),
+            Folder::WithThePerson => true,
+            Folder::Here | Folder::Stays(_) => false,
+        };
+        let group = self.variants.group(id);
+        if group.is_some_and(|group| group.others().all(has_nothing_left)) {
+            self.forgets_the_group(id).await;
+        }
+    }
+
+    pub(super) async fn forgets_the_group(&mut self, id: VariantGroupId) {
+        self.stops_judging(id);
+        self.variants.groups.retain(|group| group.id != id);
+        self.variants.changed.remove(&id);
+        let album: PathBuf = album_of(&self.grounds.outfit, id);
+        let gone = self.desk.asks(move |store| {
+            let _ = std::fs::remove_dir_all(&album);
+            store.forget_variants(id)
+        });
+        crate::queue::drive::said(gone.await);
+        self.desk.bus.publish(ade_core::BusEvent::VariantsGone(id));
+    }
+
+    pub(super) fn no_longer_keeps(&mut self, id: VariantGroupId, no: u8) {
+        self.does((id, no), move |copy| {
+            let forgotten = Checkpoints::forget_keepsakes(&copy.yard.root, &copy.holder);
+            if let Err(error) = forgotten {
+                tracing::warn!(kind = %error.in_short(), "a point nobody needs stays");
+            }
+            News::IsFree(id, no)
+        });
+    }
+
+    pub(super) fn brings_back(&mut self, id: VariantGroupId, no: u8, kept: Kept) {
+        self.does((id, no), move |copy| {
+            let back = copy.comes_back(&kept).map_err(|error| error.to_string());
+            News::CameBack(id, no, back)
+        });
+    }
+}

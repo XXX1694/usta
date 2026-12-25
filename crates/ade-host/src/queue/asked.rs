@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::drive::{Drive, said};
 
 impl Drive {
-    fn next_position(&self) -> u32 {
+    pub(super) fn next_position(&self) -> u32 {
         let next = self.tasks.iter().map(|task| task.position + 1).max();
         next.unwrap_or_default()
     }
@@ -67,7 +67,7 @@ impl Drive {
         }
     }
 
-    async fn takes_out(&mut self, id: QueueTaskId) -> Result<(), DraftRefused> {
+    pub(super) async fn takes_out(&mut self, id: QueueTaskId) -> Result<(), DraftRefused> {
         may_be_removed(id, &self.tasks)?;
         let gone = self
             .desk
@@ -107,7 +107,7 @@ impl Drive {
         }
     }
 
-    async fn has_seen(&mut self, seen: &[QueueTaskId]) {
+    pub(super) async fn has_seen(&mut self, seen: &[QueueTaskId]) {
         for id in seen {
             let Some(mut task) = self.task(*id).filter(|task| task.step.is_over()).cloned() else {
                 continue;
@@ -176,6 +176,9 @@ impl Drive {
                 self.keeps_the_rules().await;
             }
             QueueDo::Seen(seen) => self.has_seen(&seen).await,
+            QueueDo::Variants(wants) => {
+                self.is_asked_of_variants(ask.request, wants).await?;
+            }
         }
         Ok(())
     }

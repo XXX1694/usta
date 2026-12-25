@@ -87,3 +87,21 @@ pub struct VariantProof {
     #[serde(default)]
     pub dollars: Option<f64>,
 }
+
+const MOST_WORDS_OF_THE_AGENT: usize = 240;
+
+pub fn first_words(said: &str) -> Option<String> {
+    let line = said.lines().map(str::trim).find(|line| !line.is_empty())?;
+    let ends = |(at, sign): (usize, char)| {
+        let rest = &line[at + sign.len_utf8()..];
+        let is_over = rest.is_empty() || rest.starts_with(char::is_whitespace);
+        (matches!(sign, '.' | '!' | '?' | '…') && is_over).then_some(at + sign.len_utf8())
+    };
+    let end = line.char_indices().find_map(ends).unwrap_or(line.len());
+    let phrase = &line[..end];
+    if phrase.chars().count() <= MOST_WORDS_OF_THE_AGENT {
+        return Some(phrase.to_owned());
+    }
+    let kept: String = phrase.chars().take(MOST_WORDS_OF_THE_AGENT).collect();
+    Some(format!("{}…", kept.trim_end()))
+}

@@ -192,6 +192,24 @@ fn what_checks_the_work_is_told_by_its_kind() {
 }
 
 #[test]
+fn the_first_words_of_the_agent_end_with_its_first_sentence() {
+    for (said, expected) in [
+        ("Done. The totals are right now.", "Done."),
+        ("\n\n  Version 1.2 is out! Look", "Version 1.2 is out!"),
+        (
+            "Готово: итог сходится\nи тесты есть",
+            "Готово: итог сходится",
+        ),
+        ("no end", "no end"),
+    ] {
+        assert_eq!(first_words(said).as_deref(), Some(expected));
+    }
+    assert_eq!(first_words(" \n "), None);
+    let long = first_words(&"й".repeat(300)).unwrap();
+    assert_eq!(long.chars().count(), 241);
+}
+
+#[test]
 fn nothing_checked_is_never_told_as_passed() {
     let check = |passed| VariantCheck {
         name: "tests".to_owned(),

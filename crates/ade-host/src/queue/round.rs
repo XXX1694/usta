@@ -55,13 +55,14 @@ impl Drive {
         self.types_what_it_owes();
         self.lets_go_of_who_ended(now);
         self.lets_the_next_begin(now).await;
+        self.goes_round_the_variants(now).await;
         let is_at_work = |task: &QueuedTask| match task.step {
             QueueStep::Waiting => !self.rules.paused,
             step => !step.is_over(),
         };
-        let has_work = self.tasks.iter().any(is_at_work);
+        let has_work = self.tasks.iter().any(is_at_work) || self.variants.is_at_work();
         self.desk.seats.serve_a_queue(has_work);
-        let need = need_of(&self.tasks, &self.rules, now);
+        let need = need_of(&self.tasks, &self.rules, now).max(self.variants.need());
         let is_news = |known: &mut Need| std::mem::replace(known, need) != need;
         self.grounds.need.send_if_modified(is_news);
     }
@@ -172,8 +173,12 @@ impl Drive {
                 }
                 continue;
             }
-            match ground.looks_at(&task) {
-                Look::Goes => self.begins(id).await,
+            let look = self.is_held_back(&task, &ground);
+            match look.unwrap_or_else(|| ground.looks_at(&task)) {
+                Look::Goes => match self.needs_copies(&task) {
+                    Some(group) => self.takes_the_copies(group),
+                    None => self.begins(id).await,
+                },
                 Look::Never => drop(self.moves(id, QueueNews::WillNeverBegin).await),
                 Look::Waits(why) if task.reason.as_ref() != Some(&why) => {
                     self.moves(id, QueueNews::MustWait(why)).await;

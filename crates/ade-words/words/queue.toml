@@ -375,6 +375,10 @@ ru = "Указание слишком длинное, можно до 2000 зн�
 en = "Variants do the work, the Plan mode only plans it."
 ru = "Варианты делают работу, режим «План» её только планирует."
 
+[refused_not_to_be_taken]
+en = "This variant cannot be taken now."
+ru = "Этот вариант сейчас взять нельзя."
+
 [refused_nothing_to_copy]
 en = "Variants live in worktrees, a git commit is needed."
 ru = "Варианты живут в рабочих копиях, нужен коммит в git."

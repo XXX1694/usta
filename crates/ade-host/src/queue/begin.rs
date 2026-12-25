@@ -5,7 +5,7 @@ use ade_core::{
     BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
     SendWhy, SessionId, Store, TaskPlace, TaskSession,
 };
-use ade_git::{GitError, Holders, Ports};
+use ade_git::{CommitId, GitError, Holders, Ports};
 use ade_project::Approvals;
 use ade_words::Told;
 use tokio::task::spawn_blocking;
@@ -32,6 +32,7 @@ struct Ground {
     project: ProjectId,
     session: SessionId,
     place: TaskPlace,
+    from: Option<CommitId>,
     before: Option<TaskSession>,
     in_use: Vec<String>,
 }
@@ -48,7 +49,7 @@ impl Ground {
         let in_use = Holders::now(self.in_use.clone());
         let equipped = match (self.place, &self.before) {
             (TaskPlace::Main, _) => return self.is_the_main_folder(),
-            (TaskPlace::NewCopy, _) => self.yard.prepares(self.session, ("", None), &in_use),
+            (TaskPlace::NewCopy, _) => self.yard.prepares(self.session, ("", self.from), &in_use),
             (TaskPlace::SameCopy(_), Some(before)) => {
                 let (Some(slot), Some(branch)) = (before.slot, before.branch.as_deref()) else {
                     return self.is_the_folder_of(before);
@@ -106,29 +107,40 @@ impl Ground {
 
 impl Drive {
     pub(super) async fn begins(&mut self, id: QueueTaskId) {
-        let news = QueueNews::Begins(SessionId::new());
+        let session = self.variants.session_of(id).unwrap_or_default();
+        let news = QueueNews::Begins(session);
         if self.moves(id, news).await.is_some() {
             self.prepares(id);
         }
     }
 
-    fn in_use(&self) -> Vec<String> {
+    pub(super) fn yard(&self, project: ProjectId) -> Option<Yard> {
+        let ports: Arc<dyn Ports> = Arc::<Store>::clone(&self.desk.store);
+        Some(Yard {
+            root: self.roots.get(&project)?.clone(),
+            home: self.outfit.as_ref()?.worktrees.clone(),
+            limit: COPIES,
+            hooks: Some(self.grounds.hooks.clone()),
+            ports: Some(ports),
+        })
+    }
+
+    pub(super) fn in_use(&self) -> Vec<String> {
         let sessions = self.sessions.values().filter(|session| session.is_active());
         let of_tasks = self.tasks.iter().filter(|task| task.holds_its_copy());
         let of_tasks = of_tasks.filter_map(|task| task.session_id);
         let seated = self.desk.seats.live().into_iter();
         let seated = seated.filter_map(|seat| seat.session());
         let all = sessions.map(|session| session.id).chain(of_tasks);
-        all.chain(seated).map(|id| id.to_string()).collect()
+        let all = all.chain(seated).chain(self.variants.holds());
+        all.map(|id| id.to_string()).collect()
     }
 
     pub(super) fn prepares(&mut self, id: QueueTaskId) {
         let Some(task) = self.task(id) else {
             return;
         };
-        let root = self.roots.get(&task.project_id);
-        let (Some(session), Some(root), Some(outfit)) = (task.session_id, root, &self.outfit)
-        else {
+        let (Some(session), Some(yard)) = (task.session_id, self.yard(task.project_id)) else {
             let gone = Err(QueueReason::FolderGone);
             let _ = self.own.send(Word::Ready(id, gone));
             return;
@@ -137,15 +149,9 @@ impl Drive {
             TaskPlace::SameCopy(owner) => self.task(owner).and_then(|owner| owner.session_id),
             TaskPlace::NewCopy | TaskPlace::Main => None,
         };
-        let ports: Arc<dyn Ports> = Arc::<Store>::clone(&self.desk.store);
         let ground = Ground {
-            yard: Yard {
-                root: root.clone(),
-                home: outfit.worktrees.clone(),
-                limit: COPIES,
-                hooks: Some(self.grounds.hooks.clone()),
-                ports: Some(ports),
-            },
+            yard,
+            from: self.variants.base_of(id),
             approvals: self.grounds.approvals.clone(),
             project: task.project_id,
             session,

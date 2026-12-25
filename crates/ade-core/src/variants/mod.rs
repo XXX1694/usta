@@ -14,5 +14,7 @@ pub use course::Course;
 pub use draft::{FEWEST_VARIANTS, LONGEST_HINT, MOST_VARIANTS, VariantDraft, VariantsDraft};
 pub use group::{Begins, GroupHeld, GroupState, Judging, Variant, VariantGroup, WhatIsJudged};
 pub use kept::{COMES_BACK_FOR, Folder, Kept, LIES_FOR, WhyStays};
-pub use proof::{NoPicture, Size, VariantCheck, VariantChecks, VariantPicture, VariantProof};
+pub use proof::{
+    NoPicture, Size, VariantCheck, VariantChecks, VariantPicture, VariantProof, first_words,
+};
 pub use touched::Touched;

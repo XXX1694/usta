@@ -54,6 +54,8 @@ pub enum DraftRefused {
     NoPlansInVariants,
     #[error("variants live in copies, and a copy needs a commit")]
     NothingToCopy,
+    #[error("this variant cannot be taken now")]
+    NotToBeTaken,
 }
 
 impl QueueDraft {

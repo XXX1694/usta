@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use super::acquire::Ground;
 use super::{Fit, MOST_SLOTS, Pool, Slot};
 use crate::error::GitError;
@@ -19,6 +21,13 @@ impl Pool {
             }
         }
         Ok(None)
+    }
+
+    pub fn copy_of(&self, holder: &str) -> Result<Option<(u8, PathBuf)>, GitError> {
+        let _guard = self.lock()?;
+        let index = self.held_by(holder)?;
+        let found = index.map(|index| Ok((index, self.existing(index)?)));
+        found.transpose()
     }
 
     fn free_from(&self, start: &str, base: &str) -> Result<usize, GitError> {

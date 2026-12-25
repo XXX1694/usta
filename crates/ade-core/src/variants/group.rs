@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::{Course, Folder, Kept, LIES_FOR, VariantProof, VariantsDraft};
@@ -8,6 +8,7 @@ use crate::model::{Effort, ModelChoice};
 use crate::queue::{QueuedTask, TaskCheck};
 
 const LETTERS_OF_A_COMMIT: usize = 7;
+const NOT_SOONER_THAN: TimeDelta = TimeDelta::days(1);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -221,7 +222,14 @@ impl VariantGroup {
             None => GroupState::None,
         };
         (self.chosen, self.chosen_at, self.judging) = (no, Some(at), None);
-        self.keep_until = self.keep_until.or(Some(at + LIES_FOR));
+        let soonest = at + NOT_SOONER_THAN;
+        self.keep_until = Some(
+            self.keep_until
+                .map_or(at + LIES_FOR, |day| day.max(soonest)),
+        );
+        for kept in self.variants.iter_mut().filter_map(|it| it.kept.as_mut()) {
+            kept.leaves_at = kept.leaves_at.max(soonest);
+        }
         true
     }
 

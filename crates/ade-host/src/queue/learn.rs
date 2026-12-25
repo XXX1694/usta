@@ -11,9 +11,11 @@ impl Drive {
         match event {
             BusEvent::Session(session) => {
                 self.learns_the_plan(&session).await;
+                self.measures_the_plan(&session).await;
                 self.sessions.insert(session.id, session);
             }
             BusEvent::SessionDeleted(id) => {
+                self.variants.session_is_gone(id);
                 self.sessions.remove(&id);
                 self.cards.remove(&id);
                 self.said.remove(&id);
@@ -26,6 +28,7 @@ impl Drive {
             }
             BusEvent::ProjectRemoved(id) => {
                 self.roots.remove(&id);
+                self.variants.project_is_gone(id);
                 let (gone, left): (Vec<_>, Vec<_>) = std::mem::take(&mut self.tasks)
                     .into_iter()
                     .partition(|task| task.project_id == id);
@@ -63,6 +66,7 @@ impl Drive {
         };
         let proofs = self.proofs.entry(proof.session_id).or_default();
         proofs.retain(|known| known.began_at != proof.began_at);
+        self.variants.hears_a_proof_of(proof.session_id);
         proofs.push(proof);
         if is_over {
             self.tells_the_morning(id).await;
