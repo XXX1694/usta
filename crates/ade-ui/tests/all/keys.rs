@@ -102,7 +102,9 @@ fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext
                 .iter()
                 .any(|word| word == "project")
         );
-        assert_eq!(sections[2].rows.len(), shortcuts::commands().len());
+        let pages = ["Connections"].len();
+        let commands = shortcuts::commands().len() + pages;
+        assert_eq!(sections[2].rows.len(), commands);
     });
 }
 
@@ -246,6 +248,7 @@ fn settings_change_at_once_and_are_kept_in_their_file(cx: &mut TestAppContext) {
     cx.executor().allow_parking();
     cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
     let cockpit = with_keys(&shell, cx);
+    cx.simulate_resize(size(px(1440.), px(2600.)));
     assert_eq!(cx.update(|_, cx| prefs::current(cx)), Prefs::default());
 
     press(cx, "cmd-,");

@@ -171,7 +171,7 @@ fn the_first_start_asks_and_a_changed_file_asks_again(cx: &mut TestAppContext) {
         !yard.orders().is_empty()
     });
     yard.rests("the command to end", cx);
-    assert_eq!(yard.orders(), ["docker compose up -d db"]);
+    assert_eq!(yard.orders(), ["docker compose up -d -- db"]);
     assert!(!is_there(ids::SERVICES_QUESTION, cx));
 
     yard.acts(Act::StartAll, cx);
@@ -226,7 +226,7 @@ fn a_service_that_another_session_needs_is_not_stopped_at_once(cx: &mut TestAppC
         frame(cx);
         !yard.orders().is_empty()
     });
-    assert_eq!(yard.orders(), ["docker compose -p harbor stop db"]);
+    assert_eq!(yard.orders(), ["docker compose -p harbor stop -- db"]);
     yard.rests("the command to end", cx);
 }
 
@@ -302,4 +302,83 @@ fn the_log_goes_into_the_field_once_without_its_keys(cx: &mut TestAppContext) {
     std::thread::sleep(std::time::Duration::from_millis(300));
     frame(cx);
     assert_eq!(message(cx), told, "twice is once");
+}
+
+#[gpui_kit::test]
+fn a_project_of_the_same_name_elsewhere_is_named_and_left_alone(cx: &mut TestAppContext) {
+    let elsewhere = |root: &std::path::Path| {
+        let far = root.parent().unwrap().join("far");
+        fs::create_dir_all(&far).unwrap();
+        line(&far, "db", "running", "harbor", 5433)
+    };
+    let (yard, cx) = yard(cx, elsewhere, &[]);
+    let named = WHOLE.replacen('{', "{\"name\":\"harbor\",", 1);
+    let far = elsewhere(&yard.root);
+    yard.docker(&far, &named);
+    yard.acts(Act::StopAll, cx);
+    yard.rests("the file to be read", cx);
+    let told = label(ids::SERVICE_TROUBLE, cx);
+    assert!(
+        told.starts_with("Docker already has a project harbor, from "),
+        "{told}"
+    );
+    assert!(yard.orders().is_empty());
+}
+
+#[gpui_kit::test]
+fn a_start_that_restarts_what_another_session_needs_asks(cx: &mut TestAppContext) {
+    let changed = |root: &std::path::Path| {
+        line(root, "db", "running", "harbor", 5433).replace("\"print\":\"1\"", "\"print\":\"9\"")
+    };
+    let others = [("Trip export", AgentStatus::Working)];
+    let (yard, cx) = yard(cx, changed, &others);
+    yard.acts(Act::StartAll, cx);
+    yard.rests("the file to be read", cx);
+    cx.update(|window, cx| window.click(ids::SERVICES_ALLOW, cx));
+    wait_until(cx, "the question", |cx| {
+        frame(cx);
+        is_there(ids::QUESTION_ANSWER, cx)
+    });
+    assert!(yard.orders().is_empty(), "it asks first");
+    cx.update(|window, cx| window.press("escape", cx));
+    frame(cx);
+    assert!(yard.orders().is_empty());
+
+    yard.acts(Act::StartAll, cx);
+    wait_until(cx, "the question again", |cx| {
+        frame(cx);
+        is_there(ids::QUESTION_ANSWER, cx)
+    });
+    cx.update(|window, cx| window.press("enter", cx));
+    wait_until(cx, "all to be started", |cx| {
+        frame(cx);
+        !yard.orders().is_empty()
+    });
+    assert_eq!(yard.orders(), ["docker compose up -d"]);
+    yard.rests("the command to end", cx);
+}
+
+#[gpui_kit::test]
+fn a_pinned_panel_asks_about_everybody_but_its_own_session(cx: &mut TestAppContext) {
+    let others = [("Trip export", AgentStatus::Working)];
+    let (yard, cx) = yard(cx, nothing, &others);
+    let named = |cx: &mut VisualTestContext| {
+        yard.cockpit
+            .read_with(cx, |cockpit, _| cockpit.who_shares_services(yard.project))
+    };
+    assert_eq!(named(cx), ["Trip export"]);
+    yard.cockpit.update(cx, |cockpit, cx| {
+        let here = cockpit.selected();
+        let sessions = cockpit.state().sessions().iter();
+        let mut other = sessions.filter(|session| Some(session.id) != here);
+        let other = other.next().map(|session| session.id).unwrap();
+        cockpit.panel_stands_apart(true, cx);
+        cockpit.keep_the_panel_with(here, cx);
+        cockpit.open_session(other, cx);
+    });
+    assert_eq!(
+        named(cx),
+        ["Trip export"],
+        "the panel is still of the first"
+    );
 }
