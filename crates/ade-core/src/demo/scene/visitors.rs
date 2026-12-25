@@ -5,7 +5,7 @@ use super::cast::HARBOR;
 use crate::asked::AskedKind;
 use crate::demo::script::Step;
 use crate::guest::{Can, Guest, GuestCommand, Setting, SettingChoice, SettingKind};
-use crate::session::{AgentKind, AgentStatus, DiffStat, TaskSession};
+use crate::session::{AgentKind, AgentStatus, TaskSession};
 use crate::trouble::{Cause, Trouble};
 
 const PROMPT: &str = "The total is a cent off when three people split a bill. Fix it.";
@@ -99,11 +99,6 @@ const VISITING: Role = Role {
     agent: AgentKind::Acp,
     orchestrates: false,
     effort: None,
-    diff: DiffStat {
-        added: 4,
-        removed: 1,
-        files: 1,
-    },
     context: 61_000,
     plan: None,
     began: 260,
@@ -134,11 +129,6 @@ pub(super) const POOR: Role = Role {
     title: "New session",
     prompt: "",
     status: AgentStatus::Idle,
-    diff: DiffStat {
-        added: 0,
-        removed: 0,
-        files: 0,
-    },
     context: 0,
     visitor: Some(&Visitor {
         name: "Antigravity",
