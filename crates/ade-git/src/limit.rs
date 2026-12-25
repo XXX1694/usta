@@ -106,15 +106,19 @@ pub(crate) fn output_while(
         if let Some((why, since)) = stops.take() {
             let is_free = || !watch.writes() || since.elapsed() >= MAY_WRITE_ON;
             if is_free() {
-                holds_still(&child);
+                let whom = match why {
+                    Ended::Disturbed => Whom::All,
+                    _ => Whom::Git,
+                };
+                holds_still(&child, whom);
                 if is_free() {
-                    if matches!(why, Ended::Disturbed) {
+                    if whom == Whom::All {
                         goes_no_further(child.id());
                     }
                     stop(&mut child)?;
                     return Ok(why);
                 }
-                goes_on(&child);
+                goes_on(&child, whom);
             }
             stops = Some((why, since));
         }
@@ -173,21 +177,38 @@ fn goes_no_further(leader: u32) {
     let deadline = Instant::now() + GRACE;
     let mut told = Vec::new();
     while Instant::now() < deadline {
-        let (gits, others): (Vec<i32>, Vec<i32>) = processes::of_group(leader)
+        let (gits, others): (Vec<i32>, Vec<i32>) = all_stand_still(leader)
             .into_iter()
             .partition(|process| processes::is_git(*process));
+        hear(&others, libc::SIGKILL);
+        hear(&gits, libc::SIGTERM);
+        hear(&gits, libc::SIGCONT);
         if others.is_empty() && gits == told {
             return;
         }
-        hear(&others, libc::SIGKILL);
-        hear(&gits, libc::SIGTERM);
         told = gits;
         thread::sleep(UNTIL_IT_STANDS);
     }
 }
 
+#[cfg(target_os = "macos")]
+fn all_stand_still(leader: u32) -> Vec<i32> {
+    let mut known = Vec::new();
+    loop {
+        signal(leader, libc::SIGSTOP);
+        let mut all = processes::of_group(leader);
+        all.sort_unstable();
+        if all == known {
+            return all;
+        }
+        known = all;
+    }
+}
+
 #[cfg(not(target_os = "macos"))]
-fn goes_no_further(_: u32) {}
+fn goes_no_further(leader: u32) {
+    signal(leader, libc::SIGCONT);
+}
 
 fn tell(child: &Child, signal: i32) {
     if let Ok(leader) = i32::try_from(child.id()) {
@@ -195,18 +216,33 @@ fn tell(child: &Child, signal: i32) {
     }
 }
 
-fn holds_still(child: &Child) {
-    tell(child, libc::SIGSTOP);
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Whom {
+    Git,
+    All,
+}
+
+fn holds_still(child: &Child, whom: Whom) {
+    hears(child, whom, libc::SIGSTOP);
     thread::sleep(UNTIL_IT_STANDS);
 }
 
-fn goes_on(child: &Child) {
-    tell(child, libc::SIGCONT);
+fn goes_on(child: &Child, whom: Whom) {
+    hears(child, whom, libc::SIGCONT);
+}
+
+fn hears(child: &Child, whom: Whom, told: i32) {
+    match whom {
+        Whom::Git => tell(child, told),
+        Whom::All => {
+            signal(child.id(), told);
+        }
+    }
 }
 
 fn ends_first(child: &mut Child) -> io::Result<()> {
     tell(child, libc::SIGINT);
-    goes_on(child);
+    goes_on(child, Whom::Git);
     let deadline = Instant::now() + ALONE;
     while child.try_wait()?.is_none() && Instant::now() < deadline {
         thread::sleep(WATCHFUL);
