@@ -250,12 +250,12 @@ impl Guests {
     }
 
     pub(crate) async fn all_leave(&self) -> usize {
-        let leaving = held(&self.all).values_mut().map(|sits| {
+        let mut all = Vec::new();
+        for sits in held(&self.all).values_mut() {
             sits.next = None;
             sits.leaves();
-            Arc::clone(&sits.talk)
-        });
-        let all: Vec<Arc<Talk>> = leaving.collect();
+            all.push(Arc::clone(&sits.talk));
+        }
         let leave = async {
             for talk in &all {
                 talk.is_over().await;
