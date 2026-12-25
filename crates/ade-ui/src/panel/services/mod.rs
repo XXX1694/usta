@@ -100,6 +100,11 @@ impl ServicesView {
         }
     }
 
+    pub fn services(&self) -> Vec<Service> {
+        let seen = self.seen().map(|seen| seen.services.clone());
+        seen.unwrap_or_default()
+    }
+
     pub fn is_watching(&self) -> bool {
         self.watch.is_some()
     }
