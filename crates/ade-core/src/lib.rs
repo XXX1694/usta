@@ -35,11 +35,14 @@ pub mod trace;
 pub mod trouble;
 pub mod unsent;
 pub mod veil;
+pub mod wire;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
-pub use bus::{BusEvent, BusQueue, BusRecv, BusSubscription, EventBus, Listening};
+pub use bus::{
+    Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening,
+};
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
