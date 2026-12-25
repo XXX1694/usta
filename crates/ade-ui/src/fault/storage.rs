@@ -282,7 +282,7 @@ mod tests {
     use super::super::rules;
     use super::*;
 
-    const EVERY: [StoreTrouble; 10] = [
+    const EVERY: [StoreTrouble; 11] = [
         StoreTrouble::Damaged,
         StoreTrouble::Newer,
         StoreTrouble::Full,
