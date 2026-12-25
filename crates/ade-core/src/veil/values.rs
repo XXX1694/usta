@@ -207,6 +207,83 @@ mod tests {
         assert_eq!(told, "tail: <key>");
     }
 
+    const LINE: &str = "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC";
+    const LAST: &str = "Ab3dEf6hIj9kLm==";
+
+    fn hides_the_password_and_the_key(file: &str) {
+        let values = values(file);
+        for secret in ["correct-horse", LINE, LAST] {
+            let told = values.veiled(&format!("it says {secret} and stops"));
+            assert_eq!(told.as_deref(), Some("it says <key> and stops"), "{file}");
+        }
+        let plain = "production runs shop-web at https://shop.example.com";
+        assert_eq!(values.veiled(plain), None, "{file}");
+    }
+
+    #[test]
+    fn a_key_of_a_server_does_not_cover_what_lies_beside_it() {
+        let begins = "-----BEGIN PRIVATE KEY-----";
+        let ends = "-----END PRIVATE KEY-----";
+        let one_line = format!("KEY=\"{begins}\\n{LINE}\\n{LAST}\\n{ends}\\n\"");
+        let lines = format!("KEY=\"{begins}\n{LINE}\n{LAST}\n{ends}\"");
+        let beside = "DB_PASSWORD=\"correct-horse\"";
+        for key in [&one_line, &lines] {
+            hides_the_password_and_the_key(&format!("APP_ENV=production\n{key}\n{beside}\n"));
+            hides_the_password_and_the_key(&format!("{beside}\nAPP_ENV=production\n{key}\n"));
+        }
+        let cut_short = format!("KEY=\"{begins}\n{LINE}\n{LAST}\n{beside}\n");
+        hides_the_password_and_the_key(&cut_short);
+    }
+
+    #[test]
+    fn an_account_of_a_service_is_read_field_by_field() {
+        let id = "3f1c2ab9d0e4f5a6b7c8";
+        let account = serde_json::json!({
+            "type": "service_account",
+            "project_id": "shop-web",
+            "private_key_id": id,
+            "private_key": format!(
+                "-----BEGIN PRIVATE KEY-----\n{LINE}\n{LAST}\n-----END PRIVATE KEY-----\n"
+            ),
+            "database": { "password": "correct-horse" },
+            "auth_uri": "https://shop.example.com",
+        });
+        for file in [
+            serde_json::to_string(&account).unwrap(),
+            serde_json::to_string_pretty(&account).unwrap(),
+        ] {
+            hides_the_password_and_the_key(&file);
+            assert!(values(&file).veiled(&format!("key {id}")).is_some());
+        }
+    }
+
+    #[test]
+    fn a_public_certificate_is_no_secret() {
+        let file = format!(
+            "-----BEGIN CERTIFICATE-----\n{LINE}\n-----END CERTIFICATE-----\nPASSWORD=correct-horse\n"
+        );
+        assert_eq!(values(&file).veiled(LINE), None);
+        assert!(values(&file).veiled("correct-horse").is_some());
+    }
+
+    #[test]
+    fn a_value_ends_where_its_own_file_says() {
+        for (file, secret) in [
+            ("password: abc=defgh1", "abc=defgh1"),
+            (
+                "//npm.example.com/:_authToken=abcd-1234-efgh",
+                "abcd-1234-efgh",
+            ),
+            (
+                "aws_secret_access_key = wJalrXUt/nFEMI+K7MDENG",
+                "wJalrXUt/nFEMI+K7MDENG",
+            ),
+        ] {
+            let told = values(file).veiled(&format!("it says {secret}"));
+            assert_eq!(told.as_deref(), Some("it says <key>"), "{file}");
+        }
+    }
+
     #[test]
     fn nobody_reads_the_values_from_a_print_of_them() {
         let shown = format!("{:?}", values(&format!("TOKEN={MARK}")));
