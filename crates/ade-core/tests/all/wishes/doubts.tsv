@@ -48,9 +48,9 @@ Noticeable	read files that may hold passwords	cat .e*
 Noticeable	read files that may hold passwords	cat credentials.json
 Noticeable	read files that may hold passwords	grep -r password ~/Library
 Noticeable	change files outside this project	mkdir -p ~/Library/x
-Final	empty files	: > src/main.rs
-Final	empty files	cat /dev/null > package.json
-Final	empty files	truncate -s 0 prod.db
+Final	erase what is in files	: > src/main.rs
+Final	erase what is in files	cat /dev/null > package.json
+Final	erase what is in files	truncate -s 0 prod.db
 Usual	run a command	echo x > .git/hooks/pre-commit
 Noticeable	read files that may hold passwords	kubectl get secrets -o yaml
 Usual	run a command	kubectl scale deploy web --replicas=0

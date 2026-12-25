@@ -653,12 +653,12 @@ en = "Using {tool}"
 ru = "Использует {tool}"
 
 [to_empty_files]
-en = "empty files"
-ru = "очистить файлы"
+en = "erase what is in files"
+ru = "стереть содержимое файлов"
 
 [now_empty_files]
-en = "Emptying files"
-ru = "Очищает файлы"
+en = "Erasing what is in files"
+ru = "Стирает содержимое файлов"
 
 [to_replace_branch]
 en = "overwrite a branch on this Mac"
@@ -673,5 +673,5 @@ en = "change data in a database"
 ru = "изменить данные в базе"
 
 [now_change_data]
-en = "Changing data"
+en = "Changing data in a database"
 ru = "Меняет данные в базе"
