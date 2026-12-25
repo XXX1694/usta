@@ -13,7 +13,6 @@ pub fn scale() -> f32 {
     SCALE.get()
 }
 
-#[cfg(test)]
 pub fn set_scale(scale: f32) {
     SCALE.set(scale);
 }
@@ -28,6 +27,14 @@ pub const fn at(points: f32) -> Size {
 impl Size {
     pub fn px(self) -> Pixels {
         px(self.points())
+    }
+
+    fn no_more_than_asked(self) -> f32 {
+        let scale = scale();
+        match scale == 1.0 {
+            true => self.0,
+            false => (self.0 * scale * HALF_A_POINT).floor() / HALF_A_POINT,
+        }
     }
 
     pub fn points(self) -> f32 {
@@ -49,7 +56,13 @@ macro_rules! becomes {
     };
 }
 
-becomes!(AbsoluteLength, DefiniteLength, Length);
+becomes!(DefiniteLength, Length);
+
+impl From<Size> for AbsoluteLength {
+    fn from(letters: Size) -> Self {
+        px(letters.no_more_than_asked()).into()
+    }
+}
 
 impl From<Size> for Pixels {
     fn from(size: Size) -> Self {
@@ -184,5 +197,19 @@ mod tests {
         assert_eq!(px(100.) - row, px(65.));
         set_scale(1.0);
         assert_eq!(at(252.).px(), px(252.));
+    }
+
+    #[test]
+    fn letters_never_outgrow_the_width_that_was_made_for_them() {
+        for percent in ade_core::TEXT_SIZES {
+            set_scale(f32::from(percent) / 100.0);
+            for letters in [11., 12., 13., 14., 15., 16., 20., 24., 28.] {
+                let asked = letters * scale();
+                let given: AbsoluteLength = at(letters).into();
+                let given = f32::from(given.to_pixels(px(15.)));
+                assert!(given <= asked + 0.001, "{letters} at {percent}: {given}");
+            }
+        }
+        set_scale(1.0);
     }
 }

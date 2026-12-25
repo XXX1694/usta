@@ -1,0 +1,23 @@
+[close]
+en = "Close"
+ru = "Закрыть"
+
+[try_again]
+en = "Try again"
+ru = "Ещё раз"
+
+[details]
+en = "Details"
+ru = "Подробнее"
+
+[hide_details]
+en = "Hide details"
+ru = "Скрыть подробности"
+
+[copy_details]
+en = "Copy details"
+ru = "Скопировать подробности"
+
+[show_in_finder]
+en = "Show in Finder"
+ru = "Показать в Finder"

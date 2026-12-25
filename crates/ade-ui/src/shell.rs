@@ -148,6 +148,7 @@ impl Shell {
     fn remember(&self, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
         let widths = view.fit_widths();
+        let wished_panel = view.wished_panel();
         let sidebar_hidden = view.sidebar_hidden();
         let (panel_hidden, panel_waits) = view.panel_to_keep();
         let pinned = view.pinned().to_vec();
@@ -157,7 +158,7 @@ impl Shell {
         let (commits_hidden, commits_height) = (sidebar.commits_hidden(), sidebar.commits_height());
         layout_memory::change(cx, |kept| {
             kept.sidebar_width = Some(widths.sidebar.into());
-            kept.panel_width = Some(widths.panel.into());
+            kept.panel_width = Some(wished_panel.into());
             kept.sidebar_hidden = sidebar_hidden;
             kept.panel_hidden = panel_hidden;
             kept.panel_waits = panel_waits;
@@ -335,7 +336,7 @@ impl Render for Shell {
                         .child(
                             resizable_panel()
                                 .size(self.kept_widths.1)
-                                .size_range(layout::PANEL_RANGE.start..widest)
+                                .size_range(layout::panel_range().start..widest)
                                 .fixed()
                                 .visible(fit.panel)
                                 .child(beside.over(

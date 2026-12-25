@@ -1,11 +1,12 @@
 mod around;
-mod asks;
+pub(super) mod asks;
 mod names;
 
+use ade_words as say;
 use std::path::PathBuf;
 
 use ade_core::SessionId;
-use ade_git::{GitError, Snag, snag};
+use ade_git::{GitError, Halfway, Snag, snag};
 use gpui_kit::assets::IconName;
 
 use self::around::Around;
@@ -70,15 +71,15 @@ pub(crate) fn leads_nowhere(fault: &Fault) -> bool {
 }
 
 pub(crate) fn about_an_address(address: String, session: SessionId, stopped: Fault) -> Fault {
-    let (headline, advice) = if stopped.name == name_of(Snag::Offline) {
+    let (headline, advice): (Said, Said) = if stopped.name == name_of(Snag::Offline) {
         (
-            "There is no way to this address",
-            "Look for a typing mistake, or this Mac is offline. It was not kept.",
+            say::fault::there_is_no_way,
+            say::fault::look_for_typing_mistake,
         )
     } else {
         (
-            "There is no repository at this address",
-            "Look for a typing mistake, or your account does not see it. It was not kept.",
+            say::fault::there_is_no_repository,
+            say::fault::look_for_typing_mistake_or,
         )
     };
     let raw = stopped.raw.unwrap_or_default();
@@ -97,275 +98,287 @@ fn raw(error: &GitError) -> String {
     }
 }
 
+type Said = fn() -> &'static str;
+
+pub(super) fn called(begun: Halfway) -> &'static str {
+    match begun {
+        Halfway::Merge => say::fault::merge(),
+        Halfway::Rebase => say::fault::rebase(),
+        Halfway::CherryPick => say::fault::cherry_pick(),
+        Halfway::Revert => say::fault::revert(),
+        Halfway::Bisect => say::fault::bisect(),
+        Halfway::Patches => say::fault::patches(),
+    }
+}
+
 fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
     let page = around.page.clone().map(Mend::OpenPage);
     let fault =
-        |sign, headline: &str, advice: &str| Fault::new(name_of(snag), sign, headline, advice);
+        |sign, headline: Said, advice: Said| Fault::new(name_of(snag), sign, headline, advice);
     match snag {
         Snag::NoGit => fault(
             IconName::GitBranch,
-            "Git is not on this Mac yet",
-            "It keeps the history of your files. Apple's installer brings it, for free.",
+            say::fault::git_is_not_on,
+            say::fault::it_keeps_history_of,
         )
         .mended_by(Mend::Run(Errand::InstallGit)),
         Snag::LicenceWaits => fault(
             IconName::FileText,
-            "Apple's developer tools wait for a consent",
-            "Read their licence and agree once, it asks for the password of this Mac.",
+            say::fault::apples_developer_tools_wait,
+            say::fault::read_their_licence_and,
         )
         .mended_by(Mend::Run(Errand::AcceptLicence)),
         Snag::Behind => fault(
             IconName::GitPullRequestArrow,
-            "The server has commits you do not have",
-            "Somebody pushed to this branch before you. Get their commits, then yours go up.",
+            say::fault::server_has_commits_you,
+            say::fault::somebody_pushed_to_this,
         )
         .maybe(doing.gets_them()),
         Snag::SignIn => fault(
             IconName::KeyRound,
-            "The server does not know who you are",
-            "Push once in the terminal and answer it there. This Mac remembers the answer.",
+            say::fault::server_does_not_know,
+            say::fault::push_once_in_terminal,
         )
         .maybe(doing.pushes_by_hand())
         .maybe_also(around.corrects_if_new(doing)),
         Snag::NoAccess => fault(
             IconName::Lock,
-            "You may not push to this repository",
-            "Ask its owner for access, or sign in with another account in the terminal.",
+            say::fault::you_may_not_push,
+            say::fault::ask_its_owner_for,
         )
         .maybe(page.or(doing.pushes_by_hand()))
         .maybe_also(around.corrects(doing)),
         Snag::NoSuchRepository => fault(
             IconName::SearchX,
-            "The server has no such repository",
-            "It was moved or deleted, or your account does not see it. Look at its page.",
+            say::fault::server_has_no_such,
+            say::fault::it_was_moved_or,
         )
         .maybe(around.corrects(doing))
         .maybe_also(page),
         Snag::Offline => fault(
             IconName::WifiOff,
-            "No connection to the server of this project",
-            "Check the internet or the VPN. Your commits are safe on this Mac.",
+            say::fault::no_connection_to_server,
+            say::fault::check_internet_or_vpn,
         )
         .maybe(doing.again())
         .maybe_also(around.corrects_if_new(doing)),
         Snag::PushTooLong => fault(
             IconName::Hourglass,
-            "The push took longer than two minutes",
-            "A large upload or a check of this project can. In the terminal it has no limit.",
+            say::fault::push_took_longer_than,
+            say::fault::large_upload_or_check,
         )
         .maybe(doing.pushes_by_hand()),
         Snag::FetchTooLong => fault(
             IconName::Hourglass,
-            "The commits did not come in two minutes",
-            "They may be many, or the server is slow. In the terminal it has no limit.",
+            say::fault::commits_did_not_come,
+            say::fault::they_may_be_many,
         )
         .maybe(doing.session.map(Mend::FetchInTerminal)),
         Snag::StrangeServer => fault(
             IconName::ShieldQuestionMark,
-            "This Mac meets the server for the first time",
-            "Push once in the terminal and answer yes, if the address is the one you know.",
+            say::fault::this_mac_meets_server,
+            say::fault::push_once_in_terminal_and,
         )
         .maybe(doing.pushes_by_hand())
         .maybe_also(around.corrects_if_new(doing)),
         Snag::Protected => fault(
             IconName::ShieldAlert,
-            "The server protects this branch",
-            "Its rules want another branch and a pull request. The agent can move the commits.",
+            say::fault::server_protects_this_branch,
+            say::fault::its_rules_want_another,
         )
         .maybe(doing.asks(MOVE_TO_A_BRANCH.to_owned())),
         Snag::ServerRefused => fault(
             IconName::Ban,
-            "The server did not take the commits",
-            "It has rules of its own, Details have its words. The agent can follow them.",
+            say::fault::server_did_not_take,
+            say::fault::it_has_rules_of,
         )
         .maybe(doing.asks(FOLLOW_THE_SERVER.to_owned())),
         Snag::TooLarge => fault(
             IconName::Weight,
-            "A file is too large for the server",
-            "GitHub takes files up to 100 MB. The agent can take it out of the commits.",
+            say::fault::file_is_too_large,
+            say::fault::github_takes_files_up,
         )
         .maybe(doing.asks(TAKE_OUT_THE_LARGE.to_owned())),
         Snag::Secret => fault(
             IconName::KeyRound,
-            "The commits hold a password or a key",
-            "The server stopped them. Take it out, and make a new key if this one is in use.",
+            say::fault::commits_hold_password_or,
+            say::fault::server_stopped_them_take,
         )
         .maybe(doing.asks(TAKE_OUT_THE_SECRET.to_owned())),
         Snag::CommitCheck => fault(
             IconName::ClipboardX,
-            "A check of this project stopped the commit",
-            "Nothing was committed, your message is kept. The agent can repair what it found.",
+            say::fault::check_of_this_project,
+            say::fault::nothing_was_committed_your,
         )
         .maybe(doing.asks(REPAIR_THE_CHECK.to_owned()))
         .maybe_also(doing.again()),
         Snag::PushCheck => fault(
             IconName::ClipboardX,
-            "A check of this project stopped the push",
-            "Nothing was sent, your commits are safe. The agent can repair what it found.",
+            say::fault::check_of_this_project_stopped,
+            say::fault::nothing_was_sent_your,
         )
         .maybe(doing.asks(REPAIR_THE_PUSH_CHECK.to_owned()))
         .maybe_also(doing.again()),
         Snag::CheckTooLong => fault(
             IconName::Hourglass,
-            "A check before the commit never ended",
-            "Usta stopped it after ten minutes. Nothing was committed, your message is kept.",
+            say::fault::check_before_commit_never,
+            say::fault::usta_stopped_it_after,
         )
         .maybe(doing.again()),
         Snag::MergeTooLong => fault(
             IconName::Hourglass,
-            "Joining the two sides never ended",
-            "Usta stopped it after ten minutes and took it back. The agent can find what hangs.",
+            say::fault::joining_two_sides_never,
+            say::fault::usta_stopped_it_after_ten,
         )
         .maybe(doing.asks(FIND_WHAT_HANGS.to_owned()))
         .maybe_also(doing.again()),
         Snag::MergeStands => fault(
             IconName::GitMerge,
-            "The merge stands, but it is not finished",
-            "A check stopped it while somebody worked here. Nothing was thrown away.",
+            say::fault::merge_stands_but_it,
+            say::fault::check_stopped_it_while,
         )
         .maybe(doing.asks(there(FINISH_OURS, &doing.root))),
         Snag::Disturbed => fault(
             IconName::UsersRound,
-            "Somebody else worked here meanwhile",
-            "Usta stepped back and left everything as they made it. Try again when they are done.",
+            say::fault::somebody_else_worked_here,
+            say::fault::usta_stepped_back_and,
         )
         .maybe(doing.again()),
         Snag::WentOn => fault(
             IconName::UsersRound,
-            "The merge is made, and somebody went on here",
-            "Nothing was pushed. Look at Changes first, files of the merge may be missing there.",
+            say::fault::merge_is_made_and,
+            say::fault::nothing_was_pushed_look,
         )
         .maybe(doing.asks(there(TELL_WHAT_IS_LEFT, &doing.root))),
         Snag::MergePartlyThere => fault(
             IconName::GitMerge,
-            "A part of a stopped merge is still here",
-            "Nothing was thrown away. Look at Changes, the next commit would take that part in.",
+            say::fault::part_of_stopped_merge,
+            say::fault::nothing_was_thrown_away,
         )
         .maybe(doing.asks(there(TELL_WHAT_IS_LEFT, &doing.root))),
         Snag::PrivateInTheWay => fault(
             IconName::FileLock,
-            "The server brings a file you keep to yourself",
-            "Yours is only on this Mac and stays as it is. Rename it, then try again.",
+            say::fault::server_brings_file_you,
+            say::fault::yours_is_only_on,
         )
         .mended_by(Mend::Reveal(
             around.private.unwrap_or_else(|| doing.root.clone()),
         ))
         .maybe_also(doing.again()),
-        Snag::Unfinished(begun) => fault(
+        Snag::Unfinished(begun) => Fault::new(
+            name_of(snag),
             IconName::GitMerge,
-            &format!("A {begun} is not finished here"),
-            "You or an agent began it, and Usta touched nothing. Finish it, then try again.",
+            move || say::fault::not_finished_here(called(begun)),
+            say::fault::you_or_agent_began,
         )
-        .maybe(doing.asks(format!(
-            "A {begun} is under way in this folder and not finished. {FINISH_IT}"
-        )))
+        .maybe(doing.asks(asks::to_finish(begun)))
         .maybe_also(doing.again()),
         Snag::NoIdentity => fault(
             IconName::UserRound,
-            "Git does not know your name yet",
+            say::fault::git_does_not_know,
             match around.is_for_one_project {
-                true => "Every commit says who made it. Tell it for this project, others stay as they are.",
-                false => "Every commit says who made it. Tell it once, for all projects of this Mac.",
+                true => say::fault::every_commit_says_who,
+                false => say::fault::every_commit_says_who_made,
             },
         )
         .maybe(doing.introduces()),
         Snag::Signing => fault(
             IconName::PenLine,
-            "The commit could not be signed",
-            "This project signs with your key, and the key did not answer. Unlock it first.",
+            say::fault::commit_could_not_be,
+            say::fault::this_project_signs_with,
         )
         .maybe(doing.again()),
         Snag::DiskFull => fault(
             IconName::HardDrive,
-            "There is no room left on the disk",
-            "Free some space. Your files are as they were.",
+            say::fault::there_is_no_room,
+            say::fault::free_some_space_your,
         )
         .mended_by(Mend::OpenPane(Pane::Storage))
         .maybe_also(doing.again()),
         Snag::Busy => fault(
             IconName::Hourglass,
-            "Something else works with git here",
-            "Wait until it is done. If nothing runs, Details name the file that was left behind.",
+            say::fault::something_else_works_with,
+            say::fault::wait_until_it_is,
         )
         .maybe(doing.again()),
         Snag::MayNotWrite => fault(
             IconName::FolderLock,
-            "Git may not write in this folder",
-            "In Finder choose Get Info and allow yourself Read & Write.",
+            say::fault::git_may_not_write,
+            say::fault::in_finder_choose_get,
         )
         .mended_by(Mend::Reveal(doing.root.clone()))
         .maybe_also(doing.again()),
         Snag::ForeignOwner => fault(
             IconName::UserX,
-            "This folder belongs to somebody else",
-            "Git leaves such folders alone until you say that you trust this one.",
+            say::fault::this_folder_belongs_to,
+            say::fault::git_leaves_such_folders,
         )
         .mended_by(Mend::Run(Errand::TrustFolder(
             around.untrusted.unwrap_or_else(|| doing.root.clone()),
         ))),
         Snag::EditsInTheWay => fault(
             IconName::PencilLine,
-            "Your uncommitted changes are in the way",
-            "The new commits touch the same files. Commit yours, then get them again.",
+            say::fault::your_uncommitted_changes_are,
+            say::fault::new_commits_touch_same,
         ),
         Snag::Unrelated => fault(
             IconName::GitFork,
-            "The server holds a different project",
-            "The two histories have nothing in common. Check the address of the repository.",
+            say::fault::server_holds_different_project,
+            say::fault::two_histories_have_nothing,
         )
         .maybe(around.corrects(doing))
         .maybe_also(page),
         Snag::FirstCommit => fault(
             IconName::GitMerge,
-            "The server has a first commit of its own",
-            "Only starting files like a README. Usta can join them with yours, nothing is lost.",
+            say::fault::server_has_first_commit,
+            say::fault::only_starting_files_like,
         )
         .maybe(doing.joins_them())
         .maybe_also(around.corrects(doing)),
         Snag::Changed => fault(
             IconName::RefreshCw,
-            "The file changed in the meantime",
-            "Nothing was touched. The list is fresh now, look again.",
+            say::fault::file_changed_in_meantime,
+            say::fault::nothing_was_touched_list,
         ),
         Snag::Conflicted => fault(
             IconName::GitMerge,
-            "This file holds two versions at once",
-            "A merge left both in it. Choose what stays, or let the agent bring them together.",
+            say::fault::this_file_holds_two,
+            say::fault::merge_left_both_in,
         )
         .maybe(doing.asks(RESOLVE_THE_MERGE.to_owned())),
         Snag::NoRemote => fault(
             IconName::CloudUpload,
-            "This project has no server yet",
-            "Make an empty repository on GitHub and give Usta its address.",
+            say::fault::this_project_has_no,
+            say::fault::make_empty_repository_on,
         )
         .maybe(doing.session.map(|session| Mend::AddServer(session, None))),
         Snag::NoBranch => fault(
             IconName::GitBranch,
-            "You are looking at an old commit",
-            "New commits need a branch. The agent can make one from here.",
+            say::fault::you_are_looking_at,
+            say::fault::new_commits_need_branch,
         )
         .maybe(doing.asks(MAKE_A_BRANCH.to_owned())),
         Snag::NothingToCommit => fault(
             IconName::Check,
-            "There is nothing to commit",
-            "Every change is committed already.",
+            say::fault::there_is_nothing_to,
+            say::fault::every_change_is_committed,
         )
         .quiet(),
         Snag::NoMessage => fault(
             IconName::PencilLine,
-            "The commit needs a message",
-            "Say in one line what changed.",
+            say::fault::commit_needs_message,
+            say::fault::say_in_one_line,
         ),
         Snag::NoRepository => fault(
             IconName::FolderX,
-            "Git does not find this project any more",
-            "Its folder or the hidden .git folder in it is gone.",
+            say::fault::git_does_not_find,
+            say::fault::its_folder_or_hidden,
         )
         .mended_by(Mend::Reveal(doing.root.clone())),
         Snag::Unknown => fault(
             IconName::TriangleAlert,
-            "Git stopped, and Usta does not know why",
-            "Details have its own words. The agent may understand them.",
+            say::fault::git_stopped_and_usta,
+            say::fault::details_have_its_own,
         )
         .maybe(doing.asks(EXPLAIN_GIT.to_owned()))
         .maybe_also(doing.again()),

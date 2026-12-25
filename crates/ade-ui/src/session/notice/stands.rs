@@ -31,7 +31,7 @@ pub(in crate::session) enum Line {
 }
 
 impl Stands {
-    fn asks(headline: &str, advice: impl Into<String>, acts: Acts) -> Self {
+    fn asks(headline: impl Into<String>, advice: impl Into<String>, acts: Acts) -> Self {
         Self {
             told: Told::new(headline, advice),
             acts,

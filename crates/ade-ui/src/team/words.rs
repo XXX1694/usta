@@ -211,6 +211,13 @@ impl Urgent {
         }
     }
 
+    pub(super) fn most_lines(&self) -> usize {
+        match self.is_asked {
+            true => team::ASKED_LINES,
+            false => team::URGENT_LINES,
+        }
+    }
+
     pub(super) fn whole(&self) -> String {
         match &self.command {
             Some(command) => format!("{} {command}", self.told),
@@ -280,7 +287,7 @@ fn lines(text: &str, width: f32) -> usize {
 pub(super) fn urgent_lines(member: &Member, picture: &Picture, width: f32) -> usize {
     let told = urgent(member, picture, Some(SHELL_TOOL));
     told.map_or(0, |told| {
-        lines(&told.whole(), width).clamp(1, team::URGENT_LINES)
+        lines(&told.whole(), width).clamp(1, told.most_lines())
     })
 }
 

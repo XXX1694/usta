@@ -1,4 +1,4 @@
-use ade_words::{self as say, Told, Tongue, said_in, tongue};
+use ade_words::{self as say, Told, Tongue, said_in, tongue, turned};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
@@ -33,6 +33,10 @@ impl From<Told> for Fact {
 impl Fact {
     pub fn say(&self) -> String {
         match self {
+            Fact::Told(Told::NotResumed { why }) => {
+                let why = turned(why).to_owned();
+                Told::NotResumed { why }.say()
+            }
             Fact::Told(told) => told.say(),
             Fact::Deed { tool, named } => deeds::say(tool, Tense::Running, named.as_deref()),
             Fact::Runs(wish) => wish.doing(),
