@@ -22,3 +22,4 @@
 - The Team tab has no number while it is open, the line under it says the same in words.
 - Amber is only the rule of the card. A note on a card ("Runs outside the sandbox") is `foreground` with a quiet sign.
 - **A number answers a question at once**, when the keyboard is on the card, the card has rested and the key is not held. A number never allows a request. Arrows still choose, Enter sends what is chosen.
+- A long plan ends on a whole line: the line that does not fit is not drawn by half.
