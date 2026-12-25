@@ -12,6 +12,7 @@ pub(crate) mod shade;
 pub mod shelf;
 #[cfg(test)]
 mod tests;
+mod write;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock};
@@ -142,8 +143,20 @@ impl Look {
         let own = (self.ground, self.line, self.ink, self.accent, self.state);
         let rest = (self.diff, self.code, self.drawn, self.agents, self.team);
         let last = (self.terminal, self.scroll, self.shares, self.field);
-        own == (other.ground, other.line, other.ink, other.accent, other.state)
-            && rest == (other.diff, other.code, other.drawn, other.agents, other.team)
+        own == (
+            other.ground,
+            other.line,
+            other.ink,
+            other.accent,
+            other.state,
+        ) && rest
+            == (
+                other.diff,
+                other.code,
+                other.drawn,
+                other.agents,
+                other.team,
+            )
             && last == (other.terminal, other.scroll, other.shares, other.field)
             && self.fonts == other.fonts
     }

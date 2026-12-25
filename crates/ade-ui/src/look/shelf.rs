@@ -45,12 +45,16 @@ fn read(file: &Path) -> Result<Own, Refused> {
 
 impl Shelf {
     pub fn beside(settings: Option<&Path>) -> Self {
-        let folder = settings.and_then(Path::parent).map(|home| home.join(FOLDER));
+        let folder = settings
+            .and_then(Path::parent)
+            .map(|home| home.join(FOLDER));
         Self::of(folder)
     }
 
     fn of(folder: Option<PathBuf>) -> Self {
-        let entries = folder.as_deref().and_then(|folder| fs::read_dir(folder).ok());
+        let entries = folder
+            .as_deref()
+            .and_then(|folder| fs::read_dir(folder).ok());
         let files = entries.into_iter().flatten().flatten();
         let files = files.map(|entry| entry.path());
         let is_theme = |file: &PathBuf| file.extension().is_some_and(|kind| kind == KIND);
@@ -107,7 +111,11 @@ fn added(folder: PathBuf, file: &Path) -> Result<(String, Shelf), Refused> {
     Ok((id, Shelf::of(Some(folder))))
 }
 
-pub fn add(file: PathBuf, cx: &mut App, then: impl FnOnce(Result<(), Refused>, &mut App) + 'static) {
+pub fn add(
+    file: PathBuf,
+    cx: &mut App,
+    then: impl FnOnce(Result<(), Refused>, &mut App) + 'static,
+) {
     let Some(folder) = cx.default_global::<Shelf>().folder.clone() else {
         return;
     };
@@ -209,7 +217,11 @@ mod tests {
         let folder = home.path().join(FOLDER);
         fs::create_dir(&folder).unwrap();
         fs::write(folder.join("good.toml"), "name = \"Good\"\n").unwrap();
-        fs::write(folder.join("bad.toml"), "name = \"Bad\"\n[ink]\ntext = \"red\"\n").unwrap();
+        fs::write(
+            folder.join("bad.toml"),
+            "name = \"Bad\"\n[ink]\ntext = \"red\"\n",
+        )
+        .unwrap();
         fs::write(folder.join("notes.txt"), "name = \"Notes\"\n").unwrap();
         let bad = taken_in(&folder, &folder.join("bad.toml")).err().unwrap();
         assert_eq!(

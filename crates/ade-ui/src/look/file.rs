@@ -4,6 +4,8 @@ use std::collections::HashSet;
 use gpui_kit::{Hsla, Rgba};
 use toml::de::{DeTable, DeValue};
 
+use super::kit::written;
+
 const MOST_CONTRAST: f32 = 21.0;
 const HEX: usize = "#rrggbb".len();
 const HEX_CLEAR: usize = "#rrggbbaa".len();
@@ -30,6 +32,8 @@ pub struct Source<'a> {
 pub trait Written: Sized {
     fn read(value: &DeValue<'_>) -> Option<Self>;
 
+    fn write(&self) -> String;
+
     #[cfg(test)]
     fn colours(&self) -> Vec<Hsla>;
 }
@@ -40,6 +44,10 @@ impl Written for Hsla {
         let is_whole = matches!(text.len(), HEX | HEX_CLEAR);
         let color = is_whole.then(|| Rgba::try_from(text).ok())??;
         Some(color.into())
+    }
+
+    fn write(&self) -> String {
+        format!("\"{}\"", written(*self))
     }
 
     #[cfg(test)]
@@ -53,6 +61,11 @@ impl<const N: usize> Written for [Hsla; N] {
         let colours = value.as_array()?.iter();
         let colours: Option<Vec<Hsla>> = colours.map(|one| Hsla::read(one.get_ref())).collect();
         colours?.try_into().ok()
+    }
+
+    fn write(&self) -> String {
+        let colours: Vec<String> = self.iter().map(Written::write).collect();
+        format!("[{}]", colours.join(", "))
     }
 
     #[cfg(test)]
@@ -72,6 +85,10 @@ impl Written for f32 {
         (0.0..=MOST_CONTRAST).contains(&share).then_some(share)
     }
 
+    fn write(&self) -> String {
+        self.to_string()
+    }
+
     #[cfg(test)]
     fn colours(&self) -> Vec<Hsla> {
         Vec::new()
@@ -81,6 +98,10 @@ impl Written for f32 {
 impl Written for String {
     fn read(value: &DeValue<'_>) -> Option<Self> {
         value.as_str().map(str::to_owned)
+    }
+
+    fn write(&self) -> String {
+        format!("{self:?}")
     }
 
     #[cfg(test)]

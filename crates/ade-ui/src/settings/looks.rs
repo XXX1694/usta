@@ -35,15 +35,15 @@ fn name_of_density(density: Density) -> &'static str {
 }
 
 pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    let choice = &chosen.look;
-    let mut rows = themes::rows(choice, cx);
+    let wished = &chosen.look;
+    let mut rows = themes::rows(wished, cx);
     rows.push(page::setting(
         say::settings::as_in_macos,
         Aside::told(say::settings::light_by_day()),
         switch(
             ids::SETTINGS_FOLLOWS_MACOS,
             say::settings::as_in_macos(),
-            choice.follows_system,
+            wished.follows_system,
             |prefs, on| prefs.look.follows_system = on,
         ),
         cx,

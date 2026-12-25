@@ -153,7 +153,10 @@ mod tests {
     fn an_ink_that_does_not_read_is_moved_until_it_does() {
         let text = "name = \"x\"\n[ink]\nquiet = \"#303030\"\n[code]\nstring = \"#113311\"\n";
         let own = Own::read("x", text).ok().unwrap();
-        assert_eq!(own.moved, 3, "quiet, the idle that is mixed from it, a string");
+        assert_eq!(
+            own.moved, 3,
+            "quiet, the idle that is mixed from it, a string"
+        );
         let places = pairs::everywhere(&own.look);
         assert!(reads_on(own.look.ink.quiet, &places, pairs::TEXT));
         assert_eq!(own.look.ground, usual().ground);

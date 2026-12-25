@@ -68,7 +68,9 @@ pub fn follow(choice: &LookChoice, cx: &mut App) {
         dress_the_app(None, cx);
     }
     let is_night = native::is_night(cx);
-    let own = wanted(choice, is_night).0.filter(|id| file_of(id).is_some());
+    let own = wanted(choice, is_night)
+        .0
+        .filter(|id| file_of(id).is_some());
     let kept = own.and_then(|id| Some(cx.try_global::<Shelf>()?.own(id)?.look.clone()));
     let look = match kept {
         Some(kept) => kept,

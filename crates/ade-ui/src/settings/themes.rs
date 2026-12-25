@@ -50,7 +50,9 @@ fn list(
             let Some((id, _)) = known.get(at) else {
                 return;
             };
-            let density = cx.try_global::<Shelf>().and_then(|shelf| shelf.own(id)?.density);
+            let density = cx
+                .try_global::<Shelf>()
+                .and_then(|shelf| shelf.own(id)?.density);
             prefs::change(cx, |prefs| {
                 *place(&mut prefs.look) = Some(id.clone());
                 prefs.density = density.unwrap_or(prefs.density);
@@ -142,8 +144,13 @@ fn add(window: &mut Window, cx: &mut App) {
 
 fn save(window: &mut Window, cx: &mut App) {
     let look = cx.look();
-    let known = cx.try_global::<Shelf>().and_then(|shelf| shelf.own(&look.id));
-    let name = known.map_or_else(|| look::name_of(&look.id).to_owned(), |own| own.name.clone());
+    let known = cx
+        .try_global::<Shelf>()
+        .and_then(|shelf| shelf.own(&look.id));
+    let name = known.map_or_else(
+        || look::name_of(&look.id).to_owned(),
+        |own| own.name.clone(),
+    );
     let text = look.written(&name, crate::tokens::scale::density());
     let folder = std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from);
     let file = format!("{name}.toml");
@@ -153,7 +160,9 @@ fn save(window: &mut Window, cx: &mut App) {
             let Ok(Ok(Some(path))) = chosen.await else {
                 return;
             };
-            let writing = cx.background_executor().spawn(async move { std::fs::write(&path, text) });
+            let writing = cx
+                .background_executor()
+                .spawn(async move { std::fs::write(&path, text) });
             if let Err(error) = writing.await {
                 let told = cx.update(|window, cx| {
                     was_not(say::themes::was_not_saved(), error.to_string(), window, cx);
@@ -187,11 +196,11 @@ fn files(cx: &App) -> impl IntoElement + use<> {
         })
 }
 
-pub(super) fn rows(choice: &LookChoice, cx: &App) -> Vec<Stateful<Div>> {
+pub(super) fn rows(wished: &LookChoice, cx: &App) -> Vec<Stateful<Div>> {
     let mut rows = Vec::new();
-    if choice.follows_system {
-        let day = look::wanted(choice, false);
-        let night = look::wanted(choice, true);
+    if wished.follows_system {
+        let day = look::wanted(wished, false);
+        let night = look::wanted(wished, true);
         rows.push(setting_of(
             say::settings::by_day,
             ids::SETTINGS_BY_DAY,
@@ -212,7 +221,7 @@ pub(super) fn rows(choice: &LookChoice, cx: &App) -> Vec<Stateful<Div>> {
         rows.push(setting_of(
             say::settings::theme,
             ids::SETTINGS_THEME,
-            look::wanted(choice, true),
+            look::wanted(wished, true),
             known(|_| true, cx),
             |look| &mut look.theme,
             cx,
