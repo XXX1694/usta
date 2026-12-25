@@ -18,7 +18,14 @@ use crate::wire::Spawn;
 const GO_ON: &str = "continue";
 const LAST_LINES: usize = 12;
 
-fn with_shared_caches(mut options: SpawnOptions, session: &TaskSession) -> SpawnOptions {
+fn of_its_copy(
+    mut options: SpawnOptions,
+    session: &TaskSession,
+    port: Option<u16>,
+) -> SpawnOptions {
+    for (name, value) in port.map(ade_git::port_env).into_iter().flatten() {
+        options = options.with_env(name, value);
+    }
     if let Some(home) = std::env::home_dir().filter(|_| session.slot.is_some()) {
         for (name, value) in ade_git::cache_env(&home) {
             options = options.with_env(name, value);
@@ -36,7 +43,12 @@ pub(super) fn own_checks(asked: &TaskCheck) -> Option<Gates> {
 }
 
 impl Drive {
+    fn port_of(&self, session: &TaskSession) -> Option<u16> {
+        self.ports.get(&session.project_root).copied()
+    }
+
     fn options(
+        &self,
         kit: &Kit,
         session: &TaskSession,
         conversation: Option<&str>,
@@ -48,7 +60,7 @@ impl Drive {
         let options = SpawnOptions::new(command)
             .in_directory(&session.project_root)
             .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
-        let mut options = with_shared_caches(options, session);
+        let mut options = of_its_copy(options, session, self.port_of(session));
         for (name, value) in &kit.pins {
             options = options.with_env(name, value);
         }
@@ -73,8 +85,8 @@ impl Drive {
         let Some(outfit) = &self.outfit else {
             return;
         };
-        let Some(options) = Self::options(&outfit.kit.for_the_queue(), session, conversation)
-        else {
+        let kit = outfit.kit.for_the_queue();
+        let Some(options) = self.options(&kit, session, conversation) else {
             return;
         };
         self.is_checked_as_asked(id, session.id);
@@ -115,7 +127,7 @@ impl Drive {
         };
         let command = Command::in_login_shell(outfit.kit.shell.as_str(), line);
         let options = SpawnOptions::new(command).in_directory(&session.project_root);
-        let options = with_shared_caches(options, session);
+        let options = of_its_copy(options, session, self.port_of(session));
         let about = From::Line(SETUP_TAB.to_owned()).about(&options);
         let terminal = TerminalId::new();
         let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);

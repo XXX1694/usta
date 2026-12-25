@@ -22,6 +22,7 @@ pub(crate) struct Ready {
     slot: Option<u8>,
     branch: Option<String>,
     setup: Option<String>,
+    port: Option<u16>,
 }
 
 #[derive(Clone)]
@@ -67,6 +68,7 @@ impl Ground {
             slot: Some(equipped.slot.index),
             branch: equipped.slot.branch,
             setup: self.setup(),
+            port: equipped.port.map(|lent| lent.first),
         })
     }
 
@@ -87,6 +89,7 @@ impl Ground {
             slot: None,
             branch: None,
             setup: None,
+            port: None,
         })
     }
 
@@ -96,6 +99,7 @@ impl Ground {
             slot: None,
             branch: before.branch.clone(),
             setup: None,
+            port: None,
         })
     }
 }
@@ -137,6 +141,7 @@ impl Drive {
                 home: outfit.worktrees.clone(),
                 limit: COPIES,
                 hooks: Some(self.grounds.hooks.clone()),
+                store: Some(Arc::clone(&self.desk.store)),
             },
             approvals: self.grounds.approvals.clone(),
             project: task.project_id,
@@ -177,6 +182,9 @@ impl Drive {
         else {
             return;
         };
+        if let Some(port) = ready.port {
+            self.ports.insert(ready.root.clone(), port);
+        }
         let session = Arc::new(Self::session_of(&task, session, &ready));
         self.desk
             .bus
