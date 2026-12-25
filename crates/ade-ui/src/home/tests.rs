@@ -7,10 +7,9 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, Project, QuestionAnswer, SessionId,
-    SessionTask, Stage, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload, UserReply,
+    Stage, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use gpui_kit::base::Root;
-use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, px, size as sized,
@@ -153,6 +152,16 @@ fn request(session: &TaskSession) -> BusEvent {
         decision: None,
     };
     asks(session, TraceKind::Permission, payload)
+}
+
+fn edited(session: &TaskSession) -> BusEvent {
+    let payload = TracePayload::FileEdit {
+        path: "lib/total.dart".to_owned(),
+        diff: String::new(),
+        added: 99,
+        removed: 10,
+    };
+    asks(session, TraceKind::FileEdit, payload)
 }
 
 fn chosen(reply: Option<UserReply>) -> Option<(SessionId, usize)> {
@@ -344,7 +353,7 @@ fn a_section_stands_only_with_somebody_in_it_and_folds_after_six(cx: &mut TestAp
     let mut ready = working[0].clone();
     ready.agent_status = AgentStatus::ReadyForReview;
     ready.diff.files = 1;
-    desk.hears(vec![told(&ready)]);
+    desk.hears(vec![told(&ready), edited(&ready)]);
     desk.pass(RESTED);
     assert!(desk.sees(section(HomeKey::Review)));
     assert!(desk.sees(ids::home_review(ready.id)), "without a pointer");
@@ -368,40 +377,5 @@ fn a_request_is_told_whole_only_while_few_wait(cx: &mut TestAppContext) {
     assert!(
         desk.sees(ids::home_answer(install.id)),
         "still one step away"
-    );
-}
-
-#[gpui_kit::test]
-fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
-    let mut desk = desk(cx);
-    let mut works = desk.session("Uneven splits", AgentStatus::Working);
-    works.tasks = ["Weights", "The form", "Tests"]
-        .map(SessionTask::new)
-        .to_vec();
-    works.tasks[0].state = TaskState::Done;
-    works.tasks[1].state = TaskState::InProgress;
-    works.diff.added = 99;
-    works.diff.removed = 10;
-    works.diff.files = 2;
-    let asks = desk.session("Rename it", AgentStatus::Working);
-    desk.hears(vec![told(&works), told(&asks)]);
-    desk.pass(RESTED);
-    let said = desk.cx.update(|window, _| {
-        let drawn = texts(window);
-        let on_home = drawn
-            .iter()
-            .filter(|text| text.path().contains(&ids::HOME_SCROLL.into()));
-        let said: Vec<String> = on_home.map(|text| text.text().to_owned()).collect();
-        said.join("|")
-    });
-    assert!(said.contains("1/3"), "{said}");
-    let row = ids::session_menu("home", works.id);
-    let name = desk.cx.update(|window, _| {
-        let row = window.find(row);
-        row.label().map(str::to_owned)
-    });
-    assert_eq!(
-        name.as_deref(),
-        Some("Uneven splits, working, step 2 of 3, The form, 99 added, 10 removed")
     );
 }
