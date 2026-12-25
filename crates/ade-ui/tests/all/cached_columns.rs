@@ -353,3 +353,21 @@ fn a_window_made_shorter_or_taller_moves_the_lower_edge_at_once(cx: &mut TestApp
     desk.cx.simulate_resize(size(px(1440.), px(900.)));
     assert!(!has_a_lower_edge(&mut desk), "all of it is in sight again");
 }
+
+#[gpui_kit::test]
+fn a_screen_reader_hears_the_columns_that_rest(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.cx.simulate_accessibility_activation();
+    desk.cx.update(|window, cx| window.render_frame(cx));
+    let hears = |desk: &mut Desk<'_>| {
+        let tree = desk.cx.update(|window, _| window.debug_a11y_tree_json());
+        tree.is_some_and(|tree| tree.contains("Biometric unlock"))
+    };
+    assert!(hears(&mut desk), "a full redraw");
+    let panel = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.panel().clone());
+    panel.update(desk.cx, |_, cx| cx.notify());
+    desk.cx.run_until_parked();
+    assert!(hears(&mut desk), "only the panel was drawn");
+}
