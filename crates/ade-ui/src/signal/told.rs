@@ -1,7 +1,6 @@
-use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{DiffStat, TaskSession, TimelineItem, TracePayload};
+use ade_core::{DiffStat, SessionId, TaskSession, TimelineItem, TracePayload, time};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -72,15 +71,32 @@ impl Told {
         }
     }
 
+    fn now(session: &Arc<TaskSession>, cockpit: &Cockpit) -> Self {
+        let line = super::known(session, cockpit, time::now());
+        Self::of(session, &line, cockpit)
+    }
+
+    fn named(title: SharedString) -> Self {
+        Self {
+            title,
+            line: None,
+            note: None,
+            place: None,
+            figures: None,
+        }
+    }
+
     pub fn when_asked(
-        session: &Arc<TaskSession>,
-        line: &Rc<Line>,
+        id: SessionId,
+        name: SharedString,
         cockpit: &Entity<Cockpit>,
     ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-        let (session, line) = (Arc::clone(session), Rc::clone(line));
         let cockpit = cockpit.clone();
         move |window, cx| {
-            let told = Self::of(&session, &line, cockpit.read(cx));
+            let view = cockpit.read(cx);
+            let session = view.known_session(id);
+            let told = session.map(|session| Self::now(&session, view));
+            let told = told.unwrap_or_else(|| Self::named(name.clone()));
             told.card()(window, cx)
         }
     }

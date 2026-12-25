@@ -126,7 +126,7 @@ impl Sidebar {
     fn session_line(&self, session: &Arc<TaskSession>, cx: &App) -> Line {
         Line::Session(Row {
             session: Arc::clone(session),
-            line: Rc::new(signal::of(session, self.cockpit.read(cx), time::now())),
+            line: signal::known(session, self.cockpit.read(cx), time::now()),
             name: SharedString::default(),
         })
     }

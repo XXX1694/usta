@@ -203,7 +203,7 @@ impl Sidebar {
             false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
         };
         let more = (self.pointed == Some(id)).then(|| self.more(id, near, under));
-        let told = Told::when_asked(session, line, &self.cockpit);
+        let told = Told::when_asked(id, shown.name.clone(), &self.cockpit);
         let cockpit = self.cockpit.read(cx);
         let look = Look {
             selected,
