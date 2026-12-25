@@ -12,6 +12,7 @@ use super::Bar;
 use super::cell::What;
 use super::facts::InTheWay;
 use super::fit::Side;
+use super::proven::parts;
 use super::rooms::Drawn;
 use super::told::told_of;
 use crate::fault::{Fault, Notice};
@@ -19,7 +20,7 @@ use crate::motion::entering_in;
 use crate::tokens::bar::{EDGE, HEIGHT, POPOVER};
 use crate::tokens::{Type, motion, press, radius, space};
 use crate::words::Words as _;
-use crate::{evidence, ids};
+use crate::ids;
 
 const COMPACT: &str = "/compact";
 
@@ -105,7 +106,7 @@ impl Bar {
         let checks = self.facts.chat.as_ref()?.checks.as_ref()?;
         let line = checks.line.clone().or_else(|| checks.sentence.clone());
         let proof = view.proof_of(session);
-        let parts = proof.map(|proof| evidence::parts(proof, cx));
+        let parts = proof.map(|proof| parts(proof, cx));
         let project = session.project_id;
         let known = project.map(|id| view.approved_checks(id));
         let has_checks = known.is_some_and(|checks| !checks.is_empty());

@@ -5,6 +5,7 @@ pub mod facts;
 pub mod fit;
 mod keys;
 mod pop;
+mod proven;
 mod rooms;
 pub mod told;
 
