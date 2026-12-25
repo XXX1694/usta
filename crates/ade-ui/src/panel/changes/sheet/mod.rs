@@ -1,5 +1,6 @@
 mod checks;
 mod comments;
+mod log;
 mod strip;
 
 use std::collections::{HashMap, HashSet};

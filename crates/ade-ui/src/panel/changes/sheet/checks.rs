@@ -10,6 +10,7 @@ use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, SharedString, TestS
 
 use super::super::footer::quiet;
 use super::head;
+use super::log::lines_of;
 use super::strip::strip;
 use crate::cockpit::{Cockpit, Heard, order_of};
 use crate::focus::Keyboard as _;
@@ -18,8 +19,6 @@ use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::{Idle as _, dot, inline_icon, mono, plain};
 use crate::words::Words as _;
 use crate::{fill, ids};
-
-const ERROR: &str = "##[error]";
 
 pub(super) fn key_of(check: &Check) -> String {
     format!("{}/{}", check.group, check.name)
@@ -76,16 +75,6 @@ fn is_quiet(outcome: &Outcome) -> bool {
     matches!(outcome, Outcome::Cancelled | Outcome::Skipped)
 }
 
-fn log_line(line: &str, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    let (text, ink) = match line.strip_prefix(ERROR) {
-        Some(text) => (text, theme.danger),
-        None => (line, theme.foreground),
-    };
-    let line = mono(text.to_owned(), cx).w_full().text_color(ink);
-    line.test_text(text.to_owned()).into_any_element()
-}
-
 fn log(panel: &Panel, check: &Check, server: &str, cx: &Context<Panel>) -> Option<AnyElement> {
     let heard = panel.cockpit.read(cx).log_of(check.job?)?;
     let missing = |words: String| quiet(words, cx).pb(space::S2).into_any_element();
@@ -100,7 +89,7 @@ fn log(panel: &Panel, check: &Check, server: &str, cx: &Context<Panel>) -> Optio
                 .p(space::S3)
                 .rounded(radius::LG)
                 .bg(fill::inset(cx))
-                .children(log.near.lines().map(|line| log_line(line, cx)))
+                .children(lines_of(&log.near, cx))
                 .test_support()
                 .into_any_element(),
         },

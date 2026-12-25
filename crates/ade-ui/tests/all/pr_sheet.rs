@@ -227,7 +227,7 @@ fn comments_name_who_is_outside_and_go_to_the_agent_as_quotes(cx: &mut TestAppCo
     assert!(!told.contains("Done already."));
     cx.update(|window, _| {
         let gives = window.find(ids::CHANGES_PR);
-        assert_eq!(gives.label(), Some("Give 2 to Claude"));
+        assert_eq!(gives.label(), Some("Give 2 comments"));
     });
     click(ids::CHANGES_PR, cx);
     wait_until(cx, "the comments to lie in the field", |cx| {
