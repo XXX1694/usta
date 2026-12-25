@@ -36,6 +36,14 @@ pub struct Story {
 }
 
 impl Source {
+    #[must_use]
+    pub fn among_others(self) -> Self {
+        match self {
+            Source::Person { .. } => Source::NotKnown,
+            known => known,
+        }
+    }
+
     pub fn turn(self) -> Option<usize> {
         match self {
             Source::Edit { turn, .. } | Source::Meanwhile { turn } | Source::Person { turn } => {
@@ -60,6 +68,16 @@ impl Story {
         Self {
             born: sheet.sources(),
             gone,
+        }
+    }
+
+    fn among_others(self) -> Self {
+        let gone = self.gone.into_iter();
+        Self {
+            born: self.born.into_iter().map(Source::among_others).collect(),
+            gone: gone
+                .map(|source| source.map(Source::among_others))
+                .collect(),
         }
     }
 

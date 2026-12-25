@@ -35,6 +35,7 @@ struct Talk {
     told: Vec<Arc<TraceEvent>>,
     store: Option<Arc<Store>>,
     has_no_git: bool,
+    is_shared: bool,
 }
 
 impl Talk {
@@ -146,6 +147,10 @@ fn explained(talk: &Talk, asked: &Asked) -> Result<Why, GitError> {
         false => known.story.born(asked.line),
     };
     let source = source.unwrap_or(Source::NotKnown);
+    let source = match talk.is_shared {
+        true => source.among_others(),
+        false => source,
+    };
     let message = source
         .turn()
         .and_then(|turn| known.messages.get(turn))
@@ -181,7 +186,11 @@ fn by_messages(talk: &Talk, files: &[FileDiff]) -> Result<Vec<Group>, GitError> 
             let before = file.old_path.as_deref();
             let edits = edits_of(&kept, &events, [Some(&file.path), before]);
             let known = (at < MOST_FILES).then(|| told(&kept, &file.path, before, &edits));
-            known.transpose().ok().flatten().flatten()
+            let known = known.transpose().ok().flatten().flatten();
+            known.map(|told| match talk.is_shared {
+                true => told.among_others(),
+                false => told,
+            })
         })
         .collect();
     Ok(grouped(files, &stories))
@@ -200,6 +209,7 @@ impl Cockpit {
                 .collect(),
             store: self.store.clone(),
             has_no_git: self.reasons_need_no_git,
+            is_shared: self.shares_its_folder(session),
         })
     }
 
@@ -228,7 +238,7 @@ impl Cockpit {
                 let items = timeline.items().iter();
                 items.filter(|item| item.is_prompt()).count()
             }),
-            false => self.messages_to_go_back_to(session).len(),
+            false => self.points_before_messages(session),
         }
     }
 

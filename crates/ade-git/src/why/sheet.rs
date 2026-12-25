@@ -207,6 +207,9 @@ impl Sheet {
     }
 
     fn finds_the_lost(&mut self, lost: &[&Patch], turn: Option<usize>, other: Source) {
+        if lost.is_empty() {
+            return;
+        }
         let mut told: HashMap<&str, Vec<Source>> = HashMap::new();
         for edit in lost {
             let source = Source::Edit {

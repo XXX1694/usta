@@ -24,6 +24,16 @@ pub struct Told {
     pub messages: Vec<Checkpoint>,
 }
 
+impl Told {
+    #[must_use]
+    pub fn among_others(self) -> Self {
+        Self {
+            story: self.story.among_others(),
+            ..self
+        }
+    }
+}
+
 pub fn is_the_file(root: &Path, path: &str, told: &str) -> bool {
     let told = Path::new(told);
     if told.is_relative() {

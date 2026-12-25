@@ -186,6 +186,8 @@ fn a_line_of_a_formatter_and_a_line_of_the_person_are_not_put_down_to_an_edit() 
     assert_eq!(kept, Source::Edit { event: edit, turn });
     let typed = talk.source(&story, "typed by the person");
     assert_eq!(typed, Source::Person { turn });
+    assert_eq!(typed.among_others(), Source::NotKnown);
+    assert_eq!(kept.among_others(), kept);
 }
 
 #[test]
@@ -316,6 +318,22 @@ fn a_diff_is_told_by_messages_and_no_line_is_lost_or_told_twice() {
     assert_eq!(total.len(), 2);
     let coupon = total[0].lines.iter().find(|line| line.text == "a coupon");
     assert_eq!(coupon.unwrap().kind, LineKind::Context);
+}
+
+#[test]
+fn a_file_of_ten_thousand_lines_is_told_in_time() {
+    let mut talk = Talk::about(&lines(10_000));
+    for turn in 0..12 {
+        talk.asks("Go on");
+        let line = format!("line {}", 700 * (turn + 1));
+        talk.edits(|text| after(text, &line, &format!("a word of turn {turn}")));
+        talk.rests();
+    }
+    let begun = std::time::Instant::now();
+    let story = talk.story();
+    assert!(begun.elapsed().as_secs() < 10, "{:?}", begun.elapsed());
+    let last = talk.source(&story, "a word of turn 11");
+    assert_eq!(last.turn(), Some(11));
 }
 
 #[test]
