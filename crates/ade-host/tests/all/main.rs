@@ -14,3 +14,4 @@ mod safe;
 mod survives;
 mod tools;
 mod window;
+mod yard;
