@@ -1,6 +1,7 @@
 mod actions;
 pub(crate) mod along;
 mod arrivals;
+pub(crate) mod back;
 pub(crate) mod beside;
 mod blank;
 mod board_line;
@@ -136,6 +137,7 @@ pub struct SessionView {
     spent: Option<cards::Spent>,
     walk: Walk<walk::Spot>,
     walking: bool,
+    way_back: FocusHandle,
     drafts: drafts::Drafts,
     changes: changing::Changes,
     pencil: FocusHandle,
@@ -273,6 +275,7 @@ impl SessionView {
             spent: None,
             walk: Walk::new(cx),
             walking: false,
+            way_back: cx.focus_handle(),
             drafts: drafts::Drafts::default(),
             changes: changing::Changes::default(),
             pencil: cx.focus_handle().tab_stop(true),

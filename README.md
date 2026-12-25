@@ -31,10 +31,12 @@
 ## What you get
 
 - **Home.** Who needs you, who works and what is ready, across all your projects, in plain words.
-- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta never types into it on its own.
+- **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself.
 - **Changes.** The diff of a session, a comment on any line, commit, push and pull request. Agents that work side by side get a worktree each.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits.
 - **Checks.** Your own commands run after every turn, only those you approved.
+- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed.
+- **Back to here.** Every message of yours leads back to the files as they were before it. What you changed yourself stays.
 - **Trouble in plain words.** No network, a used up plan, a lost sign-in: what happened, and the next step on a button.
 
 *Usta* is Kazakh for a master craftsman. It is open source, early and changing fast. All keys are in [docs/KEYS.md](docs/KEYS.md), and you can change them.

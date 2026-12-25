@@ -6,6 +6,7 @@ mod arrival;
 mod aside;
 mod at_work;
 mod away;
+mod back;
 mod begin;
 mod board;
 mod choices;
@@ -44,6 +45,8 @@ mod pair;
 mod ports;
 mod proofs;
 mod questions;
+mod queue_acts;
+mod queued;
 mod readiness;
 mod receive;
 mod rehouse;
@@ -86,6 +89,7 @@ pub use answers::Wait;
 pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
+pub use back::{BackStands, NoPoint, hour};
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
@@ -108,6 +112,8 @@ pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
 pub use pair::Half;
+pub(crate) use queue_acts::why_refused;
+pub use queued::Queued;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -192,6 +198,7 @@ pub struct Cockpit {
     servers: server::Servers,
     ssh: ssh::Ssh,
     ports: ports::Ports,
+    backs: back::Backs,
     services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
@@ -201,6 +208,7 @@ pub struct Cockpit {
     decided: decisions::Decisions,
     small: small::Small,
     stand_ins: stand_in::StandIns,
+    at_the_host: queued::AtTheHost,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -271,6 +279,7 @@ impl Cockpit {
             servers: server::Servers::default(),
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
+            backs: back::Backs::default(),
             services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
@@ -280,6 +289,7 @@ impl Cockpit {
             decided: decisions::Decisions::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
+            at_the_host: queued::AtTheHost::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,

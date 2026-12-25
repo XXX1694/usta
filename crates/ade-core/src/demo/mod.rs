@@ -17,7 +17,9 @@ use crate::bus::EventBus;
 use crate::project::Project;
 use crate::session::{DiffStat, TaskSession};
 use crate::time;
-pub use scene::{Call, Called, MINUTE_TASK, Played, Player, Scene, Shows, Staged, Telling, minute};
+pub use scene::{
+    Call, Called, MINUTE_TASK, Played, Player, Returns, Scene, Shows, Staged, Telling, minute,
+};
 use script::{PastSession, ProjectSpec};
 
 const PROJECTS: [&ProjectSpec; 4] = [

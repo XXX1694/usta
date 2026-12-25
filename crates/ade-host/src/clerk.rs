@@ -1,20 +1,28 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
-use ade_core::{Arrives, BusEvent, EventBus, StoreAsk, StoreTrouble};
+use ade_core::{Arrives, BusEvent, EventBus, QueueAsk, StoreAsk, StoreTrouble};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
+use tokio::time::timeout;
 
 use crate::ledger::Ledger;
 use crate::outbox::Outbox;
+use crate::queue::{Grounds, Queue};
 use crate::windows::{Windows, told};
-use crate::wire::{LedgerIs, NotWritten, ToWindow};
+use crate::wire::{LedgerIs, NotWritten, Outfit, ToWindow};
+
+const QUEUE_RESTS_WITHIN: Duration = Duration::from_secs(2);
 
 pub(crate) enum Errand {
     Tells(Arrives, BusEvent),
     Writes(u64, StoreAsk, Arc<Outbox>),
+    Asks(QueueAsk, Arc<Outbox>),
+    Wears(Outfit),
     Reopens,
     Living(Arc<Outbox>, Arc<Windows>),
+    QueueRests(oneshot::Sender<()>),
     Closes(oneshot::Sender<()>),
 }
 
@@ -31,14 +39,18 @@ impl Drop for Clerk {
 }
 
 impl Clerk {
-    pub(crate) fn sits_down(bus: EventBus, store: Option<PathBuf>) -> Self {
+    pub(crate) fn sits_down(
+        bus: EventBus,
+        store: Option<PathBuf>,
+        grounds: Option<Grounds>,
+    ) -> Self {
         let first = match store {
             Some(_) => LedgerIs::Opening { copies: false },
             None => LedgerIs::Nowhere,
         };
         let (tells, ledger) = watch::channel(first);
         let (errands, asked) = mpsc::unbounded_channel();
-        let works = tokio::spawn(works(bus, store, tells, asked));
+        let works = tokio::spawn(works(bus, store, grounds, tells, asked));
         Self {
             errands,
             ledger,
@@ -54,6 +66,12 @@ impl Clerk {
         if self.errands.send(errand).is_err() {
             tracing::error!("nobody takes what a window says any more");
         }
+    }
+
+    pub(crate) async fn lets_the_queue_rest(&self) {
+        let (tell, told) = oneshot::channel();
+        self.takes(Errand::QueueRests(tell));
+        let _ = timeout(QUEUE_RESTS_WITHIN, told).await;
     }
 
     pub(crate) async fn finishes(&self) {
@@ -78,6 +96,21 @@ async fn opens(
         Err(shut) => LedgerIs::Shut(shut.clone()),
     });
     opened
+}
+
+async fn stands(
+    ledger: &Result<Ledger, NotWritten>,
+    bus: &EventBus,
+    grounds: Option<&Grounds>,
+) -> Option<Queue> {
+    let (ledger, grounds) = ledger.as_ref().ok().zip(grounds)?;
+    match Queue::stands(ledger.store(), bus.clone(), grounds.clone()).await {
+        Ok(queue) => Some(queue),
+        Err(error) => {
+            tracing::error!(%error, "the queue cannot be read");
+            None
+        }
+    }
 }
 
 struct AbortOnDrop(JoinHandle<()>);
@@ -120,10 +153,12 @@ async fn opens_and_follows(
 async fn works(
     bus: EventBus,
     store: Option<PathBuf>,
+    grounds: Option<Grounds>,
     tells: watch::Sender<LedgerIs>,
     mut asked: mpsc::UnboundedReceiver<Errand>,
 ) {
     let (mut ledger, mut _follows) = opens_and_follows(store.as_ref(), &bus, &tells).await;
+    let mut queue = stands(&ledger, &bus, grounds.as_ref()).await;
     while let Some(errand) = asked.recv().await {
         match (errand, &ledger) {
             (Errand::Tells(_, BusEvent::Change(id, change)), Ok(ledger)) => {
@@ -151,6 +186,9 @@ async fn works(
                     outbox.say(told(&BusEvent::Session(session)));
                 }
                 windows.tells_what_waits(&outbox);
+                if let Some(queue) = &queue {
+                    queue.tells(outbox);
+                }
             }
             (Errand::Living(..), Err(_)) => {}
             (Errand::Reopens, Ok(_)) => {
@@ -158,8 +196,28 @@ async fn works(
             }
             (Errand::Reopens, Err(_)) => {
                 (ledger, _follows) = opens_and_follows(store.as_ref(), &bus, &tells).await;
+                queue = stands(&ledger, &bus, grounds.as_ref()).await;
+            }
+            (Errand::Asks(ask, outbox), _) => {
+                let request = ask.request;
+                if let Some(queue) = &queue {
+                    let refused = queue.asks(ask).await.err();
+                    outbox.say(ToWindow::Queued(request, refused));
+                }
+            }
+            (Errand::Wears(outfit), _) => {
+                if let Some(queue) = &queue {
+                    queue.wears(outfit);
+                }
+            }
+            (Errand::QueueRests(tell), _) => {
+                if let Some(queue) = queue.take() {
+                    queue.rests().await;
+                }
+                let _ = tell.send(());
             }
             (Errand::Closes(tell), ledger) => {
+                queue = None;
                 if let Ok(ledger) = ledger {
                     ledger.closes().await;
                 }

@@ -8,7 +8,7 @@ use gpui_kit::assets::IconName;
 use super::face::Face;
 use super::rows::{AtRest, Kind, Row, Section, Target, found_row, project_of};
 use crate::closed::Part;
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, hour};
 use crate::decisions;
 use crate::marks::SHELL_ICON;
 use crate::panel::new_tab::told_of;
@@ -99,4 +99,23 @@ pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
         told: None,
         rows,
     })
+}
+
+pub(super) fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
+    let Some(session) = cockpit.shown_session() else {
+        return Vec::new();
+    };
+    let messages = cockpit.messages_to_go_back_to(session).into_iter();
+    let rows = messages.map(|(point, said)| {
+        let also = say::back::command_also().split(' ');
+        Row {
+            label: say::back::command_label(hour(point.taken_at)).into(),
+            keywords: also.map(SharedString::from).collect(),
+            target: Target::Back(session, Rc::new(point)),
+            face: Face::Message { said: said.into() },
+            other_names: Vec::new(),
+            at_rest: AtRest::Never,
+        }
+    });
+    rows.collect()
 }

@@ -11,6 +11,7 @@ use crate::error::GitError;
 use crate::include::{HIDDEN, is_a_folder, paths_in};
 use crate::repo;
 use crate::run::Git;
+use crate::snapshot::{self, ChangeKind};
 
 pub(crate) const SECRETS: [&str; 3] = [".env", ".env.*", "!.env.example"];
 const SEEN: [&str; 5] = [
@@ -21,7 +22,7 @@ const SEEN: [&str; 5] = [
     "--exclude-standard",
 ];
 const MOST_FILES: usize = 200;
-const LARGEST: u64 = 256 * 1024;
+const LARGEST: u64 = 2 * 1024 * 1024;
 
 pub fn secrets_of(folder: &Path) -> Values {
     let Ok((root, project)) = houses(folder) else {
@@ -60,6 +61,43 @@ fn houses(folder: &Path) -> Result<(PathBuf, Option<PathBuf>), GitError> {
     let is_a_copy = repo::git_dir(&repo)? != common && common.ends_with(".git");
     let project = common.parent().filter(|_| is_a_copy);
     Ok((repo::root(&repo)?, project.map(Path::to_path_buf)))
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Unkept {
+    pub staged: Vec<String>,
+    pub changed: Vec<String>,
+    pub new: Vec<String>,
+}
+
+pub fn secrets_unkept(folder: &Path) -> Result<Unkept, GitError> {
+    let mut found = Unkept::default();
+    for file in snapshot::statuses(&repo::open(folder)?)? {
+        if !is_private(&file.path) {
+            continue;
+        }
+        let stands = |kind: Option<ChangeKind>| kind.is_some_and(|it| it != ChangeKind::Deleted);
+        let (is_staged, is_changed) = (stands(file.staged), stands(file.unstaged));
+        if is_staged {
+            found.staged.push(file.path);
+        } else if file.is_untracked() {
+            found.new.push(file.path);
+        } else if is_changed {
+            found.changed.push(file.path);
+        }
+    }
+    Ok(found)
+}
+
+pub fn secrets_ignored(folder: &Path) -> Result<Vec<String>, GitError> {
+    let root = repo::root(&repo::open(folder)?)?;
+    let hidden = paths_in(&Git::at(&root).run(&HIDDEN)?);
+    let (folders, mut paths): (Vec<PathBuf>, Vec<PathBuf>) =
+        hidden.into_iter().partition(|path| is_a_folder(path));
+    paths.retain(|path| is_private(&path.to_string_lossy()));
+    paths.extend(within::private_within(&root, &folders));
+    let names = paths.iter().map(|path| path.to_string_lossy().into_owned());
+    Ok(names.collect())
 }
 
 fn private_files(folder: &Path) -> Result<Vec<PathBuf>, GitError> {

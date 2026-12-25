@@ -3,8 +3,9 @@ use std::sync::Arc;
 
 use ade_core::veil::Values;
 use ade_core::{
-    AgentStatus, BusEvent, Cause, EventBus, PermissionDecision, SessionChange, Store, TaskSession,
-    TraceEvent, TraceKind, TracePayload, Trouble, UserReply, spawn_recorder,
+    AgentStatus, BusEvent, Cause, EventBus, PermissionDecision, ProjectId, QueueDraft, QueueReason,
+    QueuedTask, SessionChange, Store, TaskCheck, TaskSession, TraceEvent, TraceKind, TracePayload,
+    Trouble, UserReply, spawn_recorder, time,
 };
 use serde_json::json;
 use tempfile::TempDir;
@@ -87,6 +88,13 @@ async fn the_store_never_holds_the_mark() {
             assert!(!holds, "{} holds {secret}", place.display());
         }
     }
+    assert!(
+        store
+            .find_spoken("USTA_LEAK_7f3a9c", 20)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(!store.find_spoken("server", 20).unwrap().is_empty());
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept.project_root, session.project_root);
     assert_eq!(kept.prompt, "use <key>");
@@ -187,4 +195,25 @@ fn what_a_window_changes_at_the_host_is_hidden_on_its_way_and_in_the_session() {
         panic!("the move was not heard");
     };
     assert_eq!(*moved, root);
+}
+
+#[test]
+fn why_a_task_failed_is_hidden_and_what_the_person_wrote_is_not() {
+    let (bus, _folder) = hiding();
+    let mut heard = bus.queue(|_| true);
+    let draft = QueueDraft {
+        check: TaskCheck::Own(format!("curl -H {MARK}")),
+        ..QueueDraft::new(ProjectId::new(), format!("use {MARK}"))
+    };
+    let mut task = QueuedTask::new(draft, 0, time::now());
+    task.reason = Some(QueueReason::Setup(format!("bad key {MARK}")));
+    bus.publish(BusEvent::QueueTask(Arc::new(task.clone())));
+    let Some(BusEvent::QueueTask(told)) = heard.try_recv() else {
+        panic!("the task was not heard");
+    };
+    assert_eq!(
+        told.reason,
+        Some(QueueReason::Setup("bad key <key>".to_owned()))
+    );
+    assert_eq!((&told.text, &told.check), (&task.text, &task.check));
 }

@@ -30,6 +30,7 @@ use gpui_kit::{
 };
 
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::session::back;
 use crate::text_size::within;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
@@ -286,6 +287,12 @@ impl Palette {
             Target::Server(name) => {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_a_server(name, window, cx));
+            }
+            Target::Back(session, point) => {
+                let (cockpit, session, point) = (self.cockpit.clone(), *session, Rc::clone(point));
+                window.defer(cx, move |window, cx| {
+                    back::open(&cockpit, session, &point, window, cx);
+                });
             }
             Target::Place(place) => {
                 let place = *place;

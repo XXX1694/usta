@@ -44,6 +44,7 @@ mod replay;
 mod reported_late;
 mod returns;
 mod rough;
+mod secret_guard;
 mod slow_one;
 mod sockets;
 mod spent;

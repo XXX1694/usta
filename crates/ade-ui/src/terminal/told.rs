@@ -1,6 +1,6 @@
+use ade_terminal::reading::{Reading, Screen};
 use chrono::{DateTime, Utc};
 
-use super::choice::{Reading, Screen};
 use super::{Link, TerminalView};
 
 impl TerminalView {

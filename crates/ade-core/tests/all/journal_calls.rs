@@ -9,9 +9,9 @@ const HIDDEN_OR_COUNTED: [&str; 30] = [
     "lost", "missed", "name", "number", "owner", "path", "project", "root", "run", "saved",
     "serial", "session", "size", "skipped", "slot", "total", "tries", "udid", "url", "wanted",
 ];
-const WRITTEN_AS_THEY_ARE: [&str; 14] = [
-    "also", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason", "refused",
-    "scene", "since", "until", "why",
+const WRITTEN_AS_THEY_ARE: [&str; 15] = [
+    "also", "build", "ended", "error", "fault", "part", "pause", "platform", "problem", "reason",
+    "refused", "scene", "since", "until", "why",
 ];
 const WRITTEN_FROM: [&str; 8] = [
     "kind = %error.in_short()",

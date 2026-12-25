@@ -1,0 +1,236 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use ade_core::{
+    BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
+    SendWhy, SessionId, Store, TaskPlace, TaskSession,
+};
+use ade_git::{GitError, Holders, Ports};
+use ade_project::Approvals;
+use ade_words::Told;
+use tokio::task::spawn_blocking;
+
+use super::Word;
+use super::drive::{Drive, said};
+use crate::copies::Yard;
+use crate::wire::Outfit;
+
+const COPIES: u8 = 12;
+
+pub(crate) struct Ready {
+    root: PathBuf,
+    slot: Option<u8>,
+    branch: Option<String>,
+    setup: Option<String>,
+    port: Option<u16>,
+}
+
+#[derive(Clone)]
+struct Ground {
+    yard: Yard,
+    approvals: Approvals,
+    project: ProjectId,
+    session: SessionId,
+    place: TaskPlace,
+    before: Option<TaskSession>,
+    in_use: Vec<String>,
+}
+
+fn not_ready(error: &GitError) -> QueueReason {
+    match error {
+        GitError::PoolFull | GitError::PoolKeeps => QueueReason::NoSpace,
+        other => QueueReason::Copy(other.to_string()),
+    }
+}
+
+impl Ground {
+    fn is_prepared(&self) -> Result<Ready, QueueReason> {
+        let in_use = Holders::now(self.in_use.clone());
+        let equipped = match (self.place, &self.before) {
+            (TaskPlace::Main, _) => return self.is_the_main_folder(),
+            (TaskPlace::NewCopy, _) => self.yard.prepares(self.session, ("", None), &in_use),
+            (TaskPlace::SameCopy(_), Some(before)) => {
+                let (Some(slot), Some(branch)) = (before.slot, before.branch.as_deref()) else {
+                    return self.is_the_folder_of(before);
+                };
+                self.yard.reclaims(slot, &self.session.to_string(), branch)
+            }
+            (TaskPlace::SameCopy(_), None) => {
+                return Err(QueueReason::FolderGone);
+            }
+        };
+        let equipped = equipped.map_err(|error| not_ready(&error))?;
+        if let Some(error) = equipped.without_hooks {
+            return Err(QueueReason::Hooks(error));
+        }
+        Ok(Ready {
+            root: equipped.slot.path,
+            slot: Some(equipped.slot.index),
+            branch: equipped.slot.branch,
+            setup: self.setup(),
+            port: equipped.port.map(|lent| lent.first),
+        })
+    }
+
+    fn setup(&self) -> Option<String> {
+        let is_new = self.place == TaskPlace::NewCopy;
+        let run = self.approvals.load_run(self.project);
+        run.ok().flatten()?.setup.filter(|_| is_new)
+    }
+
+    fn is_the_main_folder(&self) -> Result<Ready, QueueReason> {
+        let root = self.yard.root.clone();
+        if let Some(hooks) = &self.yard.hooks {
+            let installed = hooks.install(&root);
+            installed.map_err(|error| QueueReason::Hooks(error.to_string()))?;
+        }
+        Ok(Ready {
+            root,
+            slot: None,
+            branch: None,
+            setup: None,
+            port: None,
+        })
+    }
+
+    fn is_the_folder_of(&self, before: &TaskSession) -> Result<Ready, QueueReason> {
+        Ok(Ready {
+            root: before.project_root.clone(),
+            slot: None,
+            branch: before.branch.clone(),
+            setup: None,
+            port: None,
+        })
+    }
+}
+
+impl Drive {
+    pub(super) async fn begins(&mut self, id: QueueTaskId) {
+        let news = QueueNews::Begins(SessionId::new());
+        if self.moves(id, news).await.is_some() {
+            self.prepares(id);
+        }
+    }
+
+    fn in_use(&self) -> Vec<String> {
+        let sessions = self.sessions.values().filter(|session| session.is_active());
+        let of_tasks = self.tasks.iter().filter(|task| task.holds_its_copy());
+        let of_tasks = of_tasks.filter_map(|task| task.session_id);
+        let seated = self.desk.seats.live().into_iter();
+        let seated = seated.filter_map(|seat| seat.session());
+        let all = sessions.map(|session| session.id).chain(of_tasks);
+        all.chain(seated).map(|id| id.to_string()).collect()
+    }
+
+    pub(super) fn prepares(&mut self, id: QueueTaskId) {
+        let Some(task) = self.task(id) else {
+            return;
+        };
+        let root = self.roots.get(&task.project_id);
+        let (Some(session), Some(root), Some(outfit)) = (task.session_id, root, &self.outfit)
+        else {
+            let gone = Err(QueueReason::FolderGone);
+            let _ = self.own.send(Word::Ready(id, gone));
+            return;
+        };
+        let owner = match task.place {
+            TaskPlace::SameCopy(owner) => self.task(owner).and_then(|owner| owner.session_id),
+            TaskPlace::NewCopy | TaskPlace::Main => None,
+        };
+        let ports: Arc<dyn Ports> = Arc::<Store>::clone(&self.desk.store);
+        let ground = Ground {
+            yard: Yard {
+                root: root.clone(),
+                home: outfit.worktrees.clone(),
+                limit: COPIES,
+                hooks: Some(self.grounds.hooks.clone()),
+                ports: Some(ports),
+            },
+            approvals: self.grounds.approvals.clone(),
+            project: task.project_id,
+            session,
+            place: task.place,
+            before: owner.and_then(|id| self.sessions.get(&id).map(|it| TaskSession::clone(it))),
+            in_use: self.in_use(),
+        };
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            let prepared = spawn_blocking(move || ground.is_prepared()).await;
+            let broken = |error: tokio::task::JoinError| Err(QueueReason::Copy(error.to_string()));
+            let _ = own.send(Word::Ready(id, prepared.unwrap_or_else(broken)));
+        });
+    }
+
+    fn session_of(task: &QueuedTask, id: SessionId, ready: &Ready) -> TaskSession {
+        let mut session = TaskSession::new("", "", &ready.root)
+            .with_id(id)
+            .with_project(task.project_id)
+            .with_permission_mode(task.mode)
+            .with_model(task.model.alias())
+            .with_effort(task.effort);
+        session.waits_with(&task.text);
+        session.slot = ready.slot;
+        session.branch.clone_from(&ready.branch);
+        session.does(Told::RunningInTheTerminal);
+        session
+    }
+
+    pub(super) async fn is_ready(&mut self, id: QueueTaskId, ready: Ready) {
+        let Some(task) = self.task(id).cloned() else {
+            return;
+        };
+        let was_begun = task.step == QueueStep::Starting;
+        let is_awaited = was_begun || task.step == QueueStep::Preparing;
+        let Some(session) = task.session_id.filter(|_| is_awaited) else {
+            return;
+        };
+        if let Some(port) = ready.port {
+            self.ports.insert(ready.root.clone(), port);
+        }
+        let session = Arc::new(Self::session_of(&task, session, &ready));
+        self.desk
+            .bus
+            .publish(BusEvent::Session(Arc::clone(&session)));
+        self.sessions.insert(session.id, Arc::clone(&session));
+        match &ready.setup {
+            _ if was_begun => self.starts(id, &session, None, Some(SendWhy::Task)),
+            Some(line) => self.sets_up(id, &session, line),
+            None => self.is_set_up(id, None).await,
+        }
+    }
+
+    pub(super) async fn is_set_up(&mut self, id: QueueTaskId, failed: Option<String>) {
+        let session = self.task(id).and_then(|task| task.session_id);
+        let session = session.and_then(|id| self.sessions.get(&id).cloned());
+        if let Some(last) = failed {
+            self.live.remove(&id);
+            self.moves(id, QueueNews::IsNotReady(QueueReason::Setup(last)))
+                .await;
+            return;
+        }
+        let moved = self.moves_with(id, QueueNews::IsReady, Some(RunWhy::First));
+        match (moved.await, session) {
+            (Some(moved), Some(session)) => self.starts(id, &session, None, moved.sends),
+            _ => drop(self.live.remove(&id)),
+        }
+    }
+
+    pub(super) async fn wears(&mut self, outfit: Outfit) {
+        if self.outfit.as_ref() == Some(&outfit) {
+            return;
+        }
+        let (file, written) = (self.grounds.outfit.clone(), serde_json::to_vec(&outfit));
+        self.outfit = Some(outfit);
+        let Ok(written) = written else {
+            return;
+        };
+        let kept = spawn_blocking(move || {
+            ade_core::disk::create_own_file(&file)?;
+            std::fs::write(&file, &written)
+        });
+        let kept = kept.await;
+        if let Ok(Err(error)) = kept {
+            said(Err(error.to_string()));
+        }
+    }
+}

@@ -170,7 +170,7 @@ mod tests {
             path
         });
         let text = |at: usize| fs::read_to_string(&files[at]).unwrap();
-        let (puts_left, is_full) = (Cell::new(2), Cell::new(true));
+        let (puts_left, is_full) = (Cell::new(2_usize), Cell::new(true));
         let put = |path: &Path, text: &str, was: &Opened, over: &Stamp| {
             let is_out_of_room = puts_left.get() == 0 && is_full.get();
             puts_left.set(puts_left.get().saturating_sub(1));

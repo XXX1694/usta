@@ -9,7 +9,7 @@ use tokio::sync::oneshot;
 
 use super::body::whole;
 use super::{Incoming, Looked, Shared, event, looks, session_in};
-use crate::denial::{both, denied};
+use crate::denial::{denied, joined};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
 use crate::guards::Verdict;
@@ -158,7 +158,7 @@ pub(super) async fn ask(
             break;
         };
         match waiting.decision(decided).await {
-            Told::This(decision) => return said(both(decision, question).as_ref()),
+            Told::This(decision) => return said(joined(decision, question).as_ref()),
             Told::TooLate => break,
             Told::Lost => {}
         }

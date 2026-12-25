@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::SessionId;
@@ -20,6 +21,11 @@ pub(super) struct Ports {
 }
 
 impl Cockpit {
+    pub(super) fn lender(&self) -> Option<Arc<dyn ade_git::Ports>> {
+        let (pen, store) = (self.pen.as_ref()?, self.store.as_ref()?);
+        Some(pen.ports(store))
+    }
+
     pub(super) fn copy_of(&self, session: SessionId) -> Option<&Path> {
         let session = self.state.session(session)?;
         session.slot.map(|_| session.project_root.as_path())
@@ -94,7 +100,7 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> bool {
         let copy = self.copy_of(session).map(Path::to_path_buf);
-        let (Some(copy), Some(store)) = (copy, self.store.clone()) else {
+        let (Some(copy), Some(ports)) = (copy, self.lender()) else {
             return false;
         };
         if self.is_asking_for_its_port(session) {
@@ -109,7 +115,7 @@ impl Cockpit {
         let line = line.to_owned();
         let asked = copy.clone();
         let lent = cx.background_spawn(async move {
-            ade_git::port_to_run(&store, &asked, UNTIL_ITS_OWN_IS_GONE)
+            ade_git::port_to_run(&*ports, &asked, UNTIL_ITS_OWN_IS_GONE)
         });
         cx.spawn_in(window, async move |this, cx| {
             let lent = lent.await;

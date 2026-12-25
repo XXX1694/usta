@@ -33,7 +33,7 @@ impl Cockpit {
         }
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
-                self.says_farewell(id, cx);
+                self.lets_go_of(id, cx);
             }
             if let Change::TimelineTrimmed(id) = *change {
                 self.begins_anew(id);
@@ -41,6 +41,7 @@ impl Cockpit {
             cx.emit(*change);
         }
         self.follow_devices(&batch, cx);
+        self.hear_the_points(&batch, cx);
         self.follow_edits(&batch, now(cx));
         self.hear_proofs(&batch);
         self.hear_prs(&batch, cx);

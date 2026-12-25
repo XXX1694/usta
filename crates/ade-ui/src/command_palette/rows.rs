@@ -3,12 +3,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time};
+use ade_core::{
+    Checkpoint, EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time,
+};
 use ade_words as say;
 use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
-use super::here::{page_rows, server_rows};
+use super::here::{back_rows, page_rows, server_rows};
 use super::rank::{Hit, Sought, ranked};
 use crate::cockpit::{CenterView, Cockpit, HomeKey, SpokenPlace, sidebar_groups};
 use crate::editor::spot::Spot;
@@ -31,6 +33,7 @@ pub enum Target {
     Connections,
     Decision(ProjectId, PathBuf),
     More,
+    Back(SessionId, Rc<Checkpoint>),
     File { path: PathBuf, spot: Option<Spot> },
     Rest(Kind),
     InText(String),
@@ -229,6 +232,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let commands = commands.filter(|command| has_a_file || !command.needs_a_file());
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
     let commands = commands.chain(page_rows(cockpit));
+    let commands = commands.chain(back_rows(cockpit));
     [
         (
             Kind::Sessions,
@@ -290,6 +294,7 @@ impl Row {
         match &self.face {
             Face::Project { folder, .. } => folder.as_ref(),
             Face::Command { aside, .. } => aside.as_ref(),
+            Face::Message { said } => Some(said),
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
             | Face::Spoken { project, .. }

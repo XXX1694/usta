@@ -1,0 +1,253 @@
+use chrono::{DateTime, TimeDelta, Timelike, Utc};
+use uuid::Uuid;
+
+use super::beat::{Role, project_id, session_id};
+use super::cast::{ATLAS, HARBOR, LEDGER, PULSE, TIDE_CLI};
+use super::{others, rested, sign_in, splits};
+use crate::bus::BusEvent;
+use crate::ids::QueueTaskId;
+use crate::proof::{Proof, ProvenChange, ProvenCheck};
+use crate::queue::{
+    AfterRule, Cost, Morning, Notice, Outcome, QueueDraft, QueueReason, QueueRules, QueueStep,
+    QueuedTask, TaskAfter,
+};
+
+const TASKS: u32 = 700;
+const MINUTE: u32 = 60;
+const HOUR: u32 = 60 * MINUTE;
+pub(super) const NIGHT: u32 = 8 * HOUR + 40 * MINUTE;
+
+pub(super) const AT_WORK: [&Role; 2] = [&splits::ROLE, &others::PAYMENTS];
+pub(super) const AFTER_THE_NIGHT: [&Role; 7] = [
+    &splits::ROLE,
+    &sign_in::ASKING,
+    &rested::READY,
+    &others::RATE_LIMITS,
+    &others::RINGS,
+    &rested::RED_AT_THE_END,
+    &others::COMPLETIONS,
+];
+
+struct Task {
+    project: usize,
+    text: &'static str,
+    step: QueueStep,
+    session: Option<&'static Role>,
+}
+
+impl Task {
+    const fn waits(project: usize, text: &'static str) -> Self {
+        Self {
+            project,
+            text,
+            step: QueueStep::Waiting,
+            session: None,
+        }
+    }
+
+    const fn of(session: &'static Role, step: QueueStep) -> Self {
+        Self {
+            project: session.project,
+            text: session.title,
+            step,
+            session: Some(session),
+        }
+    }
+}
+
+const EVENING: [Task; 7] = [
+    Task::of(&splits::ROLE, QueueStep::Working),
+    Task::waits(HARBOR, "Receipts for expenses"),
+    Task::waits(HARBOR, "Cover the split sheet with tests"),
+    Task::waits(ATLAS, "Move the invoice table to the new grid"),
+    Task::waits(LEDGER, "Idempotency keys for refunds"),
+    Task::waits(PULSE, "Count swims in metres everywhere"),
+    Task::waits(TIDE_CLI, "Shell completions for nushell"),
+];
+
+const MORNING: [Task; 8] = [
+    Task::of(&rested::READY, QueueStep::Done),
+    Task::of(&others::RATE_LIMITS, QueueStep::Done),
+    Task::of(&others::RINGS, QueueStep::Done),
+    Task::of(&rested::RED_AT_THE_END, QueueStep::Failed),
+    Task::of(&others::COMPLETIONS, QueueStep::Stopped),
+    Task {
+        step: QueueStep::Skipped,
+        ..Task::waits(TIDE_CLI, "Shell completions for nushell")
+    },
+    Task::of(&splits::ROLE, QueueStep::Working),
+    Task::of(&sign_in::ASKING, QueueStep::Asked),
+];
+
+fn id(position: usize) -> QueueTaskId {
+    let number = u128::from(TASKS) + position as u128;
+    QueueTaskId::from_uuid(Uuid::from_u128(number))
+}
+
+fn queued(tasks: &[Task], put_at: DateTime<Utc>) -> Vec<QueuedTask> {
+    (0u32..)
+        .zip(tasks)
+        .map(|(position, task)| {
+            let project = u32::try_from(task.project).unwrap_or(0);
+            let draft = QueueDraft::new(project_id(project), task.text);
+            let mut queued = QueuedTask::new(draft, position, put_at);
+            queued.id = id(position as usize);
+            queued.step = task.step;
+            queued.session_id = task.session.map(|role| session_id(role.key));
+            queued.started_at = queued.session_id.map(|_| put_at);
+            queued
+        })
+        .collect()
+}
+
+fn told(tasks: Vec<QueuedTask>) -> impl Iterator<Item = BusEvent> {
+    let rules = BusEvent::QueueState(QueueRules::default().into());
+    let tasks = tasks.into_iter();
+    std::iter::once(rules).chain(tasks.map(|task| BusEvent::QueueTask(task.into())))
+}
+
+pub(super) fn evening(now: DateTime<Utc>) -> Vec<BusEvent> {
+    let mut tasks = queued(&EVENING, now - TimeDelta::minutes(12));
+    let hour = now.with_minute(0).and_then(|at| at.with_second(0));
+    let later = hour.unwrap_or(now) + TimeDelta::hours(5);
+    let after = |place: usize, rule| (TaskAfter::Task(id(place), rule), id(place));
+    let (tests, first) = after(0, AfterRule::Good);
+    let (completions, before) = after(5, AfterRule::Any);
+    for (place, waits, why) in [
+        (1, TaskAfter::Now, QueueReason::Places),
+        (2, tests, QueueReason::AfterTask(first)),
+        (3, TaskAfter::Now, QueueReason::Places),
+        (4, TaskAfter::Time(later), QueueReason::AfterTime(later)),
+        (5, TaskAfter::Now, QueueReason::Places),
+        (6, completions, QueueReason::AfterTask(before)),
+    ] {
+        (tasks[place].after, tasks[place].reason) = (waits, Some(why));
+    }
+    told(tasks).collect()
+}
+
+struct Over {
+    outcome: Outcome,
+    reason: Option<QueueReason>,
+    resets: u32,
+    notices: &'static [&'static str],
+    minutes: u32,
+    dollars: f64,
+    changed: u32,
+}
+
+const PLAIN: Over = Over {
+    outcome: Outcome::NotProven,
+    reason: None,
+    resets: 0,
+    notices: &[],
+    minutes: 0,
+    dollars: 0.,
+    changed: 0,
+};
+
+fn how_they_ended() -> [Over; 6] {
+    [
+        Over {
+            outcome: Outcome::Proven,
+            notices: &[".env"],
+            minutes: 54,
+            dollars: 2.8,
+            changed: 31,
+            ..PLAIN
+        },
+        Over {
+            outcome: Outcome::Proven,
+            resets: 1,
+            minutes: 65,
+            dollars: 3.4,
+            changed: 64,
+            ..PLAIN
+        },
+        Over {
+            minutes: 12,
+            dollars: 0.6,
+            changed: 6,
+            ..PLAIN
+        },
+        Over {
+            outcome: Outcome::Failed,
+            reason: Some(QueueReason::Checks("tests".to_owned())),
+            minutes: 38,
+            dollars: 2.1,
+            changed: 12,
+            ..PLAIN
+        },
+        Over {
+            outcome: Outcome::Stopped,
+            reason: Some(QueueReason::Circles("cargo build".to_owned())),
+            minutes: 26,
+            dollars: 1.2,
+            changed: 45,
+            ..PLAIN
+        },
+        Over {
+            outcome: Outcome::Skipped,
+            reason: Some(QueueReason::BeforeNotGood),
+            ..PLAIN
+        },
+    ]
+}
+
+fn proof(task: &QueuedTask, over: &Over, ended: DateTime<Utc>) -> Option<Proof> {
+    let mut proof = Proof::begins(task.session_id?, &task.text, task.created_at);
+    proof.ended_at = ended;
+    proof.changes = vec![ProvenChange {
+        path: "src/lib.rs".to_owned(),
+        added: over.changed * 2,
+        removed: over.changed,
+    }];
+    if over.outcome != Outcome::NotProven {
+        proof.checks = vec![ProvenCheck {
+            name: "tests".to_owned(),
+            command: "make test".to_owned(),
+            passed: over.outcome == Outcome::Proven,
+            ended: None,
+            at: ended,
+            started_at: ended - TimeDelta::seconds(20),
+            is_outdated: false,
+            is_from_earlier: false,
+            is_part: false,
+            suites: Vec::new(),
+        }];
+    }
+    Some(proof)
+}
+
+pub(super) fn morning(now: DateTime<Utc>) -> Vec<BusEvent> {
+    let began = now - TimeDelta::seconds(i64::from(NIGHT));
+    let mut tasks = queued(&MORNING, began + TimeDelta::minutes(2));
+    tasks[5].after = TaskAfter::Task(id(4), AfterRule::Good);
+    let mut mornings = Vec::new();
+    let mut at = began;
+    for (task, over) in tasks.iter_mut().zip(how_they_ended()) {
+        at += TimeDelta::minutes(i64::from(over.minutes) + 9);
+        task.reason.clone_from(&over.reason);
+        task.resets = over.resets;
+        (task.ended_at, task.changed_at) = (Some(at), at);
+        let private = over.notices.iter().map(|name| (*name).to_owned());
+        let private: Vec<String> = private.collect();
+        let notices = [Notice::PrivateFiles(private)].into_iter();
+        let notices = notices.filter(|_| !over.notices.is_empty());
+        let morning = Morning {
+            task: task.id,
+            outcome: over.outcome,
+            reason: over.reason.clone(),
+            proof: proof(task, &over, at),
+            notices: notices.collect(),
+            cost: Cost {
+                seconds: u64::from(over.minutes * MINUTE),
+                dollars: (over.dollars > 0.).then_some(over.dollars),
+                ..Cost::default()
+            },
+            made_at: at,
+        };
+        mornings.push(BusEvent::QueueMorning(morning.into()));
+    }
+    told(tasks).chain(mornings).collect()
+}
