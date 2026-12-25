@@ -126,4 +126,35 @@ mod tests {
         };
         assert!(!told.contains(&key) && !told.contains('\u{1b}'), "{told}");
     }
+
+    #[test]
+    fn what_a_real_server_refused_is_understood() {
+        let nowhere = "GraphQL: Could not resolve to a Repository with the name 'harbor/nowhere'. (repository)";
+        let clash = "X Pull request harbor/app#3 is not mergeable: the merge commit cannot be cleanly created.";
+        let signs_in = "To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.";
+        let no_network = "Post \"https://api.github.com/graphql\": proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused";
+        let again = "job 160101294105 cannot be rerun";
+        let not_seen = || Lack::NotSeen {
+            account: Some("anya".to_owned()),
+        };
+        for (code, said, lack) in [
+            (4, signs_in, Lack::NoSignIn),
+            (1, no_network, Lack::Offline),
+            (1, nowhere, not_seen()),
+            (
+                1,
+                "GraphQL: Could not resolve to a PullRequest with the number of 999. (repository.pullRequest)",
+                not_seen(),
+            ),
+            (1, clash, Lack::NotAllowed(clash.to_owned())),
+            (
+                1,
+                "GraphQL: Head branch was modified. Review and try the merge again. (mergePullRequest)",
+                Lack::Moved,
+            ),
+            (1, again, Lack::Said(again.to_owned())),
+        ] {
+            assert_eq!(heard(code, said), lack, "{said}");
+        }
+    }
 }
