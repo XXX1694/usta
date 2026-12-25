@@ -21,6 +21,7 @@ use std::rc::Rc;
 use ade_files::tree::create_file;
 use ade_words as say;
 use gpui_kit::base::IndexPath;
+use gpui_kit::component::actions::Confirm;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
 use gpui_kit::component::{ActiveTheme, Disableable as _, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
@@ -84,12 +85,21 @@ fn open_with(
     let state = palette.read(cx).state.clone();
     let opened = palette.clone();
     window.open_dialog(cx, move |dialog, window, _| {
+        let heeds = palette.clone();
         dialog
             .w(within(layout::PALETTE_WIDTH, window))
             .rounded(radius::LG)
             .close_button(false)
             .p_0()
-            .child(div().id(ids::PALETTE).child(palette.clone()).test_support())
+            .child(
+                div()
+                    .id(ids::PALETTE)
+                    .capture_action(move |_: &Confirm, _, cx| {
+                        heeds.update(cx, |palette, _| palette.heeds_the_enter());
+                    })
+                    .child(palette.clone())
+                    .test_support(),
+            )
     });
     state.update(cx, |state, cx| state.focus(window, cx));
     Some(opened)
