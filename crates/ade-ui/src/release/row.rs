@@ -1,5 +1,5 @@
 use ade_words as say;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, v_flex};
@@ -175,6 +175,21 @@ pub(crate) fn flying(cx: &App) -> Option<impl IntoElement + use<>> {
     let flight = own.flight(cx).filter(|flight| !flight.has_landed())?;
     let release = shown_release(cx).filter(|_| !is_put_off(cx))?;
     Some(over_the_sidebar(release, flight, &own.slot))
+}
+
+pub(crate) fn beside_the_toggle(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Button> {
+    let (name, told) = said(cockpit, cx).filter(|_| !is_put_off(cx))?;
+    let spoken = SharedString::from(say::update::says(&name, &told.line));
+    let cockpit = cockpit.clone();
+    let button = Button::new(ids::TITLE_RELEASE)
+        .ghost()
+        .children(sign(size::ICON.px(), cx))
+        .accessibility_label(spoken.clone())
+        .tooltip(spoken)
+        .on_click(move |_, _, cx| {
+            cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+        });
+    Some(button)
 }
 
 pub(crate) fn setting(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement> {

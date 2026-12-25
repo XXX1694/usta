@@ -10,6 +10,7 @@ use gpui_kit::{
 use crate::cockpit::{CenterView, Cockpit, HomeKey};
 use crate::fill;
 use crate::ids;
+use crate::release;
 use crate::shortcuts::{NextNeedsYou, ToggleSidebar};
 use crate::theme::layout;
 use crate::tokens::{size, space};
@@ -75,6 +76,7 @@ pub fn row(
         return row;
     }
     row.child(sidebar_toggle(cockpit, cx))
+        .children(release::beside_the_toggle(cockpit, cx))
         .children(waiting_button(cockpit, Sign::Dot, worded, cx))
 }
 

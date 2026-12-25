@@ -23,7 +23,7 @@ pub(crate) use self::begin::{finish, hands_for};
 pub(crate) use self::frame::frame;
 pub use self::hands::{Brought, Hands, Way};
 pub(crate) use self::known::turns;
-pub(crate) use self::row::{flying, row, setting};
+pub(crate) use self::row::{beside_the_toggle, flying, row, setting};
 pub use self::update::{arrive, watch};
 pub(crate) use self::update::{unfolds, update};
 use crate::{demo, offscreen};
