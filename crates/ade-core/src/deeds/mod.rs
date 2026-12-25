@@ -13,6 +13,7 @@ use crate::toil::Toil;
 
 const SERVER: &str = "usta";
 pub const SHELL_TOOL: &str = "Bash";
+pub const WRITE_TOOL: &str = "Write";
 const SILENT: [&str; 5] = [
     "ToolSearch",
     "report_progress",

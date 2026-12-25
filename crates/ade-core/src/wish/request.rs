@@ -46,8 +46,8 @@ impl Request<'_> {
         let act = match self.tool {
             deeds::SHELL_TOOL => return self.of_a_command(),
             "Edit" | "MultiEdit" | "NotebookEdit" => file().map(Act::EditFile),
-            "Write" if self.replaces => file().map(Act::ReplaceFile),
-            "Write" => file().map(Act::CreateFile),
+            deeds::WRITE_TOOL if self.replaces => file().map(Act::ReplaceFile),
+            deeds::WRITE_TOOL => file().map(Act::CreateFile),
             "WebFetch" => Some(Act::OpenPage(host_of(self.what))),
             "WebSearch" => Some(Act::SearchWeb),
             _ => None,

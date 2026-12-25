@@ -10,7 +10,7 @@ const ENDINGS: [&str; 9] = [
     ".npmrc",
     "_history",
 ];
-const FOLDERS: [&str; 6] = [".ssh", ".aws", ".kube", ".gnupg", ".docker", "Keychains"];
+const FOLDERS: [&str; 5] = [".ssh", ".aws", ".kube", ".gnupg", ".docker"];
 const PLACES: [&str; 3] = [".config/gh", ".config/gcloud", "~/Library"];
 const FILES: [&str; 2] = [".pgpass", ".envrc"];
 const EXAMPLES: [&str; 4] = [".example", ".sample", ".template", ".dist"];

@@ -1,7 +1,7 @@
 use ade_core::{
     AgentKind, AgentStatus, Fact, GateStatus, TaskSession, TimelineItem, TracePayload, time,
 };
-use ade_words::{self as say, Told as Asked, Tongue};
+use ade_words::{self as say, Tongue};
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -24,14 +24,6 @@ const NEEDS_YOU: &str = "Needs you";
 const CHECKS_FAILED: &str = "Checks failed";
 const STOPPED: &str = "Failed";
 const READY: &str = "Ready for review";
-const WISHES: [(&str, &str); 6] = [
-    ("Edit", "Wants to edit"),
-    ("MultiEdit", "Wants to edit"),
-    ("NotebookEdit", "Wants to edit"),
-    ("Write", "Wants to write"),
-    ("WebFetch", "Wants to open"),
-    ("WebSearch", "Wants to search for"),
-];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flag {
@@ -134,15 +126,10 @@ pub fn mark(session: &TaskSession, lit: bool, place: &'static str, cx: &App) -> 
 }
 
 fn wish(session: &TaskSession) -> Option<String> {
-    let known = session.asking().and_then(|fact| match fact {
-        Fact::Wants(wish) => Some(wish.wants()),
-        Fact::Told(Asked::AllowTool { tool, what }) => {
-            let (_, wish) = WISHES.iter().find(|(name, _)| *name == tool)?;
-            Some(format!("{wish} {what}"))
-        }
-        _ => None,
-    });
-    known.or_else(|| session.attention_said())
+    match session.asking() {
+        Some(Fact::Wants(wish)) => Some(wish.wants()),
+        _ => session.attention_said(),
+    }
 }
 
 fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
@@ -239,6 +226,7 @@ impl Told {
 #[cfg(test)]
 mod tests {
     use ade_core::{DiffStat, SessionTask, TaskState};
+    use ade_words::Told as Asked;
 
     use super::*;
 
@@ -278,10 +266,7 @@ mod tests {
             super::wish(&session).unwrap_or_default()
         };
         assert_eq!(wish("Allow Bash: npm test"), "Wants to run the tests");
-        assert_eq!(
-            wish("Allow Edit: lib/app.dart"),
-            "Wants to edit lib/app.dart"
-        );
+        assert_eq!(wish("Allow Edit: lib/app.dart"), "Wants to edit app.dart");
         assert_eq!(
             wish("Allow Usta to tap Sign in"),
             "Allow Usta to tap Sign in"
