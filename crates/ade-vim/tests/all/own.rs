@@ -146,6 +146,18 @@ fn a_click_ends_what_was_begun() {
     assert_eq!(desk.shown(), "one tw|o\n", "nothing was deleted");
     desk.vim.is_moved(0..3, 3);
     assert_eq!(desk.vim.mode(), Mode::Visual);
+    desk.cursor = 3;
+    desk.presses("d");
+    assert_eq!(
+        desk.shown(),
+        "| two\n",
+        "three letters, as they were chosen"
+    );
+    desk.vim.is_moved(1..3, 1);
+    desk.cursor = 1;
+    desk.presses("d");
+    assert_eq!(desk.shown(), " |o\n", "and from the end to the start");
+    desk.vim.is_moved(0..1, 1);
     desk.vim.is_moved(1..1, 1);
     assert_eq!(desk.vim.mode(), Mode::Normal);
 }

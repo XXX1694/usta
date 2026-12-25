@@ -55,6 +55,7 @@ pub struct Vim {
     pub(crate) column: Option<Column>,
     pub(crate) anchor: usize,
     pub(crate) head: usize,
+    is_chosen_outside: bool,
     pub(crate) sought: Option<Sought>,
     pub(crate) pattern: Option<(Regex, bool)>,
     pub(crate) prompt: Option<Prompt>,
@@ -116,9 +117,22 @@ impl Vim {
             false => selection.start,
         };
         self.head = cursor;
+        self.is_chosen_outside = true;
+    }
+
+    fn stands_on_the_last_letter(&mut self, text: Text<'_>) {
+        if !std::mem::take(&mut self.is_chosen_outside) || !self.is_visual() {
+            return;
+        }
+        let end = match self.anchor < self.head {
+            true => &mut self.head,
+            false => &mut self.anchor,
+        };
+        *end = text.before(*end).map_or(0, |(at, _)| at);
     }
 
     pub fn takes(&mut self, key: Key, view: &View<'_>) -> Did {
+        self.stands_on_the_last_letter(Text(view.text));
         let mut hand = Hand {
             sheet: Sheet::over(view.text),
             at: match self.mode {

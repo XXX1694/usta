@@ -42,6 +42,12 @@ struct Left {
     cursor: usize,
 }
 
+impl Left {
+    fn is_still(&self, field: &EditorState) -> bool {
+        self.chosen == field.selected_range() && self.cursor == field.cursor()
+    }
+}
+
 fn told(news: &News) -> String {
     match news {
         News::NotFound(words) => say::code::not_found(words),

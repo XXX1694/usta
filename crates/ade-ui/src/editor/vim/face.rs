@@ -29,12 +29,18 @@ pub(in crate::editor) fn block(
     let (mode, _) = page.mode_of_vim()?;
     let is_shown = mode != Mode::Insert && page.front()?.read(cx).field() == Some(field);
     let field = is_shown.then(|| field.clone())?;
-    let head = page.pilot.as_ref()?.vim.head();
+    let pilot = page.pilot.as_ref()?;
+    let (head, left) = (pilot.vim.head(), pilot.left.clone());
     let drawn = canvas(
         |_, _, _| (),
         move |_, (), window: &mut Window, cx: &mut App| {
             let read = field.read(cx);
-            let at = head.min(read.text().len());
+            let is_still = left.as_ref().is_some_and(|left| left.is_still(read));
+            let is_as_it_was = is_still && read.text().is_char_boundary(head);
+            let at = match is_as_it_was {
+                true => head,
+                false => read.cursor(),
+            };
             let letter = read.text().slice(at..).chars().next();
             let end = at + letter.map_or(0, char::len_utf8);
             let is_seen = read.focus_handle(cx).is_focused(window);
