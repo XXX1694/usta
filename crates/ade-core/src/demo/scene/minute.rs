@@ -11,7 +11,7 @@ use super::receipts_steps::read;
 use super::teller::Teller;
 use super::{Shows, Staged};
 use crate::demo::script::Step;
-use crate::session::{AgentStatus, GateStatus};
+use crate::session::AgentStatus;
 
 pub const MINUTE_TASK: &str = "Add Face ID to the sign-in screen";
 pub const MINUTE_COMMIT: &str = "feat: Face ID on the sign-in screen";

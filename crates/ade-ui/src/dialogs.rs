@@ -7,7 +7,7 @@ use ade_words as say;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::dialog::{Dialog, DialogEntrance};
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 
