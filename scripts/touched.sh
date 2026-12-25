@@ -7,6 +7,10 @@ case "$branch" in
   beta | v* | super/release-*) echo "parts=$whole"; exit 0 ;;
 esac
 
+case "$(git log -1 --format=%s)" in
+  "compile: "*) echo "crates="; echo 'parts=[{"part":"lint","run":"lint"}]'; exit 0 ;;
+esac
+
 base=""
 fewest=""
 for ref in origin/beta $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/super/release-*'); do
