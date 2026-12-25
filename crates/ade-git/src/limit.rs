@@ -6,6 +6,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "macos")]
+use crate::processes;
+
 const POLL: Duration = Duration::from_millis(40);
 const WATCHFUL: Duration = Duration::from_millis(10);
 const ALONE: Duration = Duration::from_secs(2);
@@ -103,12 +106,19 @@ pub(crate) fn output_while(
         if let Some((why, since)) = stops.take() {
             let is_free = || !watch.writes() || since.elapsed() >= MAY_WRITE_ON;
             if is_free() {
-                holds_still(&child);
+                let whom = match why {
+                    Ended::Disturbed => Whom::All,
+                    _ => Whom::Git,
+                };
+                holds_still(&child, whom);
                 if is_free() {
+                    if whom == Whom::All {
+                        goes_no_further(child.id());
+                    }
                     stop(&mut child)?;
                     return Ok(why);
                 }
-                goes_on(&child);
+                goes_on(&child, whom);
             }
             stops = Some((why, since));
         }
@@ -157,24 +167,82 @@ fn stop(child: &mut Child) -> io::Result<()> {
     child.wait().map(|_| ())
 }
 
+#[cfg(target_os = "macos")]
+fn goes_no_further(leader: u32) {
+    let hear = |all: &[i32], signal| {
+        for process in all {
+            unsafe { libc::kill(*process, signal) };
+        }
+    };
+    let deadline = Instant::now() + GRACE;
+    let mut told = Vec::new();
+    while Instant::now() < deadline {
+        let (gits, others): (Vec<i32>, Vec<i32>) = all_stand_still(leader)
+            .into_iter()
+            .partition(|process| processes::is_git(*process));
+        hear(&others, libc::SIGKILL);
+        hear(&gits, libc::SIGTERM);
+        hear(&gits, libc::SIGCONT);
+        if others.is_empty() && gits == told {
+            return;
+        }
+        told = gits;
+        thread::sleep(UNTIL_IT_STANDS);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn all_stand_still(leader: u32) -> Vec<i32> {
+    let mut known = Vec::new();
+    loop {
+        signal(leader, libc::SIGSTOP);
+        let mut all = processes::of_group(leader);
+        all.sort_unstable();
+        if all == known {
+            return all;
+        }
+        known = all;
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn goes_no_further(leader: u32) {
+    signal(leader, libc::SIGCONT);
+}
+
 fn tell(child: &Child, signal: i32) {
     if let Ok(leader) = i32::try_from(child.id()) {
         unsafe { libc::kill(leader, signal) };
     }
 }
 
-fn holds_still(child: &Child) {
-    tell(child, libc::SIGSTOP);
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Whom {
+    Git,
+    All,
+}
+
+fn holds_still(child: &Child, whom: Whom) {
+    hears(child, whom, libc::SIGSTOP);
     thread::sleep(UNTIL_IT_STANDS);
 }
 
-fn goes_on(child: &Child) {
-    tell(child, libc::SIGCONT);
+fn goes_on(child: &Child, whom: Whom) {
+    hears(child, whom, libc::SIGCONT);
+}
+
+fn hears(child: &Child, whom: Whom, told: i32) {
+    match whom {
+        Whom::Git => tell(child, told),
+        Whom::All => {
+            signal(child.id(), told);
+        }
+    }
 }
 
 fn ends_first(child: &mut Child) -> io::Result<()> {
     tell(child, libc::SIGINT);
-    goes_on(child);
+    goes_on(child, Whom::Git);
     let deadline = Instant::now() + ALONE;
     while child.try_wait()?.is_none() && Instant::now() < deadline {
         thread::sleep(WATCHFUL);
@@ -287,5 +355,35 @@ mod tests {
             told.lines().count() <= 1,
             "it was held again and again: {told}"
         );
+    }
+
+    struct UntilSomebodyComes(std::path::PathBuf);
+
+    impl Watch for UntilSomebodyComes {
+        fn begins(&mut self, _: u32) {}
+
+        fn is_alone(&mut self) -> bool {
+            !self.0.exists()
+        }
+
+        fn writes(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn nothing_takes_a_further_step_once_somebody_came() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = |name: &str| folder.path().join(name);
+        let tests = "trap 'exit 1' INT\ntouch came\nwhile :; do sleep 0.02; done\n";
+        std::fs::write(place("tests.sh"), tests).unwrap();
+        std::fs::write(place("check.sh"), "sh tests.sh\ntouch went-on\n").unwrap();
+        let mut git = Command::new("git");
+        git.args(["-c", "alias.checks=!sh check.sh", "checks"]);
+        git.current_dir(folder.path());
+        let mut watch = UntilSomebodyComes(place("came"));
+        let ended = output_while(&mut git, &Limit::of(ENDS_ITSELF), &mut watch).unwrap();
+        assert!(matches!(ended, Ended::Disturbed));
+        assert!(!place("went-on").exists(), "the check went on");
     }
 }
