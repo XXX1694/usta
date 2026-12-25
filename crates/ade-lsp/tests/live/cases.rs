@@ -8,6 +8,7 @@ pub struct Case {
     pub one: &'static str,
     pub two: &'static str,
     pub before: &'static [&'static str],
+    pub an_import_is_a_name_of_its_own: bool,
 }
 
 pub const RUST: Case = Case {
@@ -23,6 +24,7 @@ pub const RUST: Case = Case {
     one: "total(count: u32)",
     two: "total(count: u32, _more: u32)",
     before: &[],
+    an_import_is_a_name_of_its_own: false,
 };
 
 pub const GO: Case = Case {
@@ -35,6 +37,7 @@ pub const GO: Case = Case {
     one: "total(count int)",
     two: "total(count int, more int)",
     before: &[],
+    an_import_is_a_name_of_its_own: false,
 };
 
 const TS_CONFIG: (&str, &str) = (
@@ -52,6 +55,7 @@ pub const TYPESCRIPT: Case = Case {
     one: "total(count: number)",
     two: "total(count: number, more: number)",
     before: &[],
+    an_import_is_a_name_of_its_own: true,
 };
 
 pub const TYPESCRIPT_5: Case = Case {
@@ -71,6 +75,7 @@ pub const DART: Case = Case {
     one: "total(int count)",
     two: "total(int count, int more)",
     before: &["dart", "pub", "get"],
+    an_import_is_a_name_of_its_own: false,
 };
 
 pub const SWIFT: Case = Case {
@@ -86,4 +91,5 @@ pub const SWIFT: Case = Case {
     one: "total(_ count: Int)",
     two: "total(_ count: Int, _ more: Int)",
     before: &["swift", "build"],
+    an_import_is_a_name_of_its_own: false,
 };

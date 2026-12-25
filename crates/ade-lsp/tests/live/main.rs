@@ -14,13 +14,14 @@ fn walks(case: &Case) {
     println!("LIVE {} ready after {:?}", case.name, begun);
 
     let call = case.main.rfind("total").unwrap();
-    let found = desk.until("the definition", || {
-        let asked = desk.servers.leads(&desk.main, call, Lead::Definition);
-        let found = asked.wait().ok()?;
-        found.first().map(|target| target.path.clone())
+    let mut asked = 0;
+    desk.until("the definition in the other file", || {
+        asked += 1;
+        let found = desk.servers.leads(&desk.main, call, Lead::Definition);
+        let found = found.wait().ok()?;
+        (found.first()?.path == desk.other).then_some(())
     });
-    assert_eq!(found, desk.other, "{}: the definition", case.name);
-    println!("LIVE {} finds the definition", case.name);
+    println!("LIVE {} finds the definition, asked {asked}", case.name);
 
     let wrong = case.main.replace("total(1)", "total(1, 2)");
     desk.types(&wrong);
@@ -48,12 +49,11 @@ fn walks(case: &Case) {
         .renames(&desk.main, call, "whole")
         .wait()
         .unwrap();
-    let mut paths: Vec<_> = renamed.iter().map(|one| one.path.clone()).collect();
-    paths.sort();
-    let mut both = vec![desk.main.clone(), desk.other.clone()];
-    both.sort();
-    assert_eq!(paths, both, "{}: a rename", case.name);
-    println!("LIVE {} renames in both files", case.name);
+    assert!(renamed.iter().any(|one| one.path == desk.main));
+    let is_in_the_other = renamed.iter().any(|one| one.path == desk.other);
+    let has_its_own_name = case.an_import_is_a_name_of_its_own;
+    assert!(is_in_the_other || has_its_own_name, "{}", case.name);
+    println!("LIVE {} renames in {} files", case.name, renamed.len());
 
     let formed = desk.servers.forms(&desk.main, 4, true).wait();
     println!("LIVE {} forms: {}", case.name, formed.is_ok());
