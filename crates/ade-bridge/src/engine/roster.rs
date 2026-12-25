@@ -1,14 +1,38 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::Arc;
 
 use ade_core::{EventId, TraceEvent};
 
 use crate::agent::Agent;
 
+const REPORTS_KEPT: usize = 64;
+
+#[derive(Debug, Default)]
+enum HandedIn {
+    #[default]
+    NotYet,
+    Told(Arc<TraceEvent>),
+    LongAgo,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Round {
     call: Option<String>,
-    pub(super) handed_in: Option<TraceEvent>,
+    handed_in: HandedIn,
     pub(super) in_its_own_words: bool,
+}
+
+impl Round {
+    pub(super) fn has_handed_in(&self) -> bool {
+        !matches!(self.handed_in, HandedIn::NotYet)
+    }
+
+    pub(super) fn report(&self) -> Option<Arc<TraceEvent>> {
+        match &self.handed_in {
+            HandedIn::Told(row) => Some(Arc::clone(row)),
+            HandedIn::NotYet | HandedIn::LongAgo => None,
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -22,6 +46,7 @@ struct Listed {
 #[derive(Debug, Default)]
 pub(super) struct Roster {
     listed: BTreeMap<String, Listed>,
+    reports: VecDeque<(String, usize)>,
 }
 
 impl Roster {
@@ -58,7 +83,7 @@ impl Roster {
         let rounds = &mut self.listed(id).rounds;
         let is_past = |last: &Round| {
             let is_told_now = call.is_some() && last.call.is_none();
-            last.handed_in.is_some() && !is_told_now
+            last.has_handed_in() && !is_told_now
         };
         if rounds.last().is_none_or(is_past) {
             rounds.push(Round::default());
@@ -70,24 +95,73 @@ impl Roster {
         }
     }
 
-    pub(super) fn round(&mut self, id: &str, call: Option<&str>) -> &mut Round {
+    fn place_of(&mut self, id: &str, call: Option<&str>) -> usize {
         let rounds = &mut self.listed(id).rounds;
         let named = |round: &Round| call.is_some() && round.call.as_deref() == call;
-        let at = rounds.iter().rposition(named).unwrap_or_else(|| {
+        rounds.iter().rposition(named).unwrap_or_else(|| {
             if rounds.is_empty() {
                 rounds.push(Round::default());
             }
             rounds.len() - 1
-        });
-        &mut rounds[at]
+        })
+    }
+
+    pub(super) fn round(&mut self, id: &str, call: Option<&str>) -> &mut Round {
+        let at = self.place_of(id, call);
+        &mut self.listed(id).rounds[at]
+    }
+
+    fn told_at(&mut self, id: &str, call: Option<&str>, late: bool) -> usize {
+        let rounds = self.listed(id).rounds.len();
+        let before = rounds.checked_sub(2).filter(|_| late);
+        before.unwrap_or_else(|| self.place_of(id, call))
     }
 
     pub(super) fn told_of(&mut self, id: &str, call: Option<&str>, late: bool) -> &mut Round {
-        let rounds = self.listed(id).rounds.len();
-        match rounds.checked_sub(2).filter(|_| late) {
-            Some(before) => &mut self.listed(id).rounds[before],
-            None => self.round(id, call),
+        let at = self.told_at(id, call, late);
+        &mut self.listed(id).rounds[at]
+    }
+
+    pub(super) fn hands_in(&mut self, id: &str, row: Arc<TraceEvent>) {
+        let at = self.place_of(id, None);
+        self.keep_the_report(id, at, row);
+    }
+
+    pub(super) fn is_told(
+        &mut self,
+        id: &str,
+        call: Option<&str>,
+        late: bool,
+        row: Arc<TraceEvent>,
+    ) -> &mut Round {
+        let at = self.told_at(id, call, late);
+        self.keep_the_report(id, at, row);
+        &mut self.listed(id).rounds[at]
+    }
+
+    fn keep_the_report(&mut self, id: &str, at: usize, row: Arc<TraceEvent>) {
+        self.listed(id).rounds[at].handed_in = HandedIn::Told(row);
+        self.reports.retain(|(of, round)| of != id || *round != at);
+        self.reports.push_back((id.to_owned(), at));
+        while self.reports.len() > REPORTS_KEPT {
+            let Some((of, round)) = self.reports.pop_front() else {
+                break;
+            };
+            let listed = self.listed.get_mut(&of);
+            if let Some(past) = listed.and_then(|listed| listed.rounds.get_mut(round)) {
+                past.handed_in = HandedIn::LongAgo;
+            }
         }
+    }
+
+    pub(super) fn forget(&mut self, id: &str) {
+        self.listed.remove(id);
+        self.reports.retain(|(of, _)| of != id);
+    }
+
+    pub(super) fn strangers(&self, is_known: impl Fn(&str) -> bool) -> Vec<String> {
+        let unknown = self.listed.keys().filter(|id| !is_known(id));
+        unknown.cloned().collect()
     }
 
     pub(super) fn owes_the_words_of_a_past_round(&self, id: &str) -> bool {
@@ -95,7 +169,7 @@ impl Roster {
         let Some([.., before, last]) = rounds else {
             return false;
         };
-        last.handed_in.is_none() && before.handed_in.is_some() && !before.in_its_own_words
+        !last.has_handed_in() && before.has_handed_in() && !before.in_its_own_words
     }
 
     pub(super) fn went_on_since(&self, id: &str, call: Option<&str>) -> bool {
@@ -144,14 +218,34 @@ mod tests {
     const A: &str = "a0000000000000001";
     const B: &str = "a0000000000000002";
 
-    fn row() -> TraceEvent {
-        TraceEvent::new(
+    fn row() -> Arc<TraceEvent> {
+        Arc::new(TraceEvent::new(
             SessionId::new(),
             Stage::Direct,
             "x",
             TraceKind::Subagent,
             "",
-        )
+        ))
+    }
+
+    #[test]
+    fn only_the_latest_reports_are_known_by_heart() {
+        let mut roster = Roster::default();
+        let rows: Vec<Arc<TraceEvent>> = (0..500).map(|_| row()).collect();
+        for (number, row) in rows.iter().enumerate() {
+            let id = format!("a{number:016x}");
+            roster.begins(&id, None);
+            roster.hands_in(&id, Arc::clone(row));
+            roster.hands_in(&id, Arc::clone(row));
+        }
+        let held = rows.iter().filter(|row| Arc::strong_count(row) > 1);
+        assert_eq!(held.count(), REPORTS_KEPT);
+        let (first, last) = (format!("a{:016x}", 0), format!("a{:016x}", 499));
+        assert!(roster.round(&last, None).report().is_some());
+        assert!(roster.round(&first, None).report().is_none());
+        assert!(roster.round(&first, None).has_handed_in());
+        roster.begins(&first, None);
+        assert!(!roster.round(&first, None).has_handed_in(), "it went on");
     }
 
     #[test]
@@ -160,23 +254,23 @@ mod tests {
         roster.begins(A, None);
         roster.begins(A, Some("toolu_launch"));
         assert!(!roster.went_on_since(A, Some("toolu_launch")));
-        roster.round(A, None).handed_in = Some(row());
+        roster.hands_in(A, row());
         roster.begins(A, Some("toolu_message"));
         roster.begins(A, None);
         assert!(roster.went_on_since(A, Some("toolu_launch")));
         assert!(!roster.went_on_since(A, Some("toolu_message")));
-        assert!(roster.round(A, Some("toolu_launch")).handed_in.is_some());
-        assert!(roster.round(A, Some("toolu_message")).handed_in.is_none());
-        assert!(roster.round(A, Some("toolu_of_nobody")).handed_in.is_none());
+        assert!(roster.round(A, Some("toolu_launch")).has_handed_in());
+        assert!(!roster.round(A, Some("toolu_message")).has_handed_in());
+        assert!(!roster.round(A, Some("toolu_of_nobody")).has_handed_in());
     }
 
     #[test]
     fn an_agent_the_turn_waited_for_hands_in_before_its_launch_returns() {
         let mut roster = Roster::default();
         roster.begins(A, None);
-        roster.round(A, None).handed_in = Some(row());
+        roster.hands_in(A, row());
         roster.launched(A, &Agent::Main, None, Some("toolu_launch"));
-        assert!(roster.round(A, Some("toolu_launch")).handed_in.is_some());
+        assert!(roster.round(A, Some("toolu_launch")).has_handed_in());
         assert!(!roster.went_on_since(A, Some("toolu_launch")));
     }
 
