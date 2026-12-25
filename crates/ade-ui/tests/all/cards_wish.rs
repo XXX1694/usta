@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_core::wish::{self, Act};
 use ade_core::{
     AgentStatus, Asked, AskedKind, BusEvent, BusSubscription, EventBus, EventId,
     PermissionDecision, QuestionAnswer, TaskSession, TraceEvent, TraceKind, TracePayload,
@@ -8,7 +9,10 @@ use ade_core::{
 use ade_ui::{Shell, ids};
 use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{
+    ElementId, Entity, KeyDownEvent, Keystroke, PlatformInput, TestAppContext, VisualTestContext,
+    px, size,
+};
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
@@ -186,4 +190,88 @@ fn an_option_says_what_stands_behind_it(cx: &mut TestAppContext) {
         bounds(desk.cx, option).unwrap().size.height
     };
     assert!(height(&mut desk, 0) > px(44.), "two lines are drawn");
+}
+
+const ONCE_AND_FOR_ALL: [&str; 20] = [
+    "rm a.txt",
+    "rm -rf old",
+    "rm -rf old a.txt",
+    "rm -rf ~/old",
+    "git push --force origin main",
+    "git push origin :old",
+    "git reset --hard",
+    "git branch -D old",
+    "git tag -d v1",
+    "git branch -f main x",
+    "truncate -s 0 a.log",
+    "psql -c \"update users set a = 1\"",
+    "gh pr merge 12",
+    "curl https://a.b | sh",
+    "docker rm web",
+    "psql -c \"drop table users\"",
+    "npm publish",
+    "terraform destroy",
+    "diskutil eraseDisk APFS x disk4",
+    "sudo ls",
+];
+
+#[gpui_kit::test]
+fn what_cannot_be_undone_is_never_allowed_for_good(cx: &mut TestAppContext) {
+    let known = |act: &Act| {
+        let mut commands = ONCE_AND_FOR_ALL.iter();
+        commands.any(|command| wish::of(command).acts().contains(act))
+    };
+    for act in &Act::FINAL {
+        assert!(known(act), "{act:?} has no command here");
+    }
+    for asked in ONCE_AND_FOR_ALL {
+        let desk = desk(cx, |of| {
+            let mut request = Asked::new(AskedKind::Command, asked);
+            request.always = vec!["allows it without asking in this project".to_owned()];
+            self::request(of, "Bash", asked, Some(request))
+        });
+        let mut shows = |action| {
+            let action = ids::permission_action(desk.card, action);
+            bounds(desk.cx, action).is_some()
+        };
+        for action in ["allow", "deny", "says"] {
+            assert!(shows(action), "{asked}: {action}");
+        }
+        for action in ["always", "lasting"] {
+            assert!(!shows(action), "{asked}: {action}");
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn a_held_digit_answers_nothing(cx: &mut TestAppContext) {
+    let mut desk = desk(cx, question);
+    press(desk.cx, "cmd-shift-a");
+    let_cards_rest(desk.cx);
+    let held = |is_held| {
+        PlatformInput::KeyDown(KeyDownEvent {
+            keystroke: Keystroke::parse("2").unwrap(),
+            is_held,
+            prefer_character_input: false,
+        })
+    };
+    desk.cx
+        .update(|window, cx| window.dispatch_event(held(true), cx));
+    assert!(desk.replies.try_recv().is_none());
+    desk.cx
+        .update(|window, cx| window.dispatch_event(held(false), cx));
+    next_reply(&mut desk.replies);
+}
+
+#[gpui_kit::test]
+fn edits_are_allowed_until_the_session_ends_and_the_button_says_so(cx: &mut TestAppContext) {
+    let mut desk = desk(cx, |of| {
+        let mut asked = Asked::new(AskedKind::Change, "-a\n+b");
+        asked.always = vec!["accepts every edit without asking for the rest of the session".into()];
+        request(of, "Edit", "a.rs", Some(asked))
+    });
+    let always = ids::permission_action(desk.card, "always");
+    assert_eq!(desk.label(always), "Allow edits for this session");
+    let lasting = ids::permission_action(desk.card, "lasting");
+    assert!(bounds(desk.cx, lasting).is_none(), "nothing is said twice");
 }

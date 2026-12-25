@@ -52,7 +52,7 @@ pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
-pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId};
+pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use made::{Claim, GitCommand};

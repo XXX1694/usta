@@ -53,18 +53,30 @@ fn retold(told: &str, known: &[Template], inner: fn(&str) -> String) -> Option<S
     known.find_map(|template| Some(template(&inner(within(told, *template)?))))
 }
 
+fn quoted(told: &str) -> String {
+    let inside = told
+        .strip_prefix('"')
+        .and_then(|told| told.strip_suffix('"'));
+    inside.map_or_else(|| told.to_owned(), say::cards::quoted)
+}
+
+pub(super) fn is_about_every_edit(told: &str) -> bool {
+    let known = || say::cards::to_the_end_of_the_session(say::cards::accepts_every_edit());
+    said_in(Tongue::English, known) == told
+}
+
 pub(super) fn note(told: &str) -> String {
     phrase(told, &NOTES).unwrap_or_else(|| revealed(told).into_owned())
 }
 
 fn uses(told: &str) -> String {
-    retold(told, &USES, str::to_owned).unwrap_or_else(|| told.to_owned())
+    retold(told, &USES, quoted).unwrap_or_else(|| told.to_owned())
 }
 
 fn rule(told: &str) -> String {
     phrase(told, &WHOLE)
         .or_else(|| retold(told, &RULES, uses))
-        .unwrap_or_else(|| told.to_owned())
+        .unwrap_or_else(|| quoted(told))
 }
 
 pub(super) fn lasting(told: &str) -> String {
@@ -80,11 +92,11 @@ mod tests {
     const RULES_OF_THE_BRIDGE: [(&str, &str); 7] = [
         (
             "\"npm test …\" in this project",
-            "\"npm test …\" в этом проекте",
+            "«npm test …» в этом проекте",
         ),
         (
             "\"npm test …\" for this session",
-            "\"npm test …\" в этой сессии",
+            "«npm test …» в этой сессии",
         ),
         (
             "accepts every edit without asking for the rest of the session",
@@ -92,11 +104,11 @@ mod tests {
         ),
         (
             "allows commands that start with \"npm test\" without asking in this project",
-            "без вопроса разрешены команды, которые начинаются с \"npm test\" в этом проекте",
+            "без вопроса разрешены команды, которые начинаются с «npm test» в этом проекте",
         ),
         (
             "allows the command \"ls -la\" without asking in this project for everyone who works on it",
-            "без вопроса разрешены команды \"ls -la\" в этом проекте для всех, кто над ним работает",
+            "без вопроса разрешены команды «ls -la» в этом проекте для всех, кто над ним работает",
         ),
         (
             "refuses every use of Bash for the rest of the session",
@@ -108,7 +120,7 @@ mod tests {
     #[test]
     fn what_the_bridge_wrote_in_english_is_said_in_the_tongue_of_the_window() {
         for (english, _) in RULES_OF_THE_BRIDGE {
-            assert_eq!(lasting(english), english);
+            assert_eq!(lasting(english).replace(['“', '”'], "\""), english);
         }
         let _here = here(Tongue::Russian);
         for (english, russian) in RULES_OF_THE_BRIDGE {

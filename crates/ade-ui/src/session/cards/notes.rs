@@ -13,8 +13,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, Entity, EventEmitter, Hsla, KeyDownEvent, Pixels, Point,
-    Subscription, Window, canvas, div,
+    AnyElement, App, Bounds, Context, Div, Entity, EventEmitter, Hsla, KeyDownEvent, Pixels, Point,
+    Stateful, Subscription, Window, canvas, div,
 };
 
 use super::face::written;
@@ -272,7 +272,7 @@ pub(super) fn noted_steps(
     notes: &Entity<Notes>,
     ground: Hsla,
     cx: &App,
-) -> impl IntoElement + use<> {
+) -> Stateful<Div> {
     let own = notes.read(cx);
     let frame = Rc::clone(&own.frame);
     let (points, leaves, hears) = (notes.clone(), notes.clone(), notes.clone());

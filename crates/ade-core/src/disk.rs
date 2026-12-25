@@ -34,6 +34,11 @@ pub fn close_file(file: &Path) -> io::Result<()> {
     close(file, OWN_FILE, fs::Metadata::is_file)
 }
 
+pub fn close_socket(socket: &Path) -> io::Result<()> {
+    use std::os::unix::fs::FileTypeExt as _;
+    close(socket, OWN_FILE, |known| known.file_type().is_socket())
+}
+
 fn close(path: &Path, mode: u32, is_meant: fn(&fs::Metadata) -> bool) -> io::Result<()> {
     let known = fs::metadata(path)?;
     if !is_meant(&known) || known.permissions().mode() & EVERY_RIGHT == mode {

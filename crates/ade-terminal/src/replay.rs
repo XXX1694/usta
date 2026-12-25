@@ -59,12 +59,12 @@ const LEFT_OUT: [(TermMode, &str); 6] = [
     ),
 ];
 
-pub(crate) fn of<T: EventListener>(term: &mut Term<T>) -> Vec<u8> {
+pub(crate) fn of<T: EventListener>(term: &mut Term<T>, history: usize) -> Vec<u8> {
     let mut pen = Pen::default();
     if term.mode().contains(TermMode::ALT_SCREEN) {
         let shown = term.grid().clone();
         term.swap_alt();
-        screen(&mut pen, term);
+        screen(&mut pen, term, history);
         stand(&mut pen, term, &term.grid().cursor);
         term.swap_alt();
         *term.grid_mut() = shown;
@@ -73,7 +73,7 @@ pub(crate) fn of<T: EventListener>(term: &mut Term<T>) -> Vec<u8> {
         plain_letters(&mut pen);
         pen.say("\x1b[2J\x1b[H");
     }
-    screen(&mut pen, term);
+    screen(&mut pen, term, history);
     colors(&mut pen, term);
     let region = probes::region(term);
     let tabs = probes::tabs(term);
@@ -99,8 +99,8 @@ pub(crate) fn of<T: EventListener>(term: &mut Term<T>) -> Vec<u8> {
     pen.done()
 }
 
-fn screen<T>(pen: &mut Pen, term: &Term<T>) {
-    rows::write(pen, term.grid());
+fn screen<T>(pen: &mut Pen, term: &Term<T>, history: usize) {
+    rows::write(pen, term.grid(), history);
     let grid = term.grid();
     let saved = &grid.saved_cursor;
     stand(pen, term, saved);
