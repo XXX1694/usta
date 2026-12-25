@@ -36,10 +36,6 @@ case "$1 $2" in
 "notarytool log") echo "the log of $3" ;;
 "stapler validate") [ -f "$0.ticket" ] ;;
 esac"#;
-const KEYS: &str = r#"  1) 11AA "Apple Development: Somebody (AAAAAAAAAA)"
-  2) 22BB "Developer ID Application: Somebody (BBBBBBBBBB)"
-     2 valid identities found
-"#;
 
 pub struct Yard {
     pub room: TempDir,
