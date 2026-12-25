@@ -149,6 +149,18 @@ fn the_question_counts_what_goes_on() {
     for ((working, asking, others), expected) in told {
         assert_eq!(words(working, asking, others).as_deref(), expected);
     }
+    for (queued, more) in [
+        (1, "1 more task starts from the queue."),
+        (5, "5 more tasks start from the queue."),
+    ] {
+        let staying = Staying {
+            working: 2,
+            queued,
+            ..Staying::default()
+        };
+        let (_, note, _) = staying.words().unwrap();
+        assert_eq!(note, format!("They go on without the window. {more}"));
+    }
     let left_behind = Staying {
         working: 1,
         ..Staying::default()

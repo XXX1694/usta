@@ -5,7 +5,7 @@ use ade_core::{AgentKind, AgentStatus, TaskSession};
 use ade_host::Link;
 use ade_words as say;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, Global, Window, div};
+use gpui_kit::{App, Entity, Global, SharedString, Window, div};
 
 use super::{is_asking, leave, note_the_question};
 use crate::cockpit::Cockpit;
@@ -90,7 +90,7 @@ impl Staying {
         }
     }
 
-    pub fn words(self) -> Option<(String, &'static str, &'static str)> {
+    pub fn words(self) -> Option<(String, String, &'static str)> {
         let go_on = |count| match count {
             1 => (say::leaving::goes_on(), say::leaving::leave_it_working()),
             _ => (say::leaving::go_on(), say::leaving::leave_them_working()),
@@ -142,7 +142,10 @@ impl Staying {
             ),
             Self { others, .. } => (say::leaving::terminals_run(others), go_on(others)),
         };
-        Some((title, note, answer))
+        let has_somebody = self.working + self.asking + self.others > 0;
+        let more = (has_somebody && self.queued > 0).then(|| say::leaving::and_more(self.queued));
+        let note = [Some(note.to_owned()), more].into_iter().flatten();
+        Some((title, note.collect::<Vec<_>>().join(" "), answer))
     }
 }
 
@@ -206,7 +209,8 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
         leaves_all_working(cx);
         leave(cx);
     };
-    let body = move |_: &App| div().child(note);
+    let note = SharedString::from(note);
+    let body = move |_: &App| div().child(note.clone());
     decide(decision, body, window, cx, left, |_, cx| {
         stop_all_and_leave(cx);
     });
