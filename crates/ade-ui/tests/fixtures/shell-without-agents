@@ -1,0 +1,9 @@
+#!/bin/sh
+case "$*" in
+*'exec claude'* | *'exec codex'*)
+  stty raw -echo
+  printf 'ready\n'
+  exec cat -v
+  ;;
+esac
+exec /bin/sh "$@"

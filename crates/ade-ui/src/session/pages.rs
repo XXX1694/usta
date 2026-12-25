@@ -84,7 +84,7 @@ impl SessionView {
     }
 
     fn go_to_the_beginning(&mut self, cx: &mut Context<Self>) {
-        self.list.pause_following_tail();
+        self.goes_elsewhere();
         self.list.scroll_to(ListOffset {
             item_ix: 0,
             offset_in_item: Pixels::ZERO,

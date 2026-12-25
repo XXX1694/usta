@@ -14,7 +14,7 @@ use crate::ids;
 use crate::motion::{entering, now, progress};
 use crate::pulse::in_time;
 use crate::tokens::{Type, motion, size, space};
-use crate::widgets::{still_mark, toiling_mark};
+use crate::widgets::{still_mark, toiling_mark, waiting_mark};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Finished {
@@ -134,6 +134,42 @@ pub(super) fn thinking_bar(
         .aria_label(label)
         .test_support();
     Some(sheet.row(beside, line).into_any_element())
+}
+
+pub(super) fn waiting_line(
+    session: &TaskSession,
+    waited: Duration,
+    sheet: Sheet,
+    cx: &App,
+) -> AnyElement {
+    let sign = h_flex()
+        .h(size::ROW)
+        .child(waiting_mark(session.agent, size::MARK.px(), cx))
+        .into_any_element();
+    let (beside, inline) = sheet.placed(sign);
+    let told = say::status::waits_for_you();
+    let clock = SharedString::from(clock(waited));
+    let line = h_flex()
+        .id(ids::SESSION_WAITS)
+        .w_full()
+        .h(size::ROW)
+        .gap(space::S3)
+        .type_body()
+        .text_color(cx.theme().muted_foreground)
+        .children(inline)
+        .child(div().min_w_0().truncate().child(told))
+        .when(!cx.reduce_motion(), |line| {
+            line.child(
+                div()
+                    .flex_none()
+                    .type_note()
+                    .text_color(fill::idle(cx))
+                    .child(clock),
+            )
+        })
+        .aria_label(told)
+        .test_support();
+    sheet.row(beside, line).into_any_element()
 }
 
 pub(super) fn done_line(

@@ -52,7 +52,7 @@ impl SessionView {
         self.hold(item, window, cx);
         if let Some(first) = self.first_stop(item.key()) {
             if row + 1 < self.list.item_count() {
-                self.list.pause_following_tail();
+                self.goes_elsewhere();
             }
             self.list.scroll_to_reveal_item(row);
             window.focus(&first, cx);
@@ -62,7 +62,10 @@ impl SessionView {
 
     fn first_stop(&self, card: EventId) -> Option<FocusHandle> {
         if let Some(held) = self.cards.get(card) {
-            return Some(held.reading.focus.clone());
+            return Some(match held.is_final {
+                true => held.deny.clone(),
+                false => held.reading.focus.clone(),
+            });
         }
         let options = self.cards.options(card)?;
         let chosen = self.choice(card).unwrap_or_default();
@@ -104,7 +107,7 @@ impl SessionView {
             .collect();
         for card in answered {
             self.give_back(card, window, cx);
-            self.cards.forget(card);
+            self.last_seen = self.cards.let_go(card);
             self.close_slip(card, cx);
         }
     }
@@ -136,9 +139,15 @@ impl SessionView {
             return;
         }
         let walks = on.is_some() || options.card.is_focused(window);
-        let next = numbered(key)
-            .filter(|option| *option < count)
-            .or_else(|| stepped(key, on, count).filter(|_| walks));
+        if let Some(option) = numbered(key).filter(|option| *option < count) {
+            cx.stop_propagation();
+            if !event.is_held && self.is_meant(card, None, cx) {
+                self.choose(card, option, cx);
+                self.answer(card, None, window, cx);
+            }
+            return;
+        }
+        let next = stepped(key, on, count).filter(|_| walks);
         let Some(next) = next else {
             return;
         };

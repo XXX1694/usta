@@ -43,6 +43,8 @@ pub const SIDEBAR_EDGE: &str = "sidebar-edge";
 pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
+pub const SIDEBAR_LIST: &str = "sidebar-list";
+pub const SIDEBAR_PLATE: &str = "sidebar-plate";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
 pub const PALETTE_NOTHING: &str = "palette-nothing";
 pub const SHELL_COLUMNS: &str = "shell-columns";
@@ -126,17 +128,23 @@ pub fn sidebar_session(id: SessionId) -> ElementId {
 }
 
 pub fn sidebar_group(key: GroupKey) -> ElementId {
-    let name = match key {
-        GroupKey::Pinned => "pinned".to_owned(),
-        GroupKey::Active => "active".to_owned(),
-        GroupKey::Other => "other".to_owned(),
-        GroupKey::Project(id) => id.to_string(),
-    };
-    scoped("sidebar-group", name)
+    scoped("sidebar-group", key.name())
 }
 
 pub fn pulse(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("pulse", id.to_string()), place))
+}
+
+pub fn home_section(name: &'static str) -> ElementId {
+    scoped("home-section", name.to_owned())
+}
+
+pub fn home_more(name: &'static str) -> ElementId {
+    scoped("home-more", name.to_owned())
+}
+
+pub fn home_more_line(name: &'static str) -> ElementId {
+    scoped("home-more-line", name.to_owned())
 }
 
 pub fn home_card(id: SessionId) -> ElementId {

@@ -44,6 +44,7 @@ pub enum Scene {
     Home,
     Permission,
     PermissionEdit,
+    PermissionDelete,
     Plan,
     Question,
     Preview,
@@ -70,12 +71,13 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 20] = [
+    pub const ALL: [Scene; 21] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
         Scene::Permission,
         Scene::PermissionEdit,
+        Scene::PermissionDelete,
         Scene::Plan,
         Scene::Question,
         Scene::Preview,
@@ -100,6 +102,7 @@ impl Scene {
             Scene::Home => "home",
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
+            Scene::PermissionDelete => "permission-delete",
             Scene::Plan => "plan",
             Scene::Question => "question",
             Scene::Preview => "preview",
@@ -148,6 +151,7 @@ impl Scene {
             Scene::Home => &others::PAYMENTS,
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
+            Scene::PermissionDelete => &offline::DELETING,
             Scene::Plan => &offline::PLANNING,
             Scene::Question => &sign_in::ASKING,
             Scene::Preview => &sign_in::CHECKING,

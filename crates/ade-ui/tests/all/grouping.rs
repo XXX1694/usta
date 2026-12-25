@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use crate::support::{self, feed, open, open_session, project, session, trace};
 use ade_core::{
-    AgentStatus, BusEvent, GateStatus, PlanUsage, Project, SessionId, TaskSession, ToolStatus,
-    TraceKind, TracePayload,
+    AgentStatus, BusEvent, Cause, GateStatus, Limit, PlanUsage, Project, SessionId, TaskSession,
+    ToolStatus, TraceKind, TracePayload, Trouble, time,
 };
-use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, home_sections, is_moving, sidebar_groups};
+use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, is_moving, sidebar_groups};
 use ade_ui::ids;
 use chrono::TimeDelta;
 use gpui_kit::test::TestWindowExt;
@@ -44,38 +44,7 @@ fn state_of(harbor: &Project, sessions: &[TaskSession]) -> CockpitState {
 }
 
 #[test]
-fn home_puts_what_needs_you_first() {
-    let harbor = project("harbor_app");
-    let sessions = every_status(&harbor);
-    let state = state_of(&harbor, &sessions);
-
-    let layout: Vec<(HomeKey, Vec<String>)> = home_sections(&state)
-        .into_iter()
-        .map(|section| {
-            let titles = section
-                .sessions
-                .iter()
-                .map(|session| session.title.clone())
-                .collect();
-            (section.key, titles)
-        })
-        .collect();
-    assert_eq!(
-        layout,
-        [
-            (
-                HomeKey::NeedsYou,
-                vec!["Failed checks".to_owned(), "Asking header".to_owned()]
-            ),
-            (HomeKey::Working, vec!["Busy picker".to_owned()]),
-            (HomeKey::Review, vec!["Ready unlock".to_owned()]),
-            (HomeKey::Idle, vec!["Idle tidy-up".to_owned()]),
-        ]
-    );
-}
-
-#[test]
-fn a_session_keeps_its_place_when_it_asks_or_fails_its_checks() {
+fn a_session_goes_up_when_it_asks_and_the_others_keep_their_order() {
     let (harbor, atlas) = (project("harbor_app"), project("atlas-web"));
     let header = session(&atlas, "Sticky header", AgentStatus::Working);
     let unlock = session(&harbor, "Biometric unlock", AgentStatus::Working);
@@ -86,24 +55,71 @@ fn a_session_keeps_its_place_when_it_asks_or_fails_its_checks() {
     for session in [&header, &unlock, &picker] {
         state.apply(&BusEvent::Session(Arc::new(session.clone())), &mut changes);
     }
-    let order = [unlock.id, picker.id, header.id];
-    let active = |state: &CockpitState| -> Vec<SessionId> {
-        let groups = sidebar_groups(state, &[]);
-        assert_eq!(groups[0].key, GroupKey::Active);
-        groups[0]
-            .sessions
-            .iter()
-            .map(|session| session.id)
-            .collect()
+    let above = |state: &CockpitState| -> Vec<(GroupKey, Vec<SessionId>)> {
+        let groups = sidebar_groups(state, &[]).into_iter();
+        let moving = groups.filter(|group| !matches!(group.key, GroupKey::Project(_)));
+        let ids = moving.map(|group| {
+            let sessions = group.sessions.iter().map(|session| session.id);
+            (group.key, sessions.collect())
+        });
+        ids.collect()
     };
-    assert_eq!(active(&state), order);
+    let order = vec![unlock.id, picker.id, header.id];
+    assert_eq!(above(&state), [(GroupKey::Working, order)]);
 
     for status in [AgentStatus::NeedsYou, AgentStatus::GateFailed] {
-        let mut moved = unlock.clone();
+        let mut moved = picker.clone();
         moved.agent_status = status;
         moved.updated_at += TimeDelta::minutes(5);
         state.apply(&BusEvent::Session(Arc::new(moved)), &mut changes);
-        assert_eq!(active(&state), order);
+        assert_eq!(
+            above(&state),
+            [
+                (GroupKey::NeedsYou, vec![picker.id]),
+                (GroupKey::Working, vec![unlock.id, header.id]),
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_session_at_its_limit_rests_in_its_project_until_the_limit_is_over() {
+    let harbor = project("harbor_app");
+    let mut limited = session(&harbor, "Image cache", AgentStatus::NeedsYou);
+    let limit = Trouble::new(Cause::Limit(Limit::FiveHour));
+    let at = |minutes| Some(time::now() + TimeDelta::minutes(minutes));
+    limited.trouble = Some(limit.resetting(at(40)));
+    let key = |session: &TaskSession| {
+        let state = state_of(&harbor, std::slice::from_ref(session));
+        sidebar_groups(&state, &[])[0].key
+    };
+    assert_eq!(key(&limited), GroupKey::Project(harbor.id));
+    assert_eq!(HomeKey::of(&limited), HomeKey::Idle);
+    limited.trouble = limited.trouble.map(|limit| limit.resetting(at(-1)));
+    assert_eq!(key(&limited), GroupKey::NeedsYou);
+}
+
+#[test]
+fn who_asks_stands_above_what_was_cut_off_when_usta_closed() {
+    let harbor = project("harbor_app");
+    let mut cut = session(&harbor, "Map tiles", AgentStatus::Failed);
+    cut.trouble = Some(Trouble::new(Cause::Cut).cutting_short(true));
+    let asking = session(&harbor, "Sticky header", AgentStatus::NeedsYou);
+    let state = state_of(&harbor, &[cut.clone(), asking.clone()]);
+    let first = sidebar_groups(&state, &[]).remove(0);
+    let ids: Vec<SessionId> = first.sessions.iter().map(|session| session.id).collect();
+    assert_eq!(
+        (first.key, ids),
+        (GroupKey::NeedsYou, vec![asking.id, cut.id])
+    );
+    assert_eq!(state.needs_you_count(), 2);
+}
+
+#[test]
+fn a_folded_group_of_before_is_read_as_the_working_one() {
+    assert_eq!(GroupKey::named("active"), Some(GroupKey::Working));
+    for key in [GroupKey::Pinned, GroupKey::NeedsYou, GroupKey::Working] {
+        assert_eq!(GroupKey::named(&key.name()), Some(key));
     }
 }
 
@@ -152,7 +168,7 @@ fn home_draws_its_sessions_in_attention_order(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_sidebar_draws_pinned_then_active_then_projects(cx: &mut TestAppContext) {
+fn the_sidebar_draws_pinned_then_working_then_projects(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let atlas = project("atlas-web");
@@ -176,7 +192,7 @@ fn the_sidebar_draws_pinned_then_active_then_projects(cx: &mut TestAppContext) {
         cx,
         vec![
             ids::sidebar_group(GroupKey::Pinned),
-            ids::sidebar_group(GroupKey::Active),
+            ids::sidebar_group(GroupKey::Working),
             ids::sidebar_group(GroupKey::Project(harbor.id)),
             ids::sidebar_group(GroupKey::Project(atlas.id)),
         ]
@@ -243,19 +259,15 @@ fn failed_checks_are_told_the_same_way_everywhere() {
         sessions.into_iter().map(|session| session.id).collect()
     };
 
-    let home = home_sections(&state).remove(0);
-    assert_eq!(
-        (home.key, ids(home.sessions)),
-        (HomeKey::NeedsYou, failing.to_vec())
-    );
+    let mut on_home = state.on_home();
+    on_home.retain(|session| HomeKey::of(session) == HomeKey::NeedsYou);
+    assert_eq!(ids(on_home), failing);
     assert_eq!(state.needs_you_count(), 2);
     assert_eq!(ids(state.pending()), failing);
-    let active = sidebar_groups(&state, &[]).remove(0);
-    assert_eq!(active.key, GroupKey::Active);
-    assert_eq!(
-        ids(active.sessions),
-        [failing[0], failing[1], sessions[2].id]
-    );
+    let mut groups = sidebar_groups(&state, &[]).into_iter();
+    let mut next = || groups.next().map(|group| (group.key, ids(group.sessions)));
+    assert_eq!(next(), Some((GroupKey::NeedsYou, failing.to_vec())));
+    assert_eq!(next(), Some((GroupKey::Working, vec![sessions[2].id])));
 }
 
 #[test]
@@ -266,6 +278,7 @@ fn an_ended_session_is_never_drawn_as_an_active_one() {
         assert!(!is_moving(&ended), "{status:?}");
         let groups_of = state_of(&harbor, &[ended]);
         let groups = sidebar_groups(&groups_of, &[]);
-        assert!(groups.iter().all(|group| group.key != GroupKey::Active));
+        let is_of_a_project = |key| matches!(key, GroupKey::Project(_));
+        assert!(groups.iter().all(|group| is_of_a_project(group.key)));
     }
 }

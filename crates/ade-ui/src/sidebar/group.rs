@@ -8,13 +8,15 @@ use gpui_kit::component::{ActiveTheme, Sizable as _, Size, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, MouseButton, SharedString, TestSupportExt, Window, div,
+    transparent_black,
 };
 
 use super::Sidebar;
 use super::keys::Spot;
 use super::lines::Holds;
+use super::moves::Plated;
 use crate::brands::{command_icon, stack_mark};
-use crate::cockpit::{CenterView, GroupKey};
+use crate::cockpit::GroupKey;
 use crate::fault::sign_in_a_list;
 use crate::fill;
 use crate::shortcuts::AddProject;
@@ -133,13 +135,14 @@ impl Sidebar {
         &self,
         project: &Arc<Project>,
         holds: Holds,
+        plate: Plated,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id: ProjectId = project.id;
         let key = GroupKey::Project(id);
         let spot = Spot::Group(key);
-        let selected = self.cockpit.read(cx).view() == CenterView::Project(id);
+        let selected = plate.is_selected();
         let row = list_row(ids::sidebar_project(id), selected, window, cx);
         let here = self.walk.is_here(spot);
         let near = here && self.walk.holds(window, cx);
@@ -152,6 +155,7 @@ impl Sidebar {
         };
         self.walkable(row, spot, project.name.clone().into(), cx)
             .group(ROW_GROUP)
+            .when(plate == Plated::Beneath, |row| row.bg(transparent_black()))
             .h(size::ROW_SM)
             .type_meta()
             .text_color(ink)

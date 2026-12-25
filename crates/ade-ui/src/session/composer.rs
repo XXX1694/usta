@@ -2,19 +2,19 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use ade_core::{AgentKind, PermissionMode, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Focusable, MouseButton, Pixels, SharedString,
+    AnyElement, App, Context, Div, Entity, Focusable, Hsla, MouseButton, Pixels, SharedString,
     TestSupportExt, Window, canvas, div,
 };
 
 use super::SessionView;
 use super::controls::{Controls, Room};
-use super::input::CARD_OPEN;
 use super::{composer_keys, effort, goal, notice, shelf, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
@@ -99,12 +99,14 @@ pub(super) fn composer(
             .is_some_and(Wait::is_firm);
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
     let folded = block == Some(SendBlock::CardOpen);
+    let leans_in =
+        view.leans_in || window.last_input_was_keyboard() || !view.has_nothing_to_say(cx);
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) if takes => GOES_AFTER,
         Some(SendBlock::NotRunning) => NOT_RUNNING,
         Some(SendBlock::NotHeard) => GOES_LATER,
-        Some(SendBlock::CardOpen) => CARD_OPEN,
+        Some(SendBlock::CardOpen) => say::composer::answer_above_first(),
         Some(SendBlock::Asks) => GOES_AFTER_ANSWER,
     };
     let picks_mode = session.agent == AgentKind::Claude;
@@ -115,6 +117,7 @@ pub(super) fn composer(
     let is_promised = view.shelf.is_promised(session.id);
     let shelf = shelf::shelf(view, session.id, window, cx);
     let is_landed_on = view.shelf.is_landed_on();
+    let is_lit = (focused && (!folded || leans_in)) || is_landed_on;
     let controls = Controls {
         view: cx.entity(),
         session,
@@ -168,13 +171,15 @@ pub(super) fn composer(
         send
     };
     let frame = composer_keys::bound(
-        shell(focused || is_landed_on, goal_mode, cx).id(ids::COMPOSER),
+        shell(edge_of(is_lit, goal_mode, folded, cx)).id(ids::COMPOSER),
         cx,
     )
     .capture_key_up(cx.listener(SessionView::enter_let_go))
     .on_mouse_down(
         MouseButton::Left,
         cx.listener(|view, _, window, cx| {
+            view.leans_in = true;
+            cx.notify();
             view.composer
                 .update(cx, |composer, cx| composer.focus(window, cx));
         }),
@@ -257,13 +262,17 @@ pub fn stop_button(cx: &App) -> Button {
         .tooltip(STOP_HINT)
 }
 
-pub fn shell(focused: bool, goal: bool, cx: &App) -> Div {
+pub fn edge_of(focused: bool, goal: bool, a_card_waits: bool, cx: &App) -> Hsla {
     let theme = cx.theme();
-    let edge = if goal || focused {
-        theme.ring
-    } else {
-        theme.input
-    };
+    match (a_card_waits, focused || goal) {
+        (true, _) if focused => theme.foreground,
+        (true, _) => theme.border,
+        (false, true) => theme.ring,
+        (false, false) => theme.input,
+    }
+}
+
+pub fn shell(edge: Hsla) -> Div {
     v_flex()
         .relative()
         .w_full()

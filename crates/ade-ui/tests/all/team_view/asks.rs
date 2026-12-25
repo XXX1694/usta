@@ -115,7 +115,7 @@ fn a_card_that_comes_back_stands_still_again_before_it_is_answered(cx: &mut Test
 }
 
 #[gpui_kit::test]
-fn a_command_whose_end_is_not_shown_cannot_be_allowed_beside(cx: &mut TestAppContext) {
+fn what_is_not_shown_whole_or_cannot_be_undone_is_not_allowed_beside(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, NARROW, cx);
     set.cue(2);
     let card = set.question();
@@ -127,6 +127,9 @@ fn a_command_whose_end_is_not_shown_cannot_be_allowed_beside(cx: &mut TestAppCon
     for (command, whole) in [
         ("flutter pub add image_picker", true),
         (long.as_str(), false),
+        ("git push origin main", true),
+        ("rm -rf old", false),
+        ("git push --force origin main", false),
     ] {
         set.asks_for(card, command);
         set.rest();

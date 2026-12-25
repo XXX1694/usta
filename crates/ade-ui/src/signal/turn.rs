@@ -1,0 +1,143 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use ade_core::{
+    EventId, GateStatus, RowKind, SessionId, Timeline, TimelineItem, TracePayload, enclosed,
+};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Files {
+    #[default]
+    Unknown,
+    Edited,
+    Untouched,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Turn {
+    pub files: Files,
+    pub has_run_something: bool,
+    pub passed: Vec<String>,
+    pub failed: Vec<String>,
+}
+
+impl Turn {
+    pub fn of(timeline: &Timeline) -> Self {
+        let mut turn = Self::default();
+        let mut has_edited = false;
+        for item in timeline.items().iter().rev() {
+            match item {
+                TimelineItem::Prompt(_) => {
+                    turn.files = Files::Untouched;
+                    break;
+                }
+                TimelineItem::Row(row) => {
+                    for event in row.events() {
+                        match RowKind::of(event) {
+                            Some(RowKind::Edit) => has_edited = true,
+                            Some(RowKind::Read | RowKind::Search) => {}
+                            _ => turn.has_run_something = true,
+                        }
+                    }
+                }
+                TimelineItem::Subagent(_) => turn.has_run_something = true,
+                TimelineItem::Gate(event) => turn.checked(&event.payload),
+                _ => {}
+            }
+        }
+        if has_edited {
+            turn.files = Files::Edited;
+        }
+        turn.passed.reverse();
+        turn.failed.reverse();
+        turn
+    }
+
+    fn checked(&mut self, payload: &TracePayload) {
+        let TracePayload::Gate { check, status, .. } = payload else {
+            return;
+        };
+        let is_known = [&self.passed, &self.failed]
+            .iter()
+            .any(|names| names.contains(check));
+        let names = match status {
+            _ if is_known => return,
+            GateStatus::Passed => &mut self.passed,
+            GateStatus::Failed => &mut self.failed,
+            _ => return,
+        };
+        names.push(check.clone());
+    }
+}
+
+type Mark = (usize, u64, Option<EventId>);
+
+type Known<T> = RefCell<HashMap<SessionId, (Mark, T)>>;
+
+#[derive(Debug, Default)]
+pub(crate) struct Turns {
+    turns: Known<Turn>,
+    requests: Known<Option<String>>,
+    edits: Known<bool>,
+}
+
+fn kept<T: Clone>(
+    known: &Known<T>,
+    (session, timeline): (SessionId, &Timeline),
+    mark: Mark,
+    read: impl FnOnce(&Timeline) -> T,
+) -> T {
+    let mut known = known.borrow_mut();
+    match known.get(&session) {
+        Some((at, told)) if *at == mark => told.clone(),
+        _ => {
+            let told = read(timeline);
+            known.insert(session, (mark, told.clone()));
+            told
+        }
+    }
+}
+
+fn last_request(timeline: &Timeline) -> Option<String> {
+    let mut items = timeline.items().iter().rev();
+    let asked = items.find_map(|item| match item {
+        TimelineItem::Prompt(event) => Some(event),
+        _ => None,
+    })?;
+    let TracePayload::Text { text } = &asked.payload else {
+        return None;
+    };
+    let told = enclosed::told(text);
+    let mut lines = told.lines().map(str::trim);
+    lines.find(|line| !line.is_empty()).map(str::to_owned)
+}
+
+fn mark_of(timeline: &Timeline) -> Mark {
+    let last = timeline.items().last().map(TimelineItem::key);
+    (timeline.len(), timeline.trimmed(), last)
+}
+
+impl Turns {
+    pub(crate) fn of(&self, session: SessionId, timeline: &Timeline) -> Turn {
+        let mark = mark_of(timeline);
+        kept(&self.turns, (session, timeline), mark, Turn::of)
+    }
+
+    pub(crate) fn last_request(&self, session: SessionId, timeline: &Timeline) -> Option<String> {
+        let mark = mark_of(timeline);
+        kept(&self.requests, (session, timeline), mark, last_request)
+    }
+
+    pub(crate) fn has_edited(&self, session: SessionId, timeline: &Timeline) -> bool {
+        let mark = (0, timeline.outputs_revision(), None);
+        kept(&self.edits, (session, timeline), mark, |timeline| {
+            timeline.edited_count() > 0
+        })
+    }
+
+    pub(crate) fn forget(&self, session: SessionId) {
+        self.turns.borrow_mut().remove(&session);
+        self.requests.borrow_mut().remove(&session);
+        self.edits.borrow_mut().remove(&session);
+    }
+}

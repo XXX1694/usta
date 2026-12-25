@@ -3,8 +3,10 @@ use std::sync::Arc;
 use crate::support::keys::bind;
 use crate::support::mac::{Mac, SIGNED_IN, until};
 use crate::support::wakeups::pass;
-use crate::support::{cockpit, feed, frame, open, open_session, project, session};
-use ade_core::{AgentStatus, BusEvent, DiffStat, PlanUsage, Project, TaskSession};
+use crate::support::{cockpit, feed, frame, open, open_session, project, session, trace};
+use ade_core::{
+    AgentStatus, BusEvent, DiffStat, PlanUsage, Project, TaskSession, TraceKind, TracePayload,
+};
 use ade_ui::cockpit::{CenterView, GroupKey};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
@@ -43,6 +45,13 @@ fn crowd(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Crowd {
     events.extend(
         [&asking, &ready, &idle].map(|session| BusEvent::Session(Arc::new(session.clone()))),
     );
+    let edit = trace(&ready, TraceKind::FileEdit, "Edit").with_payload(TracePayload::FileEdit {
+        path: "lib/total.dart".to_owned(),
+        diff: String::new(),
+        added: 12,
+        removed: 3,
+    });
+    events.push(BusEvent::Trace(Arc::new(edit.finished())));
     feed(shell, cx, events);
     Crowd {
         asking,
@@ -204,13 +213,19 @@ fn the_session_head_keeps_its_buttons_in_a_narrow_window(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
-fn active_rows_take_two_lines_and_resting_ones_take_one(cx: &mut TestAppContext) {
+fn a_row_takes_two_lines_and_an_ended_one_takes_one(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let crowd = crowd(&shell, cx);
+    let ended = session(&crowd.project, "Old task", AgentStatus::Done);
+    let events = vec![BusEvent::Session(Arc::new(ended.clone()))];
+    feed(&shell, cx, events);
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.toggle_pin(ended.id, cx));
+    pass(30, cx);
     cx.update(|window, _| {
         let height = |id| window.find(ids::sidebar_session(id)).bounds().size.height;
         assert_eq!(height(crowd.asking.id), px(48.));
-        assert_eq!(height(crowd.idle.id), px(32.));
+        assert_eq!(height(crowd.idle.id), px(48.));
+        assert_eq!(height(ended.id), px(32.));
         assert!(window.find(ids::sidebar_waiting(crowd.asking.id)).visible());
         let search = window.find(ids::SIDEBAR_SEARCH).bounds();
         let home = window.find(ids::SIDEBAR_HOME).bounds();

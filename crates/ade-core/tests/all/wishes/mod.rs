@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use ade_core::Toil;
 use ade_core::wish::{self, Act, Place, Weight, Wish};
+use ade_core::{Asked, AskedKind, Toil};
 use ade_words::{Tongue, here};
 use serde::Deserialize;
 
@@ -310,12 +310,12 @@ fn what_it_does_now_is_told_without_the_command() {
     };
     assert_eq!(doing("npm install left-pad"), "Installing a package");
     assert_eq!(doing("npm test && git push"), "Pushing and running tests");
-    assert_eq!(doing("npm test; ./x.sh; rm x"), "Deleting files and more");
+    assert_eq!(doing("npm test; ./x.sh; rm x"), "Deleting a file and more");
     assert_eq!(doing("frob --all"), "Running a command");
     assert_eq!(doing("npm run build"), "Running the “build” script");
     let _here = here(Tongue::Russian);
     let both = wish::of("cargo fmt && cargo test").doing();
-    assert_eq!(both, "Форматирует файлы и запускает тесты");
+    assert_eq!(both, "Форматирует файлы и прогоняет тесты");
 }
 
 #[test]
@@ -367,4 +367,213 @@ fn no_word_promises_that_a_command_is_harmless() {
             assert!(!promises, "{}: {said}", word.name);
         }
     }
+}
+
+#[test]
+fn a_command_says_how_many_things_it_is_about() {
+    for (command, en, ru) in [
+        ("rm a.txt", "delete a file", "удалить файл"),
+        ("rm a.txt b.txt", "delete 2 files", "удалить 2 файла"),
+        ("rm a; rm ./b c", "delete 3 files", "удалить 3 файла"),
+        ("rm a; rm ./a", "delete a file", "удалить файл"),
+        (
+            "cd x && rm a && cd y && rm a",
+            "delete 2 files",
+            "удалить 2 файла",
+        ),
+        ("rm *.log", "delete files", "удалить файлы"),
+        (
+            "rm -rf lib/old",
+            "delete a folder with everything in it",
+            "удалить папку со всем содержимым",
+        ),
+        (
+            "rm -rf lib/old test/old/",
+            "delete 2 folders with everything in them",
+            "удалить 2 папки со всем содержимым",
+        ),
+        (
+            "rm -rf a b c d e",
+            "delete 5 folders with everything in them",
+            "удалить 5 папок со всем содержимым",
+        ),
+        (
+            "npx rimraf dist out",
+            "delete 2 folders with everything in them",
+            "удалить 2 папки со всем содержимым",
+        ),
+        (
+            "rm -rf packages/*/dist",
+            "delete folders with everything in them",
+            "удалить папки со всем содержимым",
+        ),
+        (
+            "rm -rf a $B",
+            "delete folders with everything in them",
+            "удалить папки со всем содержимым",
+        ),
+        (
+            "rm -rf $B",
+            "delete a folder with everything in it",
+            "удалить папку со всем содержимым",
+        ),
+        (
+            "for d in a b; do rm -rf $d; done",
+            "delete folders with everything in them",
+            "удалить папки со всем содержимым",
+        ),
+        (
+            "rm -rf dist out.log",
+            "delete 2 files and folders",
+            "удалить файлы и папки (2)",
+        ),
+        ("npm i a b", "install 2 packages", "поставить пакеты (2)"),
+        (
+            "npm i a && npm i -D b",
+            "install 2 packages",
+            "поставить пакеты (2)",
+        ),
+        (
+            "cargo add serde --features derive",
+            "install a package",
+            "поставить пакет",
+        ),
+        (
+            "cargo add serde anyhow --strange x",
+            "install packages",
+            "поставить пакеты",
+        ),
+        (
+            "flutter pub add dio",
+            "install a package",
+            "поставить пакет",
+        ),
+        (
+            "flutter pub add dio path",
+            "install 2 packages",
+            "поставить пакеты (2)",
+        ),
+        ("npm uninstall a b", "remove 2 packages", "убрать 2 пакета"),
+        (
+            "brew install jq ripgrep",
+            "install 2 programs on this Mac",
+            "поставить 2 программы на этот Mac",
+        ),
+        (
+            "brew uninstall --cask a b",
+            "remove 2 programs from this Mac",
+            "удалить 2 программы с этого Mac",
+        ),
+        ("docker rm web", "delete a container", "удалить контейнер"),
+        (
+            "docker rm -f web db",
+            "delete 2 containers",
+            "удалить 2 контейнера",
+        ),
+        (
+            "docker container rm web db",
+            "delete 2 containers",
+            "удалить 2 контейнера",
+        ),
+        (
+            "docker rm -v web",
+            "delete containers or their data",
+            "удалить контейнеры или их данные",
+        ),
+        ("mkdir -p -m 755 a", "create a folder", "создать папку"),
+        ("mkdir -p a b c", "create 3 folders", "создать 3 папки"),
+        ("mkdir -p src/{a,b}", "create folders", "создать папки"),
+        ("git branch -D a b", "delete 2 branches", "удалить 2 ветки"),
+        ("git tag -d v1 v2", "delete 2 tags", "удалить 2 метки"),
+        ("git tag -d v1", "delete a tag", "удалить метку"),
+        ("git branch fix", "create a branch", "создать ветку"),
+        (
+            "git branch --merged main",
+            "look at the git history",
+            "посмотреть историю git",
+        ),
+    ] {
+        let wish = wish::of(command);
+        let told = (wants(&wish, Tongue::English), wants(&wish, Tongue::Russian));
+        let wanted = (format!("wants to {en}"), format!("хочет {ru}"));
+        assert_eq!(told, wanted, "{command}");
+    }
+}
+
+#[test]
+fn what_runs_from_an_address_is_not_a_script_of_the_project() {
+    for command in [
+        "deno run -A https://a.b/x.ts",
+        "deno test https://a.b/x.ts",
+        "node https://a.b/x.js",
+    ] {
+        let wish = wish::of(command);
+        assert_eq!(wish.acts(), [Act::RunFromInternet], "{command}");
+    }
+    let packed = wish::of("deno run npm:cowsay");
+    assert_eq!(packed.acts(), [Act::DownloadAndRun]);
+}
+
+#[test]
+fn a_file_outside_the_project_is_told_so_before_it_is_changed() {
+    let folder = Path::new("/work/atlas/.claude/worktrees/one");
+    let told = |tool: &str, what: &str, folder: Option<&Path>| {
+        let place = Place { folder, at: None };
+        let request = wish::Request {
+            tool,
+            what,
+            replaces: false,
+            place,
+        };
+        let wish = request.wish();
+        let notes = warns(&wish, Tongue::English).join(" ");
+        (wants(&wish, Tongue::English), notes, wish.weight())
+    };
+    let own = "/work/atlas/.claude/worktrees/one/src/a.rs";
+    let harmless = (
+        "wants to edit a.rs".to_owned(),
+        String::new(),
+        Weight::Usual,
+    );
+    assert_eq!(told("Edit", own, Some(folder)), harmless);
+    let far = "/work/other/a.rs";
+    assert_eq!(told("Edit", far, None), harmless, "nobody knows the folder");
+    let outside = "wants to edit a.rs outside this project".to_owned();
+    let noticed = (outside, String::new(), Weight::Noticeable);
+    assert_eq!(told("Edit", far, Some(folder)), noticed);
+    for path in [
+        ".git/hooks/pre-commit",
+        ".claude/settings.json",
+        ".husky/pre-push",
+    ] {
+        let path = format!("/work/atlas/.claude/worktrees/one/{path}");
+        let (_, notes, weight) = told("Write", &path, Some(folder));
+        assert_eq!(notes, "What is in this file can run by itself.", "{path}");
+        assert_eq!(weight, Weight::Noticeable);
+    }
+}
+
+#[test]
+fn a_file_that_only_grows_is_not_told_as_replaced() {
+    let notes = |command: &str| warns(&wish::of(command), Tongue::English);
+    assert!(notes("echo x >> ~/.zshrc").is_empty());
+    assert_eq!(
+        notes("echo x > ~/.zshrc"),
+        ["A file with the same name is replaced."]
+    );
+}
+
+#[test]
+fn a_request_is_read_from_the_text_that_is_shown() {
+    let whole = Asked::new(AskedKind::Command, "npm i a\nnode x.js && node y.js");
+    let told = |asked: &Asked| {
+        wants(
+            &Wish::asked("Bash", "npm i a", Some(asked)),
+            Tongue::English,
+        )
+    };
+    assert_eq!(
+        told(&whole),
+        "wants to install a package and run other commands"
+    );
 }

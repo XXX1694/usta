@@ -42,7 +42,7 @@ pub mod wire;
 pub mod wish;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
-pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
+pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
@@ -53,7 +53,9 @@ pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
-pub use ids::{ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId};
+pub use ids::{
+    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId, TerminalId, WindowId,
+};
 pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use made::{Claim, GitCommand};
@@ -62,7 +64,12 @@ pub use open_files::allow_many_files;
 pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
-pub use queue::{QueueAsk, QueueDo, QueueDraft, QueueReason, QueueRules, QueueStep, QueuedTask};
+pub use queue::{
+    AfterRule, DraftRefused, MOST_AT_ONCE, MOST_RESETS, Move, NotNow, PlanSeen, PlanWindow,
+    QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueRules, QueueRun, QueueSend,
+    QueueStep, QueuedTask, RunWhy, SendState, SendWhy, Spent, TaskAfter, TaskCheck, TaskPlace,
+    may_be_removed,
+};
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{

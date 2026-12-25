@@ -95,6 +95,7 @@ parts! {
         removed: Hsla,
     }
     Drawn in "drawn" {
+        note: Hsla,
         edge: Hsla,
         series: [Hsla; 5],
     }

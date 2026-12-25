@@ -4,7 +4,7 @@ use crate::support::agent::written;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::wakeups::{let_cards_rest, pass};
-use crate::support::{feed, frame, next_reply, open, project, session, trace};
+use crate::support::{feed, frame, next_reply, open, open_session, project, session, trace};
 use ade_core::{
     AgentStatus, BusEvent, BusSubscription, EventBus, EventId, PermissionDecision, QuestionAnswer,
     TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
@@ -70,6 +70,7 @@ fn question(of: &TaskSession, options: &[&str]) -> TraceEvent {
         question: "Which one?".to_owned(),
         options: options.iter().map(|&option| option.to_owned()).collect(),
         answer: None,
+        about: Vec::new(),
     })
 }
 
@@ -130,6 +131,37 @@ fn the_key_for_what_waits_brings_the_card_into_view(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn whoever_goes_to_another_card_while_one_folds_stays_there(cx: &mut TestAppContext) {
+    let mut both = Vec::new();
+    let (desk, cx) = desk(
+        0,
+        |of| {
+            both.extend(["permission-1", "permission-2"].map(|id| permission(of, id)));
+            let between = (0..80).map(|_| trace(of, TraceKind::Message, "note").finished());
+            let first = [both[0].clone()].into_iter();
+            first.chain(between).chain([both[1].clone()]).collect()
+        },
+        cx,
+    );
+    open_session(&desk.shell, cx, desk.waiting.id);
+    let_cards_rest(cx);
+    let far = ids::permission_card(both[0].id);
+    assert!(bounds(cx, far.clone()).is_none());
+    let mut last = both[1].clone();
+    if let TracePayload::Permission { decision, .. } = &mut last.payload {
+        *decision = Some(PermissionDecision::AllowOnce);
+    }
+    let answered = BusEvent::Trace(Arc::new(last.finished()));
+    feed(&desk.shell, cx, vec![answered]);
+    pass(4, cx);
+    press(cx, "cmd-shift-a");
+    pass(4, cx);
+    assert!(bounds(cx, far.clone()).is_some(), "the key leads there");
+    pass(ARRIVED * 4, cx);
+    assert!(bounds(cx, far).is_some(), "and nobody is brought back");
+}
+
+#[gpui_kit::test]
 fn the_counter_goes_to_the_card_as_its_key_does(cx: &mut TestAppContext) {
     let (_, id, cx) = asked(cx);
     cx.update(|window, cx| window.click(ids::SIDEBAR_SETTINGS, cx));
@@ -145,14 +177,11 @@ fn a_question_is_answered_by_the_number_of_an_option(cx: &mut TestAppContext) {
     let (mut desk, id, cx) = asked(cx);
     press(cx, "cmd-shift-a");
     let_cards_rest(cx);
-    press(cx, "2");
-    assert_eq!(choice(&desk, id, cx), Some(1));
-    assert!(has_focus(cx, ids::question_option(id, 1)));
     press(cx, "9");
-    assert_eq!(choice(&desk, id, cx), Some(1), "there is no ninth option");
+    assert_eq!(choice(&desk, id, cx), None, "there is no ninth option");
     assert!(desk.replies.try_recv().is_none());
 
-    press(cx, "enter");
+    press(cx, "2");
 
     assert_eq!(
         next_reply(&mut desk.replies),
@@ -252,12 +281,9 @@ fn typing_after_an_answer_from_the_keyboard_lands_in_the_message_box(cx: &mut Te
     let mut card = card.unwrap();
     press(cx, "cmd-shift-a");
     let_cards_rest(cx);
-    for _ in 0..8 {
-        if has_focus(cx, ids::permission_action(card.id, "allow")) {
-            break;
-        }
-        press(cx, "tab");
-    }
+    assert!(has_focus(cx, ids::permission_action(card.id, "deny")));
+    press(cx, "shift-tab");
+    assert!(has_focus(cx, ids::permission_action(card.id, "allow")));
     press(cx, "enter");
     assert!(matches!(
         next_reply(&mut desk.replies),

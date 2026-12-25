@@ -41,6 +41,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
             by_day: Some("kiiz".to_owned()),
             by_night: Some("dala".to_owned()),
             follows_system: true,
+            ..LookChoice::default()
         },
         text_size: TextSize::nearest(120),
         density: Density::Roomy,
@@ -234,4 +235,25 @@ fn what_this_usta_does_not_understand_is_written_back() {
     assert_eq!(kept["from_later"]["a"], 1);
     assert_eq!(kept["density"], "roomy", "a choice made here wins");
     assert_eq!(kept["orchestrator"], false);
+}
+
+#[test]
+fn a_look_of_a_later_usta_keeps_what_it_says_beside_the_theme() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    fs::write(
+        &file,
+        r##"{ "look": { "theme": "dala", "accent": "#ff8800" } }"##,
+    )
+    .unwrap();
+
+    let mut read = Prefs::load(&file).unwrap();
+    assert_eq!(read.look.theme.as_deref(), Some("dala"));
+    read.look.theme = Some("light".to_owned());
+    read.save(&file).unwrap();
+
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(kept["look"]["theme"], "light");
+    assert_eq!(kept["look"]["accent"], "#ff8800");
 }

@@ -2,6 +2,7 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
+pub mod answer;
 pub mod commits;
 pub mod crew;
 pub mod cursor;
@@ -130,6 +131,8 @@ pub mod face {
     pub const TITLE: Size = at(17.);
     pub const CHAPTER: Size = at(15.);
     pub const OPENING: Size = at(20.);
+    pub const HEADING: Size = at(28.);
+    pub const DISPLAY: Size = at(34.);
 }
 
 pub trait Type: Styled + Sized {
@@ -345,6 +348,8 @@ pub mod width {
     pub const NAME: Size = at(184.);
     pub const LANE_ACTION: Size = at(72.);
     pub const LANE_STATE: Size = at(116.);
+    pub const LANE_TOLD: Size = at(232.);
+    pub const FOUND: Size = at(612.);
     pub const NOTE: Size = at(312.);
     pub const LANE: Size = at(370.);
     pub const SAMPLE: Size = at(480.);
@@ -352,6 +357,8 @@ pub mod width {
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
     pub const COMPACT: Size = at(80.);
+    pub const BRANCH: Size = at(72.);
+    pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
     pub const COMPOSER_TIGHT: Size = at(400.);

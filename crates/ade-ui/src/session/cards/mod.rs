@@ -1,22 +1,26 @@
 mod asker;
 mod body;
 mod face;
+mod faded;
 mod held;
 mod keys;
 mod permission;
+mod plan;
 mod question;
 mod rest;
 mod spent;
+mod worded;
 
-pub(crate) use face::{Face, actions, face, wish};
+pub(crate) use face::{Asks, Face, actions, face};
 pub(crate) use held::Held;
-pub(super) use held::{HeldCards, room};
-pub(super) use permission::{decided, permission};
+pub(super) use held::{HeldCards, LastSeen, room};
+pub(super) use permission::{allowed_command, decided, icon_of, permission};
 pub(super) use question::question;
 pub(crate) use rest::{Rest, aimed, not_yet, watched};
 pub(super) use spent::Spent;
 
 use ade_core::TraceEvent;
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
@@ -27,11 +31,8 @@ use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, face as letter, sheet, size, space};
 
-const WAITS: &str = "Needs you";
-const IN_TERMINAL: &str = "Moved to the terminal";
-
 fn moved(id: ElementId, cx: &App) -> AnyElement {
-    quiet(id, IN_TERMINAL, cx)
+    quiet(id, say::cards::moved_to_the_terminal(), cx)
 }
 
 fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {

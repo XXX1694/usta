@@ -1,0 +1,157 @@
+mod around;
+mod line;
+mod told;
+mod turn;
+
+use ade_core::{AgentKind, TaskSession};
+use ade_words as say;
+use chrono::{DateTime, Utc};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Div, Hsla, SharedString, TestSupportExt, div};
+
+pub use around::Around;
+pub use line::{Line, Sign, line};
+pub use told::{Told, changed};
+pub(crate) use turn::Turns;
+pub use turn::{Files, Turn};
+
+use crate::cockpit::Cockpit;
+use crate::fill;
+use crate::ids;
+use crate::marks::SHELL_ICON;
+use crate::tokens::size;
+use crate::widgets::{dot, glyph, inline_icon};
+
+pub fn of(session: &TaskSession, cockpit: &Cockpit, now: DateTime<Utc>) -> Line {
+    line(session, &Around::of(session, cockpit), now)
+}
+
+fn in_the_middle(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next().map(char::to_lowercase);
+    first.into_iter().flatten().chain(letters).collect()
+}
+
+pub fn spoken(session: &TaskSession, line: &Line) -> SharedString {
+    let state = match line.sign {
+        sign if sign.needs_me() => Some(say::signal::spoken_needs_you()),
+        sign if sign.works() => Some(say::signal::spoken_working()),
+        Sign::Ended => Some(say::signal::spoken_ended()),
+        _ => None,
+    };
+    let text = line.said().map(|text| match line.sign.works() {
+        true => in_the_middle(&text),
+        false => text,
+    });
+    let steps = line.steps;
+    let steps = steps.map(|steps| say::signal::spoken_steps(steps.done, steps.total));
+    let parts = [
+        Some(session.title.clone()),
+        state.map(str::to_owned),
+        text,
+        steps,
+    ];
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
+    SharedString::from(parts.join(", "))
+}
+
+fn ring(color: Hsla) -> Div {
+    div()
+        .size(size::DOT)
+        .flex_none()
+        .rounded_full()
+        .border_2()
+        .border_color(color)
+}
+
+fn shell(lit: bool, cx: &App) -> AnyElement {
+    glyph(SHELL_ICON, size::ICON.px(), lit, cx).into_any_element()
+}
+
+pub fn sign(agent: AgentKind, sign: Sign, lit: bool, cx: &App) -> AnyElement {
+    let theme = cx.theme();
+    let icon = |name: IconName, ink: Hsla| inline_icon(name).text_color(ink).into_any_element();
+    match sign {
+        Sign::NeedsYou => dot(fill::waiting(cx)).into_any_element(),
+        Sign::Failed => icon(IconName::X, theme.danger),
+        _ if agent == AgentKind::Shell => shell(lit || sign.works(), cx),
+        Sign::Works(_) | Sign::WaitsForAgents => ring(theme.ring).into_any_element(),
+        Sign::Starts | Sign::Silent => ring(fill::idle(cx)).into_any_element(),
+        Sign::Paused => icon(IconName::Pause, fill::idle(cx)),
+        Sign::Ready => icon(IconName::Check, theme.foreground),
+        Sign::Answered => icon(IconName::Check, fill::idle(cx)),
+        Sign::NotStarted => dot(fill::off(cx)).into_any_element(),
+        Sign::Stopped => icon(IconName::Minus, fill::idle(cx)),
+        Sign::Ended => div().into_any_element(),
+    }
+}
+
+pub fn ended(agent: AgentKind, cx: &App) -> AnyElement {
+    h_flex()
+        .flex_none()
+        .size(size::ICON)
+        .justify_center()
+        .child(sign(agent, Sign::Ended, false, cx))
+        .into_any_element()
+}
+
+pub fn mark(
+    session: &TaskSession,
+    drawn: Sign,
+    lit: bool,
+    place: &'static str,
+    cx: &App,
+) -> AnyElement {
+    h_flex()
+        .id(ids::flag(place, session.id))
+        .flex_none()
+        .size(size::ICON)
+        .justify_center()
+        .child(sign(session.agent, drawn, lit, cx))
+        .test_support()
+        .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{TaskProgress, Toil};
+
+    use super::*;
+
+    #[test]
+    fn a_row_is_spoken_whole() {
+        let session = TaskSession::new("Uneven splits", "", "/work/harbor_app");
+        let told = |sign, text: Option<&str>, steps: Option<(usize, usize)>| {
+            let line = Line {
+                sign,
+                text: text.map(str::to_owned),
+                lasts: None,
+                shorter: None,
+                proof: None,
+                steps: steps.map(|(done, total)| TaskProgress { done, total }),
+            };
+            spoken(&session, &line).to_string()
+        };
+        assert_eq!(
+            told(
+                Sign::Works(Toil::Reads),
+                Some("Reading split_sheet.dart"),
+                Some((3, 5))
+            ),
+            "Uneven splits, working, reading split_sheet.dart, 3 of 5 steps done"
+        );
+        assert_eq!(
+            told(Sign::NeedsYou, Some("Wants to install a package"), None),
+            "Uneven splits, needs you, Wants to install a package"
+        );
+        assert_eq!(
+            told(Sign::Ready, Some("Ready, tests passed"), None),
+            "Uneven splits, Ready, tests passed"
+        );
+        assert_eq!(told(Sign::Ended, None, None), "Uneven splits, ended");
+        let shell = told(Sign::NotStarted, None, None);
+        assert_eq!(shell, "Uneven splits");
+    }
+}

@@ -26,11 +26,12 @@ use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
-use crate::toasts::{self, Toast};
+use crate::toasts::{self, Side, Toast};
 use crate::tokens::{space, team};
 
 mod columns;
 mod drops;
+mod holds;
 mod notes;
 mod slide;
 
@@ -52,7 +53,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 6],
+    _subscriptions: [Subscription; 7],
 }
 
 impl Shell {
@@ -123,6 +124,7 @@ impl Shell {
                 }
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
+            Self::lets_go_of_command(window, cx),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
@@ -294,6 +296,10 @@ impl Render for Shell {
                 cx,
             )
         });
+        let side = match shown == CenterView::Home {
+            true => Side::Bottom,
+            false => Side::Top,
+        };
         let [aside, beside] = moving;
         let center = v_flex()
             .relative()
@@ -307,12 +313,13 @@ impl Render for Shell {
                     .child(Slides::carry(&moving, center)),
             )
             .children([aside.leaves(cx), beside.leaves(cx)].into_iter().flatten())
-            .children(toasts::layer(cx));
+            .children(toasts::layer(side, cx));
         v_flex()
             .relative()
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
+            .on_modifiers_changed(cx.listener(Self::holds_a_key))
             .on_drag_move(carried::wakes_the_pointer)
             .on_drag_move(cx.listener(Self::carried_over))
             .on_file_drop_exit(cx.listener(|shell, _, _, cx| shell.carried_away(cx)))

@@ -93,6 +93,7 @@ fn a_new_window_takes_up_what_the_last_one_left(cx: &mut TestAppContext) {
     let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
     assert_eq!(
         sidebar.read_with(cx, |sidebar, _| sidebar.folded()),
-        left.folded
+        ["working"],
+        "the one group of before is the working one now"
     );
 }

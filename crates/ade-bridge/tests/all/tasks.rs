@@ -133,3 +133,46 @@ async fn the_steps_of_a_subagent_do_not_replace_the_main_list() {
         [("Ship the login form", TaskState::Pending)]
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_request_leaves_the_plan_of_the_last_one_behind() {
+    let mut rig = rig().await;
+    told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+    told(&mut rig, "UserPromptSubmit", json!({ "prompt": "Ship it" })).await;
+    let created = |id: &str, title: &str| json!({ "task_id": id, "task_subject": title });
+    for (id, title) in [("1", "Write the form"), ("2", "Test it"), ("3", "Ship it")] {
+        told(&mut rig, "TaskCreated", created(id, title)).await;
+    }
+    let steps = |rig: &Rig| {
+        let steps = rig.latest_session().steps_now();
+        steps.map(|steps| (steps.done, steps.total))
+    };
+    let update = |id: &str, status: &str| {
+        json!({
+            "tool_name": "TaskUpdate",
+            "tool_use_id": format!("toolu_{id}_{status}"),
+            "tool_input": { "taskId": id, "status": status },
+        })
+    };
+    let quiet = || json!({ "message": "", "notification_type": "auth_success" });
+    told(&mut rig, "PreToolUse", update("1", "completed")).await;
+    told(&mut rig, "Notification", quiet()).await;
+    assert_eq!(steps(&rig), Some((1, 3)));
+
+    let second = json!({ "prompt": "What does the form send?" });
+    told(&mut rig, "UserPromptSubmit", second).await;
+    assert_eq!(steps(&rig), None, "nobody speaks of the plan any more");
+    assert_eq!(
+        checklist(&rig.latest_session()),
+        [
+            ("Test it", TaskState::Pending),
+            ("Ship it", TaskState::Pending)
+        ],
+        "what is left of it is not forgotten"
+    );
+
+    told(&mut rig, "PreToolUse", update("2", "in_progress")).await;
+    told(&mut rig, "PreToolUse", update("3", "deleted")).await;
+    told(&mut rig, "TaskCreated", created("4", "Tell the team")).await;
+    assert_eq!(steps(&rig), Some((0, 2)), "nothing done before counts");
+}
