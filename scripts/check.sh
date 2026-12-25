@@ -85,7 +85,7 @@ sharp() {
 }
 
 compiles() {
-  told="$(cargo clippy --workspace --all-targets --keep-going --features ade-ui/driver 2>&1)"
+  told="$(cargo clippy "$@" --all-targets --keep-going 2>&1)"
   code=$?
   echo "$told" | sed -E 's/^warning: (.*[^t])$/error: \1/'
   [ "$code" -eq 0 ] && ! echo "$told" | grep -q '^warning: '
@@ -96,7 +96,8 @@ say "commit         $commit"
 say "began          $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 if [ "$share" = compile ]; then
   step fmt cargo fmt --all -- --check
-  step compiles compiles
+  step compiles compiles --workspace --features ade-ui/driver
+  step as-released compiles --workspace
 fi
 if [ "$share" = all ] || [ "$share" = lint ]; then
   step fmt cargo fmt --all -- --check
