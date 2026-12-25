@@ -1,3 +1,47 @@
+[chat]
+en = "Chat"
+ru = "Чат"
+
+[no_open_files]
+en = "No open files"
+ru = "Открытых файлов нет"
+
+[open_file_dots]
+en = "Open file…"
+ru = "Открыть файл…"
+
+[save_question]
+with = ["name"]
+en = "Save the changes in {name}?"
+ru = "Сохранить правки в {name}?"
+
+[save]
+en = "Save"
+ru = "Сохранить"
+
+[do_not_save]
+en = "Don't save"
+ru = "Не сохранять"
+
+[spoken]
+with = ["name"]
+en = "Code, {name}"
+ru = "Код, {name}"
+
+[tab_unsaved]
+with = ["name"]
+en = "{name}, not saved"
+ru = "{name}, не сохранено"
+
+[not_there]
+with = ["name"]
+en = "{name} is not here."
+ru = "Файла {name} здесь нет."
+
+[not_readable]
+en = "This file cannot be read."
+ru = "Этот файл не читается."
+
 [disk_full]
 en = "Not saved: the disk is full. Your text is here."
 ru = "Не сохранено: на диске нет места. Ваш текст здесь."

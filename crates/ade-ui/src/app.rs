@@ -15,6 +15,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 use tracing_subscriber::util::SubscriberInitExt as _;
 
+use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::demo;
@@ -347,6 +348,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
             cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
+            if let Some(home) = home.as_deref().filter(|_| Part::Code.is_open()) {
+                let code = shell.read(cx).code().clone();
+                code.update(cx, |code, cx| code.keeps_at(home, cx));
+            }
             connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);

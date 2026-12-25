@@ -233,6 +233,9 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(Quit),
         ),
     ];
-    let more = ide::commands().into_iter().chain(text::commands());
+    let more = ide::commands()
+        .into_iter()
+        .chain(code::commands())
+        .chain(text::commands());
     all.into_iter().chain(more).collect()
 }

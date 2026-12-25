@@ -1,10 +1,11 @@
+use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use ade_files::{
     Access, Basis, Choice, Create, Draft, Drafts, Found, Kept, Left, Meeting, Now, Opened, Refused,
-    Save, Saved, Spans, Taken, Turn, Why, create, meet, open, save,
+    Save, Saved, Spans, Taken, Turn, Why, at_start, create, meet, open, save,
 };
 
 use super::reasons::{Reason, Unsaved};
@@ -16,6 +17,7 @@ const MOST_TRIES: usize = 8;
 pub struct Disk {
     kept: Kept,
     drafts: Drafts,
+    begun: OnceLock<()>,
 }
 
 #[derive(Debug)]
@@ -91,10 +93,23 @@ impl Disk {
         Self {
             kept: Kept::new(home.join(KEPT), is_private),
             drafts: Drafts::new(home.join(DRAFTS), is_private),
+            begun: OnceLock::new(),
         }
     }
 
+    pub fn begin(&self) {
+        self.begun.get_or_init(|| {
+            let no_bin_yet = |_: &Path| Err(io::ErrorKind::Unsupported.into());
+            let found = at_start(&self.kept, &self.drafts, no_bin_yet);
+            if !found.torn.is_empty() {
+                let count = found.torn.len();
+                tracing::warn!(count, "files were being written when Usta fell");
+            }
+        });
+    }
+
     pub fn read(&self, path: &Path) -> Read {
+        self.begin();
         match self.drafts.of(path) {
             Some(left) => self.read_left(path, left),
             None => open(path).map_or(Read::Shut(Shut::Unreadable), Read::from),

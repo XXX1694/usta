@@ -1,0 +1,207 @@
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::{Tab, Tabs};
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{Anchor, App, Entity, Pixels, SharedString, Window, div};
+
+use super::desk::{How, Name, in_view};
+use super::page::CodePage;
+use crate::choice::menu_of;
+use crate::home::center_width;
+use crate::names::Script;
+use crate::shortcuts::ToggleCode;
+use crate::theme::layout;
+use crate::tokens::{Type, face, size, space};
+use crate::widgets::ROW_GROUP;
+use crate::words::Words as _;
+use crate::{fill, ids};
+
+const SIGN_ROOM: Pixels = space::S5;
+
+fn width_of(name: &Name, window: &Window, cx: &App) -> Pixels {
+    let words = Script::words(face::BODY.px()).reaches(&name.file, window, cx);
+    let folder = name.folder.as_ref().map_or(Pixels::ZERO, |folder| {
+        Script::words(face::NOTE.px()).reaches(folder, window, cx) + space::S1
+    });
+    words + folder + SIGN_ROOM + space::S2 * 2.
+}
+
+fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> {
+    let read = page.read(cx);
+    let (tab, count) = (
+        read.desk().tabs().get(at)?.clone(),
+        read.desk().tabs().len(),
+    );
+    let is_front = read.desk().front() == Some(tab.path.as_path());
+    let is_edited = read
+        .document(&tab.path)
+        .is_some_and(|document| document.read(cx).is_edited());
+    let (bright, quiet) = (cx.theme().foreground, cx.theme().muted_foreground);
+    let spoken = match is_edited {
+        true => say::code::tab_unsaved(&name.file),
+        false => name.file.clone(),
+    };
+    let (picks, closes) = (page.clone(), page.clone());
+    let (picked, closed) = (tab.path.clone(), tab.path.clone());
+    let sign = div()
+        .relative()
+        .flex_none()
+        .size(size::ICON)
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(is_edited, |sign| {
+            sign.child(
+                div()
+                    .size(size::DOT)
+                    .rounded_full()
+                    .bg(bright)
+                    .group_hover(ROW_GROUP, |dot| dot.invisible()),
+            )
+        })
+        .child(
+            div()
+                .absolute()
+                .invisible()
+                .group_hover(ROW_GROUP, |close| close.visible())
+                .child(
+                    Button::new(ids::code_close(&tab.path))
+                        .ghost()
+                        .xsmall()
+                        .icon(IconName::X)
+                        .text_color(quiet)
+                        .tooltip(say::common::close())
+                        .on_click(move |_, window, cx| {
+                            closes.update(cx, |page, cx| page.close(&closed, window, cx));
+                        }),
+                ),
+        );
+    Some(
+        Tab::new(ids::code_tab(&tab.path))
+            .selected(is_front)
+            .set_position(at + 1, count)
+            .accessibility_label(spoken)
+            .on_click(move |event, window, cx| {
+                let how = match event.click_count() {
+                    0 | 1 => How::Preview,
+                    _ => How::ToStay,
+                };
+                picks.update(cx, |page, cx| page.open(&picked, how, window, cx));
+            })
+            .group(ROW_GROUP)
+            .relative()
+            .flex_none()
+            .h_full()
+            .px(space::S2)
+            .text_color(if is_front { bright } else { quiet })
+            .child(
+                h_flex()
+                    .h_full()
+                    .gap(space::S1)
+                    .type_body()
+                    .whitespace_nowrap()
+                    .when(tab.is_preview, |words| words.italic())
+                    .child(SharedString::from(name.file))
+                    .children(name.folder.map(|folder| {
+                        div()
+                            .type_note()
+                            .text_color(fill::idle(cx))
+                            .child(SharedString::from(folder))
+                    }))
+                    .child(sign),
+            )
+            .when(is_front, |tab| {
+                tab.child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left(space::S2)
+                        .right(space::S2)
+                        .h(layout::HAIRLINE)
+                        .bg(bright),
+                )
+            }),
+    )
+}
+
+pub(crate) fn tabs(
+    page: &Entity<CodePage>,
+    window: &Window,
+    cx: &mut App,
+) -> impl IntoElement + use<> {
+    let names = page.read(cx).desk().names();
+    let widths: Vec<f32> = names
+        .iter()
+        .map(|name| width_of(name, window, cx).into())
+        .collect();
+    let (cockpit, first, front) = {
+        let read = page.read(cx);
+        let front = read.desk().tabs().iter().position(|tab| {
+            let front = read.desk().front();
+            front == Some(tab.path.as_path())
+        });
+        (read.cockpit.clone(), read.first_tab, front.unwrap_or(0))
+    };
+    let room = center_width(&cockpit, cx) - layout::CORNER_ROOM.px() - layout::LIGHTS_ROOM;
+    let shown = in_view(&widths, front, first, room.into());
+    page.update(cx, |page, _| page.first_tab = shown.start);
+    let hidden = names.len() - shown.len();
+    let row: Vec<Tab> = names
+        .iter()
+        .enumerate()
+        .filter(|(at, _)| shown.contains(at))
+        .filter_map(|(at, name)| tab(page, at, name.clone(), cx))
+        .collect();
+    let more = (hidden > 0).then(|| more_tabs(page, names, hidden, cx));
+    h_flex()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .gap(space::S1)
+        .child(Tabs::new(ids::CODE_TABS).flex().h_full().children(row))
+        .children(more)
+        .child(div().flex_1())
+        .child(
+            Button::new(ids::CODE_TO_CHAT)
+                .label(say::code::chat())
+                .control(cx)
+                .tooltip_with_action(say::code::chat(), &ToggleCode, None)
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleCode), cx)),
+        )
+}
+
+fn more_tabs(
+    page: &Entity<CodePage>,
+    names: Vec<Name>,
+    hidden: usize,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let button = Button::new(ids::CODE_MORE_TABS)
+        .label(hidden.to_string())
+        .control(cx)
+        .opens(cx);
+    let tabs = page.read(cx).desk().tabs();
+    let paths: Vec<_> = tabs.iter().map(|tab| tab.path.clone()).collect();
+    let page = page.clone();
+    menu_of(
+        ids::CODE_MORE_TABS,
+        button,
+        Anchor::TopRight,
+        move |menu, _, _| {
+            let all = names.iter().zip(&paths);
+            all.fold(menu, |menu, (name, path)| {
+                let label = match &name.folder {
+                    Some(folder) => format!("{}  {folder}", name.file),
+                    None => name.file.clone(),
+                };
+                let (page, path) = (page.clone(), path.clone());
+                menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                    page.update(cx, |page, cx| page.open(&path, How::Preview, window, cx));
+                }))
+            })
+        },
+    )
+}

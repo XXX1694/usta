@@ -6,6 +6,7 @@ mod at_work;
 mod begin;
 mod board;
 mod choices;
+mod code;
 mod commands;
 mod commits;
 mod devices;
@@ -102,6 +103,7 @@ pub enum CenterView {
     Session,
     Project(ade_core::ProjectId),
     Board,
+    Code,
     Settings,
 }
 
@@ -111,6 +113,7 @@ pub struct Cockpit {
     terminals: Entity<Terminals>,
     selected: Option<SessionId>,
     view: CenterView,
+    before_code: CenterView,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -170,6 +173,7 @@ impl Cockpit {
             terminals,
             selected: None,
             view: CenterView::Home,
+            before_code: CenterView::Home,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,

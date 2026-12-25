@@ -3,7 +3,8 @@ use std::sync::OnceLock;
 
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
-use crate::shortcuts::Command;
+use crate::ids;
+use crate::shortcuts::{self, Command};
 
 const HOST: &str = "USTA_HOST";
 const ON: &str = "1";
@@ -48,7 +49,12 @@ impl Part {
 
     pub fn behind(self) -> Behind {
         match self {
-            Part::Code | Part::Links | Part::Host => NOTHING,
+            Part::Code => Behind {
+                actions: &shortcuts::BEHIND_CODE,
+                marks: &[ids::CODE_PAGE, ids::CODE_TABS, ids::CODE_TO_CHAT],
+                ..NOTHING
+            },
+            Part::Links | Part::Host => NOTHING,
         }
     }
 }

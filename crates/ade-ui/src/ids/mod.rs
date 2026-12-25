@@ -5,6 +5,7 @@ use crate::cockpit::GroupKey;
 
 mod board;
 mod changes;
+mod code;
 mod commits;
 mod composer;
 mod drawing;
@@ -23,6 +24,7 @@ mod worktrees;
 
 pub use board::*;
 pub use changes::*;
+pub use code::*;
 pub use commits::*;
 pub use composer::*;
 pub use drawing::*;

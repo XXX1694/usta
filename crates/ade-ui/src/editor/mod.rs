@@ -3,12 +3,19 @@ pub mod disk;
 pub mod document;
 pub mod langs;
 mod lexed;
+mod nothing;
 mod opens;
+pub mod page;
+mod path;
+mod reason;
 pub mod reasons;
+pub(crate) mod tabs;
 mod typing;
 
 use gpui_kit::component::input::EditorState;
 use gpui_kit::{App, Context, SharedString, Window};
+
+pub(crate) const KEY_CONTEXT: &str = "Code";
 
 pub fn prepare(cx: &mut App) {
     langs::learn();

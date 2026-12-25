@@ -357,3 +357,19 @@ ru = "Обычный размер текста"
 [usual_text_also]
 en = "reset text size zoom font"
 ru = "сбросить размер текста шрифт масштаб"
+
+[code]
+en = "Code"
+ru = "Код"
+
+[code_also]
+en = "editor files edit text"
+ru = "редактор файлы править текст"
+
+[open_code_file]
+en = "Open file…"
+ru = "Открыть файл…"
+
+[open_code_file_also]
+en = "open edit code finder"
+ru = "открыть править код finder"
