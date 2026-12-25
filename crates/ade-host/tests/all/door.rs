@@ -92,7 +92,7 @@ fn ways(knock: &str) -> [Way; 6] {
     [
         stays(format!("{knock}; sleep 60")),
         stays(format!("(trap '' HUP; {knock}) & sleep 60")),
-        stays(format!("(/bin/sh -c \"$KNOCK\" &) ; sleep 60")),
+        stays("(/bin/sh -c \"$KNOCK\" &) ; sleep 60".to_owned()),
         stays(format!("nohup {knock} > /dev/null 2>&1 & sleep 60")),
         stays(
             "(script -q /dev/null /bin/sh -c \"$KNOCK\" > /dev/null 2>&1 < /dev/null &) ; sleep 60"

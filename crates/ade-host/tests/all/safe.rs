@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use ade_core::{TerminalId, WindowId};
-use ade_host::wire::{Hello, PROTOCOL, Protocol, Refusal, Spawn, ToHost, ToWindow, Welcome};
+use ade_host::wire::{Hello, PROTOCOL, Protocol, Spawn, ToHost, ToWindow, Welcome};
 use ade_host::{Frame, Place, Stopped, reach, stop};
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;

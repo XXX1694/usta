@@ -209,7 +209,13 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(2_100));
         let updated = new.join(HOST);
         fs::copy("/bin/sleep", &updated).unwrap();
-        assert!(is_run_from(host.id(), &updated));
+        let told = (
+            started_at(host.id()),
+            fs::metadata(&updated).unwrap().ctime(),
+            program_of(host.id()),
+            host.try_wait(),
+        );
+        assert!(is_run_from(host.id(), &updated), "{told:?}");
         assert!(!is_run_from(other.id(), &updated));
         let mut later = Command::new(old.join(HOST)).arg("60").spawn().unwrap();
         assert!(
