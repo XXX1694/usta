@@ -74,7 +74,9 @@ impl Stage {
         let (way, cockpit) = (self.walk.way.clone(), self.cockpit.clone());
         self.walk.checks = Some(cx.spawn(async move |_, cx| {
             while way.stands_at() < Place::Proven {
-                cx.background_executor().timer(waits::CHECKS_OF_THE_DEMO).await;
+                cx.background_executor()
+                    .timer(waits::CHECKS_OF_THE_DEMO)
+                    .await;
                 if way.stands_at() == Place::Checked {
                     way.comes_to(Place::Proven);
                     cockpit.update(cx, |cockpit, _| cockpit.look_at_the_pr_again(session));

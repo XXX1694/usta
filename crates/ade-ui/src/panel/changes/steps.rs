@@ -229,7 +229,10 @@ impl Steps<'_> {
             .child(sign.text_color(cx.theme().muted_foreground))
             .tooltip(say::next::more())
             .accessibility_label(say::next::more())
-            .idle(cx, self.busy || self.panel.is_answering(self.session.id, cx));
+            .idle(
+                cx,
+                self.busy || self.panel.is_answering(self.session.id, cx),
+            );
         let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
             let menu = others.iter().fold(menu, |menu, other| {
                 let (other, doer) = (*other, doer.clone());
