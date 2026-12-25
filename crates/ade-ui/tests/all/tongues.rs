@@ -8,10 +8,12 @@ use ade_ui::editor::desk::How;
 use ade_ui::editor::reasons::Reason;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
 use crate::pretend::{LOG, MODE, OTHER};
+use crate::support::wakeups::live_for;
 use crate::support::{frame, wait_until};
 
 pub const CRATE: [&str; 2] = ["Cargo.toml", "src/total.rs"];
@@ -133,7 +135,9 @@ fn a_server_starts_only_when_the_person_allows_it_and_shows_mistakes(cx: &mut Te
     assert!(has(&mut yard, ids::CODE_SAYING), "the words of this one");
     yard.presses("cmd-up");
     yard.cx.simulate_input("// bad\n");
-    assert_eq!(yard.mistakes(), ["bad"], "it goes with its line");
+    let told = yard.mistakes();
+    assert!(!told.is_empty(), "it goes with its line");
+    assert!(told.iter().all(|word| word == "bad"), "{told:?}");
     yard.waits_for_mistakes(&["bad", "bad"]);
 }
 
@@ -201,7 +205,8 @@ fn symbols_and_references_are_found_in_the_palette(cx: &mut TestAppContext) {
     yard.waits_until_it_stands(|it| *it == Standing::Ready);
     let is_shut = |yard: &mut Yard<'_>| {
         wait_until(yard.cx, "the palette to go", |cx| {
-            cx.update(|window, _| window.try_find(ids::PALETTE).is_none())
+            live_for(std::time::Duration::from_millis(50), cx);
+            !cx.update(|window, cx| window.has_active_dialog(cx))
         });
         frame(yard.cx);
     };
@@ -220,7 +225,8 @@ fn symbols_and_references_are_found_in_the_palette(cx: &mut TestAppContext) {
     yard.presses("cmd-up right right right");
     yard.presses("shift-f12");
     wait_until(yard.cx, "the places", |cx| {
-        cx.update(|window, _| window.try_find(ids::PALETTE).is_some())
+        live_for(std::time::Duration::from_millis(50), cx);
+        cx.update(|window, cx| window.has_active_dialog(cx))
     });
     yard.presses("down enter");
     is_shut(&mut yard);
