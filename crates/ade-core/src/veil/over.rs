@@ -1,9 +1,11 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use super::printed::without_named;
 use super::values::Values;
 use crate::bus::BusEvent;
 use crate::change::SessionChange;
@@ -11,7 +13,7 @@ use crate::given;
 use crate::private::is_private;
 use crate::trace::{TraceEvent, TracePayload};
 
-const CONTENT: &str = "<hidden, a file with secrets>";
+pub const HIDDEN: &str = "<hidden, a file with secrets>";
 const PATHS: [&str; 3] = ["file_path", "path", "notebook_path"];
 const HOLD_CONTENT: [&str; 4] = ["content", "old_string", "new_string", "edits"];
 const STAND_FOR_THINGS: [&str; 14] = [
@@ -114,8 +116,20 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
         } if given::is_named_in(command) && !output.is_empty() => Some(TracePayload::Command {
             command: command.clone(),
             exit_code: *exit_code,
-            output: CONTENT.to_owned(),
+            output: HIDDEN.to_owned(),
         }),
+        TracePayload::Command {
+            command,
+            exit_code,
+            output,
+        } => match without_named(output) {
+            Cow::Owned(output) => Some(TracePayload::Command {
+                command: command.clone(),
+                exit_code: *exit_code,
+                output,
+            }),
+            Cow::Borrowed(_) => None,
+        },
         TracePayload::Tool {
             tool,
             input,
@@ -126,14 +140,14 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
             if let Value::Object(input) = &mut input {
                 for name in HOLD_CONTENT {
                     if let Some(content) = input.get_mut(name) {
-                        *content = Value::from(CONTENT);
+                        *content = Value::from(HIDDEN);
                     }
                 }
             }
             Some(TracePayload::Tool {
                 tool: tool.clone(),
                 input,
-                output: output.as_ref().map(|_| CONTENT.to_owned()),
+                output: output.as_ref().map(|_| HIDDEN.to_owned()),
                 status: *status,
             })
         }

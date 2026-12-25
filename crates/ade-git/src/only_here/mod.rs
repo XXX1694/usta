@@ -9,6 +9,7 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 use self::brought::{Brought, Moment};
+pub(crate) use self::made::is_a_build_git_ignores;
 use crate::error::GitError;
 use crate::private::is_private;
 use crate::run::Git;

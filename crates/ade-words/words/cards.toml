@@ -22,6 +22,14 @@ ru = "Разрешить"
 en = "Deny"
 ru = "Отказать"
 
+[switch_to_auto]
+en = "Switch to Auto"
+ru = "Включить Авто"
+
+[claude_decides_from_here]
+en = "Claude decides from here on. Anything dangerous still asks."
+ru = "Дальше Claude решает сам. Опасное всё равно спросит."
+
 [allow_always]
 en = "Allow always"
 ru = "Разрешать всегда"
@@ -76,6 +84,10 @@ ru = "Планирует дальше"
 [allowed]
 en = "Allowed"
 ru = "Разрешено"
+
+[allowed_then_auto]
+en = "Allowed, Auto from here"
+ru = "Разрешено, дальше Авто"
 
 [always_allowed]
 en = "Always allowed"

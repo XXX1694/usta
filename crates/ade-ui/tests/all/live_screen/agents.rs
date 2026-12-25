@@ -148,11 +148,18 @@ fn the_person_takes_the_screen_over_and_gives_it_back(cx: &mut TestAppContext) {
         "it is always said who has it"
     );
     assert!(!set.is_held());
+    let stood = set.picture();
     set.click("hold");
     assert!(set.is_held());
     assert!(set.sees(ids::live_holder(KEY)));
+    assert_eq!(set.picture(), stood, "the words do not move the picture");
+    let middle = set.at(0.5, 0.5);
+    set.cx.simulate_click(middle, Modifiers::none());
+    set.draw();
+    assert_eq!(set.picture(), stood, "nor does the keyboard");
     set.click("hold");
     assert!(!set.is_held());
+    assert_eq!(set.picture(), stood);
 }
 
 #[gpui_kit::test]
