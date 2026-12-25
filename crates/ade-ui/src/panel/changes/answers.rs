@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use ade_core::SessionId;
+use ade_core::forge::PrState;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::prelude::*;
@@ -8,6 +9,7 @@ use gpui_kit::{App, Context, FontWeight, Hsla};
 
 use super::next::{Foot, Next};
 use crate::cockpit::{Cockpit, PanelTab};
+use crate::forge::PrStep;
 use crate::motion::now;
 use crate::panel::Panel;
 use crate::tokens::ease_out;
@@ -17,6 +19,7 @@ use crate::turning::{Answer, Deed, Inks, Stage, Turn, Word};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Act {
     Merge,
+    MergePr,
     Publish,
     Commit,
     Get,
@@ -63,14 +66,36 @@ fn ground_at(turn: Turn, pressed: Hsla, rests: Hsla) -> Hsla {
     }
 }
 
+fn is_going(cockpit: &Cockpit, session: SessionId, own: &Acting) -> bool {
+    match own.act {
+        Act::MergePr => cockpit.pr_deed(session).is_some(),
+        _ => cockpit.git_busy(session),
+    }
+}
+
+fn is_merged(cockpit: &Cockpit, session: SessionId) -> bool {
+    let seen = cockpit.pr_of(session).and_then(|known| known.seen.as_ref());
+    seen.is_some_and(|pr| pr.state == PrState::Merged)
+}
+
 impl Panel {
-    pub(super) fn foot_while_it_answers(&self, session: SessionId, foot: Foot) -> Foot {
+    pub(super) fn foot_while_it_answers(&self, session: SessionId, foot: Foot, cx: &App) -> Foot {
         let own = self.review.answers.acting.get(&session);
         let Some(own) = own else {
             return foot;
         };
+        if own.act == Act::MergePr && !self.is_merging_the_pr(session, cx) {
+            return foot;
+        }
+        if own.act == Act::MergePr {
+            return Foot {
+                next: Some(Next::Pr(PrStep::Merge { rests: false })),
+                others: Vec::new(),
+                ..foot
+            };
+        }
         let next = match own.act {
-            Act::Merge => Next::Merge,
+            Act::Merge | Act::MergePr => Next::Merge,
             Act::Publish if own.deed == Deed::OPEN_PR => Next::OpenPr,
             Act::Publish => Next::Push,
             Act::Commit => Next::Commit,
@@ -79,8 +104,15 @@ impl Panel {
         Foot {
             next: Some(next),
             others: Vec::new(),
+            pr: None,
             ..foot
         }
+    }
+
+    pub(super) fn is_merging_the_pr(&self, session: SessionId, cx: &App) -> bool {
+        let own = self.review.answers.acting.get(&session);
+        let own = own.filter(|own| own.act == Act::MergePr);
+        own.is_some_and(|own| own.answer.is_open() || own.answer.turn(now(cx)).to != Stage::Rests)
     }
 
     pub(super) fn answering(&self, session: SessionId, shown: Shown, cx: &App) -> Button {
@@ -146,8 +178,11 @@ impl Panel {
         let open_session = cockpit.panel_session_in_sight().filter(|_| is_open);
         let open = self.review.answers.acting.iter();
         let ended: Vec<(SessionId, bool, Option<String>)> = open
-            .filter(|(session, own)| own.answer.is_open() && !cockpit.git_busy(**session))
-            .map(|(session, _)| {
+            .filter(|(session, own)| own.answer.is_open() && !is_going(cockpit, **session, own))
+            .map(|(session, own)| {
+                if own.act == Act::MergePr {
+                    return (*session, is_merged(cockpit, *session), None);
+                }
                 let note = cockpit.git_note(*session);
                 let went_well = note.is_some_and(|note| note.is_done);
                 let is_seen = Some(*session) == open_session;
@@ -157,6 +192,11 @@ impl Panel {
             })
             .collect();
         for (session, went_well, said) in ended {
+            if !went_well && self.is_merging_the_pr(session, cx) {
+                self.review.answers.acting.remove(&session);
+                cx.notify();
+                continue;
+            }
             self.review
                 .answers
                 .said

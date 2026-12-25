@@ -60,7 +60,8 @@ impl Sources<'_> {
             Kind::Sessions => 1,
             Kind::Projects => 2,
             Kind::Commands => 3,
-            _ => 4,
+            Kind::Servers => 4,
+            _ => 5,
         }
     }
 }
@@ -72,6 +73,7 @@ fn title(kind: Kind) -> &'static str {
         Kind::Sessions | Kind::Earlier => say::commands::sessions(),
         Kind::Commands => say::commands::commands(),
         Kind::Projects => say::commands::projects(),
+        Kind::Servers => say::servers::servers(),
         Kind::Talks => say::commands::in_conversations(),
     }
 }
@@ -90,7 +92,7 @@ fn most(kind: Kind) -> usize {
         Kind::Files => FILES,
         Kind::Sessions => SESSIONS,
         Kind::Commands => COMMANDS,
-        Kind::Projects => PROJECTS,
+        Kind::Projects | Kind::Servers => PROJECTS,
         _ => usize::MAX,
     }
 }
@@ -113,7 +115,12 @@ fn files_met(files: &[Rc<Row>], sought: &Sought) -> Hits {
     files.iter().map(hit).collect()
 }
 
-const FAST: [Kind; 3] = [Kind::Sessions, Kind::Commands, Kind::Projects];
+const FAST: [Kind; 4] = [
+    Kind::Sessions,
+    Kind::Commands,
+    Kind::Projects,
+    Kind::Servers,
+];
 
 pub(super) fn arranged(
     from: &Sources<'_>,
@@ -210,6 +217,10 @@ impl Row {
             (Target::File { path, .. }, Target::File { path: other, .. }) => path == other,
             (Target::Session(id), Target::Session(other)) => id == other,
             (Target::Project(id), Target::Project(other)) => id == other,
+            (Target::Server(name), Target::Server(other)) => name == other,
+            (Target::Services, Target::Services) | (Target::Connections, Target::Connections) => {
+                true
+            }
             (Target::Run(_), Target::Run(_)) | (Target::Step(..), Target::Step(..)) => {
                 self.label == other.label
             }

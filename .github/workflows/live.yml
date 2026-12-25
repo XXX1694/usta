@@ -1,0 +1,43 @@
+name: live
+
+on:
+  push:
+    branches: ["live/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --no-self-update
+          rustup default 1.100.1
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: compile-1.100.1-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'scripts/for-the-mac.sh') }}
+          restore-keys: compile-1.100.1-
+
+      - name: What stands on the machine
+        run: |
+          docker version --format '{{.Server.Version}}'
+          docker compose version --short
+          ssh -V
+
+      - name: Services and servers that are real
+        run: cargo test -p ade-services --test live --locked -- --ignored --test-threads=1 --nocapture

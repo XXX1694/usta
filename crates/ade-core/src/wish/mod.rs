@@ -1,10 +1,10 @@
 mod act;
-mod call;
+pub(crate) mod call;
 mod databases;
 mod doubts;
 mod files;
 mod git;
-mod ground;
+pub(crate) mod ground;
 mod request;
 mod servers;
 mod step;
@@ -27,7 +27,9 @@ use step::{Reading, begins, known_place};
 use things::Things;
 
 use crate::asked::revealed;
+use crate::guard::{Guard, Kind};
 use crate::shell::{self, Step};
+use crate::strangers::Strangers;
 use crate::toil::Toil;
 
 const MOST_ACTS: usize = 8;
@@ -53,6 +55,10 @@ pub struct Wish {
     brings_scripts: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     is_unread: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    guard: Option<Kind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    strangers: Option<Box<Strangers>>,
 }
 
 impl From<Act> for Wish {
@@ -70,11 +76,36 @@ pub fn of(command: &str) -> Wish {
 
 pub fn inside(command: &str, folder: &Path) -> Wish {
     let folder = Some(folder);
-    read(command, Place { folder, at: None })
+    let place = Place {
+        folder,
+        ..Place::default()
+    };
+    read(command, place)
 }
 
 pub fn from(command: &str, place: Place<'_>) -> Wish {
     read(command, place)
+}
+
+pub fn only_looks(command: &str, place: Place<'_>) -> bool {
+    let Some(gathered) = gathered(command, place) else {
+        return false;
+    };
+    let Gathered {
+        wish,
+        found,
+        is_unknown,
+    } = gathered;
+    let is_far = command.contains("://");
+    let looks = |act: &Act| act.only_looks() || (*act == Act::ReadGithub && !is_far);
+    !(is_unknown || wish.as_admin || wish.is_vague || wish.brings_scripts)
+        && found.iter().all(|(act, _)| looks(act))
+}
+
+struct Gathered {
+    wish: Wish,
+    found: Vec<(Act, Things)>,
+    is_unknown: bool,
 }
 
 fn goes_somewhere(step: &Step) -> Option<Option<&str>> {
@@ -136,9 +167,14 @@ fn last_part(path: &str) -> &str {
 }
 
 fn read(command: &str, place: Place<'_>) -> Wish {
-    let Some(script) = shell::with_groups(command) else {
-        return Wish::unread();
-    };
+    match gathered(command, place) {
+        Some(all) => all.wish.settled(all.found, all.is_unknown),
+        None => Wish::unread(),
+    }
+}
+
+fn gathered(command: &str, place: Place<'_>) -> Option<Gathered> {
+    let script = shell::with_groups(command)?;
     let mut ground = Ground::of(place);
     let mut internet = FromTheInternet::default();
     let mut wish = Wish::default();
@@ -183,7 +219,11 @@ fn read(command: &str, place: Place<'_>) -> Wish {
             }
         }
     }
-    wish.settled(found, is_unknown || is_steered)
+    Some(Gathered {
+        wish,
+        found,
+        is_unknown: is_unknown || is_steered,
+    })
 }
 
 impl Wish {
@@ -215,6 +255,42 @@ impl Wish {
         self
     }
 
+    #[must_use]
+    pub fn guarded(mut self, guard: Guard) -> Self {
+        let known = self.acts.iter().position(|act| *act == guard.act);
+        let counted = known.filter(|at| *at < self.counts.len());
+        let count = counted.map(|at| self.counts.remove(at)).unwrap_or_default();
+        match known {
+            Some(at) => drop(self.acts.remove(at)),
+            None => {
+                self.and_others |= self.acts.len() > 1;
+                self.acts.clear();
+                self.counts.clear();
+            }
+        }
+        if count != Count::Unsaid || !self.counts.is_empty() {
+            self.counts.insert(0, count);
+        }
+        self.acts.insert(0, guard.act);
+        self.guard = Some(guard.kind);
+        self
+    }
+
+    #[must_use]
+    pub fn beside(mut self, strangers: Strangers) -> Self {
+        self.guard = self.guard.or(Some(Kind::Foreign));
+        self.strangers = Some(Box::new(strangers));
+        self
+    }
+
+    pub fn guard(&self) -> Option<Kind> {
+        self.guard
+    }
+
+    pub fn strangers(&self) -> Option<&Strangers> {
+        self.strangers.as_deref()
+    }
+
     pub fn acts(&self) -> &[Act] {
         &self.acts
     }
@@ -233,14 +309,27 @@ impl Wish {
 
     pub fn weight(&self) -> Weight {
         let acts = self.acts.iter().map(Act::weight);
-        let admin = self.as_admin.then_some(Weight::Final);
+        let is_final = self.as_admin || self.guard.is_some();
+        let admin = is_final.then_some(Weight::Final);
         let is_noticed = self.is_outside || self.runs_by_itself;
         let noticed = is_noticed.then_some(Weight::Noticeable);
         acts.chain(admin).chain(noticed).max().unwrap_or_default()
     }
 
     pub fn consequences(&self) -> Vec<Consequence> {
+        let on_a_server = self.guard == Some(Kind::Server);
+        let unsaid = match self.guard {
+            Some(Kind::Server) => Some(Consequence::ChangesAServer),
+            Some(Kind::Final) => Some(Consequence::Undone),
+            _ => None,
+        };
         let own = self.acts.iter().filter_map(Act::consequence);
+        let own = own.map(|follows| match follows {
+            Consequence::LeavesTheMac if on_a_server => Consequence::ChangesAServer,
+            follows => follows,
+        });
+        let guarded = self.acts.first().map(Act::consequence);
+        let own = own.chain(unsaid.filter(|_| guarded == Some(None)));
         let vague = self.is_vague.then_some(Consequence::SomewhereUnsaid);
         let admin = self.as_admin.then_some(Consequence::AsAdministrator);
         let mut all: Vec<Consequence> = Vec::new();

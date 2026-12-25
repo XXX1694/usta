@@ -41,6 +41,36 @@ async fn the_status_line_tells_what_the_session_cost_and_how_the_cache_held() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_status_line_names_the_pr_of_the_branch() {
+    let mut rig = rig().await;
+    let page = "https://github.com/harbor/app/pull/42";
+    for (pr, number) in [
+        (
+            json!({ "number": 42, "url": page, "review_state": "pending" }),
+            Some(42),
+        ),
+        (
+            json!({ "number": 42, "url": page, "review_state": "PAUSED", "kind": 7 }),
+            Some(42),
+        ),
+        (
+            json!({ "number": 42, "url": "https://evil.example/pull/42" }),
+            None,
+        ),
+        (json!({ "url": page }), Some(42)),
+        (json!(["42"]), None),
+        (json!({ "url": page }), Some(42)),
+        (json!(null), None),
+    ] {
+        let line = json!({ "session_id": "s", "pr": pr });
+        rig.send("/status/", &line.to_string()).await;
+        rig.quiet().await;
+        let told = rig.latest_session().pr;
+        assert_eq!(told.map(|pr| pr.number), number, "{line}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn what_a_subagent_used_is_told_for_a_launch_that_waited_and_for_one_that_did_not() {
     let mut rig = rig().await;
     rig.told("SubagentStart", by(A, json!({}))).await;
