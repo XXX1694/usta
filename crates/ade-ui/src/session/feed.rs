@@ -56,6 +56,7 @@ impl SessionView {
     fn restart_list(&mut self, cx: &App) {
         let (length, trimmed) = self.timeline_extent(cx);
         self.trimmed = trimmed;
+        self.steady.forgets();
         self.list.reset(length);
         self.list.set_follow_mode(FollowMode::Tail);
         self.list.scroll_to_end();
@@ -72,14 +73,17 @@ impl SessionView {
             .min(self.list.item_count());
         self.trimmed = trimmed;
         if dropped > 0 {
-            self.list.splice(0..dropped, 0);
+            self.steady
+                .shifts(&self.list, |list| list.splice(0..dropped, 0));
             self.remeasure(0, pinned + 1);
         }
         let current = self.list.item_count();
         if target > current {
             self.list.splice(current..current, target - current);
         } else if target < current {
-            self.list.reset(target);
+            self.steady
+                .shifts(&self.list, |list| list.splice(target..current, 0));
+            self.remeasure(0, target);
         }
     }
 
@@ -95,7 +99,8 @@ impl SessionView {
         };
         if self.list.item_count() > self.timeline_extent(cx).0 {
             self.hold_the_text();
-            self.list.splice(row..row + 1, 0);
+            self.steady
+                .shifts(&self.list, |list| list.splice(row..row + 1, 0));
         }
         self.leaves_after(item, row, cx);
         self.remeasure(row.saturating_sub(1), usize::MAX);
@@ -146,6 +151,7 @@ impl SessionView {
                 self.forget_queue(session);
             }
             Change::TimelineTrimmed(session) if Some(session) == self.shown => {
+                self.steady.shifts(&self.list, |_| ());
                 self.sync_list(cx);
             }
             Change::EarlierRead(session) if Some(session) == self.shown => {

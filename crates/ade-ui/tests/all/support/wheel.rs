@@ -213,7 +213,7 @@ impl Hand {
             .any(|edge| Some(edge.of) == end && sight.shows(edge))
     }
 
-    pub fn is_steady(self) {
+    pub fn held_steady(&self) {
         let sudden = self
             .jumps
             .iter()

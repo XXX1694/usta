@@ -135,7 +135,7 @@ fn a_long_answer_goes_exactly_as_far_as_the_wheel(cx: &mut TestAppContext) {
     let down = goes_through(&mut hand, -1., &chat, cx);
     println!("STEADY {up:.0} pt up, {down:.0} pt down");
     assert!(up > 10_000., "{up}");
-    hand.is_steady();
+    hand.held_steady();
 }
 
 fn turns_the_wheel(by: f32, window: &mut Window, cx: &mut App) {
@@ -176,7 +176,7 @@ fn a_page_that_comes_between_two_frames_moves_nothing(cx: &mut TestAppContext) {
     }
     drop(follows);
     assert!(pages > 0, "no page came");
-    hand.is_steady();
+    hand.held_steady();
 }
 
 fn grown(event: &TraceEvent, words: &str) -> TraceEvent {
@@ -221,7 +221,7 @@ fn an_answer_that_is_being_written_leaves_the_reader_alone(cx: &mut TestAppConte
             cx,
         );
     }
-    hand.is_steady();
+    hand.held_steady();
 }
 
 #[gpui_kit::test]
@@ -242,5 +242,5 @@ fn a_large_diagram_in_an_answer_takes_its_room_out_of_sight(cx: &mut TestAppCont
     let mut hand = hand_over(&chat);
     goes_through(&mut hand, 1., &chat, cx);
     goes_through(&mut hand, -1., &chat, cx);
-    hand.is_steady();
+    hand.held_steady();
 }
