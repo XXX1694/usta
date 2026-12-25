@@ -154,23 +154,6 @@ impl TerminalView {
         }
     }
 
-    pub(crate) fn ends(&self) {
-        if let Link::Live(terminal) = &self.link {
-            terminal.ends();
-        }
-    }
-
-    fn takes_the_colours(&mut self, cx: &mut Context<Self>) {
-        let palette = palette::palette(cx);
-        if let Link::Live(terminal) = &self.link {
-            terminal.set_palette(palette);
-        }
-        let spare = self.spare.take();
-        self.spare = spare.map(|(seat, options)| (seat, options.with_palette(palette)));
-        self.stale = true;
-        cx.notify();
-    }
-
     pub fn is_running(&self) -> bool {
         matches!(self.link, Link::Live(_)) && self.exit.is_none()
     }
