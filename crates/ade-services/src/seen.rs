@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::condition::Condition;
 use crate::container::Container;
-use crate::place::{Place, Whose};
+use crate::place::{Place, Whose, is_named_after};
 use crate::port::{Port, merge};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -110,9 +110,10 @@ impl Seen {
         if container.runs_once {
             return;
         }
+        let project = container.project.as_deref().unwrap_or_default();
         let copy = match whose {
-            Whose::Ours => None,
-            Whose::OfACopy(copy) => Some(copy.to_owned()),
+            Whose::OfACopy(copy) if is_named_after(project, copy) => Some(copy.to_owned()),
+            _ => None,
         };
         let known = self
             .services

@@ -36,7 +36,7 @@ impl Default for Pace {
 
 enum Signal {
     Changed,
-    Silent,
+    Silent(u64),
     Leave,
 }
 
@@ -61,6 +61,7 @@ impl Watch {
             tells,
             speaks: signals.clone(),
             heard,
+            turn: 0,
         };
         let started = thread::Builder::new()
             .name(THREAD.to_owned())
@@ -89,6 +90,7 @@ struct Watcher<F, T> {
     tells: T,
     speaks: Sender<Signal>,
     heard: Receiver<Signal>,
+    turn: u64,
 }
 
 impl<F: Fn() -> Option<Docker>, T: FnMut(News)> Watcher<F, T> {
@@ -96,6 +98,7 @@ impl<F: Fn() -> Option<Docker>, T: FnMut(News)> Watcher<F, T> {
         let Some(docker) = (self.finds)() else {
             return self.lacks(Lack::NoProgram, false);
         };
+        self.turn += 1;
         let _changes = self.changes(&docker);
         loop {
             match docker.look(&self.place) {
@@ -107,7 +110,8 @@ impl<F: Fn() -> Option<Docker>, T: FnMut(News)> Watcher<F, T> {
             }
             match self.heard.recv() {
                 Ok(Signal::Leave) | Err(_) => return false,
-                Ok(Signal::Silent) => return self.rests(self.pace.without_events),
+                Ok(Signal::Silent(turn)) if turn < self.turn => continue,
+                Ok(Signal::Silent(_)) => return self.rests(self.pace.without_events),
                 Ok(Signal::Changed) => {}
             }
             if !self.gathers() {
@@ -125,16 +129,16 @@ impl<F: Fn() -> Option<Docker>, T: FnMut(News)> Watcher<F, T> {
     }
 
     fn changes(&self, docker: &Docker) -> Option<Flow> {
-        let speaks = self.speaks.clone();
+        let (speaks, turn) = (self.speaks.clone(), self.turn);
         let started = docker.changes(move |piece| {
             let _ = speaks.send(match piece {
                 Piece::Said(_) => Signal::Changed,
-                Piece::Ended(_) => Signal::Silent,
+                Piece::Ended(_) => Signal::Silent(turn),
             });
         });
         if let Err(error) = &started {
             tracing::debug!(%error, "docker does not tell of changes");
-            let _ = self.speaks.send(Signal::Silent);
+            let _ = self.speaks.send(Signal::Silent(turn));
         }
         started.ok()
     }
@@ -145,8 +149,8 @@ impl<F: Fn() -> Option<Docker>, T: FnMut(News)> Watcher<F, T> {
             match self.waits(until) {
                 Err(RecvTimeoutError::Timeout) => return true,
                 Ok(Signal::Leave) | Err(RecvTimeoutError::Disconnected) => return false,
-                Ok(Signal::Silent) => {
-                    let _ = self.speaks.send(Signal::Silent);
+                Ok(Signal::Silent(turn)) => {
+                    let _ = self.speaks.send(Signal::Silent(turn));
                     return true;
                 }
                 Ok(Signal::Changed) => {}
@@ -160,7 +164,7 @@ impl<F: Fn() -> Option<Docker>, T: FnMut(News)> Watcher<F, T> {
             match self.waits(until) {
                 Ok(Signal::Changed) | Err(RecvTimeoutError::Timeout) => return true,
                 Ok(Signal::Leave) | Err(RecvTimeoutError::Disconnected) => return false,
-                Ok(Signal::Silent) => {}
+                Ok(Signal::Silent(_)) => {}
             }
         }
     }

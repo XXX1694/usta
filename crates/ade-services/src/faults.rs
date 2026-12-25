@@ -19,6 +19,7 @@ const LEVEL_KEYS: [&str; 5] = ["level", "severity", "lvl", "loglevel", "levelnam
 const STATUS_KEYS: [&str; 3] = ["status", "status_code", "statuscode"];
 const METHODS: [&str; 7] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 const PROTOCOL: &str = "HTTP/";
+const AROUND: [char; 7] = ['"', '\'', '[', ']', '(', ')', ','];
 const SAID_BADLY: [&str; 4] = ["Traceback", "panic:", "Unhandled", "Exception:"];
 const NOTHING: [&str; 3] = ["no", "0", "without"];
 const EMPTY: [&str; 6] = ["null", "nil", "none", "0", "false", "\"\""];
@@ -154,7 +155,7 @@ fn is_said_badly(line: &str) -> bool {
 fn is_a_failed_answer(line: &str) -> bool {
     let mut is_a_request = false;
     for word in line.split([' ', '\t']) {
-        let bare = word.trim_matches(|letter: char| !letter.is_ascii_alphanumeric());
+        let bare = word.trim_matches(AROUND);
         if METHODS.contains(&bare) || bare.starts_with(PROTOCOL) {
             is_a_request = true;
             continue;

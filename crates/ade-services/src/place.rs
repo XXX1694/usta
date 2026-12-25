@@ -46,6 +46,16 @@ impl Place {
     }
 }
 
+pub(crate) fn is_named_after(project: &str, folder: &Path) -> bool {
+    let name = folder.file_name().unwrap_or_default().to_string_lossy();
+    let name: String = name
+        .to_lowercase()
+        .chars()
+        .filter(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '-' | '_'))
+        .collect();
+    name.trim_start_matches(['-', '_']) == project
+}
+
 fn whole(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_owned())
 }

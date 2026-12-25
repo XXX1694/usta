@@ -113,6 +113,10 @@ ade-project/src/ground.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
 ade-release/src
+ade-services/src/container.rs
+ade-services/src/docker.rs
+ade-services/src/faults.rs
+ade-services/src/holder.rs
 ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs

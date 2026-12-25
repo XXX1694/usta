@@ -1,0 +1,15 @@
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[allow(dead_code)]
+#[path = "../../../ade-core/tests/shared/pretend.rs"]
+mod pretend;
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
+
+mod faults;
+mod holders;
+mod log;
+mod reading;
+mod ring;
+mod support;
+mod watch;

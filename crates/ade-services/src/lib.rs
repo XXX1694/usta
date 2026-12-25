@@ -13,7 +13,7 @@ mod watch;
 pub use condition::Condition;
 pub use container::Container;
 pub use docker::Docker;
-pub use faults::is_a_fault;
+pub use faults::{Part, is_a_fault};
 pub use holder::{Holder, Lsof};
 pub use log::Log;
 pub use place::{Place, compose_file};
