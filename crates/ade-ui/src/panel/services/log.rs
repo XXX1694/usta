@@ -21,6 +21,7 @@ pub(super) struct OpenLog {
     pub(super) only_faults: bool,
     pub(super) is_silent: bool,
     pub(super) unseen: usize,
+    was_up: bool,
     chosen: Option<(u64, u64)>,
     is_choosing: bool,
     reads: Option<Task<()>>,
@@ -43,6 +44,7 @@ impl OpenLog {
             only_faults: false,
             is_silent: false,
             unseen: 0,
+            was_up: false,
             chosen: None,
             is_choosing: false,
             reads: None,
@@ -185,12 +187,14 @@ impl ServicesView {
 
     fn open_the_log(&mut self, key: Key, cx: &mut Context<Self>) {
         let service = self.service(key).filter(|service| service.is_made);
-        let Some((name, project)) = service.map(|it| (it.name.clone(), it.project.clone())) else {
+        let Some(service) = service.cloned() else {
             self.log = None;
             return;
         };
-        let project = project.unwrap_or_default();
-        self.log = Some(OpenLog::new(key, &name, &project, self.rows.clone()));
+        let project = service.project.unwrap_or_default();
+        let mut log = OpenLog::new(key, &service.name, &project, self.rows.clone());
+        log.was_up = service.condition.is_up();
+        self.log = Some(log);
         self.read_the_log(cx);
     }
 
@@ -278,13 +282,17 @@ impl ServicesView {
         let Some(log) = &self.log else {
             return;
         };
-        let is_over = log.page.is_over;
         let service = self.service(log.key).filter(|service| service.is_made);
-        let is_up = service.map(|service| service.condition.is_up());
-        match is_up {
-            None => self.log = None,
-            Some(true) if is_over => self.read_the_log(cx),
-            Some(_) => {}
+        let Some(is_up) = service.map(|service| service.condition.is_up()) else {
+            self.log = None;
+            return;
+        };
+        let begins_again = is_up && (log.page.is_over || !log.was_up);
+        if let Some(log) = self.log.as_mut() {
+            log.was_up = is_up;
+        }
+        if begins_again {
+            self.read_the_log(cx);
         }
     }
 }

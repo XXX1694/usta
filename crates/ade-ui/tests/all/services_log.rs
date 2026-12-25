@@ -125,3 +125,36 @@ fn a_hidden_log_ends_its_program_and_comes_back_with_the_view(cx: &mut TestAppCo
     frame(cx);
     wait_until(cx, "the log to come back", has_a_line);
 }
+
+#[gpui_kit::test]
+fn the_log_of_a_service_that_comes_up_again_is_read_again(cx: &mut TestAppContext) {
+    let room = TempDir::new().unwrap();
+    let pretend = Pretend::within(room.path());
+    let hangs = Says::does("echo ready; exec sleep 600");
+    let tool = pretend.tool("docker").on(&["compose"], hangs).ready();
+    let (desk, cx) = desk(cx, &[Surface::IosSim], &[]);
+    cx.executor().allow_parking();
+    desk.cockpit.update(cx, |cockpit, cx| {
+        let finds = move || Some(Docker::at(Program::at(tool.clone())));
+        cockpit.use_docker(Arc::new(finds), cx);
+    });
+    desk.pretends(shown(vec![service("db", Condition::Failed(1))]), cx);
+    cx.update(|window, cx| window.click(ids::service("db"), cx));
+    wait_until(cx, "the log to be read", |_| pretend.calls().len() == 1);
+    let view = desk
+        .shell
+        .read_with(cx, |shell, cx| shell.panel().read(cx).services().clone());
+    let hears = |condition: Condition, cx: &mut VisualTestContext| {
+        let news = shown(vec![service("db", condition)]);
+        view.update(cx, |view, cx| view.hears(news, cx));
+        frame(cx);
+    };
+    hears(Condition::Starting, cx);
+    wait_until(cx, "the log to be read again", |_| {
+        pretend.calls().len() == 2
+    });
+    hears(Condition::Healthy, cx);
+    std::thread::sleep(Duration::from_millis(300));
+    frame(cx);
+    assert_eq!(pretend.calls().len(), 2, "it came up once");
+}
