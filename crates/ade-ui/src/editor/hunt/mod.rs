@@ -358,7 +358,7 @@ impl CodePage {
     pub fn path_in_front(&self) -> Option<&Path> {
         match self.is_hunting() {
             true => None,
-            false => self.desk.front(),
+            false => self.desk().front(),
         }
     }
 }
