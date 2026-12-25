@@ -107,3 +107,29 @@ fn a_file_is_formatted_by_its_server(cx: &mut TestAppContext) {
         })
     });
 }
+
+#[gpui_kit::test]
+fn the_search_does_not_undo_a_rename(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_ready_server("fn total() {}\n");
+    yard.presses("cmd-up right right right");
+    yard.presses("f2");
+    frame(yard.cx);
+    yard.cx.simulate_input("sum");
+    yard.presses("enter");
+    yard.waits_for_the_sweep();
+    yard.presses("cmd-shift-f");
+    frame(yard.cx);
+    yard.cx.simulate_input("fn");
+    yard.presses("enter cmd-z");
+    let path = yard.path("src/total.rs");
+    let text = yard.page.read_with(yard.cx, |page, cx| {
+        let field = page.document(&path).unwrap().read(cx).field().unwrap();
+        field.read(cx).text().to_string()
+    });
+    assert_eq!(text, "fn sum() {}\n");
+    assert!(
+        yard.sweep().is_some(),
+        "it can still be undone in its place"
+    );
+}
