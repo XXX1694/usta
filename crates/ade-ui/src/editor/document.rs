@@ -1,3 +1,4 @@
+mod after_a_crash;
 mod bringing;
 mod contest;
 mod keeping;
@@ -18,6 +19,7 @@ use gpui_kit::{
     Window,
 };
 
+use self::after_a_crash::AfterACrash;
 use self::contest::Contest;
 pub use self::contest::Kind;
 use self::keeping::Keeping;
@@ -57,6 +59,7 @@ pub struct Document {
     news: News,
     contest: Contest,
     rooms: Rc<Rooms>,
+    after_a_crash: AfterACrash,
 }
 
 impl Document {
@@ -75,6 +78,7 @@ impl Document {
             news: News::default(),
             contest: Contest::default(),
             rooms: Rc::default(),
+            after_a_crash: AfterACrash::default(),
         }
     }
 
@@ -148,12 +152,13 @@ impl Document {
             Access::OnlyRead(why) => Some(Reason::OnlyRead(why)),
             Access::Free => None,
         };
-        let left = page.is_left.then_some(Reason::LeftUnsaved);
+        let left = page.is_left.then(|| self.after_a_crash.why_it_is_unsaved());
         let private = self.is_private.then_some(Reason::Private);
         let all = [page.trouble, left, only_read, private, self.news.reason()];
         all.into_iter()
             .flatten()
             .chain(self.contest.reasons())
+            .chain(self.after_a_crash.reason())
             .collect()
     }
 

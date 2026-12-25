@@ -1,4 +1,5 @@
 mod looks;
+mod recall;
 
 use std::io;
 use std::ops::Range;
@@ -7,11 +8,12 @@ use std::sync::{Arc, OnceLock};
 
 use ade_files::{
     Access, Basis, Choice, Create, Draft, Drafts, Found, Kept, Left, Meeting, Now, Opened, Refused,
-    Save, Saved, Spans, Taken, Turn, Why, at_start, create, meet, open, save,
+    Save, Saved, Spans, Taken, Torn, Turn, Why, at_start, create, meet, open, save,
 };
 
 use self::looks::Eye;
 pub use self::looks::{Came, Looked, Stirred};
+pub use self::recall::Recall;
 use super::is_private;
 use super::reasons::{Reason, Unsaved};
 
@@ -19,10 +21,17 @@ const KEPT: &str = "kept";
 const DRAFTS: &str = "drafts";
 const MOST_TRIES: usize = 8;
 
+#[derive(Debug, Default)]
+pub struct Begun {
+    torn: Vec<Torn>,
+    unsaved: Vec<PathBuf>,
+}
+
 pub struct Disk {
+    home: PathBuf,
     kept: Kept,
     drafts: Drafts,
-    begun: OnceLock<()>,
+    begun: OnceLock<Begun>,
     eye: Eye,
 }
 
@@ -95,6 +104,7 @@ impl From<Found> for Read {
 impl Disk {
     pub fn at(home: &Path) -> Self {
         Self {
+            home: home.to_owned(),
             kept: Kept::new(home.join(KEPT), is_private),
             drafts: Drafts::new(home.join(DRAFTS), is_private),
             begun: OnceLock::new(),
@@ -102,7 +112,7 @@ impl Disk {
         }
     }
 
-    pub fn begin(&self) {
+    pub fn begin(&self) -> &Begun {
         self.begun.get_or_init(|| {
             let no_bin_yet = |_: &Path| Err(io::ErrorKind::Unsupported.into());
             let found = at_start(&self.kept, &self.drafts, no_bin_yet);
@@ -110,7 +120,11 @@ impl Disk {
                 let count = found.torn.len();
                 tracing::warn!(count, "files were being written when Usta fell");
             }
-        });
+            Begun {
+                torn: found.torn,
+                unsaved: found.left.into_iter().map(|left| left.path).collect(),
+            }
+        })
     }
 
     pub fn read(&self, path: &Path) -> Read {

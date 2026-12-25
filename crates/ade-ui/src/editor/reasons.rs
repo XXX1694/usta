@@ -17,8 +17,10 @@ pub enum Reason {
     ChooseFirst(usize),
     ClashOfLargeFiles,
     WrittenOver { at: usize, places: usize },
+    Torn,
     Gone,
     NotSaved(Unsaved),
+    Restored,
     LeftUnsaved,
     OnlyRead(Why),
     TooLarge(u64),
@@ -47,6 +49,8 @@ pub enum Act {
     PutAllBack,
     LeaveIt,
     ShowRewritten,
+    PutEarlierBack,
+    LeaveTorn,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,17 +68,18 @@ impl Reason {
         match self {
             Reason::Clash { .. } | Reason::ChooseFirst(_) | Reason::ClashOfLargeFiles => 0,
             Reason::WrittenOver { .. } => 1,
-            Reason::Gone => 2,
-            Reason::NotSaved(_) => 3,
-            Reason::LeftUnsaved => 4,
-            Reason::OnlyRead(Why::NotUtf8(_)) => 5,
-            Reason::OnlyRead(Why::NoPermission | Why::Locked) => 6,
-            Reason::TooLarge(_) => 7,
-            Reason::NotText => 8,
-            Reason::Settled => 9,
-            Reason::Rewritten(_) => 10,
-            Reason::Joined(_) => 11,
-            Reason::Private => 12,
+            Reason::Torn => 2,
+            Reason::Gone => 3,
+            Reason::NotSaved(_) => 4,
+            Reason::Restored | Reason::LeftUnsaved => 5,
+            Reason::OnlyRead(Why::NotUtf8(_)) => 6,
+            Reason::OnlyRead(Why::NoPermission | Why::Locked) => 7,
+            Reason::TooLarge(_) => 8,
+            Reason::NotText => 9,
+            Reason::Settled => 10,
+            Reason::Rewritten(_) => 11,
+            Reason::Joined(_) => 12,
+            Reason::Private => 13,
         }
     }
 
@@ -85,6 +90,7 @@ impl Reason {
                 | Reason::ChooseFirst(_)
                 | Reason::ClashOfLargeFiles
                 | Reason::WrittenOver { .. }
+                | Reason::Torn
         )
     }
 
@@ -117,6 +123,8 @@ impl Reason {
                 None => say::code::was_rewritten(places).into(),
             },
             Reason::Settled => say::code::all_settled().into(),
+            Reason::Torn => say::code::torn().into(),
+            Reason::Restored => say::code::restored().into(),
             Reason::Gone => say::code::gone().into(),
             Reason::NotSaved(why) => why.words().into(),
             Reason::LeftUnsaved => say::code::left_unsaved().into(),
@@ -148,7 +156,8 @@ impl Reason {
             Reason::NotSaved(Unsaved::Locked | Unsaved::NoAccess) => {
                 &[Act::TryAgain, Act::ShowInFinder]
             }
-            Reason::LeftUnsaved => &[Act::Discard],
+            Reason::Restored | Reason::LeftUnsaved => &[Act::Discard],
+            Reason::Torn => &[Act::PutEarlierBack, Act::LeaveTorn],
             Reason::OnlyRead(Why::NoPermission | Why::Locked) => &[Act::ShowInFinder],
             Reason::OnlyRead(Why::NotUtf8(_)) | Reason::TooLarge(_) | Reason::NotText => {
                 &[Act::OpenIn]
@@ -204,7 +213,8 @@ impl Act {
             Act::KeepMine => say::code::keep_mine(),
             Act::NextPlace => say::code::next_place(),
             Act::PutAllBack => say::code::put_all_back(),
-            Act::LeaveIt => say::code::leave_it(),
+            Act::LeaveIt | Act::LeaveTorn => say::code::leave_it(),
+            Act::PutEarlierBack => say::code::put_earlier_back(),
         }
         .into()
     }
@@ -229,11 +239,13 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 14] = [
+    const EVERY: [Reason; 16] = [
         Reason::Clash { at: 0, places: 2 },
         Reason::WrittenOver { at: 0, places: 2 },
+        Reason::Torn,
         Reason::Gone,
         Reason::NotSaved(Unsaved::DiskFull),
+        Reason::Restored,
         Reason::LeftUnsaved,
         Reason::OnlyRead(Why::NotUtf8("Windows-1251")),
         Reason::OnlyRead(Why::NoPermission),

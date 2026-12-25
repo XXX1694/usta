@@ -307,3 +307,15 @@ ru = { one = "Ещё {n} строка", few = "Ещё {n} строки", many = 
 with = ["name"]
 en = "{name}, a dispute"
 ru = "{name}, спор"
+
+[restored]
+en = "Restored after a crash, not saved yet."
+ru = "Восстановлено после сбоя, ещё не сохранено."
+
+[torn]
+en = "Usta stopped while it was writing this file."
+ru = "Usta остановилась, пока записывала этот файл."
+
+[put_earlier_back]
+en = "Put the earlier text back"
+ru = "Вернуть прежний текст"

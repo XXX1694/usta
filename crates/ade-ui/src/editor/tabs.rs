@@ -38,7 +38,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
     );
     let is_front = read.desk().front() == Some(tab.path.as_path());
     let document = read.document(&tab.path).map(|document| document.read(cx));
-    let is_edited = document.is_some_and(Document::is_edited);
+    let is_edited = document.is_some_and(Document::is_edited) || read.is_left_unsaved(&tab.path);
     let is_disputed = document.is_some_and(Document::waits_for_a_choice);
     let (bright, quiet) = (cx.theme().foreground, cx.theme().muted_foreground);
     let spoken = match (is_disputed, is_edited) {

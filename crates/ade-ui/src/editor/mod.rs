@@ -5,6 +5,7 @@ pub mod document;
 mod glow;
 pub mod langs;
 mod lexed;
+pub mod memory;
 mod nothing;
 mod opens;
 pub mod page;

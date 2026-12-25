@@ -1,3 +1,4 @@
+mod again;
 mod closing;
 pub(crate) mod leaving;
 mod places;
@@ -19,7 +20,7 @@ use gpui_kit::{
 
 use super::beside::{Block, beside};
 use super::desk::{Desk, How};
-use super::disk::{Disk, Shut};
+use super::disk::{Disk, Recall, Shut};
 use super::document::Document;
 use super::reasons::{Act, told};
 use super::settle::Pick;
@@ -45,8 +46,10 @@ pub struct CodePage {
     let_go: HashMap<PathBuf, Opened>,
     focus: FocusHandle,
     wants_the_keyboard: bool,
+    recalled: Option<Recall>,
+    remembering: Option<Task<()>>,
     _listens: Task<()>,
-    _follows: [Subscription; 3],
+    _follows: [Subscription; 4],
 }
 
 impl CodePage {
@@ -57,6 +60,7 @@ impl CodePage {
                 page.open(&file.path, How::ToStay, window, cx);
             }),
             watching::looks_on_return(window, cx),
+            again::ends_well(cx),
         ];
         leaving::stands(cx);
         let trial = format!("{TRIAL_HOME}-{}", std::process::id());
@@ -71,6 +75,8 @@ impl CodePage {
             let_go: HashMap::new(),
             focus: cx.focus_handle(),
             wants_the_keyboard: false,
+            recalled: None,
+            remembering: None,
             _listens: listens,
             _follows: follows,
         }
@@ -79,8 +85,7 @@ impl CodePage {
     pub fn keeps_at(&mut self, home: &Path, window: &Window, cx: &mut Context<Self>) {
         self.disk = Arc::new(Disk::at(home));
         self._listens = watching::listens(&self.disk, window, cx);
-        let disk = Arc::clone(&self.disk);
-        cx.background_spawn(async move { disk.begin() }).detach();
+        self.recalls_soon(window, cx);
     }
 
     pub fn desk(&self) -> &Desk {
@@ -96,31 +101,38 @@ impl CodePage {
     }
 
     pub fn open(&mut self, path: &Path, how: How, window: &mut Window, cx: &mut Context<Self>) {
-        if self.opened.is_empty() {
-            super::prepare(cx);
-        }
-        if let Some(taken_back) = self.let_go.remove(path) {
-            self.opened.insert(path.to_owned(), taken_back);
-        }
-        if !self.opened.contains_key(path) {
-            let disk = Arc::clone(&self.disk);
-            let document = cx.new(|cx| Document::open(path, disk, window, cx));
-            let hears = cx.observe_in(&document, window, Self::hears);
-            let opened = Opened {
-                document,
-                _hears: hears,
-            };
-            self.opened.insert(path.to_owned(), opened);
-        }
+        self.wakes(path, window, cx);
         if let Some(left) = self.desk.open(path, how) {
             self.lets_go(&left, window, cx);
         }
         self.cockpit.update(cx, |cockpit, cx| cockpit.show_code(cx));
         self.takes_the_keyboard(window, cx);
+        self.remembers_soon(cx);
         cx.notify();
     }
 
+    fn wakes(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        if self.opened.contains_key(path) {
+            return;
+        }
+        if let Some(taken_back) = self.let_go.remove(path) {
+            self.opened.insert(path.to_owned(), taken_back);
+            return;
+        }
+        super::prepare(cx);
+        let disk = Arc::clone(&self.disk);
+        let document = cx.new(|cx| Document::open(path, disk, window, cx));
+        let hears = cx.observe_in(&document, window, Self::hears);
+        let opened = Opened {
+            document,
+            _hears: hears,
+        };
+        self.opened.insert(path.to_owned(), opened);
+        self.after_a_crash(path, cx);
+    }
+
     pub fn takes_the_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.wakes_the_front(window, cx);
         let field = self
             .front()
             .and_then(|front| front.read(cx).field().cloned());
@@ -152,6 +164,7 @@ impl CodePage {
     pub fn step(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         self.desk.step(by);
         self.takes_the_keyboard(window, cx);
+        self.remembers_soon(cx);
         cx.notify();
     }
 
@@ -202,6 +215,10 @@ impl CodePage {
                 document.picks(Pick::All(Choice::Theirs), window, cx);
             }),
             Act::NextPlace => self.goes_to_a_place(1, cx),
+            Act::PutEarlierBack => front.update(cx, |document, cx| {
+                document.puts_the_earlier_text_back(window, cx);
+            }),
+            Act::LeaveTorn => front.update(cx, |document, cx| document.leaves_it_as_it_is(cx)),
             Act::PutAllBack => front.update(cx, |document, cx| {
                 document.puts_back(None, window, cx);
             }),

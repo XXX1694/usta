@@ -1,6 +1,8 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum How {
@@ -8,7 +10,7 @@ pub enum How {
     ToStay,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tab {
     pub path: PathBuf,
     pub is_preview: bool,
@@ -27,6 +29,29 @@ pub struct Desk {
 }
 
 impl Desk {
+    pub fn again(mut tabs: Vec<Tab>, front: usize) -> Self {
+        let mut seen = HashSet::new();
+        let was_front = tabs.get(front).map(|tab| tab.path.clone());
+        tabs.retain(|tab| seen.insert(tab.path.clone()));
+        let front = tabs
+            .iter()
+            .position(|tab| Some(&tab.path) == was_front.as_ref());
+        Self {
+            front: front.unwrap_or(0),
+            tabs,
+        }
+    }
+
+    pub fn memory(&self) -> (Vec<Tab>, usize) {
+        let front = self.front().map(Path::to_owned);
+        let told = self.tabs.iter().filter(|tab| tab.path.to_str().is_some());
+        let tabs: Vec<Tab> = told.cloned().collect();
+        let front = tabs
+            .iter()
+            .position(|tab| Some(&tab.path) == front.as_ref());
+        (tabs, front.unwrap_or(0))
+    }
+
     pub fn tabs(&self) -> &[Tab] {
         &self.tabs
     }
@@ -224,6 +249,19 @@ mod tests {
         assert_eq!(last.front(), None);
         last.open(Path::new("b"), How::ToStay);
         assert_eq!(shown(&last), "*b");
+    }
+
+    #[test]
+    fn a_desk_is_the_same_after_a_restart() {
+        let mut first = desk(&["a", "b"]);
+        first.open(Path::new("c"), How::Preview);
+        first.open(Path::new("b"), How::ToStay);
+        let (tabs, front) = first.memory();
+        let again = Desk::again(tabs.clone(), front);
+        assert_eq!(shown(&again), "a *b ~c");
+        let twice = [tabs.clone(), tabs].concat();
+        assert_eq!(shown(&Desk::again(twice, 4)), "a *b ~c");
+        assert_eq!(Desk::again(Vec::new(), 3).front(), None);
     }
 
     #[test]

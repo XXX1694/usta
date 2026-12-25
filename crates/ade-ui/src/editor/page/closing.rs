@@ -102,6 +102,7 @@ impl CodePage {
             self.cockpit
                 .update(cx, |cockpit, cx| cockpit.leave_code(cx));
         }
+        self.remembers_soon(cx);
         cx.notify();
     }
 
