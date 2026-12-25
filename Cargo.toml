@@ -29,7 +29,6 @@ repository = "https://github.com/XXX1694/usta"
 publish = false
 
 [workspace.dependencies]
-ade-acp = { path = "crates/ade-acp" }
 ade-board = { path = "crates/ade-board" }
 ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }

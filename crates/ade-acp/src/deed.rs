@@ -208,7 +208,7 @@ fn in_its_own_words(call: &Call, whose: &str) -> (String, Value) {
         input.insert("description".to_owned(), title.into());
     }
     let locations = call.locations.iter().flatten();
-    let paths: Vec<Value> = locations.map(|location| location.path.clone().into());
+    let paths: Vec<Value> = locations.map(|at| at.path.clone().into()).collect();
     if !paths.is_empty() && !input.contains_key("paths") {
         input.insert("paths".to_owned(), paths.into());
     }
