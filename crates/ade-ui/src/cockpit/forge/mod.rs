@@ -7,7 +7,7 @@ mod told;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ade_core::forge::Followed;
+use ade_core::forge::{Followed, PrId};
 use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreAsk, TaskSession, time};
 use ade_forge::{Doors, Keeper, News, Place};
 use ade_words as say;

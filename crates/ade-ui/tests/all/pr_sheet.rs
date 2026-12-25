@@ -383,6 +383,7 @@ fn running_checks_stand_as_a_strip_that_folds_when_all_have_passed(cx: &mut Test
     let folding = passes(150, cx).unwrap();
     assert!(folding < whole, "then it folds");
     assert_eq!(passes(400, cx), None);
+}
 
 fn marks_by_the_log(from_a_fork: bool, cx: &mut TestAppContext) -> [Option<Strangers>; 2] {
     let server = failing();
