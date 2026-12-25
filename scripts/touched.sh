@@ -51,7 +51,11 @@ crates="$(echo "$touched" | grep -v '^$' | grep -vxE 'ade-ui|ade-words|ade-draw'
 only() { echo "$crates" | tr ' ' '\n' | grep "$@" | tr '\n' ' ' | sed 's/ $//' || true; }
 mac="$(only -xE "$of_the_mac")"
 echo "linux=$(only -vxE "$of_the_mac")"
-parts='{"part":"window","run":"window"}'
-[ -z "$mac" ] || parts="$parts,{\"part\":\"crates\",\"run\":\"crates\"}"
+parts=""
+case "$branch" in
+  super/*) echo "window=linux" ;;
+  *) parts='{"part":"window","run":"window"}' ;;
+esac
+[ -z "$mac" ] || parts="${parts:+$parts,}{\"part\":\"crates\",\"run\":\"crates\"}"
 echo "crates=$mac"
 echo "parts=[$parts]"

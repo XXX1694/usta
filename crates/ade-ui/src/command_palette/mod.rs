@@ -54,6 +54,7 @@ struct Palette {
     talks: Talks,
     finder: Option<Finder>,
     window: AnyWindowHandle,
+    words: String,
     _reading: Task<()>,
 }
 
@@ -101,7 +102,10 @@ impl Palette {
     ) -> Self {
         let sections = sections(cockpit.read(cx), cx);
         cockpit.update(cx, |cockpit, cx| cockpit.look_for_servers(cx));
-        let read = cockpit.update(cx, |cockpit, cx| cockpit.earlier_titles(cx));
+        let read = cockpit.update(cx, |cockpit, cx| {
+            cockpit.look_at_decisions(cx);
+            cockpit.earlier_titles(cx)
+        });
         let reading = cx.spawn(async move |this, cx| {
             let titles = read.await;
             this.update(cx, |this, cx| {
@@ -127,6 +131,7 @@ impl Palette {
             talks: Talks::default(),
             finder,
             window: window.window_handle(),
+            words: String::new(),
             _reading: reading,
         };
         palette.reads_the_files(cx);
@@ -143,6 +148,8 @@ impl Palette {
         } else {
             let earlier = (self.earlier.as_slice(), self.earlier_stands);
             self.shown = found(&self.sections, earlier, &self.sought);
+            let decided = here::decided(self.cockpit.read(cx), &self.words);
+            self.shown.extend(decided);
             self.shown.extend(self.talks.section());
         }
         cx.notify();
@@ -154,6 +161,7 @@ impl Palette {
             None => Asked::plainly(query),
         };
         self.sought = Sought::new(&asked.words);
+        asked.words.trim().clone_into(&mut self.words);
         self.earlier_stands = match self.has_read {
             true => Earlier::Ranked,
             false => Earlier::Last,
@@ -271,6 +279,11 @@ impl Palette {
                 let words = self.state.read(cx).query(cx).to_string();
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_place(place, words, cx));
+            }
+            Target::Decision(project, file) => {
+                let (project, file) = (*project, file.clone());
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.show_decision(project, file, cx));
             }
             Target::Session(id) => {
                 let id = *id;
