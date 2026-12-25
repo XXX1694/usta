@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, HashMap};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BinaryHeap, HashMap};
 use std::ops::Range;
 
 use super::commit::CommitId;
@@ -58,10 +59,8 @@ impl Room {
         self.taken[lane].insert(span.start, span.end);
     }
 
-    fn nearest(&self, span: &Range<u32>) -> u16 {
-        (SPINE + 1..MOST_LANES)
-            .find(|lane| self.is_free(*lane, span, BARE))
-            .unwrap_or(MOST_LANES)
+    fn nearest(&self, span: &Range<u32>) -> Option<u16> {
+        (SPINE + 1..MOST_LANES).find(|lane| self.is_free(*lane, span, BARE))
     }
 }
 
@@ -105,7 +104,7 @@ impl Lanes {
             .map(|line| line.lane)
             .chain(dots.iter().copied());
         Self {
-            width: widest.max().map_or(0, |lane| lane + 1),
+            width: widest.max().map_or(0, |lane| lane.min(MOST_LANES) + 1),
             dots,
             starts,
             lines,
@@ -218,15 +217,37 @@ fn given(strands: &Strands, seats: &[Option<Seat>], ranks: &[usize], anew: bool)
         }
     }
     homeless.sort_unstable_by_key(|at| (ranks[*at], *at));
+    let mut crowd = Vec::new();
     for at in homeless {
         let span = span(&strands.all[at]);
-        let lane = room.nearest(&span);
-        if lane < MOST_LANES {
-            room.take(lane, span);
+        match room.nearest(&span) {
+            Some(lane) => {
+                room.take(lane, span);
+                lanes[at] = lane;
+            }
+            None => crowd.push(at),
         }
+    }
+    number_the_crowd(strands, crowd, &mut lanes);
+    lanes
+}
+
+fn number_the_crowd(strands: &Strands, mut crowd: Vec<usize>, lanes: &mut [u16]) {
+    crowd.sort_unstable_by_key(|at| (strands.all[*at].begins, *at));
+    let mut taken: BinaryHeap<Reverse<(u32, u16)>> = BinaryHeap::new();
+    let mut fresh = MOST_LANES;
+    for at in crowd {
+        let span = span(&strands.all[at]);
+        let rests = |Reverse((ends, _)): &Reverse<(u32, u16)>| *ends + BARE < span.start;
+        let lane = if taken.peek().is_some_and(rests) {
+            taken.pop().map_or(fresh, |Reverse((_, lane))| lane)
+        } else {
+            fresh = fresh.saturating_add(1);
+            fresh
+        };
+        taken.push(Reverse((span.end, lane)));
         lanes[at] = lane;
     }
-    lanes
 }
 
 fn drawn(strands: &Strands, lanes: &[u16], standings: &[Standing]) -> (Vec<u32>, Vec<Line>) {
@@ -242,7 +263,7 @@ fn drawn(strands: &Strands, lanes: &[u16], standings: &[Standing]) -> (Vec<u32>,
             counts[to] += 1;
             counts[to + 1] -= 1;
         }
-        let crowded = lanes[edge.strand] == MOST_LANES;
+        let crowded = lanes[edge.strand] > MOST_LANES;
         let sum = if crowded { &mut crowd } else { &mut counts };
         sum[from + 1] += 1;
         sum[to] -= 1;
