@@ -703,10 +703,6 @@ ru = "Изменить расписание"
 en = "Put on a schedule"
 ru = "Поставить по расписанию"
 
-[days_of_the_schedule]
-en = "Days"
-ru = "Дни"
-
 [first_run]
 with = ["at"]
 en = "First run: {at}. Each time in a new worktree. It starts without a window too, while the Mac is awake."
