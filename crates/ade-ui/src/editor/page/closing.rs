@@ -124,6 +124,7 @@ impl CodePage {
         let Some(opened) = self.opened.remove(path) else {
             return;
         };
+        self.speaks_no_more_of(path);
         let kept = opened
             .document
             .update(cx, |document, cx| document.keeps(cx));

@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::desk::Tab;
+use super::tongue::Consent;
 
 const FILE: &str = "desk.json";
 const DRAFT: &str = "desk.json.new";
@@ -17,6 +18,8 @@ pub struct Memory {
     pub front: usize,
     #[serde(default)]
     pub recent: Vec<PathBuf>,
+    #[serde(default)]
+    pub servers: Consent,
     #[serde(default)]
     pub is_over: bool,
 }
@@ -50,6 +53,7 @@ mod tests {
             }],
             front: 0,
             recent: vec!["/work/shop/total.dart".into()],
+            servers: Consent::default(),
             is_over: true,
         };
         memory.write(home.path()).unwrap();

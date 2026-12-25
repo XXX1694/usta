@@ -23,11 +23,13 @@ actions!(
         ChooseEverySame,
         FindInFile,
         FindNext,
-        ReplaceInFile
+        ReplaceInFile,
+        GoToTheDefinition
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 13] = [
+pub(super) const NEED_A_FILE: [&str; 14] = [
+    "usta::GoToTheDefinition",
     "usta::MoveLineUp",
     "usta::MoveLineDown",
     "usta::DoubleLineUp",
@@ -101,6 +103,12 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::same_also,
             || Box::new(ChooseEverySame),
         ),
+        line(
+            say::commands::go_to_definition,
+            IconName::ArrowRight,
+            say::commands::go_to_definition_also,
+            || Box::new(GoToTheDefinition),
+        ),
     ]
 }
 
@@ -118,6 +126,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-f", FindInFile, here),
         KeyBinding::new("cmd-g", FindNext, here),
         KeyBinding::new("cmd-alt-f", ReplaceInFile, here),
+        KeyBinding::new("f12", GoToTheDefinition, here),
     ]
 }
 
@@ -159,6 +168,9 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<FindNext>(shell, handle, cx, |page, _, cx| {
         page.goes_to_a_found_place(1, cx);
+    });
+    on_the_page::<GoToTheDefinition>(shell, handle, cx, |page, window, cx| {
+        page.goes_to_the_definition(window, cx);
     });
     on_the_page::<ReplaceInFile>(shell, handle, cx, |page, window, cx| {
         page.finds(true, window, cx);

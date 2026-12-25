@@ -18,10 +18,12 @@ mod reason;
 pub mod reasons;
 mod remark;
 mod same;
+mod saying;
 pub mod settle;
 mod sites;
 pub mod spot;
 pub(crate) mod tabs;
+pub mod tongue;
 mod typing;
 
 use std::path::Path;

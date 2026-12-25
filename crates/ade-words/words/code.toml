@@ -525,3 +525,55 @@ ru = "Регулярное выражение"
 [expression_is_not_finished]
 en = "The expression is not finished"
 ru = "Выражение не закончено"
+
+[hints_run_the_code]
+with = ["server"]
+en = "Hints run the code of this project: {server}."
+ru = "Подсказки исполняют код этого проекта: {server}."
+
+[server_fell]
+with = ["server"]
+en = "{server} stopped 3 times."
+ru = "{server} упал 3 раза."
+
+[no_server]
+with = ["server"]
+en = "No {server} on this Mac: no hints, no errors."
+ru = "На Mac нет {server}: без подсказок и ошибок."
+
+[start_server]
+en = "Start"
+ru = "Запустить"
+
+[not_here]
+en = "Not here"
+ru = "Не здесь"
+
+[start_again]
+en = "Start again"
+ru = "Запустить снова"
+
+[copy_last_words]
+en = "Copy its journal"
+ru = "Скопировать журнал"
+
+[copy_install]
+en = "Copy the command"
+ru = "Скопировать команду"
+
+[do_not_show]
+en = "Don't show"
+ru = "Не показывать"
+
+[reads_the_project]
+en = "Reading the project…"
+ru = "Читает проект…"
+
+[no_definition]
+en = "No definition found"
+ru = "Определение не нашлось"
+
+[so_many_errors]
+with = ["n: count"]
+en = { one = "{n} error", other = "{n} errors" }
+ru = { one = "{n} ошибка", few = "{n} ошибки", many = "{n} ошибок" }

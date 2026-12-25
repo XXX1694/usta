@@ -13,10 +13,16 @@ pub enum Unsaved {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
-    Clash { at: usize, places: usize },
+    Clash {
+        at: usize,
+        places: usize,
+    },
     ChooseFirst(usize),
     ClashOfLargeFiles,
-    WrittenOver { at: usize, places: usize },
+    WrittenOver {
+        at: usize,
+        places: usize,
+    },
     Torn,
     Gone,
     NotSaved(Unsaved),
@@ -29,6 +35,12 @@ pub enum Reason {
     Joined(usize),
     Settled,
     Private,
+    MayServe(&'static str),
+    ServerFell(&'static str),
+    NoServer {
+        program: &'static str,
+        install: &'static str,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,6 +63,12 @@ pub enum Act {
     ShowRewritten,
     PutEarlierBack,
     LeaveTorn,
+    StartServer,
+    NotHere,
+    StartAgain,
+    CopyLastWords,
+    CopyInstall,
+    DoNotShow,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -80,6 +98,9 @@ impl Reason {
             Reason::Rewritten(_) => 11,
             Reason::Joined(_) => 12,
             Reason::Private => 13,
+            Reason::MayServe(_) => 14,
+            Reason::ServerFell(_) => 15,
+            Reason::NoServer { .. } => 16,
         }
     }
 
@@ -138,6 +159,9 @@ impl Reason {
                 None => say::code::the_disk_joined(places).into(),
             },
             Reason::Private => say::code::private_file().into(),
+            Reason::MayServe(program) => say::code::hints_run_the_code(program).into(),
+            Reason::ServerFell(program) => say::code::server_fell(program).into(),
+            Reason::NoServer { program, .. } => say::code::no_server(program).into(),
         }
     }
 
@@ -163,6 +187,9 @@ impl Reason {
                 &[Act::OpenIn]
             }
             Reason::Joined(_) => &[Act::ShowJoined, Act::TakeJoinedBack],
+            Reason::MayServe(_) => &[Act::StartServer, Act::NotHere],
+            Reason::ServerFell(_) => &[Act::StartAgain, Act::CopyLastWords],
+            Reason::NoServer { .. } => &[Act::CopyInstall, Act::DoNotShow],
         }
     }
 }
@@ -181,7 +208,7 @@ impl Unsaved {
 
 impl Act {
     pub fn is_first(self) -> bool {
-        matches!(self, Act::CreateAgain | Act::NextPlace)
+        matches!(self, Act::CreateAgain | Act::NextPlace | Act::StartServer)
     }
 
     pub fn is_undone_by_a_key(self) -> bool {
@@ -215,6 +242,12 @@ impl Act {
             Act::PutAllBack => say::code::put_all_back(),
             Act::LeaveIt | Act::LeaveTorn => say::code::leave_it(),
             Act::PutEarlierBack => say::code::put_earlier_back(),
+            Act::StartServer => say::code::start_server(),
+            Act::NotHere => say::code::not_here(),
+            Act::StartAgain => say::code::start_again(),
+            Act::CopyLastWords => say::code::copy_last_words(),
+            Act::CopyInstall => say::code::copy_install(),
+            Act::DoNotShow => say::code::do_not_show(),
         }
         .into()
     }
@@ -239,7 +272,7 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 16] = [
+    const EVERY: [Reason; 19] = [
         Reason::Clash { at: 0, places: 2 },
         Reason::WrittenOver { at: 0, places: 2 },
         Reason::Torn,
@@ -256,6 +289,12 @@ mod tests {
         Reason::Rewritten(1),
         Reason::Joined(2),
         Reason::Private,
+        Reason::MayServe("gopls"),
+        Reason::ServerFell("gopls"),
+        Reason::NoServer {
+            program: "gopls",
+            install: "",
+        },
     ];
 
     #[test]

@@ -5,6 +5,7 @@ mod git_marks;
 mod going;
 mod keeping;
 mod looking;
+mod mistakes;
 mod places;
 mod rooms;
 mod saving;
@@ -18,8 +19,8 @@ use std::sync::Arc;
 use ade_files::{Access, Basis, Opened, Spans};
 use gpui_kit::component::input::{EditorState, InputEditsEvent, InputEvent};
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, Subscription, WeakEntity,
-    Window,
+    AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, Subscription,
+    WeakEntity, Window,
 };
 
 use self::after_a_crash::AfterACrash;
@@ -30,6 +31,7 @@ use self::going::Going;
 use self::keeping::Keeping;
 pub use self::looking::Lit;
 use self::looking::{Looking, News};
+use self::mistakes::Mistakes;
 use self::rooms::Rooms;
 use self::saving::Saving;
 use super::disk::{Disk, Read, Sheet, Shut};
@@ -67,7 +69,16 @@ pub struct Document {
     after_a_crash: AfterACrash,
     going: Going,
     git: GitMarks,
+    mistakes: Mistakes,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Happening {
+    Typed,
+    Saved,
+}
+
+impl EventEmitter<Happening> for Document {}
 
 impl Document {
     pub fn open(path: &Path, disk: Arc<Disk>, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -88,6 +99,7 @@ impl Document {
             after_a_crash: AfterACrash::default(),
             going: Going::default(),
             git: GitMarks::default(),
+            mistakes: Mistakes::default(),
         }
     }
 
@@ -256,6 +268,8 @@ impl Document {
         let text = field.read(cx).text().clone();
         self.steps_back(&text);
         self.marks_follow(cx);
+        self.lays_the_mistakes(cx);
+        cx.emit(Happening::Typed);
         self.news.follows(&text);
         let Body::Text(page) = &mut self.body else {
             return;

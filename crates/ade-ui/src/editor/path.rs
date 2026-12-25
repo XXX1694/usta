@@ -1,9 +1,12 @@
 use std::path::{Component, Path};
 
+use ade_lsp::Weight;
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, SharedString, TestSupportExt, div};
+use gpui_kit::{Context, Div, SharedString, Stateful, TestSupportExt, div};
 
+use super::document::Document;
 use super::page::CodePage;
 use crate::format::home_path;
 use crate::tokens::{Type, size, space};
@@ -26,9 +29,10 @@ fn parts(path: &Path, root: Option<&Path>) -> Vec<String> {
 
 pub(super) fn path(
     page: &CodePage,
-    path: &Path,
+    document: &Document,
     cx: &Context<CodePage>,
 ) -> impl IntoElement + use<> {
+    let path = document.path();
     let session = page.cockpit.read(cx).selected_session();
     let root = session.map(|session| session.project_root.as_path());
     let mut names = parts(path, root);
@@ -58,7 +62,20 @@ pub(super) fn path(
                 .text_color(cx.theme().muted_foreground)
                 .child(file),
         )
+        .child(div().flex_1())
+        .children(told(page, document, cx))
         .test_support()
+}
+
+fn told(page: &CodePage, document: &Document, cx: &Context<CodePage>) -> Option<Stateful<Div>> {
+    let errors = document.count_of(Weight::Error);
+    let (words, ink) = match page.tongues().is_reading(document.path()) {
+        true => (say::code::reads_the_project().to_owned(), fill::idle(cx)),
+        false if errors > 0 => (say::code::so_many_errors(errors), cx.theme().danger),
+        false => return None,
+    };
+    let told = div().id(ids::CODE_MISTAKES).flex_none();
+    Some(told.text_color(ink).child(words))
 }
 
 #[cfg(test)]

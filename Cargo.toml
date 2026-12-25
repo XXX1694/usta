@@ -36,6 +36,7 @@ ade-draw = { path = "crates/ade-draw" }
 ade-files = { path = "crates/ade-files" }
 ade-git = { path = "crates/ade-git" }
 ade-host = { path = "crates/ade-host" }
+ade-lsp = { path = "crates/ade-lsp" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-release = { path = "crates/ade-release" }
@@ -63,6 +64,7 @@ http = "1.6.0"
 ignore = "0.4.35"
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
+lsp-types = "0.97.0"
 mach2 = "0.8.1"
 miniz_oxide = "0.9.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }

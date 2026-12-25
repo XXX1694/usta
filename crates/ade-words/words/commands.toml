@@ -552,3 +552,11 @@ ru = "Выделить все такие же"
 [same_also]
 en = "cursor multiple occurrence word"
 ru = "курсор несколько совпадение слово"
+
+[go_to_definition]
+en = "Go to the definition"
+ru = "Перейти к определению"
+
+[go_to_definition_also]
+en = "symbol jump declaration"
+ru = "символ прыжок объявление"

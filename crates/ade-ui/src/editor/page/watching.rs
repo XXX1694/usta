@@ -28,6 +28,7 @@ pub(super) fn looks_on_return(window: &mut Window, cx: &mut Context<CodePage>) -
     cx.observe_window_activation(window, |page, window, _| {
         if window.is_window_active() {
             page.disk.look_now();
+            page.seeks_the_missing_servers();
         }
     })
 }

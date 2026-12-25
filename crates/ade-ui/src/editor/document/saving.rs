@@ -6,7 +6,7 @@ use ade_files::{Access, Taken};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 use tokio::sync::oneshot;
 
-use super::{Body, Document, back_in};
+use super::{Body, Document, Happening, back_in};
 use crate::editor::disk::{self, Ask, Done, Late, NotNow, Wrote};
 use crate::editor::reasons::{Reason, Unsaved};
 
@@ -109,6 +109,7 @@ impl Document {
                     self.looks_again(taken, window, cx);
                 }
                 self.changed(cx);
+                cx.emit(Happening::Saved);
             }
         }
         cx.notify();

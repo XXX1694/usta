@@ -7,12 +7,23 @@ pub enum At {
     Start,
     Column(usize),
     Bytes(Range<usize>),
+    Wide(Range<usize>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spot {
     pub line: usize,
     pub at: At,
+}
+
+fn bytes_before(line: &str, units: usize) -> usize {
+    let mut left = units;
+    let whole = line.chars().take_while(|letter| {
+        let fits = left >= letter.len_utf16();
+        left -= if fits { letter.len_utf16() } else { 0 };
+        fits
+    });
+    whole.map(char::len_utf8).sum()
 }
 
 impl Spot {
@@ -37,6 +48,11 @@ impl Spot {
                 place..place
             }
             At::Bytes(bytes) => inside(bytes.start)..inside(bytes.end),
+            At::Wide(units) => {
+                let line = text.slice_line(row).to_string();
+                let bytes = |units: usize| inside(bytes_before(&line, units));
+                bytes(units.start)..bytes(units.end)
+            }
         }
     }
 }
@@ -55,6 +71,13 @@ mod tests {
         assert_eq!(place(2, At::Column(90)), 16..16, "the end of the line");
         assert_eq!(place(2, At::Bytes(0..8)), 4..12);
         assert_eq!(place(3, At::Column(4)), 17..17);
+        assert_eq!(place(2, At::Wide(5..6)), 13..14, "units of UTF-16");
+        let wide = Rope::from("\u{1f389} b");
+        let spot = Spot {
+            line: 1,
+            at: At::Wide(3..4),
+        };
+        assert_eq!(spot.place_in(&wide), 5..6);
         assert_eq!(place(90, At::Start), 18..18, "the last line");
         assert_eq!(place(0, At::Start), 0..0);
         let empty = Rope::from("");

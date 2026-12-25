@@ -1,3 +1,4 @@
+mod acting;
 mod again;
 mod closing;
 pub(crate) mod known;
@@ -13,7 +14,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_files::Choice;
 use ade_words as say;
 use gpui_kit::component::input::{Editor, GutterStyle, RopeExt as _};
 use gpui_kit::component::v_flex;
@@ -26,12 +26,12 @@ use gpui_kit::{
 use super::beside::{Block, beside};
 use super::desk::{Desk, How};
 use super::disk::{Disk, Recall, Shut};
-use super::document::Document;
+use super::document::{Document, Happening};
 use super::find::Finding;
-use super::reasons::{Act, told};
-use super::settle::Pick;
-use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, glow, gutter, nothing, path, reason};
-use crate::cockpit::{Cockpit, EditFile, FileMoved};
+use super::reasons::told;
+use super::tongue::Tongues;
+use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, glow, gutter, nothing, path, reason, saying};
+use crate::cockpit::{Cockpit, EditFile, FileMoved, GitView};
 use crate::tokens::{Type, size, space};
 use crate::{fill, ids};
 
@@ -40,7 +40,7 @@ const TRIAL_HOME: &str = "usta-code";
 
 struct Opened {
     document: Entity<Document>,
-    _hears: Subscription,
+    _hears: [Subscription; 2],
 }
 
 pub struct CodePage {
@@ -55,6 +55,8 @@ pub struct CodePage {
     recalled: Option<Recall>,
     remembering: Option<Task<()>>,
     pub(super) finding: Option<Finding>,
+    pub(super) tongues: Tongues,
+    pub(super) seen_by_git: Option<Arc<GitView>>,
     _listens: Task<()>,
     _follows: [Subscription; 5],
 }
@@ -62,7 +64,10 @@ pub struct CodePage {
 impl CodePage {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let follows = [
-            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&cockpit, |page, _, cx| {
+                page.tells_what_changed_on_the_disk(cx);
+                cx.notify();
+            }),
             cx.subscribe_in(&cockpit, window, |page, _, file: &EditFile, window, cx| {
                 let how = match file.is_look {
                     true => How::Preview,
@@ -99,6 +104,8 @@ impl CodePage {
             recalled: None,
             remembering: None,
             finding: None,
+            tongues: Tongues::default(),
+            seen_by_git: None,
             _listens: listens,
             _follows: follows,
         }
@@ -144,7 +151,12 @@ impl CodePage {
         super::prepare(cx);
         let disk = Arc::clone(&self.disk);
         let document = cx.new(|cx| Document::open(path, disk, window, cx));
-        let hears = cx.observe_in(&document, window, Self::hears);
+        let hears = [
+            cx.observe_in(&document, window, Self::hears),
+            cx.subscribe(&document, |page, document, happening: &Happening, cx| {
+                page.tells_the_servers(&document, *happening, cx);
+            }),
+        ];
         let opened = Opened {
             document,
             _hears: hears,
@@ -171,6 +183,7 @@ impl CodePage {
             self.desk.keep(document.path());
         }
         let is_in_front = self.front() == Some(&of);
+        self.speaks_of(&of, cx);
         if self.wants_the_keyboard && is_in_front && self.focus.is_focused(window) {
             self.takes_the_keyboard(window, cx);
         }
@@ -215,42 +228,6 @@ impl CodePage {
         .detach();
     }
 
-    pub(super) fn acts(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(front) = self.front().cloned() else {
-            return;
-        };
-        let path = front.read(cx).path().to_owned();
-        match act {
-            Act::TryAgain | Act::CreateAgain => self.save(window, cx),
-            Act::Discard => front.update(cx, |document, cx| document.discard(window, cx)),
-            Act::ShowInFinder => cx.reveal_path(&path),
-            Act::OpenIn => cx.open_with_system(&path),
-            Act::Close => self.close(&path, window, cx),
-            Act::ShowJoined => front.update(cx, |document, cx| document.shows_what_was_joined(cx)),
-            Act::TakeJoinedBack => front.update(cx, |document, cx| {
-                document.takes_back_what_was_joined(window, cx);
-            }),
-            Act::KeepAllMine | Act::KeepMine => front.update(cx, |document, cx| {
-                document.picks(Pick::All(Choice::Ours), window, cx);
-            }),
-            Act::TakeAllOthers | Act::TakeOther => front.update(cx, |document, cx| {
-                document.picks(Pick::All(Choice::Theirs), window, cx);
-            }),
-            Act::NextPlace => self.goes_to_a_place(1, cx),
-            Act::PutEarlierBack => front.update(cx, |document, cx| {
-                document.puts_the_earlier_text_back(window, cx);
-            }),
-            Act::LeaveTorn => front.update(cx, |document, cx| document.leaves_it_as_it_is(cx)),
-            Act::PutAllBack => front.update(cx, |document, cx| {
-                document.puts_back(None, window, cx);
-            }),
-            Act::LeaveIt => front.update(cx, |document, cx| document.leaves(None, cx)),
-            Act::ShowRewritten => front.update(cx, |document, cx| {
-                document.shows_what_was_rewritten(cx);
-            }),
-        }
-    }
-
     fn who_changed(&self, document: &Entity<Document>, cx: &App) -> Option<String> {
         let read = document.read(cx);
         let at = read.changed_there_at()?;
@@ -264,12 +241,14 @@ impl CodePage {
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let read = document.read(cx);
-        let mut parts = vec![path::path(self, read.path(), cx).into_any_element()];
+        let mut parts = vec![path::path(self, read, cx).into_any_element()];
         if let Some(finding) = &self.finding {
             parts.push(find::bar(finding, cx).into_any_element());
         }
         let who = self.who_changed(document, cx);
-        if let Some(told) = told(&read.reasons(), who.as_deref()) {
+        let mut reasons = read.reasons();
+        reasons.extend(self.reason_of_the_server(read.path(), cx));
+        if let Some(told) = told(&reasons, who.as_deref()) {
             parts.push(reason::reason(told, who.as_deref(), cx).into_any_element());
         }
         let body = div()
@@ -302,6 +281,7 @@ impl CodePage {
         let name = read.path().file_name().unwrap_or_default();
         let glow = glow::glow(field, read.lit());
         let marks = gutter::gutter(document, field, cx);
+        let saying = saying::saying(read, field, cx);
         let blocks = beside(field, blocks);
         let field = Editor::new(field)
             .appearance(false)
@@ -317,6 +297,7 @@ impl CodePage {
             .child(glow)
             .child(field)
             .child(marks)
+            .child(saying)
             .child(blocks)
             .into_any_element()
     }

@@ -65,6 +65,10 @@ impl Document {
     }
 
     pub(super) fn hears_the_edits(&mut self, event: &InputEditsEvent, cx: &mut Context<Self>) {
+        for (edit, _) in event.edits() {
+            self.mistakes
+                .follow(edit.start_byte..edit.old_end_byte, edit.new_end_byte);
+        }
         let text = self.field().map(|field| field.read(cx).text());
         let has_no_places = self.contest.sites_mut().next().is_none();
         if has_no_places || self.contest.stands_for.as_ref() == text {
@@ -148,7 +152,7 @@ impl Document {
 
     pub fn goes_to_a_site(&mut self, by: isize, cx: &mut Context<Self>) {
         let Some((_, sites)) = self.sites() else {
-            return;
+            return self.goes_to_a_mistake(by, cx);
         };
         let count = sites.len().cast_signed();
         let at = (self.contest.at.cast_signed() + by).rem_euclid(count.max(1));
@@ -160,7 +164,7 @@ impl Document {
         cx.notify();
     }
 
-    fn goes_to(&self, place: &Range<usize>, cx: &mut Context<Self>) {
+    pub(super) fn goes_to(&self, place: &Range<usize>, cx: &mut Context<Self>) {
         let Some(field) = self.field().cloned() else {
             return;
         };

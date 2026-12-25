@@ -47,8 +47,10 @@ impl CodePage {
             tabs,
             front,
             recent,
+            servers,
             ..
         } = recall.memory.clone();
+        self.tongues.consent = servers;
         let (now, front_now) = self.desk.memory();
         let forgotten = torn.iter().chain(&recall.unsaved).map(|path| Tab {
             path: path.clone(),
@@ -89,11 +91,12 @@ impl CodePage {
             tabs,
             front,
             recent: self.desk.recent().to_vec(),
+            servers: self.tongues.consent.clone(),
             is_over,
         }
     }
 
-    pub(super) fn remembers_soon(&mut self, cx: &mut Context<Self>) {
+    pub(in crate::editor) fn remembers_soon(&mut self, cx: &mut Context<Self>) {
         if self.recalled.is_none() {
             return;
         }

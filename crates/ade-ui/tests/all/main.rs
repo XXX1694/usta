@@ -140,6 +140,8 @@ mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod ports;
+#[path = "../../../ade-lsp/tests/all/pretend.rs"]
+mod pretend;
 mod preview_follows;
 mod preview_touch;
 mod project;
@@ -189,6 +191,7 @@ mod terminals;
 mod text_size;
 mod toasts;
 mod tongue;
+mod tongues;
 mod troubles;
 mod troubles_kept;
 mod two_sessions;
