@@ -167,6 +167,7 @@ async fn work(live: Arc<Mutex<Live>>, errands: Errands, seen: Arc<Seen>, desk: A
         }
         seen.is_busy(true);
         live.does(errand, &desk).await;
+        live.marks_whose_the_files_are();
         seen.is_busy(false);
         let works = live.session.agent_status == AgentStatus::Working;
         seen.stands(live.is_at_work(), works || live.is_at_work());

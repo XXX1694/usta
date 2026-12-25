@@ -12,6 +12,7 @@ mod checkpoint_safe;
 mod commit_hooks;
 mod commit_seen;
 mod diff;
+mod foreseen;
 mod history;
 mod history_edges;
 mod history_lines;
