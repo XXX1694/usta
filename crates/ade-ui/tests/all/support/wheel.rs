@@ -54,9 +54,12 @@ impl Sight {
         }
     }
 
-    fn lost_in(&self, after: &Sight) -> Option<EventId> {
-        let mut seen = self.edges.iter().filter(|edge| self.shows(edge));
-        seen.find(|edge| after.same(edge).is_none())
+    fn lost_in(&self, after: &Sight, by: f32) -> Option<EventId> {
+        let mut due = self.edges.iter().map(|edge| Edge {
+            at: edge.at + by,
+            ..*edge
+        });
+        due.find(|edge| self.shows(edge) && after.same(edge).is_none())
             .map(|edge| edge.of)
     }
 }
@@ -130,14 +133,17 @@ impl Hand {
         let worst = drift
             .iter()
             .max_by(|one, other| one.1.abs().total_cmp(&other.1.abs()));
-        if let Some((row, off)) = worst.filter(|(_, off)| off.abs() > NEAR_ENOUGH) {
-            let told = format!(
-                "step {} by {by}: {off:+.1} pt {when}, row {}",
-                self.steps,
-                self.named(*row)
-            );
-            self.jumps.push((*off, told));
-        }
+        let off = worst.filter(|(_, off)| off.abs() > NEAR_ENOUGH);
+        let told = match (off, was.lost_in(is, by)) {
+            (Some((row, off)), _) => (*off, format!("{off:+.1} pt, row {}", self.named(*row))),
+            (None, Some(row)) => (f32::INFINITY, format!("gone, row {}", self.named(row))),
+            (None, None) => return,
+        };
+        let told = (
+            told.0,
+            format!("step {} {when} by {by}: {}", self.steps, told.1),
+        );
+        self.jumps.push(told);
     }
 
     pub fn rolls(&mut self, by: f32, cx: &mut VisualTestContext) -> f32 {
@@ -168,19 +174,9 @@ impl Hand {
         frame(cx);
         let rested = cx.update(|window, _| self.looks(window));
         let more = and_then();
-        let went = self.travelled(&was, &rested);
-        self.compares(&was, &rested, self.due(&rested, by + more, went), "at rest");
-        if more == 0.
-            && let Some(row) = at_once.lost_in(&rested)
-        {
-            let told = format!(
-                "step {} by {by}: a flash of row {}",
-                self.steps,
-                self.named(row)
-            );
-            self.jumps.push((f32::INFINITY, told));
-        }
-        went
+        let went = self.travelled(&at_once, &rested);
+        self.compares(&at_once, &rested, self.due(&rested, more, went), "at rest");
+        self.travelled(&was, &rested)
     }
 
     fn due(&self, sight: &Sight, by: f32, went: f32) -> f32 {
@@ -228,13 +224,13 @@ impl Hand {
         let told = |jump: &(f32, String)| format!("  {}", jump.1);
         let first: Vec<_> = self.jumps.iter().take(TOLD).map(told).collect();
         println!(
-            "STEADY {} steps, {} jumps, {sudden} flashes, the worst {worst:.1} pt",
+            "STEADY {} steps, {} jumps, {sudden} rows gone, the worst {worst:.1} pt",
             self.steps,
             self.jumps.len() - sudden,
         );
         assert!(
             self.jumps.is_empty(),
-            "{} of {} steps went elsewhere, {sudden} of them flashes, the worst by {worst:.1} pt:\n{}",
+            "{} of {} steps went elsewhere, {sudden} rows were gone, the worst by {worst:.1} pt:\n{}",
             self.jumps.len(),
             self.steps,
             first.join("\n")
