@@ -96,7 +96,7 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(NewSession),
         ),
         command(
-            Some(Part::Host),
+            FOR_EVERYBODY,
             say::queue::new_task,
             IconName::ListPlus,
             say::queue::new_task_also,

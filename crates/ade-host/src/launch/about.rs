@@ -13,6 +13,8 @@ pub enum From {
     Agent(AgentKind, Option<String>),
     Preset(String),
     Line(String),
+    Server(String),
+    Log(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
