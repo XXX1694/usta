@@ -160,6 +160,105 @@ fn die(way: &str) {
     }
 }
 
+fn is_held(folder: &Path) -> fs::File {
+    is_all_written();
+    let log = fs::File::open(folder.join(FILE)).unwrap();
+    log.lock().unwrap();
+    log
+}
+
+fn dies_here(folder: &Path) -> (Option<i32>, String) {
+    let died = Command::new(env::current_exe().unwrap())
+        .args(["--exact", thread::current().name().unwrap()])
+        .env(FOLDER, folder)
+        .output()
+        .unwrap();
+    (died.status.signal(), written(folder))
+}
+
+fn the_last_are_there(told: &str, lines: u32) {
+    let mut told = told.lines();
+    for number in lines - PROMISED..lines {
+        let words = format!("on the way number={number}");
+        assert!(
+            told.any(|line| line.ends_with(&words)),
+            "{number} of {lines} is not in its place"
+        );
+    }
+    let last = told.last().unwrap();
+    assert!(last.starts_with("Usta was ended by signal "), "{last}");
+}
+
+#[test]
+fn lines_that_found_no_place_in_the_queue_are_there_after_a_crash() {
+    const FLOOD: u32 = 10_000;
+    if let Some(folder) = env::var_os(FOLDER) {
+        begin(Path::new(&folder));
+        let _held = is_held(Path::new(&folder));
+        for number in 0..FLOOD {
+            tracing::warn!(number, "on the way");
+        }
+        die("abort");
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let (signal, told) = dies_here(folder.path());
+    assert_eq!(signal, Some(libc::SIGABRT));
+    the_last_are_there(&told, FLOOD);
+}
+
+#[test]
+fn of_several_threads_that_crash_the_first_finishes_its_words() {
+    if let Some(folder) = env::var_os(FOLDER) {
+        begin(Path::new(&folder));
+        let _held = is_held(Path::new(&folder));
+        for number in 0..LINES {
+            tracing::warn!(number, "on the way");
+        }
+        for _ in 0..6 {
+            thread::spawn(|| die("a bad address"));
+        }
+        thread::sleep(Duration::from_secs(20));
+    }
+    for _ in 0..5 {
+        let folder = tempfile::tempdir().unwrap();
+        let (signal, told) = dies_here(folder.path());
+        assert_eq!(signal, Some(libc::SIGSEGV));
+        the_last_are_there(&told, LINES);
+    }
+}
+
+#[test]
+fn what_was_cut_at_a_panic_comes_whole_when_usta_goes_on() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let folder = tempfile::tempdir().unwrap();
+    begin(folder.path());
+    let held = is_held(folder.path());
+    for number in 0..PROMISED - 4 {
+        tracing::warn!(number, "on the way");
+    }
+    journal::tell(&format!(
+        "a long story{} and its end",
+        " goes on".repeat(300)
+    ));
+    assert!(thread::spawn(|| panic!("attempt to add")).join().is_err());
+    let at_once = written(folder.path());
+    assert!(at_once.contains("a long story"), "{at_once}");
+    assert!(!at_once.contains("and its end"));
+    let mut panic = at_once
+        .lines()
+        .skip_while(|it| !it.contains("PANIC in a thread"));
+    assert!(panic.next().unwrap().ends_with("attempt to add"));
+    let place = panic.next().unwrap();
+    assert!(place.starts_with("    from the start of the program: 0x"));
+
+    drop(held);
+    is_all_written();
+    let told = written(folder.path());
+    assert!(told.contains("goes on and its end"), "{told}");
+}
+
 #[test]
 fn the_last_line_before_a_crash_is_written() {
     const WAY: &str = "USTA_TEST_WAY_TO_DIE";

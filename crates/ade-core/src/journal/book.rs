@@ -6,6 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 use super::last_words;
+use super::tail::TAIL;
 use crate::disk;
 
 pub const FILE: &str = "usta.log";
@@ -60,7 +61,10 @@ impl Book {
         let whole = format!("{apart}{line}");
         let page = self.opened()?;
         let before = page.metadata()?.len();
-        let written = page.write_all(whole.as_bytes());
+        let written = match TAIL.is_closed() {
+            true => Ok(()),
+            false => page.write_all(whole.as_bytes()),
+        };
         let has_a_part = page.metadata().is_ok_and(|after| after.len() > before);
         let let_go = page.unlock();
         self.is_torn = written.is_err() && (self.is_torn || has_a_part);

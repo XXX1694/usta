@@ -14,7 +14,7 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, BackgroundExecutor, Entity, Global, Task, Window};
 use tokio::sync::oneshot;
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, GitWork};
 use crate::dialogs::{Question, Weight, ask, ask_out_of_the_blue};
 use crate::storage::{self, Stored};
 use crate::terminals::Terminals;
@@ -45,6 +45,24 @@ pub fn stand_at_the_door() {
 }
 
 pub fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parting> {
+    let git = match why {
+        Why::Asked => Vec::new(),
+        Why::LogOut | Why::Restart | Why::ShutDown => cockpit.read(cx).git_at_work(),
+    };
+    parting_beside(cockpit, why, &git, cx)
+}
+
+fn only_git_is_at_work(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> bool {
+    let is_git = why != Why::Asked && !cockpit.read(cx).git_at_work().is_empty();
+    is_git && parting_beside(cockpit, why, &[], cx).is_none()
+}
+
+fn parting_beside(
+    cockpit: &Entity<Cockpit>,
+    why: Why,
+    git: &[GitWork],
+    cx: &App,
+) -> Option<Parting> {
     let view = cockpit.read(cx);
     let terminals = view.terminals().read(cx);
     let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
@@ -77,10 +95,6 @@ pub fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parti
             && !leaves_a_command_running(session, terminals, cx)
     });
     let going = view.desk().read(cx).scenarios_going();
-    let git = match is_the_mac {
-        true => view.git_at_work(),
-        false => Vec::new(),
-    };
     let is_kept = view.store().is_some();
     let work = Work {
         working,
@@ -90,7 +104,7 @@ pub fn parting_of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Option<Parti
         unsaved: unsaved(cx),
         is_kept,
         runs: &going,
-        git: &git,
+        git,
     };
     words::parting(why, &work)
 }

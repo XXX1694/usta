@@ -16,7 +16,7 @@ const REPEATS_ARE_TOLD_AFTER: Duration = Duration::from_secs(10);
 const LOOKS_AGAIN: Duration = Duration::from_millis(1);
 
 pub(super) struct Order {
-    ticket: Ticket,
+    ticket: Option<Ticket>,
     line: String,
     entry: Option<Entry>,
 }
@@ -32,8 +32,17 @@ impl Order {
 
     pub(super) fn told(line: String) -> Self {
         Self {
-            ticket: TAIL.keep(&line),
+            ticket: Some(TAIL.keep(&line)),
             line,
+            entry: None,
+        }
+    }
+
+    fn of_the_missing(lines: u64) -> Self {
+        let words = format!("{lines} lines before this one came too fast and are left out");
+        Self {
+            ticket: None,
+            line: said(time::now(), &words),
             entry: None,
         }
     }
@@ -86,8 +95,7 @@ impl Desk {
     pub(super) fn put(&self, order: Order) {
         if self.left_out.load(Ordering::Relaxed) > 0 {
             let missing = self.left_out.swap(0, Ordering::Relaxed);
-            let words = format!("{missing} lines before this one came too fast and are left out");
-            if !self.hand_over(Order::told(said(time::now(), &words))) {
+            if !self.hand_over(Order::of_the_missing(missing)) {
                 self.left_out.fetch_add(missing, Ordering::Relaxed);
             }
         }
@@ -164,7 +172,7 @@ impl Writer {
             line,
             entry,
         } = order;
-        if TAIL.was_told(ticket) {
+        if ticket.map_or(TAIL.is_closed(), |ticket| TAIL.was_told(ticket)) {
             return;
         }
         let pair = self.last.as_ref().zip(entry.as_ref());
@@ -175,7 +183,9 @@ impl Writer {
             self.put_down(&line);
             self.last = entry;
         }
-        TAIL.is_written(ticket);
+        if let Some(ticket) = ticket {
+            TAIL.is_written(ticket);
+        }
     }
 
     fn tell_of_repeats(&mut self) {
