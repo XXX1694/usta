@@ -4,10 +4,11 @@ use ade_core::forge::{Author, Issue, IssueId, IssueLink, Outcome, Pr, PrState, R
 use ade_core::time;
 use ade_forge::Body;
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::forge::{ADDRESS, Server, followed, pr_42};
-use crate::support::wait_until;
+use crate::support::{frame, wait_until};
 
 fn issue_12() -> (Issue, Body) {
     let issue = Issue {
@@ -23,6 +24,14 @@ fn issue_12() -> (Issue, Body) {
         changed_at: time::now(),
     };
     (issue, Body::default())
+}
+
+fn under(cx: &mut VisualTestContext) -> Option<String> {
+    frame(cx);
+    cx.update(|window, _| {
+        let line = window.try_find(ids::CHANGES_PR_UNDER)?;
+        line.label().map(ToOwned::to_owned)
+    })
 }
 
 #[gpui_kit::test]
@@ -51,14 +60,6 @@ fn an_issue_that_stayed_open_after_the_merge_is_told_and_closed(cx: &mut TestApp
         desk.cockpit
             .read_with(cx, |cockpit, _| cockpit.issue_is_still_open(desk.session))
     });
-    let under = |cx: &mut gpui_kit::VisualTestContext| {
-        use gpui_kit::test::TestWindowExt;
-        crate::support::frame(cx);
-        cx.update(|window, _| {
-            let line = window.try_find(ids::CHANGES_PR_UNDER)?;
-            line.label().map(ToOwned::to_owned)
-        })
-    };
     assert_eq!(under(cx).as_deref(), Some("Issue 12 is still open"));
 
     desk.cockpit
