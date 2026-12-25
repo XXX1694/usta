@@ -147,8 +147,31 @@ impl TeamsOf {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Awaited {
+    Named(String),
+    Many { at_work: usize },
+}
+
+impl Awaited {
+    pub(crate) fn in_a_list(&self) -> String {
+        match self {
+            Self::Named(names) => say::crew::waiting_for(names),
+            Self::Many { at_work: 0 } => say::crew::waiting_for_agents().to_owned(),
+            Self::Many { at_work } => say::crew::so_many_at_work(*at_work),
+        }
+    }
+
+    pub(crate) fn of_claude(&self) -> String {
+        match self {
+            Self::Named(names) => say::crew::claude_waits_for(names),
+            Self::Many { .. } => say::crew::claude_waits().to_owned(),
+        }
+    }
+}
+
 impl CockpitState {
-    pub(crate) fn counted_crew(&self, session: &TaskSession) -> Option<String> {
+    pub(crate) fn awaited(&self, session: &TaskSession) -> Option<Awaited> {
         session
             .doing()
             .filter(|doing| doing.toil() == Toil::Waits)?;
@@ -167,9 +190,11 @@ impl CockpitState {
         let named: Vec<String> = named.map(str::to_owned).collect();
         Some(match awaited.len() {
             1..=MOST_AWAITED if named.len() == awaited.len() => {
-                say::crew::waiting_for(together(&named, MOST_AWAITED))
+                Awaited::Named(together(&named, MOST_AWAITED))
             }
-            many => say::crew::waiting_for_many(many),
+            _ => Awaited::Many {
+                at_work: picture.at_work(),
+            },
         })
     }
 }
@@ -215,8 +240,8 @@ impl Cockpit {
         depths.next_back().unwrap_or_default()
     }
 
-    pub(crate) fn counted_crew(&self) -> Option<String> {
-        self.state().counted_crew(self.selected_session()?)
+    pub(crate) fn awaited(&self) -> Option<Awaited> {
+        self.state().awaited(self.selected_session()?)
     }
 
     pub(crate) fn steps_back(&mut self, replays: bool, cx: &mut Context<Self>) {

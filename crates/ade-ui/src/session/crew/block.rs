@@ -115,7 +115,17 @@ pub(in super::super) fn block(
     let named = shown.iter();
     let named = named.map(|member| (member.name.clone(), member.standing));
     let named: Vec<told::Named> = named.collect();
-    let beside = closed_width(members.len()) + space::S2;
+    let is_bright = told::is_told_brightly(&named);
+    let mut stood = 0;
+    let slots: Vec<Option<usize>> = shown
+        .iter()
+        .map(|member| {
+            let slot = (is_bright(member.standing) && stood < crew::MOST).then_some(stood);
+            stood += usize::from(slot.is_some());
+            slot
+        })
+        .collect();
+    let beside = closed_width(stood) + space::S2;
     let is_the_last = view.is_of_the_latest_team(lead, cx);
     let way = is_the_last
         .then(|| view.way_to_the_team(is_open, cx))
@@ -127,8 +137,8 @@ pub(in super::super) fn block(
     };
     let room = f32::from(view.sheet().measure(view.room.get()) - taken);
     let forms = Form::FROM_THE_WIDEST.map(|form| told::head(&named, form));
-    let [names, counts, least] = forms;
-    let head = [names, counts]
+    let [whole, names, counts, least] = forms;
+    let head = [whole, names, counts]
         .into_iter()
         .find(|head| fits(head, room, window, cx))
         .unwrap_or(least);
@@ -193,11 +203,11 @@ pub(in super::super) fn block(
         let mut is_coming = false;
         let signs: Vec<Div> = members
             .iter()
-            .enumerate()
-            .map(|(at, member)| {
+            .zip(slots)
+            .map(|(member, slot)| {
                 let came = view.came(member.key(), cx);
                 is_coming |= came != Edge::WHOLE;
-                let flown = flown(places, member.key(), at, came, edge);
+                let flown = flown(places, member.key(), slot, came, edge);
                 placed(disc(icon_of(member), cx), &flown)
             })
             .collect();

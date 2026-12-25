@@ -109,15 +109,26 @@ fn fifteen_agents_and_one_fit_a_narrow_window(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_tab_counts_who_works_and_the_team_waits_for_as_many_as_the_chat_says(
-    cx: &mut TestAppContext,
-) {
+fn one_number_of_agents_stands_on_the_screen(cx: &mut TestAppContext) {
     let mut crowd = set(Scene::TeamCrowd, WIDE, cx);
     assert_eq!(crowd.at_work(), 6, "three of nine only wait");
     let under_the_chat = crowd.label(ids::SESSION_THINKING);
-    assert_eq!(under_the_chat, "Waiting for 5 agents");
+    assert_eq!(under_the_chat, "Claude is waiting for agents");
     let main = crowd.label(ids::team_member(None));
-    assert_eq!(main, "Main agent, Waits for 5 agents");
+    assert_eq!(main, "Main agent, Waits for agents");
+    let id = crowd.shown();
+    let in_the_list = crowd.label(ids::sidebar_session(id));
+    assert!(in_the_list.contains("6 agents at work"), "{in_the_list}");
+    let lead = crowd.key(0);
+    let told = [
+        ids::crew(lead),
+        ids::crew_told(lead),
+        ids::TEAM_FIGURES.into(),
+    ];
+    for id in told {
+        let told = crowd.label(id);
+        assert!(!told.contains("5 agents"), "{told}");
+    }
 }
 
 #[gpui_kit::test]

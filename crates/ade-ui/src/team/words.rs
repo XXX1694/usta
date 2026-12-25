@@ -30,8 +30,8 @@ pub(super) fn standing(member: &Member) -> &'static str {
 fn waits(member: &Member, cast: &Cast) -> String {
     let own: Vec<_> = member.waits_for().iter().copied().map(Some).collect();
     match own.len() {
-        0..=MOST_WAITED => say::team::waits_for(cast.together(&own)),
-        many => say::team::waits_for_many(many),
+        1..=MOST_WAITED => say::team::waits_for(cast.together(&own)),
+        _ => say::team::waits_for_agents().to_owned(),
     }
 }
 
@@ -160,18 +160,21 @@ pub(super) fn headline(picture: &Picture) -> Headline {
             rest: rest.collect(),
         };
     }
-    let open = [
+    let told = [
         part(who_asks(picture), say::team::need_you),
         part(picture.at_work(), say::team::at_work),
-        of(Standing::Waits, say::team::so_many_wait),
     ];
-    let mut open = open.into_iter().flatten();
-    let first = open.next();
-    let over = [failed, left, stopped, done].into_iter().flatten();
-    Headline {
-        first: first.unwrap_or_else(|| say::team::main_works().to_owned()),
-        rest: open.chain(over).collect(),
-    }
+    let waits = of(Standing::Waits, say::team::so_many_wait);
+    let over = [failed, left, stopped, done];
+    let mut told: Vec<String> = told.into_iter().flatten().collect();
+    let first = match (told.is_empty(), &waits) {
+        (false, _) => told.remove(0),
+        (true, Some(waits)) => waits.clone(),
+        (true, None) => say::team::main_works().to_owned(),
+    };
+    told.extend(over.into_iter().flatten());
+    told.extend(waits.filter(|waits| *waits != first));
+    Headline { first, rest: told }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -228,13 +231,6 @@ fn asked(wish: Urgent) -> Urgent {
     Urgent {
         is_asked: true,
         ..wish
-    }
-}
-
-pub(super) fn in_the_row(member: &Member, cast: &Cast) -> String {
-    match member.standing() {
-        Standing::Waits => say::team::waits_for_many(member.waits_for().len()),
-        _ => now(member, cast),
     }
 }
 

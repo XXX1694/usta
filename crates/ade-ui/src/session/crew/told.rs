@@ -13,13 +13,19 @@ pub(super) type Named = (String, Standing);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Form {
+    Whole,
     Names,
     Counts,
     Least,
 }
 
 impl Form {
-    pub(super) const FROM_THE_WIDEST: [Self; 3] = [Self::Names, Self::Counts, Self::Least];
+    pub(super) const FROM_THE_WIDEST: [Self; 4] =
+        [Self::Whole, Self::Names, Self::Counts, Self::Least];
+
+    fn names_them(self) -> bool {
+        matches!(self, Self::Whole | Self::Names)
+    }
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -40,6 +46,18 @@ pub(super) fn word(standing: Standing) -> &'static str {
         Standing::Stopped => say::crew::was_stopped(),
         Standing::Left => say::crew::no_report(),
     }
+}
+
+fn is_at_work(standing: Standing) -> bool {
+    matches!(standing, Standing::Starts | Standing::Works)
+}
+
+pub(super) fn is_told_brightly(crew: &[Named]) -> impl Fn(Standing) -> bool + use<> {
+    let has = |wanted: fn(Standing) -> bool| crew.iter().any(|(_, standing)| wanted(*standing));
+    let asks: fn(Standing) -> bool = |standing| standing == Standing::AsksYou;
+    let waits: fn(Standing) -> bool = |standing| standing == Standing::Waits;
+    let first = [asks, is_at_work, waits].into_iter().find(|it| has(*it));
+    move |standing| first.is_none_or(|is_first| is_first(standing))
 }
 
 fn crowd(count: usize) -> Crowd {
@@ -121,7 +139,7 @@ impl<'a> Groups<'a> {
         let count = self.works.len();
         match form {
             _ if count == 0 => None,
-            Form::Names => {
+            _ if form.names_them() => {
                 let at_work = say::crew::at_work(crowd(count));
                 Some(say::crew::who_does(listed(&self.works), at_work))
             }
@@ -144,12 +162,12 @@ pub(super) fn head(crew: &[Named], form: Form) -> Head {
     let failed = groups.who_failed();
     let has_room = form != Form::Least;
     let aside = || {
-        let aside = groups.waiting().into_iter().chain(groups.over());
-        aside.filter(move |_| has_room)
+        let over = groups.over().filter(move |_| has_room);
+        over.chain(groups.waiting().filter(|_| form == Form::Whole))
     };
-    let whose = |names: &[&str]| match form {
-        Form::Names => listed(names),
-        Form::Counts | Form::Least => say::crew::agents(names.len()),
+    let whose = |names: &[&str]| match form.names_them() {
+        true => listed(names),
+        false => say::crew::agents(names.len()),
     };
     let (asks, works, waits) = (&groups.asks, &groups.works, &groups.waits);
     let (bright, quiet) = if !asks.is_empty() {
@@ -286,7 +304,7 @@ mod tests {
         ] {
             for (tongue, wanted) in [(Tongue::English, english), (Tongue::Russian, russian)] {
                 let _here = here(tongue);
-                assert_eq!(whole(crew, Form::Names), wanted);
+                assert_eq!(whole(crew, Form::Whole), wanted);
             }
         }
     }
@@ -295,18 +313,18 @@ mod tests {
     fn what_is_over_is_told_by_its_end() {
         use Standing::*;
         let done = [("Builder", Done), ("Tester", Done), ("Reviewer", Done)];
-        assert_eq!(whole(&done, Form::Names), "3 agents | done");
+        assert_eq!(whole(&done, Form::Whole), "3 agents | done");
         let _here = here(Tongue::Russian);
-        assert_eq!(whole(&done, Form::Names), "3 агента | закончили");
+        assert_eq!(whole(&done, Form::Whole), "3 агента | закончили");
         drop(_here);
         let mixed = [("Builder", Done), ("Tester", Failed), ("Reviewer", Stopped)];
         assert_eq!(
-            whole(&mixed, Form::Names),
+            whole(&mixed, Form::Whole),
             "3 agents | 1 done, 1 stopped | Tester failed"
         );
         let waits = [("Planner", Waits), ("Tester", Done)];
         assert_eq!(
-            whole(&waits, Form::Names),
+            whole(&waits, Form::Whole),
             "Planner | waits for other agents, 1 done"
         );
     }
@@ -326,6 +344,52 @@ mod tests {
             whole(&asks, Form::Counts),
             "Builder 2 | needs you. 2 at work"
         );
+    }
+
+    #[test]
+    fn who_waits_for_others_is_the_first_to_be_left_out() {
+        use Standing::*;
+        let crew = [
+            ("Planner", Waits),
+            ("Builder", Works),
+            ("Tester", Done),
+            ("Writer", Failed),
+        ];
+        let told = |form| whole(&crew, form);
+        assert_eq!(
+            told(Form::Whole),
+            "Builder | at work, 1 done, 1 waits for others | Writer failed"
+        );
+        assert_eq!(
+            told(Form::Names),
+            "Builder | at work, 1 done | Writer failed"
+        );
+        let _here = here(Tongue::Russian);
+        assert_eq!(
+            told(Form::Whole),
+            "Builder | работает, 1 закончил, 1 ждёт других | Writer не справился"
+        );
+    }
+
+    #[test]
+    fn the_signs_are_of_those_the_bright_words_name() {
+        use Standing::*;
+        for (standings, bright) in [
+            (&[Done, AsksYou, Works, Waits][..], &[AsksYou][..]),
+            (&[Done, Works, Starts, Waits], &[Works, Starts]),
+            (&[Done, Waits, Failed], &[Waits]),
+            (&[Done, Done], &[Done, Done]),
+            (&[Done, Failed], &[Done, Failed]),
+        ] {
+            let crew: Vec<(&str, Standing)> = standings.iter().map(|it| ("Agent", *it)).collect();
+            let is_bright = is_told_brightly(&self::crew(&crew));
+            let shown: Vec<Standing> = standings
+                .iter()
+                .copied()
+                .filter(|it| is_bright(*it))
+                .collect();
+            assert_eq!(shown, bright, "{standings:?}");
+        }
     }
 
     #[test]

@@ -44,7 +44,10 @@ fn the_chat_names_who_is_at_work(cx: &mut TestAppContext) {
     let lead = set.key(0);
     let seen = set.label(ids::crew_told(lead));
     assert_eq!(seen, "Builder 2, Builder 3, Tester at work, 1 done");
-    assert_eq!(set.label(ids::SESSION_THINKING), "Waiting for 3 agents");
+    assert_eq!(
+        set.label(ids::SESSION_THINKING),
+        "Claude is waiting for agents"
+    );
 }
 
 #[gpui_kit::test]

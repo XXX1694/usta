@@ -86,21 +86,26 @@ pub(super) struct Flown {
     pub(super) shown: f32,
 }
 
-pub(super) fn flown(places: &Places, member: EventId, at: usize, came: Edge, edge: Edge) -> Flown {
-    let from = closed_place(at, came.opened);
+pub(super) fn flown(
+    places: &Places,
+    member: EventId,
+    slot: Option<usize>,
+    came: Edge,
+    edge: Edge,
+) -> Flown {
+    let from = closed_place(slot.unwrap_or_default(), came.opened);
     let stands = places.borrow().stands.get(&member).copied();
     let to = stands.unwrap_or(from);
     let share = edge.opened;
-    let is_covered = at >= crew::MOST;
     Flown {
         at: point(
             from.x + (to.x - from.x) * share,
             from.y + (to.y - from.y) * share,
         ),
-        shown: match (is_covered, stands) {
-            (true, None) => 0.0,
-            (true, Some(_)) => (share * 3.0).min(1.0),
-            (false, _) => came.words,
+        shown: match (slot, stands) {
+            (None, None) => 0.0,
+            (None, Some(_)) => (share * 3.0).min(1.0),
+            (Some(_), _) => came.words,
         },
     }
 }
@@ -127,7 +132,7 @@ mod tests {
                 opened,
                 words: opened,
             };
-            flown(&places, member, 2, Edge::WHOLE, edge).at
+            flown(&places, member, Some(2), Edge::WHOLE, edge).at
         };
         assert_eq!(at(0.0).x, crew::NEXT * 2.);
         assert_eq!(at(1.0), lands);

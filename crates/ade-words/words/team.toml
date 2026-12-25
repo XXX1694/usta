@@ -76,10 +76,9 @@ with = ["names"]
 en = "Waits for {names}"
 ru = "Ждёт: {names}"
 
-[waits_for_many]
-with = ["n: count"]
-en = { one = "Waits for {n} agent", other = "Waits for {n} agents" }
-ru = { one = "Ждёт {n} агента", few = "Ждёт {n} агентов", many = "Ждёт {n} агентов" }
+[waits_for_agents]
+en = "Waits for agents"
+ru = "Ждёт агентов"
 
 [state_and_act]
 with = ["state", "act"]
@@ -133,8 +132,8 @@ ru = { one = "{n} работает", few = "{n} работают", many = "{n} �
 
 [so_many_wait]
 with = ["n: count"]
-en = { one = "{n} waiting", other = "{n} waiting" }
-ru = { one = "{n} ждёт", few = "{n} ждут", many = "{n} ждут" }
+en = { one = "{n} waits for others", other = "{n} wait for others" }
+ru = { one = "{n} ждёт других", few = "{n} ждут других", many = "{n} ждут других" }
 
 [so_many_done]
 with = ["n: count"]

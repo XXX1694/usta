@@ -148,8 +148,8 @@ fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
 }
 
 fn does_now(session: &TaskSession, state: &CockpitState) -> Option<String> {
-    if let Some(crew) = state.counted_crew(session) {
-        return Some(crew);
+    if let Some(awaited) = state.awaited(session) {
+        return Some(awaited.in_a_list());
     }
     let word = say::said_in(Tongue::English, || status_label(session.agent_status));
     let activity = session.activity.as_deref()?;
