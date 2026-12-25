@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -21,6 +22,7 @@ test\tcargo test\t2026-12-24T17:42:42.1Z ##[error]test splits::by_percent ... FA
 struct Server {
     says: Mutex<Pr>,
     asked: Mutex<Vec<&'static str>>,
+    has_a_log: AtomicBool,
 }
 
 fn pr(head: &str, outcome: &Outcome) -> Pr {
@@ -64,7 +66,10 @@ impl Door for Server {
 
     fn log(&self, _: &PrId, _: JobId) -> Result<Vec<u8>, Lack> {
         self.hears("log");
-        Ok(LOG.to_vec())
+        match self.has_a_log.load(Ordering::Relaxed) {
+            true => Ok(LOG.to_vec()),
+            false => Err(Lack::Said("it is gone".to_owned())),
+        }
     }
 
     fn rules(&self, _: &Repo) -> Result<Rules, Lack> {
@@ -133,11 +138,16 @@ fn stands_on_a_sent_branch(shop: &Path) -> String {
 }
 
 async fn a_red_pr() -> (Yard, Arc<Server>, SessionId, BusQueue) {
+    a_red_pr_whose_log(true).await
+}
+
+async fn a_red_pr_whose_log(is_there: bool) -> (Yard, Arc<Server>, SessionId, BusQueue) {
     let (folder, shop) = a_folder_with_a_shop();
     let head = stands_on_a_sent_branch(&shop.root);
     let server = Arc::new(Server {
         says: Mutex::new(pr(&head, &Outcome::Failed)),
         asked: Mutex::default(),
+        has_a_log: AtomicBool::new(is_there),
     });
     let mut yard = Yard::with(folder, shop, Arc::new(There(Arc::clone(&server)))).await;
     let session = yard.begins_a_chat().await.id;
@@ -240,9 +250,28 @@ async fn the_same_error_twice_stops_it_and_the_person_may_stop_it_too() {
 
     let id = server.says.lock().unwrap().id.clone();
     let asks = |ask: MendAsk| BusEvent::Mends(session, Arc::new(ask));
-    yard.house.bus.publish(asks(MendAsk::On(id)));
+    yard.house.bus.publish(asks(MendAsk::On(id.clone())));
+    let anew = MendStand::Fixes {
+        nth: 1,
+        checks: vec!["test".to_owned()],
+    };
+    stands(&mut told, &anew).await;
+    assert_eq!(sent(&yard).len(), 2, "whoever asks again gets a new try");
+
     yard.house.bus.publish(asks(MendAsk::Off));
     stands(&mut told, &MendStand::Stopped(WhyOff::Person)).await;
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    assert_eq!(sent(&yard).len(), 1, "a commit is sent once for ever");
+    yard.house.bus.publish(asks(MendAsk::On(id)));
+    stands(&mut told, &MendStand::Armed).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert_eq!(sent(&yard).len(), 2, "a commit is sent once for ever");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_log_that_cannot_be_read_is_not_asked_for_at_every_look() {
+    let (yard, server, _, _told) = a_red_pr_whose_log(false).await;
+    let logs = || server.asked.lock().unwrap().len();
+    until("the log to be asked for", || logs() == 1).await;
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    assert_eq!(logs(), 1, "the server is left in peace for a while");
+    assert!(sent(&yard).is_empty());
 }

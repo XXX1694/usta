@@ -66,6 +66,7 @@ fn fell(log: &str) -> Vec<Fell> {
 fn at(head: &str) -> Here<'_> {
     Here {
         head,
+        is_sent: true,
         is_agent_there: true,
         is_agent_free: true,
         does_a_person_work: false,
@@ -161,11 +162,16 @@ fn it_waits_for_the_person_and_for_the_plan() {
 fn a_mend_that_was_not_pushed_waits_for_the_push() {
     let mut repair = repair();
     repair.takes(sent(&repair, "a", LOG));
-    let step = repair.next(&red("a"), &fell(LOG), &at("b"));
-    assert_eq!(step, Step::Waits(Wait::NotPushed));
+    let only_here = Here {
+        is_sent: false,
+        ..at("b")
+    };
+    let step = |here: &Here| repair.next(&red("a"), &fell(LOG), here);
+    assert_eq!(step(&only_here), Step::Waits(Wait::NotPushed));
+    assert_eq!(step(&at("b")), Step::Rests, "GitHub has not seen it yet");
     let at_work = Here {
         is_agent_free: false,
-        ..at("b")
+        ..only_here
     };
     assert_eq!(repair.next(&red("a"), &fell(LOG), &at_work), Step::Rests);
 }
@@ -189,6 +195,25 @@ fn three_tries_end_it() {
     assert_eq!(step, Step::Stops(WhyOff::ThreeTries));
     repair.why_off = Some(WhyOff::ThreeTries);
     assert_eq!(repair.next(&red("e"), &fell("five"), &at("e")), Step::Rests);
+}
+
+#[test]
+fn whoever_asks_again_gets_three_new_tries_and_no_second_message_for_a_commit() {
+    let mut repair = repair();
+    for (head, log) in [("a", "one"), ("b", "two"), ("c", "three")] {
+        repair.takes(sent(&repair, head, log));
+    }
+    repair.why_off = Some(WhyOff::Person);
+    repair.is_asked_for_again();
+    assert_eq!((repair.counted, repair.why_off), (3, None));
+    repair.why_off = Some(WhyOff::ThreeTries);
+    repair.is_asked_for_again();
+    assert_eq!((repair.counted, repair.why_off), (0, None));
+    assert_eq!(
+        repair.next(&red("c"), &fell("three"), &at("c")),
+        Step::Rests
+    );
+    assert_eq!(sent(&repair, "d", "three").head, "d");
 }
 
 #[test]

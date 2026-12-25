@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ade_core::forge::{Here, MendAsk, MendStand, Mending, Pr, Repair, Step, Try, WhyOff};
+use ade_core::forge::{Here, MendAsk, MendStand, Pr, Repair, Step, Try, WhyOff};
 use ade_core::{BusEvent, Lack, SessionId, Store, TaskSession, TraceEvent, TracePayload, time};
 use ade_forge::{Fall, Keeper, News, Place, falls_of};
-use ade_git::Tip;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
 
@@ -13,28 +12,19 @@ use super::deliver::Delivered;
 use super::drive::{Drive, said};
 use super::said::takes_messages;
 
+mod one;
 mod sends;
+
+use one::Mend;
 
 const WHOLE: u8 = 100;
 const PLAN_IS_ASKED_AGAIN: TimeDelta = TimeDelta::hours(1);
+const A_LOG_IS_ASKED_AGAIN: TimeDelta = TimeDelta::minutes(2);
 
 pub(crate) enum MendWord {
     Seen(Box<News>),
     Read(SessionId, String, Result<Vec<Fall>, Lack>),
     Sent(SessionId, Try, Delivered),
-}
-
-pub(super) struct Mend {
-    pub(super) repair: Repair,
-    pr: Option<Pr>,
-    falls: Option<(String, Vec<Fall>)>,
-    is_reading: bool,
-    is_sending: bool,
-    begun_by_the_person_at: Option<String>,
-    mended: Option<(String, usize)>,
-    typed: Option<String>,
-    tip: Option<Tip>,
-    stand: MendStand,
 }
 
 #[derive(Default)]
@@ -47,81 +37,21 @@ fn squeezed(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-impl Mend {
-    fn of(repair: Repair) -> Self {
-        let stand = match repair.why_off {
-            Some(why) => MendStand::Stopped(why),
-            None => MendStand::Armed,
-        };
-        Self {
-            repair,
-            pr: None,
-            falls: None,
-            is_reading: false,
-            is_sending: false,
-            begun_by_the_person_at: None,
-            mended: None,
-            typed: None,
-            tip: None,
-            stand,
-        }
-    }
-
-    fn told(&self, session: SessionId) -> BusEvent {
-        let mending = Mending {
-            pr: self.repair.pr.clone(),
-            stand: self.stand.clone(),
-        };
-        BusEvent::Mending(session, Some(Arc::new(mending)))
-    }
-
-    fn falls_here(&self) -> &[Fall] {
-        let head = self.pr.as_ref().map(|pr| pr.head.as_str());
-        let falls = self.falls.as_ref();
-        let own = falls.filter(|(at, _)| Some(at.as_str()) == head);
-        own.map_or(&[], |(_, falls)| falls)
-    }
-
-    fn wants_the_logs(&self) -> Option<&Pr> {
-        let pr = self.pr.as_ref()?;
-        let is_red = !pr.is_going() && pr.failed().next().is_some();
-        let has_read = self.falls.as_ref().is_some_and(|(at, _)| *at == pr.head);
-        (is_red && !has_read && !self.is_reading).then_some(pr)
-    }
-
-    fn stands_after(&self, step: &Step) -> MendStand {
-        if let Some(why) = self.repair.why_off {
-            return MendStand::Stopped(why);
-        }
-        if let Step::Waits(wait) = step {
-            return MendStand::Waits(*wait);
-        }
-        if self.repair.counted > 0 {
-            let last = self.repair.made.last();
-            let fell = last.map_or(&[][..], |last| &last.fell);
-            return MendStand::Fixes {
-                nth: self.repair.counted,
-                checks: fell.iter().map(|fell| fell.check.clone()).collect(),
-            };
-        }
-        let head = self.pr.as_ref().map(|pr| pr.head.as_str());
-        let mended = self.mended.as_ref();
-        let mended = mended.filter(|(at, _)| Some(at.as_str()) == head);
-        mended.map_or(MendStand::Armed, |(_, tries)| MendStand::Done(*tries))
-    }
-}
-
 impl Mends {
     pub(super) fn told(&self) -> Vec<BusEvent> {
         let all = self.known.iter();
         all.map(|(session, mend)| mend.told(*session)).collect()
     }
 
-    pub(super) fn forgets(&mut self, session: SessionId) {
-        if self.known.remove(&session).is_some()
-            && let Some(keeper) = &self.keeper
-        {
+    fn looks_away(&self, session: SessionId) {
+        if let Some(keeper) = &self.keeper {
             keeper.looks_at(session, None);
+        }
+    }
+
+    pub(super) fn forgets(&mut self, session: SessionId) {
+        if self.known.remove(&session).is_some() {
+            self.looks_away(session);
         }
     }
 
@@ -209,8 +139,9 @@ impl Drive {
                 let mut repair = known
                     .filter(|repair| repair.pr == *pr)
                     .unwrap_or_else(|| Repair::of(pr.clone()));
-                (repair.counted, repair.why_off) = (0, None);
+                repair.is_asked_for_again();
                 self.mends.known.insert(id, Mend::of(repair));
+                self.mends.looks_away(id);
                 self.follows_the_pr(id).await;
             }
             MendAsk::Off => {
@@ -219,6 +150,7 @@ impl Drive {
                 };
                 mend.repair.why_off = Some(WhyOff::Person);
                 mend.stand = MendStand::Stopped(WhyOff::Person);
+                self.mends.looks_away(id);
             }
         }
         self.keeps_the_repair(id).await;
@@ -265,7 +197,15 @@ impl Drive {
                 mend.is_reading = false;
                 match read {
                     Ok(falls) => mend.falls = Some((head, falls)),
-                    Err(lack) => tracing::debug!(?lack, "a log waits to be read again"),
+                    Err(lack) => {
+                        tracing::debug!(?lack, "a log waits to be read again");
+                        let soon = time::now() + A_LOG_IS_ASKED_AGAIN;
+                        let until = match lack {
+                            Lack::Limited { until } => until.unwrap_or(soon).max(soon),
+                            _ => soon,
+                        };
+                        mend.logs_rest_until = Some(until);
+                    }
                 }
             }
             MendWord::Sent(id, made, how) => self.was_sent(id, made, how).await,
@@ -279,10 +219,7 @@ impl Drive {
         mend.is_sending = false;
         match how {
             Delivered::Heard(_) | Delivered::Before(_) => mend.repair.takes(made),
-            Delivered::NotHeard => {
-                mend.repair.takes(made);
-                mend.repair.why_off = Some(WhyOff::NotHeard);
-            }
+            Delivered::NotHeard => mend.repair.why_off = Some(WhyOff::NotHeard),
             Delivered::NotFree => return,
             Delivered::NotKept(error) => return said(Err(error)),
         }
@@ -337,7 +274,7 @@ impl Drive {
         let seat = terminal.and_then(|terminal| self.desk.seat_of(&session, terminal));
         let is_free = seat.is_some() && takes_messages(&session) && !self.is_at_a_task(id);
         let plan_rests_until = self.plan_rests_until(now);
-        self.reads_the_logs(&session);
+        self.reads_the_logs(&session, now);
         let Some(mend) = self.mends.known.get_mut(&id) else {
             return;
         };
@@ -346,6 +283,7 @@ impl Drive {
         };
         let here = Here {
             head: &tip.head,
+            is_sent: tip.is_sent,
             is_agent_there: terminal.is_some(),
             is_agent_free: is_free && !mend.is_sending,
             does_a_person_work: mend.begun_by_the_person_at.as_deref() == Some(&*pr.head),
@@ -364,6 +302,10 @@ impl Drive {
         }
         let stand = mend.stands_after(&step);
         let is_news = std::mem::replace(&mut mend.stand, stand.clone()) != stand;
+        let is_off = mend.repair.why_off.is_some();
+        if is_off {
+            self.mends.looks_away(id);
+        }
         if is_changed {
             self.keeps_the_repair(id).await;
         }
@@ -375,11 +317,11 @@ impl Drive {
         }
     }
 
-    fn reads_the_logs(&mut self, session: &TaskSession) {
+    fn reads_the_logs(&mut self, session: &TaskSession, now: DateTime<Utc>) {
         let Some(mend) = self.mends.known.get_mut(&session.id) else {
             return;
         };
-        let Some(pr) = mend.wants_the_logs().cloned() else {
+        let Some(pr) = mend.wants_the_logs(now).cloned() else {
             return;
         };
         mend.is_reading = true;

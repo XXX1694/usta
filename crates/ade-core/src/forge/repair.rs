@@ -63,6 +63,7 @@ pub enum Step {
 #[derive(Clone, Copy, Debug)]
 pub struct Here<'a> {
     pub head: &'a str,
+    pub is_sent: bool,
     pub is_agent_there: bool,
     pub is_agent_free: bool,
     pub does_a_person_work: bool,
@@ -105,6 +106,12 @@ impl Repair {
         self.counted = 0;
     }
 
+    pub fn is_asked_for_again(&mut self) {
+        if self.why_off.take().is_some_and(|why| why != WhyOff::Person) {
+            self.counted = 0;
+        }
+    }
+
     fn was_sent(&self, head: &str) -> bool {
         self.made.iter().any(|made| made.head == head)
     }
@@ -127,7 +134,7 @@ impl Repair {
         }
         let is_pushed = here.head == pr.head;
         if self.was_sent(&pr.head) {
-            return match here.is_agent_free && !is_pushed {
+            return match here.is_agent_free && !is_pushed && !here.is_sent {
                 true => Step::Waits(Wait::NotPushed),
                 false => Step::Rests,
             };

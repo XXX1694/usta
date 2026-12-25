@@ -6,9 +6,12 @@
 - Only the names of the checks and their logs are sent. The title of the PR, comments, reviews and issues are neither read nor sent, a test holds both.
 - `OwnWords::of_a_repair` is the fourth way Usta may begin a turn (`tests/all/ways.rs`).
 - The window asks with `BusEvent::Mends` and hears `BusEvent::Mending`. Without a host the button is not there.
+- Asked for again after it stopped by itself, it gets three new tries; a message that never arrived is looked for in the conversation before it is typed again. Once off, the host asks the server nothing more.
+- A log the server does not give is asked for again after two minutes, or when its limit ends.
 - A PR a window follows (`BusEvent::Forge`) is let through by the host now: before it was refused and every news of it stood in the journal as an error.
 
 ## Known issues
+- While it is on, the window and the host each ask the server about the same PR.
 - A commit the person pushes by hand does not pause it, a message does.
 - While the last checks run and nobody works, the Mac may fall asleep: it goes on after waking.
 
