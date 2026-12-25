@@ -43,7 +43,7 @@ pub(crate) fn isolated() -> bool {
 pub(crate) struct Git<'a> {
     dir: &'a Path,
     literal: bool,
-    set: Option<String>,
+    set: Vec<String>,
     told: Vec<(&'static str, String)>,
 }
 
@@ -52,7 +52,7 @@ impl<'a> Git<'a> {
         Git {
             dir,
             literal: false,
-            set: None,
+            set: Vec::new(),
             told: Vec::new(),
         }
     }
@@ -67,7 +67,7 @@ impl<'a> Git<'a> {
     }
 
     pub(crate) fn set(mut self, name: &str, value: &str) -> Self {
-        self.set = Some(format!("{name}={value}"));
+        self.set.push(format!("{name}={value}"));
         self
     }
 
@@ -212,7 +212,7 @@ impl<'a> Git<'a> {
         if self.literal {
             command.arg("--literal-pathspecs");
         }
-        if let Some(set) = &self.set {
+        for set in &self.set {
             command.args(["-c", set]);
         }
         command.args(args);

@@ -39,6 +39,10 @@ impl Stamp {
             modified: meta.modified().ok(),
         })
     }
+
+    pub(crate) fn bytes(self) -> u64 {
+        self.bytes
+    }
 }
 
 pub(crate) enum Side {
