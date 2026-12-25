@@ -1,0 +1,104 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{BusEvent, EventBus, TraceKind, TracePayload, WindowId};
+use ade_host::wire::{PROTOCOL, Refusal, ToHost, ToWindow, Welcome};
+use ade_host::{BUILD, Frame, Link, Place};
+use ade_ui::{ids, toasts};
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
+use tokio::io::AsyncWriteExt as _;
+use tokio::net::{UnixListener, UnixStream};
+use tokio::runtime::Runtime;
+
+use crate::support::wakeups::let_cards_rest;
+use crate::support::{cockpit, feed, frame, open, open_session, trace, wait_until, world};
+
+async fn says(stream: &mut UnixStream, said: ToWindow) {
+    let frame = said.frame().unwrap().bytes().unwrap();
+    stream.write_all(&frame).await.unwrap();
+}
+
+async fn takes_no_answer(door: UnixListener) {
+    let (mut stream, _) = door.accept().await.unwrap();
+    let welcome = Welcome {
+        protocol: PROTOCOL,
+        build: BUILD.to_owned(),
+        pid: std::process::id(),
+        terminals: Vec::new(),
+        heard: 0,
+        ledger: Default::default(),
+    };
+    while let Ok(Some(frame)) = Frame::read(&mut stream).await {
+        match ToHost::read(&frame).unwrap() {
+            Some(ToHost::Hello(_)) => says(&mut stream, ToWindow::Welcome(welcome.clone())).await,
+            Some(ToHost::Publish(number, _)) => {
+                let refusal = Refusal {
+                    terminal: None,
+                    event: Some(number),
+                    why: "this card was not shown here".to_owned(),
+                };
+                says(&mut stream, ToWindow::Refused(refusal)).await;
+            }
+            _ => {}
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn an_answer_the_host_does_not_take_brings_the_card_back(cx: &mut TestAppContext) {
+    let runtime = Runtime::new().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let place = Place::of(folder.path());
+    std::fs::create_dir_all(&place.folder).unwrap();
+    let bus = EventBus::new(64);
+    let door = {
+        let _inside = runtime.enter();
+        UnixListener::bind(&place.socket).unwrap()
+    };
+    runtime.spawn(takes_no_answer(door));
+    let nowhere = "/nowhere/usta-host".into();
+    let link = Link::begins(
+        runtime.handle(),
+        place,
+        nowhere,
+        WindowId::new(),
+        Some(&bus),
+    );
+
+    let (shell, cx) = open(cx, Some(bus));
+    cx.executor().allow_parking();
+    cockpit(&shell, cx).update(cx, |it, cx| it.write_at_the_host(Arc::new(link), cx));
+    let (_, running, _, mut events) = world();
+    let request = TracePayload::Permission {
+        request_id: "r1".to_owned(),
+        tool: "Bash".to_owned(),
+        detail: "make ship".to_owned(),
+        asked: None,
+        decision: None,
+    };
+    let request = trace(&running, TraceKind::Permission, "Bash").with_payload(request);
+    let card = request.id;
+    events.push(BusEvent::Trace(Arc::new(request)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    let_cards_rest(cx);
+
+    cx.update(|window, cx| window.click(ids::permission_action(card, "allow"), cx));
+    let is_sent = |cx: &mut gpui_kit::VisualTestContext| {
+        shell.read_with(cx, |shell, cx| shell.session().read(cx).has_replied(card))
+    };
+    assert!(is_sent(cx));
+    wait_until(cx, "the card to come back", |cx| !is_sent(cx));
+    cx.executor().advance_clock(Duration::from_secs(1));
+    frame(cx);
+    cx.update(|window, cx| {
+        let allow = window.find(ids::permission_action(card, "allow"));
+        assert_ne!(allow.disabled(), Some(true), "it can be answered again");
+        let told = toasts::shown(cx);
+        assert_eq!(
+            told[0].title().as_ref(),
+            "Your answer did not reach the agent"
+        );
+    });
+}
