@@ -157,9 +157,9 @@ fn has_a_way_out(stand: &Stand, cx: &mut VisualTestContext) {
         })
     });
     hurt(&stand.file());
-    let mut renamed = session.clone();
-    renamed.rename("Fix the sum");
-    stand.bus.publish(BusEvent::Session(Arc::new(renamed)));
+    stand.cockpit.update(cx, |cockpit, cx| {
+        cockpit.rename_session(session.id, "Fix the sum", cx);
+    });
     let told = |cx: &mut VisualTestContext| {
         stand.cockpit.update(cx, |cockpit, cx| {
             let fault = cockpit.fault_of_the_app(cx)?;
