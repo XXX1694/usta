@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use ade_core::{
-    AgentStatus, ProjectId, QueueNews, QueueStep, QueueTaskId, QueuedTask, SendWhy, SessionId,
-    TaskSession, time,
+    AgentStatus, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, SendWhy,
+    SessionId, TaskSession, time,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
@@ -152,7 +152,8 @@ impl Drive {
             };
             let ground = self.ground(&busy, &copies, free, now);
             if task.step == QueueStep::Limited {
-                let is_due = task.continue_at.is_none_or(|at| at <= now);
+                let waits_for_the_plan = task.reason == Some(QueueReason::Reserve);
+                let is_due = waits_for_the_plan || task.continue_at.is_none_or(|at| at <= now);
                 let may = ground.has_a_place() && ground.may_go(&task);
                 if is_due && may && !self.rules.paused {
                     self.goes_on_after_a_limit(id).await;
