@@ -221,10 +221,13 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
     let session = desk
         .shell
         .read_with(desk.cx, |shell, _| shell.session().clone());
-    let written = session.read_with(desk.cx, |view, cx| view.draft_of(both[0], cx));
-    let written = written.unwrap_or_default();
+    let (written, kept) = session.read_with(desk.cx, |view, cx| {
+        let written = view.composer().read(cx).value().to_string();
+        (written, view.draft_of(both[1], cx).unwrap_or_default())
+    });
     assert!(written.contains("“Profile”"), "{written}");
     assert!(written.contains("`lib/theme.dart` (1 place)"), "{written}");
+    assert!(kept.contains("“Pay”"), "{kept}");
 }
 
 #[gpui_kit::test]
