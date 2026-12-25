@@ -26,7 +26,7 @@ use super::shelf::enclosed_files;
 use crate::fill;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, face, inner_ring, radius, sheet, size, space};
+use crate::tokens::{Type, face, inner_ring, radius, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
 const ROW_CHARS: usize = 72;
