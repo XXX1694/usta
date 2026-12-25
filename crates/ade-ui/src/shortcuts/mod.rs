@@ -15,7 +15,7 @@ mod ide;
 mod menu;
 mod step;
 
-pub use command::{Command, commands, the_palette};
+pub use command::{Command, commands, every_command, the_palette};
 pub use ide::*;
 pub use menu::*;
 pub use step::*;
@@ -88,7 +88,10 @@ fn anywhere<A: Action>(
 ) {
     let shell = shell.clone();
     let run = Rc::new(run);
-    cx.on_action(move |_: &A, cx| {
+    cx.on_action(move |action: &A, cx| {
+        if closed::hides(action) {
+            return;
+        }
         let (shell, run) = (shell.clone(), run.clone());
         cx.defer(move |cx| {
             handle

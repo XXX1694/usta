@@ -4,6 +4,7 @@ use gpui_kit::{Action, AnyWindowHandle, App, Entity, KeyBinding, actions};
 
 use super::command::command;
 use super::{Command, in_cockpit, on};
+use crate::closed::FOR_EVERYBODY;
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
 
@@ -30,36 +31,42 @@ actions!(
 pub(super) fn commands() -> Vec<Command> {
     vec![
         command(
+            FOR_EVERYBODY,
             say::commands::first_session,
             IconName::ArrowUpToLine,
             say::commands::first_session_also,
             || Box::new(GoToSession1),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::run_project,
             IconName::Play,
             say::commands::run_project_also,
             || Box::new(RunProject),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::stop_project,
             IconName::Square,
             say::commands::stop_project_also,
             || Box::new(StopProject),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::new_terminal,
             IconName::SquareTerminal,
             say::commands::new_terminal_also,
             || Box::new(NewTerminal),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::add_files,
             IconName::Paperclip,
             say::commands::add_files_also,
             || Box::new(AddFiles),
         ),
         command(
+            FOR_EVERYBODY,
             say::commands::agent_terminal,
             IconName::Bot,
             say::commands::agent_terminal_also,

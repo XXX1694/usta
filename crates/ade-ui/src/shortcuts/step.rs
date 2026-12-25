@@ -5,6 +5,7 @@ use gpui_kit::{AnyWindowHandle, App, Entity, Window, actions};
 
 use super::command::command;
 use super::{Command, ShowChanges, on};
+use crate::closed::FOR_EVERYBODY;
 use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
@@ -25,6 +26,7 @@ impl Step {
     fn command(self) -> Command {
         match self {
             Self::Commit => command(
+                FOR_EVERYBODY,
                 say::commands::commit,
                 IconName::GitCommitHorizontal,
                 say::commands::commit_also,
@@ -32,6 +34,7 @@ impl Step {
             )
             .called(say::commands::commit_nick),
             Self::Push => command(
+                FOR_EVERYBODY,
                 say::commands::push,
                 IconName::ArrowUpToLine,
                 say::commands::push_also,
@@ -39,12 +42,14 @@ impl Step {
             )
             .called(say::commands::push_nick),
             Self::OpenPr => command(
+                FOR_EVERYBODY,
                 say::commands::open_pr,
                 IconName::GitPullRequestArrow,
                 say::commands::open_pr_also,
                 || Box::new(OpenPr),
             ),
             Self::Merge => command(
+                FOR_EVERYBODY,
                 say::commands::merge,
                 IconName::GitMerge,
                 say::commands::merge_also,
@@ -52,6 +57,7 @@ impl Step {
             )
             .called(say::commands::merge_nick),
             Self::End => command(
+                FOR_EVERYBODY,
                 say::commands::end_session,
                 IconName::CircleStop,
                 say::commands::end_session_also,
