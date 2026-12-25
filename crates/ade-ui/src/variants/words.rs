@@ -1,11 +1,12 @@
 use ade_core::{
-    Expected, Forecast, NoPicture, PlanWindow, QueueStep, TaskSession, Touched, Variant,
+    Expected, Forecast, GroupHeld, NoPicture, PlanWindow, QueueStep, TaskSession, Touched, Variant,
     VariantCheck, VariantChecks, VariantGroup, WhatIsJudged, WhyStays,
 };
 use ade_words::{self as say, figures};
 use chrono::{DateTime, Datelike as _, Local, TimeDelta, Utc};
 
 use crate::cockpit::{Cockpit, lead, none_worked};
+use crate::format::disk;
 use crate::queue::morning::written;
 use crate::signal::{Around, Line, Sign, line};
 use crate::trouble::reset_time;
@@ -32,7 +33,20 @@ fn over(group: &VariantGroup) -> usize {
     variants.filter(|it| it.course.step.is_over()).count()
 }
 
+fn held_back(held: &GroupHeld) -> String {
+    match held {
+        GroupHeld::NoCopies { needed, free } => say::variants::too_few_copies(needed, free),
+        GroupHeld::NoSpace { needed, free } => {
+            say::variants::too_little_space(disk(*needed), disk(*free))
+        }
+        GroupHeld::Copy(_) => say::variants::no_copy().to_owned(),
+    }
+}
+
 fn of_the_whole(group: &VariantGroup) -> String {
+    if let Some(held) = &group.held {
+        return held_back(held);
+    }
     if let Some(judging) = group.judging {
         return match judging.what {
             WhatIsJudged::Checks => say::variants::checks_one(judging.no, all(group)),
