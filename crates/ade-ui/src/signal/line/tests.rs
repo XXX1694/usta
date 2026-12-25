@@ -185,9 +185,9 @@ const EXPECTED: [Expected; 30] = [
     ),
     (
         "26 steps are left",
-        Sign::Answered,
-        "Answered, 2 steps left",
-        "Ответил, осталось 2 шага",
+        Sign::Ready,
+        "2 steps left",
+        "Осталось 2 шага",
         None,
     ),
     (

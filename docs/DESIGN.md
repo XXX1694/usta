@@ -496,3 +496,33 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 
 - the active goal cannot yet say Achieved or Failed: the transcript's `goal_status` record is not documented (see `docs/PROGRESS.md` → Open questions);
 - a typed command that starts a listed name (`/security`) still runs the listed one on Enter, as Claude Code's own completion does;
+
+## Home, since 0.6.0
+
+- Home is a sheet with sections: the sentence, the question, who else waits, Working, Ready, At rest, quiet projects. A section is its name in `type_caption` over a hairline, 36 above it; an empty one is not there; after six rows "4 more" unfolds the rest.
+- The sentence: bright what waits, quiet what works and what is ready; one ready session is named when the whole sentence stands in one line, else it is counted: "One ready." "Nothing is running." when there is nothing.
+- A row is 44 high: sign, short name 232, the step of the plan (or the first words of the request), segments 16 × 2 and `3/5`, the change, the time. More than eight steps, or too little room for the step: only `3/12`. Narrower than 760: name over text, 52 high, no segments.
+- One or two who wait are told whole: the wish, two lines of the command, Answer. With three and more each takes one row.
+- "At rest" holds what neither works nor is ready: answered, stopped, not started.
+- "Open the chat" stands at the end of the line with the name of who asks. The lit row keeps 8 from the sidebar at every width.
+- Toasts stand at the bottom on Home, at the top elsewhere.
+
+## A request, since 0.6.0
+
+- **A request that cannot be undone:** the consequence in `foreground` under the title, its first sentence medium; Allow neutral (`offered`), then Deny and Reply. There is no Always allow. The keyboard goes to Deny.
+- **A request that leaves the Mac or changes it** has the same line and the usual buttons.
+- The lasting answer says all of itself: "Allow edits for this session", "Approve and edit without asking". A line under the buttons stands only when the rule is too long for a button.
+- What may happen and is not the point of the request stands in the muted ink ("A package may run its own scripts.").
+- The path of a plan is in the tooltip of its title.
+- Buttons that go to the next line start on the edge of the text (`press::TIGHT` hangs to the left).
+- The Team tab has no number while it is open, the line under it says the same in words.
+- Amber is only the rule of the card. A note on a card ("Runs outside the sandbox") is `foreground` with a quiet sign.
+- **A number answers a question at once**, when the keyboard is on the card, the card has rested and the key is not held. A number never allows a request. Arrows still choose, Enter sends what is chosen.
+- A long plan ends on a whole line: the line that does not fit is not drawn by half.
+
+## Looks
+
+- Black is the look of Usta; the five others are drawn on their own, none is Black turned over. All are flat: no shadow, no glow, no gradient.
+- A colour is a role of `look/`, never a value in a view. A new look is one file in `crates/ade-ui/src/look/ready/`, and the tests in `contrast.rs` say whether it can be read: words 4.5:1, signs 3:1, High contrast 7:1.
+- Kiiz is felt: warm paper, words of the code in madder, indigo and grass. Dala is the steppe at night: blue ground, warm ink. Neither carries an ornament.
+- In a light look amber is a dot and a line, never a word.

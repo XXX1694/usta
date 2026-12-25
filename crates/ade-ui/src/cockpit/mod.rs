@@ -258,10 +258,10 @@ impl Cockpit {
         (!is_the_name).then_some(asked)
     }
 
-    pub(crate) fn has_edited(&self, session: &TaskSession) -> bool {
+    pub(crate) fn has_edited(&self, session: &TaskSession) -> Option<bool> {
         let timeline = self.state.timeline(session.id);
-        let timeline = timeline.filter(|_| session.agent == AgentKind::Claude);
-        timeline.is_none_or(|timeline| self.turns.has_edited(session.id, timeline))
+        let timeline = timeline.filter(|_| session.agent == AgentKind::Claude)?;
+        Some(self.turns.has_edited(session.id, timeline))
     }
 
     pub(crate) fn turns(&self) -> &Turns {
