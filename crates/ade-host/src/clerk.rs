@@ -7,14 +7,14 @@ use tokio::task::JoinHandle;
 
 use crate::ledger::Ledger;
 use crate::outbox::Outbox;
-use crate::windows::told;
+use crate::windows::{Windows, told};
 use crate::wire::{LedgerIs, NotWritten, ToWindow};
 
 pub(crate) enum Errand {
     Tells(Arrives, BusEvent),
     Writes(u64, StoreAsk, Arc<Outbox>),
     Reopens,
-    Living(Arc<Outbox>),
+    Living(Arc<Outbox>, Arc<Windows>),
     Closes(oneshot::Sender<()>),
 }
 
@@ -146,12 +146,13 @@ async fn works(
             (Errand::Writes(number, _, outbox), Err(shut)) => {
                 outbox.say(ToWindow::Written(number, Some(shut.clone())));
             }
-            (Errand::Living(outbox), Ok(ledger)) => {
+            (Errand::Living(outbox, windows), Ok(ledger)) => {
                 for session in ledger.living() {
                     outbox.say(told(&BusEvent::Session(session)));
                 }
+                windows.tells_what_waits(&outbox);
             }
-            (Errand::Living(_), Err(_)) => {}
+            (Errand::Living(..), Err(_)) => {}
             (Errand::Reopens, Ok(_)) => {
                 tells.send_replace(LedgerIs::Open);
             }

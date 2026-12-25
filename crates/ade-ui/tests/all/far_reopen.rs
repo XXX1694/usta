@@ -1,33 +1,56 @@
 use std::io::Write as _;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 use ade_bridge::Forwarder;
 use ade_core::{AgentKind, AgentStatus, Project, SessionId, Store, TraceKind, TracePayload};
 use ade_ui::cockpit::{Choices, Link};
+use ade_ui::ids;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
 use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
+use crate::support::wakeups::let_cards_rest;
 use crate::support::{agent_screen, open_session, use_fake_agent, wait_until};
 
 const CONVERSATION: &str = "6020c294-1a2b-4c3d-8e9f-001122334455";
 
-fn hook(data: &Path, session: SessionId, event: &str, mut extra: Value) {
+fn asks(data: &Path, session: SessionId, mode: &str, event: &str, mut extra: Value) -> Child {
     extra["hook_event_name"] = event.into();
     extra["session_id"] = CONVERSATION.into();
     extra["cwd"] = "/work/shop".into();
     extra["permission_mode"] = "default".into();
     let mut child = Command::new(Forwarder::at(data).script)
-        .args(["notify", event])
+        .args([mode, event])
         .env("USTA_SESSION", session.to_string())
         .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
         .spawn()
         .unwrap();
     let mut stdin = child.stdin.take().unwrap();
     stdin.write_all(extra.to_string().as_bytes()).unwrap();
-    drop(stdin);
+    child
+}
+
+fn hook(data: &Path, session: SessionId, event: &str, extra: Value) {
+    let mut child = asks(data, session, "notify", event, extra);
     assert!(child.wait().unwrap().success());
+}
+
+fn runs(number: usize) -> Value {
+    json!({
+        "tool_name": "Bash",
+        "tool_use_id": format!("toolu_{number}"),
+        "tool_input": { "command": format!("make ship-{number}") },
+    })
+}
+
+fn sails(stand: &Stand, id: SessionId, number: usize) {
+    hook(&stand.data(), id, "PreToolUse", runs(number));
+    let mut done = runs(number);
+    done["tool_response"] = json!({ "stdout": "sailed", "stderr": "" });
+    hook(&stand.data(), id, "PostToolUse", done);
 }
 
 fn status(stand: &Stand, id: SessionId, cx: &mut VisualTestContext) -> Option<AgentStatus> {
@@ -89,27 +112,20 @@ fn a_turn_goes_on_without_a_window_and_the_next_one_shows_all_of_it(cx: &mut Tes
     let id = begins_a_turn(&stand, cx);
 
     let (stand, cx) = the_next_window(stand, cx);
-    let runs = |number: usize| {
-        let command = format!("make ship-{number}");
-        json!({
-            "tool_name": "Bash",
-            "tool_use_id": format!("toolu_{number}"),
-            "tool_input": { "command": command },
-        })
-    };
     for number in 0..20 {
-        hook(&stand.data(), id, "PreToolUse", runs(number));
-        let mut done = runs(number);
-        done["tool_response"] = json!({ "stdout": "sailed", "stderr": "" });
-        hook(&stand.data(), id, "PostToolUse", done);
+        sails(&stand, id, number);
     }
 
     stand.opens(cx);
+    sails(&stand, id, 20);
+    wait_until(cx, "the newest step to come", |cx| {
+        !said(&stand, id, cx).is_empty()
+    });
     open_session(&stand.shell, cx, id);
     wait_until(cx, "the whole turn to be shown", |cx| {
-        said(&stand, id, cx).len() == 20
+        said(&stand, id, cx).len() == 21
     });
-    let expected: Vec<String> = (0..20)
+    let expected: Vec<String> = (0..21)
         .map(|number| format!("make ship-{number}"))
         .collect();
     assert_eq!(said(&stand, id, cx), expected, "each once and in order");
@@ -144,4 +160,54 @@ fn a_turn_goes_on_without_a_window_and_the_next_one_shows_all_of_it(cx: &mut Tes
         let known = reads.session(id).unwrap().unwrap();
         known.agent_status != AgentStatus::Working
     });
+}
+
+#[gpui_kit::test]
+fn a_card_asked_without_a_window_waits_and_is_answered_in_the_next_one(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    let agent = stand.folder.path().join("agent");
+    std::fs::create_dir(&agent).unwrap();
+    use_fake_agent(&stand.shell, &agent, cx);
+    stand.opens(cx);
+    let id = begins_a_turn(&stand, cx);
+    let (stand, cx) = the_next_window(stand, cx);
+    sails(&stand, id, 0);
+    let secret = json!({
+        "tool_name": "Bash",
+        "tool_input": { "command": "make harbour" },
+    });
+    let asked = asks(&stand.data(), id, "ask", "PermissionRequest", secret);
+    let reads = Store::open(&stand.file()).unwrap();
+    wait_until(cx, "the host to know the question", |_| {
+        let known = reads.session(id).unwrap().unwrap();
+        known.agent_status == AgentStatus::NeedsYou
+    });
+
+    stand.opens(cx);
+    let waiting = |cx: &mut VisualTestContext| {
+        stand.cockpit.read_with(cx, |cockpit, _| {
+            let timeline = cockpit.state().timeline(id)?;
+            let card = timeline.told_events().find(|row| row.awaits_user())?;
+            Some((card.id, card.payload.clone()))
+        })
+    };
+    wait_until(
+        cx,
+        "the card to be told before the session is opened",
+        |cx| waiting(cx).is_some(),
+    );
+    open_session(&stand.shell, cx, id);
+    wait_until(cx, "what was before to be read as well", |cx| {
+        said(&stand, id, cx).len() == 1
+    });
+    let (card, payload) = waiting(cx).unwrap();
+    assert!(
+        matches!(&payload, TracePayload::Permission { detail, .. } if detail == "make harbour"),
+        "{payload:?}"
+    );
+    let_cards_rest(cx);
+    cx.update(|window, cx| window.click(ids::permission_action(card, "allow"), cx));
+    let answer = String::from_utf8(asked.wait_with_output().unwrap().stdout).unwrap();
+    assert!(answer.contains("\"allow\""), "{answer}");
+    wait_until(cx, "the card to be settled", |cx| waiting(cx).is_none());
 }
