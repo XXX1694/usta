@@ -19,7 +19,7 @@ use gpui_kit::{App, Window};
 pub(crate) use blocks::{Drawn, drawn};
 #[cfg(test)]
 pub(crate) use ink::ink;
-pub(crate) use laid::{Sheet, room_for};
+pub(crate) use laid::{Sheet, is_laid, room_for};
 pub(crate) use large::open as open_large;
 pub(crate) use paint::trimmed;
 pub(crate) use plate::{Grown, Plate};
