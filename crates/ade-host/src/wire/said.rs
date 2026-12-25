@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ade_core::{SessionId, TerminalId};
+use ade_core::{SessionId, TerminalId, WindowId};
 use ade_terminal::{Command, GridSize, Palette, Rgb, SpawnOptions};
 use serde::{Deserialize, Serialize};
 
@@ -15,7 +15,7 @@ pub struct Hello {
     pub protocol: Protocol,
     pub build: String,
     #[serde(default)]
-    pub last_event: Option<u64>,
+    pub window: WindowId,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,7 +153,7 @@ pub struct Welcome {
     #[serde(default)]
     pub terminals: Vec<Seen>,
     #[serde(default)]
-    pub last_event: Option<u64>,
+    pub heard: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

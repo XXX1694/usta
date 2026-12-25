@@ -30,6 +30,7 @@ pub enum ToHost {
     Input(TerminalId, Vec<u8>),
     Resize(TerminalId, Size),
     Palette(Shades),
+    Publish(u64, Vec<u8>),
     Stop(When),
 }
 
@@ -39,6 +40,9 @@ pub enum ToWindow {
     Snapshot(Shown, Vec<u8>),
     Output(TerminalId, u64, Vec<u8>),
     Exited(TerminalId, End),
+    Event(Vec<u8>),
+    Lagged(u64),
+    Heard(u64),
     Leaving(Leaves, usize),
     Refused(Refusal),
 }
@@ -51,13 +55,17 @@ mod kind {
     pub(super) const INPUT: u8 = 5;
     pub(super) const RESIZE: u8 = 6;
     pub(super) const PALETTE: u8 = 7;
+    pub(super) const PUBLISH: u8 = 8;
     pub(super) const STOP: u8 = 10;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
     pub(super) const OUTPUT: u8 = 67;
     pub(super) const EXITED: u8 = 68;
+    pub(super) const EVENT: u8 = 69;
     pub(super) const LEAVING: u8 = 71;
     pub(super) const REFUSED: u8 = 72;
+    pub(super) const LAGGED: u8 = 73;
+    pub(super) const HEARD: u8 = 74;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -83,6 +91,14 @@ fn named(frame: &Frame) -> Result<(TerminalId, &[u8]), WireError> {
     Ok((TerminalId::from_u128(u128::from_be_bytes(*name)), rest))
 }
 
+fn numbered(frame: &Frame) -> Result<(u64, &[u8]), WireError> {
+    let (number, rest) = frame
+        .body
+        .split_first_chunk()
+        .ok_or(WireError::Short(frame.kind))?;
+    Ok((u64::from_be_bytes(*number), rest))
+}
+
 impl ToHost {
     pub fn frame(&self) -> Result<Frame, WireError> {
         match self {
@@ -98,6 +114,9 @@ impl ToHost {
                 Ok(Frame::new(kind::RESIZE, &[&name(*terminal), &size]))
             }
             ToHost::Palette(shades) => json(kind::PALETTE, shades),
+            ToHost::Publish(number, event) => {
+                Ok(Frame::new(kind::PUBLISH, &[&number.to_be_bytes(), event]))
+            }
             ToHost::Stop(when) => json(kind::STOP, when),
         }
     }
@@ -117,6 +136,10 @@ impl ToHost {
                 ToHost::Resize(terminal, told(size)?)
             }
             kind::PALETTE => ToHost::Palette(told(&frame.body)?),
+            kind::PUBLISH => {
+                let (number, event) = numbered(frame)?;
+                ToHost::Publish(number, event.to_vec())
+            }
             kind::STOP => ToHost::Stop(told(&frame.body)?),
             _ => return Ok(None),
         }))
@@ -140,6 +163,9 @@ impl ToWindow {
                 let end = serde_json::to_vec(end)?;
                 Ok(Frame::new(kind::EXITED, &[&name(*terminal), &end]))
             }
+            ToWindow::Event(event) => Ok(Frame::new(kind::EVENT, &[event])),
+            ToWindow::Lagged(count) => Ok(Frame::new(kind::LAGGED, &[&count.to_be_bytes()])),
+            ToWindow::Heard(number) => Ok(Frame::new(kind::HEARD, &[&number.to_be_bytes()])),
             ToWindow::Leaving(why, stopped) => json(kind::LEAVING, &(why, stopped)),
             ToWindow::Refused(refusal) => json(kind::REFUSED, refusal),
         }
@@ -163,6 +189,9 @@ impl ToWindow {
                 let (terminal, end) = named(frame)?;
                 ToWindow::Exited(terminal, told(end)?)
             }
+            kind::EVENT => ToWindow::Event(frame.body.clone()),
+            kind::LAGGED => ToWindow::Lagged(numbered(frame)?.0),
+            kind::HEARD => ToWindow::Heard(numbered(frame)?.0),
             kind::LEAVING => {
                 let (why, stopped) = told(&frame.body)?;
                 ToWindow::Leaving(why, stopped)

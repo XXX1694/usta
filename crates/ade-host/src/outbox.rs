@@ -7,6 +7,7 @@ use tokio::sync::Notify;
 use crate::wire::ToWindow;
 
 const MOST_WAITING: usize = 1024 * 1024;
+const MOST_SAID: usize = 256;
 
 pub(crate) enum Next {
     Say(ToWindow),
@@ -26,6 +27,7 @@ struct Waiting {
 pub(crate) struct Outbox {
     waiting: Mutex<Waiting>,
     news: Notify,
+    room: Notify,
 }
 
 fn is_output_of(said: &ToWindow, terminal: TerminalId) -> bool {
@@ -81,6 +83,19 @@ impl Outbox {
     pub(crate) fn closes(&self) {
         self.waiting().is_closed = true;
         self.news.notify_one();
+        self.room.notify_waiters();
+    }
+
+    pub(crate) async fn has_room(&self) {
+        loop {
+            let leaves = self.room.notified();
+            let waiting = self.waiting();
+            if waiting.is_closed || waiting.said.len() < MOST_SAID {
+                return;
+            }
+            drop(waiting);
+            leaves.await;
+        }
     }
 
     fn next(&self) -> Option<Next> {
@@ -91,6 +106,7 @@ impl Outbox {
             {
                 *heavy = heavy.saturating_sub(bytes.len());
             }
+            self.room.notify_waiters();
             return Some(Next::Say(said));
         }
         if let Some(terminal) = waiting.behind.first() {

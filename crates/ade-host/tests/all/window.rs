@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use ade_core::TerminalId;
+use ade_core::{TerminalId, WindowId};
 use ade_host::wire::{End, Hello, PROTOCOL, Shown, Spawn, ToHost, ToWindow, Welcome};
 use ade_host::{Frame, Place, reach};
 use ade_terminal::{Command, Emulator, GridSize, SpawnOptions};
@@ -52,6 +52,10 @@ impl Window {
     }
 
     pub async fn greets(stream: UnixStream) -> Self {
+        Self::greets_as(WindowId::new(), stream).await
+    }
+
+    pub async fn greets_as(id: WindowId, stream: UnixStream) -> Self {
         let mut window = Self {
             stream,
             welcome: Welcome {
@@ -59,13 +63,13 @@ impl Window {
                 build: String::new(),
                 pid: 0,
                 terminals: Vec::new(),
-                last_event: None,
+                heard: 0,
             },
         };
         let hello = Hello {
             protocol: PROTOCOL,
             build: "test".to_owned(),
-            last_event: None,
+            window: id,
         };
         window.says(ToHost::Hello(hello)).await;
         let ToWindow::Welcome(welcome) = window.hears().await else {
@@ -89,6 +93,11 @@ impl Window {
         let frame = tokio::time::timeout(PATIENCE, Frame::read(&mut self.stream));
         let frame = frame.await.unwrap().unwrap().expect("the host is there");
         ToWindow::read(&frame).unwrap().unwrap()
+    }
+
+    pub async fn is_shown_out(&mut self) {
+        let left = async { while Frame::read(&mut self.stream).await.unwrap().is_some() {} };
+        tokio::time::timeout(PATIENCE, left).await.unwrap();
     }
 
     pub async fn runs(&mut self, script: &str) -> Screen {

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use ade_core::EventBus;
 use ade_host::{Place, READY, Stopped, claim, run, stop};
 use anyhow::{Context as _, bail};
 
@@ -52,7 +53,7 @@ fn holds(place: &Place) -> anyhow::Result<()> {
         return Ok(());
     };
     runtime()?
-        .block_on(run(place, IDLE, is_ready))
+        .block_on(run(place, EventBus::default(), IDLE, is_ready))
         .context("the host cannot listen")
 }
 

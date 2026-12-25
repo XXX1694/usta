@@ -1,6 +1,7 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use ade_core::EventBus;
 use ade_host::wire::{Leaves, ToHost, ToWindow, When};
 use ade_host::{Place, Stopped, claim, holder, run, stop};
 use tokio::net::UnixStream;
@@ -89,7 +90,7 @@ async fn a_host_nobody_needs_leaves_by_itself() {
     let lock = claim(&place).unwrap().unwrap();
     assert!(claim(&place).unwrap().is_none(), "one at a time");
     let (own, idle) = (place.clone(), Duration::from_millis(300));
-    let running = tokio::spawn(async move { run(&own, idle, || {}).await });
+    let running = tokio::spawn(async move { run(&own, EventBus::default(), idle, || {}).await });
     while !place.socket.exists() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }

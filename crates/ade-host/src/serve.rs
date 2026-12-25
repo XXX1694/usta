@@ -2,6 +2,7 @@ use std::io;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_core::{EventBus, WindowId};
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{UnixListener, UnixStream};
@@ -14,6 +15,7 @@ use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::seats::Seats;
 use crate::stop::end_all;
+use crate::windows::Windows;
 use crate::wire::{Hello, Leaves, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
 
 pub const BUILD: &str = env!("CARGO_PKG_VERSION");
@@ -21,17 +23,24 @@ const LAST_WORDS: Duration = Duration::from_secs(1);
 
 struct Host {
     seats: Seats,
+    known: Windows,
     windows: watch::Sender<usize>,
     wants_to_stop: watch::Sender<Option<When>>,
     everyone: watch::Sender<Option<(Leaves, usize)>>,
 }
 
-pub async fn run(place: &Place, idle: Duration, is_ready: impl FnOnce()) -> io::Result<()> {
+pub async fn run(
+    place: &Place,
+    bus: EventBus,
+    idle: Duration,
+    is_ready: impl FnOnce(),
+) -> io::Result<()> {
     let _ = std::fs::remove_file(&place.socket);
     let listener = UnixListener::bind(&place.socket)?;
     ade_core::disk::close_socket(&place.socket)?;
     let host = Arc::new(Host {
         seats: Seats::default(),
+        known: Windows::on(bus),
         windows: watch::Sender::new(0),
         wants_to_stop: watch::Sender::new(None),
         everyone: watch::Sender::new(None),
@@ -111,26 +120,37 @@ impl Host {
         }
     }
 
-    fn welcome(&self) -> ToWindow {
+    fn welcome(&self, heard: u64) -> ToWindow {
         ToWindow::Welcome(Welcome {
             protocol: PROTOCOL,
             build: BUILD.to_owned(),
             pid: std::process::id(),
             terminals: self.seats.seen(),
-            last_event: None,
+            heard,
         })
     }
 
-    fn does(&self, said: ToHost, outbox: &Arc<Outbox>) {
+    fn does(&self, said: ToHost, who: &mut Option<WindowId>, outbox: &Arc<Outbox>) {
         let refuses = |terminal, why: String| {
             outbox.say(ToWindow::Refused(Refusal { terminal, why }));
         };
         match said {
-            ToHost::Hello(Hello { protocol, .. }) => {
+            ToHost::Hello(Hello {
+                protocol, window, ..
+            }) => {
                 if protocol.major != PROTOCOL.major {
                     tracing::warn!("a window speaks another protocol");
                 }
-                outbox.say(self.welcome());
+                *who = Some(window);
+                self.known
+                    .welcomes(window, outbox, |heard| self.welcome(heard));
+            }
+            ToHost::Publish(number, event) => {
+                let heard = who.and_then(|window| self.known.says(window, number, &event));
+                match heard {
+                    Some(heard) => outbox.say(ToWindow::Heard(heard)),
+                    None => refuses(None, "say hello first".to_owned()),
+                }
             }
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, outbox) {
@@ -164,7 +184,12 @@ impl Host {
     }
 }
 
-async fn hears(host: &Host, reads: OwnedReadHalf, outbox: &Arc<Outbox>) {
+async fn hears(
+    host: &Host,
+    reads: OwnedReadHalf,
+    who: &mut Option<WindowId>,
+    outbox: &Arc<Outbox>,
+) {
     let mut reads = BufReader::new(reads);
     loop {
         let frame = match Frame::read(&mut reads).await {
@@ -176,7 +201,7 @@ async fn hears(host: &Host, reads: OwnedReadHalf, outbox: &Arc<Outbox>) {
             }
         };
         match ToHost::read(&frame) {
-            Ok(Some(said)) => host.does(said, outbox),
+            Ok(Some(said)) => host.does(said, who, outbox),
             Ok(None) => {}
             Err(error) => outbox.say(ToWindow::Refused(Refusal {
                 terminal: None,
@@ -216,10 +241,14 @@ async fn serve(host: Arc<Host>, stream: UnixStream) {
         outbox.closes();
         std::future::pending::<()>().await;
     };
+    let mut who = None;
     tokio::select! {
-        () = hears(&host, reads, &outbox) => {}
+        () = hears(&host, reads, &mut who, &outbox) => {}
         _ = says(&host, writes, &outbox) => {}
         () = leaves => {}
+    }
+    if let Some(window) = who {
+        host.known.goes(window, &outbox);
     }
     host.seats.is_left_by(&outbox);
     host.windows.send_modify(|count| *count -= 1);

@@ -27,7 +27,7 @@ fn the_first_words_never_change() {
     let Ok(Some(ToHost::Hello(read))) = ToHost::read(&hello) else {
         panic!("a hello is always read");
     };
-    assert_eq!((read.build.as_str(), read.last_event), ("0.6.0", None));
+    assert_eq!((read.build.as_str(), read.protocol.major), ("0.6.0", 1));
 
     let terminal = TerminalId::from_u128(7);
     let mut body = 7_u128.to_be_bytes().to_vec();
