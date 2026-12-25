@@ -79,11 +79,14 @@ fn is_merged(cockpit: &Cockpit, session: SessionId) -> bool {
 }
 
 impl Panel {
-    pub(super) fn foot_while_it_answers(&self, session: SessionId, foot: Foot) -> Foot {
+    pub(super) fn foot_while_it_answers(&self, session: SessionId, foot: Foot, cx: &App) -> Foot {
         let own = self.review.answers.acting.get(&session);
         let Some(own) = own else {
             return foot;
         };
+        if own.act == Act::MergePr && !self.is_merging_the_pr(session, cx) {
+            return foot;
+        }
         if own.act == Act::MergePr {
             return Foot {
                 next: Some(Next::Pr(PrStep::Merge { rests: false })),
@@ -106,9 +109,10 @@ impl Panel {
         }
     }
 
-    pub(super) fn is_merging_the_pr(&self, session: SessionId) -> bool {
+    pub(super) fn is_merging_the_pr(&self, session: SessionId, cx: &App) -> bool {
         let own = self.review.answers.acting.get(&session);
-        own.is_some_and(|own| own.act == Act::MergePr)
+        let own = own.filter(|own| own.act == Act::MergePr);
+        own.is_some_and(|own| own.answer.is_open() || own.answer.turn(now(cx)).to != Stage::Rests)
     }
 
     pub(super) fn answering(&self, session: SessionId, shown: Shown, cx: &App) -> Button {
@@ -188,7 +192,7 @@ impl Panel {
             })
             .collect();
         for (session, went_well, said) in ended {
-            if !went_well && self.is_merging_the_pr(session) {
+            if !went_well && self.is_merging_the_pr(session, cx) {
                 self.review.answers.acting.remove(&session);
                 cx.notify();
                 continue;

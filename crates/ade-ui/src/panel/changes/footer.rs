@@ -290,7 +290,7 @@ pub(super) fn footer(
         Some(_) => foot.on_the_sheet(panel.what_can_be_given(session, cx)),
         None => foot,
     };
-    let foot = panel.foot_while_it_answers(session.id, foot);
+    let foot = panel.foot_while_it_answers(session.id, foot, cx);
     let evidence = cockpit.evidence_of(session);
     let is_short = !shown && foot.next.is_none() && foot.others.is_empty();
     let refused = panel.why_it_was_refused(session.id, cx);

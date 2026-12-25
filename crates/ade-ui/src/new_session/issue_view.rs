@@ -101,7 +101,7 @@ impl NewSessionForm {
 
     fn head_of(&self, taken: &TakenIssue, cx: &Context<Self>) -> Div {
         let author = &taken.issue.author;
-        let quiet = |words: &'static str| hint(words, cx).flex_none();
+        let quiet = |words: &str| line(words.to_owned(), cx).flex_none();
         h_flex()
             .w_full()
             .gap(space::S1)

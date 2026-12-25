@@ -194,6 +194,7 @@ fn a_question_in_the_terminal_is_shown_on_its_row(cx: &mut TestAppContext) {
         frame(cx);
         yard.flowing(cx) == Flowing::Asks
     });
+    frame(cx);
     let told = "harbor-web, asks in its terminal";
     assert_eq!(label(ids::far_log("harbor-web"), cx), told);
     press(ids::far_log_act("harbor-web"), cx);

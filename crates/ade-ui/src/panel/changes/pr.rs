@@ -95,7 +95,7 @@ impl Steps<'_> {
             None if is_given => say::pr::in_the_field().to_owned(),
             None => step.label(server, called(self.session.agent)),
         };
-        if self.panel.is_merging_the_pr(session) {
+        if self.panel.is_merging_the_pr(session, cx) {
             return self.merging_word(leads, cx);
         }
         let button = Button::new(ids::CHANGES_PR).label(label);
