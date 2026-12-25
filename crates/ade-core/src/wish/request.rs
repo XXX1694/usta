@@ -1,7 +1,8 @@
 use super::act::Act;
-use super::ground::Place;
+use super::doubts::where_it_runs_by_itself;
+use super::ground::{Ground, Place};
 use super::{Wish, from};
-use crate::asked::{ASKED_BYTES, revealed};
+use crate::asked::{ASKED_BYTES, Asked, AskedKind, revealed};
 use crate::deeds;
 
 const CUT: char = '…';
@@ -17,6 +18,9 @@ pub struct Request<'a> {
 }
 
 fn file_of(path: &str) -> Option<String> {
+    if let Some(at) = where_it_runs_by_itself(path) {
+        return Some(revealed(&path[at..]).into_owned());
+    }
     let mut parts = path.rsplit('/');
     let name = parts.find(|part| !part.is_empty())?;
     Some(revealed(name).into_owned())
@@ -30,6 +34,17 @@ fn host_of(url: &str) -> String {
     let kept: String = host.chars().take(LONGEST_HOST).collect();
     let cut = if is_long { "…" } else { "" };
     format!("{}{cut}", revealed(&kept))
+}
+
+impl Wish {
+    pub fn asked(tool: &str, detail: &str, asked: Option<&Asked>) -> Self {
+        let known = asked.and_then(|asked| asked.wish.clone());
+        known.unwrap_or_else(|| match asked {
+            Some(asked) if asked.hidden > 0 => Self::default(),
+            Some(asked) if asked.kind == AskedKind::Command => Self::of_request(tool, &asked.text),
+            _ => Self::of_request(tool, detail),
+        })
+    }
 }
 
 impl Request<'_> {
@@ -52,8 +67,17 @@ impl Request<'_> {
             "WebSearch" => Some(Act::SearchWeb),
             _ => None,
         };
+        let is_a_file = matches!(
+            act,
+            Some(Act::EditFile(_) | Act::CreateFile(_) | Act::ReplaceFile(_))
+        );
         let label = || Act::UseTool(revealed(&deeds::label(self.tool)).into_owned());
-        act.unwrap_or_else(label).into()
+        let ground = Ground::of(self.place);
+        Wish {
+            is_outside: is_a_file && self.place.folder.is_some() && ground.is_outside(self.what),
+            runs_by_itself: is_a_file && where_it_runs_by_itself(self.what).is_some(),
+            ..act.unwrap_or_else(label).into()
+        }
     }
 }
 

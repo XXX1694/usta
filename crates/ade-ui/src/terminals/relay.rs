@@ -19,8 +19,8 @@ impl Terminals {
         if event == TerminalViewEvent::Moved && is_the_agents {
             cx.emit(TerminalsEvent::AgentMoved(session));
         }
-        if event == TerminalViewEvent::NotTyped {
-            return cx.emit(TerminalsEvent::NotTyped(session));
+        if let TerminalViewEvent::NotTyped(bytes) = event {
+            return cx.emit(TerminalsEvent::NotTyped(session, bytes));
         }
         if matches!(
             event,
@@ -42,7 +42,7 @@ impl Terminals {
                 TerminalViewEvent::Failed => cx.emit(TerminalsEvent::AgentFailed(session)),
                 TerminalViewEvent::Typed
                 | TerminalViewEvent::TitleChanged
-                | TerminalViewEvent::NotTyped
+                | TerminalViewEvent::NotTyped(_)
                 | TerminalViewEvent::Moved => {}
             }
         }

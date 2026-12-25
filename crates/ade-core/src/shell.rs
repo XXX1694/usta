@@ -13,6 +13,7 @@ pub(crate) struct Step {
     pub(crate) is_fed: bool,
     pub(crate) is_open: bool,
     pub(crate) empties: bool,
+    pub(crate) adds: bool,
     pub(crate) reads_a_file: bool,
 }
 
@@ -265,6 +266,7 @@ impl Scanner<'_> {
             self.step.reads_a_file |= matches!(target, Target::Read);
             if target.writes(&word.value) {
                 self.step.empties |= matches!(target, Target::Written);
+                self.step.adds |= matches!(target, Target::Added);
                 self.step.writes = true;
                 self.step.into.push(word.value);
             }

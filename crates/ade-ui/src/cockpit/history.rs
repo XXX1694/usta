@@ -6,6 +6,7 @@ use ade_core::{
     Writes,
 };
 use ade_host::{Link, card_of};
+use ade_words::say;
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::pages::newest;
@@ -16,8 +17,6 @@ const UNREAD: &str = "The session history could not be read";
 const OPEN_AGAIN: &str = "Open the session again to retry.";
 const ANSWER_LOST: &str = "Your answer did not reach the agent";
 const ANSWER_AGAIN: &str = "It still waits. Answer the card again.";
-const HOST_AWAY: &str = "Usta cannot reach its agents";
-const IT_TRIES_AGAIN: &str = "It tries again by itself. New sessions cannot start until then.";
 const BACK_WITHIN: Duration = Duration::from_secs(5);
 const RESTART: &str = "Restart Usta if the list looks wrong.";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
@@ -60,7 +59,7 @@ impl Cockpit {
                 if trouble.borrow_and_update().is_none() {
                     continue;
                 }
-                let told = Trouble::new("host-away", HOST_AWAY, IT_TRIES_AGAIN);
+                let told = Trouble::new("host-away", say::host::away(), say::host::tries_again());
                 let is_told = this.update(cx, |this, cx| this.report(told, cx));
                 let is_back = trouble.wait_for(Option::is_none).await;
                 if is_told.is_err() || is_back.is_err() {

@@ -213,7 +213,7 @@ impl StepView {
             | TerminalViewEvent::Found
             | TerminalViewEvent::Printed
             | TerminalViewEvent::Moved
-            | TerminalViewEvent::NotTyped
+            | TerminalViewEvent::NotTyped(_)
             | TerminalViewEvent::Typed
             | TerminalViewEvent::TitleChanged => return,
         };

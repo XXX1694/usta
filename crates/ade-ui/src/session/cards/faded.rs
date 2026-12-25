@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, App, Div};
 use super::super::SessionView;
 use super::body::body;
 use super::face::{beneath, title};
-use super::permission::{asker_of, sign_of};
+use super::permission::{asker_of, sign_of, wish_of};
 use super::question::option;
 use super::title_line;
 use crate::ids;
@@ -32,10 +32,17 @@ impl SessionView {
                 self.last_title(event, tool, cx).child(body)
             }
             TracePayload::Question {
-                question, options, ..
+                question,
+                options,
+                about,
+                ..
             } => {
                 let options = options.iter().enumerate();
-                let options = options.map(|(at, label)| option(&revealed(label), at, false, cx));
+                let options = options.map(|(at, label)| {
+                    let about = about.get(at).filter(|about| !about.is_empty());
+                    let about = about.map(|about| revealed(about));
+                    option(&revealed(label), about.as_deref(), at, false, cx)
+                });
                 v_flex()
                     .child(title_line(revealed(question).into_owned()))
                     .child(v_flex().mx(-space::S2).children(options))
@@ -54,12 +61,17 @@ impl SessionView {
             }
             _ => None,
         };
+        let wish = wish_of(event);
         let title = h_flex()
             .w_full()
             .items_start()
             .gap(space::S2)
             .children(sign)
-            .child(title_line(title(&asker.name, tool)).flex_1().min_w_0());
+            .child(
+                title_line(title(&asker.name, tool, &wish))
+                    .flex_1()
+                    .min_w_0(),
+            );
         let task = asker
             .task
             .as_deref()

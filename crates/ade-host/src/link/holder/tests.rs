@@ -1,6 +1,10 @@
+use std::collections::HashMap;
+use std::sync::Mutex;
+
 use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
 
 use super::*;
+use crate::link::ends::Kept;
 use crate::link::speech::Tells;
 use crate::wire::{End, LedgerIs, Seen, Spawn};
 
@@ -68,18 +72,46 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
 }
 
 #[tokio::test]
-async fn a_word_that_did_not_go_out_is_told_back() {
+async fn a_word_that_did_not_go_out_waits_a_moment_and_is_told_back_then() {
     let mut broken = broken();
-    let order = ToHost::Input(broken.terminal, b"make ship".to_vec());
-    assert!(broken.holder.gives(&mut broken.to, order).await.is_err());
-    let told = broken.events.try_recv().unwrap();
-    assert_eq!(told, TerminalEvent::NotTyped(9));
+    let word = |text: &str| ToHost::Input(broken.terminal, text.as_bytes().to_vec());
+    let (first, second) = (word("make "), word("ship"));
+    let said = broken.holder.gives(&mut broken.to, first.clone()).await;
+    assert!(said.is_err());
+    broken.holder.puts_by(Order::Say(second.clone()));
     let known = welcome(broken.terminal, None);
-    assert_eq!(
-        broken.holder.unsaid.again(&known),
-        [],
-        "it is not typed later"
-    );
+    assert_eq!(broken.holder.unsaid.again(&known), [first, second.clone()]);
+
+    broken.holder.puts_by(Order::Say(second));
+    broken.holder.was_tried(2, "nobody is there");
+    assert!(broken.events.try_recv().is_err(), "it may still come back");
+    broken.holder.was_tried(3, "nobody is there");
+    let told = broken.events.try_recv().unwrap();
+    assert_eq!(told, TerminalEvent::NotTyped(4));
+    assert_eq!(broken.holder.unsaid.again(&known), []);
+    let ended = broken.events.try_recv().unwrap();
+    assert_eq!(ended, TerminalEvent::Exited(None), "its host is no more");
+}
+
+#[tokio::test]
+async fn too_much_is_not_kept_for_later() {
+    let mut broken = broken();
+    let page = |letter: u8| ToHost::Input(broken.terminal, vec![letter; 700 * 1024]);
+    let (first, second) = (page(b'a'), page(b'b'));
+    broken.holder.puts_by(Order::Say(first.clone()));
+    broken.holder.puts_by(Order::Say(second));
+    let told = broken.events.try_recv().unwrap();
+    assert_eq!(told, TerminalEvent::NotTyped(700 * 1024));
+    let known = welcome(broken.terminal, None);
+    assert_eq!(broken.holder.unsaid.again(&known), [first]);
+}
+
+#[tokio::test]
+async fn a_link_that_was_dropped_does_not_knock_for_ever() {
+    let broken = broken();
+    let begun = std::time::Instant::now();
+    broken.holder.holds().await;
+    assert!(begun.elapsed() < Duration::from_secs(5));
 }
 
 #[tokio::test]

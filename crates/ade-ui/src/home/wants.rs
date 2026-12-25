@@ -32,7 +32,7 @@ impl Wants {
         }
     }
 
-    fn of_event(event: &TraceEvent, wish: &str) -> Option<Self> {
+    fn of_event(event: &TraceEvent) -> Option<Self> {
         match &event.payload {
             TracePayload::Question {
                 request_id,
@@ -59,16 +59,18 @@ impl Wants {
             TracePayload::Permission { tool, .. } if tool == PLAN_TOOL => {
                 Some(Self::said(say::signal::plan_ready().to_owned()))
             }
-            TracePayload::Permission { detail, asked, .. } => {
+            TracePayload::Permission {
+                tool,
+                detail,
+                asked,
+                ..
+            } => {
                 let text = asked
                     .as_ref()
                     .map_or(detail.as_str(), |asked| asked.shown());
                 let text = revealed(text.trim()).into_owned();
                 Some(Self {
-                    title: asked
-                        .as_ref()
-                        .and_then(|asked| asked.wish.as_ref())
-                        .map_or_else(|| wish.to_owned(), Wish::wants),
+                    title: Wish::asked(tool, detail, asked.as_ref()).wants(),
                     command: (!text.is_empty()).then_some(text),
                     choice: None,
                 })
@@ -85,7 +87,7 @@ impl Wants {
         let wish = wish.unwrap_or_else(|| say::signal::wait_for_you().to_owned());
         let asked = open.and_then(|item| match item {
             TimelineItem::Permission(event) | TimelineItem::Question(event) => {
-                Self::of_event(event, &wish)
+                Self::of_event(event)
             }
             _ => None,
         });
@@ -107,7 +109,7 @@ mod tests {
             TraceKind::Permission,
             "asks",
         );
-        Wants::of_event(&event.with_payload(payload), "Wants to install packages").unwrap()
+        Wants::of_event(&event.with_payload(payload)).unwrap()
     }
 
     fn question(options: Vec<String>) -> Wants {
@@ -116,6 +118,7 @@ mod tests {
             question: "Which port?".to_owned(),
             options,
             answer: None,
+            about: Vec::new(),
         })
     }
 
@@ -159,7 +162,7 @@ mod tests {
             })
         };
         let command = request("Bash");
-        assert_eq!(command.title, "Wants to install packages");
+        assert_eq!(command.title, "Wants to install the project's packages");
         assert_eq!(command.command.as_deref(), Some("npm install"));
         assert_eq!(command.choice, None);
         let plan = request(PLAN_TOOL);

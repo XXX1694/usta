@@ -118,6 +118,6 @@ mod tests {
     #[test]
     fn only_figures_changed_when_the_words_stay() {
         assert_eq!(words_of("9 at work"), words_of("10 at work"));
-        assert_ne!(words_of("6 at work"), words_of("1 needs you"));
+        assert_ne!(words_of("6 at work"), words_of("1 agent needs you"));
     }
 }
