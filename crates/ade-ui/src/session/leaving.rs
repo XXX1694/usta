@@ -9,7 +9,7 @@ use gpui_kit::{AnyElement, App, Context, Pixels, Role, SharedString, TestSupport
 
 use super::SessionView;
 use super::arrivals::{Closed, closing};
-use super::cards::{allowed_command, decided};
+use super::cards::{answered_command, decided, icon_of};
 use super::entry;
 use super::items::{Place, Shape};
 use crate::ids;
@@ -63,9 +63,9 @@ impl SessionView {
         let Some((before, _)) = before.filter(|_| is_fresh) else {
             return;
         };
-        let is_allowed = self
+        let is_a_command = self
             .event_of(card, cx)
-            .is_some_and(|event| allowed_command(event).is_some());
+            .is_some_and(|event| answered_command(event).is_some());
         let another_asks = self
             .shown
             .is_some_and(|session| self.cockpit.read(cx).has_open_card(session));
@@ -74,7 +74,7 @@ impl SessionView {
             after: before.key(),
             before: Shape::of(&before),
             closed,
-            stays: is_allowed && !another_asks,
+            stays: is_a_command && !another_asks,
         };
         if leaving.stays {
             self.wake_to_leave(leaving.stands_until() - at, cx);
@@ -86,7 +86,11 @@ impl SessionView {
         let over = cx.background_executor().timer(stands);
         self.leaves = cx.spawn(async move |this, cx| {
             over.await;
-            let _ = this.update(cx, |_, cx| cx.notify());
+            let _ = this.update(cx, |view, cx| {
+                view.hold_where_it_stands();
+                view.settles(cx);
+                cx.notify();
+            });
         });
     }
 
@@ -95,14 +99,13 @@ impl SessionView {
         state.timeline(self.shown?)?.event(card).map(AsRef::as_ref)
     }
 
-    fn word_of(&self, card: EventId, cx: &App) -> &'static str {
-        let event = self.event_of(card, cx);
-        event.map_or("", |event| match &event.payload {
+    fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, &'static str)> {
+        match &self.event_of(card, cx)?.payload {
             TracePayload::Permission { tool, decision, .. } => {
-                decision.map_or("", |decision| decided(decision, tool))
+                decision.map(|decision| (icon_of(decision), decided(decision, tool)))
             }
-            _ => "",
-        })
+            _ => None,
+        }
     }
 
     pub(super) fn left_after(
@@ -113,13 +116,13 @@ impl SessionView {
     ) -> Vec<AnyElement> {
         let own = self.leaving.iter().filter(|leaving| leaving.after == item);
         own.filter_map(|leaving| match leaving.stays {
-            true => self.allowed_row(leaving, window, cx),
+            true => self.answered_row(leaving, window, cx),
             false => self.folding_card(leaving, window, cx),
         })
         .collect()
     }
 
-    fn allowed_row(
+    fn answered_row(
         &self,
         leaving: &Leaving,
         window: &Window,
@@ -127,8 +130,8 @@ impl SessionView {
     ) -> Option<AnyElement> {
         let (at, until) = (now(cx), leaving.stands_until());
         let event = self.event_of(leaving.card, cx)?;
-        let command = first_line(allowed_command(event)?);
-        let word = self.word_of(leaving.card, cx);
+        let command = first_line(answered_command(event)?);
+        let (icon, word) = self.decision_on(leaving.card, cx)?;
         let said = h_flex()
             .gap(space::S2)
             .child(
@@ -139,9 +142,9 @@ impl SessionView {
             )
             .child(div().flex_none().child(word));
         let row = entry::answered(
-            ids::allowed_command(leaving.card),
+            ids::answered_command(leaving.card),
             leaving.card,
-            IconName::Check,
+            icon,
             word,
             said,
             self.sheet(),
@@ -213,9 +216,12 @@ impl SessionView {
             return None;
         }
         let passed = now(cx).saturating_duration_since(since);
-        let height = tall - space::S6 - self.covered_since(foot, cx);
-        let height = height.max(Pixels::ZERO) * left;
-        let word = SharedString::from(self.word_of(leaving.card, cx));
+        let whole = (tall - self.covered_since(foot, cx)).max(Pixels::ZERO) * left;
+        let height = (whole - space::S6).max(Pixels::ZERO);
+        let word = self
+            .decision_on(leaving.card, cx)
+            .map_or("", |(_, word)| word);
+        let word = SharedString::from(word);
         let told = div()
             .id(ids::decided_now(leaving.card))
             .role(Role::Status)
@@ -240,7 +246,9 @@ impl SessionView {
             .child(told);
         let room = div()
             .w_full()
-            .pt(space::S6 * left)
+            .h(whole)
+            .overflow_hidden()
+            .pt(space::S6)
             .child(self.sheet().row(None, card));
         Some(room.into_any_element())
     }

@@ -201,7 +201,10 @@ impl SessionView {
         let page = self.list.viewport_bounds().size.height * PAGE;
         match event.keystroke.key.as_str() {
             "escape" => self.focus_composer(window, cx),
-            "pageup" => self.list.scroll_by(-page),
+            "pageup" => {
+                self.reads_on.set(true);
+                self.list.scroll_by(-page);
+            }
             "pagedown" => self.list.scroll_by(page),
             "enter" | "space" if !event.is_held => self.press_here(here, window, cx),
             "right" => {
@@ -267,6 +270,7 @@ impl SessionView {
         let to = stops.iter().find(|stop| self.walk.is_here(stop.key));
         match to {
             Some(to) if Some(*to) != from => {
+                self.reads_on.set(true);
                 self.list.pause_following_tail();
                 if !self.is_in_sight(to.ix) {
                     self.list.scroll_to_reveal_item(to.ix);

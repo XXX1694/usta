@@ -125,6 +125,7 @@ impl SessionView {
     pub(super) fn toggle_crew(&mut self, lead: EventId, ix: usize, cx: &mut Context<Self>) {
         self.turn_crew(lead, !self.is_crew_open(lead), cx);
         self.walk.stand(super::walk::Spot::Crew(lead));
+        self.reads_on.set(true);
         self.list.pause_following_tail();
         self.list.remeasure_items(ix..ix + 1);
         cx.notify();

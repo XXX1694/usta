@@ -80,13 +80,6 @@ impl SessionView {
         self.hold.measures_once = true;
     }
 
-    pub(super) fn text_stands(&self) -> bool {
-        let seen = self.hold.measured.borrow().seen;
-        seen.zip(self.hold.anchor).is_none_or(|(seen, anchor)| {
-            seen.key == anchor.key && (seen.top - anchor.top).abs() <= px(1.)
-        })
-    }
-
     pub(super) fn stand_on(&mut self, foot: Foot) {
         if self.hold.stands != foot {
             self.hold_the_text();

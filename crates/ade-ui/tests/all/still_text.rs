@@ -333,7 +333,7 @@ fn an_answer_does_not_move_whoever_reads_further_up(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn an_allowed_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppContext) {
+fn an_answered_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppContext) {
     for window in SIZES {
         let mut asked = None;
         let mut desk = desk(cx, window, Scene::Chat, |of| of_a_subagent(of, &mut asked));
@@ -341,10 +341,10 @@ fn an_allowed_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppContex
         let answered = with_an_answer(&asked, PermissionDecision::AllowOnce);
         desk.tell(vec![answered], AgentStatus::Working);
         pass(FRAMES, desk.cx);
-        assert!(desk.shows(ids::allowed_command(asked.id)), "{window:?}");
+        assert!(desk.shows(ids::answered_command(asked.id)), "{window:?}");
         assert!(!desk.shows(ids::permission_card(asked.id)));
         pass(UNTIL_THE_ROW_LEFT, desk.cx);
-        assert!(!desk.shows(ids::allowed_command(asked.id)), "{window:?}");
+        assert!(!desk.shows(ids::answered_command(asked.id)), "{window:?}");
         assert!(!desk.shows(ids::JUMP_TO_LATEST), "the end is followed");
     }
     let mut asked = None;
@@ -361,27 +361,44 @@ fn an_allowed_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
-fn a_refusal_is_told_while_the_card_folds(cx: &mut TestAppContext) {
-    for with_an_answer_of_claude in [false, true] {
+fn a_refusal_stands_like_an_allowance(cx: &mut TestAppContext) {
+    for with_words in [false, true] {
         let mut asked = None;
         let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
             of_a_subagent(of, &mut asked)
         });
         let asked = asked.unwrap();
-        let told = ids::decided_now(asked.id);
+        let row = ids::answered_command(asked.id);
         let mut batch = vec![with_an_answer(&asked, PermissionDecision::Deny)];
-        batch.extend(with_an_answer_of_claude.then(|| note(&desk.session)));
+        batch.extend(with_words.then(|| note(&desk.session)));
         desk.tell(batch, AgentStatus::Working);
-        pass(6, desk.cx);
-        assert!(desk.shows(told.clone()), "{with_an_answer_of_claude}");
-        let word = desk.cx.update(|window, _| {
-            let word = window.find(told.clone());
-            word.label().unwrap_or_default().to_owned()
-        });
-        assert_eq!(word, "Denied");
         pass(FRAMES, desk.cx);
-        assert!(!desk.shows(told));
+        assert!(desk.shows(row.clone()), "with words: {with_words}");
+        pass(UNTIL_THE_ROW_LEFT, desk.cx);
+        assert!(!desk.shows(row));
     }
+}
+
+#[gpui_kit::test]
+fn when_another_card_waits_the_answer_is_told_by_the_card_that_folds(cx: &mut TestAppContext) {
+    let mut both = Vec::new();
+    let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+        let sent = launch(of, "Create the slug module");
+        both.extend([(); 2].map(|()| asks(of, Some(sent.id), None)));
+        vec![sent, both[0].clone()]
+    });
+    let told = ids::decided_now(both[0].id);
+    let first = with_an_answer(&both[0], PermissionDecision::Deny);
+    desk.tell(vec![first, both[1].clone()], AgentStatus::NeedsYou);
+    pass(6, desk.cx);
+    let word = desk.cx.update(|window, _| {
+        let word = window.find(told.clone());
+        word.label().unwrap_or_default().to_owned()
+    });
+    assert_eq!(word, "Denied");
+    assert!(!desk.shows(ids::answered_command(both[0].id)));
+    pass(FRAMES, desk.cx);
+    assert!(!desk.shows(told));
 }
 
 #[gpui_kit::test]
@@ -392,7 +409,8 @@ fn words_that_come_with_the_answer_do_not_move_the_text(cx: &mut TestAppContext)
         let answered = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
         let said = note(&desk.session);
         let what = format!("a refusal with words at {window:?}");
-        desk.stands_still(vec![answered, said], AgentStatus::Working, &what);
+        let told = vec![answered, said];
+        desk.stands_still_for(UNTIL_THE_ROW_LEFT, told, AgentStatus::Working, &what);
     }
 }
 
@@ -407,4 +425,23 @@ fn under_an_open_card_the_line_says_who_waits(cx: &mut TestAppContext) {
         assert!(!desk.shows(ids::SESSION_WAITS));
         assert!(desk.shows(ids::SESSION_THINKING));
     }
+}
+
+#[gpui_kit::test]
+fn whoever_scrolls_while_the_card_folds_is_not_brought_back(cx: &mut TestAppContext) {
+    let mut asked = None;
+    let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+        of_a_subagent(of, &mut asked)
+    });
+    let answered = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
+    desk.tell(vec![answered], AgentStatus::Working);
+    pass(4, desk.cx);
+    let up = ScrollDelta::Pixels(point(px(0.), px(150.)));
+    desk.cx
+        .update(|window, cx| window.scroll(ids::SESSION_TIMELINE, up, cx));
+    pass(1, desk.cx);
+    let there = desk.top();
+    pass(FRAMES, desk.cx);
+    assert_eq!(desk.top(), there);
+    assert!(desk.shows(ids::JUMP_TO_LATEST));
 }

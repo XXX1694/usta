@@ -43,6 +43,14 @@ pub(crate) fn decided(decision: PermissionDecision, tool: &str) -> &'static str 
     decision_word(decision, is_plan(tool))
 }
 
+pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
+    match decision {
+        PermissionDecision::Deny => IconName::Ban,
+        PermissionDecision::Cancelled => IconName::X,
+        _ => IconName::Check,
+    }
+}
+
 fn answered(
     event: &TraceEvent,
     tool: &str,
@@ -52,11 +60,7 @@ fn answered(
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let word = decision_word(decision, is_plan(tool));
-    let icon = match decision {
-        PermissionDecision::Deny => IconName::Ban,
-        PermissionDecision::Cancelled => IconName::X,
-        _ => IconName::Check,
-    };
+    let icon = icon_of(decision);
     let detail = ade_core::asked::revealed(detail).into_owned();
     let plan = is_plan(tool);
     let said = if plan {
@@ -116,12 +120,17 @@ pub(super) fn sign_of(asker: &Asker, id: EventId, cx: &App) -> Option<AnyElement
     Some(sign.test_support().into_any_element())
 }
 
-pub(in super::super) fn allowed_command(event: &TraceEvent) -> Option<&str> {
+pub(in super::super) fn answered_command(event: &TraceEvent) -> Option<&str> {
     match &event.payload {
         TracePayload::Permission {
             tool,
             detail,
-            decision: Some(PermissionDecision::AllowOnce | PermissionDecision::AllowAlways),
+            decision:
+                Some(
+                    PermissionDecision::AllowOnce
+                    | PermissionDecision::AllowAlways
+                    | PermissionDecision::Deny,
+                ),
             ..
         } if tool == SHELL_TOOL && event.subagent().is_some() => Some(detail),
         _ => None,

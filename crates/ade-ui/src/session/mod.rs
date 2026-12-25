@@ -107,6 +107,7 @@ pub struct SessionView {
     last_seen: Option<cards::LastSeen>,
     settling: Option<settling::Settling>,
     leans_in: bool,
+    reads_on: Rc<Cell<bool>>,
     tasks_open: Option<bool>,
     tasks_since: Option<Instant>,
     composer: Entity<TextareaState>,
@@ -151,6 +152,7 @@ impl SessionView {
         let desk = cockpit.read(cx).desk().clone();
         let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
         list.set_follow_mode(FollowMode::Tail);
+        let reads_on = Self::notes_who_reads_on(&list);
         let subscriptions =
             [
                 cx.observe_in(&cockpit, window, |this, _, window, cx| {
@@ -216,6 +218,7 @@ impl SessionView {
             last_seen: None,
             settling: None,
             leans_in: false,
+            reads_on,
             tasks_open: None,
             tasks_since: None,
             composer,

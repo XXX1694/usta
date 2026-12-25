@@ -1,6 +1,8 @@
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::{App, Context, FollowMode, Pixels, Task};
+use gpui_kit::{App, Context, FollowMode, ListState, Pixels, Task};
 
 use super::SessionView;
 use crate::tokens::{motion, space};
@@ -20,6 +22,7 @@ impl SessionView {
 
     pub(super) fn settles(&mut self, cx: &mut Context<Self>) {
         let was_followed = self.follows_the_end();
+        self.reads_on.set(false);
         let lasts = match cx.reduce_motion() {
             true => FOOT_IS_MEASURED,
             false => motion::LEAVES + motion::STEP,
@@ -35,14 +38,21 @@ impl SessionView {
         });
     }
 
+    pub(super) fn notes_who_reads_on(list: &ListState) -> Rc<Cell<bool>> {
+        let reads_on = Rc::new(Cell::new(false));
+        let scrolled = Rc::clone(&reads_on);
+        list.set_scroll_handler(move |_, _, _| scrolled.set(true));
+        reads_on
+    }
+
     fn has_settled(&mut self, cx: &mut Context<Self>) {
         let was_followed = self.follows_the_end();
         self.settling = None;
         self.last_seen = None;
-        match (self.text_stands(), was_followed) {
-            (true, true) => self.list.set_follow_mode(FollowMode::Tail),
-            (true, false) => self.measure_the_end_once(),
-            (false, _) => {}
+        match (was_followed, self.reads_on.get()) {
+            (true, false) => self.list.set_follow_mode(FollowMode::Tail),
+            (false, false) => self.measure_the_end_once(),
+            (_, true) => {}
         }
         cx.notify();
     }
