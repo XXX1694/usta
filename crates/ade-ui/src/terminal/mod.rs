@@ -26,7 +26,6 @@ use gpui_kit::{
     TestSupportExt, Window, canvas, div, point, size,
 };
 
-pub(crate) use self::choice::without_gaps;
 use self::hears::Hears;
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
