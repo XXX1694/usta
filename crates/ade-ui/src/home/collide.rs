@@ -5,7 +5,7 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div, relative,
@@ -298,7 +298,7 @@ impl Piece {
             .label(say::collide::put_away())
             .word(quiet, cx)
             .on_click(move |_, _, cx| {
-                hides.update(cx, |cockpit, cx| cockpit.put_away(&hidden, cx));
+                hides.update(cx, |cockpit, cx| cockpit.hides_collision(&hidden, cx));
             });
         let words = [warn, open, hide].map(|button| button.tab_stop(is_here));
         self.inside(cx)

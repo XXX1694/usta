@@ -264,7 +264,7 @@ impl Cockpit {
         known.is_some_and(|known| collision.told().is_subset(known))
     }
 
-    pub fn put_away(&mut self, collision: &Collision, cx: &mut Context<Self>) {
+    pub fn hides_collision(&mut self, collision: &Collision, cx: &mut Context<Self>) {
         let known = self.collisions.put_away.entry(collision.both).or_default();
         known.extend(collision.told());
         cx.notify();

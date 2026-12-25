@@ -106,7 +106,7 @@ impl Cockpit {
         if self.neighbour_in_the_same_files(id).is_none()
             && let Some(collision) = self.clash_of(id)
         {
-            self.put_away(&collision, cx);
+            self.hides_collision(&collision, cx);
         }
         while let Some((other, _)) = self.neighbour_in_the_same_files(id) {
             self.sharing.dismissed.insert((id, other));
