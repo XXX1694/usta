@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
+use ade_services::Act;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -16,12 +17,14 @@ use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
 use crate::format::is_web_address;
 use crate::ids;
+use crate::kept::kept;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
 use crate::team::measure::width_of;
 use crate::theme::layout;
+use crate::tips::{self, Tip};
 use crate::tokens::{Type, face, press, size, space, width};
-use crate::widgets::{empty_state, inline_icon};
+use crate::widgets::{Idle as _, empty_state, inline_icon};
 use crate::words::Words as _;
 
 pub(super) struct Stage {
@@ -151,6 +154,9 @@ pub(super) fn preview(
     if view.state().project_of(session).is_none() {
         return empty_state(say::panel::this_session_has_no(), None, cx).into_any_element();
     }
+    if view.services_shown().is_some() {
+        return services(panel, session, cx);
+    }
     let Some(active) = view.active_surface() else {
         let action = open_settings(panel, session.id, cx);
         return empty_state(say::panel::no_app_page_or(), Some(action), cx).into_any_element();
@@ -165,7 +171,7 @@ pub(super) fn preview(
         },
     };
     let steps = steps_on(active, &view.surfaces_of(session), steps);
-    let surfaces = surfaces(panel, session, active, cx);
+    let surfaces = surfaces(panel, session, Some(active), cx);
     let control = strip_control(&run, stage.runs_here, cx);
     let is_named = has_room_for_the_board(panel, session, window, cx);
     let board = (active != Surface::Runtime).then(|| several_devices(panel, is_named, cx));
@@ -192,10 +198,54 @@ pub(super) fn preview(
         .children(strip)
         .children(left_a_port(panel, session.id, cx))
         .child(div().flex_1().min_h_0().child(stage.body))
+        .children(
+            tips::line(Tip::TouchTheScreen, &panel.cockpit, cx)
+                .map(|tip| div().flex_none().px(space::S5).child(tip)),
+        )
         .when(!steps.is_empty(), |body| {
             body.child(verification::verification(&steps, cx))
         })
         .into_any_element()
+}
+
+fn services(panel: &Panel, session: &TaskSession, cx: &Context<Panel>) -> AnyElement {
+    let surfaces = surfaces(panel, session, None, cx);
+    let for_all = for_all(panel, cx);
+    let strip = (surfaces.is_some() || for_all.is_some()).then(|| {
+        h_flex()
+            .flex_none()
+            .h(size::SUBBAR)
+            .px(space::S5)
+            .bg(cx.theme().background)
+            .children(surfaces)
+            .child(div().flex_1())
+            .children(for_all)
+    });
+    v_flex()
+        .size_full()
+        .children(strip)
+        .child(div().flex_1().min_h_0().child(kept(&panel.services)))
+        .into_any_element()
+}
+
+fn for_all(panel: &Panel, cx: &Context<Panel>) -> Option<Button> {
+    let services = panel.services.read(cx);
+    let act = services.for_all()?;
+    let label = match act {
+        Act::StopAll => say::services::stop_all(),
+        _ => say::services::start_all(),
+    };
+    let view = panel.services.clone();
+    let button = Button::new(ids::SERVICES_ALL)
+        .label(label)
+        .word(cx.theme().muted_foreground, cx)
+        .idle(cx, services.is_busy())
+        .mr(-press::PAD)
+        .on_click(move |_, window, cx| {
+            let act = act.clone();
+            view.update(cx, |view, cx| view.asks_or_acts(act, window, cx));
+        });
+    Some(button)
 }
 
 fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec<Arc<TraceEvent>> {
@@ -213,13 +263,16 @@ fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec
 fn has_room_for_the_board(panel: &Panel, session: &TaskSession, window: &Window, cx: &App) -> bool {
     let cockpit = panel.cockpit.read(cx);
     let surfaces = cockpit.surfaces_of(session);
+    let services = cockpit.has_services(session);
+    let services = services.then(say::services::services);
+    let count = surfaces.len() + usize::from(services.is_some());
     let words = surfaces.iter().map(|surface| surface.label());
-    let words = words.chain([say::panel::device_board()]);
+    let words = words.chain(services).chain([say::panel::device_board()]);
     let words = words.map(|word| {
         let size = face::META.px();
         width_of(word, size, FontWeight::MEDIUM, window, cx)
     });
-    let between = space::S6 * surfaces.len() as f32;
+    let between = space::S6 * count as f32;
     let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
     let wide = panel.width(window, cx);
     let room = wide - space::S5 * 2. - between - button;
@@ -244,13 +297,14 @@ fn signs(
     panel: &Panel,
     session: &TaskSession,
     tabs: &[Surface],
-    active: Surface,
+    active: Option<Surface>,
     cx: &App,
 ) -> Vec<Vec<Sign>> {
     let cockpit = panel.cockpit.read(cx);
     let agents = tabs.iter().map(|tab| cockpit.agents_on(session, *tab));
     let agents: Vec<Vec<Option<String>>> = agents.collect();
-    let is_elsewhere = |(tab, there): (&Surface, &Vec<_>)| *tab != active && !there.is_empty();
+    let is_elsewhere =
+        |(tab, there): (&Surface, &Vec<_>)| Some(*tab) != active && !there.is_empty();
     if !tabs.iter().zip(&agents).any(is_elsewhere) {
         return vec![Vec::new(); tabs.len()];
     }
@@ -262,17 +316,23 @@ fn signs(
 fn surfaces(
     panel: &Panel,
     session: &TaskSession,
-    active: Surface,
+    active: Option<Surface>,
     cx: &Context<Panel>,
 ) -> Option<impl IntoElement> {
-    let surfaces = panel.cockpit.read(cx).surfaces_of(session);
-    if surfaces.len() < 2 {
+    let cockpit = panel.cockpit.read(cx);
+    let surfaces = cockpit.surfaces_of(session);
+    let services = cockpit
+        .has_services(session)
+        .then(|| Segment::new(say::services::services()));
+    if surfaces.len() + usize::from(services.is_some()) < 2 {
         return None;
     }
-    let selected = surfaces
-        .iter()
-        .position(|surface| *surface == active)
-        .unwrap_or_default();
+    let selected = active.map_or(surfaces.len(), |active| {
+        let mut known = surfaces.iter();
+        known
+            .position(|surface| *surface == active)
+            .unwrap_or_default()
+    });
     let signs = signs(panel, session, &surfaces, active, cx);
     let pick = panel.cockpit.clone();
     let choices = surfaces.clone();
@@ -281,12 +341,14 @@ fn surfaces(
         surfaces
             .iter()
             .zip(signs)
-            .map(|(surface, signs)| Segment::new(surface.label()).worked_on_by(signs)),
+            .map(|(surface, signs)| Segment::new(surface.label()).worked_on_by(signs))
+            .chain(services),
         selected,
         move |index: &usize, _, cx| {
-            if let Some(surface) = choices.get(*index).copied() {
-                pick.update(cx, |cockpit, cx| cockpit.show_surface(surface, cx));
-            }
+            pick.update(cx, |cockpit, cx| match choices.get(*index) {
+                Some(surface) => cockpit.show_surface(*surface, cx),
+                None => cockpit.show_services(cx),
+            });
         },
         cx,
     ))

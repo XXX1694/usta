@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::process::{Command as Process, Stdio};
 use std::time::Duration;
 
+use ade_core::forge::{Kind, Repo};
 use ade_devices::{Lack, lacks_for_ios};
+use ade_forge::{is_signed_in, program_of};
 use ade_terminal::{Command, SpawnOptions};
 use ade_words as say;
 use gpui_kit::component::button::Button;
@@ -35,6 +37,7 @@ pub(crate) enum Errand {
     ChooseXcode,
     DownloadSimulator,
     InstallAxe,
+    SignIn(Repo),
 }
 
 impl Errand {
@@ -46,6 +49,7 @@ impl Errand {
             Errand::ChooseXcode => say::fault::use_xcode_dots(),
             Errand::DownloadSimulator => say::fault::download_it_dots(),
             Errand::InstallAxe => say::fault::install_axe_dots(),
+            Errand::SignIn(_) => say::pr::sign_in(),
         }
     }
 
@@ -57,6 +61,10 @@ impl Errand {
             Errand::ChooseXcode => say::fault::use_xcode(),
             Errand::DownloadSimulator => say::fault::download_iphone_simulator(),
             Errand::InstallAxe => say::fault::install_axe(),
+            Errand::SignIn(repo) => match repo.kind {
+                Kind::GitHub => say::pr::sign_in_to_github(),
+                Kind::GitLab => say::pr::sign_in_to_gitlab(),
+            },
         }
     }
 
@@ -67,6 +75,10 @@ impl Errand {
             Errand::ChooseXcode => "sudo xcode-select --switch /Applications/Xcode.app".to_owned(),
             Errand::DownloadSimulator => "xcodebuild -downloadPlatform iOS".to_owned(),
             Errand::InstallAxe => ade_devices::ios::AXE_HINT.to_owned(),
+            Errand::SignIn(repo) => {
+                let (program, domain) = (program_of(repo.kind), &repo.domain);
+                format!("{program} auth login --hostname {domain}")
+            }
             Errand::TrustFolder(root) => {
                 let quoted = root.to_string_lossy().replace('\'', "'\\''");
                 format!("git config --global --add safe.directory '{quoted}'")
@@ -82,6 +94,7 @@ impl Errand {
             Errand::ChooseXcode => say::fault::type_password_of_this(),
             Errand::DownloadSimulator => say::fault::it_closes_by_itself(),
             Errand::InstallAxe => say::fault::it_closes_by_itself_when(),
+            Errand::SignIn(_) => say::pr::answer_in_the_terminal(),
         }
     }
 
@@ -105,6 +118,7 @@ impl Errand {
                 !matches!(lacks_for_ios(), Some(lack) if lack != Lack::Axe)
             }
             Errand::InstallAxe => lacks_for_ios() != Some(Lack::Axe),
+            Errand::SignIn(repo) => is_signed_in(repo),
             Errand::TrustFolder(root) => {
                 succeeds("git", &["-C", &root.to_string_lossy(), "rev-parse"])
             }

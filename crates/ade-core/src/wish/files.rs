@@ -3,6 +3,7 @@ use super::call::Call;
 use super::ground::Ground;
 use super::step::Found;
 use super::things::looks_like_a_file;
+use crate::guard::on_server;
 
 const READERS: [&str; 15] = [
     "cat", "head", "tail", "less", "wc", "stat", "jq", "file", "nl", "cut", "sort", "uniq", "tr",
@@ -84,8 +85,10 @@ pub(super) fn act(call: Call<'_>, ground: &Ground) -> Option<Found> {
         "dd" if call.all.iter().any(|word| word.starts_with("of=/dev/")) => Act::EraseDisk,
         "diskutil" if rest.iter().any(|word| erases(word)) => Act::EraseDisk,
         program if program.starts_with("mkfs") || program.starts_with("newfs") => Act::EraseDisk,
-        "ssh" | "scp" | "sftp" => Act::AnotherComputer,
-        "rsync" if rest.iter().any(|word| is_a_host(word)) => Act::AnotherComputer,
+        "ssh" | "scp" | "sftp" => on_server::act(call, &[]).unwrap_or(Act::AnotherComputer),
+        "rsync" if rest.iter().any(|word| is_a_host(word)) => {
+            on_server::act(call, &[]).unwrap_or(Act::AnotherComputer)
+        }
         "rsync" if call.flags().any(|flag| flag.starts_with("--delete")) => Act::DeleteFolder,
         "rsync" if call.has(&["--remove-source-files"]) => Act::DeleteFiles,
         "rsync" if call.has_letter('e') || call.has(&["--rsync-path"]) => {

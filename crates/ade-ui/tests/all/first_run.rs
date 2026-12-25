@@ -16,7 +16,7 @@ use crate::support::keys::{bind, has_focus, press};
 use crate::support::mac::{API_KEY, Mac, SIGNED_IN, until};
 use crate::support::pointer::drop_on;
 use crate::support::wakeups::pass;
-use crate::support::{self, agent_screen, feed, frame, open, project, session};
+use crate::support::{self, agent_says, agent_screen, feed, frame, open, project, session};
 
 const VERSION: &str = "2.1.357 (Claude Code)";
 const SIDEBAR: f32 = 264.;
@@ -240,8 +240,19 @@ fn an_example_lands_in_the_message_box_and_is_not_sent(cx: &mut TestAppContext) 
     until(cx, "the agent", |cx| {
         agent_screen(&shell, id, cx).contains("ready")
     });
+    let mode = cockpit.read_with(cx, |cockpit, _| {
+        cockpit.state().session(id).unwrap().permission_mode
+    });
+    agent_says(&shell, cx, id, mode);
 
+    assert!(
+        !shows(cx, ids::COMPOSER_BEGINS),
+        "an empty box asks nothing"
+    );
     click(cx, ids::first_task(1));
+    until(cx, "the word about Enter", |cx| {
+        shows(cx, ids::COMPOSER_BEGINS)
+    });
     let site = written(&shell, cx);
     assert!(site.contains("Open the site"), "{site}");
     click(cx, ids::first_task(0));

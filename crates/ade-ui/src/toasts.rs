@@ -81,6 +81,11 @@ impl Toast {
         self
     }
 
+    pub fn stays(mut self, how_long: Duration) -> Self {
+        self.leaves_after = Some(how_long);
+        self
+    }
+
     pub fn about_session(mut self, session: SessionId, asks: bool) -> Self {
         self.key = Some(of_session(session).into());
         self.leaves_after = Some(SESSION_NOTE);
