@@ -48,6 +48,7 @@ fn finding(morning: &Morning) -> Option<String> {
 pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
     let is_done = task.step == QueueStep::Done && task.reason.is_none();
     let known = queued.morning(task.id).filter(|_| is_done);
+    let known = known.map(|morning| &**morning);
     let evidence = known.and_then(|morning| morning.proof.as_ref()?.evidence());
     match (evidence, known.map(|morning| morning.outcome)) {
         (Some(evidence), _) => in_two(evidence.line),

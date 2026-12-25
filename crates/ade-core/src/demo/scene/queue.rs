@@ -80,42 +80,51 @@ const MORNING: [Task; 8] = [
 ];
 
 const SCHEDULES: u32 = 740;
-const SCHEDULE: [(usize, &str, RoutineDays, (u32, u32), bool); 3] = [
-    (
-        HARBOR,
-        "Check the dependencies for known holes",
-        RoutineDays::Weekdays,
-        (9, 0),
-        true,
-    ),
-    (
-        ATLAS,
-        "Read the errors of the night and propose fixes",
-        RoutineDays::Every,
-        (7, 30),
-        true,
-    ),
-    (
-        LEDGER,
-        "Compare the licences with the list",
-        RoutineDays::On(Weekday::Mon),
-        (18, 0),
-        false,
-    ),
+struct Often {
+    project: usize,
+    text: &'static str,
+    days: RoutineDays,
+    at: (u32, u32),
+    is_on: bool,
+}
+
+const SCHEDULE: [Often; 3] = [
+    Often {
+        project: HARBOR,
+        text: "Check the dependencies for known holes",
+        days: RoutineDays::Weekdays,
+        at: (9, 0),
+        is_on: true,
+    },
+    Often {
+        project: ATLAS,
+        text: "Read the errors of the night and propose fixes",
+        days: RoutineDays::Every,
+        at: (7, 30),
+        is_on: true,
+    },
+    Often {
+        project: LEDGER,
+        text: "Compare the licences with the list",
+        days: RoutineDays::On(Weekday::Mon),
+        at: (18, 0),
+        is_on: false,
+    },
 ];
 
 fn schedule(now: DateTime<Utc>) -> impl Iterator<Item = BusEvent> {
     let all = (0u32..).zip(SCHEDULE);
-    all.filter_map(move |(at, (project, text, days, (hour, minute), is_on))| {
-        let project = u32::try_from(project).unwrap_or(0);
+    all.filter_map(move |(at, often)| {
+        let project = u32::try_from(often.project).unwrap_or(0);
+        let (hour, minute) = often.at;
         let draft = RoutineDraft {
-            task: QueueDraft::new(project_id(project), text),
-            days,
+            task: QueueDraft::new(project_id(project), often.text),
+            days: often.days,
             clock: NaiveTime::from_hms_opt(hour, minute, 0)?,
         };
         let id = RoutineId::from_u128(u128::from(SCHEDULES + at));
         let routine = Routine::new(id, draft, now + TimeDelta::milliseconds(i64::from(at)));
-        let routine = routine.turned(is_on, now);
+        let routine = routine.turned(often.is_on, now);
         Some(BusEvent::QueueRoutine(routine.into()))
     })
 }

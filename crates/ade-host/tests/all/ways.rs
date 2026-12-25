@@ -179,7 +179,8 @@ async fn a_schedule_says_only_what_the_person_wrote_and_nothing_once_it_is_off()
     let id = yard.schedules("check the dependencies").await;
     time::goes_ahead_for_all(TimeDelta::minutes(12));
     yard.run_of(id, QueueStep::Done, &[]).await;
-    let raw = || fs::read_to_string(yard.at("raw")).unwrap_or_default();
+    let file = yard.at("raw");
+    let raw = || fs::read_to_string(&file).unwrap_or_default();
     let once = format!("{}\n", pasted("check the dependencies"));
     assert_eq!(raw(), once, "not a byte more");
     let off = QueueDo::Routine(RoutineDo::Turn(id, false));
