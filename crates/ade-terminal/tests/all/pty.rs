@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use ade_terminal::input::{Key, KeyPress, Mods};
 use ade_terminal::{
-    Command, GridSize, Snapshot, SpawnOptions, Terminal, TerminalError, TerminalEvent,
+    Command, GridSize, Rgb, Snapshot, SpawnOptions, Terminal, TerminalError, TerminalEvent,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -319,4 +319,22 @@ fn letters_no_one_can_read_do_not_end_the_answer() {
     let answer = ade_terminal::ask("/bin/sh", "printf '\\377\\n'; echo here", PATIENCE).unwrap();
     assert!(answer.finished);
     assert_eq!(answer.lines.last().map(String::as_str), Some("here"));
+}
+
+#[tokio::test]
+async fn new_colours_do_not_swallow_the_next_word_of_a_program() {
+    let options = sh("printf first; read x; printf second; read y");
+    let mut palette = options.palette;
+    let (terminal, mut events) = Terminal::spawn(options).unwrap();
+    until(&terminal, &mut events, |snapshot, _| {
+        snapshot.text().contains("first")
+    })
+    .await;
+    while events.try_recv().is_ok() {}
+    palette.background = Rgb::new(1, 2, 3);
+    terminal.set_palette(palette);
+    assert!(events.try_recv().is_err(), "the program said nothing");
+    terminal.send_text("\r");
+    let woken = tokio::time::timeout(PATIENCE, events.recv()).await;
+    assert_eq!(woken.unwrap(), Some(TerminalEvent::Wakeup));
 }

@@ -1,3 +1,5 @@
+mod stands;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -13,8 +15,8 @@ use gpui_kit::{
     AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, px, size as sized,
 };
 
-use crate::cockpit::CenterView;
-use crate::tokens::size;
+use crate::cockpit::{CenterView, HomeKey};
+use crate::tokens::home;
 use crate::{Shell, ids};
 
 const TICK: Duration = Duration::from_millis(17);
@@ -150,6 +152,16 @@ fn request(session: &TaskSession) -> BusEvent {
         decision: None,
     };
     asks(session, TraceKind::Permission, payload)
+}
+
+fn edited(session: &TaskSession) -> BusEvent {
+    let payload = TracePayload::FileEdit {
+        path: "lib/total.dart".to_owned(),
+        diff: String::new(),
+        added: 99,
+        removed: 10,
+    };
+    asks(session, TraceKind::FileEdit, payload)
 }
 
 fn chosen(reply: Option<UserReply>) -> Option<(SessionId, usize)> {
@@ -303,12 +315,67 @@ fn who_does_not_ask_is_one_line_and_what_waits_stands_first(cx: &mut TestAppCont
         desk.cx
             .update(|window, _| window.find(line).bounds().size.height)
     };
-    assert_eq!(height(&mut desk), size::ROW_LG);
+    assert_eq!(height(&mut desk), home::LINE);
     desk.cx.simulate_resize(sized(px(880.), px(640.)));
     desk.pass(1);
-    assert_eq!(height(&mut desk), size::ROW_TWO, "its words go below it");
+    assert_eq!(height(&mut desk), home::LINE_TWO, "its words go below it");
     desk.click(ids::home_card(works.id));
     desk.shell.read_with(desk.cx, |shell, cx| {
         assert_eq!(shell.cockpit().read(cx).shown_session(), Some(works.id));
     });
+}
+
+#[gpui_kit::test]
+fn a_section_stands_only_with_somebody_in_it_and_folds_after_six(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let section = |key: HomeKey| ids::home_section(key.name());
+    let working: Vec<TaskSession> = (0..9)
+        .map(|at| desk.session(&format!("Task {at}"), AgentStatus::Working))
+        .collect();
+    desk.hears(working.iter().map(told).collect());
+    desk.pass(RESTED);
+    assert!(desk.sees(section(HomeKey::Working)));
+    assert!(!desk.sees(section(HomeKey::Review)));
+    assert!(!desk.sees(section(HomeKey::Idle)));
+    let shown = |desk: &mut Desk<'_>| {
+        let cards = working.iter().map(|session| ids::home_card(session.id));
+        cards.filter(|card| desk.sees(card.clone())).count()
+    };
+    assert_eq!(shown(&mut desk), 6);
+    let more = ids::home_more(HomeKey::Working.name());
+    desk.click(more.clone());
+    desk.pass(RESTED);
+    assert_eq!(shown(&mut desk), 9);
+    desk.click(more);
+    desk.pass(RESTED);
+    assert_eq!(shown(&mut desk), 6);
+
+    let mut ready = working[0].clone();
+    ready.agent_status = AgentStatus::ReadyForReview;
+    ready.diff.files = 1;
+    desk.hears(vec![told(&ready), edited(&ready)]);
+    desk.pass(RESTED);
+    assert!(desk.sees(section(HomeKey::Review)));
+    assert!(desk.sees(ids::home_review(ready.id)), "without a pointer");
+}
+
+#[gpui_kit::test]
+fn a_request_is_told_whole_only_while_few_wait(cx: &mut TestAppContext) {
+    let (mut desk, _, install) = two_who_wait(cx);
+    desk.pass(RESTED);
+    let height = |desk: &mut Desk<'_>| {
+        let card = ids::home_card(install.id);
+        desk.cx
+            .update(|window, _| window.find(card).bounds().size.height)
+    };
+    assert!(height(&mut desk) > home::LINE_TWO, "its command is shown");
+    assert!(desk.sees(ids::home_answer(install.id)));
+    let third = desk.session("Rename it", AgentStatus::NeedsYou);
+    desk.hears(vec![told(&third)]);
+    desk.pass(RESTED);
+    assert_eq!(height(&mut desk), home::LINE);
+    assert!(
+        desk.sees(ids::home_answer(install.id)),
+        "still one step away"
+    );
 }
