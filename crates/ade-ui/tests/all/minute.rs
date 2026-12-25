@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use ade_bridge::readiness::ClaudeCode;
 use ade_core::{AgentStatus, EventBus, QuestionAnswer, SessionId, TracePayload, UserReply};
 use ade_ui::cockpit::{CenterView, Cockpit, GitAction, PanelTab};
 use ade_ui::{Shell, demo, ids, stage};
@@ -247,4 +248,21 @@ fn a_demo_that_waits_for_start_opens_no_folder_and_no_terminal(cx: &mut TestAppC
         press(set.cx, keys);
         assert_eq!(set.place(), before, "{keys} leads to no terminal");
     }
+}
+
+#[gpui_kit::test]
+fn the_demo_asks_for_no_claude_code(cx: &mut TestAppContext) {
+    let mut set = begin(cx);
+    set.cockpit
+        .update(set.cx, |cockpit, cx| cockpit.check_readiness(cx));
+    for _ in 0..8 {
+        set.cx.executor().advance_clock(A_STEP);
+        frame(set.cx);
+    }
+    let known = set
+        .cockpit
+        .read_with(set.cx, |cockpit, _| cockpit.readiness().claude.clone());
+    assert!(matches!(known, ClaudeCode::Found(_)), "{known:?}");
+    assert!(!set.sees(ids::NEW_SESSION_IN_THE_WAY));
+    set.starts();
 }

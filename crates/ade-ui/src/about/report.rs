@@ -264,7 +264,11 @@ impl Report {
             None => div().child(say::about::collecting()).into_any_element(),
             Some(groups) => {
                 let shown = groups.iter().filter_map(|it| self.group(it, window, cx));
-                v_flex().w_full().children(shown).into_any_element()
+                v_flex()
+                    .w_full()
+                    .gap(space::S2)
+                    .children(shown)
+                    .into_any_element()
             }
         };
         let has_gaps = self.draft.kind == Kind::Problem && !self.draft.gone.is_empty();

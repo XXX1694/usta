@@ -329,7 +329,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.tell_of_a_copy(copies, cx);
             }
         });
-        if !launch.smoke && launch.scene.is_none() {
+        if !launch.smoke && !launch.demo {
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.read_greetings_from(ade_bridge::config_file());
                 cockpit.feel_the_connection(std::sync::Arc::new(ade_bridge::reaches_claude));

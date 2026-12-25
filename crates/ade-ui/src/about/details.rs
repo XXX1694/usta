@@ -111,7 +111,7 @@ impl Facts {
         let on = |on: bool| if on { "on" } else { "off" };
         let account = format!("Account: {}", self.account);
         let settings = format!(
-            "New sessions: {}, {}, {}\nOrchestrator: {}\nReduce motion: {}\nWindow: {} × {}",
+            "New sessions: {}, {}, {} · Orchestrator: {} · Reduce motion: {} · Window: {} × {}",
             default_model.label(),
             english(|| default_effort.label()),
             english(|| default_mode.label()),
@@ -121,7 +121,7 @@ impl Facts {
             self.window.1,
         );
         let sessions = format!(
-            "Projects: {}, {} connected\nOpen sessions: {}",
+            "Projects: {}, {} connected · Open sessions: {}",
             self.projects,
             self.connected,
             self.counted()
@@ -132,14 +132,14 @@ impl Facts {
         let troubles: Vec<String> = missed.into_iter().chain(trouble).collect();
         let versions = Group {
             name: "versions",
-            told: versions.line().replace(", ", "\n"),
+            told: versions.line().replace(", ", " · "),
             can_go: false,
         };
         let others = [
             ("account", account),
             ("settings", settings),
             ("sessions", sessions),
-            ("troubles", troubles.join("\n")),
+            ("troubles", troubles.join(" · ")),
         ];
         let others = others.into_iter().filter(|(_, told)| !told.is_empty());
         let others = others.map(|(name, told)| Group {
@@ -197,16 +197,16 @@ mod tests {
             [
                 (
                     "versions",
-                    "Usta 0.2.0 (31)\nmacOS 26.3 on Apple M3 Pro\nClaude Code 2.1.357"
+                    "Usta 0.2.0 (31) · macOS 26.3 on Apple M3 Pro · Claude Code 2.1.357"
                 ),
                 ("account", "Account: signed in with a plan"),
                 (
                     "settings",
-                    "New sessions: Opus, High, Auto\nOrchestrator: on\nReduce motion: off\nWindow: 1440 × 900"
+                    "New sessions: Opus, High, Auto · Orchestrator: on · Reduce motion: off · Window: 1440 × 900"
                 ),
                 (
                     "sessions",
-                    "Projects: 3, 2 connected\nOpen sessions: 2 idle, 1 working, 1 in worktrees"
+                    "Projects: 3, 2 connected · Open sessions: 2 idle, 1 working, 1 in worktrees"
                 ),
                 ("troubles", "Trouble: Plan limit used up (rate_limit)"),
             ]
