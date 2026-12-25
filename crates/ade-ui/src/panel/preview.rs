@@ -258,13 +258,16 @@ fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec
 fn has_room_for_the_board(panel: &Panel, session: &TaskSession, window: &Window, cx: &App) -> bool {
     let cockpit = panel.cockpit.read(cx);
     let surfaces = cockpit.surfaces_of(session);
+    let services = cockpit.has_services(session);
+    let services = services.then(say::services::services);
+    let count = surfaces.len() + usize::from(services.is_some());
     let words = surfaces.iter().map(|surface| surface.label());
-    let words = words.chain([say::panel::device_board()]);
+    let words = words.chain(services).chain([say::panel::device_board()]);
     let words = words.map(|word| {
         let size = face::META.px();
         width_of(word, size, FontWeight::MEDIUM, window, cx)
     });
-    let between = space::S6 * surfaces.len() as f32;
+    let between = space::S6 * count as f32;
     let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
     let wide = panel.width(window, cx);
     let room = wide - space::S5 * 2. - between - button;
