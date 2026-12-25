@@ -1,4 +1,4 @@
-use ade_core::{AgentStatus, GateStatus, Project, TaskSession, time};
+use ade_core::{AgentStatus, Project, TaskSession, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -10,11 +10,9 @@ use gpui_kit::{App, Pixels, Role, SharedString, TestSupportExt, Window, div};
 use super::controls::Room;
 use super::{SessionView, composer, run};
 use crate::column_head::{self, Rule};
-use crate::emblem::emblem;
 use crate::figures::quiet_stat;
 use crate::ids;
-use crate::status::gate_label;
-use crate::status::{Tone, gate_sign, status_label};
+use crate::status::{Tone, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, sheet, size, space};
 use crate::widgets::dot;
@@ -80,31 +78,21 @@ impl SessionView {
         });
         let row = if beside {
             let margin = self.sheet().text_left(wide) - sheet::GAP;
-            let notes = v_flex()
-                .flex_none()
-                .w(margin)
-                .items_end()
-                .children(checks_sign(session, cx));
             column_head::row(&self.cockpit, Pixels::ZERO, true, window, cx)
                 .gap(sheet::GAP)
-                .child(notes)
+                .child(div().flex_none().w(margin))
                 .child(title)
                 .children(changed)
         } else {
             column_head::row(&self.cockpit, inset, room == Room::Roomy, window, cx)
                 .child(title)
                 .children(changed)
-                .child(
+                .children((!view.sidebar_shown() && tells(status)).then(|| {
                     h_flex()
                         .flex_none()
                         .px(space::S1)
-                        .gap(space::S3)
-                        .children(checks_sign(session, cx))
-                        .children(
-                            (!view.sidebar_shown() && tells(status))
-                                .then(|| status_dot(status, cx)),
-                        ),
-                )
+                        .child(status_dot(status, cx))
+                }))
         };
         let quiet = theme.muted_foreground;
         let row = row.child(
@@ -187,16 +175,4 @@ fn status_sign(status: AgentStatus, sign: impl IntoElement) -> impl IntoElement 
         .child(sign)
         .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
         .test_support()
-}
-
-fn checks_sign(session: &TaskSession, cx: &App) -> Option<impl IntoElement + use<>> {
-    let status = session.gate_status;
-    let is_old = status == GateStatus::Passed && session.agent_status == AgentStatus::Working;
-    if status == GateStatus::NotRun || is_old {
-        return None;
-    }
-    let (icon, tint) = gate_sign(status, cx);
-    let ink = tint.unwrap_or(cx.theme().muted_foreground);
-    let id = ids::SESSION_CHECKS.into();
-    Some(emblem(id, icon, gate_label(status), size::KEY.px(), ink).test_support())
 }

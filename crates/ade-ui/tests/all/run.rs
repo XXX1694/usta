@@ -180,11 +180,10 @@ fn a_web_preview_opens_only_web_addresses(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn check_results_show_on_the_session_and_in_the_sidebar(cx: &mut TestAppContext) {
+fn check_results_show_in_the_sidebar(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, Surface::Runtime, Run::default(), cx);
     cx.update(|window, _| {
-        assert!(window.try_find(ids::SESSION_CHECKS).is_none());
         assert!(window.try_find(ids::sidebar_checks(desk.session)).is_none());
     });
     let mut checked = desk.cockpit.read_with(cx, |cockpit, _| {
@@ -199,23 +198,8 @@ fn check_results_show_on_the_session_and_in_the_sidebar(cx: &mut TestAppContext)
         vec![BusEvent::Session(Arc::new(checked.clone()))],
     );
     cx.update(|window, _| {
-        assert!(window.try_find(ids::SESSION_CHECKS).is_some());
         assert!(window.try_find(ids::sidebar_checks(desk.session)).is_some());
     });
-    checked.gate_status = GateStatus::Passed;
-    for (status, is_said) in [(AgentStatus::Working, false), (AgentStatus::Idle, true)] {
-        checked.agent_status = status;
-        checked.touch();
-        feed(
-            &shell,
-            cx,
-            vec![BusEvent::Session(Arc::new(checked.clone()))],
-        );
-        cx.update(|window, _| {
-            let sign = window.try_find(ids::SESSION_CHECKS);
-            assert_eq!(sign.is_some(), is_said, "{status:?}");
-        });
-    }
 }
 
 fn sets_up_with(does: &str, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> (Desk, PathBuf) {

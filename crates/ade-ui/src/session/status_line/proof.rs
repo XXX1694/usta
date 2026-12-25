@@ -110,7 +110,11 @@ impl SessionView {
         sheet: Sheet,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
-        let proof = Arc::clone(self.cockpit.read(cx).proof_of(session)?);
+        let cockpit = self.cockpit.read(cx);
+        let proof = Arc::clone(cockpit.proof_of(session)?);
+        if cockpit.tells_the_proof_beside(session) {
+            return None;
+        }
         let evidence = proof.evidence()?;
         let id = session.id;
         let is_open = self.life.proof_open == Some(id);

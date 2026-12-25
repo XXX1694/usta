@@ -147,6 +147,30 @@ fn a_task_given_at_once_stands_where_it_will_be_told(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_proof_of_a_turn_is_told_once(cx: &mut TestAppContext) {
+    let mut set = set(Scene::Chat, cx);
+    let ready = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let mut known = cockpit.state().sessions().iter();
+        let ready = known.find(|session| session.agent_status == AgentStatus::ReadyForReview);
+        ready.unwrap().id
+    });
+    set.cockpit.update(set.cx, |cockpit, cx| {
+        cockpit.show_panel(PanelTab::Changes, cx);
+        cockpit.open_session(ready, cx);
+    });
+    frame(set.cx);
+    assert!(set.sees(ids::CHANGES_PROOF));
+    assert!(
+        !set.sees(ids::proof_line(ready)),
+        "the button of the commit says it"
+    );
+    set.cockpit
+        .update(set.cx, |cockpit, cx| cockpit.toggle_panel(cx));
+    set.later(600);
+    assert!(set.sees(ids::proof_line(ready)));
+}
+
+#[gpui_kit::test]
 fn a_task_taken_back_leaves_the_question(cx: &mut TestAppContext) {
     let mut set = set(Scene::ChatSent, cx);
     let id = set.shown();

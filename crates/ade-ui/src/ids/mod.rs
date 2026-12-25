@@ -262,7 +262,6 @@ pub fn qa_capture(id: EventId) -> ElementId {
     scoped("qa-capture", id.to_string())
 }
 pub const SESSION_RUN: &str = "session-run";
-pub const SESSION_CHECKS: &str = "session-checks";
 pub const QA_RESULT: &str = "qa-result";
 pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
