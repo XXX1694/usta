@@ -125,7 +125,7 @@ fn named(
     let script = Script::name(face::BODY.px());
     let named = names.update(cx, |names, cx| {
         let width = room_for_a_name(columns);
-        names.of(asked, script, width, window, cx).to_vec()
+        names.of(asked, script, width, window, cx)
     });
     entries.into_iter().zip(named).collect()
 }

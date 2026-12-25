@@ -9,3 +9,5 @@ For the design:
 - A script with the line `# points` keeps the pointer where it left it.
 - The scenes of the demo carry the proof of a session at rest (`BusEvent::Proof`), made from its own events as the bridge makes it.
 - A phone that gives its place to another stays inside the new room from the first frame (`Laid::within`): the list under it may be longer, and the old contour lay under the bar for 50 ms.
+- Short names are remembered whatever their order (`Names::kept`): Home sorts its rows by what changed last, so an update used to measure every name again.
+- The panel's window over a restart is held by a test: its place, its size and the session it was left with.
