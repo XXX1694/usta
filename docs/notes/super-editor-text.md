@@ -1,6 +1,6 @@
 ## Progress
 
-- 2026-12-25. The first piece of the editor: the text knows its language and its colours. Fourteen grammars of the kit and one of Dart; the name of a file gives the language (`editor::langs`). Nothing of it is on the screen yet. The program grows by the grammars, about 18 MB by the probe; the size of the image before and after is still to be measured on a release build.
+- 2026-12-25. The first piece of the editor: the text knows its language and its colours. Fourteen grammars of the kit and one of Dart; the name of a file gives the language (`editor::langs`). Nothing of it is on the screen yet. The grammars are about 18 MB by the probe, so they stand behind the feature `code` of `ade-ui`. It is off in a release until the page of code opens for everybody in 0.8.0: then `bundle-macos.sh` has to ask for it. `driver` turns it on, so clippy sees the crate with and without it and the tests run with it. Without the grammars the lexer paints every language it knows. By hand: `cargo run -p ade-ui --features code`, and the measurement of typing needs `--features code` too.
 - The chat and the diff keep the lexer of Usta: it needs no whole file and paints a line of a diff.
 
 ## Design

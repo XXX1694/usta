@@ -1,5 +1,6 @@
 use ade_core::{ProjectId, SessionId};
 use ade_project::{ProjectError, Run};
+use ade_words as say;
 use gpui_kit::{App, Context, Window};
 
 use super::{Cockpit, PanelTab, ProjectSetup};
@@ -21,9 +22,6 @@ impl RunState {
         }
     }
 }
-
-const RUN_CHANGED_MEANWHILE: &str =
-    "The run commands in .ade/config.toml changed while you were looking. Read them again.";
 
 impl ProjectSetup {
     pub fn run_reviewed(&self) -> bool {
@@ -221,7 +219,9 @@ impl Cockpit {
             project,
             move |place| {
                 if place.config()?.run.commands() != seen.commands() {
-                    return Err(ProjectError::Invalid(RUN_CHANGED_MEANWHILE.to_owned()));
+                    return Err(ProjectError::Invalid(
+                        say::cockpit::run_commands_in_ade().to_owned(),
+                    ));
                 }
                 place.approvals()?.approve_run(place.project, &seen)
             },

@@ -1,5 +1,6 @@
 mod underline;
 
+use ade_words as say;
 use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
@@ -10,8 +11,6 @@ use crate::agent_look::Sign;
 use crate::figures::count as rolled;
 use crate::fill;
 use crate::tokens::{Type, inner_ring, radius, size, space, toc::HOVERED};
-
-const AT_WORK: &str = "an agent works here";
 
 pub struct Segment {
     label: SharedString,
@@ -61,7 +60,7 @@ impl Segment {
         match self.missing {
             Some(why) => format!("{}, {why}", self.label).into(),
             None if self.signs.is_empty() => self.label.clone(),
-            None => format!("{}, {AT_WORK}", self.label).into(),
+            None => format!("{}, {}", self.label, say::window::an_agent_works_here()).into(),
         }
     }
 }

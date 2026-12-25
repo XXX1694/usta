@@ -25,3 +25,11 @@ ru = "Ещё"
 [show_in_finder]
 en = "Show in Finder"
 ru = "Показать в Finder"
+
+[cancel]
+en = "Cancel"
+ru = "Отмена"
+
+[save]
+en = "Save"
+ru = "Сохранить"

@@ -1,5 +1,6 @@
 use ade_bridge::readiness::{ClaudeCode, Readiness, Step};
 use ade_core::{ModelChoice, TaskSession, Trouble};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::DropdownMenu;
@@ -20,11 +21,7 @@ use crate::trouble::{Act, Told};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 
-const DETAILS: &str = "Details";
-const HIDE: &str = "Hide details";
-const COPY: &str = "Copy details";
 const UNNAMED: &str = "unknown";
-const TRY_NOW: &str = "Try before the reset";
 
 pub(crate) struct Face {
     pub told: Told,
@@ -171,7 +168,9 @@ impl SessionView {
                 (false, true) => button.commit(false, cx),
                 (false, false) => button.offered(cx.theme().foreground, cx),
             };
-            let button = button.when(acts.rests, |button| button.tooltip(TRY_NOW));
+            let button = button.when(acts.rests, |button| {
+                button.tooltip(say::session::try_before_reset())
+            });
             self.answering(button, act, session, cx)
         });
         let also = acts.also.map(|act| {
@@ -184,7 +183,11 @@ impl SessionView {
         let since = session.trouble.as_ref().map(|trouble| trouble.since);
         let details = since.filter(|_| raw.is_some()).map(|since| {
             Button::new(ids::SESSION_NOTICE_DETAILS)
-                .label(if is_open { HIDE } else { DETAILS })
+                .label(if is_open {
+                    say::common::hide_details()
+                } else {
+                    say::common::details()
+                })
                 .word(cx.theme().muted_foreground, cx)
                 .on_click(cx.listener(move |view, _, _, cx| view.toggle_details(since, cx)))
                 .into_any_element()
@@ -192,7 +195,7 @@ impl SessionView {
         let id = session.id;
         let copy = is_open.then(|| {
             Button::new(ids::SESSION_NOTICE_COPY)
-                .label(COPY)
+                .label(say::common::copy_details())
                 .word(cx.theme().muted_foreground, cx)
                 .on_click(cx.listener(move |view, _, window, cx| view.copy_details(id, window, cx)))
                 .into_any_element()

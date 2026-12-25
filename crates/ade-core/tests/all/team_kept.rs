@@ -1,7 +1,9 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
 use ade_core::team::{SpanKind, What};
 use ade_core::{Delivery, Party, Reel, Standing, Store, Teams, TraceKind, TracePayload, WordKind};
+use ade_words::{Tongue, said_in};
 use chrono::TimeDelta;
 use serde_json::json;
 
@@ -321,4 +323,34 @@ fn a_team_is_over_when_whoever_leads_it_is_done_too() {
     assert!(left.is_over(), "the person went on to another thing");
     assert_eq!(left.main.steps(), rested.main.steps());
     assert_eq!(left.took(), rested.took());
+}
+
+fn steps_done(teams: &Teams) -> Vec<String> {
+    let moments = teams.latest().unwrap().moments().into_iter();
+    let done = moments.filter_map(|moment| match &moment.entry.what {
+        What::Step(step) => Some(step.done.text.clone()),
+        _ => None,
+    });
+    done.collect()
+}
+
+#[test]
+fn the_steps_of_a_team_are_told_anew_in_another_tongue() {
+    let mut crew = Crew::asked("Port the parser");
+    let one = crew.launch(json!({ "description": "Port the parser" }));
+    let forgotten = crew.reads(Some(one), "README.md");
+    crew.edits(Some(one), "src/parser.rs");
+    let mut teams = crew.teams();
+    let english = steps_done(&teams);
+    let known = crew.told.iter().filter(|event| event.id != forgotten);
+    let told: HashMap<_, _> = known.map(|event| (event.id, event)).collect();
+
+    said_in(Tongue::Russian, || teams.says_it_anew(&told));
+
+    let russian = steps_done(&teams);
+    assert_eq!(russian.len(), english.len());
+    assert_eq!(russian.first(), english.first(), "it is not in the chat");
+    assert_ne!(russian.last(), english.last());
+    teams.says_it_anew(&told);
+    assert_eq!(steps_done(&teams), english);
 }

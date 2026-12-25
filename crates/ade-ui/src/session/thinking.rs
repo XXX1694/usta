@@ -8,13 +8,14 @@ use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, d
 
 use super::SessionView;
 use super::sheet::Sheet;
+use crate::berkut::Shown;
 use crate::craft::{clock, shimmer, verb};
 use crate::fill;
 use crate::ids;
 use crate::motion::{entering, now, progress};
 use crate::pulse::in_time;
 use crate::tokens::{Type, motion, size, space};
-use crate::widgets::{still_mark, toiling_mark, waiting_mark};
+use crate::widgets::{living_mark, still_mark, waiting_mark};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Finished {
@@ -85,6 +86,7 @@ pub(super) fn thinking_bar(
     session: &TaskSession,
     elapsed: Duration,
     counted: Option<String>,
+    shown: Shown,
     sheet: Sheet,
     cx: &App,
 ) -> Option<AnyElement> {
@@ -112,7 +114,7 @@ pub(super) fn thinking_bar(
         .into_any_element()
     };
     let clock = SharedString::from(clock(elapsed));
-    let (beside, inline) = sheet.placed(sign_of_life(session, cx));
+    let (beside, inline) = sheet.placed(sign_of_life(session, shown, cx));
     let line = h_flex()
         .id(ids::SESSION_THINKING)
         .w_full()
@@ -138,13 +140,13 @@ pub(super) fn thinking_bar(
 
 pub(super) fn waiting_line(
     session: &TaskSession,
-    waited: Duration,
+    (waited, lid): (Duration, f32),
     sheet: Sheet,
     cx: &App,
 ) -> AnyElement {
     let sign = h_flex()
         .h(size::ROW)
-        .child(waiting_mark(session.agent, size::MARK.px(), cx))
+        .child(waiting_mark(session.agent, size::MARK.px(), lid, cx))
         .into_any_element();
     let (beside, inline) = sheet.placed(sign);
     let told = say::status::waits_for_you();
@@ -204,19 +206,15 @@ pub(super) fn done_line(
     sheet.row(beside, line).into_any_element()
 }
 
-pub(super) fn sign_of_life(session: &TaskSession, cx: &App) -> AnyElement {
+pub(super) fn sign_of_life(session: &TaskSession, shown: Shown, cx: &App) -> AnyElement {
     h_flex()
         .h(size::ROW)
-        .child(beside_mark(session, cx))
+        .child(living_mark(
+            session.agent,
+            shown,
+            size::MARK.px(),
+            ids::thinking(session.id),
+            cx,
+        ))
         .into_any_element()
-}
-
-fn beside_mark(session: &TaskSession, cx: &App) -> AnyElement {
-    toiling_mark(
-        session.agent,
-        session.toil(),
-        size::MARK.px(),
-        ids::thinking(session.id),
-        cx,
-    )
 }

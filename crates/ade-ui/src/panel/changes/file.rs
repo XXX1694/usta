@@ -17,7 +17,6 @@ use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction};
 use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::fill;
-use crate::format::counted;
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::Lang;
@@ -25,30 +24,22 @@ use crate::theme::layout;
 use crate::tokens::{size, space};
 use crate::widgets::{Idle as _, ROW_GROUP};
 
-const BINARY: &str = "Binary file";
-const TOO_LARGE: &str = "Over 1 MB, not shown";
-const TYPE_CHANGED: &str = "File type changed";
-const EMPTY_NEW: &str = "New file, empty";
-const EMPTY_DELETED: &str = "Deleted file, empty";
-const CONFLICT: &str = "Conflict: choose what stays, then stage the file";
-
 pub(crate) fn story(file: &FileDiff) -> Option<String> {
     if file.binary {
-        return Some(BINARY.to_owned());
+        return Some(say::panel::binary_file().to_owned());
     }
     if file.too_large {
-        return Some(TOO_LARGE.to_owned());
+        return Some(say::panel::over_1_mb_not().to_owned());
     }
     let empty = file.hunks.is_empty();
     match file.kind {
-        ChangeKind::Added | ChangeKind::Untracked if empty => Some(EMPTY_NEW.to_owned()),
-        ChangeKind::Deleted if empty => Some(EMPTY_DELETED.to_owned()),
-        ChangeKind::Renamed => file
-            .old_path
-            .as_ref()
-            .map(|old| format!("Moved from {old}")),
-        ChangeKind::TypeChanged => Some(TYPE_CHANGED.to_owned()),
-        ChangeKind::Conflicted => Some(CONFLICT.to_owned()),
+        ChangeKind::Added | ChangeKind::Untracked if empty => {
+            Some(say::panel::new_file_empty().to_owned())
+        }
+        ChangeKind::Deleted if empty => Some(say::panel::deleted_file_empty().to_owned()),
+        ChangeKind::Renamed => file.old_path.as_ref().map(say::panel::moved_from),
+        ChangeKind::TypeChanged => Some(say::panel::file_type_changed().to_owned()),
+        ChangeKind::Conflicted => Some(say::panel::conflict_choose_what_stays().to_owned()),
         _ => None,
     }
 }
@@ -113,12 +104,16 @@ fn file_menu(
     let (path, drawn) = (file.path.to_owned(), drawn.clone());
     let can_be_edited = Part::Code.is_open() && kind != ChangeKind::Deleted;
     let cockpit = shown_in.cockpit.clone();
+    let about = match can_be_edited {
+        true => say::common::more(),
+        false => say::panel::stage_or_discard(),
+    };
     let id = file.id(ids::changed_file_menu(file.path));
     let button = Button::new(id.clone())
         .ghost()
         .flex_none()
         .child(tool(IconName::Ellipsis, cx))
-        .tooltip(say::common::more())
+        .tooltip(about)
         .tab_stop(shown_in.walks_in(file.place))
         .idle(cx, busy);
     menu_of(id, button, Anchor::TopRight, move |menu, _, _| {
@@ -129,22 +124,25 @@ fn file_menu(
             false => menu,
         };
         menu.item(
-            PopupMenuItem::new(if staged { "Unstage" } else { "Stage" }).on_click(
-                move |_, _, cx| {
-                    let action = if staged {
-                        GitAction::Unstage(path.clone())
-                    } else {
-                        GitAction::Stage(path.clone())
-                    };
-                    staging
-                        .update(cx, |panel, cx| panel.act(session, action, cx))
-                        .ok();
-                },
-            ),
+            PopupMenuItem::new(if staged {
+                say::panel::unstage()
+            } else {
+                say::panel::stage()
+            })
+            .on_click(move |_, _, cx| {
+                let action = if staged {
+                    GitAction::Unstage(path.clone())
+                } else {
+                    GitAction::Stage(path.clone())
+                };
+                staging
+                    .update(cx, |panel, cx| panel.act(session, action, cx))
+                    .ok();
+            }),
         )
         .separator()
         .item(
-            PopupMenuItem::new("Discard changes…")
+            PopupMenuItem::new(say::panel::discard_changes_dots())
                 .danger()
                 .on_click(move |_, window, cx| {
                     if let Some(file) = drawn.file() {
@@ -252,7 +250,7 @@ fn add_rows(body: Div, split: bool, rows: &Shown<'_>, shown: usize, cx: &Context
 }
 
 pub(crate) fn hidden_lines(hidden: usize, gutter: Pixels, cx: &App) -> Div {
-    let text = format!("{} more not shown", counted(hidden, "line"));
+    let text = say::panel::lines_not_shown(hidden);
     quiet_line(text, code_column(Some(gutter)), cx).pr(space::S3)
 }
 
@@ -284,9 +282,9 @@ fn undo(
         .small()
         .child(tool(IconName::Undo2, cx))
         .tooltip(if whole_file {
-            "Discard this file"
+            say::panel::discard_this_file()
         } else {
-            "Discard this change"
+            say::panel::discard_this_change()
         })
         .idle(cx, busy || file.binary)
         .on_click(cx.listener(move |this, _, window, cx| {

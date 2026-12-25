@@ -8,34 +8,35 @@ use super::kit::written;
 const STRONG: u16 = 600;
 
 pub(super) fn painted(look: &Look) -> Option<HighlightThemeStyle> {
-    let mut style = page(look);
-    style.insert("syntax".to_owned(), Value::Object(syntax(look)));
-    serde_json::from_value(Value::Object(style)).ok()
-}
-
-fn page(look: &Look) -> Map<String, Value> {
     let Look {
         ground,
         line,
         ink,
-        state,
         code,
         ..
     } = look;
+    let mut parts = states(look);
+    parts.insert("syntax".to_owned(), Value::Object(syntax(look)));
+    let mut style: HighlightThemeStyle = serde_json::from_value(Value::Object(parts)).ok()?;
+    style.editor_background = Some(ground.page);
+    style.editor_foreground = Some(code.text);
+    style.editor_active_line = Some(ground.inset);
+    style.editor_line_number = Some(ink.off);
+    style.editor_active_line_number = Some(ink.off);
+    style.editor_invisible = Some(line.hair);
+    Some(style)
+}
+
+fn states(look: &Look) -> Map<String, Value> {
+    let (state, quiet) = (&look.state, look.ink.quiet);
     let roles = [
-        ("editor.background", ground.page),
-        ("editor.foreground", code.text),
-        ("editor.active_line.background", ground.inset),
-        ("editor.line_number", ink.off),
-        ("editor.active_line_number", ink.off),
-        ("editor.invisible", line.hair),
         ("error", state.failed),
-        ("warning", ink.quiet),
-        ("info", ink.quiet),
-        ("hint", ink.quiet),
+        ("warning", quiet),
+        ("info", quiet),
+        ("hint", quiet),
         ("success", state.passed),
         ("created", state.passed),
-        ("modified", ink.quiet),
+        ("modified", quiet),
         ("deleted", state.failed),
     ];
     roles

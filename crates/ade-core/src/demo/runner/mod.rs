@@ -258,6 +258,7 @@ impl Runner {
             command: command.to_owned(),
             status,
             output: output.to_owned(),
+            ended: None,
         };
         let running = self
             .raw(TraceKind::GateCheck, command)

@@ -1,4 +1,5 @@
 use ade_core::{AgentKind, AgentStatus, GateStatus};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, Hsla};
@@ -50,7 +51,7 @@ impl From<GateStatus> for Tone {
 
 pub fn status_label(status: AgentStatus) -> &'static str {
     match status {
-        AgentStatus::GateFailed => "Checks failed",
+        AgentStatus::GateFailed => say::window::checks_failed(),
         other => other.label(),
     }
 }
@@ -59,7 +60,7 @@ pub fn agent_name(agent: AgentKind) -> &'static str {
     match agent {
         AgentKind::Claude => "Claude Code",
         AgentKind::Codex => "Codex",
-        AgentKind::Shell => "Shell",
+        AgentKind::Shell => say::window::shell(),
     }
 }
 
@@ -84,10 +85,19 @@ pub fn gate_sign(status: GateStatus, cx: &App) -> (IconName, Option<Hsla>) {
 
 pub fn gate_word(status: GateStatus) -> &'static str {
     match status {
-        GateStatus::NotRun => "not run",
-        GateStatus::Running => "running",
-        GateStatus::Passed => "passed",
-        GateStatus::Failed => "failed",
+        GateStatus::NotRun => say::window::not_run(),
+        GateStatus::Running => say::window::running(),
+        GateStatus::Passed => say::window::passed(),
+        GateStatus::Failed => say::window::failed(),
+    }
+}
+
+pub fn gate_label(status: GateStatus) -> &'static str {
+    match status {
+        GateStatus::NotRun => say::window::checks_not_run(),
+        GateStatus::Running => say::window::checks_running(),
+        GateStatus::Passed => say::window::checks_passed(),
+        GateStatus::Failed => say::window::checks_did_not_pass(),
     }
 }
 

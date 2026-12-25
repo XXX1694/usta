@@ -8,7 +8,7 @@ use crate::closed;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
-use crate::{about, command_palette, new_session, projects, quit};
+use crate::{about, command_palette, new_session, projects, quit, release};
 
 mod code;
 mod command;
@@ -32,6 +32,7 @@ actions!(
         NewSession,
         OpenPalette,
         OpenSettings,
+        LookForUpdate,
         GoHome,
         AddProject,
         TogglePanel,
@@ -209,6 +210,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     });
     in_cockpit::<OpenSettings>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.show_settings(cx);
+    });
+    on::<LookForUpdate>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        release::look_now(&cockpit, window, cx);
     });
     in_cockpit::<GoHome>(shell, handle, cx, |cockpit, _, cx| cockpit.show_home(cx));
     on::<TogglePanel>(shell, handle, cx, |shell, window, cx| {

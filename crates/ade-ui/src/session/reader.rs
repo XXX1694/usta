@@ -1,12 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, ElementId, FocusHandle, Hsla, KeyDownEvent, Pixels, ScrollHandle, TestSupportExt,
-    div, point, px,
+    App, Bounds, Div, ElementId, FocusHandle, Hsla, KeyDownEvent, Pixels, ScrollHandle,
+    TestSupportExt, div, point, px,
 };
 
 use crate::tokens::{radius, size};
@@ -26,10 +27,22 @@ impl Reading {
             wheeled: Rc::default(),
         }
     }
+
+    pub(crate) fn shows(&self, place: Bounds<Pixels>) -> bool {
+        let under = place.bottom() - self.scroll.bounds().bottom();
+        if under <= px(0.) {
+            return false;
+        }
+        let at = self.scroll.offset();
+        let lowest = -self.scroll.max_offset().y;
+        self.scroll
+            .set_offset(point(at.x, (at.y - under).max(lowest)));
+        true
+    }
 }
 
 pub(crate) fn to_the_end(lines: usize) -> String {
-    format!("{lines} lines, scroll for the rest")
+    say::session::scroll_for_the_rest(lines)
 }
 
 fn scrolled(key: &str, scroll: &ScrollHandle, offset: Pixels) -> bool {

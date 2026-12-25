@@ -1,0 +1,48 @@
+[everybody_who_may_read]
+en = "Everybody who may read the repository sees the commits then."
+ru = "Коммиты увидят все, кому открыт репозиторий."
+
+[browser_then_opens_new]
+en = "The browser then opens a new pull request."
+ru = "Потом браузер откроет новый pull request."
+
+[address_of_repository]
+en = "Address of the repository"
+ru = "Адрес репозитория"
+
+[address_of_empty_repository]
+en = "Address of an empty repository"
+ru = "Адрес пустого репозитория"
+
+[change_and_push]
+en = "Change and push"
+ru = "Изменить и запушить"
+
+[add_and_push]
+en = "Add and push"
+ru = "Добавить и запушить"
+
+[your_name_in_commits]
+en = "Your name in commits"
+ru = "Ваше имя в коммитах"
+
+[next]
+en = "Next"
+ru = "Дальше"
+
+[your_email_in_commits]
+en = "Your email in commits"
+ru = "Ваша почта в коммитах"
+
+[push_and_open]
+en = "Push and open"
+ru = "Запушить и открыть"
+
+[push]
+en = "Push"
+ru = "Запушить"
+
+[push_to_origin]
+with = ["branch"]
+en = "Push {branch} to origin?"
+ru = "Запушить {branch} в origin?"

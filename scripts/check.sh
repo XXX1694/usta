@@ -89,8 +89,8 @@ say "commit         $commit"
 say "began          $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 if [ "$share" = all ] || [ "$share" = lint ]; then
   step fmt cargo fmt --all -- --check
-  step clippy cargo clippy --workspace --all-targets -- -D warnings
-  step clippy-driver cargo clippy -p ade-ui --all-targets --features driver -- -D warnings
+  step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
+  step clippy-driver cargo clippy -p ade-ui --all-targets --keep-going --features driver -- -D warnings
 fi
 if [ "$share" = window ]; then step host cargo build -p ade-host; fi
 if [ "$share" != lint ]; then

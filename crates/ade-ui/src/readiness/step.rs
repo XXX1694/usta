@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use ade_bridge::readiness::Step;
 use ade_terminal::{Command, SpawnOptions};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
@@ -54,52 +55,50 @@ pub(crate) struct StepView {
 
 fn title(step: Step) -> &'static str {
     match step {
-        Step::Install => "Install Claude Code",
-        Step::Update => "Update Claude Code",
-        Step::SignIn | Step::SignInToConsole => "Sign in to Claude",
+        Step::Install => say::readiness::install_claude_code(),
+        Step::Update => say::readiness::update_claude_code(),
+        Step::SignIn | Step::SignInToConsole => say::readiness::sign_in_to_claude(),
     }
 }
 
 fn to_do(step: Step) -> &'static str {
     match step {
         Step::Install | Step::Update => title(step),
-        Step::SignIn | Step::SignInToConsole => "Go on in your browser",
+        Step::SignIn | Step::SignInToConsole => say::readiness::go_on_in_your(),
     }
 }
 
 fn under_way(step: Step) -> &'static str {
     match step {
-        Step::Install | Step::Update => {
-            "It shows no progress while it downloads, then closes by itself."
-        }
-        Step::SignIn | Step::SignInToConsole => {
-            "Sign in to Claude there. This closes by itself when you are done."
-        }
+        Step::Install | Step::Update => say::readiness::it_shows_no_progress(),
+        Step::SignIn | Step::SignInToConsole => say::readiness::sign_in_to_claude_there(),
     }
 }
 
 fn checking(step: Step) -> &'static str {
     match step {
-        Step::Install => "Checking that it starts…",
-        Step::Update => "Checking the new version…",
-        Step::SignIn | Step::SignInToConsole => "Checking that you are signed in…",
+        Step::Install => say::readiness::checking_that_it_starts_dots(),
+        Step::Update => say::readiness::checking_new_version_dots(),
+        Step::SignIn | Step::SignInToConsole => {
+            say::readiness::checking_that_you_are_signed_in_dots()
+        }
     }
 }
 
 fn unfinished(step: Step) -> &'static str {
     match step {
-        Step::Install => "Claude Code is not installed yet. The reason is below.",
-        Step::Update => "Claude Code was not updated. The reason is below.",
-        Step::SignIn | Step::SignInToConsole => "You are not signed in yet. The reason is below.",
+        Step::Install => say::readiness::claude_code_is_not(),
+        Step::Update => say::readiness::claude_code_was_not(),
+        Step::SignIn | Step::SignInToConsole => say::readiness::you_are_not_signed(),
     }
 }
 
 fn way_out(has_ended: bool, is_done: bool, looks_for: Option<Duration>) -> Option<&'static str> {
     match looks_for {
         _ if is_done => None,
-        _ if !has_ended => Some("Cancel"),
+        _ if !has_ended => Some(say::common::cancel()),
         Some(spent) if spent < LONG_LOOK => None,
-        _ => Some("Close"),
+        _ => Some(say::common::close()),
     }
 }
 
@@ -298,7 +297,7 @@ impl StepView {
 
     fn state(&self, cx: &App) -> &'static str {
         match self.ended {
-            _ if self.done => "Done",
+            _ if self.done => say::readiness::done(),
             None => under_way(self.step),
             Some(_) if self.is_checking(cx) => checking(self.step),
             Some(_) => unfinished(self.step),
@@ -328,7 +327,7 @@ impl Render for StepView {
             .test_support();
         let again = stopped.then(|| {
             Button::new(ids::STEP_AGAIN)
-                .label("Try again")
+                .label(say::common::try_again())
                 .commit(false, cx)
                 .on_click(cx.listener(|this, _, window, cx| this.again(window, cx)))
         });

@@ -25,6 +25,7 @@ mod dialogs;
 mod drawing;
 pub mod editor;
 mod emblem;
+mod evidence;
 pub mod fault;
 pub mod field;
 pub(crate) mod figures;

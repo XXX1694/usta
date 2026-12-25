@@ -1,21 +1,18 @@
+use ade_words::{self as say, Tongue, said_in};
 use serde_json::Value;
 
 const WEB: &str = "web";
-const PAGE: &str = "a web page";
-const SIMULATOR: &str = "an iOS simulator";
-const EMULATOR: &str = "an Android emulator";
-const NAMELESS_SERVER: &str = "Connector";
 const LONG_ID: usize = 12;
-const APPS: [(&str, &str); 9] = [
-    ("com.apple.preferences", "Settings"),
-    ("com.apple.mobilesafari", "Safari"),
-    ("com.apple.mobilesms", "Messages"),
-    ("com.apple.mobileslideshow", "Photos"),
-    ("com.apple.springboard", "the Home Screen"),
-    ("com.apple.appstore", "App Store"),
-    ("com.android.vending", "Play Store"),
-    ("com.google.android.gm", "Gmail"),
-    ("com.google.android.googlequicksearchbox", "Google"),
+const APPS: [(&str, fn() -> &'static str); 9] = [
+    ("com.apple.preferences", say::deeds::settings_app),
+    ("com.apple.mobilesafari", || "Safari"),
+    ("com.apple.mobilesms", say::deeds::messages_app),
+    ("com.apple.mobileslideshow", say::deeds::photos_app),
+    ("com.apple.springboard", say::deeds::the_home_screen),
+    ("com.apple.appstore", || "App Store"),
+    ("com.android.vending", || "Play Store"),
+    ("com.google.android.gm", || "Gmail"),
+    ("com.google.android.googlequicksearchbox", || "Google"),
 ];
 const SAYS_NOTHING: [&str; 11] = [
     "app",
@@ -35,6 +32,10 @@ const SPELLED: [(&str, &str); 3] = [
     ("gitlab", "GitLab"),
     ("chatgpt", "ChatGPT"),
 ];
+
+fn english(word: fn() -> &'static str) -> &'static str {
+    said_in(Tongue::English, word)
+}
 
 fn capitalized(text: &str) -> String {
     let mut letters = text.chars();
@@ -85,9 +86,9 @@ pub fn is_an_id(text: &str) -> bool {
 pub fn device(id: &str) -> String {
     let (kind, name) = id.split_once(':').unwrap_or((id, ""));
     let unnamed = match kind {
-        WEB | "" => return PAGE.to_owned(),
-        "ios" => SIMULATOR,
-        "android" => EMULATOR,
+        WEB | "" => return english(say::deeds::a_web_page).to_owned(),
+        "ios" => english(say::deeds::an_ios_simulator),
+        "android" => english(say::deeds::an_android_emulator),
         _ => return spoken_device(id),
     };
     if name.is_empty() || is_an_id(name) || name.starts_with("emulator-") {
@@ -126,7 +127,7 @@ pub fn app(target: &str) -> Option<String> {
     let package = target.split('/').next().unwrap_or(target);
     let known = package.to_lowercase();
     if let Some((_, name)) = APPS.iter().find(|(id, _)| *id == known) {
-        return Some((*name).to_owned());
+        return Some(english(*name).to_owned());
     }
     let parts: Vec<&str> = package.split('.').filter(|part| !part.is_empty()).collect();
     if parts.len() == 2 {
@@ -144,10 +145,10 @@ pub fn key(name: &str) -> String {
 pub fn direction(from: (i32, i32), to: (i32, i32)) -> &'static str {
     let (across, down) = (to.0 - from.0, to.1 - from.1);
     match (across.abs() > down.abs(), across > 0, down > 0) {
-        (true, true, _) => "right",
-        (true, false, _) => "left",
-        (false, _, true) => "down",
-        (false, _, false) => "up",
+        (true, true, _) => english(say::deeds::right),
+        (true, false, _) => english(say::deeds::left),
+        (false, _, true) => english(say::deeds::down),
+        (false, _, false) => english(say::deeds::up),
     }
 }
 
@@ -163,7 +164,7 @@ pub fn server(name: &str) -> String {
         .strip_prefix("plugin_")
         .map_or(name, |plugin| plugin.split('_').next().unwrap_or(plugin));
     if is_an_id(name) {
-        return NAMELESS_SERVER.to_owned();
+        return english(say::deeds::connector).to_owned();
     }
     let spelled = SPELLED.iter().find(|(raw, _)| *raw == name.to_lowercase());
     spelled.map_or_else(

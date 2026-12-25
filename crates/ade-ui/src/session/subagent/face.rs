@@ -14,7 +14,6 @@ use crate::fill;
 use crate::ids;
 use crate::tokens::{Type, sheet, space};
 
-pub(super) const STARTING: &str = "Starting";
 const SHORT_REPORT: usize = 280;
 const SHORT_LINES: usize = 3;
 

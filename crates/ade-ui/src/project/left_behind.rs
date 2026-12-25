@@ -2,6 +2,7 @@ use std::path::Path;
 
 use ade_core::ProjectId;
 use ade_git::{Fate, OnlyHere, Own, TakenOut};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -14,20 +15,13 @@ use super::{ProjectTab, ProjectView};
 use crate::cockpit::LeftBehind;
 use crate::dialogs::{Decision, decide};
 use crate::focus::Keyboard as _;
-use crate::format::{counted, disk, split_path};
+use crate::format::{disk, split_path};
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, radius, size, space, width};
 use crate::words::Words as _;
 
-const MOVE_OUT: &str = "Move files out";
-const DELETE_TOO: &str = "Delete files too";
-const NOWHERE_ELSE: &str = "Git ignores these files, so only this worktree has them.";
-const CUT_FROM_GIT: &str = "This folder has no link to git any more, so only it has these files.";
-const A_FOLDER: &str = "this folder";
 const BUILDS_NAMED: usize = 3;
-const TAKEN_OUT: &str = "Moved out";
-const SHOW: &str = "Show in Finder";
 const MOST_NAMED: usize = 200;
 const ROWS_IN_SIGHT: usize = 6;
 const READ_OUT: usize = 20;
@@ -65,9 +59,14 @@ impl ProjectView {
         }
         let next = left.remove(0);
         let decision = Decision {
-            title: format!("Remove {}?", next.branch.as_deref().unwrap_or(A_FOLDER)).into(),
-            answer: MOVE_OUT,
-            grave: DELETE_TOO,
+            title: say::project::remove_what(
+                next.branch
+                    .as_deref()
+                    .unwrap_or(say::project::this_folder()),
+            )
+            .into(),
+            answer: say::project::move_files_out(),
+            grave: say::project::delete_files_too(),
         };
         let list = List::of(&next, cx);
         let view = cx.entity();
@@ -129,8 +128,8 @@ impl List {
         Self {
             more: files.files() - shown,
             why: match left.branch {
-                Some(_) => NOWHERE_ELSE,
-                None => CUT_FROM_GIT,
+                Some(_) => say::project::git_ignores_these_files(),
+                None => say::project::this_folder_has_no(),
             },
             builds: builds_that_go(&files.builds).map(Into::into),
             read_out: read_out(files).into(),
@@ -147,7 +146,7 @@ impl List {
             row()
                 .type_body()
                 .text_color(quiet)
-                .child(format!("and {}", counted(self.more, "more file")))
+                .child(say::project::and_more_files(self.more))
         });
         let list = v_flex()
             .id(ids::LEFT_BEHIND)
@@ -184,18 +183,14 @@ fn builds_that_go(builds: &[String]) -> Option<String> {
     let named = builds.iter().take(BUILDS_NAMED).cloned();
     let named: Vec<String> = named.collect();
     let more = builds.len() - named.len();
-    let verb = if builds.len() == 1 { "is" } else { "are" };
-    let last = match more {
-        0 => None,
-        1 => Some("1 more build folder".to_owned()),
-        more => Some(format!("{more} more build folders")),
-    };
+    let last = (more > 0).then(|| say::project::more_build_folders(more));
     let all: Vec<String> = named.into_iter().chain(last).collect();
     let (last, others) = all.split_last()?;
-    Some(match others {
-        [] => format!("{last} {verb} deleted with it."),
-        others => format!("{} and {last} {verb} deleted with it.", others.join(", ")),
-    })
+    let names = match others {
+        [] => last.clone(),
+        others => say::project::one_and_another(others.join(", "), last),
+    };
+    Some(say::project::deleted_with_it(builds.len(), names))
 }
 
 fn read_out(files: &OnlyHere) -> String {
@@ -205,7 +200,7 @@ fn read_out(files: &OnlyHere) -> String {
         .take(READ_OUT)
         .map(|own| own.path.as_str())
         .collect();
-    format!("{}: {}", counted(files.files(), "file"), named.join(", "))
+    format!("{}: {}", say::count::files(files.files()), named.join(", "))
 }
 
 fn roll(scroll: &ScrollHandle, key: &str) -> bool {
@@ -231,7 +226,7 @@ fn line(own: &Own, cx: &App) -> Div {
         true => format!("{name}/"),
         false => name.to_owned(),
     };
-    let count = own.is_folder.then(|| counted(own.files, "file"));
+    let count = own.is_folder.then(|| say::count::files(own.files));
     let beside = count.unwrap_or_else(|| folder.trim_end_matches('/').to_owned());
     row()
         .child(
@@ -261,7 +256,7 @@ fn line(own: &Own, cx: &App) -> Div {
 
 pub(super) fn taken_out(folders: &[TakenOut], leaf: Leaf, cx: &App) -> Option<Div> {
     let rows = folders.iter().map(|folder| taken_out_row(folder, cx));
-    (!folders.is_empty()).then(|| page::section(leaf, TAKEN_OUT, rows, cx))
+    (!folders.is_empty()).then(|| page::section(leaf, say::project::moved_out(), rows, cx))
 }
 
 fn taken_out_row(folder: &TakenOut, cx: &App) -> Stateful<Div> {
@@ -280,7 +275,7 @@ fn taken_out_row(folder: &TakenOut, cx: &App) -> Stateful<Div> {
         )
         .child(
             Button::new(ids::taken_out_shown(&folder.path))
-                .label(SHOW)
+                .label(say::common::show_in_finder())
                 .word(cx.theme().foreground, cx)
                 .mx(-space::S2)
                 .on_click(move |_, _, cx| cx.reveal_path(&path)),

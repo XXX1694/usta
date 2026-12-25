@@ -3,8 +3,12 @@ use ade_words::{self as say, Tongue, said_in};
 
 type Phrase = fn() -> &'static str;
 type Template = fn(&str) -> String;
+type Inner = fn(&str) -> String;
 
-const NOTES: [Phrase; 6] = [
+const NOTES: [Phrase; 9] = [
+    say::cards::deletes_a_cell,
+    say::cards::inserts_a_cell_at_the_top,
+    say::cards::replaces_a_cell,
     say::cards::outside_the_sandbox,
     say::cards::in_the_background,
     say::cards::every_occurrence,
@@ -12,7 +16,14 @@ const NOTES: [Phrase; 6] = [
     say::cards::no_text_of_the_plan,
     say::cards::replaces_the_file,
 ];
-const WHOLE: [Phrase; 3] = [
+const CELLS: [Template; 3] = [
+    |cell| say::cards::deletes_the_cell(cell),
+    |cell| say::cards::inserts_a_cell_after(cell),
+    |cell| say::cards::replaces_the_cell(cell),
+];
+const WHOLE: [Phrase; 5] = [
+    say::cards::nothing_to_remember,
+    say::cards::changes_an_unknown_setting,
     say::cards::accepts_every_edit,
     say::cards::allows_everything,
     say::cards::refuses_the_rest,
@@ -24,10 +35,15 @@ const REACHES: [Template; 5] = [
     |what| say::cards::to_the_end_of_the_session(what),
     |what| say::cards::in_every_project(what),
 ];
-const RULES: [Template; 3] = [
-    |uses| say::cards::allows(uses),
-    |uses| say::cards::refuses(uses),
-    |uses| say::cards::asks_each_time(uses),
+const RULES: [(Template, Inner); 8] = [
+    (|it| say::cards::allows(it), uses),
+    (|it| say::cards::refuses(it), uses),
+    (|it| say::cards::asks_each_time(it), uses),
+    (|it| say::cards::takes_back_the_rule(it), uses),
+    (|it| say::cards::no_longer_works_in(it), str::to_owned),
+    (|it| say::cards::works_in(it), str::to_owned),
+    (|it| say::cards::switches_to_the_mode(it), str::to_owned),
+    (|it| say::cards::changes_the_setting(it), str::to_owned),
 ];
 const USES: [Template; 3] = [
     |what| say::cards::every_use_of(what),
@@ -48,7 +64,7 @@ fn within(told: &str, template: Template) -> Option<&str> {
     told.strip_prefix(before)?.strip_suffix(after)
 }
 
-fn retold(told: &str, known: &[Template], inner: fn(&str) -> String) -> Option<String> {
+fn retold(told: &str, known: &[Template], inner: Inner) -> Option<String> {
     let mut known = known.iter();
     known.find_map(|template| Some(template(&inner(within(told, *template)?))))
 }
@@ -66,16 +82,58 @@ pub(super) fn is_about_every_edit(told: &str) -> bool {
 }
 
 pub(super) fn note(told: &str) -> String {
-    phrase(told, &NOTES).unwrap_or_else(|| revealed(told).into_owned())
+    phrase(told, &NOTES)
+        .or_else(|| retold(told, &CELLS, |cell| revealed(cell).into_owned()))
+        .unwrap_or_else(|| revealed(told).into_owned())
+}
+
+fn between(template: fn(&str, &str) -> String) -> String {
+    let english = said_in(Tongue::English, || template(HERE, HERE));
+    english.split(HERE).nth(1).unwrap_or_default().to_owned()
+}
+
+fn use_for(told: &str) -> Option<String> {
+    let template = |tool: &str, what: &str| say::cards::a_use_for(tool, what);
+    let (tool, what) = told.split_once(&between(template))?;
+    let is_whole = !tool.contains('"') && what.len() > 1;
+    let is_whole = is_whole && what.starts_with('"') && what.ends_with('"');
+    is_whole.then(|| template(tool, &quoted(what)))
+}
+
+fn one_use(told: &str) -> Option<String> {
+    let is_plain = match told.matches('"').count() {
+        0 => true,
+        2 => told.ends_with('"'),
+        _ => false,
+    };
+    let known = || retold(told, &USES, quoted).or_else(|| use_for(told));
+    is_plain.then(known).flatten()
+}
+
+fn listed(told: &str) -> Option<String> {
+    let template = |rest: &str, last: &str| say::cards::and_the_last(rest, last);
+    let (rest, last) = told.rsplit_once(&between(template))?;
+    let rest: Option<Vec<String>> = rest.split(", ").map(one_use).collect();
+    Some(template(&rest?.join(", "), &one_use(last)?))
 }
 
 fn uses(told: &str) -> String {
-    retold(told, &USES, quoted).unwrap_or_else(|| told.to_owned())
+    listed(told)
+        .or_else(|| one_use(told))
+        .or_else(|| retold(told, &USES, quoted))
+        .unwrap_or_else(|| told.to_owned())
 }
 
 fn rule(told: &str) -> String {
+    let mut known = RULES.iter();
+    let known = || known.find_map(|(template, inner)| retold(told, &[*template], *inner));
+    let replaced = |told: &str| -> Option<String> {
+        let rules = within(told, |rules| say::cards::replaces_the_rules(rules))?;
+        Some(say::cards::replaces_the_rules(rule(rules)))
+    };
     phrase(told, &WHOLE)
-        .or_else(|| retold(told, &RULES, uses))
+        .or_else(|| replaced(told))
+        .or_else(known)
         .unwrap_or_else(|| quoted(told))
 }
 
@@ -89,7 +147,35 @@ mod tests {
 
     use super::*;
 
-    const RULES_OF_THE_BRIDGE: [(&str, &str); 7] = [
+    const RULES_OF_THE_BRIDGE: [(&str, &str); 14] = [
+        (
+            "lets the agent work in /tmp/notes for the rest of the session",
+            "агент сможет работать в /tmp/notes до конца сессии",
+        ),
+        (
+            "no longer lets the agent work in /tmp/notes in every project",
+            "агент больше не сможет работать в /tmp/notes во всех проектах",
+        ),
+        (
+            "switches to the plan mode for the rest of the session",
+            "включается режим plan до конца сессии",
+        ),
+        (
+            "allows WebFetch for \"domain:example.com\" without asking in this project",
+            "без вопроса разрешены WebFetch для «domain:example.com» в этом проекте",
+        ),
+        (
+            "allows every use of Bash, the command \"ls\" and every use of Read without asking",
+            "без вопроса разрешены любые обращения к Bash, команды «ls» и любые обращения к Read",
+        ),
+        (
+            "refuses the command \"echo \"a, b\" and c\" for the rest of the session",
+            "отказ получают команды «echo \"a, b\" and c» до конца сессии",
+        ),
+        (
+            "replaces the earlier rules: refuses every use of Bash",
+            "прежние правила заменяются: отказ получают любые обращения к Bash",
+        ),
         (
             "\"npm test …\" in this project",
             "«npm test …» в этом проекте",
@@ -127,6 +213,7 @@ mod tests {
             assert_eq!(lasting(english), russian);
         }
         assert_eq!(note("Runs outside the sandbox"), "Работает вне песочницы");
+        assert_eq!(note("Inserts a cell after c3"), "Вставит ячейку после c3");
         assert_eq!(note("Something newer"), "Something newer");
     }
 }

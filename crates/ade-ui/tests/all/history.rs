@@ -131,7 +131,9 @@ fn a_history_that_cannot_be_copied_is_not_updated(cx: &mut TestAppContext) {
     drop(Store::open(&stand.file()).unwrap());
     sqlite(
         &stand.file(),
-        "DROP INDEX trace_events_by_parent; DROP INDEX trace_events_landmarks; \
+        "DROP TABLE heard_words; DROP TABLE heard_events; DROP INDEX sessions_not_heard; \
+         ALTER TABLE sessions DROP COLUMN heard; \
+         DROP INDEX trace_events_by_parent; DROP INDEX trace_events_landmarks; \
          ALTER TABLE sessions DROP COLUMN packed_at; ALTER TABLE sessions DROP COLUMN freed; \
          DROP INDEX trace_events_outputs; DROP INDEX trace_events_git; \
          ALTER TABLE trace_events DROP COLUMN runs_git; \

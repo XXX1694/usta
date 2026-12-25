@@ -220,6 +220,13 @@ pub fn every_command() -> Vec<Command> {
         ),
         command(
             FOR_EVERYBODY,
+            say::commands::update_usta,
+            IconName::Download,
+            say::commands::update_usta_also,
+            || Box::new(LookForUpdate),
+        ),
+        command(
+            FOR_EVERYBODY,
             say::commands::report_a_problem,
             IconName::Bug,
             say::commands::report_a_problem_also,

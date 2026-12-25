@@ -1,4 +1,5 @@
 use ade_board::{DifferenceIs, LaneIs, LaneState, RunState};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
@@ -8,10 +9,6 @@ use super::page::BoardPage;
 use crate::folio::above;
 use crate::ids;
 use crate::tokens::{Type, board, leaf, space};
-
-const WHAT_FAILED: &str = "What failed";
-const DIFFERENCES: &str = "Differences";
-const BEFORE: &str = "Before the first step";
 
 pub(super) fn beside(title: impl Into<SharedString>, grid: Grid, cx: &Context<BoardPage>) -> Div {
     let quiet = cx.theme().muted_foreground;
@@ -39,10 +36,10 @@ fn failures(
     let failed: Vec<_> = failed.collect();
     let (_, _, first, _) = *failed.first()?;
     let place = |step: Option<usize>| match step {
-        None => BEFORE.to_owned(),
+        None => say::board::before_first_step().to_owned(),
         Some(step) => {
             let words = run.steps.get(step).map_or("", String::as_str);
-            format!("Step {}, {words}", step + 1)
+            say::board::step_of(step + 1, words)
         }
     };
     let together = failed.iter().all(|(_, _, step, _)| *step == first);
@@ -76,7 +73,7 @@ fn failures(
                 .into_any_element()
         })
         .collect();
-    let words = beside(WHAT_FAILED, grid, cx).when(together, |words| {
+    let words = beside(say::board::what_failed(), grid, cx).when(together, |words| {
         words.child(
             div()
                 .type_body()
@@ -150,7 +147,7 @@ fn differences(run: &RunState, grid: Grid, cx: &Context<BoardPage>) -> Option<An
         v_flex()
             .w_full()
             .pt(leaf::SECTION)
-            .child(beside(DIFFERENCES, grid, cx).pb(space::S1))
+            .child(beside(say::board::differences(), grid, cx).pb(space::S1))
             .children(rows)
             .into_any_element(),
     )

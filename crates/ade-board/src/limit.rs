@@ -106,6 +106,7 @@ fn sysctl<T: Copy + Default>(_: &std::ffi::CStr) -> Option<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::heard::left_in_english;
 
     #[test]
     fn one_lane_always_fits_and_a_mix_fits_until_half_the_memory_is_taken() {
@@ -127,6 +128,7 @@ mod tests {
             words,
             "This Mac runs about 5 simulators, 2 emulators or 12 web pages at once, in half of its memory."
         );
+        assert!(left_in_english(&words, &["Mac"]).is_empty());
     }
 
     #[test]

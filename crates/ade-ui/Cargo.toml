@@ -19,7 +19,25 @@ path = "src/main.rs"
 test = false
 
 [features]
+code = [
+    "dep:tree-sitter-dart",
+    "gpui-kit/tree-sitter-bash",
+    "gpui-kit/tree-sitter-css",
+    "gpui-kit/tree-sitter-go",
+    "gpui-kit/tree-sitter-html",
+    "gpui-kit/tree-sitter-javascript",
+    "gpui-kit/tree-sitter-kotlin",
+    "gpui-kit/tree-sitter-markdown",
+    "gpui-kit/tree-sitter-python",
+    "gpui-kit/tree-sitter-rust",
+    "gpui-kit/tree-sitter-swift",
+    "gpui-kit/tree-sitter-toml",
+    "gpui-kit/tree-sitter-tsx",
+    "gpui-kit/tree-sitter-typescript",
+    "gpui-kit/tree-sitter-yaml",
+]
 driver = [
+    "code",
     "gpui-kit/driver",
     "dep:futures-channel",
 ]
@@ -35,27 +53,13 @@ ade-git.workspace = true
 ade-host.workspace = true
 ade-mcp.workspace = true
 ade-project.workspace = true
+ade-release.workspace = true
 ade-terminal.workspace = true
 ade-words.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
 futures-channel = { workspace = true, optional = true }
-gpui-kit = { workspace = true, features = [
-    "tree-sitter-bash",
-    "tree-sitter-css",
-    "tree-sitter-go",
-    "tree-sitter-html",
-    "tree-sitter-javascript",
-    "tree-sitter-kotlin",
-    "tree-sitter-markdown",
-    "tree-sitter-python",
-    "tree-sitter-rust",
-    "tree-sitter-swift",
-    "tree-sitter-toml",
-    "tree-sitter-tsx",
-    "tree-sitter-typescript",
-    "tree-sitter-yaml",
-] }
+gpui-kit.workspace = true
 image.workspace = true
 regex.workspace = true
 serde_json.workspace = true
@@ -63,7 +67,7 @@ tokio = { workspace = true, features = ["net"] }
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-tree-sitter-dart.workspace = true
+tree-sitter-dart = { workspace = true, optional = true }
 uuid.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
