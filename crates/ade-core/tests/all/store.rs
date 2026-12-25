@@ -71,7 +71,7 @@ fn newer_schema_is_rejected() {
         error,
         StoreError::SchemaTooNew {
             found: 99,
-            supported: 18
+            supported: 19
         }
     ));
 }
