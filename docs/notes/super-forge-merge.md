@@ -10,3 +10,4 @@
 ## Design
 - The question of a merge stands in the place of the foot, not in a dialog; Escape takes it back. With a failed check that is not required the button is neutral, and Enter means Cancel.
 - After a refusal the button rests for a second (`waits::AFTER_A_REFUSAL`), so that the second click of a double click meets nothing.
+- The word of the button turns from Merge to Merging and Merged like Commit and Push (`Act::MergePr`); a refusal puts the button back at once, so that its reason is read first.
