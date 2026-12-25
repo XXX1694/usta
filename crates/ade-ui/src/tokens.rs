@@ -375,10 +375,8 @@ pub mod width {
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
     pub const SIDE_TALK: Size = at(380.);
-    pub const COMPACT: Size = at(80.);
     pub const CHOICES: Size = at(464.);
     pub const EFFORT: Size = at(104.);
-    pub const BRANCH: Size = at(72.);
     pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
     pub const COMPOSER_ROOMY: Size = at(500.);
