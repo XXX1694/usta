@@ -161,16 +161,50 @@ impl NewSessionForm {
         }
     }
 
+    fn chosen_own(&self) -> Option<&Guest> {
+        let guest = self.choices.guest.as_ref();
+        guest.filter(|guest| self.choices.agent == AgentKind::Acp && guest.line.is_some())
+    }
+
+    pub fn forget_the_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(gone) = self.chosen_own().map(|guest| guest.id.clone()) else {
+            return;
+        };
+        prefs::change(cx, move |prefs| {
+            prefs.own_agents.retain(|known| known.id != gone);
+        });
+        self.takes(Who::Kind(AgentKind::Claude), window, cx);
+    }
+
+    pub(super) fn forgets_the_agent(&self, cx: &Context<Self>) -> Option<Button> {
+        self.chosen_own()?;
+        let button = Button::new(ids::NEW_SESSION_OWN_REMOVE)
+            .label(say::new_session::remove_the_agent())
+            .word(cx.theme().muted_foreground, cx);
+        Some(button.on_click(cx.listener(|form, _, window, cx| {
+            form.forget_the_agent(window, cx);
+        })))
+    }
+
     pub fn take_guest(&mut self, guest: Guest, window: &mut Window, cx: &mut Context<Self>) {
         self.takes(Who::Guest(guest), window, cx);
     }
 
     fn names_another(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let field = |hint: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).placeholder(hint))
-        };
-        let name = field(say::new_session::name_of_the_agent(), window, cx);
-        let line = field(say::new_session::command_for_example(), window, cx);
+        let own = self.chosen_own().cloned();
+        let (known, runs) = own.map_or_else(Default::default, |guest| {
+            (guest.name, guest.line.unwrap_or_default())
+        });
+        let field =
+            |hint: &'static str, written: String, window: &mut Window, cx: &mut Context<Self>| {
+                cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder(hint)
+                        .default_value(written)
+                })
+            };
+        let name = field(say::new_session::name_of_the_agent(), known, window, cx);
+        let line = field(say::new_session::command_for_example(), runs, window, cx);
         name.update(cx, |name, cx| name.focus(window, cx));
         self.own = Some(OwnAgent { name, line });
         cx.notify();

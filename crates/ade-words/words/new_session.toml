@@ -138,6 +138,10 @@ ru = "Usta говорит с ним по ACP"
 en = "Add"
 ru = "Добавить"
 
+[remove_the_agent]
+en = "Remove from the list"
+ru = "Убрать из списка"
+
 [this_agent_may_not_ask]
 en = "This agent may act without asking"
 ru = "Этот агент может действовать без вопроса"

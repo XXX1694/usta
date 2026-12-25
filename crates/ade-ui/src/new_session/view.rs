@@ -207,7 +207,11 @@ impl NewSessionForm {
             true => self.agents_menu(cx).into_any_element(),
             false => self.agent_field(cx).into_any_element(),
         };
-        let tabs = h_flex().w_full().child(agents);
+        let tabs = h_flex()
+            .w_full()
+            .gap(space::S3)
+            .child(agents)
+            .children(self.forgets_the_agent(cx));
         let remark = self.remark(cx).map(|remark| hint(remark, cx));
         labelled(
             say::new_session::agent(),

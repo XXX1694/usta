@@ -108,4 +108,13 @@ fn an_agent_of_ones_own_is_added_once_and_kept(cx: &mut TestAppContext) {
     assert!(!guest.always_asks);
     let kept = cx.update(|_, cx| prefs::current(cx).own_agents);
     assert_eq!(kept, [guest]);
+    frame(cx);
+    assert_eq!(
+        label(cx, ids::NEW_SESSION_OWN_REMOVE),
+        "Remove from the list"
+    );
+    cx.update(|window, cx| window.click(ids::NEW_SESSION_OWN_REMOVE, cx));
+    frame(cx);
+    assert!(cx.update(|_, cx| prefs::current(cx).own_agents).is_empty());
+    assert_eq!(label(cx, ids::NEW_SESSION_AGENTS), "Claude Code");
 }

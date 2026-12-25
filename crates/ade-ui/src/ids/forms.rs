@@ -45,6 +45,7 @@ pub const NEW_SESSION_PROJECT: &str = "new-session-project";
 pub const NEW_SESSION_AGENT: &str = "new-session-agent";
 pub const NEW_SESSION_AGENTS: &str = "new-session-agents";
 pub const NEW_SESSION_OWN: &str = "new-session-own";
+pub const NEW_SESSION_OWN_REMOVE: &str = "new-session-own-remove";
 pub const NEW_SESSION_OWN_NAME: &str = "new-session-own-name";
 pub const NEW_SESSION_OWN_LINE: &str = "new-session-own-line";
 pub const NEW_SESSION_LOOK_AGAIN: &str = "new-session-look-again";
