@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 
 use super::answering::Asker;
-use super::cut::{Cut, Face, cut};
+use super::cut::{Cut, cut};
 use super::held::{Folding, Held, Turn};
 use super::keys::{Keys, Spot};
 use super::sections::Item;
@@ -33,6 +33,13 @@ pub(super) struct Ask {
     asked: Option<(Entry, Wants)>,
     folding: Option<Folding>,
     stands_still: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Opened {
+    head: f32,
+    words: f32,
+    width: Pixels,
 }
 
 fn held(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> (Entity<Held>, bool) {
@@ -140,7 +147,8 @@ impl Ask {
             true => 1.0,
             false => words,
         };
-        let whole = self.whole(cockpit, asked, keys, (head, words), width, window, cx);
+        let opened = Opened { head, words, width };
+        let whole = self.whole(cockpit, asked, keys, opened, window, cx);
         framed(room.filter(|_| moves))
             .child(inside().child(self.measured()).child(whole))
             .into_any_element()
@@ -167,13 +175,12 @@ impl Ask {
         cockpit: &Entity<Cockpit>,
         (entry, wants): &(Entry, Wants),
         keys: &Keys,
-        (head_shown, words_shown): (f32, f32),
-        width: Pixels,
+        opened: Opened,
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
         let id = entry.session.id;
-        let cut = cut_command(wants, width, window, cx);
+        let cut = cut_command(wants, opened.width, window, cx);
         let is_whole = cut.as_ref().is_some_and(|cut| cut.hidden == 0);
         let command = cut.map(|cut| command(&cut, cx));
         let asker = Asker {
@@ -203,9 +210,9 @@ impl Ask {
                 .word(cx.theme().muted_foreground, cx)
                 .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
                 .mr(-press::PAD);
-            div().flex_none().opacity(words_shown).child(way)
+            div().flex_none().opacity(opened.words).child(way)
         });
-        let words = coming(words_shown)
+        let words = coming(opened.words)
             .child(question(wants))
             .children(wants.follows.iter().map(|what| consequence(*what, cx)))
             .children(command)
@@ -218,7 +225,7 @@ impl Ask {
             .child(asker.sight(cx))
             .child(
                 head(cockpit, &self.held, entry, keys, cx)
-                    .opacity(head_shown)
+                    .opacity(opened.head)
                     .children(chat),
             )
             .child(words)

@@ -12,7 +12,7 @@ use gpui_kit::{
 };
 
 use super::ask::to_the_chat;
-use super::cut::{Cut, Face, cut};
+use super::cut::{Cut, cut};
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::line::{clock, last_place, line_frame, when};
@@ -44,7 +44,7 @@ impl Waiting {
         let wants = Wants::of(&entry, cockpit.read(cx).state());
         let width = width - home::WAY - space::S4;
         let command = wants.command.as_deref();
-        let command = command.map(|it| cut(it, Face::Code, home::WAITS_LINES, width, window, cx));
+        let command = command.map(|it| cut(it, home::WAITS_LINES, width, window, cx));
         let command = command.filter(|cut| cut.hidden == 0);
         Self {
             entry,
