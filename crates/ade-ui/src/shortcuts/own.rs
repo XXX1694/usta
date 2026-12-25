@@ -2,11 +2,10 @@ use ade_core::OwnKeys;
 use gpui_kit::{Action, App, KeyBinding, Keystroke, OperatingSystem};
 
 use super::refused::{Refusal, has, is_a_key, keys_of_fields, only_key, refusal, same, typed};
-use super::{every_command, the_palette, usual_bindings};
+use super::{Quit, every_command, the_palette, usual_bindings};
 use crate::prefs;
 
 const OURS: &str = "usta::";
-const NEVER_MOVES: &str = "Quit";
 
 pub(super) fn name_of(action: &dyn Action) -> &'static str {
     let name = action.name();
@@ -52,7 +51,7 @@ fn places(usual: &[KeyBinding]) -> Vec<Place> {
                 usual,
             }
         })
-        .filter(|place| place.name != NEVER_MOVES)
+        .filter(|place| place.name != name_of(&Quit))
         .collect()
 }
 
