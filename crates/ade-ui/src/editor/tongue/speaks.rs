@@ -21,7 +21,7 @@ impl CodePage {
         self.tongues.finds_by(finds);
     }
 
-    fn project_of(&self, path: &Path, cx: &Context<Self>) -> Option<PathBuf> {
+    pub(in crate::editor) fn project_of(&self, path: &Path, cx: &Context<Self>) -> Option<PathBuf> {
         let state = self.cockpit.read(cx).state();
         let sessions = state.sessions().iter().map(|it| &it.project_root);
         let roots = state.projects().iter().map(|it| &it.root).chain(sessions);
