@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2-beta, 2026-12-25
+
+### Added
+
+- A new worktree gets the files git ignores that the project needs, when the project lists them in `.worktreeinclude` (the same file Claude Code reads). A worktree that is used again gets the newer ones. What you or an agent changed there is never written over.
+
+### Changed
+
+- Usta opens without a warning of macOS: every release is signed with a Developer ID and checked by Apple, also when the Mac is offline.
+- What an agent or a command in the terminal asks macOS for, the microphone, the camera or your folders, is asked in words that say why.
+
 ## 0.5.1-beta, 2026-12-25
 
 ### Added
