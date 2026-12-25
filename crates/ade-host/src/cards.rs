@@ -14,7 +14,7 @@ fn held(open: &Open) -> MutexGuard<'_, BTreeMap<String, Arc<TraceEvent>>> {
     open.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub(crate) fn number_of(row: &TraceEvent) -> Option<(&str, bool)> {
+pub fn number_of(row: &TraceEvent) -> Option<(&str, bool)> {
     match &row.payload {
         TracePayload::Permission {
             request_id,

@@ -20,6 +20,7 @@ mod tools;
 mod windows;
 pub mod wire;
 
+pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};
 pub use link::Link;
