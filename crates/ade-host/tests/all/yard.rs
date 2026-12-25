@@ -92,6 +92,10 @@ while IFS= read -r line; do
       continue
     fi
     ;;
+  *looks*)
+    hook ask Stop ',"last_assistant_message":"Two packages are old. The rest is fresh."' > /dev/null
+    continue
+    ;;
   *builds*)
     hook ask Stop ',"last_assistant_message":"The build goes on","background_tasks":[{"id":"b1","type":"shell","status":"running"}]' > /dev/null
     while [ ! -e '@ROOT@/built' ]; do sleep 0.05; done

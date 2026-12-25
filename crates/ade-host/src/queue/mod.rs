@@ -12,6 +12,7 @@ mod network;
 mod places;
 mod rise;
 mod round;
+mod routines;
 mod said;
 mod sight;
 

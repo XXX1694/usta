@@ -33,6 +33,7 @@ impl Drive {
                     .into_iter()
                     .partition(|task| task.project_id == id);
                 self.tasks = left;
+                self.forgets_the_routines_of(id);
                 for task in gone {
                     self.desk.bus.publish(BusEvent::QueueTaskRemoved(task.id));
                 }
