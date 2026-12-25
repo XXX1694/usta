@@ -110,9 +110,10 @@ def main():
     task = next(name for name in known if f"-{name}-" in room)
     variant = re.sub(r"-+\d+$", "", room.split(f"-{task}-", 1)[1])
     wish = wishes()
-    counter = HOME / "stand-in.count"
-    count = int(counter.read_text()) + 1 if counter.is_file() else 1
-    counter.write_text(str(count))
+    launches = HOME / "stand-in.launches"
+    with launches.open("a") as book:
+        book.write(f"{task} {variant}\n")
+    count = len(launches.read_text().splitlines())
 
     say({"type": "system", "subtype": "init", "model": "stand-in", "claude_code_version": "0"})
     share = wish.get("plan", 0.1)
