@@ -1,12 +1,13 @@
 use std::path::{Component, Path, PathBuf};
 
 use ade_core::{ProjectId, SessionId};
+use ade_files::link::Place;
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, EventEmitter};
 
 use super::{CenterView, Cockpit, PanelTab, Trouble};
 use crate::closed::Part;
-use crate::editor::spot::Spot;
+use crate::editor::spot::{At, Spot};
 use crate::syntax::Lang;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +84,10 @@ fn up_to_the_repository(root: &Path) -> Vec<&Path> {
         }
     }
     vec![root]
+}
+
+pub(crate) fn is_a_file_near(root: &Path, path: &str) -> bool {
+    find_near(root, path).is_some()
 }
 
 fn find_near(root: &Path, path: &str) -> Option<Found> {
@@ -164,6 +169,38 @@ impl Cockpit {
             .or_else(|| of_the_file.cloned())
             .or(session)
             .or_else(|| projects.clone().next().cloned())
+    }
+
+    pub fn open_told_place(&mut self, session: SessionId, place: &Place, cx: &mut Context<Self>) {
+        let Some(root) = self
+            .state
+            .session(session)
+            .map(|it| it.project_root.clone())
+        else {
+            return;
+        };
+        let number = |number: u32| usize::try_from(number).unwrap_or(usize::MAX);
+        let spot = place.line.map(|line| Spot {
+            line: number(line),
+            at: place
+                .column
+                .map_or(At::Start, |column| At::Column(number(column))),
+        });
+        let (path, wanted) = (place.path.clone(), place.path.clone());
+        let found = cx.background_spawn(async move { find_near(&root, &wanted) });
+        cx.spawn(async move |this, cx| {
+            let found = found.await;
+            this.update(cx, |cockpit, cx| match found {
+                Some(Found::Text(file)) => cockpit.open_at(file, spot, cx),
+                Some(Found::Other(file)) => cx.reveal_path(&file),
+                None => cockpit.report(
+                    Trouble::new("told-place", say::cockpit::file_is_not_in(), path),
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub fn open_drawn_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {

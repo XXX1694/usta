@@ -38,6 +38,7 @@ mod message_acts;
 pub(crate) mod notice;
 mod pages;
 mod pair;
+mod paths;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
@@ -226,6 +227,7 @@ impl SessionView {
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
                 cx.on_app_quit(Self::save_unsent),
             ];
+        paths::stands(cockpit.downgrade(), cx);
         Self {
             cockpit,
             shown: None,

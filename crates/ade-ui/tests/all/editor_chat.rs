@@ -1,11 +1,12 @@
 use std::fs;
 
 use ade_core::enclosed::enclose;
+use ade_files::link::places;
 use ade_ui::editor::desk::How;
 use gpui_kit::TestAppContext;
 
 use crate::files_tree::{Yard, yard};
-use crate::support::frame;
+use crate::support::{frame, wait_until};
 
 const SHOP: [&str; 3] = ["lib/total.dart", ".env", "README.md"];
 const TOTAL: &str = "one\ntwo\nthree\nfour\n";
@@ -70,4 +71,26 @@ fn of_a_private_file_only_the_path_is_given(cx: &mut TestAppContext) {
     yard.reads(".env");
     yard.presses("cmd-up shift-down cmd-l");
     assert_eq!(yard.message(), enclose("", [".env"]));
+}
+
+#[gpui_kit::test]
+fn a_place_that_the_agent_told_opens_at_its_line(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    fs::write(yard.path("lib/total.dart"), TOTAL).unwrap();
+    let cockpit = yard
+        .shell
+        .read_with(yard.cx, |shell, _| shell.cockpit().clone());
+    let place = places("lib/total.dart:3:2").remove(0);
+    let session = yard.session.id;
+    cockpit.update(yard.cx, |cockpit, cx| {
+        cockpit.open_told_place(session, &place, cx);
+    });
+    let page = yard.page.clone();
+    wait_until(yard.cx, "the file at its line", |cx| {
+        page.read_with(cx, |page, cx| {
+            let front = page.front().map(|front| front.read(cx));
+            let field = front.and_then(|front| front.field());
+            field.is_some_and(|field| field.read(cx).cursor() == 9)
+        })
+    });
 }
