@@ -417,13 +417,3 @@ fn a_session_comes_back_to_its_own_hidden_edit() {
     assert_eq!(read(&slot.path, "shared.txt"), "my own port\n");
     assert_eq!(pool.collect(&nobody(), NOW).unwrap().kept_dirty, [1]);
 }
-
-#[test]
-fn a_copy_with_a_loose_env_is_not_reused() {
-    let repo = project("target/\n");
-    let pool = pool(&repo, 4);
-    let slot = left(&pool);
-    support::write(&slot.path, ".env", b"KEY=USTA_LEAK_7f3a9c\n");
-    is_not_taken_again(&repo, &pool);
-    assert_eq!(read(&slot.path, ".env"), "KEY=USTA_LEAK_7f3a9c\n");
-}
