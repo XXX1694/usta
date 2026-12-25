@@ -120,7 +120,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(runs.len(), 90);
+        assert_eq!(runs.len(), 93);
         assert!(runs.len() + FOR_THE_END <= MOST_RUNS);
     }
 

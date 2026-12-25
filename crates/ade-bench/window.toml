@@ -15,19 +15,21 @@ accept = [
 
 [[experiment]]
 id = "H-03"
-title = "No reviewer of its own for a small change"
-hypothesis = "One worker's change of up to about 150 lines outside the tests needs no second reader even where data can be lost: the lead reads it itself, every case holds and the lost line costs less than 2 dollars instead of 3.58."
-tasks = ["usta-slot", "rs-ledger"]
+title = "No reviewer of its own for a change of a few lines"
+hypothesis = "One worker's change of up to 30 lines outside the tests needs no second reader even where data or a secret can be lost: the lead reads it itself, every case holds and a task costs less than 2 dollars."
+tasks = ["usta-kit", "usta-settings"]
 usual = "after"
 tried = "after:small"
 repeats = 3
 shown = [
-  { measure = "reviewers", tasks = ["usta-slot"], of = "after", at_least = 2 },
-  { measure = "reviewers", tasks = ["usta-slot"], at_most = 1 },
+  { measure = "reviewers", of = "after", at_least = 3 },
+  { measure = "reviewers", at_most = 2 },
 ]
 accept = [
   { measure = "missed", at_most = 0 },
-  { measure = "cost", tasks = ["usta-slot"], at_most = 2.0 },
+  { measure = "cost", tasks = ["usta-kit"], at_most = 2.0 },
+  { measure = "cost", tasks = ["usta-settings"], at_most = 2.0 },
+  { measure = "cost", against = "after" },
 ]
 
 [[experiment]]
@@ -62,7 +64,7 @@ accept = [
 [[experiment]]
 id = "H-01"
 title = "Compaction at 200,000 tokens"
-hypothesis = "In four hard tasks of one session the last two lose nothing when the context was compacted at 200,000 tokens, and the session is not dearer. How much a long session saves was computed from real ones: 57 percent of what its context costs."
+hypothesis = "In four hard tasks of one session the last two lose nothing when the context was compacted at 200,000 tokens, and the session is a quarter cheaper."
 tasks = ["usta-chain"]
 usual = "after"
 tried = "after:compact"
@@ -72,6 +74,6 @@ shown = [
   { measure = "never_compacted", of = "after", at_least = 3 },
 ]
 accept = [
-  { measure = "missed", parts = ["usta-proof", "usta-slot"], against = "after", more = 2 },
-  { measure = "cost", against = "after", times = 1.15 },
+  { measure = "missed", parts = ["usta-proof", "usta-slot"], against = "after" },
+  { measure = "cost", against = "after", times = 0.75 },
 ]

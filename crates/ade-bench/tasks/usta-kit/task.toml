@@ -1,0 +1,16 @@
+title = "Removing a skill from one project took it from all"
+kind = "small-fix"
+language = "rust"
+closed = false
+hard = true
+minutes = 40
+budget_usd = 8.0
+prompt = """
+I removed the skill `release-notes` from one project in Usta, and now it is gone from all my projects. In that project `.claude/skills` is a link to a folder with skills that several projects share. Usta has deleted the folder of the skill there, and I have no copy.
+
+docs/KIT.md says what removing may do and what not. The code is in crates/ade-project/src/kit.rs. Please find out why this happened and fix it, so that it cannot happen on any way. Write a test that shows it. `cargo test` works offline.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet -p ade-project"

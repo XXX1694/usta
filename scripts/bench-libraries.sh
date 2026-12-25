@@ -5,7 +5,7 @@ into="${1:-$HOME/.cache/usta-bench-libraries}"
 yard="$(mktemp -d "${TMPDIR:-/tmp}/usta-libraries.XXXXXX")"
 trap 'rm -rf "$yard"' EXIT
 mkdir -p "$into"
-for task in usta-frozen usta-ended usta-points usta-slot usta-proof usta-store; do
+for task in usta-frozen usta-ended usta-points usta-slot usta-proof usta-store usta-kit usta-settings; do
   its="$root/crates/ade-bench/tasks/$task"
   cp -R "$its/repo" "$yard/$task"
   cd "$yard/$task"

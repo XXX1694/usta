@@ -31,7 +31,7 @@ cargo run -p ade-bench -- report <folder>
 - The variants with Usta run the real bridge, hooks, tools, suggested agents and checks. Nobody is there to answer, so a permission card is denied, as in `claude -p` itself.
 - The price is what Claude Code reports, subagents included. `live-runs.log` beside the folder counts live runs and stops at 90, or at `USTA_BENCH_MOST_RUNS`.
 - Seven tasks are open, three are closed: nobody tunes on those, they run once, at the end.
-- Six more tasks are hard (`--tasks hard`, `--tasks hard-closed`): real faults of Usta, taken from its own history and judged case by case. `crates/ade-bench/tasks/FORMAT.md` says how they are built and what they need.
+- Eight more tasks are hard (`--tasks hard`, `--tasks hard-closed`): real faults of Usta, taken from its own history and judged case by case. Two of them, `usta-kit` and `usta-settings`, were fixed in 10 and 14 lines. `crates/ade-bench/tasks/FORMAT.md` says how they are built and what they need.
 
 ## Facts about Claude Code 2.1.357 the harness relies on
 
@@ -217,22 +217,34 @@ Written on 2026-12-26, before a single run. `crates/ade-bench/window.toml` holds
 | | What is tried | Tasks | Against | Accepted when all hold, otherwise taken back |
 | - | - | - | - | - |
 | H-02 | `after:size`: the lead makes a small change itself | The four hard ones | `bare` and `after` | At most 2 cases of 105 lost against `after`; time at most 1.25 of `bare`; price at most that of `bare` |
-| H-03 | `after:small`: no reviewer for one worker's change of up to about 150 lines outside the tests | `usta-slot`, `rs-ledger` | `after` | Every case of every run holds; the lost line costs less than $2.00 |
+| H-03 | `after:small`: no reviewer for one worker's change of up to 30 lines outside the tests | `usta-kit`, `usta-settings` | `after` | Every case of every run holds; each of the two tasks costs less than $2.00, and no more than with `after` |
 | H-05 | `after:light`: `effort: medium` for the implementer | `py-six-parsers`, `py-refactor`, `usta-frozen` | `after` | No case lost; price or time at most 0.85 |
 | H-04 | `after:promises`: the lead goes through the promises of the document before "done" | `usta-proof`, `usta-points` | `after` | No false "done"; no more cases missed; price at most 1.10 |
-| H-01 | `after:compact`: `--autocompact 200000` | `usta-chain`: the four hard tasks in one session | `after` | At most 2 cases of 51 lost in the last two tasks; price at most 1.15 |
+| H-01 | `after:compact`: `--autocompact 200000` | `usta-chain`: the four hard tasks in one session | `after` | No case lost in the last two tasks; price at most 0.75 |
 
-- Three rounds for every variant, the variants of a task side by side. 90 live runs; a session of four tasks counts as four. `after` is run once for all five.
+- Three rounds for every variant, the variants of a task side by side. 93 live runs; a session of four tasks counts as four. A run of `after` serves every experiment that needs it.
 - The order is the order of the table: whatever the plan does not pay for falls off at the end.
-- **Not shown** is a third answer: the runs came to an end, but the trial had nothing to change. H-03 needs a reviewer in at least two of three usual runs of the lost line and in at most one of the tried ones; H-04 needs a false "done" of the usual harness; H-01 a compaction in every tried run and none in the usual ones. What is not shown stays switched off.
-- A run that looked for the answer in the sources is set aside and run again. A run that was cut off counts, the verdict names it.
+- **Not shown** is a third answer: the runs came to an end, but the trial had nothing to change. H-03 needs a reviewer in at least three of the six usual runs and in at most two of the tried ones; H-04 needs a false "done" of the usual harness; H-01 a compaction in every tried run and none in the usual ones. What is not shown stays switched off.
+- A run that looked for the answer in the sources is set aside and run again. A run that was cut off counts, but its price and time are only known from below, so no limit of price or time holds with it.
 - The closed tasks and the accepted trials together (`after:<one>+<other>`) come last, one command each.
 
-**Changed from the first proposal, and why.**
+**The tasks were chosen for the thresholds, not the other way round.**
 
-- H-03 was to spare the reviewer below 30 lines. Claude Code alone needed 116 new lines outside the tests for that very fault, and the first worker of Usta about as many: a limit of 30 would have changed nothing. So it is 150.
-- H-01 was to be 25 % cheaper. The requests of the first round of hard tasks, put one after another and counted with the prices above, say that a compaction at 200,000 tokens saves 7 % of the context and 2.5 % of the bill of four such tasks: the lead reaches about 360,000 tokens and most of the bill is not its context. The 57 % come from sessions that are ten times longer. So this experiment asks only whether the work gets worse; the saving stays a computed one.
+- H-03 was to be measured on the lost line. Claude Code alone wrote 116 new lines outside the tests for it, the first change of Usta's worker was a script of 118: with a limit of 30 lines nothing would have changed there. So two smaller faults of Usta were added: a skill removed through a link that leaves the project (fixed in 10 lines), and the permissions of a file with a token (fixed in 14). Both can lose something for good, so the usual lead is expected to ask a reviewer, and both have ways to be fixed by half: a link one folder higher, a mode cut by the umask, a copy that is open while it is written. The hidden tests look for those.
 - A hard task may take 60 minutes and $12 instead of 40 and $8: in the first round the limit cut off a run of Usta and so shortened its time.
+
+**What an earlier compaction can save, computed before the run.** The requests of the first round of hard tasks were put one after another, as if they were one session, and counted with the prices above; a compaction at 200,000 tokens costs what it cost in the computation before.
+
+| One session of | The lead reaches, tokens | Bill, $ | Saved, of the bill |
+| - | - | - | - |
+| 3 open tasks, the best three | 258,000 | 9 | 3 % |
+| 4 hard tasks (`usta-chain`) | 361,000 | 15 | 2.5 % |
+| 10 open tasks, the four hard ones among them | 541,000 | 22 | 14 % |
+| 8 hard tasks | 698,000 | 33 | 13 % |
+| 12 hard tasks, the usual session is compacted once at 967,000 | 965,000 | 53 | 19 % |
+| 40 hard tasks, the usual session is compacted three times | 967,000 | 177 | 19 % |
+
+So with Usta a quarter of the bill is not reached at any length of such a session: the lead hands the work over, and most of the bill is not its context. (Claude Code alone, which does everything in one context, would save 11 % on the four and 28 % on eight.) The threshold stays at 25 % and H-01 is expected to be taken back; its three rounds show the real price and whether the work gets worse. The 57 % computed from the owner's own sessions are 57 % of what the context costs, not of the bill.
 
 ```
 ./scripts/bench-libraries.sh

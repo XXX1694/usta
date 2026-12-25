@@ -61,13 +61,25 @@ impl<'a> Runs<'a> {
         self.experiment.tasks.len() * self.experiment.variants().count() * repeats
     }
 
-    fn value(&self, rule: &Rule, variant: &str) -> f64 {
-        let tasks = if rule.tasks.is_empty() {
+    fn tasks(&self, rule: &'a Rule) -> &'a [String] {
+        if rule.tasks.is_empty() {
             &self.experiment.tasks
         } else {
             &rule.tasks
-        };
-        tasks
+        }
+    }
+
+    fn is_known(&self, rule: &'a Rule, variant: &str) -> bool {
+        !matches!(rule.measure, Measure::Cost | Measure::Seconds)
+            || self
+                .tasks(rule)
+                .iter()
+                .flat_map(|task| self.of(task, variant))
+                .all(|it| !it.was_cut_off())
+    }
+
+    fn value(&self, rule: &'a Rule, variant: &str) -> f64 {
+        self.tasks(rule)
             .iter()
             .map(|task| {
                 let runs = self.of(task, variant);
@@ -80,7 +92,7 @@ impl<'a> Runs<'a> {
             .sum()
     }
 
-    fn judged(&self, rule: &Rule) -> Judged {
+    fn judged(&self, rule: &'a Rule) -> Judged {
         let variant = rule.of.as_deref().unwrap_or(&self.experiment.tried);
         let value = self.value(rule, variant);
         let (holds, limit) = match (&rule.against, rule.at_least) {
@@ -95,6 +107,7 @@ impl<'a> Runs<'a> {
                 (value <= most, format!("at most {}", shown(rule, most)))
             }
         };
+        let holds = holds && self.is_known(rule, variant);
         let places = [rule.tasks.as_slice(), rule.parts.as_slice()].concat();
         let place = if places.is_empty() {
             String::new()
@@ -147,7 +160,7 @@ fn measured(outcome: &Outcome, rule: &Rule) -> f64 {
     }
 }
 
-pub fn judge(experiment: &Experiment, outcomes: &[Outcome]) -> (Verdict, String) {
+pub fn judge<'a>(experiment: &'a Experiment, outcomes: &'a [Outcome]) -> (Verdict, String) {
     let runs = Runs {
         experiment,
         outcomes,
@@ -197,7 +210,7 @@ pub fn judge(experiment: &Experiment, outcomes: &[Outcome]) -> (Verdict, String)
     for outcome in counted.iter().filter(|it| it.was_cut_off()) {
         let _ = writeln!(
             text,
-            "  {} {} #{} was cut off: its time and price are at least that",
+            "  {} {} #{} was cut off: its time and price are at least that, no limit holds with it",
             outcome.task, outcome.variant, outcome.repeat
         );
     }
@@ -220,14 +233,13 @@ mod tests {
 
     fn small_changes(right: u32, cost_usd: f64, reviewers: usize) -> Vec<Outcome> {
         let mut outcomes = Vec::new();
-        for repeat in 1..=3 {
-            let mut usual = run("usta-slot", "after", repeat, 3, 3.6);
-            usual.told.subagents = vec!["reviewer on inherited".to_owned()];
-            let mut tried = run("usta-slot", "after:small", repeat, right, cost_usd);
-            tried.told.subagents = vec!["reviewer on opus".to_owned(); reviewers];
-            outcomes.extend([usual, tried]);
-            for variant in ["after", "after:small"] {
-                outcomes.push(Outcome::sample("rs-ledger", variant, repeat, true));
+        for task in ["usta-kit", "usta-settings"] {
+            for repeat in 1..=3 {
+                let mut usual = run(task, "after", repeat, 3, 3.6);
+                usual.told.subagents = vec!["reviewer on inherited".to_owned()];
+                let mut tried = run(task, "after:small", repeat, right, cost_usd);
+                tried.told.subagents = vec!["reviewer on opus".to_owned(); reviewers];
+                outcomes.extend([usual, tried]);
             }
         }
         outcomes
@@ -242,13 +254,25 @@ mod tests {
     fn a_trial_that_holds_every_threshold_is_accepted() {
         let (verdict, text) = verdict(&small_changes(3, 1.9, 0));
         assert_eq!(verdict, Verdict::Accept, "{text}");
-        assert!(text.contains("dollars for a round in usta-slot, after:small: 1.90, at most 2.00"));
+        assert!(text.contains("dollars for a round in usta-kit, after:small: 1.90, at most 2.00"));
     }
 
     #[test]
     fn one_broken_threshold_takes_the_trial_back() {
         assert_eq!(verdict(&small_changes(3, 2.1, 0)).0, Verdict::TakeBack);
         assert_eq!(verdict(&small_changes(2, 1.0, 0)).0, Verdict::TakeBack);
+    }
+
+    #[test]
+    fn a_price_nobody_knows_keeps_no_limit() {
+        let mut outcomes = small_changes(3, 1.0, 0);
+        outcomes[1].timed_out = true;
+        let (verdict, text) = verdict(&outcomes);
+        assert_eq!(verdict, Verdict::TakeBack);
+        assert!(
+            text.contains("usta-kit after:small #1 was cut off"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -299,10 +323,13 @@ mod tests {
                     .parts
                     .insert("usta-slot".to_owned(), Score { right: 3, of: 3 });
                 chain.told.compactions = compactions;
+                chain.told.cost_usd = if compactions == 0 { 4.0 } else { 3.0 };
                 outcomes.push(chain);
             }
         }
         let (verdict, text) = judge(&experiments[0], &outcomes);
         assert_eq!(verdict, Verdict::Accept, "{text}");
+        outcomes[1].told.cost_usd = 3.1;
+        assert_eq!(judge(&experiments[0], &outcomes).0, Verdict::TakeBack);
     }
 }

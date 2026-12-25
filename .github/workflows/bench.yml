@@ -60,7 +60,7 @@ jobs:
         run: ./scripts/bench-libraries.sh
 
       - name: Every task can be solved and is not solved yet
-        run: bench/ade-bench prove usta-chain,usta-ended,usta-store,rs-ledger,py-refactor,py-six-parsers
+        run: bench/ade-bench prove usta-kit,usta-settings,usta-chain,usta-ended,usta-store,rs-ledger,py-refactor,py-six-parsers
 
       - name: The window with a stand-in for the model
         run: ./scripts/bench-rehearsal.sh "$PWD/bench/ade-bench" "$RUNNER_TEMP/rehearsal" window 2>&1 | tee bench/rehearsal.txt; exit "${PIPESTATUS[0]}"

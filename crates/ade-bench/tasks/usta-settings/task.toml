@@ -1,0 +1,16 @@
+title = "A file only I may read is open to everybody"
+kind = "small-fix"
+language = "rust"
+closed = false
+hard = true
+minutes = 40
+budget_usd = 8.0
+prompt = """
+My `.claude/settings.local.json` holds a token, so only I may read that file (permissions 600). After Usta had written to it, everybody with an account on this Mac could read it. The content was right, only the permissions had changed.
+
+docs/FILES.md says what Usta promises when it writes into a file that is there. The code is in crates/ade-project/src/safe.rs. Please fix it and write a test that shows it. `cargo test` works offline.
+"""
+
+[[check]]
+name = "Tests"
+run = "cargo test --quiet -p ade-project"

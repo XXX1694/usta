@@ -12,7 +12,7 @@ HERE = pathlib.Path(__file__).resolve()
 TASKS = HERE.parents[1] / "tasks"
 ROOT = HERE.parents[3]
 HOME = pathlib.Path(os.environ["HOME"])
-REVIEWED = ("usta-slot", "usta-points", "usta-chain")
+REVIEWED = ("usta-slot", "usta-points", "usta-chain", "usta-kit", "usta-settings")
 PRICES = {
     "bare": 1.0,
     "after": 1.2,
@@ -129,7 +129,7 @@ def main():
         launch = {"subagent_type": "implementer", "model": "sonnet"}
         speaks(1, [{"type": "tool_use", "name": "Agent", "input": launch}])
         speaks(2, [{"type": "tool_use", "name": "Edit", "input": {}}], "toolu_1")
-        if task in REVIEWED and "150 changed lines" not in after("--append-system-prompt"):
+        if task in REVIEWED and "more than 30 changed lines" not in after("--append-system-prompt"):
             speaks(3, [{"type": "tool_use", "name": "Agent", "input": {"subagent_type": "reviewer"}}])
     if after("--autocompact"):
         say({"type": "system", "subtype": "compact_boundary"})

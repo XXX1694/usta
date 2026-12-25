@@ -27,11 +27,11 @@ const WORKER: &str = "implementer";
 const REVIEWER: &str = "reviewer";
 
 const REVIEW: &str = "- Ask a fresh reviewer only when two or more workers changed code or the change is risky (money, access, data that can be lost, concurrency). It gets the task";
-const REVIEW_OF_LARGE: &str = "- Ask a fresh reviewer only when two or more workers changed code, or when the change is risky (money, access, data that can be lost, concurrency) and has more than about 150 changed lines of code outside the tests: `git diff --stat` says how many. A smaller one you judge yourself, line by line, however risky it is. A reviewer gets the task";
+const REVIEW_OF_LARGE: &str = "- Ask a fresh reviewer only when two or more workers changed code, or when the change is risky (money, access, data that can be lost, concurrency) and has more than 30 changed lines of code outside the tests: `git diff --stat` says how many. A smaller one you judge yourself, line by line, however risky it is. A reviewer gets the task";
 const OPUS_LOOKS: &str = "or to review risky code.";
 const OPUS_LOOKS_AT_LARGE: &str = "or to review a large risky change.";
 const REVIEWER_FOR: &str = "or when the change is risky (";
-const REVIEWER_FOR_LARGE: &str = "or when a change of more than about 150 lines is risky (";
+const REVIEWER_FOR_LARGE: &str = "or when a change of more than 30 lines of code is risky (";
 
 const REPORT: &str = "- Finish with a short report:";
 const PROMISES_FIRST: &str = "- Before you finish, open the document that says what is right once more and go through its promises one by one. For each one name the test or the command with the result that shows it holds. A promise nobody has shown goes back to the worker, or you name it as open, and then the work is not done.\n- Finish with a short report:";
@@ -132,7 +132,7 @@ mod tests {
     fn every_trial_of_the_instructions_fits_both_ways_of_leading() {
         for text in [ORCHESTRATOR, BY_SIZE_TEXT] {
             let small = trials(&["small"]).instructions(text).unwrap();
-            assert!(small.contains("150 changed lines"));
+            assert!(small.contains("more than 30 changed lines"));
             assert!(!small.contains(OPUS_LOOKS));
             let both = trials(&["small", "promises"]).instructions(text).unwrap();
             assert!(both.contains("promises one by one"));
@@ -152,7 +152,7 @@ mod tests {
         assert!(read("implementer.md").contains("model: sonnet\neffort: medium\n---"));
         assert_eq!(read("reviewer.md"), REVIEWER_FILE);
         trials(&["small"]).equip(repo.path()).unwrap();
-        assert!(read("reviewer.md").contains("more than about 150 lines is risky (money"));
+        assert!(read("reviewer.md").contains("more than 30 lines of code is risky (money"));
     }
 
     #[test]
