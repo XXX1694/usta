@@ -82,6 +82,11 @@ fn lines_of(term: &Term<VoidListener>, with_wraps: bool) -> Vec<String> {
         let inside = !(Flags::WRAPLINE | Flags::LEADING_WIDE_CHAR_SPACER);
         for column in 0..grid.columns() {
             let is_last = column + 1 == row.len();
+            let flags = row[Column(column)].flags;
+            if is_last && begins_wide && flags.contains(Flags::LEADING_WIDE_CHAR_SPACER) {
+                told.push(format!("{} leaves room for a wide letter", line.0));
+                continue;
+            }
             let meant = if is_last { at_the_edge } else { inside };
             told.push(format!("{}:{column} {}", line.0, cell(row, column, meant)));
         }
