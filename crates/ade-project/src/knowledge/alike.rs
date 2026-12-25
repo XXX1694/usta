@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 const SHORTEST: usize = 3;
-const STEM: usize = 5;
+const STEM: usize = 4;
 const ALIKE: f32 = 0.6;
 const LEAST_WORDS: usize = 2;
 const NEGATIVE: [&str; 14] = [

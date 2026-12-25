@@ -191,6 +191,11 @@ impl<K: Hash + Eq + Copy> Toggles<K> {
                 .any(|since| now.saturating_duration_since(*since) < OPENS)
     }
 
+    pub fn moves(&self, key: K, cx: &App) -> bool {
+        let passed = |since| now(cx).saturating_duration_since(since);
+        self.since(key).is_some_and(|since| passed(since) < OPENS)
+    }
+
     pub fn since(&self, key: K) -> Option<Instant> {
         self.at.get(&key).copied()
     }

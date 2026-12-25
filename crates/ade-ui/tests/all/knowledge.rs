@@ -392,3 +392,26 @@ fn a_remark_is_unfolded_and_hidden(cx: &mut TestAppContext) {
     frame(cx);
     assert!(!reader.lines(cx).iter().any(|line| line.name == quarrel));
 }
+
+#[gpui_kit::test]
+fn a_rule_of_the_project_is_deleted_where_it_is_seen(cx: &mut TestAppContext) {
+    let bin = TempDir::new().unwrap();
+    cx.update(|cx| cx.set_global(Trash::Folder(bin.path().to_path_buf())));
+    let (reader, cx) = reader(
+        |project, _| {
+            write(project, "CLAUDE.md", "Run the tests.\n");
+            let rule = "Leave generated files alone.\n";
+            write(project, ".claude/rules/generated.md", rule);
+        },
+        cx,
+    );
+    assert_eq!(reader.line("CLAUDE.md", cx).removal, None);
+    let line = reader.line(".claude/rules/generated.md", cx);
+    let file = reader.desk.folder.path().join(".claude/rules/generated.md");
+    click(ids::knowledge_remove(&line.id), cx);
+    assert!(file.exists(), "it asks first");
+    click(ids::QUESTION_ANSWER, cx);
+    frame(cx);
+    assert!(!file.exists());
+    assert!(bin.path().join("generated.md").exists());
+}

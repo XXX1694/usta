@@ -63,7 +63,7 @@ impl SessionView {
             return false;
         };
         let key = row.key();
-        let is_moving = self.folds.since(self.fold_of_a_rule(key)).is_some();
+        let is_moving = self.folds.moves(self.fold_of_a_rule(key), cx);
         let card = self.cockpit.read(cx).rule_card(key);
         let is_shown = card.is_some_and(RuleCard::is_shown);
         row.kind() == RowKind::Rule && !is_shown && !is_moving
