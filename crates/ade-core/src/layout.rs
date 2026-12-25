@@ -46,6 +46,8 @@ pub struct Layout {
     pub release: Option<String>,
     #[serde(deserialize_with = "readable")]
     pub release_later: Option<String>,
+    #[serde(deserialize_with = "readable")]
+    pub release_flown: Option<String>,
     #[serde(deserialize_with = "each_readable")]
     pub release_notes: Vec<String>,
     #[serde(deserialize_with = "each_readable")]

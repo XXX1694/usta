@@ -53,6 +53,14 @@ impl Ink {
             bare: cx.look().drawn.edge,
         }
     }
+
+    fn seen(self, share: f32) -> Self {
+        Self {
+            bright: self.bright.opacity(share),
+            quiet: self.quiet.opacity(share),
+            bare: self.bare.opacity(share),
+        }
+    }
 }
 
 impl From<Mood> for Look {
@@ -110,6 +118,19 @@ pub fn feather(release: &Release, extent: Pixels, mood: Mood, cx: &App) -> AnyEl
         drawn(shape, extent, ink, look).into_any_element()
     });
     waves.into_any_element()
+}
+
+pub fn paint_at(
+    release: &Release,
+    bounds: Bounds<Pixels>,
+    mood: Mood,
+    seen: f32,
+    window: &mut Window,
+    cx: &App,
+) {
+    let shape = Shape::of(&Traits::of(release), f32::from(bounds.size.width));
+    let ink = Ink::of(cx).seen(seen);
+    paint(&shape, bounds, ink, Look::from(mood), window);
 }
 
 fn drawn(shape: Rc<Shape>, extent: Pixels, ink: Ink, look: Look) -> impl IntoElement + use<> {

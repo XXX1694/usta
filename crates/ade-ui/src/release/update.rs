@@ -1,14 +1,16 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_core::time;
 use ade_release::{Came, Fault, Going, Offer, Place, Release, Staged};
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
 
+use super::flight::{Flight, Slot};
 use super::hands::{Brought, Hands, Way};
 use super::{Door, Heard};
 use crate::feather::Mood;
+use crate::motion::now;
 use crate::{layout_memory, prefs};
 
 const A_DAY: i64 = 24 * 60 * 60;
@@ -62,6 +64,8 @@ pub(crate) struct Update {
     way: Option<Way>,
     pub(super) stage: Stage,
     pub(super) waits: Option<Task<()>>,
+    pub(super) slot: Slot,
+    flies_since: Option<Instant>,
     work: Option<Task<()>>,
     _looks: Option<Task<()>>,
     _tells: Option<Task<()>>,
@@ -195,6 +199,11 @@ impl Update {
         self.door.is_some()
     }
 
+    pub(super) fn flight(&self, cx: &App) -> Option<Flight> {
+        let since = self.flies_since.filter(|_| !cx.reduce_motion())?;
+        Flight::after(now(cx).saturating_duration_since(since))
+    }
+
     pub(super) fn turns(&mut self, stage: Stage, cx: &mut Context<Self>) {
         self.stage = stage;
         self.waits = None;
@@ -243,6 +252,7 @@ impl Update {
                 cx.notify();
             })
             .ok();
+            cx.update(flies_once);
             heard
         })
     }
@@ -264,6 +274,7 @@ impl Update {
                     update.way = Some(found);
                     cx.notify();
                 });
+                cx.update(flies_once);
             })
             .detach();
         });
@@ -361,6 +372,19 @@ impl Update {
         self.turns(stage, cx);
         has_begun
     }
+}
+
+fn flies_once(cx: &mut App) {
+    let kept = layout_memory::current(cx);
+    if !is_shown(cx) || is_put_off(cx) || kept.release_flown == kept.release {
+        return;
+    }
+    layout_memory::change(cx, |kept| kept.release_flown.clone_from(&kept.release));
+    let since = now(cx);
+    update(cx).update(cx, |update, cx| {
+        update.flies_since = Some(since);
+        cx.notify();
+    });
 }
 
 fn offered(heard: &Heard, here: &Release) -> Result<Offer, Fault> {

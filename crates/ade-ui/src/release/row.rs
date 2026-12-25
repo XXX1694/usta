@@ -4,8 +4,11 @@ use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div, relative,
+};
 
+use super::flight::{Flight, keeps_its_place, over_the_sidebar};
 use super::told::{Act, Told, told};
 use super::update::{is_put_off, is_shown, known, shown_release};
 use super::{perform, update, window};
@@ -52,7 +55,8 @@ fn button(
     })
 }
 
-pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Option<AnyElement> {
+pub(crate) fn row(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &App) -> Option<AnyElement> {
+    let own = known(cx)?;
     let (name, told) = said(cockpit, cx).filter(|_| !is_put_off(cx))?;
     let is_narrow = layout_memory::sidebar_width(&layout_memory::current(cx)) < measure::NARROW;
     let spoken = say::update::says(&name, &told.line);
@@ -71,8 +75,23 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Op
                 .child(SharedString::from(told.line.clone()))
                 .test_support(),
         );
-    let sign = sign(size::LOGO.px(), cx)?;
-    let head = h_flex().w_full().gap(space::S2).child(sign).child(words);
+    let flight = own.flight(cx);
+    if flight.is_some() {
+        window.request_animation_frame();
+    }
+    let worded = flight.map_or(1.0, Flight::words);
+    let has_landed = flight.is_none_or(Flight::has_landed);
+    let sign = div()
+        .relative()
+        .flex_none()
+        .size(size::LOGO)
+        .child(keeps_its_place(&own.slot))
+        .when(has_landed, |slot| slot.children(sign(size::LOGO.px(), cx)));
+    let head = h_flex()
+        .w_full()
+        .gap(space::S2)
+        .child(sign)
+        .child(words.opacity(worded));
     let button = told
         .act
         .map(|act| button(ids::SIDEBAR_RELEASE_ACT, act, is_narrow, cockpit, cx));
@@ -83,20 +102,29 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Op
             .justify_center()
             .gap(space::S1)
             .child(head)
-            .children(button),
+            .children(button.map(|button| button.opacity(worded))),
         false => h_flex()
             .h(measure::ROW)
             .gap(space::S2)
             .child(head.flex_1().min_w_0())
-            .children(button.map(|button| div().flex_none().child(button))),
+            .children(button.map(|button| div().flex_none().opacity(worded).child(button))),
     };
-    let row = row
+    let plate = div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .left_0()
+        .w(relative(flight.map_or(1.0, Flight::plate)))
+        .rounded(radius::LG)
+        .bg(fill::hover(cx));
+    let row = div()
+        .relative()
+        .child(plate)
+        .child(row.relative().px(press::PAD))
         .id(ids::SIDEBAR_RELEASE)
         .w_full()
         .flex_none()
-        .px(press::PAD)
         .rounded(radius::LG)
-        .bg(fill::hover(cx))
         .role(Role::Button)
         .aria_label(SharedString::from(spoken))
         .keyboard_stop(cx)
@@ -121,7 +149,28 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, _: &mut Window, cx: &mut App) -> Op
                 }),
             )
         });
-    Some(row.into_any_element())
+    let Some(flight) = flight else {
+        return Some(row.into_any_element());
+    };
+    let high = match is_narrow {
+        true => measure::ROW_TWO,
+        false => measure::ROW,
+    };
+    let opens = div()
+        .relative()
+        .flex_none()
+        .w_full()
+        .h(high.px() * flight.room())
+        .overflow_hidden()
+        .child(div().absolute().bottom_0().left_0().right_0().child(row));
+    Some(opens.into_any_element())
+}
+
+pub(crate) fn flying(cx: &App) -> Option<impl IntoElement + use<>> {
+    let own = known(cx)?;
+    let flight = own.flight(cx).filter(|flight| !flight.has_landed())?;
+    let release = shown_release(cx).filter(|_| !is_put_off(cx))?;
+    Some(over_the_sidebar(release, flight, &own.slot))
 }
 
 pub(crate) fn setting(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement> {

@@ -1,6 +1,7 @@
 mod acts;
 mod asks;
 mod begin;
+mod flight;
 mod hands;
 mod row;
 mod told;
@@ -18,7 +19,7 @@ pub(crate) use self::acts::look_now;
 use self::acts::perform;
 pub(crate) use self::begin::{finish, hands_for};
 pub use self::hands::{Brought, Hands, Way};
-pub(crate) use self::row::{row, setting};
+pub(crate) use self::row::{flying, row, setting};
 pub(crate) use self::update::update;
 pub use self::update::{arrive, watch};
 use crate::{demo, offscreen};
