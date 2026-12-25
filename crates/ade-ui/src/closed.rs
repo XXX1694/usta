@@ -73,10 +73,8 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule | Part::SideTalk | Part::Collisions | Part::Rules => {
-                !IS_RELEASED.get()
-            }
-            Part::Links | Part::Triage | Part::Fork => true,
+            Part::Code | Part::Schedule | Part::SideTalk => !IS_RELEASED.get(),
+            Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
         }
     }
 
