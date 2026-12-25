@@ -9,3 +9,4 @@
 
 ## Design
 - Foreign text in the form stands behind a hairline on the left, six lines of it, with the name of its author and `outside`.
+- From an issue… under the empty Task lists the open issues assigned to you; the last row searches all of them on the server. Arrows walk, Enter takes, Escape goes back to the form.

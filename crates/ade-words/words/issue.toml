@@ -68,3 +68,43 @@ ru = "Закроет issue {number}"
 with = ["server", "base"]
 en = "{server} closes it only from {base}"
 ru = "{server} закроет issue только из {base}"
+
+[from_an_issue]
+en = "From an issue…"
+ru = "Из issue…"
+
+[find]
+en = "Find an issue"
+ru = "Найти issue"
+
+[back_to_the_form]
+en = "Back"
+ru = "Назад"
+
+[reading_all]
+en = "Reading issues…"
+ru = "Чтение issue…"
+
+[none_yours]
+en = "No open issues are yours"
+ru = "Открытых issue на вас нет"
+
+[nothing_with]
+with = ["words"]
+en = "Nothing with “{words}” among yours"
+ru = "Среди ваших ничего с «{words}»"
+
+[nothing_there]
+with = ["server", "words"]
+en = "Nothing with “{words}” on {server}"
+ru = "На {server} ничего с «{words}»"
+
+[search_all]
+with = ["server"]
+en = "Search all on {server}"
+ru = "Искать на {server} среди всех"
+
+[not_read]
+with = ["server"]
+en = "{server} did not answer"
+ru = "{server} не ответил"

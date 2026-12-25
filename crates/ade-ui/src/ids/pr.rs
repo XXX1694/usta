@@ -33,3 +33,7 @@ pub fn pr_comment(thread: &str) -> ElementId {
 pub fn pr_give_comment(thread: &str) -> ElementId {
     scoped("pr-give-comment", thread.to_owned())
 }
+
+pub fn issue_to_pick(number: u64) -> ElementId {
+    scoped("issue-to-pick", number.to_string())
+}

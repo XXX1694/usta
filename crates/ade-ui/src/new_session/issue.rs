@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use ade_core::enclosed::enclose;
 use ade_core::forge::{IssueId, Repo};
-use ade_core::{Lack, SessionId};
+use ade_core::{Lack, ProjectId, SessionId};
 use ade_project::slug;
 use gpui_kit::component::input::Position;
 use gpui_kit::{App, Context, Task, Window};
@@ -102,9 +104,19 @@ impl NewSessionForm {
             cx.notify();
             return;
         }
+        self.read_the_issue((project, id), (written, waits::HANDS_REST), window, cx);
+    }
+
+    pub(super) fn read_the_issue(
+        &mut self,
+        (project, id): (ProjectId, IssueId),
+        (written, pause): (String, Duration),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let mut sighted = Sighted::at(id.clone(), written, Found::Awaited);
         sighted._reads = Some(cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(waits::HANDS_REST).await;
+            cx.background_executor().timer(pause).await;
             let read = this.update(cx, |this, cx| {
                 if let Some(sighted) = &mut this.issue {
                     sighted.found = Found::Reading;

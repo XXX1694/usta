@@ -6,7 +6,7 @@ use std::time::Duration;
 use ade_core::forge::{Issue, IssueId, IssueLink, PrState, Repo};
 use ade_core::given::{self, Given};
 use ade_core::{Lack, ProjectId, SessionId, Store, StoreAsk, time};
-use ade_forge::{Body, Door};
+use ade_forge::{Body, Door, Sought};
 use gpui_kit::{AppContext as _, Context, Task};
 
 use crate::cockpit::Cockpit;
@@ -109,6 +109,18 @@ impl Cockpit {
             let door = doors.door(id.repo.kind)?;
             taken(&*door, id, (home, root))
         })
+    }
+
+    pub fn reads_issues(
+        &self,
+        repo: Repo,
+        sought: Sought,
+        cx: &Context<Self>,
+    ) -> Task<Result<Vec<Issue>, Lack>> {
+        let Some(doors) = self.doors() else {
+            return Task::ready(Err(Lack::NoProgram));
+        };
+        cx.background_spawn(async move { doors.door(repo.kind)?.issues(&repo, &sought) })
     }
 
     pub fn issue_of(&self, session: SessionId) -> Option<&IssueLink> {

@@ -1,6 +1,8 @@
 mod fields;
 mod issue;
 mod issue_view;
+mod picks;
+mod picks_view;
 mod place;
 mod start;
 mod view;
@@ -14,6 +16,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Global, Subscription, Window};
 
 use self::issue::Sighted;
+use self::picks::Picks;
 use self::place::usual_place;
 use self::start::Coming;
 use crate::cockpit::{CenterView, Choices, Cockpit, TakenIssue, Watching};
@@ -51,6 +54,7 @@ pub struct NewSessionForm {
     from: Option<CommitId>,
     issue: Option<Sighted>,
     left: Option<String>,
+    picks: Option<Picks>,
     setup: bool,
     waiting: Option<Coming>,
     hurried: Option<String>,
@@ -179,6 +183,7 @@ impl NewSessionForm {
             from: None,
             issue: issue.map(Sighted::taken_before),
             left: None,
+            picks: None,
             setup: false,
             waiting: None,
             hurried: None,
@@ -222,6 +227,7 @@ impl NewSessionForm {
         if self.project != Some(project) {
             self.from = None;
             self.left = None;
+            self.picks = None;
         }
         self.project = Some(project);
         self.hurried = None;
