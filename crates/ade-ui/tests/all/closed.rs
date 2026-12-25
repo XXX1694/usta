@@ -31,7 +31,7 @@ fn walks_past(place: &'static str, keys: &str, cx: &mut VisualTestContext) {
     frame(cx);
     cx.update(|window, _| {
         assert!(window.try_find(place).is_some(), "{place} is on the screen");
-        for part in Part::ALL {
+        for part in Part::ALL.into_iter().filter(|part| !part.is_open()) {
             for mark in part.behind().marks {
                 assert!(window.try_find(*mark).is_none(), "{mark} in {place}");
             }

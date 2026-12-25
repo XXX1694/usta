@@ -126,7 +126,3 @@ ru = "Закрыть issue {number} на {server}?"
 [closes]
 en = "Close issue"
 ru = "Закрыть issue"
-
-[asks_before_commands]
-en = "Claude will ask before every command here"
-ru = "Здесь Claude спросит перед каждой командой"

@@ -90,9 +90,10 @@ with = ["n: count"]
 en = { one = "{n} time", other = "{n} times" }
 ru = { one = "{n} раз", few = "{n} раза", many = "{n} раз" }
 
-[one_example_and_the_count]
-en = "1 example and the count"
-ru = "1 пример и счёт"
+[one_example_goes]
+with = ["n"]
+en = "One example goes, ×{n}"
+ru = "Уйдёт один пример, ×{n}"
 
 [claude_will_ask_here]
 en = "Claude will ask before each command here."

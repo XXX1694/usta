@@ -86,11 +86,16 @@ impl Speech {
         }
     }
 
-    pub(super) fn flushes(&mut self, answer: oneshot::Sender<bool>) -> Vec<ToHost> {
+    pub(super) fn waited(&mut self) -> Vec<ToHost> {
         let mut said = Vec::new();
         while let Some(BusRecv::Event(event)) = self.leaves_now() {
             said.extend(self.letter(&event));
         }
+        said
+    }
+
+    pub(super) fn flushes(&mut self, answer: oneshot::Sender<bool>) -> Vec<ToHost> {
+        let mut said = self.waited();
         said.push(self.asks(StoreAsk::Flush, Answer::Flushed(answer)));
         said
     }

@@ -7,7 +7,13 @@ const HOST: &str = "host";
 const SOCKET_OF_DOCKER: &str = "/var/run/docker.sock";
 const SECRETS: &str = "secrets";
 const HOOKS: [&str; 2] = ["post_start", "pre_stop"];
-const GIVE_RIGHTS: [&str; 4] = ["cap_add", "devices", "device_cgroup_rules", "security_opt"];
+const GIVE_RIGHTS: [&str; 3] = ["cap_add", "devices", "device_cgroup_rules"];
+const PROTECTS: [&str; 3] = [
+    "no-new-privileges",
+    "no-new-privileges:true",
+    "no-new-privileges=true",
+];
+const NETWORK_OF_THE_HOST: &str = "network.host";
 const OF_THE_HOST: [&str; 5] = ["pid", "ipc", "userns_mode", "uts", "cgroup"];
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -40,15 +46,19 @@ impl<'a> Shared<'a> {
     pub(crate) fn dangers_of(&self, service: &Value, unresolved: Option<&Value>) -> Vec<Danger> {
         let mut dangers: Vec<Danger> = Vec::new();
         let is_host = |name: &str| service.get(name).and_then(Value::as_str) == Some(HOST);
+        let build = service.get("build");
         let hooks = HOOKS.iter().flat_map(|name| list(service, name));
         let has_more_rights = is_so(service, "privileged")
             || hooks.into_iter().any(|hook| is_so(hook, "privileged"))
             || GIVE_RIGHTS
                 .iter()
                 .any(|name| !list(service, name).is_empty())
-            || OF_THE_HOST.iter().any(|name| is_host(name));
+            || OF_THE_HOST.iter().any(|name| is_host(name))
+            || loosens(service)
+            || build.is_some_and(is_built_with_rights);
         dangers.extend(has_more_rights.then_some(Danger::HasFullRights));
-        dangers.extend(is_host("network_mode").then_some(Danger::SharesTheNetwork));
+        let is_near = is_host("network_mode") || build.is_some_and(is_built_near);
+        dangers.extend(is_near.then_some(Danger::SharesTheNetwork));
         let provider = service.get("provider").and_then(|it| it.get("type"));
         let provider = provider.and_then(Value::as_str);
         dangers.extend(provider.map(|program| Danger::RunsHere(program.to_owned())));
@@ -59,7 +69,6 @@ impl<'a> Shared<'a> {
             .iter()
             .filter_map(Value::as_str);
         dangers.extend(from.map(|name| Danger::SeesWhatSees(name.to_owned())));
-        let build = service.get("build");
         let keys = build.and_then(|build| build.get("ssh"));
         dangers.extend(keys.map(|_| Danger::UsesTheKeys));
         let folders = self.folders_of(service).into_iter();
@@ -128,6 +137,27 @@ impl<'a> Shared<'a> {
 
 fn is_so(of: &Value, name: &str) -> bool {
     of.get(name) == Some(&Value::Bool(true))
+}
+
+fn loosens(service: &Value) -> bool {
+    let options = list(service, "security_opt").iter();
+    let mut options = options.filter_map(Value::as_str);
+    options.any(|option| !PROTECTS.contains(&option))
+}
+
+fn rights_of_the_build(build: &Value) -> impl Iterator<Item = &str> {
+    let rights = list(build, "entitlements").iter();
+    rights.filter_map(Value::as_str)
+}
+
+fn is_built_with_rights(build: &Value) -> bool {
+    let mut rights = rights_of_the_build(build);
+    is_so(build, "privileged") || rights.any(|right| right != NETWORK_OF_THE_HOST)
+}
+
+fn is_built_near(build: &Value) -> bool {
+    let mut rights = rights_of_the_build(build);
+    text(build, "network") == Some(HOST) || rights.any(|right| right == NETWORK_OF_THE_HOST)
 }
 
 fn env_files(service: &Value) -> Vec<PathBuf> {

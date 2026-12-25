@@ -51,7 +51,8 @@ impl Part {
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links | Part::Knowledge => !IS_RELEASED.get(),
+            Part::Code | Part::Knowledge => !IS_RELEASED.get(),
+            Part::Links => true,
         }
     }
 
@@ -196,9 +197,10 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
-            for part in Part::ALL {
+            for part in [Part::Code, Part::Knowledge] {
                 assert!(!part.is_open(), "{part:?}");
             }
+            assert!(Part::Links.is_open(), "this one is ready");
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }
