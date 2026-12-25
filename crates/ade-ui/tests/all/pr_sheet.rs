@@ -285,3 +285,37 @@ fn a_new_comment_is_given_too_and_not_the_file_of_yesterday(cx: &mut TestAppCont
     let second = std::fs::read_to_string(&files[1]).unwrap();
     assert!(second.contains("And round it."), "{second}");
 }
+
+#[gpui_kit::test]
+fn comments_stay_when_they_could_not_be_read_again(cx: &mut TestAppContext) {
+    let asked = |minute: i64| Pr {
+        review: ade_core::forge::Review::ChangesRequested,
+        asked_by: vec!["maria".to_owned()],
+        open_threads: 1,
+        changed_at: time::now() + chrono::Duration::minutes(minute),
+        ..pr_42(&[("test", Outcome::Passed)])
+    };
+    let server = Server::saying(asked(0));
+    let said = note("maria", Standing::Insider, "Name it Share.", false);
+    *server.threads.lock().unwrap() = vec![thread("one", false, said)];
+    let (desk, _shell, cx) = followed(cx, &server);
+    wait_for(cx, "Name it Share.");
+    let before = server.heard("threads").len();
+    *server.is_silent.lock().unwrap() = true;
+    server.says(Ok(asked(1)));
+    desk.cockpit
+        .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
+    wait_until(cx, "the second reading", |_| {
+        server.heard("threads").len() > before
+    });
+    for _ in 0..20 {
+        cx.run_until_parked();
+        frame(cx);
+    }
+    assert!(sheet(cx).contains("Name it Share."), "it is still open");
+    assert_eq!(
+        server.heard("threads").len(),
+        before + 1,
+        "and not asked in a circle"
+    );
+}

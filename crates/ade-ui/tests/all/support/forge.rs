@@ -46,6 +46,7 @@ pub struct Server {
     pub does: Mutex<Result<(), Lack>>,
     pub finds: Mutex<bool>,
     pub issues: Mutex<Vec<(Issue, Body)>>,
+    pub is_silent: Mutex<bool>,
 }
 
 impl Server {
@@ -66,6 +67,7 @@ impl Server {
             does: Mutex::new(Ok(())),
             finds: Mutex::new(true),
             issues: Mutex::default(),
+            is_silent: Mutex::default(),
         })
     }
 
@@ -77,6 +79,13 @@ impl Server {
         let asked = self.asked.lock().unwrap();
         let such = asked.iter().filter(|what| what.starts_with(begins));
         such.cloned().collect()
+    }
+
+    fn answers(&self) -> Result<(), Lack> {
+        match *self.is_silent.lock().unwrap() {
+            true => Err(Lack::Offline),
+            false => Ok(()),
+        }
     }
 
     fn hears(&self, what: &str) {
@@ -104,6 +113,7 @@ impl Door for Server {
 
     fn threads(&self, _pr: &PrId) -> Result<Vec<Thread>, Lack> {
         self.hears("threads");
+        self.answers()?;
         Ok(self.threads.lock().unwrap().clone())
     }
 
@@ -113,6 +123,7 @@ impl Door for Server {
     }
 
     fn rules(&self, _repo: &Repo) -> Result<Rules, Lack> {
+        self.answers()?;
         Ok(self.rules.lock().unwrap().clone())
     }
 

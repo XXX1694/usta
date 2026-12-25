@@ -8,6 +8,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
 
 use crate::support::forge::{Server, followed, pr_42};
+use crate::support::keys::press;
 use crate::support::review::Desk;
 use crate::support::settings::click;
 use crate::support::{frame, wait_until};
@@ -215,4 +216,20 @@ fn a_branch_that_could_not_be_deleted_is_told(cx: &mut TestAppContext) {
         words_in(cx, ids::CHANGES_PR_UNDER)
             == "The branch was not deleted: there are newer commits on it"
     });
+}
+
+#[gpui_kit::test]
+fn enter_before_the_rules_are_known_leaves_the_question_where_it_is(cx: &mut TestAppContext) {
+    let server = green();
+    *server.is_silent.lock().unwrap() = true;
+    let (_desk, _shell, cx) = followed(cx, &server);
+    asks_to_merge(cx);
+    press(cx, "enter");
+    assert!(
+        stands(cx, ids::PR_MERGE_ASKS),
+        "the question is still there"
+    );
+    assert!(server.heard("merge").is_empty());
+    press(cx, "escape");
+    assert!(!stands(cx, ids::PR_MERGE_ASKS));
 }
