@@ -41,7 +41,7 @@ fn known() -> Vec<(&'static str, PhoneLack)> {
 }
 
 #[test]
-fn every_recorded_refusal_has_its_own_reason() {
+fn every_sample_of_a_refusal_has_its_own_reason() {
     for (name, lack) in known() {
         let read = refusal(&sample(name), || Some(PathBuf::from(SETTINGS)));
         assert_eq!(read, Some(lack), "{name}");
@@ -50,7 +50,7 @@ fn every_recorded_refusal_has_its_own_reason() {
 }
 
 #[test]
-fn a_refusal_nobody_recorded_is_told_in_the_words_of_claude_code() {
+fn a_refusal_without_a_sample_is_told_in_the_words_of_claude_code() {
     let said = sample("unknown");
     assert_eq!(refusal(&said, || None), None);
     assert_eq!(

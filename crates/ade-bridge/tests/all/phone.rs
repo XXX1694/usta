@@ -134,11 +134,16 @@ async fn what_a_guard_asks_about_is_held_even_when_the_rest_is_shown() {
     std::fs::write(folder.path().join(".env"), "KEY=1\n").unwrap();
     let mut risky = bash("toolu_1", "git add .env");
     risky["cwd"] = folder.path().display().to_string().into();
-    let (request, card) = holds(&mut rig, risky).await;
-    a_moment().await;
-    assert!(!request.is_finished());
-    assert!(!card.is_shown_elsewhere(), "Allow and Deny are there");
-    request.abort();
+    let mut merges = bash("toolu_2", "gh pr merge 5 --squash");
+    merges["cwd"] = risky["cwd"].clone();
+    for asked in [risky, merges] {
+        let (request, card) = holds(&mut rig, asked).await;
+        a_moment().await;
+        assert!(!request.is_finished());
+        assert!(!card.is_shown_elsewhere(), "Allow and Deny are there");
+        rig.allows(&card);
+        assert_eq!(request.await.unwrap().0, 200);
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
