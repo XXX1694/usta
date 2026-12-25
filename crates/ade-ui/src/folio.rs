@@ -59,7 +59,11 @@ impl RenderOnce for Blank {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let written = self.state.focus_handle(cx).is_focused(window);
-        let line = if written { theme.ring } else { theme.input };
+        let line = if written {
+            theme.foreground
+        } else {
+            theme.input
+        };
         let input = Input::new(&self.state)
             .appearance(false)
             .px_0()
@@ -105,7 +109,11 @@ impl RenderOnce for Lines {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let written = self.state.focus_handle(cx).is_focused(window);
-        let line = if written { theme.ring } else { theme.input };
+        let line = if written {
+            theme.foreground
+        } else {
+            theme.input
+        };
         div()
             .id(self.id)
             .w_full()

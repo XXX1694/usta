@@ -28,7 +28,7 @@ ru = "Папка проекта"
 
 [new_worktree]
 en = "New worktree"
-ru = "Новая копия"
+ru = "Новая рабочая копия"
 
 [a_separate_copy]
 en = "A separate copy of the project, on a branch of its own"
@@ -37,7 +37,7 @@ ru = "Отдельная копия проекта на своей ветке"
 [works_here_too]
 with = ["title"]
 en = "“{title}” works here too. A new worktree keeps them apart."
-ru = "Здесь уже работает «{title}». Новая копия их разведёт."
+ru = "Здесь уже работает «{title}». Новая рабочая копия их разведёт."
 
 [branch]
 en = "Branch"
@@ -91,12 +91,25 @@ ru = "Всё равно начать"
 
 [try_again]
 en = "Try again"
-ru = "Попробовать ещё раз"
+ru = "Ещё раз"
 
 [preparing]
 en = "Preparing…"
-ru = "Готовлю…"
+ru = "Подготовка…"
 
 [cancel]
 en = "Cancel"
 ru = "Отмена"
+
+[starts_without_the_task]
+with = ["agent"]
+en = "{agent} starts without the task. It is kept."
+ru = "{agent} начнёт без задачи. Она сохранится."
+
+[setup_failed]
+en = "The setup failed"
+ru = "Подготовка не удалась"
+
+[setup_failed_told]
+en = "The agent begins without it. The Setup tab of the terminal says why."
+ru = "Агент начнёт без неё. Причина на вкладке Setup в терминале."

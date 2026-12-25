@@ -3,6 +3,7 @@ mod clearing;
 mod merging;
 mod problem;
 mod resuming;
+mod setting_up;
 mod surveys;
 mod work;
 
@@ -47,7 +48,8 @@ pub(super) struct Slots {
     known: HashMap<ProjectId, Arc<Worktrees>>,
     surveys: Surveys,
     coming: HashMap<ProjectId, SessionId>,
-    preparing: Option<ProjectId>,
+    preparing: Option<(ProjectId, SessionId)>,
+    set_up_first: HashSet<SessionId>,
     in_line: VecDeque<(SessionId, Vantage)>,
     arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, Problem>,
@@ -91,6 +93,10 @@ impl Cockpit {
 
     pub fn preparing_slot(&self) -> bool {
         self.slots.preparing.is_some()
+    }
+
+    pub fn comes_in_a_slot(&self) -> Option<SessionId> {
+        self.slots.preparing.map(|(_, session)| session)
     }
 
     fn yard(&self, project: ProjectId) -> Option<Yard> {
@@ -205,10 +211,10 @@ impl Cockpit {
         if self.slots.preparing.is_some() {
             return false;
         }
-        self.slots.preparing = Some(wanted.project);
         self.slots.problems.remove(&wanted.project);
         let coming = self.slots.coming.remove(&wanted.project);
         let session = coming.unwrap_or_default();
+        self.slots.preparing = Some((wanted.project, session));
         self.slots.arriving.insert(session);
         let (branch, from) = (wanted.branch.trim().to_owned(), wanted.from);
         let in_use = self.holders(cx);
@@ -263,14 +269,17 @@ impl Cockpit {
             .with_project(wanted.project)
             .with_slot(slot.index);
         session.branch.clone_from(&slot.branch);
+        if let Some(task) = &wanted.task {
+            session.waits_with(task);
+        }
         let front = self.has_not_moved(vantage, window, cx);
         self.launch(wanted.choices.apply(session), front, window, cx);
         self.slots.arriving.remove(&id);
+        if wanted.setup && self.start_setup(id, window, cx) && wanted.task.is_some() {
+            self.slots.set_up_first.insert(id);
+        }
         if let Some(task) = wanted.task.clone() {
             self.say_first(id, task, cx);
-        }
-        if wanted.setup {
-            self.start_setup(id, window, cx);
         }
         if front {
             self.focus_after_dialogs(id, window, cx);

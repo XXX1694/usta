@@ -142,6 +142,10 @@ impl TerminalView {
         self.exit.is_some() || matches!(self.link, Link::Failed(_))
     }
 
+    pub fn went_well(&self) -> bool {
+        self.exit == Some(Some(0))
+    }
+
     pub fn grid(&self) -> Option<GridSize> {
         match &self.link {
             Link::Live(terminal) => Some(terminal.size()),

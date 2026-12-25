@@ -15,7 +15,7 @@ use crate::ids;
 use crate::page::hint;
 use crate::readiness::mend;
 use crate::status::agent_name;
-use crate::tokens::{press, size, space, width};
+use crate::tokens::{press, share, size, space, width};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
 
@@ -29,10 +29,14 @@ impl NewSessionForm {
             .map(|project| Project::clone(project))
     }
 
-    fn absent(&self, cx: &App) -> Option<String> {
+    fn remark(&self, cx: &App) -> Option<String> {
+        let name = agent_name(self.choices.agent);
         let other = self.choices.agent != AgentKind::Claude;
-        (other && self.agent_missing(cx))
-            .then(|| say::new_session::not_on_this_mac(agent_name(self.choices.agent)))
+        if other && self.agent_missing(cx) {
+            return Some(say::new_session::not_on_this_mac(name));
+        }
+        self.leaves_the_task(cx)
+            .then(|| say::new_session::starts_without_the_task(name))
     }
 
     fn summary(&self) -> String {
@@ -72,12 +76,12 @@ impl NewSessionForm {
 
     fn choice_rows(&self, cx: &Context<Self>) -> Vec<Div> {
         if !self.every_choice {
-            let absent = self
-                .absent(cx)
-                .map(|absent| labelled("", hint(absent, cx), cx));
+            let remark = self
+                .remark(cx)
+                .map(|remark| labelled("", hint(remark, cx), cx));
             return [self.folded_choices(cx)]
                 .into_iter()
-                .chain(absent)
+                .chain(remark)
                 .collect();
         }
         let fewer = Button::new(ids::NEW_SESSION_FEWER)
@@ -194,10 +198,10 @@ impl NewSessionForm {
 
     fn agent_row(&self, cx: &Context<Self>) -> Div {
         let tabs = h_flex().w_full().child(self.agent_field(cx));
-        let absent = self.absent(cx).map(|absent| hint(absent, cx));
+        let remark = self.remark(cx).map(|remark| hint(remark, cx));
         labelled(
             say::new_session::agent(),
-            v_flex().w_full().child(tabs).children(absent),
+            v_flex().w_full().child(tabs).children(remark),
             cx,
         )
     }
@@ -230,11 +234,11 @@ impl NewSessionForm {
         ]
     }
 
-    fn answers(&self, cx: &Context<Self>) -> Div {
+    pub(super) fn answers(&self, cx: &Context<Self>) -> Div {
         let misses = self.misses_a_step(cx);
         let failed = self.fault(cx).is_some_and(|fault| fault.main.is_some());
         let mends = misses || failed;
-        let label = match self.waiting {
+        let label = match self.is_waiting() {
             true => say::new_session::preparing(),
             false if misses && self.can_start(cx) => say::new_session::start_anyway(),
             false if failed && self.can_start(cx) => say::new_session::try_again(),
@@ -253,9 +257,13 @@ impl NewSessionForm {
             .word(cx.theme().foreground, cx)
             .mr(-press::PAD)
             .track_focus(&self.cancel_focus)
-            .idle(cx, self.waiting)
+            .idle(cx, self.is_waiting())
             .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)));
-        parted(start, Some(cancel.into_any_element()))
+        div()
+            .w_full()
+            .pl(measure::LABEL + measure::LABEL_GAP)
+            .pt(space::S1)
+            .child(parted(start, Some(cancel.into_any_element())))
     }
 
     fn task_row(&self, cx: &App) -> Option<Div> {
@@ -295,14 +303,11 @@ impl Render for NewSessionForm {
             .children(self.place_rows(place, cx))
             .children(self.choice_rows(cx))
             .children(in_the_way)
-            .child(
-                v_flex()
-                    .w_full()
-                    .pl(measure::LABEL + measure::LABEL_GAP)
-                    .pt(space::S4)
-                    .gap(space::S3)
-                    .child(self.answers(cx)),
-            )
+            .when(self.is_waiting(), |rows| {
+                rows.relative()
+                    .opacity(share::RESTS)
+                    .child(div().absolute().inset_0().occlude())
+            })
             .test_support()
     }
 }

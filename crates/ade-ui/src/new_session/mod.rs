@@ -1,5 +1,6 @@
 mod fields;
 mod place;
+mod start;
 mod view;
 
 use ade_core::{AgentKind, ProjectId};
@@ -10,8 +11,9 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Global, Subscription, Window};
 
-use self::place::{remember_the_place, usual_place};
-use crate::cockpit::{Availability, CenterView, Choices, Cockpit, SlotStart, Watching};
+use self::place::usual_place;
+use self::start::Coming;
+use crate::cockpit::{CenterView, Choices, Cockpit, Watching};
 use crate::fault::Fault;
 use crate::readiness::mend;
 use crate::readiness::words::Told;
@@ -42,7 +44,7 @@ pub struct NewSessionForm {
     offered_branch: Option<String>,
     from: Option<CommitId>,
     setup: bool,
-    waiting: bool,
+    waiting: Option<Coming>,
     hurried: Option<String>,
     every_choice: bool,
     mend_focus: FocusHandle,
@@ -88,17 +90,19 @@ pub fn open_from(
     });
 }
 
-fn show(form: Entity<NewSessionForm>, window: &mut Window, cx: &mut App) {
+pub fn show(form: Entity<NewSessionForm>, window: &mut Window, cx: &mut App) {
     let opened = form.clone();
     window.open_dialog(cx, move |dialog, _, cx| {
         let (confirmed, dismissed) = (form.clone(), form.clone());
+        let answers = form.update(cx, |form, cx| form.answers(cx));
         dialogs::form(dialog, say::commands::new_session(), cx)
             .on_ok(move |_, window, cx| {
                 confirmed.update(cx, |form, cx| form.confirm(window, cx));
                 false
             })
-            .on_cancel(move |_, _, cx| !dismissed.read(cx).waiting)
+            .on_cancel(move |_, _, cx| !dismissed.read(cx).is_waiting())
             .child(form.clone())
+            .footer(answers)
     });
     if let Some(first) = opened.read(cx).first_focus(cx) {
         first.focus(window, cx);
@@ -160,7 +164,7 @@ impl NewSessionForm {
             offered_branch: None,
             from: None,
             setup: false,
-            waiting: false,
+            waiting: None,
             hurried: None,
             every_choice: layout_memory::current(cx).every_choice,
             mend_focus: cx.focus_handle(),
@@ -178,6 +182,10 @@ impl NewSessionForm {
         self.project
     }
 
+    fn is_waiting(&self) -> bool {
+        self.waiting.is_some()
+    }
+
     pub fn choices(&self) -> Choices {
         self.choices
     }
@@ -191,6 +199,9 @@ impl NewSessionForm {
     }
 
     pub fn set_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        if self.is_waiting() {
+            return;
+        }
         if self.project != Some(project) {
             self.from = None;
         }
@@ -202,11 +213,17 @@ impl NewSessionForm {
     }
 
     pub fn choose(&mut self, change: impl FnOnce(&mut Choices), cx: &mut Context<Self>) {
+        if self.is_waiting() {
+            return;
+        }
         change(&mut self.choices);
         cx.notify();
     }
 
     pub fn set_place(&mut self, place: Place, cx: &mut Context<Self>) {
+        if self.is_waiting() {
+            return;
+        }
         self.place = place;
         self.hurried = None;
         cx.notify();
@@ -231,6 +248,9 @@ impl NewSessionForm {
     }
 
     pub fn set_setup(&mut self, setup: bool, cx: &mut Context<Self>) {
+        if self.is_waiting() {
+            return;
+        }
         self.setup = setup;
         cx.notify();
     }
@@ -253,6 +273,10 @@ impl NewSessionForm {
             return Some(self.task.focus_handle(cx));
         }
         self.can_start(cx).then(|| self.start_focus.clone())
+    }
+
+    fn leaves_the_task(&self, cx: &App) -> bool {
+        !self.takes_a_task() && !self.task.read(cx).value().trim().is_empty()
     }
 
     fn takes_a_task(&self) -> bool {
@@ -309,92 +333,5 @@ impl NewSessionForm {
         self.every_choice = every;
         layout_memory::change(cx, |kept| kept.every_choice = every);
         cx.notify();
-    }
-
-    fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.waiting {
-            window.close_dialog(cx);
-        }
-    }
-
-    pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(project) = self.project.filter(|_| self.can_start(cx)) else {
-            return;
-        };
-        let choices = self.choices;
-        if self.place == Place::Worktree && self.is_looking(cx) {
-            self.hurried = Some(self.written_branch(cx));
-            return;
-        }
-        let place = self.place(cx);
-        if self.from.is_none() {
-            remember_the_place(project, place, cx);
-        }
-        let task = self.written_task(cx);
-        if place == Place::Folder {
-            cx.default_global::<Written>().0.clear();
-            window.close_dialog(cx);
-            self.cockpit.update(cx, |cockpit, cx| {
-                let started = cockpit.start_session(project, choices, window, cx);
-                if let Some((session, task)) = started.zip(task) {
-                    cockpit.say_first(session, task, cx);
-                }
-            });
-            return;
-        }
-        let wanted = SlotStart {
-            project,
-            choices,
-            branch: self.written_branch(cx),
-            from: self.from,
-            setup: self.setup && self.setup_command(cx).is_some(),
-            task,
-        };
-        self.waiting = self
-            .cockpit
-            .update(cx, |cockpit, cx| cockpit.start_in_slot(wanted, window, cx));
-        cx.notify();
-    }
-
-    fn can_start(&self, cx: &App) -> bool {
-        let view = self.cockpit.read(cx);
-        let known = self
-            .project
-            .is_some_and(|project| view.state().project(project).is_some());
-        let unnamed = self.place(cx) == Place::Worktree && self.branch_name(cx).is_empty();
-        let held = self.is_held_by_the_project(cx);
-        known && !held && !self.agent_missing(cx) && !unnamed && !self.waiting
-    }
-
-    fn agent_missing(&self, cx: &App) -> bool {
-        self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
-    }
-
-    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.name_the_branch(window, cx);
-        let is_ready = self.hurried.is_some() && !self.is_looking(cx);
-        let hurried = self.hurried.take_if(|_| is_ready);
-        if hurried.is_some_and(|branch| branch == self.written_branch(cx)) {
-            self.start(window, cx);
-        }
-        let view = self.cockpit.read(cx);
-        if self.waiting && !view.preparing_slot() {
-            self.waiting = false;
-            let failed = self
-                .project
-                .is_some_and(|project| view.slot_fault(project).is_some());
-            if !failed {
-                cx.default_global::<Written>().0.clear();
-                window.close_dialog(cx);
-            }
-        }
-        cx.notify();
-    }
-
-    fn setup_command(&self, cx: &App) -> Option<String> {
-        self.cockpit
-            .read(cx)
-            .project_setup_command(self.project?)
-            .map(str::to_owned)
     }
 }

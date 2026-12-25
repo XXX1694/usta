@@ -11,6 +11,7 @@ mod earlier;
 mod exits;
 mod farewell;
 mod files;
+mod first_tasks;
 mod frame;
 mod gateways;
 mod git;
@@ -141,7 +142,7 @@ pub struct Cockpit {
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
-    _events: [Subscription; 2],
+    _events: [Subscription; 3],
 }
 
 impl EventEmitter<Change> for Cockpit {}
@@ -154,6 +155,7 @@ impl Cockpit {
     ) -> Self {
         let terminals = cx.new(|_| Terminals::default());
         let terminal_events = cx.subscribe(&terminals, Self::on_terminal_event);
+        let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -198,6 +200,7 @@ impl Cockpit {
             _events: [
                 terminal_events,
                 cx.observe_self(|this, cx| this.follow_troubles(cx)),
+                setups,
             ],
         }
     }
