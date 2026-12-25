@@ -91,6 +91,10 @@ fn row(name: &str, is_missing: bool) -> PopupMenuItem {
 }
 
 impl NewSessionForm {
+    pub(super) fn leaves_the_task(&self, cx: &App) -> bool {
+        !self.takes_a_task() && !self.task.read(cx).value().trim().is_empty()
+    }
+
     pub(super) fn takes_a_task(&self) -> bool {
         matches!(self.choices.agent, AgentKind::Claude | AgentKind::Acp)
     }

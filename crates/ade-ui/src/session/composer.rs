@@ -18,7 +18,6 @@ use super::controls::{Controls, Room};
 use super::{composer_keys, effort, goal, guests, message_acts, notice, shelf, slash_list, usage};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
-use crate::ids;
 use crate::motion::entering;
 use crate::status::agent_with_model;
 use crate::team::measure::width_of;

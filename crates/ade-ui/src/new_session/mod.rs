@@ -340,10 +340,6 @@ impl NewSessionForm {
         self.can_start(cx).then(|| self.start_focus.clone())
     }
 
-    fn leaves_the_task(&self, cx: &App) -> bool {
-        !self.takes_a_task() && !self.task.read(cx).value().trim().is_empty()
-    }
-
     fn written_task(&self, cx: &App) -> Option<String> {
         let written = self.task.read(cx).value().trim().to_owned();
         (self.takes_a_task() && !written.is_empty()).then_some(written)
