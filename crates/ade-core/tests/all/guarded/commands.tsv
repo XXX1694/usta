@@ -183,6 +183,7 @@ server	ssh h 'find / -exec rm {} +'
 server	ssh h 'git pull'
 server	ssh h 'docker exec web rm a'
 server	vercel promote x
+server	npx -y vercel@latest --prod
 quiet	gh pr view 5
 quiet	docker ps
 quiet	docker compose logs -f web
@@ -287,3 +288,5 @@ quiet	yarn build
 quiet	bun run test
 quiet	gcloud compute ssh vm --command=uptime
 quiet	PGHOST=localhost alembic upgrade head
+quiet	docker --context orbstack compose up -d
+quiet	docker --context prod exec web cat f
