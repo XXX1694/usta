@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.3-beta, 2026-12-25
+
+### Added
+
+
+
+### Fixed
+
+- What you write in the folder while a merge is being checked stays, also when the check does not hear at once that the merge was stopped.
+- Two merges that begin in the same moment no longer get in each other's way right after an update of Usta.
+- A long answer goes exactly as far as the hand scrolls it. An answer longer than about 2,000 Cyrillic letters, a large diagram in it, an earlier page that arrives or a step that leaves the chat no longer throw the text up or down.
+- In Changes, a file that the agent adds above the one you read does not move it.
+
 ## 0.6.2-beta, 2026-12-25
 
 ### Added
