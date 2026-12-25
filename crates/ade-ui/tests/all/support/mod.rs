@@ -28,11 +28,11 @@ use ade_core::{
     AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, Project, SessionId, SessionTask,
     Stage, Surface, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
 };
-use ade_ui::Shell;
 use ade_ui::terminal::TerminalView;
+use ade_ui::{Shell, quit};
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{App, AppContext as _, Entity, TestAppContext, VisualTestContext};
 
 use self::closing::closes_with_the_test;
 use crate::script::script;
@@ -151,6 +151,10 @@ pub fn cockpit(
     cx: &mut VisualTestContext,
 ) -> Entity<ade_ui::cockpit::Cockpit> {
     shell.read_with(cx, |shell, _| shell.cockpit().clone())
+}
+
+pub fn quitting_warns(cockpit: &Entity<ade_ui::cockpit::Cockpit>, cx: &App) -> Option<String> {
+    quit::parting_of(cockpit, quit::Why::Asked, cx).map(|parting| parting.note)
 }
 
 pub fn use_plain_shell(shell: &Entity<Shell>, cx: &mut VisualTestContext) {

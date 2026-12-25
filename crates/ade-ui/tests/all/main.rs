@@ -112,6 +112,7 @@ mod project_edits;
 mod projects;
 mod prompt;
 mod questions;
+mod quit_git;
 mod quit_question;
 mod quit_system;
 mod readiness;

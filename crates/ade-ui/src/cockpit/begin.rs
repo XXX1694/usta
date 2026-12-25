@@ -3,6 +3,7 @@ use ade_core::SessionId;
 use gpui_kit::{AppContext as _, Context};
 
 use super::Cockpit;
+use super::at_work::GitWork;
 use super::review::GitNote;
 use crate::fault::{Doing, about_git};
 
@@ -12,7 +13,7 @@ impl Cockpit {
             return;
         };
         let (root, project) = (known.project_root.clone(), known.project_id);
-        if !self.begin_review(&root) {
+        if !self.begin_review(&root, Some(GitWork::Commit)) {
             return;
         }
         let doing = Doing {

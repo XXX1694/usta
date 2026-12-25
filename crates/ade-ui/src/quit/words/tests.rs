@@ -8,6 +8,7 @@ fn work(working: usize, running: usize, queued: usize) -> Work<'static> {
         queued,
         is_kept: true,
         runs: &[],
+        git: &[],
     }
 }
 
@@ -161,4 +162,30 @@ fn nothing_is_promised_while_nothing_is_kept() {
     };
     let (_, note, _) = asked(Why::LogOut, &lost);
     assert!(!note.contains("saved. Open Usta"), "{note}");
+}
+
+#[test]
+fn the_end_of_the_day_says_what_git_leaves_half_done() {
+    let git = |git: &'static [GitWork], running: usize| Work {
+        git,
+        ..work(running, running, 0)
+    };
+    assert_eq!(
+        asked(Why::LogOut, &git(&[GitWork::Merge], 0)),
+        (
+            "A merge stops when you log out".to_owned(),
+            "It can stay half done. Cancel lets it finish.".to_owned(),
+            "Stop and log out"
+        )
+    );
+    let (title, note, _) = asked(Why::Restart, &git(&[GitWork::Commit, GitWork::Push], 0));
+    assert_eq!(title, "2 git actions stop when the Mac restarts");
+    assert_eq!(note, "They can stay half done. Cancel lets them finish.");
+    let (title, note, _) = asked(Why::ShutDown, &git(&[GitWork::Push], 1));
+    assert_eq!(title, "1 agent stops when the Mac shuts down");
+    assert!(
+        note.ends_with("A push is under way and can stay half done."),
+        "{note}"
+    );
+    assert_eq!(parting(Why::LogOut, &git(&[], 0)), None);
 }
