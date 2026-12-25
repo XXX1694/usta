@@ -55,7 +55,7 @@ impl Ground {
                 self.yard.reclaims(slot, &self.session.to_string(), branch)
             }
             (TaskPlace::SameCopy(_), None) => {
-                return Err(QueueReason::Copy("the copy is gone".to_owned()));
+                return Err(QueueReason::FolderGone);
             }
         };
         let equipped = equipped.map_err(|error| not_ready(&error))?;
@@ -123,8 +123,8 @@ impl Drive {
         let root = self.roots.get(&task.project_id);
         let (Some(session), Some(root), Some(outfit)) = (task.session_id, root, &self.outfit)
         else {
-            let gone = QueueReason::Copy("the project is gone".to_owned());
-            let _ = self.own.send(Word::Ready(id, Err(gone)));
+            let gone = Err(QueueReason::FolderGone);
+            let _ = self.own.send(Word::Ready(id, gone));
             return;
         };
         let owner = match task.place {

@@ -20,6 +20,7 @@ pub enum QueueReason {
     Reserve,
     BeforeNotGood,
     Copy(String),
+    FolderGone,
     Setup(String),
     NoSpace,
     Hooks(String),
@@ -60,6 +61,7 @@ impl QueueReason {
         matches!(
             self,
             QueueReason::Copy(_)
+                | QueueReason::FolderGone
                 | QueueReason::Setup(_)
                 | QueueReason::NoSpace
                 | QueueReason::Hooks(_)
@@ -100,6 +102,7 @@ impl QueueReason {
             QueueStep::Failed => matches!(
                 self,
                 Why::Copy(_)
+                    | Why::FolderGone
                     | Why::Setup(_)
                     | Why::NoSpace
                     | Why::Hooks(_)

@@ -4,8 +4,12 @@ use ade_core::{
     Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
     TaskSession, time,
 };
+use ade_project::gates;
 use chrono::{DateTime, TimeDelta, Utc};
+use tokio::task::spawn_blocking;
 
+use super::Word;
+use super::agent::own_checks;
 use super::drive::{Drive, said};
 
 const GOES_ON_ALONE_AFTER: TimeDelta = TimeDelta::minutes(10);
@@ -61,11 +65,37 @@ impl Drive {
             },
             Rise::AsksTheTalk => self.asks_the_talk(id, &task, session).await,
             Rise::WasCut => self.was_cut(id, session).await,
-            Rise::ChecksAgain => {
-                let told = "Usta was closed while the checks ran".to_owned();
-                self.moves(id, QueueNews::ChecksDidNotRun(told)).await;
-            }
+            Rise::ChecksAgain => self.checks_again(id, &task, session),
         }
+    }
+
+    fn checks_again(&self, id: QueueTaskId, task: &QueuedTask, session: Option<Arc<TaskSession>>) {
+        let (Some(outfit), Some(session)) = (&self.outfit, session) else {
+            return;
+        };
+        let (approvals, project) = (self.grounds.approvals.clone(), task.project_id);
+        let (own_checks, shell) = (own_checks(&task.check), outfit.kit.shell.clone());
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            let known = spawn_blocking(move || match own_checks {
+                Some(own) => Some(own),
+                None => approvals.load(project).ok().flatten(),
+            });
+            let plan = known.await.ok().flatten();
+            let news = match plan.filter(|plan| !plan.checks.is_empty()) {
+                Some(plan) => {
+                    let report = gates::run(&shell, &session.project_root, &plan, |_| {}).await;
+                    match report.passed() {
+                        true => QueueNews::Passed {
+                            asks_in_words: false,
+                        },
+                        false => QueueNews::DidNotPass(report.for_agent()),
+                    }
+                }
+                None => QueueNews::ChecksDidNotRun(String::new()),
+            };
+            let _ = own.send(Word::News(id, news));
+        });
     }
 
     async fn asks_the_talk(

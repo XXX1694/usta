@@ -198,6 +198,7 @@ impl Drive {
             Word::Ready(id, Err(why)) => {
                 self.moves(id, QueueNews::IsNotReady(why)).await;
             }
+            Word::News(id, news) => drop(self.moves(id, news).await),
             Word::SetUp(id, failed) => self.is_set_up(id, failed).await,
             Word::Delivered(id, why, how) => self.was_delivered(id, why, how).await,
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,

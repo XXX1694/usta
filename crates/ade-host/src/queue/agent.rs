@@ -16,7 +16,6 @@ use crate::wire::Spawn;
 
 const GO_ON: &str = "continue";
 const LAST_LINES: usize = 12;
-const OWN_CHECK: &str = "The check of this task";
 
 fn with_shared_caches(mut options: SpawnOptions, session: &TaskSession) -> SpawnOptions {
     if let Some(home) = std::env::home_dir().filter(|_| session.slot.is_some()) {
@@ -25,6 +24,14 @@ fn with_shared_caches(mut options: SpawnOptions, session: &TaskSession) -> Spawn
         }
     }
     options
+}
+
+pub(super) fn own_checks(asked: &TaskCheck) -> Option<Gates> {
+    match asked {
+        TaskCheck::Project => None,
+        TaskCheck::Own(line) => Some(Gates::of([Check::new(line, line)])),
+        TaskCheck::None => Some(Gates::default()),
+    }
 }
 
 impl Drive {
@@ -49,12 +56,9 @@ impl Drive {
 
     fn is_checked_as_asked(&self, id: QueueTaskId, session: SessionId) {
         let checks = &self.grounds.checks;
-        match self.task(id).map(|task| &task.check) {
-            Some(TaskCheck::Project) | None => checks.are_the_projects(session),
-            Some(TaskCheck::Own(line)) => {
-                checks.are(session, Gates::of([Check::new(OWN_CHECK, line)]))
-            }
-            Some(TaskCheck::None) => checks.are(session, Gates::default()),
+        match self.task(id).map(|task| own_checks(&task.check)) {
+            Some(Some(own)) => checks.are(session, own),
+            Some(None) | None => checks.are_the_projects(session),
         }
     }
 
