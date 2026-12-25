@@ -343,7 +343,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             });
         }
         match (pretend, launch.scene) {
-            (Some(toolbox), Some(scene)) => stage::set(scene, &shell, toolbox, &bus, cx),
+            (Some(toolbox), Some(scene)) => {
+                stage::set(scene, &shell, toolbox, &bus, cx);
+                stage::remembers(scene, &cockpit, cx);
+            }
             (Some(toolbox), None) => {
                 cockpit.update(cx, |cockpit, cx| cockpit.use_tools(toolbox, None, cx));
             }
