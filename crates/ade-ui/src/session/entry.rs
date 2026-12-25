@@ -77,7 +77,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
     let coded = label.code.is_some();
     let ink = tint.unwrap_or(if at_work { theme.ring } else { quiet });
     let lit = tint.is_some() || at_work;
-    let sign = emblem(ids::emblem(key), icon, named, sheet::ENTRY, ink)
+    let sign = emblem(ids::emblem(key), icon, named, sheet::ENTRY.px(), ink)
         .group_hover(ROW_GROUP, move |sign| {
             sign.text_color(if lit { ink } else { bright })
         })
@@ -166,7 +166,7 @@ pub(super) fn answered(
 ) -> AnyElement {
     let quiet = cx.theme().muted_foreground;
     let line = sheet::ENTRY;
-    let sign = emblem(ids::emblem(key), icon, word, line, quiet).into_any_element();
+    let sign = emblem(ids::emblem(key), icon, word, line.px(), quiet).into_any_element();
     let (beside, inline) = sheet.placed(sign);
     let body = h_flex()
         .id(id)

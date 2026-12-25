@@ -23,7 +23,7 @@ const WHY_GO_ON: &str = "Goes on without this step";
 fn brand(cx: &App) -> Div {
     h_flex()
         .gap(space::S3)
-        .child(brand_mark(size::TILE, cx))
+        .child(brand_mark(size::TILE.px(), cx))
         .child(div().type_heading().child(NAME))
 }
 

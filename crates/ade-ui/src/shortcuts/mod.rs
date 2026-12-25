@@ -4,6 +4,7 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, Context, Entity, KeyBinding, Window, actions};
 
+use crate::closed;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
@@ -49,7 +50,7 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
+    let own = [
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-n", NewSession, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
@@ -71,9 +72,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-i", CycleModel, None),
         KeyBinding::new("cmd-shift-e", OpenEffort, None),
         KeyBinding::new("cmd-shift-.", StopAgent, None),
-    ]);
-    cx.bind_keys(ide::bindings());
-    cx.bind_keys(menu::bindings());
+    ];
+    let all = own
+        .into_iter()
+        .chain(ide::bindings())
+        .chain(menu::bindings());
+    cx.bind_keys(closed::open_bindings(all));
 }
 
 fn anywhere<A: Action>(

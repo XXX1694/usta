@@ -94,7 +94,7 @@ pub fn chapter(
 ) -> Div {
     let (title, quiet) = (title.into(), cx.theme().muted_foreground);
     let (beside, over) = if leaf.annotated() {
-        let label = aside(title, face::BODY, size::TITLE_LINE, quiet);
+        let label = aside(title, face::BODY.px(), size::TITLE_LINE.px(), quiet);
         (Some(div().w_full().pt(measure::ROW).child(label)), None)
     } else {
         (None, Some(above(title, quiet)))
@@ -194,7 +194,7 @@ pub fn field(
 ) -> Stateful<Div> {
     let quiet = cx.theme().muted_foreground;
     let (beside, over) = if leaf.annotated() {
-        let label = aside(label, face::BODY, measure::FIELD, quiet);
+        let label = aside(label, face::BODY.px(), measure::FIELD.px(), quiet);
         (Some(div().w_full().child(label)), None)
     } else {
         (None, Some(above(label, quiet)))

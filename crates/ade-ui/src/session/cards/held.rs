@@ -50,7 +50,7 @@ impl Held {
             reading: Reading::new(cx),
             card: cx.focus_handle(),
             field: cx.focus_handle(),
-            room: size::ASKED,
+            room: size::ASKED.px(),
             plan: None,
             whole: false,
             says: false,
@@ -88,9 +88,9 @@ impl Held {
         let around = if card > block && block > px(0.) {
             card - block
         } else {
-            size::AROUND_ASKED
+            size::AROUND_ASKED.px()
         };
-        self.room = (feed - around - space::S6 - space::S3).max(size::ASKED_LEAST);
+        self.room = (feed - around - space::S6 - space::S3).max(size::ASKED_LEAST.px());
     }
 
     pub(crate) fn words(&self, cx: &App) -> Option<String> {
@@ -101,7 +101,7 @@ impl Held {
 
 pub(crate) fn room(prose: bool, window: &Window) -> Pixels {
     let cap = if prose { size::PLAN } else { size::ASKED };
-    cap.min(window.viewport_size().height * ROOM_SHARE)
+    cap.px().min(window.viewport_size().height * ROOM_SHARE)
 }
 
 pub(super) struct Options {

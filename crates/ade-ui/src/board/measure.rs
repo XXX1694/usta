@@ -20,11 +20,14 @@ impl Grid {
         };
         let count = lanes.max(1) as f32;
         let whole = center - edge * 2.;
-        let least = (whole * board::STEPS_SHARE).clamp(board::STEPS.start, board::STEPS.end);
+        let least =
+            (whole * board::STEPS_SHARE).clamp(board::STEPS.start.px(), board::STEPS.end.px());
         let fair = (whole - least - board::GAP * count) / count;
-        let lane = fair.clamp(board::LANE.start, board::LANE.end).floor();
+        let lane = fair
+            .clamp(board::LANE.start.px(), board::LANE.end.px())
+            .floor();
         let left = whole - (lane + board::GAP) * count;
-        let steps = left.clamp(least, board::STEPS.end).floor();
+        let steps = left.clamp(least, board::STEPS.end.px()).floor();
         let share = if has_a_phone {
             board::PHONE
         } else {
