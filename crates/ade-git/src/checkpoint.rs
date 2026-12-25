@@ -1,6 +1,8 @@
 mod files;
+mod foresee;
 mod going;
 mod heirs;
+mod mine;
 mod points;
 mod shadow;
 
@@ -8,22 +10,24 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ade_core::{Checkpoint, ProvenChange, WentBack};
+use ade_core::{Checkpoint, Moment, ProvenChange, WentBack};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::error::GitError;
 use crate::repo;
 use files::{Seen, ignored_by_git, seen_by_git};
-use going::Going;
 use points::About;
 use shadow::Shadow;
 
 pub(crate) use heirs::hand_over;
 
-const KEPT_DAYS: i64 = 7;
-const KEPT_IN_A_SESSION: usize = 50;
+const KEPT_DAYS: i64 = 30;
+const KEPT_IN_A_SESSION: usize = 200;
 const LONGEST_NOTE: usize = 120;
 const BEFORE_GOING_BACK: &str = "Before going back";
+const AFTER_GOING_BACK: &str = "After going back";
+const AFTER_THE_TURN: &str = "After the turn";
+const AT_WORK_AGAIN: &str = "At work again";
 
 #[derive(Clone, Debug)]
 pub struct Checkpoints {
@@ -31,6 +35,7 @@ pub struct Checkpoints {
     git_dir: PathBuf,
     common: PathBuf,
     session: String,
+    most: usize,
 }
 
 impl Checkpoints {
@@ -45,7 +50,12 @@ impl Checkpoints {
             git_dir: repo::git_dir(&repository)?,
             common: repo::common_dir(&repository)?,
             session: session.to_owned(),
+            most: KEPT_IN_A_SESSION,
         })
+    }
+
+    pub fn keeping(self, most: usize) -> Self {
+        Self { most, ..self }
     }
 
     pub fn root(&self) -> &Path {
@@ -61,37 +71,62 @@ impl Checkpoints {
     }
 
     pub fn take_while(&self, note: &str, begun: &AtomicBool) -> Result<Checkpoint, GitError> {
+        self.take_at(Moment::Before, note, begun)
+    }
+
+    pub fn mark(&self, moment: Moment) -> Result<Checkpoint, GitError> {
+        let note = match moment {
+            Moment::After => AFTER_THE_TURN,
+            Moment::Again => AT_WORK_AGAIN,
+            Moment::Before | Moment::Saved => BEFORE_GOING_BACK,
+        };
+        self.take_at(moment, note, &AtomicBool::new(false))
+    }
+
+    fn take_at(
+        &self,
+        moment: Moment,
+        note: &str,
+        begun: &AtomicBool,
+    ) -> Result<Checkpoint, GitError> {
         let shadow = self.open()?;
-        let taken = self.take_in(&shadow, note, begun)?;
-        shadow.sweep(Some((&self.session, KEPT_IN_A_SESSION)), oldest())?;
+        let taken = self.take_in(&shadow, (moment, note), begun)?;
+        shadow.sweep(Some((&self.session, self.most)), oldest())?;
         Ok(taken)
     }
 
     pub fn list(&self) -> Result<Vec<Checkpoint>, GitError> {
-        self.existing()?
-            .map_or_else(|| Ok(Vec::new()), |shadow| shadow.kept(&self.session))
+        let Some(shadow) = self.existing()? else {
+            return Ok(Vec::new());
+        };
+        let mut kept = shadow.kept(&self.session)?;
+        kept.retain(Checkpoint::is_for_a_person);
+        Ok(kept)
     }
 
     pub fn go_back(&self, id: &str) -> Result<WentBack, GitError> {
+        self.go_back_as_seen(id, None, &[])
+    }
+
+    pub fn go_back_as_seen(
+        &self,
+        id: &str,
+        seen: Option<&str>,
+        leave: &[String],
+    ) -> Result<WentBack, GitError> {
         let shadow = self.open()?;
         let wanted = shadow.commit(&self.session, id)?;
         let then = shadow.about(&wanted)?;
-        let saved = self.take_in(&shadow, BEFORE_GOING_BACK, &AtomicBool::new(false))?;
+        let begun = AtomicBool::new(false);
+        let saved = self.take_in(&shadow, (Moment::Saved, BEFORE_GOING_BACK), &begun)?;
         let now = shadow.commit(&self.session, &saved.id)?;
-        let may_remove = then.ignored.is_some();
-        let unknown_then = [then.left_out, then.ignored.unwrap_or_default()].concat();
-        let going = Going {
-            root: &self.root,
-            shadow: &shadow,
-            now: shadow.known()?.into_iter().collect(),
-            unknown_now: &saved.left_out,
-            unknown_then: &unknown_then,
-            may_remove,
-            modes: &then.modes,
-        };
-        let way = going.plan(&now, &wanted)?;
-        let way = going.go(&wanted, way)?;
+        self.is_as_seen(&shadow, (&saved.id, &now), seen)?;
+        let way = self.way(&shadow, (&now, &wanted), &then, (&saved.left_out, leave))?;
+        let way = self.ground(&shadow, &then).go(&wanted, way)?;
+        let _ = self.take_in(&shadow, (Moment::After, AFTER_GOING_BACK), &begun);
+        let left_mine = way.kept.iter().filter(|path| leave.contains(path));
         Ok(WentBack {
+            left_mine: left_mine.cloned().collect(),
             to: id.to_owned(),
             commits_stay: then.head != shadow.head(),
             saved,
@@ -152,7 +187,7 @@ impl Checkpoints {
     fn take_in(
         &self,
         shadow: &Shadow,
-        note: &str,
+        (moment, note): (Moment, &str),
         begun: &AtomicBool,
     ) -> Result<Checkpoint, GitError> {
         let note: String = note
@@ -170,6 +205,7 @@ impl Checkpoints {
                 ignored: ignored_by_git(&self.root)?,
                 head: shadow.head(),
                 late: begun.load(Ordering::SeqCst),
+                moment,
             };
             shadow.keep(&self.session, milliseconds(), &note, &about)
         };

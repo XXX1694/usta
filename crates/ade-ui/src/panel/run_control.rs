@@ -4,7 +4,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, div};
+use gpui_kit::{AnyElement, App, Context, Entity, TestSupportExt, div};
 
 use super::Panel;
 use crate::cockpit::{Cockpit, RunState};
@@ -18,6 +18,7 @@ pub(super) struct RunControl {
     session: SessionId,
     state: RunState,
     setup: Option<String>,
+    place: Option<String>,
 }
 
 impl RunControl {
@@ -28,6 +29,7 @@ impl RunControl {
             session,
             state: view.run_state(session, cx),
             setup: view.setup_command(session).map(str::to_owned),
+            place: view.place_of_the_page(session),
         }
     }
 
@@ -95,6 +97,7 @@ pub(super) fn strip_control(run: &RunControl, runs_below: bool, cx: &App) -> Opt
     let theme = cx.theme();
     let setup = run.setup_button(cx);
     let command = run.command().filter(|_| !runs_below);
+    let place = run.place.clone().filter(|_| command.is_some());
     if setup.is_none() && command.is_none() {
         return None;
     }
@@ -109,6 +112,13 @@ pub(super) fn strip_control(run: &RunControl, runs_below: bool, cx: &App) -> Opt
                         .truncate()
                         .text_color(theme.muted_foreground),
                 )
+            }))
+            .children(place.map(|place| {
+                mono(place, cx)
+                    .id(ids::PREVIEW_PLACE)
+                    .flex_none()
+                    .text_color(theme.muted_foreground)
+                    .test_support()
             }))
             .children(setup)
             .when(command.is_some(), |row| row.child(run.button(cx)))

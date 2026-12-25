@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
 use ade_words as say;
@@ -6,19 +7,20 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, div};
+use gpui_kit::{AnyElement, App, Context, FontWeight, TestSupportExt, Window, div, px};
 
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, runtime, verification};
 use crate::agent_look::{Sign, sign_of};
-use crate::cockpit::surface_of;
+use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
 use crate::format::is_web_address;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
+use crate::team::measure::width_of;
 use crate::theme::layout;
-use crate::tokens::{size, space, width};
+use crate::tokens::{Type, face, press, size, space, width};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
@@ -47,12 +49,31 @@ fn open_settings(panel: &Panel, session: SessionId, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+fn starting(since: Duration) -> String {
+    let starts = say::fault::app_starts();
+    match since < TAKES_LONG {
+        true => starts.to_owned(),
+        false => format!("{starts} {}", say::units::seconds(since.as_secs())),
+    }
+}
+
+fn left_a_port(panel: &Panel, session: SessionId, cx: &App) -> Option<AnyElement> {
+    let (taken, port) = panel.cockpit.read(cx).left_a_taken_port(session)?;
+    let told = div()
+        .id(ids::PREVIEW_PORT)
+        .flex_none()
+        .w_full()
+        .px(space::S5)
+        .pb(space::S2)
+        .type_note()
+        .text_color(cx.theme().muted_foreground)
+        .child(say::fault::port_left_to_another(taken, port))
+        .test_support();
+    Some(told.into_any_element())
+}
+
 fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
-    let address = panel
-        .cockpit
-        .read(cx)
-        .preview_address(session)
-        .map(str::to_owned);
+    let address = panel.cockpit.read(cx).preview_address(session);
     let view = panel.cockpit.read(cx);
     let is_page = address.as_deref().is_none_or(is_web_address);
     if let Some(fault) = view.fault_of_the_app_in(session, cx).filter(|_| is_page) {
@@ -60,6 +81,9 @@ fn web(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Stage {
             body: in_the_middle(ids::SERVER, fault, panel),
             runs_here: true,
         };
+    }
+    if let Some(since) = view.starts_for(session, cx) {
+        return Stage::filled(empty_state(starting(since), None, cx).into_any_element());
     }
     let blind = view.fault_of_device(Surface::Web);
     let (title, action) = match address {
@@ -121,7 +145,7 @@ pub(super) fn preview(
     session: &TaskSession,
     steps: &[Arc<TraceEvent>],
     checks: &[Arc<TraceEvent>],
-    cx: &Context<Panel>,
+    (window, cx): (&Window, &Context<Panel>),
 ) -> AnyElement {
     let view = panel.cockpit.read(cx);
     if view.state().project_of(session).is_none() {
@@ -143,7 +167,8 @@ pub(super) fn preview(
     let steps = steps_on(active, &view.surfaces_of(session), steps);
     let surfaces = surfaces(panel, session, active, cx);
     let control = strip_control(&run, stage.runs_here, cx);
-    let board = (active != Surface::Runtime).then(|| several_devices(panel, cx));
+    let is_named = has_room_for_the_board(panel, session, window, cx);
+    let board = (active != Surface::Runtime).then(|| several_devices(panel, is_named, cx));
     let strip = (surfaces.is_some() || control.is_some() || board.is_some()).then(|| {
         h_flex()
             .flex_none()
@@ -165,6 +190,7 @@ pub(super) fn preview(
     v_flex()
         .size_full()
         .children(strip)
+        .children(left_a_port(panel, session.id, cx))
         .child(div().flex_1().min_h_0().child(stage.body))
         .when(!steps.is_empty(), |body| {
             body.child(verification::verification(&steps, cx))
@@ -184,12 +210,27 @@ fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec
     steps.iter().filter(is_here).cloned().collect()
 }
 
-fn several_devices(panel: &Panel, cx: &App) -> Button {
+fn has_room_for_the_board(panel: &Panel, session: &TaskSession, window: &Window, cx: &App) -> bool {
+    let cockpit = panel.cockpit.read(cx);
+    let surfaces = cockpit.surfaces_of(session);
+    let words = surfaces.iter().map(|surface| surface.label());
+    let words = words.chain([say::panel::device_board()]);
+    let words = words.map(|word| {
+        let size = face::META.px();
+        width_of(word, size, FontWeight::MEDIUM, window, cx)
+    });
+    let between = space::S6 * surfaces.len() as f32;
+    let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
+    let room = cockpit.panel_width() - space::S5 * 2. - between - button;
+    let is_wide = cockpit.fit_widths().panel >= layout::PANEL_WIDTH;
+    is_wide && px(words.sum()) <= room
+}
+
+fn several_devices(panel: &Panel, is_named: bool, cx: &App) -> Button {
     let cockpit = panel.cockpit.clone();
-    let roomy = panel.cockpit.read(cx).fit_widths().panel >= layout::PANEL_WIDTH;
     Button::new(ids::PREVIEW_BOARD)
         .icon(inline_icon(IconName::Columns3))
-        .when(roomy, |button| button.label(say::panel::device_board()))
+        .when(is_named, |button| button.label(say::panel::device_board()))
         .accessibility_label(say::panel::device_board())
         .tooltip_with_action(say::panel::device_board(), &ShowBoard, None)
         .word(cx.theme().muted_foreground, cx)
@@ -248,4 +289,15 @@ fn surfaces(
         },
         cx,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_start_shows_its_time_when_it_takes_long() {
+        assert_eq!(starting(Duration::from_millis(2_900)), "Starting…");
+        assert_eq!(starting(Duration::from_secs(4)), "Starting… 4s");
+    }
 }

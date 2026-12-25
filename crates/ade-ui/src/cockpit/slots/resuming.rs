@@ -1,12 +1,10 @@
-use std::sync::Arc;
-
-use ade_core::{BusEvent, SessionId, TaskSession};
+use ade_core::{SessionChange, SessionId};
 use ade_words::{Told, Tongue, said_in};
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::arrival::Vantage;
 use super::problem::told;
-use super::work::{self, explain};
+use super::work::explain;
 use crate::cockpit::Cockpit;
 use crate::fault::Fault;
 use crate::toasts;
@@ -63,7 +61,7 @@ impl Cockpit {
         let holder = id.to_string();
         let title = session.title.clone();
         let job = cx.background_spawn(async move {
-            work::reclaim(&yard, index, &holder, &branch)
+            yard.reclaims(index, &holder, &branch)
                 .map_err(|error| explain(&error, &yard, Some(id)))
         });
         cx.spawn_in(window, async move |this, cx| {
@@ -95,16 +93,8 @@ impl Cockpit {
     }
 
     fn say_slot_is_gone(&mut self, id: SessionId, fault: &Fault, cx: &mut Context<Self>) {
-        let Some(mut session) = self
-            .state
-            .session(id)
-            .map(|known| TaskSession::clone(known))
-        else {
-            return;
-        };
         let why = said_in(Tongue::English, || fault.headline());
-        session.does(Told::NotResumed { why });
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        let note = Told::NotResumed { why }.into();
+        self.change(id, &SessionChange::Noted(note), cx);
     }
 }

@@ -3,9 +3,11 @@ use std::env;
 const FALLBACK_SHELL: &str = "/bin/sh";
 const ENV_PROGRAM: &str = "/usr/bin/env";
 
-const SESSION_VARIABLES: [&str; 15] = [
+const SESSION_VARIABLES: [&str; 17] = [
     "USTA_SESSION",
     ade_core::HELD_BY,
+    "USTA_PORT",
+    "USTA_PORTS",
     "CLAUDECODE",
     "CLAUDE_PID",
     "CLAUDE_EFFORT",

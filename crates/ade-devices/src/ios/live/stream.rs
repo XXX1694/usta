@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use ade_core::takes_nothing_along;
+use ade_core::{Program, takes_nothing_along};
 
 use super::axe::AxeHand;
 use super::canvas::Canvas;
@@ -14,7 +14,6 @@ use super::way::{End, Power, Running, Stage};
 use crate::error::DeviceError;
 use crate::live::{Act, Pace, Picture, Surface};
 use crate::parting::joined;
-use crate::program::Program;
 
 const THREAD: &str = "usta-axe-stream";
 const TURNING: &str = "usta-axe-turns";

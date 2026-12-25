@@ -330,7 +330,6 @@ pub(super) fn footer(
         busy,
     };
     let stat = view.stat();
-    let shown = !view.files.is_empty();
     let evidence = panel.cockpit.read(cx).evidence_of(session);
     let line = match panel.review.writes {
         true => cx.theme().ring,
@@ -347,7 +346,7 @@ pub(super) fn footer(
                         .flex_1()
                         .min_w_0(),
                 )
-                .when(shown && panel.can_split(cx), |row| {
+                .when(!view.files.is_empty() && panel.can_split(cx), |row| {
                     row.mr(-space::S2)
                         .child(layout_button(panel.shows_split(), cx))
                 }),
@@ -387,8 +386,10 @@ pub(super) fn footer(
                 .child(branch(view, cx))
                 .child(
                     h_flex()
-                        .flex_none()
+                        .min_w_0()
                         .ml_auto()
+                        .flex_wrap()
+                        .justify_end()
                         .gap(space::S1)
                         .children(session.slot.map(|_| around.merge(cx)))
                         .child(around.publish(cx))

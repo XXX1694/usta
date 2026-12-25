@@ -1,10 +1,10 @@
-use ade_core::TextSize;
+use ade_core::{Density, TextSize};
 use gpui_kit::{App, Context, ListState, Pixels, Window};
 
 use crate::look::{self, Look};
 use crate::offscreen;
 use crate::prefs;
-use crate::tokens::scale::{Size, scale, set_scale};
+use crate::tokens::scale::{Size, density, scale, set_density, set_scale};
 use crate::tokens::space;
 
 pub fn follow(chosen: TextSize, cx: &mut App) {
@@ -13,6 +13,19 @@ pub fn follow(chosen: TextSize, cx: &mut App) {
         return;
     }
     set_scale(wanted);
+    lay_out_again(cx);
+}
+
+pub fn follow_density(chosen: Density, cx: &mut App) {
+    let wanted = offscreen::pretended_density().unwrap_or(chosen);
+    if density() == wanted {
+        return;
+    }
+    set_density(wanted);
+    lay_out_again(cx);
+}
+
+fn lay_out_again(cx: &mut App) {
     if cx.has_global::<Look>() {
         look::wear_again(cx);
         cx.refresh_windows();

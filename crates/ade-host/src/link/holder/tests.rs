@@ -1,10 +1,15 @@
+use std::collections::HashMap;
 use std::net::Shutdown;
 use std::os::unix::net;
+use std::sync::Mutex;
 
-use ade_terminal::{Command, Rgb};
+use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
+use serde_json::Value;
 
 use super::*;
-use crate::wire::{End, Seen};
+use crate::link::ends::Kept;
+use crate::link::speech::Tells;
+use crate::wire::{End, LedgerIs, Seen, Spawn};
 
 struct Broken {
     holder: Holder,
@@ -32,7 +37,13 @@ fn broken() -> Broken {
         window: WindowId::new(),
         ends: Arc::new(Mutex::new(HashMap::from([(terminal, kept)]))),
         given: mpsc::unbounded_channel().1,
+        flushed: mpsc::unbounded_channel().1,
         tells: watch::Sender::new(None),
+        tells_there: watch::Sender::default(),
+        speech: Speech::over(None, Tells::default()),
+        lent: Lent::default(),
+        is_back: false,
+        stops: None,
         unsaid: Unsaid::default(),
     };
     let (ours, _theirs) = net::UnixStream::pair().unwrap();
@@ -60,25 +71,55 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
             title: None,
             size,
             ended,
+            about: Value::Null,
         }],
         heard: 0,
         refused: Vec::new(),
+        ledger: LedgerIs::Nowhere,
     }
 }
 
 #[tokio::test]
-async fn a_word_that_did_not_go_out_is_told_back() {
+async fn a_word_that_did_not_go_out_waits_a_moment_and_is_told_back_then() {
     let mut broken = broken();
-    let order = ToHost::Input(broken.terminal, b"make ship".to_vec());
-    assert!(broken.holder.gives(&mut broken.to, order).await.is_err());
-    let told = broken.events.try_recv().unwrap();
-    assert_eq!(told, TerminalEvent::NotTyped(9));
+    let word = |text: &str| ToHost::Input(broken.terminal, text.as_bytes().to_vec());
+    let (first, second) = (word("make "), word("ship"));
+    let said = broken.holder.gives(&mut broken.to, first.clone()).await;
+    assert!(said.is_err());
+    broken.holder.puts_by(Order::Say(second.clone()));
     let known = welcome(broken.terminal, None);
-    assert_eq!(
-        broken.holder.said_again(&known),
-        [],
-        "it is not typed later"
-    );
+    assert_eq!(broken.holder.unsaid.again(&known), [first, second.clone()]);
+
+    broken.holder.puts_by(Order::Say(second));
+    broken.holder.was_tried(2, "nobody is there");
+    assert!(broken.events.try_recv().is_err(), "it may still come back");
+    broken.holder.was_tried(3, "nobody is there");
+    let told = broken.events.try_recv().unwrap();
+    assert_eq!(told, TerminalEvent::NotTyped(4));
+    assert_eq!(broken.holder.unsaid.again(&known), []);
+    let ended = broken.events.try_recv().unwrap();
+    assert_eq!(ended, TerminalEvent::Exited(None), "its host is no more");
+}
+
+#[tokio::test]
+async fn too_much_is_not_kept_for_later() {
+    let mut broken = broken();
+    let page = |letter: u8| ToHost::Input(broken.terminal, vec![letter; 700 * 1024]);
+    let (first, second) = (page(b'a'), page(b'b'));
+    broken.holder.puts_by(Order::Say(first.clone()));
+    broken.holder.puts_by(Order::Say(second));
+    let told = broken.events.try_recv().unwrap();
+    assert_eq!(told, TerminalEvent::NotTyped(700 * 1024));
+    let known = welcome(broken.terminal, None);
+    assert_eq!(broken.holder.unsaid.again(&known), [first]);
+}
+
+#[tokio::test]
+async fn a_link_that_was_dropped_does_not_knock_for_ever() {
+    let broken = broken();
+    let begun = std::time::Instant::now();
+    broken.holder.holds().await;
+    assert!(begun.elapsed() < Duration::from_secs(5));
 }
 
 #[tokio::test]
@@ -94,14 +135,14 @@ async fn an_end_is_asked_for_again_until_the_program_is_gone() {
     );
     let alive = welcome(broken.terminal, None);
     let end = [end];
-    assert_eq!(broken.holder.said_again(&alive), end);
-    assert_eq!(broken.holder.said_again(&alive), end, "until it is gone");
+    assert_eq!(broken.holder.unsaid.again(&alive), end);
+    assert_eq!(broken.holder.unsaid.again(&alive), end, "until it is gone");
     let ended = End {
         code: Some(0),
         signal: None,
     };
     let known = welcome(broken.terminal, Some(ended));
-    assert_eq!(broken.holder.said_again(&known), []);
+    assert_eq!(broken.holder.unsaid.again(&known), []);
 }
 
 #[tokio::test]
@@ -124,8 +165,8 @@ async fn a_terminal_that_was_not_asked_for_is_asked_for_by_the_next_host() {
         ..welcome(broken.terminal, None)
     };
     assert_eq!(broken.holder.still_there(&empty), []);
-    assert_eq!(broken.holder.said_again(&empty), [spawn]);
-    assert_eq!(broken.holder.said_again(&empty), [], "once");
+    assert_eq!(broken.holder.unsaid.again(&empty), [spawn]);
+    assert_eq!(broken.holder.unsaid.again(&empty), [], "once");
 }
 
 #[tokio::test]
@@ -139,5 +180,5 @@ async fn the_colours_are_said_once_and_again_to_the_next_host() {
     assert!(said.is_err());
     assert!(!broken.holder.fits(&colours), "every tab says the same");
     let known = welcome(broken.terminal, None);
-    assert_eq!(broken.holder.said_again(&known), [colours]);
+    assert_eq!(broken.holder.unsaid.again(&known), [colours]);
 }

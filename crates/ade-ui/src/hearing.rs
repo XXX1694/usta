@@ -4,8 +4,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_bridge::Bridge;
+use ade_bridge::{Bridge, Forwarder, Installer};
 use ade_core::EventBus;
+use ade_host::Link;
 use ade_mcp::Toolbox;
 use gpui_kit::{App, Entity};
 use tokio::runtime::Handle;
@@ -22,6 +23,17 @@ pub struct Ear {
     bus: EventBus,
     home: PathBuf,
     toolbox: Toolbox,
+}
+
+pub enum Hears {
+    Here(Box<Bridge>),
+    AtTheHost(Arc<Link>),
+}
+
+impl From<Bridge> for Hears {
+    fn from(bridge: Bridge) -> Self {
+        Hears::Here(Box::new(bridge))
+    }
 }
 
 pub type Heard = Rc<RefCell<(Option<Bridge>, Option<Toolbox>)>>;
@@ -53,20 +65,43 @@ impl Ear {
     }
 }
 
-pub fn settle(
+fn settle_at_the_host(
     cockpit: &Entity<Cockpit>,
-    bridge: Result<Bridge, String>,
+    host: &Arc<Link>,
     ear: Ear,
     heard: &Heard,
     cx: &mut App,
 ) {
-    match bridge {
-        Ok(bridge) => {
+    quit::agents_live_at(Arc::clone(host), cx);
+    host.lends(Arc::new(ear.toolbox.clone()));
+    let installer = Installer::new(Forwarder::at(&ear.home));
+    let (server, toolbox) = (ear.server(), ear.toolbox);
+    heard.replace((None, Some(toolbox.clone())));
+    let playing = toolbox.clone();
+    quit::end_runs_first(move || playing.end_runs(), cx);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.hears(host.falls(), cx);
+        cockpit.use_hooks(installer, cx);
+        cockpit.use_tools(toolbox, server, cx);
+        cockpit.probe_devices(cx);
+    });
+}
+
+pub fn settle(
+    cockpit: &Entity<Cockpit>,
+    hears: Result<Hears, String>,
+    ear: Ear,
+    heard: &Heard,
+    cx: &mut App,
+) {
+    match hears {
+        Ok(Hears::AtTheHost(host)) => settle_at_the_host(cockpit, &host, ear, heard, cx),
+        Ok(Hears::Here(bridge)) => {
             let (installer, server) = (bridge.installer(), ear.server());
             let (falls, address) = (bridge.falls(), bridge.address());
             let (runtime, ending) = (ear.runtime.clone(), bridge.ending());
             let toolbox = ear.toolbox;
-            heard.replace((Some(bridge), Some(toolbox.clone())));
+            heard.replace((Some(*bridge), Some(toolbox.clone())));
             let playing = toolbox.clone();
             quit::end_runs_first(move || playing.end_runs(), cx);
             let hears_out = move || {
@@ -102,7 +137,7 @@ fn try_again(cockpit: &Entity<Cockpit>, ear: Ear, heard: &Heard, cx: &mut App) {
             .unwrap_or_else(|error| Err(error.to_string()));
         cx.update(|cx| {
             if let Some(cockpit) = cockpit.upgrade() {
-                settle(&cockpit, bridge, ear, &heard, cx);
+                settle(&cockpit, bridge.map(Hears::from), ear, &heard, cx);
             }
         });
     })

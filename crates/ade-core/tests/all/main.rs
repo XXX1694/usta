@@ -2,6 +2,11 @@
 
 #[path = "../shared/own_process.rs"]
 mod own_process;
+#[allow(dead_code)]
+#[path = "../shared/pretend.rs"]
+mod pretend;
+#[path = "../shared/script.rs"]
+mod script;
 #[path = "../shared/source.rs"]
 mod source;
 
@@ -23,10 +28,12 @@ mod facts;
 mod held_time;
 mod journal;
 mod journal_calls;
+mod lack;
 mod letters;
 mod open_files;
 mod phone_scenes;
 mod prefs;
+mod program;
 mod proof;
 mod proof_told;
 mod scenes;
@@ -39,6 +46,7 @@ mod store_history;
 mod store_made;
 mod store_packing;
 mod store_pages;
+mod store_ports;
 mod store_private;
 mod store_projects;
 mod store_requests;
@@ -60,5 +68,6 @@ mod timeline_kept;
 mod timeline_labels;
 mod timeline_outputs;
 mod trouble;
+mod veil_over_bus;
 mod whole;
 mod wishes;

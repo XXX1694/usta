@@ -4,7 +4,7 @@ use gpui_kit::base::Spring;
 use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 use gpui_kit::{App, Hsla, Rgba, SharedString};
 
-use super::{Look, code};
+use super::{Look, code, font};
 use crate::theme::{MONO_FONT, UI_FONT};
 use crate::tokens::scale::scale;
 use crate::tokens::{kit, motion, radius};
@@ -55,6 +55,12 @@ fn config(look: &Look, bundled_fonts: bool) -> ThemeConfig {
     if bundled_fonts {
         config.font_family = Some(UI_FONT.into());
         config.mono_font_family = Some(MONO_FONT.into());
+    }
+    if let Some(words) = &look.fonts.words {
+        config.font_family = Some(font::family_of(words).to_owned().into());
+    }
+    if let Some(code) = &look.fonts.code {
+        config.mono_font_family = Some(font::family_of(code).to_owned().into());
     }
     let Look {
         ground,
