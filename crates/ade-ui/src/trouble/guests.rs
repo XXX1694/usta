@@ -69,6 +69,9 @@ pub fn told_of_a_guest(trouble: &Trouble, guest: &Guest, now: DateTime<Utc>, cas
             GuestTrouble::Closed { .. } => (say::guests::closed_by_itself(name), ended.to_owned()),
             GuestTrouble::Deaf => (say::guests::did_not_listen(name), ended.to_owned()),
         },
+        Cause::Cut | Cause::Crashed { .. } | Cause::Killed { .. } => {
+            (told_of(trouble, now, case).headline, ended.to_owned())
+        }
         _ => return told_of(trouble, now, case),
     };
     Told::new(headline, advice)
@@ -77,6 +80,7 @@ pub fn told_of_a_guest(trouble: &Trouble, guest: &Guest, now: DateTime<Utc>, cas
 pub fn acts_of_a_guest(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Acts {
     let goes_on = match (case.runs, case.returns) {
         (true, _) => Act::GoOn,
+        (false, true) if trouble.cut_short => Act::GoOn,
         (false, true) => Act::Resume,
         (false, false) => Act::NewSession,
     };
@@ -91,10 +95,7 @@ pub fn acts_of_a_guest(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Act
             }
             GuestTrouble::Protocol(_) | GuestTrouble::Acp => Acts::only(Act::NewSession),
             GuestTrouble::NotStarted => Acts::only(Act::StartAgain).and(Act::OpenTheGuest),
-            GuestTrouble::Closed { .. } | GuestTrouble::Deaf => Acts::only(match goes_on {
-                Act::Resume if trouble.cut_short => Act::GoOn,
-                goes_on => goes_on,
-            }),
+            GuestTrouble::Closed { .. } | GuestTrouble::Deaf => Acts::only(goes_on),
         },
         Cause::NotStarted | Cause::FolderMissing | Cause::FolderRefused => acts(trouble, now, case),
         _ => Acts::only(goes_on),
@@ -177,6 +178,12 @@ mod tests {
         assert_eq!(main(returns), Some(Act::Resume));
         let guest = Guest::named("gemini", "Gemini CLI");
         let told = told_of_a_guest(&died, &guest, Utc::now(), Case::default());
+        assert_eq!(told.advice, say::guests::stays_to_read());
+        let cut = Trouble::new(Cause::Cut).cutting_short(true);
+        let main = |case| acts_of_a_guest(&cut, Utc::now(), case).main;
+        assert_eq!(main(returns), Some(Act::GoOn));
+        assert_eq!(main(Case::default()), Some(Act::NewSession));
+        let told = told_of_a_guest(&cut, &guest, Utc::now(), Case::default());
         assert_eq!(told.advice, say::guests::stays_to_read());
     }
 
