@@ -38,15 +38,40 @@ fn ask_to_end(ending: Ending) -> Option<String> {
     })
 }
 
-pub(crate) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window, cx: &mut App) {
+pub(super) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window, cx: &mut App) {
     let view = cockpit.read(cx);
     let Some(session) = view.known_session(id) else {
         return;
     };
-    let Some(note) = ask_to_end(view.ending(id, cx)) else {
-        cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx));
+    match ask_to_end(view.ending(id, cx)) {
+        Some(note) => ask_and_end(cockpit, &session, note, window, cx),
+        None => cockpit.update(cx, |cockpit, cx| cockpit.end_session(id, cx)),
+    }
+}
+
+pub(crate) fn end_after_a_question(
+    cockpit: &Entity<Cockpit>,
+    id: SessionId,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let view = cockpit.read(cx);
+    let Some(session) = view.known_session(id) else {
         return;
     };
+    let note = ask_to_end(view.ending(id, cx));
+    let note = note.unwrap_or_else(|| say::session_menu::conversation_stays().to_owned());
+    ask_and_end(cockpit, &session, note, window, cx);
+}
+
+fn ask_and_end(
+    cockpit: &Entity<Cockpit>,
+    session: &TaskSession,
+    note: String,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let id = session.id;
     let question = Question {
         title: say::session_menu::end_title(&session.title).into(),
         note: note.into(),

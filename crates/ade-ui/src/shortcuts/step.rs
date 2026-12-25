@@ -7,6 +7,7 @@ use super::command::command;
 use super::{Command, ShowChanges, on};
 use crate::cockpit::{Cockpit, GitAction, GitView, PanelTab};
 use crate::shell::Shell;
+use crate::toasts::{self, Toast};
 use crate::{publish, session_menu};
 
 actions!(usta, [Commit, Push, OpenPr, Merge, EndSession]);
@@ -28,13 +29,15 @@ impl Step {
                 IconName::GitCommitHorizontal,
                 say::commands::commit_also,
                 || Box::new(Commit),
-            ),
+            )
+            .called(say::commands::commit_nick),
             Self::Push => command(
                 say::commands::push,
                 IconName::ArrowUpToLine,
                 say::commands::push_also,
                 || Box::new(Push),
-            ),
+            )
+            .called(say::commands::push_nick),
             Self::OpenPr => command(
                 say::commands::open_pr,
                 IconName::GitPullRequestArrow,
@@ -46,7 +49,8 @@ impl Step {
                 IconName::GitMerge,
                 say::commands::merge_also,
                 || Box::new(Merge),
-            ),
+            )
+            .called(say::commands::merge_nick),
             Self::End => command(
                 say::commands::end_session,
                 IconName::CircleStop,
@@ -91,20 +95,45 @@ fn possible(cockpit: &Cockpit, cx: &App) -> Vec<Step> {
     .collect()
 }
 
-pub fn steps(cockpit: &Cockpit, cx: &App) -> Vec<Command> {
-    let steps = possible(cockpit, cx).into_iter();
-    steps.map(Step::command).collect()
+fn files_to_commit(cockpit: &Cockpit) -> Option<String> {
+    let session = cockpit.state().session(cockpit.shown_session()?)?;
+    let files = cockpit.git_of(session)?.files.len();
+    Some(say::commands::files(files))
 }
 
-fn shown_if(step: Step, cockpit: &Entity<Cockpit>, cx: &App) -> Option<SessionId> {
+pub fn steps(cockpit: &Cockpit, cx: &App) -> Vec<Command> {
+    let steps = possible(cockpit, cx).into_iter();
+    let told = |step: Step| {
+        let mut command = step.command();
+        command.aside = files_to_commit(cockpit).filter(|_| step == Step::Commit);
+        command
+    };
+    steps.map(told).collect()
+}
+
+pub fn say_it_is_too_late(window: &mut Window, cx: &mut App) {
+    let told = Toast::info(say::commands::not_any_more()).key("too-late");
+    toasts::push(told, window, cx);
+}
+
+fn shown_if(
+    step: Step,
+    cockpit: &Entity<Cockpit>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<SessionId> {
     let view = cockpit.read(cx);
-    let shown = view.shown_session()?;
-    possible(view, cx).contains(&step).then_some(shown)
+    let shown = view.shown_session();
+    let shown = shown.filter(|_| possible(view, cx).contains(&step));
+    if shown.is_none() {
+        say_it_is_too_late(window, cx);
+    }
+    shown
 }
 
 fn publishes(step: Step, shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let cockpit = shell.read(cx).cockpit().clone();
-    let Some(id) = shown_if(step, &cockpit, cx) else {
+    let Some(id) = shown_if(step, &cockpit, window, cx) else {
         return;
     };
     let view = cockpit.read(cx);
@@ -125,7 +154,7 @@ fn publishes(step: Step, shell: &Entity<Shell>, window: &mut Window, cx: &mut Ap
 
 fn merges(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     let cockpit = shell.read(cx).cockpit().clone();
-    let Some(id) = shown_if(Step::Merge, &cockpit, cx) else {
+    let Some(id) = shown_if(Step::Merge, &cockpit, window, cx) else {
         return;
     };
     let view = cockpit.read(cx);
@@ -144,8 +173,11 @@ fn merges(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
 }
 
 pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
-    on::<Commit>(shell, handle, cx, |_, window, cx| {
-        window.dispatch_action(Box::new(ShowChanges), cx);
+    on::<Commit>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        if shown_if(Step::Commit, &cockpit, window, cx).is_some() {
+            window.dispatch_action(Box::new(ShowChanges), cx);
+        }
     });
     on::<Push>(shell, handle, cx, |shell, window, cx| {
         publishes(Step::Push, shell, window, cx);
@@ -156,8 +188,8 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     on::<Merge>(shell, handle, cx, merges);
     on::<EndSession>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
-        if let Some(id) = shown_if(Step::End, &cockpit, cx) {
-            session_menu::end(&cockpit, id, window, cx);
+        if let Some(id) = shown_if(Step::End, &cockpit, window, cx) {
+            session_menu::end_after_a_question(&cockpit, id, window, cx);
         }
     });
 }

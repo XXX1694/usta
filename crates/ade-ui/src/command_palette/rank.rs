@@ -1,7 +1,11 @@
 use gpui_kit::SharedString;
 
+const LATIN: &str = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+const CYRILLIC: &str = "йцукенгшщзхъфывапролджэячсмитьбюё";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Hit {
+    Whole,
     Start,
     Word,
     Inside,
@@ -15,10 +19,24 @@ pub struct Sought {
 }
 
 fn plain(text: &str) -> String {
-    text.to_lowercase().replace('ё', "е")
+    let whole = text.to_lowercase().replace("и\u{306}", "й");
+    whole.replace("е\u{308}", "е").replace('ё', "е")
+}
+
+fn on_the_other_keyboard(letter: char) -> char {
+    let keys = || LATIN.chars().zip(CYRILLIC.chars());
+    let other = keys().find_map(|(latin, cyrillic)| match letter {
+        _ if letter == latin => Some(cyrillic),
+        _ if letter == cyrillic => Some(latin),
+        _ => None,
+    });
+    other.unwrap_or(letter)
 }
 
 fn in_a_name(name: &str, sought: &str) -> Option<Hit> {
+    if name == sought {
+        return Some(Hit::Whole);
+    }
     let mut found = None;
     for (at, _) in name.match_indices(sought) {
         let before = name[..at].chars().next_back();
@@ -38,6 +56,11 @@ impl Sought {
             whole: words.join(" "),
             words,
         }
+    }
+
+    pub fn on_the_other_keyboard(&self) -> Self {
+        let keys = self.whole.chars().map(on_the_other_keyboard);
+        Self::new(&keys.collect::<String>())
     }
 
     pub fn is_empty(&self) -> bool {
@@ -101,12 +124,15 @@ mod tests {
         assert_eq!(hit("comm", "Preview", &["device"]), None);
         assert_eq!(hit("export", "csv-export", &[]), Some(Hit::Word));
         assert_eq!(hit("com", "Telecom and commits", &[]), Some(Hit::Word));
+        assert_eq!(hit("Push", "push", &[]), Some(Hit::Whole));
+        assert_eq!(hit("push", "Push notifications", &[]), Some(Hit::Start));
     }
 
     #[test]
     fn words_are_found_in_any_order_and_letters_of_any_case() {
         assert_eq!(hit("session new", "New session", &[]), Some(Hit::Word));
-        assert_eq!(hit("new  SESSION ", "New session", &[]), Some(Hit::Start));
+        assert_eq!(hit("new  SES ", "New session", &[]), Some(Hit::Start));
+        assert_eq!(hit("new  SESSION ", "New session", &[]), Some(Hit::Whole));
         assert_eq!(
             hit("currency harbor", "Currency picker", &["harbor_app"]),
             Some(Hit::Also)
@@ -116,6 +142,22 @@ mod tests {
             None
         );
         assert_eq!(hit("отчет", "Недельный Отчёт", &[]), Some(Hit::Word));
+        let of_a_folder = "Мо\u{438}\u{306} отче\u{308}т";
+        assert_eq!(hit("мой отчёт", of_a_folder, &[]), Some(Hit::Whole));
         assert_eq!(hit("", "Anything", &[]), Some(Hit::Start));
+    }
+
+    #[test]
+    fn letters_of_the_other_keyboard_are_the_same_keys() {
+        for (typed, meant) in [
+            ("сщььше", "commit"),
+            ("rjvvbn", "коммит"),
+            ("ghjtrn", "проект"),
+        ] {
+            assert_eq!(
+                Sought::new(typed).on_the_other_keyboard(),
+                Sought::new(meant)
+            );
+        }
     }
 }

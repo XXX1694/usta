@@ -13,8 +13,13 @@ use crate::format::{age, home_path};
 use crate::shortcuts;
 use crate::signal::Flag;
 
+const AT_REST: usize = 3;
+
+type Act = fn() -> Box<dyn Action>;
+
 pub enum Target {
-    Run(fn() -> Box<dyn Action>),
+    Run(Act),
+    Step(Act, SessionId),
     Session(SessionId),
     Project(ProjectId),
 }
@@ -24,7 +29,15 @@ pub struct Row {
     pub keywords: Vec<SharedString>,
     pub target: Target,
     pub(super) face: Face,
-    other_name: Option<SharedString>,
+    other_names: Vec<SharedString>,
+    at_rest: AtRest,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AtRest {
+    Always,
+    IfThereIsRoom,
+    Never,
 }
 
 #[derive(Clone)]
@@ -40,12 +53,18 @@ fn project_of(cockpit: &Cockpit, project: Option<ProjectId>) -> Option<SharedStr
 
 fn session_row(cockpit: &Cockpit, session: Arc<TaskSession>) -> Row {
     let project = project_of(cockpit, session.project_id);
+    let at_rest = match Flag::of(&session) {
+        _ if cockpit.shown_session() == Some(session.id) => AtRest::Never,
+        Some(Flag::NeedsYou) => AtRest::Always,
+        _ => AtRest::IfThereIsRoom,
+    };
     Row {
         label: SharedString::from(session.title.clone()),
         keywords: project.iter().cloned().collect(),
         target: Target::Session(session.id),
         face: Face::Session { session, project },
-        other_name: None,
+        other_names: Vec::new(),
+        at_rest,
     }
 }
 
@@ -74,13 +93,14 @@ pub(super) fn earlier_rows(cockpit: &Cockpit, titles: Vec<EarlierTitle>) -> Vec<
                 project,
                 age: age(earlier.updated_at, now).into(),
             },
-            other_name: None,
+            other_names: Vec::new(),
+            at_rest: AtRest::Never,
         })
     };
     titles.into_iter().map(row).collect()
 }
 
-fn project_row(project: &Project) -> Row {
+fn project_row(project: &Project, has_a_namesake: bool) -> Row {
     let folder = project.root.parent().unwrap_or(Path::new("/"));
     let also = say::commands::project_also().split(' ');
     Row {
@@ -89,36 +109,51 @@ fn project_row(project: &Project) -> Row {
         target: Target::Project(project.id),
         face: Face::Project {
             stack: project.stack.clone(),
-            folder: home_path(folder).into(),
+            folder: has_a_namesake.then(|| home_path(folder).into()),
         },
-        other_name: None,
+        other_names: Vec::new(),
+        at_rest: AtRest::IfThereIsRoom,
     }
 }
 
-fn command_row(command: shortcuts::Command) -> Row {
+fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
     let also = command.keywords().into_iter();
+    let names = command.other_names().into_iter();
     Row {
         label: command.label.into(),
         keywords: also.map(SharedString::from).collect(),
-        target: Target::Run(command.action),
+        target: match of {
+            Some(session) => Target::Step(command.action, session),
+            None => Target::Run(command.action),
+        },
         face: Face::Command {
             icon: command.icon,
+            aside: command.aside.map(SharedString::from),
             action: command.action,
         },
-        other_name: command.in_english().map(SharedString::from),
+        other_names: names.map(SharedString::from).collect(),
+        at_rest: AtRest::Always,
     }
 }
 
 pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
-    let projects = cockpit.state().projects().iter();
+    let projects = cockpit.state().projects();
+    let has_a_namesake = |project: &Project| {
+        let alike = projects.iter().filter(|other| other.name == project.name);
+        alike.count() > 1
+    };
+    let shown = cockpit.shown_session();
     let steps = shortcuts::steps(cockpit, cx).into_iter();
-    let commands = steps.chain(shortcuts::commands()).map(command_row);
+    let steps = steps.map(|step| command_row(step, shown));
+    let commands = shortcuts::commands().into_iter();
+    let commands = steps.chain(commands.map(|command| command_row(command, None)));
     [
         (say::commands::sessions(), session_rows(cockpit)),
         (
             say::commands::projects(),
             projects
-                .map(|project| Rc::new(project_row(project)))
+                .iter()
+                .map(|project| Rc::new(project_row(project, has_a_namesake(project))))
                 .collect(),
         ),
         (say::commands::commands(), commands.map(Rc::new).collect()),
@@ -130,29 +165,85 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
 }
 
 impl Row {
+    pub fn aside(&self) -> Option<&SharedString> {
+        match &self.face {
+            Face::Project { folder, .. } => folder.as_ref(),
+            Face::Command { aside, .. } => aside.as_ref(),
+            Face::Session { project, .. } | Face::Earlier { project, .. } => project.as_ref(),
+        }
+    }
+
     fn hit(&self, sought: &Sought) -> Option<Hit> {
-        let names = std::iter::once(&self.label).chain(&self.other_name);
+        let names = std::iter::once(&self.label).chain(&self.other_names);
         sought.hit(names, &self.keywords)
     }
 }
 
-pub fn found(sections: &[Section], earlier: &[Rc<Row>], sought: &Sought) -> Vec<Section> {
+fn at_rest(sections: &[Section]) -> Vec<Section> {
+    let sections = sections.iter().map(|section| {
+        let mut room = AT_REST;
+        let rows = section.rows.iter().filter(|row| match row.at_rest {
+            AtRest::Always => true,
+            AtRest::Never => false,
+            AtRest::IfThereIsRoom => {
+                let fits = room > 0;
+                room = room.saturating_sub(1);
+                fits
+            }
+        });
+        Section {
+            title: section.title,
+            rows: rows.cloned().collect(),
+        }
+    });
+    sections
+        .filter(|section| !section.rows.is_empty())
+        .collect()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Earlier {
+    Ranked,
+    Last,
+}
+
+pub fn found(
+    sections: &[Section],
+    earlier: (&[Rc<Row>], Earlier),
+    sought: &Sought,
+) -> Vec<Section> {
     if sought.is_empty() {
-        return sections.to_vec();
+        return at_rest(sections);
     }
+    let found = found_as_typed(sections, earlier, sought);
+    match found.is_empty() {
+        true => found_as_typed(sections, earlier, &sought.on_the_other_keyboard()),
+        false => found,
+    }
+}
+
+fn found_as_typed(
+    sections: &[Section],
+    earlier: (&[Rc<Row>], Earlier),
+    sought: &Sought,
+) -> Vec<Section> {
     let among = |rows: &[Rc<Row>], title| {
         let (best, rows) = ranked(rows, |row| row.hit(sought));
         let rows = rows.into_iter().cloned().collect();
         best.map(|best| (best, Section { title, rows }))
     };
+    let (earlier, stands) = earlier;
+    let earlier = among(earlier, say::commands::earlier());
+    let (inside, last) = match stands {
+        Earlier::Ranked => (earlier, None),
+        Earlier::Last => (None, earlier),
+    };
     let mut found: Vec<(Hit, Section)> = sections
         .iter()
         .filter_map(|section| among(&section.rows, section.title))
+        .chain(inside)
         .collect();
     found.sort_by_key(|(best, _)| *best);
-    found
-        .into_iter()
-        .chain(among(earlier, say::commands::earlier()))
-        .map(|(_, section)| section)
-        .collect()
+    let found = found.into_iter().chain(last);
+    found.map(|(_, section)| section).collect()
 }

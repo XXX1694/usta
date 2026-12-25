@@ -2,17 +2,20 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, Project, TaskSession};
 use ade_ui::cockpit::CenterView;
-use ade_ui::command_palette::{Section, Sought, found, sections};
-use ade_ui::{Shell, ids};
+use ade_ui::command_palette::{Earlier, Section, Sought, found, sections};
+use ade_ui::{Shell, ids, toasts};
+use ade_words::{Tongue, here};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::keys::{bind, has_focus, press};
-use crate::support::repo::commit_all;
+use crate::support::repo::{Repo, commit_all};
 use crate::support::review::{Desk, desk};
 use crate::support::settings::click;
 use crate::support::{cockpit, feed, frame, open, project, session, world, yard};
+
+const STEPS: [&str; 5] = ["Commit", "Push", "Open PR", "Merge", "End session"];
 
 fn labels(section: &Section) -> Vec<String> {
     let rows = section.rows.iter();
@@ -21,7 +24,11 @@ fn labels(section: &Section) -> Vec<String> {
 
 fn typed(shell: &Entity<Shell>, words: &str, cx: &mut VisualTestContext) -> Vec<Section> {
     cockpit(shell, cx).read_with(cx, |cockpit, cx| {
-        found(&sections(cockpit, cx), &[], &Sought::new(words))
+        found(
+            &sections(cockpit, cx),
+            (&[], Earlier::Last),
+            &Sought::new(words),
+        )
     })
 }
 
@@ -34,7 +41,7 @@ fn first(shell: &Entity<Shell>, words: &str, cx: &mut VisualTestContext) -> Stri
 fn offered(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Vec<String> {
     let all = typed(shell, "", cx);
     let commands = all.last().map(labels).unwrap_or_default();
-    let steps = ["Commit", "Push", "Open PR", "Merge", "End session"];
+    let steps = STEPS;
     let is_a_step = |label: &String| steps.contains(&label.as_str());
     commands.into_iter().filter(is_a_step).collect()
 }
@@ -79,6 +86,11 @@ fn a_letter_too_many_finds_nothing_and_says_what_was_typed(cx: &mut TestAppConte
     assert_eq!(first(&shell, "  HEADER ", cx), "Sticky header");
     assert_eq!(first(&shell, "header harbor", cx), "Sticky header");
     assert!(typed(&shell, "nothing like this", cx).is_empty());
+    assert_eq!(
+        first(&shell, "ыешслн", cx),
+        "Sticky header",
+        "the other keyboard"
+    );
 
     press(cx, "cmd-k");
     cx.update(|window, cx| window.input("nothing like this", cx));
@@ -110,10 +122,14 @@ fn the_search_row_opens_the_palette_and_what_is_first_is_what_enter_opens(cx: &m
 }
 
 fn has_a_server(desk: &Desk) {
-    let far = desk.repo.base.join("far.git");
+    has_a_server_at(&desk.repo);
+}
+
+fn has_a_server_at(repo: &Repo) {
+    let far = repo.base.join("far.git");
     let far = far.to_string_lossy();
-    desk.repo.git(&["init", "--bare", "--quiet", &far]);
-    desk.repo.git(&["remote", "add", "origin", &far]);
+    repo.git(&["init", "--bare", "--quiet", &far]);
+    repo.git(&["remote", "add", "origin", &far]);
 }
 
 #[gpui_kit::test]
@@ -126,6 +142,8 @@ fn only_the_steps_that_are_possible_now_are_offered(cx: &mut TestAppContext) {
     desk.edit(cx);
     assert_eq!(offered(&shell, cx), ["Commit", "End session"]);
     assert_eq!(first(&shell, "comm", cx), "Commit");
+    let commit = typed(&shell, "comm", cx)[0].rows[0].aside().cloned();
+    assert_eq!(commit.as_deref(), Some("1 file"));
 
     has_a_server(&desk);
     desk.repo.commit_all("Reword the notes");
@@ -199,10 +217,125 @@ fn merge_and_the_end_of_a_session_are_a_word_away(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.input("end ses", cx));
     frame(cx);
     press(cx, "enter");
-    if cx.update(|window, cx| window.has_active_dialog(cx)) {
-        press(cx, "enter");
-    }
+    cx.update(|window, cx| assert!(window.has_active_dialog(cx), "it asks first"));
+    desk.cockpit
+        .read_with(cx, |cockpit, cx| assert!(cockpit.is_running(id, cx)));
+    press(cx, "enter");
     desk.cockpit
         .read_with(cx, |cockpit, cx| assert!(!cockpit.is_running(id, cx)));
     assert!(!has_focus(cx, ids::PALETTE));
+}
+
+#[gpui_kit::test]
+fn a_step_is_found_by_the_word_people_say_in_russian(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = yard::desk(&shell, cx);
+    assert!(desk.start("usta/first", cx));
+    let (id, slot) = desk.started(None, cx);
+    has_a_server_at(&desk.repo);
+    crate::support::repo::write(&slot, "src/app.txt", "app, improved\n");
+    commit_all(&slot, "improve the app");
+    crate::support::wait_until(cx, "the worktree to be ready to merge", |cx| {
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.can_merge_slot(id))
+    });
+    let _here = here(Tongue::Russian);
+    for (typed, named) in [("мерж", "Слить"), ("сли", "Слить"), ("пуш", "Запушить")]
+    {
+        assert_eq!(first(&shell, typed, cx), named, "{typed}");
+    }
+    crate::support::repo::write(&slot, "src/app.txt", "app, once more\n");
+    crate::support::wait_until(cx, "the edit to be seen", |cx| {
+        desk.cockpit
+            .read_with(cx, |cockpit, _| cockpit.can_commit())
+    });
+    for typed in ["комм", "коммит", "закомм", "comm"] {
+        assert_eq!(first(&shell, typed, cx), "Закоммитить", "{typed}");
+    }
+}
+
+#[gpui_kit::test]
+fn an_empty_palette_leaves_room_for_the_commands(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut events = Vec::new();
+    let mut waiting = Vec::new();
+    for name in ["harbor", "atlas", "ledger", "pulse", "harbor"] {
+        let mut project = project(name);
+        project.root = format!("/work/{}/{name}", events.len()).into();
+        for at in 0..2 {
+            let status = match at {
+                0 => AgentStatus::NeedsYou,
+                _ => AgentStatus::Idle,
+            };
+            let session = session(&project, &format!("{name} {at} {}", waiting.len()), status);
+            if status == AgentStatus::NeedsYou {
+                waiting.push(session.id);
+            }
+            events.push(BusEvent::Session(Arc::new(session)));
+        }
+        events.push(BusEvent::Project(Arc::new(project)));
+    }
+    feed(&shell, cx, events);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.open_session(waiting[0], cx));
+
+    let shown = typed(&shell, "", cx);
+    let counted: Vec<(&str, usize)> = shown
+        .iter()
+        .map(|section| (section.title, section.rows.len()))
+        .collect();
+    assert_eq!(counted[..2], [("Sessions", 4 + 3), ("Projects", 3)]);
+    let open = "harbor 0 0".to_owned();
+    assert!(!labels(&shown[0]).contains(&open));
+    assert_eq!(first(&shell, &open, cx), open, "it is still found");
+    let folders = |typed: &[Section]| {
+        let projects = typed.iter().find(|section| section.title == "Projects");
+        let rows = projects.map(|section| section.rows.iter());
+        let asides = rows.into_iter().flatten().map(|row| row.aside().is_some());
+        asides.collect::<Vec<bool>>()
+    };
+    assert_eq!(folders(&typed(&shell, "harbor", cx)), [true, true]);
+    assert_eq!(folders(&typed(&shell, "atlas", cx)), [false]);
+}
+
+fn told(cx: &mut VisualTestContext) -> Vec<String> {
+    let shown = cx.update(|_, cx| toasts::shown(cx));
+    let said = shown.iter().map(|toast| toast.message().to_string());
+    said.collect()
+}
+
+#[gpui_kit::test]
+fn a_step_that_became_impossible_while_the_palette_was_open_says_so(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    bind(&shell, cx);
+    desk.edit(cx);
+    press(cx, "cmd-k");
+    cx.update(|window, cx| window.input("comm", cx));
+    frame(cx);
+    desk.repo.git(&["checkout", "--", "."]);
+    desk.wait_for(cx, "the edit to be gone", |view| view.files.is_empty());
+    press(cx, "enter");
+
+    cx.update(|window, cx| assert!(!window.has_active_dialog(cx)));
+    assert_eq!(told(cx), ["Not possible any more"]);
+}
+
+#[gpui_kit::test]
+fn a_step_belongs_to_the_session_it_was_offered_for(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let other = desk.start_another(cx);
+    bind(&shell, cx);
+    press(cx, "cmd-k");
+    cx.update(|window, cx| window.input("end ses", cx));
+    frame(cx);
+    desk.open(desk.session, cx);
+    press(cx, "enter");
+
+    cx.update(|window, cx| assert!(!window.has_active_dialog(cx), "nothing is asked"));
+    assert_eq!(told(cx), ["Not possible any more"]);
+    desk.cockpit.read_with(cx, |cockpit, cx| {
+        assert!(cockpit.is_running(other, cx) && cockpit.is_running(desk.session, cx));
+    });
 }

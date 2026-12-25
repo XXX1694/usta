@@ -12,18 +12,20 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
 use crate::cockpit::Cockpit;
-use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, space};
+use crate::{ids, shortcuts};
 
 pub use rank::Sought;
-pub use rows::{Row, Section, Target, found, sections};
+pub use rows::{Earlier, Row, Section, Target, found, sections};
 
 struct Palette {
     cockpit: Entity<Cockpit>,
     state: Entity<CommandState>,
     sections: Vec<Section>,
     earlier: Vec<Rc<Row>>,
+    earlier_stands: Earlier,
+    has_read: bool,
     sought: Sought,
     shown: Vec<Section>,
     _reading: Task<()>,
@@ -54,6 +56,7 @@ impl Palette {
             let titles = read.await;
             this.update(cx, |this, cx| {
                 this.earlier = rows::earlier_rows(this.cockpit.read(cx), titles);
+                this.has_read = true;
                 this.seek(cx);
             })
             .ok();
@@ -61,34 +64,51 @@ impl Palette {
         Self {
             cockpit,
             state: cx.new(|cx| CommandState::new(window, cx)),
-            shown: sections.clone(),
+            shown: found(&sections, (&[], Earlier::Last), &Sought::default()),
             sections,
             earlier: Vec::new(),
+            earlier_stands: Earlier::Last,
+            has_read: false,
             sought: Sought::default(),
             _reading: reading,
         }
     }
 
     fn seek(&mut self, cx: &mut Context<Self>) {
-        self.shown = found(&self.sections, &self.earlier, &self.sought);
+        let earlier = (self.earlier.as_slice(), self.earlier_stands);
+        self.shown = found(&self.sections, earlier, &self.sought);
         cx.notify();
     }
 
     fn typed(&mut self, query: &str, cx: &mut Context<Self>) {
         self.sought = Sought::new(query);
+        self.earlier_stands = match self.has_read {
+            true => Earlier::Ranked,
+            false => Earlier::Last,
+        };
         self.seek(cx);
     }
 
-    fn go(&self, at: IndexPath, cx: &mut Context<Self>) {
+    fn go(&self, at: IndexPath, window: &mut Window, cx: &mut Context<Self>) {
         let section = self.shown.get(at.section);
         let Some(row) = section.and_then(|section| section.rows.get(at.row)) else {
             return;
         };
-        self.cockpit.update(cx, |cockpit, cx| match row.target {
-            Target::Session(id) => cockpit.reach_session(id, cx),
-            Target::Project(id) => cockpit.open_project(id, cx),
+        match row.target {
             Target::Run(_) => {}
-        });
+            Target::Session(id) => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
+            }
+            Target::Project(id) => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_project(id, cx));
+            }
+            Target::Step(action, of) if self.cockpit.read(cx).shown_session() == Some(of) => {
+                window.dispatch_action(action(), cx);
+            }
+            Target::Step(..) => shortcuts::say_it_is_too_late(window, cx),
+        }
     }
 }
 
@@ -99,7 +119,7 @@ fn item(row: &Rc<Row>) -> CommandItem {
         .child(move |window, cx| shown.face.row(&shown.label, window, cx));
     match row.target {
         Target::Run(action) => item.action(action()),
-        Target::Session(_) | Target::Project(_) => item,
+        Target::Step(..) | Target::Session(_) | Target::Project(_) => item,
     }
 }
 
@@ -140,7 +160,7 @@ impl Render for Palette {
                 let chosen = choosing.upgrade();
                 window.close_dialog(cx);
                 if let Some(palette) = chosen {
-                    palette.update(cx, |this, cx| this.go(at, cx));
+                    palette.update(cx, |this, cx| this.go(at, window, cx));
                 }
             });
         self.shown.iter().fold(list, |list, section| {

@@ -8,7 +8,9 @@ pub struct Command {
     pub label: &'static str,
     pub icon: IconName,
     said: fn() -> &'static str,
+    nick: Option<fn() -> &'static str>,
     also: Option<fn() -> &'static str>,
+    pub aside: Option<String>,
     pub action: fn() -> Box<dyn Action>,
 }
 
@@ -22,7 +24,9 @@ pub(super) fn command(
         label: label(),
         icon,
         said: label,
+        nick: None,
         also: Some(also),
+        aside: None,
         action,
     }
 }
@@ -39,9 +43,15 @@ impl Command {
         words
     }
 
-    pub fn in_english(&self) -> Option<&'static str> {
-        let is_other = say::tongue() != Tongue::English;
-        is_other.then(|| say::said_in(Tongue::English, self.said))
+    pub(super) fn called(mut self, nick: fn() -> &'static str) -> Self {
+        self.nick = Some(nick);
+        self
+    }
+
+    pub fn other_names(&self) -> Vec<&'static str> {
+        let english = say::said_in(Tongue::English, self.said);
+        let nick = self.nick.map(|nick| nick());
+        nick.into_iter().chain([english]).collect()
     }
 }
 
@@ -50,7 +60,9 @@ pub fn the_palette() -> Command {
         label: say::commands::command_palette(),
         icon: IconName::Search,
         said: say::commands::command_palette,
+        nick: None,
         also: None,
+        aside: None,
         action: || Box::new(OpenPalette),
     }
 }
@@ -155,7 +167,7 @@ pub fn commands() -> Vec<Command> {
         ),
         command(
             say::commands::commits,
-            IconName::GitCommitVertical,
+            IconName::GitGraph,
             say::commands::commits_also,
             || Box::new(ToggleCommits),
         ),

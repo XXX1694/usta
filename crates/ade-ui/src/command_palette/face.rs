@@ -27,10 +27,11 @@ pub(super) enum Face {
     },
     Project {
         stack: Option<String>,
-        folder: SharedString,
+        folder: Option<SharedString>,
     },
     Command {
         icon: IconName,
+        aside: Option<SharedString>,
         action: fn() -> Box<dyn Action>,
     },
 }
@@ -80,11 +81,17 @@ impl Face {
             ),
             Face::Project { stack, folder } => (
                 quiet_logo(stack.as_deref(), cx).into_any_element(),
-                h_flex().child(aside(folder.clone())),
+                h_flex().children(folder.clone().map(aside)),
             ),
-            Face::Command { icon, action } => (
+            Face::Command {
+                icon,
+                aside: said,
+                action,
+            } => (
                 row_icon(*icon).text_color(quiet).into_any_element(),
-                h_flex().children(key_caps(action().as_ref(), window, cx)),
+                h_flex()
+                    .children(said.clone().map(aside))
+                    .children(key_caps(action().as_ref(), window, cx)),
             ),
         };
         h_flex()

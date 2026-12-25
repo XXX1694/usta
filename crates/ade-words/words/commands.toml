@@ -182,6 +182,10 @@ ru = "выйти закрыть"
 en = "Commit"
 ru = "Закоммитить"
 
+[commit_nick]
+en = "Commit"
+ru = "Коммит"
+
 [commit_also]
 en = "git save record changes message"
 ru = "гит сохранить записать правки сообщение"
@@ -189,6 +193,10 @@ ru = "гит сохранить записать правки сообщение
 [push]
 en = "Push"
 ru = "Запушить"
+
+[push_nick]
+en = "Push"
+ru = "Пуш"
 
 [push_also]
 en = "git send upload server commits"
@@ -205,6 +213,10 @@ ru = "гит пулреквест запрос слияние ревью"
 [merge]
 en = "Merge"
 ru = "Слить"
+
+[merge_nick]
+en = "Merge"
+ru = "Мерж"
 
 [merge_also]
 en = "git branch into base worktree"
@@ -282,6 +294,15 @@ ru = "В этой сессии агент не запущен"
 [go_to]
 en = "Session, project or command"
 ru = "Сессия, проект или команда"
+
+[files]
+with = ["n: count"]
+en = { one = "{n} file", other = "{n} files" }
+ru = { one = "{n} файл", few = "{n} файла", many = "{n} файлов" }
+
+[not_any_more]
+en = "Not possible any more"
+ru = "Уже не получится"
 
 [nothing_with_the_word]
 with = ["word"]
