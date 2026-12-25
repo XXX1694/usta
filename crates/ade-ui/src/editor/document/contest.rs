@@ -81,8 +81,12 @@ impl Contest {
         self.stands_for = Some(text);
     }
 
-    pub(super) fn waits_for_a_choice(&mut self) {
+    pub(super) fn waits_to_be_saved(&mut self) {
         self.is_asked_to_save = true;
+    }
+
+    pub(super) fn is_to_be_saved(&self) -> bool {
+        self.is_asked_to_save
     }
 
     pub(super) fn was_asked_to_save(&mut self) -> bool {
@@ -142,6 +146,9 @@ impl Contest {
 }
 
 pub(super) fn carried(sites: Vec<Site>, from: &str, to: &str) -> Vec<Site> {
+    if from == to {
+        return sites;
+    }
     let edits = Spans::between(from, to);
     let carry = |site: Site| Site {
         place: edits.carry(site.place.start)..edits.carry(site.place.end),

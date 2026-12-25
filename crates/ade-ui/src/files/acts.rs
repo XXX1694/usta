@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ade_files::tree::{Binned, NotMade, count_files, into_the_bin, out_of_the_bin, rename};
+use ade_files::tree::{Binned, NotMade, count_files, into_the_bin, out_of_the_bin};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -12,7 +12,7 @@ use super::Files;
 use super::naming::about_a_name;
 use crate::cockpit::{Does, FileMoved};
 use crate::dialogs::{Question, Weight, ask};
-use crate::editor::page::leaving;
+use crate::editor::page::{leaving, renames};
 use crate::tokens::{Type, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -25,6 +25,20 @@ pub(super) enum Deed {
     Created(PathBuf),
     Renamed { from: PathBuf, to: PathBuf },
     Binned(Binned),
+}
+
+impl Deed {
+    fn place(&self) -> &Path {
+        match self {
+            Deed::Created(path) => path,
+            Deed::Renamed { to, .. } => to,
+            Deed::Binned(binned) => &binned.was,
+        }
+    }
+}
+
+fn has_a_text(path: &Path) -> bool {
+    path.metadata().is_ok_and(|known| known.len() > 0)
 }
 
 pub(super) struct Told {
@@ -43,6 +57,7 @@ pub(super) fn about(error: &NotMade) -> SharedString {
         NotMade::BadName(why) => about_a_name(*why).unwrap_or_default().into(),
         NotMade::NoAccess => say::code::no_access_to_the_folder().into(),
         NotMade::Gone => say::code::it_is_not_there().into(),
+        NotMade::Unsaved => say::code::an_unsaved_text_is_here().into(),
         NotMade::Failed(error) => {
             tracing::warn!(%error, "a file of the tree was not changed");
             say::code::it_did_not_work().into()
@@ -86,14 +101,25 @@ impl Files {
             return;
         }
         let from = path.to_owned();
-        let moved =
-            cx.background_spawn(
-                async move { rename(&from, &to).map(|()| Deed::Renamed { from, to }) },
-            );
+        let renamed = renames(from.clone(), to.clone(), cx);
+        let moved = cx.background_spawn(async move {
+            renamed.await?;
+            Ok(Deed::Renamed { from, to })
+        });
         self.does(moved, cx);
     }
 
     pub fn bins(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        self.bins_if_meant(path, false, window, cx);
+    }
+
+    fn bins_if_meant(
+        &mut self,
+        path: &Path,
+        is_an_undo: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let mut hands = self.hands.get(path).into_iter().flatten();
         let editor = hands.find(|hand| hand.does == Does::Edits);
         let (editor, name) = (editor.map(|hand| hand.name.clone()), name_of(path));
@@ -102,12 +128,13 @@ impl Files {
         let counted = path.clone();
         let count = cx.background_spawn(async move {
             match counted.is_dir() {
-                true => count_files(&counted, 1_000),
-                false => 0,
+                true => (count_files(&counted, 1_000), false),
+                false => (0, has_a_text(&counted)),
             }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let count = count.await;
+            let (count, has_a_text) = count.await;
+            let has_work_in_it = is_an_undo && (count > 0 || has_a_text);
             let (title, note) = match (editor, is_unsaved, count) {
                 (Some(who), ..) => (
                     say::code::bin_question(&name),
@@ -116,6 +143,10 @@ impl Files {
                 (None, true, _) => (
                     say::code::bin_question(&name),
                     say::code::lost_unless_saved().to_owned(),
+                ),
+                (None, false, _) if has_work_in_it => (
+                    say::code::bin_question(&name),
+                    say::code::there_is_work_in_it().to_owned(),
                 ),
                 (None, false, many) if many > MANY_FILES => (
                     say::code::bin_question_with_files(many, &name),
@@ -159,19 +190,35 @@ impl Files {
     fn has_done(&mut self, deed: Result<Deed, NotMade>, cx: &mut Context<Self>) {
         match deed {
             Ok(deed) => {
+                let is_here = deed.place().starts_with(self.model.root());
                 match &deed {
-                    Deed::Binned(binned) => {
+                    Deed::Binned(binned) if is_here => {
                         let words = say::code::in_the_bin(name_of(&binned.was));
                         self.tells(words, true, cx);
                     }
-                    Deed::Renamed { from, to } => self.tells_of_a_move(from, to, cx),
-                    Deed::Created(_) => {}
+                    Deed::Renamed { from, to } => {
+                        self.tells_of_a_move(from, to, cx);
+                        if is_here {
+                            self.tells(self.where_it_is_now(to), true, cx);
+                        }
+                    }
+                    Deed::Binned(_) | Deed::Created(_) => {}
                 }
-                self.last_deed = Some(deed);
+                self.last_deed = Some(deed).filter(|_| is_here);
             }
             Err(error) => self.tells(about(&error), false, cx),
         }
         self.reads_again(cx);
+    }
+
+    fn where_it_is_now(&self, path: &Path) -> String {
+        let root = self.model.root();
+        let folder = path.parent().unwrap_or(root);
+        let shown = match self.relative(folder) {
+            Some(inside) if !inside.is_empty() => inside,
+            _ => name_of(root),
+        };
+        say::code::is_in_now(name_of(path), shown)
     }
 
     fn tells(
@@ -196,18 +243,28 @@ impl Files {
         cx.notify();
     }
 
-    pub fn undoes(&mut self, cx: &mut Context<Self>) {
+    pub fn undoes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(deed) = self.last_deed.take() else {
             return;
         };
         self.told = None;
-        let undone = cx.background_spawn(async move {
-            match &deed {
-                Deed::Created(path) => into_the_bin(path).map(|_| deed.clone()),
-                Deed::Renamed { from, to } => rename(to, from).map(|()| deed.clone()),
-                Deed::Binned(binned) => out_of_the_bin(binned).map(|()| deed.clone()),
+        let undone = match deed {
+            Deed::Created(path) => {
+                self.last_deed = Some(Deed::Created(path.clone()));
+                return self.bins_if_meant(&path, true, window, cx);
             }
-        });
+            Deed::Renamed { from, to } => {
+                let renamed = renames(to.clone(), from.clone(), cx);
+                cx.background_spawn(async move {
+                    renamed.await?;
+                    Ok(Deed::Renamed { from, to })
+                })
+            }
+            Deed::Binned(binned) => cx.background_spawn(async move {
+                out_of_the_bin(&binned)?;
+                Ok(Deed::Binned(binned))
+            }),
+        };
         cx.spawn(async move |this, cx| {
             let undone = undone.await;
             this.update(cx, |files, cx| files.has_undone(undone, cx))
@@ -237,7 +294,7 @@ impl Files {
             Button::new(ids::FILES_UNDO)
                 .label(say::code::take_back())
                 .word(cx.theme().foreground, cx)
-                .on_click(cx.listener(|files, _, _, cx| files.undoes(cx)))
+                .on_click(cx.listener(|files, _, window, cx| files.undoes(window, cx)))
         });
         let line = h_flex()
             .id(ids::FILES_TOLD)

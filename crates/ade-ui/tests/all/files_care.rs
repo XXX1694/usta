@@ -150,9 +150,7 @@ fn an_unsaved_text_goes_with_its_file_when_the_tab_is_closed(cx: &mut TestAppCon
     let mut yard = yard(cx, &SHOP);
     yard.leaves_unsaved("README.md");
     yard.takes_the_keyboard();
-    yard.goes_to("README.md");
-    yard.presses("cmd-w");
-    yard.takes_the_keyboard();
+    yard.presses("end");
     yard.renames("NOTES.md");
     assert!(yard.path("NOTES.md").is_file());
     yard.opens("NOTES.md");

@@ -190,13 +190,13 @@ fn whoever_waits_for_a_save_hears_when_it_is_really_over(cx: &mut TestAppContext
     let mut desk = Desk::new(cx);
     let path = desk.file("total.txt", FIRST);
     let document = desk.open("total.txt");
-    for (his, wanted) in [("zero\none", true), ("his one", false)] {
-        desk.types(&document, "one", "mine\n");
+    for (his, place, mine, wanted) in [
+        ("zero\none", "five", "mine\n", true),
+        ("his one", "one", "my ", false),
+    ] {
+        desk.types(&document, place, mine);
         let now = fs::read_to_string(&path).unwrap();
         fs::write(&path, now.replacen("one", his, 1)).unwrap();
-        if !wanted {
-            desk.types(&document, "one", "my ");
-        }
         let saved = desk
             .cx
             .update(|window, cx| document.update(cx, |document, cx| document.saves(window, cx)));

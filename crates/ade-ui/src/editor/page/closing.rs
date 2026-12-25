@@ -6,6 +6,7 @@ use gpui_kit::{Context, Window};
 use super::CodePage;
 use crate::dialogs::{self, Question, Weight};
 use crate::editor::desk::How;
+use crate::toasts::{self, Toast};
 
 impl CodePage {
     pub fn close_the_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -106,6 +107,19 @@ impl CodePage {
         cx.notify();
     }
 
+    fn tells_it_is_kept(path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        let (page, path) = (cx.weak_entity(), path.to_owned());
+        let toast = Toast::info(say::code::closed_unsaved())
+            .title(name.to_string_lossy().into_owned())
+            .key(path.to_string_lossy().into_owned())
+            .on_click(move |window, cx| {
+                page.update(cx, |page, cx| page.open(&path, How::ToStay, window, cx))
+                    .ok();
+            });
+        toasts::push(toast, window, cx);
+    }
+
     pub(super) fn lets_go(&mut self, path: &Path, window: &Window, cx: &mut Context<Self>) {
         let Some(opened) = self.opened.remove(path) else {
             return;
@@ -136,7 +150,11 @@ impl CodePage {
         let Some(opened) = self.let_go.get(path) else {
             return;
         };
-        if opened.document.read(cx).is_safe() {
+        let document = opened.document.read(cx);
+        if document.is_safe() {
+            if document.is_edited() {
+                Self::tells_it_is_kept(path, window, cx);
+            }
             self.let_go.remove(path);
             self.disk.leave(path);
         } else if !is_kept {

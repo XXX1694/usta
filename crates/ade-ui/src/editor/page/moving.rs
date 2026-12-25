@@ -1,8 +1,13 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use gpui_kit::{Context, Window};
+use ade_files::tree::{NotMade, rename};
+use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use super::CodePage;
+use super::leaving::{has_unsaved_under, page};
+use crate::editor::disk::Disk;
 
 fn moved(path: &Path, from: &Path, to: &Path) -> Option<PathBuf> {
     let inside = path.strip_prefix(from).ok()?;
@@ -20,16 +25,29 @@ impl CodePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let tabs = self.desk.tabs().iter();
-        let moves = tabs.filter_map(|tab| Some((tab.path.clone(), moved(&tab.path, from, to)?)));
-        let moves: Vec<(PathBuf, PathBuf)> = moves.collect();
+        let tabs = self.desk.tabs().iter().map(|tab| &tab.path);
+        let known = tabs.chain(self.opened.keys()).chain(self.let_go.keys());
+        let moves = known.filter_map(|path| Some((path.clone(), moved(path, from, to)?)));
+        let moves: BTreeMap<PathBuf, PathBuf> = moves.collect();
         for (was, is) in &moves {
+            if self.holds_an_unsaved(is, cx) {
+                continue;
+            }
             self.desk.moves(was, is);
-            if let Some(opened) = self.opened.remove(was) {
-                opened.document.update(cx, |document, cx| {
-                    document.is_now_at(is, window, cx);
-                });
-                self.opened.insert(is.clone(), opened);
+            for all in [&mut self.opened, &mut self.let_go] {
+                if let Some(opened) = all.remove(was) {
+                    opened.document.update(cx, |document, cx| {
+                        document.is_now_at(is, window, cx);
+                    });
+                    all.insert(is.clone(), opened);
+                }
+            }
+        }
+        if let Some(recall) = &mut self.recalled {
+            for path in &mut recall.unsaved {
+                if let Some(is) = moved(path, from, to) {
+                    *path = is;
+                }
             }
         }
         if !moves.is_empty() {
@@ -37,6 +55,27 @@ impl CodePage {
             cx.notify();
         }
     }
+
+    fn holds_an_unsaved(&self, path: &Path, cx: &App) -> bool {
+        self.document(path)
+            .is_some_and(|document| document.read(cx).is_edited())
+    }
+}
+
+pub fn renames(from: PathBuf, to: PathBuf, cx: &App) -> Task<Result<(), NotMade>> {
+    let disk = page(cx).map(|page| Arc::clone(&page.read(cx).disk));
+    let is_held = has_unsaved_under(&to, cx);
+    cx.background_spawn(async move {
+        let has_a_draft = |disk: &Arc<Disk>| disk.has_unsaved_under(&to);
+        if is_held || disk.as_ref().is_some_and(has_a_draft) {
+            return Err(NotMade::Unsaved);
+        }
+        rename(&from, &to)?;
+        if let Some(disk) = disk {
+            disk.goes_along(&from, &to);
+        }
+        Ok(())
+    })
 }
 
 #[cfg(test)]

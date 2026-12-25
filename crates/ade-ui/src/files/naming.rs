@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ade_files::tree::{BadName, NotMade, check_name, create_file, create_folder, rename};
+use ade_files::tree::{BadName, NotMade, check_name, create_file, create_folder};
 use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
@@ -10,6 +10,7 @@ use gpui_kit::{
 use super::Files;
 use super::acts::{Deed, about, name_of};
 use super::model::{self, Folder, Kind};
+use crate::editor::page::renames;
 
 pub(super) struct Naming {
     place: model::Naming,
@@ -153,17 +154,23 @@ impl Files {
             return self.has_a_problem(problem, cx);
         }
         let (place, is_folder) = (naming.place.clone(), naming.is_folder);
-        let made = cx.background_spawn(async move {
-            let folder = &place.folder;
-            match place.of {
-                Some(from) => {
-                    let to = folder.join(name);
-                    rename(&from, &to).map(|()| Deed::Renamed { from, to })
-                }
-                None if is_folder => create_folder(folder, &name).map(Deed::Created),
-                None => create_file(folder, &name).map(Deed::Created),
+        let folder = place.folder;
+        let made = match place.of {
+            Some(from) => {
+                let to = folder.join(name);
+                let renamed = renames(from.clone(), to.clone(), cx);
+                cx.background_spawn(async move {
+                    renamed.await?;
+                    Ok(Deed::Renamed { from, to })
+                })
             }
-        });
+            None => cx.background_spawn(async move {
+                match is_folder {
+                    true => create_folder(&folder, &name).map(Deed::Created),
+                    false => create_file(&folder, &name).map(Deed::Created),
+                }
+            }),
+        };
         cx.spawn_in(window, async move |this, cx| {
             let made = made.await;
             cx.update(|window, cx| {

@@ -159,6 +159,8 @@ impl Files {
         self.model = Model::new(root, open);
         self.at = None;
         self.naming = None;
+        self.last_deed = None;
+        self.told = None;
         self.filter = Filter::default();
         self.begins_to_watch(cx);
         self.reads_what_is_wanted(cx);

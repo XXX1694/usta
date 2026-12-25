@@ -1,3 +1,4 @@
+use std::mem;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -7,7 +8,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, Context, SharedString, Task, TestSupportExt, Window, div};
 
 use super::Files;
 use super::found::filtered;
@@ -16,6 +17,8 @@ use crate::theme::layout;
 use crate::tokens::{Type, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
+
+const AT_ONCE: usize = 10_000;
 
 #[derive(Default)]
 pub(super) struct Filter {
@@ -26,6 +29,8 @@ pub(super) struct Filter {
     with_ignored: bool,
     found: Option<Rc<Vec<Row>>>,
     count: usize,
+    finding: Option<Task<()>>,
+    opens_what_is_found: bool,
 }
 
 impl Filter {
@@ -37,16 +42,30 @@ impl Filter {
         self.found.as_ref().filter(|_| self.is_on())
     }
 
+    pub(super) fn waits_with_the_enter(&mut self) -> bool {
+        self.opens_what_is_found |= self.finding.is_some();
+        self.finding.is_some()
+    }
+
     pub(super) fn is_old(&mut self) {
         self.is_old = true;
     }
 
+    fn long_list(&self) -> Option<Arc<index::Files>> {
+        let list = self.list.as_ref().filter(|_| self.is_on())?;
+        (list.paths.len() > AT_ONCE).then(|| Arc::clone(list))
+    }
+
     fn looks(&mut self) {
         self.found = None;
-        if let Some(list) = self.list.as_ref().filter(|_| !self.typed.is_empty()) {
-            let (rows, count) = filtered(list, &self.typed);
-            (self.found, self.count) = (Some(Rc::new(rows)), count);
+        if let Some(list) = self.list.as_ref().filter(|_| self.is_on()) {
+            self.has_found(filtered(list, &self.typed));
         }
+    }
+
+    fn has_found(&mut self, (rows, count): (Vec<Row>, usize)) {
+        (self.found, self.count) = (Some(Rc::new(rows)), count);
+        self.finding = None;
     }
 }
 
@@ -71,7 +90,36 @@ impl Files {
         if self.filter.list.is_none() || self.filter.is_old {
             self.lists(cx);
         }
-        self.filter.looks();
+        self.filter.finding = None;
+        self.filter.opens_what_is_found = false;
+        match self.filter.long_list() {
+            Some(list) => self.looks_apart(list, cx),
+            None => {
+                self.filter.looks();
+                self.shows_what_is_found(cx);
+            }
+        }
+    }
+
+    fn looks_apart(&mut self, list: Arc<index::Files>, cx: &mut Context<Self>) {
+        let typed = self.filter.typed.clone();
+        let found = cx.background_spawn(async move { filtered(&list, &typed) });
+        self.filter.finding = Some(cx.spawn(async move |this, cx| {
+            let found = found.await;
+            this.update(cx, |files, cx| {
+                files.filter.has_found(found);
+                files.shows_what_is_found(cx);
+                let is_awaited = mem::take(&mut files.filter.opens_what_is_found);
+                if let Some(first) = files.at.clone().filter(|_| is_awaited) {
+                    files.opens(&first, false, cx);
+                }
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
+    fn shows_what_is_found(&mut self, cx: &mut Context<Self>) {
         self.lays(cx);
         let first = self.rows.iter().find(|row| !row.is_folder());
         if self.filter.is_on() {
