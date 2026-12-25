@@ -49,6 +49,8 @@ pub fn begin(
     stage.update(cx, |stage, _| stage.minute = Some(Minute::default()));
     super::put(stage, cx);
     demo::waits_for_a_start(begins, cx);
+    let sidebar = shell.read(cx).sidebar().clone();
+    sidebar.update(cx, |sidebar, cx| sidebar.restore_commits(true, None, cx));
     let cockpit = shell.read(cx).cockpit().clone();
     window.defer(cx, move |window, cx| {
         let project = cockpit.read(cx).state().projects().get(FIRST_PROJECT);
