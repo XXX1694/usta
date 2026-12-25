@@ -121,7 +121,7 @@ mod tests {
         assert_eq!(
             *line,
             format!(
-                "exec claude --permission-mode default --mcp-config \
+                "exec claude --permission-mode auto --mcp-config \
                  '{{\"args\":[\"--session\",\"{}\"]}}' --allowedTools 'mcp__usta__*' \
                  --autocompact 90 --settings '{{\"statusLine\":{{}}}}'",
                 session.id
