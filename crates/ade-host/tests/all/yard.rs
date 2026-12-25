@@ -22,8 +22,10 @@ use crate::window::{PATIENCE, Window};
 const SHELL: &str = "#!/bin/sh\nexec /bin/sh -c \"$4\"\n";
 const AGENT: &str = r#"#!/bin/sh
 hook() {
+  echo "$(date +%S) $2 is said" >> '@ROOT@/said'
   printf '{"hook_event_name":"%s","session_id":"c0de-%s","cwd":"%s","permission_mode":"default"%s}' "$2" "$USTA_SESSION" "$PWD" "$3" |
     '@HOOK@' "$1" "$2"
+  echo "$(date +%S) $2 is answered" >> '@ROOT@/said'
 }
 plan() {
   printf '{"session_id":"c0de-%s","rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}}}' "$USTA_SESSION" "$1" "$(($(date +%s) + 7200))" |
@@ -231,8 +233,8 @@ impl Yard {
         };
         let sessions: Vec<String> = sessions.iter().map(of).collect();
         let sends = store.sends().unwrap();
-        let raw = self.read("raw");
-        format!("{sessions:#?}\n{sends:#?}\nthe agents heard {raw:?}")
+        let (raw, said) = (self.read("raw"), self.read("said"));
+        format!("{sessions:#?}\n{sends:#?}\nthe agents heard {raw:?}\nand said\n{said}")
     }
 
     pub async fn until(&mut self, what: &str, is_so: impl Fn(&QueuedTask) -> bool) -> QueuedTask {
