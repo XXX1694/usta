@@ -20,8 +20,11 @@ pub(super) fn apart(view: &Entity<SessionView>, message: EventId, cx: &App) -> V
     let item = |label: &'static str, in_its_own: bool| {
         let view = view.clone();
         PopupMenuItem::new(label).on_click(move |_, window, cx| {
-            view.update(cx, |view, cx| {
-                view.goes_on_apart(message, in_its_own, window, cx);
+            let view = view.clone();
+            window.defer(cx, move |window, cx| {
+                view.update(cx, |view, cx| {
+                    view.goes_on_apart(message, in_its_own, window, cx);
+                });
             });
         })
     };
