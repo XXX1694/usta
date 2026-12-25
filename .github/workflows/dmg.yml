@@ -28,6 +28,10 @@ jobs:
     outputs:
       build: ${{ steps.tag.outputs.build }}
       published: ${{ steps.tag.outputs.published }}
+      checked: ${{ steps.green.outputs.checked }}
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,9 +45,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: ./scripts/release/tag.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
 
+      - name: Was this commit checked already
+        id: green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          green="$(gh run list --workflow check --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[].databaseId')"
+          [ -z "$green" ] || echo "checked=true" >> "$GITHUB_OUTPUT"
+
   check:
     needs: tag
-    if: needs.tag.outputs.published == 'false'
+    if: needs.tag.outputs.published == 'false' && needs.tag.outputs.checked != 'true'
     uses: ./.github/workflows/check.yml
 
   image:
@@ -114,7 +127,7 @@ jobs:
 
   publish:
     needs: [tag, check, image]
-    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.image.outputs.signed == 'true'
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' && needs.image.outputs.signed == 'true' && (needs.check.result == 'success' || needs.tag.outputs.checked == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
