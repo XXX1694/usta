@@ -16,6 +16,7 @@ async fn on_its_branch() -> Rig {
     let own = |session: &mut TaskSession| {
         session.branch = Some("work".to_owned());
         session.slot = Some(1);
+        session.project_root = "/work/harbor_app".into();
         session.touch();
     };
     own(&mut rig.session);
