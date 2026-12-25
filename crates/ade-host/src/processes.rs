@@ -168,9 +168,13 @@ use asked::{all, parent_of, program_of, started_at};
 
 #[cfg(test)]
 mod tests {
-    use std::process::Command;
+    use std::process::{Child, Command, Stdio};
+    use std::thread::sleep;
+    use std::time::Duration;
 
     use super::*;
+
+    const WAITS: &str = "USTA_TEST_WAITS";
 
     #[test]
     fn a_child_is_found_from_both_sides() {
@@ -194,30 +198,38 @@ mod tests {
     }
 
     #[test]
+    fn waits_when_it_is_told_to() {
+        if std::env::var_os(WAITS).is_some() {
+            sleep(Duration::from_secs(60));
+        }
+    }
+
+    fn begins(program: &Path) -> Child {
+        let own = std::env::current_exe().unwrap();
+        if !program.exists() {
+            fs::copy(own, program).unwrap();
+        }
+        let mut command = Command::new(program);
+        command.args(["--exact", "processes::tests::waits_when_it_is_told_to"]);
+        command.env(WAITS, "1").stdout(Stdio::null());
+        command.spawn().unwrap()
+    }
+
+    #[test]
     fn a_host_from_before_an_update_is_still_the_host() {
         let folder = tempfile::tempdir().unwrap();
         let (old, new) = (folder.path().join("old"), folder.path().join("new"));
         for place in [&old, &new] {
             fs::create_dir(place).unwrap();
         }
-        let begins = |program: &str| {
-            let program = old.join(program);
-            fs::copy("/bin/sleep", &program).unwrap();
-            Command::new(program).arg("60").spawn().unwrap()
-        };
-        let (mut host, mut other) = (begins(HOST), begins("other"));
-        std::thread::sleep(std::time::Duration::from_millis(2_100));
+        let (mut host, mut other) = (begins(&old.join(HOST)), begins(&old.join("other")));
+        sleep(Duration::from_millis(2_100));
         let updated = new.join(HOST);
-        fs::copy("/bin/sleep", &updated).unwrap();
-        let told = (
-            started_at(host.id()),
-            fs::metadata(&updated).unwrap().ctime(),
-            program_of(host.id()),
-            host.try_wait(),
-        );
-        assert!(is_run_from(host.id(), &updated), "{told:?}");
+        fs::copy(old.join(HOST), &updated).unwrap();
+        assert!(is_run_from(host.id(), &updated));
         assert!(!is_run_from(other.id(), &updated));
-        let mut later = Command::new(old.join(HOST)).arg("60").spawn().unwrap();
+        sleep(Duration::from_millis(1_100));
+        let mut later = begins(&old.join(HOST));
         assert!(
             !is_run_from(later.id(), &updated),
             "it began after the update"
