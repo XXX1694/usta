@@ -5,9 +5,9 @@ use ade_core::{
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 
-use super::{Around, Line, line};
 use crate::cockpit::Awaited;
 use crate::crew::together;
+use crate::signal::{Around, Line, line};
 
 const DONE: usize = 3;
 const STEPS: usize = 5;

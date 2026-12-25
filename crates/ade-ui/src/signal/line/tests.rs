@@ -2,8 +2,8 @@ use ade_core::{AgentStatus, Cause, Fact, Trouble, time, wish};
 use ade_words::{Told, Tongue, said_in};
 use chrono::{Local, TimeZone as _};
 
-use super::super::samples::SAMPLES;
 use super::*;
+use crate::gallery::samples::SAMPLES;
 
 type Expected = (
     &'static str,

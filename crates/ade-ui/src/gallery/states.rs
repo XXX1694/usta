@@ -7,10 +7,10 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, FontWeight, Pixels, SharedString, Window};
 
+use super::samples::SAMPLES;
 use crate::lazy::lazy;
 use crate::names::{reaches, short_title};
 use crate::sidebar::{Look, Row, room_for_a_name, words};
-use crate::signal::samples::SAMPLES;
 use crate::theme::layout;
 use crate::tokens::space;
 

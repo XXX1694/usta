@@ -11,6 +11,7 @@ mod first_run;
 mod foundations;
 mod look;
 mod pages;
+pub(crate) mod samples;
 mod sessions;
 mod states;
 mod steps;

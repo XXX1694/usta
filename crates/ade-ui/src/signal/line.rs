@@ -244,5 +244,4 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
 }
 
 #[cfg(test)]
-#[path = "line_tests.rs"]
 mod tests;
