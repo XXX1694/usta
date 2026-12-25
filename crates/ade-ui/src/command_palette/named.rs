@@ -2,7 +2,6 @@ use std::rc::Rc;
 
 use ade_lsp::{LspError, Standing, Symbol};
 use ade_words as say;
-use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Task};
 
 use super::Palette;
