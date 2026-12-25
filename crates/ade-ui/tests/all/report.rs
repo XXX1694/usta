@@ -8,6 +8,7 @@ use crate::support::keys::bind;
 use crate::support::settings::click;
 use crate::support::{feed, frame, open, wait_until, world};
 
+const IDEA: usize = 1;
 const ISSUES: &str = "https://github.com/XXX1694/usta/issues/new";
 const ROOMS: [(f32, f32); 2] = [(1440., 900.), (880., 640.)];
 
@@ -95,9 +96,7 @@ fn a_line_that_was_taken_out_does_not_go(cx: &mut TestAppContext) {
 fn an_idea_takes_only_the_words_and_the_version(cx: &mut TestAppContext) {
     let cx = report(ROOMS[0], cx);
     writes("Show the weather.", cx);
-    let tab = cx.update(|window, _| window.find(ids::REPORT_KIND).bounds());
-    let idea = gpui_kit::point(tab.right() - px(12.), tab.center().y);
-    cx.simulate_click(idea, gpui_kit::Modifiers::none());
+    cx.update(|window, cx| window.within(ids::REPORT_KIND).click(IDEA, cx));
     frame(cx);
     let told = told(cx);
     assert!(told.starts_with("Show the weather."));

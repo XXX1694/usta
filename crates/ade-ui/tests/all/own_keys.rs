@@ -5,10 +5,12 @@ use ade_ui::prefs;
 use ade_ui::shortcuts::{
     self, Layout, NewTerminal, NextSession, PreviousSession, Refusal, StopAgent, ToggleSidebar,
 };
-use gpui_kit::{Action, KeybindingKeystroke, Keystroke, TestAppContext, VisualTestContext};
+use gpui_kit::{
+    Action, KeybindingKeystroke, Keystroke, TestAppContext, VisualTestContext, px, size,
+};
 
 use crate::support::keys::{bind, press};
-use crate::support::{feed, open, project, session};
+use crate::support::{feed, frame, open, project, session};
 
 pub fn chosen(entries: &[(&str, &[&str])]) -> OwnKeys {
     let mut own = OwnKeys::default();
@@ -41,6 +43,8 @@ pub fn bound(action: &dyn Action, cx: &mut VisualTestContext) -> Vec<String> {
 #[gpui_kit::test]
 fn a_chosen_key_runs_its_command_and_the_old_one_does_nothing(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    frame(cx);
     let cockpit = bind(&shell, cx);
     let shown = |cx: &mut VisualTestContext| cockpit.read_with(cx, |it, _| it.sidebar_shown());
     assert!(shown(cx));

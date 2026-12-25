@@ -1,5 +1,4 @@
 use std::collections::BTreeSet;
-use std::time::Duration;
 
 use ade_core::veil::without_keys;
 use ade_words as say;
@@ -21,13 +20,12 @@ use crate::segmented::{Segment, segmented};
 use crate::text_size::within;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
-use crate::tokens::{Type, press, radius, size, space};
+use crate::tokens::{Type, motion, press, radius, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids, page};
 
 pub(super) const ISSUES: &str = "https://github.com/XXX1694/usta/issues/new";
 const COPIED_KEY: &str = "about-copied";
-const COPIED_STANDS: Duration = Duration::from_secs(4);
 const RULE: &str = "\n\n---\n";
 const MOST_LINES: usize = 8;
 const KINDS: [Kind; 2] = [Kind::Problem, Kind::Idea];
@@ -193,7 +191,7 @@ impl Report {
             return;
         }
         let told = Toast::info(say::about::details_copied()).key(COPIED_KEY);
-        toasts::push(told.stays(COPIED_STANDS), window, cx);
+        toasts::push(told.stays(motion::LONG_LOOK), window, cx);
     }
 
     fn kinds(&self, cx: &Context<Self>) -> impl IntoElement + use<> {

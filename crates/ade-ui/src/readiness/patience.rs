@@ -8,10 +8,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, TestSupportExt, div};
 
 use crate::ids;
+use crate::tokens::motion::LONG_LOOK;
 use crate::tokens::{Type, press, space};
 use crate::words::Words as _;
 
-pub(super) const LONG_LOOK: Duration = Duration::from_secs(4);
 pub(super) const A_SECOND: Duration = Duration::from_secs(1);
 const SLOW: Duration = Duration::from_secs(90);
 const MINUTE: u64 = 60;

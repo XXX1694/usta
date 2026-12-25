@@ -170,7 +170,7 @@ fn a_plan_neither_shows_nor_spends_the_hint_about_a_request(cx: &mut TestAppCont
     });
     let plan = trace(&set.asking, TraceKind::Permission, "Plan ready for review").with_payload(
         TracePayload::Permission {
-            request_id: "permission-1".to_owned(),
+            request_id: "permission-2".to_owned(),
             tool: "ExitPlanMode".to_owned(),
             detail: "Add unlock".to_owned(),
             asked: None,

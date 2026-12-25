@@ -12,13 +12,14 @@ use gpui_kit::{
     Subscription, Task, TestSupportExt, WeakEntity, Window, div,
 };
 
-use super::patience::{A_SECOND, LONG_LOOK, counted, is_counted, is_slow, slow, way_out};
+use super::patience::{A_SECOND, counted, is_counted, is_slow, slow, way_out};
 use super::step_words::{checking, title, to_do, under_way, unfinished};
 use crate::cockpit::{Cockpit, Watching};
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 use crate::text_size::within;
 use crate::theme::layout;
+use crate::tokens::motion::LONG_LOOK;
 use crate::tokens::{Type, press, radius, size, space, tabular_figures};
 use crate::widgets::mono;
 use crate::words::Words as _;

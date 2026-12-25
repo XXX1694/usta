@@ -2,13 +2,15 @@ use std::collections::BTreeSet;
 
 use ade_core::Scene;
 use gpui_kit::base::test_support::snapshots;
-use gpui_kit::{FocusHandle, TestAppContext, VisualTestContext};
+use gpui_kit::{FocusHandle, Role, TestAppContext, VisualTestContext};
 
+use crate::support::frame;
 use crate::support::keys::press;
 use crate::support::tour::{controls, every_dialog, every_place, nameless, opens, places, told};
 
 const MOST_STOPS: usize = 90;
 const MOST_ROWS: usize = 60;
+const MOST_IN_A_ROW: usize = 4;
 const AT_ONCE: usize = 6;
 const WHERE_IT_OPENS: usize = 1;
 const IN_EVERY_PLACE: [Scene; 6] = [
@@ -21,47 +23,106 @@ const IN_EVERY_PLACE: [Scene; 6] = [
 ];
 
 #[derive(Default)]
+struct Held {
+    stop: Option<FocusHandle>,
+    places: BTreeSet<String>,
+    kinds: BTreeSet<String>,
+    is_a_tab: bool,
+}
+
+fn held(cx: &mut VisualTestContext) -> Held {
+    cx.update(|window, cx| {
+        let mut here = Held {
+            stop: window.focused(cx),
+            ..Held::default()
+        };
+        for found in snapshots(window) {
+            if matches!(found.try_focused(), Ok(Some(true))) {
+                here.is_a_tab |= found.role() == Some(Role::Tab);
+                here.places.insert(format!("{:?}", found.path()));
+                here.kinds.insert(told(&found));
+            }
+        }
+        here
+    })
+}
+
+fn stands_on(stop: &FocusHandle, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.focus(stop, cx));
+    frame(cx);
+}
+
+#[derive(Default)]
 struct Reached {
+    stops: Vec<FocusHandle>,
     kinds: BTreeSet<String>,
     unnamed_stops: usize,
 }
 
-fn held(cx: &mut VisualTestContext) -> (Option<FocusHandle>, BTreeSet<String>) {
-    cx.update(|window, cx| {
-        let here = snapshots(window)
-            .into_iter()
-            .filter(|found| matches!(found.try_focused(), Ok(Some(true))))
-            .map(|found| told(&found))
-            .collect();
-        (window.focused(cx), here)
-    })
+impl Reached {
+    fn looks(&mut self, cx: &mut VisualTestContext) -> Held {
+        let here = held(cx);
+        self.kinds.extend(here.kinds.iter().cloned());
+        here
+    }
+
+    fn goes_round(&mut self, key: &str, cx: &mut VisualTestContext) {
+        for _ in 0..MOST_STOPS {
+            press(cx, key);
+            let here = self.looks(cx);
+            let Some(stop) = here.stop else {
+                continue;
+            };
+            if self.stops.contains(&stop) {
+                return;
+            }
+            self.stops.push(stop);
+            self.unnamed_stops += usize::from(here.places.is_empty());
+        }
+    }
+
+    fn walks_along(&mut self, key: &str, cx: &mut VisualTestContext) {
+        let mut been = BTreeSet::from([self.looks(cx).places]);
+        for _ in 0..MOST_ROWS {
+            press(cx, key);
+            let here = self.looks(cx);
+            if !been.insert(here.places) {
+                return;
+            }
+            if let Some(row) = here.stop {
+                self.looks_inside(&row, cx);
+            }
+        }
+    }
+
+    fn looks_inside(&mut self, row: &FocusHandle, cx: &mut VisualTestContext) {
+        for _ in 0..MOST_IN_A_ROW {
+            press(cx, "tab");
+            let here = self.looks(cx);
+            if here.stop.is_none_or(|stop| self.stops.contains(&stop)) {
+                break;
+            }
+        }
+        stands_on(row, cx);
+    }
 }
 
 fn reached(cx: &mut VisualTestContext) -> Reached {
-    let mut stops: Vec<FocusHandle> = Vec::new();
     let mut all = Reached::default();
-    for _ in 0..MOST_STOPS {
-        press(cx, "tab");
-        let (stop, here) = held(cx);
-        let Some(stop) = stop else {
+    let begins = held(cx).stop;
+    all.goes_round("tab", cx);
+    if let Some(begins) = begins {
+        stands_on(&begins, cx);
+    }
+    all.goes_round("shift-tab", cx);
+    for stop in all.stops.clone() {
+        stands_on(&stop, cx);
+        if held(cx).is_a_tab {
+            all.walks_along("right", cx);
             continue;
-        };
-        if stops.contains(&stop) {
-            break;
         }
-        stops.push(stop);
-        if here.is_empty() {
-            all.unnamed_stops += 1;
-        }
-        all.kinds.extend(here);
-        for _ in 0..MOST_ROWS {
-            press(cx, "down");
-            let (_, here) = held(cx);
-            if here.is_subset(&all.kinds) {
-                break;
-            }
-            all.kinds.extend(here);
-        }
+        all.walks_along("down", cx);
+        all.walks_along("up", cx);
     }
     all
 }
