@@ -9,21 +9,14 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
-use super::controls::{Controls, Room};
-use crate::emblem::emblem;
+use super::controls::Controls;
 use crate::ids;
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-fn mark_of(kind: SettingKind) -> Option<&'static str> {
-    match kind {
-        SettingKind::Mode => Some(ids::COMPOSER_MODE),
-        SettingKind::Model => Some(ids::COMPOSER_MODEL),
-        SettingKind::Effort => Some(ids::COMPOSER_EFFORT),
-        SettingKind::Other => None,
-    }
-}
+const CHOSEN: [SettingKind; 3] = [SettingKind::Mode, SettingKind::Model, SettingKind::Effort];
+const BETWEEN: &str = " · ";
 
 fn word_of(kind: SettingKind) -> &'static str {
     match kind {
@@ -33,11 +26,22 @@ fn word_of(kind: SettingKind) -> &'static str {
     }
 }
 
-fn chosen_name(setting: &Setting) -> SharedString {
-    match setting.chosen() {
-        Some(choice) => choice.name.clone().into(),
-        None => word_of(setting.kind).into(),
-    }
+fn chosen_name(setting: &Setting) -> &str {
+    let chosen = setting.chosen();
+    chosen.map_or_else(|| word_of(setting.kind), |choice| &choice.name)
+}
+
+fn shown(can: &Can) -> Vec<&Setting> {
+    let is_the_first = |setting: &&Setting| {
+        let first = can.setting(setting.kind);
+        CHOSEN.contains(&setting.kind) && first.is_some_and(|first| first.id == setting.id)
+    };
+    can.settings.iter().filter(is_the_first).collect()
+}
+
+fn said(settings: &[&Setting]) -> String {
+    let names: Vec<&str> = settings.iter().map(|it| chosen_name(it)).collect();
+    names.join(BETWEEN)
 }
 
 fn can_of(session: &TaskSession) -> Option<&Can> {
@@ -50,60 +54,56 @@ pub(super) fn wants_a_word(session: &TaskSession) -> bool {
 }
 
 impl Controls<'_> {
-    pub fn settings_of_the_guest(&self, cx: &App) -> Vec<AnyElement> {
-        let Some(can) = can_of(self.session) else {
-            return Vec::new();
-        };
-        let shown = can.settings.iter().filter(|setting| {
-            let first = can.setting(setting.kind);
-            first.is_some_and(|first| first.id == setting.id)
-        });
-        let shown = shown.filter_map(|setting| Some((mark_of(setting.kind)?, setting)));
-        shown
-            .map(|(mark, setting)| self.setting(mark, setting, cx))
-            .collect()
-    }
-
-    fn setting(&self, mark: &'static str, setting: &Setting, cx: &App) -> AnyElement {
+    pub fn choices_of_the_guest(&self, cx: &App) -> Option<AnyElement> {
+        let settings = shown(can_of(self.session)?);
+        if settings.is_empty() {
+            return None;
+        }
         let (view, session) = (self.view.clone(), self.session.id);
-        let (id, now, choices) = (
-            setting.id.clone(),
-            setting.now.clone(),
-            setting.choices.clone(),
-        );
-        let button = Button::new(mark)
+        let names: Vec<&str> = settings.iter().map(|it| word_of(it.kind)).collect();
+        let tooltip = SharedString::from(names.join(", "));
+        let label = said(&settings);
+        let settings: Vec<Setting> = settings.into_iter().cloned().collect();
+        let button = Button::new(ids::COMPOSER_CHOICES)
             .map(|button| self.set(button, cx))
-            .label(chosen_name(setting))
+            .label(label)
             .opens(cx)
-            .max_w(width::NAME)
             .flex_shrink_1()
             .min_w_0()
             .idle(cx, !self.enabled)
-            .tooltip(SharedString::from(format!(
-                "{}: {}",
-                word_of(setting.kind),
-                chosen_name(setting)
-            )))
+            .tooltip(match self.enabled {
+                true => tooltip,
+                false => self.blocked.into(),
+            })
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
-                choices.iter().fold(menu.scrollable(true), |menu, choice| {
-                    let (view, id) = (view.clone(), id.clone());
-                    let value = choice.value.clone();
-                    let item = PopupMenuItem::new(choice.name.clone()).checked(value == now);
-                    menu.item(item.on_click(move |_, _, cx| {
-                        let (id, value) = (id.clone(), value.clone());
-                        view.update(cx, |view, cx| {
-                            view.cockpit.update(cx, |cockpit, _| {
-                                cockpit.choose_for_the_guest(session, id, value);
-                            });
-                        });
-                    }))
-                })
+                let menu = menu.scrollable(true);
+                settings
+                    .iter()
+                    .enumerate()
+                    .fold(menu, |menu, (at, setting)| {
+                        let menu = match at {
+                            0 => menu,
+                            _ => menu.separator(),
+                        };
+                        let menu = menu.label(word_of(setting.kind));
+                        setting.choices.iter().fold(menu, |menu, choice| {
+                            let (view, id) = (view.clone(), setting.id.clone());
+                            let value = choice.value.clone();
+                            let item = PopupMenuItem::new(choice.name.clone());
+                            let item = item.checked(value == setting.now);
+                            menu.item(item.on_click(move |_, _, cx| {
+                                let (id, value) = (id.clone(), value.clone());
+                                view.update(cx, |view, cx| {
+                                    view.cockpit.update(cx, |cockpit, _| {
+                                        cockpit.choose_for_the_guest(session, id, value);
+                                    });
+                                });
+                            }))
+                        })
+                    })
             });
-        div()
-            .flex_shrink_1()
-            .min_w_0()
-            .child(button)
-            .into_any_element()
+        let button = div().flex_shrink_1().min_w_0().child(button);
+        Some(button.into_any_element())
     }
 
     pub fn plus_of_the_guest(&self, cx: &App) -> AnyElement {
@@ -144,31 +144,13 @@ impl Controls<'_> {
     }
 }
 
-pub(super) fn may_not_ask(room: Room, cx: &App) -> AnyElement {
-    let ink = cx.theme().muted_foreground;
-    if room < Room::Roomy {
-        let whole = [
-            say::guests::may_not_ask(),
-            say::guests::usta_stops_it_afterwards(),
-        ];
-        let line = size::ROW.px();
-        return emblem(
-            ids::COMPOSER_MAY_NOT_ASK.into(),
-            IconName::ShieldOff,
-            whole.join(". "),
-            line,
-            ink,
-        )
-        .px(space::S1)
-        .test_support()
-        .into_any_element();
-    }
+pub(super) fn may_not_ask(cx: &App) -> AnyElement {
     div()
         .id(ids::COMPOSER_MAY_NOT_ASK)
         .flex_none()
         .px(space::S2)
         .type_meta()
-        .text_color(ink)
+        .text_color(cx.theme().muted_foreground)
         .tooltip(|window, cx| {
             Tooltip::new(say::guests::usta_stops_it_afterwards()).build(window, cx)
         })

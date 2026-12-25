@@ -8,6 +8,7 @@ mod board_line;
 pub(crate) mod cards;
 mod changing;
 mod chapter;
+mod choices;
 mod clear;
 mod clock;
 pub(crate) mod composer;
@@ -61,11 +62,11 @@ pub(crate) mod subagent;
 mod tasks;
 mod thinking;
 mod unsent;
-pub(crate) mod usage;
 mod walk;
 mod win;
 
 use ade_words as say;
+pub(crate) use chapter::opens_a_chapter;
 use composer_state::{EffortState, GoalState, SlashState};
 pub(crate) use items::body_of;
 pub(crate) use jump::jump_button;
@@ -145,7 +146,6 @@ pub struct SessionView {
     tells_the_way_up: Option<SessionId>,
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
-    composer_width: Rc<Cell<Pixels>>,
     room: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
@@ -273,7 +273,6 @@ impl SessionView {
             tells_the_way_up: None,
             shelf: shelf::Shelf::default(),
             recall: None,
-            composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY.px())),
             room: Rc::new(Cell::new(paper::ANNOTATED.px())),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
@@ -353,9 +352,10 @@ impl Render for SessionView {
                 cx,
             ))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(match self.list.item_count() {
-                0 => blank::blank(self, &session, window, cx),
-                _ => self.timeline(&session, sheet, window, cx),
+            .child(match self.first_message(session.id, window, cx) {
+                Some(first) => first,
+                None if self.list.item_count() == 0 => blank::blank(self, &session, window, cx),
+                None => self.timeline(&session, sheet, window, cx),
             })
             .child(
                 v_flex()
@@ -363,7 +363,7 @@ impl Render for SessionView {
                     .w_full()
                     .flex_none()
                     .gap(space::S1)
-                    .pb(space::S4)
+                    .pb(space::S2)
                     .bg(cx.theme().background)
                     .child(self.measured_foot())
                     .children(

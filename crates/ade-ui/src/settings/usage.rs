@@ -1,9 +1,11 @@
 use std::collections::BTreeSet;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
 
 use ade_core::spending::{Share, shares, whole};
 use ade_core::{Ability, AgentKind, Spending, TaskSession};
 use ade_words as say;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -13,7 +15,6 @@ use gpui_kit::{
 
 use crate::cockpit::Cockpit;
 use crate::fill;
-use crate::folio::measure;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::segmented::{Segment, segmented};
@@ -25,6 +26,7 @@ use crate::widgets::section_label;
 const WEEK: u32 = 7;
 const MONTH: u32 = 30;
 const CENTS: u64 = 100;
+const HALF: RangeInclusive<f32> = 0.45..=0.55;
 const REST: &str = "the-rest";
 const PROJECTS: &str = "usage-project";
 const MODELS: &str = "usage-model";
@@ -148,17 +150,27 @@ fn percent(share: f32) -> SharedString {
     }
 }
 
-fn row(list: &'static str, at: usize, line: Line, sum: u64, cx: &App) -> AnyElement {
+fn row(
+    (list, has_bars): (&'static str, bool),
+    at: usize,
+    line: Line,
+    sum: u64,
+    cx: &App,
+) -> AnyElement {
     let theme = cx.theme();
     let share = line.cents as f32 / sum.max(1) as f32;
     let ink = match at {
         0 => theme.foreground,
         _ => theme.muted_foreground,
     };
+    let told = SharedString::from(say::usage::share_of_all(percent(share)));
     v_flex()
         .id(ids::usage_row(list, line.key))
         .w_full()
-        .gap(space::S1)
+        .min_h(size::ROW)
+        .justify_center()
+        .when(has_bars, |row| row.min_h(size::ROW_XL).gap(space::S1))
+        .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
         .child(
             h_flex()
                 .w_full()
@@ -168,30 +180,30 @@ fn row(list: &'static str, at: usize, line: Line, sum: u64, cx: &App) -> AnyElem
                 .child(
                     div()
                         .flex_none()
-                        .tabular()
-                        .text_color(theme.muted_foreground)
-                        .child(percent(share)),
-                )
-                .child(
-                    div()
-                        .flex_none()
                         .min_w(width::TAG)
                         .tabular()
                         .text_right()
+                        .when(!has_bars, |sum| sum.text_color(theme.muted_foreground))
                         .child(price(line.cents)),
                 ),
         )
-        .child(bar(share, ink, cx))
+        .when(has_bars, |row| row.child(bar(share, ink, cx)))
         .test_support()
         .into_any_element()
 }
 
-fn list(id: &'static str, title: &'static str, lines: Vec<Line>, sum: u64, cx: &App) -> Div {
+fn list(
+    id: &'static str,
+    title: &'static str,
+    (lines, has_bars): (Vec<Line>, bool),
+    sum: u64,
+    cx: &App,
+) -> Div {
     let rows = lines.into_iter().enumerate();
-    let rows = rows.map(|(at, line)| row(id, at, line, sum, cx));
+    let rows = rows.map(|(at, line)| row((id, has_bars), at, line, sum, cx));
     v_flex()
         .w_full()
-        .gap(space::S2)
+        .gap(space::S1)
         .child(section_label(title, cx))
         .children(rows)
 }
@@ -203,6 +215,36 @@ fn silent(sessions: &[Arc<TaskSession>]) -> impl Iterator<Item = String> + use<>
     });
     let names = guests.map(|session| name_of(session).to_owned());
     names.collect::<BTreeSet<String>>().into_iter()
+}
+
+fn headline(sum: u64, days: u32, first: Option<(&str, u64)>, cx: &App) -> Div {
+    let whole = match days {
+        WEEK => say::usage::of_the_week(price(sum)),
+        _ => say::usage::of_the_month(price(sum)),
+    };
+    let went = first
+        .filter(|(_, cents)| *cents < sum)
+        .map(|(name, cents)| {
+            let share = cents as f32 / sum.max(1) as f32;
+            match share {
+                share if HALF.contains(&share) => say::usage::half_went_to(name),
+                share if share > *HALF.end() => say::usage::more_than_half_went_to(name),
+                _ => say::usage::most_went_to(name),
+            }
+        });
+    let quiet = cx.theme().muted_foreground;
+    h_flex()
+        .w_full()
+        .flex_wrap()
+        .gap_x(space::S2)
+        .type_display()
+        .child(SharedString::from(whole))
+        .children(went.map(|went| {
+            div()
+                .min_w_0()
+                .text_color(quiet)
+                .child(SharedString::from(went))
+        }))
 }
 
 fn told(all: &[Spending], days: u32, cockpit: &Cockpit, cx: &App) -> Div {
@@ -223,37 +265,27 @@ fn told(all: &[Spending], days: u32, cockpit: &Cockpit, cx: &App) -> Div {
     }
     let state = cockpit.state();
     let known = |one: &Spending| one.project.filter(|id| state.project(*id).is_some());
-    let first = shares(all, known, 1).into_iter().find_map(|share| share.of);
-    let first = first.and_then(|id| state.project(id));
-    let most = first.map(|project| match days {
-        WEEK => say::usage::most_of_the_week(&project.name),
-        _ => say::usage::most_of_the_month(&project.name),
-    });
-    body.children(most.map(|most| div().type_body().child(SharedString::from(most))))
+    let first = shares(all, known, 1).into_iter().next();
+    let first = first.and_then(|share| Some((state.project(share.of?)?, share.cents)));
+    let first = first.map(|(project, cents)| (project.name.as_str(), cents));
+    let projects = (projects(all, cockpit), true);
+    body.child(headline(sum, days, first, cx))
         .child(page::hint(say::usage::estimate(), cx))
+        .child(list(PROJECTS, say::usage::projects(), projects, sum, cx))
         .child(list(
-            PROJECTS,
-            say::usage::projects(),
-            projects(all, cockpit),
+            MODELS,
+            say::usage::models(),
+            (models(all), false),
             sum,
             cx,
         ))
-        .child(list(MODELS, say::usage::models(), models(all), sum, cx))
         .child(list(
             SESSIONS,
             say::usage::sessions(),
-            sessions(all, cockpit),
+            (sessions(all, cockpit), false),
             sum,
             cx,
         ))
-        .child(
-            h_flex()
-                .w_full()
-                .min_h(size::ROW)
-                .type_body()
-                .child(div().flex_1().child(say::usage::total()))
-                .child(price(sum)),
-        )
         .children(silent)
 }
 
@@ -301,7 +333,7 @@ pub(super) fn usage(
     let failed = matches!(read, Read::Failed);
     let body = v_flex()
         .w_full()
-        .pt(measure::ROW)
+        .pt(space::S2)
         .gap(space::S4)
         .child(h_flex().child(choice))
         .child(

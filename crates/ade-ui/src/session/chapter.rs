@@ -34,7 +34,7 @@ pub(super) fn measure_of(text: &str, column: Pixels, window: &Window) -> Option<
     balanced(line.width, column)
 }
 
-pub(super) fn opens_a_chapter(text: &str) -> bool {
+pub(crate) fn opens_a_chapter(text: &str) -> bool {
     written(text).count() == 1 && text.chars().take(CHAPTER_CHARS + 1).count() <= CHAPTER_CHARS
 }
 

@@ -63,21 +63,23 @@ with = ["n: count"]
 en = { one = "{n} needs you", other = "{n} need you" }
 ru = { one = "{n} ждёт вас", few = "{n} ждут вас", many = "{n} ждут вас" }
 
-[checks_not_run]
-en = "Checks not run"
-ru = "Проверки не запускались"
+[tests_passed]
+en = "Tests passed"
+ru = "Тесты прошли"
 
-[checks_running]
-en = "Checks running"
-ru = "Проверки идут"
+[tests_did_not_pass]
+en = "Tests failed"
+ru = "Тесты не прошли"
 
-[checks_passed]
-en = "Checks passed"
-ru = "Проверки прошли"
+[check_passed]
+with = ["name"]
+en = "{name} passed"
+ru = "{name} прошла"
 
-[checks_did_not_pass]
-en = "Checks failed"
-ru = "Проверки не прошли"
+[check_did_not_pass]
+with = ["name"]
+en = "{name} failed"
+ru = "{name} не прошла"
 
 [not_run]
 en = "not run"

@@ -109,6 +109,7 @@ ade-git/src/patch.rs
 ade-git/src/pull.rs
 ade-git/src/quiet.rs
 ade-git/src/remote.rs
+ade-git/src/made.rs
 ade-git/src/since.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs

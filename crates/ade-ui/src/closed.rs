@@ -48,7 +48,14 @@ const OF_THE_LINKS: &[&str] = &[
     ids::TASK_LINK,
 ];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
-const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
+const OF_THE_PRS: &[&str] = &[
+    "pr-failed",
+    "pr-green",
+    "pr-talk",
+    "pr-merged",
+    "pr-form",
+    "road",
+];
 
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 

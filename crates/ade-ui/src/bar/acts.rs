@@ -1,0 +1,63 @@
+use ade_core::Surface;
+use gpui_kit::{Action, Context, Window};
+
+use super::cell::What;
+use super::{Asks, Bar};
+use crate::cockpit::PanelTab;
+use crate::release;
+use crate::shortcuts::{GoHome, NextNeedsYou, OpenSettings, ShowChanges, ToggleCommits};
+
+impl Bar {
+    pub(super) fn key_of(&self, what: What) -> Option<Box<dyn Action>> {
+        match what {
+            What::Settings => Some(Box::new(OpenSettings)),
+            What::Branch => Some(Box::new(ToggleCommits)),
+            What::Changes | What::Pr => Some(Box::new(ShowChanges)),
+            What::Agents => (!self.facts.agents.waiting.is_empty())
+                .then(|| Box::new(NextNeedsYou) as Box<dyn Action>),
+            _ => None,
+        }
+    }
+
+    pub(super) fn acts(&mut self, what: What, window: &mut Window, cx: &mut Context<Self>) {
+        match what {
+            What::Settings => window.dispatch_action(Box::new(OpenSettings), cx),
+            What::Branch => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+                self.sidebar
+                    .update(cx, |sidebar, cx| sidebar.focus_commits(window, cx));
+            }
+            What::Fault | What::Checks | What::Context => self.opens(what, window, cx),
+            What::Changes => window.dispatch_action(Box::new(ShowChanges), cx),
+            What::Pr => self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Changes, cx)),
+            What::Server => cx.emit(Asks::NextError),
+            What::Place => cx.emit(Asks::GoToLine),
+            What::Services => self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.show_panel(PanelTab::Preview, cx);
+                cockpit.show_services(cx);
+            }),
+            What::Port => self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.show_panel(PanelTab::Preview, cx);
+                cockpit.show_surface(Surface::Web, cx);
+            }),
+            What::Queue => window.dispatch_action(Box::new(GoHome), cx),
+            What::Agents if self.facts.agents.waiting.is_empty() => {
+                window.dispatch_action(Box::new(GoHome), cx);
+            }
+            What::Agents => window.dispatch_action(Box::new(NextNeedsYou), cx),
+            What::Plan => self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.show_usage(cx)),
+            What::Version if self.facts.offered.is_some() => {
+                let cockpit = self.cockpit.clone();
+                release::takes(&cockpit, window, cx);
+            }
+            What::Version => self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.show_the_version(cx)),
+        }
+    }
+}

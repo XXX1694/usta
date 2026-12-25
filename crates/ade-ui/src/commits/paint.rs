@@ -29,6 +29,7 @@ struct Bend {
     dot: Point<Pixels>,
     lane: Pixels,
     end: Pixels,
+    drawn: f32,
 }
 
 type Shade = [u32; 4];
@@ -74,7 +75,9 @@ impl Rows<'_> {
                 let lane = self.look.lanes.drawn(line.lane);
                 let (from, to) = span(line.part);
                 let (ink, is_live) = self.look.line_ink(at, line, &inks);
-                let ink = ink.opacity(shown);
+                let joins = line.merges && lane != own;
+                let drawn = if joins { self.arriving.joined(at) } else { 1.0 };
+                let ink = if joins { ink } else { ink.opacity(shown) };
                 if line.part == Part::Through || lane == own {
                     if packed && !is_live && lane == self.look.lanes.most {
                         continue;
@@ -92,6 +95,7 @@ impl Rows<'_> {
                         dot,
                         lane: self.x(lane),
                         end,
+                        drawn,
                     });
             }
         }
@@ -138,7 +142,11 @@ impl Rows<'_> {
         let history = &self.look.history;
         let lane = history.lane(at);
         let middle = point(self.x(lane), self.top(at) + middle());
-        let shown = self.arriving.ink_of(at);
+        let is_a_merge = history.commit(at).is_some_and(|commit| commit.is_merge());
+        let shown = match is_a_merge {
+            true => self.arriving.ink_of_a_meeting(at),
+            false => self.arriving.ink_of(at),
+        };
         let ink = self.look.dot_ink(at, inks).opacity(shown);
         let side = dot_side(history, at);
         let ground = self.look.ground(at, inks);
@@ -184,6 +192,10 @@ fn bent(bends: &[Bend], ink: Hsla, window: &mut Window) {
             .min((bend.end - bend.dot.y).abs());
         let (x, y) = (centred(bend.lane), centred(bend.dot.y));
         let corner = point(x, y);
+        if bend.drawn < 1.0 {
+            in_part(&mut path, bend, (x, y), (round, aside, along));
+            continue;
+        }
         path.move_to(point(bend.dot.x, y));
         path.line_to(point(x - round * aside, y));
         path.curve_to(point(x, y + round * along), corner);
@@ -191,6 +203,36 @@ fn bent(bends: &[Bend], ink: Hsla, window: &mut Window) {
     }
     if let Ok(path) = path.build() {
         window.paint_path(path, ink);
+    }
+}
+
+fn in_part(
+    path: &mut PathBuilder,
+    bend: &Bend,
+    (x, y): (Pixels, Pixels),
+    (round, aside, along): (Pixels, f32, f32),
+) {
+    let down = (bend.end - y).abs() - round;
+    let over = (x - bend.dot.x).abs() - round;
+    let turn = round * token::TURN;
+    let drawn = (down + turn + over) * bend.drawn;
+    path.move_to(point(x, bend.end));
+    if drawn <= down {
+        path.line_to(point(x, bend.end - drawn * along));
+        return;
+    }
+    path.line_to(point(x, y + round * along));
+    let share = ((drawn - down) / turn).min(1.0);
+    let towards = point(x, y + round * along * (1.0 - share));
+    let left = 1.0 - share;
+    let to = point(
+        x - round * aside * share * share,
+        y + round * along * left * left,
+    );
+    path.curve_to(to, towards);
+    let rest = drawn - down - turn;
+    if rest > Pixels::ZERO {
+        path.line_to(point(x - (round + rest) * aside, y));
     }
 }
 

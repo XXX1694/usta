@@ -4,8 +4,6 @@ use ade_words as say;
 use crate::cockpit::GitView;
 use crate::forge::{PrLine, PrOther, PrStep};
 
-const ORIGIN: &str = "origin/";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Next {
     Commit,
@@ -39,15 +37,6 @@ pub(super) struct Foot {
     pub(super) over: Option<String>,
 }
 
-fn is_on_a_copy_of_its_own(view: &GitView) -> bool {
-    let snapshot = &view.snapshot;
-    let own = snapshot
-        .branch
-        .as_ref()
-        .map(|branch| format!("{ORIGIN}{branch}"));
-    own.is_some() && snapshot.upstream == own
-}
-
 fn unfinished(what: Halfway) -> &'static str {
     match what {
         Halfway::Merge => say::next::a_merge(),
@@ -71,7 +60,7 @@ impl Foot {
         }
     }
 
-    fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
+    pub(super) fn does(line: impl Into<String>, next: Next, others: Vec<Other>) -> Self {
         Self {
             next: Some(next),
             others,
@@ -152,7 +141,7 @@ impl Foot {
             return Self::offers(unfinished(what), vec![Other::Terminal]);
         }
         let has_a_branch = snapshot.branch.is_some() && snapshot.head.is_some();
-        let own_copy = is_on_a_copy_of_its_own(view);
+        let own_copy = view.is_on_a_copy_of_its_own();
         let on_base = view.base.is_none() || view.on_base();
         let commits = view.unmerged as usize;
         let unsent = match (own_copy, on_base) {

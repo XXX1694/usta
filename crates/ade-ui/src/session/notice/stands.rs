@@ -288,12 +288,7 @@ pub(in crate::session) fn line(cockpit: &Cockpit, session: &TaskSession, cx: &Ap
     if session.agent != AgentKind::Claude {
         return None;
     }
-    let runs = cockpit
-        .terminals()
-        .read(cx)
-        .running_agent(session.id, cx)
-        .is_some();
-    if runs {
+    if cockpit.has_agent(session.id, cx) {
         return match cockpit.agent_link(session) {
             Link::Starting => Some(Line::Starting),
             Link::Slow => {

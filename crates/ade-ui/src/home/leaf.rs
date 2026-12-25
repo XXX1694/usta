@@ -1,4 +1,4 @@
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Pixels, div, relative};
 
@@ -34,22 +34,8 @@ impl Leaf {
             .pb(space::S12)
     }
 
-    pub(crate) fn row(self, notes: Option<Div>, body: impl IntoElement) -> Div {
-        match self {
-            Leaf::Plain => div().w_full().child(body),
-            Leaf::Annotated => h_flex()
-                .w_full()
-                .items_start()
-                .gap(leaf::GAP)
-                .child(
-                    v_flex()
-                        .flex_none()
-                        .w(leaf::MARGIN)
-                        .items_end()
-                        .children(notes),
-                )
-                .child(div().flex_1().min_w_0().child(body)),
-        }
+    pub(crate) fn row(self, body: impl IntoElement) -> Div {
+        div().w_full().child(body)
     }
 }
 

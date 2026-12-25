@@ -217,14 +217,29 @@ fn plain(text: &str) -> impl Iterator<Item = DetailLine> + '_ {
 
 const NOTE_LIMIT: usize = 64;
 
+const TROUBLE: [&str; 5] = ["error", "failed", "panicked", "✕", "✗"];
+const NO_TROUBLE: [&str; 2] = ["0 failed", "0 errors"];
+
 pub fn last_line(output: &str) -> Option<String> {
-    output
-        .lines()
-        .rev()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .filter(|line| line.chars().count() <= NOTE_LIMIT)
-        .map(str::to_owned)
+    note(output.lines().rev().find(|line| !line.trim().is_empty())?)
+}
+
+pub fn first_trouble(output: &str) -> Option<String> {
+    let tells = |line: &&str| {
+        let line = line.to_lowercase();
+        let has = |words: &[&str]| words.iter().any(|word| line.contains(word));
+        has(&TROUBLE) && !has(&NO_TROUBLE)
+    };
+    let mut lines = output.lines();
+    lines
+        .find(tells)
+        .and_then(note)
+        .or_else(|| last_line(output))
+}
+
+fn note(line: &str) -> Option<String> {
+    let line = line.trim();
+    (line.chars().count() <= NOTE_LIMIT).then(|| line.to_owned())
 }
 
 #[cfg(test)]
@@ -276,6 +291,19 @@ mod tests {
             output: output.map(str::to_owned),
             status: ToolStatus::Completed,
         })
+    }
+
+    #[test]
+    fn a_failed_check_names_its_first_trouble() {
+        let log = "Compiling\nerror[E0382]: borrow of moved value\nerror: aborting";
+        let named = first_trouble(log);
+        assert_eq!(
+            named.as_deref(),
+            Some("error[E0382]: borrow of moved value")
+        );
+        let green = "12 passed, 0 failed\nDone in 3 s\n\n";
+        assert_eq!(first_trouble(green).as_deref(), Some("Done in 3 s"));
+        assert_eq!(first_trouble(&"error ".repeat(40)).as_deref(), None);
     }
 
     #[test]
