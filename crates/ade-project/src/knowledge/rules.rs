@@ -54,7 +54,7 @@ fn reads_agents(places: &Places, instructions: Instructions) -> bool {
         Instructions::ClaudeOrAgents => {
             let mine = places.config.join(CLAUDE);
             !places
-                .from_the_top()
+                .all_the_way_down()
                 .iter()
                 .flat_map(|folder| {
                     [CLAUDE, CLAUDE_INSIDE, CLAUDE_LOCAL].map(|name| folder.join(name))
@@ -92,7 +92,7 @@ impl Reading<'_> {
     }
 
     fn on_the_way(&mut self, reads_agents: bool) {
-        for folder in self.places.from_the_top() {
+        for folder in self.places.all_the_way_down() {
             if !self.places.is_a_second_copy(&folder) {
                 self.file(&folder.join(CLAUDE), &Owner::Project);
                 self.file(&folder.join(CLAUDE_INSIDE), &Owner::Project);

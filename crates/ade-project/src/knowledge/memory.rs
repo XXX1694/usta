@@ -30,13 +30,11 @@ pub fn memory_folder(places: &Places, settings: &Settings, state: &State) -> Pat
 
 pub fn index_read(text: &str) -> (&str, usize) {
     let mut end = 0;
-    let mut lines = 0;
-    for line in text.split_inclusive('\n') {
-        if lines == MOST_LINES || end + line.len() > MOST_BYTES {
+    for line in text.split_inclusive('\n').take(MOST_LINES) {
+        if end + line.len() > MOST_BYTES {
             break;
         }
         end += line.len();
-        lines += 1;
     }
     (&text[..end], text[end..].lines().count())
 }

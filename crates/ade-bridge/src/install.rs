@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
 
-pub const OBSERVED: [&str; 18] = [
+pub const OBSERVED: [&str; 19] = [
     "SessionStart",
     "SessionEnd",
     "UserPromptSubmit",
@@ -27,6 +27,7 @@ pub const OBSERVED: [&str; 18] = [
     "PostCompact",
     "CwdChanged",
     "Interrupt",
+    "InstructionsLoaded",
 ];
 const SETTINGS: &str = ".claude/settings.local.json";
 const WAITING: &str = "Waiting for your answer in Usta";

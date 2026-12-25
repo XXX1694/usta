@@ -61,7 +61,7 @@ impl Places {
         }
     }
 
-    pub(super) fn from_the_top(&self) -> Vec<PathBuf> {
+    pub(super) fn all_the_way_down(&self) -> Vec<PathBuf> {
         let mut folders: Vec<PathBuf> = self
             .folder
             .ancestors()

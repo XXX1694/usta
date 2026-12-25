@@ -9,7 +9,7 @@ pub const HOOK_MARK: &str = "usta-forward";
 pub const TOLD: &str = "You lead the other agents of this window.";
 
 pub struct Home {
-    _kept: TempDir,
+    pub kept: TempDir,
     pub places: Places,
     pub tree: Vec<String>,
 }
@@ -31,7 +31,7 @@ impl Home {
             ..Places::around(&home.join(folder), &home, None)
         };
         Self {
-            _kept: kept,
+            kept,
             places,
             tree: Vec::new(),
         }
