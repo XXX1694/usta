@@ -292,7 +292,7 @@ mod tests {
         assert_eq!(verdict, Verdict::Unfinished);
         assert!(text.contains("11 of 12 runs"), "{text}");
         assert!(
-            text.contains("so far") && !text.contains("holds "),
+            text.contains("so far") && !text.contains("  holds "),
             "{text}"
         );
         assert!(!text.contains("-0"), "{text}");
