@@ -4,13 +4,12 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId, Hitbox,
     HitboxBehavior, InspectorElementId, LayoutId, List, ListOffset, ListState, Pixels, ScrollEvent,
-    Window, list, px,
+    Window, list,
 };
 
 use super::{Stand, Steady, Stood};
+use crate::theme::layout;
 
-const A_LINE_OF_THE_WHEEL: Pixels = px(20.);
-const NEAR_ENOUGH: Pixels = px(0.5);
 const MOST_TRIES: usize = 6;
 const MOST_UNMEASURED: usize = 12;
 
@@ -74,13 +73,15 @@ impl<K: Copy + 'static> SteadyList<K> {
             return Vec::new();
         }
         let is_shifted = stand.is_shifted;
+        let count = self.rows.item_count();
         let due = stand.due().into_iter();
         due.filter_map(|row| {
+            let ix = (self.names.place_of)(row.key, cx)?;
             Some(Grip {
-                ix: (self.names.place_of)(row.key, cx)?,
+                ix,
                 top: row.top,
                 bottom: row.bottom,
-                by_the_foot: is_shifted && row.top < Pixels::ZERO,
+                by_the_foot: is_shifted && ix + 1 < count,
             })
         })
         .collect()
@@ -89,11 +90,11 @@ impl<K: Copy + 'static> SteadyList<K> {
     fn is_at_an_end(&self, by: Pixels, view: Bounds<Pixels>) -> bool {
         if by < Pixels::ZERO {
             let top = self.rows.logical_scroll_top();
-            return top.item_ix == 0 && top.offset_in_item <= NEAR_ENOUGH;
+            return top.item_ix == 0 && top.offset_in_item <= layout::LIST_IS_IN_PLACE;
         }
         let last = self.rows.item_count().checked_sub(1);
         let last = last.and_then(|last| self.rows.bounds_for_item(last));
-        last.is_some_and(|last| last.bottom() <= view.bottom() + NEAR_ENOUGH)
+        last.is_some_and(|last| last.bottom() <= view.bottom() + layout::LIST_IS_IN_PLACE)
     }
 
     fn step_to(&self, grips: &[Grip], view: Bounds<Pixels>) -> Option<Step> {
@@ -106,7 +107,7 @@ impl<K: Copy + 'static> SteadyList<K> {
             })
         });
         match off {
-            Some(by) if by.abs() <= NEAR_ENOUGH || self.is_at_an_end(by, view) => None,
+            Some(by) if by.abs() <= layout::LIST_IS_IN_PLACE || self.is_at_an_end(by, view) => None,
             Some(by) => Some(Step::By(by)),
             None => Some(Step::To(first.ix, first.top)),
         }
@@ -187,7 +188,7 @@ impl<K: Copy + 'static> Element for SteadyList<K> {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        layout: &mut Self::RequestLayoutState,
+        requested: &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
@@ -197,7 +198,9 @@ impl<K: Copy + 'static> Element for SteadyList<K> {
         let laid = loop {
             self.steady.unready.borrow_mut().clear();
             let laid = window.transact(|window| {
-                let laid = self.drawn.prepaint(None, None, bounds, layout, window, cx);
+                let laid = self
+                    .drawn
+                    .prepaint(None, None, bounds, requested, window, cx);
                 let step = self.step_to(&grips, bounds);
                 match step.filter(|_| tries < MOST_TRIES) {
                     Some(step) => Err(step),
@@ -219,7 +222,7 @@ impl<K: Copy + 'static> Element for SteadyList<K> {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        layout: &mut Self::RequestLayoutState,
+        requested: &mut Self::RequestLayoutState,
         (hitbox, laid): &mut Self::PrepaintState,
         window: &mut Window,
         cx: &mut App,
@@ -227,11 +230,11 @@ impl<K: Copy + 'static> Element for SteadyList<K> {
         let (rows, steady, over) = (self.rows.clone(), self.steady.clone(), hitbox.id);
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, _| {
             if phase == DispatchPhase::Bubble && over.should_handle_scroll(window) {
-                let by = event.delta.pixel_delta(A_LINE_OF_THE_WHEEL).y;
+                let by = event.delta.pixel_delta(layout::WHEEL_LINE).y;
                 steady.turned(&rows, by);
             }
         });
         self.drawn
-            .paint(None, None, bounds, layout, laid, window, cx);
+            .paint(None, None, bounds, requested, laid, window, cx);
     }
 }
