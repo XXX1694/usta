@@ -2,6 +2,7 @@ use std::io::ErrorKind;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 
 use crate::asked::revealed;
 use crate::program::{Answer, Program, ProgramError, SILENT};
@@ -28,7 +29,8 @@ const NO_NETWORK: [&str; 9] = [
     "connection refused",
 ];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Lack {
     NoProgram,
     NotRunning,

@@ -38,7 +38,7 @@ fn hooks_from_before_the_edit_guard_are_outdated_and_gain_it() {
     let mut before = current.clone();
     let groups = before["hooks"]["PreToolUse"].as_array_mut().unwrap();
     groups.retain(|group| group["matcher"] != "Edit|Write|MultiEdit|NotebookEdit");
-    assert_eq!(groups.len(), 2);
+    assert_eq!(groups.len(), 3);
     fs::write(&path, before.to_string()).unwrap();
 
     assert_eq!(installer.health(project.path()), Health::Outdated);
