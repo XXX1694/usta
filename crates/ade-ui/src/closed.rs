@@ -6,7 +6,7 @@ use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 use crate::shortcuts::Command;
 
 const HOST: &str = "USTA_HOST";
-const ON: &str = "1";
+const OFF: &str = "0";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
@@ -17,7 +17,6 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
-    Host,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -37,30 +36,24 @@ const NOTHING: Behind = Behind {
 };
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
+    pub const ALL: [Part; 2] = [Part::Code, Part::Links];
 
     pub fn is_open(self) -> bool {
         match self {
             Part::Code | Part::Links => !IS_RELEASED.get(),
-            Part::Host => is_asked_for(),
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
             Part::Code | Part::Links => NOTHING,
-            Part::Host => Behind {
-                actions: &["usta::NewTask"],
-                scenes: &["queue", "morning"],
-                ..NOTHING
-            },
         }
     }
 }
 
-fn is_asked_for() -> bool {
-    static ASKED: OnceLock<bool> = OnceLock::new();
-    *ASKED.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == ON))
+pub(crate) fn agents_outlive_the_window() -> bool {
+    static SHUT: OnceLock<bool> = OnceLock::new();
+    !*SHUT.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == OFF))
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {
