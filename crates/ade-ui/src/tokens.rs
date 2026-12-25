@@ -15,6 +15,7 @@ pub mod home;
 pub mod kit;
 pub mod motion;
 pub mod news;
+pub mod radius;
 pub mod reading;
 pub mod scale;
 pub mod share;
@@ -102,14 +103,6 @@ pub mod device {
     pub const NOTCH: (f32, f32, f32) = (0.42, 0.082, 0.051);
     pub const HOLE: (f32, f32) = (0.073, 0.079);
     pub const HOME: f32 = 0.176;
-}
-
-pub mod radius {
-    use gpui_kit::{Pixels, px};
-
-    pub const MD: Pixels = px(5.);
-    pub const LG: Pixels = px(7.);
-    pub const XL: Pixels = px(12.);
 }
 
 use self::scale::{Size, at};
