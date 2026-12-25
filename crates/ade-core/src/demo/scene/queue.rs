@@ -212,6 +212,7 @@ fn proof(task: &QueuedTask, over: &Over, ended: DateTime<Utc>) -> Option<Proof> 
             started_at: ended - TimeDelta::seconds(20),
             is_outdated: false,
             is_from_earlier: false,
+            is_part: false,
             suites: Vec::new(),
         }];
     }
