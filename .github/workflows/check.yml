@@ -111,6 +111,12 @@ jobs:
         if: always()
         run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
 
+      - name: What crashed
+        if: failure()
+        run: |
+          sleep 15
+          find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports -name '*.ips' -size -2000k -exec cp {} target/check/ ';' 2>/dev/null || true
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
