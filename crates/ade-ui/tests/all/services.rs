@@ -48,6 +48,7 @@ fn every_service_says_its_state_and_its_port_and_others_only_their_names(cx: &mu
         others: vec![Other {
             name: "cache".to_owned(),
             project: Some("ledger".to_owned()),
+            folder: None,
             is_up: true,
             ports: vec![port(6379, 6379, false)],
         }],

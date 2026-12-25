@@ -68,6 +68,7 @@ fn other(name: &str, published: u16) -> Other {
     Other {
         name: name.to_owned(),
         project: Some("ledger-api".to_owned()),
+        folder: None,
         is_up: true,
         ports: vec![Port {
             published,
@@ -149,6 +150,7 @@ fn answer(which: &str) -> Option<(Act, Ready)> {
         "asks" => {
             let socket = Danger::ControlsDocker(PathBuf::from("/var/run/docker.sock"));
             let file = Blueprint {
+                project: "harbor".to_owned(),
                 print: String::new(),
                 plans: vec![plan("db", Vec::new()), plan("worker", vec![socket])],
             };

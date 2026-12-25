@@ -199,6 +199,7 @@ mod tests {
     #[test]
     fn a_changed_file_says_what_is_new_other_and_gone() {
         let before = Blueprint {
+            project: String::new(),
             print: "a".to_owned(),
             plans: vec![
                 plan("db", "1", Vec::new()),
@@ -208,6 +209,7 @@ mod tests {
         };
         let socket = Danger::ControlsDocker(PathBuf::from("/var/run/docker.sock"));
         let after = Blueprint {
+            project: String::new(),
             print: "b".to_owned(),
             plans: vec![
                 plan("db", "1", Vec::new()),

@@ -65,7 +65,7 @@ impl Net {
     }
 
     fn does(&self, act: &Act, allowed: Option<&Blueprint>) {
-        let Ready::Goes(Order { line, folder }) = self.ready(act, allowed) else {
+        let Ready::Goes(Order { line, folder, .. }) = self.ready(act, allowed) else {
             panic!("{act:?} does not go");
         };
         println!("{line}");
