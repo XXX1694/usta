@@ -14,6 +14,7 @@
 - "See a demo" tells a story of one minute: the task is written, you press Start, two helpers work, a phone is walked through, a question waits for you on Home, the tests pass and you commit. Nothing in it fails, and nothing is answered for you.
 - The page of the repository says in half a minute what Usta is, in English, Russian and Kazakh.
 - "Report a problem" is one window: what happened in your own words, and under it exactly the text that goes with it. Any group of lines can be taken out. "Idea" takes only your words and the version of Usta. Usta still sends nothing itself.
+- Usta speaks Kazakh: Settings, Language, or by itself where Kazakh stands first in the languages of macOS.
 
 ### Fixed
 
