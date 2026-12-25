@@ -49,6 +49,7 @@ const HELD_AT: i64 = 1_797_935_076;
 pub enum Scene {
     Chat,
     ChatStart,
+    ChatSent,
     Home,
     HomeAway,
     Queue,
@@ -93,12 +94,14 @@ pub struct Staged {
     pub left_at: Option<DateTime<Utc>>,
     pub player: Player,
     pub returns: Returns,
+    pub task: Option<&'static str>,
 }
 
 impl Scene {
     pub const ALL: [Scene; 36] = [
         Scene::Chat,
         Scene::ChatStart,
+        Scene::ChatSent,
         Scene::Home,
         Scene::HomeAway,
         Scene::Queue,
@@ -139,6 +142,7 @@ impl Scene {
         match self {
             Scene::Chat => "chat",
             Scene::ChatStart => "chat-start",
+            Scene::ChatSent => "chat-sent",
             Scene::Home => "home",
             Scene::HomeAway => "home-away",
             Scene::Queue => "queue",
@@ -230,6 +234,7 @@ impl Scene {
         match self {
             Scene::Chat => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
+            Scene::ChatSent => &others::GIVEN_AT_ONCE,
             Scene::Home | Scene::HomeAway => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
             Scene::Win => &rested::WINNING,
@@ -313,6 +318,7 @@ impl Scene {
             left_at: is_away.then(|| now - left),
             player: Player::new(tellers, lead, star.cues),
             returns,
+            task: (self == Scene::ChatSent).then_some(star.prompt),
         }
     }
 }

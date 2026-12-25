@@ -2,7 +2,7 @@ use ade_core::{Effort, ModelChoice, PermissionMode, Prefs};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
+use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, ScrollAnchor, ScrollHandle, TestSupportExt, Window,
@@ -301,10 +301,10 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         under: None,
         actions: None,
     };
-    let problem = prefs::fault(cx)
-        .map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf, cx));
-    let column = leaf
-        .column()
+    let problem =
+        prefs::fault(cx).map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf));
+    let told = v_flex()
+        .w_full()
         .id(ids::SETTINGS)
         .child(page::opening(leaf, title))
         .children(problem)
@@ -330,5 +330,8 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
             cx,
         ))
         .test_support();
-    page::scrolled(ids::SETTINGS_SCROLL, &scroll, column, cx).into_any_element()
+    let name = say::settings::settings();
+    page::scrolled(ids::SETTINGS_SCROLL, &scroll, page::sheet(leaf, told), cx)
+        .children(page::running_head(cockpit, &scroll, name, cx))
+        .into_any_element()
 }

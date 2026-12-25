@@ -2,15 +2,30 @@
 en = "Usage"
 ru = "Расход"
 
-[most_of_the_week]
-with = ["project"]
-en = "Most of the week went to {project}."
-ru = "Больше всего за неделю ушло на {project}."
+[of_the_week]
+with = ["sum"]
+en = "{sum} this week."
+ru = "{sum} за неделю."
 
-[most_of_the_month]
+[of_the_month]
+with = ["sum"]
+en = "{sum} this month."
+ru = "{sum} за месяц."
+
+[half_went_to]
 with = ["project"]
-en = "Most of the month went to {project}."
-ru = "Больше всего за месяц ушло на {project}."
+en = "Half went to {project}."
+ru = "Половина ушла на {project}."
+
+[more_than_half_went_to]
+with = ["project"]
+en = "More than half went to {project}."
+ru = "Больше половины ушло на {project}."
+
+[most_went_to]
+with = ["project"]
+en = "The most went to {project}."
+ru = "Больше всего ушло на {project}."
 
 [estimate]
 en = "An estimate in API prices. Your plan is not billed by it."
@@ -44,10 +59,6 @@ ru = "Прочее"
 en = "Unknown model"
 ru = "Неизвестная модель"
 
-[total]
-en = "Total"
-ru = "Всего"
-
 [dollars]
 with = ["sum"]
 en = "${sum}"
@@ -64,3 +75,8 @@ ru = "Не удалось прочитать расход. Подробност�
 [counting]
 en = "Counting…"
 ru = "Считаю…"
+
+[share_of_all]
+with = ["percent"]
+en = "{percent} of all"
+ru = "{percent} от всего"

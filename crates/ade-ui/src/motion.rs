@@ -87,6 +87,10 @@ pub fn glides() -> Transition {
     Transition::new(OPENS).ease(|share| opened(OPENS.mul_f32(share)))
 }
 
+pub fn come(passed: Duration) -> f32 {
+    ease_out(passed.as_secs_f32() / motion::WORDS_COME.as_secs_f32())
+}
+
 pub fn risen<E: Styled>(element: E, shown: f32) -> E {
     element
         .relative()
