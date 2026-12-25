@@ -103,7 +103,9 @@ fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
                 let was_shown = held(shown).contains(request_id);
                 was_shown.then_some(()).ok_or(NOT_SHOWN)
             }
-            UserReply::PermissionMode { .. } | UserReply::AnsweredInTerminal { .. } => Ok(()),
+            UserReply::PermissionMode { .. }
+            | UserReply::AsksInTerminal { .. }
+            | UserReply::AnsweredInTerminal { .. } => Ok(()),
         },
         BusEvent::Session(_)
         | BusEvent::SessionDeleted(_)
