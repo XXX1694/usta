@@ -168,6 +168,14 @@ impl Finder {
 }
 
 impl Palette {
+    pub(super) fn heeds_the_enter(&mut self) {
+        let has_nothing = self.first_place().is_none();
+        let is_behind = |finder: &&mut Finder| has_nothing && finder.is_behind();
+        if let Some(finder) = self.finder.as_mut().filter(is_behind) {
+            finder.goes_when_told = true;
+        }
+    }
+
     pub(super) fn reads_the_files(&mut self, cx: &mut Context<Self>) {
         let Some(finder) = &mut self.finder else {
             return;

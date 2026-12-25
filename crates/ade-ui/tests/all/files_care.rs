@@ -55,6 +55,8 @@ impl Yard<'_> {
             .update(|window, cx| window.click(ids::file_row(&path), cx));
         self.rests();
         self.takes_the_keyboard();
+        let (here, seen) = (self.here(), (self.rows(), self.tabs()));
+        assert_eq!(here.as_deref(), Some(name), "after the click: {seen:?}");
     }
 
     fn renames(&mut self, name: &str) {

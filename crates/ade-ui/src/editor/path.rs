@@ -75,7 +75,7 @@ fn told(page: &CodePage, document: &Document, cx: &Context<CodePage>) -> Option<
         false => return None,
     };
     let told = div().id(ids::CODE_MISTAKES).flex_none();
-    Some(told.text_color(ink).child(words))
+    Some(told.text_color(ink).child(words).test_support())
 }
 
 #[cfg(test)]
