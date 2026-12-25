@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -46,6 +46,7 @@ fn every_way_to_an_agent_is_named() {
     sources_in(&own, &mut files);
     let mut ways: BTreeMap<(String, String), usize> = BTreeMap::new();
     let (mut presses, mut makes) = (Vec::new(), Vec::new());
+    let mut persons = BTreeSet::new();
     for file in files {
         let name = file.strip_prefix(&own).unwrap().display().to_string();
         let text = fs::read_to_string(&file).unwrap();
@@ -56,6 +57,9 @@ fn every_way_to_an_agent_is_named() {
             }
             if line.contains("line.write(") {
                 presses.push(name.clone());
+            }
+            if line.contains(".types_for_the_person(") {
+                persons.insert(name.clone());
             }
             if line.contains("OwnWords {") && !line.contains("impl") {
                 makes.push(format!("{name}: {}", line.trim()));
@@ -81,6 +85,12 @@ fn every_way_to_an_agent_is_named() {
     );
     assert_eq!(presses, ["seats.rs"; 5], "nobody goes past a seat");
     assert_eq!(makes, ["own_words.rs: pub(crate) struct OwnWords {"]);
+    let persons: Vec<&str> = persons.iter().map(String::as_str).collect();
+    assert_eq!(
+        persons,
+        ["phone/known.rs", "seats/phone.rs", "serve.rs"],
+        "what a person typed, and /remote-control after a press on Send to phone"
+    );
 }
 
 #[test]
