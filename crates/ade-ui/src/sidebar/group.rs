@@ -29,7 +29,7 @@ const EARLIER: &str = "Earlier sessions";
 
 pub(crate) fn quiet_logo(stack: Option<&str>, cx: &App) -> Div {
     let grey = command_icon(stack)
-        .with_size(Size::Size(size::ICON))
+        .with_size(Size::Size(size::ICON.px()))
         .text_color(fill::idle(cx).opacity(toc::LOGO));
     div()
         .relative()
@@ -46,7 +46,7 @@ pub(crate) fn quiet_logo(stack: Option<&str>, cx: &App) -> Div {
                 .inset_0()
                 .invisible()
                 .group_hover(ROW_GROUP, |logo| logo.visible())
-                .child(stack_mark(stack, size::ICON, cx)),
+                .child(stack_mark(stack, size::ICON.px(), cx)),
         )
 }
 

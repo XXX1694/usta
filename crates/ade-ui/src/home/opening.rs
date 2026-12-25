@@ -63,7 +63,7 @@ pub(super) fn grows(leaf: Leaf) -> Pixels {
         Leaf::Annotated => size::DISPLAY_LINE,
         Leaf::Plain => home::NARROW_SENTENCE,
     };
-    large - size::HEADLINE
+    (large - size::HEADLINE).px()
 }
 
 fn kept(

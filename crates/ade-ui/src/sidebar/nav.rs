@@ -39,7 +39,7 @@ pub(super) fn nav_row(
         })
         .when(selected, |row| row.font_medium())
         .hover(|row| row.text_color(bright))
-        .child(glyph(icon, size::ICON, selected, cx))
+        .child(glyph(icon, size::ICON.px(), selected, cx))
         .child(div().flex_1().min_w_0().truncate().child(label))
 }
 
@@ -68,7 +68,7 @@ impl Sidebar {
             .group(ROW_GROUP)
             .when(focused, |row| row.shadow(inner_ring(fill::ring(cx))))
             .on_click(cx.listener(|this, _, window, cx| this.focus_search(window, cx)))
-            .child(glyph(IconName::Search, size::ICON, focused, cx))
+            .child(glyph(IconName::Search, size::ICON.px(), focused, cx))
             .child(
                 div()
                     .flex_1()
