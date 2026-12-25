@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, FontWeight, Pixels, SharedString, Window};
 
@@ -138,8 +136,8 @@ impl Script {
 pub struct Names {
     script: Script,
     width: Pixels,
-    known: Vec<(String, bool)>,
-    short: HashMap<(String, bool), SharedString>,
+    asked: Vec<(String, bool)>,
+    short: Vec<SharedString>,
 }
 
 impl Names {
@@ -150,33 +148,19 @@ impl Names {
         width: Pixels,
         window: &Window,
         cx: &App,
-    ) -> Vec<SharedString> {
-        let fits = |name: &str| script.reaches(name, window, cx) <= width;
-        self.kept(asked, (script, width), fits)
-    }
-
-    fn kept(
-        &mut self,
-        asked: Vec<(String, bool)>,
-        (script, width): (Script, Pixels),
-        fits: impl Fn(&str) -> bool,
-    ) -> Vec<SharedString> {
-        let mut known = asked.clone();
-        known.sort_unstable();
-        if self.known != known || self.width != width || self.script != script {
-            let titles = known.iter().map(|(title, given)| (title.as_str(), *given));
-            let short = short_titles(titles, fits).into_iter();
-            let short = short.map(SharedString::from);
-            self.short = known.iter().cloned().zip(short).collect();
-            self.known = known;
+    ) -> &[SharedString] {
+        if self.asked != asked || self.width != width || self.script != script {
+            let titles = asked
+                .iter()
+                .map(|(title, is_given)| (title.as_str(), *is_given));
+            let fits = |name: &str| script.reaches(name, window, cx) <= width;
+            let short = short_titles(titles, fits);
+            self.short = short.into_iter().map(SharedString::from).collect();
+            self.asked = asked;
             self.width = width;
             self.script = script;
         }
-        let named = asked.into_iter().map(|one| match self.short.get(&one) {
-            Some(short) => short.clone(),
-            None => SharedString::from(one.0),
-        });
-        named.collect()
+        &self.short
     }
 }
 
@@ -185,39 +169,6 @@ mod tests {
     use super::*;
 
     const ROOM: usize = 22;
-
-    #[test]
-    fn names_in_another_order_are_not_measured_again() {
-        let measured = std::cell::Cell::new(0);
-        let fits = |name: &str| {
-            measured.set(measured.get() + 1);
-            name.chars().count() <= ROOM
-        };
-        let place = (Script::default(), Pixels::ZERO);
-        let long = ("Rate limit headers on /accounts".to_owned(), false);
-        let alike = ("Rate limit headers on /transfers".to_owned(), false);
-        let plain = ("Sign-in".to_owned(), false);
-        let mut names = Names::default();
-        let first = names.kept(
-            vec![long.clone(), plain.clone(), alike.clone()],
-            place,
-            fits,
-        );
-        let once = measured.get();
-        assert!(once > 0);
-        let turned = names.kept(
-            vec![alike.clone(), long.clone(), plain.clone()],
-            place,
-            fits,
-        );
-        assert_eq!(measured.get(), once);
-        assert_eq!(turned, [&first[2], &first[0], &first[1]].map(Clone::clone));
-        assert_ne!(first[0], first[2], "names alike are still told apart");
-
-        let alone = names.kept(vec![long, plain], place, fits);
-        assert!(measured.get() > once);
-        assert_ne!(alone[0], first[0], "nobody to be told apart from");
-    }
 
     fn short(title: &str) -> String {
         short_title(title, false, |name| name.chars().count() <= ROOM)

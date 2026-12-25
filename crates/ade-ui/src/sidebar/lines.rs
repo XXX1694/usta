@@ -256,7 +256,7 @@ impl Sidebar {
         let asked = asked.collect();
         let names = self.names.of(asked, row::name_script(), width, window, cx);
         for (row, name) in rows.iter_mut().zip(names) {
-            row.name = name;
+            row.name = name.clone();
         }
     }
 
