@@ -33,6 +33,7 @@ fn column(from: usize, (tongue, sidebar): (Tongue, Pixels), window: &Window, cx:
     let look = Look {
         selected: false,
         near: false,
+        in_a_pair: false,
         sidebar,
     };
     let rows = (from..SAMPLES.len()).take(COLUMN).map(|at| {

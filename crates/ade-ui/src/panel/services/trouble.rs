@@ -83,7 +83,7 @@ impl ServicesView {
     fn has_a_terminal(&self, cx: &Context<Self>) -> bool {
         let cockpit = self.cockpit.read(cx);
         cockpit
-            .selected()
+            .panel_session()
             .is_some_and(|session| cockpit.has_a_services_terminal(session, cx))
     }
 }

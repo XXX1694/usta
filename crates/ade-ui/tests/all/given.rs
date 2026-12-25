@@ -24,7 +24,7 @@ async fn a_log_for_an_agent_holds_no_secret_of_the_project_and_goes_with_its_ses
     let (shell, cx) = open(cx, None);
     cx.executor().allow_parking();
     let project = Project::new("harbor", folder.path());
-    let ended = session(&project, "Uneven splits", AgentStatus::Idle);
+    let ended = session(&project, "Uneven splits", AgentStatus::Done);
     let events = vec![
         BusEvent::Project(Arc::new(project)),
         BusEvent::Session(Arc::new(ended.clone())),
