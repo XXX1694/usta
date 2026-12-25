@@ -292,8 +292,11 @@ fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_ca
 
     let second = house.opens();
     second.does("click label:Answer");
-    second.does("click label:Allow");
-    let answer = until("the answer", || fs::read_to_string(house.at("answer")).ok());
+    let answer = until("the answer", || {
+        second.tries("click label:Allow");
+        sleep(Duration::from_secs(1));
+        fs::read_to_string(house.at("answer")).ok()
+    });
     assert!(answer.contains("\"allow\""), "{answer}");
     until("the turn to end", || {
         let is_over = house.status(session) != AgentStatus::Working;
