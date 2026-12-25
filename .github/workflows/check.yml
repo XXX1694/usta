@@ -17,9 +17,36 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/beta' && github.ref_type != 'tag' }}
 
 jobs:
+  quick:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: quick-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: quick-${{ runner.os }}-
+
+      - name: The form of the code
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --no-self-update
+          rustup default stable
+          cargo fmt --all -- --check
+
+      - name: The words and the drawings
+        run: cargo test -p ade-words -p ade-draw
+
   part:
     name: ${{ matrix.part }}
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    needs: quick
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
