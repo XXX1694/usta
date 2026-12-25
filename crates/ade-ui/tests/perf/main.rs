@@ -12,6 +12,7 @@ mod commits;
 mod editor;
 #[cfg(target_os = "macos")]
 mod emulator;
+mod files;
 mod idle;
 mod live;
 mod overview;

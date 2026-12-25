@@ -1,0 +1,78 @@
+use std::fs::{self, File};
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{AgentStatus, BusEvent, Project};
+use ade_ui::ids;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, point, px};
+
+use super::{Frames, memory};
+use crate::support::{feed, frame, open, open_session, session, wait_until};
+
+const FILES: usize = 50_000;
+const FRAME: Duration = Duration::from_millis(8);
+const STEPS: usize = 200;
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn fifty_thousand_files_scroll_and_filter_within_a_frame(cx: &mut TestAppContext) {
+    let room = tempfile::tempdir().unwrap();
+    let root = room.path().canonicalize().unwrap().join("shop");
+    for at in 0..FILES {
+        let folder = root.join("lib").join(format!("part_{}", at / 25_000));
+        if at % 25_000 == 0 {
+            fs::create_dir_all(&folder).unwrap();
+        }
+        File::create(folder.join(format!("file_{at}.dart"))).unwrap();
+    }
+    let (shell, cx) = open(cx, None);
+    cx.executor().allow_parking();
+    let project = Project::new("shop", root.clone());
+    let session = session(&project, "Basket", AgentStatus::Idle);
+    let events = vec![
+        BusEvent::Project(Arc::new(project)),
+        BusEvent::Session(Arc::new(session.clone())),
+    ];
+    feed(&shell, cx, events);
+    open_session(&shell, cx, session.id);
+    let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
+    cx.update(|window, cx| {
+        sidebar.update(cx, |sidebar, cx| sidebar.focus_files(window, cx));
+    });
+    frame(cx);
+    let files = sidebar.read_with(cx, |sidebar, _| sidebar.files().clone());
+    files.update(cx, |files, cx| {
+        for folder in ["lib", "lib/part_0", "lib/part_1"] {
+            files.toggles(&root.join(folder), cx);
+        }
+    });
+    wait_until(cx, "both folders to be read", |cx| {
+        files.read_with(cx, |files, _| files.rows().len() > FILES)
+    });
+    memory("fifty_thousand_files");
+    let place = cx.update(|window, _| window.find(ids::FILES_LIST).bounds().center());
+    let mut frames = Frames::new("files_scroll");
+    for step in 0..STEPS {
+        frames.frame(cx, |cx| {
+            let by = if step % 2 == 0 { -900. } else { 450. };
+            cx.simulate_event(ScrollEvent {
+                position: place,
+                delta: ScrollDelta::Pixels(point(px(0.), px(by))),
+                ..ScrollEvent::default()
+            });
+        });
+    }
+    let scrolled = frames.report();
+    let mut frames = Frames::new("files_filter");
+    for letter in ["f", "i", "l", "e", "_", "4", "9"] {
+        frames.frame(cx, |cx| {
+            files.update(cx, |files, cx| files.types(letter, cx));
+        });
+    }
+    frames.report();
+    assert!(
+        cfg!(debug_assertions) || scrolled < FRAME,
+        "95% of frames must be built within {FRAME:?}, took {scrolled:?}"
+    );
+}
