@@ -14,6 +14,7 @@ use super::groups::HomeKey;
 use super::left_open::LeftOpen;
 use super::queued::Queued;
 use super::teams::TeamsOf;
+use crate::forge::PrMood;
 
 const ENDED_LIMIT: usize = 8;
 const CUT_NEEDS_YOU_FOR: TimeDelta = TimeDelta::days(3);
@@ -36,6 +37,8 @@ pub enum Change {
     HistoryRenewed,
     AnswerLost(EventId),
     RanAllTheSame(SessionId),
+    PrNeedsYou(SessionId),
+    PrMade(SessionId),
     Queue,
 }
 
@@ -51,6 +54,7 @@ pub struct CockpitState {
     deleted: HashSet<SessionId>,
     first_tasks: FirstTasks,
     pub(super) left_open: LeftOpen,
+    pub(super) moods: HashMap<SessionId, PrMood>,
     runs_since: DateTime<Utc>,
     queue: Queued,
 }
@@ -158,17 +162,25 @@ impl CockpitState {
         shown
     }
 
+    pub fn section_of(&self, session: &TaskSession) -> HomeKey {
+        let own = HomeKey::of(session);
+        let is_at_rest = matches!(own, HomeKey::Review | HomeKey::Idle);
+        let may_tell = is_at_rest && self.is_open(session) && !session.waits_for_time(time::now());
+        let mood = self.moods.get(&session.id).filter(|_| may_tell);
+        mood.map_or(own, |mood| mood.section())
+    }
+
     pub fn pending(&self) -> Vec<&Arc<TaskSession>> {
         self.on_home()
             .into_iter()
-            .filter(|session| HomeKey::of(session).waits_for_you())
+            .filter(|session| self.section_of(session).waits_for_you())
             .collect()
     }
 
     pub fn in_progress(&self) -> Vec<&Arc<TaskSession>> {
         self.by_project()
             .into_iter()
-            .filter(|session| !HomeKey::of(session).waits_for_you())
+            .filter(|session| !self.section_of(session).waits_for_you())
             .collect()
     }
 
@@ -205,7 +217,7 @@ impl CockpitState {
     pub fn needs_you_count(&self) -> usize {
         let shown = self.on_home().into_iter();
         shown
-            .filter(|session| HomeKey::of(session) == HomeKey::NeedsYou)
+            .filter(|session| self.section_of(session) == HomeKey::NeedsYou)
             .count()
     }
 

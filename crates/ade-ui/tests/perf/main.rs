@@ -7,6 +7,7 @@ mod script;
 #[path = "../all/support/mod.rs"]
 mod support;
 
+mod answers;
 mod beside;
 mod commits;
 #[cfg(target_os = "macos")]
@@ -17,6 +18,7 @@ mod overview;
 mod pair;
 mod review;
 mod rows;
+mod services;
 #[cfg(target_os = "macos")]
 mod simulator;
 mod team;
@@ -59,6 +61,17 @@ impl Frames {
         step(cx);
         cx.run_until_parked();
         cx.update(|window, cx| window.render_frame(cx));
+        self.took.push(started.elapsed());
+    }
+
+    fn drawn_by_itself(
+        &mut self,
+        cx: &mut VisualTestContext,
+        step: impl FnOnce(&mut VisualTestContext),
+    ) {
+        let started = Instant::now();
+        step(cx);
+        cx.run_until_parked();
         self.took.push(started.elapsed());
     }
 

@@ -1,3 +1,7 @@
+use axum::http::HeaderMap;
+
+use crate::forwarder::PHONE_HEADER;
+
 const LONGEST: usize = 80;
 const LINK: &str = "https://claude.ai/code/";
 
@@ -8,6 +12,11 @@ fn is_plain(letter: char) -> bool {
 pub(crate) fn as_a_sign(told: &str) -> Option<&str> {
     let is_sound = (1..=LONGEST).contains(&told.len()) && told.chars().all(is_plain);
     is_sound.then_some(told)
+}
+
+pub(crate) fn phone_in(headers: &HeaderMap) -> Option<String> {
+    let given = headers.get(PHONE_HEADER)?.to_str().ok()?;
+    as_a_sign(given.trim()).map(str::to_owned)
 }
 
 pub(crate) fn as_a_link(told: &str) -> Option<&str> {

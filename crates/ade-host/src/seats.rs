@@ -2,19 +2,23 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{AgentKind, SessionId, TerminalId, time};
-use ade_terminal::reading::Reading;
+use ade_core::{SessionId, TerminalId, time};
 use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, Why, hold};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use tokio::sync::Notify;
 
-use crate::launch::{About, From, PHONE_IS_OFF};
+use crate::launch::is_an_agent;
 use crate::outbox::Outbox;
+use crate::own_words::OwnWords;
 use crate::processes::inhabited;
 use crate::stop::end_one;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
 
+mod phone;
+
+const ENTER: &[u8] = b"\r";
+const ESCAPE: &[u8] = b"\x1b";
 const LONGEST_SNAPSHOT: usize = 32 * 1024 * 1024;
 const LAST_WORDS: usize = 256 * 1024;
 const MOST_ENDED: usize = 32;
@@ -115,8 +119,21 @@ impl Seat {
         self.line.process()
     }
 
-    pub(crate) fn writes(&self, bytes: Vec<u8>, why: Why) -> bool {
-        self.line.write(bytes, why)
+    pub(crate) fn types_for_the_person(&self, bytes: Vec<u8>) -> bool {
+        self.line.write(bytes, Why::Person)
+    }
+
+    pub(crate) fn hears(&self, words: &OwnWords) -> bool {
+        let pasted = self.page().emulator.pasted(&words.typed());
+        self.line.write(pasted, words.why())
+    }
+
+    pub(crate) fn takes_what_it_heard(&self, words: &OwnWords) {
+        self.line.write(ENTER.to_vec(), words.why());
+    }
+
+    pub(crate) fn leaves_its_menu(&self) {
+        self.line.write(ESCAPE.to_vec(), Why::Reset);
     }
 
     pub(crate) fn is_free_for_a_message(&self) -> bool {
@@ -124,31 +141,8 @@ impl Seat {
         page.ended.is_none() && page.emulator.is_free_for_a_message()
     }
 
-    pub(crate) fn began(&self) -> DateTime<Utc> {
-        self.began
-    }
-
-    pub(crate) fn reading(&self) -> Reading {
-        self.page().emulator.reading()
-    }
-
-    fn from(&self) -> Option<About> {
-        serde_json::from_value(self.about.clone()).ok()
-    }
-
-    fn is_the_agent(&self) -> bool {
-        let from = self.from().map(|about| about.from);
-        matches!(from, Some(From::Agent(AgentKind::Claude, _)))
-    }
-
-    pub(crate) fn was_started_without_the_phone(&self) -> bool {
-        let about = self.from();
-        about.is_some_and(|about| about.args.iter().any(|arg| arg.contains(PHONE_IS_OFF)))
-    }
-
-    pub(crate) fn pastes(&self, text: &str, why: Why) -> bool {
-        let pasted = self.page().emulator.pasted(text);
-        self.writes(pasted, why)
+    pub(crate) fn shows_a_menu(&self) -> bool {
+        self.is_live() && !self.is_free_for_a_message()
     }
 
     pub(crate) fn resizes(&self, size: GridSize, who: &Arc<Outbox>) {
@@ -291,13 +285,6 @@ impl Seats {
         held(&self.all).get(&terminal).cloned()
     }
 
-    pub(crate) fn agent_of(&self, session: SessionId) -> Option<Arc<Seat>> {
-        let is_it = |seat: &&Arc<Seat>| {
-            seat.session == Some(session) && seat.is_live() && seat.is_the_agent()
-        };
-        held(&self.all).values().rev().find(is_it).cloned()
-    }
-
     pub(crate) fn everyone(&self) -> Vec<Arc<Seat>> {
         held(&self.all).values().cloned().collect()
     }
@@ -356,6 +343,13 @@ impl Seats {
 
     pub(crate) fn seen(&self) -> Vec<Seen> {
         self.everyone().iter().map(|seat| seat.seen()).collect()
+    }
+
+    pub(crate) fn has_lost_its_agent(&self, session: SessionId) -> bool {
+        let seen = self.seen().into_iter();
+        let agents = seen.filter(|it| it.session == Some(session) && is_an_agent(&it.about));
+        let ends: Vec<bool> = agents.map(|it| it.ended.is_some()).collect();
+        !ends.is_empty() && !ends.contains(&false)
     }
 
     pub(crate) fn leaves(&self, terminal: TerminalId, who: &Arc<Outbox>) {

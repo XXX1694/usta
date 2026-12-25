@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
 use ade_core::deeds::SHELL_TOOL;
+use ade_core::strangers::Strangers;
 use ade_core::{
-    Asked, EventId, PermissionDecision, Settled, TimelineItem, TraceEvent, TracePayload, UserReply,
-    Wish,
+    AgentKind, Asked, EventId, PermissionDecision, PermissionMode, Settled, TimelineItem,
+    TraceEvent, TracePayload, UserReply, Wish,
 };
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -20,60 +21,19 @@ use super::super::entry;
 use super::super::sheet::Sheet;
 use super::asker::Asker;
 use super::beside;
-use super::face::{Asks, Face, actions, face, is_about_edits, is_plan, says};
+use super::decision::told_of;
+use super::face::{Asks, Face, actions, face, is_plan, says};
+use super::trust::stops_asking;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::motion::Reveal;
 use crate::phone::told;
 use crate::role::Role;
 use crate::status::agent_name;
+use crate::tips::{self, Tip};
 use crate::tokens::{press, sheet as paper, size, space};
 use crate::widgets::{Idle as _, mono};
 use crate::words::Words as _;
-
-pub(crate) fn decided(
-    decision: PermissionDecision,
-    tool: &str,
-    asked: Option<&Asked>,
-) -> &'static str {
-    let plan = is_plan(tool);
-    match decision {
-        PermissionDecision::AllowOnce if plan => say::cards::approved(),
-        PermissionDecision::AllowAcceptingEdits if plan => say::cards::approved_with_edits(),
-        PermissionDecision::Deny if plan => say::cards::kept_planning(),
-        PermissionDecision::AllowOnce => say::cards::allowed(),
-        PermissionDecision::AllowAlways if asked.is_some_and(is_about_edits) => {
-            say::cards::edits_allowed()
-        }
-        PermissionDecision::AllowAlways => say::cards::always_allowed(),
-        PermissionDecision::AllowAcceptingEdits => say::cards::allowed_with_edits(),
-        PermissionDecision::AllowInAuto => say::cards::allowed_then_auto(),
-        PermissionDecision::Deny => say::cards::denied(),
-        PermissionDecision::Cancelled => say::cards::cancelled(),
-    }
-}
-
-pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
-    match decision {
-        PermissionDecision::Deny => IconName::Ban,
-        PermissionDecision::Cancelled => IconName::X,
-        _ => IconName::Check,
-    }
-}
-
-pub(crate) fn told_of(
-    decision: PermissionDecision,
-    settled: Option<Settled>,
-    tool: &str,
-    asked: Option<&Asked>,
-) -> (IconName, SharedString) {
-    let icon = match told::ran_against_the_person(settled) {
-        true => IconName::Minus,
-        false => icon_of(decision),
-    };
-    let word = told::decision(decided(decision, tool, asked), decision, settled);
-    (icon, word.into())
-}
 
 fn answered(
     event: &TraceEvent,
@@ -268,13 +228,21 @@ pub(in super::super) fn permission(
     let says = says(id, held.says, sent, cx).on_click(
         cx.listener(move |this, _: &ClickEvent, window, cx| this.say_instead(id, window, cx)),
     );
+    let wish = wish_of(event);
+    let session = view.cockpit.read(cx).state().session(session_id);
+    let in_auto = session.is_some_and(|session| {
+        session.agent == AgentKind::Claude && session.permission_mode == PermissionMode::Auto
+    });
+    let is_watched = session
+        .and_then(|session| session.strangers.as_ref())
+        .is_some_and(Strangers::are_watched);
+    let trusts = (is_watched && wish.strangers().is_some())
+        .then(|| stops_asking(id, session_id, view.cockpit.clone(), sent, cx));
     let (footer, terminal) = if moved {
         (terminal.into_iter().collect(), None)
     } else {
-        (
-            answers.chain([says]).chain(auto.map(given)).collect(),
-            terminal,
-        )
+        let all = answers.chain([says]).chain(auto.map(given)).chain(trusts);
+        (all.collect(), terminal)
     };
     let sign = sign_of(&asker, id, cx);
     let (beside_it, inline) = match sheet.has_a_lane() {
@@ -282,7 +250,6 @@ pub(in super::super) fn permission(
         false => (None, sign),
     };
     let card = held.card.clone();
-    let wish = wish_of(event);
     let shown = Face {
         id,
         agent: &asker.name,
@@ -293,6 +260,7 @@ pub(in super::super) fn permission(
         asked: asked.as_ref(),
         detail,
         wish: &wish,
+        in_auto,
         held,
         sent,
         is_shown_elsewhere: event.is_shown_elsewhere(),
@@ -307,8 +275,13 @@ pub(in super::super) fn permission(
     };
     let open = Button::new(ids::permission_action(id, "whole"))
         .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.read_whole(id, cx)));
+    let tip = tips::line(Tip::Answer, &view.cockpit, cx);
+    let has_a_tip = !is_plan(tool) && !event.is_shown_elsewhere();
     let slip = view
-        .guarded(id, face(shown, footer, terminal, open, cx))
+        .guarded(
+            id,
+            face(shown, footer, terminal, open, cx).children(tip.filter(|_| has_a_tip)),
+        )
         .test_support()
         .track_focus(&card);
     let note = beside(event, beside_it, sheet, cx);

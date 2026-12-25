@@ -3,6 +3,7 @@ mod body;
 mod gate;
 mod looks;
 mod moving;
+mod noting;
 
 use std::io;
 use std::sync::Arc;
@@ -25,11 +26,12 @@ use tokio::sync::{mpsc, oneshot};
 use crate::doorstep::Bound;
 use crate::engine::{Step, Told};
 use crate::event::{HookEvent, HookKind};
-use crate::forwarder::{PHONE_HEADER, SESSION_HEADER};
+use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
 use crate::key::Key;
+use crate::loaded::LoadedRules;
 use crate::overwrite::{LONGEST_LOOK, within};
-use crate::phone::as_a_sign;
+use crate::phone::phone_in;
 use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
 use crate::tools::{Asked, Caller, TOOL_USE_HEADER, Tools, as_tool_use};
@@ -119,6 +121,7 @@ pub(crate) struct Shared {
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
     prefs: Arc<std::path::Path>,
+    loaded: Option<LoadedRules>,
 }
 
 impl Shared {
@@ -138,6 +141,7 @@ impl Shared {
             tools,
             patience,
             prefs: Arc::from(prefs),
+            loaded: None,
         }
     }
 
@@ -239,11 +243,6 @@ fn session_in(headers: &HeaderMap) -> Option<SessionId> {
     given.to_str().ok()?.trim().parse().ok()
 }
 
-fn phone_in(headers: &HeaderMap) -> Option<String> {
-    let given = headers.get(PHONE_HEADER)?.to_str().ok()?;
-    as_a_sign(given.trim()).map(str::to_owned)
-}
-
 fn same(left: &[u8], right: &[u8]) -> bool {
     left.len() == right.len()
         && left
@@ -273,6 +272,7 @@ async fn notify(
         return StatusCode::NO_CONTENT;
     };
     match event(&name, &body) {
+        Ok(event) if shared.has_noted(session, &event).await => StatusCode::NO_CONTENT,
         Ok(mut event) => {
             event.common.phone = phone_in(&headers);
             tell_who_calls(&shared, session, &event);

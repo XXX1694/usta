@@ -84,6 +84,8 @@ impl Live {
                 request_id, answer, ..
             } => self.question_reply(request_id, *answer, bus),
             UserReply::PermissionMode { mode, .. } => self.ask_mode(*mode),
+            UserReply::HasTextOf { strangers, .. } => self.meets(strangers),
+            UserReply::TrustsTheText { .. } => self.trusts_the_text(),
             UserReply::AsksInTerminal { .. } => self.was_seen_to_ask(),
             UserReply::AnsweredInTerminal { .. } => {
                 self.were_answered_elsewhere(bus);

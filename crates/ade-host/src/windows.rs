@@ -135,6 +135,8 @@ fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
             }
             UserReply::Phone { news, .. } => news.is_a_wish().then_some(()).ok_or(NOT_ITS_WORD),
             UserReply::PermissionMode { .. }
+            | UserReply::HasTextOf { .. }
+            | UserReply::TrustsTheText { .. }
             | UserReply::AsksInTerminal { .. }
             | UserReply::AnsweredInTerminal { .. } => Ok(()),
         },

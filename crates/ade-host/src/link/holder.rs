@@ -249,9 +249,18 @@ impl Holder {
         told.map(|(id, _)| *id).collect()
     }
 
+    async fn says_in_turn(&mut self, to: &mut OwnedWriteHalf, order: &ToHost) -> io::Result<()> {
+        if matches!(order, ToHost::Input(..)) {
+            for said in self.speech.waited() {
+                says(to, &said).await?;
+            }
+        }
+        says(to, order).await
+    }
+
     async fn gives(&mut self, to: &mut OwnedWriteHalf, order: ToHost) -> io::Result<()> {
         self.unsaid.is_to_be_said(&order);
-        if let Err(error) = says(to, &order).await {
+        if let Err(error) = self.says_in_turn(to, &order).await {
             self.was_not_said(order);
             return Err(error);
         }

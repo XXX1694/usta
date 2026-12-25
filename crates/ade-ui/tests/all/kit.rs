@@ -1,19 +1,29 @@
 use ade_project::{Document, Kit, KitKind, model_in};
 use ade_ui::ids;
 use ade_ui::project::ProjectTab;
-use gpui_kit::TestAppContext;
+use ade_ui::project::knowledge::Fold;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
+use gpui_kit::{TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
-use crate::support::settings::{click, desk, typed};
+use crate::support::settings::{Desk, click, desk, typed};
 use crate::support::{frame, open};
+
+fn unfold(desk: &Desk, cx: &mut VisualTestContext) {
+    desk.view.update(cx, |view, cx| {
+        view.unfold_knowledge(Fold::Agents, cx);
+        view.unfold_knowledge(Fold::Skills, cx);
+    });
+    frame(cx);
+}
 
 #[gpui_kit::test]
 fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, |_| {}, cx);
     desk.show(ProjectTab::Kit, cx);
+    unfold(&desk, cx);
     let setup = desk.setup(cx);
     assert!(setup.kit.is_empty());
     assert!(setup.library.iter().any(|item| item.name == "reviewer"));
@@ -180,6 +190,7 @@ fn the_model_of_an_agent_is_seen_in_its_row_and_changed_in_its_editor(cx: &mut T
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, |_| {}, cx);
     desk.show(ProjectTab::Kit, cx);
+    unfold(&desk, cx);
     desk.view.update(cx, |view, cx| {
         let project = desk.project;
         view.add_from_library(project, KitKind::Agent, "qa".to_owned(), cx);
@@ -203,4 +214,23 @@ fn the_model_of_an_agent_is_seen_in_its_row_and_changed_in_its_editor(cx: &mut T
         .update(cx, |view, cx| view.choose_kit_model(None, cx));
     click(ids::KIT_SAVE, cx);
     assert_eq!(model(), None);
+}
+
+#[gpui_kit::test]
+fn a_folder_without_prompts_is_told_beside_the_button(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, |_| {}, cx);
+    desk.show(ProjectTab::Kit, cx);
+    unfold(&desk, cx);
+    let nothing = TempDir::new().unwrap();
+    let folder = nothing.path().to_path_buf();
+    desk.view.update_in(cx, |view, window, cx| {
+        view.import_prompts(folder, window, cx);
+    });
+    frame(cx);
+    cx.update(|window, _| {
+        let button = window.find(ids::KNOWLEDGE_TOOLS).bounds();
+        let note = window.find(ids::KIT_NOTE).bounds();
+        assert!(note.top() >= button.bottom(), "{button:?} {note:?}");
+    });
 }

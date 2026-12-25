@@ -173,3 +173,25 @@ async fn a_turn_that_was_paused_goes_on_and_ends_like_any_other() {
     assert_eq!(ended.agent_status, AgentStatus::Idle);
     assert!(ended.rested_at > working.turn_started_at, "{ended:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_limit_that_was_waited_out_is_no_trouble_any_more() {
+    let mut rig = rig().await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Fix it" }))
+        .await;
+    let limit = json!({ "error": "rate_limit", "last_assistant_message": "session limit" });
+    let failed = rig.told("StopFailure", limit).await;
+    assert_eq!(failed.agent_status, AgentStatus::NeedsYou);
+    assert!(failed.trouble.is_some());
+    let rest = SessionChange::Settled {
+        status: AgentStatus::Idle,
+        note: Told::Resuming.into(),
+        trouble: None,
+    };
+    from_the_window(&mut rig, |session| *session = rest.on(session).unwrap()).await;
+    let known = rig
+        .told("SessionStart", json!({ "source": "resume" }))
+        .await;
+    assert_eq!(known.agent_status, AgentStatus::Idle);
+    assert_eq!(known.trouble, None);
+}

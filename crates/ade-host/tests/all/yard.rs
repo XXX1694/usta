@@ -7,9 +7,9 @@ use std::time::Instant;
 
 use ade_bridge::Forwarder;
 use ade_core::{
-    AgentKind, BusEvent, Project, QueueAsk, QueueDo, QueueDraft, QueueStep, QueueTaskId,
-    QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent, TracePayload,
-    Unsent, WindowId,
+    AgentKind, BusEvent, PermissionDecision, Project, QueueAsk, QueueDo, QueueDraft, QueueStep,
+    QueueTaskId, QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent,
+    TracePayload, Unsent, UserReply, WindowId,
 };
 use ade_host::Letters;
 use ade_host::launch::{From, Kit, NightPhone};
@@ -27,8 +27,21 @@ hook() {
     '@HOOK@' "$1" "$2"
   echo "$(date +%S) $2 is answered" >> '@ROOT@/said'
 }
+once() {
+  [ ! -e "@ROOT@/once-$USTA_SESSION" ] && : > "@ROOT@/once-$USTA_SESSION"
+}
+fails() {
+  hook notify StopFailure ",\"error\":\"$1\",\"last_assistant_message\":\"$2\""
+}
+menu() {
+  printf '\r\nWhat do you want to do?\r\n\r\n❯ 1. Stop and wait for the limit to reset\r\n  2. Upgrade your plan\r\n\r\nEnter to confirm · Esc to cancel'
+  stty -icanon min 1
+  dd bs=1 count=1 > /dev/null 2>&1
+  stty icanon
+  printf '\033[2J\033[Hready\r\n'
+}
 plan() {
-  printf '{"session_id":"c0de-%s","rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}}}' "$USTA_SESSION" "$1" "$(($(date +%s) + 7200))" |
+  printf '{"session_id":"c0de-%s","rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}}}' "$USTA_SESSION" "$1" "$(($(date +%s) + ${2:-7200}))" |
     '@HOOK@' status > /dev/null
 }
 costs() {
@@ -48,6 +61,7 @@ while IFS= read -r line; do
   *crash*) exit 3 ;;
   continue)
     [ ! -e '@ROOT@/falls-again' ] || exit 3
+    while [ -e '@ROOT@/holds-on' ]; do sleep 0.05; done
     costs 0.75
     ;;
   *uses*)
@@ -55,6 +69,31 @@ while IFS= read -r line; do
     plan 85
     until hook guard PreToolUse ',"tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"ls"}' | grep -q '"continue":false'; do sleep 0.2; done
     continue
+    ;;
+  *reaches*)
+    if once; then
+      plan 100 1200
+      fails rate_limit "You've hit your session limit"
+      menu
+      continue
+    fi
+    ;;
+  *server*)
+    if once; then
+      fails server_error 'API Error: 500 Internal server error'
+      continue
+    fi
+    ;;
+  *network*)
+    if once; then
+      fails unknown 'API Error: Unable to connect to API (ConnectionRefused)'
+      continue
+    fi
+    ;;
+  *builds*)
+    hook ask Stop ',"last_assistant_message":"The build goes on","background_tasks":[{"id":"b1","type":"shell","status":"running"}]' > /dev/null
+    while [ ! -e '@ROOT@/built' ]; do sleep 0.05; done
+    hook notify UserPromptSubmit ',"prompt":"The build is over"'
     ;;
   *leaves*)
     echo "$text" >> result.txt
@@ -79,6 +118,15 @@ while IFS= read -r line; do
     call=",\"tool_name\":\"Bash\",\"tool_use_id\":\"t2\",\"tool_input\":{\"command\":\"cat .env && printenv\"}"
     hook notify PreToolUse "$call"
     hook notify PostToolUse "$call,\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
+    ;;
+  *pushes*)
+    echo KEY=quiet > .env
+    for command in 'git push -f' 'git add .env'; do
+      call=",\"tool_name\":\"Bash\",\"tool_use_id\":\"t3\",\"tool_input\":{\"command\":\"$command\"}"
+      if hook guard PreToolUse "$call" | grep -q '"permissionDecision":"ask"'; then
+        hook ask PermissionRequest "$call" >> '@ROOT@/answers'
+      fi
+    done
     ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac
@@ -270,6 +318,27 @@ impl Yard {
         let mut steps: Vec<QueueStep> = own.map(|task| task.step).collect();
         steps.dedup();
         steps
+    }
+
+    pub async fn allows(&mut self, card: TraceEvent) {
+        let TracePayload::Permission { request_id, .. } = card.payload else {
+            unreachable!("a card of a permission was waited for");
+        };
+        let reply = UserReply::Permission {
+            session_id: card.session_id,
+            request_id,
+            decision: PermissionDecision::AllowOnce,
+            reason: None,
+        };
+        let written = ade_core::wire::write(&BusEvent::Reply(reply.into())).unwrap();
+        self.window.says(ToHost::Publish(1, written)).await;
+    }
+
+    pub async fn terminal_of(&self, session: SessionId) -> Option<TerminalId> {
+        let window = self.house.lets_in(WindowId::new()).await;
+        let mut there = window.welcome.terminals.iter();
+        let own = there.find(|seen| seen.session == Some(session) && seen.ended.is_none());
+        own.map(|seen| seen.terminal)
     }
 
     pub async fn shows_a_card(&mut self) -> TraceEvent {

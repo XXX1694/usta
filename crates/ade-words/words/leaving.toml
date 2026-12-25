@@ -54,6 +54,11 @@ with = ["n: count"]
 en = { one = "{n} task waits in the queue", other = "{n} tasks wait in the queue" }
 ru = { one = "В очереди {n} задача", few = "В очереди {n} задачи", many = "В очереди {n} задач" }
 
+[and_more]
+with = ["n: count"]
+en = { one = "{n} more task starts from the queue.", other = "{n} more tasks start from the queue." }
+ru = { one = "Из очереди начнётся ещё {n} задача.", few = "Из очереди начнутся ещё {n} задачи.", many = "Из очереди начнётся ещё {n} задач." }
+
 [the_queue_goes_on]
 en = "The queue needs no window: it starts them when their time comes."
 ru = "Окно для этого не нужно: очередь начнёт их в своё время."

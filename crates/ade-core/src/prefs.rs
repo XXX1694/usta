@@ -1,4 +1,6 @@
 mod appearance;
+mod hints;
+mod keys;
 mod written;
 
 use std::fs::{self, OpenOptions};
@@ -14,6 +16,8 @@ use serde_json::Value;
 use thiserror::Error;
 
 pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize};
+pub use self::hints::HintsSeen;
+pub use self::keys::OwnKeys;
 pub use self::written::NotUnderstood;
 use crate::model::{Effort, ModelChoice};
 use crate::phone::PhoneAsks;
@@ -49,6 +53,8 @@ pub struct Prefs {
     #[serde(deserialize_with = "on_unless_told")]
     pub sounds: bool,
     pub allow_device_tools: bool,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub asks_before_final: bool,
     pub default_mode: PermissionMode,
     #[serde(deserialize_with = "known_or_usual")]
     pub default_model: ModelChoice,
@@ -73,10 +79,33 @@ pub struct Prefs {
     pub phone_asks: PhoneAsks,
     #[serde(deserialize_with = "known_or_usual")]
     pub queue_phone: bool,
+    pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub keys: OwnKeys,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub hints: HintsSeen,
     #[serde(skip)]
     pub not_understood: NotUnderstood,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct LocalModel {
+    pub on: bool,
+    pub port: u16,
+    pub name: String,
+}
+
+impl Default for LocalModel {
+    fn default() -> Self {
+        Self {
+            on: false,
+            port: PORT_OF_OLLAMA,
+            name: String::new(),
+        }
+    }
 }
 
 impl Default for Prefs {
@@ -87,6 +116,7 @@ impl Default for Prefs {
             system_notifications: true,
             sounds: true,
             allow_device_tools: false,
+            asks_before_final: true,
             default_mode: PermissionMode::Auto,
             default_model: ModelChoice::Opus,
             default_effort: Effort::High,
@@ -100,11 +130,16 @@ impl Default for Prefs {
             density: Density::default(),
             phone_asks: PhoneAsks::default(),
             queue_phone: false,
+            local_model: LocalModel::default(),
             tongue: None,
+            keys: OwnKeys::default(),
+            hints: HintsSeen::default(),
             not_understood: NotUnderstood::default(),
         }
     }
 }
+
+const PORT_OF_OLLAMA: u16 = 11_434;
 
 impl Prefs {
     pub fn load(path: &Path) -> Result<Self, PrefsError> {

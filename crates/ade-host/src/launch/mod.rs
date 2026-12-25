@@ -10,8 +10,9 @@ use serde_json::{Map, Value};
 
 use line::launch_line;
 
+pub(crate) use about::is_an_agent;
 pub use about::{About, From, SETUP_TAB};
-pub use line::{Conversation, tab_line};
+pub use line::{Conversation, tab_line, told_to_the_lead};
 pub use models::pinned_models;
 pub use phone::{NightPhone, PHONE_IS_OFF};
 

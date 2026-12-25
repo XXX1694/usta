@@ -5,9 +5,12 @@ use uuid::Uuid;
 
 use crate::asked::AskedKind;
 use crate::demo::script::Step;
+use crate::guard;
 use crate::ids::{EventId, ProjectId, SessionId};
 use crate::model::Effort;
 use crate::session::{AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode};
+use crate::strangers::Strangers;
+use crate::wish::{self, Place, Wish};
 
 const VERSION: u128 = 0x4000_8000 << 48;
 const PROJECT: u32 = 0xf000_0000;
@@ -51,6 +54,7 @@ pub(super) struct Role {
     pub began: u32,
     pub heard: u32,
     pub turn: u32,
+    pub text_by: &'static [&'static str],
     pub beats: &'static [Beat],
     pub cues: &'static [Cue],
 }
@@ -83,9 +87,18 @@ impl Role {
         began: 0,
         heard: 4,
         turn: 0,
+        text_by: &[],
         beats: &[],
         cues: &[],
     };
+
+    pub(super) fn strangers(&self) -> Option<Strangers> {
+        let mut known = Strangers::default();
+        for login in self.text_by {
+            known.meet(&Strangers::person(login));
+        }
+        known.are_watched().then_some(known)
+    }
 }
 
 pub(super) enum Beat {
@@ -148,6 +161,20 @@ pub(super) struct Request {
     pub always: &'static str,
 }
 
+impl Request {
+    pub(super) fn wish(&self, strangers: Option<&Strangers>) -> Wish {
+        let wish = wish::of(self.text);
+        let wish = match guard::asks(self.text, Place::default()) {
+            Some(guard) => wish.guarded(guard),
+            None => wish,
+        };
+        match strangers.filter(|_| !wish::only_looks(self.text, Place::default())) {
+            Some(strangers) => wish.beside(strangers.clone()),
+            None => wish,
+        }
+    }
+}
+
 pub(super) struct Cue {
     pub after: u32,
     pub moves: &'static [Move],
@@ -180,6 +207,33 @@ pub(super) enum Move {
     },
     HandsIn(usize, &'static str, u64),
     Fails(usize, &'static str),
+    Puts {
+        question: &'static str,
+        options: &'static [&'static str],
+        about: &'static [&'static str],
+    },
+    Shows(Shows),
+    Tells(Telling),
+    Rests,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shows {
+    Chat,
+    Phone,
+    Home,
+    Changes,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Telling {
+    #[default]
+    Gives,
+    Works,
+    Checks,
+    Calls,
+    Ready,
+    Over,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

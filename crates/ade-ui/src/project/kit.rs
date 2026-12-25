@@ -1,22 +1,21 @@
 use ade_core::ProjectId;
 use ade_project::{Draft, KitItem, KitKind};
 use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Entity, SharedString, Stateful, Task, Window, div};
+use gpui_kit::{AnyElement, Context, Div, Entity, SharedString, Stateful, Task, Window};
 
-use super::model::model_word;
+use super::knowledge::knowledge_tab;
 use super::{ProjectView, editor, field, import};
 use crate::cockpit::ProjectSetup;
 use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::role::Role;
-use crate::tokens::{Type, press, size, space};
+use crate::tokens::{Type, press, space};
 use crate::widgets::row_icon;
 use crate::words::Words as _;
 
@@ -209,79 +208,12 @@ fn new_menu(cx: &Context<ProjectView>) -> impl IntoElement {
         })
 }
 
-fn item_icon(item: &KitItem) -> IconName {
-    match item.kind {
-        KitKind::Agent => Role::of(&item.name).icon(),
-        KitKind::Skill => IconName::Sparkles,
-    }
-}
-
-fn item_row(project: ProjectId, item: &KitItem, cx: &Context<ProjectView>) -> Stateful<Div> {
-    let quiet = cx.theme().muted_foreground;
-    let kind = item.kind;
-    let (edited, removed) = (item.name.clone(), item.name.clone());
-    let sign = h_flex()
-        .flex_none()
-        .h(size::TITLE_LINE)
-        .text_color(quiet)
-        .child(row_icon(item_icon(item)));
-    let words = v_flex()
-        .flex_1()
-        .min_w_0()
-        .child(
-            h_flex()
-                .gap(space::S3)
-                .type_body()
-                .child(
-                    div()
-                        .truncate()
-                        .child(SharedString::from(item.name.clone())),
-                )
-                .children(item.model.as_deref().map(|model| {
-                    div()
-                        .flex_none()
-                        .text_color(quiet)
-                        .child(SharedString::from(model_word(model)))
-                })),
-        )
-        .child(page::hint(item.description.clone(), cx).truncate());
-    page::entry(ids::kit_row(kind.label(), &item.name))
-        .items_start()
-        .gap(space::S3)
-        .child(sign)
-        .child(words)
-        .child(
-            h_flex()
-                .flex_none()
-                .mr(-space::ICON_EDGE)
-                .child(
-                    Button::new(ids::kit_edit(kind.label(), &item.name))
-                        .ghost()
-                        .icon(IconName::Pencil)
-                        .text_color(quiet)
-                        .tooltip(say::project::edit())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.edit_kit_item(project, kind, edited.clone(), window, cx);
-                        })),
-                )
-                .child(
-                    Button::new(ids::kit_remove(kind.label(), &item.name))
-                        .ghost()
-                        .icon(IconName::Trash)
-                        .text_color(quiet)
-                        .tooltip(say::project::remove())
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.confirm_kit_removal(project, kind, removed.clone(), window, cx);
-                        })),
-                ),
-        )
-}
-
-fn suggestion(
+pub(super) fn suggested(
     project: ProjectId,
-    missing: &[String],
+    setup: &ProjectSetup,
     cx: &Context<ProjectView>,
 ) -> Option<Stateful<Div>> {
+    let missing = missing_agents(setup);
     if missing.is_empty() {
         return None;
     }
@@ -311,14 +243,8 @@ fn suggestion(
     )
 }
 
-fn list(
-    project: ProjectId,
-    setup: &ProjectSetup,
-    leaf: Leaf,
-    cx: &Context<ProjectView>,
-) -> AnyElement {
-    let missing = missing_agents(setup);
-    let actions = h_flex()
+pub(super) fn tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> Div {
+    h_flex()
         .child(new_menu(cx))
         .child(library_menu(project, setup, cx))
         .child(
@@ -328,35 +254,7 @@ fn list(
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pick_prompts(window, cx);
                 })),
-        );
-    let of = |kind: KitKind| {
-        setup
-            .kit
-            .iter()
-            .filter(move |item| item.kind == kind)
-            .map(|item| item_row(project, item, cx))
-            .collect::<Vec<_>>()
-    };
-    let none = setup
-        .kit
-        .is_empty()
-        .then(|| page::quiet_row(ids::KIT_EMPTY, say::project::no_agents_or_skills(), cx));
-    let agents: Vec<Stateful<Div>> = of(KitKind::Agent).into_iter().chain(none).collect();
-    let offer = suggestion(project, &missing, cx).into_iter().collect();
-    let skills = of(KitKind::Skill);
-    let sections = [
-        (say::project::agents(), agents),
-        (say::project::skills(), skills),
-        (say::project::suggested(), offer),
-    ]
-    .into_iter()
-    .filter(|(_, rows)| !rows.is_empty())
-    .map(|(title, rows)| page::section(leaf, title, rows, cx));
-    v_flex()
-        .w_full()
-        .child(page::tools(leaf, actions))
-        .children(sections)
-        .into_any_element()
+        )
 }
 
 pub(super) fn kit_tab(
@@ -369,7 +267,7 @@ pub(super) fn kit_tab(
     let ink = cx.theme().danger;
     let note = view.forms.kit.note.clone();
     let body = match &view.forms.kit.mode {
-        Mode::List => list(project, setup, leaf, cx),
+        Mode::List => return knowledge_tab(view, project, setup, leaf, cx),
         Mode::Edit { kind, original, .. } => {
             editor::editor(view, project, *kind, original.is_some(), leaf, cx)
         }

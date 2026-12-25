@@ -2,13 +2,14 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use ade_core::guard::foreign::QUIET_TOOLS;
 use ade_project::safe::{leads_outside, replace};
 use serde_json::{Map, Value, json};
 
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
 
-pub const OBSERVED: [&str; 18] = [
+pub const OBSERVED: [&str; 19] = [
     "SessionStart",
     "SessionEnd",
     "UserPromptSubmit",
@@ -27,15 +28,19 @@ pub const OBSERVED: [&str; 18] = [
     "PostCompact",
     "CwdChanged",
     "Interrupt",
+    "InstructionsLoaded",
 ];
 const SETTINGS: &str = ".claude/settings.local.json";
 const WAITING: &str = "Waiting for your answer in Usta";
 const CHECKING: &str = "Running the project's checks in Usta";
 const GUARDING: &str = "Checking the command in Usta";
 const GUARDING_EDITS: &str = "Checking the edit in Usta";
+const GUARDING_THE_REST: &str = "Checking the call in Usta";
 const KEEPING: &str = "Remembering the files as they are";
 const REMEMBERING: &str = "Reading what Usta kept about this session";
 const EDITING_TOOLS: &str = "Edit|Write|MultiEdit|NotebookEdit";
+const COMMAND_TOOL: &str = "Bash";
+const OWN_TOOLS: &str = "mcp__usta__(?!open_app$).*";
 const GUARD_SECONDS: u32 = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +54,13 @@ pub enum Health {
 #[derive(Clone, Debug)]
 pub struct Installer {
     forwarder: Forwarder,
+}
+
+fn all_the_rest() -> String {
+    let judged = [COMMAND_TOOL, EDITING_TOOLS, OWN_TOOLS];
+    let quiet = QUIET_TOOLS.into_iter().chain(judged);
+    let quiet: Vec<&str> = quiet.collect();
+    format!("^(?!({})$)", quiet.join("|"))
 }
 
 impl Installer {
@@ -156,8 +168,9 @@ impl Installer {
             "PermissionRequest".to_owned(),
             json!({ "hooks": [ask("PermissionRequest", WAITING)] }),
         ));
-        groups.push(guard("Bash", GUARDING));
+        groups.push(guard(COMMAND_TOOL, GUARDING));
         groups.push(guard(EDITING_TOOLS, GUARDING_EDITS));
+        groups.push(guard(&all_the_rest(), GUARDING_THE_REST));
         groups.push((
             "SessionStart".to_owned(),
             json!({ "hooks": [within("guard", GUARD_SECONDS, "SessionStart", REMEMBERING)] }),

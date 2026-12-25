@@ -8,11 +8,13 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::body::whole;
-use super::{Incoming, Looked, Shared, event, looks, phone_in, session_in};
+use super::{Incoming, Looked, Shared, event, looks, session_in};
 use crate::denial::{denied, joined};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
+use crate::guards::Verdict;
 use crate::patience::Patience;
+use crate::phone::phone_in;
 use crate::visit::Visit;
 
 const GUARDED: &str = "PreToolUse";
@@ -134,14 +136,11 @@ pub(super) async fn ask(
     };
     asked.common.phone = phone_in(&headers);
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
-    let refusal = shared.guards.refusal(session, &asked).await;
-    let question = match refusal {
-        Some(_) => None,
-        None => shared.guards.question(&asked).await,
-    };
+    let Verdict { refusal, question } = shared.guards.verdict(session, &asked).await;
     let mut looked = looks::look(&shared, session, &asked).await;
     looked.is_refused = refusal.is_some();
-    looked.may_be_shown &= !shared.guards.would_ask(&asked).await;
+    let is_shown = looked.may_be_shown && !shared.guards.would_ask(session, &asked).await;
+    looked.may_be_shown = is_shown;
     let mut waiting = Waiting {
         patience: Patience::starting(due_within(&asked.kind, shared.patience)),
         visit: shared.comes_first(name, &asked),

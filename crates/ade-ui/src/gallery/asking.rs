@@ -136,6 +136,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             asked: Some(&asked),
             detail: "",
             wish: &wish,
+            in_auto: true,
             held,
             sent: false,
             is_shown_elsewhere: false,

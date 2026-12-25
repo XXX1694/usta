@@ -50,11 +50,20 @@ pub mod layout {
     const PANEL_WORDS: Size = at(284.);
     pub const CENTER_MIN: Size = at(440.);
     pub const LIST_OVERDRAW: Pixels = px(640.);
+    pub const LIST_IS_IN_PLACE: Pixels = px(0.5);
+    pub const WHEEL_LINE: Pixels = px(20.);
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
     pub const DETAIL_LINES: usize = 28;
     pub const GOAL_LINES: usize = 2;
     pub const TOAST_LINES: usize = 3;
+    pub const PR_TITLE_LINES: usize = 3;
+    pub const COMMENT_LINES: usize = 6;
+    pub const ISSUE_LINES: usize = 6;
+    pub const ISSUE_LETTERS: usize = 70;
+    pub const ISSUE_ROOM: Pixels = px(240.);
+    pub const PR_LEAST_LINES: usize = 6;
+    pub const PR_MOST_LINES: usize = 24;
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
@@ -69,6 +78,7 @@ pub mod layout {
     pub const STAGE_WIDTH: Size = at(720.);
     pub const BACK_WIDTH: Size = at(560.);
     pub const BACK_LIST_HEIGHT: Size = at(360.);
+    pub const BACK_AROUND_THE_LIST: Size = at(310.);
     pub const PALETTE_WIDTH: Size = at(640.);
     pub const PALETTE_HEIGHT: Size = at(420.);
 

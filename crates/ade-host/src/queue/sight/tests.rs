@@ -268,3 +268,21 @@ fn who_went_on_without_us_is_not_told_to_go_on() {
     session.agent_status = AgentStatus::Idle;
     assert_eq!(sees(&session).news(&task), None);
 }
+
+#[test]
+fn a_command_that_goes_on_holds_the_end_but_not_for_ever() {
+    let mut idle = session(AgentStatus::Idle, GateStatus::NotRun);
+    idle.commands_left_running = 1;
+    let mut passed = session(AgentStatus::ReadyForReview, GateStatus::Passed);
+    passed.commands_left_running = 1;
+    let (working, checking) = (task(QueueStep::Working), task(QueueStep::Checking));
+    for (minutes, is_over) in [(0, false), (29, false), (30, true)] {
+        let later = |session| {
+            let mut sight = sees(session);
+            sight.now += TimeDelta::minutes(minutes);
+            sight
+        };
+        assert_eq!(later(&idle).news(&working).is_some(), is_over, "{minutes}");
+        assert_eq!(later(&passed).news(&checking).is_some(), is_over);
+    }
+}

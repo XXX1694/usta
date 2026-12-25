@@ -16,6 +16,7 @@ pub mod motion;
 pub mod news;
 pub mod reading;
 pub mod scale;
+pub mod services;
 pub mod share;
 pub mod shelf;
 pub mod team;
@@ -53,6 +54,7 @@ pub mod size {
     pub const DOT: Pixels = px(8.);
     pub const ROW_SM: Size = at(28.).breathes(24., 32.);
     pub const ROW: Size = at(32.).breathes(28., 36.);
+    pub const CHECK: Size = at(34.).breathes(30., 38.);
     pub const ROW_LG: Size = at(36.).breathes(32., 40.);
     pub const ROW_XL: Size = at(40.);
     pub const SUBBAR: Size = at(44.);
@@ -65,6 +67,7 @@ pub mod size {
     pub const SIGN: Size = at(16.);
     pub const CODE_LINE: Size = at(20.).breathes(18., 22.);
     pub const META_LINE: Size = at(18.);
+    pub const BODY_LINE: Size = at(22.);
     pub const QUESTION_LINE: Size = at(34.);
     pub const TITLE_LINE: Size = at(22.);
     pub const HEADLINE: Size = at(24.);
@@ -353,6 +356,7 @@ pub mod width {
 
     pub const TAG: Size = at(40.);
     pub const FIGURE: Size = at(52.);
+    pub const KNOWN: Size = at(280.);
     pub const LABEL: Size = at(96.);
     pub const FIELD: Size = at(160.);
     pub const NAME: Size = at(184.);

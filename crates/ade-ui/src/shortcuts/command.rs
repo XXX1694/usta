@@ -36,6 +36,10 @@ pub(super) fn command(
 }
 
 impl Command {
+    pub fn name(&self) -> &'static str {
+        own::name_of(&*(self.action)())
+    }
+
     pub fn keywords(&self) -> Vec<&'static str> {
         let Some(also) = self.also else {
             return Vec::new();
@@ -70,6 +74,12 @@ pub fn the_palette() -> Command {
         aside: None,
         action: || Box::new(OpenPalette),
     }
+}
+
+pub fn titled(name: &str) -> &'static str {
+    let mut all = [the_palette()].into_iter().chain(every_command());
+    let named = all.find(|command| command.name() == name);
+    named.map_or("", |command| command.label)
 }
 
 pub fn commands() -> Vec<Command> {
@@ -161,6 +171,13 @@ pub fn every_command() -> Vec<Command> {
             IconName::Smartphone,
             say::phone::disconnect_also,
             || Box::new(DisconnectPhone),
+        ),
+        command(
+            FOR_EVERYBODY,
+            say::knowledge::save_a_decision,
+            IconName::Bookmark,
+            say::knowledge::save_a_decision_also,
+            || Box::new(SaveDecision),
         ),
         command(
             FOR_EVERYBODY,

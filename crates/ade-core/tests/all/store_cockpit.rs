@@ -87,7 +87,7 @@ fn a_version_1_database_is_upgraded_in_place_and_keeps_its_rows() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 17);
+    assert_eq!(store.schema_version().unwrap(), 19);
     let session = store.session(session_id).unwrap().unwrap();
     assert_eq!(session.title, "Legacy");
     assert_eq!(session.agent_status, AgentStatus::NeedsYou);

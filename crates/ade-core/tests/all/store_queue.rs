@@ -231,6 +231,7 @@ fn a_morning_is_kept_with_its_task_and_the_last_one_counts() {
             private_files: Vec::new(),
             was_alone,
             without_a_phone: None,
+            left_a_command: was_alone,
         };
         let morning = Morning::of(&task, facts, time::now());
         store.keep_morning(&morning).unwrap();

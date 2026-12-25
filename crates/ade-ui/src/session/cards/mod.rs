@@ -1,5 +1,6 @@
 mod asker;
 mod body;
+mod decision;
 mod face;
 mod faded;
 mod held;
@@ -10,13 +11,16 @@ mod plan;
 mod question;
 mod rest;
 mod spent;
+mod stated;
 mod steps;
+mod trust;
 mod worded;
 
+pub(super) use decision::told_of;
 pub(crate) use face::{Asks, Face, actions, face};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, LastSeen, room};
-pub(super) use permission::{allowed_command, permission, told_of};
+pub(super) use permission::{allowed_command, permission};
 pub(super) use question::question;
 pub(crate) use rest::{Rest, aimed, not_yet, watched};
 pub(super) use spent::Spent;

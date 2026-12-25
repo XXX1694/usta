@@ -1,5 +1,6 @@
 use ade_core::asked::revealed;
-use ade_core::wish::Consequence;
+use ade_core::guard::Kind;
+use ade_core::strangers::Strangers;
 use ade_core::{Asked, EventId, PermissionDecision, Wish};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -9,12 +10,12 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, FontWeight, HighlightStyle, Role, SharedString,
-    Stateful, StyledText, TestSupportExt, div,
+    AnyElement, App, Div, ElementId, Entity, Role, SharedString, Stateful, TestSupportExt, div,
 };
 
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
+use super::stated::{consequence, stated};
 use super::worded::{is_about_every_edit, lasting, note};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
@@ -47,6 +48,7 @@ pub(crate) struct Face<'a> {
     pub asked: Option<&'a Asked>,
     pub detail: &'a str,
     pub wish: &'a Wish,
+    pub in_auto: bool,
     pub held: &'a Held,
     pub sent: bool,
     pub is_shown_elsewhere: bool,
@@ -183,20 +185,6 @@ fn warning(text: String, cx: &App) -> Div {
         .child(div().flex_1().min_w_0().child(SharedString::from(text)))
 }
 
-fn consequence(what: Consequence, cx: &App) -> Div {
-    let told = what.said();
-    if what.is_quiet() {
-        return beneath(told, cx);
-    }
-    let first = told.find(". ").map_or(told.len(), |at| at + 1);
-    let strong = HighlightStyle {
-        font_weight: Some(FontWeight::MEDIUM),
-        ..HighlightStyle::default()
-    };
-    let text = StyledText::new(told).with_highlights([(0..first, strong)]);
-    div().w_full().type_body().child(text)
-}
-
 pub(super) fn written(
     id: ElementId,
     words: &Entity<InputState>,
@@ -240,12 +228,17 @@ pub(crate) fn face(
         asked,
         detail,
         wish,
+        in_auto,
         held,
         sent,
         is_shown_elsewhere,
         ready,
         words,
     } = face;
+    let asks_anyway = in_auto && wish.guard() > Some(Kind::Foreign);
+    let asks_anyway = asks_anyway.then(say::cards::asks_in_auto_too);
+    let strangers = wish.strangers().map(Strangers::said);
+    let strangers_aloud = strangers.as_deref().map(|said| said.trim_end_matches('.'));
     let plan = is_plan(tool);
     let title = title(agent, tool, wish);
     let follows = match plan {
@@ -261,6 +254,8 @@ pub(crate) fn face(
     let spoken: Vec<&str> = [first]
         .into_iter()
         .chain(follows_aloud)
+        .chain(strangers_aloud)
+        .chain(asks_anyway)
         .chain(whose)
         .collect();
     let named = SharedString::from(spoken.join(". "));
@@ -321,6 +316,8 @@ pub(crate) fn face(
                 })),
         )
         .children(follows.into_iter().map(|what| consequence(what, cx)))
+        .children(strangers.map(stated))
+        .children(asks_anyway.map(|told| beneath(told, cx)))
         .children(notes.iter().map(|told| warning(note(told), cx)))
         .when(hidden > 0, |card| {
             card.child(

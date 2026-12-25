@@ -2,8 +2,8 @@
 set -u
 share="${1:-all}"
 case "$share" in
-  all | compile | lint | crates | window) ;;
-  *) echo "usage: check.sh [compile | lint | crates | window]" >&2; exit 2 ;;
+  all | compile | lint | crates | window | window-built | window-share | window-list) ;;
+  *) echo "usage: check.sh [compile | lint | crates | window | window-built | window-share | window-list]" >&2; exit 2 ;;
 esac
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 1
@@ -105,9 +105,21 @@ if [ "$share" = all ] || [ "$share" = lint ]; then
   step clippy-driver cargo clippy -p ade-ui --all-targets --keep-going --features driver -- -D warnings
 fi
 if [ "$share" = window ]; then step host cargo build -p ade-host; fi
-if [ "$share" != lint ] && [ "$share" != compile ] && [ -n "${USTA_WARM:-}" ]; then
+case "$share" in
+  window-built) step packed ./scripts/window-linux.sh pack ;;
+  window-list) step list ./scripts/window-linux.sh list ;;
+  window-share)
+    step tests ./scripts/window-linux.sh share "${USTA_SHARE:?which share of the tests, as 1/6}"
+    step tests-ran tests_ran
+    ;;
+esac
+case "$share" in
+  all | crates | window) runs=1 ;;
+  *) runs="" ;;
+esac
+if [ -n "$runs" ] && [ -n "${USTA_WARM:-}" ]; then
   step built tests --no-run
-elif [ "$share" != lint ] && [ "$share" != compile ]; then
+elif [ -n "$runs" ]; then
   set -- --no-fail-fast -- --skip sharp_
   if [ "$(uname)" != Darwin ]; then
     while read -r name; do set -- "$@" --skip "$name"; done < "$root/scripts/only-on-the-mac.txt"

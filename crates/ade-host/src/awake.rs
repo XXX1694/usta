@@ -6,13 +6,14 @@ use std::time::Duration;
 use ade_core::{AgentStatus, BusEvent, EventBus, SessionId};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
-use tokio::time::{Instant, sleep_until};
+use tokio::time::{Instant, interval, sleep_until};
 
 pub(crate) use door::MacDoor;
 
 const LETS_GO_AFTER: Duration = Duration::from_secs(60);
 const LOOKS_AT_POWER_EVERY: Duration = Duration::from_secs(60);
 const KEEPS_ANEW_EVERY: Duration = Duration::from_secs(5 * 60);
+const LOOKS_AT_AGENTS_EVERY: Duration = Duration::from_secs(2);
 const LOW: u8 = 20;
 const ENOUGH: u8 = 25;
 
@@ -172,13 +173,34 @@ pub(crate) fn keeps_awake(mut need: watch::Receiver<Need>, door: impl Door) -> A
     Awake { stands, keeps }
 }
 
-pub(crate) fn who_works(bus: &EventBus) -> watch::Receiver<Need> {
+fn tells(tell: &watch::Sender<Need>, at_work: &HashSet<SessionId>) {
+    let now = match at_work.is_empty() {
+        true => Need::Nothing,
+        false => Need::Works,
+    };
+    tell.send_if_modified(|before| std::mem::replace(before, now) != now);
+}
+
+pub(crate) fn who_works(
+    bus: &EventBus,
+    has_lost_its_agent: impl Fn(SessionId) -> bool + Send + 'static,
+) -> watch::Receiver<Need> {
     let (tell, need) = watch::channel(Need::Nothing);
     let mut heard =
         bus.queue(|event| matches!(event, BusEvent::Session(_) | BusEvent::SessionDeleted(_)));
     tokio::spawn(async move {
         let mut at_work: HashSet<SessionId> = HashSet::new();
-        while let Some(event) = heard.recv().await {
+        let mut looks = interval(LOOKS_AT_AGENTS_EVERY);
+        loop {
+            let event = tokio::select! {
+                event = heard.recv() => event,
+                _ = looks.tick() => {
+                    at_work.retain(|session| !has_lost_its_agent(*session));
+                    tells(&tell, &at_work);
+                    continue;
+                }
+            };
+            let Some(event) = event else { break };
             match event {
                 BusEvent::Session(session) if session.agent_status == AgentStatus::Working => {
                     at_work.insert(session.id);
@@ -191,11 +213,7 @@ pub(crate) fn who_works(bus: &EventBus) -> watch::Receiver<Need> {
                 }
                 _ => {}
             }
-            let now = match at_work.is_empty() {
-                true => Need::Nothing,
-                false => Need::Works,
-            };
-            tell.send_if_modified(|before| std::mem::replace(before, now) != now);
+            tells(&tell, &at_work);
             if tell.is_closed() {
                 break;
             }

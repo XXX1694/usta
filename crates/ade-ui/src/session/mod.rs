@@ -15,6 +15,7 @@ mod composer_keys;
 mod composer_state;
 pub(crate) mod controls;
 pub(crate) mod crew;
+mod decided;
 mod drafts;
 mod edge;
 pub(crate) mod effort;
@@ -52,6 +53,7 @@ pub(crate) mod sheet;
 pub(crate) mod shelf;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
+mod standing;
 mod status_line;
 mod stop;
 pub(crate) mod subagent;
@@ -64,6 +66,7 @@ mod win;
 
 use ade_words as say;
 use composer_state::{EffortState, GoalState, SlashState};
+pub(crate) use items::body_of;
 pub(crate) use jump::jump_button;
 use queue::QueueState;
 use reader::Reading;
@@ -86,9 +89,11 @@ use gpui_kit::{
 
 use crate::board::Moved;
 use crate::cockpit::{Change, Cockpit};
+use crate::drawing;
 use crate::focus::Walk;
 use crate::look::Look;
 use crate::motion::{Edge, Toggles};
+use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
@@ -99,6 +104,7 @@ pub struct SessionView {
     cockpit: Entity<Cockpit>,
     shown: Option<SessionId>,
     list: ListState,
+    steady: Steady<EventId>,
     expanded: HashSet<EventId>,
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
@@ -168,6 +174,7 @@ impl SessionView {
         let list = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
         list.set_follow_mode(FollowMode::Tail);
         let reads_on = Self::notes_who_reads_on(&list);
+        let steady = Steady::over(&list, drawing::is_laid);
         text_size::keeps_its_rows_whole(&list, cx);
         cx.observe_global::<Look>(|this, _| this.pastes.clear())
             .detach();
@@ -225,6 +232,7 @@ impl SessionView {
             cockpit,
             shown: None,
             list,
+            steady,
             expanded: HashSet::new(),
             choices: HashMap::new(),
             replied: HashSet::new(),

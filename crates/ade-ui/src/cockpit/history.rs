@@ -36,6 +36,7 @@ fn whole(events: Vec<TraceEvent>) -> LastPage {
 
 impl Cockpit {
     pub fn use_store(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
+        self.read_the_prs(Arc::clone(&store), cx);
         self.pen = Some(Pen::Own(Arc::clone(&store)));
         self.store = Some(store);
         self.read_unsent(cx);

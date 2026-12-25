@@ -8,6 +8,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Entity, TestSupportExt, Window, div};
 
+use super::logs::logs;
 use super::{ProjectView, field, written};
 use crate::cockpit::ProjectSetup;
 use crate::folio::{blank, slip};
@@ -220,5 +221,6 @@ pub(super) fn run_tab(
             hints.preview.as_deref(),
         ))
         .child(leaf.row(None, h_flex().child(save)).pt(space::S6))
+        .children(logs(view, project, leaf, cx))
         .into_any_element()
 }

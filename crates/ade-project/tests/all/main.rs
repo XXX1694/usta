@@ -4,11 +4,14 @@
 mod own_process;
 
 mod config;
+mod decisions;
 mod detect;
 mod files_state;
 mod gates;
 mod gates_quit;
 mod ground;
 mod kit;
+mod knowledge;
+mod log_sources;
+mod services;
 mod suggest;
-mod weight;

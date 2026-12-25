@@ -145,10 +145,18 @@ pub(super) fn menu(
         };
         let selected = TextSelection::selected_text(window, cx);
         let selected = Some(selected.trim().to_owned()).filter(|text| !text.is_empty());
+        let piece = selected.clone().unwrap_or_default();
         let menu = match selected {
             Some(selected) => menu.item(copies(say::editing::copy_selected(), selected)),
             None => menu,
         };
+        let keeper = view.clone();
+        let keeps =
+            PopupMenuItem::new(say::knowledge::save_a_decision()).on_click(move |_, window, cx| {
+                keeper.update(cx, |view, cx| {
+                    view.keep_a_piece(message, &piece, window, cx)
+                });
+            });
         let its = view.clone();
         let changes = PopupMenuItem::new(say::editing::change()).on_click(move |_, window, cx| {
             its.update(cx, |view, cx| view.changes_a_message(message, window, cx));
@@ -162,7 +170,8 @@ pub(super) fn menu(
         let menu = menu
             .item(copies(say::editing::copy_message(), whole.clone()))
             .separator()
-            .item(changes);
+            .item(changes)
+            .item(keeps);
         match goes_back {
             Some(goes_back) => menu.item(goes_back),
             None => menu,

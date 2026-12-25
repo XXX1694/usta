@@ -50,18 +50,33 @@ const PHONE: Behind = Behind {
     scenes: &[],
 };
 
+const OF_THE_LINKS: &[&str] = &[
+    ids::SERVICES,
+    ids::SERVICES_ALL,
+    ids::CONNECTIONS_HEAD,
+    ids::ADD_A_LOG,
+    ids::TASK_LINK,
+];
+const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
+
 impl Part {
     pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Phone];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links | Part::Phone => !IS_RELEASED.get(),
+            Part::Code | Part::Phone => !IS_RELEASED.get(),
+            Part::Links => true,
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
-            Part::Code | Part::Links => NOTHING,
+            Part::Links => Behind {
+                marks: OF_THE_LINKS,
+                scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Code => NOTHING,
             Part::Phone => PHONE,
         }
     }
@@ -192,9 +207,8 @@ mod tests {
     fn a_release_opens_no_part_that_is_not_ready() {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
-            for part in Part::ALL {
-                assert!(!part.is_open(), "{part:?}");
-            }
+            assert!(!Part::Code.is_open(), "the editor is not ready");
+            assert!(Part::Links.is_open(), "this one is ready");
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

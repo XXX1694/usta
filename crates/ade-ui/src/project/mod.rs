@@ -4,8 +4,10 @@ mod editor;
 mod header;
 mod import;
 mod kit;
+pub mod knowledge;
 mod left_behind;
 mod limits;
+mod logs;
 mod model;
 mod run;
 mod worktrees;
@@ -53,7 +55,7 @@ impl ProjectTab {
             ProjectTab::Run => say::project::run_it(),
             ProjectTab::Checks => say::project::checks(),
             ProjectTab::Scenarios => say::project::scenarios(),
-            ProjectTab::Kit => say::project::agents_and_skills(),
+            ProjectTab::Kit => say::knowledge::title(),
             ProjectTab::Worktrees => say::project::worktrees(),
         }
     }
@@ -63,6 +65,7 @@ struct Forms {
     run: run::RunFields,
     checks: checks::CheckFields,
     kit: kit::KitFields,
+    knowledge: knowledge::Fields,
 }
 
 impl Forms {
@@ -71,6 +74,7 @@ impl Forms {
             run: run::RunFields::new(window, cx),
             checks: checks::CheckFields::new(window, cx),
             kit: kit::KitFields::new(window, cx),
+            knowledge: knowledge::Fields::new(cx),
         }
     }
 }
@@ -82,14 +86,19 @@ pub struct ProjectView {
     written_for: Option<ProjectId>,
     parked: HashMap<ProjectId, Forms>,
     scroll: ScrollHandle,
-    _observers: [Subscription; 2],
+    _observers: [Subscription; 3],
 }
 
 impl ProjectView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let desk = cockpit.read(cx).desk().clone();
+        let sources = cockpit.read(cx).sources().clone();
         let observers = [
-            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&cockpit, |this, _, cx| {
+                this.follow_knowledge(cx);
+                cx.notify();
+            }),
+            cx.observe(&sources, |_, _, cx| cx.notify()),
             cx.observe(&desk, |this, _, cx| {
                 if this.tab == ProjectTab::Scenarios {
                     cx.notify();
@@ -125,6 +134,7 @@ impl ProjectView {
         self.parked
             .retain(|project, _| state.project(*project).is_some());
         self.look_for_scenarios(cx);
+        self.look_at_knowledge(cx);
     }
 
     fn forms_of(&mut self, project: ProjectId) -> Option<&mut Forms> {
@@ -148,6 +158,7 @@ impl ProjectView {
                 });
             }
             self.look_for_scenarios(cx);
+            self.look_at_knowledge(cx);
             cx.notify();
         }
     }
@@ -170,7 +181,9 @@ impl ProjectView {
                 !setup.run_reviewed() || self.forms.run.edited(&setup.config.run, cx)
             }
             ProjectTab::Checks => checks_tab::asks(setup.standing()),
-            ProjectTab::Kit => !matches!(self.forms.kit.mode, kit::Mode::List),
+            ProjectTab::Kit => {
+                !matches!(self.forms.kit.mode, kit::Mode::List) || self.forms.knowledge.asks()
+            }
             ProjectTab::Scenarios | ProjectTab::Worktrees => false,
         }
     }
@@ -213,7 +226,9 @@ impl Render for ProjectView {
         };
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);
+        self.follow_the_decision(cx);
         self.forms.run.sync(&setup.config.run, window, cx);
+        self.lay_knowledge(window, cx);
         let leaf = page::leaf(&self.cockpit, cx);
         let shown = cx.entity();
         let selected = ProjectTab::ALL

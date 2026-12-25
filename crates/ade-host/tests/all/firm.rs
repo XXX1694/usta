@@ -43,7 +43,7 @@ async fn a_host_that_does_not_say_it_stopped_is_ended_from_outside() {
     let agent = screen.split_whitespace().nth(1).unwrap().to_owned();
     assert!(lives(&agent));
     freezes(&room);
-    assert!(link.stops_all().await);
+    assert!(link.stops_all(false).await);
     until("its agent to end", || !lives(&agent)).await;
     until("nobody to stand there", || !is_held(&room.place).unwrap()).await;
 }
@@ -55,7 +55,7 @@ async fn a_host_that_stops_says_so_and_is_not_started_again() {
     let quiet = shell("echo here; sleep 600");
     let (terminal, _events) = link.opens(None, quiet, Value::Null).await.unwrap();
     shows(&terminal, "here").await;
-    assert!(link.stops_all().await);
+    assert!(link.stops_all(false).await);
     until("the host to go", || !is_held(&room.place).unwrap()).await;
 }
 

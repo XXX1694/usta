@@ -11,8 +11,8 @@ use gpui_kit::{Anchor, App, Context, Div, Entity, MouseButton, Window};
 use crate::cockpit::Cockpit;
 use crate::ids;
 
-pub(crate) use dialogs::end_after_a_question;
 pub use dialogs::what_stays;
+pub(crate) use dialogs::{end_after_a_question, end_and_put_away};
 
 pub fn menu(
     cockpit: &Entity<Cockpit>,

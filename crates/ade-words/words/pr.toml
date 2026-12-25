@@ -1,0 +1,451 @@
+[name]
+with = ["number"]
+en = "PR {number}"
+ru = "PR {number}"
+
+[name_on_gitlab]
+with = ["number"]
+en = "MR {number}"
+ru = "MR {number}"
+
+[is_open]
+with = ["pr"]
+en = "{pr} is open"
+ru = "{pr} открыт"
+
+[checks_going]
+with = ["pr", "done", "all"]
+en = "{pr}, checks: {done} of {all}"
+ru = "{pr}, проверки: {done} из {all}"
+
+[in_the_queue]
+with = ["pr"]
+en = "{pr} waits in the merge queue"
+ru = "{pr} ждёт в очереди на слияние"
+
+[not_said_yet]
+with = ["pr", "server"]
+en = "{pr}, {server} is still checking"
+ru = "{pr}, {server} ещё проверяет"
+
+[one_failed]
+with = ["pr", "check"]
+en = "{pr}: {check} failed"
+ru = "{pr}: упала проверка {check}"
+
+[failed]
+with = ["pr", "n: count"]
+en = { one = "{pr}: {n} check failed", other = "{pr}: {n} checks failed" }
+ru = { one = "{pr}: упала {n} проверка", few = "{pr}: упали {n} проверки", many = "{pr}: упали {n} проверок" }
+
+[conflicts]
+with = ["pr", "base"]
+en = "{pr} conflicts with {base}"
+ru = "{pr} в конфликте с {base}"
+
+[one_not_run]
+with = ["pr", "server", "check"]
+en = "{pr}, {server} did not run {check}"
+ru = "{pr}, {server} не запустил {check}"
+
+[not_run]
+with = ["pr", "server", "n: count"]
+en = { one = "{pr}, {server} did not run {n} check", other = "{pr}, {server} did not run {n} checks" }
+ru = { one = "{pr}, {server} не запустил {n} проверку", few = "{pr}, {server} не запустил {n} проверки", many = "{pr}, {server} не запустил {n} проверок" }
+
+[nothing_to_fix]
+en = "Nothing to fix in the code"
+ru = "В коде чинить нечего"
+
+[waits_for_review]
+with = ["pr"]
+en = "{pr}, waits for review"
+ru = "{pr}, ждёт просмотра"
+
+[one_asks_for_changes]
+with = ["pr", "who"]
+en = "{pr}, {who} asks for changes"
+ru = "{pr}, {who} просит правок"
+
+[changes_asked]
+with = ["pr"]
+en = "{pr}, changes are asked for"
+ru = "{pr}, просят правок"
+
+[draft]
+with = ["pr"]
+en = "{pr} is a draft"
+ru = "{pr}, черновик"
+
+[behind]
+with = ["pr", "base"]
+en = "{pr} is behind {base}"
+ru = "{pr} отстал от {base}"
+
+[held]
+with = ["pr", "server"]
+en = "{pr}, {server} does not allow merging yet"
+ru = "{pr}, {server} пока не даёт слить"
+
+[all_passed]
+with = ["pr"]
+en = "{pr}, all checks passed"
+ru = "{pr}, все проверки прошли"
+
+[some_cancelled]
+with = ["pr", "passed", "cancelled"]
+en = "{pr}, {passed} passed, {cancelled} cancelled"
+ru = "{pr}, прошли {passed}, отменены {cancelled}"
+
+[some_passed]
+with = ["pr", "passed", "all"]
+en = "{pr}, {passed} of {all} checks passed"
+ru = "{pr}, прошли {passed} из {all}"
+
+[no_checks]
+with = ["pr"]
+en = "{pr}, no checks here"
+ru = "{pr}, проверок здесь нет"
+
+[merged]
+with = ["pr"]
+en = "{pr} merged"
+ru = "{pr} слит"
+
+[closed]
+with = ["pr"]
+en = "{pr} closed without merging"
+ru = "{pr} закрыт без слияния"
+
+[as_of]
+with = ["time"]
+en = "as of {time}"
+ru = "на {time}"
+
+[no_connection]
+with = ["server"]
+en = "No connection to {server}, Usta tries again"
+ru = "Нет связи с {server}, Usta пробует ещё"
+
+[no_answer]
+with = ["server"]
+en = "{server} gave no clear answer, Usta tries again"
+ru = "{server} не ответил понятно, Usta пробует ещё"
+
+[not_signed_in]
+with = ["server"]
+en = "Not signed in to {server}, checks are not seen"
+ru = "Вход в {server} не выполнен, проверок не видно"
+
+[sign_in_expired]
+with = ["server"]
+en = "The sign-in to {server} has expired"
+ru = "Вход в {server} устарел"
+
+[not_seen_by]
+with = ["account"]
+en = "The account {account} does not see this repository"
+ru = "Аккаунт {account} не видит этот репозиторий"
+
+[not_seen]
+en = "Your account does not see this repository"
+ru = "Ваш аккаунт не видит этот репозиторий"
+
+[wait_until]
+with = ["server", "time"]
+en = "{server} asks to wait until {time}"
+ru = "{server} просит подождать до {time}"
+
+[wait]
+with = ["server"]
+en = "{server} asks to wait a little"
+ru = "{server} просит немного подождать"
+
+[too_old]
+with = ["program"]
+en = "{program} on this Mac is too old"
+ru = "{program} на этом Mac слишком старый"
+
+[see_what_failed]
+en = "See what failed"
+ru = "Что упало"
+
+[run_again]
+en = "Run again"
+ru = "Запустить ещё раз"
+
+[see_the_comments]
+en = "See the comments"
+ru = "Замечания"
+
+[sign_in]
+en = "Sign in…"
+ru = "Войти…"
+
+[sign_in_again]
+en = "Sign in again…"
+ru = "Войти снова…"
+
+[open_page]
+with = ["server"]
+en = "Open on {server}"
+ru = "Открыть на {server}"
+
+[sign_in_to_github]
+en = "Sign in to GitHub"
+ru = "Вход в GitHub"
+
+[sign_in_to_gitlab]
+en = "Sign in to GitLab"
+ru = "Вход в GitLab"
+
+[answer_in_the_terminal]
+en = "Answer here. It closes by itself when you are signed in."
+ru = "Отвечайте здесь. Окно закроется само, когда вход выполнен."
+
+[into]
+with = ["base", "n: count"]
+en = { one = "Into {base}, {n} commit", other = "Into {base}, {n} commits" }
+ru = { one = "В {base}, {n} коммит", few = "В {base}, {n} коммита", many = "В {base}, {n} коммитов" }
+
+[checks]
+en = "Checks"
+ru = "Проверки"
+
+[comments]
+en = "Comments"
+ru = "Замечания"
+
+[passed]
+with = ["n: count"]
+en = { one = "{n} passed", other = "{n} passed" }
+ru = { one = "{n} прошла", few = "{n} прошли", many = "{n} прошли" }
+
+[waits]
+en = "waits"
+ru = "ждёт"
+
+[runs]
+en = "runs"
+ru = "идёт"
+
+[cancelled]
+en = "cancelled"
+ru = "отменена"
+
+[skipped]
+en = "skipped"
+ru = "пропущена"
+
+[did_not_run]
+en = "did not run"
+ru = "не запущена"
+
+[needs_a_person]
+with = ["server"]
+en = "waits for a person on {server}"
+ru = "ждёт человека на {server}"
+
+[reading_the_log]
+en = "Reading the log…"
+ru = "Чтение лога…"
+
+[no_log]
+with = ["server"]
+en = "{server} kept no log"
+ru = "{server} не сохранил лог"
+
+[log_not_read]
+en = "The log could not be read"
+ru = "Лог не прочитался"
+
+[give_to]
+with = ["agent"]
+en = "Give to {agent}"
+ru = "Отдать {agent}"
+
+[give_comments]
+with = ["n: count"]
+en = { one = "Give {n} comment", other = "Give {n} comments" }
+ru = { one = "Отдать {n} замечание", few = "Отдать {n} замечания", many = "Отдать {n} замечаний" }
+
+[in_the_field]
+en = "In the field"
+ru = "В поле"
+
+[outside]
+en = "outside"
+ru = "со стороны"
+
+[hidden_text_removed]
+en = "Hidden text was removed"
+ru = "Скрытый текст убран"
+
+[code_changed]
+en = "The code has changed since"
+ru = "Код с тех пор изменился"
+
+[give_this]
+en = "Give this"
+ru = "Отдать это"
+
+[more_comments]
+with = ["n: count"]
+en = { one = "{n} more", other = "{n} more" }
+ru = { one = "Ещё {n}", few = "Ещё {n}", many = "Ещё {n}" }
+
+[files]
+en = "Files"
+ru = "Файлы"
+
+[check_told]
+with = ["name", "state"]
+en = "{name}, {state}"
+ru = "{name}, {state}"
+
+[failed_state]
+en = "failed"
+ru = "упала"
+
+[passed_state]
+en = "passed"
+ru = "прошла"
+
+[claude]
+en = "Claude"
+ru = "Claude"
+
+[codex]
+en = "Codex"
+ru = "Codex"
+
+[merge_asks]
+with = ["pr", "base"]
+en = "Merge {pr} into {base}?"
+ru = "Слить {pr} в {base}?"
+
+[as_one]
+en = "As one commit"
+ru = "Одним коммитом"
+
+[with_every]
+en = "With every commit"
+ru = "Со всеми коммитами"
+
+[on_top]
+with = ["base"]
+en = "As commits on top of {base}"
+ru = "Коммитами поверх {base}"
+
+[not_merged]
+with = ["pr"]
+en = "{pr} was not merged"
+ru = "{pr} не слит"
+
+[server_said]
+with = ["server", "words"]
+en = "{server}: {words}"
+ru = "{server}: {words}"
+
+[merge_anyway]
+en = "Merge anyway…"
+ru = "Слить всё равно…"
+
+[merges_anyway]
+en = "Merge anyway"
+ru = "Слить всё равно"
+
+[check_is_red]
+with = ["check"]
+en = "The check {check} failed"
+ru = "Проверка {check} упала"
+
+[checks_are_red]
+with = ["n: count"]
+en = { one = "{n} check failed", other = "{n} checks failed" }
+ru = { one = "Упала {n} проверка", few = "Упали {n} проверки", many = "Упали {n} проверок" }
+
+[delete_the_branch]
+en = "Delete the branch…"
+ru = "Удалить ветку…"
+
+[delete_the_branch_there]
+with = ["branch", "server"]
+en = "Delete {branch} on {server}?"
+ru = "Удалить {branch} на {server}?"
+
+[commits_stay]
+en = "Your commits stay in the PR and in your folder."
+ru = "Коммиты останутся в PR и в вашей папке."
+
+[deletes_the_branch]
+en = "Delete the branch"
+ru = "Удалить ветку"
+
+[starting_again]
+en = "Starting again"
+ru = "Запускаю ещё раз"
+
+[new_there]
+with = ["server"]
+en = "New on {server}"
+ru = "Новое на {server}"
+
+[commits]
+with = ["n: count"]
+en = { one = "{n} commit", other = "{n} commits" }
+ru = { one = "{n} коммит", few = "{n} коммита", many = "{n} коммитов" }
+
+[new]
+en = "New PR"
+ru = "Новый PR"
+
+[its_name]
+en = "Name of the PR"
+ru = "Имя PR"
+
+[its_words]
+en = "What it changes and why"
+ru = "Что меняется и зачем"
+
+[into_branch]
+en = "Into"
+ru = "В ветку"
+
+[as_a_draft]
+en = "Draft"
+ru = "Черновик"
+
+[looks_like_a_key]
+en = "This looks like a key. Everyone who sees the PR will see it."
+ru = "Похоже на ключ. Его увидят все, кто видит PR."
+
+[open_anyway]
+en = "Open anyway"
+ru = "Открыть всё равно"
+
+[opening]
+en = "Opening"
+ru = "Открываю"
+
+[log_of]
+with = ["check"]
+en = "Log of {check}"
+ru = "Лог проверки {check}"
+
+[review_comments]
+en = "Review comments"
+ru = "Замечания ревью"
+
+[branch_stays]
+with = ["why"]
+en = "The branch was not deleted. {why}"
+ru = "Ветка не удалена. {why}"
+
+[branch_has_newer]
+en = "The branch was not deleted: there are newer commits on it"
+ru = "Ветка не удалена: на ней есть коммиты новее"
+
+[branch_not_sent]
+en = "The branch was not sent, so there is no PR yet. Push it first."
+ru = "Ветка не отправлена, поэтому PR ещё нет. Сначала отправьте её."

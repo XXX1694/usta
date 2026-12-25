@@ -7,12 +7,12 @@ mod task;
 use std::sync::Arc;
 
 use ade_core::{QueueStep, QueuedTask, SessionId};
-use gpui_kit::{App, Entity};
+use gpui_kit::{App, Entity, Window};
 
 use self::head::Top;
 use self::task::Line;
 use super::away::Away;
-use super::leaf::Leaf;
+use super::leaf::{Columns, Leaf};
 use super::sections::{Fold, Item};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::tokens::home;
@@ -75,7 +75,14 @@ pub(super) fn over(
     all.into_iter()
 }
 
-pub(super) fn items(cockpit: &Entity<Cockpit>, leaf: Leaf, is_open: bool, cx: &App) -> Vec<Item> {
+pub(super) fn items(
+    cockpit: &Entity<Cockpit>,
+    columns: Columns,
+    is_open: bool,
+    window: &Window,
+    cx: &App,
+) -> Vec<Item> {
+    let leaf = columns.leaf;
     let view = cockpit.read(cx);
     let tasks = listed(view);
     let all = tasks.len();
@@ -87,7 +94,13 @@ pub(super) fn items(cockpit: &Entity<Cockpit>, leaf: Leaf, is_open: bool, cx: &A
         true => all,
         false => home::TASKS_AT_ONCE,
     };
-    let mut items = vec![Item::QueueTop(Top::of(view, all > 0))];
+    let mut items = vec![Item::QueueTop(Top::of(
+        cockpit,
+        all > 0,
+        columns,
+        window,
+        cx,
+    ))];
     let lines = tasks.into_iter().take(shown).enumerate();
     items.extend(lines.map(|(at, task)| Item::Task(Line::of(&task, (at + 1, all), leaf, view))));
     items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_open).then_some(rest))));

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,6 +15,7 @@ use tokio::time::{MissedTickBehavior, interval};
 
 use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
+use super::network::Network;
 use super::rise::{Rise, rises, waits_for_the_person};
 use super::{Grounds, Word};
 use crate::outbox::Outbox;
@@ -79,6 +80,8 @@ pub(crate) struct Drive {
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
     pub(super) without_a_phone: HashMap<SessionId, PhoneLack>,
+    pub(super) network: Network,
+    pub(super) left_a_command: HashSet<QueueTaskId>,
 }
 
 fn is_about_the_queue(event: &BusEvent) -> bool {
@@ -144,8 +147,13 @@ impl Drive {
             outfit,
             rising: Vec::new(),
             without_a_phone: HashMap::new(),
+            network: Network::default(),
+            left_a_command: HashSet::new(),
             tasks,
         };
+        for task in drive.tasks.clone() {
+            drive.may_have_lost_the_network(&task);
+        }
         drive.rises(&sends).await;
         drive.catches_up_with_mornings().await;
         Ok(drive)
@@ -204,7 +212,10 @@ impl Drive {
                     None => return,
                 },
                 () = seats.changes.notified() => {}
-                _ = looks.tick() => self.says_what_waits().await,
+                _ = looks.tick() => {
+                    self.feels_the_network();
+                    self.says_what_waits().await;
+                }
                 _ = signs.tick() => self.gives_a_sign().await,
             }
             self.goes_round().await;
@@ -215,6 +226,10 @@ impl Drive {
         match word {
             Word::Asked(ask, tell) => {
                 let _ = tell.send(self.is_asked(ask).await);
+            }
+            Word::Rests(tell) => {
+                self.puts_aside_who_works().await;
+                let _ = tell.send(());
             }
             Word::Outfit(outfit) => self.wears(outfit).await,
             Word::Tells(outbox) => {
@@ -231,6 +246,7 @@ impl Drive {
                 self.was_delivered(id, terminal, why, how).await;
             }
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
+            Word::Feels(is_there) => self.network.was_felt(is_there),
             Word::Carried(id, carried) => self.was_carried(id, carried),
         }
     }
@@ -259,6 +275,7 @@ impl Drive {
         run: Option<RunWhy>,
     ) -> Option<Move> {
         let at = time::now();
+        let before = self.task(id)?.step;
         let exit = match &news {
             QueueNews::Fell(cause) => Some(cause.clone()),
             _ => None,
@@ -270,8 +287,7 @@ impl Drive {
                 return None;
             }
         };
-        let task = self.desk.bus.hidden().queued(Arc::new(moved.task.clone()));
-        let task = QueuedTask::clone(&task);
+        let task = self.without_its_keys(moved.task.clone()).await;
         let has_paused = task.step.is_over() || task.step == QueueStep::Limited;
         if run.is_some() || has_paused && task.step != self.task(id)?.step {
             self.closes_the_run(id, exit).await;
@@ -289,8 +305,15 @@ impl Drive {
             .await;
         said(written);
         let has_ended = task.step.is_over();
+        if task.step != before {
+            self.may_have_lost_the_network(&task);
+        }
         if has_ended && let Some(session) = task.session_id {
             self.grounds.halts.lets_go_on(session);
+            let known = self.sessions.get(&session);
+            if known.is_some_and(|known| known.commands_left_running > 0) {
+                self.left_a_command.insert(id);
+            }
         }
         self.is_now(task);
         if has_ended {
@@ -304,6 +327,19 @@ impl Drive {
             live.owes = moved.sends.or(live.owes);
         }
         Some(moved)
+    }
+
+    async fn without_its_keys(&self, task: QueuedTask) -> QueuedTask {
+        let root = self.roots.get(&task.project_id).cloned();
+        let root = root.filter(|_| task.step.is_over());
+        let told = self.desk.bus.hidden().queued(Arc::new(task));
+        let kept = QueuedTask::clone(&told);
+        let Some(root) = root else {
+            return kept;
+        };
+        let hides = move || ade_git::secrets_of(&root).queued(told);
+        let told = spawn_blocking(hides).await;
+        told.map_or(kept, |told| QueuedTask::clone(&told))
     }
 
     async fn next_run(&self, id: QueueTaskId) -> u32 {

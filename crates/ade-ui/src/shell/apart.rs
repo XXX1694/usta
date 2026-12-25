@@ -60,6 +60,8 @@ impl PanelWindow {
         cx: &mut Context<Self>,
     ) -> Self {
         let panel = cx.new(|cx| Panel::new(cockpit.clone(), session, window, cx));
+        let services = panel.read(cx).services().clone();
+        services.update(cx, |services, cx| services.stands_apart(cx));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let closing = cx.weak_entity();

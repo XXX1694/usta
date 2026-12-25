@@ -3,7 +3,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, PhoneLack, PhoneLink, TaskSession, TraceEvent, UserReply};
-use ade_terminal::Why;
 use tokio::time::{Instant, sleep};
 
 use super::look::{Look, reads};
@@ -159,9 +158,9 @@ impl Known {
 }
 
 async fn types(seat: &Seat) -> bool {
-    if !seat.pastes(COMMAND, Why::Person) {
+    if !seat.pastes_for_the_person(COMMAND) {
         return false;
     }
     sleep(BEFORE_ENTER).await;
-    seat.writes(ENTER.to_vec(), Why::Person)
+    seat.types_for_the_person(ENTER.to_vec())
 }

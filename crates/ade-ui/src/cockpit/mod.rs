@@ -12,26 +12,32 @@ mod board;
 mod choices;
 mod commands;
 mod commits;
+mod decisions;
 mod devices;
+mod docker;
 mod door;
 mod earlier;
 mod exits;
 mod farewell;
 mod files;
 mod first_tasks;
+mod forge;
 mod frame;
 mod gateways;
 mod git;
+mod given;
 mod ground;
 mod groups;
 mod history;
 mod keeping;
 mod kit;
+mod knowledge;
 mod lacks;
 mod left_open;
 mod link;
 mod manage;
 mod navigation;
+mod notes;
 mod outlived;
 mod pages;
 mod pair;
@@ -47,11 +53,14 @@ mod repair;
 mod review;
 mod run;
 mod server;
+mod services;
 mod setup;
 mod sharing;
 mod side;
 mod slots;
+mod small;
 mod spoken;
+mod ssh;
 mod stand_in;
 mod start;
 mod state;
@@ -69,7 +78,7 @@ use std::sync::Arc;
 use ade_bridge::{Health, Installer};
 use ade_core::{
     AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
-    TaskSession, UserReply, time, title_of,
+    TaskSession, time, title_of,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
@@ -82,13 +91,19 @@ pub use back::{BackStands, NoPoint, hour};
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
+pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
+pub use docker::{AsksDocker, FindsDocker};
 pub use files::ShowFile;
+pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal, TakenIssue};
+pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
+pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
+pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
@@ -105,6 +120,7 @@ pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
+pub use stand_in::ForTheStage;
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
@@ -112,8 +128,9 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
-use crate::signal::Turns;
+use crate::signal::{Lines, Turns};
 use crate::terminals::Terminals;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -155,6 +172,7 @@ pub struct Cockpit {
     pair: pair::Pair,
     page_focus: FocusHandle,
     turns: Turns,
+    lines: Lines,
     resync: history::Resync,
     search: spoken::Search,
     pages: pages::Pages,
@@ -165,17 +183,24 @@ pub struct Cockpit {
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
+    forge: forge::Forge,
     commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ssh: ssh::Ssh,
     ports: ports::Ports,
     backs: back::Backs,
+    services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
+    person: Option<Person>,
+    demo_ground: Option<DemoGround>,
+    decided: decisions::Decisions,
+    small: small::Small,
     stand_ins: stand_in::StandIns,
     at_the_host: queued::AtTheHost,
     phones: phone::Phones,
@@ -198,6 +223,7 @@ impl Cockpit {
         cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
             .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
+        let services = services::Services::beside(&terminals, cx);
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -227,6 +253,7 @@ impl Cockpit {
             pair: pair::Pair::default(),
             page_focus: cx.focus_handle(),
             turns: Turns::default(),
+            lines: Lines::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),
             pages: pages::Pages::default(),
@@ -237,27 +264,46 @@ impl Cockpit {
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            forge: forge::Forge::default(),
             commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
             backs: back::Backs::default(),
+            services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
+            person: None,
+            demo_ground: None,
+            decided: decisions::Decisions::default(),
+            small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             at_the_host: queued::AtTheHost::default(),
             phones: phone::Phones::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
-                cx.observe_self(|this, cx| this.follow_troubles(cx)),
+                cx.observe_self(|this, cx| {
+                    this.follow_troubles(cx);
+                    this.keep_up_with_the_prs(cx);
+                    this.lines.forget();
+                }),
                 setups,
             ],
         }
+    }
+
+    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
+        self.demo_ground = ground;
+    }
+
+    pub fn use_person(&mut self, person: Option<Person>) {
+        self.person = person;
     }
 
     pub fn terminals(&self) -> &Entity<Terminals> {
@@ -310,6 +356,10 @@ impl Cockpit {
         &self.turns
     }
 
+    pub(crate) fn lines(&self) -> &Lines {
+        &self.lines
+    }
+
     pub fn skipped_events(&self) -> u64 {
         self.skipped
     }
@@ -353,6 +403,7 @@ impl Cockpit {
         self.hear_the_points(&batch, cx);
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
+        self.hear_prs(&batch, cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {
@@ -366,6 +417,7 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);
         }
@@ -373,17 +425,6 @@ impl Cockpit {
             self.follow_earlier(cx);
             self.keep_looking(cx);
             cx.notify();
-        }
-    }
-
-    pub fn reply(&self, reply: UserReply) -> bool {
-        match &self.bus {
-            Some(bus) => {
-                self.notes_the_answer(&reply);
-                bus.publish_reply(reply);
-                true
-            }
-            None => false,
         }
     }
 }
