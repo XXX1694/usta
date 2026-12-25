@@ -2,6 +2,7 @@ mod agents;
 mod board;
 mod git;
 mod phones;
+mod services;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -90,6 +91,13 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
             cockpit.show_panel(PanelTab::Team, cx);
         }
     });
+    let of = cockpit
+        .read(cx)
+        .selected_project()
+        .map(|project| project.id);
+    if let Some(project) = of {
+        services::set(project, &cockpit, &panel, cx);
+    }
     session.update(cx, |view, cx| {
         for (session, turn) in turns {
             view.clock_from(session, turn, cx);

@@ -166,6 +166,15 @@ impl ServicesView {
         cx.notify();
     }
 
+    pub fn open_the_log_of(&mut self, name: &str, cx: &mut Context<Self>) {
+        let services = self.services();
+        let service = services.iter().find(|service| service.name == name);
+        if let Some(key) = service.map(Key::of) {
+            self.open_the_log(key, cx);
+            cx.notify();
+        }
+    }
+
     pub(super) fn close_the_log(&mut self, cx: &mut Context<Self>) -> bool {
         let was_open = self.log.take().is_some();
         if was_open {

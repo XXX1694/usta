@@ -141,28 +141,8 @@ impl ServicesView {
                     });
                 }
             }
-            Ok((
-                Ready::PortIsTaken {
-                    service,
-                    port,
-                    taken,
-                },
-                _,
-            )) => {
-                let holder = match taken {
-                    Taken::By(holder) => Some(holder),
-                    Taken::BySomebody => None,
-                };
-                self.trouble = Some(Trouble {
-                    of: Some(service),
-                    why: Why::PortIsTaken(port, holder),
-                });
-            }
-            Ok((Ready::Differs(file), before)) => {
-                self.asks = Some(Asks::of(doing.act, file, before));
-            }
-            Ok((Ready::IsGone, _)) => self.look_again(),
-            Ok((Ready::Unread(why), _)) | Err(Lack::Said(why)) => {
+            Ok((ready, before)) => self.is_refused(doing.act, ready, before, cx),
+            Err(Lack::Said(why)) => {
                 self.trouble = Some(Trouble {
                     of,
                     why: Why::Said(why),
@@ -173,6 +153,43 @@ impl ServicesView {
                 self.look_again();
             }
         }
+        self.turned(cx);
+    }
+
+    pub fn is_refused(
+        &mut self,
+        act: Act,
+        ready: Ready,
+        before: Option<ApprovedServices>,
+        cx: &mut Context<Self>,
+    ) {
+        let of = whose(&act);
+        let trouble = match ready {
+            Ready::PortIsTaken {
+                service,
+                port,
+                taken,
+            } => {
+                let holder = match taken {
+                    Taken::By(holder) => Some(holder),
+                    Taken::BySomebody => None,
+                };
+                Trouble {
+                    of: Some(service),
+                    why: Why::PortIsTaken(port, holder),
+                }
+            }
+            Ready::Differs(file) => {
+                self.asks = Some(Asks::of(act, file, before));
+                return self.turned(cx);
+            }
+            Ready::Unread(why) => Trouble {
+                of,
+                why: Why::Said(why),
+            },
+            Ready::IsGone | Ready::Goes(_) => return self.look_again(),
+        };
+        self.trouble = Some(trouble);
         self.turned(cx);
     }
 
