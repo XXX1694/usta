@@ -42,6 +42,8 @@
 ### Fixed
 
 - A project whose check hides the changes with `git stash` and gives them back can be merged from Usta.
+- The last message of Claude no longer stands in the chat twice when the Mac is busy.
+- A chat opened from Home has the cursor in its message box.
 
 ## 0.6.0-beta, 2026-12-25
 

@@ -242,6 +242,7 @@ impl Live {
         self.turn_is_past(&Agent::Main, bus);
         self.drop_checks(bus);
         self.gate_tries = 0;
+        self.said_since_the_prompt = false;
         self.close_message(&Agent::Main, bus);
         self.session.turn_started_at = Some(ade_core::time::now());
         self.leave_the_plan_behind();
