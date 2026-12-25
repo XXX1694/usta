@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use ade_core::SessionId;
 use ade_words as say;
 use chrono::{DateTime, Local, Utc};
@@ -14,10 +12,9 @@ use super::stand::Stand;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::pulse::in_time;
-use crate::tokens::{Type, press, space, width};
+use crate::tokens::{Type, motion, press, space, width};
 use crate::words::Words as _;
 
-const DOTS_COME_IN: Duration = Duration::from_millis(1_200);
 const ALL_DOTS: &str = "…";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,7 +92,7 @@ fn connecting(headline: String, cx: &App) -> AnyElement {
         return div().child(headline + ALL_DOTS).into_any_element();
     }
     let headline = SharedString::from(headline);
-    in_time(DOTS_COME_IN, move |at| {
+    in_time(motion::DOTS, move |at| {
         let dots = match at {
             at if at < 1. / 3. => ".",
             at if at < 2. / 3. => "..",

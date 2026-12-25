@@ -16,6 +16,7 @@ pub mod motion;
 pub mod news;
 pub mod reading;
 pub mod scale;
+pub mod scan;
 pub mod services;
 pub mod share;
 pub mod shelf;

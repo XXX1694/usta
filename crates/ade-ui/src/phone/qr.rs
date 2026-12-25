@@ -1,11 +1,10 @@
 use std::rc::Rc;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Bounds, Div, Pixels, canvas, div, fill, point, px, size, white};
+use gpui_kit::{Bounds, Div, Pixels, canvas, div, fill, point, size};
 use qrcode::{Color, EcLevel, QrCode};
 
-const MODULE: Pixels = px(3.);
-const QUIET: usize = 4;
+use crate::tokens::scan::{MODULE, QUIET, ink, plate};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Modules {
@@ -55,21 +54,21 @@ fn long(modules: usize) -> Pixels {
 pub fn picture(modules: &Modules) -> Div {
     let whole = long(modules.width + 2 * QUIET);
     let runs = modules.runs();
-    let ink = canvas(
+    let code = canvas(
         |_, _, _| (),
         move |bounds: Bounds<Pixels>, (), window, _| {
             for (row, column, length) in &runs {
                 let corner = point(long(column + QUIET), long(row + QUIET));
                 let line = Bounds::new(bounds.origin + corner, size(long(*length), MODULE));
-                window.paint_quad(fill(line, gpui_kit::black()));
+                window.paint_quad(fill(line, ink()));
             }
         },
     );
     div()
         .flex_none()
         .size(whole)
-        .bg(white())
-        .child(ink.size_full())
+        .bg(plate())
+        .child(code.size_full())
 }
 
 #[cfg(test)]
