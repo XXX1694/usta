@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -80,6 +80,7 @@ pub(crate) struct Drive {
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
     pub(super) network: Network,
+    pub(super) left_a_command: HashSet<QueueTaskId>,
 }
 
 fn is_about_the_queue(event: &BusEvent) -> bool {
@@ -145,6 +146,7 @@ impl Drive {
             outfit,
             rising: Vec::new(),
             network: Network::default(),
+            left_a_command: HashSet::new(),
             tasks,
         };
         for task in drive.tasks.clone() {
@@ -303,6 +305,10 @@ impl Drive {
         }
         if has_ended && let Some(session) = task.session_id {
             self.grounds.halts.lets_go_on(session);
+            let known = self.sessions.get(&session);
+            if known.is_some_and(|known| known.commands_left_running > 0) {
+                self.left_a_command.insert(id);
+            }
         }
         self.is_now(task);
         if has_ended {

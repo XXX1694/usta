@@ -520,6 +520,10 @@ with = ["file"]
 en = "A commit holds {file}."
 ru = "В коммите лежит {file}."
 
+[left_a_command]
+en = "A command of it still ran when it ended."
+ru = "Когда она закончилась, её команда ещё работала."
+
 [went_on_after_the_limit]
 with = ["n: count"]
 en = { one = "Went on once after the limit.", other = "Went on {n} times after the limit." }

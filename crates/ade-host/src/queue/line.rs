@@ -106,10 +106,11 @@ impl Drive {
     ) -> bool {
         let signs = self.signs.get(&session.id);
         let has_a_tool = signs.is_some_and(|signs| !signs.at_work.is_empty());
+        let is_at_work = has_a_tool || session.commands_left_running > 0;
         let heard = session.heard_at.max(live.heard);
         let began = live.since.max(task.changed_at);
         let last = heard.map_or(began, |heard| heard.max(began));
-        !has_a_tool && now - last >= SILENT_FOR
+        !is_at_work && now - last >= SILENT_FOR
     }
 
     pub(super) fn has_been_halted(&self, id: QueueTaskId) -> bool {

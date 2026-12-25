@@ -1,7 +1,7 @@
 use std::fs;
 use std::time::Duration;
 
-use ade_core::{Cause, QueueReason, QueueStep, QueuedTask, time};
+use ade_core::{Cause, Notice, QueueReason, QueueStep, QueuedTask, Store, time};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::own_process::ran_in_its_own_process;
@@ -103,4 +103,25 @@ async fn a_lost_network_is_waited_for_and_nothing_new_begins() {
     assert!(yard.is_in(first, QueueStep::Done).await.mended);
     yard.is_in(second, QueueStep::Done).await;
     assert_eq!(yard.read("heard").matches("continue").count(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_that_never_ends_is_told_in_the_morning() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let mut yard = Yard::opens().await;
+    let id = yard.adds(yard.draft("one builds")).await;
+    yard.is_in(id, QueueStep::Working).await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    time::goes_ahead_for_all(TimeDelta::minutes(31));
+    yard.is_in(id, QueueStep::Done).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let told = loop {
+        if let Some(told) = store.mornings().unwrap().pop() {
+            break told;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    };
+    assert!(told.notices.contains(&Notice::LeftACommand), "{told:?}");
 }
