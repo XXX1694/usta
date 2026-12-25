@@ -51,10 +51,15 @@ fn data_directory(home: &Path) -> PathBuf {
         .join("usta")
 }
 
+mod tidy;
+
+use tidy::Tidies;
+
 pub struct Stored {
     pub store: Arc<Store>,
     pub recorder: Recorder,
     pub aside: Option<PathBuf>,
+    _tidies: Tidies,
 }
 
 pub fn home_of(store: &Path) -> PathBuf {
@@ -81,10 +86,12 @@ fn start_telling(
         restore(&store, &bus).with_context(|| format!("reading {}", path.display()))?;
         let recorder = spawn_recorder(Arc::clone(&store), heard);
         let aside = left_aside(&path);
+        let tidies = Tidies::over(&store);
         Ok(Stored {
             store,
             recorder,
             aside,
+            _tidies: tidies,
         })
     })
 }

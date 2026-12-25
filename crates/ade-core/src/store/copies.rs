@@ -209,9 +209,23 @@ fn copy_pages(from: &Connection, to: &mut Connection) -> Result<(), StoreError> 
     Err(rusqlite::Error::SqliteFailure(held, None).into())
 }
 
-fn size_of(connection: &Connection) -> Result<u64, StoreError> {
+pub(super) fn size_of(connection: &Connection) -> Result<u64, StoreError> {
+    pages_in_bytes(connection, "page_count")
+}
+
+pub(super) fn free_in(connection: &Connection) -> Result<u64, StoreError> {
+    pages_in_bytes(connection, "freelist_count")
+}
+
+fn pages_in_bytes(connection: &Connection, counted: &str) -> Result<u64, StoreError> {
     let read = |name| connection.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
-    Ok(uncount(read("page_count")?).saturating_mul(uncount(read("page_size")?)))
+    Ok(uncount(read(counted)?).saturating_mul(uncount(read("page_size")?)))
+}
+
+pub(super) fn all_beside(file: &Path) -> u64 {
+    let known = Named::beside(file).into_iter();
+    let sizes = known.filter_map(|copy| Some(fs::metadata(copy.file).ok()?.len()));
+    sizes.sum()
 }
 
 fn since(file: &Path, taken_at: DateTime<Utc>) -> Result<Since, StoreError> {

@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, params};
 
-use super::codec::{decode_tag, optional_id, parse_id};
+use super::codec::{bounded, decode_tag, optional_id, parse_id};
 use super::{Store, session};
 use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
@@ -51,10 +51,6 @@ pub(super) fn delete(connection: &Connection, id: SessionId) -> Result<(), Store
 fn listed(held: &[SessionId]) -> Result<String, StoreError> {
     let ids: Vec<String> = held.iter().map(SessionId::to_string).collect();
     Ok(serde_json::to_string(&ids)?)
-}
-
-fn bounded(limit: usize) -> i64 {
-    i64::try_from(limit).unwrap_or(i64::MAX)
 }
 
 fn mark(connection: &Connection, session: &TaskSession) -> Result<usize, StoreError> {

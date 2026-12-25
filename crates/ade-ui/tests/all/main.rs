@@ -101,6 +101,8 @@ mod notice_above_a_feed;
 mod one_tick;
 mod other_agents;
 mod own_terminal;
+mod pages;
+mod pages_beside;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod preview_follows;
@@ -141,6 +143,7 @@ mod support;
 mod team_view;
 mod terminals;
 mod toasts;
+mod tongue;
 mod troubles;
 mod troubles_kept;
 mod unsent;

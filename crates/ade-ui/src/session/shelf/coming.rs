@@ -7,7 +7,7 @@ use gpui_kit::{AppContext as _, AsyncWindowContext, Context, ExternalPaths, Weak
 
 use super::state::Copied;
 use super::{MOST_PROMISED, SessionView, Stands};
-use crate::carried::{self, Came, Delivery, Failed, News, Pasted};
+use crate::carried::{self, Came, Delivery, Failed, Guard, News, Pasted};
 
 struct Waiting {
     view: WeakEntity<SessionView>,
@@ -103,8 +103,13 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let settled = cx.background_spawn(async move { carried::settle(came) });
+        let (guard, mut questions) = Guard::new();
+        let settled = cx.background_spawn(async move { carried::settle_guarded(came, &guard) });
         cx.spawn_in(window, async move |this, cx| {
+            while let Some(asked) = questions.next().await {
+                let is_guarded = cx.update(|_, cx| carried::is_guarded(cx));
+                asked.send(is_guarded.unwrap_or(false)).ok();
+            }
             let path = settled.await;
             this.update_in(cx, |view, window, cx| {
                 let path = path.map_err(|why| carried::told_why(why, cx));

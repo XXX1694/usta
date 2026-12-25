@@ -16,15 +16,7 @@ const FINEST: f32 = 1.5;
 const LEAST_LENGTH: f32 = 3.5;
 const HASHES: [&str; 2] = ["agent_look.rs", "field/rows.rs"];
 const TURNS_COLOURS: [&str; 2] = ["contrast.rs", "terminal/palette.rs"];
-const NAMED_COLOURS: [&str; 7] = [
-    "white",
-    "black",
-    "red",
-    "green",
-    "blue",
-    "yellow",
-    "opaque_grey",
-];
+const NAMED_COLOURS: [&str; 6] = ["white", "black", "red", "green", "blue", "yellow"];
 const KIT_OWN: [&str; 13] = [
     "chart_1",
     "chart_2",
@@ -40,7 +32,9 @@ const KIT_OWN: [&str; 13] = [
     "cyan",
     "description_list_label",
 ];
-const CURVES: [&str; 9] = [
+const CURVES: [&str; 11] = [
+    "powi",
+    "powf",
     "Easing",
     "cubic_bezier",
     "with_easing",
@@ -52,7 +46,7 @@ const CURVES: [&str; 9] = [
     "pulsating_between",
 ];
 const BEGINNINGS: [&str; 5] = ["const", "static", "let", "fn", "{"];
-const CLOCKS: [&str; 31] = [
+const CLOCKS: [&str; 32] = [
     "carried/aside.rs",
     "carried/mod.rs",
     "carried/picture.rs",
@@ -84,6 +78,7 @@ const CLOCKS: [&str; 31] = [
     "release/mod.rs",
     "smoke.rs",
     "stage/phones.rs",
+    "storage/tidy.rs",
 ];
 const KIT_STEPS: [&str; 14] = [
     "xs", "sm", "md", "lg", "xl", "base", "2xl", "3xl", "none", "small", "medium", "large", "half",
@@ -180,7 +175,16 @@ fn own_numbers(tokens: &[Token], least: f32) -> Vec<&str> {
         let is_number = told(&next[..1], &["const"]) && told(&next[2..], &[":", "f32", "="]);
         is_number && number(&next[5]).is_some_and(|value| value >= least)
     });
-    consts.map(|next| next[1].text.as_str()).collect()
+    let lets = tokens.windows(5).filter(|next| {
+        told(next, &["let"])
+            && next[2].is("=")
+            && next[4].is(";")
+            && number(&next[3]).is_some_and(|value| value >= least)
+    });
+    let known = consts.map(|next| next[1].text.as_str());
+    known
+        .chain(lets.map(|next| next[1].text.as_str()))
+        .collect()
 }
 
 fn hex_digits(text: &str) -> usize {
@@ -218,7 +222,9 @@ fn names_a_colour(rest: &[Token]) -> bool {
                 && inside(&rest[1..])
                     .iter()
                     .any(|given| given.kind == Kind::Number);
-            let is_named = NAMED_COLOURS.contains(&text.as_str()) && told(&rest[1..], &["(", ")"]);
+            let is_grey = text == "opaque_grey" && rest.get(1).is_some_and(|next| next.is("("));
+            let is_named =
+                is_grey || NAMED_COLOURS.contains(&text.as_str()) && told(&rest[1..], &["(", ")"]);
             is_made || is_named || is_built("Hsla") || is_built("Rgba")
         }
         Kind::Sign => false,
@@ -240,6 +246,10 @@ fn names_a_share(rest: &[Token], own: &[&str]) -> bool {
         return false;
     }
     let given = inside(&rest[1..]);
+    let given = match given {
+        [all @ .., comma] if comma.is(",") => all,
+        _ => given,
+    };
     let last = match rest[0].is("mix") {
         true => {
             let comma = given.iter().rposition(|token| token.is(","));
@@ -252,7 +262,10 @@ fn names_a_share(rest: &[Token], own: &[&str]) -> bool {
             number(only).is_some_and(|share| share != 0.0 && share != 1.0)
                 || own.contains(&only.text.as_str())
         }
-        _ => last.iter().any(|token| own.contains(&token.text.as_str())),
+        _ => last.iter().any(|token| {
+            let is_a_factor = number(token).is_none_or(|it| matches!(it, 0.0 | 0.5 | 1.0 | 2.0));
+            !is_a_factor || own.contains(&token.text.as_str())
+        }),
     }
 }
 
@@ -341,7 +354,9 @@ fn no_view_names_a_size() {
 fn no_view_names_a_curve() {
     let mut found = Vec::new();
     for (file, tokens) in views() {
-        if is_in(&file, &OWNERS) || is_in(&file, &["motion", "offscreen/"]) {
+        if is_in(&file, &OWNERS)
+            || is_in(&file, &["motion", "offscreen/", "berkut/", "contrast.rs"])
+        {
             continue;
         }
         let waits = CLOCKS.contains(&file.as_str());
@@ -402,6 +417,11 @@ fn the_guards_see_what_they_look_for() {
         "ink.opacity(0.37)",
         "ink.alpha(0.2)",
         "mix(a, b, 0.4)",
+        "mix(a, b, 0.4,)",
+        "ink.opacity(0.37,)",
+        "ink.opacity(s * 0.37)",
+        "opaque_grey(0.3, 1.)",
+        "let faint = 0.4; ink.opacity(faint)",
         "const FAINT: f32 = 0.4; mix(a, b, FAINT)",
     ] {
         assert!(sees(wrong), "{wrong}");

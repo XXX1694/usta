@@ -57,6 +57,12 @@ pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> AnyEleme
                     entity.update(cx, |view, cx| view.tell_of_the_cards(cx));
                 });
             }
+            if entity.read(cx).wants_earlier(cx) {
+                let entity = entity.clone();
+                window.defer(cx, move |_, cx| {
+                    entity.update(cx, |view, cx| view.read_earlier(cx));
+                });
+            }
             if settled && list.is_following_tail() != following {
                 window.defer(cx, move |_, cx| entity.update(cx, |_, cx| cx.notify()));
             }

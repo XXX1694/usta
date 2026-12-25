@@ -85,6 +85,7 @@ pub mod terminals;
 mod theme;
 pub mod toasts;
 mod tokens;
+pub mod tongue;
 mod tools;
 mod trouble;
 pub(crate) mod turning;
