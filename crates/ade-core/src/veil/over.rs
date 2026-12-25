@@ -10,7 +10,7 @@ use super::values::Values;
 use crate::bus::BusEvent;
 use crate::change::SessionChange;
 use crate::private::is_private;
-use crate::queue::{QueueReason, QueuedTask};
+use crate::queue::{QueueReason, QueuedTask, TaskCheck};
 use crate::trace::{TraceEvent, TracePayload};
 
 pub const HIDDEN: &str = "<hidden, a file with secrets>";
@@ -53,18 +53,21 @@ impl Values {
 
     pub fn queued(&self, task: Arc<QueuedTask>) -> Arc<QueuedTask> {
         let reason = self.told(Arc::new(task.reason.clone()));
-        let text = Arc::new(task.text.clone());
-        let text = match task.step.is_over() {
-            true => self.told(text),
-            false => text,
+        let is_over = task.step.is_over();
+        let forgets = |written: &str| is_over.then(|| self.veiled(written)).flatten();
+        let text = forgets(&task.text);
+        let check = match &task.check {
+            TaskCheck::Own(line) => forgets(line).map(TaskCheck::Own),
+            TaskCheck::Project | TaskCheck::None => None,
         };
-        if *reason == task.reason && *text == task.text {
+        if *reason == task.reason && text.is_none() && check.is_none() {
             return task;
         }
         let reason = Option::<QueueReason>::clone(&reason);
         Arc::new(QueuedTask {
             reason,
-            text: String::clone(&text),
+            text: text.unwrap_or_else(|| task.text.clone()),
+            check: check.unwrap_or_else(|| task.check.clone()),
             ..QueuedTask::clone(&task)
         })
     }

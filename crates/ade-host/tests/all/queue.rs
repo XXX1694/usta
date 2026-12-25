@@ -160,7 +160,11 @@ async fn an_agent_that_falls_twice_is_left_and_its_session_says_why() {
 async fn a_finished_task_forgets_the_key() {
     let mut yard = Yard::opens().await;
     let key = format!("ghp_{}", "a1B2".repeat(9));
-    let id = yard.adds(yard.draft(&format!("sign in with {key}"))).await;
+    let draft = QueueDraft {
+        check: TaskCheck::Own(format!("test -n {key}")),
+        ..yard.draft(&format!("sign in with {key}"))
+    };
+    let id = yard.adds(draft).await;
     let done = yard.is_in(id, QueueStep::Done).await;
     assert!(yard.read("heard").contains(&key), "the agent got it whole");
     assert!(!done.text.contains(&key), "{}", done.text);
@@ -168,6 +172,25 @@ async fn a_finished_task_forgets_the_key() {
     let kept = store.queue().unwrap().pop().unwrap();
     assert!(kept.text.starts_with("sign in with"), "{}", kept.text);
     assert!(!kept.text.contains(&key), "{}", kept.text);
+    let check = format!("{:?}", kept.check);
+    assert!(
+        !check.contains(&key) && check.contains("test -n"),
+        "{check}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_that_never_began_forgets_what_the_env_holds() {
+    let (folder, shop) = a_folder_with_a_shop();
+    fs::write(shop.root.join(".env"), "PASSWORD=quiet-harbour-7341\n").unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    yard.asks(QueueDo::Pause).await;
+    let id = yard
+        .adds(yard.draft("sign in with quiet-harbour-7341"))
+        .await;
+    yard.asks(QueueDo::Stop(id)).await;
+    let stopped = yard.is_in(id, QueueStep::Stopped).await;
+    assert!(!stopped.text.contains("quiet-harbour"), "{}", stopped.text);
 }
 
 #[tokio::test(flavor = "multi_thread")]

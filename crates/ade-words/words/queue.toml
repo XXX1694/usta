@@ -460,6 +460,10 @@ ru = "Оставьте крышку открытой, а питание вклю
 en = "This looks like a key. The agent gets it as written. Usta forgets it when the task is over."
 ru = "Похоже на ключ. Агент получит его как есть. Usta забудет его, когда задача закончится."
 
+[key_was_forgotten]
+en = "Usta forgot the key that stood at <key>. Write it in again."
+ru = "На месте <key> был ключ, Usta его забыла. Впишите его снова."
+
 [stops_with_a_plan]
 en = "It will stop with a plan and wait for you."
 ru = "Остановится на плане и будет ждать вас."

@@ -285,8 +285,7 @@ impl Drive {
                 return None;
             }
         };
-        let task = self.desk.bus.hidden().queued(Arc::new(moved.task.clone()));
-        let task = QueuedTask::clone(&task);
+        let task = self.without_its_keys(moved.task.clone()).await;
         let has_paused = task.step.is_over() || task.step == QueueStep::Limited;
         if run.is_some() || has_paused && task.step != self.task(id)?.step {
             self.closes_the_run(id, exit).await;
@@ -326,6 +325,19 @@ impl Drive {
             live.owes = moved.sends.or(live.owes);
         }
         Some(moved)
+    }
+
+    async fn without_its_keys(&self, task: QueuedTask) -> QueuedTask {
+        let root = self.roots.get(&task.project_id).cloned();
+        let root = root.filter(|_| task.step.is_over());
+        let told = self.desk.bus.hidden().queued(Arc::new(task));
+        let kept = QueuedTask::clone(&told);
+        let Some(root) = root else {
+            return kept;
+        };
+        let hides = move || ade_git::secrets_of(&root).queued(told);
+        let told = spawn_blocking(hides).await;
+        told.map_or(kept, |told| QueuedTask::clone(&told))
     }
 
     async fn next_run(&self, id: QueueTaskId) -> u32 {
