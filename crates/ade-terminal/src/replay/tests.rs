@@ -70,16 +70,17 @@ fn lines_of(term: &Term<VoidListener>, with_wraps: bool) -> Vec<String> {
     let mut line = grid.topmost_line();
     while line <= grid.bottommost_line() {
         let row = &grid[line];
+        let is_overwritten = grid.cursor.input_needs_wrap && grid.cursor.point.line == line;
+        let goes_on = with_wraps && line < grid.bottommost_line() && !is_overwritten;
+        let begins_wide = line < grid.bottommost_line()
+            && grid[line + 1][Column(0)].flags.contains(Flags::WIDE_CHAR);
+        let mut at_the_edge = Flags::all();
+        at_the_edge.set(Flags::WRAPLINE, goes_on);
+        at_the_edge.set(Flags::LEADING_WIDE_CHAR_SPACER, goes_on && begins_wide);
+        let inside = !(Flags::WRAPLINE | Flags::LEADING_WIDE_CHAR_SPACER);
         for column in 0..grid.columns() {
-            let is_overwritten = grid.cursor.input_needs_wrap && grid.cursor.point.line == line;
-            let goes_on = column + 1 == row.len()
-                && line < grid.bottommost_line()
-                && with_wraps
-                && !is_overwritten;
-            let meant = match goes_on {
-                true => Flags::all(),
-                false => !Flags::WRAPLINE,
-            };
+            let is_last = column + 1 == row.len();
+            let meant = if is_last { at_the_edge } else { inside };
             told.push(format!("{}:{column} {}", line.0, cell(row, column, meant)));
         }
         line += Line(1);
