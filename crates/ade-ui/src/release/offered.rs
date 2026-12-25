@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Pixels, SharedString, Window, deferred, div};
 
 use super::flight::{Flight, down_to_the_bar, keeps_its_place};
+use super::frame::Frame;
 use super::known::{headline, is_put_off, is_shown, known, shown_release};
 use super::told::{Act, Told, told};
 use super::{perform, window};
@@ -72,12 +73,28 @@ pub(crate) fn takes(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
     }
 }
 
-pub(crate) fn landing(cx: &App) -> Option<Flight> {
+fn flight(cx: &App) -> Option<Flight> {
     known(cx)?.flight(cx).filter(|_| !is_put_off(cx))
 }
 
+fn folding(cx: &App) -> Option<Frame> {
+    known(cx)?.frame(cx).filter(|frame| frame.is_folding())
+}
+
+pub(crate) fn is_on_its_way(cx: &App) -> bool {
+    flight(cx).is_some() || folding(cx).is_some()
+}
+
+pub(crate) fn has_its_sign(cx: &App) -> bool {
+    flight(cx).is_none_or(Flight::has_landed) && folding(cx).is_none()
+}
+
+pub(crate) fn words(cx: &App) -> f32 {
+    flight(cx).map_or(1.0, Flight::words) * folding(cx).map_or(1.0, Frame::words)
+}
+
 pub(crate) fn flying(height: Pixels, cx: &App) -> Option<AnyElement> {
-    let flight = landing(cx).filter(|flight| !flight.has_landed())?;
+    let flight = flight(cx).filter(|flight| !flight.has_landed())?;
     let release = shown_release(cx)?;
     let falls = down_to_the_bar(release, flight, &known(cx)?.slot)
         .absolute()
