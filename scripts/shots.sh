@@ -12,17 +12,19 @@ missing=0
 take() {
   local name="$1" scene="$2" size="$3" tongue="$4" look="$5" steps="$6"
   local file="$out/$tongue/$look/$name-$size.png"
+  local motion=reduced
+  [[ "$name" != film-* ]] || motion=whole
   mkdir -p "${file:h}"
   {
     print "wait 2500"
     [ -z "$steps" ] || grep -v '^#' "$steps" | sed "s#@OUT@#${file%.png}#g"
-    print "move 1 1"
+    [ -n "$steps" ] && grep -q '^# points$' "$steps" || print "move 1 1"
     print "wait 1300"
     print "screenshot $file"
     print "quit"
   } > "$room/script.txt"
   USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
-    USTA_TONGUE="$tongue" USTA_LOOK="$look" \
+    USTA_TONGUE="$tongue" USTA_LOOK="$look" USTA_MOTION="$motion" \
     perl -e 'alarm 120; exec @ARGV' "$usta" --demo --scene "$scene" > "$room/told" 2>&1
   if [ -s "$file" ]; then print "ok ${file#$out/}"; else
     print "none ${file#$out/}"; tail -5 "$room/told"; missing=$((missing + 1))

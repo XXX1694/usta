@@ -10,6 +10,7 @@ use gpui_kit::{App, AppContext as _, Global, Task, Window};
 use crate::fault::{Fault, about_settings};
 use crate::look;
 use crate::look::shelf::{self, Shelf};
+use crate::offscreen;
 use crate::outbox::Outbox;
 use crate::sight;
 use crate::text_size;
@@ -134,7 +135,8 @@ pub fn install(loaded: Loaded, cx: &mut App) {
 }
 
 fn follow_motion(chosen: Option<bool>, cx: &mut App) {
-    let preference = match chosen {
+    let pretended = offscreen::pretended_motion().map(|is_whole| !is_whole);
+    let preference = match chosen.or(pretended) {
         None => ReduceMotionPreference::System,
         Some(true) => ReduceMotionPreference::Reduce,
         Some(false) => ReduceMotionPreference::Allow,

@@ -37,6 +37,7 @@ const LOOK: &str = "USTA_LOOK";
 const TEXT: &str = "USTA_TEXT";
 const TONGUE: &str = "USTA_TONGUE";
 const DENSITY: &str = "USTA_DENSITY";
+const MOTION: &str = "USTA_MOTION";
 #[cfg(all(feature = "driver", debug_assertions))]
 const STRETCH: &str = "USTA_STRETCH";
 const ABLE: bool = cfg!(all(feature = "driver", debug_assertions));
@@ -150,6 +151,11 @@ pub fn pretended_density() -> Option<Density> {
         _ => Density::Usual,
     };
     is_driven().then_some(known)
+}
+
+pub fn pretended_motion() -> Option<bool> {
+    let motion = std::env::var(MOTION).ok()?;
+    is_driven().then(|| motion == "whole")
 }
 
 pub fn is_scripted() -> bool {
