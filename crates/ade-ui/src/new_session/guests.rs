@@ -129,6 +129,12 @@ impl NewSessionForm {
 
     fn takes(&mut self, who: Who, window: &mut Window, cx: &mut Context<Self>) {
         self.own = None;
+        let asks = match who {
+            Who::Guest(_) => say::new_session::what_should_the_agent_do(),
+            Who::Kind(_) => say::new_session::what_should_claude_do(),
+        };
+        self.task
+            .update(cx, |task, cx| task.set_placeholder(asks, window, cx));
         self.choose(
             |choices| match who {
                 Who::Kind(kind) => {

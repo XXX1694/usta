@@ -47,16 +47,7 @@ fn asks_what_to_do(session: &TaskSession) -> SharedString {
     }
 }
 
-fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<SharedString>, bool) {
-    let (word, is_in_a_terminal) = in_words(cockpit, session, cx);
-    let word = word.map(|word| match word == say::session::what_should_claude_do() {
-        true => asks_what_to_do(session),
-        false => word.into(),
-    });
-    (word, is_in_a_terminal)
-}
-
-fn in_words(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static str>, bool) {
+fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static str>, bool) {
     let runs = cockpit.has_agent(session.id, cx);
     if !session.talks_in_the_chat() || !runs && session.is_active() {
         return (Some(say::session::runs_in_terminal()), true);

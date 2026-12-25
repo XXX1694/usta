@@ -1,7 +1,7 @@
 use ade_words as say;
 
 use crate::widgets::Idle as _;
-use ade_core::{Cause, ContextUsage, TaskSession};
+use ade_core::{Ability, Cause, ContextUsage, TaskSession};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
@@ -30,7 +30,8 @@ pub(super) fn context(
         .trouble
         .as_ref()
         .is_some_and(|trouble| trouble.cause == Cause::ContextFull);
-    let compact = (fills_up(context) && !is_told_above).then(|| {
+    let compacts = session.can(Ability::Compacts);
+    let compact = (compacts && fills_up(context) && !is_told_above).then(|| {
         compact_button(context, room, cx)
             .idle(cx, !enabled)
             .tooltip(say::session::context_is_filling_up())

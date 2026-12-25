@@ -313,7 +313,7 @@ impl Cockpit {
 
     pub(crate) fn has_edited(&self, session: &TaskSession) -> Option<bool> {
         let timeline = self.state.timeline(session.id);
-        let timeline = timeline.filter(|_| session.agent == AgentKind::Claude)?;
+        let timeline = timeline.filter(|_| session.talks_in_the_chat())?;
         Some(self.turns.has_edited(session.id, timeline))
     }
 

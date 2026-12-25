@@ -88,6 +88,8 @@ mod git_troubles;
 mod given;
 mod ground;
 mod grouping;
+mod guests;
+mod guests_chosen;
 mod hints;
 mod history;
 mod history_damage;

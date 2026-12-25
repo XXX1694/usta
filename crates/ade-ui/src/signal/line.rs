@@ -1,5 +1,5 @@
 use ade_core::{
-    AgentKind, AgentStatus, Cause, Doing, Fact, GateStatus, Limit, TaskProgress, TaskSession, Toil,
+    AgentStatus, Cause, Doing, Fact, GateStatus, Limit, TaskProgress, TaskSession, Toil,
 };
 use ade_words::{self as say, Told, figures};
 use chrono::{DateTime, TimeDelta, Utc};
@@ -296,7 +296,7 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         told(Sign::Failed, failed(&around.turn.failed))
     } else if !around.is_open {
         return silent(Sign::Ended);
-    } else if session.agent != AgentKind::Claude && status != AgentStatus::ReadyForReview {
+    } else if !session.talks_in_the_chat() && status != AgentStatus::ReadyForReview {
         return silent(Sign::NotStarted);
     } else {
         rests(session, around)

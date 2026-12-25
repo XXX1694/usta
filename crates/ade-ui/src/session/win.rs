@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use ade_core::{AgentKind, AgentStatus, EventId, TaskSession, time};
+use ade_core::{AgentStatus, EventId, TaskSession, time};
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -65,7 +65,7 @@ pub(super) fn win_line(
     let passed = now(cx).saturating_duration_since(win.since);
     let theme = cx.theme();
     let is_open = passed < WING_LASTS && !cx.reduce_motion();
-    let flies = is_open && sheet.annotated() && session.agent == AgentKind::Claude;
+    let flies = is_open && sheet.annotated() && session.talks_in_the_chat();
     let sign = h_flex()
         .relative()
         .h(size::ROW)
