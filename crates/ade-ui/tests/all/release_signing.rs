@@ -114,12 +114,25 @@ fn a_ticket_that_does_not_come_at_once_is_asked_for_again() {
 }
 
 #[test]
+fn every_release_says_in_a_few_words_what_it_is_good_for() {
+    let headlines = include_str!("../../../../scripts/release/headlines.txt");
+    for tongue in ["en", "ru"] {
+        let begins = format!("{}|{tongue}|", env!("CARGO_PKG_VERSION"));
+        let words = headlines
+            .lines()
+            .find_map(|line| line.strip_prefix(&begins));
+        let words = words.unwrap_or_else(|| panic!("no headline begins with {begins}"));
+        assert!((1..=24).contains(&words.chars().count()), "{words}");
+    }
+}
+
+#[test]
 fn the_page_of_a_release_says_what_macos_will_say() {
     let yard = Yard::with(&[]);
     fs::write(yard.path("Usta.dmg"), "an image").unwrap();
     let image = yard.path("Usta.dmg").to_string_lossy().into_owned();
     let says = |yard: &Yard| {
-        let told = yard.run("release/notes.sh", &[&image]);
+        let told = yard.run("release/notes.sh", &[&image, "9.9.9"]);
         String::from_utf8(told.stdout).unwrap()
     };
     fs::write(yard.path("bin/codesign.team"), "TeamIdentifier=not set\n").unwrap();
