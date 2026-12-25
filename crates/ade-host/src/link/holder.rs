@@ -225,7 +225,7 @@ impl Holder {
         }
     }
 
-    fn fits(&self, order: &ToHost) -> bool {
+    pub(super) fn fits(&self, order: &ToHost) -> bool {
         let (terminal, bytes) = match order {
             ToHost::Input(terminal, bytes) => (terminal, bytes),
             ToHost::Palette(shades) => return !self.unsaid.was_told_of(shades),
