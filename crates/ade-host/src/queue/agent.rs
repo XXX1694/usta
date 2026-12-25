@@ -107,6 +107,28 @@ impl Drive {
         });
     }
 
+    pub(super) fn starts_again(
+        &mut self,
+        id: QueueTaskId,
+        session: SessionId,
+        conversation: Option<&str>,
+        owes: Option<SendWhy>,
+    ) {
+        self.comes_to_rest(session, Told::Resuming);
+        if let Some(session) = self.sessions.get(&session).cloned() {
+            self.starts(id, &session, conversation, owes);
+        }
+    }
+
+    pub(super) fn comes_to_rest(&mut self, session: SessionId, note: Told) {
+        let rest = SessionChange::Settled {
+            status: AgentStatus::Idle,
+            note: note.into(),
+            trouble: None,
+        };
+        self.changes(session, &rest);
+    }
+
     fn watches(&self, spawn: &Spawn, tell: impl FnOnce(Option<Cause>, String) + Send + 'static) {
         let seats = Arc::clone(&self.desk.seats);
         if let Err(error) = seats.begins(spawn, None) {
@@ -167,7 +189,7 @@ impl Drive {
         let (desk, own, terminal) = (self.desk.clone(), self.own.clone(), live.terminal);
         tokio::spawn(async move {
             let how = desk.delivers(send, &words, terminal, &session).await;
-            let _ = own.send(Word::Delivered(id, why, how));
+            let _ = own.send(Word::Delivered(id, terminal, why, how));
         });
     }
 
@@ -187,7 +209,7 @@ impl Drive {
         };
         let has_begun = self.task(id).is_some_and(|task| task.started_at.is_some());
         let conversation = session.agent_session.clone().filter(|_| has_begun);
-        self.starts(id, &session, conversation.as_deref(), Some(owes));
+        self.starts_again(id, session.id, conversation.as_deref(), Some(owes));
     }
 
     pub(super) async fn gives_up_on_the_start(&mut self, id: QueueTaskId) {
@@ -201,10 +223,14 @@ impl Drive {
         terminal: TerminalId,
         cause: Option<Cause>,
     ) {
-        let is_this = |live: &&Live| live.terminal == terminal;
-        let Some(live) = self.live.get(&id).filter(is_this) else {
+        let is_this = |live: &&mut Live| live.terminal == terminal;
+        let Some(live) = self.live.get_mut(&id).filter(is_this) else {
             return;
         };
+        if live.is_typing {
+            live.ended = Some(cause.unwrap_or(Cause::Crashed { code: 0 }));
+            return;
+        }
         let (session, is_let_go) = (live.session, live.is_let_go);
         if self.is_over(id) {
             self.live.remove(&id);
@@ -248,7 +274,7 @@ impl Drive {
             let conversation = session.agent_session.clone().filter(|_| !is_gone);
             let has_begun = moved.task.started_at.is_some();
             let conversation = conversation.filter(|_| has_begun);
-            self.starts(id, &session, conversation.as_deref(), owes);
+            self.starts_again(id, session.id, conversation.as_deref(), owes);
         } else if moved.task.step.is_over() {
             self.settles(session.id, Some(why));
         }
@@ -289,7 +315,7 @@ impl Drive {
         let session = moved.task.session_id;
         if let Some(session) = session.and_then(|id| self.sessions.get(&id).cloned()) {
             let conversation = session.agent_session.clone();
-            self.starts(id, &session, conversation.as_deref(), moved.sends);
+            self.starts_again(id, session.id, conversation.as_deref(), moved.sends);
         }
     }
 }

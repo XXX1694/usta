@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use ade_core::{AgentStatus, Cause, SessionId, TaskSession, time};
-use ade_words as say;
+use ade_core::{AgentStatus, Cause, Fact, SessionId, TaskSession, time};
+use ade_words::{self as say, Told};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::trouble;
@@ -45,7 +45,8 @@ impl Notifier {
         let rests = session.waits_for_time(at);
         let is_known = self.is_known_from_another(session, at);
         let known = self.seen.insert(session.id, (now, rests))?;
-        if known == (now, rests) || is_known {
+        let goes_on = session.activity_fact == Some(Fact::Told(Told::Resuming));
+        if known == (now, rests) || is_known || goes_on {
             return None;
         }
         let (before, _) = known;
@@ -159,6 +160,11 @@ mod tests {
         notifier.session(&at(&session, AgentStatus::Working));
         let failed = notifier.session(&at(&session, AgentStatus::GateFailed));
         assert_eq!(failed.map(|note| note.urgent), Some(true));
+
+        notifier.session(&at(&session, AgentStatus::Working));
+        let mut again = at(&session, AgentStatus::Idle);
+        again.does(Told::Resuming);
+        assert_eq!(notifier.session(&again), None, "it goes on by itself");
 
         notifier.forget(session.id);
         assert_eq!(notifier.session(&waiting), None);

@@ -8,7 +8,7 @@ use ade_core::{
 use ade_terminal::Why;
 use chrono::{DateTime, Utc};
 use tokio::task::spawn_blocking;
-use tokio::time::{sleep, timeout};
+use tokio::time::sleep;
 
 use crate::seats::{Seat, Seats};
 
@@ -17,6 +17,7 @@ const BEFORE_ENTER: Duration = Duration::from_millis(150);
 const ENTER: &[u8] = b"\r";
 const ESCAPE: &[u8] = b"\x1b";
 const MENU_CLOSES: Duration = Duration::from_millis(250);
+const LAST_WORDS: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Delivered {
@@ -115,6 +116,11 @@ impl Desk {
         seat.filter(|seat| is_resting && seat.is_free_for_a_message())
     }
 
+    async fn is_gone(&self, seat: &Seat) {
+        seat.has_ended(&self.seats.changes).await;
+        sleep(LAST_WORDS).await;
+    }
+
     async fn closes_the_menu(&self, terminal: TerminalId) {
         let seat = self.seats.seat(terminal);
         let shows_a_menu = |seat: &Arc<Seat>| seat.is_live() && !seat.is_free_for_a_message();
@@ -179,7 +185,13 @@ impl Desk {
         }
         sleep(BEFORE_ENTER).await;
         seat.writes(ENTER.to_vec(), why);
-        if let Ok(heard) = timeout(self.patience, hears(&mut prompts, words)).await {
+        let heard = tokio::select! {
+            biased;
+            heard = hears(&mut prompts, words) => Some(heard),
+            () = self.is_gone(&seat) => None,
+            () = sleep(self.patience) => None,
+        };
+        if let Some(heard) = heard {
             return self.ends(send, SendState::Heard, heard).await;
         }
         let state = match self.was_told(session, words, typed).await {

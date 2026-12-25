@@ -220,11 +220,16 @@ mod tests {
                 let (english, russian) = (told(Tongue::English), told(Tongue::Russian));
                 assert!(!english.is_empty(), "{step:?} {:?}", task.reason);
                 assert_ne!(english, russian, "{step:?} {:?}", task.reason);
-                for word in ["ready", "отов"] {
-                    let is_checked = !english.contains(word) && !russian.contains(word);
-                    let is_of_a_copy = step == QueueStep::Preparing;
-                    assert!(is_checked || is_of_a_copy, "{english} {russian}");
-                }
+                let is_of_a_copy = step == QueueStep::Preparing;
+                let is_a_promise = |word: &str| {
+                    let word = word.to_lowercase();
+                    word.starts_with("ready") || word.starts_with("готов")
+                };
+                let mut words = english.split_whitespace().chain(russian.split_whitespace());
+                assert!(
+                    is_of_a_copy || !words.any(is_a_promise),
+                    "{english} {russian}"
+                );
             }
         }
     }

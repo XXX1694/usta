@@ -18,3 +18,4 @@ pub const LIST_LETS_GO: Duration = Duration::from_millis(300);
 pub const HANDS_REST: Duration = Duration::from_millis(400);
 pub const TOAST_PASSES: Duration = Duration::from_secs(6);
 pub const SESSION_NOTE: Duration = Duration::from_secs(10);
+pub const TASK_MAY_COME_BACK: Duration = Duration::from_secs(10);

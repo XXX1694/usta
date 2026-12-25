@@ -137,6 +137,20 @@ async fn what_the_hook_did_not_say_is_looked_for_in_the_conversation() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn nobody_waits_for_an_answer_of_an_agent_that_is_gone() {
+    let rig = Rig::with("ready", SOON).await;
+    let leaves = async {
+        let heard = rig.heard();
+        until("the whole text", || written(&heard).ends_with('\r')).await;
+        rig.desk.seats.ends(rig.terminal);
+    };
+    let begun = Instant::now();
+    let (delivered, ()) = tokio::join!(rig.delivers(), leaves);
+    assert_eq!(delivered, Delivered::NotHeard);
+    assert!(begun.elapsed() < SOON / 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_text_nobody_heard_may_be_tried_again_unless_the_conversation_has_it() {
     let rig = Rig::with("ready", Duration::from_millis(300)).await;
     assert_eq!(rig.delivers().await, Delivered::NotHeard);

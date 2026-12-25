@@ -161,12 +161,7 @@ impl Drive {
             self.settles(session.id, None);
             return;
         }
-        let rest = SessionChange::Settled {
-            status: AgentStatus::Idle,
-            note: Told::PlanLimit.into(),
-            trouble: None,
-        };
-        self.changes(session.id, &rest);
+        self.comes_to_rest(session.id, Told::PlanLimit);
     }
 
     pub(super) fn changes(&mut self, session: SessionId, change: &SessionChange) {

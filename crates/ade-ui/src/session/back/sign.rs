@@ -5,7 +5,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use crate::cockpit::{NoPoint, hour};
 use crate::ids;

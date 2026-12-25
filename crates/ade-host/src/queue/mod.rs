@@ -56,7 +56,7 @@ pub(crate) enum Word {
     Ready(QueueTaskId, Result<Ready, QueueReason>),
     SetUp(QueueTaskId, Option<String>),
     News(QueueTaskId, QueueNews),
-    Delivered(QueueTaskId, SendWhy, Delivered),
+    Delivered(QueueTaskId, TerminalId, SendWhy, Delivered),
     Ended(QueueTaskId, TerminalId, Option<Cause>),
     Carried(SessionId, Result<Carried, String>),
 }

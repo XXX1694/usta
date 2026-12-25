@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{
-    BusEvent, BusQueue, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
+    BusEvent, BusQueue, Cause, Move, PlanSeen, ProjectId, Proof, QueueNews, QueueRules, QueueRun,
     QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId, StoreError,
     TaskSession, TerminalId, TraceEvent, TraceKind, time,
 };
@@ -35,6 +35,7 @@ pub(crate) struct Live {
     pub(crate) tries: u8,
     pub(crate) is_let_go: bool,
     pub(crate) halt: Option<Halt>,
+    pub(crate) ended: Option<Cause>,
 }
 
 impl Live {
@@ -50,6 +51,7 @@ impl Live {
             tries: 0,
             is_let_go: false,
             halt: None,
+            ended: None,
         }
     }
 }
@@ -221,7 +223,9 @@ impl Drive {
             }
             Word::News(id, news) => drop(self.moves(id, news).await),
             Word::SetUp(id, failed) => self.is_set_up(id, failed).await,
-            Word::Delivered(id, why, how) => self.was_delivered(id, why, how).await,
+            Word::Delivered(id, terminal, why, how) => {
+                self.was_delivered(id, terminal, why, how).await;
+            }
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
             Word::Carried(id, carried) => self.was_carried(id, carried),
         }

@@ -175,7 +175,10 @@ fn button(act: Act, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
 
 fn used(bar: Bar, cx: &App) -> Div {
     let theme = cx.theme();
-    let share = |percent: u8| relative(f32::from(percent.min(100)) / WHOLE);
+    let share = |percent: u8| {
+        let part = f32::from(percent.min(100)) / WHOLE;
+        relative(part)
+    };
     div()
         .relative()
         .flex_none()

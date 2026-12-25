@@ -78,7 +78,7 @@ impl Drive {
             Rise::Stays | Rise::WaitsForItsReset => {}
             Rise::Prepares => self.prepares(id),
             Rise::StartsAnew => match session {
-                Some(session) => self.starts(id, &session, None, Some(SendWhy::Task)),
+                Some(session) => self.starts_again(id, session.id, None, Some(SendWhy::Task)),
                 None => self.prepares(id),
             },
             Rise::AsksTheTalk => self.asks_the_talk(id, &task, session).await,
@@ -129,7 +129,7 @@ impl Drive {
             None => false,
         };
         if !was_heard {
-            return self.starts(id, &session, None, Some(SendWhy::Task));
+            return self.starts_again(id, session.id, None, Some(SendWhy::Task));
         }
         if let Some(mut send) = task.send(SendWhy::Task, 1, time::now()) {
             (send.state, send.typed_at, send.heard_at) = (SendState::Heard, typed, typed);
@@ -149,7 +149,7 @@ impl Drive {
             return self.prepares(id);
         };
         let conversation = session.agent_session.clone();
-        self.starts(id, &session, conversation.as_deref(), moved.sends);
+        self.starts_again(id, session.id, conversation.as_deref(), moved.sends);
     }
 }
 

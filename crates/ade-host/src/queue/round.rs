@@ -3,13 +3,14 @@ use std::path::PathBuf;
 
 use ade_core::{
     AgentStatus, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, SendWhy,
-    SessionId, TaskSession, time,
+    SessionId, TaskSession, TerminalId, time,
 };
+use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
 
 use super::deliver::Delivered;
-use super::drive::Drive;
+use super::drive::{Drive, Live};
 use super::need::need_of;
 use super::places::{Ground, Look};
 use super::sight::Sight;
@@ -79,11 +80,12 @@ impl Drive {
             return;
         }
         let is_silent = session.heard_at.is_none_or(|heard| heard < live.since);
+        let hears_nothing = is_silent || (live.owes.is_some() && !live.is_typing);
         let is_late = task.step == QueueStep::Starting && now - live.since > STARTS_WITHIN;
         let news = self.sight(&session, now).news(task);
         if let Some(news) = news {
             self.moves(id, news).await;
-        } else if is_silent && is_late {
+        } else if hears_nothing && is_late {
             self.gives_up_on_the_start(id).await;
         }
     }
@@ -203,18 +205,27 @@ impl Drive {
         }
     }
 
-    pub(super) async fn was_delivered(&mut self, id: QueueTaskId, why: SendWhy, how: Delivered) {
-        let Some(live) = self.live.get_mut(&id) else {
+    pub(super) async fn was_delivered(
+        &mut self,
+        id: QueueTaskId,
+        terminal: TerminalId,
+        why: SendWhy,
+        how: Delivered,
+    ) {
+        let is_this = |live: &&mut Live| live.terminal == terminal;
+        let Some(live) = self.live.get_mut(&id).filter(is_this) else {
             return;
         };
         live.is_typing = false;
+        let (session, ended) = (live.session, live.ended.take());
         match how {
             Delivered::Heard(at) | Delivered::Before(at) => {
                 live.owes = live.owes.filter(|owed| *owed != why);
                 live.heard = Some(at);
                 self.moves(id, QueueNews::Heard).await;
             }
-            Delivered::NotFree => {}
+            _ if ended.is_some() => {}
+            Delivered::NotFree => self.may_have_missed_the_rest(id, session),
             Delivered::NotHeard => {
                 live.tries += 1;
                 if live.tries < MOST_TRIES {
@@ -226,6 +237,18 @@ impl Drive {
             Delivered::NotKept(error) => {
                 tracing::error!(%error, "the queue cannot be written, nothing is sent");
             }
+        }
+        if ended.is_some() {
+            self.has_ended(id, terminal, ended).await;
+        }
+    }
+
+    fn may_have_missed_the_rest(&mut self, id: QueueTaskId, session: SessionId) {
+        let is_starting = self.task(id).map(|task| task.step) == Some(QueueStep::Starting);
+        let known = self.sessions.get(&session);
+        let looks_busy = known.is_some_and(|it| it.agent_status == AgentStatus::Working);
+        if is_starting && looks_busy {
+            self.comes_to_rest(session, Told::Resuming);
         }
     }
 

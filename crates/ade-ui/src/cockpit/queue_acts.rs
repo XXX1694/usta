@@ -1,12 +1,10 @@
-use std::time::Duration;
-
 use ade_core::{DraftRefused, QueueDo, QueueStep, QueueTaskId};
 use ade_words as say;
 use gpui_kit::{Context, Task};
 
 use super::{Cockpit, Trouble};
+use crate::tokens::waits;
 
-const MAY_BE_UNDONE_FOR: Duration = Duration::from_secs(10);
 const REFUSED: &str = "queue-refused";
 
 pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
@@ -45,7 +43,9 @@ impl Cockpit {
 
     pub fn takes_out_of_the_queue(&mut self, id: QueueTaskId, cx: &mut Context<Self>) {
         let leaves: Task<()> = cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(MAY_BE_UNDONE_FOR).await;
+            cx.background_executor()
+                .timer(waits::TASK_MAY_COME_BACK)
+                .await;
             let _ = this.update(cx, |this, cx| {
                 this.at_the_host.leaving.remove(&id);
                 let step = this.state.queue().task(id).map(|task| task.step);

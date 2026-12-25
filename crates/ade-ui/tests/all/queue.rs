@@ -4,7 +4,8 @@ use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::{cockpit, feed, frame, open, project, session};
 use ade_core::{
-    AgentStatus, BusEvent, Project, QueueDraft, QueueReason, QueueStep, QueuedTask, SessionId, time,
+    AgentStatus, BusEvent, Cost, Morning, Notice, Outcome, Project, QueueDraft, QueueReason,
+    QueueStep, QueuedTask, SessionId, time,
 };
 use ade_ui::{Shell, ids};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
