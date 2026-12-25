@@ -5,6 +5,7 @@ use gpui_kit::{App, Context, Window};
 use super::place::remember_the_place;
 use super::{NewSessionForm, Place, Written};
 use crate::cockpit::{Availability, SlotStart};
+use crate::demo;
 
 #[derive(Clone, Copy)]
 pub(super) struct Coming {
@@ -30,6 +31,9 @@ impl NewSessionForm {
     }
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if demo::is_waiting(cx) {
+            return self.start_the_demo(window, cx);
+        }
         let Some(project) = self.project.filter(|_| self.can_start(cx)) else {
             return;
         };
@@ -79,7 +83,19 @@ impl NewSessionForm {
         cx.notify();
     }
 
+    fn start_the_demo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(task) = self.written_task(cx) else {
+            return;
+        };
+        *cx.default_global::<Written>() = Written::default();
+        window.close_dialog(cx);
+        window.defer(cx, move |_, cx| demo::begin(&task, cx));
+    }
+
     pub(super) fn can_start(&self, cx: &App) -> bool {
+        if demo::is_waiting(cx) {
+            return self.written_task(cx).is_some();
+        }
         let view = self.cockpit.read(cx);
         let known = self
             .project

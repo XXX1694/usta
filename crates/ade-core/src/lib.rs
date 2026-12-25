@@ -64,7 +64,10 @@ pub use bus::{
 pub use change::SessionChange;
 pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
-pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
+pub use demo::{
+    Call, Called, DemoConfig, DemoFeed, MINUTE_TASK, Played, Player, Scene, Shows, Staged, Telling,
+    minute,
+};
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
@@ -77,7 +80,9 @@ pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
 pub use plain::plain;
-pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
+pub use prefs::{
+    Density, HintsSeen, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize,
+};
 pub use private::is_private;
 pub use program::{
     Answer, Environment, Flow, Leash, Piece, Program, ProgramError, end_all_flows, find_program,

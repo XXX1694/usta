@@ -242,6 +242,7 @@ origin/{branch}
 usta-look-{}
 {}.svg
 Downloads
+Input
 node-{ix}
 detail-{step}
 the picture is too large

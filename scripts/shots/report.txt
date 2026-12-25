@@ -1,0 +1,10 @@
+# scene home
+# only 1440x900-en 880x640-ru
+key cmd-k
+wait 600
+type report a problem
+wait 400
+key enter
+wait 1800
+type The diff does not scroll after I resize the panel.
+wait 500

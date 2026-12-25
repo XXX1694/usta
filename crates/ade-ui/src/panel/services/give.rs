@@ -200,7 +200,7 @@ impl ServicesView {
                     }
                     this.cockpit.update(cx, |cockpit, cx| {
                         if let Some(strangers) = strangers {
-                            cockpit.tell_of_strangers(session, strangers);
+                            cockpit.tell_of_strangers(session, strangers, cx);
                         }
                         cockpit.offer_draft(session, draft, cx);
                     });

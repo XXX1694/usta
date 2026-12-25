@@ -207,6 +207,32 @@ pub(super) enum Move {
     },
     HandsIn(usize, &'static str, u64),
     Fails(usize, &'static str),
+    Puts {
+        question: &'static str,
+        options: &'static [&'static str],
+        about: &'static [&'static str],
+    },
+    Shows(Shows),
+    Tells(Telling),
+    Rests,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shows {
+    Chat,
+    Phone,
+    Home,
+    Changes,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Telling {
+    #[default]
+    Gives,
+    Works,
+    Checks,
+    Calls,
+    Over,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

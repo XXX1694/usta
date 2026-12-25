@@ -75,11 +75,25 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if demo::refuses(window, cx) {
+    if !demo::is_waiting(cx) && demo::refuses(window, cx) {
         return;
     }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
     show(form, window, cx);
+}
+
+pub fn open_with(
+    cockpit: &Entity<Cockpit>,
+    project: Option<ProjectId>,
+    task: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    *cx.default_global::<Written>() = Written {
+        words: task.to_owned(),
+        issue: None,
+    };
+    open(cockpit, project, window, cx);
 }
 
 pub fn open_from(
@@ -330,6 +344,9 @@ impl NewSessionForm {
     }
 
     fn fault(&self, cx: &App) -> Option<Fault> {
+        if demo::is_waiting(cx) {
+            return None;
+        }
         let project = self.project.filter(|_| !self.misses_a_step(cx))?;
         let view = self.cockpit.read(cx);
         let of_the_worktree = || {

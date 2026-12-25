@@ -7,6 +7,9 @@ pub const STEP_TITLE: &str = "readiness-step-title";
 pub const STEP_TERMINAL: &str = "readiness-step-terminal";
 pub const STEP_COMMAND: &str = "readiness-step-command";
 pub const STEP_STATE: &str = "readiness-step-state";
+pub const STEP_SLOW: &str = "readiness-step-slow";
+pub const STEP_COPY: &str = "readiness-step-copy";
+pub const STEP_WAITED: &str = "readiness-step-waited";
 pub const STEP_AGAIN: &str = "readiness-step-again";
 pub const STEP_CANCEL: &str = "readiness-step-cancel";
 
@@ -31,3 +34,9 @@ pub fn first_task(at: usize) -> ElementId {
 
 pub const DEMO_STRIP: &str = "demo-strip";
 pub const DEMO_LEAVE: &str = "demo-leave";
+pub const DEMO_AGAIN: &str = "demo-again";
+pub const DEMO_TOLD: &str = "demo-told";
+
+pub fn demo_act(at: usize) -> ElementId {
+    ElementId::from(("demo-act", at))
+}

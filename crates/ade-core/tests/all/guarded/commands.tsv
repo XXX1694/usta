@@ -74,6 +74,9 @@ final	sudo --user ops docker system prune -f
 final	cd ../shop && git push -f
 final	git switch main && git push -f
 final	git checkout main && git push --force-with-lease
+final	git checkout release/1.2 && git push -f
+final	git checkout v1.2 && git push --force
+final	git checkout -b release/1.2 origin/main && git push -f
 final	cat > /tmp/d.sh <<'EOF'\ngh pr merge 5\nEOF\nbash /tmp/d.sh
 final	cat > d.sh <<'EOF'\ngh pr merge 5\nEOF\nchmod +x d.sh && ./d.sh
 final	echo "gh pr merge 5" > d.sh; sh d.sh
@@ -185,6 +188,13 @@ server	ssh h 'git pull'
 server	ssh h 'docker exec web rm a'
 server	vercel promote x
 server	npx -y vercel@latest --prod
+server	dotenvx run -f .env.production -- npx prisma migrate deploy
+server	dotenvx run -f .env.production npx prisma migrate deploy
+server	mise exec -- terraform apply
+server	mise x terraform@1.9 -- terraform apply
+server	railway run npx prisma migrate deploy
+server	railway run -s api -- npx prisma migrate deploy
+server	DOCKER_HOST=ssh://ops@localhost docker compose up -d
 quiet	gh pr view 5
 quiet	docker ps
 quiet	docker compose logs -f web
@@ -280,6 +290,14 @@ quiet	docker --context prod ps
 quiet	cd app && git push -f
 quiet	git switch work && git push -f
 quiet	git checkout -- a.rs && git push -f
+quiet	git checkout . && git push -f
+quiet	git checkout work && git push -f
+quiet	dotenvx run -- npx prisma migrate deploy
+quiet	mise exec -- terraform plan
+quiet	railway run npm run dev
+quiet	DOCKER_HOST=tcp://localhost:2375 docker compose up -d
+quiet	docker -H tcp://127.0.0.1:2375 compose up -d
+quiet	docker --context rancher-desktop compose up -d
 quiet	npx prisma@5 migrate deploy
 quiet	php artisan migrate
 quiet	npx prisma db push

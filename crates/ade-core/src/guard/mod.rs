@@ -128,7 +128,7 @@ impl Reader<'_> {
         let before = is_for_one.then(|| self.settings.clone());
         self.sets(&begun.settings);
         let from_a_file = begun.passed.contains(&SUBSTITUTED) && self.has_read_live;
-        if from_a_file || begun.passed.iter().any(|word| is_live(word)) {
+        if from_a_file || begun.is_live || begun.passed.iter().any(|word| is_live(word)) {
             self.goes_live();
         }
         let file = runs_a_file(call).unwrap_or(first);

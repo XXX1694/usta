@@ -2,11 +2,12 @@ mod deeds;
 mod drafts;
 mod issues;
 mod talk;
+mod told;
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ade_core::forge::{Followed, PrId};
+use ade_core::forge::Followed;
 use ade_core::{BusEvent, BusRecv, SessionId, Store, StoreAsk, TaskSession, time};
 use ade_forge::{Doors, Keeper, News, Place};
 use ade_words as say;
@@ -18,18 +19,13 @@ pub(crate) use self::drafts::{holds_a_key, issue_closed_by};
 pub use self::issues::TakenIssue;
 pub(crate) use self::talk::order_of;
 pub use self::talk::{CheckLog, Heard};
+use self::told::Told;
 use super::{Change, Cockpit, GitView, HomeKey, PanelTab};
 use crate::closed::Part;
 use crate::forge::{PrLine, PrMood, PrStep, doors_of_this_mac};
 use crate::tokens::waits;
 
 const ORIGIN: &str = "origin/";
-
-struct Told {
-    place: Option<Place>,
-    ahead: u32,
-    named: Option<PrId>,
-}
 
 #[derive(Default)]
 pub(super) struct Forge {
@@ -254,20 +250,21 @@ impl Cockpit {
         let named = session.pr.clone().filter(|_| place.is_some());
         let is_there = told.is_some_and(|told| told.place == place);
         let is_named = is_there && told.is_some_and(|told| told.named == named);
-        let was_ahead = told.is_some_and(|told| told.ahead > 0);
-        let is_let_go = !is_there && self.forge.looks_at(keeper, id, place.clone());
-        if was_ahead && ahead == 0 && place.as_ref().is_some_and(|place| place.is_pushed) {
+        let now = Told {
+            place: place.clone(),
+            head: git.as_ref().and_then(|git| git.snapshot.head.clone()),
+            ahead,
+            named: named.clone(),
+        };
+        let is_a_push = now.is_a_push_after(told);
+        let is_let_go = !is_there && self.forge.looks_at(keeper, id, place);
+        if is_a_push {
             keeper.pushed(id);
         }
-        if let Some(pr) = named.clone().filter(|_| !is_named) {
+        if let Some(pr) = named.filter(|_| !is_named) {
             keeper.numbered(id, pr);
         }
-        let told = Told {
-            place,
-            ahead,
-            named,
-        };
-        self.forge.told.insert(id, told);
+        self.forge.told.insert(id, now);
         is_let_go
     }
 

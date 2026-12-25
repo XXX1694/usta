@@ -17,6 +17,7 @@ use crate::craft::clock;
 use crate::forge::name_of;
 use crate::ids;
 use crate::motion::{entering, now, progress};
+use crate::offscreen;
 use crate::tokens::{Type, size, space, waits};
 use crate::widgets::still_mark;
 
@@ -73,7 +74,7 @@ impl SessionView {
             return Some(known.clone());
         }
         let age = (time::now() - ended).to_std().unwrap_or_default();
-        if age > waits::A_WIN_IS_NEWS || !window.is_window_active() {
+        if age > waits::A_WIN_IS_NEWS || !offscreen::is_looked_at(window) {
             return None;
         }
         let win = Win { of, since: now(cx) };
