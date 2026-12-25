@@ -4,5 +4,5 @@
 
 ## Progress
 
-- 2026-12-26. `ade-vim` has no window: a key, a text and a cursor go in, one edit, a cursor and wishes (save, close, undo) come out. 461 lines of `tests/all/as_vim_does.txt` are what the real Vim 9.1 did with the same text and keys; a new command is added there the same way.
+- 2026-12-26. `ade-vim` has no window: a key, a text and a cursor go in, one edit, a cursor and wishes (save, close, undo) come out. 475 lines of `tests/all/as_vim_does.txt` are what the real Vim 9.1 did with the same text and keys; a new command is added there the same way.
 - Not there: marks, macros, `it` and `at`, blocks of columns, `:g`, `:e`, windows of Vim. A change made in insert mode and the command that began it are two steps of the undo.

@@ -1,9 +1,9 @@
 use std::fs;
 
-use ade_ui::prefs;
-use ade_ui::shortcuts;
+use ade_ui::{ids, prefs, shortcuts};
 use ade_vim::Mode;
 use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
 use crate::support::{frame, wait_until};
@@ -33,6 +33,14 @@ impl Yard<'_> {
             };
             self.presses(&key);
         }
+    }
+
+    fn is_told(&mut self, id: &'static str) -> bool {
+        frame(self.cx);
+        self.cx.update(|window, _| {
+            let found = window.try_find(id);
+            found.is_some_and(|found| found.visible())
+        })
     }
 
     fn mode(&self) -> Option<Mode> {
@@ -139,4 +147,31 @@ fn the_keys_of_the_window_with_option_and_shift_stay_too(cx: &mut TestAppContext
     assert_eq!(yard.text(), "e two three\nfour five\n");
     yard.presses("alt-down");
     assert_eq!(yard.text(), "four five\ne two three\n");
+}
+
+#[gpui_kit::test]
+fn the_mode_is_read_beside_the_path_only_while_vim_is_on(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_in("lib/total.dart", TEXT);
+    assert!(!yard.is_told(ids::CODE_VIM));
+    yard.has_vim();
+    assert!(yard.is_told(ids::CODE_VIM));
+    yard.cx.update(|_, cx| {
+        prefs::change(cx, |prefs| prefs.vim_keys = false);
+    });
+    assert!(!yard.is_told(ids::CODE_VIM));
+    yard.types("dw");
+    assert_eq!(yard.text(), format!("dw{TEXT}"));
+}
+
+#[gpui_kit::test]
+fn vim_is_chosen_in_the_settings(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_in("lib/total.dart", TEXT);
+    yard.presses("cmd-,");
+    assert!(yard.is_told(ids::SETTINGS));
+    yard.cx
+        .update(|window, cx| window.click(ids::SETTINGS_VIM, cx));
+    frame(yard.cx);
+    assert_eq!(yard.mode(), Some(Mode::Normal));
 }
