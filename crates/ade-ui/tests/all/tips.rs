@@ -86,13 +86,14 @@ fn one_hint_at_a_time_and_each_only_once(cx: &mut TestAppContext) {
     let now = set
         .cockpit
         .read_with(set.cx, |cockpit, _| cockpit.shown_session());
-    assert_eq!(now, Some(set.other.id));
+    assert_eq!(now, Some(set.asking.id), "what is in sight comes first");
     assert!(shown(set.cx).is_empty(), "the deed itself puts it out");
-    set.cockpit.update(set.cx, |cockpit, cx| {
-        cockpit.open_session(set.asking.id, cx)
-    });
-    settles(set.cx);
-    assert!(shown(set.cx).is_empty(), "and neither comes back");
+    for id in [set.other.id, set.asking.id] {
+        set.cockpit
+            .update(set.cx, |cockpit, cx| cockpit.open_session(id, cx));
+        settles(set.cx);
+        assert!(shown(set.cx).is_empty(), "and neither comes back");
+    }
 }
 
 #[gpui_kit::test]
