@@ -86,7 +86,7 @@ const IN_KAZAKH: [(&str, &str); 7] = [
          looked for the button \"Pay\", the screen shows \"Cart\", \"Total\" and 3 more. Only this \
          device fails.",
         "Buy a ticket: 6 ішінен 4 өтті. Pixel 9, 4-қадамда болмады (Түрту: «Pay» түймесі): \
-         табылмады: «Pay» түймесі, экранда «Cart», «Total» және тағы 3. Тек осы құрылғы өтпейді.",
+         табылмады: «Pay» түймесі, экранда «Cart», «Total» және тағы 3. Тек осы құрылғыда өтпейді.",
     ),
     (
         "Open settings passed on all 6 lanes in 8 s. 2 differences, the first at step 2: iPhone 17 \
