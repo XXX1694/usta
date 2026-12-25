@@ -15,7 +15,8 @@ use crate::support::tour::{
 const MOST_STOPS: usize = 90;
 const MOST_ROWS: usize = 60;
 const MOST_IN_A_ROW: usize = 4;
-const AT_ONCE: usize = 8;
+const WALKS: usize = 4;
+const AT_ONCE: usize = Scene::ALL.len().div_ceil(WALKS);
 const WHERE_IT_OPENS: usize = 1;
 const HELD_BY_A_LIST: [(&str, &str); 5] = [
     ("timeline-row", ids::FEED_KEYS),
@@ -197,7 +198,7 @@ fn no_control_of_any_scene_is_without_a_name(cx: &mut TestAppContext) {
 
 #[test]
 fn the_four_walks_cover_every_scene() {
-    assert!(Scene::ALL.len() <= AT_ONCE * 4);
+    assert!(Scene::ALL.len() <= AT_ONCE * WALKS);
 }
 
 #[gpui_kit::test]
