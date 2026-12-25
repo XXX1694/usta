@@ -57,6 +57,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 | `ade-release` | The update of Usta: the offer of GitHub, the download, the proof of who signed it, the swap and the way back |
 | `ade-words` | Every word a person reads, in all languages side by side (`words/*.toml`), and numbers, dates and sizes in words |
 | `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
+| `ade-forge` | Pull requests, checks and issues of GitHub and GitLab, read and written through the person's own `gh` and `glab`; no tokens, no window |
 | `ade-files` | Files of the code editor, without GPUI: open and save without spoiling them, earlier versions, unsaved text, the race with the agent |
 | `ade-bench` | Tasks with a hidden check that measure the harness; not part of the app |
 

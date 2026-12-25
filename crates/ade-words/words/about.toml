@@ -1,11 +1,69 @@
+[problem]
+en = "Problem"
+ru = "Проблема"
+
+[idea]
+en = "Idea"
+ru = "Идея"
+
+[what_happened]
+en = "What happened? What did you expect?"
+ru = "Что случилось? Чего вы ждали?"
+
+[what_should_it_do]
+en = "What should Usta do?"
+ru = "Что Usta должна уметь?"
+
+[own_words_go_as_they_are]
+en = "Your own words go as written."
+ru = "Ваши слова уйдут как есть."
+
+[looks_like_a_key]
+en = "This looks like a key. Take it out before you post."
+ru = "Похоже на ключ. Уберите его, прежде чем публиковать."
+
+[goes_with_it]
+en = "Goes with it"
+ru = "Уйдёт вместе с этим"
+
+[leave_out]
+with = ["what"]
+en = "Leave out: {what}"
+ru = "Не отправлять: {what}"
+
+[put_back]
+en = "Put it back"
+ru = "Вернуть"
+
+[collecting]
+en = "Collecting…"
+ru = "Собираем…"
+
 [never_in_it_paths]
-en = "Never in it: paths, names, code and keys."
-ru = "В нём никогда нет путей, имён, кода и ключей."
+en = "Never in it: paths, names, code, keys, terminal output."
+ru = "Никогда: пути, имена, код, ключи, вывод терминала."
 
 [copy_and_open_github]
 en = "Copy and open GitHub"
 ru = "Скопировать и открыть GitHub"
 
+[copy]
+en = "Copy"
+ru = "Скопировать"
+
+[sends_nothing]
+en = "Usta sends nothing by itself. You paste and post."
+ru = "Сама Usta ничего не отправляет. Вставляете и публикуете вы."
+
+[copied_paste_it]
+en = "Copied. Paste it into the new issue."
+ru = "Скопировано. Вставьте в новую заявку."
+
+[open_it_yourself]
+with = ["address"]
+en = "No page? Open it yourself: {address}"
+ru = "Страница не открылась? Адрес: {address}"
+
 [details_copied]
-en = "Details copied"
-ru = "Подробности скопированы"
+en = "Copied"
+ru = "Скопировано"

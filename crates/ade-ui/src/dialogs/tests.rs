@@ -13,8 +13,7 @@ use crate::{ids, look, text_size};
 
 type Label = fn() -> &'static str;
 
-const BESIDE_CANCEL: [(Label, Label); 13] = [
-    (say::about::copy_and_open_github, say::common::copy_details),
+const BESIDE_CANCEL: [(Label, Label); 12] = [
     (
         say::projects::choose_another_folder_dots,
         say::projects::add_it_anyway,

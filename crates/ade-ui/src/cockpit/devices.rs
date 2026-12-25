@@ -146,10 +146,13 @@ impl Cockpit {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
             };
-            if event.kind == TraceKind::Prompt
-                && let Some(place) = self.devices.places.get_mut(&event.session_id)
-            {
-                place.agents.a_turn_begins();
+            if event.kind == TraceKind::Prompt {
+                if self.selected == Some(event.session_id) {
+                    self.services.a_message_went();
+                }
+                if let Some(place) = self.devices.places.get_mut(&event.session_id) {
+                    place.agents.a_turn_begins();
+                }
             }
             let TracePayload::Device { platform, .. } = &event.payload else {
                 continue;
@@ -240,6 +243,9 @@ impl Cockpit {
         let now = motion::now(cx);
         let place = self.devices.places.entry(session).or_default();
         place.agents.acts(agent, surface, act, now);
+        if self.selected == Some(session) {
+            self.services.the_agent_acts();
+        }
         self.look_where_they_are(session, cx);
     }
 

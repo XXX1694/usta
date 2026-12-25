@@ -5,6 +5,7 @@ use gpui_kit::{
 };
 
 use super::screen::Screen;
+use crate::tips::{self, Tip};
 use crate::tokens::device;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,6 +59,7 @@ impl Screen {
             return;
         };
         self.pointer = Some(at);
+        tips::followed(Tip::TouchTheScreen, cx);
         let touch = self.touch(Phase::Down, at, event.modifiers.alt);
         self.pressed = Some(touch);
         self.send(touch, cx);
