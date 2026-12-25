@@ -327,7 +327,7 @@ pub(crate) fn face(
                     .children(terminal),
             )
         })
-        .child(body(id, tool, asked, detail, held, open, sent, cx))
+        .child(body(id, tool, asked, detail, held, (open, sent), cx))
         .when(in_terminal, |card| {
             card.child(moved(ids::permission_action(id, "moved"), cx))
         })

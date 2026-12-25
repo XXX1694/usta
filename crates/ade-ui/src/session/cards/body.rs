@@ -149,8 +149,7 @@ pub(super) fn body(
     asked: Option<&Asked>,
     detail: &str,
     held: &Held,
-    open: Button,
-    sent: bool,
+    (open, sent): (Button, bool),
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
