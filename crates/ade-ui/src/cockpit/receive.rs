@@ -56,6 +56,7 @@ impl Cockpit {
         self.follow_questions(&changes, cx);
         self.follow_setups(&changes, cx);
         self.follow_git(&changes, cx);
+        self.follow_the_queue(&changes, cx);
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.resync(cx);

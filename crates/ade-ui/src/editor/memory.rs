@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::desk::Tab;
+use super::page::Areas;
 use super::tongue::Consent;
 
 const FILE: &str = "desk.json";
@@ -25,6 +26,8 @@ pub struct Memory {
     pub formed: BTreeSet<String>,
     #[serde(default)]
     pub opens_in: Option<String>,
+    #[serde(default)]
+    pub areas: Option<Areas>,
     #[serde(default)]
     pub is_over: bool,
 }
@@ -61,6 +64,7 @@ mod tests {
             servers: Consent::default(),
             formed: BTreeSet::from(["Dart".into()]),
             opens_in: Some("Zed".into()),
+            areas: None,
             is_over: true,
         };
         memory.write(home.path()).unwrap();

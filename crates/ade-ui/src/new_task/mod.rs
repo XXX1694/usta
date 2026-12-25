@@ -1,10 +1,12 @@
+mod added;
+mod routine;
+mod told;
 mod view;
 mod when;
 
-use ade_core::veil::{KEY, Values};
 use ade_core::{
-    AfterRule, DraftRefused, ProjectId, QueueDo, QueueDraft, QueueTaskId, QueuedTask, TaskAfter,
-    TaskCheck, TaskPlace, time,
+    AfterRule, DraftRefused, ProjectId, QueueDo, QueueDraft, QueueTaskId, QueuedTask, RoutineDays,
+    RoutineId, TaskAfter, TaskCheck, TaskPlace, time,
 };
 use ade_words as say;
 use chrono::{DateTime, Local, Utc};
@@ -24,6 +26,7 @@ enum Start {
     WhenFree,
     After(AfterRule),
     At,
+    Repeats,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +48,7 @@ enum Purpose {
     Add,
     Edit(QueueTaskId),
     Again(QueueTaskId, Box<QueueDraft>),
+    Reschedule(RoutineId),
 }
 
 pub struct NewTaskForm {
@@ -53,6 +57,8 @@ pub struct NewTaskForm {
     text: Entity<TextareaState>,
     own_check: Entity<InputState>,
     clock: Entity<InputState>,
+    hour: Entity<InputState>,
+    days: RoutineDays,
     project: Option<ProjectId>,
     choices: Choices,
     place: Place,
@@ -66,7 +72,8 @@ pub struct NewTaskForm {
 }
 
 pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
-    show(cockpit, Purpose::Add, None, window, cx);
+    let put_by = cockpit.update(cx, |cockpit, _| cockpit.takes_the_draft_put_by());
+    show(cockpit, Purpose::Add, put_by, window, cx);
 }
 
 pub fn edit(cockpit: &Entity<Cockpit>, id: QueueTaskId, window: &mut Window, cx: &mut App) {
@@ -80,6 +87,14 @@ pub fn again(cockpit: &Entity<Cockpit>, task: &QueuedTask, window: &mut Window, 
     let draft = task.draft();
     let purpose = Purpose::Again(task.id, Box::new(draft.clone()));
     show(cockpit, purpose, Some(draft), window, cx);
+}
+
+pub fn reschedule(cockpit: &Entity<Cockpit>, id: RoutineId, window: &mut Window, cx: &mut App) {
+    let known = cockpit.read(cx).state().queue().routine(id).cloned();
+    if let Some(known) = known {
+        let draft = Some(known.draft.task.clone());
+        show(cockpit, Purpose::Reschedule(id), draft, window, cx);
+    }
 }
 
 fn show(
@@ -99,9 +114,13 @@ fn show(
         Purpose::Add => say::queue::new_task(),
         Purpose::Edit(_) => say::queue::change_task(),
         Purpose::Again(..) => say::queue::again(),
+        Purpose::Reschedule(_) => say::queue::change_schedule(),
     };
     let form = cx.new(|cx| NewTaskForm::new(cockpit.clone(), purpose, draft, window, cx));
-    let text = form.read(cx).text.clone();
+    let (text, project) = (form.read(cx).text.clone(), form.read(cx).project);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.looks_where_claude_was_opened(project, cx);
+    });
     window.open_dialog(cx, move |dialog, window, cx| {
         let confirmed = form.clone();
         let answers = form.update(cx, |form, cx| form.answers(cx));
@@ -181,6 +200,15 @@ impl NewTaskForm {
                         .default_value(value)
                 })
             };
+        let (mut days, mut hour) = (RoutineDays::default(), routine::USUAL_HOUR.to_owned());
+        if let Purpose::Reschedule(id) = purpose
+            && let Some(known) = cockpit.read(cx).state().queue().routine(id)
+        {
+            start = Start::Repeats;
+            days = known.draft.days;
+            hour = known.draft.clock.format("%H:%M").to_string();
+        }
+        let hour = field(hour, routine::USUAL_HOUR, window, cx);
         let own_check = field(command, say::queue::like_a_check(), window, cx);
         let clock = field(clock, "02:00", window, cx);
         let redraws =
@@ -191,6 +219,7 @@ impl NewTaskForm {
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.subscribe(&own_check, redraws),
             cx.subscribe(&clock, redraws),
+            cx.subscribe(&hour, redraws),
             cx.subscribe(&text, |form, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     form.problem = None;
@@ -204,6 +233,8 @@ impl NewTaskForm {
             text,
             own_check,
             clock,
+            hour,
+            days,
             project,
             choices,
             place,
@@ -215,6 +246,14 @@ impl NewTaskForm {
             problem: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    fn takes_the_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        self.project = Some(project);
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.looks_where_claude_was_opened(Some(project), cx);
+        });
+        cx.notify();
     }
 
     fn written(&self, cx: &App) -> String {
@@ -229,7 +268,7 @@ impl NewTaskForm {
     fn task_above(&self, cx: &App) -> Option<QueueTaskId> {
         let own = match self.purpose {
             Purpose::Edit(id) => Some(id),
-            Purpose::Add | Purpose::Again(..) => None,
+            Purpose::Add | Purpose::Again(..) | Purpose::Reschedule(_) => None,
         };
         let queue = self.cockpit.read(cx).state().queue();
         let is_other = |id: &QueueTaskId| Some(*id) != own;
@@ -255,11 +294,12 @@ impl NewTaskForm {
             above.ok_or_else(say::queue::refused_unknown)
         };
         draft.after = match self.start {
-            Start::WhenFree => TaskAfter::Now,
+            Start::WhenFree | Start::Repeats => TaskAfter::Now,
             Start::After(rule) => TaskAfter::Task(above()?, rule),
             Start::At => TaskAfter::Time(self.time(cx).ok_or_else(say::queue::refused_time)?),
         };
         draft.place = match self.place {
+            _ if self.is_on_a_schedule() => TaskPlace::NewCopy,
             Place::NewCopy => TaskPlace::NewCopy,
             Place::SameCopy if self.may_share_a_copy(cx) => TaskPlace::SameCopy(above()?),
             Place::SameCopy => TaskPlace::NewCopy,
@@ -282,22 +322,29 @@ impl NewTaskForm {
         Ok(draft)
     }
 
+    fn wants(&self, cx: &App) -> Result<QueueDo, &'static str> {
+        if self.is_on_a_schedule() {
+            return self.wants_a_schedule(cx);
+        }
+        let draft = self.draft(cx)?;
+        Ok(match &self.purpose {
+            Purpose::Edit(id) => QueueDo::Edit(*id, draft),
+            Purpose::Again(id, before) if **before == draft => QueueDo::Again(*id),
+            _ => QueueDo::Add(draft),
+        })
+    }
+
     fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_sending || self.written(cx).is_empty() {
             return;
         }
-        let draft = match self.draft(cx) {
-            Ok(draft) => draft,
+        let wants = match self.wants(cx) {
+            Ok(wants) => wants,
             Err(why) => {
                 self.problem = Some(why.into());
                 cx.notify();
                 return;
             }
-        };
-        let wants = match &self.purpose {
-            Purpose::Edit(id) => QueueDo::Edit(*id, draft),
-            Purpose::Again(id, before) if **before == draft => QueueDo::Again(*id),
-            Purpose::Add | Purpose::Again(..) => QueueDo::Add(draft),
         };
         self.is_sending = true;
         cx.notify();
@@ -329,52 +376,11 @@ impl NewTaskForm {
                     text.set_value("", window, cx);
                     text.focus(window, cx);
                 }),
-                Purpose::Edit(_) | Purpose::Again(..) => window.close_dialog(cx),
+                Purpose::Edit(_) | Purpose::Again(..) | Purpose::Reschedule(_) => {
+                    window.close_dialog(cx);
+                }
             }
         }
         cx.notify();
-    }
-
-    fn added<'a>(&self, cx: &'a App) -> Vec<&'a QueuedTask> {
-        let queue = self.cockpit.read(cx).state().queue();
-        let mut added: Vec<&QueuedTask> = queue
-            .not_over()
-            .map(|task| &**task)
-            .filter(|task| task.created_at >= self.opened_at)
-            .collect();
-        added.sort_by_key(|task| task.created_at);
-        added
-    }
-
-    fn takes_back(&mut self, id: QueueTaskId, cx: &mut Context<Self>) {
-        self.cockpit.update(cx, |cockpit, cx| {
-            cockpit.tells_the_queue(QueueDo::Remove(id), cx);
-        });
-    }
-
-    fn warning(&self, cx: &App) -> Option<SharedString> {
-        let own_check = self.own_check.read(cx).value();
-        let was_forgotten = self.written(cx).contains(KEY) || own_check.contains(KEY);
-        let holds_a_key = Values::default().veiled(&self.written(cx)).is_some();
-        let has_checks = self
-            .project
-            .is_some_and(|id| !self.cockpit.read(cx).approved_checks(id).is_empty());
-        let is_unchecked = match self.check {
-            Check::Project => !has_checks,
-            Check::Own => false,
-            Check::Nothing => true,
-        };
-        self.problem.clone().or_else(|| {
-            let told = match () {
-                () if was_forgotten => say::queue::key_was_forgotten(),
-                () if holds_a_key => say::queue::looks_like_a_key(),
-                () if self.choices.mode == ade_core::PermissionMode::Plan => {
-                    say::queue::stops_with_a_plan()
-                }
-                () if is_unchecked => say::queue::nothing_is_checked(),
-                () => return None,
-            };
-            Some(told.into())
-        })
     }
 }
