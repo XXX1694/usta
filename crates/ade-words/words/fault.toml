@@ -564,7 +564,7 @@ ru = "Ничего не потеряно. Посмотрите «Правки»:
 
 [server_brings_file_you]
 en = "The server brings a file you keep to yourself"
-ru = "С сервера приходит файл, а у вас есть свой с тем же именем"
+ru = "С сервера идёт файл, а у вас уже есть свой"
 
 [yours_is_only_on]
 en = "Yours is only on this Mac and stays as it is. Rename it, then try again."
