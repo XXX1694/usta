@@ -29,7 +29,7 @@ use std::sync::Arc;
 use ade_core::{AgentStatus, TaskSession, time};
 use ade_words as say;
 use chrono::{DateTime, Utc};
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, FocusHandle, TestSupportExt, Window, div};
 
@@ -128,7 +128,11 @@ fn takes_the_keyboard(
     let root = cockpit.read(cx).page_focus().clone();
     if has_just_opened && is_free {
         let opened = root.clone();
-        window.defer(cx, move |window, cx| window.focus(&opened, cx));
+        window.defer(cx, move |window, cx| {
+            if !window.has_active_dialog(cx) {
+                window.focus(&opened, cx);
+            }
+        });
     }
     root
 }

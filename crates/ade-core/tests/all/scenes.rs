@@ -72,6 +72,10 @@ fn a_scene_is_the_same_every_time_and_announces_before_it_tells() {
                     assert!(known.contains(&trace.session_id));
                     assert!(trace.started_at <= Scene::held_at(), "{}", trace.summary);
                 }
+                BusEvent::Proof(proof) => {
+                    assert!(known.contains(&proof.session_id));
+                    assert!(proof.says_something(), "{}", proof.asked);
+                }
                 other => panic!("{other:?} does not belong to a scene"),
             }
         }

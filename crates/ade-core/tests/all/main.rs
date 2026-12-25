@@ -34,6 +34,7 @@ mod journal;
 mod journal_calls;
 mod lack;
 mod letters;
+mod minute;
 mod open_files;
 mod phone_scenes;
 mod prefs;

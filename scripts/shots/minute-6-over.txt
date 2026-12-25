@@ -1,0 +1,9 @@
+# scene minute
+# only 1440x900-en 880x640-ru
+wait 800
+key enter
+wait 27000
+key 1
+wait 14000
+click id:changes-commit
+wait 2500

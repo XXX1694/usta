@@ -165,6 +165,9 @@ impl Cockpit {
         action: GitAction,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.pretends(session, &action, cx) {
+            return true;
+        }
         let known = self.state.session(session);
         let seen = known.and_then(|session| self.git_of(session)).cloned();
         let (Some(root), Some(seen)) = (self.git_root_of(session), seen) else {
