@@ -4,8 +4,6 @@ use ade_git::{Unkept, root_of, secrets_ignored, secrets_unkept};
 use ade_words as say;
 use serde_json::Value;
 
-use crate::denial::asks_first;
-
 const EVERYTHING: [&str; 5] = ["-A", "--all", "-u", "--update", "."];
 const FROM_THE_ROOT: &str = ":/";
 const NEXT_IS_A_FOLDER: &str = "-C";
@@ -22,14 +20,14 @@ struct Takes {
     named: Vec<String>,
 }
 
-pub(crate) fn verdict(tool: &str, input: &Value, folder: &Path) -> Option<Value> {
+pub(crate) fn reason(tool: &str, input: &Value, folder: &Path) -> Option<String> {
     let command = input.get("command").and_then(Value::as_str)?;
     if tool != "Bash" {
         return None;
     }
     let all = read(command, folder);
     let secret = all.iter().find_map(|(here, takes)| taken_by(takes, here))?;
-    Some(asks_first(&say::wish::commits_a_secret(secret)))
+    Some(say::wish::commits_a_secret(secret))
 }
 
 fn read(command: &str, folder: &Path) -> Vec<(PathBuf, Takes)> {
