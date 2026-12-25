@@ -132,8 +132,12 @@ impl Quiet {
 
     fn a_check_hides_it(&self) -> bool {
         let runs = self.beside_the_gate(RUNS).is_some_and(|runs| runs.exists());
+        runs && self.leaves_a_stash()
+    }
+
+    pub(crate) fn leaves_a_stash(&self) -> bool {
         let stashed = fs::read(&self.stash).ok();
-        runs && stashed.is_some() && stashed != self.stashed_at
+        stashed.is_some() && stashed != self.stashed_at
     }
 
     fn a_check_has_begun(&self) -> bool {
