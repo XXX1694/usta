@@ -58,7 +58,7 @@ impl Lanes {
 
     fn text_after(&self, lane: u16) -> Pixels {
         let after = self.x(lane) + token::APART + token::DOT / 2.;
-        after.max(token::LABEL)
+        after.max(token::LABEL.px())
     }
 }
 
@@ -231,7 +231,7 @@ impl Look {
 }
 
 pub(super) fn middle() -> Pixels {
-    token::ROW / 2.
+    (token::ROW / 2.).px()
 }
 
 pub(super) fn dot_side(history: &History, at: usize) -> Pixels {

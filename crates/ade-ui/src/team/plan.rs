@@ -71,7 +71,7 @@ pub(super) struct Plan<'a> {
 
 pub(super) fn text_left(depth: usize) -> f32 {
     let icon = f32::from(space::S2 + team::SLOT + space::S2);
-    icon + depth as f32 * team::LANE
+    icon + depth as f32 * team::LANE.points()
 }
 
 fn in_order(picture: &Picture) -> Vec<(&Member, usize)> {
@@ -96,12 +96,12 @@ fn in_order(picture: &Picture) -> Vec<(&Member, usize)> {
 
 fn height_of(row: &Row<'_>, picture: &Picture, width: f32) -> f32 {
     let Row::Member { member, depth } = row else {
-        return team::ROW;
+        return team::ROW.points();
     };
     let lines = urgent_lines(member, picture, width - text_left(*depth));
     let under = lines as f32 * f32::from(size::CODE_LINE);
-    let pad = if lines > 0 { team::UNDER } else { 0.0 };
-    team::ROW + under + pad
+    let pad = if lines > 0 { team::UNDER.points() } else { 0.0 };
+    team::ROW.points() + under + pad
 }
 
 fn folded<'a>(
@@ -141,7 +141,7 @@ fn cut(rows: &mut Vec<Row<'_>>, room: f32, height: impl Fn(&Row<'_>) -> f32) {
     let mut taken = 0.0;
     let fits = rows.iter().take_while(|row| {
         taken += height(row);
-        taken <= room - team::ROW
+        taken <= room - team::ROW.points()
     });
     let kept = fits.count().max(1);
     let hidden: Vec<Row<'_>> = rows.drain(kept..).collect();
@@ -172,7 +172,7 @@ impl<'a> Plan<'a> {
         let wants_all = kept_open.contains(&Place::Talk) && !is_silent;
         let (talk, for_talk) = match (is_silent, wants_all) {
             (true, _) => (Talk::Silent, 0.0),
-            (_, true) => (Talk::Whole, team::TALK_LEAST),
+            (_, true) => (Talk::Whole, team::TALK_LEAST.points()),
             _ => (Talk::InALine, f32::from(team::NEWEST)),
         };
         let under = if files + for_talk > 0.0 {
@@ -305,7 +305,7 @@ mod tests {
         let open = HashSet::from([Place::Talk]);
         let whole = Plan::of(&many, room(528.0), &open);
         assert_eq!(whole.talk, Talk::Whole);
-        assert!(height(&whole, &many) + team::TALK_LEAST <= 528.0);
+        assert!(height(&whole, &many) + team::TALK_LEAST.points() <= 528.0);
         assert_eq!(counted(&whole), 16);
     }
 

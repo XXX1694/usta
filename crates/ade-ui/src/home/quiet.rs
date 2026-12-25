@@ -120,7 +120,7 @@ impl Quiet {
         let rows = reveal.shown().then(|| {
             let rows = self.rows(cockpit, keys, now, window, cx);
             let natural = size::ROW_LG * rows.len() as f32;
-            hanging(|body| reveal.clip(body, natural), rows)
+            hanging(|body| reveal.clip(body, natural.px()), rows)
         });
         let whole = whole
             .child(self.fold_line(open, keys, window, cx))
@@ -166,7 +166,7 @@ impl Quiet {
             .map(|row| keys.stop(Spot::Projects, row, cx));
         line_frame(
             ids::HOME_QUIET_LINE.into(),
-            size::ROW_LG,
+            size::ROW_LG.px(),
             keys,
             Spot::Projects,
             window,
@@ -275,7 +275,14 @@ fn project_line(
         .children(mend)
         .children(begin)
         .children(shown.map(|last| last_place(cockpit, (last, PLACE), acts, when)));
-    let frame = line_frame(ids::home_project(id), size::ROW_LG, keys, spot, window, cx);
+    let frame = line_frame(
+        ids::home_project(id),
+        size::ROW_LG.px(),
+        keys,
+        spot,
+        window,
+        cx,
+    );
     let Some(last) = shown else {
         let row = h_flex().id(ids::home_project_row(id)).size_full();
         let row = keys.sighted(row, spot, cx).child(sign(mark)).child(inside);

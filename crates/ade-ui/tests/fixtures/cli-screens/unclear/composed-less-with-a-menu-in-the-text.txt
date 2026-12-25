@@ -1,0 +1,18 @@
+NAME
+       pick - choose from a list
+
+SYNOPSIS
+       pick [options]
+
+EXAMPLE
+       $ pick --one
+
+       Which colour?
+       ❯ 1. Red
+         2. Blue
+
+       Enter to select
+
+SEE ALSO
+       fzf(1), less(1)
+:

@@ -62,7 +62,7 @@ pub(super) struct Columns {
 
 impl Columns {
     pub(super) fn of(center: Pixels) -> Self {
-        let text = center.min(leaf::PAGE) - space::S8 * 2.;
+        let text = center.min(leaf::PAGE.px()) - space::S8 * 2.;
         Self {
             leaf: Leaf::of(center),
             text,

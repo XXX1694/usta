@@ -8,15 +8,44 @@ use std::time::{Duration, Instant};
 
 use super::book::{Book, LONGEST};
 use super::entry::{Entry, said};
+use super::tail::{TAIL, Ticket};
 use crate::time;
 
 const WAITING: usize = 4_096;
 const REPEATS_ARE_TOLD_AFTER: Duration = Duration::from_secs(10);
 const LOOKS_AGAIN: Duration = Duration::from_millis(1);
 
-pub(super) enum Order {
-    Entry(Entry),
-    Told(String),
+pub(super) struct Order {
+    ticket: Option<Ticket>,
+    line: String,
+    entry: Option<Entry>,
+}
+
+impl Order {
+    pub(super) fn entry(entry: Entry) -> Self {
+        let told = Self::told(entry.line());
+        Self {
+            entry: Some(entry),
+            ..told
+        }
+    }
+
+    pub(super) fn told(line: String) -> Self {
+        Self {
+            ticket: Some(TAIL.keep(&line)),
+            line,
+            entry: None,
+        }
+    }
+
+    fn of_the_missing(lines: u64) -> Self {
+        let words = format!("{lines} lines before this one came too fast and are left out");
+        Self {
+            ticket: None,
+            line: said(time::now(), &words),
+            entry: None,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -26,8 +55,13 @@ pub(super) struct Count {
 }
 
 impl Count {
+    pub(super) fn waiting(&self) -> u64 {
+        let written = self.written.load(Ordering::SeqCst);
+        self.taken.load(Ordering::SeqCst).saturating_sub(written)
+    }
+
     pub(super) fn is_even(&self) -> bool {
-        self.written.load(Ordering::SeqCst) >= self.taken.load(Ordering::SeqCst)
+        self.waiting() == 0
     }
 }
 
@@ -61,8 +95,7 @@ impl Desk {
     pub(super) fn put(&self, order: Order) {
         if self.left_out.load(Ordering::Relaxed) > 0 {
             let missing = self.left_out.swap(0, Ordering::Relaxed);
-            let words = format!("{missing} lines before this one came too fast and are left out");
-            if !self.hand_over(Order::Told(said(time::now(), &words))) {
+            if !self.hand_over(Order::of_the_missing(missing)) {
                 self.left_out.fetch_add(missing, Ordering::Relaxed);
             }
         }
@@ -134,25 +167,24 @@ impl Writer {
     }
 
     fn take(&mut self, order: Order) {
-        match order {
-            Order::Entry(entry)
-                if self
-                    .last
-                    .as_ref()
-                    .is_some_and(|last| last.is_the_same_as(&entry)) =>
-            {
-                self.repeated += 1;
-            }
-            Order::Entry(entry) => {
-                self.tell_of_repeats();
-                self.put_down(&entry.line());
-                self.last = Some(entry);
-            }
-            Order::Told(line) => {
-                self.tell_of_repeats();
-                self.put_down(&line);
-                self.last = None;
-            }
+        let Order {
+            ticket,
+            line,
+            entry,
+        } = order;
+        if ticket.map_or(TAIL.is_closed(), |ticket| TAIL.was_told(ticket)) {
+            return;
+        }
+        let pair = self.last.as_ref().zip(entry.as_ref());
+        if pair.is_some_and(|(last, entry)| last.is_the_same_as(entry)) {
+            self.repeated += 1;
+        } else {
+            self.tell_of_repeats();
+            self.put_down(&line);
+            self.last = entry;
+        }
+        if let Some(ticket) = ticket {
+            TAIL.is_written(ticket);
         }
     }
 
@@ -216,17 +248,11 @@ mod tests {
             writer: thread::current().id(),
         };
         for number in 0..10_000 {
-            desk.put(Order::Told(format!("{number}\n")));
+            desk.put(Order::told(format!("{number}\n")));
         }
         assert_eq!(never_read.try_iter().take(WAITING).count(), WAITING);
-        desk.put(Order::Told("after\n".to_owned()));
-        let told: Vec<String> = never_read
-            .try_iter()
-            .map(|order| match order {
-                Order::Told(line) => line,
-                Order::Entry(entry) => entry.line(),
-            })
-            .collect();
+        desk.put(Order::told("after\n".to_owned()));
+        let told: Vec<String> = never_read.try_iter().map(|order| order.line).collect();
         assert_eq!(told.len(), 2);
         assert!(told[0].ends_with("5904 lines before this one came too fast and are left out\n"));
         assert_eq!(told[1], "after\n");
@@ -237,7 +263,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut writer = Writer::new(folder.path(), Arc::default());
         for number in [1, 1, 1, 1, 2] {
-            writer.take(Order::Entry(entry(number)));
+            writer.take(Order::entry(entry(number)));
         }
         let told = fs::read_to_string(folder.path().join(FILE)).unwrap();
         let lines: Vec<&str> = told.lines().collect();

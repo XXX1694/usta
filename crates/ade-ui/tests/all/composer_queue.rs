@@ -1,12 +1,12 @@
 use std::time::Duration;
 
 use ade_core::AgentStatus;
-use ade_ui::{ids, quit};
+use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::agent::{ready, settle, status, write};
-use crate::support::{agent_screen, frame, open, use_fake_agent, wait_until};
+use crate::support::{agent_screen, frame, open, quitting_warns, use_fake_agent, wait_until};
 
 fn drain(cx: &mut VisualTestContext) {
     for _ in 0..15 {
@@ -92,7 +92,7 @@ fn the_quit_warning_counts_the_queued_messages(cx: &mut TestAppContext) {
     write(cx, "then add tests", "enter");
     write(cx, "then push", "enter");
 
-    let warned = cx.update(|_, cx| quit::blocker(&cockpit, cx)).unwrap();
+    let warned = cx.update(|_, cx| quitting_warns(&cockpit, cx)).unwrap();
     assert!(
         warned.ends_with("2 queued messages will be lost."),
         "{warned}"
@@ -100,7 +100,7 @@ fn the_quit_warning_counts_the_queued_messages(cx: &mut TestAppContext) {
 
     status(&shell, id, AgentStatus::Idle, cx);
     settle(cx);
-    let warned = cx.update(|_, cx| quit::blocker(&cockpit, cx)).unwrap();
+    let warned = cx.update(|_, cx| quitting_warns(&cockpit, cx)).unwrap();
     assert!(
         warned.ends_with("One queued message will be lost."),
         "{warned}"

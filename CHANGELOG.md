@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.5.1-beta, 2026-12-25
+
+### Added
+
+- Before an update changes your session history, Usta keeps a copy of it, the three last ones. When you go back to an older Usta that cannot read the newer history, it offers the copy and says what is in it and what is missing; this works from 0.5.1 on. Nothing is deleted.
+- A question of the agent is on its card, in the terminal and, with Remote Control, on the phone at the same moment. Answer where you are: the others close by themselves.
+- Usta keeps a log in `~/Library/Logs/Usta`: what went wrong inside it, also a crash. Settings, Usta, Show log opens the folder. No messages, keys or folder names are in it.
+- Settings, Usta, Session history says what your history weighs and how much of it is old.
+
+### Changed
+
+- A worktree that holds files git ignores is no longer removed silently, neither after 14 days nor by Remove unused. Usta shows the files and asks: move them out, delete them, or leave everything as it is.
+- Quit in the Dock asks what `⌘Q` asks while agents work.
+- Logging out, restarting and shutting down the Mac wait for your answer while an agent works: Usta says who stops and what is saved. When nobody works, nobody asks.
+- When you quit while the disk does not take your chats, Usta asks first and says how many lines would be lost.
+- A long chat opens at once: Usta reads its end, and the rest comes while you scroll up.
+- Details of sessions older than 30 days are packed in the background. Nothing is deleted and nothing reads differently.
+- Your session history can be read only by you, not by other accounts of this Mac.
+
+### Fixed
+
+- However much the agents say at once, all of it is saved. If something cannot be saved after all, the chat says how many lines are missing.
+- A chat of more than 1,500 rows lost its beginning. Now every row is there.
+- When the part of Usta that hears the agents breaks, it is back at once: open questions stay open, what agents may not do stays refused, and one line at the bottom of the window says what happened.
+- A session on which Usta hangs is picked up again after some seconds, and a broken check no longer holds up the end of a turn.
+- A session on a slow disk no longer holds up the others.
+- When Usta could not watch over the agents for a while, the window says from when until when.
+- An answer goes only to the command you saw on the card.
+- Usta calls you when an agent stands before a question in its terminal, also when Claude Code asks in words or a language Usta has never seen.
+- Usta types nothing into a terminal whose prompt is not there.
+- What an agent does never goes to a proxy any more: what reports it to Usta ignores `http_proxy` and `~/.curlrc`.
+- Usta says so when another program changed the way agents reach it.
+- A merge that somebody took back while the checks of the project ran is never made, however quickly the check ends.
+- A file that git ignores is not written over by a merge, nor when Usta takes a refused merge back.
+- A merge that Usta stops leaves nothing half done, also when Usta was started from a script.
+- A commit while git is busy in the same project says so at once, also when the files of the project are old.
+- A picture you paste or drop from another app no longer holds the window when that app hangs. After two seconds Usta says "The other app didn't answer".
+- Now and then an agent, a terminal or a check failed to start. A program that ends before its first word is now started once more by itself; if that fails too, Usta says that it did not start.
+
 ## 0.5.0-beta, 2026-12-24
 
 ### Added

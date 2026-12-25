@@ -55,7 +55,7 @@ fn taken(session: &TaskSession) -> Pixels {
         .label()
         .len()
         .saturating_sub(shortest);
-    let mut taken = width::LETTER * longer as f32 + press::SIGNS;
+    let mut taken = width::LETTER * longer as f32 + press::SIGNS.px();
     if usage::is_full(session) {
         taken += width::COMPACT;
     }
@@ -278,7 +278,7 @@ pub fn goal_strip(cancel: Button, cx: &App) -> Div {
             ids::COMPOSER_GOAL_SIGN.into(),
             IconName::Target,
             GOAL_MODE,
-            size::ROW_SM,
+            size::ROW_SM.px(),
             theme.ring,
         ))
         .child(div().flex_1())

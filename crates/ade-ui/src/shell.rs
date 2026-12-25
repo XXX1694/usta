@@ -251,7 +251,7 @@ impl Render for Shell {
                 _ => field::beside_text(columns),
             }
         } else {
-            field::beside_page(columns, home::PAGE)
+            field::beside_page(columns, home::PAGE.px())
         };
         let shut = self.cockpit.read(cx).fault_of_history();
         let center = if let Some(shut) = shut {

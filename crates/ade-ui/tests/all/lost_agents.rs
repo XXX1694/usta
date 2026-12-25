@@ -12,6 +12,7 @@ use crate::support::stored::{Stand, stand};
 use crate::support::{frame, wait_until};
 
 const LOST: &str = "Usta lost the agents for a moment";
+const ONE: &str = "Usta does not hear one of the agents";
 const DEAF: &str = "Usta does not hear the agents yet";
 const CHANGED: &str = "Something changed how agents reach Usta";
 const HOUR: Duration = Duration::from_secs(3_600);
@@ -82,11 +83,17 @@ fn a_single_session_that_stays_silent_is_not_called_heard_again(cx: &mut TestApp
     falls.send_modify(|falls| falls.fell(Part::Session, "why", Instant::now()));
     wait_until(cx, "the silent one to be told", |cx| {
         cx.executor().advance_clock(Duration::from_secs(1));
-        told(&stand, cx).as_deref() == Some("Usta does not hear one of the agents")
+        told(&stand, cx).as_deref() == Some(ONE)
     });
     falls.send_modify(|falls| falls.stands(Part::Session));
     wait_until(cx, "it to be heard again", |cx| {
         told(&stand, cx).as_deref() == Some(LOST)
+    });
+    let later = Instant::now() + HOUR;
+    falls.send_modify(|falls| falls.fell(Part::Session, "again", later));
+    wait_until(cx, "another silence to be told", |cx| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        told(&stand, cx).as_deref() == Some(ONE)
     });
 }
 

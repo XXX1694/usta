@@ -6,3 +6,15 @@ ru = "Часть этого чата не сохранена"
 with = ["n: count"]
 en = { one = "Usta could not save {n} line of this chat. It will be missing after a restart.", other = "Usta could not save {n} lines of this chat. They will be missing after a restart." }
 ru = { one = "Usta не смогла сохранить {n} строку этого чата. После перезапуска её не будет.", few = "Usta не смогла сохранить {n} строки этого чата. После перезапуска их не будет.", many = "Usta не смогла сохранить {n} строк этого чата. После перезапуска их не будет." }
+
+[session_not_saved]
+en = "Usta could not save this session itself. It may be missing from the list after a restart."
+ru = "Usta не смогла сохранить саму эту сессию. После перезапуска её может не быть в списке."
+
+[is_saved_again]
+en = "This chat is saved again"
+ru = "Этот чат снова сохраняется"
+
+[came_again]
+en = "What Usta could not save before came again and is written."
+ru = "То, что Usta не смогла сохранить раньше, пришло снова и записано."

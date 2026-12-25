@@ -9,6 +9,7 @@ mod brands;
 mod bridge;
 pub mod carried;
 mod choice;
+pub mod closed;
 pub mod cockpit;
 mod code;
 mod column_head;

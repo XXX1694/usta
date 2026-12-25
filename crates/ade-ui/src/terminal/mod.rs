@@ -1,4 +1,5 @@
 mod again;
+mod choice;
 mod ime;
 mod keys;
 mod mouse;
@@ -7,6 +8,7 @@ pub mod palette;
 mod taken;
 mod told;
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use ade_core::time;
@@ -22,9 +24,9 @@ use gpui_kit::{
     Task, TestSupportExt, Window, canvas, div, point, size,
 };
 
+pub(crate) use self::choice::without_gaps;
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
-pub(crate) use self::told::without_gaps;
 use crate::fill;
 use crate::prefs;
 use crate::theme::layout;
@@ -52,6 +54,7 @@ pub fn bind_keys(cx: &mut App) {
 pub enum TerminalViewEvent {
     Started,
     Printed,
+    Moved,
     Typed,
     TitleChanged,
     Exited(Option<i32>),
@@ -72,6 +75,7 @@ pub struct TerminalView {
     exit: Option<Option<i32>>,
     signal: Option<i32>,
     has_printed: bool,
+    has_rested: Cell<bool>,
     title: Option<String>,
     snapshot: Option<Rc<Snapshot>>,
     stale: bool,
@@ -118,6 +122,7 @@ impl TerminalView {
             exit: None,
             signal: None,
             has_printed: false,
+            has_rested: Cell::new(false),
             title: None,
             snapshot: None,
             stale: true,
@@ -192,12 +197,14 @@ impl TerminalView {
     }
 
     fn receive(&mut self, batch: Vec<TerminalEvent>, cx: &mut Context<Self>) {
+        let mut has_moved = false;
         for event in batch {
             match event {
                 TerminalEvent::Wakeup => {
                     if !std::mem::replace(&mut self.has_printed, true) {
                         cx.emit(TerminalViewEvent::Printed);
                     }
+                    has_moved = true;
                 }
                 TerminalEvent::Bell => {}
                 TerminalEvent::Signalled(signal) => self.signal = Some(signal),
@@ -219,6 +226,9 @@ impl TerminalView {
                     }
                 }
             }
+        }
+        if has_moved {
+            cx.emit(TerminalViewEvent::Moved);
         }
         cx.notify();
     }

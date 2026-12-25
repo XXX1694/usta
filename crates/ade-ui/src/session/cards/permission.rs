@@ -167,9 +167,15 @@ pub(in super::super) fn permission(
         let ink = cx.theme().muted_foreground;
         let task = asker.task.as_deref().unwrap_or_default();
         let icon = Role::of_agent(kind, task).icon();
-        emblem(ids::emblem(id), icon, kind.clone(), size::HEADLINE, ink)
-            .test_support()
-            .into_any_element()
+        emblem(
+            ids::emblem(id),
+            icon,
+            kind.clone(),
+            size::HEADLINE.px(),
+            ink,
+        )
+        .test_support()
+        .into_any_element()
     });
     let (beside_it, inline) = match sheet.has_a_lane() {
         true => (sign, None),
