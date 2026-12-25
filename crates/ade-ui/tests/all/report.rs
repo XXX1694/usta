@@ -32,7 +32,7 @@ fn asks(cx: &mut VisualTestContext) {
     frame(cx);
 }
 
-fn report<'a>(room: (f32, f32), cx: &'a mut TestAppContext) -> &'a mut VisualTestContext {
+fn report(room: (f32, f32), cx: &mut TestAppContext) -> &mut VisualTestContext {
     cx.executor().allow_parking();
     let (shell, cx) = open(cx, None);
     bind(&shell, cx);
