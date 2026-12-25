@@ -188,7 +188,10 @@ class Trial:
             "USTA_DRIVER_TEAM": TEAM,
             "USTA_TONGUE": self.tongue,
         }
-        words = [self.place / "Contents/MacOS/Usta", "--data", self.data]
+        projects = [self.room / name for name in ("harbor", "kiln")]
+        for project in projects:
+            run("git", "init", "-q", project)
+        words = [self.place / "Contents/MacOS/Usta", "--data", self.data, *projects]
         log = open(self.room / "told", "w")
         old = subprocess.Popen(words, env=environment, stdout=log, stderr=log, start_new_session=True)
         threading.Thread(target=old.wait, daemon=True).start()
