@@ -211,9 +211,12 @@ fn in_its_own_worktree_it_begins_where_the_first_one_stands(cx: &mut TestAppCont
             git.is_some_and(|git| git.snapshot.head.as_deref() == Some(head.trim()))
         })
     });
+    talk.desk.repo.write("src/draft.txt", "half done\n");
     assert!(talk.goes_on(talk.messages[1], true, cx));
     let fork = talk.opened(cx);
     assert!(fork.slot.is_some());
+    let draft = std::fs::read_to_string(fork.project_root.join("src/draft.txt"));
+    assert_eq!(draft.unwrap(), "half done\n", "and with what it did not");
     assert_ne!(fork.project_root, talk.session.project_root);
     let total = std::fs::read_to_string(fork.project_root.join("src/totals.txt"));
     assert_eq!(total.unwrap(), "42\n", "with what the first one committed");
