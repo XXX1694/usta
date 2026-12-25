@@ -287,6 +287,7 @@ async fn serve(host: &Host, who: Hello, stream: UnixStream) {
         () = hears(host, &who, reads, &outbox) => {}
         _ = says(host, writes, &outbox) => {}
         () = leaves => {}
+        () = outbox.lets_go() => {}
     }
     host.known.goes(who.window, &outbox);
     host.seats.is_left_by(&outbox);

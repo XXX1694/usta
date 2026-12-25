@@ -30,6 +30,7 @@ pub(crate) struct Outbox {
     waiting: Mutex<Waiting>,
     news: Notify,
     room: Notify,
+    lets_go: Notify,
 }
 
 fn is_about(said: &ToWindow, terminal: TerminalId) -> bool {
@@ -83,6 +84,11 @@ impl Outbox {
         drop(waiting);
         tracing::warn!("a window that does not read is let go");
         self.closes();
+        self.lets_go.notify_one();
+    }
+
+    pub(crate) async fn lets_go(&self) {
+        self.lets_go.notified().await;
     }
 
     pub(crate) fn output(&self, terminal: TerminalId, seq: u64, bytes: &[u8]) {

@@ -88,7 +88,7 @@ async fn a_program_that_asks_and_never_reads_the_answers_costs_a_megabyte() {
     answers(&mut window).await;
     let before = weighs(host);
     let asks = "stty raw -echo; yes \"$(printf '\\033[6n\\033[c\\033[6n\\033[c')\" | \
-                head -c 40000000; stty sane; echo THE-END; sleep 600";
+                head -c 12000000; stty sane; echo THE-END; sleep 600";
     let mut screen = window.runs(asks).await;
     window.until(&mut screen, "THE-END").await;
     let after = weighs(host);

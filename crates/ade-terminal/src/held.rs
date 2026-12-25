@@ -192,3 +192,55 @@ impl<H: Hears> Holder<H> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::Command;
+
+    struct Tells(Sender<Vec<u8>>);
+
+    impl Hears for Tells {
+        fn output(&mut self, bytes: &[u8]) {
+            let _ = self.0.send(bytes.to_vec());
+        }
+
+        fn ended(&mut self, _: Option<i32>, _: Option<i32>) {}
+    }
+
+    #[test]
+    fn a_program_that_does_not_read_is_given_a_megabyte_and_the_rest_once_it_reads() {
+        let script =
+            "stty raw -echo; echo up; sleep 2; head -c 1000000 > /dev/null; echo read; cat";
+        let options = SpawnOptions::new(Command::new("/bin/sh", ["-c", script]));
+        let (tell, told) = channel();
+        let line = hold(&options, |_| Tells(tell)).unwrap();
+        let mut seen = Vec::new();
+        let mut until = |words: &str| {
+            while !String::from_utf8_lossy(&seen).contains(words) {
+                seen.extend(told.recv_timeout(Duration::from_secs(60)).unwrap());
+            }
+        };
+        until("up");
+        let taken = (0..64)
+            .filter(|_| line.write(vec![b'x'; 64 * 1024]))
+            .count();
+        assert!((15..=17).contains(&taken), "{taken} of 64 pieces");
+        assert!(
+            !line.write(vec![b'x'; MOST_UNREAD + 1]),
+            "not in one piece either"
+        );
+        until("read");
+        let begun = Instant::now();
+        while !line.write("word\n") {
+            assert!(
+                begun.elapsed() < Duration::from_secs(60),
+                "there is room again"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+        until("word");
+    }
+}
