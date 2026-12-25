@@ -40,11 +40,12 @@ impl SessionView {
         let inset = self.sheet().text_left(wide) - size::ICON - space::S2;
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
-        let place = place(session, project);
-        let hint = match place.is_empty() {
+        let whole = whole_place(session, project);
+        let hint = match whole.is_empty() {
             true => session.shown_title().to_owned(),
-            false => format!("{}\n{place}", session.shown_title()),
+            false => format!("{}\n{whole}", session.shown_title()),
         };
+        let place = place(session, project);
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
             false => session.agent_status,
@@ -148,16 +149,25 @@ fn tells(status: AgentStatus) -> bool {
     )
 }
 
-pub(super) fn place(session: &TaskSession, project: Option<&Project>) -> String {
-    [
+fn place(session: &TaskSession, project: Option<&Project>) -> String {
+    joined([
+        project.map(|project| project.name.clone()),
+        None,
+        session.slot.map(say::session::worktree),
+    ])
+}
+
+pub(super) fn whole_place(session: &TaskSession, project: Option<&Project>) -> String {
+    joined([
         project.map(|project| project.name.clone()),
         session.branch.clone(),
         session.slot.map(say::session::worktree),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(" · ")
+    ])
+}
+
+fn joined(parts: [Option<String>; 3]) -> String {
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
+    parts.join(" · ")
 }
 
 fn status_dot(status: AgentStatus, cx: &App) -> impl IntoElement + use<> {
