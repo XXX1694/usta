@@ -1,8 +1,14 @@
+use std::time::SystemTime;
+
+use ade_core::time;
 use ade_project::knowledge::{
     About, Clash, Loads, Measure, NotLoaded, NoteKind, Owner, Source, about,
 };
 use ade_words as say;
 use ade_words::figures::grouped;
+use chrono::DateTime;
+
+use crate::trouble::reset_time;
 
 pub(super) fn owner(owner: &Owner) -> String {
     match owner {
@@ -20,6 +26,10 @@ pub(super) fn label(source: &Source, names: impl Fn(&std::path::Path) -> String)
         Some(included) => say::knowledge::from_a_line(names(&included.by), grouped(included.line)),
         None => owner(&source.owner),
     }
+}
+
+pub(super) fn loaded(at: SystemTime) -> String {
+    say::knowledge::loaded_at(reset_time(DateTime::from(at), time::now()))
 }
 
 pub(super) fn weight(tokens: usize) -> String {
