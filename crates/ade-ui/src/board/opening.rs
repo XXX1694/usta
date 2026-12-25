@@ -190,7 +190,7 @@ pub fn way_back(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
     let known = cockpit.read(cx);
     let label = known.selected_session().map_or_else(
         || say::board::home().to_owned(),
-        |session| session.title.clone(),
+        |session| session.shown_title().to_owned(),
     );
     let to = known.selected_session().map(|session| session.id);
     let cockpit = cockpit.clone();
