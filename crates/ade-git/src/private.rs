@@ -1,128 +1,87 @@
+mod within;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use ade_core::veil::{Reading, Values};
+
+pub use ade_core::is_private;
+
+use crate::error::GitError;
+use crate::include::{HIDDEN, is_a_folder, paths_in};
+use crate::repo;
+use crate::run::Git;
+
 pub(crate) const SECRETS: [&str; 3] = [".env", ".env.*", "!.env.example"];
-const ENVIRONMENT: &str = ".env";
-const FOR_EVERYBODY: [&str; 5] = [".example", ".sample", ".template", ".dist", ".pub"];
-const WHOLE_NAMES: [&str; 12] = [
-    ".netrc",
-    ".pgpass",
-    ".pypirc",
-    ".htpasswd",
-    ".git-credentials",
-    ".dockercfg",
-    "service-account.json",
-    ".envrc",
-    ".npmrc",
-    "kubeconfig",
-    "token",
-    "token.txt",
+const SEEN: [&str; 5] = [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
 ];
-const KEYS_OF_A_CLOUD: [&str; 4] = [
-    "firebase-adminsdk",
-    "serviceaccount",
-    "service-account",
-    "service_account",
-];
-const KEPT_IN: [&str; 4] = [".ssh", ".aws", ".gnupg", ".kube"];
-const ENDS: [&str; 14] = [
-    ".env",
-    ".pem",
-    ".key",
-    ".p8",
-    ".p12",
-    ".pfx",
-    ".jks",
-    ".keystore",
-    ".kdbx",
-    ".ppk",
-    ".tfvars",
-    ".tfstate",
-    ".tfstate.backup",
-    ".ovpn",
-];
-const KEYS_OF_SSH: [&str; 4] = ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"];
-const NAMED_SECRET: [&str; 4] = ["secret", "credential", "password", "client_secret"];
-const HOLDS_VALUES: [&str; 8] = ["json", "yml", "yaml", "toml", "ini", "txt", "csv", "xml"];
+const MOST_FILES: usize = 200;
+const LARGEST: u64 = 256 * 1024;
 
-pub fn is_private(path: &str) -> bool {
-    let path = path.to_lowercase();
-    let (folders, name) = path.rsplit_once('/').unwrap_or(("", &path));
-    if FOR_EVERYBODY.iter().any(|end| name.ends_with(end)) {
-        return false;
-    }
-    let is_environment = name
-        .strip_prefix(ENVIRONMENT)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
-    is_environment
-        || WHOLE_NAMES.contains(&name)
-        || ENDS.iter().any(|end| name.ends_with(end))
-        || KEYS_OF_SSH.iter().any(|key| name.starts_with(key))
-        || folders.split('/').any(|folder| KEPT_IN.contains(&folder))
-        || is_named_secret(name)
-        || is_key_of_a_cloud(name)
+pub fn secrets_of(folder: &Path) -> Values {
+    let Ok((root, project)) = houses(folder) else {
+        return secrets_in(beside(folder));
+    };
+    let places = [Some(root), project].into_iter().flatten();
+    let learned: Vec<Values> = places
+        .map(|place| secrets_in(private_files(&place).unwrap_or_else(|_| beside(&place))))
+        .collect();
+    Values::together(&learned)
 }
 
-fn is_key_of_a_cloud(name: &str) -> bool {
-    name.ends_with(".json") && KEYS_OF_A_CLOUD.iter().any(|key| name.contains(key))
+pub fn read_secrets(file: &Path) -> Reading {
+    let is_small = fs::metadata(file).is_ok_and(|about| about.len() <= LARGEST);
+    let text = is_small.then(|| fs::read(file).ok()).flatten();
+    let text = text.filter(|text| !text.contains(&0));
+    text.map_or_else(Reading::default, |text| {
+        Reading::of(&String::from_utf8_lossy(&text))
+    })
 }
 
-fn is_named_secret(name: &str) -> bool {
-    let (stem, end) = name.rsplit_once('.').unwrap_or((name, ""));
-    let says_so = NAMED_SECRET.iter().any(|word| stem.starts_with(word));
-    says_so && (end.is_empty() || HOLDS_VALUES.contains(&end))
+pub fn secrets_in(files: impl IntoIterator<Item = PathBuf>) -> Values {
+    let small = files.into_iter().filter(|file| {
+        fs::metadata(file).is_ok_and(|about| about.is_file() && about.len() <= LARGEST)
+    });
+    let texts = small
+        .take(MOST_FILES)
+        .filter_map(|file| fs::read(file).ok());
+    let texts = texts.filter(|text| !text.contains(&0));
+    Values::written_in(texts.map(|text| String::from_utf8_lossy(&text).into_owned()))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+fn houses(folder: &Path) -> Result<(PathBuf, Option<PathBuf>), GitError> {
+    let repo = repo::open(folder)?;
+    let common = repo::common_dir(&repo)?;
+    let is_a_copy = repo::git_dir(&repo)? != common && common.ends_with(".git");
+    let project = common.parent().filter(|_| is_a_copy);
+    Ok((repo::root(&repo)?, project.map(Path::to_path_buf)))
+}
 
-    #[test]
-    fn a_file_with_secrets_is_known_by_its_name() {
-        for path in [
-            ".env",
-            "web/.env.local",
-            "web/.ENV.Production",
-            "deploy/prod.env",
-            "certs/server.pem",
-            "certs/server.key",
-            "AuthKey_AB12.p8",
-            "id_ed25519",
-            "keys/id_rsa_work",
-            ".aws/config",
-            "secrets.yaml",
-            "config/credentials.json",
-            "credentials",
-            "serviceAccountKey.json",
-            "shop-1a2b-firebase-adminsdk-x9.json",
-            ".envrc",
-            "web/.npmrc",
-            "infra/prod.tfvars",
-            "infra/terraform.tfstate",
-            "kubeconfig",
-            ".kube/config",
-            "token.txt",
-        ] {
-            assert!(is_private(path), "{path}");
-        }
-    }
+fn private_files(folder: &Path) -> Result<Vec<PathBuf>, GitError> {
+    let git = Git::at(folder);
+    let hidden = paths_in(&git.run(&HIDDEN)?);
+    let (folders, mut paths): (Vec<PathBuf>, Vec<PathBuf>) =
+        hidden.into_iter().partition(|path| is_a_folder(path));
+    paths.extend(paths_in(&git.run(&SEEN)?));
+    paths.retain(|path| is_private(&path.to_string_lossy()));
+    paths.sort_unstable();
+    paths.dedup();
+    paths.extend(within::private_within(folder, &folders));
+    Ok(paths.into_iter().map(|path| folder.join(path)).collect())
+}
 
-    #[test]
-    fn a_file_for_everybody_stays_one() {
-        for path in [
-            ".env.example",
-            "web/.env.sample",
-            "id_ed25519.pub",
-            "src/environment.ts",
-            "src/env.rs",
-            "src/secrets.rs",
-            "src/credentials_form.tsx",
-            "docs/keys.md",
-            "id_card.svg",
-            "src/token.rs",
-            "src/service_account.rs",
-            "infra/main.tf",
-            "infra/prod.tfvars.example",
-            "README.md",
-        ] {
-            assert!(!is_private(path), "{path}");
-        }
-    }
+fn beside(folder: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    let files = entries.map(|entry| entry.path());
+    files
+        .filter(|file| {
+            let name = file.file_name().unwrap_or_default();
+            is_private(&name.to_string_lossy())
+        })
+        .collect()
 }

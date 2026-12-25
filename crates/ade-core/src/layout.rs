@@ -19,6 +19,14 @@ pub struct WindowPlace {
     pub height: f32,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Beside {
+    pub session: SessionId,
+    pub other: SessionId,
+    pub share: f32,
+    pub is_right: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
@@ -43,6 +51,12 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub left_at: Option<i64>,
     #[serde(deserialize_with = "readable")]
+    pub beside: Option<Beside>,
+    #[serde(deserialize_with = "readable")]
+    pub panel_window: Option<WindowPlace>,
+    #[serde(deserialize_with = "readable")]
+    pub panel_stays_with: Option<SessionId>,
+    #[serde(deserialize_with = "readable")]
     pub release_asked_at: Option<i64>,
     #[serde(deserialize_with = "readable")]
     pub release: Option<String>,
@@ -56,6 +70,10 @@ pub struct Layout {
     pub release_folds_at: Option<(f32, f32)>,
     #[serde(deserialize_with = "each_readable")]
     pub release_notes: Vec<String>,
+    #[serde(deserialize_with = "each_readable")]
+    pub release_headlines: Vec<String>,
+    #[serde(deserialize_with = "readable")]
+    pub knows_the_way_up: bool,
     #[serde(deserialize_with = "each_readable")]
     pub in_worktrees: Vec<ProjectId>,
     #[serde(deserialize_with = "each_readable")]

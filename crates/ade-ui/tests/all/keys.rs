@@ -11,7 +11,7 @@ use ade_ui::{Shell, command_palette, ids, shortcuts};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, Focusable as _, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, Focusable as _, TestAppContext, VisualTestContext, px, size};
 use tempfile::TempDir;
 
 fn with_keys(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Cockpit> {
@@ -299,6 +299,7 @@ fn a_settings_file_that_cannot_be_read_is_said_and_left_alone(cx: &mut TestAppCo
     cx.executor().allow_parking();
     cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
     let cockpit = with_keys(&shell, cx);
+    cx.simulate_resize(size(px(1440.), px(1600.)));
 
     press(cx, "cmd-,");
     assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);

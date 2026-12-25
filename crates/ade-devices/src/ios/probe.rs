@@ -1,9 +1,7 @@
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use ade_core::ChildOutput;
-
-use crate::program::Program;
+use ade_core::{ChildOutput, Program};
 
 use super::QUICK;
 

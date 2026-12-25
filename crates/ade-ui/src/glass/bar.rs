@@ -6,12 +6,13 @@ use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Hsla, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Hsla, SharedString, TestSupportExt, div, transparent_black};
 
 use super::screen::Screen;
 use crate::fill;
 use crate::ids;
 use crate::surface::Card;
+use crate::tokens::cursor::size as cursor;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, row_icon};
 use crate::words::Words as _;
@@ -73,7 +74,7 @@ impl Screen {
             },
             State::Live if self.is_still() => Said {
                 note: Some(say::glass::nothing_changes_on_screen().into()),
-                ..quiet(say::glass::still().into())
+                ..quiet(say::glass::live().into())
             },
             State::Live => Said {
                 color: theme.success,
@@ -119,13 +120,19 @@ impl Screen {
             })
             .test_support();
         let who = h_flex()
-            .h(size::ROW)
-            .flex_auto()
-            .max_w_full()
+            .absolute()
+            .inset_0()
             .gap(space::S3)
             .child(state)
             .children(second)
             .child(self.holder(cx));
+        let who = div()
+            .relative()
+            .h(size::ROW)
+            .flex_auto()
+            .max_w_full()
+            .child(self.room_of_the_words())
+            .child(who);
         let acts = h_flex()
             .h(size::ROW)
             .flex_none()
@@ -144,6 +151,29 @@ impl Screen {
             .child(who)
             .child(acts)
             .into_any_element()
+    }
+
+    fn room_of_the_words(&self) -> impl IntoElement {
+        let source = &self.status().source;
+        let is_named = source.not_the_best.is_some() && !self.is_narrow();
+        let second = is_named.then(|| say::again(&source.name).into_owned());
+        let holder = h_flex()
+            .gap(space::S2)
+            .child(div().size(cursor::SIGN))
+            .child(self.agent_has_it());
+        h_flex()
+            .h_0()
+            .overflow_hidden()
+            .invisible()
+            .gap(space::S3)
+            .child(
+                h_flex()
+                    .gap(space::S2)
+                    .child(dot(transparent_black()))
+                    .child(say::glass::live()),
+            )
+            .children(second.map(SharedString::from))
+            .child(holder)
     }
 
     fn buttons(&self, cx: &Context<Self>) -> Option<AnyElement> {

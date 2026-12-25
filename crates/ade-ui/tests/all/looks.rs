@@ -1,6 +1,7 @@
-use ade_core::LookChoice;
-use ade_ui::look::{self, ActiveLook as _, Look};
-use ade_ui::{ids, prefs, shortcuts};
+use ade_core::{Density, LookChoice};
+use ade_ui::look::{self, ActiveLook as _, Look, shelf};
+use ade_ui::prefs::{self, Loaded};
+use ade_ui::{ids, shortcuts};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Background, Hsla, TestAppContext, VisualTestContext, px, size};
@@ -96,4 +97,118 @@ fn a_new_look_reaches_what_is_open(cx: &mut TestAppContext) {
     cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look.follows_system = true));
     frame(cx);
     assert!(!has(cx, ids::SETTINGS_THEME) && has(cx, ids::SETTINGS_BY_DAY));
+}
+
+#[gpui_kit::test]
+fn a_chosen_accent_dyes_the_look_that_is_worn(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.update(|_, cx| look::wear(look::usual(), false, cx));
+    let accent = |cx: &mut VisualTestContext| cx.update(|_, cx| cx.look().accent.agent);
+    let own = accent(cx);
+    cx.update(|_, cx| {
+        prefs::change(cx, |prefs| {
+            prefs.look.accent = Some(look::accent::READY[1].to_owned());
+        });
+    });
+    let blue = accent(cx);
+    assert_ne!(blue, own);
+    assert_eq!(cx.update(|_, cx| cx.theme().primary), blue);
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look.theme = Some("light".to_owned())));
+    assert_ne!(accent(cx), blue, "it is darker on a light page");
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::SETTINGS_ACCENT).is_some()));
+    cx.update(|_, cx| {
+        prefs::change(cx, |prefs| {
+            prefs.look.accent = None;
+            prefs.look.theme = None;
+        });
+    });
+    assert_eq!(accent(cx), own);
+}
+
+#[gpui_kit::test]
+fn a_font_that_this_mac_lacks_gives_way_to_the_system_one(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let themes = home.path().join("themes");
+    std::fs::create_dir(&themes).unwrap();
+    let kesh = "name = \"Кеш\"\n[font]\nui = \"Kesh Sans\"\n";
+    std::fs::write(themes.join("kesh.toml"), kesh).unwrap();
+    let (shell, cx) = open(cx, None);
+    let settings = home.path().join("settings.json");
+    cx.update(|_, cx| {
+        look::wear(look::usual(), false, cx);
+        prefs::install(Loaded::read(Some(settings)), cx);
+        prefs::change(cx, |prefs| prefs.look.theme = Some("own:kesh".to_owned()));
+    });
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    let choose = |font: Option<&str>, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            prefs::change(cx, |prefs| prefs.look.font = font.map(str::to_owned));
+        });
+        frame(cx);
+        cx.update(|window, cx| {
+            let button = window.find(ids::SETTINGS_FONT);
+            let shown = button.label().unwrap_or_default().to_owned();
+            (shown, cx.look().fonts.words.clone())
+        })
+    };
+    let worn = |name: &str| Some(name.to_owned());
+    let of_the_theme = choose(None, cx);
+    assert_eq!(
+        of_the_theme,
+        ("As in the theme, Kesh Sans".to_owned(), None),
+        "the system one stands in"
+    );
+    let foreign = choose(Some("Somebody Sans"), cx);
+    assert_eq!(foreign, ("Somebody Sans".to_owned(), None));
+    let serif = choose(Some("New York"), cx);
+    assert_eq!(serif, ("New York".to_owned(), worn("New York")));
+    let family = cx.update(|_, cx| cx.theme().font_family.to_string());
+    assert_eq!(family, ".AppleSystemUIFontSerif");
+    let file = cx.update(|_, cx| cx.look().written("Кеш", Density::Usual));
+    assert!(file.contains("ui = \"New York\""), "{file}");
+    assert_eq!(choose(Some("system"), cx).1, worn("system"));
+}
+
+#[gpui_kit::test]
+fn a_theme_of_ones_own_is_worn_and_stays_when_its_file_breaks(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let themes = home.path().join("themes");
+    let file = themes.join("kesh.toml");
+    std::fs::create_dir(&themes).unwrap();
+    let kesh = "name = \"Кеш\"\nbase = \"light\"\n[ground]\npage = \"#fff8f0\"\n";
+    std::fs::write(&file, kesh).unwrap();
+    let (shell, cx) = open(cx, None);
+    let settings = home.path().join("settings.json");
+    cx.update(|_, cx| {
+        look::wear(look::usual(), false, cx);
+        prefs::install(Loaded::read(Some(settings)), cx);
+        prefs::change(cx, |prefs| prefs.look.theme = Some("own:kesh".to_owned()));
+    });
+    let worn = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| (cx.look().id.clone(), cx.theme().background))
+    };
+    let own = worn(cx);
+    assert_eq!(own.0, "own:kesh");
+    assert_ne!(own.1, page(look::named("light").unwrap()));
+
+    std::fs::write(&file, "name = \"Кеш\"\n[ground]\npage = \"#fff8\"\n").unwrap();
+    cx.update(|_, cx| shelf::look_again(cx));
+    frame(cx);
+    assert_eq!(worn(cx), own, "the last look stays");
+
+    std::fs::write(&file, kesh.replace("#fff8f0", "#f0f8ff")).unwrap();
+    cx.update(|_, cx| shelf::look_again(cx));
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    assert_ne!(worn(cx), own, "the mended file is worn at once");
+    cx.update(|window, _| {
+        for id in [ids::SETTINGS_ADD_THEME, ids::SETTINGS_SAVE_THEME] {
+            assert!(window.try_find(id).is_some(), "{id}");
+        }
+    });
 }

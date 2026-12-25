@@ -104,7 +104,7 @@ ru = "Доверять папке…"
 
 [use_xcode_dots]
 en = "Use Xcode…"
-ru = "Переключить на Xcode…"
+ru = "Выбрать Xcode…"
 
 [download_it_dots]
 en = "Download it…"
@@ -128,7 +128,7 @@ ru = "Доверять этой папке"
 
 [use_xcode]
 en = "Use Xcode"
-ru = "Переключить на Xcode"
+ru = "Выбрать Xcode"
 
 [download_iphone_simulator]
 en = "Download the iPhone simulator"
@@ -817,6 +817,24 @@ ru = "Usta запомнит команду и повторит её по кно�
 [app_is_not_running]
 en = "The app is not running"
 ru = "Приложение не запущено"
+
+[not_running]
+en = "Not running"
+ru = "Не запущено"
+
+[a_page_of_its_own]
+with = ["port"]
+en = "This worktree has a page of its own, on port {port}."
+ru = "У этой копии своя страница, порт {port}."
+
+[port_left_to_another]
+with = ["taken", "port"]
+en = "Port {taken} is taken by another program, so the page is on {port}."
+ru = "Порт {taken} занят другой программой, страница на {port}."
+
+[app_starts]
+en = "Starting…"
+ru = "Запускается…"
 
 [start_it_and_its]
 en = "Start it, and its page shows here."

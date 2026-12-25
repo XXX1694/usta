@@ -5,7 +5,7 @@ use std::process::{Child, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
 
-use crate::program::Program;
+use ade_core::Program;
 
 const SHELL: &str = "/bin/sh";
 const SIMULATOR: &str = "USTA_SIMULATOR";

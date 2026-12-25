@@ -6,6 +6,7 @@ use ade_words as say;
 use gpui_kit::{App, Context, Focusable as _, PathPromptOptions, Window};
 
 use super::SessionView;
+use crate::layout_memory;
 use crate::status::agent_name;
 
 pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
@@ -29,7 +30,11 @@ impl SessionView {
             .shown
             .and_then(|session| self.cockpit.read(cx).state().timeline(session))
             .is_some_and(|timeline| timeline.awaiting_user().is_some());
-        let text = placeholder(agent, self.goal.mode, card);
+        let is_told = self.tells_the_way_up.is_some() && self.tells_the_way_up == self.shown;
+        let text = match is_told && !self.goal.mode && !card {
+            true => say::editing::up_brings_it_back().to_owned(),
+            false => placeholder(agent, self.goal.mode, card),
+        };
         if self.placeholder != text {
             self.placeholder.clone_from(&text);
             self.composer.update(cx, |composer, cx| {
@@ -62,15 +67,28 @@ impl SessionView {
         }
         let text = self.message(cx);
         let ended = self.shown.filter(|id| self.comes_back(*id, cx));
-        if self.queue_or_submit(&text, now, cx) {
+        let went = match self.stops_before_it_sends(cx) {
+            true => self.stops_and_sends(&text, cx),
+            false => self.queue_or_submit(&text, now, cx),
+        };
+        if went {
             self.composer
                 .update(cx, |composer, cx| composer.set_value("", window, cx));
             if let Some(session) = self.shown {
                 self.clear_the_shelf(session, cx);
             }
+            self.gives_the_draft_back(window, cx);
+            self.tells_once_of_the_way_up(cx);
             if let Some(ended) = ended {
                 self.resume(ended, window, cx);
             }
+        }
+    }
+
+    fn tells_once_of_the_way_up(&mut self, cx: &mut Context<Self>) {
+        if !layout_memory::current(cx).knows_the_way_up {
+            layout_memory::change(cx, |kept| kept.knows_the_way_up = true);
+            self.tells_the_way_up = self.shown;
         }
     }
 
@@ -132,25 +150,44 @@ impl SessionView {
     }
 
     pub fn take_drafts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.shown else {
-            return;
-        };
-        let drafts = self
-            .cockpit
-            .update(cx, |cockpit, _| cockpit.take_drafts(session));
-        if drafts.is_empty() {
-            return;
+        if self.cockpit.read(cx).selected() != self.shown {
+            self.follow_selection(window, cx);
         }
+        let mut offered = self
+            .cockpit
+            .update(cx, |cockpit, _| cockpit.take_drafts())
+            .into_iter()
+            .peekable();
+        while let Some((session, first)) = offered.next() {
+            let mut drafts = vec![first];
+            while let Some((_, next)) = offered.next_if(|(owner, _)| *owner == session) {
+                drafts.push(next);
+            }
+            self.takes_in(session, &drafts, window, cx);
+        }
+    }
+
+    fn takes_in(
+        &mut self,
+        session: SessionId,
+        drafts: &[String],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.shelf.take_the_promise_back(session);
         let mut words = Vec::with_capacity(drafts.len());
-        for draft in &drafts {
+        for draft in drafts {
             let Opened { words: said, files } = enclosed::opened(draft);
             let root = self.root_of(session, cx).unwrap_or_default();
             let files: Vec<PathBuf> = files.into_iter().map(|file| root.join(file)).collect();
             self.put_files(session, &files, window, cx);
             words.push(said);
         }
-        let written = self.composer.read(cx).value().to_string();
+        let is_shown = self.shown == Some(session);
+        let (written, goal) = match is_shown {
+            true => (self.composer.read(cx).value().to_string(), self.goal.mode),
+            false => self.drafts.of(session),
+        };
         let written = match ade_project::is_first_task(&written) {
             true => String::new(),
             false => written,
@@ -161,6 +198,11 @@ impl SessionView {
             "\n"
         };
         let text = format!("{written}{glue}{}", words.join("\n"));
+        if !is_shown {
+            self.drafts.put(session, text, goal);
+            self.keep_unsent(session, cx);
+            return;
+        }
         self.write_words(text, window, cx);
         self.composer
             .update(cx, |composer, cx| composer.focus(window, cx));

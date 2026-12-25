@@ -1,4 +1,4 @@
-use gpui_kit::{App, Context, Pixels};
+use gpui_kit::{App, Context, Pixels, Window};
 
 use crate::folio::measure;
 use crate::panel::Panel;
@@ -17,16 +17,23 @@ impl Panel {
     }
 
     pub(super) fn can_split(&self, cx: &App) -> bool {
-        self.cockpit.read(cx).widest_panel() >= measure::SPLIT
+        let view = self.cockpit.read(cx);
+        match view.panel_is_apart() {
+            true => self.review.columns.roomy,
+            false => view.widest_panel() >= measure::SPLIT,
+        }
     }
 
-    pub(in crate::panel) fn measure_columns(&mut self, cx: &App) {
-        self.review.columns.roomy = self.cockpit.read(cx).panel_width() >= measure::SPLIT;
+    pub(in crate::panel) fn measure_columns(&mut self, window: &Window, cx: &App) {
+        self.review.columns.roomy = self.width(window, cx) >= measure::SPLIT;
     }
 
     pub fn set_split(&mut self, split: bool, cx: &mut Context<Self>) {
         let columns = &mut self.review.columns;
         columns.split = split;
+        if self.cockpit.read(cx).panel_is_apart() {
+            return cx.notify();
+        }
         let width = self.cockpit.read(cx).panel_width();
         let wanted = if split {
             columns.before = (width < measure::SPLIT).then_some(width);

@@ -19,6 +19,10 @@ fn says(cx: &mut VisualTestContext) -> (String, Bounds<Pixels>) {
     })
 }
 
+fn is_there(cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, _| window.try_find(ids::CHANGES_COMMIT).is_some())
+}
+
 fn is_noted(cx: &mut VisualTestContext) -> bool {
     cx.update(|window, _| window.try_find(ids::CHANGES_NOTE).is_some())
 }
@@ -34,6 +38,7 @@ fn commits(desk: &Desk, cx: &mut VisualTestContext) {
 fn the_button_becomes_its_own_answer_on_the_same_place(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
+    desk.edit(cx);
     let place = says(cx).1;
     commits(&desk, cx);
     assert_eq!(says(cx), ("Committing".to_owned(), place));
@@ -42,7 +47,7 @@ fn the_button_becomes_its_own_answer_on_the_same_place(cx: &mut TestAppContext) 
     assert_eq!(says(cx), ("Committed".to_owned(), place));
     assert!(!is_noted(cx), "nothing says it a second time");
     live_for(RESTS, cx);
-    assert_eq!(says(cx), ("Commit".to_owned(), place));
+    assert!(!is_there(cx), "nothing is left to commit");
     assert!(!is_noted(cx), "and nothing comes after it");
     wait_for_commits(&shell, 3, cx);
     pass(UNTIL_IT_STANDS, cx);
@@ -89,6 +94,7 @@ fn with_reduce_motion_the_words_change_and_nothing_moves(cx: &mut TestAppContext
     let (shell, cx) = open(cx, None);
     cx.update(|_, cx| cx.set_reduce_motion(true));
     let desk = desk(&shell, cx);
+    desk.edit(cx);
     let place = says(cx).1;
     commits(&desk, cx);
     desk.wait_for_git(cx);
@@ -97,5 +103,5 @@ fn with_reduce_motion_the_words_change_and_nothing_moves(cx: &mut TestAppContext
     let_the_toolkit_rest(cx);
     assert_eq!(pass(6, cx), 0, "nothing asks for a frame");
     live_for(RESTS, cx);
-    assert_eq!(says(cx), ("Commit".to_owned(), place));
+    assert!(!is_there(cx), "nothing is left to commit");
 }

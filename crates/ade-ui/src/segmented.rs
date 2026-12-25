@@ -4,13 +4,14 @@ use ade_words as say;
 use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ElementId, Hsla, SharedString, Window, div};
+use gpui_kit::{App, ElementId, FontWeight, Hsla, Pixels, SharedString, Window, div, px};
 
 use self::underline::Marked;
 use crate::agent_look::Sign;
 use crate::figures::count as rolled;
 use crate::fill;
-use crate::tokens::{Type, inner_ring, radius, size, space, toc::HOVERED};
+use crate::team::measure::width_of;
+use crate::tokens::{Type, face, inner_ring, radius, size, space, toc::HOVERED};
 
 pub struct Segment {
     label: SharedString,
@@ -56,6 +57,15 @@ impl Segment {
         self
     }
 
+    fn width(&self, window: &Window, cx: &App) -> Pixels {
+        let text = |text: &str, weight| width_of(text, face::META.px(), weight, window, cx);
+        let signs = (size::DOT + space::S1) * self.signs.len() as f32;
+        let count = self.count.map_or(Pixels::ZERO, |(count, _)| {
+            px(text(&count.to_string(), FontWeight::NORMAL)) + space::S1
+        });
+        px(text(&self.label, FontWeight::MEDIUM)) + signs + count
+    }
+
     fn spoken(&self) -> SharedString {
         match self.missing {
             Some(why) => format!("{}, {why}", self.label).into(),
@@ -65,9 +75,13 @@ impl Segment {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+fn usual_pad() -> Pixels {
+    space::S2 + space::S0_5
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum Spread {
-    Content,
+    Content(Pixels),
     Lane,
 }
 
@@ -78,7 +92,33 @@ pub fn segmented(
     pick: impl Fn(&usize, &mut Window, &mut App) + Clone + 'static,
     cx: &App,
 ) -> Tabs {
-    track(id, segments, selected, Spread::Content, pick, cx).flex_none()
+    let spread = Spread::Content(usual_pad());
+    track(id, segments, selected, spread, pick, cx).flex_none()
+}
+
+pub fn segmented_within(
+    room: Pixels,
+    id: &'static str,
+    segments: impl IntoIterator<Item = Segment>,
+    selected: usize,
+    pick: impl Fn(&usize, &mut Window, &mut App) + Clone + 'static,
+    (window, cx): (&Window, &App),
+) -> Tabs {
+    let mut segments: Vec<Segment> = segments.into_iter().collect();
+    let gaps = segments.len().saturating_sub(1) as f32;
+    let fits = |segments: &[Segment], pad: Pixels| {
+        let words = segments.iter().map(|segment| segment.width(window, cx));
+        let air = (pad * 2. + space::S1) * gaps;
+        words.fold(air, |sum, word| sum + word) <= room
+    };
+    let pad = match fits(&segments, usual_pad()) {
+        true => usual_pad(),
+        false => space::S1,
+    };
+    if !fits(&segments, pad) {
+        segments.iter_mut().for_each(|segment| segment.count = None);
+    }
+    track(id, segments, selected, Spread::Content(pad), pick, cx).flex_none()
 }
 
 pub fn segmented_lane(
@@ -108,7 +148,10 @@ fn track(
     let hover = fill::hover(cx);
     let pressed = fill::pressed(cx);
     let focus = inner_ring(theme.ring);
-    let pad = space::S2 + space::S0_5;
+    let pad = match spread {
+        Spread::Content(pad) => pad,
+        Spread::Lane => usual_pad(),
+    };
     let marked = Marked::default();
     let line = marked
         .clone()

@@ -328,9 +328,11 @@ impl Render for Reader {
         let detail = self.detail(cx).filter(|detail| detail.id == id);
         let body = if let Some(fault) = failed {
             let cockpit = self.chronicle.read(cx).cockpit();
+            let is_beside = cockpit.read(cx).fit().panel;
+            let notice = Notice::new(ids::COMMIT_PAGE, *fault, cockpit);
             div()
                 .p(space::S5)
-                .child(Notice::new(ids::COMMIT_PAGE, *fault, cockpit))
+                .child(notice.yields_when(is_beside))
                 .into_any_element()
         } else if let Some(detail) = detail {
             self.follow(&detail);

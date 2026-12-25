@@ -14,7 +14,7 @@ fn held(open: &Open) -> MutexGuard<'_, BTreeMap<String, Arc<TraceEvent>>> {
     open.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub(crate) fn number_of(row: &TraceEvent) -> Option<(&str, bool)> {
+pub fn number_of(row: &TraceEvent) -> Option<(&str, bool)> {
     match &row.payload {
         TracePayload::Permission {
             request_id,
@@ -56,7 +56,8 @@ impl Cards {
         }
     }
 
-    pub(crate) fn waiting(&self) -> Vec<Arc<TraceEvent>> {
-        held(&self.open).values().cloned().collect()
+    pub(crate) fn are_told(&self, mut tell: impl FnMut(Arc<TraceEvent>)) {
+        let open = held(&self.open);
+        open.values().for_each(|card| tell(Arc::clone(card)));
     }
 }

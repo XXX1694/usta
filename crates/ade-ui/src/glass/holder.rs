@@ -73,10 +73,10 @@ impl Screen {
 
     pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
         if self.live().hold().is_held() {
-            let name = if self.is_waited_for() && !self.is_narrow() {
-                say::glass::you_agent_waits()
-            } else {
-                say::glass::you()
+            let name = match (self.is_narrow(), self.is_waited_for()) {
+                (true, _) => say::glass::you(),
+                (false, true) => say::glass::agent_waits(),
+                (false, false) => say::glass::you_have_it(),
             };
             return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
         }
@@ -89,7 +89,14 @@ impl Screen {
                 let ink = cx.theme().muted_foreground;
                 self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink))
             }
-            None => self.held_by(sign, SharedString::from(say::glass::agent())),
+            None => self.held_by(sign, SharedString::from(self.agent_has_it())),
+        }
+    }
+
+    pub(super) fn agent_has_it(&self) -> &'static str {
+        match self.is_narrow() {
+            true => say::glass::agent(),
+            false => say::glass::agent_uses_it(),
         }
     }
 

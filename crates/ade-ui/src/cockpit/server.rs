@@ -1,32 +1,36 @@
 use std::collections::{HashMap, HashSet};
-use std::net::{TcpStream, ToSocketAddrs};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_core::{SessionId, Surface};
 use ade_project::{Ended, ProjectError, Run, where_it_stands, why_it_ended};
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
+use super::door::{answers, door_of, is_here};
 use super::{Cockpit, PanelTab, RunState, Saved};
-use crate::fault::{Fault, about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app};
+use crate::fault::{
+    Fault, about_a_copy_at_rest, about_an_app_at_rest, about_an_app_that_never_ran,
+    about_an_ended_app,
+};
 use crate::sight;
 use crate::terminals::RUN_TAB;
 
 const KNOCKS_EVERY: Duration = Duration::from_secs(2);
 const KNOCKS_AT_REST: Duration = Duration::from_secs(10);
+const EVERY_SECOND: Duration = Duration::from_secs(1);
 const SOON: Duration = Duration::from_millis(500);
 const LOOKS_SOON: usize = 20;
-const PATIENCE: Duration = Duration::from_millis(400);
 const LAST_LINES: usize = 40;
 const NO_COMMANDS: [Option<&str>; 2] = [None, None];
-const HTTP: u16 = 80;
-const HTTPS: u16 = 443;
+const STARTS_WITHIN: Duration = Duration::from_secs(60);
+pub(crate) const TAKES_LONG: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub(super) struct Servers {
     answers: HashMap<SessionId, bool>,
     freed: HashSet<SessionId>,
     said: HashMap<SessionId, String>,
+    began: HashMap<SessionId, Instant>,
     knocking: Option<(SessionId, Task<()>)>,
 }
 
@@ -35,6 +39,7 @@ impl Servers {
         self.answers.remove(&id);
         self.freed.remove(&id);
         self.said.remove(&id);
+        self.began.remove(&id);
     }
 
     pub(super) fn stands_at(&self, id: SessionId) -> Option<&str> {
@@ -51,40 +56,6 @@ impl Servers {
         };
         known != heard
     }
-}
-
-fn door_of(address: &str) -> Option<(String, u16)> {
-    let (scheme, rest) = address.trim().split_once("://")?;
-    let place = rest.split(['/', '?', '#']).next()?;
-    let place = place.rsplit_once('@').map_or(place, |(_, place)| place);
-    let usual = match scheme {
-        "https" => HTTPS,
-        _ => HTTP,
-    };
-    if let Some(host) = place.strip_prefix('[') {
-        let (host, port) = host.split_once(']')?;
-        let port = port
-            .strip_prefix(':')
-            .map_or(Some(usual), |port| port.parse().ok())?;
-        return Some((host.to_owned(), port));
-    }
-    match place.rsplit_once(':') {
-        Some((host, port)) => Some((host.to_owned(), port.parse().ok()?)),
-        None => Some((place.to_owned(), usual)),
-    }
-    .filter(|(host, _)| !host.is_empty())
-}
-
-fn is_near(host: &str) -> bool {
-    matches!(host, "localhost" | "127.0.0.1" | "::1" | "0.0.0.0") || host.ends_with(".localhost")
-}
-
-fn answers(address: &str) -> Option<bool> {
-    let (host, port) = door_of(address).filter(|(host, _)| is_near(host))?;
-    let doors = (host.as_str(), port).to_socket_addrs().ok()?;
-    let mut doors = doors.peekable();
-    doors.peek()?;
-    Some(doors.any(|door| TcpStream::connect_timeout(&door, PATIENCE).is_ok()))
 }
 
 impl Cockpit {
@@ -108,7 +79,7 @@ impl Cockpit {
 
     fn shows_the_page_of(&self, id: SessionId) -> bool {
         let shown = self.panel_tab() == PanelTab::Preview && self.panel_shown();
-        shown && self.selected() == Some(id) && self.active_surface() == Some(Surface::Web)
+        shown && self.panel_session() == Some(id) && self.active_surface() == Some(Surface::Web)
     }
 
     pub fn knock_while_shown(&mut self, shown: Option<SessionId>, cx: &mut Context<Self>) {
@@ -130,7 +101,7 @@ impl Cockpit {
                             return Err(());
                         }
                         this.read_where_it_stands(id, cx);
-                        Ok(this.preview_address(id).map(str::to_owned))
+                        Ok(this.preview_address(id))
                     });
                     let Ok(Ok(address)) = address else {
                         return;
@@ -155,6 +126,16 @@ impl Cockpit {
                     if (1..=LOOKS_SOON).contains(&looks) {
                         pause = SOON;
                     }
+                    let starts = this.update(cx, |this, cx| {
+                        let starts = this.starts_for(id, cx).is_some();
+                        if starts {
+                            cx.notify();
+                        }
+                        starts
+                    });
+                    if starts.unwrap_or(false) {
+                        pause = pause.min(EVERY_SECOND);
+                    }
                     cx.background_executor().timer(pause).await;
                 }
             });
@@ -174,18 +155,29 @@ impl Cockpit {
     }
 
     fn read_where_it_stands(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        if !self.has_not_said_where(id, cx) {
+        self.forgets_what_ended(id, cx);
+        if self.is_asking_for_its_port(id) || !self.has_not_said_where(id, cx) {
             return;
         }
         let tab = self.terminals.read(cx).named(id, RUN_TAB);
         let printed = tab.and_then(|tab| tab.view.read(cx).whole_text());
         let planned = self.planned_address(id);
-        let Some(address) = printed.and_then(|printed| where_it_stands(planned, &printed)) else {
+        let Some(address) =
+            printed.and_then(|printed| where_it_stands(planned.as_deref(), &printed))
+        else {
             return;
         };
-        let comes_back = planned == Some(address.as_str());
+        let comes_back = planned.as_ref() == Some(&address);
         if comes_back || self.servers.stands_at(id).is_none() {
             self.servers.said.insert(id, address);
+            cx.notify();
+        }
+    }
+
+    fn forgets_what_ended(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        let is_over = !matches!(self.run_state(id, cx), RunState::Running(_));
+        if is_over && self.copy_of(id).is_some() && self.servers.said.remove(&id).is_some() {
+            self.servers.answers.remove(&id);
             cx.notify();
         }
     }
@@ -222,12 +214,17 @@ impl Cockpit {
             .as_deref()
             .is_some_and(|said| self.lost_its_port(id, said));
         let is_a_stranger = lost_its_port && !self.servers.freed.contains(&id);
+        let is_a_copy = self.copy_of(id).is_some();
+        let at_rest = || match self.port_of(id) {
+            Some(lent) => about_a_copy_at_rest(id, &command, lent.first),
+            None => about_an_app_at_rest(id, &command),
+        };
         match (printed, heard) {
             (_, Some(true)) if !is_a_stranger => None,
-            (Some(_), Some(false)) if lost_its_port => Some(about_an_app_at_rest(id, &command)),
+            (Some(_), Some(false)) if lost_its_port => Some(at_rest()),
             (Some(printed), _) => Some(about_an_ended_app(id, &printed, self.way_to_install(id))),
-            (None, Some(false)) => Some(about_an_app_at_rest(id, &command)),
-            (None, _) => None,
+            (None, Some(false)) => Some(at_rest()),
+            (None, _) => is_a_copy.then(at_rest),
         }
     }
 
@@ -235,12 +232,22 @@ impl Cockpit {
         let Ended::PortTaken(taken) = why_it_ended(printed) else {
             return false;
         };
-        let door = self.preview_address(id).and_then(door_of);
+        let door = self.preview_address(id).as_deref().and_then(door_of);
         taken.is_none() || taken == door.map(|(_, port)| port)
     }
 
     pub(super) fn starts_anew(&mut self, id: SessionId) {
         self.servers.forget(id);
+        self.servers.began.insert(id, Instant::now());
+    }
+
+    pub(crate) fn starts_for(&self, id: SessionId, cx: &App) -> Option<Duration> {
+        let is_running = matches!(self.run_state(id, cx), RunState::Running(_));
+        let is_silent = self.door_answers(id) != Some(true);
+        let address = self.preview_address(id);
+        let is_ours = address.is_none_or(|address| is_here(&address));
+        let since = self.servers.began.get(&id)?.elapsed();
+        (is_running && is_silent && is_ours && since < STARTS_WITHIN).then_some(since)
     }
 
     pub fn offer_run(&mut self, session: SessionId, cx: &mut Context<Self>) {
@@ -250,7 +257,7 @@ impl Cockpit {
             .is_some_and(|known| self.surfaces_of(known).contains(&Surface::Web));
         if is_web && self.suggested_run(session).is_some() {
             self.show_surface(Surface::Web, cx);
-            self.show_panel(PanelTab::Preview, cx);
+            self.show_panel_of(session, PanelTab::Preview, cx);
         } else {
             self.open_session_project(session, cx);
         }

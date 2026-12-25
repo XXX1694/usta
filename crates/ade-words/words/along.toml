@@ -1,0 +1,66 @@
+[no_file_here]
+with = ["name"]
+en = "This worktree has no {name}"
+ru = "В этой рабочей копии нет {name}"
+
+[git_ignores_it]
+with = ["names"]
+en = "Git ignores it, so it stayed in the project: {names}. A list in .worktreeinclude brings such files along."
+ru = "Git его не хранит, поэтому он остался в проекте: {names}. Список в .worktreeinclude берёт такие файлы с собой."
+
+[bring_them]
+en = "Bring them along"
+ru = "Брать их с собой"
+
+[not_needed]
+en = "Not needed"
+ru = "Не нужно"
+
+[they_are_here]
+en = "They are here now"
+ru = "Файлы уже здесь"
+
+[commit_the_list]
+en = "Commit .worktreeinclude to keep it."
+ru = "Закоммитьте .worktreeinclude, чтобы он сохранился."
+
+[some_stayed]
+en = "Some files stayed in the project"
+ru = "Часть файлов осталась в проекте"
+
+[too_big]
+with = ["name", "size"]
+en = "{name} is {size} and was not brought along."
+ru = "{name}, {size}, не скопирован."
+
+[leads_out]
+with = ["name"]
+en = "{name} leads out of the project and was not brought along."
+ru = "{name} ведёт за пределы проекта и не скопирован."
+
+[changed_here]
+with = ["name"]
+en = "{name} was changed here and was left alone."
+ru = "{name} здесь меняли, его не тронули."
+
+[could_not_come]
+with = ["name"]
+en = "{name} could not be brought along."
+ru = "{name} скопировать не вышло."
+
+[understood]
+en = "Got it"
+ru = "Понятно"
+
+[go_along]
+en = "Files that go along"
+ru = "Файлы, которые едут с копией"
+
+[listed]
+en = "Listed in .worktreeinclude"
+ru = "Перечислены в .worktreeinclude"
+
+[stay_in_the_project]
+with = ["names"]
+en = "These stay in the project: {names}"
+ru = "Остаются в проекте: {names}"

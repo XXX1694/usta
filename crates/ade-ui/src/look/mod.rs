@@ -1,17 +1,24 @@
+pub mod accent;
 mod file;
+pub mod font;
 mod kit;
 pub mod logo;
 mod native;
+pub mod own;
+pub(crate) mod pairs;
 mod parts;
 mod picture;
 mod ready;
+pub(crate) mod shade;
+pub mod shelf;
 #[cfg(test)]
 mod tests;
+mod write;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, LazyLock};
 
-use gpui_kit::{App, Global};
+use gpui_kit::{App, Global, Hsla, Rgba};
 
 use self::file::Source;
 pub use self::file::{Mistake, Wrong};
@@ -20,7 +27,7 @@ pub use self::parts::{
     Team, Terminal,
 };
 pub use self::picture::{Placed, place};
-pub use self::ready::{chosen, follow, name_of, named, ready};
+pub use self::ready::{chosen, follow, name_of, named, ready, wanted};
 use crate::code::{Highlighter, highlighter};
 use crate::tokens::mix;
 
@@ -33,12 +40,25 @@ const BLACK: &str = include_str!("ready/black.toml");
 static BLACK_LOOK: LazyLock<Look> = LazyLock::new(|| Look::read(BLACK, None).unwrap_or_default());
 static WORN: AtomicU32 = AtomicU32::new(1);
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Fonts {
+    pub words: Option<String>,
+    pub code: Option<String>,
+}
+
+impl Fonts {
+    pub fn asked(&self) -> impl Iterator<Item = &String> {
+        [&self.words, &self.code].into_iter().flatten()
+    }
+}
+
 #[derive(Clone)]
 pub struct Look {
     pub id: String,
     pub is_dark: bool,
     pub revision: u32,
     has_own_fonts: bool,
+    pub fonts: Fonts,
     pub ground: Ground,
     pub line: Line,
     pub ink: Ink,
@@ -67,6 +87,10 @@ impl ActiveLook for App {
     fn look(&self) -> &Look {
         self.try_global::<Look>().unwrap_or_else(|| usual())
     }
+}
+
+fn colour(written: &str) -> Option<Hsla> {
+    Rgba::try_from(written).ok().map(Hsla::from)
 }
 
 pub fn usual() -> &'static Look {
@@ -100,6 +124,7 @@ impl Default for Look {
             is_dark: true,
             revision: 0,
             has_own_fonts: false,
+            fonts: Fonts::default(),
             ground: Ground::default(),
             line: Line::default(),
             ink: Ink::default(),
@@ -121,15 +146,51 @@ impl Default for Look {
 }
 
 impl Look {
+    fn is_like(&self, other: &Look) -> bool {
+        let own = (self.ground, self.line, self.ink, self.accent, self.state);
+        let rest = (self.diff, self.code, self.drawn, self.agents, self.team);
+        let last = (self.terminal, self.scroll, self.shares, self.field);
+        own == (
+            other.ground,
+            other.line,
+            other.ink,
+            other.accent,
+            other.state,
+        ) && rest
+            == (
+                other.diff,
+                other.code,
+                other.drawn,
+                other.agents,
+                other.team,
+            )
+            && last == (other.terminal, other.scroll, other.shares, other.field)
+            && self.fonts == other.fonts
+    }
+
     pub fn read(text: &str, base: Option<&Look>) -> Result<Self, Mistake> {
         let from = &mut Source::parse(text)?;
+        let is_dark = from.head::<String>("kind")? == DARK;
+        Self::read_as(from.head("id")?, is_dark, from, base)
+    }
+
+    fn read_as(
+        id: String,
+        is_dark: bool,
+        from: &mut Source,
+        base: Option<&Look>,
+    ) -> Result<Self, Mistake> {
         let ground = Ground::read(from, base.map(|base| &base.ground))?;
         let code = Code::read(from, base.map(|base| &base.code))?;
         Ok(Self {
-            id: from.head("id")?,
-            is_dark: from.head::<String>("kind")? == DARK,
+            id,
+            is_dark,
             revision: 0,
             has_own_fonts: false,
+            fonts: Fonts {
+                words: from.maybe("font", "ui")?,
+                code: from.maybe("font", "mono")?,
+            },
             ground,
             line: Line::read(from, base.map(|base| &base.line))?,
             ink: Ink::read(from, base.map(|base| &base.ink), &ground)?,
@@ -157,6 +218,12 @@ impl Ink {
         let soft = from.maybe("ink", "soft")?;
         let idle = from.maybe("ink", "idle")?;
         let at_rest = from.maybe("ink", "at_rest")?;
+        let same = base.filter(|base| (base.text, base.quiet) == (text, quiet));
+        let page = from.maybe::<Hsla>("ground", "page")?;
+        let same = same.filter(|_| page.is_none());
+        let soft = soft.or(same.map(|same| same.soft));
+        let idle = idle.or(same.map(|same| same.idle));
+        let at_rest = at_rest.or(same.map(|same| same.at_rest));
         Ok(Self {
             text,
             quiet,

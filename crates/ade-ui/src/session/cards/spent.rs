@@ -25,6 +25,14 @@ impl SessionView {
         self.spent = Some(Spent { last, is_held });
     }
 
+    pub(in super::super) fn spend_enter_on_a_change(&mut self, cx: &App) {
+        let last = now(cx) + motion::DRAFT_IS_SEEN;
+        self.spent = Some(Spent {
+            last,
+            is_held: true,
+        });
+    }
+
     pub(in super::super) fn is_a_spent_enter(&mut self, cx: &App) -> bool {
         let at = now(cx);
         self.spent = self.spent.filter(|spent| spent.covers(at));

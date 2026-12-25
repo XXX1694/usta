@@ -4,6 +4,7 @@ mod reads;
 mod shape;
 mod small;
 mod turn;
+mod wing;
 
 use std::f32::consts::TAU;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -20,6 +21,7 @@ use crate::tokens::mix;
 use shape::{FEATHERS, Frame, HIGH, PUPIL, Spot, Stance, inside, span};
 pub use small::small_sign;
 pub use turn::{Blink, Shown, Turn};
+pub use wing::{LASTS as WING_LASTS, wing};
 
 const FEW_ROWS: usize = 6;
 const ROWS: usize = 10;

@@ -9,7 +9,7 @@ use crate::support::repo::{commit_all, git, write};
 use crate::support::review::Desk;
 use crate::support::server::{a_colleague_pushes, origin, push, shared, started, tips};
 use crate::support::settings::{click, typed};
-use crate::support::{frame, wait_until};
+use crate::support::{frame, later, wait_until};
 
 fn acts(desk: &Desk, action: GitAction, cx: &mut VisualTestContext) {
     desk.cockpit
@@ -46,9 +46,10 @@ fn a_project_without_a_server_gets_one_where_push_is(cx: &mut TestAppContext) {
     desk.wait_for(cx, "the push to be seen", |view| {
         view.remote && view.snapshot.upstream.is_some()
     });
-    frame(cx);
-    cx.update(|window, _| {
-        assert_eq!(window.find(ids::CHANGES_OPEN_PR).disabled(), Some(true));
+    wait_until(cx, "the button to have said its word and to go", |cx| {
+        later(cx);
+        frame(cx);
+        cx.update(|window, _| window.try_find(ids::CHANGES_OPEN_PR).is_none())
     });
 }
 
