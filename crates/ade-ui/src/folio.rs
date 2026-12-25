@@ -109,6 +109,7 @@ impl RenderOnce for Lines {
         div()
             .id(self.id)
             .w_full()
+            .mt(-space::S1)
             .border_b_1()
             .border_color(line)
             .child(
