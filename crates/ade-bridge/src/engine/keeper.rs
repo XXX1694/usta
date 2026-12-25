@@ -1,3 +1,5 @@
+mod way_back;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,6 +11,7 @@ use ade_core::{
 use ade_git::{Checkpoints, GitError};
 use tokio::task::JoinHandle;
 
+use self::way_back::WayBack;
 use super::asks::Answer;
 use super::gates::Checks;
 use super::neighbours::Neighbours;
@@ -36,6 +39,7 @@ pub(super) struct Hands {
     is_at_work: bool,
     was_asked: bool,
     last: Option<JoinHandle<()>>,
+    ways_back: Vec<WayBack>,
 }
 
 async fn after(last: Option<JoinHandle<()>>) {
@@ -97,6 +101,7 @@ impl Live {
         let (session, folder) = (self.session.id, self.session.project_root.clone());
         let (note, bus, checks) = (prompt.to_owned(), bus.clone(), checks.clone());
         let last = self.hands.last.take();
+        let ways_back = std::mem::take(&mut self.hands.ways_back);
         self.hands.was_asked = true;
         self.hands.last = Some(tokio::spawn(async move {
             let begun = Arc::new(AtomicBool::new(false));
@@ -108,6 +113,9 @@ impl Live {
             });
             let quick = tokio::time::timeout(LONGEST_WAIT, &mut taking).await;
             begun.store(quick.is_err(), Ordering::SeqCst);
+            if quick.is_err() {
+                way_back::closes(&ways_back).await;
+            }
             let _ = answer.send(fact);
             let news = match quick {
                 Ok(news) => news,
@@ -152,8 +160,16 @@ impl Live {
         let folder = self.session.project_root.clone();
         let (wanted, bus, checks) = (wanted.clone(), bus.clone(), checks.clone());
         let last = self.hands.last.take();
+        let way_back = WayBack::default();
+        self.hands.ways_back.retain(WayBack::is_open);
+        self.hands.ways_back.push(way_back.clone());
         self.hands.last = Some(tokio::spawn(async move {
             after(last).await;
+            if neighbours.is_at_work(session) || !way_back.begins() {
+                way_back.ends();
+                bus.publish_checkpoint(session, refused(AT_WORK));
+                return;
+            }
             let going = tokio::task::spawn_blocking(move || {
                 let kept = Checkpoints::of(&folder, &session.to_string())?;
                 let shares = |other: &PathBuf| {
@@ -182,6 +198,7 @@ impl Live {
                     reason: error.to_string(),
                 },
             };
+            way_back.ends();
             bus.publish_checkpoint(session, news);
         }));
     }

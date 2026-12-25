@@ -72,6 +72,11 @@ impl Neighbours {
         self.houses().remove(&session);
     }
 
+    pub(super) fn is_at_work(&self, session: SessionId) -> bool {
+        let houses = self.houses();
+        houses.get(&session).is_some_and(|it| it.seen.is_at_work())
+    }
+
     pub(super) fn at_work_beside(&self, session: SessionId) -> Vec<PathBuf> {
         self.houses()
             .iter()

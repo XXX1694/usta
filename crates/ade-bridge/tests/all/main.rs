@@ -38,6 +38,7 @@ mod proof_since;
 mod readiness;
 mod replay;
 mod reported_late;
+mod returns;
 mod rough;
 mod slow_one;
 mod sockets;
