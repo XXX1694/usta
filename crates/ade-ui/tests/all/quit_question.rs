@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
-use crate::support::{cockpit, open, quitting_warns};
+use crate::support::{cockpit, open};
 use ade_board::{BoardState, Limit, RunIs, RunState};
-use gpui_kit::TestAppContext;
+use ade_ui::quit;
+use gpui_kit::{App, TestAppContext};
 
 #[gpui_kit::test]
 fn quitting_asks_first_while_a_scenario_plays(cx: &mut TestAppContext) {
@@ -22,11 +23,12 @@ fn quitting_asks_first_while_a_scenario_plays(cx: &mut TestAppContext) {
         })
     };
     desk.update(cx, |desk, cx| desk.receive(state(RunIs::Going), cx));
-    let warning = cx.update(|_, cx| quitting_warns(&cockpit, cx)).unwrap();
+    let asks = |cx: &mut App| quit::parting_of(&cockpit, quit::Why::Asked, cx);
+    let warning = cx.update(|_, cx| asks(cx)).unwrap().note;
     assert!(
         warning.contains("\u{201c}Sign in\u{201d} is still running"),
         "{warning}"
     );
     desk.update(cx, |desk, cx| desk.receive(state(RunIs::Passed), cx));
-    assert_eq!(cx.update(|_, cx| quitting_warns(&cockpit, cx)), None);
+    assert_eq!(cx.update(|_, cx| asks(cx)), None);
 }

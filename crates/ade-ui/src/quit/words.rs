@@ -39,7 +39,7 @@ impl Why {
         }
     }
 
-    fn answer(self) -> &'static str {
+    pub(super) fn answer(self) -> &'static str {
         match self {
             Why::Asked => QUIT,
             Why::LogOut => "Stop and log out",
@@ -50,18 +50,13 @@ impl Why {
 }
 
 pub fn parting(why: Why, work: &Work<'_>) -> Option<Parting> {
-    let warning = warning(work);
+    if !work.git.is_empty() {
+        return Some(half_done::parting(why, work));
+    }
+    let warning = warning(work)?;
     let (title, note) = match why {
-        Why::Asked => (TITLE.to_owned(), warning?),
-        Why::LogOut | Why::Restart | Why::ShutDown => {
-            let others = warning.map(|_| what_stays(work));
-            let git = half_done::note(work.git, others.is_none());
-            let said: Vec<String> = others.into_iter().chain(git).collect();
-            if said.is_empty() {
-                return None;
-            }
-            (headline(why, work), said.join(" "))
-        }
+        Why::Asked => (TITLE.to_owned(), warning),
+        Why::LogOut | Why::Restart | Why::ShutDown => (headline(why, work), what_stays(work)),
     };
     Some(Parting {
         title,
@@ -79,9 +74,6 @@ fn headline(why: Why, work: &Work<'_>) -> String {
     match work {
         _ if work.agents() > 0 => stops(work.agents(), "agent"),
         Work { running, .. } if *running > 0 => stops(*running, "terminal"),
-        Work { runs, git, .. } if runs.is_empty() && !git.is_empty() => {
-            half_done::headline(why, git)
-        }
         Work { runs, .. } if !runs.is_empty() => stops(runs.len(), "scenario"),
         Work { queued: 1, .. } => format!("A queued message is lost {when}"),
         Work { queued, .. } => format!("{queued} queued messages are lost {when}"),
