@@ -1,0 +1,110 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_release::{Arrival, Back, came_back};
+use gpui_kit::{App, AppContext as _, Context, Entity, Task, Window};
+
+use super::told::reason;
+use super::update::{Update, update};
+use crate::cockpit::Cockpit;
+use crate::toasts::{self, Toast};
+
+pub const PROVES_ITSELF: Duration = Duration::from_secs(5);
+const KEY: &str = "update-came-back";
+
+#[derive(Default)]
+pub(crate) struct Stays {
+    arrival: Option<Arc<Arrival>>,
+    has_its_history: bool,
+    proves: Option<Task<()>>,
+}
+
+pub fn begins(program: PathBuf, room: PathBuf, cx: &mut App) -> Task<Option<Back>> {
+    let looked = cx.background_spawn(async move {
+        let arrival = Arrival::of(&program, &room).map(Arc::new);
+        let is_new = arrival.as_ref().is_some_and(|arrival| arrival.is_new());
+        (arrival, is_new, came_back(&room))
+    });
+    let update = update(cx);
+    cx.spawn(async move |cx| {
+        let (arrival, is_new, back) = looked.await;
+        if let Some(arrival) = arrival.clone().filter(|_| !is_new) {
+            let tidies = cx.background_spawn(async move { arrival.tidies_soon() });
+            tidies.detach();
+        }
+        update.update(cx, |update, cx| {
+            update.stays.arrival = arrival;
+            if let Some(back) = back.clone() {
+                update.is_back(back, cx);
+            }
+            update.proves_itself(cx);
+        });
+        back
+    })
+}
+
+pub(crate) fn begins_here(
+    cockpit: &Entity<Cockpit>,
+    room: PathBuf,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let Ok(program) = std::env::current_exe() else {
+        return;
+    };
+    let begun = begins(program, room, cx);
+    let cockpit = cockpit.clone();
+    window
+        .spawn(cx, async move |cx| {
+            let Some(back) = begun.await else { return };
+            cx.update(|window, cx| {
+                if cockpit.read(cx).stands_alone() {
+                    let toast = Toast::error(reason(back.into())).key(KEY);
+                    toasts::push(toast, window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+}
+
+pub fn has_its_history(cx: &mut App) {
+    update(cx).update(cx, |update, cx| {
+        update.stays.has_its_history = true;
+        update.proves_itself(cx);
+    });
+}
+
+pub(super) fn leaves(cx: &mut App) -> Task<()> {
+    let arrival = update(cx).read(cx).stays.arrival.clone();
+    cx.background_spawn(async move {
+        if let Some(arrival) = arrival {
+            arrival.stays();
+        }
+    })
+}
+
+impl Update {
+    fn proves_itself(&mut self, cx: &mut Context<Self>) {
+        let Some(arrival) = self.stays.arrival.clone() else {
+            return;
+        };
+        if !self.stays.has_its_history || self.stays.proves.is_some() {
+            return;
+        }
+        self.stays.proves = Some(cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(PROVES_ITSELF).await;
+            let stays = cx.background_spawn(async move {
+                let is_new = arrival.stays();
+                if is_new {
+                    arrival.tidies_soon();
+                }
+                is_new
+            });
+            if stays.await {
+                tracing::info!("the new version stands in its place");
+            }
+        }));
+    }
+}

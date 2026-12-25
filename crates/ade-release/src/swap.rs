@@ -14,16 +14,68 @@ pub(crate) fn exchange(one: &Path, other: &Path) -> io::Result<()> {
 }
 
 fn is_unknown_here(error: &io::Error) -> bool {
-    matches!(
+    let is_told = matches!(
         error.raw_os_error(),
         Some(libc::ENOTSUP | libc::EINVAL | libc::ENOSYS)
-    )
+    );
+    is_told || error.kind() == io::ErrorKind::Unsupported
+}
+
+#[cfg(target_os = "macos")]
+mod disk {
+    use std::ffi::CStr;
+    use std::io;
+    use std::mem::MaybeUninit;
+
+    #[repr(C, packed(4))]
+    struct Told {
+        length: u32,
+        abilities: libc::vol_capabilities_attr_t,
+    }
+
+    fn done(code: libc::c_int) -> io::Result<()> {
+        match code {
+            0 => Ok(()),
+            _ => Err(io::Error::last_os_error()),
+        }
+    }
+
+    pub(super) fn can_exchange(path: &CStr) -> io::Result<bool> {
+        let mut disk = MaybeUninit::<libc::statfs>::uninit();
+        done(unsafe { libc::statfs(path.as_ptr(), disk.as_mut_ptr()) })?;
+        let mut asked = libc::attrlist {
+            bitmapcount: libc::ATTR_BIT_MAP_COUNT,
+            reserved: 0,
+            commonattr: 0,
+            volattr: libc::ATTR_VOL_INFO | libc::ATTR_VOL_CAPABILITIES,
+            dirattr: 0,
+            fileattr: 0,
+            forkattr: 0,
+        };
+        let mut told = MaybeUninit::<Told>::zeroed();
+        done(unsafe {
+            libc::getattrlist(
+                (*disk.as_ptr()).f_mntonname.as_ptr(),
+                (&raw mut asked).cast(),
+                told.as_mut_ptr().cast(),
+                size_of::<Told>(),
+                0,
+            )
+        })?;
+        let told = unsafe { told.assume_init() }.abilities;
+        let kind = libc::VOL_CAPABILITIES_INTERFACES;
+        let abilities = told.capabilities[kind] & told.valid[kind];
+        Ok(abilities & libc::VOL_CAP_INT_RENAME_SWAP != 0)
+    }
 }
 
 #[cfg(target_os = "macos")]
 fn at_once(one: &Path, other: &Path) -> io::Result<()> {
     let named = |path: &Path| CString::new(path.as_os_str().as_bytes()).map_err(io::Error::other);
     let (one, other) = (named(one)?, named(other)?);
+    if !disk::can_exchange(&one)? {
+        return Err(io::ErrorKind::Unsupported.into());
+    }
     match unsafe { libc::renamex_np(one.as_ptr(), other.as_ptr(), libc::RENAME_SWAP) } {
         0 => Ok(()),
         _ => Err(io::Error::last_os_error()),

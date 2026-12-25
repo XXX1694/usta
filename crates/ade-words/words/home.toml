@@ -1,11 +1,11 @@
 [nothing_needs_you]
 en = "Nothing needs you."
-ru = "Ничего не ждёт вас."
+ru = "Вас ничего не ждёт."
 
 [need_you]
 with = ["n: spelled"]
 en = { one = "{^n} needs you.", other = "{^n} need you." }
-ru = { one = "{^n} задача ждёт вас.", few = "{^n} задачи ждут вас.", many = "{^n} задач ждут вас." }
+ru = { one = "{^n} сессия ждёт вас.", few = "{^n} сессии ждут вас.", many = "{^n} сессий ждут вас." }
 
 [nothing_is_running]
 en = "Nothing is running."
@@ -19,7 +19,7 @@ ru = { one = "{^n} в работе.", few = "{^n} в работе.", many = "{^n
 [one_is_ready]
 with = ["name"]
 en = "{name} is ready."
-ru = "Готова {name}."
+ru = "Готово: {name}."
 
 [are_ready]
 with = ["n: spelled"]
@@ -119,7 +119,7 @@ ru = "добавлено {added}, удалено {removed}"
 
 [failed_now]
 en = "Failed just now"
-ru = "Только что упала"
+ru = "Только что не вышло"
 
 [failed_ago]
 with = ["age"]
@@ -149,11 +149,11 @@ ru = "Или бросьте её в это окно"
 
 [see_a_demo]
 en = "See a demo"
-ru = "Посмотреть пример"
+ru = "Посмотреть демо"
 
 [company_signs_me_in]
 en = "My company signs me in"
-ru = "Вход даёт моя компания"
+ru = "Вхожу через компанию"
 
 [goes_on_without]
 en = "Goes on without this step"
@@ -191,7 +191,7 @@ ru = "Пока вас не было, {what}."
 [away_the_one]
 with = ["name"]
 en = "{name} got ready"
-ru = "закончена {name}"
+ru = "готово: {name}"
 
 [away_ready]
 with = ["n: spelled"]
@@ -201,7 +201,7 @@ ru = { one = "{n} закончена", few = "{n} закончены", many = "{
 [away_failed]
 with = ["n: spelled"]
 en = { one = "{n} failed", other = "{n} failed" }
-ru = { one = "{n} упала", few = "{n} упали", many = "{n} упало" }
+ru = { one = "{n} не вышла", few = "{n} не вышли", many = "{n} не вышло" }
 
 [mark_all_seen]
 en = "Mark all as seen"

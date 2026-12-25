@@ -6,6 +6,7 @@ use gpui_kit::{Context, Window};
 use super::Shell;
 use crate::cockpit::{CenterView, Change};
 use crate::notify::Note;
+use crate::sounds::{self, Person, Sound};
 use crate::toasts::{self, Toast};
 use crate::{ids, prefs};
 
@@ -43,6 +44,13 @@ impl Shell {
         };
         if watching {
             return;
+        }
+        if let Some(sound) = Sound::of(session.agent_status, note.urgent) {
+            let person = match window.is_window_active() {
+                true => Person::Here,
+                false => Person::Away,
+            };
+            sounds::ring(sound, person, cx);
         }
         let cockpit = self.cockpit.clone();
         if !listed && !open {

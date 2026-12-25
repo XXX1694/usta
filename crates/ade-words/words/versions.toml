@@ -1,0 +1,48 @@
+[of_a_day]
+with = ["version", "day"]
+en = "{version}, {day}"
+ru = "{version}, {day}"
+
+[first_agents]
+en = "Claude Code in a window of its own"
+ru = "Claude Code в своём окне"
+
+[first_start]
+en = "The first start leads to the first answer"
+ru = "Первый запуск ведёт к первому ответу"
+
+[demo]
+en = "A demo without an account"
+ru = "Демо без аккаунта"
+
+[commits]
+en = "The tree of commits"
+ru = "Дерево коммитов"
+
+[team]
+en = "The team: who called whom"
+ru = "Команда: кто кого позвал"
+
+[one_question]
+en = "Home asks one question at a time"
+ru = "Главная задаёт по одному вопросу"
+
+[calm]
+en = "Everything moves the same way"
+ru = "Всё движется одинаково"
+
+[pictures]
+en = "Pictures and files above the message"
+ru = "Картинки и файлы над сообщением"
+
+[plain_words]
+en = "Plain words for what a command does"
+ru = "Простые слова о том, что делает команда"
+
+[text_size]
+en = "The size of the text is yours"
+ru = "Размер текста выбираете вы"
+
+[signed]
+en = "Opens without a warning of macOS"
+ru = "Открывается без предупреждения macOS"

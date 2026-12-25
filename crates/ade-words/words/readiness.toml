@@ -28,7 +28,7 @@ ru = "Продолжите в браузере"
 
 [it_shows_no_progress]
 en = "It shows no progress while it downloads, then closes by itself."
-ru = "Пока идёт загрузка, хода не видно. Потом окно закроется само."
+ru = "Прогресс загрузки не показывается. Окно закроется само."
 
 [sign_in_to_claude_there]
 en = "Sign in to Claude there. This closes by itself when you are done."
@@ -80,7 +80,7 @@ ru = "Войти"
 
 [pay_per_use_instead]
 en = "Pay per use instead"
-ru = "Платить по расходу"
+ru = "Платить за использование"
 
 [looking_for_claude_code]
 en = "Looking for Claude Code"
@@ -88,7 +88,7 @@ ru = "Поиск Claude Code"
 
 [agent_usta_works_with]
 en = "The agent Usta works with. Needs a paid Claude plan, or you pay per use."
-ru = "Агент, с которым работает Usta. Нужен платный план Claude или оплата по расходу."
+ru = "Агент, с которым работает Usta. Нужен платный план Claude или оплата за использование."
 
 [install_claude_code_again]
 en = "Install Claude Code again"

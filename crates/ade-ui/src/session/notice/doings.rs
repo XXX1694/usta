@@ -113,7 +113,9 @@ impl SessionView {
         let is_a_chat = shown
             .and_then(|id| view.state().session(id))
             .is_some_and(|session| session.agent == AgentKind::Claude);
-        has_come && is_a_chat && window.focused(cx).is_none()
+        let is_free =
+            window.focused(cx).is_none() || view.page_focus().contains_focused(window, cx);
+        has_come && is_a_chat && is_free
     }
 
     fn forget_what_went_on(&mut self, cx: &mut Context<Self>) {

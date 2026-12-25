@@ -1,0 +1,110 @@
+use std::sync::LazyLock;
+
+use ade_release::Release;
+use ade_words as say;
+
+use super::clip::Clip;
+
+pub(super) const MOST: usize = 3;
+
+pub(super) struct Piece {
+    pub name: &'static str,
+    pub since: &'static str,
+    pub title: fn() -> &'static str,
+    pub line: fn() -> &'static str,
+    pub clip: Option<Clip>,
+}
+
+fn piece(
+    name: &'static str,
+    since: &'static str,
+    title: fn() -> &'static str,
+    line: fn() -> &'static str,
+    clip: &str,
+) -> Piece {
+    Piece {
+        name,
+        since,
+        title,
+        line,
+        clip: Clip::read(clip),
+    }
+}
+
+pub(super) static NEWEST_FIRST: LazyLock<Vec<Piece>> = LazyLock::new(|| {
+    vec![
+        piece(
+            "feather",
+            "0.6.1",
+            say::news::feather,
+            say::news::feather_line,
+            include_str!("clips/feather.json"),
+        ),
+        piece(
+            "first",
+            "0.6.0",
+            say::news::first,
+            say::news::first_line,
+            include_str!("clips/first.json"),
+        ),
+        piece(
+            "looks",
+            "0.6.0",
+            say::news::looks,
+            say::news::looks_line,
+            include_str!("clips/looks.json"),
+        ),
+    ]
+});
+
+pub(super) fn between(seen: &Release, here: &Release) -> Vec<&'static Piece> {
+    let is_new = |piece: &&Piece| {
+        let since = Release::tagged(piece.since);
+        since.is_some_and(|since| since.is_after(seen) && !since.is_after(here))
+    };
+    NEWEST_FIRST.iter().filter(is_new).take(MOST).collect()
+}
+
+pub(super) fn titles_of(here: &Release) -> Vec<&'static str> {
+    let is_own = |piece: &&Piece| {
+        let since = Release::tagged(piece.since);
+        since.is_some_and(|since| !since.is_after(here) && !here.is_after(&since))
+    };
+    let own = NEWEST_FIRST.iter().filter(is_own);
+    own.map(|piece| (piece.title)()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TITLE: usize = 26;
+    const LINE: usize = 34;
+
+    fn count(seen: &str, here: &str) -> usize {
+        let of = |tag: &str| Release::tagged(tag).unwrap();
+        between(&of(seen), &of(here)).len()
+    }
+
+    #[test]
+    fn only_what_came_since_is_new() {
+        assert_eq!(count("v0.5.2-beta.29", "v0.6.0-beta.30"), 2);
+        assert_eq!(count("v0.5.2-beta.29", "v0.6.1-beta.31"), 3);
+        assert_eq!(count("v0.6.0-beta.30", "v0.6.1-beta.31"), 1);
+        assert_eq!(count("v0.6.1-beta.31", "v0.6.1-beta.32"), 0);
+        assert_eq!(count("v0.6.1-beta.31", "v0.6.0-beta.30"), 0);
+    }
+
+    #[test]
+    fn every_piece_has_its_clip_and_words_that_fit() {
+        for piece in NEWEST_FIRST.iter() {
+            assert!(piece.clip.is_some(), "{}", (piece.title)());
+            for tongue in [say::Tongue::English, say::Tongue::Russian] {
+                let said = |words: fn() -> &'static str| say::said_in(tongue, words);
+                let (title, line) = (said(piece.title), said(piece.line));
+                assert!(title.chars().count() <= TITLE, "{title}");
+                assert!(line.chars().count() <= LINE, "{line}");
+            }
+        }
+    }
+}

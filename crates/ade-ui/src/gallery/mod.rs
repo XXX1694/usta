@@ -7,6 +7,8 @@ mod controls;
 mod devices;
 mod drawings;
 mod faults;
+mod feathers;
+mod films;
 mod first_run;
 mod foundations;
 mod look;
@@ -36,7 +38,7 @@ use crate::tokens::{Type, space};
 
 type Sample = fn(&App) -> AnyElement;
 
-const SECTIONS: [(&str, Sample); 41] = [
+const SECTIONS: [(&str, Sample); 45] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -77,6 +79,10 @@ const SECTIONS: [(&str, Sample); 41] = [
     ("Agents on a screen", devices::agents),
     ("Device board", board::board),
     ("Drawings", drawings::drawings),
+    ("Feathers of versions", feathers::feathers),
+    ("The fall of a feather", feathers::fall),
+    ("The wing", feathers::wing),
+    ("Films", films::films),
     ("Text helpers", components::text),
 ];
 
