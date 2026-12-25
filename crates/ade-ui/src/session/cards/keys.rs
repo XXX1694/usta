@@ -104,7 +104,7 @@ impl SessionView {
             .collect();
         for card in answered {
             self.give_back(card, window, cx);
-            self.cards.forget(card);
+            self.last_seen = self.cards.let_go(card);
             self.close_slip(card, cx);
         }
     }

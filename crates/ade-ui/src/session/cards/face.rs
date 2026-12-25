@@ -34,6 +34,13 @@ pub(crate) fn wish(tool: &str) -> String {
     }
 }
 
+pub(super) fn title(agent: &str, tool: &str) -> String {
+    match is_plan(tool) {
+        true => PLAN_TITLE.to_owned(),
+        false => format!("{agent} {}", wish(tool)),
+    }
+}
+
 pub(super) fn is_plan(tool: &str) -> bool {
     tool == PLAN_TOOL
 }
@@ -165,11 +172,7 @@ pub(crate) fn face(
         words,
     } = face;
     let plan = is_plan(tool);
-    let title = if plan {
-        PLAN_TITLE.to_owned()
-    } else {
-        format!("{agent} {}", wish(tool))
-    };
+    let title = title(agent, tool);
     let task = task.map(|task| SharedString::from(revealed(task).into_owned()));
     let who = task.clone().unwrap_or_default();
     let kind = kind.map(|kind| revealed(kind).into_owned());
@@ -274,7 +277,7 @@ pub(crate) fn face(
         .children(field)
 }
 
-fn beneath(text: impl Into<SharedString>, cx: &App) -> Div {
+pub(super) fn beneath(text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .w_full()
         .min_w_0()

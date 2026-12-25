@@ -23,7 +23,9 @@ impl SessionView {
             self.shown = selected;
             self.expanded.clear();
             self.crews = Default::default();
-            self.leaving = None;
+            self.leaving.clear();
+            self.last_seen = None;
+            self.settling = None;
             self.sought = None;
             self.choices.clear();
             self.replied.clear();
@@ -70,7 +72,13 @@ impl SessionView {
         }
     }
 
-    fn take_out(&mut self, item: EventId, from: usize, trimmed_before: u64, cx: &App) {
+    fn take_out(
+        &mut self,
+        item: EventId,
+        from: usize,
+        trimmed_before: u64,
+        cx: &mut Context<Self>,
+    ) {
         let Some(row) = self.row_now(from, trimmed_before) else {
             return;
         };

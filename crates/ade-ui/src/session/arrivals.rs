@@ -11,6 +11,7 @@ use gpui_kit::{AnyElement, App, Context, Div, Pixels, Window, canvas, div};
 
 use super::SessionView;
 use super::items::{Place, Shape, body_of};
+use super::leaving::answer_shown;
 use super::sheet::Sheet;
 use crate::ids;
 use crate::motion::{self, Edge};
@@ -29,14 +30,21 @@ pub(super) struct Arrivals {
     crew: Option<Instant>,
     poured: HashSet<EventId>,
     tall: Rc<RefCell<HashMap<EventId, Pixels>>>,
-    closed: HashMap<EventId, (Instant, Pixels)>,
+    closed: HashMap<EventId, Closed>,
     silent: HashSet<EventId>,
     told: HashSet<EventId>,
     at_work: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Closed {
+    pub(super) since: Instant,
+    pub(super) tall: Pixels,
+    pub(super) foot: Pixels,
+}
+
 impl Arrivals {
-    pub(super) fn closed(&self, card: EventId) -> Option<(Instant, Pixels)> {
+    pub(super) fn closed(&self, card: EventId) -> Option<Closed> {
         self.closed.get(&card).copied()
     }
 
@@ -159,11 +167,17 @@ impl SessionView {
         false
     }
 
-    pub(super) fn close_slip(&mut self, card: EventId, cx: &App) {
+    pub(super) fn close_slip(&mut self, card: EventId, cx: &mut Context<Self>) {
         let tall = self.arrivals.tall.borrow_mut().remove(&card);
         if let Some(tall) = tall {
-            self.arrivals.closed.insert(card, (motion::now(cx), tall));
+            let closed = Closed {
+                since: motion::now(cx),
+                tall,
+                foot: self.foot_height(),
+            };
+            self.arrivals.closed.insert(card, closed);
             self.hold_the_text();
+            self.settles(cx);
         }
     }
 
@@ -179,10 +193,15 @@ impl SessionView {
         if item.awaits_user() {
             return self.opened(key, body, window, cx);
         }
-        if let Some((since, tall)) = self.arrivals.closed.get(&key).copied() {
-            let edge = Edge::shown(true, Some(since), window, cx);
-            if edge != Edge::WHOLE {
-                return closing(edge, tall, place, self.sheet(), body, cx);
+        if let Some(closed) = self.arrivals.closed(key) {
+            let edge = Edge::shown(false, Some(closed.since), window, cx);
+            if edge != Edge::NOTHING {
+                let passed = motion::now(cx).saturating_duration_since(closed.since);
+                let tall = closed.tall - self.covered_since(closed.foot, cx);
+                let words = answer_shown(passed);
+                let edge = Edge { words, ..edge };
+                let look = self.fading_look(key, closed.since, cx);
+                return closing(edge, tall, place, self.sheet(), body, look, cx);
             }
         }
         let Some(since) = self.fresh_since(key, cx) else {
@@ -234,6 +253,8 @@ impl SessionView {
 
 fn ghost(height: Pixels, share: f32, cx: &App) -> Div {
     div()
+        .relative()
+        .overflow_hidden()
         .ml(-paper::SLIP)
         .mr(-paper::SLIP_END)
         .h(height.max(Pixels::ZERO))
@@ -241,18 +262,19 @@ fn ghost(height: Pixels, share: f32, cx: &App) -> Div {
         .opacity(1.0 - share)
 }
 
-fn closing(
+pub(super) fn closing(
     edge: Edge,
     tall: Pixels,
     place: Place,
     sheet: Sheet,
     body: AnyElement,
+    look: Option<AnyElement>,
     cx: &App,
 ) -> AnyElement {
     let gap = Shape::Row.gap_after(place.before);
     let settled = gap + paper::ENTRY;
-    let height = tall + (settled - tall) * edge.opened;
-    let ghost = ghost(height - gap, edge.opened, cx);
+    let height = settled + (tall - settled).max(Pixels::ZERO) * edge.opened;
+    let ghost = ghost(height - gap, 1.0 - edge.opened, cx).children(look);
     div()
         .relative()
         .w_full()

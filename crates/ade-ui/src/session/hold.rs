@@ -66,9 +66,16 @@ impl SessionView {
     }
 
     pub(super) fn hold_the_text(&mut self) {
-        if self.list.is_following_tail() {
+        if self.follows_the_end() {
             self.hold.anchor = self.hold.measured.borrow().seen;
         }
+    }
+
+    pub(super) fn text_stands(&self) -> bool {
+        let seen = self.hold.measured.borrow().seen;
+        seen.zip(self.hold.anchor).is_none_or(|(seen, anchor)| {
+            seen.key == anchor.key && (seen.top - anchor.top).abs() <= px(1.)
+        })
     }
 
     pub(super) fn stand_on(&mut self, foot: Foot) {
@@ -81,7 +88,7 @@ impl SessionView {
     pub(super) fn begin_frame(&mut self) {
         self.hold.frame = Frame {
             entries: self.list.item_count(),
-            at_the_end: self.list.is_following_tail(),
+            at_the_end: self.follows_the_end(),
         };
     }
 
@@ -114,7 +121,7 @@ impl SessionView {
             let measured = self.hold.measured.borrow();
             above += measured.heights.get(&at.1).copied().unwrap_or_default();
         }
-        let height = (free - above).max(px(0.));
+        let height = (free - above).max(px(0.)) + self.room_to_settle();
         self.hold.last.set(Some((key, height)));
         Some(height)
     }

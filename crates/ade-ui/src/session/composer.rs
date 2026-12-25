@@ -8,7 +8,7 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Focusable, MouseButton, Pixels, SharedString,
+    AnyElement, App, Context, Div, Entity, Focusable, Hsla, MouseButton, Pixels, SharedString,
     TestSupportExt, Window, canvas, div,
 };
 
@@ -163,7 +163,7 @@ pub(super) fn composer(
         send
     };
     let frame = composer_keys::bound(
-        shell(focused || is_landed_on, goal_mode, cx).id(ids::COMPOSER),
+        shell(edge_of(focused || is_landed_on, goal_mode, folded, cx)).id(ids::COMPOSER),
         cx,
     )
     .capture_key_up(cx.listener(SessionView::enter_let_go))
@@ -252,13 +252,17 @@ pub fn stop_button(cx: &App) -> Button {
         .tooltip(STOP_HINT)
 }
 
-pub fn shell(focused: bool, goal: bool, cx: &App) -> Div {
+pub fn edge_of(focused: bool, goal: bool, a_card_waits: bool, cx: &App) -> Hsla {
     let theme = cx.theme();
-    let edge = if goal || focused {
-        theme.ring
-    } else {
-        theme.input
-    };
+    match (a_card_waits, focused || goal) {
+        (true, _) if focused => theme.foreground,
+        (true, _) => theme.border,
+        (false, true) => theme.ring,
+        (false, false) => theme.input,
+    }
+}
+
+pub fn shell(edge: Hsla) -> Div {
     v_flex()
         .relative()
         .w_full()

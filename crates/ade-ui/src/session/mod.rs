@@ -38,6 +38,7 @@ mod rows;
 mod run;
 mod said;
 mod setting;
+mod settling;
 pub(crate) mod sheet;
 pub(crate) mod shelf;
 pub(crate) mod slash;
@@ -71,7 +72,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    TestSupportExt, Window, div, list,
+    TestSupportExt, Window, div, list, Task,
 };
 
 use crate::board::Moved;
@@ -81,7 +82,7 @@ use crate::focus::Walk;
 use crate::ids;
 use crate::motion::{Edge, Reveal, Toggles};
 use crate::theme::layout;
-use crate::tokens::{sheet as paper, size, space};
+use crate::tokens::{answer, sheet as paper, size, space};
 use crate::widgets::quiet;
 use crew::Crews;
 
@@ -101,7 +102,10 @@ pub struct SessionView {
     finished: HashMap<SessionId, thinking::Finished>,
     folds: Toggles<EventId>,
     crews: Crews,
-    leaving: Option<leaving::Leaving>,
+    leaving: Vec<leaving::Leaving>,
+    leaves: Task<()>,
+    last_seen: Option<cards::LastSeen>,
+    settling: Option<settling::Settling>,
     tasks_open: Option<bool>,
     tasks_since: Option<Instant>,
     composer: Entity<TextareaState>,
@@ -206,7 +210,10 @@ impl SessionView {
             finished: HashMap::new(),
             folds: Toggles::default(),
             crews: Crews::default(),
-            leaving: None,
+            leaving: Vec::new(),
+            leaves: Task::ready(()),
+            last_seen: None,
+            settling: None,
             tasks_open: None,
             tasks_since: None,
             composer,
@@ -293,6 +300,7 @@ impl Render for SessionView {
         if self.folds.moving(cx) || self.crews_move(cx) {
             self.list.pause_following_tail();
         }
+        self.stand_while_it_settles();
         self.texts.turn();
         self.step_into_feed(window, cx);
         self.sync_placeholder(session.agent, window, cx);
@@ -303,6 +311,8 @@ impl Render for SessionView {
             block != Some(crate::cockpit::SendBlock::NotRunning),
         );
         let folded = block == Some(crate::cockpit::SendBlock::CardOpen);
+        let is_tall = window.viewport_size().height >= answer::TALL_WINDOW;
+        let has_a_line = !folded || is_tall || !self.follows_the_end();
         let foot = self.foot_under(&session, folded, window, cx);
         self.stand_on(foot);
         self.note_the_turn(session.agent_status);
@@ -348,7 +358,7 @@ impl Render for SessionView {
                     .when(self.scrolled_under(&session), |feed| {
                         feed.child(column_head::edge(cx).top_0())
                     })
-                    .when(!self.list.is_following_tail(), |feed| {
+                    .when(!self.follows_the_end(), |feed| {
                         feed.child(column_head::edge(cx).bottom_0())
                     })
                     .test_support()
@@ -370,8 +380,7 @@ impl Render for SessionView {
                             .map(|queue| sheet.row(None, queue)),
                     )
                     .children(
-                        (!folded || !self.list.is_following_tail())
-                            .then(|| self.status(&session, since, window, cx)),
+                        has_a_line.then(|| self.status(&session, since, window, cx)),
                     )
                     .child(sheet.row(None, composer::composer(self, &session, window, cx))),
             )
