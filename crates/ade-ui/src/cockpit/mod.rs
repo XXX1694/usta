@@ -127,7 +127,7 @@ pub use sharing::{Does, Edited, Hand, Where};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
-pub(crate) use stand_in::pretended;
+pub(crate) use stand_in::{pretended, pretended_merge};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;

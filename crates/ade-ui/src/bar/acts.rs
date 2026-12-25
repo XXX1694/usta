@@ -53,12 +53,7 @@ impl Bar {
             What::Agents if self.facts.agents.waiting.is_empty() => {
                 self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx))
             }
-            What::Agents => {
-                self.cockpit
-                    .update(cx, |cockpit, cx| cockpit.open_next_pending(cx));
-                self.session
-                    .update(cx, |session, cx| session.reach_request(window, cx));
-            }
+            What::Agents => window.dispatch_action(Box::new(NextNeedsYou), cx),
             What::Plan => self
                 .cockpit
                 .update(cx, |cockpit, cx| cockpit.show_usage(cx)),

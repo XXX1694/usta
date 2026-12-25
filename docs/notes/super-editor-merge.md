@@ -5,6 +5,7 @@
 - A file deleted on one side, or a file that is no text, is settled as a whole.
 - The bar at the bottom shows the language server with its errors and the place of the cursor while the code is in front.
 - Two files side by side are side by side again after a restart.
+- ⌥⌘Z in the code puts back the change of git under the cursor.
 - The way back (⌃-) returns to the very line a leap began at, even two lines away.
 
 ## Progress

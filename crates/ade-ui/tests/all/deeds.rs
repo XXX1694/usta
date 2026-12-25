@@ -2,8 +2,8 @@ use std::fs;
 use std::time::{Duration, Instant};
 
 use ade_ui::ids;
-use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::files_tree::{Yard, yard};
 use crate::support::keys::{bind, has_focus, press};
@@ -35,6 +35,13 @@ impl Hand {
     fn presses(&mut self, keys: &str, yard: &mut Yard<'_>) {
         self.keys += keys.split(' ').count();
         yard.presses(keys);
+    }
+
+    fn presses_in_the_window(&mut self, keys: &str, cx: &mut VisualTestContext) {
+        for key in keys.split(' ') {
+            self.keys += 1;
+            press(cx, key);
+        }
     }
 
     fn ends(self, more_than_zed: usize) {
@@ -279,27 +286,23 @@ fn deeds_13_and_14_a_hunk_goes_back_and_the_rest_is_committed(cx: &mut TestAppCo
     let desk = desk(&shell, cx);
     desk.edit(cx);
     let mut hand = Hand::begins(13);
-    press(cx, "cmd-shift-g");
-    for _ in 0..3 {
-        press(cx, "down");
-    }
+    hand.presses_in_the_window("cmd-shift-g down down down", cx);
     assert!(
         has_focus(cx, ids::DIFF_KEYS),
         "the arrow leads to the lines"
     );
-    press(cx, "cmd-alt-z");
-    hand.keys += 3;
+    hand.presses_in_the_window("cmd-alt-z", cx);
     desk.wait_for(cx, "one hunk to be left", |view| {
         view.files.len() == 1 && view.files[0].hunks.len() == 1
     });
     assert!(desk.repo.read(FILE).starts_with("line 1\nline 2\n"));
-    hand.ends(0);
+    let the_list_stands_before_the_lines = 1;
+    hand.ends(the_list_stands_before_the_lines);
 
     let mut hand = Hand::begins(14);
-    press(cx, "cmd-shift-g");
+    hand.presses_in_the_window("cmd-shift-g", cx);
     cx.simulate_input("Say it better");
-    press(cx, "enter");
-    hand.keys += 2;
+    hand.presses_in_the_window("enter", cx);
     desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
     let subject = desk.repo.git(&["log", "-1", "--format=%s"]);
     assert_eq!(subject.trim(), "Say it better");

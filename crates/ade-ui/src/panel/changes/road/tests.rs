@@ -122,7 +122,8 @@ fn the_road_leads_from_the_edits_to_the_merge() {
 fn a_failed_check_waits_at_the_pr_and_an_edit_leads_back_to_the_beginning() {
     let failed = || Some(followed(PrState::Open, "failed"));
     let stands = road(&sent(view(1)), false, failed()).unwrap();
-    assert!(stands.needs_you && stands.has_passed(2));
+    assert!(stands.needs_you);
+    assert_eq!(stands.stop(), Some(Stop::Pr), "the merge is not next yet");
     let again = road(&edited(sent(view(1))), false, failed()).unwrap();
     assert_eq!(again.stop(), Some(Stop::Commit));
     assert!(again.has_passed(2), "the PR is there all the while");

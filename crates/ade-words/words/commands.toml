@@ -622,6 +622,14 @@ ru = "Подсказать продолжение"
 en = "completion autocomplete hint"
 ru = "дополнение автодополнение подсказка"
 
+[put_back_the_change]
+en = "Put the change back"
+ru = "Вернуть изменение"
+
+[put_back_the_change_also]
+en = "restore revert hunk git discard lines"
+ru = "отменить правку кусок git строки"
+
 [remedies_here]
 en = "Fix it here"
 ru = "Исправить здесь"

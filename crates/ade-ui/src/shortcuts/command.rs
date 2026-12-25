@@ -37,7 +37,7 @@ pub(super) fn command(
 
 impl Command {
     pub fn needs_a_file(&self) -> bool {
-        lines::NEED_A_FILE.contains(&(self.action)().name())
+        code::NEED_A_FILE.contains(&(self.action)().name())
     }
 
     pub fn name(&self) -> &'static str {

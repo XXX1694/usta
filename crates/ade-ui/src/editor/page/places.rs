@@ -48,6 +48,14 @@ impl CodePage {
         }
     }
 
+    pub fn puts_the_change_back_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(front) = self.front().cloned() {
+            front.update(cx, |document, cx| {
+                document.puts_back_what_is_here(window, cx);
+            });
+        }
+    }
+
     pub fn answers_here(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(at), Some(front)) = (self.place_at_the_cursor(cx), self.front().cloned()) else {
             return;
