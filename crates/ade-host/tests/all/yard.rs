@@ -90,6 +90,7 @@ while IFS= read -r line; do
       continue
     fi
     ;;
+  *tells*) echo "$DATABASE_URL" >> '@ROOT@/base' ;;
   *looks*)
     hook ask Stop ',"last_assistant_message":"Two packages are old. The rest is fresh."' > /dev/null
     continue
