@@ -211,11 +211,6 @@ ru = "Версия"
 en = "Report a problem…"
 ru = "Сообщить о проблеме…"
 
-[get_version]
-with = ["name"]
-en = "Get {name}"
-ru = "Скачать {name}"
-
 [new_versions]
 en = "New versions"
 ru = "Новые версии"
