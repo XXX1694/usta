@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-pub const KAZAKH_IS_READY: bool = false;
+pub const KAZAKH_IS_READY: bool = true;
 
 static SPOKEN: AtomicU8 = AtomicU8::new(0);
 

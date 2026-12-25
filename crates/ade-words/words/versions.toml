@@ -63,14 +63,6 @@ ru = "Отправленное можно изменить"
 en = "The chat stays in place"
 ru = "Чат стоит на месте"
 
-[asks_before]
-en = "Asks before the irreversible"
-ru = "Спрашивает перед необратимым"
-
-[own_keys]
-en = "Shortcuts of your own"
-ru = "Свои сочетания клавиш"
-
-[a_minute]
-en = "A demo of one minute"
-ru = "Демо за одну минуту"
+[services]
+en = "Docker, servers and logs"
+ru = "Docker, серверы и логи"
