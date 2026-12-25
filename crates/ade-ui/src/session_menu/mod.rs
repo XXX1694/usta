@@ -75,6 +75,17 @@ fn items(
             },
         ))
     };
+    let to_the_phone = view.offers_the_phone(id, cx) && !view.is_on_the_phone(id);
+    let menu = match to_the_phone {
+        false => menu,
+        true => menu.item(entry(
+            say::phone::send(),
+            cockpit,
+            move |cockpit, window, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.sends_to_the_phone(id, window, cx));
+            },
+        )),
+    };
     let has_an_open_one = view.selected_session().is_some();
     let menu = match has_an_open_one && !archived && !view.has_a_column(id) {
         false => menu,

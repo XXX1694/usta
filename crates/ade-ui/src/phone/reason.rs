@@ -149,10 +149,9 @@ pub fn why(lack: &PhoneLack) -> &'static str {
         | PhoneLack::UntilTheNextStart
         | PhoneLack::Flags(_) => say::phone::why_turned_off(),
         PhoneLack::Offline => say::phone::why_offline(),
-        PhoneLack::Consent
-        | PhoneLack::TakenOver
-        | PhoneLack::Ended
-        | PhoneLack::Unknown(_) => say::phone::why_not_known(),
+        PhoneLack::Consent | PhoneLack::TakenOver | PhoneLack::Ended | PhoneLack::Unknown(_) => {
+            say::phone::why_not_known()
+        }
     }
 }
 

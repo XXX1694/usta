@@ -26,6 +26,7 @@ use crate::words::Words as _;
 mod fonts;
 mod history;
 mod looks;
+mod phone;
 mod projects;
 mod stepper;
 mod themes;
@@ -188,27 +189,24 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
 }
 
 fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    page::section(
-        leaf,
-        say::settings::claude_code(),
-        [page::setting(
-            say::settings::device_tools,
-            Aside {
-                regret: Some(say::settings::device_tools_reach().into()),
-                told: Some(say::settings::device_tools_told().into()),
+    let tools = [page::setting(
+        say::settings::device_tools,
+        Aside {
+            regret: Some(say::settings::device_tools_reach().into()),
+            told: Some(say::settings::device_tools_told().into()),
+        },
+        switch(
+            ids::SETTINGS_DEVICE_TOOLS,
+            say::settings::device_tools_spoken(),
+            chosen.allow_device_tools,
+            |prefs, on| {
+                prefs.allow_device_tools = on;
             },
-            switch(
-                ids::SETTINGS_DEVICE_TOOLS,
-                say::settings::device_tools_spoken(),
-                chosen.allow_device_tools,
-                |prefs, on| {
-                    prefs.allow_device_tools = on;
-                },
-            ),
-            cx,
-        )],
+        ),
         cx,
-    )
+    )];
+    let rows = tools.into_iter().chain(phone::rows(chosen, cx));
+    page::section(leaf, say::settings::claude_code(), rows, cx)
 }
 
 fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {

@@ -1,4 +1,5 @@
 use ade_core::{AgentStatus, SessionId};
+use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::notification::{Notification, NotificationDelivery};
 use gpui_kit::{Context, Window};
@@ -11,6 +12,7 @@ use crate::toasts::{self, Toast};
 use crate::{ids, prefs};
 
 struct SessionNote;
+struct DeniedInVain;
 
 fn waits(status: AgentStatus) -> bool {
     matches!(
@@ -27,6 +29,7 @@ impl Shell {
                 toasts::dismiss_key(&toasts::of_session(id), cx);
                 return self.notifier.forget(id);
             }
+            Change::RanAllTheSame(id) => return self.tells_what_ran_all_the_same(id, window, cx),
             _ => return,
         };
         let view = self.cockpit.read(cx);
@@ -69,6 +72,28 @@ impl Shell {
                 });
             window.push_notification(system, cx);
         }
+    }
+
+    fn tells_what_ran_all_the_same(
+        &self,
+        id: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let session = self.cockpit.read(cx).state().session(id).cloned();
+        let Some(session) = session.filter(|_| prefs::read(cx).system_notifications) else {
+            return;
+        };
+        window.request_attention();
+        let cockpit = self.cockpit.clone();
+        let system = Notification::info(say::phone::ran_all_the_same())
+            .id1::<DeniedInVain>(ids::session_note(id))
+            .title(session.shown_title().to_owned())
+            .delivery(NotificationDelivery::System)
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
+            });
+        window.push_notification(system, cx);
     }
 
     pub(super) fn drop_toasts_of_the_open_session(&self, cx: &mut Context<Self>) {

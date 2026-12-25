@@ -2,7 +2,9 @@ use ade_core::{Cost, Morning, Notice, Outcome, QueueStep, QueuedTask};
 use ade_words::{self as say, figures};
 
 use super::words::reason;
+use crate::closed::Part;
 use crate::cockpit::Queued;
+use crate::phone;
 
 const LEAST_TOLD: f64 = 0.01;
 
@@ -29,10 +31,10 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         Notice::PrivateFiles(files) => {
             Some((0, say::queue::holds_a_secret(files.first()?.as_str())))
         }
-        Notice::ChecksDidNotRun
-        | Notice::NoChecksChosen
-        | Notice::AsksAtTheEnd
-        | Notice::WithoutAPhone(_) => None,
+        Notice::ChecksDidNotRun | Notice::NoChecksChosen | Notice::AsksAtTheEnd => None,
+        Notice::WithoutAPhone(lack) => Part::Phone
+            .is_open()
+            .then(|| (4, say::phone::was_without(phone::why(lack)))),
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),
         Notice::SharedItsFolder => Some((3, say::queue::shared_its_folder().to_owned())),
     };

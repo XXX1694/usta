@@ -2,6 +2,9 @@ use ade_core::{PermissionDecision, QuestionAnswer, Settled};
 use ade_words as say;
 
 use crate::closed::Part;
+use crate::toasts::Toast;
+
+const ALREADY: &str = "already-answered";
 
 pub(crate) fn decision(
     usual: &'static str,
@@ -30,6 +33,10 @@ pub(crate) fn answer(usual: String, answer: QuestionAnswer, settled: Option<Sett
         QuestionAnswer::Skipped if is_elsewhere => say::phone::answered_elsewhere().to_owned(),
         QuestionAnswer::Skipped | QuestionAnswer::Chosen { .. } => usual,
     }
+}
+
+pub(crate) fn already_answered() -> Toast {
+    Toast::info(say::phone::already_answered()).key(ALREADY)
 }
 
 pub(crate) fn ran_against_the_person(settled: Option<Settled>) -> bool {

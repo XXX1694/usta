@@ -22,6 +22,7 @@ use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
+use crate::phone::told;
 use crate::tokens::{Type, press, radius, size, space};
 use crate::widgets::{Idle as _, row_icon};
 use crate::words::Words as _;
@@ -49,13 +50,14 @@ pub(in super::super) fn question(
     let question = revealed(question);
     let options: Vec<Cow<'_, str>> = options.iter().map(|option| revealed(option)).collect();
     if let Some(answer) = answer {
-        let chosen = match answer {
+        let usual = match answer {
             QuestionAnswer::Chosen { index } => options.get(*index).map_or_else(
                 || say::cards::option(index + 1),
                 |option| option.to_string(),
             ),
             QuestionAnswer::Skipped => say::cards::skipped().to_owned(),
         };
+        let chosen = told::answer(usual, *answer, event.settled_by());
         let theme = cx.theme();
         let text = SharedString::from(format!("{question}  {chosen}"));
         let answer = HighlightStyle {
@@ -84,6 +86,14 @@ pub(in super::super) fn question(
     let choice = view.choice(id);
     let elsewhere = event.waits_in_terminal();
     let sent = !elsewhere && view.has_replied(id);
+    let is_shown = event.is_shown_elsewhere();
+    let told_only = options.iter().enumerate().filter(|_| is_shown);
+    let told_only = told_only.map(|(at, label)| {
+        let about = about.get(at).map(|about| revealed(about));
+        let about = about.filter(|about| !about.is_empty());
+        option(label, about.as_deref(), None, false, cx)
+    });
+    let told_only: Vec<Div> = told_only.collect();
     let hover = fill::hover(cx);
     let in_terminal = view.cockpit.read(cx).has_agent(session_id, cx);
     let skip = {
@@ -125,6 +135,7 @@ pub(in super::super) fn question(
                 .role(Role::Group)
                 .opacity(not_yet(view.ready_share(id, cx)))
                 .aria_label(question.to_string())
+                .children(told_only)
                 .children(options.iter().zip(&keys.options).enumerate().map(
                     |(index, (label, focus))| {
                         let stop = index == choice.unwrap_or_default();
@@ -134,30 +145,36 @@ pub(in super::super) fn question(
                             Some(about) => say::cards::label_and_about(label, about),
                             None => label.to_string(),
                         };
-                        option(label, about.as_deref(), index, choice == Some(index), cx)
-                            .id(ids::question_option(id, index))
-                            .role(Role::Button)
-                            .aria_label(spoken)
-                            .aria_selected(choice == Some(index))
-                            .aria_position_in_set(index + 1)
-                            .aria_size_of_set(options.len())
-                            .cursor_pointer()
-                            .hover(move |style| style.bg(hover))
-                            .keyboard_ring(cx)
-                            .kept_by_keyboard()
-                            .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
-                                this.point_at(id, index, window, cx);
-                                if !click.is_keyboard() {
-                                    this.answer(id, Some(click), window, cx);
-                                }
-                            }))
-                            .test_support()
-                            .track_focus(&focus.clone().tab_stop(stop && !sent))
+                        option(
+                            label,
+                            about.as_deref(),
+                            Some(index),
+                            choice == Some(index),
+                            cx,
+                        )
+                        .id(ids::question_option(id, index))
+                        .role(Role::Button)
+                        .aria_label(spoken)
+                        .aria_selected(choice == Some(index))
+                        .aria_position_in_set(index + 1)
+                        .aria_size_of_set(options.len())
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(hover))
+                        .keyboard_ring(cx)
+                        .kept_by_keyboard()
+                        .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
+                            this.point_at(id, index, window, cx);
+                            if !click.is_keyboard() {
+                                this.answer(id, Some(click), window, cx);
+                            }
+                        }))
+                        .test_support()
+                        .track_focus(&focus.clone().tab_stop(stop && !sent))
                     },
                 )),
         )
         .when(elsewhere && in_terminal, |card| {
-            card.child(moved(ids::question_action(id, "moved"), cx))
+            card.child(moved(ids::question_action(id, "moved"), is_shown, cx))
         })
         .child(h_flex().w_full().ml(-press::PAD).child(skip))
         .on_key_down(cx.listener(move |this, event, window, cx| {
@@ -181,7 +198,7 @@ pub(in super::super) fn question(
 pub(crate) fn option(
     label: &str,
     about: Option<&str>,
-    index: usize,
+    index: Option<usize>,
     chosen: bool,
     cx: &App,
 ) -> Div {
@@ -215,13 +232,13 @@ pub(crate) fn option(
                 .h(size::PROSE_LINE)
                 .child(row_icon(IconName::Check).text_color(theme.ring))
         }))
-        .child(
+        .children(index.map(|index| {
             h_flex()
                 .flex_none()
                 .h(size::PROSE_LINE)
                 .w(size::DIGIT)
                 .type_note()
                 .text_color(fill::idle(cx))
-                .child(SharedString::from((index + 1).to_string())),
-        )
+                .child(SharedString::from((index + 1).to_string()))
+        }))
 }

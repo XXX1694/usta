@@ -13,6 +13,7 @@ use crate::column_head::{self, Rule};
 use crate::emblem::emblem;
 use crate::figures::quiet_stat;
 use crate::ids;
+use crate::phone;
 use crate::status::gate_label;
 use crate::status::{Tone, gate_sign, status_label};
 use crate::theme::layout;
@@ -112,6 +113,7 @@ impl SessionView {
                 .flex_none()
                 .gap(space::S0_5)
                 .children(project.map(|_| run::run_button(&self.cockpit, id, cx).text_color(quiet)))
+                .children(phone::sign(&self.cockpit, id, tight, cx))
                 .children((!tight).then(|| {
                     Button::new(ids::SESSION_PIN)
                         .ghost()

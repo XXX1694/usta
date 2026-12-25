@@ -49,6 +49,7 @@ pub(crate) struct Face<'a> {
     pub wish: &'a Wish,
     pub held: &'a Held,
     pub sent: bool,
+    pub is_shown_elsewhere: bool,
     pub ready: f32,
     pub words: Reveal,
 }
@@ -241,6 +242,7 @@ pub(crate) fn face(
         wish,
         held,
         sent,
+        is_shown_elsewhere,
         ready,
         words,
     } = face;
@@ -331,7 +333,11 @@ pub(crate) fn face(
         })
         .child(body(id, tool, asked, detail, held, (open, sent), cx))
         .when(in_terminal, |card| {
-            card.child(moved(ids::permission_action(id, "moved"), cx))
+            card.child(moved(
+                ids::permission_action(id, "moved"),
+                is_shown_elsewhere,
+                cx,
+            ))
         })
         .child(decide)
         .children(field)

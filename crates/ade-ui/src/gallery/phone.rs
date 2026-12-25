@@ -1,10 +1,10 @@
 use ade_core::{PhoneLack, time};
 use chrono::TimeDelta;
-use gpui_kit::component::h_flex;
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div};
+use gpui_kit::{AnyElement, App, Div, div};
 
-use super::{labelled, wrapped};
+use super::components::labelled;
 use crate::phone::{Beside, Stand, face};
 use crate::surface::Card as _;
 use crate::tokens::space;
@@ -52,7 +52,7 @@ fn stands() -> Vec<(&'static str, Stand)> {
 }
 
 fn popover(content: impl IntoElement, cx: &App) -> Div {
-    h_flex().items_start().card(cx).p(space::S4).child(content)
+    div().card(cx).bg(cx.theme().popover).child(content)
 }
 
 pub fn phone(cx: &App) -> AnyElement {
@@ -60,5 +60,10 @@ pub fn phone(cx: &App) -> AnyElement {
         let shown = face(&stand, TITLE, |_, button| button, |button| button, cx);
         labelled(name, popover(shown, cx), cx)
     });
-    wrapped().children(cards).into_any_element()
+    h_flex()
+        .flex_wrap()
+        .items_start()
+        .gap(space::S6)
+        .children(cards)
+        .into_any_element()
 }

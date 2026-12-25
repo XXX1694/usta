@@ -149,6 +149,20 @@ pub fn every_command() -> Vec<Command> {
             || Box::new(StopAgent),
         ),
         command(
+            Some(Part::Phone),
+            say::phone::send,
+            IconName::Smartphone,
+            say::phone::send_also,
+            || Box::new(SendToPhone),
+        ),
+        command(
+            Some(Part::Phone),
+            say::phone::disconnect_command,
+            IconName::Smartphone,
+            say::phone::disconnect_also,
+            || Box::new(DisconnectPhone),
+        ),
+        command(
             FOR_EVERYBODY,
             say::commands::changes,
             IconName::GitBranch,

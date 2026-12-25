@@ -35,6 +35,7 @@ pub enum Change {
     Committed(SessionId),
     HistoryRenewed,
     AnswerLost(EventId),
+    RanAllTheSame(SessionId),
     Queue,
 }
 

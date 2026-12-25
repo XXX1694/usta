@@ -9,8 +9,10 @@ use super::keys::{Keys, Spot};
 use super::wants::Choice;
 use crate::cockpit::Cockpit;
 use crate::motion::now;
+use crate::phone::told;
 use crate::session::cards::Rest;
 use crate::theme::layout;
+use crate::toasts;
 
 pub(super) struct Asker<'a> {
     pub(super) held: &'a Entity<Held>,
@@ -104,6 +106,9 @@ impl Answering {
         let is_new = sent.is_none_or(|sent| sent.card != card);
         if !is_new || !self.rest.is_meant(click, at) {
             return;
+        }
+        if !self.cockpit.read(cx).answers_once(&reply) {
+            return toasts::push(told::already_answered(), window, cx);
         }
         if !self.cockpit.read(cx).reply(reply) {
             self.cockpit

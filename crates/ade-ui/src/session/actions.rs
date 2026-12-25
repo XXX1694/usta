@@ -3,6 +3,8 @@ use gpui_kit::{Context, Window};
 
 use super::SessionView;
 use crate::motion::{now, turned_at};
+use crate::phone::told;
+use crate::toasts;
 
 impl SessionView {
     pub fn is_expanded(&self, key: EventId) -> bool {
@@ -59,6 +61,9 @@ impl SessionView {
             }
         );
         let session = reply.session_id();
+        if !self.cockpit.read(cx).answers_once(&reply) {
+            return toasts::push(told::already_answered(), window, cx);
+        }
         if self.cockpit.read(cx).reply(reply) {
             if goes_auto {
                 self.cockpit

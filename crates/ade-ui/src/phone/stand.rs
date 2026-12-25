@@ -64,9 +64,8 @@ mod tests {
         let now = time::now();
         let mut session = TaskSession::new("Totals", "", "/work/shop");
         let key = || Some(PhoneLack::Key(None));
-        let stand = |session: &TaskSession, known| {
-            Stand::of(session, known, Beside::default(), now)
-        };
+        let stand =
+            |session: &TaskSession, known| Stand::of(session, known, Beside::default(), now);
         assert_eq!(stand(&session, None), Stand::Off);
         assert_eq!(stand(&session, key()), Stand::Lacking(PhoneLack::Key(None)));
         session.phone.link = PhoneLink::Refused {

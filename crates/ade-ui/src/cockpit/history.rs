@@ -95,6 +95,9 @@ impl Cockpit {
             let BusEvent::Reply(reply) = word else {
                 continue;
             };
+            if let Some(request) = reply.request_id() {
+                self.may_be_answered_again(request);
+            }
             let session = reply.session_id();
             let is_asked = |row: &&Arc<TraceEvent>| {
                 row.awaits_user() && card_of(row).map(|(number, _)| number) == reply.request_id()

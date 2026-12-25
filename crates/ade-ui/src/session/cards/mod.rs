@@ -16,7 +16,7 @@ mod worded;
 pub(crate) use face::{Asks, Face, actions, face};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, LastSeen, room};
-pub(super) use permission::{allowed_command, decided, icon_of, permission};
+pub(super) use permission::{allowed_command, permission, told_of};
 pub(super) use question::question;
 pub(crate) use rest::{Rest, aimed, not_yet, watched};
 pub(super) use spent::Spent;
@@ -33,8 +33,12 @@ use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, face as letter, sheet, size, space};
 
-fn moved(id: ElementId, cx: &App) -> AnyElement {
-    quiet(id, say::cards::moved_to_the_terminal(), cx)
+fn moved(id: ElementId, is_shown_elsewhere: bool, cx: &App) -> AnyElement {
+    let where_to = match is_shown_elsewhere {
+        true => say::phone::answer_there(),
+        false => say::cards::moved_to_the_terminal(),
+    };
+    quiet(id, where_to, cx)
 }
 
 fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {

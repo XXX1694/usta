@@ -3,15 +3,18 @@ use std::collections::HashSet;
 
 use ade_bridge::phone::{known_before, own_folder, sends_every_session};
 use ade_bridge::readiness::Step;
-use ade_core::{AgentKind, BusEvent, BusRecv, PhoneLack, PhoneLink, PhoneNews, SessionId, UserReply, time};
+use ade_core::{
+    AgentKind, BusEvent, BusRecv, EventId, PhoneLack, PhoneLink, PhoneNews, SessionId, UserReply,
+    time,
+};
 use ade_host::card_of;
 use ade_host::launch::NightPhone;
 use ade_words as say;
 use gpui_kit::{App, ClipboardItem, Context, Window};
 
-use super::Cockpit;
+use super::{Change, Cockpit};
 use crate::closed::Part;
-use crate::phone::{Act, Beside, Stand, reason};
+use crate::phone::{Act, Beside, Stand, reason, told};
 use crate::prefs;
 use crate::toasts::{self, Toast};
 
@@ -22,6 +25,7 @@ pub(super) struct Phones {
     is_offered: bool,
     beside: Beside,
     answered: RefCell<HashSet<String>>,
+    told: HashSet<EventId>,
 }
 
 impl Cockpit {
@@ -38,6 +42,11 @@ impl Cockpit {
         let is_claude = session.is_some_and(|it| it.agent == AgentKind::Claude);
         let is_open = Part::Phone.is_open() && self.phones.is_offered;
         is_open && is_claude && self.has_agent(id, cx)
+    }
+
+    pub fn phone_in_reach(&self, cx: &App) -> Option<SessionId> {
+        let shown = self.shown_session()?;
+        self.offers_the_phone(shown, cx).then_some(shown)
     }
 
     pub fn phone_lack(&self) -> Option<PhoneLack> {
@@ -132,6 +141,13 @@ impl Cockpit {
         }
     }
 
+    pub fn night_without_the_phone(&self) -> Option<PhoneLack> {
+        let mut waiting = self.state.queue().not_over();
+        let phone = self.at_the_host.night()?;
+        let is_missed = waiting.any(|task| task.phone.unwrap_or(phone.always));
+        phone.lack.clone().filter(|_| is_missed)
+    }
+
     pub fn copies_the_link(&self, id: SessionId, cx: &mut Context<Self>) {
         let session = self.state.session(id);
         if let Some(link) = session.and_then(|session| session.phone.link.url()) {
@@ -148,6 +164,15 @@ impl Cockpit {
     ) {
         match act {
             Act::Send | Act::Again | Act::BringBack => self.wants_the_phone(id),
+            Act::Terminal => {
+                self.open_agent_terminal(window, cx);
+            }
+            other => self.mends_the_phone(other, window, cx),
+        }
+    }
+
+    pub fn mends_the_phone(&mut self, act: &Act, window: &mut Window, cx: &mut Context<Self>) {
+        match act {
             Act::Update => {
                 let is_there = self.readiness().claude.installed().is_some();
                 let step = match is_there {
@@ -159,21 +184,21 @@ impl Cockpit {
             Act::SignIn | Act::SignInWithAPlan => self.sign_in(window, cx),
             Act::Open(address) => cx.open_url(address),
             Act::OpenFile(file) => cx.open_with_system(file),
-            Act::Terminal => {
-                self.open_agent_terminal(window, cx);
-            }
+            Act::Send | Act::Again | Act::BringBack | Act::Terminal => {}
         }
     }
 
     pub fn answers_once(&self, reply: &UserReply) -> bool {
-        let Some(request) = reply.request_id() else {
+        let request = reply.request_id().filter(|_| Part::Phone.is_open());
+        let Some(request) = request else {
             return true;
         };
         let timeline = self.state.timeline(reply.session_id());
         let cards = timeline.into_iter().flat_map(|it| it.told_events());
         let mut cards = cards.filter_map(|event| card_of(event));
         let known = cards.find(|(number, _)| *number == request);
-        known.is_none_or(|(_, is_open)| is_open) && self.phones.answered.borrow_mut().insert(request.to_owned())
+        known.is_none_or(|(_, is_open)| is_open)
+            && self.phones.answered.borrow_mut().insert(request.to_owned())
     }
 
     pub(super) fn hears_what_is_asked_again(&self, batch: &[BusRecv]) {
@@ -188,6 +213,25 @@ impl Cockpit {
                 answered.remove(number);
             }
         }
+    }
+
+    pub(super) fn hears_what_ran_all_the_same(
+        &mut self,
+        batch: &[BusRecv],
+        cx: &mut Context<Self>,
+    ) {
+        for message in batch {
+            if let BusRecv::Event(BusEvent::Trace(row)) = message
+                && told::ran_against_the_person(row.settled_by())
+                && self.phones.told.insert(row.id)
+            {
+                cx.emit(Change::RanAllTheSame(row.session_id));
+            }
+        }
+    }
+
+    pub(super) fn may_be_answered_again(&self, request: &str) {
+        self.phones.answered.borrow_mut().remove(request);
     }
 
     pub fn is_on_the_phone(&self, id: SessionId) -> bool {

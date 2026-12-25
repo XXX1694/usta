@@ -2,16 +2,17 @@ use std::sync::Arc;
 
 use ade_core::deeds::SHELL_TOOL;
 use ade_core::{
-    Asked, EventId, PermissionDecision, TimelineItem, TraceEvent, TracePayload, UserReply, Wish,
+    Asked, EventId, PermissionDecision, Settled, TimelineItem, TraceEvent, TracePayload, UserReply,
+    Wish,
 };
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, TestSupportExt, Window,
-    div,
+    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, SharedString,
+    TestSupportExt, Window, div,
 };
 
 use super::super::SessionView;
@@ -23,6 +24,7 @@ use super::face::{Asks, Face, actions, face, is_about_edits, is_plan, says};
 use crate::emblem::emblem;
 use crate::ids;
 use crate::motion::Reveal;
+use crate::phone::told;
 use crate::role::Role;
 use crate::status::agent_name;
 use crate::tokens::{press, sheet as paper, size, space};
@@ -59,6 +61,20 @@ pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
     }
 }
 
+pub(crate) fn told_of(
+    decision: PermissionDecision,
+    settled: Option<Settled>,
+    tool: &str,
+    asked: Option<&Asked>,
+) -> (IconName, SharedString) {
+    let icon = match told::ran_against_the_person(settled) {
+        true => IconName::Minus,
+        false => icon_of(decision),
+    };
+    let word = told::decision(decided(decision, tool, asked), decision, settled);
+    (icon, word.into())
+}
+
 fn answered(
     event: &TraceEvent,
     (tool, asked): (&str, Option<&Asked>),
@@ -67,8 +83,10 @@ fn answered(
     sheet: Sheet,
     cx: &Context<SessionView>,
 ) -> AnyElement {
-    let word = decided(decision, tool, asked);
-    let icon = icon_of(decision);
+    let settled = event.settled_by();
+    let (icon, word) = told_of(decision, settled, tool, asked);
+    let is_against_me = told::ran_against_the_person(settled);
+    let bright = cx.theme().foreground;
     let detail = ade_core::asked::revealed(detail).into_owned();
     let is_of_a_subagent = event.subagent().is_some();
     let plan = is_plan(tool);
@@ -87,8 +105,11 @@ fn answered(
                 .id(ids::decided(event.id))
                 .flex_none()
                 .role(Aria::Label)
-                .aria_label(word)
-                .child(word)
+                .aria_label(word.clone())
+                .when(is_against_me, |word| {
+                    word.font_semibold().text_color(bright)
+                })
+                .child(word.clone())
                 .test_support(),
         );
     entry::answered(
@@ -274,6 +295,7 @@ pub(in super::super) fn permission(
         wish: &wish,
         held,
         sent,
+        is_shown_elsewhere: event.is_shown_elsewhere(),
         ready: view.ready_share(id, cx),
         words: Reveal::new(
             &ids::permission_reason(id),
@@ -301,8 +323,11 @@ fn allowed_once(item: &TimelineItem) -> Option<&str> {
         TracePayload::Permission {
             detail,
             decision: Some(PermissionDecision::AllowOnce),
+            settled,
             ..
-        } => Some(detail),
+        } if !told::ran_against_the_person(*settled) && !told::is_not_proven(*settled) => {
+            Some(detail)
+        }
         _ => None,
     }
 }

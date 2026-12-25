@@ -23,7 +23,7 @@ const DOTS_COME_IN: Duration = Duration::from_millis(1_200);
 const ALL_DOTS: &str = "…";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) enum Do {
+pub(crate) enum Do {
     This(Act),
     TakeBack,
     Disconnect,

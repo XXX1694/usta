@@ -3,6 +3,7 @@ use std::sync::OnceLock;
 
 use gpui_kit::{Action, KeyBinding, Menu, MenuItem};
 
+use crate::ids;
 use crate::shortcuts::Command;
 
 const HOST: &str = "USTA_HOST";
@@ -17,6 +18,7 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
+    Phone,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -35,18 +37,32 @@ const NOTHING: Behind = Behind {
     scenes: &[],
 };
 
+const PHONE: Behind = Behind {
+    actions: &["usta::SendToPhone", "usta::DisconnectPhone"],
+    marks: &[
+        ids::SESSION_PHONE,
+        ids::PHONE_CARD,
+        ids::PHONE_NIGHT,
+        ids::SETTINGS_PHONE_ASKS,
+        ids::SETTINGS_QUEUE_PHONE,
+    ],
+    samples: &["Phone"],
+    scenes: &[],
+};
+
 impl Part {
-    pub const ALL: [Part; 2] = [Part::Code, Part::Links];
+    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Phone];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links => !IS_RELEASED.get(),
+            Part::Code | Part::Links | Part::Phone => !IS_RELEASED.get(),
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
             Part::Code | Part::Links => NOTHING,
+            Part::Phone => PHONE,
         }
     }
 }

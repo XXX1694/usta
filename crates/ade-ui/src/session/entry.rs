@@ -159,7 +159,7 @@ pub(super) fn answered(
     id: ElementId,
     key: EventId,
     icon: IconName,
-    word: &'static str,
+    word: impl Into<SharedString>,
     body: Div,
     sheet: Sheet,
     cx: &Context<SessionView>,

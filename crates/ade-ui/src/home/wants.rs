@@ -63,10 +63,11 @@ impl Wants {
                     .map(|option| revealed(option).into_owned())
                     .collect();
                 let length = options.iter().map(String::len).sum::<usize>() + question.len();
+                let may_be_chosen = !event.is_shown_elsewhere();
                 let fits = !options.is_empty() && options.len() <= MOST_OPTIONS;
                 Some(Self {
                     title: revealed(question.trim()).into_owned(),
-                    choice: (fits && length <= LONGEST).then(|| Choice {
+                    choice: (fits && may_be_chosen && length <= LONGEST).then(|| Choice {
                         card: event.id,
                         request: request_id.clone(),
                         options,
