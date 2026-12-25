@@ -1,6 +1,7 @@
 mod area;
 mod axtree;
 mod chrome;
+mod encoded;
 mod inbox;
 mod keys;
 mod live;
@@ -13,8 +14,6 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 
 pub use axtree::convert as convert_tree;
@@ -30,6 +29,7 @@ use crate::setting::{Before, Setting};
 use crate::tree::Node;
 use area::{area_of, is_in_sight, whole_view};
 use chrome::Chrome;
+use encoded::decoded;
 use wire::Wire;
 
 const DOMAINS: [&str; 6] = ["Page", "Runtime", "Network", "Log", "DOM", "Accessibility"];
@@ -385,17 +385,4 @@ impl Device for WebDevice {
         }
         Ok(())
     }
-}
-
-fn decoded(data: &Value) -> Result<Vec<u8>, DeviceError> {
-    let text = data
-        .as_str()
-        .ok_or_else(|| DeviceError::Parse("no image in the answer".to_owned()))?;
-    bytes_in(text)
-}
-
-fn bytes_in(text: &str) -> Result<Vec<u8>, DeviceError> {
-    STANDARD
-        .decode(text)
-        .map_err(|error| DeviceError::Parse(error.to_string()))
 }

@@ -17,6 +17,8 @@ use super::teams::TeamsOf;
 use super::ways::Ways;
 use crate::forge::PrMood;
 
+mod in_groups;
+
 const ENDED_LIMIT: usize = 8;
 const CUT_NEEDS_YOU_FOR: TimeDelta = TimeDelta::days(3);
 
@@ -94,10 +96,6 @@ impl CockpitState {
         &self.queue
     }
 
-    pub fn ways(&self) -> &Ways {
-        &self.ways
-    }
-
     pub fn projects(&self) -> &[Arc<Project>] {
         &self.projects
     }
@@ -154,11 +152,6 @@ impl CockpitState {
             .collect();
         ordered.extend(self.unassigned_sessions());
         ordered
-    }
-
-    pub fn cut_off(&self) -> impl Iterator<Item = &Arc<TaskSession>> {
-        let cut = self.sessions.iter().filter(|session| was_cut_off(session));
-        cut.filter(|session| !self.ways.stands_behind(session.id))
     }
 
     pub fn is_listed(&self, session: &TaskSession) -> bool {
@@ -244,25 +237,6 @@ impl CockpitState {
 
     pub fn team(&self, session: SessionId) -> Option<&Team> {
         self.teams.of(session)
-    }
-
-    pub fn apply(&mut self, event: &BusEvent, changes: &mut Vec<Change>) {
-        let is_of_a_group = self.ways.hears(event);
-        if let BusEvent::Variants(group) = event {
-            let tasks = group.variants.iter().map(|variant| variant.task);
-            let known = self.queue.gives_away(tasks);
-            known.into_iter().for_each(|task| self.ways.takes(task));
-        }
-        if !is_of_a_group {
-            self.takes(event, changes);
-        }
-        let is_of_a_session = matches!(event, BusEvent::Session(_) | BusEvent::ProjectRemoved(_));
-        if is_of_a_group || is_of_a_session {
-            self.ways.looks_again(&self.sessions);
-        }
-        if is_of_a_group {
-            changes.push(Change::Ways);
-        }
     }
 
     fn takes(&mut self, event: &BusEvent, changes: &mut Vec<Change>) {

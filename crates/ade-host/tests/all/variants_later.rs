@@ -55,6 +55,10 @@ async fn days_later(yard: Yard, days: i64, change: impl Fn(&Yard)) -> Yard {
     Yard::over(folder, shop).await
 }
 
+fn is_gone(group: &VariantGroup) -> bool {
+    matches!(group.variant(1).unwrap().folder, Folder::Gone(_))
+}
+
 fn folder(yard: &Yard, variant: &Variant) -> PathBuf {
     folder_of(yard, variant.session)
 }
@@ -100,8 +104,6 @@ async fn on_the_eighth_day_untouched_copies_leave_and_come_back_byte_for_byte() 
     tokio::time::sleep(std::time::Duration::from_secs(3)).await;
     assert!(lost.is_dir(), "not sooner than its day");
     let mut yard = days_later(yard, 2, |_| {}).await;
-    let is_gone =
-        |group: &VariantGroup| matches!(group.variant(1).unwrap().folder, Folder::Gone(_));
     let gone = yard.until_ways("the copy to leave", is_gone).await;
     assert!(!lost.exists());
     assert!(taken.join("result.txt").is_file(), "the taken one stays");
@@ -154,6 +156,57 @@ async fn what_cannot_be_saved_or_was_changed_stays_and_says_why() {
     assert_eq!(why(1), Folder::Stays(own));
     assert_eq!(why(2), Folder::Stays(WhyStays::Changed));
     assert!(folders.iter().all(|folder| folder.is_dir()));
+    let (group, no) = (group.id, 1);
+    asks(&mut yard, VariantsDo::TakeAway { group, no }).await;
+    let left = VariantsDo::LeaveToThePerson { group, no: 2 };
+    asks(&mut yard, left).await;
+    let is_so = |group: &VariantGroup| {
+        let own = &group.variant(2).unwrap().folder;
+        is_gone(group) && *own == Folder::WithThePerson
+    };
+    yard.until_ways("both answers to be done", is_so).await;
+    assert!(!folders[0].exists());
+    let mine = fs::read_to_string(folders[1].join("result.txt")).unwrap();
+    assert_eq!(mine, "by hand\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_left_in_a_copy_puts_it_off_by_a_day() {
+    let mut yard = Yard::opens().await;
+    let group = decided(&mut yard, &["one", "two"], 2).await;
+    let lost = folder(&yard, group.variant(1).unwrap());
+    let mut server = std::process::Command::new("/bin/sleep");
+    let mut server = server.arg("600").current_dir(&lost).spawn().unwrap();
+    let mut yard = days_later(yard, 8, |_| {}).await;
+    let tomorrow = time::now() + TimeDelta::hours(23);
+    let is_put_off = |group: &VariantGroup| kept_of(group, 1).leaves_at > tomorrow;
+    let later = yard.until_ways("it to be put off", is_put_off).await;
+    server.kill().unwrap();
+    server.wait().unwrap();
+    assert_eq!(later.variant(1).unwrap().folder, Folder::Here);
+    assert!(lost.join("result.txt").is_file());
+    let mut yard = days_later(yard, 1, |_| {}).await;
+    yard.until_ways("the copy to leave", is_gone).await;
+    assert!(!lost.exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn thirty_days_after_it_left_nothing_of_a_variant_is_kept() {
+    let mut yard = Yard::opens().await;
+    let group = decided(&mut yard, &["one", "two"], 2).await;
+    let branch = kept_of(&group, 1).branch.unwrap();
+    let mut yard = days_later(yard, 8, |_| {}).await;
+    yard.until_ways("the copy to leave", is_gone).await;
+    let yard = days_later(yard, 31, |_| {}).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let begun = std::time::Instant::now();
+    while !store.variant_groups().unwrap().is_empty() {
+        assert!(begun.elapsed().as_secs() < 20, "the group is not forgotten");
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert_eq!(git(&yard.shop.root, &["branch", "--list", &branch]), "");
+    let taken = folder(&yard, group.variant(2).unwrap());
+    assert!(taken.join("result.txt").is_file(), "the taken one stays");
 }
 
 #[tokio::test(flavor = "multi_thread")]
