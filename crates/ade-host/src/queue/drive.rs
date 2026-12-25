@@ -1,0 +1,300 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ade_core::{
+    BusEvent, BusQueue, Move, PlanSeen, PlanWindow, ProjectId, QueueNews, QueueRules, QueueRun,
+    QueueSend, QueueTaskId, QueuedTask, RunWhy, SendWhy, SessionId, StoreError, TaskSession,
+    TerminalId, TraceEvent, TraceKind, TracePayload, time,
+};
+use chrono::{DateTime, Utc};
+use tokio::sync::mpsc;
+use tokio::task::spawn_blocking;
+use tokio::time::{MissedTickBehavior, interval};
+
+use super::deliver::Desk;
+use super::rise::{Rise, rises, waits_for_the_person};
+use super::{Grounds, Word};
+use crate::cards::number_of;
+use crate::launch::Kit;
+
+const LOOKS_EVERY: Duration = Duration::from_secs(2);
+
+pub(crate) struct Live {
+    pub(crate) terminal: TerminalId,
+    pub(crate) session: SessionId,
+    pub(crate) since: DateTime<Utc>,
+    pub(crate) owes: Option<SendWhy>,
+    pub(crate) is_typing: bool,
+    pub(crate) tries: u8,
+    pub(crate) is_let_go: bool,
+}
+
+pub(crate) struct Drive {
+    pub(super) desk: Desk,
+    pub(super) grounds: Grounds,
+    pub(super) own: mpsc::UnboundedSender<Word>,
+    told: mpsc::UnboundedReceiver<Word>,
+    heard: BusQueue,
+    pub(super) tasks: Vec<QueuedTask>,
+    pub(super) rules: QueueRules,
+    pub(super) plan: Vec<PlanSeen>,
+    pub(super) sessions: HashMap<SessionId, Arc<TaskSession>>,
+    pub(super) cards: HashMap<SessionId, Arc<TraceEvent>>,
+    pub(super) said: HashMap<SessionId, String>,
+    pub(super) roots: HashMap<ProjectId, PathBuf>,
+    pub(super) live: HashMap<QueueTaskId, Live>,
+    pub(super) kit: Option<Kit>,
+    pub(super) rising: Vec<(QueueTaskId, Rise)>,
+}
+
+fn is_about_the_queue(event: &BusEvent) -> bool {
+    match event {
+        BusEvent::Session(_)
+        | BusEvent::SessionDeleted(_)
+        | BusEvent::Project(_)
+        | BusEvent::ProjectRemoved(_) => true,
+        BusEvent::Trace(row) => row.is_a_card() || row.kind == TraceKind::Message,
+        _ => false,
+    }
+}
+
+impl Drive {
+    pub(super) async fn at(
+        desk: Desk,
+        grounds: Grounds,
+        own: mpsc::UnboundedSender<Word>,
+        told: mpsc::UnboundedReceiver<Word>,
+    ) -> Result<Self, StoreError> {
+        let heard = desk.bus.queue(is_about_the_queue);
+        let store = Arc::clone(&desk.store);
+        let kept = grounds.kit.clone();
+        let read = spawn_blocking(move || {
+            let kit = std::fs::read(&kept).ok();
+            let kit = kit.and_then(|kit| serde_json::from_slice(&kit).ok());
+            let tasks = store.queue()?;
+            let sends = store.sends()?;
+            let sessions = tasks.iter().filter_map(|task| task.session_id);
+            let sessions = sessions.filter_map(|id| store.session(id).transpose());
+            let sessions = sessions.collect::<Result<Vec<_>, _>>()?;
+            let projects = store.projects()?;
+            let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
+            Ok::<_, StoreError>((tasks, sends, sessions, projects, rules, plan, kit))
+        });
+        let (tasks, sends, sessions, projects, rules, plan, kit) =
+            read.await.map_err(|error| StoreError::Io(error.into()))??;
+        let mut drive = Self {
+            desk,
+            grounds,
+            own,
+            told,
+            heard,
+            rules,
+            plan,
+            sessions: sessions
+                .into_iter()
+                .map(|session| (session.id, Arc::new(session)))
+                .collect(),
+            cards: HashMap::new(),
+            said: HashMap::new(),
+            roots: projects.into_iter().map(|it| (it.id, it.root)).collect(),
+            live: HashMap::new(),
+            kit,
+            rising: Vec::new(),
+            tasks,
+        };
+        drive.rises(&sends).await;
+        Ok(drive)
+    }
+
+    async fn rises(&mut self, sends: &[QueueSend]) {
+        let send_of = |task: &QueuedTask| {
+            let own = sends.iter().filter(|send| send.task_id == Some(task.id));
+            own.max_by_key(|send| send.planned_at)
+        };
+        let all = self.tasks.iter();
+        let rising = all.map(|task| (task.id, rises(task, send_of(task))));
+        self.rising = rising.filter(|(_, rise)| *rise != Rise::Stays).collect();
+        let is_unfinished = self.tasks.iter().any(|task| !task.step.is_over());
+        if is_unfinished && waits_for_the_person(self.grounds.last_sign, time::now()) {
+            self.rules.paused = true;
+            self.keeps_the_rules().await;
+        }
+    }
+
+    pub(super) async fn runs(mut self) {
+        let mut looks = interval(LOOKS_EVERY);
+        looks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        loop {
+            let seats = Arc::clone(&self.desk.seats);
+            tokio::select! {
+                word = self.told.recv() => match word {
+                    Some(word) => self.hears(word).await,
+                    None => return,
+                },
+                event = self.heard.recv() => match event {
+                    Some(event) => self.learns(event).await,
+                    None => return,
+                },
+                () = seats.changes.notified() => {}
+                _ = looks.tick() => {}
+            }
+            self.goes_round().await;
+        }
+    }
+
+    async fn hears(&mut self, word: Word) {
+        match word {
+            Word::Asked(ask, tell) => {
+                let _ = tell.send(self.is_asked(ask).await);
+            }
+            Word::Kit(kit) => self.is_given(kit).await,
+            Word::Ready(id, Ok(ready)) => self.is_ready(id, ready).await,
+            Word::Ready(id, Err(why)) => {
+                self.moves(id, QueueNews::IsNotReady(why)).await;
+            }
+            Word::Delivered(id, why, how) => self.was_delivered(id, why, how).await,
+            Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
+        }
+    }
+
+    async fn learns(&mut self, event: BusEvent) {
+        match event {
+            BusEvent::Session(session) => {
+                self.learns_the_plan(&session).await;
+                self.sessions.insert(session.id, session);
+            }
+            BusEvent::SessionDeleted(id) => {
+                self.sessions.remove(&id);
+                self.cards.remove(&id);
+                self.said.remove(&id);
+            }
+            BusEvent::Project(project) => {
+                self.roots.insert(project.id, project.root.clone());
+            }
+            BusEvent::ProjectRemoved(id) => {
+                self.roots.remove(&id);
+                self.tasks.retain(|task| task.project_id != id);
+            }
+            BusEvent::Trace(row) => match number_of(&row) {
+                Some((_, true)) => {
+                    self.cards.insert(row.session_id, row);
+                }
+                Some((_, false)) => {
+                    self.cards.remove(&row.session_id);
+                }
+                None => {
+                    if let TracePayload::Text { text } = &row.payload {
+                        self.said.insert(row.session_id, text.clone());
+                    }
+                }
+            },
+            _ => {}
+        }
+    }
+
+    async fn learns_the_plan(&mut self, session: &TaskSession) {
+        let Some(plan) = &session.plan else {
+            return;
+        };
+        let now = time::now();
+        let told = [
+            (PlanWindow::FiveHour, plan.five_hour_percent, plan.five_hour_resets_at),
+            (PlanWindow::Weekly, plan.weekly_percent, plan.weekly_resets_at),
+        ];
+        for (window, used, resets_at) in told {
+            let Some(used) = used else {
+                continue;
+            };
+            let told = PlanSeen {
+                window: window.clone(),
+                used,
+                resets_at,
+                seen_at: now,
+            };
+            let known = self.plan.iter().position(|seen| seen.window == window);
+            let known = known.map(|at| self.plan.swap_remove(at));
+            let latest = match known.clone() {
+                Some(known) => known.learns(told),
+                None => told,
+            };
+            self.plan.push(latest.clone());
+            if known.as_ref().map(|it| (it.used, it.resets_at)) != Some((latest.used, resets_at)) {
+                let kept = self.desk.asks(move |store| store.keep_plan_seen(&latest));
+                said(kept.await);
+            }
+        }
+    }
+
+    pub(super) fn task(&self, id: QueueTaskId) -> Option<&QueuedTask> {
+        self.tasks.iter().find(|task| task.id == id)
+    }
+
+    pub(super) async fn moves(&mut self, id: QueueTaskId, news: QueueNews) -> Option<Move> {
+        self.moves_with(id, news, None).await
+    }
+
+    pub(super) async fn moves_with(
+        &mut self,
+        id: QueueTaskId,
+        news: QueueNews,
+        run: Option<RunWhy>,
+    ) -> Option<Move> {
+        let at = time::now();
+        let moved = match self.task(id)?.meets(news, at) {
+            Ok(moved) => moved,
+            Err(not_now) => {
+                tracing::debug!(%not_now, "the queue heard something too late");
+                return None;
+            }
+        };
+        let task = moved.task.clone();
+        let number = self.next_run(id).await;
+        let run = run.zip(task.session_id);
+        let run = run.map(|(why, session)| QueueRun::begins(id, number, session, why, at));
+        let send = moved.sends.and_then(|why| task.send(why, number, at));
+        let kept = task.clone();
+        let written = self
+            .desk
+            .asks(move |store| store.keep_queued(&[kept], run.as_ref(), send.as_ref()))
+            .await;
+        said(written);
+        self.is_now(task);
+        if let Some(cause) = &moved.pauses {
+            (self.rules.paused, self.rules.why) = (true, Some(cause.clone()));
+            self.keeps_the_rules().await;
+        }
+        if let Some(live) = self.live.get_mut(&id) {
+            live.owes = moved.sends.or(live.owes);
+        }
+        Some(moved)
+    }
+
+    async fn next_run(&self, id: QueueTaskId) -> u32 {
+        let runs = self.desk.asks(move |store| store.runs_of(id)).await;
+        let runs = runs.unwrap_or_default();
+        runs.last().map_or(1, |last| last.number + 1)
+    }
+
+    pub(super) fn is_now(&mut self, task: QueuedTask) {
+        self.desk.bus.publish(BusEvent::QueueTask(Arc::new(task.clone())));
+        match self.tasks.iter_mut().find(|known| known.id == task.id) {
+            Some(known) => *known = task,
+            None => self.tasks.push(task),
+        }
+    }
+
+    pub(super) async fn keeps_the_rules(&mut self) {
+        let rules = self.rules.clone();
+        let told = BusEvent::QueueState(Arc::new(rules.clone()));
+        said(self.desk.asks(move |store| store.keep_queue_rules(&rules)).await);
+        self.desk.bus.publish(told);
+    }
+}
+
+pub(super) fn said(written: Result<(), String>) {
+    if let Err(error) = written {
+        tracing::error!(%error, "the queue is not written down");
+    }
+}
