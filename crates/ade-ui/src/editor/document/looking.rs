@@ -264,7 +264,7 @@ impl Document {
         });
     }
 
-    fn lights(&mut self, places: Vec<Range<usize>>, cx: &mut Context<Self>) {
+    pub(super) fn lights(&mut self, places: Vec<Range<usize>>, cx: &mut Context<Self>) {
         let Some(field) = self.field() else {
             return;
         };

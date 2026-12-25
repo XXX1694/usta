@@ -699,3 +699,22 @@ ru = "У секретного файла только путь"
 [the_old_text_will_be_seen]
 en = "Not saved: the agent will see the old text. Click to save."
 ru = "Не сохранено: агент увидит старый текст. Щёлкните, чтобы сохранить."
+
+[the_agent]
+en = "the agent"
+ru = "агент"
+
+[with_the_agent]
+with = ["name"]
+en = "With {name}"
+ru = "Рядом: {name}"
+
+[back_to_the_agent]
+with = ["name"]
+en = "Back to {name}"
+ru = "Вернуться: {name}"
+
+[the_agent_is_done]
+with = ["n: count", "name"]
+en = { one = "{name} is done, {n} file", other = "{name} is done, {n} files" }
+ru = { one = "{name} закончил, {n} файл", few = "{name} закончил, {n} файла", many = "{name} закончил, {n} файлов" }

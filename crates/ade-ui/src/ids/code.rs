@@ -36,6 +36,7 @@ pub const CODE_SAYING: &str = "code-saying";
 pub const CODE_MISTAKES: &str = "code-mistakes";
 
 pub const CODE_OFFERS: &str = "code-offers";
+pub const CODE_FOLLOW: &str = "code-follow";
 pub const CODE_NAMING: &str = "code-naming";
 pub const CODE_RENAME: &str = "code-rename";
 

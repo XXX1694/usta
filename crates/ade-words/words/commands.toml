@@ -633,3 +633,23 @@ ru = "Дать выделенное в чат"
 [give_to_the_chat_also]
 en = "reference lines ask agent"
 ru = "ссылка строки спросить агент"
+
+[follow_the_agent]
+en = "Follow the agent"
+ru = "Идти за агентом"
+
+[follow_the_agent_also]
+en = "watch edits live"
+ru = "следить правки смотреть"
+
+[step_back]
+en = "Back to the place before"
+ru = "Назад, где были"
+
+[step_ahead]
+en = "Forward to the next place"
+ru = "Вперёд, куда шли"
+
+[step_also]
+en = "history navigate jump"
+ru = "история место прыжок"

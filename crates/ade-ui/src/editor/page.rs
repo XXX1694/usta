@@ -8,6 +8,7 @@ pub(crate) mod leaving;
 mod moving;
 mod places;
 mod shaping;
+mod stepping;
 pub mod sweeping;
 mod watching;
 
@@ -30,9 +31,11 @@ use super::desk::{Desk, How};
 use super::disk::{Disk, Recall};
 use super::document::{Document, Happening};
 use super::find::Finding;
+use super::follow::Following;
 use super::hunt::{Hunt, hunt};
 use super::reasons::told;
 use super::tongue::{Offering, Renaming, Tongues};
+use super::trail::Trail;
 use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, nothing, path, reason};
 use crate::cockpit::{Cockpit, EditFile, FileMoved, GitView};
 use crate::ids;
@@ -62,6 +65,8 @@ pub struct CodePage {
     pub(super) asking_for_offers: Option<Task<()>>,
     pub(super) renaming: Option<Renaming>,
     pub(super) hunt: Option<Hunt>,
+    pub(super) following: Option<Following>,
+    pub(super) trail: Trail,
     pub(super) is_hunting: bool,
     pub(super) swept: Option<Swept>,
     pub(super) seen_by_git: Option<Arc<GitView>>,
@@ -72,8 +77,9 @@ pub struct CodePage {
 impl CodePage {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let follows = [
-            cx.observe(&cockpit, |page, _, cx| {
+            cx.observe_in(&cockpit, window, |page, _, window, cx| {
                 page.tells_what_changed_on_the_disk(cx);
+                page.goes_after_the_agent(window, cx);
                 cx.notify();
             }),
             cx.subscribe_in(&cockpit, window, |page, _, file: &EditFile, window, cx| {
@@ -81,6 +87,7 @@ impl CodePage {
                     true => How::Preview,
                     false => How::ToStay,
                 };
+                page.leaves_a_trail(cx);
                 page.open(&file.path, how, window, cx);
                 if let (Some(spot), Some(front)) = (file.spot.clone(), page.front().cloned()) {
                     front.update(cx, |document, cx| document.goes_to_a_spot(spot, cx));
@@ -117,6 +124,8 @@ impl CodePage {
             asking_for_offers: None,
             renaming: None,
             hunt: None,
+            following: None,
+            trail: Trail::default(),
             is_hunting: false,
             swept: None,
             seen_by_git: None,
@@ -144,15 +153,28 @@ impl CodePage {
     }
 
     pub fn open(&mut self, path: &Path, how: How, window: &mut Window, cx: &mut Context<Self>) {
+        if self.path_in_front() != Some(path) {
+            self.leaves_a_trail(cx);
+        }
+        self.puts_in_front(path, how, window, cx);
+        self.cockpit.update(cx, |cockpit, cx| cockpit.show_code(cx));
+        self.takes_the_keyboard(window, cx);
+        self.remembers_soon(cx);
+        cx.notify();
+    }
+
+    pub(super) fn puts_in_front(
+        &mut self,
+        path: &Path,
+        how: How,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.is_hunting = false;
         self.wakes(path, window, cx);
         if let Some(left) = self.desk.open(path, how) {
             self.lets_go(&left, window, cx);
         }
-        self.cockpit.update(cx, |cockpit, cx| cockpit.show_code(cx));
-        self.takes_the_keyboard(window, cx);
-        self.remembers_soon(cx);
-        cx.notify();
     }
 
     fn wakes(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
@@ -303,6 +325,7 @@ impl Render for CodePage {
             });
         }
         self.finds_in_what_is_shown(cx);
+        self.looks_at_what_was_lit(cx);
         self.offering_still_stands(cx);
         let blocks = front
             .as_ref()

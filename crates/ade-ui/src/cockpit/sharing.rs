@@ -28,12 +28,52 @@ pub struct Hand {
     pub does: Does,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Where {
+    Line(usize),
+    Words(String),
+    Somewhere,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edited {
+    pub path: PathBuf,
+    pub name: String,
+    pub at: Instant,
+    pub place: Where,
+}
+
 struct Touch {
     session: SessionId,
     helper: Option<String>,
     does: Does,
     at: Instant,
     is_over: bool,
+    place: Where,
+}
+
+fn line_of(diff: &str) -> Option<usize> {
+    let mut lines = diff.lines();
+    let head = lines.find_map(|line| line.strip_prefix("@@ "))?;
+    let start = head.split('+').nth(1)?.split([',', ' ']).next()?;
+    let start: usize = start.parse().ok()?;
+    Some(start + lines.take_while(|line| line.starts_with(' ')).count())
+}
+
+fn place_of(event: &TraceEvent) -> Where {
+    match &event.payload {
+        TracePayload::FileEdit { diff, .. } => line_of(diff).map_or(Where::Somewhere, Where::Line),
+        TracePayload::Tool { input, .. } => {
+            let first = input.pointer("/edits/0/old_string");
+            let words = input.get("old_string").or(first);
+            let words = words
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let line = words.lines().find(|line| !line.trim().is_empty());
+            line.map_or(Where::Somewhere, |line| Where::Words(line.to_owned()))
+        }
+        _ => Where::Somewhere,
+    }
 }
 
 fn touched(event: &TraceEvent) -> Option<(&str, Does, bool)> {
@@ -107,6 +147,7 @@ impl Cockpit {
                     does,
                     at,
                     is_over,
+                    place: place_of(event),
                 };
                 self.sharing.touch(path, touch);
             }
@@ -131,6 +172,29 @@ impl Cockpit {
         let mut edits = touches.filter(|touch| touch.does == Does::Edits);
         let near = |touch: &&Touch| touch.at.max(at) - touch.at.min(at) <= AT_ONCE;
         self.name_of(edits.find(near)?)
+    }
+
+    pub fn edit_to_follow(
+        &self,
+        id: SessionId,
+        in_front: Option<&Path>,
+        now: Instant,
+    ) -> Option<Edited> {
+        let all = self.sharing.touches.iter();
+        let all = all.flat_map(|(path, touches)| touches.iter().map(move |it| (path, it)));
+        let edits = all.filter(|(_, it)| it.session == id && it.does == Does::Edits);
+        let goes_on = |(path, it): &(&PathBuf, &Touch)| {
+            let stood = now.saturating_duration_since(it.at);
+            Some(path.as_path()) == in_front && !it.is_over && stood < LONGEST
+        };
+        let here = edits.clone().find(goes_on);
+        let (path, touch) = here.or_else(|| edits.max_by_key(|(_, it)| it.at))?;
+        Some(Edited {
+            path: path.clone(),
+            name: self.name_of(touch)?,
+            at: touch.at,
+            place: touch.place.clone(),
+        })
     }
 
     pub fn hands_now(&self, now: Instant) -> HashMap<PathBuf, Vec<Hand>> {
@@ -187,5 +251,18 @@ impl Cockpit {
             self.sharing.dismissed.insert((id, other));
         }
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_changed_line_of_a_diff_is_told() {
+        let diff = "@@ -10,4 +12,5 @@\n one\n two\n-three\n+3\n four";
+        assert_eq!(line_of(diff), Some(14));
+        assert_eq!(line_of("@@ -0,0 +1 @@\n+new"), Some(1));
+        assert_eq!(line_of("+a whole file"), None);
     }
 }

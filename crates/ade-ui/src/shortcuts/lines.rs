@@ -34,11 +34,16 @@ actions!(
         RenameSymbol,
         FormatFile,
         FindInProject,
-        GiveToTheChat
+        GiveToTheChat,
+        FollowTheAgent,
+        StepBack,
+        StepAhead
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 21] = [
+pub(super) const NEED_A_FILE: [&str; 23] = [
+    "usta::StepBack",
+    "usta::StepAhead",
     "usta::GiveToTheChat",
     "usta::RenameSymbol",
     "usta::FormatFile",
@@ -174,6 +179,24 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::give_to_the_chat_also,
             || Box::new(GiveToTheChat),
         ),
+        line(
+            say::commands::follow_the_agent,
+            IconName::Eye,
+            say::commands::follow_the_agent_also,
+            || Box::new(FollowTheAgent),
+        ),
+        line(
+            say::commands::step_back,
+            IconName::ArrowLeft,
+            say::commands::step_also,
+            || Box::new(StepBack),
+        ),
+        line(
+            say::commands::step_ahead,
+            IconName::ArrowRight,
+            say::commands::step_also,
+            || Box::new(StepAhead),
+        ),
     ]
 }
 
@@ -190,7 +213,9 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-l", ChooseEverySame, here),
         KeyBinding::new("cmd-f", FindInFile, here),
         KeyBinding::new("cmd-g", FindNext, here),
-        KeyBinding::new("cmd-alt-f", ReplaceInFile, here),
+        KeyBinding::new("cmd-alt-f", FollowTheAgent, here),
+        KeyBinding::new("ctrl--", StepBack, here),
+        KeyBinding::new("ctrl-shift--", StepAhead, here),
         KeyBinding::new("f12", GoToTheDefinition, here),
         KeyBinding::new("shift-f12", FindTheReferences, here),
         KeyBinding::new("cmd-shift-o", SymbolsHere, here),
@@ -258,6 +283,15 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<FormatFile>(shell, handle, cx, |page, window, cx| {
         page.forms(window, cx);
+    });
+    on_the_page::<FollowTheAgent>(shell, handle, cx, |page, window, cx| {
+        page.toggles_following(window, cx);
+    });
+    on_the_page::<StepBack>(shell, handle, cx, |page, window, cx| {
+        page.walks_the_trail(true, window, cx);
+    });
+    on_the_page::<StepAhead>(shell, handle, cx, |page, window, cx| {
+        page.walks_the_trail(false, window, cx);
     });
     on_the_page::<GiveToTheChat>(shell, handle, cx, |page, window, cx| {
         page.gives_to_the_chat(window, cx);

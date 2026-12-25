@@ -3,7 +3,10 @@ use gpui_kit::component::input::{
     Editor, Enter, Escape, GutterStyle, IndentInline, MoveDown, MoveUp, OutdentInline, RopeExt as _,
 };
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, Pixels, SharedString, div, relative};
+use gpui_kit::{
+    AnyElement, Context, Entity, KeyDownEvent, MouseDownEvent, Pixels, ScrollWheelEvent,
+    SharedString, div, relative,
+};
 
 use super::CodePage;
 use crate::editor::beside::{Block, beside};
@@ -61,6 +64,17 @@ impl CodePage {
             .child(blocks)
             .children(offers)
             .children(naming)
+            .capture_key_down(cx.listener(|page, event: &KeyDownEvent, _, cx| {
+                if !event.keystroke.modifiers.platform {
+                    page.lets_the_agent_go(cx);
+                }
+            }))
+            .capture_any_mouse_down(cx.listener(|page, _: &MouseDownEvent, _, cx| {
+                page.lets_the_agent_go(cx);
+            }))
+            .on_scroll_wheel(cx.listener(|page, _: &ScrollWheelEvent, _, cx| {
+                page.lets_the_agent_go(cx);
+            }))
             .capture_action(cx.listener(|page, enter: &Enter, window, cx| {
                 if !enter.secondary && page.takes_the_offer(window, cx) {
                     cx.stop_propagation();

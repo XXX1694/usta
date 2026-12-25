@@ -64,6 +64,7 @@ mod editor_chat;
 mod editor_clash;
 mod editor_file;
 mod editor_find;
+mod editor_follow;
 mod editor_git;
 mod editor_leave;
 mod editor_lines;

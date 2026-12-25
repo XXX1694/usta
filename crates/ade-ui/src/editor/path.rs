@@ -64,6 +64,7 @@ pub(super) fn path(
         )
         .child(div().flex_1())
         .children(told(page, document, cx))
+        .children(page.label_of_following(cx))
         .test_support()
 }
 

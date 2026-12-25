@@ -98,7 +98,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
-pub use sharing::{Does, Hand};
+pub use sharing::{Does, Edited, Hand, Where};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use start::Link;

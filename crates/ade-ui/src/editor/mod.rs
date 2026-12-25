@@ -3,6 +3,7 @@ pub mod desk;
 pub mod disk;
 pub mod document;
 pub mod find;
+pub mod follow;
 mod glow;
 mod gutter;
 pub mod hunt;
@@ -25,6 +26,7 @@ mod sites;
 pub mod spot;
 pub(crate) mod tabs;
 pub mod tongue;
+mod trail;
 mod typing;
 
 use std::path::Path;

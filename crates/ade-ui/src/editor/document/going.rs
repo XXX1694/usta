@@ -1,12 +1,17 @@
+use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::{Context, Window};
 
 use super::{Document, bringing};
+use crate::cockpit::Where;
 use crate::editor::spot::Spot;
+
+const MOST_SOUGHT: usize = 2 * 1024 * 1024;
 
 #[derive(Debug, Default)]
 pub(super) struct Going {
     to: Option<Spot>,
     shows: Option<usize>,
+    edited: Option<Where>,
 }
 
 impl Document {
@@ -23,7 +28,38 @@ impl Document {
         cx.notify();
     }
 
+    pub(in crate::editor) fn shows_where_it_is_edited(
+        &mut self,
+        place: Where,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(field) = self.field().cloned() else {
+            self.going.edited = Some(place);
+            return;
+        };
+        let text = field.read(cx).text();
+        let row = match place {
+            Where::Line(line) => Some(line.saturating_sub(1).min(text.lines_len() - 1)),
+            Where::Words(_) if text.len() > MOST_SOUGHT => None,
+            Where::Words(words) => {
+                let found = text.to_string().find(&words);
+                found.map(|found| text.offset_to_point(found).row)
+            }
+            Where::Somewhere => None,
+        };
+        let Some(row) = row else {
+            return;
+        };
+        let line = text.line_start_offset(row)..text.line_end_offset(row);
+        self.going.shows = Some(line.start);
+        self.lights(std::iter::once(line).collect(), cx);
+        cx.notify();
+    }
+
     pub(super) fn goes_on(&mut self, cx: &mut Context<Self>) {
+        if let Some(place) = self.going.edited.take() {
+            self.shows_where_it_is_edited(place, cx);
+        }
         if let Some(spot) = self.going.to.take() {
             self.goes_to_a_spot(spot, cx);
         }
