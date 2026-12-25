@@ -50,7 +50,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          green="$(gh run list --workflow check --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[].databaseId')"
+          green="$(./scripts/green.sh "$GITHUB_SHA")"
           [ -z "$green" ] || echo "checked=true" >> "$GITHUB_OUTPUT"
 
   check:
