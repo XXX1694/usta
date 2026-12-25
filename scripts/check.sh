@@ -64,7 +64,14 @@ tests_ran() { awk '/^test result:/ {ran += $4 + $6} END {print ran + 0; exit !ra
 
 tests() {
   case "$share" in
-    crates) cargo test --workspace --exclude ade-ui "$@" ;;
+    crates)
+      if [ -n "${USTA_CRATES:-}" ]; then
+        for name in $USTA_CRATES; do set -- -p "$name" "$@"; done
+      else
+        set -- --workspace --exclude ade-ui "$@"
+      fi
+      cargo test "$@"
+      ;;
     window) cargo test -p ade-ui --features driver "$@" ;;
     *) cargo test --workspace --features ade-ui/driver "$@" ;;
   esac
@@ -74,7 +81,7 @@ sharp() {
   told="$(tests --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
   code=$?
   echo "$told"
-  [ "$code" -eq 0 ] && { [ "$share" = window ] || echo "$told" | grep -q 'sharp_.* \.\.\. ok$'; }
+  [ "$code" -eq 0 ] && { [ "$share" = window ] || [ -n "${USTA_CRATES:-}" ] || echo "$told" | grep -q 'sharp_.* \.\.\. ok$'; }
 }
 
 say "commit         $commit"
