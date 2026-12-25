@@ -11,6 +11,7 @@ mod board;
 mod choices;
 mod commands;
 mod commits;
+mod decisions;
 mod devices;
 mod door;
 mod earlier;
@@ -78,6 +79,7 @@ pub use away::Absence;
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
+pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
 pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -171,6 +173,7 @@ pub struct Cockpit {
     devices: devices::Devices,
     desk: Entity<Desk>,
     person: Option<Person>,
+    decided: decisions::Decisions,
     stand_ins: stand_in::StandIns,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
@@ -241,6 +244,7 @@ impl Cockpit {
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
             person: None,
+            decided: decisions::Decisions::default(),
             stand_ins: stand_in::StandIns::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [

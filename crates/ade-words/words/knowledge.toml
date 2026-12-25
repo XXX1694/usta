@@ -358,3 +358,73 @@ ru = "Это ссылка. Сохранение пишет в {file}."
 [back]
 en = "Back to Knowledge"
 ru = "Назад к «Знаниям»"
+
+[decisions]
+en = "Decisions"
+ru = "Решения"
+
+[decision]
+en = "Decision"
+ru = "Решение"
+
+[save_a_decision]
+en = "Save as a decision…"
+ru = "Сохранить решение…"
+
+[its_title]
+en = "Title"
+ru = "Заголовок"
+
+[what_is_decided]
+en = "What"
+ru = "Что решили"
+
+[why_is_it_so]
+en = "Why"
+ru = "Почему"
+
+[replaces]
+en = "Replaces"
+ru = "Заменяет"
+
+[replaces_nothing]
+en = "nothing"
+ru = "ничего"
+
+[a_file_you_commit]
+en = "A file in .ade/decisions. You commit it."
+ru = "Файл в .ade/decisions. Коммитите его вы."
+
+[comes_with_the_merge]
+en = "It reaches the project with the merge."
+ru = "В проект придёт вместе со слиянием."
+
+[keys_were_cut]
+with = ["n: count"]
+en = { one = "{n} key was cut out", other = "{n} keys were cut out" }
+ru = { one = "Вырезан {n} ключ", few = "Вырезано {n} ключа", many = "Вырезано {n} ключей" }
+
+[where_it_was_made]
+en = "Where it was made"
+ru = "Где принято"
+
+[not_on_this_mac]
+en = "The conversation is not on this Mac"
+ru = "Разговора на этом Mac нет"
+
+[open_the_file]
+en = "Open the file"
+ru = "Открыть файл"
+
+[add_to_claude_md]
+en = "Add to CLAUDE.md…"
+ru = "Добавить в CLAUDE.md…"
+
+[replaced_by]
+with = ["name"]
+en = "replaced by “{name}”"
+ru = "заменено: «{name}»"
+
+[needs_both]
+en = "A decision needs a title and what was decided."
+ru = "Решению нужны заголовок и сам текст."
