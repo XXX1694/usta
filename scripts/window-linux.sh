@@ -30,7 +30,7 @@ case "${1:-}" in
     mkdir -p "$room"
     built > "$room/programs"
     [ "$(wc -l < "$room/programs")" -ge 2 ] || { echo "error: the tests of the window were not built" >&2; exit 1; }
-    tar --zstd -cf target/window.tar.zst -T "$room/programs" target/debug/ade-ui target/debug/ade-host target/window/programs
+    tar --zstd -cf target/window.tar.zst -T "$room/programs" target/debug/ade-ui target/debug/usta-host target/window/programs
     ls -l target/window.tar.zst
     ;;
   share)

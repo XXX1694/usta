@@ -161,13 +161,13 @@ jobs:
           retention-days: 1
 
       - name: Leave only what others wrote
-        if: steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
         run: |
           cargo clean --workspace
           rm -rf target/check target/window target/window.tar.zst
 
       - uses: actions/cache/save@v6
-        if: steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
         with:
           path: |
             ~/.cargo/registry
