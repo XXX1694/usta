@@ -1,0 +1,356 @@
+[find_folder_dots]
+en = "Find the folder…"
+ru = "Найти папку…"
+
+[go_on]
+en = "Continue"
+ru = "Продолжить"
+
+[resume]
+en = "Resume"
+ru = "Возобновить"
+
+[start_again]
+en = "Start again"
+ru = "Начать снова"
+
+[sign_in_dots]
+en = "Sign in…"
+ru = "Войти…"
+
+[install_claude_code_dots]
+en = "Install Claude Code…"
+ru = "Установить Claude Code…"
+
+[install_hooks]
+en = "Install hooks"
+ru = "Установить хуки"
+
+[choose_another_model]
+en = "Choose another model"
+ru = "Выбрать другую модель"
+
+[compact]
+en = "Compact"
+ru = "Сжать"
+
+[edit_message]
+en = "Edit message"
+ru = "Изменить сообщение"
+
+[send_again]
+en = "Send again"
+ru = "Отправить снова"
+
+[show_terminal]
+en = "Show terminal"
+ru = "Показать терминал"
+
+[answer_in_terminal]
+en = "Answer in terminal"
+ru = "Ответить в терминале"
+
+[open_terminal]
+en = "Open terminal"
+ru = "Открыть терминал"
+
+[open_usage_settings]
+en = "Open usage settings"
+ru = "Открыть настройки лимита"
+
+[open_account_page]
+en = "Open account page"
+ru = "Открыть страницу аккаунта"
+
+[open_billing]
+en = "Open billing"
+ru = "Открыть оплату"
+
+[resume_it_then_compact]
+en = "Resume it, then Compact turns it into a summary."
+ru = "Возобновите сессию, потом «Сжать» превратит разговор в краткий пересказ."
+
+[nothing_was_said_in]
+en = "Nothing was said in it yet, so nothing is lost."
+ru = "В ней ещё ничего не сказано, поэтому ничего не потеряно."
+
+[claude_is_overloaded_right]
+en = "Claude is overloaded right now"
+ru = "Claude сейчас перегружен"
+
+[anthropics_servers_are_busy]
+en = "Anthropic's servers are busy, it is not your Mac. Wait a minute, then continue."
+ru = "Заняты серверы Anthropic, дело не в вашем Mac. Подождите минуту и продолжите."
+
+[claude_had_server_error]
+en = "Claude had a server error"
+ru = "Сбой на сервере Claude"
+
+[it_is_on_anthropics]
+en = "It is on Anthropic's side and usually passes in a minute."
+ru = "Он на стороне Anthropic и обычно проходит за минуту."
+
+[you_are_not_signed]
+en = "You are not signed in to Claude"
+ru = "Вы не вошли в Claude"
+
+[sign_in_once_then]
+en = "Sign in once, then the agent goes on from here."
+ru = "Войдите один раз, и агент продолжит отсюда."
+
+[your_sign_in_to]
+en = "Your sign-in to Claude has expired"
+ru = "Вход в Claude истёк"
+
+[sign_in_again_then]
+en = "Sign in again, then the agent goes on from here."
+ru = "Войдите снова, и агент продолжит отсюда."
+
+[this_account_may_not]
+en = "This account may not use Claude Code"
+ru = "Этому аккаунту нельзя работать с Claude Code"
+
+[your_organization_does_not]
+en = "Your organization does not allow it. Sign in with another account or ask your admin."
+ru = "Ваша организация не разрешает. Войдите под другим аккаунтом или спросите администратора."
+
+[your_claude_account_is]
+en = "Your Claude account is on hold"
+ru = "Ваш аккаунт Claude приостановлен"
+
+[anthropic_paused_it_account]
+en = "Anthropic paused it. The account page says why and how to appeal."
+ru = "Его приостановила Anthropic. На странице аккаунта сказано, почему и как это оспорить."
+
+[claude_did_not_accept]
+en = "Claude did not accept your API key"
+ru = "Claude не принял ваш ключ API"
+
+[check_key_or_token]
+en = "Check the key or the token where you set it, then continue."
+ru = "Проверьте ключ или токен там, где вы его задали, и продолжите."
+
+[claude_could_not_charge]
+en = "Claude could not charge your account"
+ru = "Claude не смог списать оплату"
+
+[check_payment_or_credit]
+en = "Check the payment or the credit balance, then continue."
+ru = "Проверьте оплату или остаток на счёте и продолжите."
+
+[no_connection_to_claude]
+en = "No connection to Claude"
+ru = "Нет связи с Claude"
+
+[check_internet_vpn_or]
+en = "Check the internet, the VPN or the proxy, then continue."
+ru = "Проверьте интернет, VPN или прокси и продолжите."
+
+[your_plan_or_organization]
+en = "Your plan or organization does not include this model."
+ru = "Эта модель не входит в ваш план или план организации."
+
+[this_conversation_got_too]
+en = "This conversation got too long for Claude"
+ru = "Разговор стал слишком длинным для Claude"
+
+[compact_turns_it_into]
+en = "Compact turns it into a summary, then the agent goes on."
+ru = "«Сжать» превратит его в краткий пересказ, и агент продолжит."
+
+[answer_was_cut_off]
+en = "The answer was cut off, it got too long"
+ru = "Ответ оборвался, он был слишком длинным"
+
+[continue_picks_it_up]
+en = "Continue picks it up where it stopped."
+ru = "«Продолжить» начнёт с места, где он оборвался."
+
+[claude_did_not_accept_this]
+en = "Claude did not accept this request"
+ru = "Claude не принял этот запрос"
+
+[details_say_why_change]
+en = "Details say why. Change the message and send it again."
+ru = "Причина в «Подробнее». Измените сообщение и отправьте снова."
+
+[claude_code_has_no]
+en = "Claude Code has no access to your cloud"
+ru = "У Claude Code нет доступа к вашему облаку"
+
+[renew_your_aws_google]
+en = "Renew your AWS, Google Cloud or Azure sign-in in a terminal, then continue."
+ru = "Обновите вход в AWS, Google Cloud или Azure в терминале и продолжите."
+
+[agent_stopped_and_usta]
+en = "The agent stopped, and Usta does not know why"
+ru = "Агент остановился, причина неизвестна"
+
+[details_have_words_of]
+en = "Details have the words of Claude Code."
+ru = "Слова Claude Code в «Подробнее»."
+
+[claude_code_gave_no]
+en = "Claude Code gave no reason. Its terminal may show more."
+ru = "Claude Code не назвал причину. Возможно, она видна в терминале."
+
+[claude_code_is_not]
+en = "Claude Code is not on this Mac"
+ru = "На этом Mac нет Claude Code"
+
+[usta_works_with_claude]
+en = "Usta works with Claude Code by Anthropic. Install it once."
+ru = "Usta работает с Claude Code от Anthropic. Установите его один раз."
+
+[claude_code_did_not]
+en = "Claude Code did not start"
+ru = "Claude Code не запустился"
+
+[it_closed_before_it]
+en = "It closed before it was ready. These were its last words:"
+ru = "Он закрылся раньше, чем был готов. Его последние слова:"
+
+[it_closed_before_it_was]
+en = "It closed before it was ready and gave no reason."
+ru = "Он закрылся раньше, чем был готов, и не назвал причину."
+
+[project_folder_is_not]
+en = "The project folder is not there"
+ru = "Папки проекта нет на месте"
+
+[it_was_moved_renamed]
+en = "It was moved, renamed or deleted. Put it back, then start again."
+ru = "Её перенесли, переименовали или удалили. Верните её и начните снова."
+
+[claude_code_closed_this]
+en = "Claude Code closed, this folder is not trusted"
+ru = "Claude Code закрылся: этой папке не доверяют"
+
+[start_again_and_answer]
+en = "Start again and answer Yes, if you know what is in the folder."
+ru = "Начните снова и ответьте Yes, если знаете, что лежит в папке."
+
+[claude_code_no_longer]
+en = "Claude Code no longer has this conversation"
+ru = "У Claude Code больше нет этого разговора"
+
+[start_again_begins_new]
+en = "Start again begins a new one. What was said here stays to read."
+ru = "«Начать снова» откроет новый. Сказанное здесь останется для чтения."
+
+[claude_code_closed_with]
+en = "Claude Code closed with an error"
+ru = "Claude Code упал"
+
+[something_stopped_claude_code]
+en = "Something stopped Claude Code"
+ru = "Claude Code что-то остановило"
+
+[usta_closed_while_agent]
+en = "Usta closed while the agent worked"
+ru = "Usta закрылась, пока агент работал"
+
+[conversation_is_saved_continue]
+en = "The conversation is saved. Continue starts Claude Code again and goes on."
+ru = "Разговор сохранён. «Продолжить» запустит Claude Code снова, и работа пойдёт дальше."
+
+[conversation_is_saved]
+en = "The conversation is saved."
+ru = "Разговор сохранён."
+
+[this_model]
+en = "This model"
+ru = "Эта модель"
+
+[your_5_hour_limit]
+en = "Your 5-hour limit is used up"
+ru = "Пятичасовой лимит исчерпан"
+
+[your_weekly_limit_is]
+en = "Your weekly limit is used up"
+ru = "Недельный лимит исчерпан"
+
+[your_spend_limit_is]
+en = "Your spend limit is reached"
+ru = "Лимит трат исчерпан"
+
+[your_usage_limit_is]
+en = "Your usage limit is reached"
+ru = "Лимит исчерпан"
+
+[another_model_may_still]
+en = "Another model may still have room."
+ru = "У другой модели лимит, возможно, ещё есть."
+
+[raise_it_in_settings]
+en = "Raise it in the settings or ask your admin."
+ru = "Поднимите его в настройках или попросите администратора."
+
+[your_messages_wait_until]
+en = "Your messages wait until then."
+ru = "Ваши сообщения подождут."
+
+[claude_code_did_not_say]
+en = "Claude Code did not say when it resets."
+ru = "Claude Code не сказал, когда он обновится."
+
+[another_model_is_chosen]
+en = "Another model is chosen"
+ru = "Выбрана другая модель"
+
+[your_limit_has_reset]
+en = "Your limit has reset"
+ru = "Лимит снова есть"
+
+[connection_is_back]
+en = "The connection is back"
+ru = "Связь вернулась"
+
+[conversation_is_compacted]
+en = "The conversation is compacted"
+ru = "Разговор сжат"
+
+[claude_code_is_on]
+en = "Claude Code is on this Mac now"
+ru = "Claude Code теперь есть на этом Mac"
+
+[start_session_again]
+en = "Start the session again."
+ru = "Начните сессию снова."
+
+[you_are_signed_in]
+en = "You are signed in"
+ru = "Вы вошли"
+
+[this_is_solved]
+en = "This is solved"
+ru = "Это решено"
+
+[agent_goes_on_where]
+en = "The agent goes on where it stopped."
+ru = "Агент продолжит с места остановки."
+
+[model_not_available]
+with = ["model"]
+en = "{model} is not available to you"
+ru = "Модель {model} вам недоступна"
+
+[model_limit_used_up]
+with = ["model"]
+en = "Your {model} limit is used up"
+ru = "Лимит модели {model} исчерпан"
+
+[resets_at]
+with = ["at", "left"]
+en = "It resets at {at}, in {left}."
+ru = "Сброс в {at}, через {left}."
+
+[model_limit_resets]
+with = ["model", "at"]
+en = "{model} limit, resets {at}"
+ru = "Лимит {model}, сброс в {at}"
+
+[limit_resets]
+with = ["at"]
+en = "Limit, resets {at}"
+ru = "Лимит, сброс в {at}"

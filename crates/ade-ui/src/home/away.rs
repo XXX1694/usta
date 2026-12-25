@@ -1,0 +1,99 @@
+use ade_core::SessionId;
+use ade_words::{self as say, figures};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{Anchor, App, Entity, Window};
+
+use super::Entry;
+use crate::cockpit::{Absence, Cockpit, HomeKey};
+use crate::ids;
+use crate::signal::Sign;
+use crate::tokens::{Type, space};
+
+#[derive(Default)]
+struct Listed {
+    of: Option<Absence>,
+    sessions: Vec<SessionId>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Away {
+    absence: Option<Absence>,
+    sessions: Vec<SessionId>,
+}
+
+fn news_of(absence: Absence, cockpit: &Cockpit) -> Vec<SessionId> {
+    let sessions = cockpit.state().on_home().into_iter();
+    let fresh = sessions.filter(|session| {
+        let rested_at = session.rested_at.filter(|_| session.has_news());
+        rested_at.is_some_and(|at| absence.covers(at))
+    });
+    fresh.map(|session| session.id).collect()
+}
+
+impl Away {
+    pub(super) fn of(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Self {
+        let absence = cockpit.read(cx).absence();
+        let mut has_just_opened = false;
+        let listed = window.use_keyed_state(ids::HOME_AWAY, cx, |_, _| {
+            has_just_opened = true;
+            Listed::default()
+        });
+        if has_just_opened || listed.read(cx).of != absence {
+            let news = absence.map(|absence| news_of(absence, cockpit.read(cx)));
+            listed.update(cx, |listed, _| {
+                listed.of = absence;
+                listed.sessions = news.unwrap_or_default();
+            });
+        }
+        Self {
+            absence,
+            sessions: listed.read(cx).sessions.clone(),
+        }
+    }
+
+    pub(super) fn places(&self, mut entry: Entry) -> Entry {
+        let has_ended = matches!(entry.line.sign, Sign::Ready | Sign::Failed);
+        if has_ended && self.sessions.contains(&entry.session.id) {
+            entry.section = HomeKey::Away;
+        }
+        entry
+    }
+
+    pub(super) fn beside_the_title(
+        &self,
+        cockpit: &Entity<Cockpit>,
+        cx: &App,
+    ) -> Option<impl IntoElement + use<>> {
+        let lasted = figures::left(self.absence?.seconds());
+        let state = cockpit.read(cx).state();
+        let is_unseen = |id: &SessionId| state.session(*id).is_some_and(|it| it.has_news());
+        let mut unseen = self.sessions.clone();
+        unseen.retain(is_unseen);
+        let marks = (!unseen.is_empty()).then(|| marks_all(cockpit.clone(), unseen));
+        let aside = h_flex()
+            .gap(space::S2)
+            .tabular()
+            .child(lasted)
+            .children(marks);
+        Some(aside)
+    }
+}
+
+fn marks_all(cockpit: Entity<Cockpit>, unseen: Vec<SessionId>) -> impl IntoElement {
+    Button::new(ids::HOME_AWAY_MORE)
+        .ghost()
+        .xsmall()
+        .icon(IconName::Ellipsis)
+        .tooltip(say::home::section_actions())
+        .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
+            let (cockpit, unseen) = (cockpit.clone(), unseen.clone());
+            let item = PopupMenuItem::new(say::home::mark_all_seen());
+            menu.item(item.on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| cockpit.sees(&unseen, cx));
+            }))
+        })
+}

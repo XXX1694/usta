@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use ade_git::{INCLUDE_LIST, MOST_FOR_A_PERSON, WhyLeftOut, stays_in_the_project};
+use ade_git::{INCLUDE_LIST, MOST_FOR_A_PERSON, WhyLeftOut, begin_list, stays_in_the_project};
 
 use crate::support::git;
 use crate::support::include::{LEAK, given, is_clean, left, mode, pool, project, read, set_mode};
@@ -45,6 +45,35 @@ fn without_a_list_nothing_comes_and_the_names_are_told() {
     assert_eq!(names, [".env", "config/a.key"]);
     repo.write(INCLUDE_LIST, "");
     assert!(stays_in_the_project(&repo.root).unwrap().is_empty());
+}
+
+#[test]
+fn a_list_begun_later_brings_the_files_into_a_worktree_that_stands() {
+    let repo = project("");
+    fs::remove_file(repo.path(INCLUDE_LIST)).unwrap();
+    let files = [".env", "config/a.key", "keys/[old] #1.key", "keys/end .key"];
+    repo.write(".gitignore", ".env\nconfig/a.key\nkeys/\n*.log\n");
+    repo.commit_all("ignore");
+    for file in files {
+        repo.write(file, "mine\n");
+    }
+    repo.write("a.log", "a log\n");
+    let pool = pool(&repo, 2);
+    let slot = given(&pool, "a");
+    assert!(!slot.path.join(".env").exists());
+
+    let names = files.map(str::to_owned);
+    begin_list(&repo.root, &names).unwrap();
+    assert_eq!(pool.brings_along(slot.index).unwrap(), []);
+    for file in files {
+        assert_eq!(read(&slot, file), "mine\n", "{file}");
+    }
+    assert!(!slot.path.join("a.log").exists(), "nobody asked for it");
+
+    begin_list(&repo.root, &["other".to_owned()]).unwrap();
+    let list = fs::read_to_string(repo.path(INCLUDE_LIST)).unwrap();
+    assert!(list.starts_with("/.env\n/config/a.key\n"), "{list}");
+    assert!(!list.contains("other"), "a list that is there is kept");
 }
 
 #[test]

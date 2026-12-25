@@ -1,10 +1,10 @@
-use ade_words as say;
 use std::path::PathBuf;
 use std::process::{Command as Process, Stdio};
 use std::time::Duration;
 
 use ade_devices::{Lack, lacks_for_ios};
 use ade_terminal::{Command, SpawnOptions};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};

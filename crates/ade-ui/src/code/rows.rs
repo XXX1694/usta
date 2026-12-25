@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Pixels, SharedString, div, transparent_black};
@@ -6,13 +7,10 @@ use super::text::Margin;
 use super::{CodeText, quiet_text, source_text};
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
-use crate::format::counted;
 use crate::syntax::Lang;
 use crate::tokens::{Type, radius, size, space};
 
 const GUTTER_DIGITS: u32 = 2;
-const NEW_FILE: &str = "New file";
-const DELETED_FILE: &str = "Deleted file";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -136,10 +134,10 @@ impl<'a> HunkPlace<'a> {
 
     pub fn title(&self) -> Option<String> {
         if self.old_start == 0 {
-            return Some(NEW_FILE.to_owned());
+            return Some(say::window::new_file().to_owned());
         }
         if self.new_start == 0 {
-            return Some(DELETED_FILE.to_owned());
+            return Some(say::window::deleted_file().to_owned());
         }
         let section = self
             .section
@@ -150,9 +148,9 @@ impl<'a> HunkPlace<'a> {
         }
         let known = self.shown_to.unwrap_or(0);
         match self.new_start.checked_sub(known + 1) {
-            None => Some(format!("Line {}", self.new_start)),
+            None => Some(say::window::line_at(self.new_start)),
             Some(0) => None,
-            Some(skipped) => Some(counted(skipped as usize, "unchanged line")),
+            Some(skipped) => Some(say::window::unchanged_lines(skipped as usize)),
         }
     }
 }

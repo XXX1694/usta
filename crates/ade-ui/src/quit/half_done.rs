@@ -1,14 +1,8 @@
+use ade_words as say;
+
 use super::Why;
 use super::words::{self, Parting, Work};
 use crate::cockpit::GitWork;
-
-fn name(work: GitWork) -> &'static str {
-    match work {
-        GitWork::Merge => "merge",
-        GitWork::Commit => "commit",
-        GitWork::Push => "push",
-    }
-}
 
 pub(super) fn parting(why: Why, work: &Work<'_>) -> Parting {
     match words::parting(why, &Work { git: &[], ..*work }) {
@@ -27,27 +21,27 @@ pub(super) fn parting(why: Why, work: &Work<'_>) -> Parting {
 fn headline(why: Why, git: &[GitWork]) -> String {
     let when = why.when();
     match git {
-        [only] => format!("A {} stops {when}", name(*only)),
-        many => format!("{} git actions stop {when}", many.len()),
+        [GitWork::Merge] => say::quit::merge_stops(when),
+        [GitWork::Commit] => say::quit::commit_stops(when),
+        [GitWork::Push] => say::quit::push_stops(when),
+        many => say::quit::git_stops(many.len(), when),
     }
 }
 
 fn alone(git: &[GitWork]) -> &'static str {
     match git {
-        [GitWork::Push] => "It won't arrive. Cancel lets it finish.",
-        [_] => "It can stay half done. Cancel lets it finish.",
-        _ => "They won't be finished. Cancel lets them finish.",
+        [GitWork::Push] => say::quit::it_wont_arrive(),
+        [_] => say::quit::it_can_stay_half_done(),
+        _ => say::quit::they_wont_be_finished(),
     }
 }
 
 fn beside_others(git: &[GitWork]) -> String {
     match git {
-        [GitWork::Push] => "A push is under way and won't arrive.".to_owned(),
-        [only] => format!("A {} is under way and can stay half done.", name(*only)),
-        many => format!(
-            "{} git actions are under way and won't be finished.",
-            many.len()
-        ),
+        [GitWork::Push] => say::quit::push_under_way().to_owned(),
+        [GitWork::Merge] => say::quit::merge_under_way().to_owned(),
+        [GitWork::Commit] => say::quit::commit_under_way().to_owned(),
+        many => say::quit::git_under_way(many.len()),
     }
 }
 

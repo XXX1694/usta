@@ -115,6 +115,7 @@ fn run_starts_the_dev_command_and_runtime_shows_what_it_serves(cx: &mut TestAppC
         command: "cargo test".to_owned(),
         status: GateStatus::Failed,
         output: "1 failed".to_owned(),
+        ended: None,
     });
     feed(&shell, cx, vec![BusEvent::Trace(Arc::new(check))]);
     cx.update(|window, _| assert!(window.try_find(ids::RUNTIME_CHECKS).is_some()));
@@ -171,7 +172,7 @@ fn a_web_preview_opens_only_web_addresses(cx: &mut TestAppContext) {
     frame(cx);
     desk.cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(
-            cockpit.preview_address(desk.session),
+            cockpit.preview_address(desk.session).as_deref(),
             Some("file:///etc/passwd")
         );
     });

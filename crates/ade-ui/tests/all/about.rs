@@ -3,7 +3,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, Cause, Project, TaskSession, Trouble};
-use ade_ui::release::{self, Heard};
+use ade_release::Fault;
+use ade_ui::release::{self, Hands, Heard, Way};
 use ade_ui::shortcuts::ShowAbout;
 use ade_ui::{ids, layout_memory, prefs};
 use gpui_kit::test::TestWindowExt;
@@ -110,7 +111,12 @@ fn watched(here: &str, heard: Heard, cx: &mut VisualTestContext) -> Arc<AtomicUs
         counted.fetch_add(1, Ordering::SeqCst);
         heard.clone()
     });
-    cx.update(|_, cx| release::watch(here, Some("31"), door, cx));
+    let hands = Hands {
+        finds: Arc::new(|| Way::Itself),
+        brings: Arc::new(|_, _, _| Err(Fault::Damaged)),
+        begins: Arc::new(|_| Ok(())),
+    };
+    cx.update(|_, cx| release::watch(here, Some("31"), door, hands, cx));
     frame(cx);
     asked
 }
@@ -128,22 +134,15 @@ fn passes(length: Duration, cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn a_newer_usta_is_one_quiet_line_until_it_was_opened(cx: &mut TestAppContext) {
+fn a_newer_usta_is_one_row_of_the_sidebar(cx: &mut TestAppContext) {
     let cx = at_rest(cx);
     assert!(!shows(cx, ids::SIDEBAR_RELEASE));
     let asked = watched("0.2.0", Heard::Answer(NEWER.to_owned()), cx);
     assert_eq!(asked.load(Ordering::SeqCst), 1);
     assert!(shows(cx, ids::SIDEBAR_RELEASE));
-
-    click(ids::SIDEBAR_RELEASE, cx);
-    assert_eq!(
-        cx.opened_url().as_deref(),
-        Some("https://github.com/XXX1694/usta/releases/latest"),
-        "never an address from the answer"
-    );
-    assert!(!shows(cx, ids::SIDEBAR_RELEASE));
     click(ids::SIDEBAR_SETTINGS, cx);
-    assert!(shows(cx, ids::SETTINGS_RELEASE), "Settings still has it");
+    assert!(shows(cx, ids::SETTINGS_RELEASE), "Settings have it too");
+    assert_eq!(cx.opened_url(), None, "no page is opened");
 }
 
 #[gpui_kit::test]

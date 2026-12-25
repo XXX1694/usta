@@ -1,5 +1,6 @@
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_project::first_tasks;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -10,9 +11,6 @@ use crate::ids;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
-
-const NAME: &str = "First tasks to try";
-const ADDS: &str = "Add to message";
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Look {
@@ -70,11 +68,14 @@ fn row(
                 .text_color(cx.theme().muted_foreground)
                 .invisible()
                 .group_hover(ROW_GROUP, |adds| adds.visible())
-                .child(ADDS)
+                .child(say::panel::add_to_message())
         }));
     let ink = cx.theme().muted_foreground;
     Button::new(ids::first_task(at))
-        .accessibility_label(SharedString::from(format!("{ADDS}: {task}")))
+        .accessibility_label(SharedString::from(format!(
+            "{}: {task}",
+            say::panel::add_to_message()
+        )))
         .when(look.lights_up, |row| row.group(ROW_GROUP))
         .word_once_moved(look.lights_up, ink, cx)
         .w_full()
@@ -109,7 +110,7 @@ pub(crate) fn examples(
         v_flex()
             .id(ids::FIRST_TASKS)
             .role(Role::Group)
-            .aria_label(NAME)
+            .aria_label(say::window::first_tasks_to_try())
             .mx(-press::PAD)
             .children(rows)
             .test_support()

@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use ade_core::ProjectId;
 use ade_project::{Document, Draft, KitKind, plain_name};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
@@ -12,15 +13,10 @@ use super::kit::{DraftRow, Mode};
 use super::{ProjectView, field, written};
 use crate::cockpit::CenterView;
 use crate::folio::{blank, measure, parted};
-use crate::format::counted;
 use crate::ids;
 use crate::page::Leaf;
 use crate::tokens::{Type, leaf as paper, press, space};
 use crate::words::Words as _;
-
-const TITLE: &str = "Import prompts as skills";
-const NAME_RULE: &str = "use lowercase letters, digits and dashes.";
-const NOTHING_FOUND: &str = "No prompts in that folder: .md, .markdown, .txt or .prompt.";
 
 fn file_name(draft: &Draft) -> String {
     draft
@@ -36,7 +32,7 @@ impl ProjectView {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Import prompts".into()),
+            prompt: Some(say::project::import_prompts().into()),
         });
         let view = cx.weak_entity();
         self.forms.kit.loading = Some(window.spawn(cx, async move |cx| {
@@ -79,15 +75,17 @@ impl ProjectView {
         cx: &mut Context<Self>,
     ) {
         match read {
-            Ok(drafts) if drafts.is_empty() => self.forms.kit.note = Some(NOTHING_FOUND.to_owned()),
+            Ok(drafts) if drafts.is_empty() => {
+                self.forms.kit.note = Some(say::project::no_prompts_in_that().to_owned())
+            }
             Ok(drafts) => {
                 let rows = drafts
                     .into_iter()
                     .map(|draft| {
-                        let description = field("When Claude Code should use it", window, cx);
+                        let description = field(say::project::when_claude_code_should, window, cx);
                         let text = draft.document.description.clone();
                         description.update(cx, |state, cx| state.set_value(text, window, cx));
-                        let name = field("skill-name", window, cx);
+                        let name = field(|| "skill-name", window, cx);
                         let text = draft.document.name.clone();
                         name.update(cx, |state, cx| state.set_value(text, window, cx));
                         DraftRow {
@@ -132,13 +130,13 @@ impl ProjectView {
         let problem = documents.iter().enumerate().find_map(|(at, document)| {
             let name = &document.name;
             if !plain_name(name) {
-                Some(format!("{name:?} cannot be a skill name: {NAME_RULE}"))
+                Some(say::project::cannot_be_a_skill_name(format!("{name:?}")))
             } else if document.description.is_empty() {
-                Some(format!("The skill {name} needs a one-line description."))
+                Some(say::project::skill_needs_a_description(name))
             } else if documents[..at].iter().any(|other| &other.name == name) {
-                Some(format!("Two of the chosen prompts are named {name}."))
+                Some(say::project::two_prompts_are_named(name))
             } else if known.is_some_and(|setup| setup.in_project(KitKind::Skill, name)) {
-                Some(format!("This project already has the skill {name}."))
+                Some(say::project::has_this_skill(name))
             } else {
                 None
             }
@@ -190,9 +188,12 @@ fn draft_row(row: &DraftRow, leaf: Leaf, cx: &Context<ProjectView>) -> impl Into
         .child(
             div()
                 .w(measure::NAME)
-                .child(blank(ids::import_name(&source), &row.name).named("Name")),
+                .child(blank(ids::import_name(&source), &row.name).named(say::project::name())),
         )
-        .child(blank(ids::import_description(&source), &row.description).named("Description"));
+        .child(
+            blank(ids::import_description(&source), &row.description)
+                .named(say::project::description()),
+        );
     leaf.row(beside, body)
         .id(ids::import_row(&source))
         .pt(space::S6)
@@ -207,20 +208,19 @@ pub(super) fn import(
 ) -> AnyElement {
     let chosen = rows.iter().filter(|row| row.include).count();
     let save = Button::new(ids::IMPORT_SAVE)
-        .label(SharedString::from(format!(
-            "Import {}",
-            counted(chosen, "skill")
-        )))
+        .label(SharedString::from(say::project::import_skills(chosen)))
         .commit(chosen == 0, cx)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.save_import(project, cx);
         }));
     let cancel = Button::new(ids::IMPORT_CANCEL)
-        .label("Cancel")
+        .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx)));
-    let head = div().type_title().child(TITLE);
+    let head = div()
+        .type_title()
+        .child(say::project::import_prompts_as_skills());
     v_flex()
         .w_full()
         .child(leaf.row(None, head).pt(paper::SECTION))

@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::tooltip::Tooltip;
@@ -18,8 +19,6 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, inner_ring, size, space, width};
 use crate::widgets::ROW_GROUP;
-
-const VIEWED: &str = "Viewed";
 
 pub(super) struct Listed<'a> {
     pub(super) session: SessionId,
@@ -120,7 +119,7 @@ fn head(
     let tick = Checkbox::new(file.id(ids::viewed(file.path)))
         .small()
         .flex_none()
-        .accessibility_label(VIEWED)
+        .accessibility_label(say::panel::viewed())
         .checked(viewed)
         .tab_stop(panel.walks_in(file.place))
         .on_click(cx.listener(move |this, checked: &bool, _, cx| {
@@ -143,7 +142,7 @@ fn head(
             div()
                 .id(ElementId::from((ids::viewed(file.path), "hint")))
                 .flex_none()
-                .tooltip(|window, cx| Tooltip::new(VIEWED).build(window, cx))
+                .tooltip(|window, cx| Tooltip::new(say::panel::viewed()).build(window, cx))
                 .child(tick),
         )
         .children(menu)

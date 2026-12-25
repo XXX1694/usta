@@ -2,13 +2,13 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{EarlierTitle, Project, ProjectId, SessionId, TaskSession, time};
+use ade_core::{EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time};
 use ade_words as say;
 use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
-use crate::cockpit::{Cockpit, HomeKey, sidebar_groups};
+use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
 use crate::format::{age, home_path};
 use crate::shortcuts;
 use crate::signal;
@@ -22,6 +22,8 @@ pub enum Target {
     Step(Act, SessionId),
     Session(SessionId),
     Project(ProjectId),
+    Place(SpokenPlace),
+    More,
 }
 
 pub struct Row {
@@ -60,7 +62,7 @@ fn session_row(cockpit: &Cockpit, session: Arc<TaskSession>) -> Row {
         _ => AtRest::IfThereIsRoom,
     };
     Row {
-        label: SharedString::from(session.title.clone()),
+        label: SharedString::from(session.shown_title().to_owned()),
         keywords: project.iter().cloned().collect(),
         target: Target::Session(session.id),
         face: Face::Session {
@@ -103,6 +105,49 @@ pub(super) fn earlier_rows(cockpit: &Cockpit, titles: Vec<EarlierTitle>) -> Vec<
         })
     };
     titles.into_iter().map(row).collect()
+}
+
+fn found_in_a_talk(label: String, target: Target, face: Face) -> Row {
+    Row {
+        label: label.into(),
+        keywords: Vec::new(),
+        target,
+        face,
+        other_names: Vec::new(),
+        at_rest: AtRest::Never,
+    }
+}
+
+pub(super) fn spoken_row(cockpit: &Cockpit, spoken: Spoken) -> Row {
+    let place = SpokenPlace {
+        session: spoken.session,
+        event: spoken.event,
+        at: spoken.at,
+    };
+    let age = age(spoken.at, time::now());
+    let archived = spoken.archived.then(say::commands::in_the_archive);
+    let parts = [
+        Some(spoken.title.as_str()),
+        archived,
+        Some(age.as_str()),
+        Some(spoken.excerpt.text.as_str()),
+    ];
+    let label: Vec<&str> = parts.into_iter().flatten().collect();
+    let label = label.join(", ");
+    let face = Face::Spoken {
+        agent: spoken.agent,
+        project: project_of(cockpit, spoken.project),
+        title: spoken.title.into(),
+        age: age.into(),
+        archived,
+        excerpt: Rc::new(spoken.excerpt),
+    };
+    found_in_a_talk(label, Target::Place(place), face)
+}
+
+pub(super) fn more_row() -> Row {
+    let label = say::commands::show_more().to_owned();
+    found_in_a_talk(label, Target::More, Face::More)
 }
 
 fn project_row(project: &Project, has_a_namesake: bool) -> Row {
@@ -174,7 +219,10 @@ impl Row {
         match &self.face {
             Face::Project { folder, .. } => folder.as_ref(),
             Face::Command { aside, .. } => aside.as_ref(),
-            Face::Session { project, .. } | Face::Earlier { project, .. } => project.as_ref(),
+            Face::Session { project, .. }
+            | Face::Earlier { project, .. }
+            | Face::Spoken { project, .. } => project.as_ref(),
+            Face::More => None,
         }
     }
 

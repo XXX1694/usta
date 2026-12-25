@@ -103,6 +103,8 @@ async fn a_neighbour_that_began_while_going_back_waited_keeps_its_work() {
     rig.bus.go_back(GoBack {
         session_id: rig.session.id,
         checkpoint: point.id,
+        seen: None,
+        leave: Vec::new(),
     });
     neighbour
         .send("ask", "UserPromptSubmit", json!({ "prompt": "Go" }))

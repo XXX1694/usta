@@ -10,7 +10,7 @@ use gpui_kit::{App, Context, Entity, Focusable as _, Window};
 use super::{CenterView, Choices, Cockpit, PanelTab};
 use crate::terminals::{Preset, Terminals, TerminalsEvent};
 
-pub(super) const NEW_SESSION_TITLE: &str = "New session";
+pub(super) use ade_core::UNTITLED as NEW_SESSION_TITLE;
 
 pub fn nothing_was_said(session: &TaskSession) -> bool {
     let never_ran = session

@@ -1,4 +1,5 @@
 use ade_core::{DiffStat, SessionId, TaskSession};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Escape, Input};
@@ -10,7 +11,6 @@ use gpui_kit::{
 };
 
 use super::answers::{Act, Shown};
-use super::drafts::MESSAGE;
 use super::takes::what_goes_in;
 use crate::cockpit::{Cockpit, GitAction, GitView, Review};
 use crate::panel::Panel;
@@ -19,16 +19,7 @@ use crate::tokens::{Type, size, space, width};
 use crate::turning::Deed;
 use crate::widgets::{Idle as _, dot, inline_icon};
 use crate::words::Words as _;
-use crate::{figures, fill, ids, publish};
-
-const PUSHES: &str = "Push and open a pull request";
-const NEEDS_A_BRANCH: &str = "Switch to a branch first";
-const NEEDS_A_COMMIT: &str = "Commit something first";
-const NO_SERVER: &str = "This project has no server yet";
-const ALL_PUSHED: &str = "Every commit is pushed";
-const NO_REPOSITORY: &str = "Without git: only the agent's edits";
-const SET_UP: &str = "Set up git";
-const SETS_UP: &str = "Keeps a history here, sends nothing anywhere";
+use crate::{evidence, figures, fill, ids, publish};
 
 fn frame(cx: &App) -> Div {
     v_flex()
@@ -47,7 +38,7 @@ fn quiet(text: impl Into<SharedString>, cx: &App) -> Div {
 }
 
 fn viewed(stat: DiffStat, seen: usize) -> Option<String> {
-    (seen > 0).then(|| format!("{seen} of {} viewed", stat.files))
+    (seen > 0).then(|| say::panel::viewed_of(seen, stat.files))
 }
 
 fn summary(session: SessionId, stat: DiffStat, seen: usize, cx: &App) -> Div {
@@ -74,10 +65,10 @@ pub(super) fn without_git(
 ) -> AnyElement {
     let set_up = || {
         Button::new(ids::CHANGES_SET_UP_GIT)
-            .label(SET_UP)
+            .label(say::panel::set_up_git())
             .offered(cx.theme().foreground, cx)
             .flex_none()
-            .tooltip(SETS_UP)
+            .tooltip(say::panel::keeps_history_here_sends())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.cockpit
                     .update(cx, |cockpit, cx| cockpit.begin_git(session, cx));
@@ -85,8 +76,13 @@ pub(super) fn without_git(
     };
     frame(cx)
         .child(summary(session, stat, seen, cx).when(known, |row| {
-            row.child(quiet(NO_REPOSITORY, cx).flex_1().min_w_0().truncate())
-                .child(set_up())
+            row.child(
+                quiet(say::panel::without_git_only_agents(), cx)
+                    .flex_1()
+                    .min_w_0()
+                    .truncate(),
+            )
+            .child(set_up())
         }))
         .into_any_element()
 }
@@ -105,9 +101,9 @@ fn standing(review: Review, cx: &App) -> impl IntoElement {
 
 fn layout_button(split: bool, cx: &Context<Panel>) -> Button {
     let (icon, hint) = if split {
-        (IconName::Rows2, "One column")
+        (IconName::Rows2, say::panel::one_column())
     } else {
-        (IconName::Columns2, "Side by side")
+        (IconName::Columns2, say::panel::side_by_side())
     };
     Button::new(ids::CHANGES_VIEW)
         .ghost()
@@ -156,25 +152,33 @@ impl Publishing {
             step,
         };
         let Some(branch) = &view.snapshot.branch else {
-            return stands(Deed::PUSH, NEEDS_A_BRANCH, None);
+            return stands(Deed::PUSH, say::panel::switch_to_branch_first(), None);
         };
         if view.snapshot.head.is_none() {
-            return stands(Deed::PUSH, NEEDS_A_COMMIT, None);
+            return stands(Deed::PUSH, say::panel::commit_something_first(), None);
         }
         if !view.remote {
-            return stands(Deed::PUSH_SOMEWHERE, NO_SERVER, Some(Step::AddServer));
+            return stands(
+                Deed::PUSH_SOMEWHERE,
+                say::panel::this_project_has_no(),
+                Some(Step::AddServer),
+            );
         }
         if view.base.is_some() && !view.on_base() {
             if view.unmerged == 0 {
-                return stands(Deed::OPEN_PR, NEEDS_A_COMMIT, None);
+                return stands(Deed::OPEN_PR, say::panel::commit_something_first(), None);
             }
-            return stands(Deed::OPEN_PR, PUSHES, Some(Step::OpenPr));
+            return stands(
+                Deed::OPEN_PR,
+                say::panel::push_and_open_pull(),
+                Some(Step::OpenPr),
+            );
         }
         let is_there = view.snapshot.upstream.is_some() && view.snapshot.ahead == 0;
         if is_there {
-            return stands(Deed::PUSH, ALL_PUSHED, None);
+            return stands(Deed::PUSH, say::panel::every_commit_is_pushed(), None);
         }
-        let hint = format!("Push {branch} to origin");
+        let hint = say::panel::push_a_branch(branch);
         stands(Deed::PUSH, &hint, Some(Step::Push))
     }
 }
@@ -237,7 +241,7 @@ impl Around<'_> {
     fn merge(&self, cx: &Context<Panel>) -> Button {
         let session = self.session.id;
         let base = self.view.base.clone().unwrap_or_default();
-        let question = format!("Merge {} into {base}?", self.view.branch_label());
+        let question = say::panel::merge_a_branch(self.view.branch_label(), &base);
         let is_dead = self.busy || !self.panel.cockpit.read(cx).can_merge_slot(session);
         let ink = match is_dead {
             true => fill::off(cx),
@@ -245,7 +249,7 @@ impl Around<'_> {
         };
         let button = Button::new(ids::CHANGES_MERGE_SLOT)
             .word(ink, cx)
-            .tooltip(format!("Merge into {base}"))
+            .tooltip(say::panel::merge_into(&base))
             .idle(cx, is_dead)
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.confirm_merge(session, question.clone(), window, cx);
@@ -327,6 +331,7 @@ pub(super) fn footer(
     };
     let stat = view.stat();
     let shown = !view.files.is_empty();
+    let evidence = panel.cockpit.read(cx).evidence_of(session);
     let line = match panel.review.writes {
         true => cx.theme().ring,
         false => cx.theme().input,
@@ -347,6 +352,13 @@ pub(super) fn footer(
                         .child(layout_button(panel.shows_split(), cx))
                 }),
         )
+        .children(evidence.map(|evidence| {
+            div()
+                .id(ids::CHANGES_PROOF)
+                .pb(space::S2)
+                .child(evidence::note(evidence, cx))
+                .test_support()
+        }))
         .child(
             div()
                 .id(ids::CHANGES_MESSAGE)
@@ -359,7 +371,7 @@ pub(super) fn footer(
                 .child(
                     div().ml(-size::FIELD_INSET).child(
                         Input::new(&panel.review.message)
-                            .aria_label(MESSAGE)
+                            .aria_label(say::panel::commit_message())
                             .appearance(false)
                             .type_body(),
                     ),

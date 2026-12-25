@@ -248,7 +248,10 @@ impl Sidebar {
             .collect();
         let asked = rows.iter().map(|row| {
             let session = &row.session;
-            (session.title.clone(), session.given_title.is_some())
+            (
+                session.shown_title().to_owned(),
+                session.given_title.is_some(),
+            )
         });
         let asked = asked.collect();
         let names = self.names.of(asked, row::name_script(), width, window, cx);

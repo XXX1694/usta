@@ -1,0 +1,227 @@
+[message_was_not_sent]
+en = "The message was not sent"
+ru = "Сообщение не отправлено"
+
+[agent_started_asking_something]
+en = "The agent started asking something. Answer it, then press Enter in the terminal."
+ru = "Агент начал о чём-то спрашивать. Ответьте ему, потом нажмите Enter в терминале."
+
+[claude_code_asks_something]
+en = "Claude Code asks something in its terminal. Answer it there first."
+ru = "Claude Code спрашивает о чём-то в терминале. Сначала ответьте там."
+
+[usta_cannot_hear_claude]
+en = "Usta cannot hear Claude Code in this project"
+ru = "Usta не слышит Claude Code в этом проекте"
+
+[ustas_lines_stay_in]
+en = "Usta's lines stay in the project's settings"
+ru = "Строки Usta остались в настройках проекта"
+
+[they_do_nothing_without]
+en = "They do nothing without Usta. To remove them, open .claude/settings.local.json."
+ru = "Без Usta они ничего не делают. Чтобы убрать их, откройте .claude/settings.local.json."
+
+[earlier_sessions_could_not]
+en = "The earlier sessions could not be read"
+ru = "Прежние сессии не прочитались"
+
+[they_are_still_there]
+en = "They are still there. Restart Usta to read them again."
+ru = "Они на месте. Перезапустите Usta, чтобы прочесть их снова."
+
+[its_folder_was_not]
+en = "Its folder was not there. Press Remove again when it is back. Without Usta they do nothing."
+ru = "Его папки не было на месте. Когда она вернётся, уберите проект ещё раз. Без Usta эти строки ничего не делают."
+
+[file_is_not_in]
+en = "The file is not in the project"
+ru = "Файла нет в проекте"
+
+[conflicts]
+en = "Conflicts"
+ru = "Конфликты"
+
+[uncommitted]
+en = "Uncommitted"
+ru = "Не закоммичено"
+
+[ready_to_merge]
+en = "Ready to merge"
+ru = "Можно сливать"
+
+[nothing_to_merge]
+en = "Nothing to merge"
+ru = "Сливать нечего"
+
+[it_did_not_answer]
+en = "It did not answer in four seconds."
+ru = "Не ответила за четыре секунды."
+
+[session_history_could_not]
+en = "The session history could not be read"
+ru = "История сессий не прочиталась"
+
+[open_session_again_to]
+en = "Open the session again to retry."
+ru = "Чтобы повторить, откройте сессию снова."
+
+[restart_usta_if_list]
+en = "Restart Usta if the list looks wrong."
+ru = "Если список выглядит неверно, перезапустите Usta."
+
+[new_history_could_not]
+en = "A new history could not begin"
+ru = "Новую историю начать не вышло"
+
+[free_some_space_on]
+en = "Free some space on the disk first. The old one stays in use."
+ru = "Сначала освободите место на диске. Пока работает старая."
+
+[usta_may_not_write]
+en = "Usta may not write in its own folder. The old one stays in use."
+ru = "Usta не может писать в свою папку. Пока работает старая."
+
+[old_one_stays_in]
+en = "The old one stays in use. Try again, or restart Usta."
+ru = "Пока работает старая. Повторите или перезапустите Usta."
+
+[project_was_removed]
+en = "The project was removed."
+ru = "Проект убран."
+
+[change_to_session_was]
+en = "The change to the session was not saved"
+ru = "Изменение сессии не сохранено"
+
+[session_was_not_deleted]
+en = "The session was not deleted"
+ru = "Сессия не удалена"
+
+[it_is_back_after]
+en = "It is back after a restart."
+ru = "После перезапуска она вернётся."
+
+[it_is_still_in]
+en = "It is still in the list."
+ru = "Она осталась в списке."
+
+[changes]
+en = "Changes"
+ru = "Правки"
+
+[preview]
+en = "Preview"
+ru = "Превью"
+
+[terminal]
+en = "Terminal"
+ru = "Терминал"
+
+[team]
+en = "Team"
+ru = "Команда"
+
+[earlier_messages_could_not]
+en = "Earlier messages could not be read"
+ru = "Прежние сообщения не прочитались"
+
+[change_discarded]
+en = "Change discarded"
+ru = "Правка отменена"
+
+[changes_discarded]
+en = "Changes discarded"
+ru = "Правки отменены"
+
+[pushed]
+en = "Pushed"
+ru = "Запушено"
+
+[pushed_open_pull_request]
+en = "Pushed. Open the pull request on your git host."
+ru = "Запушено. Откройте pull request на своём git-сервере."
+
+[run_commands_in_ade]
+en = "The run commands in .ade/config.toml changed while you were looking. Read them again."
+ru = "Команды запуска в .ade/config.toml изменились, пока вы смотрели. Прочтите их снова."
+
+[run_commands_of_this]
+en = "The run commands of this project changed while you were looking. Read them again."
+ru = "Команды запуска проекта изменились, пока вы смотрели. Прочтите их снова."
+
+[checks_in_ade_config]
+en = "The checks in .ade/config.toml changed while you were looking. Read them again."
+ru = "Проверки в .ade/config.toml изменились, пока вы смотрели. Прочтите их снова."
+
+[ustas_data_folder_is]
+en = "Usta's data folder is not available, so checks cannot be approved."
+ru = "Папка данных Usta недоступна, поэтому одобрить проверки нельзя."
+
+[started_in_its_worktree]
+en = "Started in its worktree"
+ru = "Запущено в своей рабочей копии"
+
+[claude_code_hooks_are]
+en = "Claude Code hooks are missing in the worktree"
+ru = "В рабочей копии нет хуков Claude Code"
+
+[restored]
+en = "Restored"
+ru = "Возвращено"
+
+[could_not_undo]
+en = "Could not undo"
+ru = "Вернуть не вышло"
+
+[lines_stay_in]
+with = ["name"]
+en = "Usta's lines stay in {name}"
+ru = "Строки Usta остались в {name}"
+
+[committed_as]
+with = ["commit"]
+en = "Committed as {commit}"
+ru = "Закоммичено, {commit}"
+
+[committed_without_one]
+with = ["commit", "file"]
+en = "Committed as {commit} without {file}, it changed since you looked"
+ru = "Закоммичено, {commit}, без {file}: файл изменился, пока вы смотрели"
+
+[committed_without]
+with = ["n: count", "commit"]
+en = { one = "Committed as {commit} without {n} file, it changed since you looked", other = "Committed as {commit} without {n} files, they changed since you looked" }
+ru = { one = "Закоммичено, {commit}, без {n} файла: он изменился, пока вы смотрели", few = "Закоммичено, {commit}, без {n} файлов: они изменились, пока вы смотрели", many = "Закоммичено, {commit}, без {n} файлов: они изменились, пока вы смотрели" }
+
+[usta_will_not_show]
+with = ["file", "why"]
+en = "Usta will not show what the agent does there until {file} is fixed. {why}"
+ru = "Usta не покажет, что агент там делает, пока не исправят {file}. {why}"
+
+[merged_into]
+with = ["base", "commit"]
+en = "Merged into {base} as {commit}."
+ru = "Слито в {base}, {commit}."
+
+[already_has_everything]
+with = ["base"]
+en = "{base} already has everything from this worktree."
+ru = "В {base} уже есть всё из этой рабочей копии."
+
+[old_text_is_in]
+with = ["why", "file"]
+en = "{why} The old text is still in {file}"
+ru = "{why} Прежний текст ещё лежит в {file}"
+
+[changed_since]
+en = "The file changed since."
+ru = "С тех пор файл изменился."
+
+[program_did_not_take]
+en = "The program did not take what you typed"
+ru = "Программа не приняла то, что вы ввели"
+
+[not_reading_now]
+en = "It is not reading now. Paste it again in a moment."
+ru = "Сейчас она не читает ввод. Вставьте ещё раз чуть позже."

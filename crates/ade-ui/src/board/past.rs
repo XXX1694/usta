@@ -1,5 +1,6 @@
 use ade_board::{RunIs, RunState};
 use ade_core::time;
+use ade_words as say;
 use chrono::{Local, NaiveDate, NaiveDateTime};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -22,8 +23,6 @@ use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{fill, ids};
 
-pub(super) const EARLIER: &str = "Earlier runs";
-const SHOW_ALL: &str = "Show all";
 const STAMP: &str = "%Y%m%d-%H%M";
 const STAMP_LENGTH: usize = 13;
 
@@ -102,7 +101,7 @@ pub(super) fn row(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(SharedString::from(why.clone())),
+                    .child(SharedString::from(say::again(why).into_owned())),
             )
             .child(time(stamped(&past.id))),
     }
@@ -135,7 +134,7 @@ pub(super) fn chapter(
     let rest = more.then(|| {
         h_flex().ml(-press::PAD).pt(space::S1).child(
             Button::new(ids::BOARD_EARLIER_ALL)
-                .label(SHOW_ALL)
+                .label(say::board::show_all())
                 .word(cx.theme().muted_foreground, cx)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.all_earlier = true;
@@ -147,7 +146,7 @@ pub(super) fn chapter(
         v_flex()
             .w_full()
             .pt(leaf::SECTION)
-            .child(beside(EARLIER, grid, cx).pb(space::S1))
+            .child(beside(say::board::earlier_runs(), grid, cx).pb(space::S1))
             .children(rows)
             .children(rest)
             .into_any_element(),

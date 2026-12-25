@@ -148,6 +148,16 @@ impl Team {
         true
     }
 
+    fn says_it_anew(&mut self, told: &HashMap<EventId, &TraceEvent>) {
+        for entry in &mut self.entries {
+            let anew = told.get(&entry.id).and_then(|event| Entry::of(event));
+            if let Some(anew) = anew.filter(|anew| !entry.is_undone_by(anew)) {
+                *entry = Arc::new(anew);
+            }
+        }
+        self.revision += 1;
+    }
+
     fn forget_old_steps(&mut self) {
         if self.entries.len() <= MOST_ENTRIES {
             return;
@@ -195,6 +205,12 @@ impl Teams {
         }
         told.dropped += self.revision() + 1;
         told
+    }
+
+    pub fn says_it_anew(&mut self, told: &HashMap<EventId, &TraceEvent>) {
+        for team in &mut self.teams {
+            team.says_it_anew(told);
+        }
     }
 
     pub fn all(&self) -> &[Team] {

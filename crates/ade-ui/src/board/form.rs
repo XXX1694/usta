@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use ade_board::{Kept, Limit, Order, Platform, Scenario, Variant};
 use ade_core::{ProjectId, SessionId};
 use ade_mcp::Listed;
+use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window};
@@ -12,7 +13,6 @@ use super::desk::{Desk, Place};
 use crate::cockpit::{CenterView, Cockpit};
 
 pub(super) const MOST_VARIANTS: usize = 6;
-const A_PAGE: &str = "Web page";
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Wish {
@@ -46,7 +46,7 @@ pub(super) fn platform_of(device: &Listed) -> Option<Platform> {
 
 pub(super) fn name_of(device: &Listed) -> &str {
     match platform_of(device) {
-        Some(Platform::Web) => A_PAGE,
+        Some(Platform::Web) => say::board::web_page(),
         _ => &device.name,
     }
 }
@@ -299,16 +299,16 @@ impl StartForm {
 
     pub fn lacks(&self, cx: &App) -> Option<String> {
         if self.chosen(cx).is_none() {
-            return Some("Choose a scenario".to_owned());
+            return Some(say::board::choose_scenario().to_owned());
         }
         if self.picked(cx).is_empty() {
-            return Some("Choose a device".to_owned());
+            return Some(say::board::choose_device().to_owned());
         }
         let empty = self
             .secrets
             .iter()
             .find(|(_, input)| input.read(cx).value().is_empty());
-        empty.map(|(name, _)| format!("Fill in {name}"))
+        empty.map(|(name, _)| say::board::fill_in(name))
     }
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {

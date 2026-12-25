@@ -2,6 +2,7 @@ use std::path::Path;
 
 use ade_board::Kept;
 use ade_core::ProjectId;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
@@ -9,14 +10,12 @@ use gpui_kit::{AnyElement, App, Div, Entity, SharedString, Stateful, TestSupport
 
 use super::form::Home;
 use super::form_view::{about, no_scenarios};
-use super::past::{self, EARLIER};
+use super::past;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, board, leaf as paper, press, size};
 use crate::words::Words as _;
-
-const RUN: &str = "Run";
 
 fn row(cockpit: &Entity<Cockpit>, project: ProjectId, kept: &Kept, cx: &App) -> Stateful<Div> {
     let theme = cx.theme();
@@ -40,8 +39,8 @@ fn row(cockpit: &Entity<Cockpit>, project: ProjectId, kept: &Kept, cx: &App) -> 
         Ok(scenario) => {
             let (cockpit, file) = (cockpit.clone(), kept.file.clone());
             let run = Button::new(ids::scenario_run(&kept.file))
-                .label(RUN)
-                .accessibility_label(format!("{RUN} {}", scenario.name))
+                .label(say::board::run_it())
+                .accessibility_label(say::session::run_a_command(&scenario.name))
                 .word(theme.foreground, cx)
                 .mr(-press::PAD)
                 .on_click(move |_, _, cx| {
@@ -119,9 +118,9 @@ pub(crate) fn saved(
         .map(|past| past::row(cockpit, past, today, cx).min_h(size::ROW_TWO))
         .collect();
     frame
-        .child(page::section(leaf, "Scenarios", rows, cx))
+        .child(page::section(leaf, say::board::scenarios(), rows, cx))
         .when(!earlier.is_empty(), |frame| {
-            frame.child(page::section(leaf, EARLIER, earlier, cx))
+            frame.child(page::section(leaf, say::board::earlier_runs(), earlier, cx))
         })
         .test_support()
         .into_any_element()

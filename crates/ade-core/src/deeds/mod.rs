@@ -1,6 +1,7 @@
 mod names;
 mod table;
 
+use ade_words::{self as say, Tongue, said_in};
 use serde_json::Value;
 
 pub use names::{act_of, app, device, direction, is_an_id, key, server, spoken_device};
@@ -85,9 +86,9 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
         return format!("{}: {}", server(server_name), act_of(server_name, name));
     }
     let verb = match tense {
-        Tense::Asked => "Use",
-        Tense::Running => "Using",
-        Tense::Done => "Used",
+        Tense::Asked => say::deeds::employ_asked(),
+        Tense::Running => say::deeds::employ_running(),
+        Tense::Done => say::deeds::employ_done(),
     };
     format!("{verb} {}", act_of("", tool))
 }
@@ -139,6 +140,10 @@ fn is_human(detail: &str) -> bool {
     !detail.is_empty() && !is_place && !is_an_id(detail) && !detail.ends_with(" elements")
 }
 
+pub fn written_step(action: &str, detail: &str) -> String {
+    said_in(Tongue::English, || told_step(action, detail))
+}
+
 pub fn told_step(action: &str, detail: &str) -> String {
     let detail = detail.trim();
     let step = OURS
@@ -164,7 +169,7 @@ pub fn told_step(action: &str, detail: &str) -> String {
             _ => Some(detail.to_owned()),
         },
         "verify_finish" => {
-            let counts = is_human(detail).then(|| format!("the check, {detail}"));
+            let counts = is_human(detail).then(|| say::deeds::check_with_counts(detail));
             return deed.say(Tense::Done, counts.as_deref());
         }
         "screenshot" => None,

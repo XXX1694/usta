@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ade_bridge::Installer;
-use ade_core::{SessionId, time};
-use ade_git::{CommitId, GitError, Holders, Pool, Slot};
+use ade_core::{SessionId, Store, time};
+use ade_git::{CommitId, GitError, Holders, Lent, Pool, Slot};
 use chrono::Local;
 
 const BRANCH_OF_A_DAY: &str = "task/%b-%d";
@@ -15,10 +16,12 @@ pub struct Yard {
     pub home: PathBuf,
     pub limit: u8,
     pub hooks: Option<Installer>,
+    pub store: Option<Arc<Store>>,
 }
 
 pub struct Equipped {
     pub slot: Slot,
+    pub port: Option<Lent>,
     pub without_hooks: Option<String>,
 }
 
@@ -48,6 +51,21 @@ impl Yard {
         }
     }
 
+    fn port_of(&self, worktree: &Path) -> Option<Lent> {
+        let lent = ade_git::port_of(self.store.as_ref()?, worktree);
+        lent.unwrap_or_else(|error| {
+            tracing::warn!(%error, "the worktree got no port");
+            None
+        })
+    }
+
+    pub fn frees_the_ports(&self) {
+        let freed = self.store.as_deref().map(ade_git::free_ports_of_the_gone);
+        if let Some(Err(error)) = freed {
+            tracing::warn!(%error, "the ports of removed worktrees were not freed");
+        }
+    }
+
     fn equips(&self, slot: Slot) -> Equipped {
         let without_hooks = self.hooks.as_ref().and_then(|hooks| {
             let failed = hooks.install(&slot.path).err().map(|error| {
@@ -60,6 +78,7 @@ impl Yard {
             failed
         });
         Equipped {
+            port: self.port_of(&slot.path),
             slot,
             without_hooks,
         }

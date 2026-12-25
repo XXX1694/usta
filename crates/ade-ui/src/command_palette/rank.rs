@@ -33,6 +33,11 @@ fn on_the_other_keyboard(letter: char) -> char {
     other.unwrap_or(letter)
 }
 
+pub(super) fn typed_on_the_other_keyboard(words: &str) -> String {
+    let words = plain(words);
+    words.chars().map(on_the_other_keyboard).collect()
+}
+
 fn in_a_name(name: &str, sought: &str) -> Option<Hit> {
     if name == sought {
         return Some(Hit::Whole);
@@ -59,8 +64,7 @@ impl Sought {
     }
 
     pub fn on_the_other_keyboard(&self) -> Self {
-        let keys = self.whole.chars().map(on_the_other_keyboard);
-        Self::new(&keys.collect::<String>())
+        Self::new(&typed_on_the_other_keyboard(&self.whole))
     }
 
     pub fn is_empty(&self) -> bool {

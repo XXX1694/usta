@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
 use ade_git::{Brought, CommitId, Committed, FileDiff, GitError, Reverted};
+use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::at_work::GitWork;
@@ -13,10 +14,6 @@ use crate::terminals::PUSH_TAB;
 
 const FALLBACK_BASE: &str = "main";
 const HEAD: &str = "HEAD";
-const HUNK_DISCARDED: &str = "Change discarded";
-const FILE_DISCARDED: &str = "Changes discarded";
-const PUSHED: &str = "Pushed";
-const PUSHED_ELSEWHERE: &str = "Pushed. Open the pull request on your git host.";
 pub(crate) const PUSH_LINE: &str = "git push --set-upstream origin HEAD";
 pub(crate) const FETCH_LINE: &str = "git fetch origin";
 
@@ -115,6 +112,15 @@ pub(super) struct Reviews {
 }
 
 impl Reviews {
+    pub(super) fn says_it_anew(&mut self) {
+        self.notes.retain(|(_, note)| !note.only_tells());
+        for (_, note) in &mut self.notes {
+            if let Some(fault) = &note.fault {
+                note.text = fault.headline().to_owned();
+            }
+        }
+    }
+
     pub(super) fn finish(&mut self, root: &Path, note: Option<GitNote>) {
         self.busy.retain(|(busy, _)| busy != root);
         self.notes.retain(|(noted, _)| noted != root);
@@ -149,10 +155,10 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
         GitAction::Stage(path) => ade_git::stage(root, &path).map(quiet).map_err(stopped),
         GitAction::Unstage(path) => ade_git::unstage(root, &path).map(quiet).map_err(stopped),
         GitAction::RevertHunk { file, hunk } => ade_git::revert_hunk(root, &file, hunk)
-            .map(|reverted| kept(HUNK_DISCARDED, reverted))
+            .map(|reverted| kept(say::cockpit::change_discarded(), reverted))
             .map_err(stopped),
         GitAction::Discard(file) => ade_git::discard_file(root, &file)
-            .map(|reverted| kept(FILE_DISCARDED, reverted))
+            .map(|reverted| kept(say::cockpit::changes_discarded(), reverted))
             .map_err(stopped),
         GitAction::Commit(message) => ade_git::commit_seen(root, &message, seen.as_listed())
             .map(|done| Done {
@@ -164,7 +170,7 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
             })
             .map_err(stopped),
         GitAction::Push => ade_git::push(root)
-            .map(|()| Done::told(PUSHED))
+            .map(|()| Done::told(say::cockpit::pushed()))
             .map_err(stopped),
         GitAction::OpenPr => {
             ade_git::push(root).map_err(stopped)?;
@@ -173,7 +179,9 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
             Ok(Done {
                 says_more: url.is_none(),
                 open: url.clone(),
-                ..Done::told(url.map_or(PUSHED_ELSEWHERE, |_| PUSHED))
+                ..Done::told(url.map_or(say::cockpit::pushed_open_pull_request(), |_| {
+                    say::cockpit::pushed()
+                }))
             })
         }
         GitAction::BringIn(then) => go_on(
@@ -210,14 +218,10 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
 }
 
 fn told_of(done: &Committed) -> String {
-    let made = format!("Committed as {}", done.commit);
     match done.left_out.as_slice() {
-        [] => made,
-        [one] => format!("{made} without {one}, it changed since you looked"),
-        many => format!(
-            "{made} without {} files, they changed since you looked",
-            many.len()
-        ),
+        [] => say::cockpit::committed_as(&done.commit),
+        [one] => say::cockpit::committed_without_one(&done.commit, one),
+        many => say::cockpit::committed_without(many.len(), &done.commit),
     }
 }
 

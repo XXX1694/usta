@@ -23,8 +23,9 @@ pub struct EarlierTitle {
     pub updated_at: DateTime<Utc>,
 }
 
-pub(super) const HISTORY: [&str; 5] = [
+pub(super) const HISTORY: [&str; 6] = [
     "trace_events",
+    "heard_events",
     "activity_items",
     "handoff_packets",
     "unsent",
