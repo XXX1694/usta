@@ -136,15 +136,6 @@ impl SessionView {
     }
 
     fn cut_line(&self, cx: &App) -> Option<(EventId, i32, Pixels)> {
-        let end = self.end_of_the_cut_line(cx)?;
-        let ix = self.list.logical_scroll_top().item_ix;
-        let row = self.list.bounds_for_item(ix)?;
-        let (item, _) = self.item_at(ix, cx)?;
-        let within = f32::from(end - row.top()).round() as i32;
-        Some((item.key(), within, end))
-    }
-
-    fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {
         if !self.follows_the_end() {
             return None;
         }
@@ -173,7 +164,8 @@ impl SessionView {
             _ if row.size.height <= lead + sheet::ONE_OR_TWO_LINES => row.bottom(),
             _ => return None,
         };
-        (end <= row.bottom()).then_some(end)
+        let within = f32::from(end - row.top()).round() as i32;
+        (end <= row.bottom()).then_some((item.key(), within, end))
     }
 
     fn line_at(&self, id: EventId, at: Point<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
