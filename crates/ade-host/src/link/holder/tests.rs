@@ -3,8 +3,6 @@ use std::net::Shutdown;
 use std::os::unix::net;
 use std::sync::Mutex;
 
-
-
 use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;
 
