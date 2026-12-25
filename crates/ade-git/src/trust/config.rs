@@ -5,6 +5,7 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use gix::bstr::{BStr, ByteSlice as _};
+use gix::config::file::Metadata as About;
 use gix::config::{File, Source};
 
 use super::usual::{self, Setting};
@@ -153,7 +154,8 @@ fn settings_in(path: &Path) -> Result<Vec<(Setting, String)>, GitError> {
         Err(error) if is_absent(error.kind()) => return Ok(Vec::new()),
         Err(error) => return Err(error.into()),
     };
-    let read = File::from_bytes_no_includes(&bytes, Source::Local, Default::default())?;
+    let about = About::from(Source::Local);
+    let read = File::from_bytes_no_includes(&bytes, about, Default::default())?;
     let mut settings = Vec::new();
     for section in read.sections() {
         let header = section.header();
