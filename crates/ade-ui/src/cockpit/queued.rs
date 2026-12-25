@@ -88,7 +88,7 @@ impl Queued {
         held.filter_map(|task| task.session_id)
     }
 
-    pub(super) fn hears(&mut self, event: &BusEvent) -> bool {
+    pub(crate) fn hears(&mut self, event: &BusEvent) -> bool {
         match event {
             BusEvent::QueueTask(task) => self.takes(Arc::clone(task)),
             BusEvent::QueueTaskRemoved(id) => {

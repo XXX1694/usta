@@ -139,6 +139,11 @@ impl Night {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use ade_core::{
+        BusEvent, ProjectId, Proof, ProvenChange, ProvenCheck, QueueDraft, SessionId, time,
+    };
     use ade_words::{Tongue, said_in};
 
     use super::*;
@@ -190,5 +195,52 @@ mod tests {
         assert_eq!(told(Tongue::English), "≈ $2.80");
         assert_eq!(told(Tongue::Russian), "≈ $2,80");
         assert_eq!(spent(&Cost::default()).1, None);
+    }
+    #[test]
+    fn a_finished_task_says_what_was_checked_and_when_that_is_old() {
+        let now = time::now();
+        let draft = QueueDraft::new(ProjectId::new(), "Trip export");
+        let mut task = QueuedTask::new(draft, 0, now);
+        task.step = QueueStep::Done;
+        let mut proof = Proof::begins(SessionId::new(), "Trip export", now);
+        proof.changes = vec![ProvenChange {
+            path: "src/export.rs".to_owned(),
+            added: 4,
+            removed: 1,
+        }];
+        let told = |proof: &Proof, outcome| {
+            let mut queued = Queued::default();
+            queued.takes(Arc::new(task.clone()));
+            let morning = Morning {
+                task: task.id,
+                outcome,
+                reason: None,
+                proof: Some(proof.clone()),
+                notices: Vec::new(),
+                cost: Cost::default(),
+                made_at: now,
+            };
+            queued.hears(&BusEvent::QueueMorning(Arc::new(morning)));
+            said_in(Tongue::English, || result(&task, &queued))
+        };
+        assert_eq!(
+            told(&proof, Outcome::NotProven),
+            "Not checked. Nothing ran after the last change."
+        );
+        proof.checks = vec![ProvenCheck {
+            name: "tests".to_owned(),
+            command: "make test".to_owned(),
+            passed: true,
+            ended: None,
+            at: now,
+            started_at: now,
+            is_outdated: false,
+            is_from_earlier: false,
+            is_part: false,
+            suites: Vec::new(),
+        }];
+        assert!(told(&proof, Outcome::Proven).starts_with("Tests passed."));
+        proof.checks[0].is_outdated = true;
+        assert!(told(&proof, Outcome::NotProven).starts_with("Not checked since"));
     }
 }
