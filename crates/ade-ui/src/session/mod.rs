@@ -18,6 +18,7 @@ pub(crate) mod effort_face;
 mod entry;
 mod feed;
 mod figure;
+mod found;
 mod goal;
 pub(crate) mod goal_card;
 mod header;
@@ -100,6 +101,7 @@ pub struct SessionView {
     page_room: Pixels,
     trimmed: u64,
     sought: Option<pages::Sought>,
+    found: found::Found,
     working: HashMap<SessionId, Instant>,
     finished: HashMap<SessionId, thinking::Finished>,
     folds: Toggles<EventId>,
@@ -213,6 +215,7 @@ impl SessionView {
             page_room: size::PLAN.px(),
             trimmed: 0,
             sought: None,
+            found: found::Found::default(),
             working: HashMap::new(),
             finished: HashMap::new(),
             folds: Toggles::default(),
