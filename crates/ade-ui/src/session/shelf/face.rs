@@ -25,6 +25,7 @@ use crate::tokens::{Type, radius, shelf as shape, space};
 use crate::widgets::row_icon;
 
 const PIECE: &str = "piece";
+const TAKES_IT_OUT: &str = "shelf-takes-it-out";
 
 fn uncovered(edge: Edge, is_there: bool, natural: Pixels, body: impl IntoElement) -> AnyElement {
     let body = h_flex()
@@ -59,11 +60,11 @@ fn close(session: SessionId, id: u64, always: bool, cx: &Context<SessionView>) -
         .border_1()
         .border_color(theme.border)
         .text_color(theme.foreground)
-        .group_hover(say::session::remove(), move |sign| sign.bg(hover))
+        .group_hover(TAKES_IT_OUT, move |sign| sign.bg(hover))
         .child(Icon::new(IconName::X).with_size(Size::Size(shape::CLOSE_SIGN)));
     div()
         .id(ids::piece_remove(id))
-        .group(say::session::remove())
+        .group(TAKES_IT_OUT)
         .absolute()
         .top_0()
         .right_0()

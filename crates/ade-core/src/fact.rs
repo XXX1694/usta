@@ -35,17 +35,11 @@ impl From<Told> for Fact {
 impl Fact {
     pub fn say(&self) -> String {
         match self {
-            Fact::Told(Told::NotResumed { why }) => {
-                let why = turned(why).to_owned();
-                Told::NotResumed { why }.say()
-            }
-            Fact::Told(Told::WritingTo { who }) => {
-                let who = letter::shown(who).to_owned();
-                Told::WritingTo { who }.say()
-            }
+            Fact::Told(Told::NotResumed { why }) => say::facts::not_resumed(turned(why)),
+            Fact::Told(Told::WritingTo { who }) => say::facts::writing_to(letter::shown(who)),
             Fact::Told(Told::InAnotherMode { now, wanted }) => {
                 let (now, wanted) = (PermissionMode::shown(now), PermissionMode::shown(wanted));
-                Told::InAnotherMode { now, wanted }.say()
+                say::facts::in_another_mode(now, wanted)
             }
             Fact::Told(told) => told.say(),
             Fact::Deed { tool, named } => deeds::say(tool, Tense::Running, named.as_deref()),

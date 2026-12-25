@@ -164,7 +164,7 @@ pub fn server(name: &str) -> String {
         .strip_prefix("plugin_")
         .map_or(name, |plugin| plugin.split('_').next().unwrap_or(plugin));
     if is_an_id(name) {
-        return say::deeds::connector().to_owned();
+        return english(say::deeds::connector).to_owned();
     }
     let spelled = SPELLED.iter().find(|(raw, _)| *raw == name.to_lowercase());
     spelled.map_or_else(
