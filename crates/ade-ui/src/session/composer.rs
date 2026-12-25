@@ -285,7 +285,7 @@ fn begins(
     can_send: bool,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
-    let is_new = view.row_count() == 0 && session.agent == AgentKind::Claude;
+    let is_new = view.row_count() == 0 && session.talks_in_the_chat();
     let is_written = !view.composer.read(cx).value().trim().is_empty();
     (is_new && is_written && can_send).then(|| {
         let line = page::hint(say::session::enter_starts(), cx)

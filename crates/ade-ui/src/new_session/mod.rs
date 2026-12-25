@@ -344,10 +344,6 @@ impl NewSessionForm {
         !self.takes_a_task() && !self.task.read(cx).value().trim().is_empty()
     }
 
-    fn takes_a_task(&self) -> bool {
-        matches!(self.choices.agent, AgentKind::Claude | AgentKind::Acp)
-    }
-
     fn written_task(&self, cx: &App) -> Option<String> {
         let written = self.task.read(cx).value().trim().to_owned();
         (self.takes_a_task() && !written.is_empty()).then_some(written)

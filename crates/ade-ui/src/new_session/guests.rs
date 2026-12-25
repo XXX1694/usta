@@ -91,6 +91,10 @@ fn row(name: &str, is_missing: bool) -> PopupMenuItem {
 }
 
 impl NewSessionForm {
+    pub(super) fn takes_a_task(&self) -> bool {
+        matches!(self.choices.agent, AgentKind::Claude | AgentKind::Acp)
+    }
+
     pub(super) fn chosen_name(&self) -> String {
         match (&self.choices.guest, self.choices.agent) {
             (Some(guest), AgentKind::Acp) => guest.name.clone(),
