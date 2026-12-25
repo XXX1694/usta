@@ -89,6 +89,11 @@ impl Road {
         })
     }
 
+    pub(super) fn before_its_end(mut self) -> Self {
+        self.at = self.at.min(self.stops.len().saturating_sub(1));
+        self
+    }
+
     pub(super) fn is_a_line(&self) -> bool {
         self.stops.len() > 1
     }
