@@ -111,6 +111,7 @@ mod left_open;
 mod lent_terminal;
 mod lifecycle;
 mod link;
+mod live_pr;
 mod live_screen;
 mod look;
 mod looks;

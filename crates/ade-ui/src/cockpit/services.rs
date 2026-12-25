@@ -130,7 +130,7 @@ impl Cockpit {
     }
 
     pub fn start_a_source(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let session = self.selected_session();
+        let session = self.session_of_the_panel();
         let known = session.and_then(|session| Some((session.id, session.project_id?)));
         let Some((session, project)) = known else {
             return;
