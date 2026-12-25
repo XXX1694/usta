@@ -57,6 +57,7 @@ pub(super) struct Shown {
     pub(super) button: Button,
     pub(super) ink: Hsla,
     pub(super) ground: Hsla,
+    pub(super) rests: Option<&'static str>,
 }
 
 fn ground_at(turn: Turn, pressed: Hsla, rests: Hsla) -> Hsla {
@@ -162,12 +163,13 @@ impl Panel {
             button,
             ink,
             ground,
+            rests,
         } = shown;
         let own = self.review.answers.acting.get(&session);
         let own = own.map(|own| (own, own.answer.turn(now(cx))));
         let own = own.filter(|(own, turn)| own.act == act || turn.to == Stage::Rests);
         let turn = own.map_or(Turn::RESTS, |(_, turn)| turn);
-        let next = deed.word(Stage::Rests);
+        let next = rests.unwrap_or_else(|| deed.word(Stage::Rests));
         let deed = own.map_or(deed, |(own, _)| own.deed);
         let theme = cx.theme();
         let inks = Inks {

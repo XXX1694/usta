@@ -101,6 +101,7 @@ fn the_line_pulled_back_shows_the_past_and_returns_when_it_is_let_go(cx: &mut Te
     assert!(set.replays());
     let past = set.moment();
     assert_ne!(past, live);
+    set.rest();
     let (count, _watching) = set.wakeups();
     live_for(Duration::from_secs(2), set.cx);
     assert_eq!(set.moment(), past, "it stands where the hand holds it");
