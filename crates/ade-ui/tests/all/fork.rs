@@ -223,14 +223,6 @@ fn in_its_own_worktree_it_begins_where_the_first_one_stands(cx: &mut TestAppCont
     talk.desk.repo.git(&["checkout", "--quiet", "-b", "totals"]);
     talk.desk.repo.write("src/totals.txt", "42\n");
     talk.desk.repo.commit_all("totals");
-    wait_until(cx, "the new commit to be seen", |cx| {
-        let head = talk.desk.repo.git(&["rev-parse", "HEAD"]);
-        talk.desk.cockpit.read_with(cx, |cockpit, _| {
-            let session = cockpit.state().session(talk.session.id).unwrap();
-            let git = cockpit.git_of(session);
-            git.is_some_and(|git| git.snapshot.head.as_deref() == Some(head.trim()))
-        })
-    });
     talk.desk.repo.write("src/draft.txt", "half done\n");
     assert!(talk.goes_on(talk.messages[1], true, cx));
     let fork = talk.opened(cx);

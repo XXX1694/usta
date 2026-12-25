@@ -50,7 +50,7 @@ struct Copy {
     transcript: PathBuf,
     next: Option<Next>,
     folder: PathBuf,
-    own: Option<(Yard, Option<CommitId>, Holders)>,
+    own: Option<(Yard, Holders)>,
 }
 
 struct Made {
@@ -81,8 +81,9 @@ impl Copy {
         };
         let equipped = match &self.own {
             None => None,
-            Some((yard, from, in_use)) => {
-                let made = yard.prepares(session, ("", *from), in_use);
+            Some((yard, in_use)) => {
+                let head = CommitId::head_of(&self.folder);
+                let made = head.and_then(|head| yard.prepares(session, ("", head), in_use));
                 Some(made.map_err(|error| Refused::NoWorktree(explain(&error, yard, None)))?)
             }
         };
@@ -178,9 +179,8 @@ impl Cockpit {
         let (id, to) = (SessionId::new(), SessionId::new().to_string());
         let own = known.project_id.filter(|_| fork.in_its_own);
         let own = own.and_then(|project| {
-            let head = self.git_of(&known)?.snapshot.head.as_deref();
-            let head = head.and_then(CommitId::parse);
-            Some((project, (self.yard(project)?, head, self.holders(cx))))
+            let yard = self.yard(project)?;
+            Some((project, (yard, self.holders(cx))))
         });
         if fork.in_its_own && own.is_none() {
             return false;
@@ -254,7 +254,7 @@ impl Cockpit {
                     }
                     Refused::NoWorktree(fault) => toasts::push(told(&fault), window, cx),
                     Refused::NoCopy(error) => {
-                        tracing::warn!(%error, "a talk was not copied");
+                        tracing::warn!(kind = %error.in_short(), "a talk was not copied");
                         refused(self, say::fork::no_copy().to_owned(), cx);
                     }
                 }
