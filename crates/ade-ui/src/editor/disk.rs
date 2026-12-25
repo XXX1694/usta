@@ -28,6 +28,7 @@ pub struct Sheet {
     pub access: Access,
     pub trouble: Option<Reason>,
     pub is_left: bool,
+    pub is_private: bool,
     pub cursor: Range<usize>,
 }
 
@@ -74,6 +75,7 @@ impl From<Found> for Read {
                     access: opened.access,
                     trouble: None,
                     is_left: false,
+                    is_private: opened.leads_to.as_deref().is_some_and(is_private),
                     cursor: 0..0,
                 }));
             }
@@ -127,6 +129,7 @@ impl Disk {
             access: Access::Free,
             trouble: None,
             is_left: true,
+            is_private: false,
             cursor: left.cursors.into_iter().next().unwrap_or_default(),
         };
         match left.now {

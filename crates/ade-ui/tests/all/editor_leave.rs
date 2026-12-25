@@ -215,20 +215,32 @@ fn a_saved_private_text_lets_its_tab_go(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_text_that_could_not_be_kept_comes_back_and_asks(cx: &mut TestAppContext) {
     let (_shell, mut bench) = bench(cx);
+    let drafts = bench.room.path().join("data").join("drafts");
+    fs::remove_dir_all(&drafts).ok();
+    fs::create_dir_all(bench.room.path().join("data")).unwrap();
+    fs::write(&drafts, "no folder can be here").unwrap();
+    let path = bench.types_in("total.txt");
+    bench.presses("cmd-w");
+    assert_eq!(bench.front(), Some(path.clone()), "nothing keeps this text");
+    assert!(bench.asks());
+    bench.answers(ids::QUESTION_OTHER);
+    assert_eq!(bench.front(), None);
+    assert_eq!(fs::read_to_string(&path).unwrap(), "KEY=1\n");
+}
+
+#[gpui_kit::test]
+fn a_link_to_a_private_file_is_private(cx: &mut TestAppContext) {
+    let (_shell, mut bench) = bench(cx);
     let secret = bench.file(".env", "KEY=1\n");
     let link = bench.room.path().join("settings");
     symlink(&secret, &link).unwrap();
     bench.opens(&link);
+    assert_eq!(bench.reasons(&link), [Reason::Private]);
     bench.cx.simulate_input("mine");
     frame(bench.cx);
     bench.presses("cmd-w");
-    assert_eq!(bench.front(), Some(link.clone()), "nothing keeps this text");
     assert!(bench.asks());
-    bench.answers(ids::QUESTION_OTHER);
-    assert_eq!(bench.front(), None);
     assert_eq!(bench.drafts(), 0);
-    bench.opens(&link);
-    assert!(!bench.reasons(&link).contains(&Reason::LeftUnsaved));
 }
 
 #[gpui_kit::test]

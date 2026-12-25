@@ -139,8 +139,10 @@ impl Document {
             access,
             trouble,
             is_left,
+            is_private,
             cursor,
         } = sheet;
+        self.is_private |= is_private;
         self.is_edited = text != basis.text;
         let name = self.path.to_string_lossy();
         let field = cx.new(|cx| super::field(&name, text.to_string(), window, cx));
