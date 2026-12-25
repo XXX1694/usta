@@ -221,10 +221,11 @@ impl Disk {
         self.drafts.next()
     }
 
-    pub fn keep(&self, turn: Turn, draft: &Draft<'_>) {
-        if let Err(error) = self.drafts.keep(turn, draft) {
+    pub fn keep(&self, turn: Turn, draft: &Draft<'_>) -> bool {
+        self.drafts.keep(turn, draft).unwrap_or_else(|error| {
             tracing::warn!(%error, "an unsaved text was not kept");
-        }
+            false
+        })
     }
 
     pub fn forget(&self, turn: Turn, path: &Path) {
