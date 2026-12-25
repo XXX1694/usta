@@ -9,7 +9,7 @@ use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
-use crate::support::frame;
+use crate::support::{frame, wait_until};
 use crate::support::wakeups::live_for;
 
 const SHOP: [&str; 5] = [
