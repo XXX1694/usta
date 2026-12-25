@@ -31,7 +31,7 @@ pub(super) fn words_at(
         return Some(inside);
     }
     if now == Now::ToCome {
-        return Some(inside).filter(|_| is_told);
+        return is_told.then_some(inside);
     }
     let room_after = match now {
         Now::Rests => lanes.right - team::AIR - (to + score::PAD),
