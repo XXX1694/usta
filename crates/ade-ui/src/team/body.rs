@@ -18,7 +18,9 @@ use super::scale::{Lanes, Scale};
 use super::score;
 use super::who::Cast;
 use super::words::urgent;
-use crate::motion::now;
+use crate::ids;
+use crate::motion::{entering_in, now};
+use crate::tokens::motion::WORDS_COME;
 use crate::tokens::{leaf, sheet, space};
 
 fn lanes(width: f32) -> Lanes {
@@ -206,6 +208,8 @@ impl TeamView {
         let list = v_flex().size_full();
         if around.is_a_score {
             let score = self.score(around, live, window, cx);
+            let score = div().size_full().child(score);
+            let score = entering_in(WORDS_COME, score, ids::TEAM_SCORE.into(), cx);
             return list.child(measured(score)).into_any_element();
         }
         list.child(self.head(around, window, cx))

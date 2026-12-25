@@ -231,7 +231,8 @@ impl Render for Shell {
         };
         let panel_width = widths.panel.min(widest);
         let panel = fit.panel.then_some(panel_width);
-        let page = (shown, view.shown_session(), view.stands_alone());
+        let is_alone = view.stands_alone() || view.team_is_whole();
+        let page = (shown, view.shown_session(), is_alone);
         let wide = (widths.sidebar, panel_width);
         let moving = self.slides.follow(page, fit, wide, window, cx);
         let dividers = Slides::dividers(&moving);
