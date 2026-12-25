@@ -19,6 +19,8 @@ fn method_of(ability: &str) -> &'static str {
         "completionProvider" => "textDocument/completion",
         "renameProvider" => "textDocument/rename",
         "documentFormattingProvider" => "textDocument/formatting",
+        "codeActionProvider" => "textDocument/codeAction",
+        "executeCommandProvider" => "workspace/executeCommand",
         _ => "",
     }
 }

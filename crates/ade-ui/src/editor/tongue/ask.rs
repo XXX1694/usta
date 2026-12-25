@@ -8,13 +8,15 @@ use ade_lsp::{Lead, Servers, Target, uri};
 use anyhow::Result;
 use gpui_kit::component::input::{DefinitionProvider, HoverProvider, Lsp, Rope, RopeExt as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Task, Window};
+use gpui_kit::{App, Task, WeakEntity, Window};
 use lsp_types::{
     Hover, HoverContents, LocationLink, MarkupContent, MarkupKind, Position, Range,
     ShowDocumentParams, Uri,
 };
 
+use super::remedies::Remedies;
 use crate::cockpit::Cockpit;
+use crate::editor::page::CodePage;
 use crate::editor::spot::{At, Spot};
 
 #[derive(Clone)]
@@ -110,7 +112,16 @@ fn shows(params: &ShowDocumentParams) -> Option<(PathBuf, Spot)> {
 }
 
 impl Asker {
-    pub(in crate::editor) fn teaches(self, lsp: &mut Lsp, cockpit: gpui_kit::WeakEntity<Cockpit>) {
+    pub(in crate::editor) fn teaches(
+        self,
+        lsp: &mut Lsp,
+        cockpit: WeakEntity<Cockpit>,
+        page: WeakEntity<CodePage>,
+    ) {
+        lsp.code_action_providers = vec![Rc::new(Remedies {
+            asker: self.clone(),
+            page,
+        })];
         let asker = Rc::new(self);
         lsp.hover_provider = Some(asker.clone());
         lsp.definition_provider = Some(asker);

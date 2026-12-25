@@ -749,3 +749,16 @@ ru = "{language}: теперь форматируется при каждом с
 with = ["language"]
 en = "{language} is no longer formatted on save"
 ru = "{language}: при сохранении больше не форматируется"
+
+[nothing_to_fix]
+en = "Nothing to fix here"
+ru = "Здесь нечего исправить"
+
+[the_server_did_nothing]
+en = "The server did nothing"
+ru = "Сервер ничего не сделал"
+
+[nothing_was_changed]
+with = ["n: count"]
+en = { one = "{n} file cannot be changed, so nothing was", other = "{n} files cannot be changed, so nothing was" }
+ru = { one = "{n} файл нельзя изменить, поэтому ничего не тронуто", few = "{n} файла нельзя изменить, поэтому ничего не тронуто", many = "{n} файлов нельзя изменить, поэтому ничего не тронуто" }

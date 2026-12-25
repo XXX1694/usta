@@ -47,6 +47,11 @@ impl Says {
         self.says(&json!({ "jsonrpc": "2.0", "method": method, "params": params }));
     }
 
+    fn asks(&self, method: &str, params: &Value) {
+        let id = "from the server";
+        self.says(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+    }
+
     fn answers(&self, id: &Value, result: &Value) {
         self.says(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
     }
@@ -119,6 +124,14 @@ fn functions(text: &str, address: &Value) -> Value {
     found.collect()
 }
 
+fn edits_of(text: &str, was: &str, now: &str) -> Value {
+    let lines = Lines::of(text);
+    let found = text.match_indices(was);
+    let found = found
+        .map(|(at, word)| json!({ "range": range(&lines, at, at + word.len()), "newText": now }));
+    found.collect()
+}
+
 fn references(text: &str, address: &Value, position: &Value) -> Value {
     let word = word_at(text, position);
     let lines = Lines::of(text);
@@ -164,6 +177,8 @@ fn serves() {
                 if is("knows-all") {
                     able["completionProvider"] = json!({ "resolveProvider": true });
                     able["renameProvider"] = json!(true);
+                    able["codeActionProvider"] = json!({ "resolveProvider": true });
+                    able["executeCommandProvider"] = json!({ "commands": ["shout"] });
                     able["documentFormattingProvider"] = json!(true);
                     able["referencesProvider"] = json!(true);
                     able["documentSymbolProvider"] = json!(true);
@@ -215,6 +230,29 @@ fn serves() {
                 let mut item = params.clone();
                 item["additionalTextEdits"] = item["data"].take();
                 says.answers(&id, &item);
+            }
+            "textDocument/codeAction" => {
+                let count = params["context"]["diagnostics"].as_array().unwrap().len();
+                let shout = json!({ "title": "shout", "command": "shout" });
+                says.answers(
+                    &id,
+                    &json!([
+                        { "title": "Shout", "kind": "refactor", "command": shout },
+                        { "title": format!("Remove {count}"), "kind": "quickfix", "data": "bad" },
+                    ]),
+                );
+            }
+            "codeAction/resolve" => {
+                let mut whole = params.clone();
+                let edits = edits_of(&text, "bad\n", "");
+                whole["edit"] = json!({ "changes": { address.as_str().unwrap(): edits } });
+                says.answers(&id, &whole);
+            }
+            "workspace/executeCommand" => {
+                let edits = edits_of(&text, "total", "TOTAL");
+                let edit = json!({ "changes": { address.as_str().unwrap(): edits } });
+                says.asks("workspace/applyEdit", &json!({ "edit": edit }));
+                says.answers(&id, &Value::Null);
             }
             "textDocument/rename" => {
                 let new = &params["newName"];

@@ -88,7 +88,8 @@ impl CodePage {
         let text = field.read(cx).text().clone();
         servers.opens(&path, &home.within, move || text.to_string().into());
         let (asker, cockpit) = (Asker { servers, path }, self.cockpit.downgrade());
-        field.update(cx, |field, _| asker.teaches(field.lsp_mut(), cockpit));
+        let page = cx.weak_entity();
+        field.update(cx, |field, _| asker.teaches(field.lsp_mut(), cockpit, page));
     }
 
     fn listens_to_the_servers(&mut self, cx: &mut Context<Self>) {
@@ -113,6 +114,7 @@ impl CodePage {
                 }
                 self.tongues.stands(key, standing);
             }
+            Event::Rewrites(_, rewritten) => self.hears_what_was_rewritten(rewritten, cx),
             Event::Mistakes { path, of, mistakes } => {
                 if let Some(document) = self.document(&path).cloned() {
                     document.update(cx, |document, cx| document.has_mistakes(of, mistakes, cx));

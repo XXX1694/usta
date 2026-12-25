@@ -9,6 +9,7 @@ use crate::ask::mistakes;
 use crate::client::Heard;
 use crate::error::LspError;
 use crate::life::Happened;
+use crate::offer::rewritten;
 use crate::pool::{Event, Key};
 use crate::process::Process;
 use crate::recipe::Tongue;
@@ -27,6 +28,8 @@ fn capabilities() -> Value {
             "didChangeWatchedFiles": { "dynamicRegistration": true },
             "symbol": {},
             "workspaceEdit": { "documentChanges": true },
+            "applyEdit": true,
+            "executeCommand": {},
         },
         "textDocument": {
             "synchronization": { "didSave": true },
@@ -47,6 +50,15 @@ fn capabilities() -> Value {
                 },
             },
             "rename": {},
+            "codeAction": {
+                "codeActionLiteralSupport": {
+                    "codeActionKind": { "valueSet": ["quickfix", "refactor", "source"] },
+                },
+                "isPreferredSupport": true,
+                "disabledSupport": true,
+                "dataSupport": true,
+                "resolveSupport": { "properties": ["edit"] },
+            },
             "formatting": {},
         },
         "experimental": { "serverStatusNotification": true },
@@ -108,7 +120,12 @@ impl Worker {
                     "uri": uri::of(&key.root),
                     "name": key.root.file_name().unwrap_or_default().to_string_lossy(),
                 }])),
-                "workspace/applyEdit" => Some(json!({ "applied": false })),
+                "workspace/applyEdit" => {
+                    let edits = params.get("edit").map(rewritten).unwrap_or_default();
+                    let is_something = !edits.is_empty();
+                    jobs.send(Job::Rewrites(key.clone(), edits)).ok();
+                    Some(json!({ "applied": is_something }))
+                }
                 "window/showDocument" => Some(json!({ "success": false })),
                 method if method.ends_with("/refresh") => Some(Value::Null),
                 _ => None,

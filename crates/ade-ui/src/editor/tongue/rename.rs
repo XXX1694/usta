@@ -31,7 +31,7 @@ pub struct Renaming {
     _hears: Subscription,
 }
 
-fn swept(rewritten: Vec<Rewritten>, open_texts: &HashMap<PathBuf, Rope>) -> Vec<Sweep> {
+pub(super) fn swept(rewritten: Vec<Rewritten>, open_texts: &HashMap<PathBuf, Rope>) -> Vec<Sweep> {
     let sweep = |rewritten: Rewritten| {
         let places = rewritten.edits.len();
         if let Some(text) = open_texts.get(&rewritten.path) {

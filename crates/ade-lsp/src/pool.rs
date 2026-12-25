@@ -50,6 +50,7 @@ pub enum Event {
         of: Arc<str>,
         mistakes: Vec<Mistake>,
     },
+    Rewrites(Key, Vec<Rewritten>),
 }
 
 pub type Finds = Box<dyn Fn(&Key, &Recipe) -> Option<Program> + Send + Sync>;
@@ -179,7 +180,7 @@ impl Servers {
         self.sends(Job::Leaves(root.to_owned()));
     }
 
-    fn asks<T>(
+    pub(crate) fn asks<T>(
         &self,
         path: &Path,
         (ability, method): (&'static str, &'static str),

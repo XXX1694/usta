@@ -67,6 +67,7 @@ const CLOCKS: &[&str] = &[
     "editor/page/again.rs",
     "editor/tongue/form.rs",
     "editor/tongue/offering.rs",
+    "editor/tongue/remedies.rs",
     "editor/tongue/ways.rs",
     "fault/errand.rs",
     "files/acts.rs",

@@ -94,6 +94,10 @@ impl Yard<'_> {
         assert_eq!(self.mistakes(), wanted);
     }
 
+    pub fn waits_for_one_mistake(&mut self) {
+        self.waits_for_mistakes(&["bad"]);
+    }
+
     pub fn cursor(&self) -> (usize, usize) {
         self.page.read_with(self.cx, |page, cx| {
             let field = page.front().unwrap().read(cx).field().unwrap();

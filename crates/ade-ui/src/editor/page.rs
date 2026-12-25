@@ -24,8 +24,8 @@ use std::sync::Arc;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, Focusable as _, PathPromptOptions, Subscription,
-    Task, TestSupportExt, Window, div,
+    AnyElement, AnyWindowHandle, App, Context, Entity, FocusHandle, Focusable as _,
+    PathPromptOptions, Subscription, Task, TestSupportExt, Window, div,
 };
 
 use super::beside::Block;
@@ -59,6 +59,7 @@ pub struct CodePage {
     opened: HashMap<PathBuf, Opened>,
     let_go: HashMap<PathBuf, Opened>,
     focus: FocusHandle,
+    pub(super) window: AnyWindowHandle,
     wants_the_keyboard: bool,
     recalled: Option<Recall>,
     remembering: Option<Task<()>>,
@@ -122,6 +123,7 @@ impl CodePage {
             opened: HashMap::new(),
             let_go: HashMap::new(),
             focus: cx.focus_handle(),
+            window: window.window_handle(),
             wants_the_keyboard: false,
             recalled: None,
             remembering: None,

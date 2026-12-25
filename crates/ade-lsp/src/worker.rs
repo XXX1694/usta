@@ -16,6 +16,7 @@ use crate::book::Page;
 use crate::client::{Asked, Heard};
 use crate::error::LspError;
 use crate::life::{Does, Happened, Life};
+use crate::offer::Rewritten;
 use crate::pool::{Event, Key, Standing, Ways};
 use crate::recipe::Tongue;
 use crate::{root, uri};
@@ -55,6 +56,7 @@ pub(crate) enum Job {
     Begun(Key, u64, Result<Value, LspError>),
     Heard(Key, u64, Heard),
     Learned(Key, u64, String, Value),
+    Rewrites(Key, Vec<Rewritten>),
     HasMistakes(Key, u64, PathBuf, i64, Result<Value, LspError>),
     Ends,
 }
@@ -132,6 +134,7 @@ impl Worker {
             Job::Begun(key, turn, answer) => self.has_begun(&key, turn, answer),
             Job::Heard(key, turn, heard) => self.hears(&key, turn, heard),
             Job::Learned(key, turn, method, params) => self.learns(&key, turn, &method, &params),
+            Job::Rewrites(key, rewritten) => (self.tells)(Event::Rewrites(key, rewritten)),
             Job::HasMistakes(key, turn, path, version, answer) => {
                 self.has_pulled(&key, turn, &path, version, answer);
             }

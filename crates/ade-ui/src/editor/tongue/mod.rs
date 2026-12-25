@@ -7,6 +7,7 @@ mod menu;
 mod naming;
 mod offering;
 mod put;
+mod remedies;
 mod rename;
 pub mod snippet;
 mod speaks;
@@ -49,6 +50,7 @@ pub struct Tongues {
     pub(super) homes: HashMap<PathBuf, Option<Home>>,
     standings: HashMap<Key, Standing>,
     pub(super) hears: Option<Task<()>>,
+    awaits_edits: bool,
 }
 
 pub(super) fn home_of(path: &Path, within: &Path) -> Option<Home> {

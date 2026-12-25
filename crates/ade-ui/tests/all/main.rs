@@ -197,6 +197,7 @@ mod text_size;
 mod toasts;
 mod tongue;
 mod tongue_offers;
+mod tongue_remedies;
 mod tongue_rename;
 mod tongues;
 mod troubles;
