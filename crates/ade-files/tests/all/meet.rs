@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
-use std::fs;
 
-use ade_files::{Basis, Choice, Clash, Meeting, Met, Piece, Span, Spans, meet};
+use ade_files::{Choice, Clash, Meeting, Piece, meet};
 
-use crate::support::{Dice, Room, opened, put};
+use crate::support::Dice;
 
 const EVERY: [Choice; 3] = [Choice::Ours, Choice::Theirs, Choice::Both];
 
@@ -189,7 +188,7 @@ struct Three {
     theirs: Vec<String>,
 }
 
-fn edited(base: &[String], who: &str, dice: &mut Dice) -> Vec<String> {
+pub fn edited(base: &[String], who: &str, dice: &mut Dice) -> Vec<String> {
     let mut lines = base.to_vec();
     for number in 0..dice.below(5) {
         let at = dice.below(lines.len() + 1);
@@ -225,7 +224,7 @@ fn text(lines: &[String], dice: &mut Dice) -> String {
     }
 }
 
-fn new_lines(text: &str, who: &str) -> BTreeSet<String> {
+pub fn new_lines(text: &str, who: &str) -> BTreeSet<String> {
     let lines = text.lines().filter(|line| line.starts_with(who));
     lines.map(str::to_owned).collect()
 }
@@ -321,224 +320,4 @@ fn settled_place_by_place_it_ends_and_keeps_what_was_chosen() {
         }
     }
     println!("{clashes} clashes, {as_told_at_once} gave the same text in steps and at once");
-}
-
-fn mine_back(met: &Met, now: &str) -> Option<(String, usize, bool)> {
-    let over = met.overwritten.as_ref()?;
-    let spans = over.places.iter().map(|place| Span {
-        old: place.now.clone(),
-        new: place.mine.clone(),
-    });
-    let back = Spans::new(spans.collect(), now).unwrap();
-    Some((back.apply(now).unwrap(), over.places.len(), over.is_kept))
-}
-
-#[test]
-fn a_saved_text_that_was_written_over_is_told_and_can_be_put_back() {
-    let first = "one\ntwo\nthree\nfour\nfive\n";
-    let mine = "one\nmy hour\nthree\nfour\nfive\nmy end\n";
-    for (name, theirs, wanted) in [
-        (
-            "total.txt",
-            "one\ntwo\nthree\nFOUR\nfive\n",
-            Some((mine.replace("four", "FOUR"), 2)),
-        ),
-        (
-            ".env",
-            "one\ntwo\nthree\nFOUR\nfive\n",
-            Some((mine.replace("four", "FOUR"), 2)),
-        ),
-        (
-            "total.txt",
-            "one\nhis\nthree\nfour\nfive\n",
-            Some((mine.to_owned(), 2)),
-        ),
-        (
-            "total.txt",
-            "one\nmy hour\nthree\nfour\nfive\n",
-            Some((mine.to_owned(), 1)),
-        ),
-        (
-            "total.txt",
-            "one\nmy hour, longer\nthree\nfour\nfive\nmy end\n",
-            None,
-        ),
-        (
-            "total.txt",
-            "zero\none\nmy hour\nthree\nFOUR\nfive\nmy end\n",
-            None,
-        ),
-        (
-            ".env",
-            "one\nmy hour\nthree\nfour\nfive\nmy end\nhis end\n",
-            None,
-        ),
-        ("total.txt", mine, None),
-    ] {
-        let room = Room::new();
-        let kept = room.kept();
-        let path = room.file(name, first);
-        let before = Basis::found(&opened(&path));
-        let saved = put(&path, &opened(&path), mine, &kept).unwrap();
-        let basis = before.saved(mine.into(), saved.stamp);
-        fs::write(&path, theirs).unwrap();
-        let met = basis.meets(&path, mine, &opened(&path), &kept);
-        let wanted = wanted.map(|(text, places)| (text, places, name != ".env"));
-        assert_eq!(mine_back(&met, theirs), wanted, "{name}: {theirs:?}");
-        let found = Basis::found(&opened(&path));
-        let met = found.meets(&path, "x", &opened(&path), &kept);
-        assert!(met.overwritten.is_none(), "it was not saved here");
-    }
-}
-
-#[test]
-fn after_two_saves_in_a_row_a_text_from_before_either_is_told() {
-    let texts = ["a\nb\nc\n", "a\nfirst\nc\n", "a\nsecond\nc\n"];
-    for (stale, wanted) in [(texts[0], true), (texts[1], true), (texts[2], false)] {
-        let room = Room::new();
-        let kept = room.kept();
-        let path = room.file("total.txt", texts[0]);
-        let mut basis = Basis::found(&opened(&path));
-        for text in &texts[1..] {
-            let saved = put(&path, &opened(&path), text, &kept).unwrap();
-            basis = basis.saved((*text).into(), saved.stamp);
-        }
-        fs::write(&path, format!("{stale}his\n")).unwrap();
-        let met = basis.meets(&path, texts[2], &opened(&path), &kept);
-        assert_eq!(met.overwritten.is_some(), wanted, "{stale:?}");
-    }
-}
-
-#[test]
-fn a_large_file_that_became_what_it_was_is_told_whole() {
-    let first = "the same line of a large file\n".repeat(80_000);
-    let mine = format!("my hour\n{first}");
-    let room = Room::new();
-    let kept = room.kept();
-    let path = room.file("total.txt", &first);
-    let before = Basis::found(&opened(&path));
-    let saved = put(&path, &opened(&path), &mine, &kept).unwrap();
-    let basis = before.saved(mine.as_str().into(), saved.stamp);
-    fs::write(&path, &first).unwrap();
-    let met = basis.meets(&path, &mine, &opened(&path), &kept);
-    assert_eq!(mine_back(&met, &first), Some((mine, 1, true)));
-}
-
-fn met_after_a_save(name: &str, first: &str, mine: &str, theirs: &str) -> Met {
-    let room = Room::new();
-    let kept = room.kept();
-    let path = room.file(name, first);
-    let before = Basis::found(&opened(&path));
-    let saved = put(&path, &opened(&path), mine, &kept).unwrap();
-    let basis = before.saved(mine.into(), saved.stamp);
-    fs::write(&path, theirs).unwrap();
-    basis.meets(&path, mine, &opened(&path), &kept)
-}
-
-#[test]
-fn of_a_private_file_every_saved_line_that_is_gone_is_told() {
-    let first = "A=1\nB=2\nC=3\n";
-    for (what, mine, theirs, is_told) in [
-        (
-            "both added at the end",
-            "A=1\nB=2\nC=3\nMY=4\n",
-            "A=1\nB=2\nC=3\nHIS=5\n",
-            true,
-        ),
-        (
-            "both changed a line",
-            "A=1\nMY=2\nC=3\n",
-            "A=1\nHIS=2\nC=3\n",
-            true,
-        ),
-        (
-            "he changed the next line",
-            "A=1\nMY=2\nC=3\n",
-            "A=1\nB=2\nHIS=3\n",
-            true,
-        ),
-        (
-            "he changed the line above",
-            "A=1\nB=2\nMY=4\nC=3\n",
-            "A=1\nHIS=2\nC=3\n",
-            true,
-        ),
-        (
-            "a line I took out is back",
-            "A=1\nC=3\n",
-            "A=1\nB=2\nHIS=3\n",
-            true,
-        ),
-        (
-            "he went on from mine",
-            "A=1\nB=2\nC=3\nMY=4\n",
-            "A=1\nB=2\nC=3\nMY=4\nHIS=5\n",
-            false,
-        ),
-        (
-            "he changed beside mine",
-            "A=1\nMY=2\nC=3\n",
-            "A=1\nMY=2\nHIS=3\n",
-            false,
-        ),
-    ] {
-        let met = met_after_a_save(".env", first, mine, theirs);
-        assert_eq!(met.overwritten.is_some(), is_told, "{what}");
-        if let Some((back, _, is_kept)) = mine_back(&met, theirs) {
-            let lines = new_lines(mine, "MY");
-            assert!(lines.is_subset(&new_lines(&back, "MY")), "{what}: {back:?}");
-            assert!(!is_kept, "{what}");
-        }
-        let usual = met_after_a_save("total.txt", first, mine, theirs);
-        assert!(
-            usual.overwritten.is_none(),
-            "{what}: his own way, it is in the versions"
-        );
-    }
-}
-
-#[test]
-fn a_difference_of_spaces_is_not_told() {
-    let first = "fn a() {\nlet x = 1;\n}\nfn b() {}\n";
-    for (what, mine, theirs) in [
-        (
-            "an empty line",
-            first.replace("}\nfn b", "}\n\nfn b"),
-            first.to_owned(),
-        ),
-        (
-            "an indent",
-            first.replace("let", "    let"),
-            first.to_owned(),
-        ),
-        (
-            "a tab for spaces",
-            first.replace("let", "    let"),
-            first.replace("let", "\tlet"),
-        ),
-        (
-            "a space at the end",
-            first.replace("1;", "1;  "),
-            first.replace("b()", "bee()"),
-        ),
-        (
-            "one of many braces",
-            format!("{first}}}\n"),
-            format!("}}\n{first}"),
-        ),
-    ] {
-        for name in ["total.rs", ".env"] {
-            let met = met_after_a_save(name, first, &mine, &theirs);
-            assert!(
-                met.overwritten.is_none(),
-                "{what}, {name}: {:?}",
-                met.overwritten
-            );
-        }
-    }
-    let mine = first
-        .replace("let x = 1;", "    let x = 2;")
-        .replace("fn b", "\nfn b");
-    let met = met_after_a_save("total.rs", first, &mine, first);
-    assert_eq!(met.overwritten.unwrap().places.len(), 1);
 }
