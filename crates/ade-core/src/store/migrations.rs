@@ -237,6 +237,7 @@ const MIGRATIONS: &[&str] = &[
         WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
         BEGIN SELECT RAISE(IGNORE); END;",
     super::queue::TABLES,
+    super::queue::ROUTINES,
     "ALTER TABLE sessions ADD COLUMN phone_wanted INTEGER;
     ALTER TABLE sessions ADD COLUMN phone_seen_at INTEGER;",
 ];

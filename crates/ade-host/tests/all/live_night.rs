@@ -6,7 +6,7 @@ use std::{env, fs};
 use ade_bridge::{Forwarder, Installer};
 use ade_core::{
     BusEvent, ModelChoice, PermissionMode, Project, QuestionAnswer, QueueAsk, QueueDo, QueueDraft,
-    QueueStep, QueuedTask, Store, TaskCheck, TraceEvent, TracePayload, UserReply,
+    QueueReason, QueueStep, QueuedTask, Store, TaskCheck, TraceEvent, TracePayload, UserReply,
 };
 use ade_host::launch::{Kit, NightPhone};
 use ade_host::wire::{LedgerIs, Outfit, ToHost, ToWindow};
@@ -57,6 +57,20 @@ fn who_keeps_the_mac_awake() -> String {
     own.map(str::trim).collect::<Vec<_>>().join("; ")
 }
 
+fn lays_a_shop(shop: &Path) {
+    fs::create_dir(shop).unwrap();
+    fs::write(shop.join("total.txt"), "12\n").unwrap();
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["config", "user.name", "Somebody"],
+        &["config", "user.email", "somebody@example.com"],
+        &["add", "."],
+        &["commit", "-qm", "first"],
+    ] {
+        runs("git", args, shop);
+    }
+}
+
 impl Ground {
     fn is_laid() -> Self {
         let root = asked_for("USTA_LIVE_GROUND").canonicalize().unwrap();
@@ -72,16 +86,8 @@ impl Ground {
 
     fn shop(&self) -> Project {
         let shop = self.root.join("shop");
-        fs::create_dir(&shop).unwrap();
-        fs::write(shop.join("total.txt"), "12\n").unwrap();
-        for args in [
-            &["init", "-q", "-b", "main"][..],
-            &["config", "user.name", "Somebody"],
-            &["config", "user.email", "somebody@example.com"],
-            &["add", "."],
-            &["commit", "-qm", "first"],
-        ] {
-            runs("git", args, &shop);
+        if !shop.join(".git").exists() {
+            lays_a_shop(&shop);
         }
         let shop = Project::new("shop", shop);
         self.store().upsert_project(&shop).unwrap();
@@ -131,6 +137,14 @@ impl Ground {
             }
             if is_so(&tasks) {
                 return tasks;
+            }
+            let wants_trust = |task: &QueuedTask| task.reason == Some(QueueReason::Trust);
+            if tasks.iter().any(wants_trust) {
+                tells(&format!("{:?}", stop_for_the_person(&self.place).await));
+                panic!(
+                    "a person has to trust {} first",
+                    self.root.join("shop").display()
+                );
             }
             assert!(begun.elapsed() < LONGEST, "{what}: {tasks:#?}");
             tokio::time::sleep(Duration::from_millis(500)).await;

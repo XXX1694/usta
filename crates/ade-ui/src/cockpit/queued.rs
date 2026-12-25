@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, DraftRefused, Morning, QueueAsk, QueueDo, QueueReason, QueueRules, QueueStep,
-    QueueTaskId, QueuedTask, SessionId, TaskAfter,
+    QueueTaskId, QueuedTask, Routine, RoutineId, SessionId, TaskAfter,
 };
 use ade_host::Link;
 use ade_host::wire::Outfit;
@@ -17,6 +17,7 @@ pub struct Queued {
     tasks: Vec<Arc<QueuedTask>>,
     rules: Arc<QueueRules>,
     mornings: HashMap<QueueTaskId, Arc<Morning>>,
+    routines: Vec<Arc<Routine>>,
 }
 
 impl Queued {
@@ -34,6 +35,24 @@ impl Queued {
 
     pub fn morning(&self, id: QueueTaskId) -> Option<&Arc<Morning>> {
         self.mornings.get(&id)
+    }
+
+    pub fn routines(&self) -> &[Arc<Routine>] {
+        &self.routines
+    }
+
+    pub fn routine(&self, id: RoutineId) -> Option<&Arc<Routine>> {
+        self.routines.iter().find(|routine| routine.id == id)
+    }
+
+    pub fn has_a_schedule(&self) -> bool {
+        self.routines.iter().any(|routine| routine.is_on)
+    }
+
+    fn takes_the_routine(&mut self, routine: Arc<Routine>) {
+        self.routines.retain(|known| known.id != routine.id);
+        self.routines.push(routine);
+        self.routines.sort_by_key(|it| (it.created_at, it.id));
     }
 
     pub fn unseen(&self) -> impl Iterator<Item = &Arc<QueuedTask>> {
@@ -99,6 +118,8 @@ impl Queued {
                 self.mornings.insert(morning.task, Arc::clone(morning));
             }
             BusEvent::QueueState(rules) => self.rules = Arc::clone(rules),
+            BusEvent::QueueRoutine(routine) => self.takes_the_routine(Arc::clone(routine)),
+            BusEvent::QueueRoutineRemoved(id) => self.routines.retain(|it| it.id != *id),
             _ => return false,
         }
         true
@@ -110,6 +131,7 @@ pub(super) struct AtTheHost {
     host: Option<Arc<Link>>,
     outfit: Option<Outfit>,
     pub(super) leaving: HashMap<QueueTaskId, Task<()>>,
+    pub(super) off_the_schedule: HashMap<RoutineId, Task<()>>,
     _prefs: Option<Subscription>,
 }
 
@@ -119,6 +141,7 @@ impl Cockpit {
             host: Some(host),
             outfit: None,
             leaving: HashMap::new(),
+            off_the_schedule: HashMap::new(),
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
         self.offer_the_phone();
