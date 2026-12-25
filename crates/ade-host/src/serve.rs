@@ -149,7 +149,7 @@ impl Host {
             }
             ToHost::Resize(terminal, size) => {
                 if let Some(seat) = self.seats.seat(terminal) {
-                    seat.resizes(size.into());
+                    seat.resizes(size.into(), outbox);
                 }
             }
             ToHost::Palette(shades) => {

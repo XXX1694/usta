@@ -61,10 +61,13 @@ async fn two_windows_see_the_same_and_either_may_type() {
         cell_height: 16,
     };
     one.says(ToHost::Resize(terminal, size)).await;
-    one.says(ToHost::Attach(terminal)).await;
-    while first.shown.size != size {
-        first.learns(one.hears().await);
+    while second.shown.size != size {
+        second.learns(two.hears().await);
     }
+    assert!(
+        second.text().contains("heard pear"),
+        "shown anew in its size"
+    );
 }
 
 #[tokio::test]

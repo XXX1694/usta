@@ -71,12 +71,28 @@ impl Seat {
         self.line.write(bytes);
     }
 
-    pub(crate) fn resizes(&self, size: GridSize) {
+    pub(crate) fn resizes(&self, size: GridSize, who: &Arc<Outbox>) {
         let mut page = self.page();
-        if page.emulator.size() != size {
-            page.emulator.resize(size);
-            self.line.resize(size);
+        if page.emulator.size() == size {
+            return;
         }
+        page.emulator.resize(size);
+        self.line.resize(size);
+        let others: Vec<Arc<Outbox>> = page.watchers.clone();
+        for other in others.iter().filter(|other| !Arc::ptr_eq(other, who)) {
+            other.shows(self.snapshot(&mut page), self.terminal);
+        }
+    }
+
+    fn snapshot(&self, page: &mut Page) -> ToWindow {
+        let ansi = page.emulator.replay();
+        let shown = Shown {
+            terminal: self.terminal,
+            seq: page.seq,
+            title: page.title.clone(),
+            size: Size::from(page.emulator.size()),
+        };
+        ToWindow::Snapshot(shown, ansi)
     }
 
     pub(crate) fn wears(&self, palette: Palette) {
@@ -96,14 +112,7 @@ impl Seat {
 
     pub(crate) fn shows(&self, to: &Arc<Outbox>) {
         let mut page = self.page();
-        let ansi = page.emulator.replay();
-        let shown = Shown {
-            terminal: self.terminal,
-            seq: page.seq,
-            title: page.title.clone(),
-            size: Size::from(page.emulator.size()),
-        };
-        to.shows(ToWindow::Snapshot(shown, ansi), self.terminal);
+        to.shows(self.snapshot(&mut page), self.terminal);
         if let Some(end) = page.ended {
             to.say(ToWindow::Exited(self.terminal, end));
         }

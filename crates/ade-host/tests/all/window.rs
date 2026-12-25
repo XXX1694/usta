@@ -104,11 +104,15 @@ impl Window {
     }
 
     async fn shown(&mut self, terminal: TerminalId) -> Screen {
-        let ToWindow::Snapshot(shown, ansi) = self.hears().await else {
-            panic!("no snapshot");
-        };
-        assert_eq!(shown.terminal, terminal);
-        Screen::of(shown, &ansi)
+        loop {
+            match self.hears().await {
+                ToWindow::Snapshot(shown, ansi) if shown.terminal == terminal => {
+                    return Screen::of(shown, &ansi);
+                }
+                ToWindow::Refused(refusal) => panic!("refused: {}", refusal.why),
+                _ => {}
+            }
+        }
     }
 
     pub async fn until(&mut self, screen: &mut Screen, words: &str) {
