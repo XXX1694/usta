@@ -112,7 +112,7 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
-    fn here(&self) -> Option<String> {
+    pub fn here(&self) -> Option<String> {
         self.files.read_with(self.cx, |files, _| {
             let name = files.here()?.file_name()?;
             Some(name.to_string_lossy().into_owned())

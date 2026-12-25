@@ -152,23 +152,25 @@ fn a_font_that_this_mac_lacks_gives_way_to_the_system_one(cx: &mut TestAppContex
         cx.update(|window, cx| {
             let button = window.find(ids::SETTINGS_FONT);
             let shown = button.label().unwrap_or_default().to_owned();
-            (shown, cx.theme().font_family.to_string())
+            (shown, cx.look().fonts.words.clone())
         })
     };
-    let system = ".SystemUIFont".to_owned();
+    let worn = |name: &str| Some(name.to_owned());
     let of_the_theme = choose(None, cx);
     assert_eq!(
         of_the_theme,
-        ("As in the theme, Kesh Sans".to_owned(), system.clone())
+        ("As in the theme, Kesh Sans".to_owned(), None),
+        "the system one stands in"
     );
     let foreign = choose(Some("Somebody Sans"), cx);
-    assert_eq!(foreign, ("Somebody Sans".to_owned(), system.clone()));
-    let (shown, serif) = choose(Some("New York"), cx);
-    assert_eq!(shown, "New York");
-    assert_ne!(serif, system);
+    assert_eq!(foreign, ("Somebody Sans".to_owned(), None));
+    let serif = choose(Some("New York"), cx);
+    assert_eq!(serif, ("New York".to_owned(), worn("New York")));
+    let family = cx.update(|_, cx| cx.theme().font_family.to_string());
+    assert_eq!(family, ".AppleSystemUIFontSerif");
     let file = cx.update(|_, cx| cx.look().written("Кеш", Density::Usual));
     assert!(file.contains("ui = \"New York\""), "{file}");
-    assert_eq!(choose(Some("system"), cx).1, system);
+    assert_eq!(choose(Some("system"), cx).1, worn("system"));
 }
 
 #[gpui_kit::test]

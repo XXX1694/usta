@@ -139,6 +139,13 @@ impl EventBus {
         listeners.hidden = Values::together(listeners.secrets.values());
     }
 
+    pub fn hides_also(&self, place: &Path, values: &Values) {
+        let mut listeners = held(&self.listeners);
+        let known = listeners.secrets.entry(place.to_owned()).or_default();
+        *known = Values::together([&*known, values]);
+        listeners.hidden = Values::together(listeners.secrets.values());
+    }
+
     pub fn publish_made(&self, make: impl FnOnce() -> Option<BusEvent>) -> bool {
         let listeners = held(&self.listeners);
         let Some(event) = make() else {
