@@ -183,9 +183,14 @@ impl Cockpit {
         let all = self.sharing.touches.iter();
         let all = all.flat_map(|(path, touches)| touches.iter().map(move |it| (path, it)));
         let edits = all.filter(|(_, it)| it.session == id && it.does == Does::Edits);
+        let went_on = |known: &Touch| {
+            let mut later = edits.clone();
+            later.any(|(_, it)| it.helper == known.helper && it.at > known.at)
+        };
         let goes_on = |(path, it): &(&PathBuf, &Touch)| {
             let stood = now.saturating_duration_since(it.at);
-            Some(path.as_path()) == in_front && !it.is_over && stood < LONGEST
+            let is_in_front = Some(path.as_path()) == in_front;
+            is_in_front && !it.is_over && stood < LONGEST && !went_on(it)
         };
         let here = edits.clone().find(goes_on);
         let (path, touch) = here.or_else(|| edits.max_by_key(|(_, it)| it.at))?;
