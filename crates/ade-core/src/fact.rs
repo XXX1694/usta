@@ -62,7 +62,10 @@ impl Fact {
             Fact::Told(told) => told,
         };
         match told {
-            Told::Reading { .. } | Told::SearchingTheProject | Told::SearchingTheWeb => Toil::Reads,
+            Told::Reading { .. }
+            | Told::SearchingTheProject
+            | Told::SearchingTheWeb
+            | Told::WalkingThrough { .. } => Toil::Reads,
             Told::Editing { .. }
             | Told::Writing { .. }
             | Told::WritingTo { .. }
