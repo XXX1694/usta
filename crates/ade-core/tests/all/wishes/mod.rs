@@ -89,7 +89,7 @@ fn a_known_program_with_strange_arguments_is_not_told_as_harmless() {
         }
         count += 1;
     }
-    assert_eq!(count, 109);
+    assert_eq!(count, 120);
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 

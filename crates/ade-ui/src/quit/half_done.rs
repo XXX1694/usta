@@ -82,7 +82,7 @@ mod tests {
         assert_eq!(note, "It won't arrive. Cancel lets it finish.");
 
         let (title, note, _) = asked(Why::ShutDown, &[GitWork::Push], 1).unwrap();
-        assert_eq!(title, "1 agent stops when the Mac shuts down");
+        assert_eq!(title, "1 session stops when the Mac shuts down");
         assert_eq!(
             note,
             "Its conversation and changes are saved. Open Usta again to go on. A push is under \

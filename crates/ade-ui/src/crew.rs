@@ -55,8 +55,8 @@ pub fn together(names: &[String], most: usize) -> String {
 impl Names {
     pub fn of(picture: &Picture) -> Self {
         let mut alike: HashMap<String, usize> = HashMap::new();
-        let nameless = || picture.members.iter().filter(|it| given(it).is_none());
-        for member in nameless() {
+        let nameless = picture.members.iter().filter(|it| given(it).is_none());
+        for member in nameless.filter(|it| !it.stands_for_another()) {
             *alike.entry(noun(member)).or_default() += 1;
         }
         let mut met: HashMap<String, usize> = HashMap::new();
@@ -69,7 +69,10 @@ impl Names {
             }
         };
         let short = picture.members.iter().filter_map(|member| {
-            let name = given(member).unwrap_or_else(|| numbered(noun(member)));
+            let name = given(member).unwrap_or_else(|| match member.stands_for_another() {
+                true => noun(member),
+                false => numbered(noun(member)),
+            });
             Some((member.key()?, name))
         });
         Self {

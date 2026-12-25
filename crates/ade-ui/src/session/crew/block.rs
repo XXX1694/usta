@@ -40,11 +40,10 @@ fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + 
     } else {
         ""
     };
-    let seen = [Some(&head.bright), Some(&head.quiet), head.failed.as_ref()];
-    let seen = seen.into_iter().flatten().cloned().collect::<Vec<_>>();
+    let seen = head.in_words();
     h_flex()
         .id(ids::crew_told(lead))
-        .aria_label(seen.join(" "))
+        .aria_label(seen)
         .test_support()
         .min_w_0()
         .gap(space::S2)
@@ -112,7 +111,7 @@ pub(in super::super) fn block(
         .iter()
         .map(|member| view.shown_member(ix, member, cx))
         .collect();
-    let named = shown.iter();
+    let named = shown.iter().filter(|member| member.counts);
     let named = named.map(|member| (member.name.clone(), member.standing));
     let named: Vec<told::Named> = named.collect();
     let is_bright = told::is_told_brightly(&named);
@@ -120,7 +119,8 @@ pub(in super::super) fn block(
     let slots: Vec<Option<usize>> = shown
         .iter()
         .map(|member| {
-            let slot = (is_bright(member.standing) && stood < crew::MOST).then_some(stood);
+            let is_named = member.counts && is_bright(member.standing);
+            let slot = (is_named && stood < crew::MOST).then_some(stood);
             stood += usize::from(slot.is_some());
             slot
         })
@@ -136,12 +136,17 @@ pub(in super::super) fn block(
         (_, false) => beside,
     };
     let room = f32::from(view.sheet().measure(view.room.get()) - taken);
-    let forms = Form::FROM_THE_WIDEST.map(|form| told::head(&named, form));
-    let [whole, names, counts, least] = forms;
-    let head = [whole, names, counts]
-        .into_iter()
+    let is_sure = shown.iter().all(|member| member.counts);
+    let forms = Form::FROM_THE_WIDEST.iter();
+    let forms = forms.filter(|form| is_sure || !form.names_the_workers());
+    let mut heads = forms.map(|form| told::head(&named, *form));
+    let head = heads
         .find(|head| fits(head, room, window, cx))
-        .unwrap_or(least);
+        .unwrap_or_else(|| told::head(&named, Form::Least));
+    let spoken = match is_sure {
+        true => told::spoken(&named),
+        false => told::head(&named, Form::Counts).in_words(),
+    };
     let hover = fill::hover(cx);
     let ring = inner_ring(cx.theme().ring);
     let spot = Spot::Crew(lead);
@@ -156,7 +161,7 @@ pub(in super::super) fn block(
         .rounded(radius::MD)
         .cursor_pointer()
         .role(Aria::Button)
-        .aria_label(told::spoken(&named))
+        .aria_label(spoken)
         .aria_expanded(is_open)
         .hover(move |row| row.bg(hover))
         .when(view.rings(spot, window), |row| row.shadow(ring))

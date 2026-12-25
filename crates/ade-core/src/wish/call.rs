@@ -13,6 +13,8 @@ const ENDINGS: [&str; 9] = [
 const FOLDERS: [&str; 5] = [".ssh", ".aws", ".kube", ".gnupg", ".docker"];
 const PLACES: [&str; 3] = [".config/gh", ".config/gcloud", "~/Library"];
 const FILES: [&str; 2] = [".pgpass", ".envrc"];
+const SECRETS: [&str; 4] = ["secret", "secrets", "password", "passwords"];
+const DATA: [&str; 7] = ["", "yml", "yaml", "json", "toml", "txt", "ini"];
 const EXAMPLES: [&str; 4] = [".example", ".sample", ".template", ".dist"];
 const ENV: &str = ".env";
 const GLOBS: [char; 3] = ['*', '?', '['];
@@ -28,10 +30,16 @@ fn may_mean_the_environment(name: &str) -> bool {
     })
 }
 
+fn is_named_a_secret(name: &str) -> bool {
+    let (stem, ending) = name.split_once('.').unwrap_or((name, ""));
+    SECRETS.contains(&stem) && DATA.contains(&ending)
+}
+
 pub(super) fn may_hold_a_password(word: &str) -> bool {
     word.split(['=', ':', '@', ',', '{', '}']).any(|path| {
         let name = path.rsplit('/').next().unwrap_or(path);
         may_mean_the_environment(name)
+            || is_named_a_secret(name)
             || FILES.contains(&name)
             || ENDINGS.iter().any(|end| name.ends_with(end))
             || KEYS.iter().any(|key| name.contains(key))

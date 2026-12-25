@@ -89,9 +89,14 @@ impl Known {
         is_the_same && (stands || self.second == at.timestamp())
     }
 
-    fn member(&self, key: EventId) -> Option<&Member> {
+    fn picture_with(&self, key: EventId) -> Option<&Picture> {
         let mut pictures = self.pictures.iter().rev();
-        pictures.find_map(|picture| picture.member(key))
+        let found = pictures.find(|picture| picture.member(key).is_some());
+        found.map(Rc::as_ref)
+    }
+
+    fn member(&self, key: EventId) -> Option<&Member> {
+        self.picture_with(key)?.member(key)
     }
 }
 
@@ -178,7 +183,7 @@ impl CockpitState {
         self.team(session.id)?;
         let known = self.teams.known(session.id, Repose::of(session))?;
         let picture = known.pictures.last()?;
-        let open = picture.members.iter().filter(|member| member.is_open());
+        let open = picture.each_agent_once().filter(|member| member.is_open());
         let open: Vec<EventId> = open.filter_map(Member::key).collect();
         let own = picture.main.waits_for();
         let awaited = if own.is_empty() { &open } else { own };
@@ -229,6 +234,18 @@ impl Cockpit {
 
     pub(crate) fn standing_of(&self, member: EventId) -> Option<Standing> {
         Some(self.known_team()?.member(member)?.standing())
+    }
+
+    pub(crate) fn is_unplaced(&self, member: EventId) -> bool {
+        let known = self.known_team();
+        let picture = known.as_ref().and_then(|known| known.picture_with(member));
+        picture.is_some_and(|picture| picture.is_unplaced(member))
+    }
+
+    pub(crate) fn counts(&self, member: EventId) -> bool {
+        let known = self.known_team();
+        let picture = known.as_ref().and_then(|known| known.picture_with(member));
+        picture.is_none_or(|picture| picture.counts(member))
     }
 
     pub(crate) fn depth_of(&self, member: EventId) -> usize {

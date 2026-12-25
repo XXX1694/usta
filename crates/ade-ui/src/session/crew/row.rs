@@ -111,6 +111,7 @@ pub(crate) struct Shown {
     pub(crate) ix: usize,
     pub(crate) name: String,
     pub(crate) standing: Standing,
+    pub(crate) counts: bool,
     pub(crate) worked: Option<TimeDelta>,
     pub(crate) root: PathBuf,
 }
@@ -125,6 +126,7 @@ impl SessionView {
                 .short_name_of(member.key())
                 .unwrap_or_else(|| member.kind().to_owned()),
             standing: self.standing_of(member, cx),
+            counts: cockpit.counts(member.key()),
             worked: cockpit.worked(member.key(), time::now()),
             root: session
                 .map(|it| it.project_root.clone())

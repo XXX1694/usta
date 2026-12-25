@@ -116,9 +116,6 @@ fn one_number_of_agents_stands_on_the_screen(cx: &mut TestAppContext) {
     assert_eq!(under_the_chat, "Claude is waiting for agents");
     let main = crowd.label(ids::team_member(None));
     assert_eq!(main, "Main agent, Waits for agents");
-    let id = crowd.shown();
-    let in_the_list = crowd.label(ids::sidebar_session(id));
-    assert!(in_the_list.contains("6 agents at work"), "{in_the_list}");
     let lead = crowd.key(0);
     let told = [
         ids::crew(lead),

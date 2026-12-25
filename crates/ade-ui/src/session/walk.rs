@@ -87,7 +87,7 @@ impl SessionView {
             let Some(Part::Leads(crew)) = self.crew_at(ix, cx) else {
                 continue;
             };
-            let lead = item.key();
+            let lead = crew.first().map_or(item.key(), |member| member.key());
             if crew.len() > 1 {
                 let key = Spot::Crew(lead);
                 stops.push(Stop { ix, key });

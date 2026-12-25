@@ -23,7 +23,7 @@ impl Form {
     pub(super) const FROM_THE_WIDEST: [Self; 4] =
         [Self::Whole, Self::Names, Self::Counts, Self::Least];
 
-    fn names_them(self) -> bool {
+    pub(super) fn names_the_workers(self) -> bool {
         matches!(self, Self::Whole | Self::Names)
     }
 }
@@ -33,6 +33,14 @@ pub(super) struct Head {
     pub(super) bright: String,
     pub(super) quiet: String,
     pub(super) failed: Option<String>,
+}
+
+impl Head {
+    pub(super) fn in_words(&self) -> String {
+        let parts = [Some(&self.bright), Some(&self.quiet), self.failed.as_ref()];
+        let parts = parts.into_iter().flatten().filter(|part| !part.is_empty());
+        parts.cloned().collect::<Vec<_>>().join(" ")
+    }
 }
 
 pub(super) fn word(standing: Standing) -> &'static str {
@@ -139,7 +147,7 @@ impl<'a> Groups<'a> {
         let count = self.works.len();
         match form {
             _ if count == 0 => None,
-            _ if form.names_them() => {
+            _ if form.names_the_workers() => {
                 let at_work = say::crew::at_work(crowd(count));
                 Some(say::crew::who_does(listed(&self.works), at_work))
             }
@@ -165,15 +173,14 @@ pub(super) fn head(crew: &[Named], form: Form) -> Head {
         let over = groups.over().filter(move |_| has_room);
         over.chain(groups.waiting().filter(|_| form == Form::Whole))
     };
-    let whose = |names: &[&str]| match form.names_them() {
+    let whose = |names: &[&str]| match form.names_the_workers() {
         true => listed(names),
         false => say::crew::agents(names.len()),
     };
     let (asks, works, waits) = (&groups.asks, &groups.works, &groups.waits);
     let (bright, quiet) = if !asks.is_empty() {
         let needs_you = say::crew::needs_you(crowd(asks.len())).to_owned();
-        let at_work = groups.at_work(form).filter(|_| has_room);
-        let rest = joined(at_work.into_iter().chain(aside()));
+        let rest = joined(groups.at_work(form).into_iter().chain(aside()));
         let quiet = match rest.is_empty() {
             true => needs_you,
             false => say::crew::and_then(needs_you, rest),
@@ -340,10 +347,9 @@ mod tests {
             ("Builder 3", Works),
             ("Tester", Works),
         ];
-        assert_eq!(
-            whole(&asks, Form::Counts),
-            "Builder 2 | needs you. 2 at work"
-        );
+        for form in [Form::Counts, Form::Least] {
+            assert_eq!(whole(&asks, form), "Builder 2 | needs you. 2 at work");
+        }
     }
 
     #[test]

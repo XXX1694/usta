@@ -127,16 +127,23 @@ pub(super) struct Headline {
     pub(super) rest: Vec<String>,
 }
 
-pub(super) fn who_asks(picture: &Picture) -> usize {
-    let lead = picture.main.standing() == Standing::AsksYou;
-    let asking = picture.members.iter().map(Member::standing);
-    asking.filter(|it| *it == Standing::AsksYou).count() + usize::from(lead)
+fn lead_asks(picture: &Picture) -> bool {
+    picture.main.standing() == Standing::AsksYou
+}
+
+fn agents_that_ask(picture: &Picture) -> usize {
+    let asking = picture.each_agent_once().map(Member::standing);
+    asking.filter(|it| *it == Standing::AsksYou).count()
+}
+
+pub(super) fn somebody_asks(picture: &Picture) -> bool {
+    lead_asks(picture) || agents_that_ask(picture) > 0
 }
 
 pub(super) fn headline(picture: &Picture) -> Headline {
     let part = |count: usize, say: fn(usize) -> String| (count > 0).then(|| say(count));
     let of = |standing: Standing, say: fn(usize) -> String| {
-        let all = picture.members.iter().map(Member::standing);
+        let all = picture.each_agent_once().map(Member::standing);
         part(all.filter(|own| *own == standing).count(), say)
     };
     let done = of(Standing::Done, say::team::so_many_done);
@@ -161,7 +168,8 @@ pub(super) fn headline(picture: &Picture) -> Headline {
         };
     }
     let told = [
-        part(who_asks(picture), say::team::need_you),
+        lead_asks(picture).then(|| say::team::claude_needs_you().to_owned()),
+        part(agents_that_ask(picture), say::team::need_you),
         part(picture.at_work(), say::team::at_work),
     ];
     let waits = of(Standing::Waits, say::team::so_many_wait);
