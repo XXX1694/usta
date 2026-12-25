@@ -1,19 +1,23 @@
-use ade_core::SessionId;
+use ade_core::{SessionId, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
 };
 
+use super::Entry;
 use super::away::Away;
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::leaf::Columns;
 use super::line::line_frame;
-use super::row::session_row;
-use super::sections::{Item, Unfolded};
+use super::queue;
+use super::rows::Rows;
+use super::sections::{Fold, Item, Unfolded};
+use super::shown::{Hand, Shown};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
 use crate::sidebar::{Block, Placed as _, Rooms, Stay};
@@ -27,14 +31,23 @@ pub(super) struct Flow<'a> {
     pub(super) keys: &'a Keys,
     pub(super) columns: Columns,
     pub(super) away: &'a Away,
+    pub(super) rows: &'a Entity<Rows>,
 }
 
-fn heading(key: HomeKey, height: Pixels, aside: Option<impl IntoElement>, cx: &App) -> AnyElement {
-    let title = key.title();
+pub(super) fn heading(
+    (name, title): (&'static str, &'static str),
+    height: Pixels,
+    aside: Option<impl IntoElement>,
+    hint: Option<&'static str>,
+    cx: &App,
+) -> AnyElement {
     v_flex()
-        .id(ids::home_section(key.name()))
+        .id(ids::home_section(name))
         .role(Role::Heading)
         .aria_label(title)
+        .when_some(hint, |heading, hint| {
+            heading.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
+        })
         .flex_none()
         .w_full()
         .h(height)
@@ -60,21 +73,38 @@ impl Flow<'_> {
         let (cockpit, keys) = (self.cockpit, self.keys);
         match item {
             Item::Waiting(waiting) => waiting.drawn(cockpit, self.held, keys, window, cx),
-            Item::Row(entry, name, _) => {
-                session_row(cockpit, entry, name, keys, self.columns, cx).into_any_element()
-            }
+            Item::Row(entry, name, _) => self.row(entry, name, window, cx),
             Item::Heading(key) => {
                 let aside = self.away.beside_the_title(cockpit, cx);
                 let aside = aside.filter(|_| *key == HomeKey::Away);
-                heading(*key, item.room(), aside, cx)
+                let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
+                let hint = is_kept.then(say::home::stays_awake);
+                heading((key.name(), key.title()), item.room(), aside, hint, cx)
             }
             Item::More(key, rest) => self.more(*key, *rest, window, cx),
+            Item::QueueTop(top) => top.drawn(cockpit, cx),
+            Item::Task(line) => line.drawn(cockpit, keys, window, cx),
+            Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
+            Item::AddTask => queue::add_task(cockpit, keys, window, cx),
         }
+    }
+
+    fn row(&self, entry: &Entry, name: &SharedString, window: &Window, cx: &mut App) -> AnyElement {
+        let spot = Spot::Session(entry.session.id);
+        let hand = Hand {
+            is_here: self.keys.is_here(spot, cx),
+            acts: self.keys.acts(spot, window, cx),
+        };
+        let shown = Shown::of(entry, name, self.columns, hand, time::now());
+        let row = self.rows.update(cx, |rows, cx| {
+            rows.drawn(shown, self.cockpit, self.keys, cx)
+        });
+        row.into_any_element()
     }
 
     fn more(
         &self,
-        key: HomeKey,
+        key: Fold,
         rest: Option<usize>,
         window: &mut Window,
         cx: &mut App,
@@ -138,6 +168,9 @@ impl Flow<'_> {
             });
             blocks.collect::<Vec<_>>()
         });
+        let lines = blocks.iter().flat_map(|(block, _)| &block.lines);
+        let listed: Vec<SessionId> = lines.filter_map(Item::session).collect();
+        self.rows.update(cx, |rows, _| rows.leaves_only(&listed));
         let mut drawn = Vec::new();
         for (block, moved) in blocks {
             let (open, since) = match block.stay {

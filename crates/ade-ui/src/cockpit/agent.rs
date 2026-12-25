@@ -53,6 +53,7 @@ impl Cockpit {
         self.hooks = Some(installer);
         self.review_hooks(cx);
         self.look_at_the_ground(cx);
+        self.gives_the_outfit(cx);
     }
 
     pub fn hook_health(&self, project: ProjectId) -> Option<Health> {

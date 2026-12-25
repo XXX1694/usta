@@ -129,7 +129,7 @@ fn cases() -> Vec<Case> {
             vec![edit(1, "a.rs")],
             Tone::Open,
             "Not checked. Nothing ran after the last change.",
-            "Не проверено. После последней правки ничего не запускали.",
+            "Не проверено. После правок ничего не запускали.",
         ),
         case(
             vec![edit(1, "a.rs"), looked(2, "check_passed")],

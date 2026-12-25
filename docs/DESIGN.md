@@ -576,7 +576,7 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 
 - "Switch to Auto" is the last and a quiet word of a card, after Reply, with what it means in its tooltip. In a narrow card it takes the second line.
 
-## Since 0.6.4
+## Since 0.7.0
 
 - **A PR in the foot of Changes**: a sign, the line, under it the reason when something is missing. Amber stands only at a failed check, a conflict and asked changes; the green tick only at "all checks passed" and "merged". Without a connection the last line stands grey with its time.
 - While there are edits, commits to push or newer commits on the server, the PR is one quiet line above them.

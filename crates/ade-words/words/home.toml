@@ -30,6 +30,10 @@ ru = { one = "Готова {n}.", few = "Готовы {n}.", many = "Готов�
 en = "Working"
 ru = "Работают"
 
+[stays_awake]
+en = "This Mac stays awake while they work."
+ru = "Mac не уснёт, пока они работают."
+
 [ready]
 en = "Ready"
 ru = "Готово"

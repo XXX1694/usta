@@ -8,6 +8,8 @@ use ade_terminal::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::launch::Kit;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Protocol {
     pub major: u16,
@@ -190,6 +192,8 @@ pub struct Welcome {
     pub refused: Vec<u64>,
     #[serde(default)]
     pub ledger: LedgerIs,
+    #[serde(default)]
+    pub leaves_somebody: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -288,4 +292,10 @@ pub enum ToolAsked {
 pub struct ToolAsk {
     pub call: u64,
     pub asked: ToolAsked,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outfit {
+    pub kit: Kit,
+    pub worktrees: PathBuf,
 }

@@ -1,18 +1,25 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{SessionId, TerminalId};
-use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, hold};
+use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, Why, hold};
 use serde_json::Value;
 use tokio::sync::Notify;
 
+use crate::launch::is_an_agent;
 use crate::outbox::Outbox;
+use crate::own_words::OwnWords;
 use crate::processes::inhabited;
+use crate::stop::end_one;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
 
+const ENTER: &[u8] = b"\r";
+const ESCAPE: &[u8] = b"\x1b";
 const LONGEST_SNAPSHOT: usize = 32 * 1024 * 1024;
 const LAST_WORDS: usize = 256 * 1024;
 const MOST_ENDED: usize = 32;
+const MOST_NOBODY_WAS_TOLD_OF: usize = 1_024;
 
 struct Page {
     emulator: Emulator,
@@ -21,6 +28,7 @@ struct Page {
     ended: Option<End>,
     watchers: Vec<Arc<Outbox>>,
     is_at_rest: bool,
+    was_told_of: bool,
 }
 
 impl Page {
@@ -68,6 +76,7 @@ impl Seat {
                     ended: None,
                     watchers: Vec::new(),
                     is_at_rest: false,
+                    was_told_of: false,
                 }),
                 changes: Arc::clone(changes),
             });
@@ -82,16 +91,53 @@ impl Seat {
         held(&self.page)
     }
 
+    pub(crate) fn session(&self) -> Option<SessionId> {
+        self.session
+    }
+
     pub(crate) fn is_live(&self) -> bool {
         self.page().ended.is_none()
+    }
+
+    pub(crate) fn end(&self) -> Option<End> {
+        self.page().ended
+    }
+
+    pub(crate) fn last_lines(&self, count: usize) -> String {
+        let text = self.page().emulator.whole_text();
+        let lines = text.lines().map(str::trim_end);
+        let lines: Vec<&str> = lines.filter(|line| !line.trim().is_empty()).collect();
+        lines[lines.len().saturating_sub(count)..].join("\n")
     }
 
     pub(crate) fn process(&self) -> u32 {
         self.line.process()
     }
 
-    pub(crate) fn writes(&self, bytes: Vec<u8>) -> bool {
-        self.line.write(bytes)
+    pub(crate) fn types_for_the_person(&self, bytes: Vec<u8>) -> bool {
+        self.line.write(bytes, Why::Person)
+    }
+
+    pub(crate) fn hears(&self, words: &OwnWords) -> bool {
+        let pasted = self.page().emulator.pasted(&words.typed());
+        self.line.write(pasted, words.why())
+    }
+
+    pub(crate) fn takes_what_it_heard(&self, words: &OwnWords) {
+        self.line.write(ENTER.to_vec(), words.why());
+    }
+
+    pub(crate) fn leaves_its_menu(&self) {
+        self.line.write(ESCAPE.to_vec(), Why::Reset);
+    }
+
+    pub(crate) fn is_free_for_a_message(&self) -> bool {
+        let page = self.page();
+        page.ended.is_none() && page.emulator.is_free_for_a_message()
+    }
+
+    pub(crate) fn shows_a_menu(&self) -> bool {
+        self.is_live() && !self.is_free_for_a_message()
     }
 
     pub(crate) fn resizes(&self, size: GridSize, who: &Arc<Outbox>) {
@@ -139,6 +185,7 @@ impl Seat {
             title: page.title.clone(),
             size: Size::from(page.emulator.size()),
         };
+        page.was_told_of |= page.ended.is_some();
         let end = page.ended.map(|end| ToWindow::Exited(self.terminal, end));
         let all = std::iter::once(ToWindow::Snapshot(shown, ansi)).chain(end);
         to.shows(self.terminal, all);
@@ -161,7 +208,7 @@ impl Hears for Ear {
         for ask in page.emulator.asks() {
             match ask {
                 Asks::Answer(answer) => {
-                    seat.line.write(answer);
+                    seat.line.write(answer, Why::Answer);
                 }
                 Asks::Title(title) => page.title = title,
                 Asks::Copy(_) | Asks::Bell => {}
@@ -181,6 +228,7 @@ impl Hears for Ear {
         for watcher in &page.watchers {
             watcher.say(ToWindow::Exited(self.0.terminal, end));
         }
+        page.was_told_of = !page.watchers.is_empty();
         page.rests();
         drop(page);
         self.0.changes.notify_waiters();
@@ -191,11 +239,12 @@ impl Hears for Ear {
 pub(crate) struct Seats {
     all: Mutex<BTreeMap<TerminalId, Arc<Seat>>>,
     sessions: Mutex<BTreeSet<u32>>,
+    has_a_queue: AtomicBool,
     pub(crate) changes: Arc<Notify>,
 }
 
 impl Seats {
-    pub(crate) fn begins(&self, spawn: &Spawn, to: &Arc<Outbox>) -> Result<(), String> {
+    pub(crate) fn begins(&self, spawn: &Spawn, to: Option<&Arc<Outbox>>) -> Result<(), String> {
         let mut all = held(&self.all);
         if all.contains_key(&spawn.terminal) {
             return Err("this terminal is already open".to_owned());
@@ -205,17 +254,25 @@ impl Seats {
         drop(all);
         held(&self.sessions).insert(seat.process());
         self.forgets_the_oldest_ends();
-        seat.is_watched_by(to);
+        if let Some(to) = to {
+            seat.is_watched_by(to);
+        }
         self.changes.notify_waiters();
         Ok(())
     }
 
     fn forgets_the_oldest_ends(&self) {
         let mut all = held(&self.all);
-        let ended = all.values().filter(|seat| seat.page().is_at_rest);
-        let ended: Vec<TerminalId> = ended.map(|seat| seat.terminal).collect();
-        for terminal in ended.iter().take(ended.len().saturating_sub(MOST_ENDED)) {
-            all.remove(terminal);
+        for (was_told_of, most) in [(true, MOST_ENDED), (false, MOST_NOBODY_WAS_TOLD_OF)] {
+            let is_one = |seat: &&Arc<Seat>| {
+                let page = seat.page();
+                page.is_at_rest && page.was_told_of == was_told_of
+            };
+            let ended = all.values().filter(is_one);
+            let ended: Vec<TerminalId> = ended.map(|seat| seat.terminal).collect();
+            for terminal in ended.iter().take(ended.len().saturating_sub(most)) {
+                all.remove(terminal);
+            }
         }
     }
 
@@ -242,8 +299,28 @@ impl Seats {
         held(&self.sessions).contains(&seat.process())
     }
 
+    pub(crate) fn ends(&self, terminal: TerminalId) {
+        let seat = self.seat(terminal);
+        if let Some(seat) = seat.filter(|seat| self.may_be_ended(seat)) {
+            tokio::spawn(end_one(seat));
+        }
+    }
+
     pub(crate) fn is_anybody_left(&self) -> bool {
-        !held(&self.sessions).is_empty()
+        self.has_a_queue.load(Ordering::Acquire) || !held(&self.sessions).is_empty()
+    }
+
+    pub(crate) fn leaves_somebody(&self) -> bool {
+        self.forgets_the_gone();
+        let live: BTreeSet<u32> = self.live().iter().map(|seat| seat.process()).collect();
+        let sessions = held(&self.sessions);
+        sessions.iter().any(|session| !live.contains(session))
+    }
+
+    pub(crate) fn serve_a_queue(&self, has_work: bool) {
+        if self.has_a_queue.swap(has_work, Ordering::AcqRel) != has_work {
+            self.changes.notify_waiters();
+        }
     }
 
     pub(crate) fn forgets_the_gone(&self) {
@@ -261,6 +338,13 @@ impl Seats {
 
     pub(crate) fn seen(&self) -> Vec<Seen> {
         self.everyone().iter().map(|seat| seat.seen()).collect()
+    }
+
+    pub(crate) fn has_lost_its_agent(&self, session: SessionId) -> bool {
+        let seen = self.seen().into_iter();
+        let agents = seen.filter(|it| it.session == Some(session) && is_an_agent(&it.about));
+        let ends: Vec<bool> = agents.map(|it| it.ended.is_some()).collect();
+        !ends.is_empty() && !ends.contains(&false)
     }
 
     pub(crate) fn leaves(&self, terminal: TerminalId, who: &Arc<Outbox>) {
@@ -283,50 +367,4 @@ impl Seats {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use ade_terminal::{Command, SpawnOptions};
-
-    use super::*;
-
-    const PATIENCE: u32 = 600;
-
-    fn runs(seats: &Seats, script: &str) -> Arc<Seat> {
-        let options = SpawnOptions::new(Command::new("/bin/sh", ["-c", script]));
-        let spawn = Spawn::of(TerminalId::new(), None, &options);
-        seats.begins(&spawn, &Arc::default()).unwrap();
-        seats.seat(spawn.terminal).unwrap()
-    }
-
-    fn until(what: &str, is_so: impl Fn() -> bool) {
-        for _ in 0..PATIENCE {
-            if is_so() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        panic!("waited in vain for {what}");
-    }
-
-    #[test]
-    fn the_number_of_an_ended_program_is_forgotten_once_nobody_is_left_of_it() {
-        let seats = Seats::default();
-        let gone = runs(&seats, "exit 0");
-        let leaves_one_behind = runs(&seats, "nohup /bin/sleep 6 > /dev/null 2>&1 & sleep 1");
-        until("both to end", || seats.live().is_empty());
-        let remembers = |seat: &Seat| {
-            seats.forgets_the_gone();
-            seats.sessions().contains(&seat.process())
-        };
-        assert!(remembers(&leaves_one_behind));
-        until("the first to be forgotten", || !remembers(&gone));
-        assert_eq!(seats.everyone().len(), 2, "both can still be looked at");
-        assert!(!seats.may_be_ended(&gone), "its number may be another's");
-        assert!(seats.may_be_ended(&leaves_one_behind));
-        until("the second to be forgotten", || {
-            !remembers(&leaves_one_behind)
-        });
-        assert!(!seats.is_anybody_left());
-    }
-}
+mod tests;

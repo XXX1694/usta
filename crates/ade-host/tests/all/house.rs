@@ -1,8 +1,9 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{EventBus, WindowId};
 use ade_host::wire::{ToHost, When};
-use ade_host::{Place, run};
+use ade_host::{Place, run_feeling};
 use tokio::net::UnixStream;
 use tokio::task::JoinHandle;
 
@@ -38,7 +39,12 @@ impl House {
         std::fs::create_dir_all(&place.folder).unwrap();
         let bus = EventBus::new(64);
         let (own, heard) = (place.clone(), bus.clone());
-        let host = tokio::spawn(async move { run(&own, None, heard, PATIENCE, || {}).await });
+        let lost = folder.path().join("no-network");
+        let feels = Arc::new(move || !lost.exists());
+        let host =
+            tokio::spawn(
+                async move { run_feeling(&own, None, heard, PATIENCE, || {}, feels).await },
+            );
         while UnixStream::connect(&place.socket).await.is_err() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }

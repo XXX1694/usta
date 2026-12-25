@@ -22,6 +22,10 @@ pub(crate) fn open(path: &Path) -> Result<gix::Repository, GitError> {
     Ok(repo)
 }
 
+pub fn root_of(folder: &Path) -> Option<PathBuf> {
+    root(&open(folder).ok()?).ok()
+}
+
 pub(crate) fn root(repo: &gix::Repository) -> Result<PathBuf, GitError> {
     let workdir = repo
         .workdir()

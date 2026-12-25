@@ -8,7 +8,6 @@ use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
 use super::{Change, Cockpit};
-use crate::closed::Part;
 use crate::local_model::{away_from_the_window, done};
 use crate::prefs;
 use crate::session::body_of;
@@ -30,7 +29,7 @@ pub(super) struct Small {
 impl Cockpit {
     fn helper(&self, cx: &Context<Self>) -> Option<(Door, String)> {
         let chosen = &prefs::read(cx).local_model;
-        let is_ready = Part::Knowledge.is_open() && chosen.on && !chosen.name.is_empty();
+        let is_ready = chosen.on && !chosen.name.is_empty();
         is_ready.then(|| (Door::on(chosen.port), chosen.name.clone()))
     }
 

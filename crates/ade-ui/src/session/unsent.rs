@@ -34,6 +34,8 @@ impl SessionView {
             text: self.with_its_files(session, &text, cx),
             is_goal,
             queued: self.queued(session),
+            is_held: self.queue_is_held(session),
+            going: None,
             changing: self.changes.of(session).cloned(),
         }
     }
@@ -98,6 +100,9 @@ impl SessionView {
         let kept = self.cockpit.update(cx, |cockpit, _| cockpit.take_unsent());
         for (session, unsent) in kept {
             self.queue_again(session, &unsent.queued, cx);
+            if unsent.is_held {
+                self.hold_queue(session, cx);
+            }
             let is_shown = self.shown == Some(session);
             let is_free = !is_shown || self.has_nothing_to_say(cx);
             if let Some(changing) = unsent.changing.filter(|_| is_free) {

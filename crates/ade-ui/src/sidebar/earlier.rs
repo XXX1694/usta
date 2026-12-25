@@ -31,6 +31,22 @@ impl Sidebar {
             .into_any_element()
     }
 
+    pub(super) fn queue_line(
+        &self,
+        count: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let told = SharedString::from(say::queue::in_the_queue(count));
+        let line = quiet_line(ids::QUEUE_IN_THE_SIDEBAR.into(), window, cx);
+        self.walkable(line, Spot::Queue, told.clone(), cx)
+            .child(told)
+            .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
+            .test_support()
+            .map(|line| self.walk.stop(Spot::Queue, line))
+            .into_any_element()
+    }
+
     pub(super) fn earlier_line(
         &self,
         (project, archived, count): (ProjectId, bool, usize),

@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_bridge::Installer;
-use ade_core::{SessionId, Store, time};
-use ade_git::{CommitId, GitError, Holders, Lent, Pool, Slot};
+use ade_core::{SessionId, time};
+use ade_git::{CommitId, GitError, Holders, Lent, Pool, Ports, Slot};
 use chrono::Local;
 
 const BRANCH_OF_A_DAY: &str = "task/%b-%d";
@@ -16,7 +16,7 @@ pub struct Yard {
     pub home: PathBuf,
     pub limit: u8,
     pub hooks: Option<Installer>,
-    pub store: Option<Arc<Store>>,
+    pub ports: Option<Arc<dyn Ports>>,
 }
 
 pub struct Equipped {
@@ -52,7 +52,7 @@ impl Yard {
     }
 
     fn port_of(&self, worktree: &Path) -> Option<Lent> {
-        let lent = ade_git::port_of(self.store.as_ref()?, worktree);
+        let lent = ade_git::port_of(self.ports.as_deref()?, worktree);
         lent.unwrap_or_else(|error| {
             tracing::warn!(%error, "the worktree got no port");
             None
@@ -60,7 +60,7 @@ impl Yard {
     }
 
     pub fn frees_the_ports(&self) {
-        let freed = self.store.as_deref().map(ade_git::free_ports_of_the_gone);
+        let freed = self.ports.as_deref().map(ade_git::free_ports_of_the_gone);
         if let Some(Err(error)) = freed {
             tracing::warn!(%error, "the ports of removed worktrees were not freed");
         }

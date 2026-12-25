@@ -99,7 +99,7 @@ ru = "После последней правки не проверено. До �
 
 [nothing_ran]
 en = "Not checked. Nothing ran after the last change."
-ru = "Не проверено. После последней правки ничего не запускали."
+ru = "Не проверено. После правок ничего не запускали."
 
 [only_seen]
 en = "No checks ran. It was seen on a device."

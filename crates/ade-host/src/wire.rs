@@ -1,16 +1,17 @@
 mod said;
 
 use ade_bridge::Falls;
-use ade_core::{StoreAsk, TerminalId};
+use ade_core::{DraftRefused, QueueAsk, StoreAsk, TerminalId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use uuid::Uuid;
 
 use crate::frame::Frame;
 
 pub use said::{
-    Challenge, End, Hello, Leaves, LedgerIs, NotWritten, Protocol, Refusal, Seen, Shades, Shown,
-    Size, Spawn, ToolAsk, ToolAsked, Welcome, When,
+    Challenge, End, Hello, Leaves, LedgerIs, NotWritten, Outfit, Protocol, Refusal, Seen, Shades,
+    Shown, Size, Spawn, ToolAsk, ToolAsked, Welcome, When,
 };
 
 pub const PROTOCOL: Protocol = Protocol { major: 1, minor: 0 };
@@ -41,6 +42,8 @@ pub enum ToHost {
     LendTools,
     TellTheLiving,
     ToolAnswer(u64, Value),
+    Queue(QueueAsk),
+    Outfit(Outfit),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,6 +62,7 @@ pub enum ToWindow {
     Written(u64, Option<NotWritten>),
     Ledger(LedgerIs),
     ToolAsk(ToolAsk),
+    Queued(Uuid, Option<DraftRefused>),
     Falls(Falls),
 }
 
@@ -78,6 +82,8 @@ mod kind {
     pub(super) const REOPEN: u8 = 13;
     pub(super) const LEND_TOOLS: u8 = 14;
     pub(super) const TELL_THE_LIVING: u8 = 15;
+    pub(super) const QUEUE: u8 = 16;
+    pub(super) const OUTFIT: u8 = 17;
     pub(super) const CHALLENGE: u8 = 64;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
@@ -92,6 +98,7 @@ mod kind {
     pub(super) const NOT_TYPED: u8 = 75;
     pub(super) const WRITTEN: u8 = 76;
     pub(super) const LEDGER: u8 = 77;
+    pub(super) const QUEUED: u8 = 79;
     pub(super) const FALLS: u8 = 78;
 }
 
@@ -167,6 +174,8 @@ impl ToHost {
             ToHost::TellTheLiving => Ok(Frame::new(kind::TELL_THE_LIVING, &[])),
             ToHost::ToolAnswer(call, answer) => json_numbered(kind::TOOL_ANSWER, *call, answer),
             ToHost::End(terminal) => Ok(Frame::new(kind::END, &[&name(*terminal)])),
+            ToHost::Queue(ask) => json(kind::QUEUE, ask),
+            ToHost::Outfit(outfit) => json(kind::OUTFIT, outfit),
         }
     }
 
@@ -202,6 +211,8 @@ impl ToHost {
                 ToHost::ToolAnswer(call, told(answer)?)
             }
             kind::END => ToHost::End(named(frame)?.0),
+            kind::QUEUE => ToHost::Queue(told(&frame.body)?),
+            kind::OUTFIT => ToHost::Outfit(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }
@@ -237,6 +248,7 @@ impl ToWindow {
             ToWindow::Written(number, error) => json_numbered(kind::WRITTEN, *number, error),
             ToWindow::Ledger(ledger) => json(kind::LEDGER, ledger),
             ToWindow::ToolAsk(ask) => json(kind::TOOL_ASK, ask),
+            ToWindow::Queued(request, refused) => json(kind::QUEUED, &(request, refused)),
             ToWindow::Falls(falls) => json(kind::FALLS, falls),
         }
     }
@@ -279,6 +291,10 @@ impl ToWindow {
             }
             kind::LEDGER => ToWindow::Ledger(told(&frame.body)?),
             kind::TOOL_ASK => ToWindow::ToolAsk(told(&frame.body)?),
+            kind::QUEUED => {
+                let (request, refused) = told(&frame.body)?;
+                ToWindow::Queued(request, refused)
+            }
             kind::FALLS => ToWindow::Falls(told(&frame.body)?),
             _ => return Ok(None),
         }))

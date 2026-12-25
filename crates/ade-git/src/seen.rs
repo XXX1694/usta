@@ -6,9 +6,10 @@ use crate::diff::{self, FileDiff, Stamp};
 use crate::error::GitError;
 use crate::foresight::names_in;
 use crate::limit::Limit;
+use crate::private::is_private;
 use crate::repo;
 use crate::run::{Git, args};
-use crate::snapshot::{self, FileStatus};
+use crate::snapshot::{self, ChangeKind, FileStatus};
 
 const AT_ONCE: usize = 200;
 const STAGE: [&str; 3] = ["add", "-A", "--"];
@@ -25,6 +26,11 @@ pub struct Seen<'a> {
 pub struct Committed {
     pub commit: String,
     pub left_out: Vec<String>,
+    pub secrets: Vec<String>,
+}
+
+pub fn is_a_secret(file: &FileDiff) -> bool {
+    file.kind != ChangeKind::Deleted && is_private(&file.path)
 }
 
 pub fn commit_seen(root: &Path, message: &str, seen: Seen<'_>) -> Result<Committed, GitError> {
@@ -52,12 +58,21 @@ pub(crate) fn commit_seen_within(
         return Ok(Committed {
             commit: make(&Git::at(&root), message, limit)?,
             left_out: Vec::new(),
+            secrets: Vec::new(),
         });
     }
     let index = Index(&git);
-    let Taken { paths, left_out } = index.take(&root, seen.files)?;
+    let Taken {
+        paths,
+        left_out,
+        secrets,
+    } = index.take(&root, seen.files)?;
     match make(&Git::at(&root), message, limit) {
-        Ok(commit) => Ok(Committed { commit, left_out }),
+        Ok(commit) => Ok(Committed {
+            commit,
+            left_out,
+            secrets,
+        }),
         Err(error) => {
             index.gives_back(&paths);
             Err(error)
@@ -68,6 +83,7 @@ pub(crate) fn commit_seen_within(
 struct Taken {
     paths: Vec<String>,
     left_out: Vec<String>,
+    secrets: Vec<String>,
 }
 
 struct Index<'a>(&'a Git<'a>);
@@ -84,6 +100,9 @@ impl Index<'_> {
             .into_iter()
             .partition(|file| seen.get(file.path.as_str()) == Some(&file));
         let named = |files: Vec<FileDiff>| files.into_iter().map(|file| file.path);
+        let (hidden, same): (Vec<FileDiff>, Vec<FileDiff>) =
+            same.into_iter().partition(is_a_secret);
+        let secrets: Vec<String> = named(hidden).collect();
         let mut left_out: Vec<String> = named(other).collect();
         if same.is_empty() {
             return Err(nothing_of(left_out));
@@ -110,7 +129,11 @@ impl Index<'_> {
             left_out.extend(strays);
             return Err(nothing_of(left_out));
         }
-        Ok(Taken { paths, left_out })
+        Ok(Taken {
+            paths,
+            left_out,
+            secrets,
+        })
     }
 
     fn all(&self, act: &[&str], paths: &[String]) -> Result<(), GitError> {

@@ -1,0 +1,108 @@
+mod add;
+mod head;
+mod over;
+mod task;
+
+use std::sync::Arc;
+
+use ade_core::{QueueStep, QueuedTask, SessionId};
+use gpui_kit::{App, Entity, Window};
+
+use self::head::Top;
+use self::task::Line;
+use super::away::Away;
+use super::leaf::{Columns, Leaf};
+use super::sections::{Fold, Item};
+use crate::cockpit::{Cockpit, HomeKey};
+use crate::tokens::home;
+
+pub(super) use add::add_task;
+pub(super) use head::Top as QueueTop;
+pub(super) use over::Over;
+pub(super) use task::Line as QueueLine;
+
+fn stands_here(task: &QueuedTask, cockpit: &Cockpit) -> bool {
+    let is_told_as_a_session = || {
+        let session = task.session_id.and_then(|id| cockpit.state().session(id));
+        session.is_some_and(|session| !session.archived)
+    };
+    match task.step {
+        QueueStep::Waiting | QueueStep::Preparing | QueueStep::Limited => true,
+        step => !step.is_over() && !is_told_as_a_session(),
+    }
+}
+
+pub(super) fn tells_of(session: SessionId, cockpit: &Cockpit) -> bool {
+    let mut tasks = cockpit.state().queue().tasks().iter();
+    tasks.any(|task| {
+        let is_news = task.step.is_over() && task.seen_at.is_none();
+        let is_told_here = is_news || task.step == QueueStep::Limited;
+        task.session_id == Some(session) && is_told_here
+    })
+}
+
+fn may_begin(cockpit: &Cockpit) -> bool {
+    cockpit.has_a_queue() && !cockpit.state().projects().is_empty()
+}
+
+pub(super) fn listed(cockpit: &Cockpit) -> Vec<Arc<QueuedTask>> {
+    let tasks = cockpit.state().queue().tasks().iter();
+    tasks
+        .filter(|task| stands_here(task, cockpit))
+        .cloned()
+        .collect()
+}
+
+pub(super) fn over(
+    cockpit: &Entity<Cockpit>,
+    away: &Away,
+    key: HomeKey,
+    leaf: Leaf,
+    cx: &App,
+) -> impl Iterator<Item = Over> + use<> {
+    let view = cockpit.read(cx);
+    let section = |task: &QueuedTask| match task.ended_at.is_some_and(|at| away.covers(at)) {
+        true => HomeKey::Away,
+        false => HomeKey::Review,
+    };
+    let news = view.state().queue().unseen();
+    let mut all: Vec<Over> = news
+        .filter(|task| section(task) == key)
+        .map(|task| Over::of(task, leaf, view))
+        .collect();
+    all.sort_by_key(Over::order);
+    all.into_iter()
+}
+
+pub(super) fn items(
+    cockpit: &Entity<Cockpit>,
+    columns: Columns,
+    is_open: bool,
+    window: &Window,
+    cx: &App,
+) -> Vec<Item> {
+    let leaf = columns.leaf;
+    let view = cockpit.read(cx);
+    let tasks = listed(view);
+    let all = tasks.len();
+    if all == 0 && !may_begin(view) {
+        return Vec::new();
+    }
+    let rest = all.saturating_sub(home::TASKS_AT_ONCE);
+    let shown = match is_open {
+        true => all,
+        false => home::TASKS_AT_ONCE,
+    };
+    let mut items = vec![Item::QueueTop(Top::of(
+        cockpit,
+        all > 0,
+        columns,
+        window,
+        cx,
+    ))];
+    let lines = tasks.into_iter().take(shown).enumerate();
+    items.extend(lines.map(|(at, task)| Item::Task(Line::of(&task, (at + 1, all), leaf, view))));
+    items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_open).then_some(rest))));
+    items.push(Item::AddTask);
+    items
+}

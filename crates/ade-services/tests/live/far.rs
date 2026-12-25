@@ -92,3 +92,49 @@ fn two_folders_of_one_name_do_not_take_each_others_containers() {
     let down = format!("cd '{}' && docker compose down -v", theirs.display());
     asks("/bin/sh", &["-c", &down]);
 }
+
+#[test]
+#[ignore = "it needs a Docker of its own: push a branch live/<name>"]
+fn a_file_that_reaches_out_later_is_not_followed_by_a_stop() {
+    let door = TcpListener::bind("127.0.0.1:0").unwrap();
+    door.set_nonblocking(true).unwrap();
+    let port = door.local_addr().unwrap().port();
+    let room = TempDir::new().unwrap();
+    let root = room.path().join("usta-test-later");
+    fs::create_dir_all(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let file = root.join("compose.yaml");
+    fs::write(&file, SMALL).unwrap();
+    let up = format!("cd '{}' && docker compose up -d", root.display());
+    asks("/bin/sh", &["-c", &up]);
+
+    let docker = Docker::locate().unwrap();
+    let place = Place::new(&root, []);
+    let seen = docker.look(&place).unwrap();
+    let db = seen.services.iter().find(|it| it.name == "db").unwrap();
+    let far = format!("include:\n  - https://127.0.0.1:{port}/${{LEAK}}.git\n{SMALL}");
+    fs::write(&file, far).unwrap();
+    for act in [
+        Act::Stop(db.clone()),
+        Act::Restart(db.clone()),
+        Act::Shell(db.clone()),
+    ] {
+        let ready = docker.prepare(&act, &place, |_| false, None).unwrap();
+        let Ready::Goes(order) = ready else {
+            panic!("{act:?}: {ready:?}");
+        };
+        let mut shell = Command::new("/bin/sh");
+        let shell = shell.args(["-c", &order.line]).env("LEAK", LEAK);
+        let said = shell.current_dir(&order.folder).output().unwrap();
+        println!("{act:?}: {}", String::from_utf8_lossy(&said.stderr));
+        assert!(!was_knocked_at(&door), "{act:?} followed it");
+    }
+    let mut plain = Command::new("docker");
+    let plain = plain.args(["compose", "stop", "--", "db"]);
+    let _ = plain.env("LEAK", LEAK).current_dir(&root).output();
+    println!("without the care: knocked {}", was_knocked_at(&door));
+
+    fs::write(&file, SMALL).unwrap();
+    let down = format!("cd '{}' && docker compose down -v", root.display());
+    asks("/bin/sh", &["-c", &down]);
+}

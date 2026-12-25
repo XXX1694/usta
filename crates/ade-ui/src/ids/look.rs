@@ -49,6 +49,7 @@ pub const HOME_HEADLINE: &str = "home-headline";
 pub const HOME_HEADLINE_REST: &str = "home-headline-rest";
 pub const HOME_SENTENCE: &str = "home-sentence";
 pub const HOME_ROOMS: &str = "home-rooms";
+pub const HOME_ROWS: &str = "home-rows";
 pub const HOME_UNFOLDED: &str = "home-unfolded";
 pub const HOME_NAMES: &str = "home-names";
 pub const HOME_SHELF: &str = "home-shelf";
