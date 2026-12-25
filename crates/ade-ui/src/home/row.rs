@@ -6,7 +6,7 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Div, Entity, Hsla, Pixels, SharedString, Stateful, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Entity, Hsla, Pixels, SharedString, TestSupportExt, Window, div,
 };
 
 use super::PLACE;
@@ -90,7 +90,7 @@ pub(super) fn ink_of(id: SessionId, is_seen: bool, window: &mut Window, cx: &mut
 pub(super) struct Row {
     cockpit: Entity<Cockpit>,
     keys: Keys,
-    shown: Shown,
+    pub(super) shown: Shown,
 }
 
 impl Row {
@@ -165,7 +165,7 @@ impl Row {
             .tab_stop(self.shown.hand.is_here)
     }
 
-    fn whole(&self, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    fn whole(&self, window: &mut Window, cx: &mut App) -> AnyElement {
         let shown = &self.shown;
         let (cockpit, keys, id, leaf) = (&self.cockpit, &self.keys, shown.id, shown.leaf);
         let spot = Spot::Session(id);
@@ -214,6 +214,7 @@ impl Row {
             .on_click(move |_, _, cx| opened.update(cx, |cockpit, cx| cockpit.open_session(id, cx)))
             .child(row)
             .test_support()
+            .into_any_element()
     }
 }
 
