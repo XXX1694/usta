@@ -36,7 +36,7 @@ async fn a_whole_turn_leaves_the_rows_a_turn_of_claude_leaves() {
             row(TraceKind::ToolCall, "Read cart.rs"),
             row(TraceKind::FileEdit, "Edit cart.rs (+1 −1)"),
             row(TraceKind::Command, "make test"),
-            row(TraceKind::Permission, "Asks to use Bash: make test"),
+            row(TraceKind::Permission, "Bash asks to use make test"),
             row(TraceKind::Message, "The total is right now."),
         ]
     );

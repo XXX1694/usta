@@ -1,4 +1,10 @@
 # english on purpose
+ade-acp/src/bin/
+ade-acp/src/calls.rs
+ade-acp/src/deed.rs
+ade-acp/src/lacks.rs
+ade-acp/src/life.rs
+ade-acp/src/start.rs
 ade-bench/
 ade-board/src/aim.rs
 ade-board/src/archive.rs
