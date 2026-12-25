@@ -5,7 +5,7 @@ use ade_core::{
     BusEvent, BusRecv, LastPage, Page, SessionId, Store, StoreError, TaskSession, TraceEvent,
     Writes,
 };
-use ade_host::Link;
+use ade_host::{Link, card_of};
 use gpui_kit::{AppContext as _, Context, Window};
 
 use super::pages::{newest, settled};
@@ -14,6 +14,8 @@ use crate::pen::Pen;
 
 const UNREAD: &str = "The session history could not be read";
 const OPEN_AGAIN: &str = "Open the session again to retry.";
+const ANSWER_LOST: &str = "Your answer did not reach the agent";
+const ANSWER_AGAIN: &str = "It still waits. Answer the card again.";
 const RESTART: &str = "Restart Usta if the list looks wrong.";
 const RESYNC_DELAY: Duration = Duration::from_millis(400);
 const WRITTEN_WITHIN: Duration = Duration::from_millis(100);
@@ -48,7 +50,18 @@ impl Cockpit {
     }
 
     pub fn write_at_the_host(&mut self, host: Arc<Link>, cx: &mut Context<Self>) {
-        let mut missed = host.missed();
+        let (mut missed, mut lost) = (host.missed(), host.lost());
+        self.keeping._lost = cx.spawn(async move |this, cx| {
+            let mut told = 0;
+            while lost.changed().await.is_ok() {
+                let all = lost.borrow_and_update().clone();
+                let new = all.get(told..).unwrap_or_default();
+                told = all.len();
+                if this.update(cx, |this, cx| this.lost(new, cx)).is_err() {
+                    return;
+                }
+            }
+        });
         self.pen = Some(Pen::AtTheHost(host));
         self.keeping._missed = cx.spawn(async move |this, cx| {
             while missed.changed().await.is_ok() {
@@ -57,6 +70,25 @@ impl Cockpit {
                 }
             }
         });
+    }
+
+    fn lost(&mut self, words: &[BusEvent], cx: &mut Context<Self>) {
+        for word in words {
+            let BusEvent::Reply(reply) = word else {
+                continue;
+            };
+            let session = reply.session_id();
+            let is_asked = |row: &&Arc<TraceEvent>| {
+                row.awaits_user() && card_of(row).map(|(number, _)| number) == reply.request_id()
+            };
+            let timeline = self.state.timeline(session);
+            let card = timeline.and_then(|timeline| timeline.told_events().find(is_asked));
+            if let Some(card) = card.map(|card| card.id) {
+                cx.emit(Change::AnswerLost(card));
+                let key = format!("lost-answer-{session}");
+                self.report(Trouble::new(key, ANSWER_LOST, ANSWER_AGAIN), cx);
+            }
+        }
     }
 
     pub fn finds_what_runs_at(

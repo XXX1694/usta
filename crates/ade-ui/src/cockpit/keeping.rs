@@ -34,6 +34,7 @@ pub(super) struct Keeping {
     stray: Option<Stray>,
     pub(super) put_away: HashSet<&'static str>,
     pub(super) _missed: Task<()>,
+    pub(super) _lost: Task<()>,
     _follows: Task<()>,
     _tries: Task<()>,
 }
@@ -53,6 +54,7 @@ impl Default for Keeping {
             stray: None,
             put_away: HashSet::new(),
             _missed: Task::ready(()),
+            _lost: Task::ready(()),
             _follows: Task::ready(()),
             _tries: Task::ready(()),
         }
