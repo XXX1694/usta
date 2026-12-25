@@ -41,7 +41,7 @@ enum Signal {
 }
 
 #[derive(Debug)]
-#[must_use = "nobody watches when nobody holds the watch"]
+#[must_use]
 pub struct Watch {
     signals: Sender<Signal>,
 }
