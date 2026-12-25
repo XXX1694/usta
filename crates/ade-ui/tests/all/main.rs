@@ -4,6 +4,9 @@
 mod many_files;
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
+#[allow(dead_code)]
+#[path = "../../../ade-core/tests/shared/pretend.rs"]
+mod pretend;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 #[path = "../../../ade-core/tests/shared/source.rs"]
@@ -134,6 +137,7 @@ mod run;
 mod said;
 mod scenes;
 mod second_chances;
+mod services;
 mod session_clock;
 mod session_look;
 mod session_memory;

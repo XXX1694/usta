@@ -66,6 +66,18 @@ impl ServicesView {
         self.watch.is_some()
     }
 
+    pub fn hears(&mut self, news: News, cx: &mut Context<Self>) {
+        let Some(project) = self.of else {
+            return;
+        };
+        if matches!(news, News::Seen(_)) {
+            self.starting = None;
+        }
+        self.news = Some((project, news));
+        self.lay();
+        cx.notify();
+    }
+
     fn follow(&mut self, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.read(cx);
         let wanted = cockpit.services_in_view();
@@ -95,7 +107,7 @@ impl ServicesView {
         }
         let cockpit = self.cockpit.read(cx);
         if let Some(news) = cockpit.pretended_services(project).cloned() {
-            return self.hear(news, cx);
+            return self.hears(news, cx);
         }
         let docker = cockpit.docker();
         let (Some(finds), Some(place)) = (docker, cockpit.place_of_services(project)) else {
@@ -108,24 +120,12 @@ impl ServicesView {
         self.watch = Some(Watch::over(place, Pace::default(), move || finds(), tells));
         self._hears = Some(cx.spawn(async move |this, cx| {
             while let Some(news) = told.recv().await {
-                let heard = this.update(cx, |this, cx| this.hear(news, cx));
+                let heard = this.update(cx, |this, cx| this.hears(news, cx));
                 if heard.is_err() {
                     return;
                 }
             }
         }));
-    }
-
-    fn hear(&mut self, news: News, cx: &mut Context<Self>) {
-        let Some(project) = self.of else {
-            return;
-        };
-        if matches!(news, News::Seen(_)) {
-            self.starting = None;
-        }
-        self.news = Some((project, news));
-        self.lay();
-        cx.notify();
     }
 
     fn seen(&self) -> Option<&Seen> {
