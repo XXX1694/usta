@@ -219,9 +219,10 @@ async fn a_second_subagent_in_the_same_circle_is_told_too_and_a_pass_starts_anew
     }
     let mut launched = by(A, bash("toolu_launch", "make"));
     launched["tool_input"]["run_in_background"] = true.into();
-    for (call, told) in [(launched, 2), (by(A, bash("toolu_pass", "make")), 3)] {
+    let passed = by(A, bash("toolu_pass", "make"));
+    for (call, more, told) in [(launched, 2, 3), (passed, 3, 4)] {
         rig.told("PostToolUse", call).await;
-        for mut call in tries(by(A, bash("toolu_make", "make")), 3) {
+        for mut call in tries(by(A, bash("toolu_make", "make")), more) {
             call["error"] = "Exit code 2\nno rule".into();
             rig.told("PostToolUseFailure", call).await;
         }
