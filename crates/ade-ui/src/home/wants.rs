@@ -1,14 +1,11 @@
 use ade_core::asked::revealed;
-use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload};
+use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload, Wish};
 use ade_words as say;
 
 use super::Entry;
 use crate::cockpit::CockpitState;
-use crate::crew::capitalized;
-use crate::session::cards::wish;
 
 const PLAN_TOOL: &str = "ExitPlanMode";
-const PLAN: &str = "The plan is ready";
 const MOST_OPTIONS: usize = 6;
 const LONGEST: usize = 400;
 
@@ -35,7 +32,7 @@ impl Wants {
         }
     }
 
-    fn of_event(event: &TraceEvent) -> Option<Self> {
+    fn of_event(event: &TraceEvent, wish: &str) -> Option<Self> {
         match &event.payload {
             TracePayload::Question {
                 request_id,
@@ -60,20 +57,18 @@ impl Wants {
                 })
             }
             TracePayload::Permission { tool, .. } if tool == PLAN_TOOL => {
-                Some(Self::said(PLAN.to_owned()))
+                Some(Self::said(say::signal::plan_ready().to_owned()))
             }
-            TracePayload::Permission {
-                tool,
-                detail,
-                asked,
-                ..
-            } => {
+            TracePayload::Permission { detail, asked, .. } => {
                 let text = asked
                     .as_ref()
                     .map_or(detail.as_str(), |asked| asked.shown());
                 let text = revealed(text.trim()).into_owned();
                 Some(Self {
-                    title: capitalized(&wish(tool)),
+                    title: asked
+                        .as_ref()
+                        .and_then(|asked| asked.wish.as_ref())
+                        .map_or_else(|| wish.to_owned(), Wish::wants),
                     command: (!text.is_empty()).then_some(text),
                     choice: None,
                 })
@@ -86,22 +81,21 @@ impl Wants {
         let open = state
             .timeline(entry.session.id)
             .and_then(|timeline| timeline.awaiting_user());
+        let wish = entry.line.text.clone();
+        let wish = wish.unwrap_or_else(|| say::signal::wait_for_you().to_owned());
         let asked = open.and_then(|item| match item {
             TimelineItem::Permission(event) | TimelineItem::Question(event) => {
-                Self::of_event(event)
+                Self::of_event(event, &wish)
             }
             _ => None,
         });
-        asked.unwrap_or_else(|| {
-            let told = entry.line.text.clone();
-            Self::said(told.unwrap_or_else(|| say::signal::wait_for_you().to_owned()))
-        })
+        asked.unwrap_or(Self::said(wish))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{SessionId, Stage, TraceKind};
+    use ade_core::{Asked, AskedKind, SessionId, Stage, TraceKind};
 
     use super::*;
 
@@ -113,7 +107,7 @@ mod tests {
             TraceKind::Permission,
             "asks",
         );
-        Wants::of_event(&event.with_payload(payload)).unwrap()
+        Wants::of_event(&event.with_payload(payload), "Wants to install packages").unwrap()
     }
 
     fn question(options: Vec<String>) -> Wants {
@@ -136,6 +130,24 @@ mod tests {
     }
 
     #[test]
+    fn a_request_says_all_that_its_command_does() {
+        let text = "npm install left-pad\nfrobnicate --all";
+        let mut card = Asked::new(AskedKind::Command, text);
+        card.wish = Some(ade_core::wish::of(text));
+        let wants = asked(TracePayload::Permission {
+            request_id: "r1".to_owned(),
+            tool: "Bash".to_owned(),
+            detail: "npm install left-pad".to_owned(),
+            asked: Some(card),
+            decision: None,
+        });
+        assert_eq!(
+            wants.title,
+            "Wants to install a package and run other commands"
+        );
+    }
+
+    #[test]
     fn a_request_is_shown_and_never_answered_on_home() {
         let request = |tool: &str| {
             asked(TracePayload::Permission {
@@ -147,10 +159,13 @@ mod tests {
             })
         };
         let command = request("Bash");
-        assert_eq!(command.title, "Wants to run a command");
+        assert_eq!(command.title, "Wants to install packages");
         assert_eq!(command.command.as_deref(), Some("npm install"));
         assert_eq!(command.choice, None);
         let plan = request(PLAN_TOOL);
-        assert_eq!((plan.title.as_str(), plan.command), (PLAN, None));
+        assert_eq!(
+            (plan.title.as_str(), plan.command),
+            ("Plan ready to read", None)
+        );
     }
 }

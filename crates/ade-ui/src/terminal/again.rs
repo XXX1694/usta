@@ -1,5 +1,5 @@
 use ade_core::time;
-use ade_terminal::SpawnOptions;
+use ade_terminal::{SpawnOptions, Terminal};
 use chrono::TimeDelta;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
@@ -9,20 +9,48 @@ use crate::terminals::Seat;
 
 const AT_ONCE: TimeDelta = TimeDelta::seconds(2);
 
+struct NotShown {
+    terminal: Option<Terminal>,
+    is_ours: bool,
+}
+
+impl NotShown {
+    fn shown(&mut self) -> Option<Terminal> {
+        self.terminal.take()
+    }
+}
+
+impl Drop for NotShown {
+    fn drop(&mut self) {
+        if let Some(terminal) = self.terminal.as_ref().filter(|_| self.is_ours) {
+            terminal.ends();
+        }
+    }
+}
+
 impl TerminalView {
     pub(super) fn pump(seat: Seat, options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
-        let spawn = cx.background_spawn(seat.opens(options));
+        let spawn = cx.background_spawn(async move {
+            let is_ours = !seat.was_found();
+            let (terminal, events) = seat.opens(options).await?;
+            let terminal = NotShown {
+                terminal: Some(terminal),
+                is_ours,
+            };
+            Ok::<_, String>((terminal, events))
+        });
         cx.spawn(async move |this, cx| {
-            let (terminal, mut events) = match spawn.await {
+            let (mut terminal, mut events) = match spawn.await {
                 Ok(started) => started,
                 Err(error) => {
                     this.update(cx, |this, cx| this.fail(error, cx)).ok();
                     return;
                 }
             };
-            if this
-                .update(cx, |this, cx| this.attach(terminal, cx))
-                .is_err()
+            if let Some(terminal) = terminal.shown()
+                && this
+                    .update(cx, |this, cx| this.attach(terminal, cx))
+                    .is_err()
             {
                 return;
             }

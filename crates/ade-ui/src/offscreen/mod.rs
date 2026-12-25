@@ -27,6 +27,7 @@ const ASKED: &str = "GPUI_KIT_DRIVER";
 const BOARD: &str = "USTA_DRIVER_BOARD";
 const SCRIPT: &str = "USTA_SCRIPT";
 const RELEASE: &str = "USTA_DRIVER_RELEASE";
+const LOOK: &str = "USTA_LOOK";
 const TEXT: &str = "USTA_TEXT";
 const TONGUE: &str = "USTA_TONGUE";
 #[cfg(all(feature = "driver", debug_assertions))]
@@ -107,6 +108,11 @@ pub fn pretended_release() -> Option<String> {
 pub fn pretended_tongue() -> Option<Tongue> {
     let code = std::env::var(TONGUE).ok()?;
     is_driven().then(|| Tongue::of_code(&code)).flatten()
+}
+
+pub fn pretended_look() -> Option<String> {
+    let id = std::env::var(LOOK).ok()?;
+    is_driven().then_some(id)
 }
 
 pub fn pretended_text() -> Option<TextSize> {
