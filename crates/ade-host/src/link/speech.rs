@@ -179,6 +179,10 @@ impl Speech {
         }));
     }
 
+    pub(super) fn waits_for_another(&self) {
+        self.learns(LedgerIs::Opening { copies: false });
+    }
+
     fn learns(&self, ledger: LedgerIs) {
         self.tells.outage.send_replace(match ledger {
             LedgerIs::Failing(trouble) => Some(trouble),

@@ -1,6 +1,6 @@
 use ade_core::StoreTrouble;
 
-use super::ends::held;
+use super::ends::{end_those, held};
 use super::holder::Holder;
 use crate::serve::BUILD;
 use crate::stop::stop;
@@ -42,6 +42,7 @@ impl Holder {
             welcome.build
         );
         self.speech.is_shut(StoreTrouble::HostIsEarlier, &said);
+        end_those(&self.ends, &said, |kept| kept.begins.is_some());
         said
     }
 }

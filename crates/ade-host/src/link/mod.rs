@@ -189,6 +189,10 @@ impl Link {
         self.leaves_all_working.store(true, Ordering::SeqCst);
     }
 
+    pub fn are_all_left_working(&self) -> bool {
+        self.leaves_all_working.load(Ordering::SeqCst)
+    }
+
     pub fn wears(&self, outfit: Outfit) {
         let _ = self.orders.send(Order::Wear(outfit));
     }

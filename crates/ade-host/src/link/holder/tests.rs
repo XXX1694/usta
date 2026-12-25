@@ -111,6 +111,32 @@ async fn a_word_that_did_not_go_out_waits_a_moment_and_is_told_back_then() {
 }
 
 #[tokio::test]
+async fn a_host_signed_by_somebody_else_is_named_and_not_called_silent() {
+    let mut broken = broken();
+    let tells = Tells::default();
+    let ledger = tells.ledger.subscribe();
+    broken.holder.speech = Speech::over(None, tells);
+    let foreign = StoreTrouble::HostIsForeign;
+    broken.holder.was_tried(2, foreign, "a stranger");
+    assert_eq!(*ledger.borrow(), LedgerIs::Opening { copies: false });
+    broken.holder.was_tried(3, foreign, "a stranger");
+    let known = ledger.borrow().clone();
+    assert!(matches!(known, LedgerIs::Shut(shut) if shut.trouble == foreign));
+}
+
+#[tokio::test]
+async fn a_tab_does_not_wait_for_a_host_that_speaks_otherwise() {
+    let mut broken = broken();
+    let (begins, begun) = oneshot::channel();
+    if let Some(kept) = held(&broken.holder.ends).get_mut(&broken.terminal) {
+        kept.begins = Some(begins);
+    }
+    let earlier = welcome(broken.terminal, None);
+    let said = broken.holder.speaks_otherwise(&earlier);
+    assert_eq!(begun.await.unwrap(), Err(said));
+}
+
+#[tokio::test]
 async fn too_much_is_not_kept_for_later() {
     let mut broken = broken();
     let page = |letter: u8| ToHost::Input(broken.terminal, vec![letter; 700 * 1024]);

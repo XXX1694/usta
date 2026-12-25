@@ -22,6 +22,7 @@ use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
 const GOES_BY_ITSELF: Duration = Duration::from_secs(3);
 const DIES: Duration = Duration::from_secs(2);
 const ANSWERS: Duration = Duration::from_secs(8);
+const WRITES_ITS_LAST: Duration = Duration::from_secs(10);
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
 
 #[derive(Debug, thiserror::Error)]
@@ -89,6 +90,10 @@ pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
         Ok(Ok(Some(count))) if is_free(place, DIES).await? => return Ok(Stopped::Agents(count)),
         Ok(Err(StopError::Wire(error))) => return Err(error.into()),
         _ => {}
+    }
+    let is_leaving = !place.socket.exists();
+    if is_leaving && is_free(place, WRITES_ITS_LAST).await? {
+        return Ok(Stopped::Agents(0));
     }
     forces(place).await
 }

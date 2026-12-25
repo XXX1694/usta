@@ -28,6 +28,13 @@ impl Seat {
         matches!(self, Seat::FoundThere(..))
     }
 
+    pub(crate) fn host(&self) -> Option<Arc<Link>> {
+        match self {
+            Seat::Here => None,
+            Seat::AtTheHost(link, ..) | Seat::FoundThere(link, _) => Some(Arc::clone(link)),
+        }
+    }
+
     pub(crate) fn ends(&self) {
         if let Seat::FoundThere(link, terminal) = self {
             link.ends(*terminal);

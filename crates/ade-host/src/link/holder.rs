@@ -112,6 +112,9 @@ impl Holder {
                         }
                         Ok(Left::ByTheHost) => {
                             pause = FIRST_PAUSE;
+                            if self.is_earlier {
+                                self.speech.waits_for_another();
+                            }
                             "the connection to the host broke".to_owned()
                         }
                         Err(error) => error.to_string(),
