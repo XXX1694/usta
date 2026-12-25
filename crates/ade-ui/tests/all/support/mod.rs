@@ -15,6 +15,7 @@ pub mod repo;
 pub mod review;
 pub mod scripted;
 pub mod server;
+pub mod services;
 pub mod settings;
 pub mod shelf;
 pub mod stand;

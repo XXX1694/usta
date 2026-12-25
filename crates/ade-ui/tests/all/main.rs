@@ -154,6 +154,7 @@ mod server_logs;
 mod servers;
 mod services;
 mod services_acts;
+mod services_log;
 mod session_clock;
 mod session_look;
 mod session_memory;

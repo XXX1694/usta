@@ -4,9 +4,7 @@ use std::time::{Duration, Instant};
 
 use ade_core::ProjectId;
 use ade_project::gates::{FilesState, Outcome, Progress, plain, run};
-use ade_project::{
-    Approvals, ApprovedServices, Check, Config, Gates, ProjectError, Standing, standing,
-};
+use ade_project::{Approvals, Check, Config, Gates, ProjectError, Standing, standing};
 
 const SHELL: &str = "/bin/sh";
 
@@ -389,21 +387,4 @@ async fn the_state_of_the_files_tells_whether_anything_changed() {
     git(&["add", "--all"]);
     git(&["commit", "--quiet", "--message=more"]);
     assert_ne!(FilesState::of(root).await, Some(clean));
-}
-
-#[test]
-fn what_was_allowed_of_the_services_is_kept_for_each_project() {
-    let home = tempfile::tempdir().unwrap();
-    let approvals = Approvals::at(home.path());
-    let (project, other) = (ProjectId::new(), ProjectId::new());
-    assert_eq!(approvals.load_services(project).unwrap(), None);
-    let allowed = ApprovedServices {
-        print: "8965".to_owned(),
-        services: [("db".to_owned(), "647d".to_owned())].into(),
-    };
-    approvals.approve_services(project, &allowed).unwrap();
-    let kept = approvals.load_services(project).unwrap();
-    assert_eq!(kept, Some(allowed));
-    assert_eq!(approvals.load_services(other).unwrap(), None);
-    assert_eq!(approvals.load(project).unwrap(), None);
 }
