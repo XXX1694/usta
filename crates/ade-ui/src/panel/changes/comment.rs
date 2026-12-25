@@ -117,7 +117,7 @@ impl Panel {
     pub(super) fn comments(&self, cx: &App) -> bool {
         let written = self.review.comment.read(cx).value();
         let target = self.review.target.as_ref();
-        let is_here = target.map(|target| target.session) == self.cockpit.read(cx).selected();
+        let is_here = target.map(|target| target.session) == self.cockpit.read(cx).panel_session();
         target.is_some() && is_here && !written.trim().is_empty()
     }
 

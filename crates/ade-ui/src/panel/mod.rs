@@ -100,7 +100,7 @@ impl Panel {
         let shown = view.panel_tab() == PanelTab::Preview
             && view.active_surface() == Some(Surface::Runtime);
         let run = view
-            .selected_session()
+            .session_of_the_panel()
             .filter(|_| shown)
             .and_then(|session| runtime::run_view(self, session, cx));
         let id = run.as_ref().map(Entity::entity_id);
@@ -114,7 +114,9 @@ impl Panel {
         let view = self.cockpit.read(cx);
         let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
         let surface = view.active_surface().filter(|_| shown);
-        let page = view.selected().filter(|_| surface == Some(Surface::Web));
+        let page = view
+            .panel_session()
+            .filter(|_| surface == Some(Surface::Web));
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
             cockpit.knock_while_shown(page, cx);
@@ -172,7 +174,7 @@ impl Render for Panel {
         self.seats_the_terminal(window, cx);
         let theme = cx.theme();
         let view = self.cockpit.read(cx);
-        let Some(session) = view.selected_session().cloned() else {
+        let Some(session) = view.session_of_the_panel().cloned() else {
             return quiet(say::panel::no_session_open(), cx).into_any_element();
         };
         let tab = view.panel_tab();
@@ -232,12 +234,14 @@ impl Render for Panel {
             h_flex().pl(space::S5).pr(space::S3)
         };
         let way = (!view.terminal_maximized()).then(|| self.way_apart(cx));
+        let whose = self.whose_it_is(&session, cx);
+        let air = whose.is_none().then(|| div().flex_1());
         v_flex()
             .size_full()
             .child(column_head::column_head(
                 ids::PANEL_HEAD,
                 Rule::Open,
-                row.child(head).child(div().flex_1()).children(way),
+                row.child(head).children(air).children(whose).children(way),
                 cx,
             ))
             .child(div().id(ids::PANEL_BODY).flex_1().min_h_0().child(body))

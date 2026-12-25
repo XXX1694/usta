@@ -37,7 +37,7 @@ impl Cockpit {
         self.read_unsent(cx);
         self.hydrate_pins(cx);
         self.refresh_earlier(cx);
-        for shown in self.in_columns() {
+        for shown in self.in_use() {
             self.load_history(shown, cx);
         }
     }
@@ -127,7 +127,7 @@ impl Cockpit {
         let writes = self.resync.writes.clone();
         let clock = cx.background_executor().clone();
         let begins_at = |id| (id, self.pages.begins_at(id));
-        let shown: Vec<_> = self.in_columns().map(begins_at).collect();
+        let shown: Vec<_> = self.in_use().map(begins_at).collect();
         let read = cx.background_spawn(async move {
             clock.timer(RESYNC_DELAY).await;
             let is_behind = match &writes {

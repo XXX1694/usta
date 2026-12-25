@@ -80,7 +80,7 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let selected = self.cockpit.read(cx).selected();
+        let selected = self.cockpit.read(cx).panel_session();
         if selected == self.review.written_for {
             return;
         }
@@ -115,9 +115,10 @@ impl Panel {
         cx: &mut Context<Self>,
     ) {
         let view = self.cockpit.read(cx);
-        let proposed = view
-            .selected_session()
-            .filter(|_| view.can_commit())
+        let session = view.panel_session_in_sight();
+        let proposed = session
+            .filter(|id| view.has_edits(*id))
+            .and_then(|id| view.state().session(id))
             .and_then(|session| view.commit_subject(session));
         let tongue = say::tongue();
         if proposed == self.review.proposed && tongue == self.review.named_in {
@@ -141,7 +142,8 @@ impl Panel {
 
     pub(super) fn commit_shown(&mut self, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
-        let shown = view.selected().filter(|_| view.can_commit());
+        let shown = view.panel_session_in_sight();
+        let shown = shown.filter(|session| view.has_edits(*session));
         if let Some(session) = shown.filter(|session| !view.git_busy(*session)) {
             self.commit(session, cx);
         }

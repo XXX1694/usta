@@ -188,6 +188,9 @@ impl TeamView {
 
     pub(super) fn shown_beside(&self, picture: &Picture, cx: &App) -> Option<EventId> {
         let everyone = std::iter::once(&picture.main).chain(&picture.members);
+        if self.cockpit.read(cx).panel_is_apart() {
+            return None;
+        }
         let session = self.session.read(cx);
         let open = everyone.flat_map(|member| member.asks());
         let open = open.filter(|ask| !session.shows_card(ask.id));

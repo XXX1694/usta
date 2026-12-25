@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use ade_core::SessionId;
 use gpui_kit::{Context, Pixels};
 
 use super::side::Lent;
@@ -125,6 +126,7 @@ pub(super) struct Frame {
     pub(super) lent: Option<Lent>,
     pub(super) has_no_terminal: bool,
     pub(super) panel_is_apart: bool,
+    pub(super) panel_stays_with: Option<SessionId>,
 }
 
 impl Cockpit {
@@ -256,6 +258,7 @@ impl Cockpit {
     }
 
     pub(super) fn reveal_panel(&mut self, cx: &mut Context<Self>) {
+        self.frame.panel_stays_with = None;
         if self.calls_the_panel(cx) {
             return;
         }

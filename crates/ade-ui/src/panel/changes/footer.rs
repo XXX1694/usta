@@ -119,7 +119,7 @@ fn branch(view: &GitView, cx: &App) -> impl IntoElement {
 
 impl Panel {
     pub(super) fn leads(&self, cx: &App) -> bool {
-        let session = self.cockpit.read(cx).selected_session();
+        let session = self.cockpit.read(cx).session_of_the_panel();
         let rests = session.is_some_and(|session| {
             let status = session.agent_status;
             !matches!(status, AgentStatus::Working | AgentStatus::NeedsYou)
@@ -133,7 +133,7 @@ impl Panel {
 
     pub(super) fn leads_with_a_step(&self, cx: &App) -> bool {
         let view = self.cockpit.read(cx);
-        let Some(session) = view.selected() else {
+        let Some(session) = view.panel_session() else {
             return false;
         };
         let fault = view.git_note(session).and_then(|note| note.fault.as_ref());

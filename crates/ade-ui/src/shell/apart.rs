@@ -80,7 +80,7 @@ impl PanelWindow {
 
     fn is_named(&mut self, window: &mut Window, cx: &App) {
         let view = self.cockpit.read(cx);
-        let session = view.selected_session();
+        let session = view.session_of_the_panel();
         let session = session.map(|session| session.shown_title());
         let parts = [Some(view.panel_tab().label()), session];
         let title = parts.into_iter().flatten().collect::<Vec<_>>().join(", ");
@@ -134,8 +134,12 @@ impl Shell {
     }
 
     pub fn restores_the_panel(&mut self, cx: &mut Context<Self>) {
-        if layout_memory::current(cx).panel_window.is_some() {
+        let kept = layout_memory::current(cx);
+        if kept.panel_window.is_some() {
             self.turn_the_panel_apart(cx);
+            self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.keep_the_panel_with(kept.panel_stays_with, cx);
+            });
         }
     }
 
@@ -180,7 +184,10 @@ impl Shell {
         let here = (self.window, self.panel.clone());
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.panel_stands_apart(false, cx));
-        layout_memory::change(cx, |kept| kept.panel_window = None);
+        layout_memory::change(cx, |kept| {
+            kept.panel_window = None;
+            kept.panel_stays_with = None;
+        });
         cx.defer(move |cx| {
             hands_over(&there, &here, cx);
             there

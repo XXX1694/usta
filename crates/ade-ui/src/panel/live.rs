@@ -52,7 +52,7 @@ impl Panel {
         let view = self.cockpit.read(cx);
         let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
         let wanted = view
-            .selected_session()
+            .session_of_the_panel()
             .map(|session| session.id)
             .filter(|_| shown);
         let surface = view.active_surface();

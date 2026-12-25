@@ -57,3 +57,11 @@ ru = "отдельное окно вынести правки терминал"
 [put_the_panel_back]
 en = "Put the panel back"
 ru = "Вернуть панель"
+
+[stay_with_this_session]
+en = "Stay with this session"
+ru = "Оставить эту сессию"
+
+[follow_the_active_session]
+en = "Follow the active session"
+ru = "Следовать за активной сессией"

@@ -257,8 +257,9 @@ impl Cockpit {
     }
 
     pub(crate) fn picture_of_the_team(&self) -> Option<Rc<Picture>> {
-        self.team()?;
-        self.known_team()?.pictures.last().cloned()
+        self.team_of_the_panel()?;
+        let known = self.known_team_of(self.panel_session()?)?;
+        known.pictures.last().cloned()
     }
 
     pub(crate) fn worked(&self, member: EventId, at: DateTime<Utc>) -> Option<TimeDelta> {
@@ -324,7 +325,8 @@ impl Cockpit {
     }
 
     pub fn has_stepped_back(&self) -> bool {
-        let is_seen = self.panel_shown() && self.panel_tab() == PanelTab::Team;
+        let is_here = self.panel_session() == self.selected();
+        let is_seen = is_here && self.panel_shown() && self.panel_tab() == PanelTab::Team;
         self.state.teams.replays && is_seen && !self.asks_something()
     }
 

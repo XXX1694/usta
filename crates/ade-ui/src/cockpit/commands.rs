@@ -143,7 +143,7 @@ impl Cockpit {
             self.turns_to(id);
             self.terminal_maximized = false;
             self.view = CenterView::Session;
-            self.look_for_a_terminal(id, cx);
+            self.look_for_a_terminal(cx);
             if lives_in_a_terminal {
                 self.turn_the_panel_to(PanelTab::Terminal);
                 self.reveal_panel(cx);
@@ -172,8 +172,11 @@ impl Cockpit {
     }
 
     pub fn pick_panel(&mut self, tab: PanelTab, window: &mut Window, cx: &mut Context<Self>) {
+        let stays_with = self.frame.panel_stays_with;
         self.show_panel(tab, cx);
-        if let Some(session) = self.shown_session().filter(|_| tab == PanelTab::Terminal) {
+        self.frame.panel_stays_with = stays_with;
+        let session = self.panel_session_in_sight();
+        if let Some(session) = session.filter(|_| tab == PanelTab::Terminal) {
             self.stand_a_terminal(session, window, cx);
         }
     }

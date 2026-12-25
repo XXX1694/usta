@@ -305,7 +305,7 @@ impl Cockpit {
         let mut changes = Vec::new();
         let busy = self.terminals.read(cx).busy_sessions(cx);
         self.state.protect(
-            self.in_columns()
+            self.in_use()
                 .chain(self.earlier.wanted)
                 .chain(self.pinned.iter().copied())
                 .chain(busy),
