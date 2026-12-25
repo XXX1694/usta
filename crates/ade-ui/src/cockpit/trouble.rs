@@ -35,6 +35,9 @@ impl Cockpit {
     pub(super) fn was_not_typed(&mut self, session: SessionId, cx: &mut Context<Self>) {
         let key = format!("not-typed-{session}");
         let title = say::cockpit::program_did_not_take();
-        self.report(Trouble::new(key, title, say::cockpit::not_reading_now()), cx);
+        self.report(
+            Trouble::new(key, title, say::cockpit::not_reading_now()),
+            cx,
+        );
     }
 }
