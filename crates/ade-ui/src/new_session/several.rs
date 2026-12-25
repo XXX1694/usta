@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use ade_core::{
     AgentKind, Begins, DraftRefused, Effort, MOST_VARIANTS, ModelChoice, PermissionMode, ProjectId,
     SessionId, TaskCheck, VariantDraft, VariantsDraft,
@@ -11,6 +13,7 @@ use gpui_kit::{App, Context, Entity, Subscription, Task, Window};
 use super::{NewSessionForm, Place, Written};
 use crate::closed::Part;
 use crate::cockpit::{Before, Lacks};
+use crate::motion;
 
 pub(super) const FIRST: usize = 2;
 
@@ -19,6 +22,7 @@ pub(super) struct One {
     pub(super) model: ModelChoice,
     pub(super) effort: Effort,
     pub(super) hint: Entity<InputState>,
+    pub(super) since: Instant,
     _writes: Subscription,
 }
 
@@ -64,6 +68,7 @@ impl NewSessionForm {
             model: self.choices.model,
             effort: self.choices.effort,
             hint,
+            since: motion::now(cx),
             _writes: writes,
         }
     }

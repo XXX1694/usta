@@ -53,6 +53,10 @@ pub fn variant_line(no: u8) -> ElementId {
     of("variant-line", no)
 }
 
+pub fn variant_line_opens(no: u8) -> ElementId {
+    of("variant-line-opens", no)
+}
+
 pub fn variant_model(no: u8) -> ElementId {
     of("variant-model", no)
 }

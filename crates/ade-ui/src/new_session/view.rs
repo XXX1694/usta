@@ -196,9 +196,9 @@ impl NewSessionForm {
             .collect()
     }
 
-    fn rows_of_the_choice(&self, place: Place, cx: &Context<Self>) -> Vec<Div> {
+    fn rows_of_the_choice(&self, place: Place, window: &Window, cx: &Context<Self>) -> Vec<Div> {
         if let Some(several) = self.tries(cx) {
-            let rows = self.rows_of_several(several, cx).into_iter();
+            let rows = self.rows_of_several(several, window, cx).into_iter();
             return rows.chain(self.costs_of_several(several, cx)).collect();
         }
         let rows = self.place_rows(place, cx).into_iter();
@@ -323,7 +323,7 @@ impl Render for NewSessionForm {
             .children(self.offer_of_issues(cx))
             .children(self.link_row(cx))
             .child(labelled(say::new_session::project(), project, cx))
-            .children(self.rows_of_the_choice(place, cx))
+            .children(self.rows_of_the_choice(place, window, cx))
             .children(in_the_way)
             .when(self.is_waiting(), |rows| {
                 rows.relative()

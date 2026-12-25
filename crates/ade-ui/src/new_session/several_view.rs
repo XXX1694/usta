@@ -6,13 +6,14 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, SharedString, TestSupportExt, div};
+use gpui_kit::{Context, Div, SharedString, TestSupportExt, Window, div};
 
 use super::NewSessionForm;
 use super::several::{InTheWay, One, Several};
 use crate::cockpit::Lacks;
 use crate::folio::{blank, labelled, measure, parted};
 use crate::format::disk;
+use crate::motion::Reveal;
 use crate::page::hint;
 use crate::tokens::{Type, press, size, space, variants as lengths};
 use crate::variants::bar;
@@ -92,7 +93,12 @@ impl NewSessionForm {
             .test_support()
     }
 
-    pub(super) fn rows_of_several(&self, several: &Several, cx: &Context<Self>) -> Vec<Div> {
+    pub(super) fn rows_of_several(
+        &self,
+        several: &Several,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Vec<Div> {
         let many = several.each.len();
         let copies = SharedString::from(say::variants::so_many_copies(many));
         let copies = div()
@@ -110,7 +116,11 @@ impl NewSessionForm {
                 .on_click(cx.listener(|form, _, window, cx| form.one_more(window, cx)))
         });
         let lines = several.each.iter().zip(1..);
-        let lines = lines.map(|(one, no)| self.line_of(no, one, cx).into_any_element());
+        let lines = lines.map(|(one, no)| {
+            let id = ids::variant_line_opens(one.key);
+            let opens = Reveal::new(&id, true, Some(one.since), window, cx);
+            opens.wrap(self.line_of(no, one, cx))
+        });
         let list = v_flex()
             .w_full()
             .children(lines)
