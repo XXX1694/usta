@@ -169,3 +169,26 @@ fn a_check_that_was_not_run_is_run_again(cx: &mut TestAppContext) {
     });
     assert_eq!(server.heard("again"), ["again 4"]);
 }
+
+#[gpui_kit::test]
+fn what_somebody_cancelled_can_be_started_again(cx: &mut TestAppContext) {
+    let server = Server::saying(Pr {
+        gate: Gate::OpenWithFailures,
+        ..pr_42(&[("test", Outcome::Cancelled), ("build", Outcome::Cancelled)])
+    });
+    let (desk, _shell, cx) = followed(cx, &server);
+    wait_until(cx, "the line of the PR", |cx| {
+        words_in(cx, ids::CHANGES_REVIEW) == "PR 42, 0 passed, 2 cancelled"
+    });
+    assert!(
+        !stands(cx, ids::CHANGES_PR),
+        "a cancelled run proves nothing"
+    );
+    desk.cockpit.update(cx, |cockpit, cx| {
+        assert!(cockpit.run_the_checks_again(desk.session, cx));
+    });
+    wait_until(cx, "the jobs to start", |_| {
+        !server.heard("again").is_empty()
+    });
+    assert_eq!(server.heard("again"), ["again 4 5"]);
+}

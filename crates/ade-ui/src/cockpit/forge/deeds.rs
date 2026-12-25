@@ -298,11 +298,9 @@ impl Cockpit {
 
     pub fn run_the_checks_again(&mut self, session: SessionId, cx: &mut Context<Self>) -> bool {
         let does = |door: &dyn Door, pr: &Pr| {
-            let not_run = pr.checks.iter().any(|it| it.outcome == Outcome::NotRun);
-            let wanted = match not_run {
-                true => Outcome::NotRun,
-                false => Outcome::Failed,
-            };
+            let has = |wanted: &Outcome| pr.checks.iter().any(|it| it.outcome == *wanted);
+            let kinds = [Outcome::NotRun, Outcome::Failed, Outcome::Cancelled];
+            let wanted = kinds.into_iter().find(has).unwrap_or(Outcome::Failed);
             let these = pr.checks.iter().filter(|check| check.outcome == wanted);
             let mut jobs: Vec<JobId> = these.filter_map(|check| check.job).collect();
             jobs.dedup();

@@ -1,4 +1,4 @@
-use ade_core::forge::{PrId, PrState};
+use ade_core::forge::{Outcome, PrId, PrState};
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
@@ -183,13 +183,16 @@ impl Panel {
         };
         let rules = cockpit.rules_of(&pr.id.repo);
         let may_merge = rules.is_some_and(|rules| rules.may_merge);
-        let is_red = !pr.is_over() && pr.failed().next().is_some();
+        let may_run_again = |outcome: &Outcome| {
+            matches!(outcome, Outcome::Failed | Outcome::Cancelled) && !pr.is_over()
+        };
+        let runs_again = pr.checks.iter().any(|it| may_run_again(&it.outcome));
         let has_a_branch = pr.state == PrState::Merged
             && !pr.from_a_fork
             && rules.is_some_and(|rules| rules.may_merge && !rules.deletes_branch)
             && !cockpit.has_dropped_the_branch_of(&pr.id);
         let all = [
-            (is_red, PrOther::RunAgain),
+            (runs_again, PrOther::RunAgain),
             (may_merge && may_merge_anyway(pr), PrOther::MergeAnyway),
             (has_a_branch, PrOther::DeleteTheBranch),
         ];
