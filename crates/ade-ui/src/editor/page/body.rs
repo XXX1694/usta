@@ -9,7 +9,7 @@ use super::CodePage;
 use crate::editor::beside::{Block, beside};
 use crate::editor::disk::Shut;
 use crate::editor::document::Document;
-use crate::editor::tongue::menu;
+use crate::editor::tongue::{menu, naming as naming_of};
 use crate::editor::{glow, gutter, saying};
 use crate::fill;
 use crate::tokens::{Type, size};
@@ -40,6 +40,8 @@ impl CodePage {
         let marks = gutter::gutter(document, field, cx);
         let saying = saying::saying(read, field, cx);
         let offers = self.offering().map(|offering| menu(offering, field, cx));
+        let naming = self.renaming();
+        let naming = naming.map(|renaming| naming_of(renaming, field, cx));
         let blocks = beside(field, blocks);
         let field = Editor::new(field)
             .appearance(false)
@@ -58,6 +60,7 @@ impl CodePage {
             .child(saying)
             .child(blocks)
             .children(offers)
+            .children(naming)
             .capture_action(cx.listener(|page, enter: &Enter, window, cx| {
                 if !enter.secondary && page.takes_the_offer(window, cx) {
                     cx.stop_propagation();

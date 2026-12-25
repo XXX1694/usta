@@ -591,3 +591,50 @@ ru = { one = "Используется в {n} месте", few = "Использ
 with = ["n: count"]
 en = { one = "{n} definition", other = "{n} definitions" }
 ru = { one = "{n} определение", few = "{n} определения", many = "{n} определений" }
+
+[so_many_places]
+with = ["n: count"]
+en = { one = "{n} place", other = "{n} places" }
+ru = { one = "{n} место", few = "{n} места", many = "{n} мест" }
+
+[in_so_many_files]
+with = ["n: count", "places"]
+en = { one = "{places} in {n} file", other = "{places} in {n} files" }
+ru = { one = "{places} в {n} файле", few = "{places} в {n} файлах", many = "{places} в {n} файлах" }
+
+[swept]
+with = ["what"]
+en = "Changed {what}."
+ru = "Изменено {what}."
+
+[left_as_it_is]
+with = ["n: count", "names"]
+en = { one = "{names} changed meanwhile, left as it is.", other = "{names} changed meanwhile, left as they are." }
+ru = { one = "{names} успел измениться, его не трогали.", few = "{names} успели измениться, их не трогали.", many = "{names} успели измениться, их не трогали." }
+
+[more_files]
+with = ["n: count"]
+en = { one = "{n} more file", other = "{n} more files" }
+ru = { one = "ещё {n} файл", few = "ещё {n} файла", many = "ещё {n} файлов" }
+
+[rename_in_files]
+with = ["n: count"]
+en = { one = "Rename in {n} file", other = "Rename in {n} files" }
+ru = { one = "Переименовать в {n} файле", few = "Переименовать в {n} файлах", many = "Переименовать в {n} файлах" }
+
+[new_name]
+en = "New name"
+ru = "Новое имя"
+
+[nothing_to_rename]
+en = "Nothing to rename here"
+ru = "Здесь нечего переименовать"
+
+[not_every_file_can_change]
+with = ["n: count"]
+en = { one = "{n} file cannot be changed, so nothing was renamed", other = "{n} files cannot be changed, so nothing was renamed" }
+ru = { one = "{n} файл нельзя изменить, поэтому ничего не переименовано", few = "{n} файла нельзя изменить, поэтому ничего не переименовано", many = "{n} файлов нельзя изменить, поэтому ничего не переименовано" }
+
+[not_formatted]
+en = "Not formatted: the server gave nothing"
+ru = "Не отформатировано: сервер ничего не ответил"

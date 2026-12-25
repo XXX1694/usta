@@ -605,3 +605,19 @@ ru = "Подсказать продолжение"
 [offer_words_also]
 en = "completion autocomplete hint"
 ru = "дополнение автодополнение подсказка"
+
+[rename_symbol]
+en = "Rename the symbol"
+ru = "Переименовать символ"
+
+[rename_symbol_also]
+en = "refactor name variable"
+ru = "рефакторинг имя переменная"
+
+[format_file]
+en = "Format the file"
+ru = "Отформатировать файл"
+
+[format_file_also]
+en = "prettier tidy indent"
+ru = "форматирование отступы причесать"

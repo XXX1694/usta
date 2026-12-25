@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -48,6 +49,14 @@ pub(in crate::editor) fn unsaved_texts_of(page: &CodePage, cx: &App) -> Vec<(Pat
 }
 
 impl CodePage {
+    pub(in crate::editor) fn opened_texts(&self, cx: &App) -> HashMap<PathBuf, Rope> {
+        let all = self.opened.iter().filter_map(|(path, opened)| {
+            let field = opened.document.read(cx).field()?;
+            Some((path.clone(), field.read(cx).text().clone()))
+        });
+        all.collect()
+    }
+
     fn unsaved_texts(&self, cx: &App) -> Vec<(PathBuf, Rope)> {
         let edited = self.opened.iter().filter_map(|(path, opened)| {
             let document = opened.document.read(cx);

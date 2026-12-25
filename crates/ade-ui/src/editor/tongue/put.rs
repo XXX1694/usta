@@ -23,6 +23,13 @@ pub(super) fn word_start(text: &Rope, cursor: usize) -> usize {
     cursor - word.map(char::len_utf8).sum::<usize>()
 }
 
+pub(super) fn word_around(text: &Rope, cursor: usize) -> Range<usize> {
+    let row = text.offset_to_point(cursor).row;
+    let after = text.slice(cursor..text.line_end_offset(row)).to_string();
+    let word = after.chars().take_while(|it| is_of_a_word(*it));
+    word_start(text, cursor)..cursor + word.map(char::len_utf8).sum::<usize>()
+}
+
 fn indent_at(text: &Rope, place: usize) -> String {
     let row = text.offset_to_point(place).row;
     let line = text.slice_line(row).to_string();
@@ -69,6 +76,9 @@ mod tests {
         let places = [4 - 2..4, 6..8];
         assert_eq!(word_start(&text, 4), 2);
         assert_eq!(word_start(&text, 6), 6);
+        assert_eq!(word_around(&text, 3), 2..4);
+        assert_eq!(word_around(&text, 4), 2..4, "right behind it");
+        assert_eq!(word_around(&text, 1), 1..1);
         let snippet = Snippet::read("has($1,\n$2)");
         let put = placed(&text, &places, &snippet).unwrap();
         let now = put.edits.apply(&text.to_string()).unwrap();

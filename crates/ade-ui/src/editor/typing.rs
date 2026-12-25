@@ -158,6 +158,12 @@ pub(super) fn indent_of(text: &str, language: &str) -> TabSize {
     }
 }
 
+pub(super) fn indent_in(text: &Rope, path: &Path) -> TabSize {
+    let last = LOOKED_AT.min(text.lines_len());
+    let head = text.slice(0..text.line_start_offset(last)).to_string();
+    indent_of(&head, super::langs::of_path(&path.to_string_lossy()))
+}
+
 fn usual_indent(language: &str) -> TabSize {
     let is_wide = matches!(
         language,

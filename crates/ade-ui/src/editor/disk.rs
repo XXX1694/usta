@@ -4,11 +4,12 @@ mod recall;
 use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use ade_files::{
-    Access, Basis, Choice, Create, Draft, Drafts, Found, Kept, Left, Meeting, Now, Opened, Refused,
-    Save, Saved, Spans, Taken, Torn, Turn, Why, at_start, create, meet, open, save,
+    Access, Basis, Choice, Create, Draft, Drafts, Found, Kept, Left, Many, Meeting, Now, Opened,
+    Planned, Refused, Save, Saved, Spans, Taken, Torn, Turn, Why, at_start, create, meet, open,
+    put_back, save, write_all,
 };
 
 use gpui_kit::component::input::Rope;
@@ -199,6 +200,23 @@ impl Disk {
         if let Err(error) = self.drafts.go_along(from, to) {
             tracing::warn!(%error, "an unsaved text did not go with its file");
         }
+    }
+}
+
+impl Disk {
+    pub fn writes_many(&self, planned: Vec<Planned>) -> Many {
+        write_all(planned, &self.kept)
+    }
+
+    pub fn gives_way(&self, many: &Mutex<Many>) -> Vec<PathBuf> {
+        let mut many = many.lock().unwrap_or_else(PoisonError::into_inner);
+        many.gives_way_to_the_late(&self.kept)
+    }
+
+    pub fn puts_many_back(&self, many: &Mutex<Many>) -> Vec<PathBuf> {
+        let mut many = many.lock().unwrap_or_else(PoisonError::into_inner);
+        let written = std::mem::take(&mut many.written);
+        put_back(written, &self.kept)
     }
 }
 

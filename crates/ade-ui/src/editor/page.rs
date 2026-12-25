@@ -7,9 +7,11 @@ pub(crate) mod leaving;
 mod moving;
 mod places;
 mod shaping;
+pub mod sweeping;
 mod watching;
 
 pub use moving::renames;
+use sweeping::Swept;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,11 +30,12 @@ use super::disk::{Disk, Recall};
 use super::document::{Document, Happening};
 use super::find::Finding;
 use super::reasons::told;
-use super::tongue::{Offering, Tongues};
+use super::tongue::{Offering, Renaming, Tongues};
 use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, nothing, path, reason};
 use crate::cockpit::{Cockpit, EditFile, FileMoved, GitView};
 use crate::ids;
 use crate::tokens::space;
+
 const TRIAL_HOME: &str = "usta-code";
 
 struct Opened {
@@ -55,6 +58,8 @@ pub struct CodePage {
     pub(super) tongues: Tongues,
     pub(super) offering: Option<Offering>,
     pub(super) asking_for_offers: Option<Task<()>>,
+    pub(super) renaming: Option<Renaming>,
+    swept: Option<Swept>,
     pub(super) seen_by_git: Option<Arc<GitView>>,
     _listens: Task<()>,
     _follows: [Subscription; 5],
@@ -106,6 +111,8 @@ impl CodePage {
             tongues: Tongues::default(),
             offering: None,
             asking_for_offers: None,
+            renaming: None,
+            swept: None,
             seen_by_git: None,
             _listens: listens,
             _follows: follows,
@@ -256,6 +263,7 @@ impl CodePage {
         let who = self.who_changed(document, cx);
         let mut reasons = read.reasons();
         reasons.extend(self.reason_of_the_server(read.path(), cx));
+        reasons.extend(self.reason_of_the_sweep(read.path()));
         if let Some(told) = told(&reasons, who.as_deref()) {
             parts.push(reason::reason(told, who.as_deref(), cx).into_any_element());
         }

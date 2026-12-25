@@ -1,6 +1,10 @@
+mod act;
+
 use ade_files::Why;
 use ade_words as say;
 use gpui_kit::SharedString;
+
+pub use self::act::Act;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsaved {
@@ -41,34 +45,10 @@ pub enum Reason {
         program: &'static str,
         install: &'static str,
     },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Act {
-    TryAgain,
-    CreateAgain,
-    Discard,
-    ShowInFinder,
-    OpenIn,
-    Close,
-    ShowJoined,
-    TakeJoinedBack,
-    KeepAllMine,
-    TakeAllOthers,
-    KeepMine,
-    TakeOther,
-    NextPlace,
-    PutAllBack,
-    LeaveIt,
-    ShowRewritten,
-    PutEarlierBack,
-    LeaveTorn,
-    StartServer,
-    NotHere,
-    StartAgain,
-    CopyLastWords,
-    CopyInstall,
-    DoNotShow,
+    Swept {
+        places: usize,
+        files: usize,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -101,6 +81,7 @@ impl Reason {
             Reason::MayServe(_) => 14,
             Reason::ServerFell(_) => 15,
             Reason::NoServer { .. } => 16,
+            Reason::Swept { .. } => 17,
         }
     }
 
@@ -162,6 +143,10 @@ impl Reason {
             Reason::MayServe(program) => say::code::hints_run_the_code(program).into(),
             Reason::ServerFell(program) => say::code::server_fell(program).into(),
             Reason::NoServer { program, .. } => say::code::no_server(program).into(),
+            Reason::Swept { places, files } => {
+                let places = say::code::so_many_places(places);
+                say::code::swept(say::code::in_so_many_files(files, places)).into()
+            }
         }
     }
 
@@ -190,12 +175,13 @@ impl Reason {
             Reason::MayServe(_) => &[Act::StartServer, Act::NotHere],
             Reason::ServerFell(_) => &[Act::StartAgain, Act::CopyLastWords],
             Reason::NoServer { .. } => &[Act::CopyInstall, Act::DoNotShow],
+            Reason::Swept { .. } => &[Act::SweepBack, Act::ForgetTheSweep],
         }
     }
 }
 
 impl Unsaved {
-    fn words(self) -> &'static str {
+    pub(super) fn words(self) -> &'static str {
         match self {
             Unsaved::DiskFull => say::code::disk_full(),
             Unsaved::WriteFailed => say::code::write_failed(),
@@ -203,53 +189,6 @@ impl Unsaved {
             Unsaved::Locked => say::code::locked_since(),
             Unsaved::NoAccess => say::code::no_access_since(),
         }
-    }
-}
-
-impl Act {
-    pub fn is_first(self) -> bool {
-        matches!(self, Act::CreateAgain | Act::NextPlace | Act::StartServer)
-    }
-
-    pub fn is_undone_by_a_key(self) -> bool {
-        matches!(
-            self,
-            Act::KeepAllMine | Act::TakeAllOthers | Act::PutAllBack
-        )
-    }
-
-    pub fn label(self, who: Option<&str>) -> SharedString {
-        match self {
-            Act::TakeAllOthers => match who {
-                Some(who) => return say::code::take_all_from(who).into(),
-                None => say::code::take_all_from_disk(),
-            },
-            Act::TakeOther => match who {
-                Some(who) => return say::code::take_from(who).into(),
-                None => say::code::take_from_disk(),
-            },
-            Act::TryAgain => say::common::try_again(),
-            Act::CreateAgain => say::code::create_again(),
-            Act::Discard => say::code::discard(),
-            Act::ShowInFinder => say::common::show_in_finder(),
-            Act::OpenIn => say::code::open_in_dots(),
-            Act::Close => say::common::close(),
-            Act::ShowJoined | Act::ShowRewritten => say::code::show(),
-            Act::TakeJoinedBack => say::code::take_back(),
-            Act::KeepAllMine => say::code::keep_all_mine(),
-            Act::KeepMine => say::code::keep_mine(),
-            Act::NextPlace => say::code::next_place(),
-            Act::PutAllBack => say::code::put_all_back(),
-            Act::LeaveIt | Act::LeaveTorn => say::code::leave_it(),
-            Act::PutEarlierBack => say::code::put_earlier_back(),
-            Act::StartServer => say::code::start_server(),
-            Act::NotHere => say::code::not_here(),
-            Act::StartAgain => say::code::start_again(),
-            Act::CopyLastWords => say::code::copy_last_words(),
-            Act::CopyInstall => say::code::copy_install(),
-            Act::DoNotShow => say::code::do_not_show(),
-        }
-        .into()
     }
 }
 
@@ -272,7 +211,7 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 19] = [
+    const EVERY: [Reason; 20] = [
         Reason::Clash { at: 0, places: 2 },
         Reason::WrittenOver { at: 0, places: 2 },
         Reason::Torn,
@@ -294,6 +233,10 @@ mod tests {
         Reason::NoServer {
             program: "gopls",
             install: "",
+        },
+        Reason::Swept {
+            places: 12,
+            files: 3,
         },
     ];
 
@@ -369,6 +312,14 @@ mod tests {
         assert_eq!(
             said_of(Some("Claude"), &over, Tongue::English),
             "Claude wrote over your save in 2 places. | Put all mine back, Leave it | "
+        );
+        let swept = [Reason::Swept {
+            places: 12,
+            files: 3,
+        }];
+        assert_eq!(
+            said(&swept, Tongue::Russian),
+            "Изменено 12 мест в 3 файлах. | Отменить, Закрыть | "
         );
         assert_eq!(told(&over, None).unwrap().place, Some((1, 2)));
         assert!(told(&over, None).unwrap().waits && !told(&joined, None).unwrap().waits);

@@ -44,6 +44,8 @@ impl CodePage {
             Act::ShowRewritten => front.update(cx, |document, cx| {
                 document.shows_what_was_rewritten(cx);
             }),
+            Act::SweepBack => self.sweeps_back(window, cx),
+            Act::ForgetTheSweep => self.forgets_the_sweep(cx),
             Act::StartServer
             | Act::NotHere
             | Act::StartAgain

@@ -30,11 +30,15 @@ actions!(
         FindTheReferences,
         SymbolsHere,
         SymbolsOfTheProject,
-        OfferWords
+        OfferWords,
+        RenameSymbol,
+        FormatFile
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 18] = [
+pub(super) const NEED_A_FILE: [&str; 20] = [
+    "usta::RenameSymbol",
+    "usta::FormatFile",
     "usta::OfferWords",
     "usta::FindTheReferences",
     "usta::SymbolsHere",
@@ -143,6 +147,18 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::offer_words_also,
             || Box::new(OfferWords),
         ),
+        line(
+            say::commands::rename_symbol,
+            IconName::Replace,
+            say::commands::rename_symbol_also,
+            || Box::new(RenameSymbol),
+        ),
+        line(
+            say::commands::format_file,
+            IconName::Code,
+            say::commands::format_file_also,
+            || Box::new(FormatFile),
+        ),
     ]
 }
 
@@ -165,6 +181,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-o", SymbolsHere, here),
         KeyBinding::new("cmd-t", SymbolsOfTheProject, here),
         KeyBinding::new("ctrl-space", OfferWords, here),
+        KeyBinding::new("f2", RenameSymbol, here),
     ]
 }
 
@@ -217,6 +234,12 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<OfferWords>(shell, handle, cx, |page, _, cx| {
         page.asks_for_offers_here(cx);
+    });
+    on_the_page::<RenameSymbol>(shell, handle, cx, |page, window, cx| {
+        page.starts_to_rename(window, cx);
+    });
+    on_the_page::<FormatFile>(shell, handle, cx, |page, window, cx| {
+        page.forms(window, cx);
     });
     on_the_page::<FindTheReferences>(shell, handle, cx, |page, window, cx| {
         page.leads(Lead::References, window, cx);
