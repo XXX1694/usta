@@ -12,7 +12,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 use tracing_subscriber::util::SubscriberInitExt as _;
 
-use crate::closed::Part;
+use crate::closed::{self, Part};
 use crate::cockpit::{Cockpit, Person};
 use crate::column_head;
 use crate::demo;
@@ -103,7 +103,13 @@ pub fn run(launch: Launch) -> Result<()> {
     });
     let host = launch.bridge_home().zip(launch.store_path());
     let host = host.and_then(|(home, store)| {
-        terminals::link_to_the_host(runtime.handle(), &home, &store, &bus)
+        terminals::link_to_the_host(
+            runtime.handle(),
+            &home,
+            &store,
+            &bus,
+            closed::agents_outlive_the_window(),
+        )
     });
     let hearing = launch.bridge_home().map(|home| {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);

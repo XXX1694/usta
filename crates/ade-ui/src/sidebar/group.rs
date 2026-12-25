@@ -21,7 +21,7 @@ use crate::fault::sign_in_a_list;
 use crate::fill;
 use crate::shortcuts::AddProject;
 use crate::surface::pointed_row;
-use crate::tokens::{Type, radius, size, space, toc};
+use crate::tokens::{Type, kit, radius, size, space, toc};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 use crate::{ids, projects};
@@ -215,7 +215,7 @@ impl Sidebar {
 }
 
 fn room_for_a_menu() -> Div {
-    div().flex_none().size_8()
+    div().flex_none().size(kit::ICON_BUTTON)
 }
 
 fn under_air(row: impl IntoElement) -> AnyElement {
