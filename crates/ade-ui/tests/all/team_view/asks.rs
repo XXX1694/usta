@@ -176,20 +176,6 @@ fn a_column_made_narrower_on_a_page_takes_allow_away(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_request_brings_the_chat_back_from_behind_a_replay(cx: &mut TestAppContext) {
-    let mut set = set(Scene::Team, WIDE, cx);
-    let is_dim = |set: &mut super::stage::Set<'_>| {
-        set.cockpit
-            .read_with(set.cx, |cockpit, _| cockpit.has_stepped_back())
-    };
-    set.click(ids::TEAM_REPLAY);
-    assert!(is_dim(&mut set));
-    set.cue(2);
-    set.rest();
-    assert!(!is_dim(&mut set), "somebody waits for an answer");
-}
-
-#[gpui_kit::test]
 fn of_several_requests_one_card_stands_beside_and_none_out_of_sight(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, NARROW, cx);
     set.cue(2);

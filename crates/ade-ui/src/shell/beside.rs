@@ -12,7 +12,7 @@ use crate::ids;
 use crate::kept::kept;
 use crate::sidebar::CarriedSession;
 use crate::theme::layout;
-use crate::tokens::{beside as token, radius, space, team};
+use crate::tokens::{beside as token, radius, space};
 
 struct Border;
 
@@ -57,17 +57,13 @@ impl Shell {
         let front = view.front_half();
         let beside = front.other();
         let is_pair = view.beside_shown().is_some();
-        let steps_back = view.has_stepped_back();
         let (left, right) = view.halves(room);
         let width = match beside {
             Half::Left => left,
             Half::Right => right,
         };
         let moving = self.halves.follow(is_pair, (beside, width), window, cx);
-        let chat = div()
-            .size_full()
-            .when(steps_back, |chat| chat.opacity(team::STEPS_BACK))
-            .child(kept(&self.session));
+        let chat = div().size_full().child(kept(&self.session));
         if !is_pair && moving.is_at_rest() {
             return chat.into_any_element();
         }

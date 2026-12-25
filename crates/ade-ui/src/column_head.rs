@@ -136,7 +136,7 @@ fn waiting_button(cockpit: &Entity<Cockpit>, sign: Sign, worded: bool, cx: &App)
         return None;
     }
     let chat = view.shown_session();
-    let chat = chat.filter(|_| view.commit_read().is_none() && !view.terminal_maximized());
+    let chat = chat.filter(|_| view.commit_read().is_none() && !view.panel_is_whole());
     let open = chat.and_then(|id| view.state().session(id));
     let in_sight =
         open.is_some_and(|session| view.state().section_of(session) == HomeKey::NeedsYou);

@@ -17,6 +17,7 @@ pub mod news;
 pub mod night;
 pub mod reading;
 pub mod scale;
+pub mod score;
 pub mod services;
 pub mod share;
 pub mod shelf;

@@ -104,7 +104,6 @@ impl Known {
 pub(super) struct TeamsOf {
     teams: HashMap<SessionId, Teams>,
     known: RefCell<HashMap<SessionId, Rc<Known>>>,
-    replays: bool,
 }
 
 impl TeamsOf {
@@ -315,27 +314,5 @@ impl Cockpit {
 
     pub(crate) fn awaited(&self) -> Option<Awaited> {
         self.state().awaited(self.selected_session()?)
-    }
-
-    pub(crate) fn steps_back(&mut self, replays: bool, cx: &mut Context<Self>) {
-        if self.state.teams.replays != replays {
-            self.state.teams.replays = replays;
-            cx.notify();
-        }
-    }
-
-    pub fn has_stepped_back(&self) -> bool {
-        let is_here = self.panel_session() == self.selected();
-        let is_seen = is_here && self.panel_shown() && self.panel_tab() == PanelTab::Team;
-        self.state.teams.replays && is_seen && !self.asks_something()
-    }
-
-    fn asks_something(&self) -> bool {
-        let session = self.selected_session();
-        session.is_some_and(|session| {
-            let told = self.state().timeline(session.id);
-            let is_open = told.is_some_and(|told| told.awaiting_user().is_some());
-            is_open || session.agent_status == AgentStatus::NeedsYou
-        })
     }
 }

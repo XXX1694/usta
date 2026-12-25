@@ -49,16 +49,13 @@ fn fifteen_agents_at_work_are_drawn_within_the_frame_budget(cx: &mut TestAppCont
 
 #[gpui_kit::test]
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
-fn a_replay_of_fifteen_agents_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+fn a_score_of_fifteen_agents_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
     let (shell, cx) = crowd(cx);
-    let team = team_of(&shell, cx);
-    cx.update(|window, cx| window.click(ids::TEAM_REPLAY, cx));
-    assert!(team.read_with(cx, |team, _| team.is_a_replay()));
-    let mut frames = Frames::new("team_15_agents_replay");
+    cx.update(|window, cx| window.click(ids::TEAM_WHOLE, cx));
+    pass(SETTLE_TICKS, cx);
+    let mut frames = Frames::new("team_15_agents_score");
     for _ in 0..FRAMES {
-        frames.frame(cx, |cx| {
-            cx.executor().advance_clock(Duration::from_micros(16_667));
-        });
+        frames.frame(cx, |cx| cx.executor().advance_clock(BEAT));
     }
-    within_budget(frames.report(), "a replay of fifteen agents");
+    within_budget(frames.report(), "a score of fifteen agents");
 }
