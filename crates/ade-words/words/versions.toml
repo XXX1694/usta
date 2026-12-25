@@ -50,3 +50,27 @@ ru = "Открывается без предупреждения macOS"
 [russian]
 en = "Usta speaks Russian"
 ru = "Usta говорит по-русски"
+
+[own_looks]
+en = "Themes of your own"
+ru = "Свои темы"
+
+[change_a_message]
+en = "Change a message you sent"
+ru = "Отправленное можно изменить"
+
+[steady_chat]
+en = "The chat stays in place"
+ru = "Чат стоит на месте"
+
+[asks_before]
+en = "Asks before the irreversible"
+ru = "Спрашивает перед необратимым"
+
+[own_keys]
+en = "Shortcuts of your own"
+ru = "Свои сочетания клавиш"
+
+[a_minute]
+en = "A demo of one minute"
+ru = "Демо за одну минуту"

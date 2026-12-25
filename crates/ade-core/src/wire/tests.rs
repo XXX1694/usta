@@ -8,8 +8,10 @@ use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
+use crate::forge::{Followed, Repo};
 use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
+use crate::lack::Lack;
 use crate::project::Project;
 use crate::proof::Proof;
 use crate::queue::{Facts, Morning, QueueDraft, QueueReason, QueueRules, QueuedTask};
@@ -19,11 +21,12 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 17] = [
+const KINDS: [&str; 18] = [
     "activity",
     "agent_spent",
     "change",
     "checkpoint",
+    "forge",
     "go_back",
     "handoff",
     "project",
@@ -53,6 +56,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Forge(..) => "forge",
         BusEvent::Change(..) => "change",
         BusEvent::QueueTask(_) => "queue_task",
         BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
@@ -109,6 +113,9 @@ fn one_of_each() -> Vec<BusEvent> {
         left_a_command: false,
     };
     let morning = Morning::of(&queued, facts, now);
+    let shop = Repo::at("git@github.com:harbor/app.git").unwrap();
+    let mut followed = Followed::found(&shop.pr(42), "feature/splits");
+    followed.lack = Some(Lack::Limited { until: Some(now) });
     vec![
         BusEvent::QueueMorning(Arc::new(morning)),
         BusEvent::QueueTaskRemoved(queued.id),
@@ -135,6 +142,7 @@ fn one_of_each() -> Vec<BusEvent> {
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),
     ]

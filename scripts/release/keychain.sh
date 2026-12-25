@@ -1,8 +1,14 @@
 #!/bin/sh
 set -eu
-if [ -z "${CERTIFICATE:-}" ]; then
+missing=""
+[ -n "${CERTIFICATE:-}" ] || missing="$missing USTA_CERTIFICATE"
+[ -n "${CERTIFICATE_PASSWORD:-}" ] || missing="$missing USTA_CERTIFICATE_PASSWORD"
+[ -n "${APPLE_ID:-}" ] || missing="$missing USTA_APPLE_ID"
+[ -n "${APPLE_PASSWORD:-}" ] || missing="$missing USTA_APPLE_PASSWORD"
+[ -n "${APPLE_TEAM:-}" ] || missing="$missing USTA_APPLE_TEAM"
+if [ -n "$missing" ]; then
   echo "certificate=none"
-  echo "no certificate here: the image is signed and published by scripts/release/finish.sh on another Mac" >&2
+  echo "not here:$missing. The image is signed, notarized and published by scripts/release/finish.sh on another Mac" >&2
   exit 0
 fi
 room="${RUNNER_TEMP:?this runs on GitHub only}"
@@ -17,7 +23,5 @@ rm "$room/usta.p12"
 security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
 security list-keychains -d user -s "$keychain" login.keychain-db
 security default-keychain -d user -s "$keychain"
-if [ -n "${APPLE_ID:-}" ]; then
-  xcrun notarytool store-credentials usta-notary --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM" >&2
-fi
+xcrun notarytool store-credentials usta-notary --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM" >&2
 echo "certificate=here"

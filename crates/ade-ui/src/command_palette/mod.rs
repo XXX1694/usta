@@ -14,7 +14,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, PanelTab};
 use crate::session::back;
 use crate::text_size::within;
 use crate::theme::layout;
@@ -35,6 +35,7 @@ struct Palette {
     sought: Sought,
     shown: Vec<Section>,
     talks: Talks,
+    words: String,
     _reading: Task<()>,
 }
 
@@ -72,7 +73,11 @@ impl Palette {
         cx: &mut Context<Self>,
     ) -> Self {
         let sections = sections(cockpit.read(cx), cx);
-        let read = cockpit.update(cx, |cockpit, cx| cockpit.earlier_titles(cx));
+        cockpit.update(cx, |cockpit, cx| cockpit.look_for_servers(cx));
+        let read = cockpit.update(cx, |cockpit, cx| {
+            cockpit.look_at_decisions(cx);
+            cockpit.earlier_titles(cx)
+        });
         let reading = cx.spawn(async move |this, cx| {
             let titles = read.await;
             this.update(cx, |this, cx| {
@@ -94,6 +99,7 @@ impl Palette {
             has_read: false,
             sought: Sought::default(),
             talks: Talks::default(),
+            words: String::new(),
             _reading: reading,
         };
         if !words.is_empty() {
@@ -105,12 +111,15 @@ impl Palette {
     fn seek(&mut self, cx: &mut Context<Self>) {
         let earlier = (self.earlier.as_slice(), self.earlier_stands);
         self.shown = found(&self.sections, earlier, &self.sought);
+        let decided = rows::decided(self.cockpit.read(cx), &self.words);
+        self.shown.extend(decided);
         self.shown.extend(self.talks.section());
         cx.notify();
     }
 
     fn typed(&mut self, query: &str, cx: &mut Context<Self>) {
         self.sought = Sought::new(query);
+        query.trim().clone_into(&mut self.words);
         self.earlier_stands = match self.has_read {
             true => Earlier::Ranked,
             false => Earlier::Last,
@@ -136,28 +145,47 @@ impl Palette {
         let Some(row) = self.row_at(at) else {
             return;
         };
-        match row.target {
+        match &row.target {
             Target::Run(_) | Target::More => {}
-            Target::Back(session, ref point) => {
-                let (cockpit, point) = (self.cockpit.clone(), Rc::clone(point));
+            Target::Services => self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.show_panel(PanelTab::Preview, cx);
+                cockpit.show_services(cx);
+            }),
+            Target::Connections => self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.show_settings(cx)),
+            Target::Server(name) => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_a_server(name, window, cx));
+            }
+            Target::Back(session, point) => {
+                let (cockpit, session, point) = (self.cockpit.clone(), *session, Rc::clone(point));
                 window.defer(cx, move |window, cx| {
                     back::open(&cockpit, session, &point, window, cx);
                 });
             }
             Target::Place(place) => {
+                let place = *place;
                 let words = self.state.read(cx).query(cx).to_string();
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_place(place, words, cx));
             }
+            Target::Decision(project, file) => {
+                let (project, file) = (*project, file.clone());
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.show_decision(project, file, cx));
+            }
             Target::Session(id) => {
+                let id = *id;
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
             }
             Target::Project(id) => {
+                let id = *id;
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_project(id, cx));
             }
-            Target::Step(action, of) if self.cockpit.read(cx).shown_session() == Some(of) => {
+            Target::Step(action, of) if self.cockpit.read(cx).shown_session() == Some(*of) => {
                 window.dispatch_action(action(), cx);
             }
             Target::Step(..) => shortcuts::say_it_is_too_late(window, cx),
@@ -176,7 +204,11 @@ fn item(row: &Rc<Row>) -> CommandItem {
         | Target::Session(_)
         | Target::Project(_)
         | Target::Place(_)
+        | Target::Server(_)
+        | Target::Services
+        | Target::Connections
         | Target::Back(..)
+        | Target::Decision(..)
         | Target::More => item,
     }
 }

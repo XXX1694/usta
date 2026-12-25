@@ -1,6 +1,7 @@
 use super::act::Act;
 use super::call::Call;
 use super::step::Found;
+use crate::guard::rollout;
 
 const REMOVES: [&str; 5] = ["rm", "rmi", "prune", "kill", "down"];
 const STARTS: [&str; 6] = ["run", "up", "start", "restart", "pull", "create"];
@@ -18,22 +19,17 @@ const UNDOES: [&str; 4] = ["reset", "down", "down-to", "redo"];
 const DESTROYS: [&str; 4] = ["destroy", "rm", "remove", "delete"];
 
 pub(super) fn act(call: Call<'_>) -> Option<Found> {
+    if let Some(act) = rollout::act(call) {
+        return Some(Found::Does(act));
+    }
     let rest = call.rest();
     let sub = rest.first().copied().unwrap_or_default();
     let known = match call.program {
         "docker" | "docker-compose" | "podman" => docker(call),
-        "terraform" => match sub {
-            "apply" if call.has(&["-destroy", "--destroy"]) => Some(Act::DeleteOnAServer),
-            "apply" => Some(Act::Deploy),
-            "destroy" => Some(Act::DeleteOnAServer),
-            _ => None,
-        },
         "kubectl" => match sub {
             "get" | "describe" if rest.iter().any(|word| word.contains("secret")) => {
                 Some(Act::ReadSecrets)
             }
-            "apply" | "rollout" => Some(Act::Deploy),
-            "delete" => Some(Act::DeleteOnAServer),
             _ => None,
         },
         "vercel" | "netlify" | "fly" | "flyctl" | "firebase" => {

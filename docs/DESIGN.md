@@ -573,3 +573,33 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - Words that were not in the design: "Some files stayed in the project", "Got it", "These stay in the project: …", "… could not be brought along."
 
 - "Switch to Auto" is the last and a quiet word of a card, after Reply, with what it means in its tooltip. In a narrow card it takes the second line.
+
+## Since 0.7.0
+
+- **A PR in the foot of Changes**: a sign, the line, under it the reason when something is missing. Amber stands only at a failed check, a conflict and asked changes; the green tick only at "all checks passed" and "merged". Without a connection the last line stands grey with its time.
+- While there are edits, commits to push or newer commits on the server, the PR is one quiet line above them.
+- Words that look like a key are named before everybody sees them, and the button says Open anyway.
+- `Sign::GoesThere` is a quiet dot: something works, but not here.
+- Foreign text in the form stands behind a hairline on the left, six lines of it, with the name of its author and `outside`.
+- From an issue… under the empty Task lists the open issues assigned to you; the last row searches all of them on the server. Arrows walk, Enter takes, Escape goes back to the form.
+- The question of a merge stands in the place of the foot, not in a dialog; Escape takes it back. With a failed check that is not required the button is neutral, and Enter means Cancel.
+- After a refusal the button rests for a second (`waits::AFTER_A_REFUSAL`), so that the second click of a double click meets nothing.
+- The word of the button turns from Merge to Merging and Merged like Commit and Push (`Act::MergePr`); a refusal puts the button back at once, so that its reason is read first.
+- `size::CHECK` is the height of a row of a check, `layout::{PR_TITLE_LINES, COMMENT_LINES}` cut a title and a comment.
+- Someone outside of the repository is called `outside` beside the name, and hidden text that was removed is told under the comment.
+- A card of the guard is the usual card without "Always allow", with Allow neutral and one quiet line in Auto: "Usta asks about this in Auto too".
+- The card of such a request has the usual title, one line "This session has text by devon." and a quiet "Stop asking here…" after "Reply". No line about Auto: the reason is already said.
+- A wait that shows no progress of its own is counted (`0:42`, tabular figures) beside its sentence. From 90 s on a second, quiet line offers another way.
+- A hint is a line of `meta` in muted ink with a hand before it and a cross behind it, in the layout and never over it. It is neither turquoise nor amber. It comes in 160 ms and folds with the one motion.
+- Settings → Shortcuts is one column with a search by name and by keys. The keys of a row are its button, the whole list is one Tab stop with ↑ ↓ inside. While it records, the ring stands around "Press new keys. Esc cancels, ⌫ removes."; Tab leaves. A changed row has a small dot and "Usual" under the pointer or the keyboard.
+- Refused with one sentence and no colour: a bare letter, what macOS keeps, what text fields need, whatever a terminal takes (⌥ with anything, ⌃ with anything but Tab, `` ` ``, 0, 1 and 9), ⌘⏎ and ⌘2 … ⌘9.
+- The command that lost its key is lit for a second and fades. Reduce motion: no light.
+- The main window never leaves the keyboard on what is gone: when the element that held it leaves (⌘, from a chat), the page takes it (`Shell::keeps_the_keyboard`), and Tab goes on from there. The panel in a window of its own did this already.
+- The strip of the demo has a line for every act and stays at the bottom of the window. After the commit it holds the one turquoise action, "Try it on your project", and the quiet "Watch again".
+- The demo leads to the next place only while the person stands where it left them. The Terminal tab is not there in the demo.
+- The dialog has one turquoise action, "Copy and open GitHub". The block that goes with the words is the code inset, whole or scrolled, never folded. A line that looks like a key is warned about in plain ink and not forbidden.
+- **A log of a server**: a row under "On servers" with the command as its quiet word while it runs. "Errors" is open first. A group is `×14`, the line in mono, the time at the end; one example opens under it on the inset ground.
+- **A service**: `ROW_XL`, a sign, the name in 104, the state in quiet ink, the port, one word for the act, ⋯ under the pointer. Green dot up, ring starting, red cross failed, unhealthy or restarting, empty circle stopped, dash paused. A service without a health check is "running", never "healthy".
+- **What stands in the way of a service** is said under its row: the fact in medium, the way out in quiet ink.
+- **The question about a file** is a card under the list, its button neutral: "Allow and start", then "Open the file".
+- A phone that gives its place to another stays inside the new room from the first frame (`Laid::within`).

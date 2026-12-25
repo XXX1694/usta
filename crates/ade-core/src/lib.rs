@@ -11,6 +11,9 @@ pub mod disk;
 pub mod enclosed;
 pub mod error;
 pub mod fact;
+pub mod forge;
+pub mod given;
+pub mod guard;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
@@ -21,6 +24,7 @@ pub mod listens;
 pub mod made;
 pub mod model;
 pub mod open_files;
+mod plain;
 pub mod prefs;
 mod private;
 pub mod program;
@@ -32,9 +36,11 @@ pub mod reply;
 pub mod rested;
 pub mod session;
 mod shell;
+pub mod shell_steps;
 pub mod spending;
 pub mod spent;
 pub mod store;
+pub mod strangers;
 pub mod team;
 pub mod telemetry;
 pub mod tidies;
@@ -59,7 +65,10 @@ pub use bus::{
 pub use change::SessionChange;
 pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};
-pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Returns, Scene, Staged};
+pub use demo::{
+    Call, Called, DemoConfig, DemoFeed, MINUTE_TASK, Played, Player, Returns, Scene, Shows, Staged,
+    Telling, minute,
+};
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
@@ -73,9 +82,15 @@ pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
-pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
+pub use plain::plain;
+pub use prefs::{
+    Density, HintsSeen, LocalModel, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES,
+    TextSize,
+};
 pub use private::is_private;
-pub use program::{Answer, Leash, Program, ProgramError, find_program};
+pub use program::{
+    Answer, Environment, Flow, Leash, Piece, Program, ProgramError, end_all_flows, find_program,
+};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use queue::{

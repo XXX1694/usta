@@ -8,7 +8,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, div};
 
 use super::comment::without_its_file;
+use super::drafting::form;
 use super::footer::footer;
+use super::merging::question;
+use super::sheet::sheet;
 use crate::cockpit::{GitNote, GitView};
 use crate::fault::{Fault, Notice};
 use crate::format::home_path;
@@ -26,17 +29,31 @@ pub(super) fn review(
 ) -> AnyElement {
     let cockpit = panel.cockpit.read(cx);
     let busy = cockpit.git_busy(session.id);
-    let body = if view.files.is_empty() {
+    let followed = panel.sheet_of(session.id, view, cx);
+    let seen = followed
+        .as_ref()
+        .and_then(|followed| followed.seen.as_ref());
+    let body = if let Some(drafting) = panel.shown_form(session.id).filter(|_| seen.is_none()) {
+        form(panel, session.id, drafting, cx)
+    } else if let Some(pr) = seen {
+        sheet(panel, session, view, pr, cx)
+    } else if view.files.is_empty() {
         clean(view, cx).into_any_element()
     } else {
         super::file_rows(panel, cx)
     };
+    let known = cockpit.pr_of(session.id);
+    let known = known.and_then(|known| known.seen.as_ref());
+    let asks = known.and_then(|pr| question(panel, session.id, pr, cx));
     v_flex()
         .size_full()
         .child(div().flex_1().min_h_0().child(body))
         .children(without_its_file(panel, session.id, &view.files, cx))
         .children(noted(panel, session.id, panel.a_fault_yields(view, cx), cx))
-        .child(footer(panel, session, view, busy, cx))
+        .child(match asks {
+            Some(asks) => asks,
+            None => footer(panel, session, view, busy, cx).into_any_element(),
+        })
         .into_any_element()
 }
 

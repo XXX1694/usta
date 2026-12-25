@@ -28,7 +28,7 @@ pub(super) struct Shown {
 
 const DECEMBER: usize = 11;
 
-static OLDEST_FIRST: [Version; 9] = [
+static OLDEST_FIRST: [Version; 12] = [
     Version {
         tag: "0.1.0-beta.12",
         day: Some(Day(23, DECEMBER)),
@@ -74,6 +74,29 @@ static OLDEST_FIRST: [Version; 9] = [
         day: Some(Day(25, DECEMBER)),
         lines: &[say::versions::russian, say::news::feather],
     },
+    Version {
+        tag: "0.6.2-beta.32",
+        day: Some(Day(25, DECEMBER)),
+        lines: &[
+            say::news::beside,
+            say::versions::own_looks,
+            say::versions::change_a_message,
+        ],
+    },
+    Version {
+        tag: "0.6.3-beta.33",
+        day: Some(Day(25, DECEMBER)),
+        lines: &[say::versions::steady_chat],
+    },
+    Version {
+        tag: "0.7.0-beta.34",
+        day: Some(Day(26, DECEMBER)),
+        lines: &[
+            say::versions::asks_before,
+            say::versions::own_keys,
+            say::versions::a_minute,
+        ],
+    },
 ];
 
 impl Version {
@@ -114,11 +137,11 @@ mod tests {
 
     #[test]
     fn the_wing_ends_with_the_version_that_runs() {
-        assert_eq!(tags("0.6.1-beta.31").len(), OLDEST_FIRST.len());
-        assert_eq!(tags("0.6.1-beta.33").last().unwrap(), "0.6.1-beta.33");
-        assert_eq!(tags("0.6.1-beta.33").len(), OLDEST_FIRST.len());
-        let next = tags("0.7.0-beta.40");
-        assert_eq!(next.last().unwrap(), "0.7.0-beta.40");
+        assert_eq!(tags("0.7.0-beta.34").len(), OLDEST_FIRST.len());
+        assert_eq!(tags("0.7.0-beta.35").last().unwrap(), "0.7.0-beta.35");
+        assert_eq!(tags("0.7.0-beta.35").len(), OLDEST_FIRST.len());
+        let next = tags("0.8.0-beta.40");
+        assert_eq!(next.last().unwrap(), "0.8.0-beta.40");
         assert_eq!(next.len(), OLDEST_FIRST.len() + 1);
         assert_eq!(tags("0.3.0-beta.18").len(), 3, "nothing of the future");
     }

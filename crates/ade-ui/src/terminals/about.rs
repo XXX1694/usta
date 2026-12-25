@@ -5,15 +5,23 @@ use serde_json::Value;
 use super::Launch;
 use super::agents::Origin;
 use super::preset::Preset;
-use super::run::{PUSH_TAB, RUN_TAB, SETUP_TAB};
+use super::run::{PUSH_TAB, RUN_TAB, SERVICE_SHELL_TAB, SERVICES_TAB, SETUP_TAB};
 
-const LINES: [&str; 3] = [RUN_TAB, SETUP_TAB, PUSH_TAB];
+const LINES: [&str; 5] = [
+    RUN_TAB,
+    SETUP_TAB,
+    PUSH_TAB,
+    SERVICES_TAB,
+    SERVICE_SHELL_TAB,
+];
 
 pub(super) fn told(launch: &Launch) -> Value {
     let from = match &launch.origin {
         Origin::Agent { kind, resumed } => From::Agent(*kind, resumed.clone()),
         Origin::Preset(preset) => From::Preset(preset.told().to_owned()),
         Origin::Line(name) => From::Line((*name).to_owned()),
+        Origin::Server(name) => From::Server(name.clone()),
+        Origin::Log(name) => From::Log(name.clone()),
     };
     let about = About {
         from,
@@ -35,6 +43,8 @@ pub(super) fn read(about: Value) -> Option<Launch> {
         From::Agent(kind, resumed) => Origin::Agent { kind, resumed },
         From::Preset(name) => Origin::Preset(Preset::called(&name)?),
         From::Line(name) => Origin::Line(LINES.into_iter().find(|line| *line == name)?),
+        From::Server(name) => Origin::Server(name),
+        From::Log(name) => Origin::Log(name),
     };
     Some(Launch {
         origin,
@@ -62,6 +72,9 @@ mod tests {
             Origin::Line(RUN_TAB),
             Origin::Line(SETUP_TAB),
             Origin::Line(PUSH_TAB),
+            Origin::Line(SERVICES_TAB),
+            Origin::Server("harbor-web".to_owned()),
+            Origin::Log("harbor-web".to_owned()),
         ];
         for origin in origins {
             let launch = Launch {
