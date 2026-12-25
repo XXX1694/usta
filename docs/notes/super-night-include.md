@@ -13,8 +13,6 @@
 - Build folders (`node_modules`, `target`) are cloned again into a worktree that is used again when they are gone there. Before, only a new worktree got them.
 - The pool holds up to 16 worktrees of a project; a person's own setting still ends at 4 (`MOST_FOR_A_PERSON`), the rest is for the queue of the night.
 
-- **A look of Usta at the index no longer holds it** (`ade-git/src/undo.rs`, `staged`), see the note of `super/steady-merge`.
-
 ## Known issues
 
 - 20 000 listed files take about 12 s in a debug build; a list of a few keys costs nothing one sees. The pool is locked meanwhile.
