@@ -23,5 +23,7 @@ fi
 told() { /usr/libexec/PlistBuddy -c "Print $1" "$app/Contents/Info.plist"; }
 is="$(told CFBundleShortVersionString) ($(told CFBundleVersion))"
 [ "$is" = "$version ($build)" ] || { echo "the image holds $is, not $version ($build)" >&2; exit 1; }
+host="$("$app/Contents/MacOS/usta-host" --version)"
+[ "$host" = "usta-host $version" ] || { echo "the image holds ${host:-no usta-host}, not $version" >&2; exit 1; }
 perl -e 'alarm 60; exec @ARGV' "$app/Contents/MacOS/Usta" --smoke --data "$room/smoke.db"
 echo "the image holds $is and draws its first frame"
