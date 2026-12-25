@@ -6,6 +6,7 @@ mod git;
 mod memory;
 mod minute;
 mod phones;
+mod rule;
 mod services;
 
 use std::collections::VecDeque;
@@ -150,6 +151,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         }
         if scene.has_a_collision() {
             collide::set(cockpit, cx);
+        }
+        if let Some(shown) = shown.filter(|_| scene == Scene::Rule) {
+            rule::offer(cockpit, shown, cx);
         }
         if let Some(shown) = shown {
             cockpit.stages_the_points(shown, &returns.points);

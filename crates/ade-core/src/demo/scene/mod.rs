@@ -55,6 +55,7 @@ pub enum Scene {
     Queue,
     Morning,
     Win,
+    Rule,
     Permission,
     PermissionEdit,
     PermissionDelete,
@@ -96,7 +97,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 36] = [
+    pub const ALL: [Scene; 37] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -105,6 +106,7 @@ impl Scene {
         Scene::Queue,
         Scene::Morning,
         Scene::Win,
+        Scene::Rule,
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
@@ -145,6 +147,7 @@ impl Scene {
             Scene::Queue => "queue",
             Scene::Morning => "morning",
             Scene::Win => "win",
+            Scene::Rule => "rule",
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
@@ -227,7 +230,7 @@ impl Scene {
 
     fn star(self) -> &'static Role {
         match self {
-            Scene::Chat => &splits::ROLE,
+            Scene::Chat | Scene::Rule => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
             Scene::Home | Scene::HomeAway | Scene::Collide => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,

@@ -7,6 +7,7 @@ use ade_project::knowledge::{
 };
 
 use crate::cockpit::Person;
+use crate::demo_ground::DemoGround;
 
 #[derive(Clone)]
 pub(super) struct Ground {
@@ -14,6 +15,7 @@ pub(super) struct Ground {
     pub(super) project: String,
     pub(super) home: Option<PathBuf>,
     pub(super) person: Option<Person>,
+    pub(super) demo: Option<DemoGround>,
 }
 
 pub(super) struct Looked {
@@ -23,6 +25,15 @@ pub(super) struct Looked {
 }
 
 impl Ground {
+    pub(super) fn in_the_demo(mut self) -> Self {
+        if let Some(demo) = &self.demo {
+            self.root = demo.root.clone();
+            let home = demo.person.clone();
+            self.person = Some(Person { home, config: None });
+        }
+        self
+    }
+
     fn known(&self) -> Knowledge {
         let nobody = self.root.join(".ade").join("nobody");
         let home = self.person.as_ref().map_or(&nobody, |person| &person.home);
@@ -51,6 +62,9 @@ impl Ground {
     }
 
     pub(super) fn look(&self, rule: &NewRule) -> Looked {
+        if let Some(demo) = &self.demo {
+            demo.stand();
+        }
         let meets = rule.meets(&self.known());
         let kept = match &meets {
             Meets::TheSame(spot) if self.holds(&spot.file, rule) => Some(spot.file.clone()),

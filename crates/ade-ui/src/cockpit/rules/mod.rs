@@ -97,8 +97,9 @@ impl Cockpit {
             project: project.to_string(),
             home: self.home(),
             person: self.person.clone(),
+            demo: self.demo_ground.clone(),
         };
-        Some((project, ground))
+        Some((project, ground.in_the_demo()))
     }
 
     pub fn hears_an_offer(&mut self, event: &TraceEvent, cx: &mut Context<Self>) {
@@ -266,7 +267,8 @@ impl Cockpit {
         file: PathBuf,
         cx: &Context<Self>,
     ) -> Option<gpui_kit::Task<Result<(), String>>> {
-        let root = self.state.project(project)?.root.clone();
+        let demo = self.demo_ground.as_ref().map(|demo| demo.root.clone());
+        let root = demo.or_else(|| Some(self.state.project(project)?.root.clone()))?;
         let trash = Trash::of(cx);
         Some(cx.background_spawn(async move {
             let root = root.canonicalize().unwrap_or(root);

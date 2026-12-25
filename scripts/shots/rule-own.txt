@@ -1,0 +1,4 @@
+# scene win
+wait 500
+click id:rule-sign-00000008-0000-4000-8000-000000000001
+wait 1200

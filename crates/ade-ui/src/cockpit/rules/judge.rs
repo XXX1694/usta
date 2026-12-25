@@ -46,6 +46,7 @@ impl Judge {
             project: project.id.to_string(),
             home: self.home.clone(),
             person: self.person.clone(),
+            demo: None,
         })
     }
 

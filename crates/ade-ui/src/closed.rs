@@ -68,7 +68,11 @@ impl Part {
                 scenes: &["collide"],
                 ..NOTHING
             },
-            Part::Code | Part::Rules => NOTHING,
+            Part::Rules => Behind {
+                scenes: &["rule"],
+                ..NOTHING
+            },
+            Part::Code => NOTHING,
         }
     }
 }
