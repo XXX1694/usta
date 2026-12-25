@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use ade_core::forge::{Issue, IssueId, IssueLink, PrState, Repo};
 use ade_core::given::{self, Given};
@@ -10,13 +9,8 @@ use ade_forge::{Body, Door, Sought};
 use gpui_kit::{AppContext as _, Context, Task};
 
 use crate::cockpit::Cockpit;
-use crate::forge::name_of_the_file;
-
-const AFTER_THE_MERGE: [Duration; 3] = [
-    Duration::from_secs(10),
-    Duration::from_secs(60),
-    Duration::from_secs(300),
-];
+use crate::forge::{name_of_the_file, text_of_an_issue};
+use crate::tokens::waits;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TakenIssue {
@@ -45,18 +39,19 @@ impl Issues {
 fn taken(
     door: &dyn Door,
     id: IssueId,
-    (home, root): (PathBuf, PathBuf),
+    (home, root, session): (PathBuf, PathBuf, SessionId),
 ) -> Result<TakenIssue, Lack> {
     let (issue, body) = door.issue(&id.repo, id.number)?;
-    let (name, from) = name_of_the_file(&id);
-    let what = given::letter(&body.text, &ade_git::secrets_of(&root));
+    let (name, from) = name_of_the_file(&id, &issue.author);
+    let text = text_of_an_issue(&issue.title, &body.text);
+    let what = given::letter(&text, &ade_git::secrets_of(&root));
     let given = Given {
         name: &name,
         from: &from,
         what: &what,
     };
-    let file = given::write(&home, SessionId::new(), given)
-        .map_err(|error| Lack::Said(error.to_string()))?;
+    let file =
+        given::write(&home, session, given).map_err(|error| Lack::Said(error.to_string()))?;
     let link = IssueLink {
         id,
         title: issue.title.clone(),
@@ -96,7 +91,7 @@ impl Cockpit {
     }
 
     pub fn takes_an_issue(
-        &self,
+        &mut self,
         project: ProjectId,
         id: IssueId,
         cx: &Context<Self>,
@@ -105,9 +100,10 @@ impl Cockpit {
         let (Some(doors), Some(home), Some(root)) = (self.doors(), self.home(), root) else {
             return Task::ready(Err(Lack::NoProgram));
         };
+        let session = self.session_to_come(project);
         cx.background_spawn(async move {
             let door = doors.door(id.repo.kind)?;
-            taken(&*door, id, (home, root))
+            taken(&*door, id, (home, root, session))
         })
     }
 
@@ -121,6 +117,16 @@ impl Cockpit {
             return Task::ready(Err(Lack::NoProgram));
         };
         cx.background_spawn(async move { doors.door(repo.kind)?.issues(&repo, &sought) })
+    }
+
+    pub fn forgets_the_text_of(&self, taken: &TakenIssue, cx: &Context<Self>) {
+        let file = taken.file.clone();
+        cx.background_spawn(async move {
+            if let Err(error) = std::fs::remove_file(&file) {
+                tracing::debug!(%error, "the text of an issue nobody took stays");
+            }
+        })
+        .detach();
     }
 
     pub fn issue_of(&self, session: SessionId) -> Option<&IssueLink> {
@@ -184,7 +190,7 @@ impl Cockpit {
             return;
         };
         cx.spawn(async move |this, cx| {
-            for pause in AFTER_THE_MERGE {
+            for pause in waits::AN_ISSUE_CLOSES {
                 cx.background_executor().timer(pause).await;
                 let (doors, id) = (Arc::clone(&doors), link.id.clone());
                 let read = cx.background_spawn(async move {

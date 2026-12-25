@@ -32,7 +32,9 @@ pub struct Refusal {
 
 #[derive(Default)]
 pub(super) struct Deeds {
-    going: HashMap<SessionId, PrDeed>,
+    going: HashMap<SessionId, (PrDeed, u64)>,
+    begun: u64,
+    kept: HashMap<PrId, Lack>,
     refused: HashMap<SessionId, Refusal>,
     newer: HashMap<SessionId, Vec<Commit>>,
     rules: HashMap<Repo, Heard<Rules>>,
@@ -51,7 +53,8 @@ impl Deeds {
         let Some(seen) = followed.and_then(|followed| followed.seen.as_ref()) else {
             return;
         };
-        let is_done = match self.going.get(&session) {
+        let going = self.going.get(&session).map(|(deed, _)| deed);
+        let is_done = match going {
             Some(PrDeed::Merging) => PrStage::from(seen.state) != PrStage::Open,
             Some(PrDeed::RunningAgain) => seen.is_going(),
             Some(PrDeed::Creating) => true,
@@ -65,7 +68,8 @@ impl Deeds {
 
 impl Cockpit {
     pub fn pr_deed(&self, session: SessionId) -> Option<PrDeed> {
-        self.forge.deeds.going.get(&session).copied()
+        let going = self.forge.deeds.going.get(&session);
+        going.map(|(deed, _)| *deed)
     }
 
     pub fn refusal_of(&self, session: SessionId) -> Option<&Refusal> {
@@ -134,7 +138,9 @@ impl Cockpit {
         }
         self.forge.deeds.refused.remove(&session);
         self.forge.deeds.newer.remove(&session);
-        self.forge.deeds.going.insert(session, deed);
+        self.forge.deeds.begun += 1;
+        let number = self.forge.deeds.begun;
+        self.forge.deeds.going.insert(session, (deed, number));
         true
     }
 
@@ -211,7 +217,7 @@ impl Cockpit {
         done: Result<(), Lack>,
         cx: &mut Context<Self>,
     ) {
-        let deed = self.forge.deeds.going.get(&session).copied();
+        let deed = self.pr_deed(session);
         match done {
             Ok(()) => {
                 let soon: &[i64] = match deed {
@@ -237,12 +243,19 @@ impl Cockpit {
     }
 
     fn lets_go_in_a_while(&self, session: SessionId, cx: &Context<Self>) {
+        let going = self.forge.deeds.going.get(&session);
+        let Some(number) = going.map(|(_, number)| *number) else {
+            return;
+        };
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(waits::A_SERVER_ANSWERS)
                 .await;
             this.update(cx, |this, cx| {
-                this.forge.deeds.going.remove(&session);
+                let going = &mut this.forge.deeds.going;
+                if going.get(&session).is_some_and(|(_, now)| *now == number) {
+                    going.remove(&session);
+                }
                 cx.notify();
             })
             .ok();
@@ -309,12 +322,17 @@ impl Cockpit {
         self.does_there(session, PrDeed::RunningAgain, does, cx)
     }
 
+    pub fn why_the_branch_stays(&self, pr: &PrId) -> Option<&Lack> {
+        self.forge.deeds.kept.get(pr)
+    }
+
     pub fn delete_the_branch(&mut self, session: SessionId, cx: &mut Context<Self>) {
         let seen = self.pr_of(session).and_then(|known| known.seen.clone());
         let (Some(doors), Some(pr)) = (self.doors(), seen) else {
             return;
         };
         let id = pr.id.clone();
+        self.forge.deeds.kept.remove(&id);
         let done = cx.background_spawn(async move {
             let door = doors.door(pr.id.repo.kind)?;
             door.delete_branch(&pr.id.repo, &pr.branch, &pr.head)
@@ -324,7 +342,9 @@ impl Cockpit {
             this.update(cx, |this, cx| {
                 match done {
                     Ok(()) => this.forge.deeds.dropped.push(id),
-                    Err(error) => tracing::warn!(?error, "the branch stays on the server"),
+                    Err(why) => {
+                        this.forge.deeds.kept.insert(id, why);
+                    }
                 }
                 cx.notify();
             })

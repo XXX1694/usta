@@ -21,6 +21,7 @@ pub use self::talk::{CheckLog, Heard};
 use super::{Change, Cockpit, GitView, HomeKey, PanelTab};
 use crate::closed::Part;
 use crate::forge::{PrLine, PrMood, PrStep, doors_of_this_mac};
+use crate::tokens::waits;
 
 const ORIGIN: &str = "origin/";
 
@@ -42,6 +43,7 @@ pub(super) struct Forge {
     talk: talk::Talk,
     deeds: deeds::Deeds,
     issues: issues::Issues,
+    left: Option<Task<()>>,
 }
 
 fn place_in(git: &GitView, session: &TaskSession) -> Option<Place> {
@@ -107,6 +109,25 @@ impl Cockpit {
                 cx.notify();
             }
             Err(error) => tracing::warn!(%error, "pull requests are not followed"),
+        }
+    }
+
+    pub(super) fn nobody_looks_at_the_prs(&mut self, cx: &Context<Self>) {
+        self.forge.left = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(waits::NOBODY_LOOKS).await;
+            this.update(cx, |this, _| {
+                if let Some(keeper) = &this.forge.keeper {
+                    keeper.window(false);
+                }
+            })
+            .ok();
+        }));
+    }
+
+    pub(super) fn somebody_looks_at_the_prs(&mut self) {
+        self.forge.left = None;
+        if let Some(keeper) = &self.forge.keeper {
+            keeper.window(true);
         }
     }
 

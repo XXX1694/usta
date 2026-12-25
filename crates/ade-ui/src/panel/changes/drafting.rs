@@ -151,6 +151,7 @@ fn why_not(panel: &Panel, session: SessionId, server: &str, cx: &App) -> Option<
         Lack::NoSignIn => say::pr::not_signed_in(server),
         Lack::SignInExpired => say::pr::sign_in_expired(server),
         Lack::Offline => say::pr::no_connection(server),
+        Lack::Moved => say::pr::branch_not_sent().to_owned(),
         _ => say::pr::no_answer(server),
     })
 }
@@ -200,7 +201,7 @@ pub(super) fn form(
             }
         }));
     let draft = form.written(cx).draft;
-    let has_a_key = holds_a_key(&draft);
+    let has_a_key = holds_a_key(&draft, &form.drafted.secrets);
     let closes = issue_closed_by(&draft.body);
     let usual = form
         .drafted
@@ -237,7 +238,8 @@ pub(super) fn form(
                 .gap(space::S3)
                 .type_body()
                 .child(quiet(say::pr::into_branch(), cx))
-                .child(into),
+                .child(into)
+                .child(quiet(form.drafted.repo.path.clone(), cx).truncate()),
         )
         .child(
             h_flex()
@@ -262,7 +264,7 @@ pub(super) fn sends(
 ) -> Button {
     let draft = form.written(cx).draft;
     let is_going = panel.cockpit.read(cx).pr_deed(session) == Some(PrDeed::Creating);
-    let has_a_key = holds_a_key(&draft);
+    let has_a_key = holds_a_key(&draft, &form.drafted.secrets);
     let label = match (is_going, has_a_key) {
         (true, _) => say::pr::opening(),
         (_, true) => say::pr::open_anyway(),

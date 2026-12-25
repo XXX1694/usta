@@ -3,6 +3,7 @@ use std::sync::Arc;
 use ade_core::forge::{Followed, Outcome, PrStage, Repo};
 use ade_forge::Lack;
 use ade_ui::ids;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
@@ -100,4 +101,22 @@ fn a_pr_that_was_being_made_when_usta_fell_is_looked_up(cx: &mut TestAppContext)
         })
     });
     assert!(server.heard("create").is_empty(), "no second one is made");
+}
+
+#[gpui_kit::test]
+fn a_fork_is_led_to_the_page_where_the_server_asks_whose_it_is(cx: &mut TestAppContext) {
+    let server = without_a_pr();
+    server.rules.lock().unwrap().is_fork = true;
+    let (_desk, _shell, cx) = followed(cx, &server);
+    wait_until(cx, "the button", |cx| stands(cx, ids::CHANGES_OPEN_PR));
+    click(ids::CHANGES_OPEN_PR, cx);
+    wait_until(cx, "the question about the page", |cx| {
+        frame(cx);
+        cx.update(|window, cx| window.has_active_dialog(cx))
+    });
+    assert!(!stands(cx, ids::PR_FORM));
+    assert!(
+        server.heard("create").is_empty(),
+        "nothing is made in a fork"
+    );
 }

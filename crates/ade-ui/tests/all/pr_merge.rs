@@ -192,3 +192,27 @@ fn what_somebody_cancelled_can_be_started_again(cx: &mut TestAppContext) {
     });
     assert_eq!(server.heard("again"), ["again 4 5"]);
 }
+
+#[gpui_kit::test]
+fn a_branch_that_could_not_be_deleted_is_told(cx: &mut TestAppContext) {
+    let server = green();
+    let (desk, _shell, cx) = followed(cx, &server);
+    server.says(Ok(Pr {
+        state: PrState::Merged,
+        head: desk.repo.git(&["rev-parse", "HEAD"]),
+        ..pr_42(&[("test", Outcome::Passed)])
+    }));
+    desk.cockpit
+        .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
+    wait_until(cx, "the word that it is merged", |cx| {
+        words_in(cx, ids::CHANGES_REVIEW) == "PR 42 merged"
+    });
+    *server.does.lock().unwrap() = Err(Lack::Moved);
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.delete_the_branch(desk.session, cx)
+    });
+    wait_until(cx, "the reason", |cx| {
+        words_in(cx, ids::CHANGES_PR_UNDER)
+            == "The branch was not deleted: there are newer commits on it"
+    });
+}

@@ -177,6 +177,10 @@ impl NewSessionForm {
     pub(super) fn let_the_issue_go(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let gone = self.issue.take();
         cx.default_global::<Written>().issue = None;
+        if let Some(taken) = gone.as_ref().and_then(Sighted::taken) {
+            let cockpit = self.cockpit.clone();
+            cockpit.update(cx, |cockpit, cx| cockpit.forgets_the_text_of(taken, cx));
+        }
         let offered = gone.and_then(|sighted| sighted.branch);
         if offered.is_some_and(|branch| branch == self.written_branch(cx)) {
             self.set_branch("", window, cx);

@@ -240,7 +240,7 @@ impl Steps<'_> {
         if let Some(form) = self
             .panel
             .shown_form(self.session.id)
-            .filter(|_| next == Next::OpenPr)
+            .filter(|_| matches!(next, Next::OpenPr | Next::Push))
         {
             let leads = self.panel.leads_with_a_step(cx);
             return Some(sends(self.panel, self.session.id, form, leads, cx));

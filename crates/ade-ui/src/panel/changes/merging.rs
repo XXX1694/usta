@@ -117,19 +117,22 @@ impl Panel {
     }
 
     fn answer_the_merge(&mut self, merges: bool, cx: &mut Context<Self>) {
-        let Some(asks) = self.review.asks.take() else {
+        let Some(asks) = &self.review.asks else {
             return;
         };
-        cx.notify();
-        if !merges {
+        let cockpit = self.cockpit.read(cx);
+        let known = cockpit.pr_of(asks.session).map(|known| &known.repo);
+        let way = known.and_then(|repo| cockpit.way_of_merging(repo));
+        if merges && way.is_none() {
             return;
         }
+        let asks = self.review.asks.take();
+        cx.notify();
+        let Some((asks, way)) = asks.zip(way).filter(|_| merges) else {
+            return;
+        };
         let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
-            let repo = cockpit.pr_of(asks.session).map(|known| known.repo.clone());
-            let way = repo.and_then(|repo| cockpit.way_of_merging(&repo));
-            if let Some(way) = way {
-                cockpit.merge_the_pr(asks.session, asks.head, way, cx);
-            }
+            cockpit.merge_the_pr(asks.session, asks.head, way, cx);
         };
         self.cockpit.update(cx, does);
     }
@@ -141,9 +144,19 @@ impl Panel {
 
     pub(super) fn why_it_was_refused(&self, session: SessionId, cx: &App) -> Option<String> {
         let cockpit = self.cockpit.read(cx);
-        let refusal = cockpit.refusal_of(session)?;
         let id = cockpit.pr_of(session)?.id()?;
         let server = id.repo.kind.name();
+        if let Some(why) = cockpit.why_the_branch_stays(&id) {
+            return Some(match why {
+                Lack::Moved => say::pr::branch_has_newer().to_owned(),
+                Lack::NotAllowed(words) | Lack::Said(words) if !words.is_empty() => {
+                    say::pr::branch_stays(say::pr::server_said(server, words))
+                }
+                Lack::Offline => say::pr::branch_stays(say::pr::no_connection(server)),
+                _ => say::pr::branch_stays(say::pr::no_answer(server)),
+            });
+        }
+        let refusal = cockpit.refusal_of(session)?;
         Some(match &refusal.why {
             Lack::Moved => say::pr::not_merged(name_of(&id)),
             Lack::NotAllowed(words) | Lack::Said(words) if !words.is_empty() => {

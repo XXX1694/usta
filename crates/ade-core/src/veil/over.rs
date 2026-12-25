@@ -45,6 +45,9 @@ impl Values {
             BusEvent::Change(session, change) if !matches!(*change, SessionChange::Root(_)) => {
                 BusEvent::Change(session, self.told(change))
             }
+            BusEvent::Forge(session, Some(followed)) => {
+                BusEvent::Forge(session, Some(self.told(followed)))
+            }
             other => other,
         }
     }

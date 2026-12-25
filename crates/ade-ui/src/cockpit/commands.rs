@@ -120,8 +120,10 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> Option<SessionId> {
         let project = Arc::clone(self.state.project(project)?);
-        let mut session =
-            TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone()).with_project(project.id);
+        let id = self.takes_the_place_to_come(project.id);
+        let mut session = TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone())
+            .with_id(id)
+            .with_project(project.id);
         if let Some(task) = &task {
             session.waits_with(task);
         }

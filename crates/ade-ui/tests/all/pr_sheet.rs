@@ -244,3 +244,44 @@ fn a_failed_check_is_run_again_from_under_its_log(cx: &mut TestAppContext) {
     });
     assert_eq!(server.heard("again"), ["again 4"]);
 }
+
+#[gpui_kit::test]
+fn a_new_comment_is_given_too_and_not_the_file_of_yesterday(cx: &mut TestAppContext) {
+    let asked = |count: u32, minute: i64| Pr {
+        review: ade_core::forge::Review::ChangesRequested,
+        asked_by: vec!["maria".to_owned()],
+        open_threads: count,
+        changed_at: time::now() + chrono::Duration::minutes(minute),
+        ..pr_42(&[("test", Outcome::Passed)])
+    };
+    let of_maria = |id: &str, text: &str| {
+        let said = note("maria", Standing::Insider, text, false);
+        thread(id, false, said)
+    };
+    let server = Server::saying(asked(1, 0));
+    *server.threads.lock().unwrap() = vec![of_maria("one", "Name it Share.")];
+    let (desk, shell, cx) = followed(cx, &server);
+    let _home = lives_somewhere(&desk, cx);
+    wait_for(cx, "Name it Share.");
+    click(ids::CHANGES_PR, cx);
+    wait_until(cx, "the first file", |cx| {
+        composer(&shell, &desk, cx).1.len() == 1
+    });
+
+    server
+        .threads
+        .lock()
+        .unwrap()
+        .push(of_maria("two", "And round it."));
+    server.says(Ok(asked(2, 1)));
+    desk.cockpit
+        .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
+    wait_for(cx, "And round it.");
+    click(ids::CHANGES_PR, cx);
+    wait_until(cx, "the second file", |cx| {
+        composer(&shell, &desk, cx).1.len() == 2
+    });
+    let files = composer(&shell, &desk, cx).1;
+    let second = std::fs::read_to_string(&files[1]).unwrap();
+    assert!(second.contains("And round it."), "{second}");
+}

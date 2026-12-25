@@ -30,7 +30,19 @@ pub struct CheckLog {
     pub whole: Cleaned,
 }
 
-type Threads = (DateTime<Utc>, Heard<Vec<Thread>>);
+struct Threads {
+    changed_at: DateTime<Utc>,
+    read_at: Option<DateTime<Utc>>,
+    has_failed: bool,
+    heard: Heard<Vec<Thread>>,
+}
+
+impl Threads {
+    fn are_of(&self, changed_at: DateTime<Utc>, read_at: Option<DateTime<Utc>>) -> bool {
+        let is_the_same = self.changed_at == changed_at;
+        is_the_same && !(self.has_failed && self.read_at != read_at)
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Talk {
@@ -65,7 +77,10 @@ impl Cockpit {
 
     pub fn threads_of(&self, pr: &PrId) -> Vec<Thread> {
         match self.forge.talk.threads.get(pr) {
-            Some((_, Heard::Here(threads))) => {
+            Some(Threads {
+                heard: Heard::Here(threads),
+                ..
+            }) => {
                 let open = threads.iter().filter(|thread| is_open(thread));
                 open.cloned().collect()
             }
@@ -78,7 +93,9 @@ impl Cockpit {
             return;
         }
         let shown = self.shown_session();
-        let seen = shown.and_then(|session| self.pr_of(session)?.seen.clone());
+        let known = shown.and_then(|session| self.pr_of(session).cloned());
+        let read_at = known.as_ref().and_then(|known| known.read_at);
+        let seen = known.and_then(|known| known.seen.clone());
         let Some((session, pr)) = shown.zip(seen).filter(|(_, pr)| !pr.is_over()) else {
             return;
         };
@@ -87,9 +104,9 @@ impl Cockpit {
             self.read_the_log(session, &pr.id, job, false, cx);
         }
         let known = self.forge.talk.threads.get(&pr.id);
-        let is_known = known.is_some_and(|(at, _)| *at == pr.changed_at);
+        let is_known = known.is_some_and(|known| known.are_of(pr.changed_at, read_at));
         if pr.open_threads > 0 && !is_known {
-            self.read_the_threads(&pr, cx);
+            self.read_the_threads(&pr, read_at, cx);
         }
     }
 
@@ -138,23 +155,41 @@ impl Cockpit {
         .detach();
     }
 
-    fn read_the_threads(&mut self, pr: &Pr, cx: &mut Context<Self>) {
+    fn read_the_threads(
+        &mut self,
+        pr: &Pr,
+        read_at: Option<DateTime<Utc>>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(doors) = self.doors() else {
             return;
         };
-        let (id, at) = (pr.id.clone(), pr.changed_at);
+        let (id, changed_at) = (pr.id.clone(), pr.changed_at);
         let before = self.forge.talk.threads.remove(&id);
-        let before = before.map_or(Heard::Reading, |(_, heard)| heard);
-        self.forge.talk.threads.insert(id.clone(), (at, before));
+        let known = Threads {
+            changed_at,
+            read_at,
+            has_failed: false,
+            heard: before.map_or(Heard::Reading, |before| before.heard),
+        };
+        self.forge.talk.threads.insert(id.clone(), known);
         let asked = id.clone();
         let read = cx.background_spawn(async move { doors.door(asked.repo.kind)?.threads(&asked) });
         cx.spawn(async move |this, cx| {
-            let heard = match read.await {
-                Ok(threads) => Heard::Here(Arc::new(threads)),
-                Err(lack) => Heard::Missing(lack),
-            };
+            let read = read.await;
             this.update(cx, |this, cx| {
-                this.forge.talk.threads.insert(id, (at, heard));
+                let known = this.forge.talk.threads.get_mut(&id);
+                let known = known.filter(|known| known.changed_at == changed_at);
+                match (known, read) {
+                    (Some(known), Ok(threads)) => known.heard = Heard::Here(Arc::new(threads)),
+                    (Some(known), Err(lack)) => {
+                        known.has_failed = true;
+                        if matches!(known.heard, Heard::Reading) {
+                            known.heard = Heard::Missing(lack);
+                        }
+                    }
+                    (None, _) => {}
+                }
                 cx.notify();
             })
             .ok();
@@ -177,7 +212,7 @@ impl Cockpit {
         let Some(log) = log.as_ref().clone() else {
             return false;
         };
-        let label = Label::of_a_check(&pr.id, &pr.head, &check.name);
+        let label = Label::of_a_check(&pr.id, &pr.head, &check.name, &log.whole.text);
         self.give(session, label, Told::Cleaned(log.whole), cx);
         true
     }
@@ -196,8 +231,9 @@ impl Cockpit {
             return false;
         }
         let one = threads.first().filter(|_| only.is_some());
-        let label = Label::of_comments(&pr.id, &pr.head, one);
-        self.give(session, label, Told::AsWritten(quoted(&threads)), cx);
+        let text = quoted(&threads);
+        let label = Label::of_comments(&pr.id, one, &text);
+        self.give(session, label, Told::AsWritten(text), cx);
         true
     }
 

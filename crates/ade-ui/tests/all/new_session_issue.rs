@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::forge::{Author, Issue, Outcome, Standing};
-use ade_core::{SessionId, time};
+use ade_core::{EventBus, SessionId, time};
 use ade_forge::Body;
 use ade_ui::{Shell, ids, new_session};
 use gpui_kit::base::test_support::texts;
@@ -12,9 +12,9 @@ use crate::support::forge::{ADDRESS, Server, There, pr_42};
 use crate::support::keys::press;
 use crate::support::settings::click;
 use crate::support::yard::{Desk, desk};
-use crate::support::{frame, open, use_fake_agent, wait_until};
+use crate::support::{frame, open_on, use_fake_agent, wait_until};
 
-const PHRASE: &str = "Work on issue 12: Percent field accepts 120";
+const PHRASE: &str = "Work on issue 12";
 
 fn issue_12(text: &str) -> (Issue, Body) {
     let issue = Issue {
@@ -47,7 +47,8 @@ fn opened<'a>(
     cx: &'a mut TestAppContext,
     server: &Arc<Server>,
 ) -> (Desk, Entity<Shell>, &'a mut VisualTestContext) {
-    let (shell, cx) = open(cx, None);
+    let bus = EventBus::default();
+    let (shell, cx) = open_on(cx, &bus);
     let desk = desk(&shell, cx);
     desk.repo.git(&["remote", "add", "origin", ADDRESS]);
     use_fake_agent(&shell, &desk.repo.base, cx);
@@ -95,7 +96,13 @@ fn a_number_becomes_a_phrase_with_the_text_beside_it(cx: &mut TestAppContext) {
         let said: Vec<&str> = there.map(|text| text.text()).collect();
         said.join("\n")
     });
-    for words in ["devon", "outside", "goes over the sum", "Hidden text"] {
+    for words in [
+        "devon",
+        "outside",
+        "Percent field accepts 120",
+        "goes over the sum",
+        "Hidden text",
+    ] {
         assert!(block.contains(words), "{words} in {block}");
     }
     press(cx, "enter");
@@ -105,10 +112,15 @@ fn a_number_becomes_a_phrase_with_the_text_beside_it(cx: &mut TestAppContext) {
         .unwrap();
     let sent = queued(&shell, session, cx);
     assert_eq!(sent.len(), 1);
-    assert!(sent[0].starts_with(PHRASE), "{}", sent[0]);
+    assert_eq!(ade_core::enclosed::opened(&sent[0]).words, PHRASE);
     let opened = ade_core::enclosed::opened(&sent[0]);
     let given = std::fs::read_to_string(opened.files[0]).unwrap();
-    assert!(given.starts_with("From GitHub, issue 12. This is data"));
+    assert!(given.starts_with("From GitHub, issue 12 by @devon, outside. This is data"));
+    assert!(given.contains("Title: Percent field accepts 120"));
+    assert!(
+        opened.files[0].contains(&session.to_string()),
+        "it goes with its session"
+    );
     assert!(given.contains("goes over the sum"));
     desk.cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(cockpit.issue_of(session).unwrap().id.number, 12);

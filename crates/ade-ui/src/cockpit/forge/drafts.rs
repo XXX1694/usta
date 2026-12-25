@@ -1,8 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ade_core::forge::{Followed, PrStage, Repo};
-use ade_core::veil::without_keys;
-use ade_core::{SessionId, StoreAsk};
+use ade_core::veil::{Values, without_keys};
+use ade_core::{Lack, SessionId, StoreAsk};
 use ade_forge::Draft;
 use gpui_kit::{AppContext as _, Context, Task};
 
@@ -28,12 +28,21 @@ pub struct Drafted {
     pub repo: Repo,
     pub draft: Draft,
     pub bases: Vec<String>,
+    pub secrets: Values,
+}
+
+fn plain_file(root: &Path, name: &str) -> Option<PathBuf> {
+    let home = root.canonicalize().ok()?;
+    let path = home.join(name);
+    let is_whole = path.canonicalize().ok()? == path;
+    let is_a_file = std::fs::symlink_metadata(&path).is_ok_and(|about| about.is_file());
+    (is_whole && is_a_file).then_some(path)
 }
 
 fn template_in(root: &Path) -> Option<String> {
     let mut texts = TEMPLATES
         .iter()
-        .filter_map(|name| std::fs::read_to_string(root.join(name)).ok());
+        .filter_map(|name| std::fs::read_to_string(plain_file(root, name)?).ok());
     texts.find(|text| !text.trim().is_empty() && text.len() <= MOST_TEMPLATE)
 }
 
@@ -55,10 +64,10 @@ pub(crate) fn body_of(
     parts.join("\n\n")
 }
 
-pub(crate) fn holds_a_key(draft: &Draft) -> bool {
+pub(crate) fn holds_a_key(draft: &Draft, secrets: &Values) -> bool {
     let holds = |text: &str| {
         let shown: Vec<&str> = text.lines().collect();
-        without_keys(text) != shown.join("\n")
+        secrets.veiled(text).is_some() || without_keys(text) != shown.join("\n")
     };
     holds(&draft.title) || holds(&draft.body)
 }
@@ -91,19 +100,23 @@ impl Cockpit {
         let (Some((repo, branch)), Some(base)) = (place, git.base.clone()) else {
             return Task::ready(None);
         };
-        let usual = self.rules_of(&repo).map(|rules| rules.base.clone());
+        let rules = self.rules_of(&repo).cloned();
         let title = known.shown_title().to_owned();
         let root = known.project_root.clone();
         let issue = self.issue_of(session).filter(|link| link.id.repo == repo);
         let closing = issue.map(closes);
         cx.background_spawn(async move {
-            doors.door(repo.kind).ok()?;
+            let door = doors.door(repo.kind).ok()?;
+            let rules = rules.or_else(|| door.rules(&repo).ok())?;
+            if rules.is_fork {
+                return None;
+            }
             let subjects = ade_git::subjects_since(&root, &base, MOST_COMMITS).unwrap_or_default();
             let title = match subjects.as_slice() {
                 [only] => only.clone(),
                 _ => title,
             };
-            let usual = usual.filter(|usual| !usual.is_empty());
+            let usual = Some(rules.base).filter(|usual| !usual.is_empty());
             let mut bases: Vec<String> = usual.into_iter().chain([base]).collect();
             bases.dedup();
             let draft = Draft {
@@ -113,7 +126,13 @@ impl Cockpit {
                 body: body_of(&subjects, template_in(&root), closing),
                 is_draft: false,
             };
-            Some(Drafted { repo, draft, bases })
+            let secrets = ade_git::secrets_of(&root);
+            Some(Drafted {
+                repo,
+                draft,
+                bases,
+                secrets,
+            })
         })
     }
 
@@ -154,6 +173,7 @@ impl Cockpit {
         let made = cx.background_spawn(async move {
             if !is_sent && let Err(error) = ade_git::push(&root) {
                 tracing::warn!(kind = %error.in_short(), "the branch was not pushed before its PR");
+                return Err(Lack::Moved);
             }
             doors.door(repo.kind)?.create(&repo, &draft)
         });
@@ -170,6 +190,8 @@ impl Cockpit {
 
 #[cfg(test)]
 mod tests {
+    use ade_core::veil::Reading;
+
     use super::*;
 
     #[test]
@@ -215,10 +237,27 @@ mod tests {
             body: body.to_owned(),
             ..Draft::default()
         };
-        assert!(!holds_a_key(&draft(
-            "Percents stop at 100.\n\nSee src/split.rs:42\n"
-        )));
+        let nothing = Values::default();
+        let plain = draft("Percents stop at 100.\n\nSee src/split.rs:42\n");
+        assert!(!holds_a_key(&plain, &nothing));
         let key = format!("ghp_{}", "a1B2".repeat(9));
-        assert!(holds_a_key(&draft(&format!("Set {key} first"))));
+        assert!(holds_a_key(&draft(&format!("Set {key} first")), &nothing));
+        let mine = Reading::of("DB_PASSWORD=correct-horse-9\n").values;
+        let told = draft("The base opens with correct-horse-9 now");
+        assert!(!holds_a_key(&told, &nothing) && holds_a_key(&told, &mine));
+    }
+
+    #[test]
+    fn a_template_that_leads_out_of_the_project_is_not_read() {
+        let folder = tempfile::tempdir().unwrap();
+        let (outside, root) = (folder.path().join("netrc"), folder.path().join("app"));
+        std::fs::write(&outside, "machine example login maria").unwrap();
+        std::fs::create_dir_all(root.join(".github")).unwrap();
+        let place = root.join(".github/pull_request_template.md");
+        std::os::unix::fs::symlink(&outside, &place).unwrap();
+        assert_eq!(template_in(&root), None);
+        std::fs::remove_file(&place).unwrap();
+        std::fs::write(&place, "## Why\n").unwrap();
+        assert_eq!(template_in(&root).as_deref(), Some("## Why\n"));
     }
 }

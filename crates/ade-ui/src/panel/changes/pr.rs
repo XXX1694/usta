@@ -190,6 +190,7 @@ impl Panel {
         let has_a_branch = pr.state == PrState::Merged
             && !pr.from_a_fork
             && rules.is_some_and(|rules| rules.may_merge && !rules.deletes_branch)
+            && rules.is_some_and(|rules| rules.base != pr.branch)
             && !cockpit.has_dropped_the_branch_of(&pr.id);
         let has_an_issue = pr.state == PrState::Merged && cockpit.issue_is_still_open(session);
         let all = [

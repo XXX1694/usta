@@ -436,3 +436,16 @@ ru = "Лог проверки {check}"
 [review_comments]
 en = "Review comments"
 ru = "Замечания ревью"
+
+[branch_stays]
+with = ["why"]
+en = "The branch was not deleted. {why}"
+ru = "Ветка не удалена. {why}"
+
+[branch_has_newer]
+en = "The branch was not deleted: there are newer commits on it"
+ru = "Ветка не удалена: на ней есть коммиты новее"
+
+[branch_not_sent]
+en = "The branch was not sent, so there is no PR yet. Push it first."
+ru = "Ветка не отправлена, поэтому PR ещё нет. Сначала отправьте её."

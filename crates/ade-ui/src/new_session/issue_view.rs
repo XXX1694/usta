@@ -168,6 +168,13 @@ impl NewSessionForm {
             .border_l_1()
             .border_color(cx.theme().border)
             .child(self.head_of(taken, cx))
+            .child(
+                div()
+                    .w_full()
+                    .type_body()
+                    .font_medium()
+                    .child(plain(taken.issue.title.clone().into())),
+            )
             .children(closed)
             .children(has_text.then(|| text_of(taken, shows_whole)))
             .children(turns)
