@@ -134,6 +134,7 @@ impl Cockpit {
         self.look_for_earlier(id);
         self.read_what_was_before(id, cx);
         self.read_the_proof(id, cx);
+        self.learn_the_points(id, cx);
         if shown && !self.is_at_a_host() || !self.loaded.insert(id) {
             return;
         }
