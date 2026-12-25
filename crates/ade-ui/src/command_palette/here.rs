@@ -6,13 +6,15 @@ use gpui_kit::SharedString;
 use gpui_kit::assets::IconName;
 
 use super::face::Face;
-use super::rows::{AtRest, Row, Target};
+use super::rows::{AtRest, Kind, Row, Section, Target, found_row, project_of};
 use crate::closed::Part;
 use crate::cockpit::Cockpit;
+use crate::decisions;
 use crate::marks::SHELL_ICON;
 use crate::panel::new_tab::told_of;
 
 const SSH: &str = "ssh";
+const MOST_DECISIONS: usize = 5;
 
 type Said = fn() -> &'static str;
 
@@ -70,4 +72,31 @@ pub(super) fn server_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
     }
     let servers = cockpit.servers_known().servers.iter();
     servers.map(|server| Rc::new(server_row(server))).collect()
+}
+
+pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
+    if !decisions::can_be_kept() {
+        return None;
+    }
+    let found = cockpit
+        .decisions()
+        .iter()
+        .filter(|kept| kept.decision.is_about(typed))
+        .take(MOST_DECISIONS)
+        .map(|kept| {
+            let label = kept.decision.title.clone();
+            let target = Target::Decision(kept.project, kept.decision.file.clone());
+            let face = Face::Decision {
+                project: project_of(cockpit, Some(kept.project)),
+                date: decisions::day_of(&kept.decision.date).into(),
+            };
+            Rc::new(found_row(label, target, face))
+        });
+    let rows: Vec<Rc<Row>> = found.collect();
+    (!rows.is_empty()).then(|| Section {
+        kind: Kind::Decisions,
+        title: say::knowledge::decisions(),
+        told: None,
+        rows,
+    })
 }
