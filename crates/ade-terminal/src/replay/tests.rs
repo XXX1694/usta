@@ -151,7 +151,8 @@ const MODES: [&str; 13] = [
 const WIDE: [&str; 4] = ["你好", "🦀", "e\u{301}", "字"];
 
 fn step(dice: &mut Dice, has_wide: bool) -> String {
-    let (line, column) = (1 + dice.up_to(LINES + 1), 1 + dice.up_to(COLUMNS + 1));
+    let line = 1 + dice.up_to(usize::from(LINES) + 1);
+    let column = 1 + dice.up_to(usize::from(COLUMNS) + 1);
     match dice.up_to(24) {
         0..=5 => "word ".repeat(1 + dice.up_to(9)),
         6 if has_wide => dice.one(&WIDE).repeat(1 + dice.up_to(9)),
