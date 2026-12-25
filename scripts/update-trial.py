@@ -287,8 +287,7 @@ class Trial:
             return closed.is_set() and self.build() == build
 
         self.acts()
-        self.burst(f"folds-{build}", 30)
-        if not self.window.is_open():
+        if not self.burst(f"folds-{build}", 30):
             closed.set()
         self.until(what, is_back, seconds)
         self.burst(f"unfolds-{build}", 8)
