@@ -165,6 +165,37 @@ mod tests {
     }
 
     #[test]
+    fn a_notice_never_shows_the_mark() {
+        use ade_core::veil::Values;
+        use ade_core::{BusEvent, EventBus};
+
+        const MARK: &str = "USTA_LEAK_7f3a9c";
+        let bus = EventBus::default();
+        let mut heard = bus.queue(|event| matches!(event, BusEvent::Session(_)));
+        let folder = std::path::Path::new("/work/harbor_app");
+        bus.hides(folder, Values::written_in([format!("API_KEY={MARK}")]));
+        let working = at(
+            &TaskSession::new("Totals", "", folder),
+            AgentStatus::Working,
+        );
+        let mut waiting = at(&working, AgentStatus::NeedsYou);
+        waiting.attention = Some(format!("Allow Bash: curl -H {MARK}"));
+        let mut idle = at(&working, AgentStatus::Idle);
+        idle.activity = Some(format!("The key is {MARK}"));
+        let mut notifier = Notifier::default();
+        let mut notes = Vec::new();
+        for session in [&working, &waiting, &working, &idle] {
+            bus.publish_session(session.clone());
+            let Some(BusEvent::Session(told)) = heard.try_recv() else {
+                panic!("the session was not heard");
+            };
+            notes.extend(notifier.session(&told));
+        }
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(!format!("{notes:?}").contains("USTA_LEAK"), "{notes:?}");
+    }
+
+    #[test]
     fn a_trouble_of_the_whole_account_is_announced_once() {
         use ade_core::{Limit, Trouble};
 

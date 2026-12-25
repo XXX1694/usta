@@ -14,6 +14,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
+use crate::awake::{MacDoor, Need, keeps_awake, who_needs_more, who_works};
 use crate::clerk::{Clerk, Errand};
 use crate::door::Door;
 use crate::falls::Fell;
@@ -22,7 +23,7 @@ use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
-use crate::queue::{Grounds, Need};
+use crate::queue::Grounds;
 use crate::seats::Seats;
 use crate::stop::end_all;
 use crate::tools::FarTools;
@@ -58,6 +59,9 @@ pub async fn run(
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
         None => None,
     };
+    let need = watch::Sender::new(Need::default());
+    let needs = who_needs_more(who_works(&bus), need.subscribe());
+    let awake = keeps_awake(needs, MacDoor::default());
     let mut door = Door::opens(place, lock)?;
     let seats = Arc::<Seats>::default();
     let windows = watch::Sender::new(0);
@@ -69,8 +73,8 @@ pub async fn run(
         approvals: Approvals::at(&place.data),
         outfit: place.outfit(),
         windows: windows.subscribe(),
-        battery_is_low: watch::channel(false).1,
-        need: watch::Sender::new(Need::default()),
+        stands: awake.stands.clone(),
+        need: need.clone(),
     });
     let fell = bridge
         .as_ref()

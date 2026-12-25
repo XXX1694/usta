@@ -47,6 +47,7 @@ pub(super) fn stops(cx: &App) -> Option<impl Future<Output = bool> + Send + use<
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Staying {
     pub working: usize,
+    pub in_a_turn: usize,
     pub asking: usize,
     pub others: usize,
 }
@@ -71,7 +72,10 @@ impl Staying {
         }
         self.others += running - 1;
         match session.agent_status {
-            AgentStatus::Working => self.working += 1,
+            AgentStatus::Working => {
+                self.working += 1;
+                self.in_a_turn += 1;
+            }
             AgentStatus::NeedsYou => self.asking += 1,
             _ if session.commands_left_running > 0 => self.working += 1,
             _ => {}
@@ -83,7 +87,20 @@ impl Staying {
             1 => (say::leaving::goes_on(), say::leaving::leave_it_working()),
             _ => (say::leaving::go_on(), say::leaving::leave_them_working()),
         };
+        let awake = |count| match count {
+            1 => (
+                say::leaving::goes_on_awake(),
+                say::leaving::leave_it_working(),
+            ),
+            _ => (
+                say::leaving::go_on_awake(),
+                say::leaving::leave_them_working(),
+            ),
+        };
         let (title, (note, answer)) = match self {
+            Self {
+                working, in_a_turn, ..
+            } if in_a_turn > 0 => (say::leaving::agents_work(working), awake(working)),
             Self { working, .. } if working > 0 => {
                 (say::leaving::agents_work(working), go_on(working))
             }

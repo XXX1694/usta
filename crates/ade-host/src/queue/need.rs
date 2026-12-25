@@ -1,15 +1,9 @@
 use ade_core::{QueueRules, QueueStep, QueuedTask, TaskAfter};
 use chrono::{DateTime, TimeDelta, Utc};
 
-const WORTH_WAITING: TimeDelta = TimeDelta::hours(6);
+use crate::awake::Need;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Need {
-    #[default]
-    Nothing,
-    OnlyWhenPlugged,
-    Works,
-}
+const WORTH_WAITING: TimeDelta = TimeDelta::hours(6);
 
 fn begins_at(task: &QueuedTask) -> Option<DateTime<Utc>> {
     match (task.step, task.after) {

@@ -141,7 +141,7 @@ impl Cockpit {
         self.shown_session()
             .and_then(|id| self.state.session(id))
             .and_then(|session| self.git_of(session))
-            .is_some_and(|git| !git.files.is_empty())
+            .is_some_and(|git| git.has_a_commit())
     }
 
     pub fn commit_subject(&self, session: &TaskSession) -> Option<String> {

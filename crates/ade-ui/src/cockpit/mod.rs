@@ -5,6 +5,7 @@ mod arrival;
 mod aside;
 mod at_work;
 mod away;
+mod back;
 mod begin;
 mod board;
 mod choices;
@@ -72,6 +73,7 @@ use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 pub use answers::Wait;
 pub use at_work::GitWork;
 pub use away::Absence;
+pub use back::{BackStands, NoPoint, hour};
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
@@ -161,6 +163,7 @@ pub struct Cockpit {
     sharing: sharing::Sharing,
     servers: server::Servers,
     ports: ports::Ports,
+    backs: back::Backs,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
@@ -229,6 +232,7 @@ impl Cockpit {
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
             ports: ports::Ports::default(),
+            backs: back::Backs::default(),
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
@@ -335,21 +339,7 @@ impl Cockpit {
         }
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
-                self.links.forget(id);
-                self.repairs.forget(id);
-                self.sharing.forget(id);
-                self.servers.forget(id);
-                self.loaded.remove(&id);
-                self.pages.forget(id);
-                self.turns.forget(id);
-                self.pinned.retain(|pinned| *pinned != id);
-                if self.selected == Some(id) {
-                    self.selected = None;
-                    self.view = CenterView::Home;
-                }
-                self.terminals
-                    .update(cx, |terminals, cx| terminals.forget(id, cx));
-                self.release_device(id, cx);
+                self.lets_go_of(id, cx);
             }
             if let Change::TimelineTrimmed(id) = *change {
                 self.begins_anew(id);
@@ -357,6 +347,7 @@ impl Cockpit {
             cx.emit(*change);
         }
         self.follow_devices(&batch, cx);
+        self.hear_the_points(&batch, cx);
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
         self.hear_commits(&batch);

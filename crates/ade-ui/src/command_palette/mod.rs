@@ -15,6 +15,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
 use crate::cockpit::Cockpit;
+use crate::session::back;
 use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, space};
@@ -137,6 +138,12 @@ impl Palette {
         };
         match row.target {
             Target::Run(_) | Target::More => {}
+            Target::Back(session, ref point) => {
+                let (cockpit, point) = (self.cockpit.clone(), Rc::clone(point));
+                window.defer(cx, move |window, cx| {
+                    back::open(&cockpit, session, &point, window, cx);
+                });
+            }
             Target::Place(place) => {
                 let words = self.state.read(cx).query(cx).to_string();
                 self.cockpit
@@ -169,6 +176,7 @@ fn item(row: &Rc<Row>) -> CommandItem {
         | Target::Session(_)
         | Target::Project(_)
         | Target::Place(_)
+        | Target::Back(..)
         | Target::More => item,
     }
 }

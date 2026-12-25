@@ -1,10 +1,21 @@
+use std::path::PathBuf;
+
 use super::Fault;
 use crate::trouble::report::Versions;
-use ade_core::veil::{scrubbed, scrubbed_lines};
+use ade_core::veil::{Values, scrubbed, scrubbed_lines};
 
 const LEFT_OUT: &str = "What the project itself printed is left out, it may hold your work.";
 const BRANCH: &str = "<branch>";
 const ARROW: &str = " -> ";
+
+pub(super) fn hiding(mut fault: Fault, folders: &[PathBuf]) -> Fault {
+    let secrets = folders.iter().map(|folder| ade_git::secrets_of(folder));
+    let secrets: Vec<Values> = secrets.collect();
+    let secrets = Values::together(&secrets);
+    let veiled = fault.raw.as_deref().and_then(|raw| secrets.veiled(raw));
+    fault.raw = veiled.or(fault.raw);
+    fault
+}
 
 pub(super) fn report(fault: &Fault, versions: &Versions) -> String {
     let mut lines = vec![versions.line(), format!("Trouble: {}", fault.name)];
@@ -52,6 +63,21 @@ mod tests {
 
     fn refused(raw: &str) -> Fault {
         Fault::new("push-refused", IconName::Ban, "No", "No.").said(raw)
+    }
+
+    #[test]
+    fn the_report_never_holds_the_mark() {
+        const MARK: &str = "usta-leak-of-words";
+        let project = tempfile::tempdir().unwrap();
+        let env = format!("SHOP={MARK}\n");
+        std::fs::write(project.path().join(".env"), env).unwrap();
+        let raw = format!("remote: the hook printed {MARK} and stopped");
+        let bare = told(refused(&raw));
+        assert!(bare.contains(MARK), "no form of a key tells it: {bare}");
+        let folders = [project.path().to_path_buf()];
+        let veiled = told(hiding(refused(&raw), &folders));
+        assert!(!veiled.contains("usta-leak"), "{veiled}");
+        assert!(veiled.contains("the hook printed"), "{veiled}");
     }
 
     #[test]

@@ -1,6 +1,7 @@
 use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -29,12 +30,21 @@ pub(super) struct Flow<'a> {
     pub(super) away: &'a Away,
 }
 
-fn heading(key: HomeKey, height: Pixels, aside: Option<impl IntoElement>, cx: &App) -> AnyElement {
+fn heading(
+    key: HomeKey,
+    height: Pixels,
+    aside: Option<impl IntoElement>,
+    hint: Option<&'static str>,
+    cx: &App,
+) -> AnyElement {
     let title = key.title();
     v_flex()
         .id(ids::home_section(key.name()))
         .role(Role::Heading)
         .aria_label(title)
+        .when_some(hint, |heading, hint| {
+            heading.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
+        })
         .flex_none()
         .w_full()
         .h(height)
@@ -66,7 +76,9 @@ impl Flow<'_> {
             Item::Heading(key) => {
                 let aside = self.away.beside_the_title(cockpit, cx);
                 let aside = aside.filter(|_| *key == HomeKey::Away);
-                heading(*key, item.room(), aside, cx)
+                let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
+                let hint = is_kept.then(say::home::stays_awake);
+                heading(*key, item.room(), aside, hint, cx)
             }
             Item::More(key, rest) => self.more(*key, *rest, window, cx),
         }

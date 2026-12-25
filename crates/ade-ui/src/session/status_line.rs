@@ -47,7 +47,9 @@ impl SessionView {
         let at_work = thinking::thinking_bar(session, elapsed, counted, shown, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let along = match &notice {
-            None => self.along(session, sheet, cx),
+            None => self
+                .after_the_return(session, sheet, cx)
+                .or_else(|| self.along(session, sheet, cx)),
             Some(_) => None,
         };
         let quiet = match (&at_work, &notice) {

@@ -31,6 +31,7 @@ pub mod readiness;
 mod report;
 mod reset;
 mod rested;
+mod secret_guard;
 mod server;
 mod shell_steps;
 mod status;

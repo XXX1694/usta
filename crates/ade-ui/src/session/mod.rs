@@ -1,6 +1,7 @@
 mod actions;
 pub(crate) mod along;
 mod arrivals;
+pub(crate) mod back;
 pub(crate) mod beside;
 mod blank;
 mod board_line;
