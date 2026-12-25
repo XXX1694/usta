@@ -101,3 +101,14 @@ fn an_overview_with_every_row_built_for_a_screen_reader(cx: &mut TestAppContext)
     let name = "overview_48_sessions_under_accessibility";
     updates(name, (&shell, &sessions), cx).report();
 }
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn an_overview_where_nothing_changed_is_drawn_within_the_frame_budget(cx: &mut TestAppContext) {
+    let (shell, _, cx) = overview(cx);
+    let mut home = Frames::new("overview_48_sessions_nothing_changed");
+    for _ in 0..FRAMES {
+        home.drawn_by_itself(cx, |cx| shell.update(cx, |_, cx| cx.notify()));
+    }
+    within_budget(home.report(), "the overview at rest");
+}
