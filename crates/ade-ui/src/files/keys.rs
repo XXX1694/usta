@@ -23,7 +23,7 @@ impl Files {
         at = at.clamp(0, count.cast_signed() - 1);
         while let Some(row) = usize::try_from(at).ok().and_then(|at| self.rows.get(at)) {
             if row.is_a_place() {
-                self.at = Some(row.path.clone());
+                self.at = Some(row.path.to_path_buf());
                 break;
             }
             at += way;
@@ -50,7 +50,7 @@ impl Files {
         if self.model.is_open(&row.path) || self.filter.is_on() {
             let next = self.rows.get(at + 1).filter(|next| next.depth > row.depth);
             let next = next.filter(|next| next.is_a_place());
-            self.goes_to(next.map(|next| next.path.clone()), cx);
+            self.goes_to(next.map(|next| next.path.to_path_buf()), cx);
         } else {
             self.toggles(&row.path, cx);
         }
@@ -65,7 +65,7 @@ impl Files {
         }
         let mut above = self.rows[..at].iter().rev();
         let parent = above.find(|above| above.is_folder() && above.depth < row.depth);
-        self.goes_to(parent.map(|parent| parent.path.clone()), cx);
+        self.goes_to(parent.map(|parent| parent.path.to_path_buf()), cx);
     }
 
     fn folder_for_a_new_one(&self) -> PathBuf {
@@ -74,7 +74,7 @@ impl Files {
             return root();
         };
         match row.is_folder() {
-            true => row.path.clone(),
+            true => row.path.to_path_buf(),
             false => row.path.parent().map_or_else(root, Path::to_owned),
         }
     }
@@ -124,10 +124,10 @@ impl Files {
             ("down", _) => self.step(1, cx),
             ("pageup", _) => self.step(-PAGE.cast_signed(), cx),
             ("pagedown", _) => self.step(PAGE.cast_signed(), cx),
-            ("home", _) => self.goes_to(self.rows.first().map(|row| row.path.clone()), cx),
+            ("home", _) => self.goes_to(self.rows.first().map(|row| row.path.to_path_buf()), cx),
             ("end", _) => {
                 let last = self.rows.iter().rev().find(|row| row.is_a_place());
-                self.goes_to(last.map(|row| row.path.clone()), cx);
+                self.goes_to(last.map(|row| row.path.to_path_buf()), cx);
             }
             ("right", _) => self.goes_right(cx),
             ("left", _) => self.goes_left(cx),

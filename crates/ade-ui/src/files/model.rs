@@ -22,8 +22,8 @@ pub enum Kind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
-    pub path: PathBuf,
-    pub name: String,
+    pub path: Arc<Path>,
+    pub name: Arc<str>,
     pub depth: usize,
     pub kind: Kind,
     pub is_ignored: bool,
@@ -54,8 +54,8 @@ pub struct Model {
 
 pub(super) fn plain(path: &Path, depth: usize, kind: Kind) -> Row {
     Row {
-        path: path.to_owned(),
-        name: String::new(),
+        path: path.into(),
+        name: "".into(),
         depth,
         kind,
         is_ignored: false,
@@ -67,8 +67,8 @@ pub(super) fn plain(path: &Path, depth: usize, kind: Kind) -> Row {
 impl Row {
     fn of(entry: &Entry, depth: usize, is_open: bool) -> Self {
         Self {
-            path: entry.path.clone(),
-            name: entry.name.clone(),
+            path: Arc::clone(&entry.path),
+            name: Arc::clone(&entry.name),
             depth,
             kind: match entry.is_folder {
                 true => Kind::Folder { is_open },
@@ -134,7 +134,7 @@ impl Model {
                 None => wanted.push(folder),
                 Some(Folder::Read(entries)) => {
                     let open = entries.iter().filter(|entry| self.is_open_here(entry));
-                    folders.extend(open.map(|entry| entry.path.clone()));
+                    folders.extend(open.map(|entry| entry.path.to_path_buf()));
                 }
                 Some(Folder::Reading | Folder::Shut) => {}
             }
@@ -143,7 +143,7 @@ impl Model {
     }
 
     fn is_open_here(&self, entry: &Entry) -> bool {
-        entry.is_folder && self.open.contains(&entry.path)
+        entry.is_folder && self.open.contains(&*entry.path)
     }
 
     pub fn seen_folders(&self) -> Vec<PathBuf> {
@@ -189,8 +189,7 @@ impl Model {
             rows.push(plain(folder, depth, Kind::Note(Note::Empty)));
         }
         for entry in entries.iter() {
-            let renames =
-                naming.filter(|naming| naming.of.as_deref() == Some(entry.path.as_path()));
+            let renames = naming.filter(|naming| naming.of.as_deref() == Some(&*entry.path));
             if renames.is_some() {
                 add_naming(renames, depth, rows);
             } else {
@@ -219,10 +218,10 @@ pub(super) mod tests {
     use super::*;
 
     fn entry(path: &str, is_folder: bool) -> Entry {
-        let name = path.rsplit('/').next().unwrap().to_owned();
+        let name = path.rsplit('/').next().unwrap().into();
         Entry {
             name,
-            path: path.into(),
+            path: Path::new(path).into(),
             is_folder,
             is_ignored: false,
             leads_to: None,
@@ -241,7 +240,7 @@ pub(super) mod tests {
             let name = match row.kind {
                 Kind::Folder { is_open: true } => format!("v {}", row.name),
                 Kind::Folder { is_open: false } => format!("> {}", row.name),
-                Kind::File => row.name.clone(),
+                Kind::File => row.name.to_string(),
                 other => format!("{other:?}"),
             };
             format!("{}{name}", " ".repeat(row.depth))

@@ -1,5 +1,6 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use ade_core::RowKind;
 use ade_words as say;
@@ -94,7 +95,7 @@ fn line(depth: usize, cx: &App) -> Div {
 impl Files {
     fn hands_at(&self, row: &Row) -> Vec<Hand> {
         if !row.is_folder() {
-            return self.hands.get(&row.path).cloned().unwrap_or_default();
+            return self.hands.get(&*row.path).cloned().unwrap_or_default();
         }
         if self.model.is_open(&row.path) {
             return Vec::new();
@@ -185,7 +186,9 @@ impl Files {
         });
         let mark = mark.map(|mark| mark.spoken().to_owned());
         let inside = (inside > 0).then(|| say::code::so_many_changed(inside));
-        let parts = [Some(row.name.clone()), mark, inside].into_iter().flatten();
+        let parts = [Some(row.name.to_string()), mark, inside]
+            .into_iter()
+            .flatten();
         parts.chain(doing).collect::<Vec<_>>().join(", ")
     }
 
@@ -205,8 +208,8 @@ impl Files {
         };
         let hands = self.hands_at(row);
         let Inks { name, mark: ink } = inks(row, mark, cx);
-        let is_here = self.at.as_deref() == Some(row.path.as_path());
-        let is_in_front = self.in_front.as_deref() == Some(row.path.as_path());
+        let is_here = self.at.as_deref() == Some(&*row.path);
+        let is_in_front = self.in_front.as_deref() == Some(&*row.path);
         let has_the_keyboard = is_here && self.focus.is_focused(window);
         let ground = match (is_in_front || is_here, has_the_keyboard) {
             (_, true) => Some(fill::selected(cx)),
@@ -232,7 +235,7 @@ impl Files {
             (None, many) => Some(many.to_string().into()),
         };
         let (hover, ring) = (fill::hover(cx), cx.theme().primary);
-        let (path, dropped_on) = (row.path.clone(), row.path.clone());
+        let (path, dropped_on) = (Arc::clone(&row.path), Arc::clone(&row.path));
         let places = self.rows.len();
         line(row.depth, cx)
             .id(ids::file_row(&row.path))
@@ -285,7 +288,9 @@ impl Files {
                     false => files.opens(&path, event.click_count() < 2, cx),
                 }
             }))
-            .on_drag(Carried(row.path.clone()), |_, _, _, cx| cx.new(|_| Empty))
+            .on_drag(Carried(row.path.to_path_buf()), |_, _, _, cx| {
+                cx.new(|_| Empty)
+            })
             .when(is_folder, |line| {
                 line.drag_over::<Carried>(move |style, _, _, _| style.border_color(ring).bg(hover))
                     .on_drop(cx.listener(move |files, carried: &Carried, _, cx| {
@@ -385,7 +390,7 @@ impl Files {
         let is_folder = self
             .rows
             .iter()
-            .any(|row| row.path == path && row.is_folder());
+            .any(|row| *row.path == *path && row.is_folder());
         match is_folder {
             true => path.to_owned(),
             false => path.parent().unwrap_or(self.model.root()).to_owned(),

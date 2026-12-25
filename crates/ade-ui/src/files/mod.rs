@@ -191,7 +191,7 @@ impl Files {
     fn stands_somewhere(&mut self) {
         if self.at.is_none() {
             let first = self.rows.iter().find(|row| row.is_a_place());
-            self.at = first.map(|row| row.path.clone());
+            self.at = first.map(|row| row.path.to_path_buf());
         }
         self.waits_for_a_place = self.at.is_none();
     }
@@ -200,7 +200,7 @@ impl Files {
         let places = self.rows.iter();
         places
             .enumerate()
-            .find(|(_, row)| row.is_a_place() && row.path == path)
+            .find(|(_, row)| row.is_a_place() && *row.path == *path)
             .map(|(at, _)| at)
     }
 

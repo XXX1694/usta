@@ -49,12 +49,12 @@ pub fn filtered(files: &index::Files, typed: &str) -> (Vec<Row>, usize) {
         let depth = usize::from(!folder.is_empty());
         if !folder.is_empty() {
             rows.push(Row {
-                name: folder.to_owned(),
+                name: folder.into(),
                 ..plain(&path, 0, Kind::Folder { is_open: true })
             });
         }
         rows.extend(names.into_iter().map(|(name, letters)| Row {
-            name: name.to_owned(),
+            name: name.into(),
             letters: Some(letters).filter(|(from, to)| from < to),
             ..plain(&path.join(name), depth, Kind::File)
         }));
@@ -96,7 +96,7 @@ mod tests {
             (wanted.map(str::to_owned).to_vec(), 3)
         );
         assert_eq!(rows[2].letters, Some((0, 3)));
-        assert_eq!(rows[2].path, Path::new("/w/lib/split/Split.dart"));
+        assert_eq!(&*rows[2].path, Path::new("/w/lib/split/Split.dart"));
         let (by_keys, _) = filtered(&files, "ызд");
         assert_eq!(told(&by_keys), wanted);
         assert_eq!(filtered(&files, "lib/split/s").1, 2);

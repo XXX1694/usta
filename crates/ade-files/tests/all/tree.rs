@@ -95,7 +95,7 @@ fn a_link_says_where_it_leads_and_a_closed_folder_says_no() {
     symlink("lib", root.join("same")).unwrap();
     symlink("nowhere", root.join("lost")).unwrap();
     let top = read_folder(root, root).unwrap();
-    let told = |name: &str| top.iter().find(|entry| entry.name == name).unwrap();
+    let told = |name: &str| top.iter().find(|entry| *entry.name == *name).unwrap();
     assert!(told("same").is_folder && !told("lost").is_folder);
     assert_eq!(told("same").leads_to.as_deref(), Some(Path::new("lib")));
     let shut = root.join("shut");
@@ -144,7 +144,7 @@ fn a_name_is_changed_also_in_its_case_and_over_nobody() {
     let names: Vec<String> = read_folder(room.path(), room.path())
         .unwrap()
         .into_iter()
-        .map(|entry| entry.name)
+        .map(|entry| entry.name.to_string())
         .collect();
     assert_eq!(names, ["other.dart", "split.dart"]);
     let over = rename(&to, &room.path().join("other.dart"));

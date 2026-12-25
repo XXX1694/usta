@@ -123,7 +123,7 @@ impl Files {
         self.lays(cx);
         let first = self.rows.iter().find(|row| !row.is_folder());
         if self.filter.is_on() {
-            self.at = first.map(|row| row.path.clone());
+            self.at = first.map(|row| row.path.to_path_buf());
             self.brings_into_view();
         }
     }

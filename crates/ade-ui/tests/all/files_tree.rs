@@ -89,7 +89,7 @@ impl Yard<'_> {
                 let name = match row.kind {
                     Kind::Folder { is_open: true } => format!("v {}", row.name),
                     Kind::Folder { is_open: false } => format!("> {}", row.name),
-                    Kind::File => row.name.clone(),
+                    Kind::File => row.name.to_string(),
                     other => format!("{other:?}"),
                 };
                 format!("{}{name}", " ".repeat(row.depth))

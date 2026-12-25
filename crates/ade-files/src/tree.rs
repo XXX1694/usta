@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 mod acts;
 mod bin;
@@ -17,8 +18,8 @@ const DEEPEST_CHAIN: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-    pub name: String,
-    pub path: PathBuf,
+    pub name: Arc<str>,
+    pub path: Arc<Path>,
     pub is_folder: bool,
     pub is_ignored: bool,
     pub leads_to: Option<PathBuf>,
@@ -43,8 +44,8 @@ pub fn read_folder(root: &Path, folder: &Path) -> Result<Vec<Entry>, FileError> 
             false => (name, path),
         };
         Some(Entry {
-            name,
-            path,
+            name: name.into(),
+            path: path.into(),
             is_folder,
             is_ignored,
             leads_to,
