@@ -5,7 +5,7 @@ use gpui_kit::Context;
 use crate::cockpit::Wait;
 use crate::session::SessionView;
 
-pub(super) fn goes_when(wait: Wait, is_a_guest: bool) -> &'static str {
+fn goes_when(wait: Wait, is_a_guest: bool) -> &'static str {
     match wait {
         Wait::Start if is_a_guest => say::guests::goes_when_it_is_ready_later(),
         Wait::Start => say::session::goes_when_claude_code_is(),
@@ -19,6 +19,12 @@ pub(super) fn goes_when(wait: Wait, is_a_guest: bool) -> &'static str {
 }
 
 impl SessionView {
+    pub(super) fn goes_when(&self, session: SessionId, cx: &Context<Self>) -> Option<&'static str> {
+        let cockpit = self.cockpit.read(cx);
+        let wait = cockpit.waits_for(session, cx)?;
+        Some(goes_when(wait, cockpit.is_a_guest(session)))
+    }
+
     pub(in crate::session) fn comes_back(&self, session: SessionId, cx: &Context<Self>) -> bool {
         let cockpit = self.cockpit.read(cx);
         let is_well = cockpit

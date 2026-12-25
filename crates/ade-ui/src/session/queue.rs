@@ -14,7 +14,6 @@ use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div,
 };
 
-use self::when::goes_when;
 use super::SessionView;
 use crate::cockpit::Wait;
 use crate::fill;
@@ -81,7 +80,6 @@ impl SessionView {
             return false;
         };
         let waits = self.cockpit.read(cx).waits_for(session, cx);
-        let told = waits.map(|wait| goes_when(wait, view.cockpit.read(cx).is_a_guest(session)));
         let cannot_go = waits.is_some_and(Wait::is_firm);
         let goes_later = self.goes_later(session, cx).is_some();
         if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
@@ -392,7 +390,7 @@ pub(super) fn queued_rows(
             .on_click(cx.listener(move |view, _, _, cx| view.send_queued_now(session, cx)))
     });
     Some(
-        queue_list(rows, told, send_now, cx)
+        queue_list(rows, view.goes_when(session, cx), send_now, cx)
             .id(ids::QUEUE)
             .test_support()
             .into_any_element(),
