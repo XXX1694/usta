@@ -1,10 +1,8 @@
 use ade_core::timeline::FileChange;
 use ade_core::{DiffStat, TaskSession, Timeline};
-use ade_git::{
-    ChangeKind, CommitId, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Made, Snapshot,
-};
+use ade_git::{ChangeKind, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Made, Snapshot};
 
-use crate::cockpit::{GitView, PRETENDED};
+use crate::cockpit::{GitView, pretended};
 
 const BASE: &str = "main";
 const HEAD: &str = "3f9c2ab";
@@ -42,15 +40,14 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
     }
 }
 
-pub(super) fn made_of(message: &str, stat: DiffStat) -> Option<Made> {
-    let id = CommitId::parse(&format!("{PRETENDED:0<40}"))?;
-    Some(Made {
-        id,
+pub(super) fn made_of(message: &str, stat: DiffStat) -> Made {
+    Made {
+        id: pretended(),
         subject: message.to_owned(),
         files: stat.files,
         added: stat.added,
         removed: stat.removed,
-    })
+    }
 }
 
 pub(super) fn after_the_commit(session: &TaskSession, made: Made) -> GitView {

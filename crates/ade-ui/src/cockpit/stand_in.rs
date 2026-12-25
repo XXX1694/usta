@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::SessionId;
+use ade_git::CommitId;
 use ade_words as say;
 use gpui_kit::{App, Context, Task};
 use tokio::sync::mpsc::UnboundedSender;
@@ -11,7 +12,11 @@ use super::git::{GitView, Tracked};
 use super::review::{GitAction, GitNote};
 use super::{Availability, Change, Cockpit};
 
-pub(crate) const PRETENDED: &str = "5e1f00d";
+const PRETENDED: u32 = 64;
+
+pub(crate) fn pretended() -> CommitId {
+    CommitId::numbered(PRETENDED)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ForTheStage {
@@ -23,6 +28,7 @@ pub enum ForTheStage {
 pub(super) struct StandIns {
     sessions: HashSet<SessionId>,
     not_yet: HashSet<SessionId>,
+    commits: Vec<(SessionId, String)>,
     ear: Option<UnboundedSender<ForTheStage>>,
 }
 
@@ -36,6 +42,7 @@ impl Cockpit {
         self.stand_ins = StandIns {
             sessions: sessions.into_iter().collect(),
             not_yet: HashSet::new(),
+            commits: Vec::new(),
             ear: Some(ear),
         };
         self.watch = std::mem::take(&mut self.watch).stand_in();
@@ -46,6 +53,14 @@ impl Cockpit {
     pub fn stand_in_too(&mut self, session: SessionId, cx: &mut Context<Self>) {
         self.stand_ins.sessions.insert(session);
         cx.notify();
+    }
+
+    pub(crate) fn pretended_commits(&self) -> impl Iterator<Item = (&str, &str)> {
+        let made = self.stand_ins.commits.iter();
+        made.filter_map(|(session, message)| {
+            let session = self.state.session(*session)?;
+            Some((session.branch.as_deref()?, message.as_str()))
+        })
     }
 
     pub(crate) fn holds_commits_of(&mut self, session: SessionId, holds: bool) {
@@ -88,8 +103,9 @@ impl Cockpit {
             }
             GitAction::Commit(message) => {
                 self.tells_the_stage(ForTheStage::Commit(session, message.clone()));
+                self.stand_ins.commits.push((session, message.clone()));
                 cx.emit(Change::Committed(session));
-                GitNote::done(say::cockpit::committed_as(PRETENDED))
+                GitNote::done(say::cockpit::committed_as(pretended().short()))
             }
             _ => GitNote::said(say::window::this_is_demo_close()),
         };
