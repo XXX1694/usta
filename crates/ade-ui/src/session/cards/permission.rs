@@ -3,17 +3,16 @@ use std::sync::Arc;
 use ade_core::deeds::SHELL_TOOL;
 use ade_core::strangers::Strangers;
 use ade_core::{
-    AgentKind, Asked, EventId, PermissionDecision, PermissionMode, Settled, TimelineItem,
-    TraceEvent, TracePayload, UserReply, Wish,
+    AgentKind, Asked, EventId, PermissionDecision, PermissionMode, TimelineItem, TraceEvent,
+    TracePayload, UserReply, Wish,
 };
 use ade_words as say;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, SharedString,
-    TestSupportExt, Window, div,
+    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, TestSupportExt, Window,
+    div,
 };
 
 use super::super::SessionView;

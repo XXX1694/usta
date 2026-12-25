@@ -6,9 +6,7 @@ use chrono::{DateTime, Local, Utc};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Div, Entity, Role, SharedString, Stateful, TestSupportExt, div,
-};
+use gpui_kit::{AnyElement, App, Div, Entity, Role, SharedString, Stateful, TestSupportExt, div};
 
 use super::qr;
 use super::reason::{Act, reason};
