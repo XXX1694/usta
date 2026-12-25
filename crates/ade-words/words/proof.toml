@@ -2,6 +2,18 @@
 en = "tests"
 ru = "тесты"
 
+[some_tests]
+en = "some tests"
+ru = "часть тестов"
+
+[some_code]
+en = "part of the code check"
+ru = "часть проверки кода"
+
+[some_of_the_build]
+en = "part of the build"
+ru = "часть сборки"
+
 [code_check]
 en = "code check"
 ru = "проверка кода"
@@ -19,6 +31,10 @@ ru = "{rest} и {last}"
 en = "Tests passed."
 ru = "Тесты прошли."
 
+[some_tests_passed]
+en = "Some tests passed."
+ru = "Часть тестов прошла."
+
 [one_passed]
 with = ["name"]
 en = "{name} passed."
@@ -33,6 +49,10 @@ ru = "{names} прошли."
 en = "Tests failed."
 ru = "Тесты упали."
 
+[some_tests_failed]
+en = "Some tests failed."
+ru = "Часть тестов упала."
+
 [one_failed]
 with = ["name"]
 en = "{name} failed."
@@ -46,6 +66,15 @@ ru = "{names} упали."
 [failed_on_a_device]
 en = "It did not work on a device."
 ru = "На устройстве не работает."
+
+[rest_was_not_run]
+en = "The rest was not run."
+ru = "Остальное не запускали."
+
+[not_run_since]
+with = ["names"]
+en = "Not run since the last change: {names}."
+ru = "После последней правки не запускали: {names}."
 
 [nothing_changed]
 en = "Nothing changed since."
@@ -86,6 +115,10 @@ with = ["name", "why"]
 en = "Could not check. {name} did not start: {why}."
 ru = "Не удалось проверить. {name} не запускается: {why}."
 
+[no_test_ran]
+en = "Could not check. Not a single test ran."
+ru = "Не удалось проверить. Ни один тест не запустился."
+
 [no_program]
 en = "the program was not found"
 ru = "программа не найдена"
@@ -103,7 +136,7 @@ ru = { one = "Не удалось проверить. {name}: дольше {n} �
 [left_out]
 with = ["name"]
 en = "Could not check. There was no time left for {name}."
-ru = "Не удалось проверить. {name}: не хватило времени."
+ru = "Не удалось проверить. Не хватило времени: {name}."
 
 [stopped]
 en = "Checks stopped."
