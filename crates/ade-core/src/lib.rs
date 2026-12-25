@@ -13,6 +13,7 @@ pub mod error;
 pub mod fact;
 pub mod given;
 pub mod guard;
+mod guest;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
@@ -66,6 +67,7 @@ pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
+pub use guest::Guest;
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
 pub use lack::{Lack, Remedy};
@@ -80,6 +82,7 @@ pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, 
 pub use private::is_private;
 pub use program::{
     Answer, Environment, Flow, Leash, Piece, Program, ProgramError, end_all_flows, find_program,
+    kill_group,
 };
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};

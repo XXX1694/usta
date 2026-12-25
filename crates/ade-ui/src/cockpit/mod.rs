@@ -266,7 +266,7 @@ impl Cockpit {
         match agent {
             AgentKind::Claude => self.claude_availability(),
             AgentKind::Codex => self.codex,
-            AgentKind::Shell => Availability::Found,
+            AgentKind::Shell | AgentKind::Acp => Availability::Found,
         }
     }
 

@@ -1,0 +1,81 @@
+use std::path::PathBuf;
+use std::process::Command;
+
+use ade_bridge::Speaker;
+use serde_json::Value;
+use tokio::sync::{mpsc, watch};
+
+use crate::lacks::Lacks;
+use crate::life::Life;
+use crate::process::Exit;
+
+pub struct Begins {
+    pub agent: String,
+    pub command: Command,
+    pub folder: PathBuf,
+    pub conversation: Option<String>,
+    pub servers: Vec<Value>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Over {
+    Closed,
+    Lacks(Lacks),
+    Fell(Exit),
+    Deaf,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Starts,
+    Stands,
+    Over(Over),
+}
+
+pub(crate) enum Order {
+    Says(String),
+    Stops,
+    Closes,
+}
+
+pub struct Talk {
+    orders: mpsc::UnboundedSender<Order>,
+    stage: watch::Receiver<Stage>,
+}
+
+impl Talk {
+    pub fn begins(begins: Begins, speaker: Speaker) -> Self {
+        let (orders, given) = mpsc::unbounded_channel();
+        let (tells, stage) = watch::channel(Stage::Starts);
+        tokio::spawn(async move {
+            let over = Life::lives(begins, speaker, given, &tells).await;
+            tells.send_replace(Stage::Over(over));
+        });
+        Self { orders, stage }
+    }
+
+    pub fn says(&self, text: impl Into<String>) {
+        let _ = self.orders.send(Order::Says(text.into()));
+    }
+
+    pub fn stops(&self) {
+        let _ = self.orders.send(Order::Stops);
+    }
+
+    pub fn closes(&self) {
+        let _ = self.orders.send(Order::Closes);
+    }
+
+    pub fn stage(&self) -> watch::Receiver<Stage> {
+        self.stage.clone()
+    }
+
+    pub async fn is_over(&self) -> Over {
+        let mut stage = self.stage.clone();
+        let is_over = |stage: &Stage| matches!(stage, Stage::Over(_));
+        match stage.wait_for(is_over).await.as_deref() {
+            Ok(Stage::Over(over)) => over.clone(),
+            _ => Over::Closed,
+        }
+    }
+}

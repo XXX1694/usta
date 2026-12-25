@@ -47,7 +47,7 @@ impl Choices {
                 .with_effort(self.effort)
                 .orchestrating(self.orchestrates)
                 .choosing_the_team_by_size(self.team_by_size),
-            AgentKind::Codex | AgentKind::Shell => {
+            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => {
                 session.with_permission_mode(PermissionMode::Default)
             }
         }

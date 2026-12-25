@@ -1,0 +1,17 @@
+[[agent]]
+id = "gemini"
+name = "Gemini CLI"
+command = "gemini"
+args = ["--acp"]
+install = "brew install gemini-cli"
+update = "brew upgrade gemini-cli"
+always_asks = true
+instead = "antigravity"
+keys = ["GEMINI_", "GOOGLE_", "CLOUDSDK_"]
+
+[[agent]]
+id = "antigravity"
+name = "Antigravity"
+command = "antigravity"
+args = ["acp", "--process-per-session"]
+keys = ["ANTIGRAVITY_", "GOOGLE_"]

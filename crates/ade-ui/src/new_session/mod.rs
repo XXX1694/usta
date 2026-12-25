@@ -324,7 +324,7 @@ impl NewSessionForm {
         let ground = self.project.and_then(|project| view.ground_of(project));
         ground.is_some_and(|ground| match self.choices.agent {
             AgentKind::Claude => ground.keeps_usta_deaf(),
-            AgentKind::Codex | AgentKind::Shell => ground.is_out_of_reach(),
+            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => ground.is_out_of_reach(),
         })
     }
 

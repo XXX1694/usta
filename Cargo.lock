@@ -172,6 +172,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-acp"
+version = "0.6.3"
+dependencies = [
+ "ade-bridge",
+ "ade-core",
+ "ade-git",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
 name = "ade-bench"
 version = "0.6.3"
 dependencies = [
@@ -397,7 +412,7 @@ dependencies = [
 
 [[package]]
 name = "ade-services"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "ade-core",
  "chrono",

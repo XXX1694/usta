@@ -58,7 +58,7 @@ pub use history::{
     NameKind, Part, Standing, Telling, View, begin_branch, commit_detail, commit_page,
     create_branch, find_commit, log_after, read_log, watch_for_git, watch_history,
 };
-pub use hunk::{DiffLine, Hunk, LineKind};
+pub use hunk::{DiffLine, Hunk, LineKind, hunks};
 pub use ignored::ignored_directories;
 pub use include::{
     LIST as INCLUDE_LIST, LeftOut, Why as WhyLeftOut, begin_list, stays_in_the_project,

@@ -134,34 +134,47 @@ pub(super) async fn ask(
         Err(status) => return status.into_response(),
     };
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
-    let Verdict { refusal, question } = shared.guards.verdict(session, &asked).await;
-    let mut looked = looks::look(&shared, session, &asked).await;
-    looked.is_refused = refusal.is_some();
-    let mut waiting = Waiting {
-        patience: Patience::starting(due_within(&asked.kind, shared.patience)),
-        visit: shared.comes_first(name, &asked),
-        shared,
-        session,
-        answered: refusal.is_some(),
-    };
-    if refusal.is_some() {
-        waiting.asks(asked, looked);
-        return said(refusal.as_ref());
-    }
-    let mut asked = Some(asked);
-    for pause in PAUSES_WHEN_LOST {
-        tokio::time::sleep(pause.min(waiting.patience.left())).await;
-        let Some(asked) = asked.take().or_else(|| event(&hook, &body).ok()) else {
-            break;
+    let again = || event(&hook, &body).ok();
+    said(shared.is_asked(session, name, asked, again).await.as_ref())
+}
+
+impl Shared {
+    pub(crate) async fn is_asked(
+        &self,
+        session: SessionId,
+        name: Option<&str>,
+        asked: HookEvent,
+        again: impl Fn() -> Option<HookEvent>,
+    ) -> Option<Value> {
+        let Verdict { refusal, question } = self.guards.verdict(session, &asked).await;
+        let mut looked = looks::look(self, session, &asked).await;
+        looked.is_refused = refusal.is_some();
+        let mut waiting = Waiting {
+            patience: Patience::starting(due_within(&asked.kind, self.patience)),
+            visit: self.comes_first(name, &asked),
+            shared: self.clone(),
+            session,
+            answered: refusal.is_some(),
         };
-        let Some(decided) = waiting.asks(asked, looked.clone()) else {
-            break;
-        };
-        match waiting.decision(decided).await {
-            Told::This(decision) => return said(both(decision, question).as_ref()),
-            Told::TooLate => break,
-            Told::Lost => {}
+        if refusal.is_some() {
+            waiting.asks(asked, looked);
+            return refusal;
         }
+        let mut asked = Some(asked);
+        for pause in PAUSES_WHEN_LOST {
+            tokio::time::sleep(pause.min(waiting.patience.left())).await;
+            let Some(asked) = asked.take().or_else(&again) else {
+                break;
+            };
+            let Some(decided) = waiting.asks(asked, looked.clone()) else {
+                break;
+            };
+            match waiting.decision(decided).await {
+                Told::This(decision) => return both(decision, question),
+                Told::TooLate => break,
+                Told::Lost => {}
+            }
+        }
+        question
     }
-    said(question.as_ref())
 }

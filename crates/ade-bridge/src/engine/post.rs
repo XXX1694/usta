@@ -94,6 +94,7 @@ impl Live {
                 self.status(&status);
                 let _ = line.send(status.line());
             }
+            Incoming::Thinks { thought, text, .. } => self.thinks(&thought, &text, bus),
             Incoming::AreYouThere { .. } | Incoming::Everybody(_) | Incoming::Files { .. } => {}
             #[cfg(test)]
             Incoming::Fall(_) => panic!("a test dropped the engine"),

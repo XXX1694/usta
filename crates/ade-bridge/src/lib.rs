@@ -33,6 +33,7 @@ mod report;
 mod reset;
 mod rested;
 mod server;
+mod speaker;
 mod status;
 mod supervisor;
 mod tools;
@@ -52,7 +53,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::EventBus;
+use ade_core::{EventBus, SessionId};
 use ade_project::Approvals;
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
 
@@ -75,7 +76,8 @@ pub use patch::{FileChange, file_change};
 pub use proofs::latest_proof;
 pub use reach::reaches_claude;
 pub use rested::Unguarded;
-pub use status::StatusLine;
+pub use speaker::Speaker;
+pub use status::{Cost, Model, StatusLine, Usage, Window};
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
 pub use transcript::{Entry, Tail};
@@ -97,6 +99,7 @@ pub struct Bridge {
     news: News,
     engine: mpsc::UnboundedSender<Incoming>,
     parts: Vec<Kept>,
+    served: Shared,
 }
 
 impl Bridge {
@@ -175,7 +178,7 @@ impl Bridge {
         let served = Shared::new(key.clone(), incoming, Guards::on(&bus), tools, patience);
         let address = Address::new(&forwarder, &bound, &key)?;
         let doorstep = address.doorstep().clone();
-        let hatch = Door::over(bound, served);
+        let hatch = Door::over(bound, served.clone());
         let (watched, told) = (address.clone(), news.clone());
         let hears = engine_door.clone();
         let parts = vec![
@@ -221,6 +224,7 @@ impl Bridge {
             news,
             parts,
             engine: engine_door,
+            served,
         })
     }
 
@@ -232,6 +236,10 @@ impl Bridge {
         Ending {
             engine: self.engine.clone(),
         }
+    }
+
+    pub fn speaker(&self, session: SessionId) -> Speaker {
+        Speaker::of(self.served.clone(), session)
     }
 
     pub fn address(&self) -> Address {

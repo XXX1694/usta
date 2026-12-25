@@ -16,11 +16,11 @@ use std::time::{Duration, Instant};
 pub use answer::{Answer, ProgramError, SILENT};
 pub use environment::Environment;
 pub use flow::{Flow, Piece, end_all_flows};
-pub use leash::Leash;
+pub use leash::{Leash, kill_group};
 
 use crate::child_output::ChildOutput;
 use answer::last_lines;
-use leash::{end, kill_group};
+use leash::end;
 
 const POLL: Duration = Duration::from_millis(20);
 const MOST: usize = 64 * 1024 * 1024;

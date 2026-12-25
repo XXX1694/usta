@@ -55,7 +55,7 @@ impl NewSessionForm {
                 mode.label(),
             ]
             .join(" · "),
-            AgentKind::Codex | AgentKind::Shell => agent_name(agent).to_owned(),
+            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => agent_name(agent).to_owned(),
         }
     }
 

@@ -43,7 +43,7 @@ impl Hunk {
     }
 }
 
-pub(crate) fn hunks(old: &str, new: &str) -> Vec<Hunk> {
+pub fn hunks(old: &str, new: &str) -> Vec<Hunk> {
     let old_lines: Vec<&str> = old.split_inclusive('\n').collect();
     let new_lines: Vec<&str> = new.split_inclusive('\n').collect();
     let ops = similar::capture_diff_slices_deadline(

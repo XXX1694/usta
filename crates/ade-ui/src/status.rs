@@ -61,6 +61,7 @@ pub fn agent_name(agent: AgentKind) -> &'static str {
         AgentKind::Claude => "Claude Code",
         AgentKind::Codex => "Codex",
         AgentKind::Shell => say::window::shell(),
+        AgentKind::Acp => "ACP",
     }
 }
 
