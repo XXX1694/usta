@@ -2,7 +2,6 @@ use ade_core::SessionId;
 use ade_core::forge::{Check, JobId, Outcome, Pr, PrId};
 use ade_words::{self as say, figures};
 use gpui_kit::assets::IconName;
-use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -16,7 +15,7 @@ use crate::cockpit::{Cockpit, Heard, order_of};
 use crate::focus::Keyboard as _;
 use crate::panel::Panel;
 use crate::tokens::{Type, press, radius, size, space};
-use crate::widgets::{Idle as _, dot, inline_icon, mono, plain};
+use crate::widgets::{Idle as _, dot, inline_icon, plain};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
