@@ -9,7 +9,7 @@ use crate::insert::Inserting;
 use crate::key::Key;
 use crate::motion::{Column, Sought};
 use crate::normal::Pending;
-use crate::registers::Registers;
+use crate::registers::{Registers, is_of_the_system};
 use crate::sheet::Sheet;
 use crate::text::Text;
 
@@ -74,6 +74,18 @@ impl Vim {
             Some(prompt) => prompt.shown(),
             None => self.pending.shown(),
         }
+    }
+
+    pub fn head(&self) -> usize {
+        self.head
+    }
+
+    pub fn wants_a_letter(&self) -> bool {
+        self.mode == Mode::Insert || self.prompt.is_some() || self.pending.wants_a_letter()
+    }
+
+    pub fn wants_the_clipboard(&self) -> bool {
+        self.pending.register.is_some_and(is_of_the_system)
     }
 
     pub fn found(&self) -> Option<&Regex> {

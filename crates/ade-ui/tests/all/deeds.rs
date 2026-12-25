@@ -63,7 +63,7 @@ impl Yard<'_> {
         })
     }
 
-    fn stands_in(&mut self, name: &str, text: &str) {
+    pub fn stands_in(&mut self, name: &str, text: &str) {
         self.reads(name);
         fs::write(self.path(name), text).unwrap();
         let front = self

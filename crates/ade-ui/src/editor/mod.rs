@@ -34,6 +34,7 @@ mod three;
 pub mod tongue;
 mod trail;
 mod typing;
+pub mod vim;
 
 use std::path::Path;
 

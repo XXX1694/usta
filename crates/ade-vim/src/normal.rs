@@ -57,6 +57,10 @@ impl Pending {
         }
     }
 
+    pub(crate) fn wants_a_letter(&self) -> bool {
+        matches!(self.waits, Waits::Letter { .. } | Waits::Instead)
+    }
+
     pub(crate) fn shown(&self) -> String {
         self.shown.clone()
     }

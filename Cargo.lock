@@ -492,6 +492,7 @@ dependencies = [
  "ade-services",
  "ade-small",
  "ade-terminal",
+ "ade-vim",
  "ade-words",
  "anyhow",
  "block2 0.6.2",

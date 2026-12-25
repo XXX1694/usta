@@ -1,0 +1,130 @@
+use std::fs;
+
+use ade_ui::prefs;
+use ade_ui::shortcuts;
+use ade_vim::Mode;
+use gpui_kit::TestAppContext;
+
+use crate::files_tree::{Yard, yard};
+use crate::support::{frame, wait_until};
+
+const SHOP: [&str; 2] = ["lib/basket.dart", "lib/total.dart"];
+const TEXT: &str = "one two three\nfour five\n";
+
+impl Yard<'_> {
+    fn has_vim(&mut self) {
+        self.cx.update(|_, cx| {
+            prefs::change(cx, |prefs| prefs.vim_keys = true);
+        });
+        frame(self.cx);
+    }
+
+    fn stands_with_vim(&mut self, text: &str) {
+        self.stands_in("lib/total.dart", text);
+        self.has_vim();
+    }
+
+    fn writes(&mut self, letters: &str) {
+        for letter in letters.chars() {
+            let key = match letter {
+                ' ' => "space".to_owned(),
+                letter if letter.is_uppercase() => format!("shift-{}", letter.to_lowercase()),
+                letter => letter.to_string(),
+            };
+            self.presses(&key);
+        }
+    }
+
+    fn mode(&self) -> Option<Mode> {
+        let mode = |page: &ade_ui::editor::page::CodePage| page.mode_of_vim().map(|it| it.0);
+        self.page.read_with(self.cx, |page, _| mode(page))
+    }
+
+    fn chosen(&self) -> std::ops::Range<usize> {
+        self.page.read_with(self.cx, |page, cx| {
+            let field = page.front().unwrap().read(cx).field().unwrap();
+            field.read(cx).selected_range()
+        })
+    }
+}
+
+#[gpui_kit::test]
+fn letters_are_letters_until_vim_is_chosen(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_in("lib/total.dart", TEXT);
+    yard.types("dw");
+    assert_eq!(yard.text(), format!("dw{TEXT}"));
+    assert_eq!(yard.mode(), None);
+}
+
+#[gpui_kit::test]
+fn commands_change_the_text_and_insert_writes_into_it(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_with_vim(TEXT);
+    yard.writes("dw");
+    assert_eq!(yard.text(), "two three\nfour five\n");
+    assert_eq!(yard.mode(), Some(Mode::Normal));
+    yard.writes("w");
+    assert_eq!(yard.chosen(), 4..4);
+    yard.writes("cw");
+    assert_eq!(yard.mode(), Some(Mode::Insert));
+    yard.types("3 ");
+    yard.presses("escape");
+    assert_eq!(yard.text(), "two 3 \nfour five\n");
+    yard.writes("j0.");
+    assert_eq!(yard.text(), "two 3 \n3  five\n");
+    yard.writes("ve");
+    assert_eq!(yard.mode(), Some(Mode::Visual));
+    assert_eq!(yard.chosen(), 8..14);
+    yard.writes("d");
+    assert_eq!(yard.text(), "two 3 \n3\n");
+}
+
+#[gpui_kit::test]
+fn what_vim_did_is_undone_by_one_letter(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_with_vim(TEXT);
+    yard.writes("dd");
+    assert_eq!(yard.text(), "four five\n");
+    yard.writes("u");
+    frame(yard.cx);
+    assert_eq!(yard.text(), TEXT);
+    assert_eq!(yard.mode(), Some(Mode::Normal));
+    yard.presses("ctrl-r");
+    frame(yard.cx);
+    assert_eq!(yard.text(), "four five\n");
+}
+
+#[gpui_kit::test]
+fn commands_after_a_colon_save_and_close(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_with_vim(TEXT);
+    let path = yard.path("lib/total.dart");
+    yard.writes("dd");
+    yard.presses(": w enter");
+    wait_until(yard.cx, "the file to be written", |_| {
+        fs::read_to_string(&path).unwrap() == "four five\n"
+    });
+    yard.presses(": % s / f / F / g enter");
+    assert_eq!(yard.text(), "Four Five\n");
+    yard.presses(": q ! enter");
+    frame(yard.cx);
+    let is_open = yard.page.read_with(yard.cx, |page, _| {
+        page.path_in_front() == Some(path.as_path())
+    });
+    assert!(!is_open);
+    assert_eq!(fs::read_to_string(&path).unwrap(), "four five\n");
+}
+
+#[gpui_kit::test]
+fn the_shortcuts_of_the_mac_stay(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.cx.update(|_, cx| shortcuts::bind_keys(cx));
+    yard.stands_with_vim(TEXT);
+    let path = yard.path("lib/total.dart");
+    yard.writes("dd");
+    yard.presses("cmd-s");
+    wait_until(yard.cx, "the file to be written", |_| {
+        fs::read_to_string(&path).unwrap() == "four five\n"
+    });
+}
