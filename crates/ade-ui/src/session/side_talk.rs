@@ -9,8 +9,8 @@ use gpui_kit::component::input::{Escape, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable as _, ScrollHandle,
-    SharedString, Subscription, TestSupportExt, Window, div,
+    AnyElement, ClipboardItem, Context, Div, Entity, Focusable as _, ScrollHandle, SharedString,
+    Subscription, TestSupportExt, Window, div,
 };
 
 use super::SessionView;
