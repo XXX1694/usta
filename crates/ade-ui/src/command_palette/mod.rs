@@ -21,7 +21,7 @@ use std::rc::Rc;
 use ade_files::tree::create_file;
 use ade_words as say;
 use gpui_kit::base::IndexPath;
-use gpui_kit::component::actions::Confirm;
+use gpui_kit::base::actions::Confirm;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
 use gpui_kit::component::{ActiveTheme, Disableable as _, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
