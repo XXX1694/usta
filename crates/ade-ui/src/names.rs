@@ -1,6 +1,8 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{App, FontWeight, Pixels, SharedString, Window};
 
+use crate::tokens::tabular_figures;
+
 const LEAST_LEFT: usize = 10;
 const ENDS_A_NAME: [&str; 3] = [":", " — ", " ("];
 const LINKS: [&str; 15] = [
@@ -97,6 +99,7 @@ pub fn short_titles<'a>(
 pub struct Script {
     size: Pixels,
     weight: FontWeight,
+    is_tabular: bool,
 }
 
 impl Script {
@@ -104,6 +107,7 @@ impl Script {
         Self {
             size,
             weight: FontWeight::MEDIUM,
+            is_tabular: false,
         }
     }
 
@@ -111,6 +115,7 @@ impl Script {
         Self {
             size,
             weight: FontWeight::NORMAL,
+            is_tabular: false,
         }
     }
 
@@ -118,6 +123,14 @@ impl Script {
         Self {
             size,
             weight: FontWeight::SEMIBOLD,
+            is_tabular: false,
+        }
+    }
+
+    pub fn tabular(self) -> Self {
+        Self {
+            is_tabular: true,
+            ..self
         }
     }
 
@@ -125,6 +138,9 @@ impl Script {
         let mut style = window.text_style();
         style.font_family = cx.theme().font_family.clone();
         style.font_weight = self.weight;
+        if self.is_tabular {
+            style.font_features = tabular_figures();
+        }
         let run = style.to_run(text.len());
         let text = SharedString::from(text.replace('\n', " "));
         let system = window.text_system();

@@ -278,7 +278,6 @@ impl Render for Sidebar {
             .child(navigation)
             .children(tip.map(|tip| div().flex_none().px(space::S5).child(tip)))
             .child(middle)
-            .child(foot)
-            .children(release::flying(cx))
+            .children(foot)
     }
 }
