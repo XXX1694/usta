@@ -80,6 +80,7 @@ pub(crate) struct Drive {
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
     pub(super) network: Network,
+    is_at_rest: bool,
     pub(super) left_a_command: HashSet<QueueTaskId>,
 }
 
@@ -146,11 +147,14 @@ impl Drive {
             outfit,
             rising: Vec::new(),
             network: Network::default(),
+            is_at_rest: false,
             left_a_command: HashSet::new(),
             tasks,
         };
         for task in drive.tasks.clone() {
-            drive.may_have_lost_the_network(&task);
+            if task.step == QueueStep::Limited {
+                drive.may_have_lost_the_network(&task);
+            }
         }
         drive.rises(&sends).await;
         drive.catches_up_with_mornings().await;
@@ -216,6 +220,9 @@ impl Drive {
                 }
                 _ = signs.tick() => self.gives_a_sign().await,
             }
+            if self.is_at_rest {
+                return;
+            }
             self.goes_round().await;
         }
     }
@@ -227,6 +234,7 @@ impl Drive {
             }
             Word::Rests(tell) => {
                 self.puts_aside_who_works().await;
+                self.is_at_rest = true;
                 let _ = tell.send(());
             }
             Word::Outfit(outfit) => self.wears(outfit).await,
