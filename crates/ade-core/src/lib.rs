@@ -39,6 +39,7 @@ mod shell;
 pub mod shell_steps;
 pub mod spending;
 pub mod spent;
+mod still_git;
 pub mod store;
 pub mod strangers;
 pub mod team;
@@ -110,6 +111,7 @@ pub use session::{
 };
 pub use spending::Spending;
 pub use spent::{AgentSpent, Spent};
+pub use still_git::{git_is_told, git_starts_nothing};
 pub use store::{
     EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
     Spoken, Store, StoreAsk, StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare,

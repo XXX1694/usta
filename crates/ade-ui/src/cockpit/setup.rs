@@ -155,6 +155,7 @@ impl Cockpit {
         self.sources()
             .clone()
             .update(cx, |sources, _| sources.use_home(home.clone()));
+        ade_git::keep_trust_in(&home);
         self.setups.home = Some(home);
         self.forget_what_was_given_long_ago(cx);
         let projects: Vec<ProjectId> = self.state.projects().iter().map(|known| known.id).collect();

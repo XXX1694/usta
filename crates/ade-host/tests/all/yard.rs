@@ -156,7 +156,7 @@ fn executable(file: &Path, text: &str) {
     fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
-fn git(folder: &Path, args: &[&str]) {
+pub fn git(folder: &Path, args: &[&str]) {
     let done = Command::new("git").current_dir(folder).args(args).output();
     let done = done.unwrap();
     assert!(done.status.success(), "{args:?}: {done:?}");

@@ -4,10 +4,11 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use ade_core::output_of;
+use ade_core::{git_is_told, output_of};
 
 use crate::error::GitError;
 use crate::limit::{Ended, Limit, Watch, output_while, output_within};
+use crate::trust;
 
 static ISOLATED: AtomicBool = AtomicBool::new(false);
 
@@ -77,7 +78,7 @@ impl<'a> Git<'a> {
     }
 
     pub(crate) fn output(&self, args: &[&str]) -> Result<Output, GitError> {
-        Ok(output_of(&mut self.command(args))?)
+        Ok(output_of(&mut self.command(args)?)?)
     }
 
     pub(crate) fn run(&self, args: &[&str]) -> Result<Vec<u8>, GitError> {
@@ -91,7 +92,7 @@ impl<'a> Git<'a> {
 
     pub(crate) fn feed(&self, args: &[&str], input: &[u8]) -> Result<bool, GitError> {
         let mut child = self
-            .command(args)
+            .command(args)?
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -104,7 +105,7 @@ impl<'a> Git<'a> {
 
     pub(crate) fn answer(&self, args: &[&str], input: &[u8]) -> Result<Vec<u8>, GitError> {
         let mut child = self
-            .command(args)
+            .command(args)?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -121,7 +122,7 @@ impl<'a> Git<'a> {
 
     pub(crate) fn picks(&self, args: &[&str], input: Vec<u8>) -> Result<Vec<u8>, GitError> {
         let mut child = self
-            .command(args)
+            .command(args)?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -147,6 +148,7 @@ impl<'a> Git<'a> {
         given: &[&str],
         limit: &Limit,
     ) -> Result<Output, GitError> {
+        trust::allows_around(self.dir)?;
         let mut command = Command::new(SHELL);
         command.args(["-c", script, "usta"]).args(given);
         command.current_dir(self.dir);
@@ -189,11 +191,11 @@ impl<'a> Git<'a> {
     }
 
     pub(crate) fn output_within(&self, args: &[&str], limit: &Limit) -> Result<Output, GitError> {
-        output_within(&mut self.command(args), limit)?
+        output_within(&mut self.command(args)?, limit)?
             .ok_or_else(|| GitError::TimedOut(args.join(" ")))
     }
 
-    pub(crate) fn prepared(&self, args: &[&str]) -> Command {
+    pub(crate) fn prepared(&self, args: &[&str]) -> Result<Command, GitError> {
         self.command(args)
     }
 
@@ -203,10 +205,11 @@ impl<'a> Git<'a> {
         limit: &Limit,
         watch: &mut impl Watch,
     ) -> Result<Ended, GitError> {
-        Ok(output_while(&mut self.command(args), limit, watch)?)
+        Ok(output_while(&mut self.command(args)?, limit, watch)?)
     }
 
-    fn command(&self, args: &[&str]) -> Command {
+    fn command(&self, args: &[&str]) -> Result<Command, GitError> {
+        trust::allows_around(self.dir)?;
         let mut command = Command::new("git");
         command.arg("-C").arg(self.dir);
         if self.literal {
@@ -217,7 +220,7 @@ impl<'a> Git<'a> {
         }
         command.args(args);
         self.dress(&mut command);
-        command
+        Ok(command)
     }
 
     fn dress(&self, command: &mut Command) {
@@ -230,16 +233,15 @@ impl<'a> Git<'a> {
             .env("GIT_OPTIONAL_LOCKS", "0")
             .env("LANGUAGE", "en")
             .envs(self.told.iter().map(|(name, value)| (name, value)));
+        let own: &[(&str, &str)] = match isolated() {
+            true => &ISOLATED_CONFIG,
+            false => &[],
+        };
+        command.envs(git_is_told(own));
         if isolated() {
             command
                 .env("GIT_CONFIG_GLOBAL", "/dev/null")
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env("GIT_CONFIG_COUNT", ISOLATED_CONFIG.len().to_string());
-            for (index, (key, value)) in ISOLATED_CONFIG.iter().enumerate() {
-                command
-                    .env(format!("GIT_CONFIG_KEY_{index}"), key)
-                    .env(format!("GIT_CONFIG_VALUE_{index}"), value);
-            }
+                .env("GIT_CONFIG_NOSYSTEM", "1");
         }
     }
 }

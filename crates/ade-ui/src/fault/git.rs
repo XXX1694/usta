@@ -13,6 +13,7 @@ use self::around::Around;
 pub(crate) use self::asks::RESOLVE_THE_MERGE;
 use self::asks::*;
 use self::names::{name_of, names_nobody};
+use super::trusting::about_commands;
 use super::{Errand, Fault, Mend, Pane};
 use crate::cockpit::GitAction;
 
@@ -323,6 +324,7 @@ fn about_snag(snag: Snag, doing: &Doing, around: Around) -> Fault {
         .mended_by(Mend::Run(Errand::TrustFolder(
             around.untrusted.unwrap_or_else(|| doing.root.clone()),
         ))),
+        Snag::Untrusted => about_commands(name_of(snag), &doing.root, &around.brings),
         Snag::EditsInTheWay => fault(
             IconName::PencilLine,
             say::fault::your_uncommitted_changes_are,

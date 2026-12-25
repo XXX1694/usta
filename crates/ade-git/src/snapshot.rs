@@ -70,11 +70,11 @@ struct Tracking {
 }
 
 pub fn is_repository(path: &Path) -> bool {
-    repo::open(path).is_ok()
+    repo::found(path).is_ok()
 }
 
 pub fn has_commits(path: &Path) -> bool {
-    repo::open(path).is_ok_and(|repo| repo.head().is_ok_and(|head| head.id().is_some()))
+    repo::found(path).is_ok_and(|repo| repo.head().is_ok_and(|head| head.id().is_some()))
 }
 
 pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
