@@ -62,12 +62,12 @@ ru = "После git"
 [after_the_disk]
 room = { px = 130, face = "note" }
 en = "After the disk"
-ru = "Ждём диск"
+ru = "После записи"
 
 [after_the_queue]
 room = { px = 130, face = "note" }
 en = "After the queue"
-ru = "Ждём очередь"
+ru = "После очереди"
 
 [now]
 en = "Now"
