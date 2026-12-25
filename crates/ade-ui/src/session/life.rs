@@ -2,10 +2,11 @@ use std::collections::HashMap;
 
 use ade_core::{Fact, GateStatus, SessionId, TaskSession, Timeline, TracePayload};
 use ade_words::Told;
-use gpui_kit::{App, Window};
+use gpui_kit::{App, Entity, Window};
 
 use super::SessionView;
 use super::win::Win;
+use crate::before::Judging;
 use crate::berkut::{Blink, Shown, Turn};
 use crate::motion::now;
 
@@ -15,6 +16,7 @@ pub(super) struct Life {
     blinks: HashMap<SessionId, Blink>,
     pub(super) wins: HashMap<SessionId, Win>,
     pub(super) proof_open: Option<SessionId>,
+    pub(super) looks_open: Option<Entity<Judging>>,
 }
 
 fn passed(running: &str, all: &[&str], has_passed: impl Fn(&str) -> bool) -> f32 {

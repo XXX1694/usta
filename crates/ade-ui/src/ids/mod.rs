@@ -4,6 +4,7 @@ use gpui_kit::{ElementId, SharedString};
 use crate::cockpit::GroupKey;
 
 mod back;
+mod before;
 mod board;
 mod changes;
 mod commits;
@@ -34,6 +35,7 @@ mod win;
 mod worktrees;
 
 pub use back::*;
+pub use before::*;
 pub use board::*;
 pub use changes::*;
 pub use commits::*;

@@ -82,6 +82,7 @@ pub enum Scene {
     PrTalk,
     PrMerged,
     PrForm,
+    Looks,
 }
 
 pub struct Staged {
@@ -95,7 +96,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 35] = [
+    pub const ALL: [Scene; 36] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -131,6 +132,7 @@ impl Scene {
         Scene::PrTalk,
         Scene::PrMerged,
         Scene::PrForm,
+        Scene::Looks,
     ];
 
     pub fn name(self) -> &'static str {
@@ -170,6 +172,7 @@ impl Scene {
             Scene::PrTalk => "pr-talk",
             Scene::PrMerged => "pr-merged",
             Scene::PrForm => "pr-form",
+            Scene::Looks => "looks",
         }
     }
 
@@ -224,7 +227,7 @@ impl Scene {
             Scene::ChatStart => &others::JUST_STARTED,
             Scene::Home | Scene::HomeAway => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
-            Scene::Win => &rested::WINNING,
+            Scene::Win | Scene::Looks => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
             Scene::PermissionDelete => &offline::DELETING,

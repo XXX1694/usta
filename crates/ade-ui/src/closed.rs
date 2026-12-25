@@ -19,6 +19,7 @@ pub enum Part {
     Code,
     Links,
     Point,
+    Before,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -47,11 +48,11 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Point];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Point, Part::Before];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Point => !IS_RELEASED.get(),
+            Part::Code | Part::Point | Part::Before => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -66,6 +67,10 @@ impl Part {
             Part::Point => Behind {
                 actions: &["usta::PointAtElement"],
                 marks: &[ids::PREVIEW_POINT],
+                ..NOTHING
+            },
+            Part::Before => Behind {
+                scenes: &["looks"],
                 ..NOTHING
             },
             Part::Code => NOTHING,

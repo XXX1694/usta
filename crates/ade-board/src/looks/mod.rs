@@ -1,4 +1,5 @@
 mod accepted;
+mod beside;
 mod calm;
 mod changed;
 
@@ -8,6 +9,7 @@ use ade_devices::live::{Area, Cut};
 use serde::{Deserialize, Serialize};
 
 pub use accepted::{Pair, Stands, accept, pairs};
+pub use beside::side_by_side;
 pub(crate) use calm::calm;
 pub use changed::changed;
 

@@ -3,6 +3,7 @@ mod body;
 #[cfg(target_os = "macos")]
 mod buffer;
 mod cursor;
+mod curtain;
 mod draw;
 mod ears;
 #[cfg(target_os = "macos")]
@@ -36,6 +37,7 @@ use tokio::sync::watch;
 
 pub use body::Family;
 pub use cursor::Cursors;
+pub use curtain::{Curtain, Hung, curtain};
 pub use flat::{Print, flat};
 use glance::Glance;
 use painter::Painter;

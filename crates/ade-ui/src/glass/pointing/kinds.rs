@@ -3,7 +3,8 @@ use ade_words as say;
 
 type Kind = (&'static [&'static str], fn() -> &'static str);
 
-const KINDS: [Kind; 16] = [
+const KINDS: [Kind; 17] = [
+    (&["look"], say::before::before_and_after),
     (&["screen", "page", "application"], say::point::whole_screen),
     (
         &["button", "imagebutton", "popupbutton"],

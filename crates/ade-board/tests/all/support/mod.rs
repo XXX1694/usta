@@ -188,7 +188,10 @@ impl Seat for Phone {
 
     fn still(&mut self) -> Result<Frame, String> {
         self.taken += 1;
-        let (clock, wide) = (self.traits.ticks && self.taken % 2 == 0, self.traits.wide);
+        let (clock, wide) = (
+            self.traits.ticks && self.taken.is_multiple_of(2),
+            self.traits.wide,
+        );
         let button = self.traits.paints.unwrap_or([9, 90, 200]);
         let picture = image::RgbImage::from_fn(200 + wide, 400, |x, y| {
             image::Rgb(match (x, y) {

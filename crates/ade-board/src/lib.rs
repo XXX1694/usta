@@ -39,7 +39,7 @@ pub use film::{FilmError, film};
 pub use lane::{Player, Script};
 pub use limit::{Cost, Limit, cost_of, memory_is_short};
 pub use list::{LONGEST_LIST, steps_in};
-pub use looks::{Look, Pair, Rect, Stands, accept, changed, pairs};
+pub use looks::{Look, Pair, Rect, Stands, accept, changed, pairs, side_by_side};
 pub use outcome::{Done, Outcome, Played};
 pub use patience::Patience;
 pub use plan::plan;

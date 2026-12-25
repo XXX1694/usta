@@ -1,3 +1,4 @@
+mod looks;
 mod proof;
 
 use std::time::Instant;
@@ -78,6 +79,10 @@ impl SessionView {
             (None, None, None) => self.proof_line(session, sheet, cx),
             _ => None,
         };
+        let looks = match (&at_work, &notice, &waits) {
+            (None, None, None) => self.looks_line(session, sheet, cx),
+            _ => None,
+        };
         let starts = matches!(quiet, Some(Line::Starting | Line::StillStarting(_)));
         if at_work.is_none() && !starts {
             self.sign_rests(session.id);
@@ -100,7 +105,8 @@ impl SessionView {
                     .children(waits)
                     .children(quiet)
                     .children(done)
-                    .children(proof),
+                    .children(proof)
+                    .children(looks),
             )
             .children(jump::jump(self, cx))
     }

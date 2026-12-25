@@ -7,6 +7,7 @@ use crate::ids::SessionId;
 use crate::veil::Values;
 
 const NAME: &str = "element";
+const LOOK: &str = "look";
 const PICTURE: &str = "png";
 const WORDS: &str = "txt";
 const FROM: &str = "From the screen of ";
@@ -17,6 +18,12 @@ const PICTURED: &str = "Picture: the image beside this file is that element, cut
                         screen with a little of what is around it.";
 const PRIVATE: &str = "Private: what is typed in this field may be a password. Usta left it out \
                        and painted over it in the picture. Do not ask for it.";
+const COMPARED: &str = "The person compared two pictures of one step of a scenario. Their message is \
+                        about it.";
+const BOTH: &str = "Picture: the image beside this file has the look the person accepted earlier on \
+                    the left and the look now on the right. The places that differ are framed.";
+const ALONE: &str = "Picture: the image beside this file is the look now. No earlier look of this \
+                     step was accepted.";
 const LONGEST: usize = 200;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -136,6 +143,63 @@ impl Pointed {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Seen {
+    pub left: u32,
+    pub top: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Compared {
+    pub scenario: String,
+    pub step: String,
+    pub device: String,
+    pub size: (u32, u32),
+    pub places: Vec<Seen>,
+    pub has_before: bool,
+}
+
+impl Compared {
+    pub fn told(&self) -> String {
+        let step = Named::new(LOOK, self.step.as_str());
+        let mut text = format!("{COMPARED}\n{ELEMENT}{}\n", step.told());
+        let _ = writeln!(text, "Scenario: {}", in_a_line(&self.scenario));
+        let place = |it: &Seen| format!("{}, {}, {} x {}", it.left, it.top, it.width, it.height);
+        if !self.places.is_empty() {
+            let places: Vec<String> = self.places.iter().map(place).collect();
+            let (width, height) = self.size;
+            let _ = writeln!(
+                text,
+                "Places that differ, in a picture of {width} x {height}: {}",
+                places.join("; ")
+            );
+        }
+        text.push_str(if self.has_before { BOTH } else { ALONE });
+        text
+    }
+
+    pub fn write(
+        &self,
+        home: &Path,
+        session: SessionId,
+        values: &Values,
+        picture: &[u8],
+    ) -> io::Result<PathBuf> {
+        let words = given::write(
+            home,
+            session,
+            Given {
+                name: &format!("{LOOK}-{}", self.step),
+                from: &format!("the screen of {}", in_a_line(&self.device)),
+                what: &given::log(&self.told(), values),
+            },
+        )?;
+        given::beside(&words, PICTURE, picture)
+    }
+}
+
 pub fn read(text: &str) -> Option<Recalled> {
     let first = text.lines().next()?;
     let (device, _) = first.strip_prefix(FROM)?.split_once(ENDS)?;
@@ -150,7 +214,7 @@ pub fn read(text: &str) -> Option<Recalled> {
 
 pub fn is_a_picture_of_one(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or_default();
-    name.starts_with(NAME)
+    [NAME, LOOK].iter().any(|known| name.starts_with(known))
         && Path::new(name)
             .extension()
             .is_some_and(|kind| kind == PICTURE)

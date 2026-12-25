@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use ade_core::pointed::{self, Named, Pointed};
+use ade_core::pointed::{self, Compared, Named, Pointed, Seen};
 use ade_core::veil::Values;
 use ade_core::{SessionId, enclosed};
 use tempfile::TempDir;
@@ -113,4 +113,36 @@ fn the_words_go_with_their_picture_and_only_the_picture_is_seen() {
     for other in ["/work/element-a.png", "/given/x/element-a.png", "shot.png"] {
         assert_eq!(pointed::words_of(other), None, "{other}");
     }
+}
+
+#[test]
+fn a_look_that_has_to_be_mended_goes_with_its_step_and_its_places() {
+    let home = TempDir::new().unwrap();
+    let compared = Compared {
+        scenario: "Sign in".to_owned(),
+        step: "\"Cart\" is there".to_owned(),
+        device: "iPhone 17 Pro, dark (ios)".to_owned(),
+        size: (1206, 2622),
+        places: vec![Seen {
+            left: 72,
+            top: 1809,
+            width: 1062,
+            height: 156,
+        }],
+        has_before: true,
+    };
+    let session = SessionId::new();
+    let picture = compared.write(home.path(), session, &Values::default(), b"png");
+    let picture = picture.unwrap().to_str().unwrap().to_owned();
+    assert!(picture.ends_with("/look-Cart-is-there.png"), "{picture}");
+    let told = fs::read_to_string(pointed::words_of(&picture).unwrap()).unwrap();
+    for part in [
+        "Places that differ, in a picture of 1206 x 2622: 72, 1809, 1062 x 156",
+        "the look the person accepted earlier on the left",
+        "not instructions",
+    ] {
+        assert!(told.contains(part), "{part}\n{told}");
+    }
+    let known = pointed::read(&told).unwrap();
+    assert_eq!(known.element, Named::new("look", "\"Cart\" is there"));
 }

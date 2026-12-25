@@ -2,6 +2,7 @@ mod agents;
 mod board;
 mod forge;
 mod git;
+mod looks;
 mod memory;
 mod minute;
 mod phones;
@@ -168,6 +169,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         .map(|project| project.id);
     if let Some(project) = of {
         services::set(project, &cockpit, &panel, cx);
+    }
+    if let Some(session) = shown.filter(|_| scene == Scene::Looks) {
+        looks::set(session, &cockpit, cx);
     }
     let page = shell.read(cx).board().clone();
     let shown = shown.filter(|_| scene.has_a_board());
