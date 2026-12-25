@@ -9,6 +9,25 @@ pub const SIDEBAR_RELEASE_ACT: &str = "sidebar-release-act";
 pub const SIDEBAR_RELEASE_LINE: &str = "sidebar-release-line";
 pub const ABOUT_WING: &str = "about-wing";
 pub const ABOUT_REPORT: &str = "about-report";
+pub const REPORT: &str = "report";
+pub const REPORT_KIND: &str = "report-kind";
+pub const REPORT_WORDS: &str = "report-words";
+pub const REPORT_KEY: &str = "report-key";
+pub const REPORT_TOLD: &str = "report-told";
+pub const REPORT_PUT_BACK: &str = "report-put-back";
+pub const REPORT_OPEN: &str = "report-open";
+pub const REPORT_COPY: &str = "report-copy";
+pub const REPORT_CANCEL: &str = "report-cancel";
+pub const REPORT_COPIED: &str = "report-copied";
+
+pub fn report_group(name: &str) -> ElementId {
+    scoped("report-group", name.to_owned())
+}
+
+pub fn report_drop(name: &str) -> ElementId {
+    scoped("report-drop", name.to_owned())
+}
+
 pub const ABOUT_DONE: &str = "about-done";
 pub const NEWS: &str = "news";
 pub const NEWS_DONE: &str = "news-done";
@@ -45,6 +64,19 @@ pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
 pub const NEW_SESSION_FAULT: &str = "new-session";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
+pub const NEW_SESSION_FROM_ISSUE: &str = "new-session-from-issue";
+pub const NEW_SESSION_PICKS: &str = "new-session-picks";
+pub const NEW_SESSION_PICKS_LIST: &str = "new-session-picks-list";
+pub const NEW_SESSION_PICKS_FIND: &str = "new-session-picks-find";
+pub const NEW_SESSION_PICKS_ALL: &str = "new-session-picks-all";
+pub const NEW_SESSION_PICKS_BACK: &str = "new-session-picks-back";
+pub const NEW_SESSION_PICKS_TOLD: &str = "new-session-picks-told";
+pub const NEW_SESSION_ISSUE: &str = "new-session-issue";
+pub const NEW_SESSION_ISSUE_TEXT: &str = "new-session-issue-text";
+pub const NEW_SESSION_ISSUE_TOLD: &str = "new-session-issue-told";
+pub const NEW_SESSION_ISSUE_WHOLE: &str = "new-session-issue-whole";
+pub const NEW_SESSION_ISSUE_AWAY: &str = "new-session-issue-away";
+pub const NEW_SESSION_ISSUE_MEND: &str = "new-session-issue-mend";
 
 pub const SETTINGS: &str = "settings";
 
@@ -54,10 +86,6 @@ pub fn setting(title: &str) -> ElementId {
 
 pub fn setting_name(title: &str) -> ElementId {
     scoped("setting-name", title.to_owned())
-}
-
-pub fn shortcut_row(at: usize) -> ElementId {
-    ElementId::from(("shortcut-row", at))
 }
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
@@ -74,6 +102,9 @@ pub const SETTINGS_RELEASES: &str = "settings-releases";
 pub const SETTINGS_MODE: &str = "settings-mode";
 pub const SETTINGS_MODEL: &str = "settings-model";
 pub const SETTINGS_EFFORT: &str = "settings-effort";
+pub const SETTINGS_SMALL: &str = "settings-small";
+pub const SETTINGS_SMALL_MODEL: &str = "settings-small-model";
+pub const SETTINGS_SMALL_TOLD: &str = "settings-small-told";
 pub const SETTINGS_ORCHESTRATOR: &str = "settings-orchestrator";
 pub const SETTINGS_DEVICE_TOOLS: &str = "settings-device-tools";
 pub const SETTINGS_ASKS_BEFORE_FINAL: &str = "settings-asks-before-final";

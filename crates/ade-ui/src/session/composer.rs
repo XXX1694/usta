@@ -9,7 +9,7 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Focusable, FontWeight, Hsla, MouseButton, Pixels,
+    AnyElement, App, Context, Div, Entity, Focusable, FontWeight, Hsla, MouseButton, Pixels, Role,
     SharedString, TestSupportExt, Window, canvas, div, px,
 };
 
@@ -19,10 +19,12 @@ use super::{composer_keys, effort, goal, guests, message_acts, notice, shelf, sl
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::ids;
-use crate::status::agent_line;
+use crate::motion::entering;
+use crate::status::agent_with_model;
 use crate::team::measure::width_of;
 use crate::tokens::{Type, face, press, size, space, width};
 use crate::words::Words as _;
+use crate::{ids, page};
 
 pub fn room(width: Pixels) -> Room {
     if width >= width::COMPOSER_ROOMY {
@@ -71,6 +73,9 @@ fn wider_than_send(stops_first: bool, window: &Window, cx: &App) -> Pixels {
 }
 
 fn room_for(session: &TaskSession, width: Pixels, window: &Window, cx: &App) -> Room {
+    if session.agent == AgentKind::Acp {
+        return room(width);
+    }
     let left = width - taken(session) - wider_than_english(session, window, cx);
     match usage::is_full(session) {
         _ if left < width::COMPOSER_LEAST => Room::Least,
@@ -149,7 +154,10 @@ pub(super) fn composer(
             true => controls.plus_of_the_guest(cx),
             false => controls.plus(picks_mode, cx),
         }))
-        .children((is_a_guest && guests::wants_a_word(session)).then(|| guests::may_not_ask(cx)))
+        .children(
+            (is_a_guest && guests::wants_a_word(session))
+                .then(|| guests::may_not_ask(controls.room, cx)),
+        )
         .children(controls.settings_of_the_guest(cx))
         .when(picks_mode, |row| {
             let mode = controls.mode(modes, mode_locked, view.cockpit.clone(), cx);
@@ -235,8 +243,14 @@ pub(super) fn composer(
             .ml(-press::PAD)
             .gap(space::S0_5)
             .child(tools)
-            .child(div().flex_1())
-            .when(!picks_mode, |row| {
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .px(space::S1)
+                    .children(begins(view, session, can_send, cx)),
+            )
+            .when(!session.talks_in_the_chat(), |row| {
                 row.child(
                     div()
                         .min_w_0()
@@ -244,7 +258,10 @@ pub(super) fn composer(
                         .px(space::S1)
                         .type_meta()
                         .text_color(theme.muted_foreground)
-                        .child(SharedString::from(agent_line(session))),
+                        .child(SharedString::from(agent_with_model(
+                            session.agent,
+                            session.model.as_deref(),
+                        ))),
                 )
             })
             .children(usage::context(session, can_send, controls.room, cx))
@@ -260,6 +277,26 @@ pub(super) fn composer(
         .children(slash_list::list(view, cx))
         .child(frame)
         .into_any_element()
+}
+
+fn begins(
+    view: &SessionView,
+    session: &TaskSession,
+    can_send: bool,
+    cx: &Context<SessionView>,
+) -> Option<AnyElement> {
+    let is_new = view.row_count() == 0 && session.agent == AgentKind::Claude;
+    let is_written = !view.composer.read(cx).value().trim().is_empty();
+    (is_new && is_written && can_send).then(|| {
+        let line = page::hint(say::session::enter_starts(), cx)
+            .id(ids::COMPOSER_BEGINS)
+            .role(Role::Status)
+            .aria_label(say::session::enter_starts())
+            .truncate()
+            .text_right()
+            .test_support();
+        entering(line, ids::COMPOSER_BEGINS.into(), cx)
+    })
 }
 
 fn later(

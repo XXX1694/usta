@@ -17,6 +17,7 @@ pub enum Sign {
     WaitsForAgents,
     Silent,
     Starts,
+    GoesThere,
     NeedsYou,
     Failed,
     Paused,
@@ -64,7 +65,7 @@ impl Sign {
     pub fn works(self) -> bool {
         matches!(
             self,
-            Self::Works(_) | Self::WaitsForAgents | Self::Silent | Self::Starts
+            Self::Works(_) | Self::WaitsForAgents | Self::Silent | Self::Starts | Self::GoesThere
         )
     }
 }
@@ -296,6 +297,8 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         told(Sign::Failed, failed(&around.turn.failed))
     } else if !around.is_open {
         return silent(Sign::Ended);
+    } else if let Some((mood, words)) = &around.pr {
+        told(mood.sign(), words)
     } else if !session.talks_in_the_chat() && status != AgentStatus::ReadyForReview {
         return silent(Sign::NotStarted);
     } else {
@@ -304,9 +307,10 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
     let tells_steps = match sign {
         Sign::Paused => session.trouble.is_some(),
         Sign::Stopped => true,
+        Sign::GoesThere => false,
         sign => sign.works(),
     };
-    let has_rested = matches!(sign, Sign::Ready | Sign::Answered);
+    let has_rested = matches!(sign, Sign::Ready | Sign::Answered) && around.pr.is_none();
     Line {
         sign,
         text: Some(text),

@@ -54,10 +54,13 @@ fn stand_in(session: &TaskSession) -> Option<ModelChoice> {
 }
 
 fn instructions(session: &TaskSession) -> &'static str {
-    if session.team_by_size {
-        BY_SIZE
-    } else {
-        ORCHESTRATOR
+    told_to_the_lead(session.team_by_size)
+}
+
+pub fn told_to_the_lead(by_size: bool) -> &'static str {
+    match by_size {
+        true => BY_SIZE,
+        false => ORCHESTRATOR,
     }
 }
 

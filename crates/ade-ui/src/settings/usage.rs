@@ -13,6 +13,7 @@ use gpui_kit::{
 
 use crate::cockpit::Cockpit;
 use crate::fill;
+use crate::folio::measure;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::segmented::{Segment, segmented};
@@ -300,6 +301,7 @@ pub(super) fn usage(
     let failed = matches!(read, Read::Failed);
     let body = v_flex()
         .w_full()
+        .pt(measure::ROW)
         .gap(space::S4)
         .child(h_flex().child(choice))
         .child(

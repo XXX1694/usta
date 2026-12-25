@@ -295,7 +295,10 @@ impl NewSessionForm {
 }
 
 impl Render for NewSessionForm {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(picks) = self.issues_to_pick(window, cx) {
+            return picks;
+        }
         let chosen = self.chosen(cx);
         let place = self.place(cx);
         let in_the_way = match self.fault_row(cx) {
@@ -312,6 +315,8 @@ impl Render for NewSessionForm {
             .w_full()
             .gap(space::S1)
             .children(self.task_row(cx))
+            .children(self.issue_row(cx))
+            .children(self.offer_of_issues(cx))
             .children(self.link_row(cx))
             .child(labelled(say::new_session::project(), project, cx))
             .children(self.place_rows(place, cx))
@@ -323,5 +328,6 @@ impl Render for NewSessionForm {
                     .child(div().absolute().inset_0().occlude())
             })
             .test_support()
+            .into_any_element()
     }
 }

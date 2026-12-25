@@ -20,6 +20,7 @@ pub enum Part {
     Code,
     Links,
     Host,
+    Knowledge,
     Acp,
 }
 
@@ -46,15 +47,22 @@ const OF_THE_LINKS: &[&str] = &[
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
+const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Host, Part::Acp];
+    pub const ALL: [Part; 5] = [
+        Part::Code,
+        Part::Links,
+        Part::Host,
+        Part::Knowledge,
+        Part::Acp,
+    ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Links => !IS_RELEASED.get(),
+            Part::Code | Part::Links | Part::Knowledge => !IS_RELEASED.get(),
             Part::Host => is_asked_for(),
             Part::Acp => !IS_RELEASED.get() && (is_asked_for() || cfg!(test) || IS_LENT.get()),
         }
@@ -64,6 +72,11 @@ impl Part {
         match self {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
+                scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Knowledge => Behind {
+                actions: &["usta::SaveDecision"],
                 ..NOTHING
             },
             Part::Code => NOTHING,

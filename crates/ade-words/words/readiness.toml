@@ -3,7 +3,7 @@ en = "Runs in a terminal inside Usta:"
 ru = "Выполнится в терминале внутри Usta:"
 
 [copy_command]
-en = "Copy the command"
+en = "Copy command"
 ru = "Скопировать команду"
 
 [with_anthropic_console_account]
@@ -27,12 +27,16 @@ en = "Go on in your browser"
 ru = "Продолжите в браузере"
 
 [it_shows_no_progress]
-en = "It shows no progress while it downloads, then closes by itself."
-ru = "Прогресс загрузки не показывается. Окно закроется само."
+en = "Claude Code is being installed. It shows no progress and closes by itself."
+ru = "Ставится Claude Code. Хода не видно, окно закроется само."
+
+[slow_run_it_yourself]
+en = "Slow? Run this command in Terminal, then come back here."
+ru = "Долго? Выполните эту команду в Терминале и вернитесь сюда."
 
 [sign_in_to_claude_there]
-en = "Sign in to Claude there. This closes by itself when you are done."
-ru = "Войдите там в Claude. Когда закончите, окно закроется само."
+en = "Sign in to Claude there. This closes by itself."
+ru = "Войдите в Claude там. Окно закроется само."
 
 [checking_that_it_starts_dots]
 en = "Checking that it starts…"

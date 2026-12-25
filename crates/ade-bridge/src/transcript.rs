@@ -185,7 +185,7 @@ pub fn was_told(path: &Path, text: &str, since: DateTime<Utc>) -> io::Result<boo
     Ok(false)
 }
 
-fn entries(line: &[u8]) -> Vec<Entry> {
+pub(crate) fn entries(line: &[u8]) -> Vec<Entry> {
     let is_wanted = |word: &&[u8]| mentions(line, word);
     if !WANTED.iter().any(is_wanted) {
         return Vec::new();

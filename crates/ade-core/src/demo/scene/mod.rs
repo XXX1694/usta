@@ -6,8 +6,11 @@ mod crowd;
 mod drawings;
 mod invoices;
 mod long;
+mod minute;
+mod minute_steps;
 mod moves;
 mod offline;
+mod opening;
 mod others;
 mod pair;
 mod phones;
@@ -31,7 +34,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-pub use beat::Call;
+pub use beat::{Call, Shows, Telling};
+pub use minute::{MINUTE_TASK, minute};
 pub use player::{Called, Played, Player};
 pub use returns::Returns;
 
@@ -74,6 +78,11 @@ pub enum Scene {
     TeamCrowd,
     Return,
     ReturnBusy,
+    PrFailed,
+    PrGreen,
+    PrTalk,
+    PrMerged,
+    PrForm,
     Guest,
     GuestPoor,
     GuestAsks,
@@ -91,7 +100,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 34] = [
+    pub const ALL: [Scene; 39] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -122,6 +131,11 @@ impl Scene {
         Scene::TeamCrowd,
         Scene::Return,
         Scene::ReturnBusy,
+        Scene::PrFailed,
+        Scene::PrGreen,
+        Scene::PrTalk,
+        Scene::PrMerged,
+        Scene::PrForm,
         Scene::Guest,
         Scene::GuestPoor,
         Scene::GuestAsks,
@@ -160,6 +174,11 @@ impl Scene {
             Scene::TeamCrowd => "team-crowd",
             Scene::Return => "return",
             Scene::ReturnBusy => "return-busy",
+            Scene::PrFailed => "pr-failed",
+            Scene::PrGreen => "pr-green",
+            Scene::PrTalk => "pr-talk",
+            Scene::PrMerged => "pr-merged",
+            Scene::PrForm => "pr-form",
             Scene::Guest => "guest",
             Scene::GuestPoor => "guest-poor",
             Scene::GuestAsks => "guest-asks",
@@ -201,6 +220,13 @@ impl Scene {
         matches!(self, Scene::Board | Scene::BoardReport)
     }
 
+    pub fn has_a_pr(self) -> bool {
+        matches!(
+            self,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm
+        )
+    }
+
     pub fn held_at() -> DateTime<Utc> {
         DateTime::<Utc>::UNIX_EPOCH + TimeDelta::seconds(HELD_AT)
     }
@@ -235,6 +261,9 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
+                &rested::SENT
+            }
             Scene::Guest => &visitors::ABLE,
             Scene::GuestPoor => &visitors::POOR,
             Scene::GuestAsks => &visitors::ASKING,
@@ -261,6 +290,7 @@ impl Scene {
             if is_away {
                 teller.rested();
             }
+            teller.proves();
             events.extend(teller.take_events());
             if role.turn > 0 {
                 let turn = Duration::from_secs(u64::from(role.turn));

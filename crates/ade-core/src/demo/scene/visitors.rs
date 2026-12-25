@@ -162,7 +162,7 @@ pub(super) const ASKING: Role = Role {
             kind: AskedKind::Command,
             path: None,
             text: TESTS,
-            always: "allows \"flutter test test/expenses\" until the session ends",
+            always: "allows the command \"flutter test test/expenses\" without asking for the rest of the session",
         }),
     ],
     cues: &[Cue {

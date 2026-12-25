@@ -9,9 +9,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
-use super::controls::Controls;
+use super::controls::{Controls, Room};
+use crate::emblem::emblem;
 use crate::ids;
-use crate::tokens::{Type, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
@@ -142,13 +143,31 @@ impl Controls<'_> {
     }
 }
 
-pub(super) fn may_not_ask(cx: &App) -> AnyElement {
+pub(super) fn may_not_ask(room: Room, cx: &App) -> AnyElement {
+    let ink = cx.theme().muted_foreground;
+    if room < Room::Roomy {
+        let whole = [
+            say::guests::may_not_ask(),
+            say::guests::usta_stops_it_afterwards(),
+        ];
+        let line = size::ROW.px();
+        return emblem(
+            ids::COMPOSER_MAY_NOT_ASK.into(),
+            IconName::ShieldOff,
+            whole.join(". "),
+            line,
+            ink,
+        )
+        .px(space::S1)
+        .test_support()
+        .into_any_element();
+    }
     div()
         .id(ids::COMPOSER_MAY_NOT_ASK)
         .flex_none()
         .px(space::S2)
         .type_meta()
-        .text_color(cx.theme().muted_foreground)
+        .text_color(ink)
         .tooltip(|window, cx| {
             Tooltip::new(say::guests::usta_stops_it_afterwards()).build(window, cx)
         })

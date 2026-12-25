@@ -35,6 +35,7 @@ struct Palette {
     sought: Sought,
     shown: Vec<Section>,
     talks: Talks,
+    words: String,
     _reading: Task<()>,
 }
 
@@ -73,7 +74,10 @@ impl Palette {
     ) -> Self {
         let sections = sections(cockpit.read(cx), cx);
         cockpit.update(cx, |cockpit, cx| cockpit.look_for_servers(cx));
-        let read = cockpit.update(cx, |cockpit, cx| cockpit.earlier_titles(cx));
+        let read = cockpit.update(cx, |cockpit, cx| {
+            cockpit.look_at_decisions(cx);
+            cockpit.earlier_titles(cx)
+        });
         let reading = cx.spawn(async move |this, cx| {
             let titles = read.await;
             this.update(cx, |this, cx| {
@@ -95,6 +99,7 @@ impl Palette {
             has_read: false,
             sought: Sought::default(),
             talks: Talks::default(),
+            words: String::new(),
             _reading: reading,
         };
         if !words.is_empty() {
@@ -106,12 +111,15 @@ impl Palette {
     fn seek(&mut self, cx: &mut Context<Self>) {
         let earlier = (self.earlier.as_slice(), self.earlier_stands);
         self.shown = found(&self.sections, earlier, &self.sought);
+        let decided = rows::decided(self.cockpit.read(cx), &self.words);
+        self.shown.extend(decided);
         self.shown.extend(self.talks.section());
         cx.notify();
     }
 
     fn typed(&mut self, query: &str, cx: &mut Context<Self>) {
         self.sought = Sought::new(query);
+        query.trim().clone_into(&mut self.words);
         self.earlier_stands = match self.has_read {
             true => Earlier::Ranked,
             false => Earlier::Last,
@@ -162,6 +170,11 @@ impl Palette {
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_place(place, words, cx));
             }
+            Target::Decision(project, file) => {
+                let (project, file) = (*project, file.clone());
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.show_decision(project, file, cx));
+            }
             Target::Session(id) => {
                 let id = *id;
                 self.cockpit
@@ -195,6 +208,7 @@ fn item(row: &Rc<Row>) -> CommandItem {
         | Target::Services
         | Target::Connections
         | Target::Back(..)
+        | Target::Decision(..)
         | Target::More => item,
     }
 }

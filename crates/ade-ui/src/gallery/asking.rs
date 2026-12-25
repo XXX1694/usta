@@ -138,6 +138,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             detail: "",
             wish: &wish,
             in_auto: true,
+            is_a_guest: false,
             held,
             sent: false,
             ready: 1.0,

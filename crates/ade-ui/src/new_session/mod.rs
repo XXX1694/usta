@@ -1,5 +1,9 @@
 mod fields;
 mod guests;
+mod issue;
+mod issue_view;
+mod picks;
+mod picks_view;
 mod place;
 mod start;
 mod task_link;
@@ -15,9 +19,11 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Global, Subscription, Window};
 
 use self::guests::OwnAgent;
+use self::issue::Sighted;
+use self::picks::Picks;
 use self::place::usual_place;
 use self::start::Coming;
-use crate::cockpit::{CenterView, Choices, Cockpit, Watching};
+use crate::cockpit::{CenterView, Choices, Cockpit, TakenIssue, Watching};
 use crate::fault::Fault;
 use crate::readiness::mend;
 use crate::readiness::words::Told;
@@ -34,7 +40,10 @@ pub enum Place {
 }
 
 #[derive(Default)]
-struct Written(String);
+struct Written {
+    words: String,
+    issue: Option<TakenIssue>,
+}
 
 impl Global for Written {}
 
@@ -48,6 +57,9 @@ pub struct NewSessionForm {
     branch: Entity<InputState>,
     offered_branch: Option<String>,
     from: Option<CommitId>,
+    issue: Option<Sighted>,
+    left: Option<String>,
+    picks: Option<Picks>,
     setup: bool,
     waiting: Option<Coming>,
     hurried: Option<String>,
@@ -66,10 +78,40 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
-    if demo::refuses(window, cx) {
+    if !demo::is_waiting(cx) && demo::refuses(window, cx) {
         return;
     }
     let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project, window, cx));
+    show(form, window, cx);
+}
+
+pub fn open_with(
+    cockpit: &Entity<Cockpit>,
+    project: Option<ProjectId>,
+    task: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    *cx.default_global::<Written>() = Written {
+        words: task.to_owned(),
+        issue: None,
+    };
+    open(cockpit, project, window, cx);
+}
+
+pub fn open_with_a_task(
+    cockpit: &Entity<Cockpit>,
+    project: ProjectId,
+    words: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if demo::refuses(window, cx) {
+        return;
+    }
+    let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), Some(project), window, cx));
+    let task = form.read(cx).task.clone();
+    task.update(cx, |task, cx| task.set_value(words.to_owned(), window, cx));
     show(form, window, cx);
 }
 
@@ -123,7 +165,8 @@ impl NewSessionForm {
         cx: &mut Context<Self>,
     ) -> Self {
         let branch = cx.new(|cx| InputState::new(window, cx));
-        let kept = cx.default_global::<Written>().0.clone();
+        let kept = cx.default_global::<Written>();
+        let (kept, issue) = (kept.words.clone(), kept.issue.clone());
         let task = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, TASK_LINES)
@@ -132,17 +175,19 @@ impl NewSessionForm {
                 .default_value(kept.clone())
         });
         let subscriptions = [
-            cx.subscribe(&task, |this, task, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    let written = task.read(cx).value().to_string();
-                    let link = task_link::found_in(&written);
-                    if this.link != link {
-                        this.link = link;
+            cx.subscribe_in(
+                &task,
+                window,
+                |this, task, event: &InputEvent, window, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        let written = task.read(cx).value().to_string();
+                        this.link = task_link::found_in(&written);
+                        cx.default_global::<Written>().words = written;
+                        this.look_for_an_issue(window, cx);
                         cx.notify();
                     }
-                    cx.default_global::<Written>().0 = written;
-                }
-            }),
+                },
+            ),
             cx.observe_in(&cockpit, window, |this, _, window, cx| {
                 this.follow(window, cx);
             }),
@@ -175,6 +220,9 @@ impl NewSessionForm {
             branch,
             offered_branch: None,
             from: None,
+            issue: issue.map(Sighted::taken_before),
+            left: None,
+            picks: None,
             setup: false,
             waiting: None,
             hurried: None,
@@ -187,6 +235,7 @@ impl NewSessionForm {
             _subscriptions: subscriptions,
         };
         form.learn_worktrees(cx);
+        form.learn_the_server(cx);
         form.name_the_branch(window, cx);
         form
     }
@@ -217,11 +266,14 @@ impl NewSessionForm {
         }
         if self.project != Some(project) {
             self.from = None;
+            self.left = None;
+            self.picks = None;
         }
         self.project = Some(project);
         self.hurried = None;
         self.place = usual_place(self.project, cx);
         self.learn_worktrees(cx);
+        self.learn_the_server(cx);
         cx.notify();
     }
 
@@ -312,6 +364,9 @@ impl NewSessionForm {
     }
 
     fn fault(&self, cx: &App) -> Option<Fault> {
+        if demo::is_waiting(cx) {
+            return None;
+        }
         let project = self.project.filter(|_| !self.misses_a_step(cx))?;
         let view = self.cockpit.read(cx);
         let of_the_worktree = || {

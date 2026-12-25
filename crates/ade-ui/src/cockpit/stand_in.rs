@@ -3,32 +3,56 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::{App, Context, Task};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::git::{GitView, Tracked};
-use super::{Availability, Cockpit};
+use super::review::{GitAction, GitNote};
+use super::{Availability, Change, Cockpit};
+
+const PRETENDED: &str = "5e1f00d";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ForTheStage {
+    Prompt(SessionId, String),
+    Commit(SessionId),
+}
 
 #[derive(Default)]
 pub(super) struct StandIns {
     sessions: HashSet<SessionId>,
-    ear: Option<UnboundedSender<(SessionId, String)>>,
+    not_yet: HashSet<SessionId>,
+    ear: Option<UnboundedSender<ForTheStage>>,
 }
 
 impl Cockpit {
     pub fn stand_in(
         &mut self,
         sessions: impl IntoIterator<Item = SessionId>,
-        ear: UnboundedSender<(SessionId, String)>,
+        ear: UnboundedSender<ForTheStage>,
         cx: &mut Context<Self>,
     ) {
         self.stand_ins = StandIns {
             sessions: sessions.into_iter().collect(),
+            not_yet: HashSet::new(),
             ear: Some(ear),
         };
         self.watch = std::mem::take(&mut self.watch).stand_in();
         self.codex = Availability::Found;
         cx.notify();
+    }
+
+    pub fn stand_in_too(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        self.stand_ins.sessions.insert(session);
+        cx.notify();
+    }
+
+    pub(crate) fn holds_commits_of(&mut self, session: SessionId, holds: bool) {
+        match holds {
+            true => self.stand_ins.not_yet.insert(session),
+            false => self.stand_ins.not_yet.remove(&session),
+        };
     }
 
     pub fn has_agent(&self, session: SessionId, cx: &App) -> bool {
@@ -37,13 +61,42 @@ impl Cockpit {
             || self.terminals.read(cx).running_agent(session, cx).is_some()
     }
 
+    fn tells_the_stage(&self, heard: ForTheStage) -> bool {
+        let ear = self.stand_ins.ear.as_ref();
+        ear.is_some_and(|ear| ear.send(heard).is_ok())
+    }
+
     pub(super) fn stand_in_hears(&self, session: SessionId, text: &str) -> bool {
         self.stand_ins.sessions.contains(&session)
-            && self
-                .stand_ins
-                .ear
-                .as_ref()
-                .is_some_and(|ear| ear.send((session, text.to_owned())).is_ok())
+            && self.tells_the_stage(ForTheStage::Prompt(session, text.to_owned()))
+    }
+
+    pub(super) fn pretends(
+        &mut self,
+        session: SessionId,
+        action: &GitAction,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.stand_ins.sessions.contains(&session) {
+            return false;
+        }
+        let Some(root) = self.git_root_of(session) else {
+            return true;
+        };
+        let note = match action {
+            GitAction::Commit(_) if self.stand_ins.not_yet.contains(&session) => {
+                GitNote::said(say::demo::not_done_yet())
+            }
+            GitAction::Commit(_) => {
+                self.tells_the_stage(ForTheStage::Commit(session));
+                cx.emit(Change::Committed(session));
+                GitNote::done(say::cockpit::committed_as(PRETENDED))
+            }
+            _ => GitNote::said(say::window::this_is_demo_close()),
+        };
+        self.finish_review(&root, Some(note), cx);
+        cx.notify();
+        true
     }
 
     pub fn show_git(&mut self, root: PathBuf, view: GitView, cx: &mut Context<Self>) {

@@ -505,11 +505,11 @@ ru = "Меняет секрет на GitHub"
 
 [to_start_workflow]
 en = "start a workflow on GitHub"
-ru = "запустить процесс на GitHub"
+ru = "запустить workflow на GitHub"
 
 [now_start_workflow]
 en = "Starting a workflow on GitHub"
-ru = "Запускает процесс на GitHub"
+ru = "Запускает workflow на GitHub"
 
 [to_download]
 en = "download from the internet"
@@ -639,11 +639,11 @@ ru = "Выкатывает на сервер"
 
 [to_deploy_live]
 en = "deploy to production"
-ru = "выкатить на production"
+ru = "выкатить на боевой сервер"
 
 [now_deploy_live]
 en = "Deploying to production"
-ru = "Выкатывает на production"
+ru = "Выкатывает на боевой сервер"
 
 [to_change_on_a_server]
 en = "change what runs on a server"

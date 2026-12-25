@@ -72,13 +72,6 @@ pub fn name_of(session: &TaskSession) -> &str {
     }
 }
 
-pub fn agent_line(session: &TaskSession) -> String {
-    match session.agent {
-        AgentKind::Acp => name_of(session).to_owned(),
-        agent => agent_with_model(agent, session.model.as_deref()),
-    }
-}
-
 pub fn agent_with_model(agent: AgentKind, model: Option<&str>) -> String {
     let name = agent_name(agent);
     match model.map(str::trim) {

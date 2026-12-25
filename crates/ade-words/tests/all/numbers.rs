@@ -23,6 +23,22 @@ fn plurals_of_russian() {
 }
 
 #[test]
+fn a_long_number_is_told_in_groups_of_three() {
+    for (count, english, russian) in [
+        (7, "7", "7"),
+        (6_900, "6,900", "6\u{a0}900"),
+        (55_000, "55,000", "55\u{a0}000"),
+        (1_234_567, "1,234,567", "1\u{a0}234\u{a0}567"),
+    ] {
+        assert_eq!(figures::grouped(count), english);
+        assert_eq!(
+            said_in(Tongue::Russian, || figures::grouped(count)),
+            russian
+        );
+    }
+}
+
+#[test]
 fn a_tongue_is_spoken_on_its_thread_and_then_the_old_one_again() {
     assert_eq!(tongue(), Tongue::English);
     {
