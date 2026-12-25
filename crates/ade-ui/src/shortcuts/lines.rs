@@ -1,6 +1,7 @@
 use ade_lsp::Lead;
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::input::ToggleCodeActions;
 use gpui_kit::{AnyWindowHandle, App, Entity, KeyBinding, Window, actions};
 
 use super::code::on_the_page;
@@ -238,6 +239,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-t", SymbolsOfTheProject, here),
         KeyBinding::new("ctrl-space", OfferWords, here),
         KeyBinding::new("f2", RenameSymbol, here),
+        KeyBinding::new("cmd-.", ToggleCodeActions, here),
         KeyBinding::new("cmd-l", GiveToTheChat, here),
         KeyBinding::new("cmd-shift-f", FindInProject, None),
         KeyBinding::new("cmd-shift-f", FindInProject, here),
