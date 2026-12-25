@@ -12,21 +12,19 @@ use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use crate::door::Door;
-use crate::frame::Frame;
+use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
-use crate::letters::LONGEST_EVENT;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::seats::Seats;
-use crate::stop::end_all;
+use crate::stop::{end_all, end_one};
 use crate::windows::Windows;
 use crate::wire::{Hello, Leaves, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
 
 pub const BUILD: &str = env!("CARGO_PKG_VERSION");
 const LAST_WORDS: Duration = Duration::from_secs(1);
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
-const LONGEST_FROM_A_WINDOW: usize = 2 * LONGEST_EVENT;
 const NOT_HERE: &str = "this terminal is not here";
 const OTHER_PROTOCOL: &str = "this host speaks another protocol";
 
@@ -214,6 +212,12 @@ impl Host {
             ToHost::Palette(shades) => {
                 for seat in self.seats.everyone() {
                     seat.wears(shades.into());
+                }
+            }
+            ToHost::End(terminal) => {
+                let seat = self.seats.seat(terminal);
+                if let Some(seat) = seat.filter(|seat| self.seats.may_be_ended(seat)) {
+                    tokio::spawn(end_one(seat));
                 }
             }
             ToHost::Stop(when) => {

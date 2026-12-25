@@ -35,14 +35,21 @@ impl Live {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned();
-            let labels: Vec<String> = question
-                .get("options")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|option| option.get("label").and_then(Value::as_str))
-                .map(str::to_owned)
-                .collect();
+            let options = question.get("options").and_then(Value::as_array);
+            let options = options.into_iter().flatten();
+            let said = |option: &Value, name: &str| {
+                let said = option.get(name).and_then(Value::as_str);
+                said.map(|said| said.trim().to_owned())
+            };
+            let (labels, about): (Vec<String>, Vec<String>) = options
+                .filter_map(|option| {
+                    let label = option.get("label").and_then(Value::as_str)?;
+                    let about = said(option, "description").unwrap_or_default();
+                    Some((label.to_owned(), about))
+                })
+                .unzip();
+            let is_explained = about.iter().any(|about| !about.is_empty());
+            let about = if is_explained { about } else { Vec::new() };
             let many = question.get("multiSelect").and_then(Value::as_bool) == Some(true);
             pickable &= !many && !labels.is_empty() && !text.is_empty();
             let kind = format!("question-{index}");
@@ -54,6 +61,7 @@ impl Live {
                     request_id,
                     question: text.clone(),
                     options: labels.clone(),
+                    about,
                     answer: None,
                 });
             items.push(Question {

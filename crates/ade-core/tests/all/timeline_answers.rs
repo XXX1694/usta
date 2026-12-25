@@ -177,6 +177,7 @@ fn an_answered_question_of_a_subagent_goes_with_its_steps() {
         question: "Which one?".to_owned(),
         options: vec!["One".to_owned()],
         answer,
+        about: Vec::new(),
     };
     let asks = turn
         .event(TraceKind::Question, "Which one?")

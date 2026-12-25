@@ -2,6 +2,7 @@ pub(crate) mod path;
 mod stage;
 
 use ade_bridge::readiness::Step;
+use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -17,8 +18,6 @@ use crate::tokens::waits;
 use crate::{ids, page, projects};
 
 const KEEP: &str = "home-welcome-kept";
-const PROJECT: &str = "Choose a project";
-const PROJECT_NOTE: &str = "The folder with your code. An empty one is fine too.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Now {
@@ -58,7 +57,10 @@ fn now(cockpit: &Cockpit) -> Now {
 }
 
 fn the_project() -> Told {
-    Told::missing(PROJECT, PROJECT_NOTE)
+    Told::missing(
+        say::home::choose_a_project(),
+        say::home::choose_a_project_note(),
+    )
 }
 
 impl Welcome {

@@ -5,24 +5,44 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 
 use super::{Link, TerminalView};
+use crate::terminals::Seat;
 
 const AT_ONCE: TimeDelta = TimeDelta::seconds(2);
 
+struct NotShown(Option<Terminal>);
+
+impl NotShown {
+    fn shown(&mut self) -> Option<Terminal> {
+        self.0.take()
+    }
+}
+
+impl Drop for NotShown {
+    fn drop(&mut self) {
+        if let Some(terminal) = &self.0 {
+            terminal.ends();
+        }
+    }
+}
+
 impl TerminalView {
-    pub(super) fn pump(options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
-        let spawn = cx.background_spawn(async move { Terminal::spawn(options) });
+    pub(super) fn pump(seat: Seat, options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
+        let spawn = cx.background_spawn(async move {
+            let (terminal, events) = seat.opens(options).await?;
+            Ok::<_, String>((NotShown(Some(terminal)), events))
+        });
         cx.spawn(async move |this, cx| {
-            let (terminal, mut events) = match spawn.await {
+            let (mut terminal, mut events) = match spawn.await {
                 Ok(started) => started,
                 Err(error) => {
-                    this.update(cx, |this, cx| this.fail(error.to_string(), cx))
-                        .ok();
+                    this.update(cx, |this, cx| this.fail(error, cx)).ok();
                     return;
                 }
             };
-            if this
-                .update(cx, |this, cx| this.attach(terminal, cx))
-                .is_err()
+            if let Some(terminal) = terminal.shown()
+                && this
+                    .update(cx, |this, cx| this.attach(terminal, cx))
+                    .is_err()
             {
                 return;
             }
@@ -47,7 +67,7 @@ impl TerminalView {
         if !self.never_ran() {
             return false;
         }
-        let Some(options) = self.spare.take() else {
+        let Some((seat, options)) = self.spare.take() else {
             return false;
         };
         tracing::warn!(
@@ -61,7 +81,7 @@ impl TerminalView {
         self.has_printed = false;
         self.snapshot = None;
         self.stale = true;
-        self._pump = Self::pump(options, cx);
+        self._pump = Self::pump(seat, options, cx);
         cx.notify();
         true
     }

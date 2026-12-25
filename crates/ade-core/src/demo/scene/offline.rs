@@ -183,3 +183,36 @@ pub(super) const EDITING: Role = Role {
     ],
     ..BASE
 };
+
+const OLD_QUEUE: &str = "rm -rf lib/offline/old_queue test/offline/old_queue";
+
+pub(super) const DELETING: Role = Role {
+    attention: Some("Allow Bash: rm -rf lib/offline/old_queue test/offline/old_queue"),
+    beats: &[
+        Beat::Prompt(PROMPT),
+        Beat::Play(OPENING),
+        Beat::Crew(EXPLORED),
+        Beat::Play(WROTE_THE_QUEUE),
+        Beat::Request(Request {
+            tool: "Bash",
+            detail: OLD_QUEUE,
+            kind: AskedKind::Command,
+            path: None,
+            text: OLD_QUEUE,
+            always: "allows commands that start with \"rm -rf\" without asking in this project",
+        }),
+    ],
+    cues: &[Cue {
+        after: 700,
+        moves: &[Move::Does(
+            Who::Main,
+            &Step::Shell {
+                command: OLD_QUEUE,
+                output: "",
+                exit_code: 0,
+                millis: 300,
+            },
+        )],
+    }],
+    ..EDITING
+};

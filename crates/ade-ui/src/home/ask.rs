@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -18,17 +19,12 @@ use super::wants::Wants;
 use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
 use crate::fill;
-use crate::format::counted;
 use crate::motion::now;
 use crate::signal::{Told, mark, spoken};
 use crate::tokens::{Type, home, leaf, press, radius, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
-
-pub(super) const ANSWER: &str = "Answer";
-const OPEN: &str = "Open";
-const CHAT: &str = "Open the chat";
 
 pub(super) struct Ask {
     pub(super) held: Entity<Held>,
@@ -167,29 +163,27 @@ impl Ask {
             };
             options.drawn(window, cx)
         });
-        let label = match (options.is_some(), entry.waits_for_an_answer()) {
-            (true, _) => None,
-            (false, true) => Some(ANSWER),
-            (false, false) => Some(OPEN),
-        };
-        let way = match label {
-            Some(label) => to_the_chat(ids::home_answer(id), cockpit, id)
-                .label(label)
+        let answer = options.is_none().then(|| {
+            let way = to_the_chat(ids::home_answer(id), cockpit, id)
+                .label(entry.way())
                 .offered(cx.theme().foreground, cx)
-                .min_w(leaf::ACTION),
-            None => to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
-                .label(CHAT)
-                .control(cx)
+                .min_w(leaf::ACTION);
+            h_flex().pt(space::S3).child(way)
+        });
+        let chat = options.is_some().then(|| {
+            to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
+                .label(say::home::open_the_chat())
+                .word(cx.theme().muted_foreground, cx)
                 .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
-                .ml(-press::PAD),
-        };
+                .mr(-press::PAD)
+        });
         v_flex()
             .w_full()
-            .child(head(cockpit, &self.held, entry, keys, cx))
+            .child(head(cockpit, &self.held, entry, keys, cx).children(chat))
             .child(question)
             .children(command)
             .children(options)
-            .child(h_flex().pt(space::S3).child(way))
+            .children(answer)
     }
 }
 
@@ -239,6 +233,8 @@ fn head(
     h_flex()
         .relative()
         .w_full()
+        .justify_between()
+        .gap(space::S3)
         .h(size::HEADLINE)
         .child(sign)
         .child(who)
@@ -249,7 +245,7 @@ fn command(cut: &Cut, cx: &App) -> Div {
         div()
             .type_meta()
             .text_color(cx.theme().muted_foreground)
-            .child(counted(cut.hidden, "more line"))
+            .child(say::home::more_lines(cut.hidden))
     });
     v_flex()
         .w_full()

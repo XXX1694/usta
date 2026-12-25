@@ -120,6 +120,7 @@ pub(super) fn answered(event: &TraceEvent, answer: QuestionAnswer) -> TraceEvent
             question,
             options,
             answer: Some(answer),
+            about: Vec::new(),
         },
         other => other,
     };
