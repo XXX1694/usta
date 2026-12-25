@@ -217,6 +217,7 @@ impl Bar {
             room: window.viewport_size().width,
             letters: letters::META.px(),
             chat: self.facts.chat.as_ref().map(|chat| chat.id),
+            is_at_home: self.facts.is_at_home,
             tongue: say::tongue(),
         };
         let row = self.row.clone();

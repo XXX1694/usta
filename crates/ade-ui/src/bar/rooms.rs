@@ -16,6 +16,7 @@ pub struct Ground {
     pub room: Pixels,
     pub letters: Pixels,
     pub chat: Option<SessionId>,
+    pub is_at_home: bool,
     pub tongue: Tongue,
 }
 
