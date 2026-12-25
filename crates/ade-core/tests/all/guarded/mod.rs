@@ -57,6 +57,7 @@ fn every_command_of_the_table_is_asked_about_or_left_alone() {
         let told = match found.as_ref().map(|guard| guard.kind) {
             Some(Kind::Final) => "final",
             Some(Kind::Server) => "server",
+            Some(Kind::Foreign) => "foreign",
             None => "quiet",
         };
         if told != wanted {

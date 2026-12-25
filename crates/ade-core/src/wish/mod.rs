@@ -58,7 +58,7 @@ pub struct Wish {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     guard: Option<Kind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    strangers: Option<Strangers>,
+    strangers: Option<Box<Strangers>>,
 }
 
 impl From<Act> for Wish {
@@ -279,7 +279,7 @@ impl Wish {
     #[must_use]
     pub fn beside(mut self, strangers: Strangers) -> Self {
         self.guard = self.guard.or(Some(Kind::Foreign));
-        self.strangers = Some(strangers);
+        self.strangers = Some(Box::new(strangers));
         self
     }
 
@@ -288,7 +288,7 @@ impl Wish {
     }
 
     pub fn strangers(&self) -> Option<&Strangers> {
-        self.strangers.as_ref()
+        self.strangers.as_deref()
     }
 
     pub fn acts(&self) -> &[Act] {
