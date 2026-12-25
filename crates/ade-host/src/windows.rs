@@ -1,7 +1,10 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, UserReply, Way, WindowId, wire};
+use ade_core::{
+    Arrives, BusEvent, BusRecv, Crossing, EventBus, TraceEvent, TraceKind, TracePayload, UserReply,
+    Way, WindowId, wire,
+};
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
@@ -111,6 +114,16 @@ async fn carries(
     }
 }
 
+fn is_of_a_lent_tool(row: &TraceEvent) -> bool {
+    match &row.payload {
+        TracePayload::Device { .. }
+        | TracePayload::Drawing { .. }
+        | TracePayload::Redrawn { .. } => true,
+        TracePayload::None => row.kind == TraceKind::Message,
+        _ => false,
+    }
+}
+
 fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
     match event {
         BusEvent::Reply(reply) => match &**reply {
@@ -122,6 +135,7 @@ fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
             | UserReply::AsksInTerminal { .. }
             | UserReply::AnsweredInTerminal { .. } => Ok(()),
         },
+        BusEvent::Trace(row) if is_of_a_lent_tool(row) => Ok(()),
         BusEvent::Session(_)
         | BusEvent::SessionDeleted(_)
         | BusEvent::Project(_)

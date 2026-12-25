@@ -229,6 +229,41 @@ async fn an_event_too_long_for_a_frame_is_left_to_the_store() {
 }
 
 #[tokio::test]
+async fn what_a_tool_of_the_window_did_is_told_to_the_host() {
+    let house = House::stands().await;
+    let mut heard = house.bus.queue(|_| true);
+    let mut window = house.lets_in(WindowId::new()).await;
+    let row = |kind, payload| {
+        let row = TraceEvent::new(SessionId::new(), Stage::Direct, "usta", kind, "a step");
+        BusEvent::Trace(Arc::new(row.with_payload(payload)))
+    };
+    let drawing = TracePayload::Drawing {
+        key: "plan".to_owned(),
+        drawing: json!({ "title": "Plan" }),
+    };
+    let step = TracePayload::Device {
+        platform: "ios".to_owned(),
+        action: "tap".to_owned(),
+        detail: "Pay".to_owned(),
+        capture: None,
+    };
+    let mut letters = Letters::default();
+    for (number, event) in [
+        row(TraceKind::Drawing, drawing),
+        row(TraceKind::DeviceAction, step),
+        row(TraceKind::Message, TracePayload::None),
+    ]
+    .iter()
+    .enumerate()
+    {
+        window.says(letters.writes(event).unwrap()).await;
+        let expected = format!("heard {}", number + 1);
+        assert_eq!(told(&mut window).await, expected);
+    }
+    assert_eq!(all_heard(&mut heard).await.len(), 3);
+}
+
+#[tokio::test]
 async fn a_word_the_host_cannot_read_comes_back_with_its_number() {
     let house = House::stands().await;
     let mut heard = house.bus.queue(|_| true);
