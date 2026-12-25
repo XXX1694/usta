@@ -1011,6 +1011,14 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
 - **A host that is gone lets no call of its own agent pass.** Agents of a host work without a window, so nobody would see that what Usta forbids is not checked. `hold` puts `USTA_HELD_BY` (the process id of the host) into everything it runs. `guard PreToolUse` refuses by itself only if all of this is so: `USTA_SESSION` is set, the first line of `endpoint` is a socket, its owner is dead and is the one in `USTA_HELD_BY`. Everybody else passes: a `claude` the person started in a terminal has no `USTA_SESSION` and leaves the script at its first line, without looking for Usta. A host that leaves in order removes `endpoint`, and a window at a port behaves as before.
 - The mark that a host is frozen (`endpoint.stalled`) counts only while its owner lives, and at a socket "nobody listens" after all tries is a refusal, not a silence: only the silence of a living host lets calls pass for a while. A hook does not go through a folder that became a link.
 - What stays open: if `endpoint` is deleted while the host is dead, its agent passes, because that looks like a host that left in order; and an agent that outlived two hosts passes, because the second one did not hold it.
+- 2026-12-25. **A shell of the window at the host (step 6 of N-01).** With `USTA_HOST=1` a session of the kind Shell and every extra terminal open at `usta-host`, which has to lie beside the program of Usta; agents still open in the window. Without it nothing changes.
+- `Terminal` has a second way: `Terminal::far` draws and scrolls like an own one, what is typed goes out as `FarOrder`, and `FarEnd` takes in the snapshot and the bytes. It answers no question of the program, the host does.
+- `ade_host::Link` is the window's side: one connection for all terminals. It starts the host if there is none, attaches again after a break and is shown everything anew, and says of a terminal whose host died that it ended. A host that cannot start is tried again after 0.1 to 5 s, the reason is in `Link::trouble()`; the window does not show it yet.
+- Closing a tab or ending a session ends the program (`End`, SIGHUP, after 3 s SIGKILL). Quitting Usta leaves it running, and until step 8 no window finds it again: another reason why the door stays shut.
+- What a program does not take (more than 1 MiB is waiting, or one paste is over 8 MiB) is not lost in silence: the window says "The program did not take what you typed".
+- A tab that is closed ends its program also when the terminal was not open yet, and a tab that starts anew (Setup, Push) ends the one before. The host ends only a program it still remembers: the number of one that is long gone may belong to somebody else.
+- If the connection breaks, what could not be sent is told back ("The program did not take what you typed"), a terminal that was asked for and an end that was asked for are said again to the next host. What was sent and not read by the host is lost in silence; on a socket of the same Mac this happens only when the host dies, and its programs with it.
+- A new theme reaches the host (`FarOrder::Palette`), so a program that asks for the colours is told those of today.
 
 ### Files a new worktree needs
 
@@ -1039,6 +1047,8 @@ Stage 2 of the new plan, version 0.6.0 (criteria L, S and U): what happens is se
 - A new prompt drops the finished steps of the last plan (`leave_the_plan_behind`), so the count begins anew.
 - `names::Script` measures a text in a size and a weight; `plural::spelled` speaks of tasks in Russian: одна, две, три.
 - The folder `home/` is struck from `not-words.txt`.
+- `signal/line.rs`: a turn that edited files is `Ready` even when steps are left ("2 steps left"); a turn that changed nothing stays `Answered` ("Answered, 1 step left").
+- `Cockpit::has_edited` answers `None` until the talk of a session is read. The size of a change of a folder that several sessions share stands only beside who is known to have made it, so after a restart it is not shown until the talk is read.
 
 ### What a request says (S-06)
 
