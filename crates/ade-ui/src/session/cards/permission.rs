@@ -7,8 +7,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, FollowMode, ListOffset, Pixels, Role as Aria,
-    TestSupportExt, Window, div,
+    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, TestSupportExt, Window,
+    div,
 };
 
 use super::super::SessionView;
@@ -62,6 +62,7 @@ fn answered(
     let word = decision_word(decision, is_plan(tool));
     let icon = icon_of(decision);
     let detail = ade_core::asked::revealed(detail).into_owned();
+    let is_of_a_subagent = event.subagent().is_some();
     let plan = is_plan(tool);
     let said = if plan {
         div().child(detail)
@@ -70,7 +71,9 @@ fn answered(
     };
     let body = h_flex()
         .gap(space::S2)
-        .child(said.min_w_0().truncate().text_color(cx.theme().foreground))
+        .child(said.min_w_0().truncate().when(!is_of_a_subagent, |said| {
+            said.text_color(cx.theme().foreground)
+        }))
         .child(
             div()
                 .id(ids::decided(event.id))
@@ -120,17 +123,12 @@ pub(super) fn sign_of(asker: &Asker, id: EventId, cx: &App) -> Option<AnyElement
     Some(sign.test_support().into_any_element())
 }
 
-pub(in super::super) fn answered_command(event: &TraceEvent) -> Option<&str> {
+pub(in super::super) fn allowed_command(event: &TraceEvent) -> Option<&str> {
     match &event.payload {
         TracePayload::Permission {
             tool,
             detail,
-            decision:
-                Some(
-                    PermissionDecision::AllowOnce
-                    | PermissionDecision::AllowAlways
-                    | PermissionDecision::Deny,
-                ),
+            decision: Some(PermissionDecision::AllowOnce | PermissionDecision::AllowAlways),
             ..
         } if tool == SHELL_TOOL && event.subagent().is_some() => Some(detail),
         _ => None,
@@ -305,13 +303,15 @@ impl SessionView {
                 .is_some_and(|(item, _)| item.key() == card)
         });
         match row {
-            Some(item_ix) if whole => self.list.scroll_to(ListOffset {
-                item_ix,
-                offset_in_item: Pixels::ZERO,
-            }),
+            Some(item_ix) if whole => {
+                self.goes_elsewhere();
+                self.list.scroll_to(ListOffset {
+                    item_ix,
+                    offset_in_item: Pixels::ZERO,
+                });
+            }
             _ => {
-                self.list.set_follow_mode(FollowMode::Tail);
-                self.list.scroll_to_end();
+                self.goes_to_the_end();
             }
         }
         cx.notify();

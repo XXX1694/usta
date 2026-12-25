@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, App, Div, Pixels, canvas, div, px};
 
 use super::SessionView;
 use super::items::Shape;
-use crate::tokens::{sheet, space};
+use crate::tokens::{answer, sheet, space};
 
 const MOST_BETWEEN: usize = 200;
 const SHOWN_AGAIN_AMONG: usize = 4;
@@ -78,6 +78,20 @@ impl SessionView {
 
     pub(super) fn measure_the_end_once(&mut self) {
         self.hold.measures_once = true;
+    }
+
+    pub(super) fn was_scrolled(&self, cx: &App) -> bool {
+        let seen = self.hold.measured.borrow().seen;
+        let Some((seen, anchor)) = seen.zip(self.hold.anchor) else {
+            return false;
+        };
+        match seen.key == anchor.key {
+            true => (seen.top - anchor.top).abs() > answer::A_BREATH,
+            false => {
+                let mut told = self.told_items(cx).iter();
+                told.any(|item| item.key() == anchor.key)
+            }
+        }
     }
 
     pub(super) fn stand_on(&mut self, foot: Foot) {

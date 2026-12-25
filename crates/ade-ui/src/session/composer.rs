@@ -99,7 +99,8 @@ pub(super) fn composer(
             .is_some_and(Wait::is_firm);
     let can_stop = view.cockpit.read(cx).can_interrupt(session.id, cx);
     let folded = block == Some(SendBlock::CardOpen);
-    let leans_in = view.leans_in || !view.has_nothing_to_say(cx);
+    let leans_in =
+        view.leans_in || window.last_input_was_keyboard() || !view.has_nothing_to_say(cx);
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) if takes => GOES_AFTER,

@@ -306,9 +306,10 @@ fn an_answer_with_reduced_motion_does_not_move_the_text(cx: &mut TestAppContext)
         let mut desk = desk(cx, window, Scene::Chat, |of| of_a_subagent(of, &mut asked));
         desk.cx.update(|_, cx| cx.set_reduce_motion(true));
         let_cards_rest(desk.cx);
-        let answered = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
+        let answered = with_an_answer(&asked.unwrap(), PermissionDecision::AllowOnce);
         let what = format!("without motion at {window:?}");
-        desk.stands_still(vec![answered], AgentStatus::Working, &what);
+        let told = vec![answered];
+        desk.stands_still_for(UNTIL_THE_ROW_LEFT, told, AgentStatus::Working, &what);
     }
 }
 
@@ -334,7 +335,7 @@ fn an_answer_does_not_move_whoever_reads_further_up(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn an_answered_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppContext) {
+fn an_allowed_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppContext) {
     for window in SIZES {
         let mut asked = None;
         let mut desk = desk(cx, window, Scene::Chat, |of| of_a_subagent(of, &mut asked));
@@ -342,10 +343,10 @@ fn an_answered_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppConte
         let answered = with_an_answer(&asked, PermissionDecision::AllowOnce);
         desk.tell(vec![answered], AgentStatus::Working);
         pass(FRAMES, desk.cx);
-        assert!(desk.shows(ids::answered_command(asked.id)), "{window:?}");
+        assert!(desk.shows(ids::allowed_command(asked.id)), "{window:?}");
         assert!(!desk.shows(ids::permission_card(asked.id)));
         pass(UNTIL_THE_ROW_LEFT, desk.cx);
-        assert!(!desk.shows(ids::answered_command(asked.id)), "{window:?}");
+        assert!(!desk.shows(ids::allowed_command(asked.id)), "{window:?}");
         assert!(!desk.shows(ids::JUMP_TO_LATEST), "the end is followed");
     }
     let mut asked = None;
@@ -362,21 +363,49 @@ fn an_answered_command_stands_under_its_agent_for_a_moment(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
-fn a_refusal_stands_like_an_allowance(cx: &mut TestAppContext) {
+fn a_refusal_stays_in_the_feed(cx: &mut TestAppContext) {
     for with_words in [false, true] {
         let mut asked = None;
         let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
             of_a_subagent(of, &mut asked)
         });
         let asked = asked.unwrap();
-        let row = ids::answered_command(asked.id);
         let mut batch = vec![with_an_answer(&asked, PermissionDecision::Deny)];
         batch.extend(with_words.then(|| note(&desk.session)));
         desk.tell(batch, AgentStatus::Working);
+        for _ in 0..2 {
+            pass(UNTIL_THE_ROW_LEFT, desk.cx);
+            assert!(desk.shows(ids::decided(asked.id)), "words: {with_words}");
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn words_under_an_answer_stand_still_once_they_are_there(cx: &mut TestAppContext) {
+    for decision in [PermissionDecision::AllowOnce, PermissionDecision::Deny] {
+        let mut asked = None;
+        let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+            of_a_subagent(of, &mut asked)
+        });
+        let asked = asked.unwrap();
+        desk.tell(vec![with_an_answer(&asked, decision)], AgentStatus::Working);
         pass(FRAMES, desk.cx);
-        assert!(desk.shows(row.clone()), "with words: {with_words}");
-        pass(UNTIL_THE_ROW_LEFT, desk.cx);
-        assert!(!desk.shows(row));
+        let said = note(&desk.session);
+        let words = ids::timeline_event(said.id);
+        desk.tell(vec![said], AgentStatus::Working);
+        pass(1, desk.cx);
+        let top = |desk: &mut Desk<'_>| bounds(desk.cx, words.clone()).map(|words| words.top());
+        let first = top(&mut desk);
+        assert!(first.is_some());
+        for frame in 0..2 * UNTIL_THE_ROW_LEFT {
+            pass(1, desk.cx);
+            assert_eq!(top(&mut desk), first, "{decision:?}, frame {frame}");
+        }
+        let row = match decision {
+            PermissionDecision::Deny => ids::decided(asked.id),
+            _ => ids::allowed_command(asked.id),
+        };
+        assert!(desk.shows(row), "what they are about stays");
     }
 }
 
@@ -389,15 +418,15 @@ fn when_another_card_waits_the_answer_is_told_by_the_card_that_folds(cx: &mut Te
         vec![sent, both[0].clone()]
     });
     let told = ids::decided_now(both[0].id);
-    let first = with_an_answer(&both[0], PermissionDecision::Deny);
+    let first = with_an_answer(&both[0], PermissionDecision::AllowOnce);
     desk.tell(vec![first, both[1].clone()], AgentStatus::NeedsYou);
     pass(6, desk.cx);
     let word = desk.cx.update(|window, _| {
         let word = window.find(told.clone());
         word.label().unwrap_or_default().to_owned()
     });
-    assert_eq!(word, "Denied");
-    assert!(!desk.shows(ids::answered_command(both[0].id)));
+    assert_eq!(word, "Allowed");
+    assert!(!desk.shows(ids::allowed_command(both[0].id)));
     pass(FRAMES, desk.cx);
     assert!(!desk.shows(told));
 }
@@ -445,4 +474,29 @@ fn whoever_scrolls_while_the_card_folds_is_not_brought_back(cx: &mut TestAppCont
     pass(FRAMES, desk.cx);
     assert_eq!(desk.top(), there);
     assert!(desk.shows(ids::JUMP_TO_LATEST));
+}
+
+#[gpui_kit::test]
+fn a_card_that_comes_after_an_answer_does_not_slide_from_under_the_hand(cx: &mut TestAppContext) {
+    let mut both = Vec::new();
+    let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+        let sent = launch(of, "Create the slug module");
+        both.extend([(); 2].map(|()| asks(of, Some(sent.id), None)));
+        vec![sent, both[0].clone()]
+    });
+    let first = with_an_answer(&both[0], PermissionDecision::AllowOnce);
+    desk.tell(vec![first], AgentStatus::Working);
+    pass(FRAMES, desk.cx);
+    let row = ids::allowed_command(both[0].id);
+    assert!(desk.shows(row.clone()));
+    desk.tell(vec![both[1].clone()], AgentStatus::NeedsYou);
+    assert!(!desk.shows(row), "the card needs the room");
+    pass(FRAMES, desk.cx);
+    let card = ids::permission_action(both[1].id, "allow");
+    let top = |desk: &mut Desk<'_>| bounds(desk.cx, card.clone()).unwrap().top();
+    let stands = top(&mut desk);
+    for frame in 0..UNTIL_THE_ROW_LEFT {
+        pass(1, desk.cx);
+        assert_eq!(top(&mut desk), stands, "frame {frame}");
+    }
 }

@@ -71,7 +71,7 @@ use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription, Task,
+    App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription,
     TestSupportExt, Window, div, list,
 };
 
@@ -105,7 +105,6 @@ pub struct SessionView {
     folds: Toggles<EventId>,
     crews: Crews,
     leaving: Vec<leaving::Leaving>,
-    leaves: Task<()>,
     last_seen: Option<cards::LastSeen>,
     settling: Option<settling::Settling>,
     leans_in: bool,
@@ -219,7 +218,6 @@ impl SessionView {
             folds: Toggles::default(),
             crews: Crews::default(),
             leaving: Vec::new(),
-            leaves: Task::ready(()),
             last_seen: None,
             settling: None,
             leans_in: false,

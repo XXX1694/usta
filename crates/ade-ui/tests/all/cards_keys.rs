@@ -4,7 +4,7 @@ use crate::support::agent::written;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::wakeups::{let_cards_rest, pass};
-use crate::support::{feed, frame, next_reply, open, project, session, trace};
+use crate::support::{feed, frame, next_reply, open, open_session, project, session, trace};
 use ade_core::{
     AgentStatus, BusEvent, BusSubscription, EventBus, EventId, PermissionDecision, QuestionAnswer,
     TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
@@ -128,6 +128,37 @@ fn the_key_for_what_waits_brings_the_card_into_view(cx: &mut TestAppContext) {
     assert!(card.top() >= feed.top() && card.bottom() <= feed.bottom());
     press(cx, "tab");
     assert!(has_focus(cx, ids::permission_card(id)));
+}
+
+#[gpui_kit::test]
+fn whoever_goes_to_another_card_while_one_folds_stays_there(cx: &mut TestAppContext) {
+    let mut both = Vec::new();
+    let (desk, cx) = desk(
+        0,
+        |of| {
+            both.extend(["permission-1", "permission-2"].map(|id| permission(of, id)));
+            let between = (0..80).map(|_| trace(of, TraceKind::Message, "note").finished());
+            let first = [both[0].clone()].into_iter();
+            first.chain(between).chain([both[1].clone()]).collect()
+        },
+        cx,
+    );
+    open_session(&desk.shell, cx, desk.waiting.id);
+    let_cards_rest(cx);
+    let far = ids::permission_card(both[0].id);
+    assert!(bounds(cx, far.clone()).is_none());
+    let mut last = both[1].clone();
+    if let TracePayload::Permission { decision, .. } = &mut last.payload {
+        *decision = Some(PermissionDecision::AllowOnce);
+    }
+    let answered = BusEvent::Trace(Arc::new(last.finished()));
+    feed(&desk.shell, cx, vec![answered]);
+    pass(4, cx);
+    press(cx, "cmd-shift-a");
+    pass(4, cx);
+    assert!(bounds(cx, far.clone()).is_some(), "the key leads there");
+    pass(ARRIVED * 4, cx);
+    assert!(bounds(cx, far).is_some(), "and nobody is brought back");
 }
 
 #[gpui_kit::test]

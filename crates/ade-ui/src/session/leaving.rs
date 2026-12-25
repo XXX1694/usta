@@ -1,15 +1,17 @@
 use std::time::{Duration, Instant};
 
 use ade_core::asked::revealed;
-use ade_core::{EventId, TraceEvent, TracePayload};
+use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Pixels, Role, SharedString, Task, TestSupportExt, Window, div,
+};
 
 use super::SessionView;
 use super::arrivals::{Closed, closing};
-use super::cards::{answered_command, decided, icon_of};
+use super::cards::{allowed_command, decided, icon_of};
 use super::entry;
 use super::items::{Place, Shape};
 use crate::ids;
@@ -18,13 +20,20 @@ use crate::surface::Card as _;
 use crate::tokens::{Type, motion, sheet, space};
 use crate::widgets::mono;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fate {
+    Folds,
+    Stands,
+    Remains,
+}
+
 pub(super) struct Leaving {
     card: EventId,
     after: EventId,
     before: Shape,
     closed: Closed,
-    stays: bool,
+    fate: Fate,
+    _wakes: Task<()>,
 }
 
 pub(super) fn answer_shown(passed: Duration) -> f32 {
@@ -37,17 +46,29 @@ fn first_line(command: &str) -> String {
     revealed(line).into_owned()
 }
 
+pub(super) fn told_aloud(card: EventId, words: String, row: AnyElement) -> AnyElement {
+    div()
+        .id(ids::decided_now(card))
+        .w_full()
+        .role(Role::Status)
+        .aria_label(words)
+        .child(row)
+        .test_support()
+        .into_any_element()
+}
+
 impl Leaving {
-    fn stands_until(&self) -> Instant {
-        let stands = match self.stays {
-            true => motion::ANSWER_STANDS,
-            false => Duration::ZERO,
-        };
-        self.closed.since + stands
+    fn stands_until(&self) -> Option<Instant> {
+        match self.fate {
+            Fate::Folds => Some(self.closed.since),
+            Fate::Stands => Some(self.closed.since + motion::ANSWER_STANDS),
+            Fate::Remains => None,
+        }
     }
 
     fn is_over(&self, now: Instant) -> bool {
-        now >= self.stands_until() + motion::LEAVES
+        let until = self.stands_until();
+        until.is_some_and(|until| now >= until + motion::LEAVES)
     }
 }
 
@@ -65,33 +86,50 @@ impl SessionView {
         };
         let is_a_command = self
             .event_of(card, cx)
-            .is_some_and(|event| answered_command(event).is_some());
+            .is_some_and(|event| allowed_command(event).is_some());
         let another_asks = self
             .shown
             .is_some_and(|session| self.cockpit.read(cx).has_open_card(session));
-        let leaving = Leaving {
+        let (fate, _wakes) = match is_a_command && !another_asks {
+            true => (Fate::Stands, self.decide_its_fate(card, cx)),
+            false => (Fate::Folds, Task::ready(())),
+        };
+        self.leaving.push(Leaving {
             card,
             after: before.key(),
             before: Shape::of(&before),
             closed,
-            stays: is_a_command && !another_asks,
-        };
-        if leaving.stays {
-            self.wake_to_leave(leaving.stands_until() - at, cx);
-        }
-        self.leaving.push(leaving);
+            fate,
+            _wakes,
+        });
     }
 
-    fn wake_to_leave(&mut self, stands: Duration, cx: &mut Context<Self>) {
-        let over = cx.background_executor().timer(stands);
-        self.leaves = cx.spawn(async move |this, cx| {
+    fn decide_its_fate(&self, card: EventId, cx: &Context<Self>) -> Task<()> {
+        let over = cx.background_executor().timer(motion::ANSWER_STANDS);
+        cx.spawn(async move |this, cx| {
             over.await;
-            let _ = this.update(cx, |view, cx| {
-                view.hold_where_it_stands();
-                view.settles(cx);
-                cx.notify();
-            });
-        });
+            let _ = this.update(cx, |view, cx| view.leaves_or_remains(card, cx));
+        })
+    }
+
+    fn leaves_or_remains(&mut self, card: EventId, cx: &mut Context<Self>) {
+        let after = self.leaving.iter().find(|leaving| leaving.card == card);
+        let Some(after) = after.map(|leaving| leaving.after) else {
+            return;
+        };
+        let last = self.told_items(cx).last().map(TimelineItem::key);
+        if last != Some(after) {
+            let own = self.leaving.iter_mut().find(|own| own.card == card);
+            own.into_iter().for_each(|own| own.fate = Fate::Remains);
+            return;
+        }
+        self.hold_where_it_stands();
+        self.settles(cx);
+        cx.notify();
+    }
+
+    pub(super) fn makes_room_for_a_card(&mut self) {
+        self.leaving.retain(|leaving| leaving.fate != Fate::Stands);
     }
 
     fn event_of<'a>(&self, card: EventId, cx: &'a App) -> Option<&'a TraceEvent> {
@@ -99,7 +137,7 @@ impl SessionView {
         state.timeline(self.shown?)?.event(card).map(AsRef::as_ref)
     }
 
-    fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, &'static str)> {
+    pub(super) fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, &'static str)> {
         match &self.event_of(card, cx)?.payload {
             TracePayload::Permission { tool, decision, .. } => {
                 decision.map(|decision| (icon_of(decision), decided(decision, tool)))
@@ -115,14 +153,14 @@ impl SessionView {
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let own = self.leaving.iter().filter(|leaving| leaving.after == item);
-        own.filter_map(|leaving| match leaving.stays {
-            true => self.answered_row(leaving, window, cx),
-            false => self.folding_card(leaving, window, cx),
+        own.filter_map(|leaving| match leaving.fate {
+            Fate::Folds => self.folding_card(leaving, window, cx),
+            Fate::Stands | Fate::Remains => self.allowed_row(leaving, window, cx),
         })
         .collect()
     }
 
-    fn answered_row(
+    fn allowed_row(
         &self,
         leaving: &Leaving,
         window: &Window,
@@ -130,8 +168,9 @@ impl SessionView {
     ) -> Option<AnyElement> {
         let (at, until) = (now(cx), leaving.stands_until());
         let event = self.event_of(leaving.card, cx)?;
-        let command = first_line(answered_command(event)?);
+        let command = first_line(allowed_command(event)?);
         let (icon, word) = self.decision_on(leaving.card, cx)?;
+        let spoken = command.clone();
         let said = h_flex()
             .gap(space::S2)
             .child(
@@ -142,7 +181,7 @@ impl SessionView {
             )
             .child(div().flex_none().child(word));
         let row = entry::answered(
-            ids::answered_command(leaving.card),
+            ids::allowed_command(leaving.card),
             leaving.card,
             icon,
             word,
@@ -150,10 +189,13 @@ impl SessionView {
             self.sheet(),
             cx,
         );
+        let row = told_aloud(leaving.card, format!("{word}. {spoken}"), row);
         let place = Place {
             before: Some(leaving.before),
         };
-        if at < until {
+        let gap = Shape::Row.gap_after(place.before);
+        let row = div().w_full().pt(gap).child(row).into_any_element();
+        let Some(until) = until.filter(|until| at >= *until) else {
             let closed = leaving.closed;
             let edge = Edge::shown(false, Some(closed.since), window, cx);
             let passed = at.saturating_duration_since(closed.since);
@@ -168,16 +210,15 @@ impl SessionView {
             let tall = closed.tall - self.covered_since(closed.foot, cx);
             let look = self.fading_look(leaving.card, leaving.closed.since, cx);
             return Some(closing(edge, tall, place, self.sheet(), row, look, cx));
-        }
+        };
         let edge = Edge::shown(false, Some(until), window, cx);
-        let gap = Shape::Row.gap_after(place.before);
         (edge != Edge::NOTHING).then(|| {
             div()
                 .w_full()
                 .h((gap + sheet::ENTRY) * edge.opened)
                 .overflow_hidden()
                 .opacity(edge.words)
-                .child(div().pt(gap).child(row))
+                .child(row)
                 .into_any_element()
         })
     }

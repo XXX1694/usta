@@ -16,8 +16,10 @@ const FOOT_IS_MEASURED: Duration = motion::BASE;
 
 impl SessionView {
     pub(super) fn follows_the_end(&self) -> bool {
-        let was_followed = self.settling.as_ref().map(|settling| settling.was_followed);
-        was_followed.unwrap_or_else(|| self.list.is_following_tail())
+        match &self.settling {
+            Some(settling) => settling.was_followed && !self.reads_on.get(),
+            None => self.list.is_following_tail(),
+        }
     }
 
     pub(super) fn settles(&mut self, cx: &mut Context<Self>) {
@@ -45,14 +47,25 @@ impl SessionView {
         reads_on
     }
 
+    pub(super) fn goes_elsewhere(&self) {
+        self.reads_on.set(true);
+        self.list.pause_following_tail();
+    }
+
+    pub(super) fn goes_to_the_end(&mut self) {
+        self.settling = None;
+        self.list.set_follow_mode(FollowMode::Tail);
+        self.list.scroll_to_end();
+    }
+
     fn has_settled(&mut self, cx: &mut Context<Self>) {
         let was_followed = self.follows_the_end();
         self.settling = None;
         self.last_seen = None;
-        match (was_followed, self.reads_on.get()) {
-            (true, false) => self.list.set_follow_mode(FollowMode::Tail),
-            (false, false) => self.measure_the_end_once(),
-            (_, true) => {}
+        let reads_on = self.reads_on.get() || self.was_scrolled(cx);
+        match was_followed && !reads_on {
+            true => self.list.set_follow_mode(FollowMode::Tail),
+            false => self.measure_the_end_once(),
         }
         cx.notify();
     }

@@ -17,7 +17,7 @@ pub(crate) use outputs::MOST_EDITS;
 pub use outputs::{EditedFile, FileChange, diff_of};
 pub use row::{RowKind, RowLabel, ToolRow};
 pub use subagent::{Subagent, SubagentState};
-pub(crate) use subagent::{failed_by_its_report, is_launch};
+pub(crate) use subagent::{failed_by_its_report, is_launch, was_denied};
 
 use crate::ids::EventId;
 use crate::trace::{TraceEvent, TraceKind};
@@ -56,6 +56,10 @@ pub struct Timeline {
     earlier: Earlier,
     tells_its_calls: bool,
     outputs_revision: u64,
+}
+
+fn was_refused_by_you(event: &TraceEvent) -> bool {
+    event.was_asked() && was_denied(event)
 }
 
 impl Timeline {
@@ -173,7 +177,7 @@ impl Timeline {
         {
             subagent.asked(&event);
         }
-        if event.awaits_user() {
+        if event.awaits_user() || was_refused_by_you(&event) {
             return self.rows.place(event);
         }
         TimelineItem::of(Arc::clone(&event))?;

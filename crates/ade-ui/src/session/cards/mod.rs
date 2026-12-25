@@ -12,7 +12,7 @@ mod spent;
 pub(crate) use face::{Face, actions, face, wish};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, LastSeen, room};
-pub(super) use permission::{answered_command, decided, icon_of, permission};
+pub(super) use permission::{allowed_command, decided, icon_of, permission};
 pub(super) use question::question;
 pub(crate) use rest::{Rest, aimed, not_yet, watched};
 pub(super) use spent::Spent;
