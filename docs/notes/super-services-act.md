@@ -8,6 +8,9 @@
 - **The log** opens under the row, follows its end until somebody scrolls, and shows "Errors" alone on demand. A line, a drag or ⇧ and a press choose lines.
 - **Acts** run in a terminal tab "Services" of the open session, always from the main folder of the project. Start asks first: the names of the services and, in bold, what is dangerous in the file (the socket of Docker, full rights, a folder outside the project, the network of the Mac, a `provider` that runs a program here). What was allowed is a print of the whole resolved file, so `include`, `extends` and `env_file` ask again too; a comment does not. Stop and Restart need no approval, and ask when another session works.
 - Before Start the ports of the service and of all it depends on are compared with Docker and `lsof`; who holds one is named and nothing runs.
+- Docker is asked with the environment of the person's own terminal, the one the command runs in: a `DOCKER_CONTEXT` or a variable of the file from `.zshrc` counts for both. For an act it is read anew; without an answer of the shell nothing starts.
+- A project of the same name in another folder is never touched: Compose would replace its containers. Usta names the folder instead.
+- A start that makes a running service anew asks when another session works. Nothing far is fetched while a file is read (`COMPOSE_EXPERIMENTAL_GIT_REMOTE`, `…_OCI_REMOTE` are off).
 - `down`, `rm`, volumes and images have no button.
 
 ## Design

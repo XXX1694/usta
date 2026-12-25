@@ -198,3 +198,7 @@ ru = "{name} не подключено, поэтому Claude не открое�
 with = ["name"]
 en = "Sign in to {name}, so that Claude can open it."
 ru = "Войдите в {name}, чтобы Claude открыл ссылку."
+
+[jira_is_not_read_only]
+en = "Jira has no read-only way in, so Claude could change tasks too."
+ru = "У Jira нет входа только для чтения, поэтому Claude сможет и менять задачи."

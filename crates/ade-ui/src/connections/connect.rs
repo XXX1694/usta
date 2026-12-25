@@ -78,7 +78,11 @@ fn adds(
         line,
         root: root(cockpit, project, cx),
     };
-    let keeps = say::connections::claude_keeps_the_sign_in().to_owned();
+    let keeps = say::connections::claude_keeps_the_sign_in();
+    let keeps = match known {
+        Known::Jira => [say::connections::jira_is_not_read_only(), keeps].join(" "),
+        Known::Linear | Known::Sentry | Known::Figma => keeps.to_owned(),
+    };
     shows(cockpit, errand, keeps, window, cx);
 }
 
