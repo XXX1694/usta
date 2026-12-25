@@ -2,6 +2,7 @@
 ade-bench/
 ade-bridge/src/falls_tests.rs
 ade-core/src/demo
+ade-core/src/disk.rs
 ade-core/src/journal
 ade-core/src/proof/
 ade-core/src/store
