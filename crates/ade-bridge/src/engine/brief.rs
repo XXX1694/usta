@@ -209,3 +209,32 @@ fn shorten_lines(text: &str) -> String {
     }
     kept
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn git(folder: &Path, words: &[&str]) {
+        let mut command = Command::new("git");
+        let done = command.args(words).current_dir(folder).output().await;
+        assert!(done.unwrap().status.success(), "{words:?}");
+    }
+
+    #[tokio::test]
+    async fn the_brief_runs_no_command_of_the_folder() {
+        for (key, is_told) in [("core.fsmonitor", true), ("filter.x.clean", false)] {
+            let folder = tempfile::tempdir().unwrap();
+            let (shop, mark) = (folder.path().join("shop"), folder.path().join("ran"));
+            std::fs::create_dir(&shop).unwrap();
+            git(&shop, &["init", "--quiet"]).await;
+            std::fs::write(shop.join(".gitattributes"), "* filter=x\n").unwrap();
+            std::fs::write(shop.join("a.txt"), "one\n").unwrap();
+            git(&shop, &["add", "-A"]).await;
+            std::fs::write(shop.join("a.txt"), "two\n").unwrap();
+            let runs = format!("touch '{}'; cat", mark.display());
+            git(&shop, &["config", key, &runs]).await;
+            assert_eq!(not_committed(&shop).await.is_some(), is_told, "{key}");
+            assert!(!mark.exists(), "{key}");
+        }
+    }
+}
