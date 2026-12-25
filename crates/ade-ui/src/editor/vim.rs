@@ -41,9 +41,16 @@ struct Left {
     path: PathBuf,
     chosen: Range<usize>,
     cursor: usize,
+    length: usize,
 }
 
 impl Left {
+    fn has_only_typed(&self, now: &Self) -> bool {
+        let moved = now.cursor.cast_signed() - self.cursor.cast_signed();
+        let grown = now.length.cast_signed() - self.length.cast_signed();
+        self.path == now.path && now.chosen.is_empty() && moved == grown
+    }
+
     fn is_still(&self, field: &EditorState) -> bool {
         self.chosen == field.selected_range() && self.cursor == field.cursor()
     }
@@ -69,6 +76,7 @@ fn stands(field: &EditorState, path: &Path) -> Left {
         path: path.to_owned(),
         chosen: field.selected_range(),
         cursor: field.cursor(),
+        length: field.text().len(),
     }
 }
 
@@ -172,11 +180,14 @@ impl CodePage {
         let Some(pilot) = &mut self.pilot else {
             return;
         };
-        let goes_on_typing = pilot
-            .typed_in
-            .take()
-            .is_some_and(|typed_in| typed_in == path);
-        if !goes_on_typing && pilot.left.as_ref() != Some(&here) {
+        let typed_in = pilot.typed_in.take();
+        let has_typed = pilot.vim.mode() == Mode::Insert
+            && (typed_in.is_some_and(|typed_in| typed_in == path)
+                || pilot
+                    .left
+                    .as_ref()
+                    .is_some_and(|left| left.has_only_typed(&here)));
+        if !has_typed && pilot.left.as_ref() != Some(&here) {
             pilot.vim.is_moved(here.chosen.clone(), here.cursor);
         }
         let Some(key) = key_of(&event.keystroke, pilot.vim.wants_a_letter()) else {
@@ -200,7 +211,7 @@ impl CodePage {
         let was_typing = pilot.vim.mode() == Mode::Insert;
         let did = pilot.vim.takes(key, &view);
         if !did.is_taken {
-            pilot.left = None;
+            pilot.left = Some(here);
             pilot.typed_in = types(key).then_some(path);
             return;
         }
