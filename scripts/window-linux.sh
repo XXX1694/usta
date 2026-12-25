@@ -4,11 +4,12 @@ cd "$(dirname "$0")/.."
 root="$PWD"
 room="$root/target/window"
 of_the_mac="$root/scripts/window-only-on-the-mac.txt"
-longest=120
+longest=45
+at_once=8
 
 built() {
-  cargo test -p ade-ui --features driver --no-run --message-format=json-render-diagnostics |
-    jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null and .target.name != "perf") | .executable' |
+  cargo test -p ade-ui -p ade-host --features ade-ui/driver --lib --test all --no-run --message-format=json-render-diagnostics |
+    jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null and (.target.src_path | contains("/ade-ui/"))) | .executable' |
     sed "s|^$root/||" | sort -u
 }
 
@@ -53,14 +54,11 @@ case "${1:-}" in
       esac || { echo "error: no test is called $name"; failed=1; }
     done < "$of_the_mac"
     for program in $(cat "$room/programs"); do
-      for name in $(names "$program" | belongs_to_the_mac 1); do
-        if (cd crates/ade-ui && timeout "$longest" "$root/$program" --exact "$name" > /dev/null 2>&1); then
-          echo "error: $name does not need a Mac"
-          failed=1
-        fi
-      done
-    done
-    echo "$(for program in $(cat "$room/programs"); do names "$program"; done | belongs_to_the_mac 1 | wc -l) of $(wc -l < "$room/known") tests need a Mac"
+      names "$program" | belongs_to_the_mac 1 | sed "s|^|$root/$program |"
+    done > "$room/theirs"
+    (cd crates/ade-ui && xargs -P "$at_once" -L 1 sh -c 'timeout "$0" "$1" --exact "$2" > /dev/null 2>&1 && echo "error: $2 does not need a Mac"; true' "$longest" < "$room/theirs") > "$room/needless"
+    [ ! -s "$room/needless" ] || { cat "$room/needless"; failed=1; }
+    echo "$(wc -l < "$room/theirs") of $(wc -l < "$room/known") tests need a Mac"
     exit "$failed"
     ;;
   *)
