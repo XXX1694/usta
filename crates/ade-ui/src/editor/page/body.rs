@@ -4,8 +4,8 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, KeyDownEvent, MouseDownEvent, Pixels, ScrollWheelEvent,
-    SharedString, div, relative,
+    AnyElement, Context, Entity, KeyDownEvent, MouseDownEvent, Pixels, ScrollEvent, SharedString,
+    div, relative,
 };
 
 use super::CodePage;
@@ -72,7 +72,7 @@ impl CodePage {
             .capture_any_mouse_down(cx.listener(|page, _: &MouseDownEvent, _, cx| {
                 page.lets_the_agent_go(cx);
             }))
-            .on_scroll_wheel(cx.listener(|page, _: &ScrollWheelEvent, _, cx| {
+            .on_scroll(cx.listener(|page, _: &ScrollEvent, _, cx| {
                 page.lets_the_agent_go(cx);
             }))
             .capture_action(cx.listener(|page, enter: &Enter, window, cx| {
