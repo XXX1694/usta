@@ -41,11 +41,7 @@ async fn an_agent_killed_in_the_middle_of_a_turn_settles_and_the_others_work_on(
     rig.bus.publish_session(other.clone());
     let mut held = Vec::new();
     for session in [rig.session.id, other.id] {
-        let line = (
-            rig.bridge.port().unwrap(),
-            rig.bridge.token().to_owned(),
-            session,
-        );
+        let line = (rig.bridge.port().unwrap(), rig.bridge.token(), session);
         for (event, extra) in [
             ("UserPromptSubmit", json!({ "prompt": "Go" })),
             ("SubagentStart", by("a1", json!({}))),

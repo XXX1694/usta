@@ -1,0 +1,116 @@
+use ade_core::{TaskSession, TimelineItem, TracePayload};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyView, App, Div, SharedString, Window, div};
+
+use super::Line;
+use crate::cockpit::{Cockpit, CockpitState};
+use crate::format::tokens;
+use crate::session::first_words;
+use crate::tokens::{Type, space, width};
+
+#[derive(Clone)]
+pub struct Told {
+    pub title: SharedString,
+    pub line: Option<SharedString>,
+    pub note: Option<SharedString>,
+    pub place: Option<SharedString>,
+    pub figures: Option<SharedString>,
+}
+
+fn came_out(session: &TaskSession, state: &CockpitState) -> Option<String> {
+    let items = state.timeline(session.id)?.items().iter().rev();
+    let last = items
+        .take_while(|item| !matches!(item, TimelineItem::Prompt(_)))
+        .find_map(|item| match item {
+            TimelineItem::Text(event) => Some(event),
+            _ => None,
+        })?;
+    let words = match &last.payload {
+        TracePayload::Text { text } => first_words(text),
+        _ => first_words(&last.said()),
+    };
+    Some(words).filter(|words| !words.is_empty())
+}
+
+fn figures(session: &TaskSession) -> String {
+    let steps = session.task_progress();
+    let steps = (steps.total > 0).then(|| format!("{}/{}", steps.done, steps.total));
+    let lines = [("+", session.diff.added), ("−", session.diff.removed)]
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(sign, count)| format!("{sign}{}", tokens(u64::from(count))));
+    steps.into_iter().chain(lines).collect::<Vec<_>>().join(" ")
+}
+
+impl Told {
+    pub fn of(session: &TaskSession, line: &Line, cockpit: &Cockpit) -> Self {
+        let state = cockpit.state();
+        let figures = figures(session);
+        let note = match (line.sign.works(), line.sign.needs_me()) {
+            (true, _) => session.activity_note.clone(),
+            (false, true) => None,
+            (false, false) => came_out(session, state),
+        };
+        let place = state.project_of(session);
+        Self {
+            title: SharedString::from(session.title.clone()),
+            line: line.said().map(SharedString::from),
+            note: note.map(SharedString::from),
+            place: place.map(|project| SharedString::from(project.name.clone())),
+            figures: (!figures.is_empty()).then(|| SharedString::from(figures)),
+        }
+    }
+
+    pub fn card(self) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        move |window, cx| {
+            let told = self.clone();
+            Tooltip::element(move |_, cx| told.drawn(cx)).build(window, cx)
+        }
+    }
+
+    fn drawn(&self, cx: &App) -> Div {
+        let quiet = cx.theme().muted_foreground;
+        let beneath = h_flex()
+            .gap(space::S3)
+            .tabular()
+            .text_color(quiet)
+            .children(self.place.clone())
+            .children(self.figures.clone());
+        let note = self.note.clone();
+        v_flex()
+            .max_w(width::POPOVER)
+            .py(space::S1)
+            .type_meta()
+            .child(div().font_medium().child(self.title.clone()))
+            .children(self.line.clone())
+            .children(note.map(|note| div().text_color(quiet).child(note)))
+            .child(beneath)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{DiffStat, SessionTask, TaskState};
+
+    use super::*;
+
+    #[test]
+    fn the_figures_count_steps_and_changed_lines() {
+        let mut session = TaskSession::new("Biometric unlock", "", "/work/harbor_app");
+        assert_eq!(figures(&session), "");
+        let mut done = SessionTask::new("Add a port");
+        done.state = TaskState::Done;
+        session.tasks = vec![done, SessionTask::new("Cover it with tests")];
+        assert_eq!(figures(&session), "1/2");
+        session.diff = DiffStat {
+            added: 1_240,
+            removed: 4,
+            files: 3,
+        };
+        assert_eq!(figures(&session), "1/2 +1.2k −4");
+        session.diff.removed = 0;
+        assert_eq!(figures(&session), "1/2 +1.2k");
+    }
+}

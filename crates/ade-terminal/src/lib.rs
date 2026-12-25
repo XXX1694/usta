@@ -18,6 +18,7 @@ mod screen;
 mod snapshot;
 mod spawn;
 mod terminal;
+mod tidy;
 mod why;
 
 pub use asks::Asks;

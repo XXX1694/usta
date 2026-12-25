@@ -16,6 +16,7 @@ mod forwarder;
 mod greeting;
 mod guards;
 mod install;
+mod key;
 mod mended;
 mod orchestrator_guard;
 mod overwrite;
@@ -57,6 +58,7 @@ use tokio::sync::{Mutex, mpsc, oneshot, watch};
 use doorstep::Bound;
 use engine::{Checks, Engine};
 use guards::Guards;
+use key::Key;
 use proofs::Proofs;
 use server::{Door, Incoming, Shared, is_there};
 use supervisor::{Ended, Kept, News, always_beats, keep_up};
@@ -88,7 +90,7 @@ fn shell() -> String {
 
 pub struct Bridge {
     doorstep: Doorstep,
-    token: String,
+    key: Key,
     forwarder: Forwarder,
     address: Address,
     news: News,
@@ -158,7 +160,7 @@ impl Bridge {
         if forwarder.write_script()? {
             forwarder.let_macos_look();
         }
-        let token = new_token()?;
+        let key = Key::new()?;
         let (incoming, received) = mpsc::unbounded_channel();
         let checks = Checks::of(Approvals::at(home), shell, incoming.clone());
         let chosen = checks.clone();
@@ -167,10 +169,10 @@ impl Bridge {
         let engine = Engine::new(bus.clone(), checks, news.clone(), received);
         let engine = Arc::new(Mutex::new(engine));
         let engine_door = incoming.clone();
-        let served = Shared::new(&token, incoming, Guards::on(&bus), tools, patience);
-        let doorstep = bound.doorstep()?;
+        let served = Shared::new(key.clone(), incoming, Guards::on(&bus), tools, patience);
+        let address = Address::new(&forwarder, &bound, &key)?;
+        let doorstep = address.doorstep().clone();
         let hatch = Door::over(bound, served);
-        let address = Address::new(&forwarder, doorstep.clone(), &token);
         let (watched, told) = (address.clone(), news.clone());
         let hears = engine_door.clone();
         let parts = vec![
@@ -210,7 +212,7 @@ impl Bridge {
         ];
         Ok(Self {
             doorstep,
-            token,
+            key,
             forwarder,
             address,
             news,
@@ -253,8 +255,8 @@ impl Bridge {
         }
     }
 
-    pub fn token(&self) -> &str {
-        &self.token
+    pub fn token(&self) -> String {
+        self.key.now().to_string()
     }
 
     pub fn forwarder(&self) -> &Forwarder {

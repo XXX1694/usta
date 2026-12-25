@@ -112,6 +112,11 @@ pub fn turned_at(open: bool, since: Option<Instant>, now: Instant) -> Instant {
     now.checked_sub(ahead).unwrap_or(now)
 }
 
+pub fn closing_since(share: f32, now: Instant) -> Instant {
+    let ahead = reached(1.0 - share, opened, OPENS);
+    now.checked_sub(ahead).unwrap_or(now)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -29,7 +29,7 @@ cp "$root/target/release/ade-ui" "$app/Contents/MacOS/Usta"
 cp "$root/assets/icon/usta-dark.icns" "$app/Contents/Resources/Usta.icns"
 "$root/scripts/release/info-plist.sh" "$version" "$build" > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" >/dev/null
-codesign --force --sign - "$app"
+"$root/scripts/release/sign.sh" "$app"
 
 again() {
   tries=1
@@ -56,5 +56,6 @@ trap - EXIT
 again hdiutil convert -quiet "$draft" -ov -format UDZO -imagekey zlib-level=9 -o "$dmg"
 rm -rf "$stage" "$draft"
 rmdir "$volume"
+"$root/scripts/release/sign.sh" "$dmg"
 echo "$app"
 echo "$dmg"

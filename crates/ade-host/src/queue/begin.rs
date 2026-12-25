@@ -162,11 +162,16 @@ impl Drive {
         let Some(task) = self.task(id).cloned() else {
             return;
         };
-        let Some(session) = task.session_id.filter(|_| task.step == QueueStep::Preparing) else {
+        let Some(session) = task
+            .session_id
+            .filter(|_| task.step == QueueStep::Preparing)
+        else {
             return;
         };
         let session = Arc::new(Self::session_of(&task, session, &ready));
-        self.desk.bus.publish(BusEvent::Session(Arc::clone(&session)));
+        self.desk
+            .bus
+            .publish(BusEvent::Session(Arc::clone(&session)));
         self.sessions.insert(session.id, Arc::clone(&session));
         let moved = self.moves_with(id, QueueNews::IsReady, Some(RunWhy::First));
         if let Some(moved) = moved.await {
@@ -174,7 +179,11 @@ impl Drive {
         }
     }
 
-    fn options(kit: &Kit, session: &TaskSession, conversation: Option<&str>) -> Option<SpawnOptions> {
+    fn options(
+        kit: &Kit,
+        session: &TaskSession,
+        conversation: Option<&str>,
+    ) -> Option<SpawnOptions> {
         let command = match conversation {
             Some(conversation) => kit.resumes(session, conversation)?,
             None => kit.starts(session),
@@ -233,7 +242,11 @@ impl Drive {
                 });
             }
             Err(error) => {
-                let _ = own.send(Word::Ended(id, terminal, Some(crate::exit::not_opened(&error))));
+                let _ = own.send(Word::Ended(
+                    id,
+                    terminal,
+                    Some(crate::exit::not_opened(&error)),
+                ));
             }
         }
     }
@@ -328,7 +341,9 @@ impl Drive {
             return;
         };
         if moved.task.step == QueueStep::Starting {
-            let owes = moved.sends.or(self.live.get(&id).and_then(|live| live.owes));
+            let owes = moved
+                .sends
+                .or(self.live.get(&id).and_then(|live| live.owes));
             let conversation = session.agent_session.clone().filter(|_| !is_gone);
             let has_begun = moved.task.started_at.is_some();
             let conversation = conversation.filter(|_| has_begun);
@@ -374,7 +389,9 @@ impl Drive {
         let Some(task) = self.task(id).cloned() else {
             return;
         };
-        let session = task.session_id.and_then(|id| self.sessions.get(&id).cloned());
+        let session = task
+            .session_id
+            .and_then(|id| self.sessions.get(&id).cloned());
         match rise {
             Rise::Stays | Rise::WaitsForItsReset => {}
             Rise::Prepares => self.prepares(id),

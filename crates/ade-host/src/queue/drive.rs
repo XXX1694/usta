@@ -200,8 +200,16 @@ impl Drive {
         };
         let now = time::now();
         let told = [
-            (PlanWindow::FiveHour, plan.five_hour_percent, plan.five_hour_resets_at),
-            (PlanWindow::Weekly, plan.weekly_percent, plan.weekly_resets_at),
+            (
+                PlanWindow::FiveHour,
+                plan.five_hour_percent,
+                plan.five_hour_resets_at,
+            ),
+            (
+                PlanWindow::Weekly,
+                plan.weekly_percent,
+                plan.weekly_resets_at,
+            ),
         ];
         for (window, used, resets_at) in told {
             let Some(used) = used else {
@@ -278,7 +286,9 @@ impl Drive {
     }
 
     pub(super) fn is_now(&mut self, task: QueuedTask) {
-        self.desk.bus.publish(BusEvent::QueueTask(Arc::new(task.clone())));
+        self.desk
+            .bus
+            .publish(BusEvent::QueueTask(Arc::new(task.clone())));
         match self.tasks.iter_mut().find(|known| known.id == task.id) {
             Some(known) => *known = task,
             None => self.tasks.push(task),
@@ -288,7 +298,11 @@ impl Drive {
     pub(super) async fn keeps_the_rules(&mut self) {
         let rules = self.rules.clone();
         let told = BusEvent::QueueState(Arc::new(rules.clone()));
-        said(self.desk.asks(move |store| store.keep_queue_rules(&rules)).await);
+        said(
+            self.desk
+                .asks(move |store| store.keep_queue_rules(&rules))
+                .await,
+        );
         self.desk.bus.publish(told);
     }
 }

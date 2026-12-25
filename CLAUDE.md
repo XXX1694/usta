@@ -52,6 +52,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 | `ade-board` | Scenarios as TOML, the runner without a model, variants, the limit, reports and films; knows devices, not agents |
 | `ade-mcp` | Built-in MCP server, screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web preview |
+| `ade-host` | The program that keeps terminals and agents alive without a window |
 | `ade-words` | Every word a person reads, in all languages side by side (`words/*.toml`), and numbers, dates and sizes in words |
 | `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
 | `ade-files` | Files of the code editor, without GPUI: open and save without spoiling them, earlier versions, unsaved text, the race with the agent |
@@ -99,6 +100,6 @@ A push to `beta` publishes nothing. A tag does.
 1. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the README is true, and all of it is merged into `beta`.
 2. `./scripts/check.sh` is green on exactly that commit.
 3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app. A tag without a number counts as newer than every numbered build of its version, so an installed Usta would be offered its own release. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
-4. GitHub checks that commit, builds the image and publishes it, and publishes nothing when a test is red. When it has no free Mac, `./scripts/publish.sh <tag>` does the same here; it wants the green report of `check.sh` for the commit. Both refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is `scripts/release/notes.md`.
+4. GitHub checks that commit, builds the image and publishes it, and publishes nothing when a test is red or when it has no certificate to sign with. When it has no free Mac, `./scripts/publish.sh <tag>` does the same here; it wants the green report of `check.sh` for the commit. Both refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is made by `scripts/release/notes.sh` from the image: it says what macOS will say. An image is signed with the Developer ID of the keychain and checked by Apple through the profile `usta-notary`; the private key is never exported by an agent.
 5. Download the image, compare its hash, check the signature and the build number, run it with `--smoke`.
 6. A bad release is not deleted: `gh release edit <the one before> --latest`, then a new version.

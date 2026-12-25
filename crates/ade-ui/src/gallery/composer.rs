@@ -6,7 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
 use crate::cockpit::Wait;
-use crate::session::composer::{goal_cancel, goal_strip, shell, start_goal, stop_button};
+use crate::session::composer::{edge_of, goal_cancel, goal_strip, shell, start_goal, stop_button};
 use crate::session::controls::Room;
 use crate::session::controls::command_row;
 use crate::session::effort_face::face;
@@ -131,7 +131,7 @@ pub fn commands(cx: &App) -> AnyElement {
 
 pub fn goal(cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let composer = shell(false, true, cx)
+    let composer = shell(edge_of(false, true, false, cx))
         .w(width::COMPOSER_ROOMY)
         .child(goal_strip(goal_cancel(), cx))
         .child(
@@ -163,7 +163,7 @@ pub fn goal(cx: &App) -> AnyElement {
                 .word(theme.foreground, cx),
         ]
     };
-    let written = shell(true, true, cx)
+    let written = shell(edge_of(true, true, false, cx))
         .w(width::COMPOSER_ROOMY)
         .child(goal_strip(goal_cancel(), cx))
         .child(div().p(space::S2).type_body().child(GOAL_SAMPLE))

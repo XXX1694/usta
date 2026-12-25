@@ -17,7 +17,9 @@ impl Drive {
         let next = self.tasks.iter().map(|task| task.position + 1).max();
         let mut task = QueuedTask::new(draft, next.unwrap_or_default(), time::now());
         task.again_of = again_of;
-        let kept = self.desk.asks(move |store| store.put_in_the_queue(&task, request));
+        let kept = self
+            .desk
+            .asks(move |store| store.put_in_the_queue(&task, request));
         match kept.await {
             Ok(task) => self.is_now(task),
             Err(error) => said(Err(error)),
@@ -30,7 +32,11 @@ impl Drive {
         draft.fits(Some(id), &self.tasks)?;
         let task = known.changed_to(draft, time::now());
         let kept = task.clone();
-        said(self.desk.asks(move |store| store.keep_queued(&[kept], None, None)).await);
+        said(
+            self.desk
+                .asks(move |store| store.keep_queued(&[kept], None, None))
+                .await,
+        );
         self.is_now(task);
         Ok(())
     }
@@ -55,7 +61,10 @@ impl Drive {
 
     async fn takes_out(&mut self, id: QueueTaskId) -> Result<(), DraftRefused> {
         may_be_removed(id, &self.tasks)?;
-        let gone = self.desk.asks(move |store| store.take_out_of_the_queue(id)).await;
+        let gone = self
+            .desk
+            .asks(move |store| store.take_out_of_the_queue(id))
+            .await;
         said(gone.map(drop));
         self.tasks.retain(|task| task.id != id);
         self.desk.bus.publish(BusEvent::QueueTaskRemoved(id));
@@ -71,12 +80,17 @@ impl Drive {
         }
         (task.after, task.reason) = (TaskAfter::Now, None);
         let kept = task.clone();
-        said(self.desk.asks(move |store| store.keep_queued(&[kept], None, None)).await);
+        said(
+            self.desk
+                .asks(move |store| store.keep_queued(&[kept], None, None))
+                .await,
+        );
         self.is_now(task);
     }
 
     async fn stops(&mut self, id: QueueTaskId) {
-        self.moves(id, QueueNews::StoppedBy(QueueReason::Person)).await;
+        self.moves(id, QueueNews::StoppedBy(QueueReason::Person))
+            .await;
     }
 
     async fn has_seen(&mut self, seen: &[QueueTaskId]) {
@@ -86,7 +100,11 @@ impl Drive {
             };
             task.seen_at = Some(time::now());
             let kept = task.clone();
-            said(self.desk.asks(move |store| store.keep_queued(&[kept], None, None)).await);
+            said(
+                self.desk
+                    .asks(move |store| store.keep_queued(&[kept], None, None))
+                    .await,
+            );
             self.is_now(task);
         }
     }
