@@ -66,7 +66,7 @@ pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
-pub use ports::{Lent, free_ports_of_the_gone, port_env, port_of, port_to_run};
+pub use ports::{Lent, Ports, free_ports_of_the_gone, port_env, port_of, port_to_run};
 pub use private::{is_private, secrets_of};
 pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_within};
 pub use rehouse::rehouse;

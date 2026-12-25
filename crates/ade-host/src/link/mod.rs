@@ -2,6 +2,7 @@ mod away;
 mod ends;
 mod holder;
 mod lent;
+mod ports;
 mod queue;
 mod speech;
 mod unsaid;
@@ -27,6 +28,8 @@ use lent::Lent;
 use queue::Queue;
 use speech::{Answer, Speech, Tells};
 use unsaid::Unsaid;
+
+pub use ports::FarPorts;
 
 type Opened = (Terminal, mpsc::UnboundedReceiver<TerminalEvent>);
 
@@ -149,16 +152,20 @@ impl Link {
         self.tells.missed.subscribe()
     }
 
-    pub async fn writes(&self, ask: StoreAsk) -> Result<(), NotWritten> {
+    fn asks_to_write(&self, ask: StoreAsk) -> oneshot::Receiver<Result<(), NotWritten>> {
         let (answer, written) = oneshot::channel();
-        if self
-            .orders
-            .send(Order::Write(ask, Answer::Written(answer)))
-            .is_err()
-        {
-            return Err(NotWritten::nowhere());
-        }
-        written.await.unwrap_or_else(|_| Err(NotWritten::nowhere()))
+        let _ = self.orders.send(Order::Write(ask, Answer::Written(answer)));
+        written
+    }
+
+    pub async fn writes(&self, ask: StoreAsk) -> Result<(), NotWritten> {
+        let written = self.asks_to_write(ask).await;
+        written.unwrap_or_else(|_| Err(NotWritten::nowhere()))
+    }
+
+    fn writes_and_waits(&self, ask: StoreAsk) -> Result<(), NotWritten> {
+        let written = self.asks_to_write(ask).blocking_recv();
+        written.unwrap_or_else(|_| Err(NotWritten::nowhere()))
     }
 
     pub fn trouble(&self) -> watch::Receiver<Option<String>> {

@@ -30,7 +30,7 @@ pub mod wire;
 pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST, LONGEST_TYPED};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};
-pub use link::Link;
+pub use link::{FarPorts, Link};
 pub use lock::{Lock, claim, claim_or_find, holder};
 pub use place::Place;
 pub use serve::{BUILD, run};

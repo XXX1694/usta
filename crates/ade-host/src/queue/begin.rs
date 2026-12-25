@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
-    SessionId, TaskPlace, TaskSession,
+    SessionId, Store, TaskPlace, TaskSession,
 };
-use ade_git::{GitError, Holders};
+use ade_git::{GitError, Holders, Ports};
 use ade_project::Approvals;
 use ade_words::Told;
 use tokio::task::spawn_blocking;
@@ -135,13 +135,14 @@ impl Drive {
             TaskPlace::SameCopy(owner) => self.task(owner).and_then(|owner| owner.session_id),
             TaskPlace::NewCopy | TaskPlace::Main => None,
         };
+        let ports: Arc<dyn Ports> = Arc::<Store>::clone(&self.desk.store);
         let ground = Ground {
             yard: Yard {
                 root: root.clone(),
                 home: outfit.worktrees.clone(),
                 limit: COPIES,
                 hooks: Some(self.grounds.hooks.clone()),
-                store: Some(Arc::clone(&self.desk.store)),
+                ports: Some(ports),
             },
             approvals: self.grounds.approvals.clone(),
             project: task.project_id,

@@ -4,8 +4,9 @@ use std::time::{Duration, Instant};
 use ade_core::{
     BusEvent, BusQueue, EventBus, SessionChange, Store, StoreAsk, TaskSession, WindowId,
 };
+use ade_git::Ports as _;
 use ade_host::wire::LedgerIs;
-use ade_host::{Link, holder};
+use ade_host::{FarPorts, Link, holder};
 use ade_terminal::{GridSize, Rgb, Terminal, TerminalEvent};
 use serde_json::{Value, json};
 use tokio::net::UnixStream;
@@ -361,4 +362,31 @@ async fn a_window_that_did_not_wait_ends_what_it_began_and_not_what_it_found() {
     shows(&left, "still").await;
     second.ends(found);
     until("it to end when the person closes it", || left.has_exited()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_ports_of_worktrees_are_lent_by_the_host_and_read_by_the_window() {
+    let room = Room::keeping();
+    let link = Arc::new(links(&room, WindowId::new()));
+    let ledger = link.ledger();
+    until("the history to open", || *ledger.borrow() == LedgerIs::Open).await;
+    let reads = Arc::new(Store::open(&room.folder.path().join("usta.db")).unwrap());
+    let copies = ["one", "two"].map(|name| room.folder.path().join(name));
+    copies
+        .iter()
+        .for_each(|copy| std::fs::create_dir(copy).unwrap());
+    let ports = FarPorts::through(link, Arc::clone(&reads));
+    let lent = tokio::task::spawn_blocking(move || {
+        let [one, two] = &copies;
+        assert!(ports.lend(one, 42_000).unwrap());
+        assert!(!ports.lend(two, 42_000).unwrap(), "another copy has it");
+        let first = ade_git::port_of(&ports, one).unwrap().unwrap();
+        let second = ade_git::port_of(&ports, two).unwrap().unwrap();
+        ports.free(one).unwrap();
+        (first.first, second.first, two.clone())
+    });
+    let (first, second, two) = timeout(PATIENCE, lent).await.unwrap().unwrap();
+    assert_eq!(first, 42_000);
+    assert_ne!(first, second);
+    assert_eq!(reads.ports_lent().unwrap(), [(second, two)]);
 }
