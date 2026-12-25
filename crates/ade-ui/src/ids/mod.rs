@@ -10,11 +10,8 @@ mod composer;
 mod drawing;
 mod fault;
 mod forms;
-<<<<<<< HEAD
-mod knowledge;
-=======
 mod index;
->>>>>>> super/knows-clashes
+mod knowledge;
 mod look;
 mod manage;
 mod permission;
@@ -36,11 +33,8 @@ pub use composer::*;
 pub use drawing::*;
 pub use fault::*;
 pub use forms::*;
-<<<<<<< HEAD
-pub use knowledge::*;
-=======
 pub use index::*;
->>>>>>> super/knows-clashes
+pub use knowledge::*;
 pub use look::*;
 pub use manage::*;
 pub use permission::*;
