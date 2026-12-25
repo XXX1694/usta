@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvError, RecvTimeoutError, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -108,14 +108,22 @@ impl<F: Fn() -> Option<Docker>, T: FnMut(News)> Watcher<F, T> {
                     return self.lacks(lack, opens);
                 }
             }
-            match self.heard.recv() {
+            match self.hears() {
                 Ok(Signal::Leave) | Err(_) => return false,
-                Ok(Signal::Silent(turn)) if turn < self.turn => continue,
                 Ok(Signal::Silent(_)) => return self.rests(self.pace.without_events),
                 Ok(Signal::Changed) => {}
             }
             if !self.gathers() {
                 return false;
+            }
+        }
+    }
+
+    fn hears(&self) -> Result<Signal, RecvError> {
+        loop {
+            match self.heard.recv() {
+                Ok(Signal::Silent(turn)) if turn < self.turn => {}
+                heard => return heard,
             }
         }
     }

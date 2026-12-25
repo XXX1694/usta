@@ -28,6 +28,7 @@ const CHANGES: [&str; 10] = [
     "health_status",
 ];
 const TAIL: &str = "200";
+const BEGINS_AN_EVENT: u8 = b'{';
 
 #[derive(Clone, Debug)]
 pub struct Docker {
@@ -112,7 +113,7 @@ impl Docker {
 
     pub(crate) fn changes(
         &self,
-        hears: impl FnMut(Piece<'_>) + Send + 'static,
+        mut hears: impl FnMut(Piece<'_>) + Send + 'static,
     ) -> Result<Flow, ProgramError> {
         let mut words = vec!["events".to_owned()];
         let filters = CHANGES.iter().map(|change| format!("event={change}"));
@@ -121,7 +122,10 @@ impl Docker {
         }
         words.extend(["--format", "json"].map(str::to_owned));
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        self.program.flows(&words, hears)
+        self.program.flows(&words, move |piece| match piece {
+            Piece::Said(said) if !said.contains(&BEGINS_AN_EVENT) => {}
+            piece => hears(piece),
+        })
     }
 
     pub(crate) fn log(
