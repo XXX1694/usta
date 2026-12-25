@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -20,10 +21,6 @@ use crate::widgets::mono;
 use crate::words::Words as _;
 use crate::{fill, ids};
 
-const DETAILS: &str = "Details";
-const HIDE: &str = "Hide details";
-const COPY: &str = "Copy details";
-const COPIED: &str = "Details copied, without paths and names";
 const COPIED_KEY: &str = "details-copied";
 
 pub(super) fn sign(place: &'static str, fault: &Fault, line: Pixels, cx: &App) -> AnyElement {
@@ -42,7 +39,7 @@ fn drawn_sign(place: &'static str, fault: &Fault, line: Pixels, ink: Hsla) -> An
     emblem(
         ids::fault_sign(place),
         fault.sign,
-        fault.told.headline.clone(),
+        fault.headline(),
         line,
         ink,
     )
@@ -160,7 +157,11 @@ impl RenderOnce for Notice {
         let details = self.fault.raw.is_some().then(|| {
             let opened = opened.clone();
             Button::new(ids::fault_details(place))
-                .label(if is_open { HIDE } else { DETAILS })
+                .label(if is_open {
+                    say::common::hide_details()
+                } else {
+                    say::common::details()
+                })
                 .word(quiet, cx)
                 .on_click(move |_, _, cx| {
                     opened.update(cx, |opened, cx| {
@@ -173,7 +174,7 @@ impl RenderOnce for Notice {
         let copy = raw.is_some().then(|| {
             let (fault, cockpit) = (self.fault.clone(), self.cockpit.clone());
             Button::new(ids::fault_copy(place))
-                .label(COPY)
+                .label(say::common::copy_details())
                 .word(quiet, cx)
                 .on_click(move |_, window, cx| {
                     if let Some(cockpit) = &cockpit {
@@ -185,8 +186,8 @@ impl RenderOnce for Notice {
         let answers: Vec<Button> = [main, also, details, copy].into_iter().flatten().collect();
         let sign = (!self.sign_stands_beside)
             .then(|| sign(place, &self.fault, size::LIVING_LINE.px(), cx));
+        let told = self.fault.told();
         let command = self.fault.command;
-        let told = self.fault.told;
         let words = match self.alone {
             true => spoken_alone(told, quiet),
             false => spoken(told, sign, self.extra, quiet),
@@ -296,7 +297,11 @@ fn copy(fault: &Fault, cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut 
             let told = read.await;
             cx.update(|window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(told));
-                toasts::push(Toast::info(COPIED).key(COPIED_KEY), window, cx);
+                toasts::push(
+                    Toast::info(say::fault::details_copied_without_paths()).key(COPIED_KEY),
+                    window,
+                    cx,
+                );
             })
             .ok();
         })

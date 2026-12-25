@@ -179,24 +179,23 @@ pub(in super::super) fn permission(
                     .update(cx, |cockpit, cx| cockpit.open_agent_terminal(window, cx));
             }))
     });
-    let answers =
-        actions(id, tool, asked.as_ref(), sent, cx)
-            .into_iter()
-            .map(|(decision, button)| {
-                let request_id = request_id.clone();
-                button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
-                    let reason = (decision == PermissionDecision::Deny)
-                        .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
-                        .flatten();
-                    let reply = UserReply::Permission {
-                        session_id,
-                        request_id: request_id.clone(),
-                        decision,
-                        reason,
-                    };
-                    this.reply_if_meant(id, Some(click), reply, window, cx);
-                }))
-            });
+    let answers = actions(id, tool, asked.as_ref(), sent, held.says, cx)
+        .into_iter()
+        .map(|(decision, button)| {
+            let request_id = request_id.clone();
+            button.on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
+                let reason = (decision == PermissionDecision::Deny)
+                    .then(|| this.cards.get(id).and_then(|held| held.words(cx)))
+                    .flatten();
+                let reply = UserReply::Permission {
+                    session_id,
+                    request_id: request_id.clone(),
+                    decision,
+                    reason,
+                };
+                this.reply_if_meant(id, Some(click), reply, window, cx);
+            }))
+        });
     let says = says(id, held.says, sent, cx).on_click(
         cx.listener(move |this, _: &ClickEvent, window, cx| this.say_instead(id, window, cx)),
     );

@@ -15,6 +15,7 @@ mod script;
 
 use std::ffi::OsStr;
 
+use ade_core::TextSize;
 use ade_words::Tongue;
 use anyhow::{Result, bail};
 use gpui_kit::{App, Application, Window};
@@ -26,6 +27,7 @@ const ASKED: &str = "GPUI_KIT_DRIVER";
 const BOARD: &str = "USTA_DRIVER_BOARD";
 const SCRIPT: &str = "USTA_SCRIPT";
 const RELEASE: &str = "USTA_DRIVER_RELEASE";
+const TEXT: &str = "USTA_TEXT";
 const TONGUE: &str = "USTA_TONGUE";
 #[cfg(all(feature = "driver", debug_assertions))]
 const STRETCH: &str = "USTA_STRETCH";
@@ -105,6 +107,11 @@ pub fn pretended_release() -> Option<String> {
 pub fn pretended_tongue() -> Option<Tongue> {
     let code = std::env::var(TONGUE).ok()?;
     is_driven().then(|| Tongue::of_code(&code)).flatten()
+}
+
+pub fn pretended_text() -> Option<TextSize> {
+    let percent = std::env::var(TEXT).ok()?.parse().ok()?;
+    is_driven().then(|| TextSize::nearest(percent))
 }
 
 pub fn is_scripted() -> bool {

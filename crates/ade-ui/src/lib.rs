@@ -83,6 +83,7 @@ pub mod syntax;
 pub mod team;
 pub mod terminal;
 pub mod terminals;
+pub mod text_size;
 mod theme;
 pub mod toasts;
 mod tokens;

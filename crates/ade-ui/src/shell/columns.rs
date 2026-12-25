@@ -15,7 +15,7 @@ impl Shell {
         let sidebar =
             measured(SIDEBAR_COLUMN, layout::SIDEBAR_RANGE.start).unwrap_or(widths.sidebar);
         let widest = self.widest_panel(cx);
-        let panel = measured(PANEL_COLUMN, layout::PANEL_RANGE.start)
+        let panel = measured(PANEL_COLUMN, layout::panel_range().start)
             .filter(|panel| *panel < widest || widths.panel < widest)
             .unwrap_or(widths.panel);
         self.cockpit.update(cx, |cockpit, cx| {
@@ -27,7 +27,7 @@ impl Shell {
     pub(super) fn widest_panel(&self, cx: &App) -> Pixels {
         let view = self.cockpit.read(cx);
         if view.sidebar_shown() {
-            layout::PANEL_RANGE.end
+            layout::panel_range().end
         } else {
             view.widest_panel()
         }
