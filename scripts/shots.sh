@@ -1,0 +1,44 @@
+#!/bin/zsh
+set -u
+cd "$(dirname "$0")/.." || exit 1
+usta="${1:?usage: shots.sh <ade-ui with driver> <folder>}"
+out="${2:?}"
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+usta="$(cd "$(dirname "$usta")" && pwd)/$(basename "$usta")"
+room="$(mktemp -d /tmp/usta-shots.XXXX)"
+missing=0
+
+take() {
+  local name="$1" scene="$2" size="$3" tongue="$4" look="$5" steps="$6"
+  local file="$out/$tongue/$look/$name-$size.png"
+  mkdir -p "${file:h}"
+  {
+    print "wait 2500"
+    [ -z "$steps" ] || grep -v '^#' "$steps"
+    print "move 1 1"
+    print "wait 1300"
+    print "screenshot $file"
+    print "quit"
+  } > "$room/script.txt"
+  USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
+    USTA_TONGUE="$tongue" USTA_LOOK="$look" \
+    perl -e 'alarm 120; exec @ARGV' "$usta" --demo --scene "$scene" > "$room/told" 2>&1
+  if [ -s "$file" ]; then print "ok ${file#$out/}"; else
+    print "none ${file#$out/}"; tail -5 "$room/told"; missing=$((missing + 1))
+  fi
+}
+
+for look in ${=LOOKS:-black}; do
+  for tongue in ${=TONGUES:-en ru}; do
+    for size in ${=SIZES:-1440x900 1000x700 880x640}; do
+      for scene in ${=SCENES:-home chat permission permission-edit permission-delete question plan team team-crowd preview drawings}; do
+        take "$scene" "$scene" "$size" "$tongue" "$look" ""
+      done
+      for steps in scripts/shots/*.txt(N); do
+        take "${steps:t:r}" "$(sed -n 's/^# scene //p' "$steps")" "$size" "$tongue" "$look" "$steps"
+      done
+    done
+  done
+done
+[ "$missing" -eq 0 ]
