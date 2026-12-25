@@ -331,7 +331,7 @@ pub(super) fn read(step: &Step, ground: &Ground) -> Reading {
         Found::Nothing if step.writes => {
             reading.is_unknown |= step.is_open && step.into.iter().any(|path| path.contains('$'));
             reading.is_unknown |= step.into.iter().any(|path| doubts::holds_hooks(path));
-            Some(written.clone()).filter(|_| !reading.is_unknown || into_the_outside)
+            (!reading.is_unknown || into_the_outside).then(|| written.clone())
         }
         Found::Nothing => None,
         Found::Unknown => {
