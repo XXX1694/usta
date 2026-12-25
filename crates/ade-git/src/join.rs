@@ -15,7 +15,7 @@ use crate::limit::{Ended, Limit, Watch};
 use crate::quiet::Quiet;
 use crate::repo;
 use crate::run::{Git, args, failure};
-use crate::undo::{Before, gives_back_a_mark, staged};
+use crate::undo::{Before, gives_back_a_mark};
 
 pub(crate) const LIMIT: Duration = Duration::from_secs(10 * 60);
 const MERGE: [&str; 6] = [
@@ -118,7 +118,8 @@ impl Watch for Watched<'_> {
 
     fn is_alone(&mut self) -> bool {
         let is_there = || self.before.holds_theirs(self.git);
-        self.quiet.lasts(self.git, is_there, || staged(self.git))
+        let stands_now = || self.before.stands_now(self.git);
+        self.quiet.lasts(self.git, is_there, stands_now)
     }
 
     fn writes(&self) -> bool {

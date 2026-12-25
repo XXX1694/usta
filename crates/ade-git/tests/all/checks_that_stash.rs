@@ -1,4 +1,5 @@
 use std::thread;
+use std::time::Duration;
 
 use ade_git::{Brought, GitError, Limit, bring_in, bring_in_within, under_way};
 
@@ -89,10 +90,10 @@ fn a_check_that_does_not_give_the_changes_back_makes_no_merge() {
     );
 }
 
-fn takes_back(repo: &Repo, how: &[&str], tests_for: usize) {
+fn takes_back(repo: &Repo, how: &[&str], (does, times): (&str, usize)) {
     let here = repo.base.join("here");
     let tests = format!(
-        "touch '{}'\nn=0; while [ $n -lt {tests_for} ]; do sleep 0.05; n=$((n + 1)); done",
+        "touch '{}'\nn=0; while [ $n -lt {times} ]; do {does}; n=$((n + 1)); done",
         here.display()
     );
     let hides = "git stash push --quiet --keep-index --include-untracked";
@@ -106,18 +107,17 @@ fn takes_back(repo: &Repo, how: &[&str], tests_for: usize) {
     let ended = thread::scope(|scope| {
         scope.spawn(|| {
             wait_for(&here);
-            repo.git(how);
+            thread::sleep(Duration::from_millis(150));
+            while !try_git(&repo.root, how).status.success() {
+                thread::sleep(Duration::from_millis(5));
+            }
             repo.write("a.txt", "an hour of work\n");
         });
         bring_in_within(&repo.root, &Limit::of(LONG))
     });
-    assert!(ended.is_err(), "{how:?}, {tests_for}: {ended:?}");
+    assert!(ended.is_err(), "{how:?}, {does}: {ended:?}");
     assert_eq!(repo.git(&["rev-parse", "HEAD"]), head, "{how:?}");
-    assert_eq!(
-        repo.read("a.txt"),
-        "an hour of work\n",
-        "{how:?}, {tests_for}"
-    );
+    assert_eq!(repo.read("a.txt"), "an hour of work\n", "{how:?}, {does}");
     assert_eq!(under_way(&repo.root), None, "{how:?}");
     let hidden = repo.git(&["stash", "list"]);
     assert_eq!(
@@ -127,8 +127,11 @@ fn takes_back(repo: &Repo, how: &[&str], tests_for: usize) {
     );
 }
 
-const SHORT: usize = 40;
-const LONG_ENOUGH: usize = 180;
+const SHORT: (&str, usize) = ("sleep 0.05", 40);
+const LONG_ENOUGH: (&str, usize) = ("sleep 0.05", 180);
+const STAGES: (&str, usize) = ("sleep 0.1; echo $n >>mine.txt; git add mine.txt", 100);
+const ASKS: (&str, usize) = ("sleep 0.1; git status --porcelain >/dev/null", 100);
+const WRITES_IN_A_ROW: (&str, usize) = ("touch mine.txt; git update-index -q --refresh", 400);
 const RESTORE: [&str; 5] = ["restore", "--staged", "--worktree", "--source=HEAD", "."];
 const CHECKOUT: [&str; 4] = ["checkout", "HEAD", "--", "."];
 const RESET: [&str; 3] = ["reset", "--quiet", "--hard"];
@@ -161,4 +164,24 @@ fn work_written_after_a_reset_in_the_middle_of_a_short_check_stays() {
 #[test]
 fn work_written_after_a_reset_in_the_middle_of_a_long_check_stays() {
     takes_back(&behind(), &RESET, LONG_ENOUGH);
+}
+
+#[test]
+fn work_stays_when_the_check_stages_every_file_meanwhile() {
+    takes_back(&behind(), &RESTORE, STAGES);
+}
+
+#[test]
+fn work_stays_when_the_check_asks_for_the_status_meanwhile() {
+    takes_back(&behind(), &RESTORE, ASKS);
+}
+
+#[test]
+fn work_stays_when_the_check_writes_the_index_all_the_time() {
+    takes_back(&behind(), &RESTORE, WRITES_IN_A_ROW);
+}
+
+#[test]
+fn a_part_put_back_is_seen_when_the_check_writes_the_index_all_the_time() {
+    takes_back(&behind(), &CHECKOUT, WRITES_IN_A_ROW);
 }

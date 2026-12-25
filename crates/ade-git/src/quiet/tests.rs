@@ -4,8 +4,11 @@ use crate::run::isolate;
 const THEIRS: &str = "1111111111111111111111111111111111111111";
 const HIS: &str = "2222222222222222222222222222222222222222";
 
-fn no_tree() -> Result<Tree, GitError> {
-    Ok(None)
+fn no_tree() -> Result<Staged, GitError> {
+    Ok(Staged {
+        tree: None,
+        is_whole: true,
+    })
 }
 
 fn folder() -> tempfile::TempDir {
@@ -197,6 +200,7 @@ struct Check {
 const MERGED: &str = "3333333333333333333333333333333333333333";
 const OF_HEAD: &str = "4444444444444444444444444444444444444444";
 const MIXED: &str = "5555555555555555555555555555555555555555";
+const A_PART: &str = "6666666666666666666666666666666666666666";
 
 impl Check {
     fn runs() -> Self {
@@ -216,7 +220,7 @@ impl Check {
         let mut check = Self::runs();
         let stash = check.folder.path().join(".git/refs/stash");
         fs::write(stash, format!("{HIS}\n")).unwrap();
-        check.writes(OF_HEAD, true);
+        check.resets();
         assert!(check.lasts(OF_HEAD), "the check hides the merge");
         check
     }
@@ -232,18 +236,32 @@ impl Check {
         }
     }
 
+    fn resets(&self) {
+        self.writes(OF_HEAD, true);
+        self.says("merge origin/main: updating HEAD");
+    }
+
     fn a_person_resets(&self) {
+        self.says("reset: moving to HEAD");
+    }
+
+    fn says(&self, words: &str) {
         let log = self.folder.path().join(".git/logs/HEAD");
         let mut told = fs::read_to_string(&log).unwrap();
         let who = "U <u@example.invalid> 0 +0000";
-        told.push_str(&format!("{HIS} {HIS} {who}\treset: moving to HEAD\n"));
+        told.push_str(&format!("{HIS} {HIS} {who}\t{words}\n"));
         fs::write(log, told).unwrap();
     }
 
     fn lasts(&mut self, tree: &str) -> bool {
         let git = Git::at(self.folder.path());
-        let stands = || Ok(tree == MERGED);
-        self.quiet.lasts(&git, stands, || Ok(Some(tree.to_owned())))
+        let stands = || Ok(tree != OF_HEAD);
+        self.quiet.lasts(&git, stands, || {
+            Ok(Staged {
+                tree: Some(tree.to_owned()),
+                is_whole: [MERGED, MIXED].contains(&tree),
+            })
+        })
     }
 }
 
@@ -300,4 +318,53 @@ fn a_reset_by_a_check_that_has_not_stashed_is_heard_at_the_first_look() {
     assert!(check.lasts(MERGED));
     check.writes(OF_HEAD, true);
     assert!(!check.lasts(OF_HEAD), "nobody waits for it to come back");
+}
+
+#[test]
+fn the_mark_of_the_check_does_not_cover_somebody_who_puts_files_back() {
+    for tree in [OF_HEAD, A_PART] {
+        let mut check = Check::has_stashed();
+        check.writes(MERGED, true);
+        assert!(check.lasts(MERGED), "given back for the tests");
+        check.writes(tree, false);
+        check.writes(tree, true);
+        assert!(!check.lasts(tree), "the check wrote after him: {tree}");
+    }
+}
+
+#[test]
+fn a_part_of_the_merge_is_enough_while_the_check_gives_it_back() {
+    let mut check = Check::has_stashed();
+    check.writes(A_PART, true);
+    assert!(check.lasts(A_PART), "it is on its way");
+    check.writes(MERGED, true);
+    assert!(check.lasts(MERGED));
+}
+
+#[test]
+fn the_word_of_a_reset_counts_until_the_merge_stands_again() {
+    let mut check = Check::has_stashed();
+    check.writes(MERGED, true);
+    assert!(check.lasts(MERGED));
+    check.resets();
+    assert!(check.lasts(OF_HEAD), "the check hides it once more");
+    check.writes(MERGED, true);
+    assert!(check.lasts(MERGED));
+    check.writes(OF_HEAD, true);
+    assert!(!check.lasts(OF_HEAD), "nobody has said a word about this");
+}
+
+#[test]
+fn a_word_read_after_the_merge_stands_again_is_spent() {
+    let mut check = Check::has_stashed();
+    check.writes(MERGED, true);
+    assert!(check.lasts(MERGED));
+    check.resets();
+    check.writes(MERGED, true);
+    assert!(
+        check.lasts(MERGED),
+        "hidden and given back between two looks"
+    );
+    check.writes(OF_HEAD, true);
+    assert!(!check.lasts(OF_HEAD));
 }

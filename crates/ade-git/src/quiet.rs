@@ -16,8 +16,36 @@ const RESETS: &str = "\treset: ";
 pub(crate) const OWN: &str = "own";
 
 type Place = (Vec<u8>, Option<u64>);
-type Tree = Option<String>;
 type Print = (u64, SystemTime, u64);
+
+pub(crate) struct Staged {
+    pub(crate) tree: Option<String>,
+    pub(crate) is_whole: bool,
+}
+
+struct Doubt {
+    since: Instant,
+    gits: Vec<i32>,
+}
+
+impl Doubt {
+    fn about(leader: Option<u32>) -> Self {
+        Self {
+            since: Instant::now(),
+            gits: gits_led_by(leader),
+        }
+    }
+
+    fn lasts(&self) -> bool {
+        self.since.elapsed() < TO_SAY_SO && one_works(&self.gits)
+    }
+}
+
+enum Merge {
+    Fine,
+    Unsure,
+    PutBack,
+}
 
 pub(crate) struct Quiet {
     lock: PathBuf,
@@ -39,9 +67,11 @@ pub(crate) struct Quiet {
     has_begun: bool,
     stands: bool,
     merged: Option<String>,
-    known: (Tree, Option<u64>),
+    known: (Option<String>, Option<u64>),
+    has_reset: bool,
+    gone: Option<Doubt>,
     is_reset_by_another: bool,
-    noticed: Option<(Option<Print>, Instant)>,
+    noticed: Option<(Option<Print>, Doubt)>,
     is_hidden: bool,
     is_done: bool,
 }
@@ -77,6 +107,8 @@ impl Quiet {
             stands: true,
             merged: foretold.map(str::to_owned),
             known: (None, None),
+            has_reset: false,
+            gone: None,
             is_reset_by_another: false,
             noticed: None,
             is_hidden: false,
@@ -132,6 +164,10 @@ impl Quiet {
         }
         for line in told.iter().flatten() {
             self.is_reset_by_another |= line.contains(RESETS);
+            if line.contains(&self.act) {
+                self.has_reset = true;
+                self.written = None;
+            }
         }
         self.stood_at = stands_at;
         false
@@ -185,24 +221,25 @@ impl Quiet {
         (self.was_there || self.has_begun) && !self.stands
     }
 
-    fn is_touched_by_another(&mut self, tree: impl Fn() -> Result<Tree, GitError>) -> bool {
+    fn is_touched_by_another(&mut self, staged: impl Fn() -> Result<Staged, GitError>) -> bool {
         let written = self.print_of_the_index();
         if written == self.written {
             return false;
         }
-        let since = match self.noticed {
-            Some((noticed, since)) if noticed == written => since,
-            _ => self.noticed.insert((written, Instant::now())).1,
+        let Ok(Staged { tree, is_whole }) = staged() else {
+            return false;
         };
+        match self.how_the_merge_is(is_whole) {
+            Merge::Fine => {}
+            Merge::Unsure => return false,
+            Merge::PutBack => return true,
+        }
+        let may_still_say_so = self.may_still_say_so(written);
         let by_the_check = self.last_written_by_the_check();
         let is_by_the_check = by_the_check.is_some() && by_the_check == written.map(|(at, ..)| at);
-        let may_still_say_so = since.elapsed() < TO_SAY_SO && self.a_git_of_the_check_works();
         if !is_by_the_check && may_still_say_so {
             return false;
         }
-        let Ok(tree) = tree() else {
-            return false;
-        };
         if written.is_none() || self.print_of_the_index() != written {
             return false;
         }
@@ -215,20 +252,43 @@ impl Quiet {
         false
     }
 
+    fn how_the_merge_is(&mut self, is_whole: bool) -> Merge {
+        if is_whole {
+            self.has_reset = false;
+            self.gone = None;
+            return Merge::Fine;
+        }
+        let leader = self.leader;
+        let doubt = self.gone.get_or_insert_with(|| Doubt::about(leader));
+        let may_still_say_so = doubt.lasts();
+        if self.has_moved() {
+            return Merge::Unsure;
+        }
+        if self.is_reset_by_another {
+            return Merge::PutBack;
+        }
+        if self.has_reset {
+            self.gone = None;
+            return Merge::Fine;
+        }
+        match may_still_say_so {
+            true => Merge::Unsure,
+            false => Merge::PutBack,
+        }
+    }
+
+    fn may_still_say_so(&mut self, written: Option<Print>) -> bool {
+        if self.noticed.as_ref().map(|(noticed, _)| *noticed) != Some(written) {
+            self.noticed = Some((written, Doubt::about(self.leader)));
+        }
+        self.noticed
+            .as_ref()
+            .is_some_and(|(_, doubt)| doubt.lasts())
+    }
+
     fn last_written_by_the_check(&self) -> Option<u64> {
         let told = fs::read_to_string(self.beside_the_gate(OWN)?).ok()?;
         told.split_whitespace().next()?.parse().ok()
-    }
-
-    #[cfg(target_os = "macos")]
-    fn a_git_of_the_check_works(&self) -> bool {
-        let group = self.leader.map(processes::of_group).unwrap_or_default();
-        group.into_iter().any(processes::is_git)
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    fn a_git_of_the_check_works(&self) -> bool {
-        false
     }
 
     pub(crate) fn writes(&self) -> bool {
@@ -246,7 +306,7 @@ impl Quiet {
         &mut self,
         git: &Git<'_>,
         is_there: impl Fn() -> Result<bool, GitError>,
-        tree: impl Fn() -> Result<Tree, GitError>,
+        staged: impl Fn() -> Result<Staged, GitError>,
     ) -> bool {
         if self.is_done {
             return true;
@@ -265,7 +325,8 @@ impl Quiet {
         if self.is_reset_by_another && !has_moved {
             return false;
         }
-        if is_written {
+        let hides_it = self.a_check_hides_it();
+        if is_written && !hides_it {
             return true;
         }
         if has_come && !self.was_there {
@@ -275,15 +336,37 @@ impl Quiet {
         if has_moved {
             return self.goes_on(git);
         }
-        if self.a_check_hides_it() {
+        if hides_it {
             self.is_hidden = true;
-            return !self.is_touched_by_another(tree);
+            return !self.is_touched_by_another(staged);
         }
         if std::mem::take(&mut self.is_hidden) {
             self.written = None;
         }
         !self.is_gone(is_there)
     }
+}
+
+#[cfg(target_os = "macos")]
+fn gits_led_by(leader: Option<u32>) -> Vec<i32> {
+    let mut group = leader.map(processes::of_group).unwrap_or_default();
+    group.retain(|process| processes::is_git(*process));
+    group
+}
+
+#[cfg(not(target_os = "macos"))]
+fn gits_led_by(_: Option<u32>) -> Vec<i32> {
+    Vec::new()
+}
+
+#[cfg(target_os = "macos")]
+fn one_works(gits: &[i32]) -> bool {
+    gits.iter().any(|git| processes::is_git(*git))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn one_works(_: &[i32]) -> bool {
+    false
 }
 
 fn leads_elsewhere(line: &str) -> bool {
