@@ -123,6 +123,7 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  ALTER TABLE sessions DROP COLUMN attention_fact;
                  ALTER TABLE sessions DROP COLUMN rested_at;
                  ALTER TABLE sessions DROP COLUMN seen_at;
+                 ALTER TABLE sessions DROP COLUMN strangers;
                  DROP TRIGGER deleted_session_commit;
                  DROP TABLE session_commits;
                  DROP TRIGGER deleted_session_unsent;

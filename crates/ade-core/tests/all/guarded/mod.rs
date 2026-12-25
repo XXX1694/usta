@@ -1,3 +1,5 @@
+mod strangers;
+
 use std::time::{Duration, Instant};
 
 use ade_core::guard::{self, Guard, Kind};

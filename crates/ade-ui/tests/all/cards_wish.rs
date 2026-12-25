@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::guard;
+use ade_core::strangers::Strangers;
 use ade_core::wish::{self, Act};
 use ade_core::{
     AgentStatus, Asked, AskedKind, BusEvent, BusSubscription, EventBus, EventId,
@@ -276,6 +277,52 @@ fn a_card_of_the_guard_says_that_it_is_asked_in_auto_too(cx: &mut TestAppContext
         let is_there = said.contains("Usta asks about this in Auto too");
         assert_eq!(is_there, is_told, "{said}");
     }
+}
+
+#[gpui_kit::test]
+fn the_text_of_others_is_named_and_can_be_trusted(cx: &mut TestAppContext) {
+    let devon = Strangers::person("devon");
+    let mut own = None;
+    let mut desk = desk(cx, |of| {
+        own = Some(of.clone());
+        let wish = wish::of(INSTALLS).beside(devon.clone());
+        let asked = Asked::new(AskedKind::Command, INSTALLS).wishing(wish);
+        request(of, "Bash", INSTALLS, Some(asked))
+    });
+    let mut own = own.unwrap();
+    let action = |name: &str| ids::permission_action(desk.card, name);
+    let (trust, always) = (action("trust"), action("always"));
+    let is_there = |desk: &mut Desk<'_>, id: &ElementId| {
+        let id = id.clone();
+        desk.cx.update(|window, _| window.try_find(id).is_some())
+    };
+    assert!(!is_there(&mut desk, &trust), "nothing is watched");
+
+    let tell = |desk: &mut Desk<'_>, own: &mut TaskSession, strangers: Strangers| {
+        own.strangers = Some(strangers);
+        own.touch();
+        let news = vec![BusEvent::Session(Arc::new(own.clone()))];
+        feed(&desk._shell, desk.cx, news);
+        let_cards_rest(desk.cx);
+    };
+    tell(&mut desk, &mut own, devon.clone());
+    let said = desk.label(ids::permission_card(desk.card));
+    let wants = "wants to install a package. This session has text by devon";
+    assert!(said.contains(wants), "{said}");
+    assert!(!is_there(&mut desk, &always));
+    let button = trust.clone();
+    desk.cx.update(|window, cx| window.click(button, cx));
+    let_cards_rest(desk.cx);
+    desk.cx
+        .update(|window, cx| window.click(ids::QUESTION_ANSWER, cx));
+    let reply = next_reply(&mut desk.replies);
+    let session_id = own.id;
+    assert_eq!(reply, UserReply::TrustsTheText { session_id });
+
+    let mut trusted = devon;
+    trusted.trust();
+    tell(&mut desk, &mut own, trusted);
+    assert!(!is_there(&mut desk, &trust));
 }
 
 #[gpui_kit::test]
