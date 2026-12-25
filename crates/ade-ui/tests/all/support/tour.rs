@@ -67,7 +67,7 @@ pub fn every_place(
 ) {
     let (_, cockpit, cx) = opens(scene, cx);
     for (name, go) in PLACES {
-        cockpit.update(cx, |view, cx| go(view, cx));
+        cockpit.update(cx, go);
         comes_in(cx);
         look(name, cx);
     }
