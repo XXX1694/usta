@@ -66,9 +66,10 @@ impl Life {
             Err(error) => return Over::Lacks(Lacks::Unknown(error.to_string())),
         };
         let (mut link, mut words) = Link::over(reads, writes);
+        let mut said_early = VecDeque::new();
         let opened = tokio::select! {
             opened = opens(&begins, &mut link, &mut words) => opened,
-            () = is_told_to_close(&mut orders) => return Over::Closed,
+            () = is_told_to_close(&mut orders, &mut said_early) => return Over::Closed,
         };
         let conversation = match opened {
             Ok(conversation) => conversation,
@@ -89,12 +90,15 @@ impl Life {
             open: Vec::new(),
             errands: JoinSet::new(),
             checks: JoinSet::new(),
-            waiting: VecDeque::new(),
+            waiting: said_early,
             brief: None,
             is_history: begins.conversation.is_some(),
         };
         life.greets(begins.conversation.is_some()).await;
         stage.send_replace(Stage::Stands);
+        if let Some(text) = life.waiting.pop_front() {
+            life.is_told(text).await;
+        }
         let left = life.talks(&mut orders, &mut words).await;
         life.says_goodbye().await;
         life.ends(left, process).await
@@ -259,11 +263,15 @@ impl Life {
     }
 }
 
-async fn is_told_to_close(orders: &mut mpsc::UnboundedReceiver<Order>) {
+async fn is_told_to_close(
+    orders: &mut mpsc::UnboundedReceiver<Order>,
+    said_early: &mut VecDeque<String>,
+) {
     loop {
         match orders.recv().await {
             None | Some(Order::Closes) => return,
-            Some(Order::Says(_) | Order::Stops) => {}
+            Some(Order::Says(text)) => said_early.push_back(text),
+            Some(Order::Stops) => said_early.clear(),
         }
     }
 }
