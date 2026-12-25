@@ -38,13 +38,17 @@ impl Stand {
 
 fn cell(row: &Row<Cell>, column: usize) -> String {
     let cell = &row[Column(column)];
-    let whole = Flags::WIDE_CHAR | Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
+    let is_last = column + 1 == row.len();
+    let meant = match is_last {
+        true => Flags::all(),
+        false => !Flags::WRAPLINE,
+    };
     format!(
         "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
         cell.c,
         cell.fg,
         cell.bg,
-        cell.flags & (whole | !whole),
+        cell.flags & meant,
         cell.zerowidth().unwrap_or_default(),
         cell.underline_color(),
         cell.hyperlink().map(|link| link.uri().to_owned()),

@@ -48,6 +48,7 @@ pub(crate) fn of<T: EventListener>(term: &mut Term<T>) -> Vec<u8> {
         *term.grid_mut() = shown;
         pen.say("\x1b[?1049h");
         pen.rests();
+        plain_letters(&mut pen);
         pen.say("\x1b[2J\x1b[H");
     }
     screen(&mut pen, term);
@@ -76,14 +77,18 @@ fn screen<T>(pen: &mut Pen, term: &Term<T>) {
     pen.say("\x1b7");
 }
 
+fn plain_letters(pen: &mut Pen) {
+    for (_, sign) in GROUPS {
+        pen.say(&format!("\x1b{sign}B"));
+    }
+}
+
 fn stand<T>(pen: &mut Pen, term: &Term<T>, cursor: &Cursor<Cell>) {
     stand_in(pen, term, cursor, 0);
 }
 
 fn stand_in<T>(pen: &mut Pen, term: &Term<T>, cursor: &Cursor<Cell>, origin: i32) {
-    for (_, sign) in GROUPS {
-        pen.say(&format!("\x1b{sign}B"));
-    }
+    plain_letters(pen);
     let (line, column) = (cursor.point.line, cursor.point.column.0);
     let row = &term.grid()[line.max(Line(0))];
     let is_spacer = row[cursor.point.column]
