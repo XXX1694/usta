@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::Installer;
-use ade_core::{SessionId, Store, StoreError, time};
+use ade_core::{SessionId, Store, time};
 use ade_git::{CommitId, GitError, Holders, Lent, MergeOutcome, OnlyHere, Pool, Slot};
 use chrono::Local;
 use gpui_kit::Context;
@@ -52,7 +52,7 @@ impl Yard {
 
     pub(super) fn frees_the_ports(&self) {
         let freed = self.store.as_deref().map(ade_git::free_ports_of_the_gone);
-        if let Some(Err::<(), StoreError>(error)) = freed {
+        if let Some(Err(error)) = freed {
             tracing::warn!(%error, "the ports of removed worktrees were not freed");
         }
     }
