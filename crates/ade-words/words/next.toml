@@ -93,8 +93,8 @@ en = "See conflicts"
 ru = "Показать конфликты"
 
 [ask_to_resolve]
-en = "Ask Claude to resolve"
-ru = "Попросить Claude решить"
+en = "Ask the agent to resolve"
+ru = "Попросить агента решить"
 
 [make_a_branch]
 en = "Make a branch…"

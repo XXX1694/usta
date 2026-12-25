@@ -114,13 +114,20 @@ pub(super) fn strip(
         .child(inline_icon(IconName::Pencil))
         .child(div().flex_1().min_w_0().truncate().child(told.clone()))
         .child(leaves);
+    let is_a_guest = view
+        .shown
+        .is_some_and(|session| view.cockpit.read(cx).is_a_guest(session));
+    let stays = match is_a_guest {
+        true => say::guests::it_remembers_the_earlier(),
+        false => say::editing::earlier_one_stays(),
+    };
     let earlier = (!is_the_last).then(|| {
         div()
             .id(ids::COMPOSER_CHANGING_EARLIER)
             .pb(space::S1)
             .type_note()
             .text_color(fill::idle(cx))
-            .child(say::editing::earlier_one_stays())
+            .child(stays)
             .test_support()
     });
     let strip = v_flex()

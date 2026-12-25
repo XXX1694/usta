@@ -134,3 +134,23 @@ ru = "Смотреть правки"
 [new_session]
 en = "New session"
 ru = "Новая сессия"
+
+[agent_is_starting]
+en = "The agent is starting"
+ru = "Агент запускается"
+
+[goes_when_it_is_ready]
+en = "Goes when the agent is ready"
+ru = "Уйдёт, когда агент будет готов"
+
+[goes_when_it_is_ready_later]
+en = "goes when the agent is ready"
+ru = "уйдёт, когда агент будет готов"
+
+[it_stops_first]
+en = "The agent stops first, then your message goes"
+ru = "Сначала агент остановится, потом уйдёт сообщение"
+
+[it_remembers_the_earlier]
+en = "The agent remembers the earlier one too"
+ru = "Агент помнит и прежнее"

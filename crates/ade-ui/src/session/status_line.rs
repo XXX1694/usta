@@ -24,6 +24,7 @@ use crate::words::Words as _;
 fn words(line: &Line) -> &'static str {
     match line {
         Line::Starting => say::status::starting(),
+        Line::AgentStarts => say::guests::agent_is_starting(),
         Line::StillStarting(_) => say::status::still_starting(),
         Line::Ended => say::status::ended(),
         Line::StaysToRead => say::guests::stays_to_read(),

@@ -117,16 +117,17 @@ pub(super) fn composer(
     let folded = block == Some(SendBlock::CardOpen);
     let leans_in =
         view.leans_in || window.last_input_was_keyboard() || !view.has_nothing_to_say(cx);
+    let is_a_guest = session.agent == AgentKind::Acp;
     let hint = |ready: &'static str| match block {
         None => ready,
         Some(SendBlock::NotRunning) if takes => say::session::goes_when_session_runs(),
         Some(SendBlock::NotRunning) => say::session::agent_is_not_running(),
+        Some(SendBlock::NotHeard) if is_a_guest => say::guests::goes_when_it_is_ready(),
         Some(SendBlock::NotHeard) => say::session::goes_when_claude_code(),
         Some(SendBlock::CardOpen) => say::composer::answer_above_first(),
         Some(SendBlock::Asks) => say::session::goes_after_you_answer(),
     };
     let picks_mode = session.agent == AgentKind::Claude;
-    let is_a_guest = session.agent == AgentKind::Acp;
     let modes = view.cockpit.read(cx).offered_modes(session.permission_mode);
     let mode_locked = !view.cockpit.read(cx).can_switch_mode(session.id, cx);
     let too_long = goal_mode && view.message(cx).chars().count() > goal::LIMIT;
@@ -183,6 +184,7 @@ pub(super) fn composer(
             }
             (false, _) => Some(hint("").into()),
             (true, true) => None,
+            _ if stops_first && is_a_guest => Some(say::guests::it_stops_first().into()),
             _ if stops_first => Some(say::editing::stops_first().into()),
             (true, false) => later(view, session, can_send, cx),
         };

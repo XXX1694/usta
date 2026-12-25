@@ -5,7 +5,6 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, div};
 
-use crate::cockpit::Wait;
 use crate::session::composer::{edge_of, goal_cancel, goal_strip, shell, start_goal, stop_button};
 use crate::session::controls::Room;
 use crate::session::controls::command_row;
@@ -275,7 +274,7 @@ pub fn queue(cx: &App) -> AnyElement {
         .child(queue_list(queued_samples("working", cx), None, None, cx))
         .child(queue_list(
             queued_samples("waiting", cx),
-            Some(Wait::Reset),
+            Some(say::session::goes_with_continue_after()),
             Some(send_now),
             cx,
         ))

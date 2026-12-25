@@ -24,6 +24,7 @@ pub(in crate::session) struct Stands {
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::session) enum Line {
     Starting,
+    AgentStarts,
     StillStarting(Duration),
     Ended,
     StaysToRead,

@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{
     Ability, AgentStatus, Asked, AskedKind, BusEvent, BusRecv, BusSubscription, Can, Cause,
@@ -302,4 +303,21 @@ fn a_dead_agent_offers_only_what_it_can(cx: &mut TestAppContext) {
     assert_eq!(desk.label(ids::SESSION_RESUME), "Resume");
     desk.changes(|session| session.guest.as_mut().unwrap().can.goes_on = false);
     assert_eq!(desk.label(ids::SESSION_RESUME), "New session");
+}
+
+#[gpui_kit::test]
+fn a_message_for_an_agent_that_still_starts_waits_and_goes_by_itself(cx: &mut TestAppContext) {
+    let mut desk = Desk::with(poor(), cx);
+    desk.changes(|session| session.heard_at = None);
+    desk.wishes();
+    desk.says("Fix the rounding");
+    assert_eq!(desk.wishes(), []);
+    assert!(desk.shows(ids::QUEUE_CAPTION));
+    desk.changes(|session| session.heard_at = Some(time::now()));
+    desk.cx.executor().advance_clock(Duration::from_secs(5));
+    frame(desk.cx);
+    assert_eq!(
+        desk.wishes(),
+        [GuestWish::Say("Fix the rounding".to_owned())]
+    );
 }

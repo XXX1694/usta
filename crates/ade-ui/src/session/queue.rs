@@ -81,6 +81,7 @@ impl SessionView {
             return false;
         };
         let waits = self.cockpit.read(cx).waits_for(session, cx);
+        let told = waits.map(|wait| goes_when(wait, view.cockpit.read(cx).is_a_guest(session)));
         let cannot_go = waits.is_some_and(Wait::is_firm);
         let goes_later = self.goes_later(session, cx).is_some();
         if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
@@ -319,7 +320,7 @@ pub fn queue_row(id: ElementId, text: &str, remove: Button, cx: &App) -> Statefu
 
 pub fn queue_list(
     rows: impl IntoIterator<Item = AnyElement>,
-    waits: Option<Wait>,
+    waits: Option<&'static str>,
     send_now: Option<Button>,
     cx: &App,
 ) -> Div {
@@ -350,7 +351,7 @@ pub fn queue_list(
                         .child(say::session::queued())
                         .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
                 )
-                .children(waits.map(|wait| div().min_w_0().truncate().child(goes_when(wait))))
+                .children(waits.map(|told| div().min_w_0().truncate().child(told)))
                 .child(div().flex_1())
                 .children(send_now),
         )
@@ -391,7 +392,7 @@ pub(super) fn queued_rows(
             .on_click(cx.listener(move |view, _, _, cx| view.send_queued_now(session, cx)))
     });
     Some(
-        queue_list(rows, waits, send_now, cx)
+        queue_list(rows, told, send_now, cx)
             .id(ids::QUEUE)
             .test_support()
             .into_any_element(),

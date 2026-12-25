@@ -37,7 +37,7 @@ pub(super) fn stands_of(cockpit: &Cockpit, session: &TaskSession, guest: &Guest)
 pub(super) fn line_of(cockpit: &Cockpit, session: &TaskSession) -> Option<Line> {
     if cockpit.has_a_guest(session.id) {
         return match cockpit.agent_link(session) {
-            Link::Starting | Link::Slow => Some(Line::Starting),
+            Link::Starting | Link::Slow => Some(Line::AgentStarts),
             _ => None,
         };
     }
