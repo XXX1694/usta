@@ -9,7 +9,7 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Global, Role, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Global, Role, TestSupportExt, Window, deferred, div};
 
 use crate::ids;
 use crate::motion::entering_in;
@@ -21,6 +21,7 @@ const FLAG: &str = "--demo";
 const OPENER: &str = "/usr/bin/open";
 const INSIDE_A_BUNDLE: &str = "Contents/MacOS";
 const KEY: &str = "demo";
+const OVER_THE_DIALOGS: usize = 20;
 
 type Door = Arc<dyn Fn() -> io::Result<()> + Send + Sync>;
 type Begins = fn(&str, &mut App);
@@ -154,6 +155,7 @@ fn line(told: Telling) -> &'static str {
         Telling::Works => say::demo::they_work(),
         Telling::Checks => say::demo::they_check(),
         Telling::Calls => say::demo::they_call(),
+        Telling::Ready => say::demo::you_commit(),
         Telling::Over => say::demo::it_is_done(),
     }
 }
@@ -214,7 +216,7 @@ pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
             .child(told)
             .test_support();
         let comes = ids::demo_act(demo.told as usize);
-        h_flex()
+        let strip = h_flex()
             .id(ids::DEMO_STRIP)
             .flex_none()
             .w_full()
@@ -232,7 +234,9 @@ pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
                 cx,
             ))
             .child(ways_on(&demo, cx).flex_none())
-            .test_support()
+            .test_support();
+        deferred(strip)
+            .with_priority(OVER_THE_DIALOGS)
             .into_any_element()
     })
 }

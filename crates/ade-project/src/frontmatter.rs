@@ -99,7 +99,7 @@ impl Document {
     }
 }
 
-fn split(text: &str) -> Option<(&str, &str)> {
+pub(crate) fn split(text: &str) -> Option<(&str, &str)> {
     let rest = text.strip_prefix(FENCE)?;
     let rest = rest
         .strip_prefix("\r\n")
@@ -121,6 +121,61 @@ fn key_of(line: &str) -> Option<&str> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-');
     named.then_some(key)
+}
+
+pub(crate) fn value_in(head: &str, key: &str) -> Option<String> {
+    let lines = lines_of(head, key)?;
+    Some(scalar(&lines))
+}
+
+pub(crate) fn list_in(head: &str, key: &str) -> Vec<String> {
+    let Some(lines) = lines_of(head, key) else {
+        return Vec::new();
+    };
+    let listed: Vec<String> = lines[1..]
+        .iter()
+        .filter_map(|line| line.trim().strip_prefix("- "))
+        .map(|item| unquoted(item.trim()))
+        .collect();
+    if !listed.is_empty() {
+        return listed;
+    }
+    let value = scalar(&lines);
+    let inside = value
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'))
+        .unwrap_or(&value);
+    apart(inside)
+        .into_iter()
+        .map(|item| unquoted(item.trim()))
+        .filter(|item| !item.is_empty())
+        .collect()
+}
+
+fn lines_of<'a>(head: &'a str, key: &str) -> Option<Vec<&'a str>> {
+    let mut lines = head.lines().skip_while(|line| key_of(line) != Some(key));
+    let first = lines.next()?;
+    let rest = lines.take_while(|line| key_of(line).is_none());
+    Some(std::iter::once(first).chain(rest).collect())
+}
+
+fn apart(text: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    let mut from = 0;
+    let mut depth = 0_usize;
+    for (at, letter) in text.char_indices() {
+        match letter {
+            '{' => depth += 1,
+            '}' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                parts.push(&text[from..at]);
+                from = at + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(&text[from..]);
+    parts
 }
 
 fn scalar(lines: &[&str]) -> String {
@@ -174,7 +229,7 @@ fn unquoted(value: &str) -> String {
     }
 }
 
-fn quoted(value: &str) -> String {
+pub(crate) fn quoted(value: &str) -> String {
     let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
     let reserved =
         KEYWORDS.contains(&value.to_ascii_lowercase().as_str()) || value.parse::<f64>().is_ok();

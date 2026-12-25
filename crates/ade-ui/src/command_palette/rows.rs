@@ -29,6 +29,7 @@ pub enum Target {
     Server(String),
     Services,
     Connections,
+    Decision(ProjectId, PathBuf),
     More,
     File { path: PathBuf, spot: Option<Spot> },
     Rest(Kind),
@@ -45,6 +46,7 @@ pub enum Kind {
     Commands,
     Projects,
     Servers,
+    Decisions,
     Earlier,
     Talks,
     Further,
@@ -74,7 +76,7 @@ pub struct Section {
     pub rows: Vec<Rc<Row>>,
 }
 
-fn project_of(cockpit: &Cockpit, project: Option<ProjectId>) -> Option<SharedString> {
+pub(super) fn project_of(cockpit: &Cockpit, project: Option<ProjectId>) -> Option<SharedString> {
     let project = cockpit.state().project(project?)?;
     Some(SharedString::from(project.name.clone()))
 }
@@ -290,7 +292,8 @@ impl Row {
             Face::Command { aside, .. } => aside.as_ref(),
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
-            | Face::Spoken { project, .. } => project.as_ref(),
+            | Face::Spoken { project, .. }
+            | Face::Decision { project, .. } => project.as_ref(),
             Face::Here { place, .. } => place.as_ref(),
             Face::More
             | Face::Quiet
