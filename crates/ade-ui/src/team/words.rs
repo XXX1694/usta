@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use ade_core::team::{Answer, Member, What};
 use ade_core::{Cause, Party, Picture, RowLabel, Standing, Trouble, Word, WordKind};
+use ade_words::figures;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::who::Cast;
@@ -113,15 +114,7 @@ pub(super) fn span(length: TimeDelta) -> String {
 }
 
 pub(super) fn tick(length: TimeDelta) -> String {
-    let seconds = length.num_seconds();
-    let (hours, minutes) = (seconds / 3_600, seconds / 60 % 60);
-    match (hours, minutes, seconds % 60) {
-        (0, 0, seconds) => format!("{seconds}s"),
-        (0, minutes, 0) => format!("{minutes}m"),
-        (0, minutes, seconds) => format!("{minutes}m {seconds}s"),
-        (hours, 0, _) => format!("{hours}h"),
-        (hours, minutes, _) => format!("{hours}h {minutes}m"),
-    }
+    figures::length(u64::try_from(length.num_seconds()).unwrap_or(0))
 }
 
 pub(super) fn runs(member: &Member) -> Option<String> {

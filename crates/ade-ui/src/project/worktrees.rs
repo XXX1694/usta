@@ -121,7 +121,7 @@ fn limit_row(
 ) -> Stateful<Div> {
     let base = base.map(|base| Aside::told(format!("New branches start from {base}")));
     page::setting(
-        "Worktrees",
+        || "Worktrees",
         base.unwrap_or_default(),
         choice(
             ids::WORKTREES_LIMIT,

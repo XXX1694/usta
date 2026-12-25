@@ -144,6 +144,7 @@ mod support;
 mod team_view;
 mod terminals;
 mod toasts;
+mod tongue;
 mod troubles;
 mod troubles_kept;
 mod unsent;

@@ -1,0 +1,267 @@
+[command_palette]
+en = "Command palette"
+ru = "Команды"
+
+[new_session]
+en = "New session"
+ru = "Новая сессия"
+
+[new_session_also]
+en = "start agent"
+ru = "создать начать агент чат"
+
+[next_needs_you]
+en = "Next that needs you"
+ru = "Где ждут вас"
+
+[next_needs_you_also]
+en = "session waiting attention inbox review"
+ru = "сессия следующая вопрос ответ ревью"
+
+[next_session]
+en = "Next session"
+ru = "Следующая сессия"
+
+[next_session_also]
+en = "switch"
+ru = "переключить"
+
+[previous_session]
+en = "Previous session"
+ru = "Предыдущая сессия"
+
+[previous_session_also]
+en = "switch"
+ru = "переключить"
+
+[write_a_message]
+en = "Write a message"
+ru = "Написать сообщение"
+
+[write_a_message_also]
+en = "agent composer reply prompt focus"
+ru = "агент ответить поле ввод"
+
+[permissions]
+en = "Permissions"
+ru = "Разрешения"
+
+[permissions_also]
+en = "switch mode auto plan accept edits"
+ru = "режим авто план сменить"
+
+[model]
+en = "Model"
+ru = "Модель"
+
+[model_also]
+en = "switch opus sonnet fable haiku"
+ru = "сменить опус соннет"
+
+[effort]
+en = "Effort"
+ru = "Глубина"
+
+[effort_also]
+en = "change thinking level"
+ru = "изменить думать уровень"
+
+[stop_agent]
+en = "Stop agent"
+ru = "Остановить агента"
+
+[stop_agent_also]
+en = "interrupt cancel escape"
+ru = "прервать отменить стоп"
+
+[changes]
+en = "Changes"
+ru = "Правки"
+
+[changes_also]
+en = "show diff review git commit"
+ru = "показать дифф ревью изменения коммит"
+
+[preview]
+en = "Preview"
+ru = "Превью"
+
+[preview_also]
+en = "show device web simulator emulator"
+ru = "показать устройство симулятор эмулятор браузер"
+
+[device_board]
+en = "Device board"
+ru = "Доска устройств"
+
+[device_board_also]
+en = "run several scenario devices test"
+ru = "прогон сценарий несколько тест"
+
+[team]
+en = "Team"
+ru = "Команда"
+
+[team_also]
+en = "show agents subagents who replay"
+ru = "показать агенты помощники кто повтор"
+
+[terminal]
+en = "Terminal"
+ru = "Терминал"
+
+[terminal_also]
+en = "show hide shell toggle"
+ru = "показать скрыть консоль"
+
+[side_panel]
+en = "Side panel"
+ru = "Правая панель"
+
+[side_panel_also]
+en = "show hide toggle collapse"
+ru = "показать скрыть свернуть"
+
+[sidebar]
+en = "Sidebar"
+ru = "Боковая панель"
+
+[sidebar_also]
+en = "show hide toggle collapse navigation"
+ru = "показать скрыть свернуть список"
+
+[commits]
+en = "Commits"
+ru = "Коммиты"
+
+[commits_also]
+en = "show hide toggle history tree log branches git"
+ru = "показать скрыть история дерево ветки"
+
+[home]
+en = "Home"
+ru = "Главная"
+
+[home_also]
+en = "overview inbox"
+ru = "обзор начало"
+
+[add_project]
+en = "Add project"
+ru = "Добавить проект"
+
+[add_project_also]
+en = "folder repository open"
+ru = "папка репозиторий открыть"
+
+[settings]
+en = "Settings"
+ru = "Настройки"
+
+[settings_also]
+en = "preferences options shortcuts"
+ru = "параметры сочетания язык тема"
+
+[report_a_problem]
+en = "Report a problem"
+ru = "Сообщить о проблеме"
+
+[report_a_problem_also]
+en = "about version details copy issue github"
+ru = "версия подробности ошибка баг"
+
+[quit]
+en = "Quit Usta"
+ru = "Завершить Usta"
+
+[quit_also]
+en = "exit close"
+ru = "выйти закрыть"
+
+[search_sessions]
+en = "Search sessions"
+ru = "Найти сессию"
+
+[search_sessions_also]
+en = "find filter sidebar"
+ru = "поиск искать"
+
+[first_session]
+en = "First session"
+ru = "Первая сессия"
+
+[first_session_also]
+en = "go jump tab number"
+ru = "перейти номер"
+
+[run_project]
+en = "Run project"
+ru = "Запустить проект"
+
+[run_project_also]
+en = "start dev server preview"
+ru = "старт сервер"
+
+[stop_project]
+en = "Stop project"
+ru = "Остановить проект"
+
+[stop_project_also]
+en = "kill dev server"
+ru = "стоп сервер"
+
+[new_terminal]
+en = "New terminal"
+ru = "Новый терминал"
+
+[new_terminal_also]
+en = "shell console tab"
+ru = "консоль вкладка"
+
+[add_files]
+en = "Add files"
+ru = "Добавить файлы"
+
+[add_files_also]
+en = "attach picture photo image upload mention"
+ru = "прикрепить картинка фото вложение"
+
+[agent_terminal]
+en = "Agent terminal"
+ru = "Терминал агента"
+
+[agent_terminal_also]
+en = "show claude code raw screen cli"
+ru = "показать экран консоль"
+
+[no_team]
+en = "No agents work together in this session"
+ru = "В этой сессии агент работает один"
+
+[no_agent]
+en = "No agent runs in this session"
+ru = "В этой сессии агент не запущен"
+
+[go_to]
+en = "Go to"
+ru = "Куда перейти"
+
+[sessions]
+en = "Sessions"
+ru = "Сессии"
+
+[projects]
+en = "Projects"
+ru = "Проекты"
+
+[commands]
+en = "Commands"
+ru = "Команды"
+
+[earlier]
+en = "Earlier"
+ru = "Раньше"
+
+[project_also]
+en = "project run checks worktrees"
+ru = "проект запуск проверки копии"
