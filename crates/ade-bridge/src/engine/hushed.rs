@@ -2,11 +2,11 @@ mod named;
 
 use std::path::{Path, PathBuf};
 
-use ade_core::veil::{HIDDEN, Values};
+use ade_core::veil::{HIDDEN, Values, without_named};
 use ade_core::{EventBus, is_private};
 use serde_json::Value;
 
-use self::named::{Places, is_private_word, is_surely_a_file, words};
+use self::named::{Places, fetches_a_secret, is_private_word, is_surely_a_file, words};
 use super::room::Errand;
 use crate::describe::output;
 use crate::event::HookKind;
@@ -51,22 +51,31 @@ impl Lesson {
         let said = |name: &str| self.input.get(name).and_then(Value::as_str);
         let paths = PATHS.into_iter().filter_map(said);
         let paths: Vec<&str> = paths.filter(|path| is_private(path)).collect();
-        let mut files: Vec<PathBuf> = paths.iter().flat_map(|path| places.files(path)).collect();
+        let files: Vec<PathBuf> = paths.iter().flat_map(|path| places.files(path)).collect();
         let mut told = Vec::new();
         if !paths.is_empty() {
             texts_in(&self.input, &mut told);
         }
         let mut is_out_of_sight = said("glob").is_some_and(is_private_word);
+        let mut values = Vec::new();
         if let Some(command) = said("command") {
             let named = places.named_in(command);
             told.push(assigned_in(command, &named.words));
-            files.extend(named.files);
             is_out_of_sight |= named.is_out_of_sight;
+            for file in named.files {
+                let reading = ade_git::read_secrets(&file);
+                is_out_of_sight |= !reading.is_whole && named.read.contains(&file);
+                values.push(reading.values);
+            }
         }
-        told.extend(self.printed.filter(|_| is_out_of_sight));
-        let of_files = ade_git::secrets_in(files);
+        if let Some(printed) = self.printed {
+            values.push(Values::named_in(&printed));
+            told.extend(is_out_of_sight.then_some(printed));
+        }
+        values.push(ade_git::secrets_in(files));
+        values.push(Values::written_in(told));
         Learned {
-            values: Values::together([&of_files, &Values::written_in(told)]),
+            values: Values::together(&values),
             is_out_of_sight,
         }
     }
@@ -93,15 +102,24 @@ pub(super) async fn learns_from(errand: &mut Errand, folder: &Path, bus: &EventB
         } => (&*tool_input, Some(error)),
         _ => return,
     };
-    if !names_a_private_file(input) {
+    let names_a_file = names_a_private_file(input);
+    let printed_text = printed.as_ref().map(|printed| output(printed, LONGEST));
+    let command = input.get("command").and_then(Value::as_str);
+    let is_telling = command.is_some_and(|command| {
+        let mut printed = printed_text.iter();
+        fetches_a_secret(command) || printed.any(|text| without_named(text) != text.as_str())
+    });
+    if !names_a_file && !is_telling {
         return;
     }
-    learns(bus, folder.to_owned()).await;
+    if names_a_file {
+        learns(bus, folder.to_owned()).await;
+    }
     let lesson = Lesson {
         at: event.common.cwd.clone(),
         folder: folder.to_owned(),
         input: input.clone(),
-        printed: printed.as_ref().map(|printed| output(printed, LONGEST)),
+        printed: printed_text,
     };
     let Ok(learned) = tokio::task::spawn_blocking(move || lesson.learned()).await else {
         return;
@@ -125,7 +143,10 @@ fn texts_in(input: &Value, told: &mut Vec<String>) {
     match input {
         Value::String(text) => told.push(text.clone()),
         Value::Array(all) => all.iter().for_each(|one| texts_in(one, told)),
-        Value::Object(all) => all.values().for_each(|one| texts_in(one, told)),
+        Value::Object(all) => all
+            .iter()
+            .filter(|(name, _)| !PATHS.contains(&name.as_str()))
+            .for_each(|(_, one)| texts_in(one, told)),
         _ => {}
     }
 }
@@ -229,6 +250,14 @@ mod tests {
         ] {
             assert_eq!(hides(command), command);
         }
+    }
+
+    #[test]
+    fn the_place_of_a_private_file_is_no_secret() {
+        let mut told = Vec::new();
+        let input = json!({ "file_path": "/work/shop/.env", "content": "PASS=correct-horse" });
+        texts_in(&input, &mut told);
+        assert_eq!(told, ["PASS=correct-horse"]);
     }
 
     #[test]

@@ -138,6 +138,7 @@ impl SessionView {
             }
             Change::SessionRemoved(session) => {
                 self.drafts.forget(session);
+                self.changes.take(session);
                 self.shelf.forget(session);
                 self.working.remove(&session);
                 self.cards.forget_session(session);

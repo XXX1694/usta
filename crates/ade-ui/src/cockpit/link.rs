@@ -121,6 +121,33 @@ impl Cockpit {
             .collect()
     }
 
+    pub fn offers_auto(&self, id: SessionId) -> bool {
+        let asks_a_person = self.state.session(id).is_some_and(|session| {
+            session.agent == AgentKind::Claude
+                && session.strangers.is_none()
+                && matches!(
+                    session.permission_mode,
+                    PermissionMode::Default | PermissionMode::AcceptEdits
+                )
+        });
+        asks_a_person && self.links.auto != Some(false)
+    }
+
+    pub(crate) fn waits_for_auto(&mut self, id: SessionId) {
+        let Some(session) = self.state.session(id) else {
+            return;
+        };
+        let nothing_changes = WITHOUT_AUTO.len();
+        let ask = ModeAsk {
+            from: session.permission_mode,
+            to: PermissionMode::Auto,
+            presses: nothing_changes,
+            at: time::now(),
+            retried: true,
+        };
+        self.links.asks.insert(id, ask);
+    }
+
     pub fn has_open_card(&self, id: SessionId) -> bool {
         self.state
             .timeline(id)

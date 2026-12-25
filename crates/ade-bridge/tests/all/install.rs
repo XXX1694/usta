@@ -143,7 +143,7 @@ fn settings_the_user_already_has_are_kept_in_place_and_come_back_on_removal() {
     assert_eq!(commands(&merged, "Stop")[0], "say done");
     assert_eq!(commands(&merged, "Stop").len(), 2);
     assert_eq!(commands(&merged, "PreToolUse")[0], "./guard.sh");
-    assert_eq!(commands(&merged, "PreToolUse").len(), 4);
+    assert_eq!(commands(&merged, "PreToolUse").len(), 5);
     assert_eq!(installer.health(project.path()), Health::Installed);
 
     installer.remove(project.path()).unwrap();

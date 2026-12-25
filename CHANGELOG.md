@@ -4,6 +4,7 @@
 
 ### Added
 
+- A request in the chat also offers "Switch to Auto": it allows this one and lets Claude decide from there on. Anything dangerous still asks.
 - Two sessions stand side by side. ⌘\\ opens the last one beside the one you read, so does "Open beside" in its menu, a click with ⌥, or dragging its row onto the right half. ⌘⌥← and ⌘⌥→ go from column to column, ⌘⇧\\ closes one; the agent goes on.
 - The panel can stand in a window of its own: the button at the end of its tabs or the palette. It follows the session that is open; ⌘J brings the window forward, ⌘W puts the panel back.
 - Changes has one button, the next step: Commit, Push, Open PR, Merge or Get them. The line over it says why: "3 commits to push", "The server has 2 newer commits", "Everything is on the server". The rest stands behind the dots.

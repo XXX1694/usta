@@ -571,3 +571,5 @@ The verbs of the thinking line (`craft.rs`) are the one joke. Leave them alone.
 - The component of `session/notice`, with a quiet sign (`FileLock`). A notice about the agent itself goes first; the files wait under it.
 - Page of the project, Worktrees: "Files that go along" with "Listed in .worktreeinclude" or the names and "Bring them along". Without such files the row is not there.
 - Words that were not in the design: "Some files stayed in the project", "Got it", "These stay in the project: …", "… could not be brought along."
+
+- "Switch to Auto" is the last and a quiet word of a card, after Reply, with what it means in its tooltip. In a narrow card it takes the second line.

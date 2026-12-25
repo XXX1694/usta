@@ -2,10 +2,13 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::secrets::{holds_a_key, looks_like_a_key, names_a_secret};
+use super::printed::named_in;
+use super::secrets::{
+    hides_a_key, holds_a_key, is_a_key_with_slashes, is_of_an_environment, names_a_secret,
+};
 use super::{PEM_BEGINS, PEM_ENDS};
 
-const SHORTEST: usize = 8;
+pub(super) const SHORTEST: usize = 8;
 const MOST: usize = 2_000;
 const SIGNS: [char; 4] = ['"', '\'', '`', ' '];
 const PLACES: [&str; 5] = ["/", "~", "./", "../", "file:"];
@@ -14,19 +17,32 @@ const FOR_EVERYBODY: [&str; 2] = ["CERTIFICATE", "PUBLIC KEY"];
 const DASHES: &str = "-----";
 const LINE_IN_QUOTES: &str = "\\n";
 const FIELDS_OF_POSTGRES: usize = 5;
-const NO_SECRETS: [&str; 6] = [
+const COMMENTS: [&str; 3] = ["#", ";", "//"];
+const SPLIT_A_TABLE: [char; 2] = [',', ';'];
+const NO_SECRETS: [&str; 16] = [
     "password",
     "postgres",
     "changeme",
     "developer",
     "username",
     "database",
+    "string",
+    "required",
+    "optional",
+    "undefined",
+    "nullable",
+    "disabled",
+    "enabled",
+    "redacted",
+    "production",
+    "development",
 ];
 
 #[derive(Default)]
 pub(super) struct Written {
     named: BTreeSet<String>,
     of_keys: BTreeSet<String>,
+    misses: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -42,6 +58,10 @@ impl Written {
             Ok(whole @ (Value::Object(_) | Value::Array(_))) => self.reads_fields("", &whole),
             _ => self.reads_lines(text),
         }
+    }
+
+    pub(super) fn has_missed(&self) -> bool {
+        self.misses || self.named.len() + self.of_keys.len() > MOST
     }
 
     pub(super) fn all(self) -> BTreeSet<String> {
@@ -66,6 +86,9 @@ impl Written {
     }
 
     fn reads_lines(&mut self, text: &str) {
+        if self.reads_a_lone_word(text) {
+            return;
+        }
         let mut within = Within::Nothing;
         for line in text.lines().flat_map(pieces).map(str::trim) {
             if let Some((_, header)) = line.split_once(PEM_BEGINS) {
@@ -89,6 +112,34 @@ impl Written {
         }
     }
 
+    fn reads_a_lone_word(&mut self, text: &str) -> bool {
+        let mut lines = text.lines().map(str::trim).filter(|line| is_telling(line));
+        let (Some(line), None) = (lines.next(), lines.next()) else {
+            return false;
+        };
+        let name = line.split_once(['=', ':']).map(|(name, _)| name);
+        let is_of_one_word = !line.contains(char::is_whitespace) && !line.contains(DASHES);
+        let is_a_value = name.is_none() || holds_a_key(line) || hides_a_key(line);
+        if !is_of_one_word || !is_a_value || name.is_some_and(is_of_an_environment) {
+            return false;
+        }
+        match long_enough(line.trim_matches(SIGNS)) {
+            Some(word) => self.named.extend([word]),
+            None => self.misses = true,
+        }
+        true
+    }
+
+    fn reads_a_table(&mut self, line: &str) {
+        let cells = line.split(|it: char| it.is_whitespace() || SPLIT_A_TABLE.contains(&it));
+        let cells = cells.map(|cell| cell.trim_matches(SIGNS));
+        let is_a_key =
+            |cell: &&str| holds_a_key(cell) || hides_a_key(cell) || is_a_key_with_slashes(cell);
+        self.named
+            .extend(cells.filter(is_a_key).filter_map(long_enough));
+        self.misses = true;
+    }
+
     fn takes_of_a_key(&mut self, within: Within, line: &str) {
         if within == Within::Key && is_of_a_key(line) {
             self.of_keys.extend(long_enough(line.trim_matches(SIGNS)));
@@ -101,7 +152,7 @@ impl Written {
             return;
         }
         let line = without_the_registry(line);
-        if line.starts_with(['#', ';']) || line.starts_with("//") {
+        if !is_telling(line) {
             return;
         }
         match line.split_once(['=', ':']) {
@@ -112,7 +163,10 @@ impl Written {
             None => {
                 let mut words = line.split_whitespace();
                 let password = words.find(|word| *word == "password").and(words.next());
-                self.named.extend(password.and_then(long_enough));
+                match password {
+                    Some(password) => self.named.extend(long_enough(password)),
+                    None => self.reads_a_table(line),
+                }
             }
         }
     }
@@ -128,6 +182,7 @@ impl Written {
         }
         let password = password_in_address(value);
         self.named.extend(password.and_then(long_enough));
+        self.named.extend(named_in(value).filter_map(long_enough));
     }
 }
 
@@ -139,9 +194,21 @@ fn pieces(line: &str) -> impl Iterator<Item = &str> {
     line.split(apart).map(|piece| piece.trim_end_matches("\\r"))
 }
 
+fn is_telling(line: &str) -> bool {
+    let is_a_comment = COMMENTS.iter().any(|sign| line.starts_with(sign));
+    let of_npm = line.starts_with("//") && line.contains("/:");
+    let is_a_heading = line.starts_with('[') && line.ends_with(']');
+    (!is_a_comment || of_npm) && !is_a_heading && line.contains(char::is_alphanumeric)
+}
+
+pub(super) fn is_harmless(value: &str) -> bool {
+    let value = value.to_lowercase();
+    NO_SECRETS.contains(&&*value) || matches!(&*value, "true" | "false" | "null" | "none")
+}
+
 fn long_enough(value: &str) -> Option<String> {
     let is_long = value.chars().count() >= SHORTEST;
-    (is_long && !NO_SECRETS.contains(&value)).then(|| value.to_owned())
+    (is_long && !is_harmless(value)).then(|| value.to_owned())
 }
 
 fn is_of_a_key(line: &str) -> bool {
@@ -170,14 +237,17 @@ fn password_in_address(value: &str) -> Option<&str> {
     person.split_once(':').map(|(_, password)| password)
 }
 
+fn is_an_id(value: &str) -> bool {
+    let lengths = value.split('-').map(str::len);
+    let is_of_one = lengths.eq([8, 4, 4, 4, 12]);
+    is_of_one && value.chars().all(|it| it.is_ascii_hexdigit() || it == '-')
+}
+
 fn is_told_of(name: &str, value: &str) -> bool {
     let is_a_place = PLACES.iter().any(|place| value.starts_with(place));
     let is_here = HERE.iter().any(|host| value.contains(host)) && !value.contains('@');
-    let has = |is: fn(&char) -> bool| value.chars().any(|letter| is(&letter));
-    let is_mixed = has(char::is_ascii_digit) && has(char::is_ascii_alphabetic);
-    let is_secret = names_a_secret(name) || holds_a_key(value) || looks_like_a_key(value);
-    let is_an_address = value.contains("://") && !value.contains('@');
-    let is_one_word = !value.contains(char::is_whitespace);
-    let is_told = is_secret || (is_mixed && is_one_word && !is_an_address);
-    is_told && !is_a_place && !is_here
+    let is_an_address = value.contains("://");
+    let is_random = hides_a_key(value) && !is_an_address && !is_an_id(value);
+    let is_secret = names_a_secret(name) || holds_a_key(value) || is_random;
+    is_secret && !is_a_place && !is_here
 }
