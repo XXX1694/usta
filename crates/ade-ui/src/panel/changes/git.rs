@@ -41,7 +41,7 @@ pub(super) fn review(
         .and_then(|followed| followed.seen.as_ref());
     let road = stands.road.as_ref();
     let body = if let Some(drafting) = panel.shown_form(session.id).filter(|_| seen.is_none()) {
-        form(panel, session.id, drafting, cx)
+        form(panel, session.id, (drafting, road), cx)
     } else if let Some(pr) = seen {
         sheet(panel, session, view, (pr, road), cx)
     } else if !view.files.is_empty() {

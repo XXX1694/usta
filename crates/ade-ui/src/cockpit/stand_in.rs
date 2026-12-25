@@ -18,6 +18,10 @@ pub(crate) fn pretended() -> CommitId {
     CommitId::numbered(PRETENDED)
 }
 
+pub(crate) fn pretended_merge() -> CommitId {
+    CommitId::numbered(PRETENDED + 1)
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ForTheStage {
     Prompt(SessionId, String),
@@ -31,6 +35,7 @@ pub(super) struct StandIns {
     not_yet: HashSet<SessionId>,
     commits: Vec<(SessionId, String)>,
     walks: HashSet<SessionId>,
+    has_merged: bool,
     ear: Option<UnboundedSender<ForTheStage>>,
 }
 
@@ -46,6 +51,7 @@ impl Cockpit {
             not_yet: HashSet::new(),
             commits: Vec::new(),
             walks: HashSet::new(),
+            has_merged: false,
             ear: Some(ear),
         };
         self.watch = std::mem::take(&mut self.watch).stand_in();
@@ -64,6 +70,15 @@ impl Cockpit {
             let session = self.state.session(*session)?;
             Some((session.branch.as_deref()?, message.as_str()))
         })
+    }
+
+    pub(crate) fn has_pretended_a_merge(&self) -> bool {
+        self.stand_ins.has_merged
+    }
+
+    pub(crate) fn pretends_a_merge(&mut self, cx: &mut Context<Self>) {
+        self.stand_ins.has_merged = true;
+        cx.notify();
     }
 
     pub(crate) fn may_walk(&mut self, session: SessionId) {
