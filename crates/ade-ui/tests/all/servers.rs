@@ -5,7 +5,7 @@ use std::sync::Arc;
 use ade_core::{AgentStatus, BusEvent, SessionId};
 use ade_ui::command_palette::{Earlier, Sought, found, sections};
 use ade_ui::{Shell, ids};
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestQueryExt, TestWindowExt};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 

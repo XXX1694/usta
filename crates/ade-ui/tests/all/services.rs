@@ -341,6 +341,7 @@ fn log_of_api() -> Page {
         lines: (0..).zip(told).map(line).collect(),
         skipped: 12,
         is_over: true,
+        ..Page::default()
     }
 }
 
