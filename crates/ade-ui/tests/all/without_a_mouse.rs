@@ -4,7 +4,7 @@ use ade_core::Scene;
 use ade_ui::ids;
 use gpui_kit::base::test_support::snapshots;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{FocusHandle, Role, TestAppContext, VisualTestContext};
+use gpui_kit::{FocusHandle, Modifiers, Role, TestAppContext, VisualTestContext, point, px};
 
 use crate::support::frame;
 use crate::support::keys::press;
@@ -235,4 +235,15 @@ fn the_keyboard_never_stays_on_what_is_gone(cx: &mut TestAppContext) {
     );
     press(cx, "tab");
     assert_ne!(held(cx).places, first.places, "and goes on");
+}
+
+#[gpui_kit::test]
+fn a_click_beside_the_words_leaves_the_keyboard_in_the_message_box(cx: &mut TestAppContext) {
+    let (_, _, cx) = opens(Scene::Chat, cx);
+    cx.update(|window, cx| window.click(ids::COMPOSER, cx));
+    frame(cx);
+    let before = held(cx).places;
+    cx.simulate_click(point(px(300.), px(400.)), Modifiers::none());
+    frame(cx);
+    assert_eq!(held(cx).places, before);
 }

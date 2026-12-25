@@ -280,6 +280,7 @@ impl Render for Shell {
         }
         let landing = in_session.then(|| self.landing(cx)).flatten();
         let shut = self.cockpit.read(cx).fault_of_history();
+        let is_at_home = shown == CenterView::Home && !reads_here && shut.is_none();
         let center = if let Some(shut) = shut {
             fault::alone(shut, &self.cockpit, cx).into_any_element()
         } else if reads_here {
@@ -327,8 +328,8 @@ impl Render for Shell {
         let center = v_flex()
             .relative()
             .size_full()
-            .when(shown != CenterView::Home, |center| {
-                center.track_focus(&page)
+            .when(!is_at_home, |center| {
+                center.child(div().absolute().size_0().track_focus(&page))
             })
             .children(head)
             .child(
