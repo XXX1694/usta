@@ -687,3 +687,15 @@ ru = { one = "Заменить {places} в {n} файле", few = "Замени�
 with = ["n: count", "places"]
 en = { one = "Delete {places} in {n} file", other = "Delete {places} in {n} files" }
 ru = { one = "Удалить {places} в {n} файле", few = "Удалить {places} в {n} файлах", many = "Удалить {places} в {n} файлах" }
+
+[give_to_the_chat]
+en = "Add to chat"
+ru = "Дать в чат"
+
+[only_the_path]
+en = "Only the path of a private file"
+ru = "У секретного файла только путь"
+
+[the_old_text_will_be_seen]
+en = "Not saved: the agent will see the old text. Click to save."
+ru = "Не сохранено: агент увидит старый текст. Щёлкните, чтобы сохранить."

@@ -84,7 +84,7 @@ use gpui_kit::{
 };
 
 use crate::board::Moved;
-use crate::cockpit::{Change, Cockpit};
+use crate::cockpit::{Change, Cockpit, ToTheChat};
 use crate::focus::Walk;
 use crate::look::Look;
 use crate::motion::{Edge, Toggles};
@@ -187,6 +187,13 @@ impl SessionView {
                         change => this.apply(change, window, cx),
                     }
                 }),
+                cx.subscribe_in(
+                    &cockpit,
+                    window,
+                    |this, _, given: &ToTheChat, window, cx| {
+                        this.takes_a_place(given.0.as_deref(), window, cx);
+                    },
+                ),
                 cx.subscribe_in(
                     &composer,
                     window,

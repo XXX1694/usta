@@ -63,7 +63,7 @@ impl Yard<'_> {
         })
     }
 
-    fn view(&self) -> CenterView {
+    pub fn view(&self) -> CenterView {
         self.shell
             .read_with(self.cx, |shell, cx| shell.cockpit().read(cx).view())
     }

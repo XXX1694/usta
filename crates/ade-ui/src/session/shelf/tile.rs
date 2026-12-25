@@ -11,7 +11,7 @@ use gpui_kit::{
     canvas, div,
 };
 
-use crate::carried::{Kind, Seen};
+use crate::carried::{Kind, Seen, without_lines};
 use crate::fill;
 use crate::format::disk;
 use crate::motion;
@@ -36,7 +36,8 @@ pub(super) fn name_of(path: &Path) -> String {
 }
 
 pub(super) fn note_of(path: &Path, seen: &Seen) -> String {
-    let what = match path.extension() {
+    let file = without_lines(path);
+    let what = match file.extension() {
         Some(extension) if seen.kind != Kind::Folder => extension.to_string_lossy().to_uppercase(),
         _ => seen.kind.word().to_owned(),
     };

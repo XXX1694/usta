@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_lsp::{Servers, Standing};
@@ -8,6 +8,8 @@ use gpui_kit::component::input::{Rope, RopeExt as _};
 
 use super::CodePage;
 use super::leaving::page;
+use crate::closed::Part;
+use crate::editor::spot::{At, Spot};
 
 pub(crate) fn recent_files(cx: &App) -> Vec<PathBuf> {
     let page = page(cx);
@@ -19,6 +21,20 @@ pub(crate) fn unsaved_texts(cx: &App) -> Vec<(PathBuf, Rope)> {
     let page = page(cx);
     page.map(|page| page.read(cx).unsaved_texts(cx))
         .unwrap_or_default()
+}
+
+pub(crate) fn shows_a_line(path: &Path, line: usize, cx: &mut App) {
+    let Some(page) = page(cx).filter(|_| Part::Code.is_open()) else {
+        return cx.reveal_path(path);
+    };
+    let spot = Spot {
+        line,
+        at: At::Start,
+    };
+    let cockpit = page.read(cx).cockpit.clone();
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.open_at(path.to_owned(), Some(spot), cx);
+    });
 }
 
 pub(crate) fn lines_in_front(cx: &App) -> Option<usize> {

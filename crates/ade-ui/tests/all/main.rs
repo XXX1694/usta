@@ -60,6 +60,7 @@ mod drop;
 mod e2e;
 mod earlier;
 mod editor_again;
+mod editor_chat;
 mod editor_clash;
 mod editor_file;
 mod editor_find;

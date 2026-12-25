@@ -625,3 +625,11 @@ ru = "форматирование отступы причесать"
 [find_in_project]
 en = "Find in the project"
 ru = "Найти в проекте"
+
+[give_to_the_chat]
+en = "Add the selection to the chat"
+ru = "Дать выделенное в чат"
+
+[give_to_the_chat_also]
+en = "reference lines ask agent"
+ru = "ссылка строки спросить агент"

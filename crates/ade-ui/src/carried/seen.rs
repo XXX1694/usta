@@ -4,6 +4,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ade_core::enclosed;
 use ade_words as say;
 use gpui_kit::RenderImage;
 use gpui_kit::assets::IconName;
@@ -50,7 +51,15 @@ pub(crate) struct Seen {
     pub still: Option<Arc<RenderImage>>,
 }
 
+pub(crate) fn without_lines(path: &Path) -> PathBuf {
+    match path.to_str().map(enclosed::parted) {
+        Some((file, Some(_))) => file.into(),
+        _ => path.to_owned(),
+    }
+}
+
 fn extension(path: &Path) -> String {
+    let path = without_lines(path);
     let known = path.extension().unwrap_or_default();
     known.to_string_lossy().to_lowercase()
 }
@@ -113,6 +122,7 @@ pub(crate) fn is_a_picture(path: &Path) -> bool {
 }
 
 pub(crate) fn look(path: &Path, longest: u32) -> Option<Seen> {
+    let path = &without_lines(path);
     let known = std::fs::metadata(path).ok()?;
     let kind = match known.is_dir() {
         true => Kind::Folder,

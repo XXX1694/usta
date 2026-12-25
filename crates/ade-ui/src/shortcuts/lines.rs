@@ -33,11 +33,13 @@ actions!(
         OfferWords,
         RenameSymbol,
         FormatFile,
-        FindInProject
+        FindInProject,
+        GiveToTheChat
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 20] = [
+pub(super) const NEED_A_FILE: [&str; 21] = [
+    "usta::GiveToTheChat",
     "usta::RenameSymbol",
     "usta::FormatFile",
     "usta::OfferWords",
@@ -166,6 +168,12 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::find_in_file_also,
             || Box::new(FindInProject),
         ),
+        line(
+            say::commands::give_to_the_chat,
+            IconName::MessageSquare,
+            say::commands::give_to_the_chat_also,
+            || Box::new(GiveToTheChat),
+        ),
     ]
 }
 
@@ -189,6 +197,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-t", SymbolsOfTheProject, here),
         KeyBinding::new("ctrl-space", OfferWords, here),
         KeyBinding::new("f2", RenameSymbol, here),
+        KeyBinding::new("cmd-l", GiveToTheChat, here),
         KeyBinding::new("cmd-shift-f", FindInProject, None),
         KeyBinding::new("cmd-shift-f", FindInProject, here),
     ]
@@ -249,6 +258,9 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<FormatFile>(shell, handle, cx, |page, window, cx| {
         page.forms(window, cx);
+    });
+    on_the_page::<GiveToTheChat>(shell, handle, cx, |page, window, cx| {
+        page.gives_to_the_chat(window, cx);
     });
     on_the_page::<FindInProject>(shell, handle, cx, |page, window, cx| {
         page.hunts(window, cx);

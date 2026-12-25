@@ -27,6 +27,11 @@ pub struct EditFile {
 impl EventEmitter<EditFile> for Cockpit {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToTheChat(pub Option<PathBuf>);
+
+impl EventEmitter<ToTheChat> for Cockpit {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileMoved {
     pub from: PathBuf,
     pub to: PathBuf,
@@ -119,6 +124,10 @@ impl Cockpit {
             is_look: false,
             spot,
         });
+    }
+
+    pub fn gives_to_the_chat(&self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+        cx.emit(ToTheChat(path));
     }
 
     pub fn file_in_front(&self) -> Option<&Path> {

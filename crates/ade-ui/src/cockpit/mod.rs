@@ -80,7 +80,7 @@ pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use devices::surface_of;
-pub use files::{EditFile, FileMoved, ShowFile};
+pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
 pub use ground::Look;

@@ -335,6 +335,15 @@ fn menu(
                 files.names_anew(path, window, cx);
             }))
             .separator()
+            .item(entry(
+                say::code::give_to_the_chat(),
+                |files, path, _, cx| {
+                    let path = path.to_owned();
+                    files.cockpit.update(cx, |cockpit, cx| {
+                        cockpit.gives_to_the_chat(Some(path), cx);
+                    });
+                },
+            ))
             .item(entry(say::code::copy_path(), |_, path, _, cx| {
                 let text = path.to_string_lossy().into_owned();
                 cx.write_to_clipboard(ClipboardItem::new_string(text));

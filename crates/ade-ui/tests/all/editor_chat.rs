@@ -1,0 +1,67 @@
+use std::fs;
+
+use ade_core::enclosed::enclose;
+use ade_ui::cockpit::CenterView;
+use ade_ui::editor::desk::How;
+use gpui_kit::TestAppContext;
+
+use crate::files_tree::{Yard, yard};
+use crate::support::frame;
+
+const SHOP: [&str; 3] = ["lib/total.dart", ".env", "README.md"];
+const TOTAL: &str = "one\ntwo\nthree\nfour\n";
+
+impl Yard<'_> {
+    fn reads(&mut self, name: &str) {
+        let path = self.path(name);
+        fs::write(&path, TOTAL).unwrap();
+        self.cx.update(|window, cx| {
+            self.page
+                .update(cx, |page, cx| page.open(&path, How::ToStay, window, cx));
+        });
+        frame(self.cx);
+        frame(self.cx);
+    }
+
+    fn message(&mut self) -> String {
+        frame(self.cx);
+        self.shell
+            .read_with(self.cx, |shell, cx| shell.session().read(cx).message(cx))
+    }
+}
+
+#[gpui_kit::test]
+fn chosen_lines_go_to_the_message_field(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.reads("lib/total.dart");
+    yard.presses("cmd-up down shift-down shift-down cmd-l");
+    let first = "lib/total.dart#L2-3";
+    assert_eq!(yard.message(), enclose("", [first]));
+    assert_eq!(yard.view(), CenterView::Session);
+    yard.reads("lib/total.dart");
+    yard.presses("cmd-up shift-end cmd-l");
+    let both = enclose("", [first, "lib/total.dart#L1"]);
+    assert_eq!(yard.message(), both, "the second beside the first");
+    yard.reads("lib/total.dart");
+    yard.presses("cmd-up shift-end cmd-l");
+    assert_eq!(yard.message(), both, "the same is not given twice");
+}
+
+#[gpui_kit::test]
+fn nothing_chosen_only_leads_to_the_field(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.reads("lib/total.dart");
+    yard.presses("cmd-up cmd-l");
+    assert_eq!(yard.message(), "");
+    assert_eq!(yard.view(), CenterView::Session);
+    yard.cx.simulate_input("why");
+    assert_eq!(yard.message(), "why");
+}
+
+#[gpui_kit::test]
+fn of_a_private_file_only_the_path_is_given(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.reads(".env");
+    yard.presses("cmd-up shift-down cmd-l");
+    assert_eq!(yard.message(), enclose("", [".env"]));
+}
