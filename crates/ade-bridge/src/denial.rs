@@ -20,6 +20,11 @@ pub fn asked(reason: &str) -> Value {
     decided("ask", reason)
 }
 
+pub fn reason_of(told: &Value) -> String {
+    let reason = &told[TOLD]["permissionDecisionReason"];
+    reason.as_str().unwrap_or_default().to_owned()
+}
+
 pub fn both(told: Option<Value>, asked: Option<Value>) -> Option<Value> {
     let (Some(mut told), Some(asked)) = (told.clone(), asked.clone()) else {
         return told.or(asked);

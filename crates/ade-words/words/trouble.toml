@@ -162,6 +162,22 @@ ru = "«Сжать» превратит его в краткий переска�
 en = "The answer was cut off, it got too long"
 ru = "Ответ оборвался, он был слишком длинным"
 
+[agent_ran_without_asking]
+en = "The agent ran this without asking"
+ru = "Агент выполнил это без вопроса"
+
+[agent_ran_something_else]
+en = "The agent ran something other than it asked"
+ru = "Агент выполнил не то, о чём спросил"
+
+[usta_stopped_it_afterwards]
+en = "Usta stopped it. The command may have gone through."
+ru = "Usta его остановила. Команда могла сработать."
+
+[agent_reached_its_own_limit]
+en = "The agent reached its own limit for one turn"
+ru = "Агент дошёл до своего предела на один ход"
+
 [continue_picks_it_up]
 en = "Continue picks it up where it stopped."
 ru = "«Продолжить» начнёт с места, где он оборвался."

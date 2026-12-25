@@ -25,7 +25,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use crate::doorstep::Bound;
 use crate::engine::{Step, Told};
-use crate::event::HookEvent;
+use crate::event::{HookEvent, ToolCall};
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
 use crate::key::Key;
@@ -75,6 +75,14 @@ pub(crate) enum Incoming {
         thought: String,
         text: String,
     },
+    Unasked {
+        session: SessionId,
+        call: ToolCall,
+    },
+    AsksOddly {
+        session: SessionId,
+        what: String,
+    },
     Checked {
         session: SessionId,
         run: u64,
@@ -103,6 +111,8 @@ impl Incoming {
             | Incoming::Abandoned { session, .. }
             | Incoming::Status { session, .. }
             | Incoming::Thinks { session, .. }
+            | Incoming::Unasked { session, .. }
+            | Incoming::AsksOddly { session, .. }
             | Incoming::Checked { session, .. }
             | Incoming::Files { session, .. } => Some(*session),
             Incoming::AreYouThere { session, .. } => *session,

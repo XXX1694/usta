@@ -14,9 +14,14 @@ use crate::time;
 use crate::toll::Toll;
 
 const REFUSED_BY_CLAUDE: &str = "denied-";
+const DONE_UNASKED: &str = "unasked-";
 
 pub fn refused_by_claude(call: &str) -> String {
     format!("{REFUSED_BY_CLAUDE}{call}")
+}
+
+pub fn done_unasked(call: &str) -> String {
+    format!("{DONE_UNASKED}{call}")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -106,6 +111,7 @@ pub enum PermissionDecision {
     AllowInAuto,
     Deny,
     Cancelled,
+    NotAsked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -370,7 +376,8 @@ impl TraceEvent {
     pub fn was_asked(&self) -> bool {
         match &self.payload {
             TracePayload::Permission { request_id, .. } => {
-                !request_id.starts_with(REFUSED_BY_CLAUDE)
+                let nobody_asked = [REFUSED_BY_CLAUDE, DONE_UNASKED];
+                !nobody_asked.iter().any(|by| request_id.starts_with(by))
             }
             TracePayload::Question { .. } => true,
             _ => false,

@@ -1,7 +1,9 @@
 use ade_core::SessionId;
 
 use super::{Incoming, Shared};
+use crate::denial::reason_of;
 use crate::event::{HookEvent, HookKind};
+use crate::guards::Verdict;
 use crate::overwrite::{LONGEST_LOOK, within};
 use crate::private::OUR_TOOLS;
 use crate::tools::{Asked, Caller, as_tool_use};
@@ -11,6 +13,11 @@ impl Shared {
         tell_who_calls(self, session, &event);
         name_what_it_is_about(self, session, &mut event).await;
         self.takes(Incoming::Event { session, event });
+    }
+
+    pub(crate) async fn judges(&self, session: SessionId, event: &HookEvent) -> Option<String> {
+        let Verdict { refusal, question } = self.guards.verdict(session, event).await;
+        refusal.or(question).map(|told| reason_of(&told))
     }
 }
 

@@ -111,7 +111,7 @@ pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
     BOARD, PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
-    board_platform, refused_by_claude,
+    board_platform, done_unasked, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Unsent};

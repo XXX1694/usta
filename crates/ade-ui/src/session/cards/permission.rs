@@ -51,6 +51,7 @@ pub(crate) fn decided(
         PermissionDecision::AllowInAuto => say::cards::allowed_then_auto(),
         PermissionDecision::Deny => say::cards::denied(),
         PermissionDecision::Cancelled => say::cards::cancelled(),
+        PermissionDecision::NotAsked => say::cards::not_asked(),
     }
 }
 
@@ -58,6 +59,7 @@ pub(crate) fn icon_of(decision: PermissionDecision) -> IconName {
     match decision {
         PermissionDecision::Deny => IconName::Ban,
         PermissionDecision::Cancelled => IconName::X,
+        PermissionDecision::NotAsked => IconName::TriangleAlert,
         _ => IconName::Check,
     }
 }

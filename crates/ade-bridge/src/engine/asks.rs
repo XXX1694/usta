@@ -1,6 +1,6 @@
 use ade_core::deeds::{self, Tense};
 use ade_core::{
-    EventBus, Fact, Line, PermissionDecision, PermissionMode, QuestionAnswer, TraceEvent,
+    AgentKind, EventBus, Fact, Line, PermissionDecision, PermissionMode, QuestionAnswer, TraceEvent,
     TraceKind, TracePayload, UserReply,
 };
 use ade_words::Told;
@@ -167,7 +167,10 @@ impl Live {
                     asked.always = always::meaning(&[accepting_edits()]);
                 } else {
                     asked = asked.wishing(wish.clone());
-                    asked.always = always::meaning(&permission_suggestions);
+                    let is_a_guest = self.session.agent == AgentKind::Acp;
+                    if !(is_a_guest && permission_suggestions.is_empty()) {
+                        asked.always = always::meaning(&permission_suggestions);
+                    }
                     asked.lasting = always::brief(&permission_suggestions);
                 }
                 self.starts_to_ask(&by, bus);

@@ -96,6 +96,18 @@ where
                 None => say::trouble::claude_code_gave_no(),
             },
         ),
+        Cause::RanUnasked => Told::new(
+            say::trouble::agent_ran_without_asking(),
+            say::trouble::usta_stopped_it_afterwards(),
+        ),
+        Cause::RanAnother => Told::new(
+            say::trouble::agent_ran_something_else(),
+            say::trouble::usta_stopped_it_afterwards(),
+        ),
+        Cause::OwnLimit => Told::new(
+            say::trouble::agent_reached_its_own_limit(),
+            say::trouble::continue_picks_it_up(),
+        ),
         Cause::NotInstalled => Told::new(
             say::trouble::claude_code_is_not(),
             say::trouble::usta_works_with_claude(),

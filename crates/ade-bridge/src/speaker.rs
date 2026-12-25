@@ -2,7 +2,7 @@ use ade_core::SessionId;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::event::{Common, HookEvent, HookKind};
+use crate::event::{Common, HookEvent, HookKind, ToolCall};
 use crate::server::{Incoming, Shared};
 use crate::status::StatusLine;
 
@@ -40,6 +40,21 @@ impl Speaker {
             thought: thought.to_owned(),
             text: text.to_owned(),
         });
+    }
+
+    pub async fn judges(&self, common: Common, call: ToolCall) -> Option<String> {
+        let event = HookEvent::said(common, HookKind::PreToolUse(call));
+        self.shared.judges(self.session, &event).await
+    }
+
+    pub fn did_unasked(&self, call: ToolCall) {
+        let session = self.session;
+        self.shared.takes(Incoming::Unasked { session, call });
+    }
+
+    pub fn asked_oddly(&self, what: String) {
+        let session = self.session;
+        self.shared.takes(Incoming::AsksOddly { session, what });
     }
 
     pub fn stands(&self, status: StatusLine) {

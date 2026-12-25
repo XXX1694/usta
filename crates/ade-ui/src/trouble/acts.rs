@@ -108,7 +108,12 @@ pub fn acts(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Acts {
             ..Acts::only(on)
         },
         Cause::Overloaded => Acts::only(on).and(Act::PickModel),
-        Cause::ServerFault | Cause::Offline | Cause::AnswerTooLong => Acts::only(on),
+        Cause::ServerFault
+        | Cause::Offline
+        | Cause::AnswerTooLong
+        | Cause::RanUnasked
+        | Cause::RanAnother
+        | Cause::OwnLimit => Acts::only(on),
         Cause::SignedOut | Cause::SignInExpired | Cause::AccountRefused => Acts::only(Act::SignIn),
         Cause::AccountOnHold => Acts::only(Act::OpenPage(ON_HOLD)).and(on),
         Cause::KeyRefused | Cause::CloudAccess => Acts::only(Act::OpenShell).and(on),

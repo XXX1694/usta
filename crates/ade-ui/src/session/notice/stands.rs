@@ -74,7 +74,8 @@ pub(crate) fn sign(trouble: &Trouble, now: DateTime<Utc>) -> IconName {
         Cause::NotStarted | Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => {
             IconName::PowerOff
         }
-        Cause::Unknown => IconName::TriangleAlert,
+        Cause::Unknown | Cause::RanUnasked | Cause::RanAnother => IconName::TriangleAlert,
+        Cause::OwnLimit => IconName::Hourglass,
     }
 }
 

@@ -35,6 +35,9 @@ pub enum Cause {
     Refused,
     CloudAccess,
     Unknown,
+    RanUnasked,
+    RanAnother,
+    OwnLimit,
     NotInstalled,
     NotStarted,
     FolderMissing,
@@ -45,7 +48,7 @@ pub enum Cause {
     Cut,
 }
 
-const OF_ONE_AGENT: [Cause; 13] = [
+const OF_ONE_AGENT: [Cause; 16] = [
     Cause::Limit(Limit::Spend),
     Cause::Limit(Limit::Unnamed),
     Cause::Overloaded,
@@ -59,6 +62,9 @@ const OF_ONE_AGENT: [Cause; 13] = [
     Cause::ContextFull,
     Cause::AnswerTooLong,
     Cause::Refused,
+    Cause::RanUnasked,
+    Cause::RanAnother,
+    Cause::OwnLimit,
 ];
 
 impl Cause {
@@ -87,6 +93,9 @@ impl Cause {
             Cause::Refused => Told::RequestRefused,
             Cause::CloudAccess => Told::NoCloudAccess,
             Cause::Unknown => Told::StoppedUnknown,
+            Cause::RanUnasked => Told::RanWithoutAsking,
+            Cause::RanAnother => Told::RanSomethingElse,
+            Cause::OwnLimit => Told::ReachedItsOwnLimit,
             Cause::NotInstalled => Told::NotInstalled,
             Cause::NotStarted => Told::NotStarted,
             Cause::FolderMissing => Told::FolderMissing,
