@@ -1,5 +1,5 @@
 mod act;
-mod call;
+pub(crate) mod call;
 mod databases;
 mod doubts;
 mod files;
@@ -27,6 +27,7 @@ use step::{Reading, begins, known_place};
 use things::Things;
 
 use crate::asked::revealed;
+use crate::guard::{Guard, Kind};
 use crate::shell::{self, Step};
 use crate::toil::Toil;
 
@@ -53,6 +54,8 @@ pub struct Wish {
     brings_scripts: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     is_unread: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    guard: Option<Kind>,
 }
 
 impl From<Act> for Wish {
@@ -70,7 +73,11 @@ pub fn of(command: &str) -> Wish {
 
 pub fn inside(command: &str, folder: &Path) -> Wish {
     let folder = Some(folder);
-    read(command, Place { folder, at: None })
+    let place = Place {
+        folder,
+        ..Place::default()
+    };
+    read(command, place)
 }
 
 pub fn from(command: &str, place: Place<'_>) -> Wish {
@@ -215,6 +222,31 @@ impl Wish {
         self
     }
 
+    #[must_use]
+    pub fn guarded(mut self, guard: Guard) -> Self {
+        let known = self.acts.iter().position(|act| *act == guard.act);
+        let counted = known.filter(|at| *at < self.counts.len());
+        let count = counted.map(|at| self.counts.remove(at)).unwrap_or_default();
+        match known {
+            Some(at) => drop(self.acts.remove(at)),
+            None => {
+                self.and_others |= self.acts.len() > 1;
+                self.acts.clear();
+                self.counts.clear();
+            }
+        }
+        if count != Count::Unsaid || !self.counts.is_empty() {
+            self.counts.insert(0, count);
+        }
+        self.acts.insert(0, guard.act);
+        self.guard = Some(guard.kind);
+        self
+    }
+
+    pub fn guard(&self) -> Option<Kind> {
+        self.guard
+    }
+
     pub fn acts(&self) -> &[Act] {
         &self.acts
     }
@@ -233,14 +265,23 @@ impl Wish {
 
     pub fn weight(&self) -> Weight {
         let acts = self.acts.iter().map(Act::weight);
-        let admin = self.as_admin.then_some(Weight::Final);
+        let is_final = self.as_admin || self.guard.is_some();
+        let admin = is_final.then_some(Weight::Final);
         let is_noticed = self.is_outside || self.runs_by_itself;
         let noticed = is_noticed.then_some(Weight::Noticeable);
         acts.chain(admin).chain(noticed).max().unwrap_or_default()
     }
 
     pub fn consequences(&self) -> Vec<Consequence> {
+        let on_a_server = self.guard == Some(Kind::Server);
         let own = self.acts.iter().filter_map(Act::consequence);
+        let own = own.map(|follows| match follows {
+            Consequence::LeavesTheMac if on_a_server => Consequence::ChangesAServer,
+            follows => follows,
+        });
+        let guarded = self.acts.first().map(Act::consequence);
+        let unsaid = on_a_server && guarded == Some(None);
+        let own = own.chain(unsaid.then_some(Consequence::ChangesAServer));
         let vague = self.is_vague.then_some(Consequence::SomewhereUnsaid);
         let admin = self.as_admin.then_some(Consequence::AsAdministrator);
         let mut all: Vec<Consequence> = Vec::new();

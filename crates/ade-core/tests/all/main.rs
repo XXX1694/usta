@@ -20,6 +20,7 @@ mod demo_replies;
 mod doing;
 mod drawings;
 mod facts;
+mod guarded;
 mod held_time;
 mod journal;
 mod journal_calls;

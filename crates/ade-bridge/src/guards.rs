@@ -3,20 +3,25 @@ use std::pin::pin;
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
+use ade_core::guard::{self, Guard};
+use ade_core::wish::Wish;
 use ade_core::{BusEvent, EventBus, Listening, SessionId};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use tokio::sync::Notify;
 
 use crate::agent::Agent;
+use crate::denial::asked;
+use crate::describe::shell_line;
 use crate::event::{HookEvent, HookKind};
 use crate::{orchestrator_guard, window_guard};
 
 const MEETS_IT_WITHIN: Duration = Duration::from_secs(1);
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Duty {
     hands_over: bool,
+    own_branch: Option<String>,
     since: DateTime<Utc>,
 }
 
@@ -64,19 +69,35 @@ impl Guards {
         let HookKind::PreToolUse(call) = &event.kind else {
             return None;
         };
-        let window = window_guard::verdict(&call.tool_name, &call.tool_input);
+        let window = window_guard::verdict(&call.tool_input);
         if window.is_some() || !Agent::of(&event.common).is_main() {
             return window;
         }
         let ban = orchestrator_guard::verdict(&call.tool_name, &call.tool_input)?;
         self.hands_over(session).await.then_some(ban)
     }
+
+    pub(crate) fn question(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
+        let HookKind::PreToolUse(call) = &event.kind else {
+            return None;
+        };
+        let command = shell_line(&call.tool_input).filter(|_| guard::is_on())?;
+        let duty = self.duties.of(session);
+        let own_branch = duty.as_ref().and_then(|duty| duty.own_branch.as_deref());
+        let found = guard::asks(command, own_branch)?;
+        Some(asked(&reason(found)))
+    }
+}
+
+fn reason(guard: Guard) -> String {
+    let wants = Wish::from(guard.act).wants();
+    format!("{wants}. {}", ade_words::cards::asks_in_auto_too())
 }
 
 impl Duties {
     fn of(&self, session: SessionId) -> Option<Duty> {
         let known = self.known.read().unwrap_or_else(PoisonError::into_inner);
-        known.get(&session).copied()
+        known.get(&session).cloned()
     }
 }
 
@@ -85,10 +106,11 @@ fn learn(duties: &Duties, event: &BusEvent) {
         BusEvent::Session(session) => {
             let told = Duty {
                 hands_over: session.orchestrates && !session.team_by_size,
+                own_branch: session.branch.clone().filter(|_| session.slot.is_some()),
                 since: session.updated_at,
             };
             let mut known = duties.known.write().unwrap_or_else(PoisonError::into_inner);
-            let duty = known.entry(session.id).or_insert(told);
+            let duty = known.entry(session.id).or_insert_with(|| told.clone());
             if told.since >= duty.since {
                 *duty = told;
             }

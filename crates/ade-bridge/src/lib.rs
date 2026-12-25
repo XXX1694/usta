@@ -31,7 +31,6 @@ mod report;
 mod reset;
 mod rested;
 mod server;
-mod shell_steps;
 mod status;
 mod supervisor;
 mod tools;

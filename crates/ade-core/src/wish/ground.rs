@@ -10,6 +10,7 @@ const MOST_BRACES: usize = 64;
 pub struct Place<'a> {
     pub folder: Option<&'a Path>,
     pub at: Option<&'a Path>,
+    pub own_branch: Option<&'a str>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -139,6 +140,7 @@ mod tests {
         Ground::of(Place {
             folder: Some(Path::new("/work/atlas")),
             at: at.map(Path::new),
+            own_branch: None,
         })
     }
 

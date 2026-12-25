@@ -9,7 +9,7 @@ use tokio::sync::oneshot;
 
 use super::body::whole;
 use super::{Incoming, Looked, Shared, event, looks, session_in};
-use crate::denial::denied;
+use crate::denial::{both, denied};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
 use crate::patience::Patience;
@@ -134,6 +134,7 @@ pub(super) async fn ask(
     };
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
     let refusal = shared.guards.refusal(session, &asked).await;
+    let question = shared.guards.question(session, &asked);
     let mut looked = looks::look(&shared, session, &asked).await;
     looked.is_refused = refusal.is_some();
     let mut waiting = Waiting {
@@ -157,10 +158,10 @@ pub(super) async fn ask(
             break;
         };
         match waiting.decision(decided).await {
-            Told::This(decision) => return said(decision.as_ref()),
+            Told::This(decision) => return said(both(decision, question).as_ref()),
             Told::TooLate => break,
             Told::Lost => {}
         }
     }
-    said(None)
+    said(question.as_ref())
 }

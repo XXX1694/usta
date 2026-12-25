@@ -37,7 +37,7 @@ fn is_named_a_secret(name: &str) -> bool {
     (is_settings || SECRETS.contains(&stem)) && DATA.contains(&ending)
 }
 
-pub(super) fn may_hold_a_password(word: &str) -> bool {
+pub(crate) fn may_hold_a_password(word: &str) -> bool {
     word.split(['=', ':', '@', ',', '{', '}']).any(|path| {
         let name = path.rsplit('/').next().unwrap_or(path);
         may_mean_the_environment(name)
@@ -51,13 +51,13 @@ pub(super) fn may_hold_a_password(word: &str) -> bool {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Call<'a> {
-    pub(super) program: &'a str,
-    pub(super) all: &'a [String],
+pub(crate) struct Call<'a> {
+    pub(crate) program: &'a str,
+    pub(crate) all: &'a [String],
 }
 
 impl<'a> Call<'a> {
-    pub(super) fn has(&self, wanted: &[&str]) -> bool {
+    pub(crate) fn has(&self, wanted: &[&str]) -> bool {
         self.all.iter().any(|word| {
             wanted.iter().any(|flag| {
                 let rest = word.strip_prefix(flag);
@@ -66,25 +66,25 @@ impl<'a> Call<'a> {
         })
     }
 
-    pub(super) fn words(self) -> impl Iterator<Item = &'a str> {
+    pub(crate) fn words(self) -> impl Iterator<Item = &'a str> {
         self.all.iter().map(String::as_str)
     }
 
-    pub(super) fn flags(self) -> impl Iterator<Item = &'a str> {
+    pub(crate) fn flags(self) -> impl Iterator<Item = &'a str> {
         self.words().filter(|word| word.starts_with('-'))
     }
 
-    pub(super) fn rest(self) -> Vec<&'a str> {
+    pub(crate) fn rest(self) -> Vec<&'a str> {
         self.words().filter(|word| !word.starts_with('-')).collect()
     }
 
-    pub(super) fn has_letter(&self, letter: char) -> bool {
+    pub(crate) fn has_letter(&self, letter: char) -> bool {
         self.flags()
             .filter(|flag| !flag.starts_with("--"))
             .any(|flag| flag[1..].contains(letter))
     }
 
-    pub(super) fn without_values_of(&self, flags: &[&str]) -> Vec<&'a str> {
+    pub(crate) fn without_values_of(&self, flags: &[&str]) -> Vec<&'a str> {
         let mut rest = Vec::new();
         let mut words = self.words();
         while let Some(word) = words.next() {
@@ -97,7 +97,7 @@ impl<'a> Call<'a> {
         rest
     }
 
-    pub(super) fn value_of(&self, letter: Option<char>, long: &[&str]) -> Option<&'a str> {
+    pub(crate) fn value_of(&self, letter: Option<char>, long: &[&str]) -> Option<&'a str> {
         let mut words = self.words();
         while let Some(word) = words.next() {
             if let Some((name, value)) = word.split_once('=')
@@ -122,7 +122,7 @@ impl<'a> Call<'a> {
         None
     }
 
-    pub(super) fn after(&self, count: usize) -> Call<'a> {
+    pub(crate) fn after(&self, count: usize) -> Call<'a> {
         Call {
             program: self.all.get(count.wrapping_sub(1)).map_or("", |it| it),
             all: self.all.get(count..).unwrap_or_default(),

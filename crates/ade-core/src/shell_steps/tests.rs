@@ -4,6 +4,14 @@ fn step(words: &[&str], writes: &[&str]) -> Step {
     Step {
         words: words.iter().map(|word| (*word).to_owned()).collect(),
         writes: writes.iter().map(|path| (*path).to_owned()).collect(),
+        ..Step::default()
+    }
+}
+
+fn fed(words: &[&str], writes: &[&str], given: &str) -> Step {
+    Step {
+        given: vec![given.to_owned()],
+        ..step(words, writes)
     }
 }
 
@@ -55,17 +63,30 @@ fn arrows_and_comparisons_are_not_redirects() {
 fn heredoc_bodies_are_not_commands() {
     assert_eq!(
         steps("cat > a.rs <<'EOF'\nsed -i x > b.rs\n`\n'\nEOF\nls"),
-        Some(vec![step(&["cat"], &["a.rs"]), step(&["ls"], &[])])
+        Some(vec![
+            fed(&["cat"], &["a.rs"], "sed -i x > b.rs\n`\n'\n"),
+            step(&["ls"], &[])
+        ])
     );
     assert_eq!(
         steps("git commit -m \"$(cat <<-EOF\n\tdon't > c.rs\n\tEOF\n)\" && ls"),
         Some(vec![
-            step(&["cat"], &[]),
+            fed(&["cat"], &[], "don't > c.rs\n"),
             step(&["git", "commit", "-m", "$()"], &[]),
             step(&["ls"], &[]),
         ])
     );
-    assert_eq!(steps("cat <<< 'a > b.rs'"), Some(vec![step(&["cat"], &[])]));
+    assert_eq!(
+        steps("cat <<< 'a > b.rs'"),
+        Some(vec![fed(&["cat"], &[], "a > b.rs")])
+    );
+    assert_eq!(
+        steps("ssh a <<A | sh <<B\none\nA\ntwo\nB\n"),
+        Some(vec![
+            fed(&["ssh", "a"], &[], "one\n"),
+            fed(&["sh"], &[], "two\n")
+        ])
+    );
 }
 
 #[test]
