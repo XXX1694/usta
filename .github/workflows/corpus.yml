@@ -41,6 +41,12 @@ jobs:
           mkdir -p target/corpus
           USTA_CORPUS="$RUNNER_TEMP/corpus" cargo test -p ade-project --test all -- --ignored --nocapture corpus 2>&1 | tee target/corpus/found.txt
 
+      - name: How long a hundred files take
+        run: |
+          for turn in 1 2 3; do
+            cargo test -p ade-project --test all -- --ignored --nocapture sharp_a_hundred 2>&1 | tee -a target/corpus/speed.txt
+          done
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:

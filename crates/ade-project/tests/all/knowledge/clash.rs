@@ -333,5 +333,6 @@ fn sharp_a_hundred_files_are_compared_in_a_fifth_of_a_second() {
     home.tree = (0..5_000).map(|file| format!("src/f{file}.rs")).collect();
     let (found, took) = home.clashes_in(&[]);
     assert!(!found.is_empty());
+    println!("a hundred files: {took:?}");
     assert!(took < Duration::from_millis(200), "{took:?}");
 }
