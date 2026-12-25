@@ -317,6 +317,10 @@ pub fn plain_name(name: &str) -> bool {
 }
 
 pub fn slug(text: &str) -> String {
+    latin_slug(text).unwrap_or_else(|| "prompt".to_owned())
+}
+
+pub(crate) fn latin_slug(text: &str) -> Option<String> {
     let mut name = String::new();
     for next in text.chars().flat_map(char::to_lowercase) {
         if next.is_ascii_alphanumeric() {
@@ -329,11 +333,7 @@ pub fn slug(text: &str) -> String {
     }
     let name: String = name.trim_end_matches('-').chars().take(MAX_NAME).collect();
     let name = name.trim_end_matches('-').to_owned();
-    if name.is_empty() {
-        "prompt".to_owned()
-    } else {
-        name
-    }
+    (!name.is_empty()).then_some(name)
 }
 
 fn latin(letter: char) -> Option<&'static str> {

@@ -229,7 +229,7 @@ fn unquoted(value: &str) -> String {
     }
 }
 
-fn quoted(value: &str) -> String {
+pub(crate) fn quoted(value: &str) -> String {
     let value = value.split_whitespace().collect::<Vec<_>>().join(" ");
     let reserved =
         KEYWORDS.contains(&value.to_ascii_lowercase().as_str()) || value.parse::<f64>().is_ok();
