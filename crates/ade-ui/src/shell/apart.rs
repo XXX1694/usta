@@ -1,3 +1,4 @@
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyWindowHandle, App, Bounds, Context, DisplayId, Entity, FocusHandle, Pixels, Subscription,
