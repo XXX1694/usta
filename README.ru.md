@@ -90,4 +90,4 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app
 
 <h2 id="license">Лицензия</h2>
 
-[Apache 2.0](LICENSE-APACHE) или [MIT](LICENSE-MIT), на ваш выбор. Ваши правки попадают под те же условия. Шрифты JetBrains Mono и Manrope под SIL Open Font License 1.1. Логотипы других продуктов принадлежат их владельцам ([подробнее](crates/ade-ui/assets/brands/NOTICE.md)).
+[Apache 2.0](LICENSE-APACHE) или [MIT](LICENSE-MIT), на ваш выбор. Ваши правки попадают под те же условия. Шрифты JetBrains Mono и Manrope под SIL Open Font License 1.1. Крейт [nucleo-matcher](https://crates.io/crates/nucleo-matcher) внутри программы идёт под Mozilla Public License 2.0 без изменений, его исходники там же. Логотипы других продуктов принадлежат их владельцам ([подробнее](crates/ade-ui/assets/brands/NOTICE.md)).

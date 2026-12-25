@@ -8,7 +8,6 @@ use serde_json::{Value, json};
 
 use super::{Job, Worker};
 use crate::pool::Key;
-use crate::recipe::Tongue;
 use crate::uri;
 
 const NEW_FOR: Duration = Duration::from_secs(10);

@@ -77,7 +77,7 @@ fn stands_in_the_middle(page: &Entity<CodePage>, lines: usize, cx: &mut VisualTe
     frame(cx);
 }
 
-fn types(name: &'static str, keys: &[&str], cx: &mut VisualTestContext) -> Duration {
+fn types(name: &'static str, keys: &[&'static str], cx: &mut VisualTestContext) -> Duration {
     let mut frames = Frames::new(name);
     for key in 0..KEYS {
         let key = Keystroke::parse(keys[key % keys.len()]).unwrap();

@@ -90,4 +90,4 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app
 
 <h2 id="license">Лицензия</h2>
 
-[Apache 2.0](LICENSE-APACHE) немесе [MIT](LICENSE-MIT), өзіңіз таңдаңыз. Сіздің үлесіңіз де сол шарттармен беріледі. JetBrains Mono және Manrope қаріптері SIL Open Font License 1.1 бойынша. Басқа өнімдердің логотиптері иелерінікі ([толығырақ](crates/ade-ui/assets/brands/NOTICE.md)).
+[Apache 2.0](LICENSE-APACHE) немесе [MIT](LICENSE-MIT), өзіңіз таңдаңыз. Сіздің үлесіңіз де сол шарттармен беріледі. JetBrains Mono және Manrope қаріптері SIL Open Font License 1.1 бойынша. Бағдарлама ішіндегі [nucleo-matcher](https://crates.io/crates/nucleo-matcher) крейті Mozilla Public License 2.0 бойынша өзгеріссіз беріледі, бастапқы коды сол жерде. Басқа өнімдердің логотиптері иелерінікі ([толығырақ](crates/ade-ui/assets/brands/NOTICE.md)).
