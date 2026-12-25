@@ -105,7 +105,7 @@ impl Work {
         }
     }
 
-    pub(super) async fn is_done(self) {
+    pub(super) async fn does_it(self) {
         if let Some(check) = &self.check {
             self.checks(check).await;
         }
@@ -159,7 +159,7 @@ impl Drive {
         if let Some(work) = self.work(id, page, has_checks) {
             self.variants.judge = Some(Judge {
                 group: id,
-                works: tokio::spawn(work.is_done()),
+                works: tokio::spawn(work.does_it()),
             });
         }
     }

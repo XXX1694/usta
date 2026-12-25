@@ -20,7 +20,7 @@ pub struct Bar {
     pub of: Window,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Stands {
     HostWasDown,
     Trouble(Cause),

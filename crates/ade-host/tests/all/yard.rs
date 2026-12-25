@@ -9,7 +9,7 @@ use ade_bridge::Forwarder;
 use ade_core::{
     AgentKind, BusEvent, Project, QueueAsk, QueueDo, QueueDraft, QueueStep, QueueTaskId,
     QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent, TracePayload,
-    Unsent, WindowId,
+    Unsent, VariantGroup, VariantsDo, VariantsDraft, WindowId,
 };
 use ade_host::Letters;
 use ade_host::launch::{From, Kit};
@@ -40,6 +40,11 @@ echo "$PWD $*" >> '@ROOT@/started'
 hook notify SessionStart ',"source":"startup"'
 echo ready
 while IFS= read -r line; do
+  while :; do
+    case "$line" in *201~*) break ;; *200~*) ;; *) break ;; esac
+    IFS= read -r more || break
+    line="$line\\n$more"
+  done
   printf '%s\n' "$line" >> '@ROOT@/raw'
   text="$(printf '%s' "$line" | sed 's/.*200~//; s/.\[201~.*//')"
   echo "$text" >> '@ROOT@/heard'
@@ -80,6 +85,8 @@ while IFS= read -r line; do
     hook notify PreToolUse "$call"
     hook notify PostToolUse "$call,\"tool_response\":{\"stdout\":\"$said\",\"stderr\":\"\"}"
     ;;
+  *weakens*) echo weak > tests/total_test.txt ;;
+  *costs*) costs 0.5 ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac
   echo "$text" >> result.txt
@@ -92,6 +99,7 @@ pub struct Yard {
     pub window: Window,
     pub shop: Project,
     seen: Vec<QueuedTask>,
+    ways: Vec<VariantGroup>,
 }
 
 fn executable(file: &Path, text: &str) {
@@ -114,6 +122,8 @@ pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
     git(&shop, &["config", "user.name", "Somebody"]);
     git(&shop, &["config", "user.email", "somebody@example.com"]);
     fs::write(shop.join("total.txt"), "12\n").unwrap();
+    fs::create_dir(shop.join("tests")).unwrap();
+    fs::write(shop.join("tests/total_test.txt"), "strict\n").unwrap();
     git(&shop, &["add", "."]);
     git(&shop, &["commit", "-qm", "first"]);
     let hook = Forwarder::at(folder.path()).script.display().to_string();
@@ -161,6 +171,7 @@ impl Yard {
             window,
             shop,
             seen: Vec::new(),
+            ways: Vec::new(),
         }
     }
 
@@ -217,6 +228,10 @@ impl Yard {
                 self.seen.push(QueuedTask::clone(&task));
                 None
             }
+            BusEvent::Variants(group) => {
+                self.ways.push(VariantGroup::clone(&group));
+                None
+            }
             BusEvent::Trace(row) => Some(TraceEvent::clone(&row)),
             _ => None,
         }
@@ -258,6 +273,35 @@ impl Yard {
         let what = format!("the task to be in {step:?}");
         self.until(&what, |task| task.id == id && task.step == step)
             .await
+    }
+
+    pub async fn tries(&mut self, draft: VariantsDraft) -> VariantGroup {
+        let text = draft.text.clone();
+        self.asks(QueueDo::Variants(VariantsDo::Add(Box::new(draft))))
+            .await;
+        self.until_ways("the group to be there", |group| group.text == text)
+            .await
+    }
+
+    pub fn ways_told(&self) -> &[VariantGroup] {
+        &self.ways
+    }
+
+    pub async fn until_ways(
+        &mut self,
+        what: &str,
+        is_so: impl Fn(&VariantGroup) -> bool,
+    ) -> VariantGroup {
+        let begun = Instant::now();
+        loop {
+            if let Some(found) = self.ways.last().filter(|group| is_so(group)) {
+                return found.clone();
+            }
+            let is_late = begun.elapsed() >= PATIENCE;
+            let last = self.ways.last();
+            assert!(!is_late, "{what}: {last:#?}\n{}", self.how_it_stands());
+            self.hears().await;
+        }
     }
 
     pub fn steps_of(&self, id: QueueTaskId) -> Vec<QueueStep> {
