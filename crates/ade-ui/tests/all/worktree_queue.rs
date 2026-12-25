@@ -23,6 +23,7 @@ fn worked(
         branch: branch.to_owned(),
         from: None,
         setup: false,
+        task: None,
     };
     cx.update(|window, cx| {
         desk.cockpit

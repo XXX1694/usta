@@ -65,6 +65,7 @@ pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
+    title_of,
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{

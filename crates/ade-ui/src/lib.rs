@@ -67,7 +67,7 @@ pub mod release;
 mod role;
 mod segmented;
 mod session;
-mod session_menu;
+pub mod session_menu;
 mod settings;
 mod shell;
 pub mod shortcuts;

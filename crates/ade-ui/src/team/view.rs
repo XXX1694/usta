@@ -67,6 +67,10 @@ impl Turn {
     }
 }
 
+pub(super) fn words_of_the_choice() -> impl Iterator<Item = &'static str> {
+    ALL.iter().map(|view| view.word())
+}
+
 impl TeamView {
     pub fn view(&self) -> View {
         self.chosen().view

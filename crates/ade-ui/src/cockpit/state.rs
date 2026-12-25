@@ -8,6 +8,7 @@ use ade_core::{
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
+use super::first_tasks::FirstTasks;
 use super::groups::HomeKey;
 use super::left_open::LeftOpen;
 use super::teams::TeamsOf;
@@ -43,6 +44,7 @@ pub struct CockpitState {
     pub(super) teams: TeamsOf,
     protected: HashSet<SessionId>,
     deleted: HashSet<SessionId>,
+    first_tasks: FirstTasks,
     pub(super) left_open: LeftOpen,
     runs_since: DateTime<Utc>,
 }
@@ -268,6 +270,13 @@ impl CockpitState {
         }
     }
 
+    pub(super) fn know_the_first_task(&mut self, id: SessionId, title: String) {
+        self.first_tasks.learn(id, title);
+        if let Some(known) = self.sessions.iter_mut().find(|known| known.id == id) {
+            self.first_tasks.stamp(known);
+        }
+    }
+
     pub(super) fn mark(&mut self, id: SessionId, edit: impl FnOnce(&mut TaskSession)) -> bool {
         let known = self.sessions.iter_mut().find(|known| known.id == id);
         let marked = known.map(|known| edit(Arc::make_mut(known)));
@@ -279,6 +288,7 @@ impl CockpitState {
         self.timelines.remove(&id);
         self.read_back.remove(&id);
         self.teams.forget(id);
+        self.first_tasks.forget(id);
         let before = self.sessions.len();
         self.sessions.retain(|session| session.id != id);
         if self.sessions.len() != before {
@@ -292,6 +302,8 @@ impl CockpitState {
         }
         self.left_open.hear(session);
         let mut rested = rests(session.agent_status);
+        let mut heard = Arc::clone(session);
+        self.first_tasks.stamp(&mut heard);
         match self
             .sessions
             .iter_mut()
@@ -299,13 +311,12 @@ impl CockpitState {
         {
             Some(known) => {
                 rested |= rests(known.agent_status);
-                let mut heard = Arc::clone(session);
                 if known.has_marks() || heard.has_marks() {
                     Arc::make_mut(&mut heard).keep_marks(known);
                 }
                 *known = heard;
             }
-            None => self.sessions.push(Arc::clone(session)),
+            None => self.sessions.push(heard),
         }
         changes.push(Change::Session(session.id));
         if rested {

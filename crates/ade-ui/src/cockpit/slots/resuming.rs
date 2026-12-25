@@ -58,7 +58,7 @@ impl Cockpit {
         let Some(yard) = self.yard(project) else {
             return false;
         };
-        self.slots.preparing = Some(project);
+        self.slots.preparing = Some((project, id));
         self.slots.arriving.insert(id);
         let holder = id.to_string();
         let title = session.title.clone();

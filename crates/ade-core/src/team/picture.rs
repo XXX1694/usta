@@ -36,6 +36,7 @@ pub struct Picture {
     pub words: Vec<Word>,
     pub files: Vec<Touched>,
     pub(super) unplaced: Vec<Member>,
+    pub(super) merged: HashMap<EventId, EventId>,
     pub(super) slept: TimeDelta,
 }
 
@@ -49,6 +50,7 @@ impl Picture {
             words: Vec::new(),
             files: Vec::new(),
             unplaced: Vec::new(),
+            merged: HashMap::new(),
             slept: TimeDelta::zero(),
         }
     }
@@ -59,7 +61,13 @@ impl Picture {
     }
 
     pub fn is_unplaced(&self, key: EventId) -> bool {
-        self.unplaced.iter().any(|member| member.key() == Some(key))
+        let is_told_by_its_launch = self.merged.contains_key(&key);
+        is_told_by_its_launch || self.unplaced.iter().any(|member| member.key() == Some(key))
+    }
+
+    pub fn also_heard_as(&self, launch: EventId) -> impl Iterator<Item = EventId> {
+        let own = self.merged.iter().filter(move |(_, by)| **by == launch);
+        own.map(|(under, _)| *under)
     }
 
     pub fn counts(&self, key: EventId) -> bool {

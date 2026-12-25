@@ -84,6 +84,16 @@ impl SessionView {
         })
     }
 
+    pub(super) fn heard_of(&self, member: &Subagent, cx: &App) -> Vec<TimelineItem> {
+        let others = self.cockpit.read(cx).also_heard_as(member.key());
+        let told = self.told_items(cx).iter().filter_map(|item| match item {
+            TimelineItem::Subagent(other) if others.contains(&other.key()) => Some(other),
+            _ => None,
+        });
+        let heard = told.flat_map(|other| other.items());
+        heard.chain(member.items()).cloned().collect()
+    }
+
     pub(super) fn crew_of_several(&self, ix: usize, cx: &App) -> Option<Vec<EventId>> {
         let Some(Part::Leads(crew)) = self.crew_at(ix, cx) else {
             return None;
