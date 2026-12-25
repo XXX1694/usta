@@ -75,8 +75,8 @@ impl Before {
         self.merged.as_deref()
     }
 
-    pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> bool {
-        self.brought.is_empty() || self.is_not_there(git).map_or(true, |is_gone| !is_gone)
+    pub(crate) fn holds_theirs(&self, git: &Git<'_>) -> Result<bool, GitError> {
+        Ok(self.brought.is_empty() || !self.is_not_there(git)?)
     }
 
     pub(crate) fn arrives(&self, git: &Git<'_>) -> Result<Joined, GitError> {

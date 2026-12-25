@@ -477,9 +477,10 @@ fn a_mark_that_a_killed_git_left_empty_is_known_as_our_own() {
         let does = format!("git reset --quiet --hard\n{mark}\nwhile :; do sleep 0.05; done");
         repo.hook("pre-merge-commit", &does);
         for _ in 0..2 {
-            let ended = bring_in(&repo.root);
+            let limit = Limit::of(Duration::from_secs(2));
+            let ended = bring_in_within(&repo.root, &limit);
             assert!(
-                matches!(ended, Err(GitError::Disturbed)),
+                matches!(ended, Err(GitError::MergeStopped(_))),
                 "{mark}: {ended:?}"
             );
             assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
@@ -581,8 +582,7 @@ fn a_reset_made_by_the_check_itself_is_not_taken_for_the_merge() {
     let unseen = "touch .git/index.lock\ncp .git/index .git/other\n\
                   GIT_INDEX_FILE=.git/other git reset --quiet --hard\n\
                   mv .git/other .git/index\nrm .git/index.lock";
-    let does = format!("{unseen}\nwhile :; do sleep 0.05; done");
-    repo.hook("pre-merge-commit", &does);
+    repo.hook("pre-merge-commit", &format!("{unseen}\nsleep 1"));
     let begun = Instant::now();
     let ended = bring_in_within(&repo.root, &Limit::of(Duration::from_secs(20)));
     let log = repo.read(".git/logs/HEAD");

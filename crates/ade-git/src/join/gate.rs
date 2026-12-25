@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use super::back::lets_go;
 use crate::error::GitError;
 use crate::foresight::{as_lines, changed, written};
+use crate::quiet::RUNS;
 use crate::repo;
 use crate::run::Git;
 use crate::snag::{hooks_folder, is_runnable};
@@ -78,6 +79,7 @@ impl Gate {
         fs::write(self.state.join("head"), format!("{}\n", before.head()))?;
         fs::write(self.state.join("theirs"), format!("{}\n", before.theirs()))?;
         gone(fs::remove_file(self.came()))?;
+        gone(fs::remove_file(self.state.join(RUNS)))?;
         gone(fs::remove_file(self.state.join(REFUSED)))
     }
 

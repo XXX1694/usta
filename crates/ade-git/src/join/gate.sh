@@ -14,8 +14,10 @@ case $name in
 reference-transaction) ;;
 pre-merge-commit | prepare-commit-msg | commit-msg)
     : >"$USTA_GATE/came"
+    [ "$name" != pre-merge-commit ] || : >"$USTA_GATE/runs"
     "$own" "$@"
     code=$?
+    rm -f "$USTA_GATE/runs"
     if another_merge_stands; then
         : >"$USTA_GATE/refused"
         kill -INT "$PPID"
