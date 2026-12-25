@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use ade_core::Program;
 use ade_lsp::Standing;
+use ade_ui::bar::cell::What;
 use ade_ui::editor::desk::How;
 use ade_ui::editor::facts::{self, Facts, Place, Speaker, Speaks};
 use ade_ui::editor::reasons::Reason;
@@ -95,6 +96,18 @@ impl Yard<'_> {
             })
         });
         assert_eq!(self.mistakes(), wanted);
+    }
+
+    fn told_below(&mut self) -> Vec<(What, String)> {
+        frame(self.cx);
+        self.shell.read_with(self.cx, |shell, cx| {
+            let bar = shell.bar().read(cx);
+            let cells = bar.row().cells().map(|cell| {
+                let words = cell.runs.iter().map(|run| run.text.as_str());
+                (cell.what, words.collect::<String>())
+            });
+            cells.collect()
+        })
     }
 
     pub fn waits_for_one_mistake(&mut self) {
@@ -260,7 +273,17 @@ fn the_bar_below_hears_where_the_cursor_is_and_what_the_server_found(cx: &mut Te
         first: Some("bad!".to_owned()),
     };
     assert_eq!((told.place, told.speaker), (Some(place), Some(speaker)));
+    let wanted = [
+        (What::Server, "rust-analyzer, 1 error".to_owned()),
+        (What::Place, format!("2:{}", letters + 1)),
+    ];
+    let below = yard.told_below();
+    assert!(wanted.iter().all(|cell| below.contains(cell)), "{below:?}");
+    yard.presses("cmd-up");
+    assert!(yard.told_below().contains(&(What::Place, "1:1".to_owned())));
     yard.presses("cmd-e");
     let nothing = yard.cx.update(|_, cx| facts::facts(cx));
     assert_eq!(nothing, Facts::default(), "the chat stands in the middle");
+    let of_the_code = |(what, _): &(What, String)| [What::Server, What::Place].contains(what);
+    assert!(!yard.told_below().iter().any(of_the_code));
 }

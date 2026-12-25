@@ -176,6 +176,7 @@ impl Shell {
             sidebar: sidebar.clone(),
             session: session.clone(),
             services: panel.read(cx).services().clone(),
+            code: code.clone(),
         };
         let bar = cx.new(|cx| Bar::new(cockpit.clone(), around, cx));
         Self {
