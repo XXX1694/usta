@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, TaskSession, TraceKind, TracePayload};
+use ade_core::{AgentStatus, BusEvent, Line, TaskSession, TraceKind, TracePayload};
 use ade_ui::Shell;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -62,7 +62,7 @@ fn updates(
     let mut home = Frames::new(name);
     for at in 0..FRAMES {
         let mut said = sessions[at % sessions.len()].clone();
-        said.activity = Some(format!("Editing file {at}"));
+        said.does(Line::recalled(format!("Editing file {at}")));
         said.touch();
         said.updated_at += chrono::Duration::milliseconds(i64::try_from(at).unwrap() + 1);
         home.frame(cx, |cx| {
