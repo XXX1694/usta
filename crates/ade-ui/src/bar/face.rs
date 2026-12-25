@@ -123,8 +123,13 @@ impl Bar {
             Side::Right => None,
         };
         let scope = scope.unwrap_or_else(|| OF_THE_MACHINE.to_owned());
-        let told = (!run.text.is_empty())
-            .then(|| words(run, &format!("{scope}-{at}"), drawn.cell.what, ink));
+        let after_the_feather = match run.sign {
+            Some(Sign::Feather) => release::words(cx),
+            _ => 1.0,
+        };
+        let told = (!run.text.is_empty()).then(|| {
+            words(run, &format!("{scope}-{at}"), drawn.cell.what, ink).opacity(after_the_feather)
+        });
         h_flex()
             .map(|line| match run.gives_way {
                 true => line.min_w_0().flex_shrink(1.),
@@ -152,10 +157,6 @@ impl Bar {
         let bright = cx.theme().foreground;
         let runs = (0..drawn.cell.runs.len()).map(|at| self.run(drawn, at, cx));
         let runs: Vec<Div> = runs.collect();
-        let landing = match what {
-            What::Version => release::words(cx),
-            _ => 1.0,
-        };
         let line = h_flex()
             .h_full()
             .w(match what {
@@ -166,7 +167,7 @@ impl Bar {
             .px(PAD)
             .gap(BETWEEN_RUNS)
             .children(runs);
-        let line = risen(line, drawn.comes).opacity(drawn.words * drawn.comes * landing);
+        let line = risen(line, drawn.comes).opacity(drawn.words * drawn.comes);
         let frame = h_flex()
             .flex_none()
             .h_full()
