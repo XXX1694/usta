@@ -33,9 +33,8 @@ pub(super) fn path(
     cx: &Context<CodePage>,
 ) -> impl IntoElement + use<> {
     let path = document.path();
-    let session = page.cockpit.read(cx).selected_session();
-    let root = session.map(|session| session.project_root.as_path());
-    let mut names = parts(path, root);
+    let root = page.project_of(path, cx);
+    let mut names = parts(path, root.as_deref());
     let file = SharedString::from(names.pop().unwrap_or_default());
     let folders = names.into_iter().map(|name| {
         h_flex()
