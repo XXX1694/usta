@@ -97,12 +97,15 @@ pub(crate) fn output_while(
             stops = why.map(|why| (why, Instant::now()));
         }
         if let Some((why, since)) = stops.take() {
-            holds_still(&child);
-            if !watch.writes() || since.elapsed() >= MAY_WRITE_ON {
-                stop(&mut child)?;
-                return Ok(why);
+            let is_free = || !watch.writes() || since.elapsed() >= MAY_WRITE_ON;
+            if is_free() {
+                holds_still(&child);
+                if is_free() {
+                    stop(&mut child)?;
+                    return Ok(why);
+                }
+                goes_on(&child);
             }
-            goes_on(&child);
             stops = Some((why, since));
         }
         thread::sleep(WATCHFUL);
@@ -246,5 +249,37 @@ mod tests {
         limit.end();
         let (is_too_late, took) = takes(&limit);
         assert!(is_too_late && took < ENDS_ITSELF, "{took:?}");
+    }
+
+    struct WritesFor(Instant, Duration);
+
+    impl Watch for WritesFor {
+        fn is_alone(&mut self) -> bool {
+            true
+        }
+
+        fn writes(&self) -> bool {
+            self.0.elapsed() < self.1
+        }
+    }
+
+    #[test]
+    fn a_git_that_writes_is_never_made_to_stand_still() {
+        let folder = tempfile::tempdir().unwrap();
+        let told = folder.path().join("told");
+        let does = "trap 'echo went on >> \"$0\"' CONT; while :; do sleep 0.02; done";
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", does]).arg(&told);
+        let limit = Limit::of(Duration::from_millis(300));
+        let begun = Instant::now();
+        let mut watch = WritesFor(begun, Duration::from_millis(1_200));
+        let ended = output_while(&mut command, &limit, &mut watch).unwrap();
+        assert!(matches!(ended, Ended::TooLate));
+        assert!(begun.elapsed() >= Duration::from_millis(1_200));
+        let told = std::fs::read_to_string(&told).unwrap_or_default();
+        assert!(
+            told.lines().count() <= 1,
+            "it was held again and again: {told}"
+        );
     }
 }

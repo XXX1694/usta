@@ -23,6 +23,7 @@ const LOOKS_AGAIN: Duration = Duration::from_millis(50);
 struct Lock {
     path: PathBuf,
     is: (u64, u64),
+    is_ours: bool,
     born: SystemTime,
 }
 
@@ -32,6 +33,7 @@ impl Lock {
         Some(Self {
             path,
             is: (found.dev(), found.ino()),
+            is_ours: found.uid() == unsafe { libc::geteuid() },
             born: found.created().or_else(|_| found.modified()).ok()?,
         })
     }
@@ -40,9 +42,8 @@ impl Lock {
         fs::symlink_metadata(&self.path).is_ok_and(|found| (found.dev(), found.ino()) == self.is)
     }
 
-    fn is_quiet(&self) -> bool {
-        let age = SystemTime::now().duration_since(self.born);
-        age.is_ok_and(|age| age >= QUIET_FOR)
+    fn is_of_the_merge(&self, since: SystemTime) -> bool {
+        (since..=SystemTime::now()).contains(&self.born)
     }
 }
 
@@ -60,16 +61,18 @@ pub(crate) fn clears_locks(
         .map(|name| own.join(name))
         .chain(shared.map(|name| common.join(name)))
         .filter_map(Lock::at)
-        .filter(|lock| lock.born >= since)
+        .filter(|lock| lock.is_ours && lock.is_of_the_merge(since))
         .collect();
-    while !left.iter().all(Lock::is_quiet) {
+    let begun = Instant::now();
+    while !left.is_empty() && begun.elapsed() < QUIET_FOR {
         thread::sleep(LOOKS_AGAIN);
         left.retain(Lock::still_stands);
     }
     if left.is_empty() || !falls_silent(&worktrees_of(root, &common)) {
         return Ok(());
     }
-    for lock in left.iter().filter(|lock| lock.still_stands()) {
+    let nobody_has = |lock: &&Lock| lock.still_stands() && !is_open(&lock.path);
+    for lock in left.iter().filter(nobody_has) {
         fs::remove_file(&lock.path)?;
     }
     Ok(())
@@ -108,8 +111,10 @@ fn a_git_lives_in(places: &[PathBuf]) -> bool {
     };
     all.into_iter()
         .filter(|process| processes::is_git(*process))
-        .filter_map(processes::folder_of)
-        .any(|folder| places.iter().any(|place| folder.starts_with(place)))
+        .any(|process| match processes::folder_of(process) {
+            Some(folder) => places.iter().any(|place| folder.starts_with(place)),
+            None => processes::is_git(process),
+        })
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -118,16 +123,57 @@ fn a_git_lives_in(_: &[PathBuf]) -> bool {
 }
 
 #[cfg(target_os = "macos")]
+fn is_open(file: &Path) -> bool {
+    processes::have_open(file)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn is_open(_: &Path) -> bool {
+    true
+}
+
+#[cfg(target_os = "macos")]
 mod processes {
-    use std::ffi::{CStr, OsStr};
+    use std::ffi::{CStr, CString, OsStr, c_char, c_int, c_void};
     use std::mem::{MaybeUninit, size_of};
     use std::os::unix::ffi::OsStrExt as _;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     const GIT: &[u8] = b"git";
     const HELPER: &[u8] = b"git-";
     const LONGEST_NAME: usize = 64;
     const SPARE: usize = 64;
+    const EVERY_PROCESS: u32 = 1;
+
+    unsafe extern "C" {
+        fn proc_listpidspath(
+            kind: u32,
+            of: u32,
+            path: *const c_char,
+            flags: u32,
+            found: *mut c_void,
+            room: c_int,
+        ) -> c_int;
+    }
+
+    pub(super) fn have_open(file: &Path) -> bool {
+        let Ok(path) = CString::new(file.as_os_str().as_bytes()) else {
+            return true;
+        };
+        let mut found = [0_i32; SPARE];
+        let room = i32::try_from(size_of_val(&found)).unwrap_or_default();
+        let filled = unsafe {
+            proc_listpidspath(
+                EVERY_PROCESS,
+                0,
+                path.as_ptr(),
+                0,
+                found.as_mut_ptr().cast(),
+                room,
+            )
+        };
+        filled != 0
+    }
 
     pub(super) fn all() -> Option<Vec<i32>> {
         let known = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };
@@ -179,6 +225,29 @@ mod tests {
     use crate::run::{Git, isolate};
 
     #[test]
+    fn a_clock_that_goes_ahead_holds_nobody_up() {
+        isolate();
+        let home = tempfile::tempdir().unwrap();
+        Git::at(home.path()).run(&["init", "--quiet"]).unwrap();
+        let since = SystemTime::now();
+        let lock = home.path().join(".git/HEAD.lock");
+        fs::write(&lock, "").unwrap();
+        let told = Lock::at(lock).unwrap();
+        assert!(told.is_ours && told.is_of_the_merge(since));
+        let ahead = Lock {
+            born: since + Duration::from_secs(3_600),
+            ..told
+        };
+        assert!(
+            !ahead.is_of_the_merge(since),
+            "whoever wrote it, not this merge"
+        );
+        let begun = Instant::now();
+        clears_locks(home.path(), None, since).unwrap();
+        assert!(begun.elapsed() < QUIET_FOR * 5, "{:?}", begun.elapsed());
+    }
+
+    #[test]
     fn a_lock_goes_only_when_no_git_works_in_any_worktree() {
         isolate();
         let home = tempfile::tempdir().unwrap();
@@ -221,5 +290,12 @@ mod tests {
         fs::write(&own, "").unwrap();
         clears_locks(&linked, Some("refs/heads/side"), SystemTime::now()).unwrap();
         assert!(own.exists(), "it is older than the merge");
+
+        let open = fs::File::open(&own).unwrap();
+        clears();
+        assert!(own.exists(), "a program that is not git has it open");
+        drop(open);
+        clears();
+        assert!(!own.exists());
     }
 }
