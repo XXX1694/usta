@@ -21,6 +21,10 @@ pub enum Wait {
     Answer,
 }
 
+pub(crate) fn is_announced(text: &str) -> bool {
+    !text.starts_with(NEVER_ANNOUNCED)
+}
+
 impl Wait {
     pub fn is_firm(self) -> bool {
         matches!(
@@ -58,9 +62,7 @@ impl Cockpit {
 
     pub(super) fn expect_an_answer(&mut self, id: SessionId, text: &str, cx: &mut Context<Self>) {
         let is_told = self.state.session(id).is_some_and(|session| {
-            session.agent == AgentKind::Claude
-                && !session.main_agent_works()
-                && !text.starts_with(NEVER_ANNOUNCED)
+            session.agent == AgentKind::Claude && !session.main_agent_works() && is_announced(text)
         });
         if !is_told {
             return;

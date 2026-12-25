@@ -2,6 +2,11 @@
 set -eu
 version="${1:?usage: info-plist.sh <version> <build>}"
 build="${2:?}"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+kazakh=""
+if grep -qs "KAZAKH_IS_READY: bool = true;" "$root/crates/ade-words/src/tongue.rs"; then
+  kazakh="<string>kk</string>"
+fi
 cat <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -16,7 +21,7 @@ cat <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$build</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string>$kazakh</array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>

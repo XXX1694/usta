@@ -22,6 +22,7 @@ const SIZES: [(f32, f32); 3] = [(1440., 900.), (1000., 700.), (880., 640.)];
 const FRAMES: usize = 38;
 const UNTIL_THE_ROW_LEFT: usize = 130;
 const A_BREATH: Pixels = px(1.);
+const MOST_AT_ONCE: f32 = 0.2;
 const ASKS_FOR: &str = "npm install left-pad";
 
 struct Desk<'a> {
@@ -278,6 +279,42 @@ fn two_answers_in_a_row_do_not_move_the_text(cx: &mut TestAppContext) {
         let last = with_an_answer(&both[1], PermissionDecision::AllowOnce);
         let what = format!("the second answer at {window:?}");
         desk.stands_still(vec![last], AgentStatus::Working, &what);
+    }
+}
+
+#[gpui_kit::test]
+fn a_card_and_the_text_above_it_move_as_one(cx: &mut TestAppContext) {
+    for window in SIZES {
+        let mut both = Vec::new();
+        let mut desk = desk(cx, window, Scene::Chat, |of| {
+            let sent = launch(of, "Create the slug module");
+            both.extend([(); 2].map(|()| asks(of, Some(sent.id), None)));
+            vec![sent, both[0].clone()]
+        });
+        let first = with_an_answer(&both[0], PermissionDecision::AllowOnce);
+        desk.tell(vec![first], AgentStatus::Working);
+        pass(2 * UNTIL_THE_ROW_LEFT, desk.cx);
+
+        let before = desk.top();
+        let (seen, _watch) = desk.watched();
+        desk.tell(vec![both[1].clone()], AgentStatus::NeedsYou);
+        for _ in 0..FRAMES {
+            let mark = bounds(desk.cx, ids::timeline_event(desk.mark));
+            seen.borrow_mut().extend(mark.map(|mark| mark.top()));
+            pass(1, desk.cx);
+        }
+        let tops = [vec![before], seen.take()].concat();
+        let steps: Vec<f32> = tops
+            .windows(2)
+            .map(|pair| f32::from(pair[0] - pair[1]))
+            .collect();
+        let whole: f32 = steps.iter().sum();
+        let most = steps.iter().copied().fold(0., f32::max);
+        assert!(steps.iter().all(|step| *step > -1.), "{window:?} {steps:?}");
+        assert!(
+            most <= (whole * MOST_AT_ONCE).max(2.),
+            "{window:?}: {most} of {whole} at once, {steps:?}"
+        );
     }
 }
 

@@ -11,15 +11,17 @@ use gpui_kit::{
 };
 
 use super::answering::Asker;
-use super::cut::{Cut, Face, cut};
-use super::held::Held;
+use super::cut::{Cut, cut};
+use super::held::{Folding, Held, Turn};
 use super::keys::{Keys, Spot};
+use super::sections::Item;
 use super::turn::{coming, words};
 use super::wants::Wants;
 use super::{Entry, PLACE};
 use crate::cockpit::{Change, Cockpit};
 use crate::fill;
-use crate::motion::now;
+use crate::motion::{Edge, now};
+use crate::sidebar::Rooms;
 use crate::signal::{Told, mark, spoken};
 use crate::tokens::{Type, home, leaf, press, radius, size, space};
 use crate::widgets::{inline_icon, mono, plain};
@@ -29,50 +31,74 @@ use crate::{ids, session_menu};
 pub(super) struct Ask {
     pub(super) held: Entity<Held>,
     asked: Option<(Entry, Wants)>,
+    folding: Option<Folding>,
     stands_still: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Opened {
+    head: f32,
+    words: f32,
+    width: Pixels,
+}
+
+fn held(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> (Entity<Held>, bool) {
+    let mut is_new = false;
+    let held = window.use_keyed_state(ids::HOME_ASK, cx, |_, cx| {
+        is_new = true;
+        cx.subscribe(cockpit, |held: &mut Held, _, change: &Change, cx| {
+            if let Change::AnswerLost(card) = change {
+                held.asks_again(*card);
+                cx.notify();
+            }
+        })
+        .detach();
+        Held::default()
+    });
+    (held, is_new)
 }
 
 impl Ask {
     pub(super) fn of(
         cockpit: &Entity<Cockpit>,
         waiting: &[Entry],
-        grows: Pixels,
+        (grows, rooms): (Pixels, &Entity<Rooms<Item>>),
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
-        let mut is_new = false;
-        let held = window.use_keyed_state(ids::HOME_ASK, cx, |_, cx| {
-            is_new = true;
-            cx.subscribe(cockpit, |held: &mut Held, _, change: &Change, cx| {
-                if let Change::AnswerLost(card) = change {
-                    held.asks_again(*card);
-                    cx.notify();
-                }
-            })
-            .detach();
-            Held::default()
-        });
+        let (held, is_new) = held(cockpit, window, cx);
         let chosen = held.read(cx).chosen;
         let at = now(cx);
         let answered = held.read(cx).just_answered(at);
         let stands_still = answered.is_some();
-        if stands_still {
-            window.request_animation_frame();
-        }
         let asked = answered.or_else(|| {
             let is_chosen = |entry: &&Entry| Some(entry.session.id) == chosen;
             let entry = waiting.iter().find(is_chosen).or(waiting.first())?.clone();
             let wants = Wants::of(&entry, cockpit.read(cx).state());
-            Some((entry, wants))
+            let asked = (entry, wants);
+            Some(held.read(cx).answered_already(&asked, at).unwrap_or(asked))
         });
         let shown = asked.clone();
-        held.update(cx, |held, _| match is_new {
-            true => held.begins_with(shown),
-            false => held.show(shown, grows, at),
-        });
+        if is_new {
+            held.update(cx, |held, _| held.begins_with(shown));
+        } else {
+            let next = shown.as_ref().map(|(entry, _)| entry.session.id);
+            let waits = |id| waiting.iter().any(|entry| entry.session.id == id);
+            let is_next = |item: &Item| next.is_some() && item.session() == next;
+            let turn = match held.read(cx).is_over(next, waits) {
+                true => rooms
+                    .update(cx, |rooms, _| rooms.lets_go(is_next, at))
+                    .map_or(Turn::Opens, Turn::TakesOver),
+                false => Turn::Swaps,
+            };
+            held.update(cx, |held, _| held.show(shown, turn, grows, at));
+        }
+        let moves = !cx.reduce_motion();
+        let folding = held.update(cx, |held, _| held.folding(at));
         Self {
             held,
             asked,
+            folding: folding.filter(|_| moves),
             stands_still,
         }
     }
@@ -92,35 +118,40 @@ impl Ask {
         width: Pixels,
         window: &mut Window,
         cx: &mut App,
-    ) -> Option<AnyElement> {
+    ) -> Vec<AnyElement> {
+        let folding = self.folding.as_ref();
+        let folding = folding.map(|folding| folding.drawn(cockpit, width, window, cx));
+        let asked = self.asked.as_ref();
+        let asked = asked.map(|asked| self.opened(cockpit, asked, keys, width, window, cx));
+        folding.into_iter().chain(asked).collect()
+    }
+
+    fn opened(
+        &self,
+        cockpit: &Entity<Cockpit>,
+        asked: &(Entry, Wants),
+        keys: &Keys,
+        width: Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
         let (at, moves) = (now(cx), !cx.reduce_motion());
         let held = self.held.read(cx);
-        let (since, room) = (held.since, held.room(at).filter(|_| moves));
-        if room.is_some() {
-            window.request_animation_frame();
-        }
-        let body = self.asked.as_ref().map(|asked| {
-            let whole = self.whole(cockpit, asked, keys, width, window, cx);
-            coming(words(since, window, cx)).child(whole)
-        });
-        if body.is_none() && room.is_none() {
-            return None;
-        }
-        let lane = home::SIGNS + space::S2;
-        let inside = div()
-            .relative()
-            .flex_none()
-            .w_full()
-            .px(lane)
-            .pt(home::OVER_THE_QUESTION)
-            .child(self.measured())
-            .children(body);
-        let frame = div()
-            .flex_none()
-            .mx(-lane)
-            .when_some(room, |frame, room| frame.h(room).overflow_hidden())
-            .child(inside);
-        Some(frame.into_any_element())
+        let (since, room, arrival) = (held.since, held.room(at), held.arrival());
+        let edge = Edge::shown(true, since, window, cx);
+        let words = match arrival.words_wait {
+            true => edge.words,
+            false => words(since, window, cx),
+        };
+        let head = match arrival.head_stands {
+            true => 1.0,
+            false => words,
+        };
+        let opened = Opened { head, words, width };
+        let whole = self.whole(cockpit, asked, keys, opened, window, cx);
+        framed(room.filter(|_| moves))
+            .child(inside().child(self.measured()).child(whole))
+            .into_any_element()
     }
 
     fn measured(&self) -> impl IntoElement + use<> {
@@ -144,20 +175,12 @@ impl Ask {
         cockpit: &Entity<Cockpit>,
         (entry, wants): &(Entry, Wants),
         keys: &Keys,
-        width: Pixels,
+        opened: Opened,
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
         let id = entry.session.id;
-        let question = div()
-            .w_full()
-            .pt(space::S1)
-            .type_opening()
-            .child(plain(wants.title.clone().into()));
-        let cut = wants.command.as_deref().map(|text| {
-            let width = width - space::S4 * 2.;
-            cut(text, Face::Code, home::COMMAND_LINES, width, window, cx)
-        });
+        let cut = cut_command(wants, opened.width, window, cx);
         let is_whole = cut.as_ref().is_some_and(|cut| cut.hidden == 0);
         let command = cut.map(|cut| command(&cut, cx));
         let asker = Asker {
@@ -182,24 +205,61 @@ impl Ask {
             h_flex().pt(space::S3).child(way)
         });
         let chat = options.is_some().then(|| {
-            to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
+            let way = to_the_chat(ids::HOME_ASK_CHAT.into(), cockpit, id)
                 .label(say::home::open_the_chat())
                 .word(cx.theme().muted_foreground, cx)
                 .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
-                .mr(-press::PAD)
+                .mr(-press::PAD);
+            div().flex_none().opacity(opened.words).child(way)
         });
-        v_flex()
-            .relative()
-            .w_full()
-            .child(asker.sight(cx))
-            .child(head(cockpit, &self.held, entry, keys, cx).children(chat))
-            .child(question)
+        let words = coming(opened.words)
+            .child(question(wants))
             .children(wants.follows.iter().map(|what| consequence(*what, cx)))
             .children(command)
             .children(options)
             .children(grant)
-            .children(answer)
+            .children(answer);
+        v_flex()
+            .relative()
+            .w_full()
+            .child(asker.sight(cx))
+            .child(
+                head(cockpit, &self.held, entry, keys, cx)
+                    .opacity(opened.head)
+                    .children(chat),
+            )
+            .child(words)
     }
+}
+
+pub(super) fn framed(room: Option<Pixels>) -> Div {
+    div()
+        .flex_none()
+        .mx(-(home::SIGNS + space::S2))
+        .when_some(room, |frame, room| frame.h(room).overflow_hidden())
+}
+
+pub(super) fn inside() -> Div {
+    div()
+        .relative()
+        .flex_none()
+        .w_full()
+        .px(home::SIGNS + space::S2)
+        .pt(home::OVER_THE_QUESTION)
+}
+
+pub(super) fn question(wants: &Wants) -> Div {
+    div()
+        .w_full()
+        .pt(space::S1)
+        .type_opening()
+        .child(plain(wants.title.clone().into()))
+}
+
+pub(super) fn cut_command(wants: &Wants, width: Pixels, window: &Window, cx: &App) -> Option<Cut> {
+    let width = width - space::S4 * 2.;
+    let text = wants.command.as_deref()?;
+    Some(cut(text, home::COMMAND_LINES, width, window, cx))
 }
 
 fn head(
@@ -254,7 +314,7 @@ fn head(
         .child(who)
 }
 
-fn consequence(what: Consequence, cx: &App) -> Div {
+pub(super) fn consequence(what: Consequence, cx: &App) -> Div {
     let theme = cx.theme();
     div()
         .w_full()
@@ -267,7 +327,7 @@ fn consequence(what: Consequence, cx: &App) -> Div {
         .child(what.said())
 }
 
-fn command(cut: &Cut, cx: &App) -> Div {
+pub(super) fn command(cut: &Cut, cx: &App) -> Div {
     let more = (cut.hidden > 0).then(|| {
         div()
             .type_meta()

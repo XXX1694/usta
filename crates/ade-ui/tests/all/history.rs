@@ -351,7 +351,7 @@ fn a_mistake_in_the_settings_is_told_and_its_repair_noticed(cx: &mut TestAppCont
     };
     frame(cx);
     assert!(told(cx));
-    cx.update(|window, _| assert!(window.find(ids::fault(ids::STRIP)).visible()));
+    cx.update(|window, _| assert!(window.find(ids::BAR_FAULT).visible()));
 
     fs::write(&file, "{\"terminal_font_size\": 15.0}").unwrap();
     cx.executor()
@@ -377,7 +377,7 @@ fn settings_can_be_reset_and_the_old_file_stays(cx: &mut TestAppContext) {
     assert_eq!(view, CenterView::Settings);
     cx.update(|window, _| {
         assert!(
-            window.try_find(ids::fault(ids::STRIP)).is_none(),
+            window.try_find(ids::BAR_FAULT).is_none(),
             "the page says it already"
         );
     });

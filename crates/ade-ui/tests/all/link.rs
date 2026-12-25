@@ -74,7 +74,7 @@ fn nothing_is_typed_into_the_agent_while_a_card_waits(cx: &mut TestAppContext) {
 
     cx.update(|window, cx| {
         assert!(window.try_find(ids::COMPOSER_SEND).is_none());
-        assert!(window.try_find(ids::COMPOSER_MODE).is_none());
+        assert!(window.try_find(ids::COMPOSER_CHOICES).is_none());
         window.click(ids::COMPOSER, cx);
         window.input("yes please", cx);
         window.press("enter", cx);
@@ -105,7 +105,7 @@ fn nothing_is_typed_into_the_agent_while_a_card_waits(cx: &mut TestAppContext) {
     );
     cx.update(|window, _| {
         assert_ne!(window.find(ids::COMPOSER_SEND).disabled(), Some(true));
-        assert_ne!(window.find(ids::COMPOSER_MODE).disabled(), Some(true));
+        assert_ne!(window.find(ids::COMPOSER_CHOICES).disabled(), Some(true));
     });
 }
 

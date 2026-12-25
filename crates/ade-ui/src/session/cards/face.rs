@@ -368,9 +368,14 @@ fn decide(mut buttons: Vec<Button>, lasting: Option<AnyElement>, plan: bool) -> 
         return rows.child(row(buttons).w_full()).child(under_the_wider);
     }
     let wider = buttons.split_off(buttons.len().min(AT_ONCE));
-    let under_the_wider = v_flex().flex_1().min_w_0().pl(press::TIGHT).gap(space::S1);
+    let under_the_wider = v_flex()
+        .flex_1()
+        .min_w(press::LASTING)
+        .pl(press::TIGHT)
+        .gap(space::S1);
     h_flex()
         .w_full()
+        .flex_wrap()
         .items_start()
         .gap(space::S1)
         .child(row(buttons).flex_none())

@@ -192,9 +192,10 @@ impl TeamView {
         if self.cockpit.read(cx).panel_is_apart() {
             return None;
         }
+        let hides_the_chat = self.cockpit.read(cx).team_is_whole();
         let session = self.session.read(cx);
         let open = everyone.flat_map(|member| member.asks());
-        let open = open.filter(|ask| !session.shows_card(ask.id));
+        let open = open.filter(|ask| hides_the_chat || !session.shows_card(ask.id));
         open.min_by_key(|ask| ask.from).map(|ask| ask.id)
     }
 
@@ -208,7 +209,8 @@ impl TeamView {
         let mut everyone = std::iter::once(&picture.main).chain(&picture.members);
         let session = self.session.read(cx);
         let mut asked = everyone.clone().flat_map(|member| member.asks());
-        let leads = !asked.any(|ask| session.shows_card(ask.id));
+        let hides_the_chat = self.cockpit.read(cx).team_is_whole();
+        let leads = hides_the_chat || !asked.any(|ask| session.shows_card(ask.id));
         let (member, ask) = everyone.find_map(|member| {
             let mut asks = member.asks().iter();
             let ask = asks.find(|ask| Some(ask.id) == beside)?;

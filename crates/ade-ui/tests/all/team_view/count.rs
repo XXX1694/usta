@@ -273,14 +273,16 @@ fn is_drawn_whole(set: &mut Set<'_>, id: impl Into<ElementId>) -> bool {
 
 #[gpui_kit::test]
 fn whatever_does_not_fit_is_left_out_and_never_cut(cx: &mut TestAppContext) {
-    for tongue in [Tongue::English, Tongue::Russian] {
+    for tongue in Tongue::ALL {
         let _here = here(tongue);
         for scene in [Scene::Team, Scene::TeamCrowd] {
             for size in [WIDE, (1000., 700.), NARROW] {
                 let mut set = set(scene, size, cx);
                 let line = ids::crew_told(set.key(0));
                 let told = set.label(line.clone());
-                let at_work = [" at work", " работа"].iter().any(|it| told.contains(it));
+                let at_work = [" at work", " работа", " жұмыста"]
+                    .iter()
+                    .any(|it| told.contains(it));
                 assert!(at_work, "{told} at {size:?}");
                 assert!(is_drawn_whole(&mut set, line), "{told} at {size:?}");
                 let beside = ids::TEAM_BESIDE_THE_FIGURE;

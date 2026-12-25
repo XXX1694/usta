@@ -9,7 +9,6 @@ use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
 use super::screen::Screen;
-use crate::agent_look::sign_of;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::role::Role;
@@ -82,7 +81,7 @@ impl Screen {
             return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
         }
         let who = self.cursors.read(cx).who();
-        let sign = sign_of(who.and_then(|who| who.agent.as_deref())).mark(size::SIGN);
+        let sign = self.cursors.read(cx).sign().mark(size::SIGN);
         match who.and_then(|who| who.kind.clone()) {
             Some(kind) => {
                 let id = ids::live_button(&self.key, "role");

@@ -41,7 +41,7 @@ type Sample = fn(&App) -> AnyElement;
 
 pub(crate) const PHONE: &str = "Phone";
 
-const SECTIONS: [(&str, Sample); 46] = [
+const SECTIONS: [(&str, Sample); 45] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -54,7 +54,6 @@ const SECTIONS: [(&str, Sample); 46] = [
     ("Segmented", look::segments),
     ("Column heads", look::heads),
     ("Effort", composer::effort),
-    ("Context", composer::context),
     ("Commands", composer::commands),
     ("Queue", composer::queue),
     ("Goal", composer::goal),

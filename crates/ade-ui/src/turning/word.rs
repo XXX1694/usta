@@ -34,6 +34,7 @@ pub struct Word {
     deed: Deed,
     turn: Turn,
     inks: Inks,
+    next: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -93,7 +94,31 @@ impl Widths {
 
 impl Word {
     pub fn new(deed: Deed, turn: Turn, inks: Inks) -> Self {
-        Self { deed, turn, inks }
+        Self {
+            deed,
+            turn,
+            inks,
+            next: None,
+        }
+    }
+
+    pub fn and_then(self, next: &'static str) -> Self {
+        Self {
+            next: Some(next),
+            ..self
+        }
+    }
+
+    pub fn said(&self) -> &'static str {
+        self.text(self.turn.to)
+    }
+
+    fn text(&self, stage: Stage) -> &'static str {
+        let next = self.next.filter(|_| self.turn.to == Stage::Rests);
+        match (stage, next) {
+            (Stage::Rests, Some(next)) => next,
+            _ => self.deed.word(stage),
+        }
     }
 
     fn shaped(&self, text: &'static str, ink: Hsla, window: &Window) -> ShapedLine {
@@ -109,7 +134,7 @@ impl Word {
 
     fn widths(&self, window: &Window) -> Widths {
         Widths(STAGES.map(|stage| {
-            let line = self.shaped(self.deed.word(stage), self.inks.rests, window);
+            let line = self.shaped(self.text(stage), self.inks.rests, window);
             line.width().ceil()
         }))
     }
@@ -188,7 +213,7 @@ impl Element for Word {
         cx: &mut App,
     ) {
         let Turn { from, to, passed } = self.turn;
-        let (before, after) = (self.deed.word(from), self.deed.word(to));
+        let (before, after) = (self.text(from), self.text(to));
         let whole = stem(before, after);
         let far = passed.min(TURNS);
         let slid = if from == to { 1.0 } else { opened(far) };

@@ -22,6 +22,11 @@ pub(super) struct Toggle {
     pub ringed: bool,
 }
 
+pub(super) struct Said {
+    pub words: String,
+    pub ink: Hsla,
+}
+
 pub(super) struct Line {
     pub id: ElementId,
     pub key: EventId,
@@ -31,7 +36,7 @@ pub(super) struct Line {
     pub tint: Option<Hsla>,
     pub label: RowLabel,
     pub extra: Option<AnyElement>,
-    pub said: Option<String>,
+    pub said: Option<Said>,
     pub toggle: Option<Toggle>,
 }
 
@@ -41,7 +46,7 @@ fn spoken(line: &Line) -> SharedString {
         Some(&line.named),
         Some(&label.text),
         label.code.as_ref(),
-        line.said.as_ref(),
+        line.said.as_ref().map(|said| &said.words),
         label.note.as_ref(),
     ];
     let parts: Vec<&str> = parts
@@ -99,7 +104,12 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         .text_color(quiet)
         .children(inline)
         .children(rest)
-        .children(said.map(|said| quiet_part(said).text_color(bright)))
+        .children(said.map(|said| {
+            quiet_part(said.words)
+                .type_body()
+                .text_color(said.ink)
+                .group_hover(ROW_GROUP, move |said| said.text_color(bright))
+        }))
         .children(label.code.map(|code| {
             mono(code, cx)
                 .min_w_0()

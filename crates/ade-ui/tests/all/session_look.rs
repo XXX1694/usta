@@ -43,7 +43,7 @@ fn desk<'a>(cx: &'a mut TestAppContext, title: &str, status: AgentStatus) -> Des
     let project = project("harbor_app");
     let mut session = session(&project, title, status).with_branch("feature/biometric-unlock");
     session.context = Some(ContextUsage {
-        used_tokens: 28_400,
+        used_tokens: 124_000,
         window_tokens: 200_000,
     });
     session.plan = Some(PlanUsage {
@@ -118,7 +118,7 @@ fn a_long_title_takes_the_room_the_facts_leave(cx: &mut TestAppContext) {
         assert!(name.right() <= bounds(desk.cx, ids::SESSION_PANEL_TOGGLE).left());
     }
     assert!(
-        shows(desk.cx, ids::TITLE_WAITING),
+        shows(desk.cx, ids::BAR_AGENTS),
         "the counter says that somebody waits"
     );
     assert!(!shows(desk.cx, ids::SESSION_STATUS), "and says it once");
@@ -140,20 +140,6 @@ fn the_composer_does_not_move_when_the_agent_starts_or_stops(cx: &mut TestAppCon
     assert!(shows(desk.cx, ids::SESSION_THINKING));
     assert_eq!(bounds(desk.cx, ids::COMPOSER), resting);
     assert_eq!(bounds(desk.cx, ids::SESSION_TIMELINE), feed);
-}
-
-#[gpui_kit::test]
-fn the_context_sits_in_the_composer_at_every_width(cx: &mut TestAppContext) {
-    let desk = desk(cx, "Biometric unlock", AgentStatus::Idle);
-    for width in [1440., 1000., 880.] {
-        resize(desk.cx, width, 700.);
-        let composer = bounds(desk.cx, ids::COMPOSER);
-        let figure = bounds(desk.cx, ids::USAGE_CONTEXT);
-        let send = bounds(desk.cx, ids::COMPOSER_SEND);
-        assert!(composer.contains(&figure.center()), "at {width}");
-        assert!(figure.right() <= send.left(), "at {width}");
-        assert!(send.right() <= composer.right(), "at {width}");
-    }
 }
 
 #[gpui_kit::test]

@@ -118,7 +118,7 @@ impl Answering {
         let mut focuses = self.focuses.iter();
         let has_the_keyboard = focuses.any(|focus| focus.is_focused(window));
         self.held.update(cx, |held, cx| {
-            held.sent = Some(Sent { card, index, at });
+            held.answers(Sent { card, index, at }, cx);
             if has_the_keyboard {
                 held.goes_on_from(session);
             }

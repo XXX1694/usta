@@ -13,12 +13,7 @@ use crate::support::{
     agent_says, agent_screen, cockpit, feed, frame, later, open, trace, use_fake_agent, wait_until,
 };
 
-const CONTROLS: [&str; 4] = [
-    ids::COMPOSER_MODEL,
-    ids::COMPOSER_EFFORT,
-    ids::COMPOSER_PLUS,
-    ids::COMPOSER_GOAL,
-];
+const CONTROLS: [&str; 2] = [ids::COMPOSER_CHOICES, ids::COMPOSER_PLUS];
 
 fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -> SessionId {
     let session = cx.update(|window, cx| {
@@ -53,9 +48,13 @@ fn a_goal_is_written_in_goal_mode_and_shown_until_it_is_stopped(cx: &mut TestApp
     });
     agent_says(&shell, cx, id, PermissionMode::Default);
     cx.update(|window, cx| {
-        assert_ne!(window.find(ids::COMPOSER_GOAL).disabled(), Some(true));
         assert!(window.try_find(ids::COMPOSER_GOAL_CANCEL).is_none());
-        window.click(ids::COMPOSER_GOAL, cx);
+        window.click(ids::COMPOSER, cx);
+        window.input("/goal", cx);
+    });
+    frame(cx);
+    cx.update(|window, cx| {
+        window.press("enter", cx);
     });
     frame(cx);
     cx.update(|window, cx| {
@@ -197,7 +196,7 @@ fn the_effort_slider_moves_with_the_arrows_and_enter_applies_it(cx: &mut TestApp
         agent_screen(&shell, id, cx).contains("ready")
     });
     agent_says(&shell, cx, id, PermissionMode::Default);
-    cx.update(|window, cx| window.click(ids::COMPOSER_EFFORT, cx));
+    cx.update(|window, cx| window.click(ids::COMPOSER_CHOICES, cx));
     frame(cx);
     cx.update(|window, cx| {
         assert!(window.try_find(ids::EFFORT_PANEL).is_some());
@@ -231,7 +230,7 @@ fn an_unknown_effort_opens_without_a_level_and_enter_sends_nothing(cx: &mut Test
     unknown.touch();
     unknown.updated_at += chrono::Duration::milliseconds(5);
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(unknown))]);
-    cx.update(|window, cx| window.click(ids::COMPOSER_EFFORT, cx));
+    cx.update(|window, cx| window.click(ids::COMPOSER_CHOICES, cx));
     frame(cx);
     cx.update(|window, cx| {
         assert!(window.try_find(ids::EFFORT_PANEL).is_some());

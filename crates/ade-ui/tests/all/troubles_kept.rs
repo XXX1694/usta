@@ -11,6 +11,7 @@ use ade_ui::cockpit::HomeKey;
 use ade_ui::storage::rested;
 use ade_ui::{Shell, ids};
 use chrono::TimeDelta;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::failing::{headline, offers, shows};
@@ -243,14 +244,21 @@ fn a_limit_near_its_end_says_when_it_resets(cx: &mut TestAppContext) {
         weekly_resets_at: None,
     });
     listed(&shell, cx, harbor, &session);
-    assert!(shows(ids::PLAN_NEAR, cx));
+    let limit = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find(ids::BAR_PLAN).label().map(ToString::to_string))
+    };
+    let near = limit(cx).unwrap();
+    assert!(
+        near.starts_with("93% of the 5-hour limit, resets"),
+        "{near}"
+    );
     session.plan = Some(PlanUsage {
         five_hour_percent: Some(40),
         ..session.plan.unwrap()
     });
     session.touch();
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(session))]);
-    assert!(!shows(ids::PLAN_NEAR, cx) && shows(ids::PLAN_USAGE, cx));
+    assert!(limit(cx).unwrap().starts_with("40% of the 5-hour limit"));
 }
 
 #[gpui_kit::test]

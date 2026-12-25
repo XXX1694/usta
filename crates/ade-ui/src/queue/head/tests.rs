@@ -131,3 +131,25 @@ fn a_window_that_has_passed_its_reset_is_empty_again() {
     let head = head(QueueRules::default(), &[], Some(old));
     assert_eq!(head.bar.map(|bar| bar.used), Some(0));
 }
+
+#[test]
+fn a_project_nobody_opened_claude_in_is_named_over_the_queue() {
+    let harbor = ade_core::ProjectId::new();
+    let unopened = || Some((harbor, "harbor_app".to_owned()));
+    let usual = head(QueueRules::default(), &[], Some(plan(10, 10)));
+    assert_eq!(usual.clone().beside_an_unopened(None), usual);
+    let named = usual.beside_an_unopened(unopened());
+    assert_eq!(named.opens(), Some(harbor));
+    assert!(named.is_bright() && named.has_a_line_over() && !named.shows_a_bar());
+    let told = said_in(Tongue::Russian, || named.told(time::now()));
+    assert!(
+        told.starts_with("В harbor_app Claude ещё не открывали."),
+        "{told}"
+    );
+    let paused = QueueRules {
+        paused: true,
+        ..QueueRules::default()
+    };
+    let paused = head(paused, &[], None).beside_an_unopened(unopened());
+    assert_eq!(paused.opens(), None, "a pause is told first");
+}

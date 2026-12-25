@@ -32,12 +32,13 @@ impl Flight {
         (passed < FALL + OPENS).then_some(Self(passed))
     }
 
-    pub(super) fn room(self) -> f32 {
-        opened(self.0.saturating_sub(FALL_ROOM))
+    pub(super) fn has_room(self) -> bool {
+        self.0 >= FALL_ROOM
     }
 
-    pub(super) fn plate(self) -> f32 {
-        opened(self.0.saturating_sub(FALL))
+    fn extent(self) -> Pixels {
+        let (large, small) = (size::LOGO.px(), size::ICON_SM.px());
+        large + (small - large) * opened(self.0.saturating_sub(FALL_ROOM))
     }
 
     pub(super) fn words(self) -> f32 {
@@ -78,11 +79,11 @@ pub(super) fn keeps_its_place(slot: &Slot) -> impl IntoElement + use<> {
     .size_full()
 }
 
-pub(super) fn over_the_sidebar(
+pub(super) fn down_to_the_bar(
     release: Release,
     flight: Flight,
     slot: &Slot,
-) -> impl IntoElement + use<> {
+) -> impl IntoElement + Styled + use<> {
     let slot = Rc::clone(slot);
     canvas(
         |_, _, _| (),
@@ -93,16 +94,12 @@ pub(super) fn over_the_sidebar(
             let to = slot - bounds.origin;
             let fallen = flight.fallen((to.x.into(), to.y.into()));
             let at = bounds.origin + point(fallen.at.0.into(), fallen.at.1.into());
-            let extent = size::LOGO.px();
+            let extent = flight.extent();
             let place = Bounds::centered_at(at, gpui_kit::size(extent, extent));
             let mood = Mood::Falls(fallen.tilt);
             paint_at(&release, place, mood, fallen.seen, window, cx);
         },
     )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full()
 }
 
 pub(crate) fn steps_of_a_fall(release: Release) -> impl IntoElement + use<> {
@@ -158,8 +155,10 @@ mod tests {
             assert!(now >= before, "{passed}");
             before = now;
         }
-        assert_eq!((at(700).room(), at(1_200).plate()), (0.0, 0.0));
-        assert_eq!((at(1_200).room(), at(1_280).words()), (1.0, 0.0));
+        assert!(!at(700).has_room() && at(770).has_room());
+        assert_eq!(at(700).extent(), size::LOGO.px());
+        assert_eq!(at(1_200).extent(), size::ICON_SM.px());
+        assert_eq!(at(1_280).words(), 0.0);
         assert!(!at(1_199).has_landed() && at(1_200).has_landed());
         assert_eq!(Flight::after(Duration::from_millis(1_630)), None);
     }

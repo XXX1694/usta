@@ -75,6 +75,8 @@ pub struct Prefs {
     pub text_size: TextSize,
     #[serde(deserialize_with = "known_or_usual")]
     pub density: Density,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub status_bar: bool,
     #[serde(deserialize_with = "known_or_usual")]
     pub phone_asks: PhoneAsks,
     #[serde(deserialize_with = "known_or_usual")]
@@ -128,6 +130,7 @@ impl Default for Prefs {
             look: LookChoice::default(),
             text_size: TextSize::default(),
             density: Density::default(),
+            status_bar: true,
             phone_asks: PhoneAsks::default(),
             queue_phone: false,
             local_model: LocalModel::default(),
