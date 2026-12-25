@@ -9,7 +9,7 @@ use super::others::{CURRENCY, PAYMENTS, TRANSFERS, WIDGET};
 use super::player::Player;
 use super::receipts_steps::read;
 use super::teller::Teller;
-use super::{Shows, Staged};
+use super::{Returns, Shows, Staged};
 use crate::demo::script::Step;
 use crate::session::AgentStatus;
 
@@ -342,5 +342,6 @@ pub fn minute(now: DateTime<Utc>) -> Staged {
         turns,
         left_at: None,
         player: Player::new(tellers, lead, STAR.cues).waiting_for(&STAR),
+        returns: Returns::default(),
     }
 }
