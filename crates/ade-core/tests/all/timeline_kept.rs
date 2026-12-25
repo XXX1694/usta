@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use ade_core::{
     GateStatus, PermissionDecision, QuestionAnswer, SessionId, Stage, Timeline, TimelineChange,
@@ -174,4 +174,91 @@ fn a_card_that_still_waits_for_the_user_is_never_dropped() {
         push(&mut timeline, card),
         Some(TimelineChange::Changed { at: 0 })
     );
+}
+
+struct Watched {
+    timeline: Timeline,
+    given: Vec<Weak<TraceEvent>>,
+}
+
+impl Watched {
+    fn hear(&mut self, event: TraceEvent) {
+        let event = Arc::new(event);
+        self.given.push(Arc::downgrade(&event));
+        self.timeline.apply(event);
+    }
+
+    fn held(&self) -> usize {
+        let held = self.given.iter().filter(|event| event.strong_count() > 0);
+        held.count()
+    }
+}
+
+#[test]
+fn a_timeline_is_cut_by_what_it_holds_and_not_by_its_rows() {
+    let session = SessionId::new();
+    let mut watched = Watched {
+        timeline: Timeline::default(),
+        given: Vec::new(),
+    };
+    let mut most = 0;
+    for turn in 0..40 {
+        watched.hear(event(session, TraceKind::Message, &format!("Turn {turn}")));
+        for step in 0..30 {
+            watched.hear(command(session, &format!("step {step}"), Some(0), "ok"));
+        }
+        if watched.timeline.holds_more_than(200) {
+            assert!(watched.timeline.keep_events(150));
+        }
+        most = most.max(watched.held());
+    }
+    assert_eq!(watched.given.len(), 40 * 31);
+    assert!(watched.timeline.len() < 100, "rows alone would not cut it");
+    assert!(most <= 200 + 31, "{most} events are held");
+    let last = watched.timeline.items().last().unwrap();
+    assert_eq!(row(last).events().len(), 30);
+}
+
+#[test]
+fn a_row_larger_than_the_limit_stays_and_is_not_cut_for_every_step() {
+    let session = SessionId::new();
+    let mut timeline = Timeline::default();
+    push(&mut timeline, event(session, TraceKind::Message, "Begin"));
+    let mut cuts = 0;
+    for step in 0..50 {
+        push(
+            &mut timeline,
+            command(session, &format!("step {step}"), Some(0), "ok"),
+        );
+        if timeline.holds_more_than(20) {
+            cuts += 1;
+            timeline.keep_events(15);
+        }
+    }
+    assert_eq!(timeline.len(), 1);
+    assert_eq!(row(&timeline.items()[0]).events().len(), 50);
+    assert!(cuts <= 7, "looked {cuts} times");
+}
+
+#[test]
+fn the_outputs_from_before_can_be_let_go_and_told_again() {
+    let session = SessionId::new();
+    let mut watched = Watched {
+        timeline: Timeline::default(),
+        given: Vec::new(),
+    };
+    for index in 0..60 {
+        watched.hear(edit(session, &format!("lib/{index}.dart"), 1, 0));
+        watched.hear(event(session, TraceKind::Message, &format!("Note {index}")));
+    }
+    assert!(watched.timeline.keep_events(20));
+    assert_eq!(watched.timeline.file_changes().len(), 60);
+    let earlier = watched.held();
+    let revision = watched.timeline.outputs_revision();
+
+    watched.timeline.forget_what_was_before();
+    assert_eq!(watched.timeline.file_changes().len(), 10);
+    assert_eq!(watched.timeline.edited_count(), 60, "the number stays true");
+    assert_eq!(earlier - watched.held(), 50);
+    assert!(watched.timeline.outputs_revision() > revision);
 }

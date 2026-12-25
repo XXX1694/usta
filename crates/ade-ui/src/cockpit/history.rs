@@ -53,6 +53,7 @@ impl Cockpit {
             .timeline(id)
             .is_some_and(|timeline| !timeline.is_empty());
         self.look_for_earlier(id);
+        self.read_what_was_before(id, cx);
         if shown || !self.loaded.insert(id) {
             return;
         }

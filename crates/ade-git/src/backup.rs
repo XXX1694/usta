@@ -1,25 +1,30 @@
 use std::cmp::Reverse;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 
+use ade_core::disk;
 use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
 
 use crate::error::GitError;
 
+const OWN_FILE: u32 = 0o600;
 const STAMP: &str = "%Y%m%dT%H%M%SZ";
 const KEPT_DAYS: i64 = 30;
 const KEPT_PATCHES: usize = 200;
 
 pub(crate) fn write(git_dir: &Path, patch: &[u8]) -> Result<PathBuf, GitError> {
     let folder = shelf(git_dir);
-    fs::create_dir_all(&folder)?;
+    disk::create_own_folder(&folder)?;
     let now = Utc::now();
     let stamp = now.format(STAMP);
     let mut number = 1u32;
     loop {
         let path = folder.join(format!("{stamp}-{number}.patch"));
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
+        let mut new = OpenOptions::new();
+        let new = new.write(true).create_new(true).mode(OWN_FILE);
+        match new.open(&path) {
             Ok(mut file) => {
                 file.write_all(patch)?;
                 file.sync_all()?;
