@@ -53,19 +53,23 @@ impl Named {
         let row = |symbol: &Symbol, sought: &Sought| {
             Rc::new(symbol_row(symbol, is_here, sought.lit(&symbol.name)))
         };
+        let is_met = |symbol: &Symbol, sought: &Sought| {
+            sought.hit([&symbol.name.clone().into()], []).is_some()
+        };
         let met = |sought: &Sought| -> Vec<Rc<Row>> {
             let all = self.here.iter().flatten();
-            let named =
-                all.filter(|symbol| sought.hit([&symbol.name.clone().into()], []).is_some());
+            let named = all.filter(|symbol| is_met(symbol, sought));
             named.map(|symbol| row(symbol, sought)).collect()
         };
         let mut rows = match is_here {
             true => met(sought),
-            false => self
-                .found
-                .iter()
-                .map(|symbol| row(symbol, sought))
-                .collect(),
+            false => {
+                let found = self.found.iter();
+                let (first, others): (Vec<_>, Vec<_>) =
+                    found.partition(|symbol| is_met(symbol, sought));
+                let all = first.into_iter().chain(others);
+                all.map(|symbol| row(symbol, sought)).collect()
+            }
         };
         if rows.is_empty() && is_here {
             rows = met(&sought.on_the_other_keyboard());
