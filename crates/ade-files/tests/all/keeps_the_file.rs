@@ -1,7 +1,7 @@
 use std::fs;
 use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use ade_files::{Access, Encoding, Ends, Found, Refused, Why, open};
 
@@ -34,7 +34,7 @@ fn changes_one_letter(room: &Room, path: &Path) {
         fs::read(path).unwrap().escape_ascii().to_string(),
         with_the_letter(&bytes).escape_ascii().to_string()
     );
-    assert_eq!(Look::at(path), look);
+    Look::at(path).is_the_same_as(&look);
     assert_eq!(room.names(), names, "something was left beside the file");
     assert!(fs::metadata(path).unwrap().modified().unwrap() > modified);
     let after = opened(path);
@@ -178,6 +178,10 @@ fn a_second_fork_of_an_old_mac_file() {
     let path = room.file("old.txt", b"x\n");
     let fork = path.join("..namedfork").join("rsrc");
     fs::write(&fork, vec![7; 300_000]).unwrap();
+    let began = Instant::now();
+    while !run("/usr/bin/xattr", &[], &path).contains("ResourceFork") {
+        assert!(began.elapsed().as_secs() < 60, "macOS never listed it");
+    }
     changes_one_letter(&room, &path);
     assert_eq!(fs::read(&fork).unwrap(), vec![7; 300_000]);
 }

@@ -29,13 +29,40 @@ impl Look {
             rules: rules(path),
         }
     }
+
+    pub fn is_the_same_as(&self, before: &Self) {
+        let told = |look: &Self| -> Vec<String> {
+            let Self {
+                mode,
+                owner,
+                flags,
+                born,
+                links,
+                ..
+            } = look;
+            let first = format!("{mode:o} {owner:?} {flags} {born:?} {links}");
+            [vec![first], look.notes.clone(), look.rules.clone()].concat()
+        };
+        let (now, then) = (told(self), told(before));
+        let differs = now.iter().zip(&then).filter(|(now, then)| now != then);
+        let short = |told: &String| told.chars().take(200).collect::<String>();
+        let first = differs.map(|(now, then)| [short(now), short(then)]);
+        let first: Vec<_> = first.take(3).collect();
+        assert!(first.is_empty() && now.len() == then.len(), "{first:#?}");
+    }
 }
 
 fn notes(path: &Path) -> Vec<String> {
-    run("/usr/bin/xattr", &["-l", "-x"], path)
-        .lines()
-        .map(str::to_owned)
-        .collect()
+    let told = run("/usr/bin/xattr", &["-l", "-x"], path);
+    let mut notes: Vec<String> = Vec::new();
+    for line in told.lines() {
+        match notes.last_mut() {
+            Some(note) if !line.ends_with(':') => note.push_str(line),
+            _ => notes.push(line.to_owned()),
+        }
+    }
+    notes.sort();
+    notes
 }
 
 fn rules(path: &Path) -> Vec<String> {

@@ -62,7 +62,7 @@ pub fn names(folder: &Path) -> Vec<String> {
 }
 
 pub fn is_secret(path: &Path) -> bool {
-    path.file_name().is_some_and(|name| name == ".env")
+    path.extension().is_some_and(|end| end == "env") || path.file_name() == Some(".env".as_ref())
 }
 
 pub fn opened(path: &Path) -> Opened {
