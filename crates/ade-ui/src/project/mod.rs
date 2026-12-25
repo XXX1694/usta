@@ -6,6 +6,7 @@ mod import;
 mod kit;
 mod left_behind;
 mod limits;
+mod logs;
 mod model;
 mod run;
 mod worktrees;
@@ -82,14 +83,16 @@ pub struct ProjectView {
     written_for: Option<ProjectId>,
     parked: HashMap<ProjectId, Forms>,
     scroll: ScrollHandle,
-    _observers: [Subscription; 2],
+    _observers: [Subscription; 3],
 }
 
 impl ProjectView {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let desk = cockpit.read(cx).desk().clone();
+        let sources = cockpit.read(cx).sources().clone();
         let observers = [
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe(&sources, |_, _, cx| cx.notify()),
             cx.observe(&desk, |this, _, cx| {
                 if this.tab == ProjectTab::Scenarios {
                     cx.notify();

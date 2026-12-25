@@ -1,5 +1,6 @@
 use ade_core::{AgentKind, AgentStatus, Toil};
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Disableable, Icon, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -186,6 +187,10 @@ pub fn mono(text: impl Into<SharedString>, cx: &App) -> Div {
         .font_family(theme.mono_font_family.clone())
         .type_code()
         .child(text.into())
+}
+
+pub fn plain(text: SharedString) -> impl IntoElement + use<> {
+    text.clone().test_text(text)
 }
 
 fn figure(count: u32, exact: bool) -> String {

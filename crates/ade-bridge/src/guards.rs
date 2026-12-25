@@ -1,22 +1,32 @@
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
+use ade_core::guard::{self, Guard};
+use ade_core::strangers::Strangers;
+use ade_core::wish::{Place, Wish};
 use ade_core::{BusEvent, EventBus, Listening, SessionId};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use tokio::sync::Notify;
 
 use crate::agent::Agent;
-use crate::event::{HookEvent, HookKind};
+use crate::denial::asked;
+use crate::describe::guard_of;
+use crate::event::{HookEvent, HookKind, ToolCall};
+use crate::foreign::does_more_than_read;
 use crate::{orchestrator_guard, window_guard};
 
 const MEETS_IT_WITHIN: Duration = Duration::from_secs(1);
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Duty {
     hands_over: bool,
+    own_branch: Option<String>,
+    folder: PathBuf,
+    strangers: Option<Strangers>,
     since: DateTime<Utc>,
 }
 
@@ -41,42 +51,105 @@ impl Guards {
         }
     }
 
-    async fn hands_over(&self, session: SessionId) -> bool {
+    async fn duty(&self, session: SessionId) -> Option<Duty> {
         let known = async {
             loop {
                 let met = self.duties.met.notified();
                 let mut met = pin!(met);
                 met.as_mut().enable();
                 if let Some(duty) = self.duties.of(session) {
-                    return duty.hands_over;
+                    return duty;
                 }
                 met.await;
             }
         };
         let told = tokio::time::timeout(MEETS_IT_WITHIN, known).await;
-        told.unwrap_or_else(|_| {
+        if told.is_err() {
             tracing::warn!(%session, "a guard does not know this session and lets it pass");
-            false
-        })
+        }
+        told.ok()
     }
 
-    pub(crate) async fn refusal(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
+    pub(crate) async fn verdict(&self, session: SessionId, event: &HookEvent) -> Verdict {
         let HookKind::PreToolUse(call) = &event.kind else {
-            return None;
+            return Verdict::default();
         };
-        let window = window_guard::verdict(&call.tool_name, &call.tool_input);
-        if window.is_some() || !Agent::of(&event.common).is_main() {
-            return window;
+        if let Some(ban) = window_guard::verdict(&call.tool_input) {
+            return Verdict::refuses(ban);
         }
-        let ban = orchestrator_guard::verdict(&call.tool_name, &call.tool_input)?;
-        self.hands_over(session).await.then_some(ban)
+        let duty = self.duty(session).await;
+        let hands_over = duty.as_ref().is_some_and(|duty| duty.hands_over);
+        if hands_over && Agent::of(&event.common).is_main() {
+            let ban = orchestrator_guard::verdict(&call.tool_name, &call.tool_input);
+            if let Some(ban) = ban {
+                return Verdict::refuses(ban);
+            }
+        }
+        let reason = match &duty {
+            Some(duty) => duty.asks(event, call).await,
+            None => {
+                let guard = guard_of(&call.tool_name, &call.tool_input, Place::default());
+                reason(guard, None)
+            }
+        };
+        Verdict {
+            refusal: None,
+            question: reason.map(|reason| asked(&reason)),
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Verdict {
+    pub(crate) refusal: Option<Value>,
+    pub(crate) question: Option<Value>,
+}
+
+impl Verdict {
+    fn refuses(ban: Value) -> Self {
+        Self {
+            refusal: Some(ban),
+            question: None,
+        }
+    }
+}
+
+fn reason(guard: Option<Guard>, strangers: Option<&Strangers>) -> Option<String> {
+    let wants = guard.map(|guard| format!("{}.", Wish::from(guard.act).wants()));
+    let said: Vec<String> = wants
+        .into_iter()
+        .chain(strangers.map(Strangers::said))
+        .collect();
+    let too = ade_words::cards::asks_in_auto_too();
+    (!said.is_empty()).then(|| format!("{} {too}", said.join(" ")))
+}
+
+impl Duty {
+    async fn asks(&self, event: &HookEvent, call: &ToolCall) -> Option<String> {
+        let (tool, input) = (&call.tool_name, &call.tool_input);
+        let at = event.common.cwd.as_deref();
+        let real = self.real_folder(at).await;
+        let place = Place {
+            folder: Some(real.as_deref().unwrap_or(&self.folder)),
+            at,
+            own_branch: self.own_branch.as_deref(),
+        };
+        let strangers = self.strangers.as_ref();
+        let strangers = strangers.filter(|_| does_more_than_read(tool, input, place));
+        reason(guard_of(tool, input, place), strangers)
+    }
+
+    async fn real_folder(&self, at: Option<&Path>) -> Option<PathBuf> {
+        let at = at.filter(|at| !at.starts_with(&self.folder))?;
+        let real = tokio::fs::canonicalize(&self.folder).await.ok()?;
+        at.starts_with(&real).then_some(real)
     }
 }
 
 impl Duties {
     fn of(&self, session: SessionId) -> Option<Duty> {
         let known = self.known.read().unwrap_or_else(PoisonError::into_inner);
-        known.get(&session).copied()
+        known.get(&session).cloned()
     }
 }
 
@@ -85,10 +158,13 @@ fn learn(duties: &Duties, event: &BusEvent) {
         BusEvent::Session(session) => {
             let told = Duty {
                 hands_over: session.orchestrates && !session.team_by_size,
+                own_branch: guard::own_branch(session).map(str::to_owned),
+                folder: session.project_root.clone(),
+                strangers: session.strangers.clone().filter(Strangers::are_watched),
                 since: session.updated_at,
             };
             let mut known = duties.known.write().unwrap_or_else(PoisonError::into_inner);
-            let duty = known.entry(session.id).or_insert(told);
+            let duty = known.entry(session.id).or_insert_with(|| told.clone());
             if told.since >= duty.since {
                 *duty = told;
             }

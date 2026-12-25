@@ -1,17 +1,15 @@
 use serde_json::Value;
 
 use crate::denial::denied;
+use crate::describe::shell_line;
 
 pub const REASON: &str = "In Usta a phone runs inside Usta's Preview panel, never in a window of \
 its own. Do not start an emulator or the Simulator app from the shell. Call the usta tool \
 list_devices, then device_start with the device, then open_app. To put a build on that device, \
 install it with adb -s <serial> install <apk> or xcrun simctl install <udid> <app>.";
 
-pub fn verdict(tool_name: &str, input: &Value) -> Option<Value> {
-    if tool_name != "Bash" {
-        return None;
-    }
-    let command = input.get("command").and_then(Value::as_str)?;
+pub fn verdict(input: &Value) -> Option<Value> {
+    let command = shell_line(input)?;
     opens_device_window(command).then(|| denied(REASON))
 }
 
@@ -91,16 +89,19 @@ mod tests {
     }
 
     #[test]
-    fn only_bash_is_judged() {
-        let input = json!({ "command": "open -a Simulator" });
-        assert!(verdict("Write", &input).is_none());
-        let denied = verdict("Bash", &input);
+    fn whatever_carries_a_command_is_judged_and_nothing_else() {
+        let denied = verdict(&json!({ "command": "open -a Simulator" }));
         assert_eq!(
             denied
                 .as_ref()
                 .map(|value| &value["hookSpecificOutput"]["permissionDecision"]),
             Some(&json!("deny"))
         );
-        assert!(verdict("Bash", &json!({ "command": "ls" })).is_none());
+        for input in [
+            json!({ "command": "ls" }),
+            json!({ "file_path": "a.md", "content": "open -a Simulator" }),
+        ] {
+            assert!(verdict(&input).is_none());
+        }
     }
 }

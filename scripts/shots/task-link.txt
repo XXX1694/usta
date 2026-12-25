@@ -1,0 +1,6 @@
+# scene preview
+# env USTA_STAGE_SERVICES=linked
+key cmd-n
+wait 900
+type https://harbor.atlassian.net/browse/PAY-7
+wait 600
