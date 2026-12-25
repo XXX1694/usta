@@ -44,6 +44,7 @@ mod revert_staged;
 mod secrets_of;
 mod snapshot;
 mod staged;
+mod strange_config;
 mod support;
 mod taken_back;
 mod unfinished;
