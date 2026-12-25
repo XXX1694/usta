@@ -25,14 +25,24 @@ impl Anchors {
         Self { usage, usta }
     }
 
-    fn comes_into_sight(&self, chapter: Chapter, window: &mut Window, cx: &mut App) {
+    fn comes_into_sight(
+        &self,
+        chapter: Chapter,
+        (led, scroll): (&Entity<Led>, &ScrollHandle),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let page = window.current_view();
         let anchor = match chapter {
             Chapter::Usage => &self.usage,
             Chapter::Usta => &self.usta,
         };
         anchor.scroll_to(window, cx);
-        window.on_next_frame(move |_, cx| cx.notify(page));
+        let (led, scroll) = (led.clone(), scroll.clone());
+        window.on_next_frame(move |_, cx| {
+            led.update(cx, |led, _| led.stands_at = Some(scroll.offset()));
+            cx.notify(page);
+        });
     }
 
     pub(super) fn follow(
@@ -51,23 +61,16 @@ impl Anchors {
                     stands_at: None,
                 };
             });
-            self.comes_into_sight(to, window, cx);
+            self.comes_into_sight(to, (&led, scroll), window, cx);
             return;
         }
         let Led { to, stands_at } = *led.read(cx);
-        let Some(to) = to else {
+        let Some(to) = to.filter(|_| is_counted) else {
             return;
         };
-        let offset = scroll.offset();
-        let was_moved = stands_at.is_some_and(|stands_at| stands_at != offset);
-        led.update(cx, |led, _| {
-            led.stands_at = Some(offset);
-            if was_moved || is_counted {
-                led.to = None;
-            }
-        });
-        if is_counted && !was_moved {
-            self.comes_into_sight(to, window, cx);
+        led.update(cx, |led, _| led.to = None);
+        if stands_at.is_none_or(|stands_at| stands_at == scroll.offset()) {
+            self.comes_into_sight(to, (&led, scroll), window, cx);
         }
     }
 }
