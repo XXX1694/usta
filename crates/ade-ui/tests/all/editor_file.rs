@@ -274,9 +274,8 @@ fn an_unsaved_private_text_is_nowhere_on_the_disk(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
     desk.file(".env", "KEY=1\n");
     let document = desk.open(".env");
-    let asks = |desk: &Desk<'_>| {
-        document.read_with(desk.cx, |document, _| document.would_be_lost())
-    };
+    let asks =
+        |desk: &Desk<'_>| document.read_with(desk.cx, |document, _| document.would_be_lost());
     assert_eq!(desk.reasons(&document), [Reason::Private]);
     assert!(!asks(&desk));
     desk.types(&document, "KEY", "mine=2\n");
