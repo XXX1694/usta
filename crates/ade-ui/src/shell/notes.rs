@@ -77,6 +77,7 @@ impl Shell {
         let Some(session) = view.state().session(id).cloned() else {
             return;
         };
+        let group = view.state().ways().open_one(id).cloned();
         let open = view.is_in_sight(id);
         let watching = open && window.is_window_active();
         let listed = view.view() == CenterView::Home || view.sidebar_shown();
@@ -94,7 +95,7 @@ impl Shell {
             None if of_the_pr => None,
             None => self.notifier.session(&session),
         };
-        let group = view.state().ways().open_one(id);
+        let group = group.as_deref();
         let note = match group {
             None => note,
             Some(_) if session.agent_status != AgentStatus::NeedsYou => None,

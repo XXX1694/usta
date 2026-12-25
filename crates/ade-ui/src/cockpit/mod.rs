@@ -203,6 +203,7 @@ pub struct Cockpit {
     person: Option<Person>,
     demo_ground: Option<DemoGround>,
     decided: decisions::Decisions,
+    tried: variants::Tried,
     small: small::Small,
     stand_ins: stand_in::StandIns,
     at_the_host: queued::AtTheHost,
@@ -282,6 +283,7 @@ impl Cockpit {
             person: None,
             demo_ground: None,
             decided: decisions::Decisions::default(),
+            tried: variants::Tried::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
             at_the_host: queued::AtTheHost::default(),
@@ -401,6 +403,9 @@ impl Cockpit {
         self.hear_prs(&batch, cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
+        if changes.contains(&Change::Ways) {
+            self.may_open_what_was_tried(cx);
+        }
         if changes.contains(&Change::Projects) {
             self.review_hooks(cx);
             self.look_at_the_ground(cx);

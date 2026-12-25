@@ -196,6 +196,16 @@ impl NewSessionForm {
             .collect()
     }
 
+    fn rows_of_the_choice(&self, place: Place, cx: &Context<Self>) -> Vec<Div> {
+        if let Some(several) = self.tries(cx) {
+            let rows = self.rows_of_several(several, cx).into_iter();
+            return rows.chain(self.costs_of_several(several, cx)).collect();
+        }
+        let rows = self.place_rows(place, cx).into_iter();
+        let rows = rows.chain(self.choice_rows(cx));
+        rows.chain(self.offer_of_several(cx)).collect()
+    }
+
     fn agent_row(&self, cx: &Context<Self>) -> Div {
         let tabs = h_flex().w_full().child(self.agent_field(cx));
         let remark = self.remark(cx).map(|remark| hint(remark, cx));
@@ -234,7 +244,20 @@ impl NewSessionForm {
         ]
     }
 
+    pub(super) fn cancel_button(&self, cx: &Context<Self>) -> Button {
+        Button::new(ids::NEW_SESSION_CANCEL)
+            .label(say::new_session::cancel())
+            .word(cx.theme().foreground, cx)
+            .mr(-press::PAD)
+            .track_focus(&self.cancel_focus)
+            .idle(cx, self.is_waiting())
+            .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)))
+    }
+
     pub(super) fn answers(&self, cx: &Context<Self>) -> Div {
+        if let Some(several) = self.tries(cx) {
+            return self.answers_of_several(several, cx);
+        }
         let misses = self.misses_a_step(cx);
         let failed = self.fault(cx).is_some_and(|fault| fault.main.is_some());
         let mends = misses || failed;
@@ -252,13 +275,7 @@ impl NewSessionForm {
             })
             .track_focus(&self.start_focus)
             .on_click(cx.listener(|form, _, window, cx| form.start(window, cx)));
-        let cancel = Button::new(ids::NEW_SESSION_CANCEL)
-            .label(say::new_session::cancel())
-            .word(cx.theme().foreground, cx)
-            .mr(-press::PAD)
-            .track_focus(&self.cancel_focus)
-            .idle(cx, self.is_waiting())
-            .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)));
+        let cancel = self.cancel_button(cx);
         div()
             .w_full()
             .pl(measure::LABEL + measure::LABEL_GAP)
@@ -306,8 +323,7 @@ impl Render for NewSessionForm {
             .children(self.offer_of_issues(cx))
             .children(self.link_row(cx))
             .child(labelled(say::new_session::project(), project, cx))
-            .children(self.place_rows(place, cx))
-            .children(self.choice_rows(cx))
+            .children(self.rows_of_the_choice(place, cx))
             .children(in_the_way)
             .when(self.is_waiting(), |rows| {
                 rows.relative()

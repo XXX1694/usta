@@ -97,6 +97,7 @@ impl ProjectView {
         let observers = [
             cx.observe(&cockpit, |this, _, cx| {
                 this.follow_knowledge(cx);
+                this.follow_to_the_copies(cx);
                 cx.notify();
             }),
             cx.observe(&sources, |_, _, cx| cx.notify()),
@@ -114,6 +115,16 @@ impl ProjectView {
             parked: HashMap::new(),
             scroll: ScrollHandle::new(),
             _observers: observers,
+        }
+    }
+
+    fn follow_to_the_copies(&mut self, cx: &mut Context<Self>) {
+        let Some(project) = self.shown(cx) else {
+            return;
+        };
+        let leads = |it: &mut Cockpit, _: &mut Context<Cockpit>| it.leads_to_copies(project);
+        if self.cockpit.update(cx, leads) {
+            self.show(ProjectTab::Worktrees, cx);
         }
     }
 

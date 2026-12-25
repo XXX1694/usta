@@ -156,10 +156,17 @@ impl Cockpit {
         wants: QueueDo,
         cx: &Context<Self>,
     ) -> Task<Option<Result<(), DraftRefused>>> {
+        self.asks_the_queue_as(QueueAsk::new(wants), cx)
+    }
+
+    pub(super) fn asks_the_queue_as(
+        &self,
+        ask: QueueAsk,
+        cx: &Context<Self>,
+    ) -> Task<Option<Result<(), DraftRefused>>> {
         let Some(host) = self.at_the_host.host.clone() else {
             return Task::ready(None);
         };
-        let ask = QueueAsk::new(wants);
         cx.background_spawn(async move { host.asks_the_queue(ask).await })
     }
 }

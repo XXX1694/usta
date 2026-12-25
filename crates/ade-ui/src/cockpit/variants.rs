@@ -6,8 +6,8 @@ use ade_bridge::readiness::{Account, Method};
 use ade_core::forecast::{Forecast, Ground, PlanStep, Prices};
 use ade_core::variants::LEAST_SPACE;
 use ade_core::{
-    ModelChoice, PlanSeen, ProjectId, QueueDo, SessionId, Store, VariantGroup, VariantGroupId,
-    VariantsDo, time,
+    DraftRefused, ModelChoice, PlanSeen, ProjectId, QueueAsk, QueueDo, SessionId, Store,
+    VariantGroup, VariantGroupId, VariantsDo, VariantsDraft, time,
 };
 use ade_git::{CommitId, FileDiff, GitError, Pool};
 use gpui_kit::{AppContext as _, Context, Task};
@@ -104,7 +104,43 @@ impl Before {
     }
 }
 
+#[derive(Debug, Default)]
+pub(super) struct Tried {
+    awaits: Option<VariantGroupId>,
+    leads_to_copies: Option<ProjectId>,
+}
+
 impl Cockpit {
+    pub fn asks_to_try(
+        &mut self,
+        draft: VariantsDraft,
+        opens: bool,
+        cx: &Context<Self>,
+    ) -> Task<Option<Result<(), DraftRefused>>> {
+        let ask = QueueAsk::new(QueueDo::Variants(VariantsDo::Add(Box::new(draft))));
+        self.tried.awaits = opens.then(|| VariantGroupId::from_uuid(ask.request));
+        self.asks_the_queue_as(ask, cx)
+    }
+
+    pub(super) fn may_open_what_was_tried(&mut self, cx: &mut Context<Self>) {
+        let ways = self.state.ways();
+        let come = self.tried.awaits.filter(|id| ways.group(*id).is_some());
+        if let Some(group) = come {
+            self.tried.awaits = None;
+            self.open_variants(group, cx);
+        }
+    }
+
+    pub fn open_copies_of(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        self.tried.leads_to_copies = Some(project);
+        self.open_project(project, cx);
+    }
+
+    pub(crate) fn leads_to_copies(&mut self, project: ProjectId) -> bool {
+        let leads = self.tried.leads_to_copies.take_if(|to| *to == project);
+        leads.is_some()
+    }
+
     pub fn looks_before_variants(
         &self,
         project: ProjectId,

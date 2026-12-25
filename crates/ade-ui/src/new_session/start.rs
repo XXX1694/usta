@@ -1,4 +1,4 @@
-use ade_core::{ProjectId, SessionId};
+use ade_core::{Begins, ProjectId, SessionId};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
 
@@ -31,6 +31,9 @@ impl NewSessionForm {
     }
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tries(cx).is_some() {
+            return self.start_all(Begins::Now, window, cx);
+        }
         if demo::is_waiting(cx) {
             return self.start_the_demo(window, cx);
         }
