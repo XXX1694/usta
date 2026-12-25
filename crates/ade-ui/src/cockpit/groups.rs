@@ -53,7 +53,7 @@ impl GroupKey {
         match HomeKey::of(session) {
             HomeKey::NeedsYou => Some(Self::NeedsYou),
             HomeKey::Working => Some(Self::Working),
-            HomeKey::Review | HomeKey::Idle => None,
+            HomeKey::Away | HomeKey::Review | HomeKey::Idle => None,
         }
     }
 }
@@ -125,14 +125,16 @@ pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HomeKey {
     NeedsYou,
+    Away,
     Working,
     Review,
     Idle,
 }
 
 impl HomeKey {
-    pub const ORDER: [HomeKey; 4] = [
+    pub const ORDER: [HomeKey; 5] = [
         HomeKey::NeedsYou,
+        HomeKey::Away,
         HomeKey::Working,
         HomeKey::Review,
         HomeKey::Idle,
@@ -141,6 +143,7 @@ impl HomeKey {
     pub fn title(self) -> &'static str {
         match self {
             HomeKey::NeedsYou => say::signal::needs_you(),
+            HomeKey::Away => say::home::while_away(),
             HomeKey::Working => say::home::working(),
             HomeKey::Review => say::home::ready(),
             HomeKey::Idle => say::home::at_rest(),
@@ -150,6 +153,7 @@ impl HomeKey {
     pub(crate) fn name(self) -> &'static str {
         match self {
             HomeKey::NeedsYou => "needs-you",
+            HomeKey::Away => "away",
             HomeKey::Working => "working",
             HomeKey::Review => "review",
             HomeKey::Idle => "at-rest",

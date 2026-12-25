@@ -81,7 +81,7 @@ impl Cockpit {
         self.remark(id, |session| session.archived = archived, cx);
     }
 
-    fn remark(
+    pub(super) fn remark(
         &mut self,
         id: SessionId,
         edit: impl FnOnce(&mut TaskSession),

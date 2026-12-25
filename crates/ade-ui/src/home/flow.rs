@@ -7,6 +7,7 @@ use gpui_kit::{
     AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
 };
 
+use super::away::Away;
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::leaf::Columns;
@@ -25,9 +26,10 @@ pub(super) struct Flow<'a> {
     pub(super) held: &'a Entity<Held>,
     pub(super) keys: &'a Keys,
     pub(super) columns: Columns,
+    pub(super) away: &'a Away,
 }
 
-fn heading(key: HomeKey, height: Pixels, cx: &App) -> AnyElement {
+fn heading(key: HomeKey, height: Pixels, aside: Option<impl IntoElement>, cx: &App) -> AnyElement {
     let title = key.title();
     v_flex()
         .id(ids::home_section(key.name()))
@@ -38,14 +40,16 @@ fn heading(key: HomeKey, height: Pixels, cx: &App) -> AnyElement {
         .h(height)
         .justify_end()
         .child(
-            div()
+            h_flex()
+                .justify_between()
                 .pb(home::UNDER_A_SECTION)
                 .border_b_1()
                 .border_color(cx.theme().border)
                 .type_caption()
                 .line_height(size::META_LINE)
                 .text_color(cx.theme().muted_foreground)
-                .child(title),
+                .child(title)
+                .children(aside.map(|aside| h_flex().h(size::META_LINE).child(aside))),
         )
         .test_support()
         .into_any_element()
@@ -59,7 +63,11 @@ impl Flow<'_> {
             Item::Row(entry, name, _) => {
                 session_row(cockpit, entry, name, keys, self.columns, cx).into_any_element()
             }
-            Item::Heading(key) => heading(*key, item.room(), cx),
+            Item::Heading(key) => {
+                let aside = self.away.beside_the_title(cockpit, cx);
+                let aside = aside.filter(|_| *key == HomeKey::Away);
+                heading(*key, item.room(), aside, cx)
+            }
             Item::More(key, rest) => self.more(*key, *rest, window, cx),
         }
     }

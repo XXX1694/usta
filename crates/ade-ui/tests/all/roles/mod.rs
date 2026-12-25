@@ -67,6 +67,7 @@ const CLOCKS: &[&str] = &[
     "release/update.rs",
     "smoke.rs",
     "stage/phones.rs",
+    "storage/listens.rs",
     "storage/tidy.rs",
 ];
 
