@@ -31,7 +31,12 @@ fn begin(cx: &mut TestAppContext) -> Set<'_> {
         stage::begin(&shell, stage::scene_toolbox(), &bus, window, cx);
     });
     frame(cx);
-    Set { cockpit, bus, cx }
+    Set {
+        shell,
+        cockpit,
+        bus,
+        cx,
+    }
 }
 
 impl Set<'_> {
@@ -234,4 +239,12 @@ fn a_demo_that_waits_for_start_opens_no_folder_and_no_terminal(cx: &mut TestAppC
     assert!(!set.cx.did_prompt_for_paths());
     press(set.cx, "cmd-n");
     assert!(set.cx.update(|window, cx| window.has_active_dialog(cx)));
+
+    let mut set = set;
+    set.starts();
+    let before = set.place();
+    for keys in ["ctrl-`", "ctrl-shift-`", "cmd-r"] {
+        press(set.cx, keys);
+        assert_eq!(set.place(), before, "{keys} leads to no terminal");
+    }
 }
