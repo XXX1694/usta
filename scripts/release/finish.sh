@@ -15,10 +15,13 @@ esac
 build="$(echo "$told" | sed -n 's/^build=//p')"
 version="$(echo "$tag" | sed 's/^v\(.*\)-beta\..*$/\1/')"
 
-green="$(gh run list --workflow check --commit "$commit" --status success --limit 1 --json databaseId --jq '.[].databaseId')"
-[ -n "$green" ] || refuse "GitHub has no green check of $commit"
 made="$(gh run list --workflow dmg --commit "$commit" --limit 5 --json databaseId,headBranch --jq ".[] | select(.headBranch == \"$tag\") | .databaseId" | head -n 1)"
 [ -n "$made" ] || refuse "GitHub has not built an image for it"
+green="$(gh run list --workflow check --commit "$commit" --status success --limit 1 --json databaseId --jq '.[].databaseId')"
+if [ -z "$green" ]; then
+  parts="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name | startswith("check / ")) | .conclusion')"
+  [ -n "$parts" ] && [ -z "$(echo "$parts" | grep -v '^success$')" ] || refuse "GitHub has no green check of $commit"
+fi
 ended="$(gh run view "$made" --json jobs --jq '.jobs[] | select(.name == "image") | .conclusion')"
 [ "$ended" = success ] || refuse "the image of GitHub is not there yet (${ended:-it is being built})"
 

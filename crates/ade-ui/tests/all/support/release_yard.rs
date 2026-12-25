@@ -21,7 +21,7 @@ case "$1 $2" in
 "release list") cat "$0.tags" ;;
 "release view") cat "$0.draft" 2>/dev/null || exit 1 ;;
 "run list") case "$*" in *"--workflow check"*) cat "$0.green" 2>/dev/null ;; *) cat "$0.made" 2>/dev/null ;; esac || true ;;
-"run view") cat "$0.ended" 2>/dev/null || true ;;
+"run view") case "$*" in *"check / "*) cat "$0.parts" 2>/dev/null ;; *) cat "$0.ended" 2>/dev/null ;; esac || true ;;
 "run download") touch "$7/Usta.dmg" ;;
 "api repos/{owner}/{repo}/commits/tags/"*) cat "$0.named" 2>/dev/null || git rev-parse --verify --quiet "refs/tags/${2##*/}^{commit}" ;;
 esac"#;

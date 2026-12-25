@@ -150,10 +150,15 @@ fn what_github_built_and_checked_is_signed_here_and_goes_out() {
     let github = |name: &str, says: &str| {
         fs::write(yard.path(&format!("bin/gh.{name}")), says).unwrap();
     };
-    refuses("GitHub has no green check of ");
-    github("green", "11\n");
     refuses("GitHub has not built an image for it");
     github("made", "22\n");
+    refuses("GitHub has no green check of ");
+    github("parts", "success\nfailure\nsuccess\n");
+    refuses("GitHub has no green check of ");
+    github("parts", "success\nsuccess\nsuccess\n");
+    refuses("the image of GitHub is not there yet (it is being built)");
+    github("parts", "");
+    github("green", "11\n");
     refuses("the image of GitHub is not there yet (it is being built)");
     github("ended", "failure\n");
     refuses("the image of GitHub is not there yet (failure)");

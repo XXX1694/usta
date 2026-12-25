@@ -64,8 +64,6 @@ jobs:
     if: ${{ !cancelled() && (github.ref_type != 'tag' || needs.tag.outputs.published == 'false') }}
     runs-on: macos-26
     timeout-minutes: 90
-    outputs:
-      signed: ${{ steps.build.outputs.signed }}
     env:
       USTA_BUILD: ${{ needs.tag.outputs.build || github.run_number }}
     steps:
@@ -86,34 +84,17 @@ jobs:
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
-      - name: The certificate of the releases
-        if: github.ref_type == 'tag'
-        env:
-          CERTIFICATE: ${{ secrets.USTA_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.USTA_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.USTA_APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.USTA_APPLE_PASSWORD }}
-          APPLE_TEAM: ${{ secrets.USTA_APPLE_TEAM }}
-        run: ./scripts/release/keychain.sh
-
       - name: Build the disk image
-        id: build
         run: |
-          ./scripts/release/identity.sh > "$RUNNER_TEMP/identity"
-          set -a; . "$RUNNER_TEMP/identity"; set +a
           ./scripts/bundle-macos.sh
           version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
           mv "target/bundle/Usta-$version.dmg" target/bundle/Usta.dmg
           ./scripts/release/image.sh target/bundle/Usta.dmg "$version" "$USTA_BUILD"
-          ./scripts/release/notes.sh target/bundle/Usta.dmg | tee target/bundle/notes.md
-          [ "$USTA_SIGN" = - ] || echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
           name: Usta
-          path: |
-            target/bundle/Usta.dmg
-            target/bundle/notes.md
+          path: target/bundle/Usta.dmg
           if-no-files-found: error
 
       - uses: actions/cache/save@v6
@@ -127,22 +108,32 @@ jobs:
 
   publish:
     needs: [tag, check, image]
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' && needs.image.outputs.signed == 'true' && (needs.check.result == 'success' || needs.tag.outputs.checked == 'true') }}
-    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' && needs.image.result == 'success' && (needs.check.result == 'success' || needs.tag.outputs.checked == 'true') }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: release
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: Usta
+      - name: The certificate of the releases
+        id: certificate
+        env:
+          CERTIFICATE: ${{ secrets.USTA_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.USTA_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.USTA_APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.USTA_APPLE_PASSWORD }}
+          APPLE_TEAM: ${{ secrets.USTA_APPLE_TEAM }}
+        run: ./scripts/release/keychain.sh >> "$GITHUB_OUTPUT"
 
-      - name: Release
+      - name: Sign, notarize, publish
+        if: steps.certificate.outputs.certificate == 'here'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: ./scripts/release/upload.sh "$GITHUB_REF_NAME" Usta.dmg
+        run: ./scripts/release/finish.sh "$GITHUB_REF_NAME"
