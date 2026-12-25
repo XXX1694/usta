@@ -60,7 +60,14 @@ impl Yard<'_> {
     }
 
     fn renames(&mut self, name: &str) {
-        self.presses("f2 cmd-a");
+        let before = (self.here(), self.rows());
+        self.presses("f2");
+        let now = (self.here(), self.rows());
+        assert!(
+            self.named().is_some(),
+            "no name to change: {before:?}, {now:?}"
+        );
+        self.presses("cmd-a");
         self.cx.simulate_input(name);
         frame(self.cx);
         self.presses("enter");
