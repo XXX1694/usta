@@ -42,6 +42,11 @@ pub(in crate::home) struct Rung {
     pub(in crate::home) is_open: bool,
 }
 
+fn in_a_slot(sign: impl IntoElement) -> AnyElement {
+    let slot = h_flex().w(size::ICON).justify_center().child(sign);
+    slot.into_any_element()
+}
+
 fn first_words(said: &str) -> String {
     let first = said.split_once(". ").map_or(said, |(first, _)| first);
     first.trim_end_matches('.').to_owned()
@@ -133,8 +138,8 @@ impl Rung {
 
     fn sign(&self, cx: &App) -> Option<AnyElement> {
         match &self.stands {
-            Stands::Over(over) => Some(over.sign(cx).into_any_element()),
-            Stands::Works => Some(dot(cx.theme().ring).into_any_element()),
+            Stands::Over(over) => Some(in_a_slot(over.sign(cx))),
+            Stands::Works => Some(in_a_slot(dot(cx.theme().ring))),
             Stands::Waits => None,
         }
     }
@@ -153,7 +158,7 @@ impl Rung {
             },
         };
         let is_loud = is_grave || matches!(self.stands, Stands::Waits);
-        let is_near = acts == Acts::Shown;
+        let is_near = acts == Acts::Shown || self.is_open;
         let said = div()
             .w_full()
             .truncate()
