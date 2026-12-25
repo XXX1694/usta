@@ -83,10 +83,6 @@ impl Kept {
         }
     }
 
-    pub(crate) fn is_private(&self, asked: &Path) -> bool {
-        self.subject(asked, &name_for_the_shelf(asked)).is_private
-    }
-
     pub fn keep(&self, asked: &Path, bytes: &[u8]) -> io::Result<bool> {
         let path = name_for_the_shelf(asked);
         if self.subject(asked, &path).is_private {

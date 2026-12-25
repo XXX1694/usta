@@ -56,13 +56,13 @@ jobs:
           if-no-files-found: ignore
 
       - name: Leave only what others wrote
-        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/super/ci-linux')
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
         run: |
           cargo clean --workspace --target aarch64-apple-darwin
           rm -rf target/check
 
       - uses: actions/cache/save@v6
-        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/super/ci-linux')
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || steps.cache.outputs.cache-matched-key == '')
         with:
           path: |
             ~/.cargo/registry
