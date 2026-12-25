@@ -1,7 +1,9 @@
 use std::fs;
 use std::path::Path;
 
-use ade_project::{DecisionStatus, MadeIn, NewDecision, decide, decisions};
+use ade_project::{
+    DecisionStatus, MadeIn, NewDecision, decide, decisions, keys_to_cut, mark_the_replaced,
+};
 
 fn one_cart() -> NewDecision {
     NewDecision {
@@ -26,7 +28,8 @@ fn a_decision_is_a_file_that_people_and_git_can_read() {
     let root = tempfile::tempdir().unwrap();
     assert!(decisions(root.path()).is_empty());
     let kept = decide(root.path(), &one_cart()).unwrap();
-    assert_eq!(kept.keys_cut, 0);
+    assert_eq!(keys_to_cut(&one_cart()), 0);
+    assert!(!kept.leaves_the_earlier);
     assert_eq!(
         fs::read_to_string(&kept.file).unwrap(),
         "---\n\
@@ -126,8 +129,8 @@ fn a_key_never_reaches_the_file_and_a_plain_note_is_still_told() {
         what: format!("Ship with {secret} from the vault."),
         ..one_cart()
     };
+    assert_eq!(keys_to_cut(&new), 1);
     let kept = decide(root.path(), &new).unwrap();
-    assert_eq!(kept.keys_cut, 1);
     assert!(!fs::read_to_string(&kept.file).unwrap().contains(secret));
 
     let folder = kept.file.parent().unwrap();
@@ -142,4 +145,31 @@ fn a_key_never_reaches_the_file_and_a_plain_note_is_still_told() {
         ..one_cart()
     };
     assert!(decide(root.path(), &empty).is_err());
+}
+
+#[test]
+fn a_decision_of_the_main_folder_is_left_alone_from_a_copy_and_replaced_after_the_merge() {
+    let (main, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let before = decide(main.path(), &one_cart()).unwrap().file;
+    let text = fs::read_to_string(&before).unwrap();
+    let new = NewDecision {
+        title: "Two carts".to_owned(),
+        replaces: Some(before.clone()),
+        ..one_cart()
+    };
+    let kept = decide(copy.path(), &new).unwrap();
+    assert!(kept.leaves_the_earlier);
+    assert_eq!(fs::read_to_string(&before).unwrap(), text);
+    assert_eq!(decisions(copy.path()).len(), 1, "one file, not two");
+
+    let mut both = decisions(copy.path());
+    both.extend(decisions(main.path()));
+    mark_the_replaced(&mut both);
+    let by = Some(name(&kept.file));
+    assert_eq!(both[1].status, DecisionStatus::Replaced(by.clone()));
+
+    fs::copy(&kept.file, before.with_file_name(name(&kept.file))).unwrap();
+    let merged = decisions(main.path());
+    let earlier = merged.iter().find(|one| one.file == before).unwrap();
+    assert_eq!(earlier.status, DecisionStatus::Replaced(by));
 }

@@ -4,6 +4,9 @@ use crate::error::GitError;
 use crate::private::is_private;
 use crate::run::Git;
 
+const MOST_NEW_FILES: usize = 50;
+const NEW: &str = "new file:";
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToCommit {
     pub files: String,
@@ -18,8 +21,19 @@ pub fn to_commit(root: &Path) -> Result<ToCommit, GitError> {
         .split('\0')
         .filter(|name| !name.is_empty() && !is_private(name))
         .collect();
+    let new = git.run(&["ls-files", "--others", "--exclude-standard", "-z"])?;
+    let new = String::from_utf8_lossy(&new).into_owned();
+    let new: Vec<String> = new
+        .split('\0')
+        .filter(|name| !name.is_empty() && !is_private(name))
+        .take(MOST_NEW_FILES)
+        .map(|name| format!("{NEW} {name}\n"))
+        .collect();
     if open.is_empty() {
-        return Ok(ToCommit::default());
+        return Ok(ToCommit {
+            files: new.concat(),
+            diff: String::new(),
+        });
     }
     let told = |how: &[&str]| {
         let whole: Vec<&str> = how.iter().chain(&["--"]).chain(&open).copied().collect();
@@ -27,7 +41,7 @@ pub fn to_commit(root: &Path) -> Result<ToCommit, GitError> {
             .map(|told| String::from_utf8_lossy(&told).into_owned())
     };
     Ok(ToCommit {
-        files: told(&["diff", "HEAD", "--no-ext-diff", "--stat"])?,
+        files: told(&["diff", "HEAD", "--no-ext-diff", "--stat"])? + &new.concat(),
         diff: told(&[
             "diff",
             "HEAD",

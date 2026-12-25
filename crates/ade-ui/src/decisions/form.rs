@@ -2,13 +2,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::time;
-use ade_project::{DecisionStatus, NewDecision};
+use ade_project::{DecisionStatus, NewDecision, keys_to_cut};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::{ActiveTheme, WindowExt as _, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, Entity, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, Div, Entity, TestSupportExt, Window, div};
 
 use super::{DAY, Said, title_of};
 use crate::choice::{Hang, Options, choice};
@@ -57,6 +57,8 @@ impl DecisionForm {
             .filter(|kept| kept.decision.status == DecisionStatus::Accepted)
             .cloned()
             .collect();
+        cx.observe(&what, |_, _, cx| cx.notify()).detach();
+        cx.observe(&why, |_, _, cx| cx.notify()).detach();
         Self {
             cockpit,
             said,
@@ -89,11 +91,8 @@ impl DecisionForm {
         })
     }
 
-    pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.is_saving {
-            return;
-        }
-        let new = NewDecision {
+    fn wanted(&self, cx: &App) -> NewDecision {
+        NewDecision {
             title: self.title.read(cx).value().trim().to_owned(),
             what: self.what.read(cx).value().trim().to_owned(),
             why: self.why.read(cx).value().trim().to_owned(),
@@ -103,7 +102,14 @@ impl DecisionForm {
                 .to_string(),
             made_in: Some(self.said.made_in.clone()),
             replaces: self.replaced_file(),
-        };
+        }
+    }
+
+    pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_saving {
+            return;
+        }
+        let new = self.wanted(cx);
         if new.title.is_empty() || new.what.is_empty() {
             self.note = Some(say::knowledge::needs_both().to_owned());
             cx.notify();
@@ -120,9 +126,9 @@ impl DecisionForm {
                 this.is_saving = false;
                 match saved {
                     Ok(saved) => {
-                        if saved.keys_cut > 0 {
-                            let cut = say::knowledge::keys_were_cut(saved.keys_cut);
-                            toasts::push(Toast::info(cut), window, cx);
+                        if saved.leaves_the_earlier {
+                            let told = say::knowledge::replaced_with_the_merge();
+                            toasts::push(Toast::info(told), window, cx);
                         }
                         window.close_dialog(cx);
                     }
@@ -190,6 +196,8 @@ impl Render for DecisionForm {
                 .then(say::knowledge::comes_with_the_merge),
         ];
         let told = told.into_iter().flatten().collect::<Vec<_>>().join(" ");
+        let cut = keys_to_cut(&self.wanted(cx));
+        let cut = (cut > 0).then(|| page::hint(say::knowledge::keys_will_be_cut(cut), cx));
         let danger = cx.theme().danger;
         let note = self.note.clone().map(|note| {
             div()
@@ -203,6 +211,7 @@ impl Render for DecisionForm {
             .pl(measure::LABEL + measure::LABEL_GAP)
             .gap(space::S2)
             .child(page::hint(told, cx))
+            .children(cut)
             .children(note);
         v_flex()
             .w_full()

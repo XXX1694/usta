@@ -52,12 +52,13 @@ pub(super) fn why(why: NotLoaded) -> &'static str {
         NotLoaded::ByHandOnly => say::knowledge::by_hand_only(),
         NotLoaded::Overshadowed => say::knowledge::overshadowed(),
         NotLoaded::Unreadable => say::knowledge::unreadable(),
-        NotLoaded::Unknown => say::knowledge::nobody_knows_why(),
+        NotLoaded::Unknown => say::knowledge::not_named(),
     }
 }
 
 pub(super) fn not_loaded(source: &Source) -> Option<String> {
     match source.loads {
+        Loads::Not(NotLoaded::Unknown) => Some(why(NotLoaded::Unknown).to_owned()),
         Loads::Not(reason) => Some(say::knowledge::did_not_load(why(reason))),
         _ => None,
     }

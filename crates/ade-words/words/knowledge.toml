@@ -167,9 +167,9 @@ ru = "есть другой с тем же именем"
 en = "the file cannot be read"
 ru = "файл не читается"
 
-[nobody_knows_why]
-en = "Usta does not know why"
-ru = "Usta не знает почему"
+[not_named]
+en = "Claude Code did not name it at the start"
+ru = "Claude Code не назвал его в начале"
 
 [disagree]
 with = ["what"]
@@ -404,10 +404,14 @@ ru = "Файл в .ade/decisions. Коммитите его вы."
 en = "It reaches the project with the merge."
 ru = "В проект придёт вместе со слиянием."
 
-[keys_were_cut]
+[keys_will_be_cut]
 with = ["n: count"]
-en = { one = "{n} key was cut out", other = "{n} keys were cut out" }
-ru = { one = "Вырезан {n} ключ", few = "Вырезано {n} ключа", many = "Вырезано {n} ключей" }
+en = { one = "{n} key will be cut out", other = "{n} keys will be cut out" }
+ru = { one = "{n} ключ будет вырезан", few = "{n} ключа будут вырезаны", many = "{n} ключей будут вырезаны" }
+
+[replaced_with_the_merge]
+en = "The earlier decision is in the project. It counts as replaced after the merge."
+ru = "Прежнее решение лежит в проекте. Заменённым оно станет после слияния."
 
 [where_it_was_made]
 en = "Where it was made"

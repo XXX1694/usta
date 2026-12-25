@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{EventId, ProjectId, SessionId};
-use ade_project::{Decided, Decision, MadeIn, NewDecision, decide, decisions};
+use ade_core::{EventId, ProjectId, SessionId, Store};
+use ade_project::{Decided, Decision, MadeIn, NewDecision, decide, decisions, mark_the_replaced};
 use chrono::{DateTime, Utc};
 use gpui_kit::{AppContext as _, Context, Task};
 use uuid::Uuid;
@@ -13,6 +13,7 @@ use super::{Cockpit, SpokenPlace};
 pub struct Kept {
     pub project: ProjectId,
     pub decision: Decision,
+    pub is_talk_kept: bool,
 }
 
 #[derive(Default)]
@@ -76,12 +77,14 @@ impl Cockpit {
             }
         }
         let demo = self.demo_ground.clone().zip(places.first().cloned());
+        let store = self.store.clone();
         let read = cx.background_spawn(async move {
+            let store = store.as_deref();
             let Some((ground, (project, _))) = demo else {
-                return all_in(places);
+                return all_in(places, store);
             };
             ground.stand();
-            all_in(vec![(project, ground.root)])
+            all_in(vec![(project, ground.root)], store)
         });
         self.decided.looking = Some(cx.spawn(async move |this, cx| {
             let known = read.await;
@@ -118,7 +121,11 @@ impl Cockpit {
         let event = id(&made_in.event)?;
         let (seconds, part) = event.get_timestamp()?.to_unix();
         let at = DateTime::<Utc>::from_timestamp(i64::try_from(seconds).ok()?, part)?;
-        self.known_session(session)?;
+        let is_kept = |kept: &&Arc<Kept>| kept.decision.made_in.as_ref() == Some(made_in);
+        let mut kept = self.decided.known.iter().filter(is_kept);
+        if self.known_session(session).is_none() && !kept.any(|kept| kept.is_talk_kept) {
+            return None;
+        }
         Some(SpokenPlace {
             session,
             event: EventId::from_uuid(event),
@@ -127,19 +134,43 @@ impl Cockpit {
     }
 }
 
-fn all_in(places: Vec<(ProjectId, PathBuf)>) -> Vec<Arc<Kept>> {
-    let mut found: Vec<Arc<Kept>> = Vec::new();
+fn all_in(places: Vec<(ProjectId, PathBuf)>, store: Option<&Store>) -> Vec<Arc<Kept>> {
+    let mut of_projects: Vec<(ProjectId, Vec<Decision>)> = Vec::new();
     for (project, root) in places {
+        let at = of_projects.iter().position(|(known, _)| *known == project);
+        let at = at.unwrap_or_else(|| {
+            of_projects.push((project, Vec::new()));
+            of_projects.len() - 1
+        });
+        let known = &mut of_projects[at].1;
         for decision in decisions(&root) {
             let name = decision.file.file_name();
-            let is_known = found
-                .iter()
-                .any(|kept| kept.project == project && kept.decision.file.file_name() == name);
-            if !is_known {
-                found.push(Arc::new(Kept { project, decision }));
+            if !known.iter().any(|other| other.file.file_name() == name) {
+                known.push(decision);
             }
         }
     }
+    let mut found = Vec::new();
+    for (project, mut known) in of_projects {
+        mark_the_replaced(&mut known);
+        found.extend(known.into_iter().map(|decision| {
+            Arc::new(Kept {
+                project,
+                is_talk_kept: is_talk_kept(&decision, store),
+                decision,
+            })
+        }));
+    }
     found.sort_by(|left, right| right.decision.date.cmp(&left.decision.date));
     found
+}
+
+fn is_talk_kept(decision: &Decision, store: Option<&Store>) -> bool {
+    let session = decision
+        .made_in
+        .as_ref()
+        .and_then(|made_in| Uuid::parse_str(&made_in.session).ok())
+        .map(SessionId::from_uuid);
+    let kept = store.zip(session).map(|(store, id)| store.session(id));
+    matches!(kept, Some(Ok(Some(_))))
 }

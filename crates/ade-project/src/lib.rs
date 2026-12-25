@@ -24,7 +24,10 @@ pub use config::{
     CONFIG_FILE, Check, Config, DEFAULT_RETRIES, DEFAULT_SLOTS, DEFAULT_TIMEOUT_SECONDS, Gates,
     RETRY_RANGE, Run, SLOT_RANGE, TIMEOUT_RANGE, Worktrees,
 };
-pub use decisions::{Decided, Decision, DecisionStatus, MadeIn, NewDecision, decide, decisions};
+pub use decisions::{
+    Decided, Decision, DecisionStatus, MadeIn, NewDecision, decide, decisions, keys_to_cut,
+    mark_the_replaced,
+};
 pub use detect::{Detection, detect, profile, stack_labels};
 pub use ended::{Ended, why_it_ended};
 pub use error::ProjectError;

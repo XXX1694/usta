@@ -12,8 +12,11 @@ fn what_goes_into_a_commit_is_told_without_the_secret_files() {
     assert_eq!(to_commit(&root).unwrap(), Default::default());
     repo.write("src/cart.ts", "two\n");
     repo.write(".env.shared", "TOKEN=very-private-word\n");
+    repo.write("src/total.ts", "new\n");
+    repo.write(".env", "TOKEN=another-private-word\n");
     let told = to_commit(&root).unwrap();
+    assert!(told.files.contains("new file: src/total.ts"));
     assert!(told.files.contains("src/cart.ts") && told.diff.contains("+two"));
     let whole = format!("{}{}", told.files, told.diff);
-    assert!(!whole.contains(".env") && !whole.contains("very-private-word"));
+    assert!(!whole.contains(".env") && !whole.contains("private-word"));
 }
