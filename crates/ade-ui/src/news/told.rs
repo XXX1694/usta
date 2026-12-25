@@ -107,7 +107,7 @@ mod tests {
     fn every_piece_has_its_clip_and_words_that_fit() {
         for piece in NEWEST_FIRST.iter() {
             assert!(piece.clip.is_some(), "{}", (piece.title)());
-            for tongue in [say::Tongue::English, say::Tongue::Russian] {
+            for tongue in say::Tongue::ALL {
                 let said = |words: fn() -> &'static str| say::said_in(tongue, words);
                 let (title, line) = (said(piece.title), said(piece.line));
                 assert!(title.chars().count() <= TITLE, "{title}");
