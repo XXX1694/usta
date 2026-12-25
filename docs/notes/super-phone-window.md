@@ -16,4 +16,5 @@
 
 - The sign of the phone stands before Pin. Quiet and without a word while there is no link; with a link the word "On the phone" in the ink of the text. Never turquoise (it is no agent) and never amber (nothing waits). In a tight head the quiet sign goes into the session's menu.
 - The word opens in `motion::BASE` when the link comes, and is simply there with Reduce motion. Its card is a popover of `width::PHONE` 296: the state, one quiet line, one neutral action. The code is black on a white plate in every theme, 3 px a module, four modules of quiet around it.
-- A request that is answered elsewhere keeps its card, whole, with "Answer on the phone or in the terminal" and one button; its options stand without digits and without a hover.
+- A request that is answered elsewhere keeps its card, whole, with "Answer on the phone or in the terminal" and one button; its options stand without digits and without a hover. The sidebar and Home say what it asks, as for any other question, and the button of Home leads to the terminal of the agent.
+- "You denied it, but it ran" is bold, stays, and goes to a line of its own when the chat is narrow; the command is always seen.

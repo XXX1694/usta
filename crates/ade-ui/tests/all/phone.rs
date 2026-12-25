@@ -10,6 +10,7 @@ use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
+use crate::support::pointer::bounds;
 use crate::support::wakeups::let_cards_rest;
 use crate::support::{cockpit, feed, frame, next_reply, open, open_session, project, trace};
 
@@ -256,6 +257,11 @@ fn a_denial_that_did_not_hold_is_seen_without_opening_anything(cx: &mut TestAppC
         desk.label(ids::decided(id)),
         "You denied it, but it ran: it was allowed elsewhere"
     );
+    desk.cx.simulate_resize(size(px(880.), px(640.)));
+    let_cards_rest(desk.cx);
+    let row = bounds(desk.cx, ids::permission_card(id)).unwrap();
+    let word = bounds(desk.cx, ids::decided(id)).unwrap();
+    assert!(word.right() <= row.right(), "{word:?} in {row:?}");
 }
 
 #[gpui_kit::test]
