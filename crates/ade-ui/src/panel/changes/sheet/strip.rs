@@ -202,3 +202,49 @@ pub(super) fn strip(
     };
     Some(drawn.into_any_element())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pr(outcomes: [Outcome; 2]) -> Pr {
+        let checks = ["test", "lint"].iter().zip(outcomes);
+        let checks = checks.map(|(name, outcome)| {
+            let outcome = serde_json::to_value(outcome).unwrap();
+            serde_json::json!({ "name": name, "group": "ci", "outcome": outcome })
+        });
+        let checks: Vec<serde_json::Value> = checks.collect();
+        serde_json::from_value(serde_json::json!({
+            "id": {
+                "repo": { "kind": "github", "domain": "github.com", "path": "harbor/app" },
+                "number": 42
+            },
+            "url": "", "title": "Uneven splits", "state": "open", "is_draft": false,
+            "head": "a1b2c3d", "branch": "splits", "base": "main", "from_a_fork": false,
+            "joins": "yes", "gate": "open", "review": "not_needed", "checks": checks,
+            "changed_at": "2026-12-24T17:42:40Z"
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn it_stands_after_a_green_end_folds_at_once_after_a_red_one_and_is_never_seen_at_rest() {
+        let begun = Instant::now();
+        let mut rests = Strip::default();
+        rests.sees(&pr([Outcome::Passed, Outcome::Passed]), begun);
+        assert!(!rests.is_shown(begun, false), "nothing ran while it looked");
+        for (last, stands) in [
+            (Outcome::Passed, STANDS + LEAVES),
+            (Outcome::Failed, LEAVES),
+        ] {
+            let mut strip = Strip::default();
+            strip.sees(&pr([Outcome::Runs, Outcome::Passed]), begun);
+            assert!(strip.is_shown(begun, true));
+            strip.sees(&pr([last, Outcome::Passed]), begun);
+            assert!(!strip.is_shown(begun, true), "without motion it is gone");
+            let nearly = begun + stands - Duration::from_millis(1);
+            assert!(strip.is_shown(nearly, false));
+            assert!(!strip.is_shown(begun + stands, false));
+        }
+    }
+}
