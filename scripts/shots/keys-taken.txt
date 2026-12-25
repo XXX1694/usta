@@ -1,0 +1,9 @@
+# scene home
+key cmd-,
+wait 900
+scroll id:settings-scroll 0 -6000 pixel
+wait 600
+click id:keys-of-ShowTeam
+wait 300
+key cmd-j
+wait 500

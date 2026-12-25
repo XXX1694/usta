@@ -1,0 +1,4 @@
+# scene minute
+wait 800
+key enter
+wait 27000
