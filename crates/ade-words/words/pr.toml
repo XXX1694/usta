@@ -1,0 +1,208 @@
+[name]
+with = ["number"]
+en = "PR {number}"
+ru = "PR {number}"
+
+[name_on_gitlab]
+with = ["number"]
+en = "MR {number}"
+ru = "MR {number}"
+
+[is_open]
+with = ["pr"]
+en = "{pr} is open"
+ru = "{pr} открыт"
+
+[checks_going]
+with = ["pr", "done", "all"]
+en = "{pr}, checks: {done} of {all}"
+ru = "{pr}, проверки: {done} из {all}"
+
+[in_the_queue]
+with = ["pr"]
+en = "{pr} waits in the merge queue"
+ru = "{pr} ждёт в очереди на слияние"
+
+[not_said_yet]
+with = ["pr", "server"]
+en = "{pr}, {server} is still checking"
+ru = "{pr}, {server} ещё проверяет"
+
+[one_failed]
+with = ["pr", "check"]
+en = "{pr}: {check} failed"
+ru = "{pr}: упала проверка {check}"
+
+[failed]
+with = ["pr", "n: count"]
+en = { one = "{pr}: {n} check failed", other = "{pr}: {n} checks failed" }
+ru = { one = "{pr}: упала {n} проверка", few = "{pr}: упали {n} проверки", many = "{pr}: упали {n} проверок" }
+
+[conflicts]
+with = ["pr", "base"]
+en = "{pr} conflicts with {base}"
+ru = "{pr} в конфликте с {base}"
+
+[one_not_run]
+with = ["pr", "server", "check"]
+en = "{pr}, {server} did not run {check}"
+ru = "{pr}, {server} не запустил {check}"
+
+[not_run]
+with = ["pr", "server", "n: count"]
+en = { one = "{pr}, {server} did not run {n} check", other = "{pr}, {server} did not run {n} checks" }
+ru = { one = "{pr}, {server} не запустил {n} проверку", few = "{pr}, {server} не запустил {n} проверки", many = "{pr}, {server} не запустил {n} проверок" }
+
+[nothing_to_fix]
+en = "Nothing to fix in the code"
+ru = "В коде чинить нечего"
+
+[waits_for_review]
+with = ["pr"]
+en = "{pr}, waits for review"
+ru = "{pr}, ждёт просмотра"
+
+[one_asks_for_changes]
+with = ["pr", "who"]
+en = "{pr}, {who} asks for changes"
+ru = "{pr}, {who} просит правок"
+
+[changes_asked]
+with = ["pr"]
+en = "{pr}, changes are asked for"
+ru = "{pr}, просят правок"
+
+[draft]
+with = ["pr"]
+en = "{pr} is a draft"
+ru = "{pr}, черновик"
+
+[behind]
+with = ["pr", "base"]
+en = "{pr} is behind {base}"
+ru = "{pr} отстал от {base}"
+
+[held]
+with = ["pr", "server"]
+en = "{pr}, {server} does not allow merging yet"
+ru = "{pr}, {server} пока не даёт слить"
+
+[all_passed]
+with = ["pr"]
+en = "{pr}, all checks passed"
+ru = "{pr}, все проверки прошли"
+
+[some_cancelled]
+with = ["pr", "passed", "cancelled"]
+en = "{pr}, {passed} passed, {cancelled} cancelled"
+ru = "{pr}, прошли {passed}, отменены {cancelled}"
+
+[some_passed]
+with = ["pr", "passed", "all"]
+en = "{pr}, {passed} of {all} checks passed"
+ru = "{pr}, прошли {passed} из {all}"
+
+[no_checks]
+with = ["pr"]
+en = "{pr}, no checks here"
+ru = "{pr}, проверок здесь нет"
+
+[merged]
+with = ["pr"]
+en = "{pr} merged"
+ru = "{pr} слит"
+
+[closed]
+with = ["pr"]
+en = "{pr} closed without merging"
+ru = "{pr} закрыт без слияния"
+
+[as_of]
+with = ["time"]
+en = "as of {time}"
+ru = "на {time}"
+
+[no_connection]
+with = ["server"]
+en = "No connection to {server}, Usta tries again"
+ru = "Нет связи с {server}, Usta пробует ещё"
+
+[no_answer]
+with = ["server"]
+en = "{server} gave no clear answer, Usta tries again"
+ru = "{server} не ответил понятно, Usta пробует ещё"
+
+[not_signed_in]
+with = ["server"]
+en = "Not signed in to {server}, checks are not seen"
+ru = "Вход в {server} не выполнен, проверок не видно"
+
+[sign_in_expired]
+with = ["server"]
+en = "The sign-in to {server} has expired"
+ru = "Вход в {server} устарел"
+
+[not_seen_by]
+with = ["account"]
+en = "The account {account} does not see this repository"
+ru = "Аккаунт {account} не видит этот репозиторий"
+
+[not_seen]
+en = "Your account does not see this repository"
+ru = "Ваш аккаунт не видит этот репозиторий"
+
+[wait_until]
+with = ["server", "time"]
+en = "{server} asks to wait until {time}"
+ru = "{server} просит подождать до {time}"
+
+[wait]
+with = ["server"]
+en = "{server} asks to wait a little"
+ru = "{server} просит немного подождать"
+
+[too_old]
+with = ["program"]
+en = "{program} on this Mac is too old"
+ru = "{program} на этом Mac слишком старый"
+
+[see_what_failed]
+en = "See what failed"
+ru = "Что упало"
+
+[run_again]
+en = "Run again"
+ru = "Запустить ещё раз"
+
+[see_the_comments]
+en = "See the comments"
+ru = "Замечания"
+
+[end_session]
+en = "End session"
+ru = "Завершить сессию"
+
+[sign_in]
+en = "Sign in…"
+ru = "Войти…"
+
+[sign_in_again]
+en = "Sign in again…"
+ru = "Войти снова…"
+
+[open_page]
+with = ["server"]
+en = "Open on {server}"
+ru = "Открыть на {server}"
+
+[ask_about_conflicts]
+en = "Ask Claude to resolve"
+ru = "Попросить Claude решить"
+
+[sign_in_to_github]
+en = "Sign in to GitHub"
+ru = "Вход в GitHub"
+
+[answer_in_the_terminal]
+en = "Answer here. It closes by itself when you are signed in."
+ru = "Отвечайте здесь. Окно закроется само, когда вход выполнен."

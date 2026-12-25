@@ -97,8 +97,9 @@ fn a_server_without_its_program_says_so_and_keeps_the_number() {
     let session = SessionId::new();
     let mut there = place("feature/splits");
     there.repo = Repo::at("git@gitlab.com:harbor/app.git").unwrap();
+    let id = there.repo.pr(7);
     keeper.looks_at(session, Some(there));
-    keeper.numbered(session, 7);
+    keeper.numbered(session, id);
     let first = news.recv_timeout(LONG).unwrap().followed.unwrap();
     assert_eq!((first.number, first.lack), (Some(7), None));
     let second = news.recv_timeout(LONG).unwrap().followed.unwrap();
@@ -117,7 +118,7 @@ fn the_keeper_and_gh_work_together() {
     let (keeper, news) = keeper(Arc::new(hub));
     let session = SessionId::new();
     keeper.looks_at(session, Some(place("feature/uneven-splits")));
-    keeper.numbered(session, 42);
+    keeper.numbered(session, pr_42());
     news.recv_timeout(LONG).unwrap();
     let read = news.recv_timeout(LONG).unwrap().followed.unwrap();
     assert_eq!(read.id(), Some(pr_42()));

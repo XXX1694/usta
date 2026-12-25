@@ -1,4 +1,4 @@
-use ade_core::forge::{Kind, LONGEST_NAME, Merging, Repo, Rules, named, plain, uncovered};
+use ade_core::forge::{Kind, LONGEST_NAME, Merging, PrId, Repo, Rules, named, plain, uncovered};
 
 fn harbor() -> Repo {
     Repo::at("git@github.com:harbor/app.git").unwrap()
@@ -149,4 +149,27 @@ fn text_a_page_would_not_show_is_removed_and_said() {
     );
     assert_eq!(seen("zero\u{200b}width"), kept("zerowidth"));
     assert_eq!(seen(""), (String::new(), false));
+}
+
+#[test]
+fn a_page_of_a_pr_is_known_and_a_page_like_it_is_not() {
+    let known = PrId::at("https://github.com/harbor/app/pull/42").unwrap();
+    assert_eq!(known, harbor().pr(42));
+    assert_eq!(
+        PrId::at("https://github.com/harbor/app/pull/42/files"),
+        Some(known)
+    );
+    let lab = PrId::at("https://gitlab.com/harbor/apps/shop/-/merge_requests/7").unwrap();
+    assert_eq!((lab.repo.kind, lab.number), (Kind::GitLab, 7));
+    for page in [
+        "",
+        "http://github.com/harbor/app/pull/42",
+        "https://github.com/harbor/app/pull/",
+        "https://github.com/harbor/app/pull/x",
+        "https://github.com/harbor/app/issues/42",
+        "https://github.com.evil.example/harbor/app/pull/42",
+        "https://gitlab.com/harbor/app/pull/42",
+    ] {
+        assert_eq!(PrId::at(page), None, "{page}");
+    }
 }

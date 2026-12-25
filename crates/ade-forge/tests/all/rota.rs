@@ -88,7 +88,7 @@ impl Day {
 
     fn with_a_pr() -> Self {
         let mut day = Self::begins();
-        day.rota.numbered(day.session, 42);
+        day.rota.numbered(day.session, pr_42());
         day
     }
 
@@ -166,10 +166,10 @@ fn after_a_push_the_pr_is_looked_for_twice() {
 #[test]
 fn a_number_from_the_status_line_is_news_before_anybody_is_asked() {
     let mut day = Day::begins();
-    let news = day.rota.numbered(day.session, 42);
+    let news = day.rota.numbered(day.session, pr_42());
     let followed = news[0].followed.as_ref().unwrap();
     assert_eq!((followed.number, &followed.seen), (Some(42), &None));
-    assert_eq!(day.rota.numbered(day.session, 42), []);
+    assert_eq!(day.rota.numbered(day.session, pr_42()), []);
     assert!(matches!(&day.passes(1)[..], [Ask::Read { pr, known: None }] if *pr == pr_42()));
 }
 
@@ -286,7 +286,7 @@ fn two_sessions_with_one_pr_are_told_of_one_question() {
     let mut day = Day::with_a_pr();
     let other = SessionId::new();
     day.rota.looks_at(other, Some(place("feature/splits")));
-    day.rota.numbered(other, 42);
+    day.rota.numbered(other, pr_42());
     assert_eq!(day.passes(5).len(), 1);
     let news = day.rota.read(&pr_42(), new(pr(&[])), day.now);
     let mut told: Vec<SessionId> = news.iter().map(|news| news.session).collect();
@@ -302,7 +302,7 @@ fn never_more_than_two_questions_and_twenty_prs() {
     let sessions: Vec<SessionId> = (0..25).map(|_| SessionId::new()).collect();
     for (number, session) in (1..).zip(&sessions) {
         rota.looks_at(*session, Some(place(&format!("feature/{number}"))));
-        rota.numbered(*session, number);
+        rota.numbered(*session, harbor().pr(number));
     }
     let mut asked = std::collections::BTreeSet::new();
     let mut now = noon();
@@ -317,6 +317,7 @@ fn never_more_than_two_questions_and_twenty_prs() {
                     &id,
                     new(Pr {
                         id: id.clone(),
+                        branch: format!("feature/{}", id.number),
                         ..pr(&[Outcome::Runs])
                     }),
                     now,
@@ -368,4 +369,19 @@ fn what_was_known_before_a_restart_is_asked_about_only_while_it_is_open() {
         elsewhere.rota.remembers(elsewhere.session, followed);
         assert_eq!(elsewhere.passes(10), []);
     }
+}
+
+#[test]
+fn a_pr_of_another_branch_is_let_go_once_it_is_read() {
+    let mut day = Day::begins();
+    day.rota.looks_at(day.session, Some(place("feature/next")));
+    day.rota.numbered(day.session, pr_42());
+    day.passes(1);
+    let news = day.rota.read(&pr_42(), new(pr(&[])), day.now);
+    let gone = News {
+        session: day.session,
+        followed: None,
+    };
+    assert_eq!(news, [gone]);
+    assert_eq!(day.passes(600), []);
 }

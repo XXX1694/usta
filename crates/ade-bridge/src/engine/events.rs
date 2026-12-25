@@ -354,6 +354,7 @@ impl Live {
             self.session.model = Some(model.to_owned());
         }
         self.session.effort = status.effort.or(self.session.effort);
+        self.session.pr = status.pr();
         if let Some(name) = status
             .session_name
             .as_deref()

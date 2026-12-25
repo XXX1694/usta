@@ -7,6 +7,9 @@ const GITHUB_OVER_443: &str = "ssh.github.com";
 const GITLAB: &str = "gitlab.com";
 const OWN_GITLAB: &str = "gitlab.";
 const SECURE: &str = "https://";
+const PULL: &str = "pull";
+const MERGE_REQUEST: &str = "-/merge_requests";
+const PAGES: [&str; 2] = ["/pull/", "/-/merge_requests/"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -105,10 +108,18 @@ impl fmt::Display for Repo {
 }
 
 impl PrId {
+    pub fn at(page: &str) -> Option<Self> {
+        let (repo, number) = PAGES.iter().find_map(|part| page.split_once(part))?;
+        let repo = Repo::at(repo.starts_with(SECURE).then_some(repo)?)?;
+        let digits = number.split(['/', '?', '#']).next()?;
+        let id = repo.pr(digits.parse().ok()?);
+        page.starts_with(&id.page()).then_some(id)
+    }
+
     pub fn page(&self) -> String {
         let part = match self.repo.kind {
-            Kind::GitHub => "pull",
-            Kind::GitLab => "-/merge_requests",
+            Kind::GitHub => PULL,
+            Kind::GitLab => MERGE_REQUEST,
         };
         format!("{}/{part}/{}", self.repo.page(), self.number)
     }

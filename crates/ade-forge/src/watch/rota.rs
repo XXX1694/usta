@@ -142,11 +142,10 @@ impl Rota {
         self.is_window_open = is_open;
     }
 
-    pub fn numbered(&mut self, session: SessionId, number: u64) -> Vec<News> {
+    pub fn numbered(&mut self, session: SessionId, id: PrId) -> Vec<News> {
         let Some(looked) = self.sessions.get(&session) else {
             return Vec::new();
         };
-        let id = looked.place.repo.pr(number);
         match looked.pr.as_ref() == Some(&id) {
             true => Vec::new(),
             false => self.links(session, id),
@@ -330,10 +329,30 @@ impl Rota {
             watched.marks = Some(marks);
             watched.whole_at = Some(now);
         }
-        match is_news {
-            true => self.news_of(id, |_| true),
-            false => Vec::new(),
+        let mut news = self.lets_go_of_strangers(id);
+        if is_news {
+            news.extend(self.news_of(id, |_| true));
         }
+        news
+    }
+
+    fn lets_go_of_strangers(&mut self, id: &PrId) -> Vec<News> {
+        let seen = self.prs.get(id).and_then(|watched| watched.seen.as_ref());
+        let Some(branch) = seen.map(|pr| pr.branch.clone()) else {
+            return Vec::new();
+        };
+        let mut news = Vec::new();
+        for (session, looked) in &mut self.sessions {
+            if looked.pr.as_ref() == Some(id) && looked.place.branch != branch {
+                looked.pr = None;
+                news.push(News {
+                    session: *session,
+                    followed: None,
+                });
+            }
+        }
+        self.forget_the_rest();
+        news
     }
 
     fn news_of(&self, id: &PrId, is_for: impl Fn(SessionId) -> bool) -> Vec<News> {

@@ -25,7 +25,7 @@ enum Word {
     Remembers(SessionId, Box<Followed>),
     Shows(Option<SessionId>),
     Window(bool),
-    Numbered(SessionId, u64),
+    Numbered(SessionId, PrId),
     Pushed(SessionId),
     Again(SessionId),
     Found(SessionId, Place, Result<Vec<PrId>, Lack>),
@@ -67,8 +67,8 @@ impl Keeper {
         self.tell(Word::Window(is_open));
     }
 
-    pub fn numbered(&self, session: SessionId, number: u64) {
-        self.tell(Word::Numbered(session, number));
+    pub fn numbered(&self, session: SessionId, id: PrId) {
+        self.tell(Word::Numbered(session, id));
     }
 
     pub fn pushed(&self, session: SessionId) {
@@ -126,7 +126,7 @@ fn takes(rota: &mut Rota, word: Word) -> Vec<News> {
     let now = time::now();
     match word {
         Word::LooksAt(session, place) => return rota.looks_at(session, place),
-        Word::Numbered(session, number) => return rota.numbered(session, number),
+        Word::Numbered(session, id) => return rota.numbered(session, id),
         Word::Found(session, place, found) => return rota.found(session, &place, found),
         Word::Read(pr, read) => return rota.read(&pr, *read, now),
         Word::Remembers(session, followed) => rota.remembers(session, *followed),
