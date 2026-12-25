@@ -49,7 +49,9 @@ fn the_board_goes_on_real_time_with_three_devices_at_once(cx: &mut TestAppContex
     let cx = &mut *set.cx;
     let view = cockpit(&set.shell, cx).read_with(cx, |cockpit, _| cockpit.view());
     assert_eq!(view, CenterView::Board);
-    assert!(says(cx, "Add an expense on 6 lanes"));
+    wait_until(cx, "the run its own thread tells of", |cx| {
+        says(cx, "Add an expense on 6 lanes")
+    });
     wait_until(cx, "three live screens", |cx| {
         set.page.read_with(cx, |page, cx| {
             let filled = page.screens().filter(|screen| screen.read(cx).is_filled());
