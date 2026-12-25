@@ -3,12 +3,10 @@ use std::path::PathBuf;
 use ade_core::enclosed::{self, Opened};
 use ade_core::{AgentKind, SessionId};
 use ade_words as say;
-use gpui_kit::{Context, PathPromptOptions, Window};
+use gpui_kit::{App, Context, Focusable as _, PathPromptOptions, Window};
 
 use super::SessionView;
 use crate::status::agent_name;
-
-const ADD: &str = "Add";
 
 pub(super) fn placeholder(agent: AgentKind, goal: bool, card: bool) -> String {
     if card {
@@ -38,6 +36,11 @@ impl SessionView {
                 composer.set_placeholder(text, window, cx);
             });
         }
+    }
+
+    pub(crate) fn holds_the_keyboard(&self, window: &Window, cx: &App) -> bool {
+        let composer = self.composer.read(cx).focus_handle(cx);
+        composer.is_focused(window) || self.walk.holds(window, cx)
     }
 
     pub fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -106,7 +109,7 @@ impl SessionView {
             files: true,
             directories: true,
             multiple: true,
-            prompt: Some(ADD.into()),
+            prompt: Some(say::project::add().into()),
         });
         let view = cx.weak_entity();
         window

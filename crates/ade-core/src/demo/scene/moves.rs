@@ -1,3 +1,4 @@
+use ade_words::{Tongue, said_in};
 use serde_json::json;
 
 use super::beat::{Move, Who};
@@ -48,7 +49,7 @@ fn spoken(kind: TraceKind, text: &str) -> Shown {
 fn said(tool: &str, target: &str, done: bool) -> String {
     let tense = if done { Tense::Done } else { Tense::Running };
     match deeds::of(tool) {
-        Some(deed) => deed.say(tense, Some(target)),
+        Some(deed) => said_in(Tongue::English, || deed.say(tense, Some(target))),
         None => format!("{tool} {target}"),
     }
 }
@@ -129,6 +130,7 @@ pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {
                     (true, false) => GateStatus::Failed,
                 },
                 output: if done { *output } else { "" }.to_owned(),
+                ended: None,
             },
         },
         Step::Device {

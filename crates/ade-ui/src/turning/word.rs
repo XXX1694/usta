@@ -222,13 +222,41 @@ mod tests {
     #[test]
     fn only_the_ending_of_a_word_changes() {
         for (one, other, same) in [
-            (Deed::COMMIT.rests, Deed::COMMIT.does, "Commit"),
-            (Deed::COMMIT.does, Deed::COMMIT.did, "Committ"),
-            (Deed::PUSH.rests, Deed::PUSH.does, "Push"),
-            (Deed::PUSH_SOMEWHERE.rests, Deed::PUSH.does, "Push"),
-            (Deed::MERGE.rests, Deed::MERGE.does, "Merg"),
-            (Deed::MERGE.does, Deed::MERGE.did, "Merg"),
-            (Deed::OPEN_PR.rests, Deed::OPEN_PR.does, ""),
+            (
+                Deed::COMMIT.word(Stage::Rests),
+                Deed::COMMIT.word(Stage::Does),
+                "Commit",
+            ),
+            (
+                Deed::COMMIT.word(Stage::Does),
+                Deed::COMMIT.word(Stage::Did),
+                "Committ",
+            ),
+            (
+                Deed::PUSH.word(Stage::Rests),
+                Deed::PUSH.word(Stage::Does),
+                "Push",
+            ),
+            (
+                Deed::PUSH_SOMEWHERE.word(Stage::Rests),
+                Deed::PUSH.word(Stage::Does),
+                "Push",
+            ),
+            (
+                Deed::MERGE.word(Stage::Rests),
+                Deed::MERGE.word(Stage::Does),
+                "Merg",
+            ),
+            (
+                Deed::MERGE.word(Stage::Does),
+                Deed::MERGE.word(Stage::Did),
+                "Merg",
+            ),
+            (
+                Deed::OPEN_PR.word(Stage::Rests),
+                Deed::OPEN_PR.word(Stage::Does),
+                "",
+            ),
             ("Allow", "Allowed", "Allow"),
             ("Ждёт", "Ждала", "Жд"),
         ] {

@@ -1,3 +1,4 @@
+mod along;
 mod arrival;
 mod clearing;
 mod merging;
@@ -17,6 +18,7 @@ use ade_host::copies::Yard;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
+pub use self::along::Along;
 use self::arrival::Vantage;
 pub use self::clearing::LeftBehind;
 use self::problem::{Problem, told};
@@ -41,6 +43,8 @@ pub struct Worktrees {
     pub free_branch: Option<String>,
     pub slots: Vec<SlotRow>,
     pub taken_out: Vec<TakenOut>,
+    pub stay: Vec<String>,
+    pub is_listed: bool,
 }
 
 #[derive(Default)]
@@ -54,6 +58,7 @@ pub(super) struct Slots {
     in_line: VecDeque<(SessionId, Vantage)>,
     arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, Problem>,
+    along: HashMap<SessionId, Along>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,6 +116,7 @@ impl Cockpit {
                 })
                 .min(ade_git::MOST_FOR_A_PERSON),
             hooks: self.hooks.clone(),
+            store: self.store.clone(),
         })
     }
 
@@ -280,6 +286,7 @@ impl Cockpit {
         if wanted.setup && self.start_setup(id, window, cx) && wanted.task.is_some() {
             self.slots.set_up_first.insert(id);
         }
+        self.looks_what_stayed(wanted.project, id, slot.left_out.clone(), cx);
         if let Some(task) = wanted.task.clone() {
             self.say_first(id, task, cx);
         }

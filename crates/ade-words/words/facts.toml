@@ -129,12 +129,12 @@ ru = "Помощник отчитался"
 [writing_to]
 with = ["who"]
 en = "Writing to {who}"
-ru = "Пишет для {who}"
+ru = "Пишет {who}"
 
 [in_another_mode]
 with = ["now", "wanted"]
 en = "Claude Code is in {now} mode, not {wanted}"
-ru = "Claude Code в режиме {now}, а не {wanted}"
+ru = "Claude Code в режиме «{now}», а не «{wanted}»"
 
 [goes_in_circles]
 en = "The agent goes round in circles"
@@ -349,3 +349,20 @@ ru = "Часть этого чата не сохранена"
 [saved_again]
 en = "This chat is saved again"
 ru = "Этот чат снова сохраняется"
+
+[agent_exited]
+en = "The agent exited"
+ru = "Агент завершился"
+
+[agent_exited_with_code]
+with = ["code"]
+en = "The agent exited with code {code}"
+ru = "Агент завершился с кодом {code}"
+
+[agent_stopped_by_signal]
+en = "The agent was stopped by a signal"
+ru = "Агента остановил сигнал"
+
+[agent_did_not_start]
+en = "The agent did not start"
+ru = "Агент не запустился"

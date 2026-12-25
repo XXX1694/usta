@@ -1,4 +1,5 @@
 use ade_bridge::readiness::{Readiness, Step};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::{ActiveTheme, Placement, StyledExt, h_flex, v_flex};
@@ -11,10 +12,6 @@ use crate::ids;
 use crate::tokens::{Type, face, space};
 use crate::widgets::mono;
 
-const RUNS: &str = "Runs in a terminal inside Usta:";
-const COPY: &str = "Copy the command";
-const CONSOLE: &str = "With an Anthropic Console account";
-
 pub(crate) fn command(told: &Told, readiness: &Readiness, cx: &App) -> Option<Div> {
     Some(shown(told.step?.line(readiness).into(), cx))
 }
@@ -23,13 +20,17 @@ pub(crate) fn shown(line: SharedString, cx: &App) -> Div {
     let quiet = cx.theme().muted_foreground;
     let copy = Clipboard::new(ids::MEND_COPY)
         .value(line.clone())
-        .tooltip(COPY)
-        .accessibility_label(COPY);
+        .tooltip(say::readiness::copy_command())
+        .accessibility_label(say::readiness::copy_command());
     h_flex()
         .flex_wrap()
         .gap_x(space::S2)
         .text_color(quiet)
-        .child(div().type_meta().child(RUNS))
+        .child(
+            div()
+                .type_meta()
+                .child(say::readiness::runs_in_terminal_inside()),
+        )
         .child(
             h_flex()
                 .min_w_0()
@@ -67,7 +68,7 @@ pub(crate) fn other_way(
         _ => return None,
     };
     let button = taking(id, step, cockpit, cx)
-        .tooltip(CONSOLE)
+        .tooltip(say::readiness::with_anthropic_console_account())
         .tooltip_placement(Placement::Bottom);
     Some(button)
 }

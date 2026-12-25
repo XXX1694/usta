@@ -8,6 +8,7 @@ use crate::asked::Asked;
 use crate::fact::{self, Fact, Line};
 use crate::ids::{ActivityId, EventId, HandoffId, SessionId};
 use crate::letter::Delivery;
+use crate::proof::Ended;
 use crate::session::{GateStatus, Stage};
 use crate::time;
 use crate::toll::Toll;
@@ -143,6 +144,8 @@ pub enum TracePayload {
         command: String,
         status: GateStatus,
         output: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ended: Option<Ended>,
     },
     Permission {
         request_id: String,

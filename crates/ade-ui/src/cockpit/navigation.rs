@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::Context;
 
 use super::{CenterView, Cockpit, HomeKey};
@@ -22,10 +23,10 @@ impl PanelTab {
 
     pub fn label(self) -> &'static str {
         match self {
-            PanelTab::Changes => "Changes",
-            PanelTab::Preview => "Preview",
-            PanelTab::Terminal => "Terminal",
-            PanelTab::Team => "Team",
+            PanelTab::Changes => say::cockpit::changes(),
+            PanelTab::Preview => say::cockpit::preview(),
+            PanelTab::Terminal => say::cockpit::terminal(),
+            PanelTab::Team => say::cockpit::team(),
         }
     }
 }
@@ -71,6 +72,7 @@ impl Cockpit {
         self.turn_from_commit();
         self.view = CenterView::Session;
         self.load_history(id, cx);
+        self.sees(&[id], cx);
         self.look_at_the_ground(cx);
         self.follow_git(&[], cx);
         self.review_its_worktree(id, cx);

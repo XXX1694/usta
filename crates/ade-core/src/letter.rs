@@ -1,4 +1,4 @@
-use ade_words::Told;
+use ade_words::{self as say, Told, Tongue, said_in};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -8,8 +8,6 @@ use crate::trace::{ToolStatus, TraceEvent, TraceKind, TracePayload};
 
 pub const SEND_MESSAGE: &str = "SendMessage";
 const MAIN: [&str; 2] = ["main", "team-lead"];
-const THE_MAIN_AGENT: &str = "the main agent";
-const SOMEBODY: &str = "an agent";
 const CLAUDE: &str = "claude";
 const NOT_SENT: &str = "It was not sent";
 
@@ -88,11 +86,18 @@ pub fn is_the_main_agent(to: &str) -> bool {
     MAIN.contains(&to)
 }
 
+pub(crate) fn shown(who: &str) -> &str {
+    let nameless: [fn() -> &'static str; 2] = [say::labels::the_main_agent, say::labels::an_agent];
+    let mut nameless = nameless.into_iter();
+    let known = nameless.find(|named| said_in(Tongue::English, *named) == who);
+    known.map_or(who, |named| named())
+}
+
 pub fn addressee(to: &str) -> &str {
     if is_the_main_agent(to) {
-        THE_MAIN_AGENT
+        say::labels::the_main_agent()
     } else if to.is_empty() || deeds::is_an_id(to) {
-        SOMEBODY
+        say::labels::an_agent()
     } else {
         to
     }

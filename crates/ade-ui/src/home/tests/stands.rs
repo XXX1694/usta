@@ -7,6 +7,7 @@ use gpui_kit::TestAppContext;
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 
+use super::super::away::Away;
 use super::super::{PLACE, entries};
 use super::{Desk, RESTED, asks, desk, edited, told};
 use crate::cockpit::HomeKey;
@@ -34,7 +35,7 @@ impl Desk<'_> {
             .shell
             .read_with(self.cx, |shell, _| shell.cockpit().clone());
         self.cx.update(|_, cx| {
-            let entries = entries(&cockpit, cx).into_iter();
+            let entries = entries(&cockpit, &Away::default(), cx).into_iter();
             let told = entries.map(|entry| {
                 let title = entry.session.title.clone();
                 (entry.section, title, entry.has_its_change)
@@ -43,7 +44,7 @@ impl Desk<'_> {
         })
     }
 
-    fn sentence(&mut self) -> String {
+    pub(super) fn sentence(&mut self) -> String {
         self.cx.update(|window, _| {
             let words = window.find(ids::HOME_HEADLINE);
             words.label().unwrap_or_default().to_owned()

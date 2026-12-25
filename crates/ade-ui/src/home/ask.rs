@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_core::wish::Consequence;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -10,7 +11,7 @@ use gpui_kit::{
     div,
 };
 
-use super::choice::Options;
+use super::answering::Asker;
 use super::cut::{Cut, Face, cut};
 use super::held::Held;
 use super::keys::{Keys, Spot};
@@ -154,23 +155,23 @@ impl Ask {
             .pt(space::S1)
             .type_opening()
             .child(SharedString::from(wants.title.clone()));
-        let command = wants.command.as_deref().map(|text| {
+        let cut = wants.command.as_deref().map(|text| {
             let width = width - space::S4 * 2.;
-            let cut = cut(text, Face::Code, home::COMMAND_LINES, width, window, cx);
-            command(&cut, cx)
+            cut(text, Face::Code, home::COMMAND_LINES, width, window, cx)
         });
-        let options = wants.choice.as_ref().map(|choice| {
-            let options = Options {
-                held: &self.held,
-                cockpit,
-                session: id,
-                choice,
-                question: &wants.title,
-                keys,
-            };
-            options.drawn(window, cx)
-        });
-        let answer = options.is_none().then(|| {
+        let is_whole = cut.as_ref().is_some_and(|cut| cut.hidden == 0);
+        let command = cut.map(|cut| command(&cut, cx));
+        let asker = Asker {
+            held: &self.held,
+            cockpit,
+            session: id,
+            keys,
+        };
+        let options = wants.choice.as_ref();
+        let options = options.map(|choice| asker.options(choice, &wants.title, window, cx));
+        let grant = wants.grant.as_ref().filter(|_| is_whole);
+        let grant = grant.map(|grant| asker.granted(grant, window, cx));
+        let answer = (options.is_none() && grant.is_none()).then(|| {
             let way = to_the_chat(ids::home_answer(id), cockpit, id)
                 .label(entry.way())
                 .offered(cx.theme().foreground, cx)
@@ -185,11 +186,15 @@ impl Ask {
                 .mr(-press::PAD)
         });
         v_flex()
+            .relative()
             .w_full()
+            .child(asker.sight(cx))
             .child(head(cockpit, &self.held, entry, keys, cx).children(chat))
             .child(question)
+            .children(wants.follows.iter().map(|what| consequence(*what, cx)))
             .children(command)
             .children(options)
+            .children(grant)
             .children(answer)
     }
 }
@@ -245,6 +250,19 @@ fn head(
         .h(size::HEADLINE)
         .child(sign)
         .child(who)
+}
+
+fn consequence(what: Consequence, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .w_full()
+        .pt(space::S1)
+        .type_body()
+        .text_color(match what.is_quiet() {
+            true => theme.muted_foreground,
+            false => theme.foreground,
+        })
+        .child(what.said())
 }
 
 fn command(cut: &Cut, cx: &App) -> Div {

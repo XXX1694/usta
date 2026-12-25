@@ -1,6 +1,7 @@
 use ade_core::ProjectId;
 use ade_core::asked::revealed;
 use ade_project::{Check, Standing};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -20,22 +21,13 @@ use crate::tokens::{Type, leaf as paper, press, size, space, width};
 use crate::widgets::{Idle as _, dot, mono};
 use crate::words::Words as _;
 
-const NOT_APPROVED: &str = "not approved";
-
-const RUNS_WHEN: &str = "Run when the agent finishes";
-const WAITING: &str = "Approve these checks";
-const WAITING_NOTE: &str =
-    "They came with the project or changed outside Usta, and run each time the agent finishes.";
-const CHANGED: &str = "Changed since you approved";
-const CHANGED_NOTE: &str = "The version you approved still runs.";
-
 pub(super) fn asks(standing: Standing) -> bool {
     matches!(standing, Standing::Waiting | Standing::Changed)
 }
 
 fn approve(project: ProjectId, cx: &Context<ProjectView>) -> Button {
     Button::new(ids::CHECKS_APPROVE)
-        .label("Approve")
+        .label(say::project::approve())
         .commit(false, cx)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.approve_checks(project, cx);
@@ -44,7 +36,7 @@ fn approve(project: ProjectId, cx: &Context<ProjectView>) -> Button {
 
 fn turn_off(project: ProjectId, cx: &Context<ProjectView>) -> Button {
     Button::new(ids::CHECKS_REVOKE)
-        .label("Turn off")
+        .label(say::project::turn_off())
         .word(cx.theme().foreground, cx)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.revoke_checks(project, cx);
@@ -62,9 +54,15 @@ fn headline(text: &'static str) -> impl IntoElement + use<> {
 fn asking(project: ProjectId, standing: Standing, leaf: Leaf, cx: &Context<ProjectView>) -> Div {
     let changed = standing == Standing::Changed;
     let (title, note) = if changed {
-        (CHANGED, CHANGED_NOTE)
+        (
+            say::project::changed_since_you_approved(),
+            say::project::version_you_approved_still(),
+        )
     } else {
-        (WAITING, WAITING_NOTE)
+        (
+            say::project::approve_these_checks(),
+            say::project::they_came_with_project(),
+        )
     };
     let answers = h_flex()
         .gap(space::S2)
@@ -88,7 +86,12 @@ fn running(project: ProjectId, leaf: Leaf, cx: &Context<ProjectView>) -> Div {
         .w_full()
         .gap(space::S2)
         .children(within)
-        .child(div().flex_1().min_w_0().child(headline(RUNS_WHEN)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(headline(say::project::run_when_agent_finishes())),
+        )
         .child(turn_off(project, cx).mr(-press::PAD));
     leaf.row(beside, body).pt(paper::SECTION)
 }
@@ -145,7 +148,7 @@ fn check_row(
                     .flex_none()
                     .type_meta()
                     .text_color(fill::waiting_word(cx))
-                    .child(NOT_APPROVED),
+                    .child(say::project::not_approved()),
             )
         })
         .child(
@@ -154,7 +157,7 @@ fn check_row(
                 .icon(IconName::X)
                 .text_color(theme.muted_foreground)
                 .mr(-space::ICON_EDGE)
-                .tooltip("Remove")
+                .tooltip(say::project::remove())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.remove_check(project, &name, cx);
                 })),
@@ -173,18 +176,18 @@ fn add_row(view: &ProjectView, project: ProjectId, cx: &Context<ProjectView>) ->
             div()
                 .w(width::FIELD)
                 .flex_none()
-                .child(blank(ids::CHECK_NAME, &fields.name).named("Name of the check")),
+                .child(blank(ids::CHECK_NAME, &fields.name).named(say::project::name_of_check())),
         )
         .child(
             div().flex_1().min_w_0().child(
                 blank(ids::CHECK_COMMAND, &fields.command)
-                    .named("Command of the check")
+                    .named(say::project::command_of_check())
                     .code(),
             ),
         )
         .child(
             Button::new(ids::CHECK_ADD)
-                .label("Add")
+                .label(say::project::add())
                 .word(cx.theme().foreground, cx)
                 .mr(-press::PAD)
                 .idle(cx, !ready)
@@ -207,7 +210,7 @@ fn plain_rows<'a>(
 
 fn suggested(project: ProjectId, checks: &[Check], leaf: Leaf, cx: &Context<ProjectView>) -> Div {
     let take = Button::new(ids::CHECKS_USE_SUGGESTED)
-        .label("Use all")
+        .label(say::project::use_all())
         .word(cx.theme().foreground, cx)
         .ml(-press::PAD)
         .on_click(cx.listener(move |this, _, _, cx| {
@@ -218,7 +221,7 @@ fn suggested(project: ProjectId, checks: &[Check], leaf: Leaf, cx: &Context<Proj
         .w_full()
         .child(rows)
         .child(h_flex().pt(space::S2).child(take));
-    page::chapter(leaf, "Suggested", body, cx)
+    page::chapter(leaf, say::project::suggested(), body, cx)
 }
 
 pub(super) fn checks_tab(
@@ -258,12 +261,12 @@ pub(super) fn checks_tab(
         .when(offer, |body| {
             body.child(suggested(project, &setup.suggestion.checks, leaf, cx))
         })
-        .child(page::chapter(leaf, "Checks", own, cx))
+        .child(page::chapter(leaf, say::project::checks(), own, cx))
         .when(!dropped.is_empty(), |body| {
             body.child(
                 page::section(
                     leaf,
-                    "Still running",
+                    say::project::still_running(),
                     plain_rows("dropped", dropped, cx),
                     cx,
                 )
@@ -274,7 +277,7 @@ pub(super) fn checks_tab(
         .when(!gates.checks.is_empty(), |body| {
             body.child(page::section(
                 leaf,
-                "Limits",
+                say::project::limits(),
                 limit_rows(project, gates, cx),
                 cx,
             ))

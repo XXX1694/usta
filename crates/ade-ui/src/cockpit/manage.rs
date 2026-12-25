@@ -1,15 +1,13 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, StoreAsk, TaskSession};
-use ade_words::Told;
+use ade_words::{self as say, Told};
 use gpui_kit::{App, AppContext as _, Context};
 
 use super::{CenterView, Change, Cockpit, Trouble};
 use crate::storage::rested;
 
 const NAME_LIMIT: usize = 72;
-const NOT_KEPT: &str = "The change to the session was not saved";
-const NOT_DELETED: &str = "The session was not deleted";
 
 pub fn given_name(typed: &str) -> Option<String> {
     let line = typed.lines().map(str::trim).find(|line| !line.is_empty())?;
@@ -83,7 +81,7 @@ impl Cockpit {
         self.remark(id, |session| session.archived = archived, cx);
     }
 
-    fn remark(
+    pub(super) fn remark(
         &mut self,
         id: SessionId,
         edit: impl FnOnce(&mut TaskSession),
@@ -116,8 +114,11 @@ impl Cockpit {
             this.update(cx, |this, cx| match written {
                 Ok(()) => this.refresh_earlier(cx),
                 Err(error) => {
-                    let told =
-                        Trouble::new("session-kept", NOT_KEPT, "It is back after a restart.");
+                    let told = Trouble::new(
+                        "session-kept",
+                        say::cockpit::change_to_session_was(),
+                        say::cockpit::it_is_back_after(),
+                    );
                     this.store_failed(&error, told, cx);
                 }
             })
@@ -143,8 +144,11 @@ impl Cockpit {
             this.update(cx, |this, cx| match deleted {
                 Ok(()) => this.let_go_of(&session, cx),
                 Err(error) => {
-                    let told =
-                        Trouble::new("session-deleted", NOT_DELETED, "It is still in the list.");
+                    let told = Trouble::new(
+                        "session-deleted",
+                        say::cockpit::session_was_not_deleted(),
+                        say::cockpit::it_is_still_in(),
+                    );
                     this.store_failed(&error, told, cx);
                 }
             })

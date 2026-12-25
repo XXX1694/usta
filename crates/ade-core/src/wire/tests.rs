@@ -7,7 +7,7 @@ use super::*;
 use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::change::SessionChange;
-use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack};
+use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
 use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
 use crate::project::Project;
@@ -19,7 +19,7 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 16] = [
+const KINDS: [&str; 17] = [
     "activity",
     "agent_spent",
     "change",
@@ -99,6 +99,7 @@ fn one_of_each() -> Vec<BusEvent> {
         taken_at: now,
         left_out: vec!["target".to_owned()],
         late: false,
+        moment: Moment::After,
     };
     let reply = UserReply::Permission {
         session_id: id,
@@ -137,6 +138,8 @@ fn one_of_each() -> Vec<BusEvent> {
         BusEvent::GoBack(Arc::new(GoBack {
             session_id: id,
             checkpoint: "4f1".to_owned(),
+            seen: Some("9c2".to_owned()),
+            leave: vec!["src/cart.rs".to_owned()],
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),

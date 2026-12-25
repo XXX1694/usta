@@ -253,10 +253,14 @@ impl Shadow {
 
     pub(super) fn tidy(&self) -> Result<(), GitError> {
         self.run(&["prune", "--expire=now"], &[])?;
-        let packs = self.packs();
-        if packs.len() <= MOST_PACKED_FILES {
-            return Ok(());
+        match self.packs().len() > MOST_PACKED_FILES {
+            true => self.pack_anew(),
+            false => Ok(()),
         }
+    }
+
+    pub(super) fn pack_anew(&self) -> Result<(), GitError> {
+        let packs = self.packs();
         let all = ["rev-list", "--objects", "--no-object-names", "--all"];
         let objects = self.run(&all, &[])?;
         let check = ["cat-file", "--batch-check=%(objectname)"];

@@ -1,0 +1,152 @@
+use std::sync::Arc;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use super::values::Values;
+use crate::bus::BusEvent;
+use crate::change::SessionChange;
+use crate::private::is_private;
+use crate::queue::{QueueReason, QueuedTask};
+use crate::trace::{TraceEvent, TracePayload};
+
+const CONTENT: &str = "<hidden, a file with secrets>";
+const PATHS: [&str; 3] = ["file_path", "path", "notebook_path"];
+const HOLD_CONTENT: [&str; 4] = ["content", "old_string", "new_string", "edits"];
+const STAND_FOR_THINGS: [&str; 14] = [
+    "id",
+    "project_root",
+    "transcript",
+    "agent_session",
+    "agent",
+    "branch",
+    "model",
+    "path",
+    "file_path",
+    "capture",
+    "hash",
+    "started_at",
+    "finished_at",
+    "type",
+];
+
+impl Values {
+    pub fn over(&self, event: BusEvent) -> BusEvent {
+        match event {
+            BusEvent::Trace(event) => BusEvent::Trace(self.trace(event)),
+            BusEvent::Session(session) => BusEvent::Session(self.told(session)),
+            BusEvent::Activity(activity) => BusEvent::Activity(self.told(activity)),
+            BusEvent::Handoff(packet) => BusEvent::Handoff(self.told(packet)),
+            BusEvent::Proof(proof) => BusEvent::Proof(self.told(proof)),
+            BusEvent::Checkpoint(session, news) => BusEvent::Checkpoint(session, self.told(news)),
+            BusEvent::QueueTask(task) => BusEvent::QueueTask(self.queued(task)),
+            BusEvent::QueueMorning(morning) => BusEvent::QueueMorning(self.told(morning)),
+            BusEvent::Change(session, change) if !matches!(*change, SessionChange::Root(_)) => {
+                BusEvent::Change(session, self.told(change))
+            }
+            other => other,
+        }
+    }
+
+    pub fn queued(&self, task: Arc<QueuedTask>) -> Arc<QueuedTask> {
+        let reason = self.told(Arc::new(task.reason.clone()));
+        if *reason == task.reason {
+            return task;
+        }
+        let reason = Option::<QueueReason>::clone(&reason);
+        Arc::new(QueuedTask {
+            reason,
+            ..QueuedTask::clone(&task)
+        })
+    }
+
+    fn trace(&self, event: Arc<TraceEvent>) -> Arc<TraceEvent> {
+        let event = match without_the_content(&event.payload) {
+            Some(payload) => {
+                let mut event = TraceEvent::clone(&event);
+                event.payload = payload;
+                Arc::new(event)
+            }
+            None => event,
+        };
+        self.told(event)
+    }
+
+    fn told<T: Serialize + DeserializeOwned>(&self, thing: Arc<T>) -> Arc<T> {
+        let Ok(mut value) = serde_json::to_value(&*thing) else {
+            return thing;
+        };
+        if !self.walks(&mut value) {
+            return thing;
+        }
+        serde_json::from_value(value).map_or(thing, Arc::new)
+    }
+
+    fn walks(&self, value: &mut Value) -> bool {
+        match value {
+            Value::String(text) => match self.veiled(text) {
+                Some(told) => {
+                    *text = told;
+                    true
+                }
+                None => false,
+            },
+            Value::Array(all) => all
+                .iter_mut()
+                .fold(false, |changed, one| self.walks(one) | changed),
+            Value::Object(all) => all
+                .iter_mut()
+                .filter(|(name, _)| !stands_for_a_thing(name))
+                .fold(false, |changed, (_, one)| self.walks(one) | changed),
+            _ => false,
+        }
+    }
+}
+
+fn stands_for_a_thing(name: &str) -> bool {
+    STAND_FOR_THINGS.contains(&name) || name.ends_with("_id")
+}
+
+fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
+    match payload {
+        TracePayload::FileEdit {
+            path,
+            added,
+            removed,
+            diff,
+        } if is_private(path) && !diff.is_empty() => Some(TracePayload::FileEdit {
+            path: path.clone(),
+            added: *added,
+            removed: *removed,
+            diff: String::new(),
+        }),
+        TracePayload::Tool {
+            tool,
+            input,
+            output,
+            status,
+        } if is_about_a_private_file(input) => {
+            let mut input = input.clone();
+            if let Value::Object(input) = &mut input {
+                for name in HOLD_CONTENT {
+                    if let Some(content) = input.get_mut(name) {
+                        *content = Value::from(CONTENT);
+                    }
+                }
+            }
+            Some(TracePayload::Tool {
+                tool: tool.clone(),
+                input,
+                output: output.as_ref().map(|_| CONTENT.to_owned()),
+                status: *status,
+            })
+        }
+        _ => None,
+    }
+}
+
+fn is_about_a_private_file(input: &Value) -> bool {
+    let mut named = PATHS.iter().filter_map(|name| input.get(name)?.as_str());
+    named.any(is_private)
+}

@@ -1,3 +1,5 @@
+mod allow;
+mod away;
 mod stands;
 
 use std::cell::RefCell;
@@ -200,7 +202,7 @@ fn a_question_is_answered_on_home_once_it_has_stood_for_a_moment(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
-fn a_number_goes_to_its_answer_and_enter_gives_it(cx: &mut TestAppContext) {
+fn enter_gives_the_answer_the_keyboard_is_on(cx: &mut TestAppContext) {
     let (mut desk, port, install) = two_who_wait(cx);
     desk.pass(RESTED);
     for _ in 0..LONGEST_WALK {
@@ -210,9 +212,9 @@ fn a_number_goes_to_its_answer_and_enter_gives_it(cx: &mut TestAppContext) {
         desk.press("tab");
     }
     assert!(desk.is_on(ids::home_option(port.id, 0)));
-    desk.press("2");
+    desk.press("down");
     assert!(desk.is_on(ids::home_option(port.id, 1)));
-    desk.press("9");
+    desk.press("down");
     assert!(desk.is_on(ids::home_option(port.id, 1)), "there are two");
     assert_eq!(desk.told(), None);
     desk.press("enter");

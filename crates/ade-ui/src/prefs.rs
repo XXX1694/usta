@@ -3,6 +3,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use ade_core::{Prefs, PrefsError, set_aside, time};
+use ade_words as say;
 use gpui_kit::base::{ReduceMotionPreference, set_reduce_motion_preference};
 use gpui_kit::{App, AppContext as _, Global, Task, Window};
 
@@ -16,7 +17,6 @@ use crate::tongue;
 
 pub const SAVE_DELAY: Duration = Duration::from_millis(400);
 const LOOKS_EVERY: Duration = Duration::from_secs(3);
-const KEPT: &str = "Your old settings are kept";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Problem {
@@ -214,8 +214,8 @@ pub(crate) fn begin_anew(window: &mut Window, cx: &mut App) {
                     take(current, file, cx);
                     let name = kept.file_name().unwrap_or_default().to_string_lossy();
                     let toast = Toast::info(name.into_owned())
-                        .title(KEPT)
-                        .key(KEPT)
+                        .title(say::window::your_old_settings_are())
+                        .key(say::window::your_old_settings_are())
                         .on_click(move |_, cx| cx.reveal_path(&kept));
                     toasts::push(toast, window, cx);
                 }

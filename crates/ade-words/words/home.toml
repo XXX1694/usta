@@ -178,3 +178,35 @@ ru = "готово"
 [step_to_do]
 en = "to do"
 ru = "впереди"
+
+[while_away]
+en = "While you were away"
+ru = "Пока вас не было"
+
+[while_away_what]
+with = ["what"]
+en = "While you were away {what}."
+ru = "Пока вас не было, {what}."
+
+[away_the_one]
+with = ["name"]
+en = "{name} got ready"
+ru = "закончена {name}"
+
+[away_ready]
+with = ["n: spelled"]
+en = { one = "{n} got ready", other = "{n} got ready" }
+ru = { one = "{n} закончена", few = "{n} закончены", many = "{n} закончено" }
+
+[away_failed]
+with = ["n: spelled"]
+en = { one = "{n} failed", other = "{n} failed" }
+ru = { one = "{n} упала", few = "{n} упали", many = "{n} упало" }
+
+[mark_all_seen]
+en = "Mark all as seen"
+ru = "Отметить просмотренными"
+
+[section_actions]
+en = "Section actions"
+ru = "Действия с разделом"

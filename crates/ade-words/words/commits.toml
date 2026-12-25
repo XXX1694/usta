@@ -1,0 +1,174 @@
+[copy_hash]
+en = "Copy hash"
+ru = "Скопировать хеш"
+
+[open_on_github]
+en = "Open on GitHub"
+ru = "Открыть на GitHub"
+
+[new_branch_here_dots]
+en = "New branch here…"
+ru = "Новая ветка отсюда…"
+
+[new_session_from_here_dots]
+en = "New session from here…"
+ru = "Новая сессия отсюда…"
+
+[go_to_its_session]
+en = "Go to its session"
+ru = "К её сессии"
+
+[new_branch]
+en = "New branch"
+ru = "Новая ветка"
+
+[create_branch]
+en = "Create branch"
+ru = "Создать ветку"
+
+[hash_copied]
+en = "Hash copied"
+ru = "Хеш скопирован"
+
+[there_is_already_branch]
+en = "There is already a branch with this name"
+ru = "Ветка с таким именем уже есть"
+
+[git_does_not_take]
+en = "Git does not take this name"
+ru = "Git не принимает такое имя"
+
+[branch_was_not_created]
+en = "The branch was not created"
+ru = "Ветка не создана"
+
+[commits]
+en = "Commits"
+ru = "Коммиты"
+
+[close]
+en = "Close"
+ru = "Закрыть"
+
+[no_files_changed]
+en = "No files changed"
+ru = "Файлы не менялись"
+
+[made_in]
+en = "Made in"
+ru = "Сделан в"
+
+[server]
+en = "the server"
+ru = "сервере"
+
+[no_git_in_this]
+en = "No git in this folder"
+ru = "В этой папке нет git"
+
+[set_up_git]
+en = "Set up git"
+ru = "Подключить git"
+
+[no_commits_yet]
+en = "No commits yet"
+ru = "Коммитов ещё нет"
+
+[reading_history_dots]
+en = "Reading the history…"
+ru = "Чтение истории…"
+
+[no_project_open]
+en = "No project open"
+ru = "Проект не открыт"
+
+[you_are_here]
+en = "You are here"
+ru = "Вы здесь"
+
+[agent_works_on_this]
+en = "An agent works on this branch"
+ru = "На этой ветке работает агент"
+
+[several_lines_run_together]
+en = "Several lines run together here"
+ru = "Здесь сходятся несколько линий"
+
+[older_commits_are_not]
+en = "Older commits are not on this Mac"
+ru = "Старых коммитов нет на этом Mac"
+
+[older_commits_are_not_shown]
+en = "Older commits are not shown"
+ru = "Старые коммиты не показаны"
+
+[older_commit_cannot_be]
+en = "An older commit cannot be read"
+ru = "Старый коммит не читается"
+
+[no_commit_on_this]
+en = "No commit on this branch yet"
+ru = "На этой ветке ещё нет коммитов"
+
+[this_hour]
+en = "this hour"
+ru = "за этот час"
+
+[on_a_server]
+with = ["server"]
+en = "on {server}"
+ru = "на {server}"
+
+[not_on_a_server]
+with = ["server"]
+en = "not on {server}"
+ru = "ещё не на {server}"
+
+[only_here]
+with = ["server"]
+en = "Not on {server} yet, only on this Mac"
+ru = "Ещё не на {server}, только на этом Mac"
+
+[only_there]
+with = ["server"]
+en = "On {server}, not on this Mac yet"
+ru = "На {server}, на этом Mac ещё нет"
+
+[and]
+en = "and"
+ru = "и"
+
+[merged]
+with = ["what"]
+en = "Merge {what}"
+ru = "Слияние: {what}"
+
+[more_branches]
+with = ["n: count"]
+en = { one = "{n} more branch", other = "{n} more branches" }
+ru = { one = "ещё {n} ветка", few = "ещё {n} ветки", many = "ещё {n} веток" }
+
+[in_a_worktree]
+with = ["slot"]
+en = "in worktree {slot}"
+ru = "в рабочей копии {slot}"
+
+[in_a_folder]
+with = ["folder"]
+en = "in {folder}"
+ru = "в {folder}"
+
+[to_push]
+with = ["n"]
+en = "{n} to push"
+ru = "{n} запушить"
+
+[to_pull]
+with = ["n"]
+en = "{n} to pull"
+ru = "{n} забрать"
+
+[files_not_shown]
+with = ["n: count"]
+en = { one = "{n} file more not shown", other = "{n} files more not shown" }
+ru = { one = "Ещё {n} файл не показан", few = "Ещё {n} файла не показаны", many = "Ещё {n} файлов не показано" }

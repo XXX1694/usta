@@ -1,0 +1,354 @@
+[add_to_message]
+en = "Add to message"
+ru = "Добавить в сообщение"
+
+[commit_message]
+en = "Commit message"
+ru = "Сообщение коммита"
+
+[binary_file]
+en = "Binary file"
+ru = "Двоичный файл"
+
+[over_1_mb_not]
+en = "Over 1 MB, not shown"
+ru = "Больше 1 МБ, не показан"
+
+[file_type_changed]
+en = "File type changed"
+ru = "Сменился тип файла"
+
+[new_file_empty]
+en = "New file, empty"
+ru = "Новый файл, пустой"
+
+[deleted_file_empty]
+en = "Deleted file, empty"
+ru = "Удалённый файл, пустой"
+
+[conflict_choose_what_stays]
+en = "Conflict: choose what stays, then stage the file"
+ru = "Конфликт: выберите, что остаётся, и добавьте файл в коммит"
+
+[stage_or_discard]
+en = "Stage or discard"
+ru = "Добавить в коммит или отменить"
+
+[unstage]
+en = "Unstage"
+ru = "Убрать из коммита"
+
+[stage]
+en = "Stage"
+ru = "Добавить в коммит"
+
+[discard_changes_dots]
+en = "Discard changes…"
+ru = "Отменить правки…"
+
+[discard_this_file]
+en = "Discard this file"
+ru = "Отменить правки файла"
+
+[discard_this_change]
+en = "Discard this change"
+ru = "Отменить эту правку"
+
+[push_and_open_pull]
+en = "Push and open a pull request"
+ru = "Запушить и открыть pull request"
+
+[switch_to_branch_first]
+en = "Switch to a branch first"
+ru = "Сначала перейдите на ветку"
+
+[commit_something_first]
+en = "Commit something first"
+ru = "Сначала закоммитьте что-нибудь"
+
+[this_project_has_no]
+en = "This project has no server yet"
+ru = "У проекта ещё нет сервера"
+
+[every_commit_is_pushed]
+en = "Every commit is pushed"
+ru = "Все коммиты запушены"
+
+[without_git_only_agents]
+en = "Without git: only the agent's edits"
+ru = "Без git: только правки агента"
+
+[set_up_git]
+en = "Set up git"
+ru = "Подключить git"
+
+[keeps_history_here_sends]
+en = "Keeps a history here, sends nothing anywhere"
+ru = "Хранит историю здесь, никуда ничего не отправляет"
+
+[one_column]
+en = "One column"
+ru = "В одну колонку"
+
+[side_by_side]
+en = "Side by side"
+ru = "В две колонки"
+
+[no_uncommitted_changes]
+en = "No uncommitted changes"
+ru = "Незакоммиченных правок нет"
+
+[dismiss]
+en = "Dismiss"
+ru = "Скрыть"
+
+[undo]
+en = "Undo"
+ru = "Вернуть"
+
+[viewed]
+en = "Viewed"
+ru = "Просмотрено"
+
+[it_goes_back_to]
+en = "It goes back to the last commit. A patch is kept."
+ru = "Файл вернётся к последнему коммиту. Патч сохранится."
+
+[new_file_is_deleted]
+en = "The new file is deleted. A patch is kept."
+ru = "Новый файл удалится. Патч сохранится."
+
+[comment]
+en = "Comment"
+ru = "Комментарий"
+
+[discard_changes]
+en = "Discard changes"
+ru = "Отменить правки"
+
+[merge]
+en = "Merge"
+ru = "Слить"
+
+[every_change_is_committed]
+en = "Every change is committed"
+ru = "Все правки закоммичены"
+
+[say_in_one_line]
+en = "Say in one line what changed"
+ru = "Скажите одной строкой, что изменилось"
+
+[no_changes_yet]
+en = "No changes yet"
+ru = "Правок ещё нет"
+
+[reading_folder_dots]
+en = "Reading the folder…"
+ru = "Чтение папки…"
+
+[changes]
+en = "Changes"
+ru = "Правки"
+
+[no_simulator_running]
+en = "No simulator running"
+ru = "Симулятор не запущен"
+
+[no_emulator_running]
+en = "No emulator running"
+ru = "Эмулятор не запущен"
+
+[web]
+en = "Web"
+ru = "Веб"
+
+[no_session_open]
+en = "No session open"
+ru = "Сессия не открыта"
+
+[device_board]
+en = "Device board"
+ru = "Доска устройств"
+
+[no_preview_address]
+en = "No preview address"
+ru = "Нет адреса превью"
+
+[preview_address_has_to]
+en = "The preview address has to start with http:// or https://"
+ru = "Адрес превью должен начинаться с http:// или https://"
+
+[this_session_has_no]
+en = "This session has no project"
+ru = "У этой сессии нет проекта"
+
+[no_app_page_or]
+en = "No app, page or server in this project"
+ru = "В проекте нет приложения, страницы или сервера"
+
+[project_settings]
+en = "Project settings"
+ru = "Настройки проекта"
+
+[open_in_browser]
+en = "Open in browser"
+ru = "Открыть в браузере"
+
+[set_dev_command]
+en = "Set dev command"
+ru = "Задать команду запуска"
+
+[review_command]
+en = "Review command"
+ru = "Посмотреть команду"
+
+[run_it]
+en = "Run"
+ru = "Запустить"
+
+[stop]
+en = "Stop"
+ru = "Остановить"
+
+[nothing_is_running]
+en = "Nothing is running"
+ru = "Ничего не запущено"
+
+[requests]
+en = "Requests"
+ru = "Запросы"
+
+[checks]
+en = "Checks"
+ru = "Проверки"
+
+[no_terminal_open]
+en = "No terminal open"
+ru = "Терминал не открыт"
+
+[restore]
+en = "Restore"
+ru = "Вернуть размер"
+
+[maximize]
+en = "Maximize"
+ru = "Развернуть"
+
+[new_terminal]
+en = "New terminal"
+ru = "Новый терминал"
+
+[open_shell]
+en = "Open shell"
+ru = "Открыть оболочку"
+
+[restart]
+en = "Restart"
+ru = "Перезапустить"
+
+[verification]
+en = "Verification"
+ru = "Проверка"
+
+[passed]
+en = "Passed"
+ru = "Прошло"
+
+[failed]
+en = "Failed"
+ru = "Не прошло"
+
+[moved_from]
+with = ["old"]
+en = "Moved from {old}"
+ru = "Перенесён из {old}"
+
+[lines_not_shown]
+with = ["n: count"]
+en = { one = "{n} more line not shown", other = "{n} more lines not shown" }
+ru = { one = "Ещё {n} строка не показана", few = "Ещё {n} строки не показаны", many = "Ещё {n} строк не показано" }
+
+[viewed_of]
+with = ["seen", "all"]
+en = "{seen} of {all} viewed"
+ru = "Просмотрено {seen} из {all}"
+
+[push_a_branch]
+with = ["branch"]
+en = "Push {branch} to origin"
+ru = "Запушить {branch} в origin"
+
+[merge_a_branch]
+with = ["branch", "base"]
+en = "Merge {branch} into {base}?"
+ru = "Слить {branch} в {base}?"
+
+[merge_into]
+with = ["base"]
+en = "Merge into {base}"
+ru = "Слить в {base}"
+
+[commits_to_merge]
+with = ["n: count", "base"]
+en = { one = "{n} commit to merge into {base}", other = "{n} commits to merge into {base}" }
+ru = { one = "{n} коммит к слиянию в {base}", few = "{n} коммита к слиянию в {base}", many = "{n} коммитов к слиянию в {base}" }
+
+[kept_in]
+with = ["place"]
+en = "Kept in {place}"
+ru = "Сохранено в {place}"
+
+[discard_changes_in]
+with = ["file"]
+en = "Discard the changes in {file}?"
+ru = "Отменить правки в {file}?"
+
+[files_you_see]
+with = ["n: count"]
+en = { one = "The {n} file you see", other = "The {n} files you see" }
+ru = { one = "{n} файл, который вы видите", few = "{n} файла, которые вы видите", many = "{n} файлов, которые вы видите" }
+
+[files_you_staged]
+with = ["n: count"]
+en = { one = "Only the {n} file that you staged", other = "Only the {n} files that you staged" }
+ru = { one = "Только {n} файл, который вы добавили в коммит", few = "Только {n} файла, которые вы добавили в коммит", many = "Только {n} файлов, которые вы добавили в коммит" }
+
+[looks_private]
+with = ["file"]
+en = "{file} looks private. Say in one line what changed"
+ru = "{file} похож на личный. Скажите одной строкой, что изменилось"
+
+[and_a_private_one]
+with = ["files", "private"]
+en = "{files}, {private} too"
+ru = "{files}, и {private} тоже"
+
+[run_setup]
+with = ["setup"]
+en = "Run setup: {setup}"
+ru = "Запустить подготовку: {setup}"
+
+[exited_with_code]
+with = ["name", "code"]
+en = "{name} exited with code {code}."
+ru = "{name}: завершён с кодом {code}."
+
+[exited]
+with = ["name"]
+en = "{name} exited."
+ru = "{name}: завершён."
+
+[did_not_start]
+with = ["name"]
+en = "{name} did not start."
+ru = "{name}: не запустился."
+
+[passed_count]
+with = ["n"]
+en = "{n} passed"
+ru = "Прошло {n}"
+
+[failed_count]
+with = ["n"]
+en = "{n} failed"
+ru = "Не прошло {n}"

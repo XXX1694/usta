@@ -12,7 +12,7 @@ use super::said::said;
 use super::sheet::{Sheet, note};
 use super::{SessionView, cards, crew, figure, rows};
 use crate::ids;
-use crate::tokens::{Type, drawing, sheet, space};
+use crate::tokens::{Type, drawing, radius, sheet, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Shape {
@@ -81,6 +81,15 @@ pub(super) fn item(
             text(event, view.sheet(), kept, cx)
         }
         other => step(view, ix, other, view.sheet(), window, cx),
+    };
+    let body = match view.lit(item.key(), window, cx) {
+        Some(ground) => div()
+            .w_full()
+            .rounded(radius::LG)
+            .bg(ground)
+            .child(body)
+            .into_any_element(),
+        None => body,
     };
     div().w_full().pt(gap).child(body).into_any_element()
 }

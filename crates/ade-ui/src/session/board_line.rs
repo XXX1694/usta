@@ -1,5 +1,6 @@
 use ade_board::RunIs;
 use ade_core::{EventId, ToolRow};
+use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Hsla, Role, SharedString, TestSupportExt, Window, div};
@@ -12,9 +13,6 @@ use crate::marks::tool_icon;
 use crate::tokens::{Type, inner_ring, radius, sheet, space};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
-
-const BOARD: &str = "Device board";
-const OPEN: &str = "Open";
 
 struct Standing {
     scenario: String,
@@ -80,15 +78,19 @@ pub(super) fn board(
         _ => quiet,
     };
     let said = standing.as_ref().map(|it| it.words.clone());
-    let name = [Some(BOARD.to_owned()), Some(words.clone()), said]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(", ");
+    let name = [
+        Some(say::session::device_board().to_owned()),
+        Some(words.clone()),
+        said,
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(", ");
     let sign = emblem(
         ids::emblem(key),
         tool_icon(row.kind()),
-        BOARD,
+        say::session::device_board(),
         sheet::ENTRY.px(),
         ink,
     );
@@ -130,7 +132,7 @@ pub(super) fn board(
                 .flex_none()
                 .text_color(fill::idle(cx))
                 .group_hover(ROW_GROUP, move |open| open.text_color(bright))
-                .child(OPEN),
+                .child(say::session::open()),
         )
         .test_support();
     div()

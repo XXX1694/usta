@@ -58,6 +58,7 @@ mod tests {
             name: name.to_owned(),
             command: format!("make {name}"),
             passed,
+            ended: None,
             at,
             started_at: at,
             is_outdated: false,

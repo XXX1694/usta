@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{
-    BusEvent, EventBus, Listening, Recorder, SessionChange, SessionId, Store, StoreAsk, StoreError,
-    StoreTrouble, TaskSession, Tidies, spawn_recorder,
+    BusEvent, EventBus, Listening, Listens, Recorder, SessionChange, SessionId, Store, StoreAsk,
+    StoreError, StoreTrouble, TaskSession, Tidies, spawn_recorder,
 };
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
@@ -21,6 +21,7 @@ pub(crate) struct Ledger {
     sessions: Sessions,
     _hears: Listening,
     _tidies: Tidies,
+    _listens: Listens,
 }
 
 fn held(sessions: &Sessions) -> MutexGuard<'_, HashMap<SessionId, Arc<TaskSession>>> {
@@ -83,6 +84,7 @@ impl Ledger {
             sessions,
             _hears: hears,
             _tidies: Tidies::over(&store),
+            _listens: Listens::to(&store),
             store,
         })
     }

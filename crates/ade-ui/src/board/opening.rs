@@ -1,5 +1,6 @@
 use ade_board::{RunIs, RunState};
 use ade_core::SessionId;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -16,14 +17,6 @@ use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
-const STOP: &str = "Stop";
-const STOP_NOTE: &str = "Stops every lane, puts the settings back first";
-const GIVE: &str = "Add to message";
-const NO_AGENT: &str = "Open a session first";
-const AGAIN: &str = "New run";
-const AS_A_PAGE: &str = "Open report in browser";
-const BACK_HOME: &str = "Home";
-
 fn session_of(run: &RunState, cockpit: &Cockpit) -> Option<SessionId> {
     let known = |id: &SessionId| cockpit.state().session(*id).is_some();
     let owner: Option<SessionId> = run.owner.parse().ok();
@@ -34,8 +27,12 @@ fn session_of(run: &RunState, cockpit: &Cockpit) -> Option<SessionId> {
 
 fn give(page: &BoardPage, run: &RunState, cx: &App) -> Button {
     let to = session_of(run, page.cockpit.read(cx));
-    let (cockpit, text) = (page.cockpit.clone(), for_the_agent(run));
-    let button = Button::new(ids::BOARD_GIVE).label(GIVE);
+    let written = page.desk.read(cx).run(&run.id);
+    let text = written
+        .as_deref()
+        .map_or_else(|| for_the_agent(run), for_the_agent);
+    let cockpit = page.cockpit.clone();
+    let button = Button::new(ids::BOARD_GIVE).label(say::board::add_to_message());
     let button = if run.is == RunIs::Failed {
         button.commit(to.is_none(), cx)
     } else {
@@ -44,7 +41,9 @@ fn give(page: &BoardPage, run: &RunState, cx: &App) -> Button {
             .idle(cx, to.is_none())
     };
     button
-        .when(to.is_none(), |button| button.tooltip(NO_AGENT))
+        .when(to.is_none(), |button| {
+            button.tooltip(say::board::open_session_first())
+        })
         .on_click(move |_, _, cx| {
             let Some(session) = to else {
                 return;
@@ -67,8 +66,8 @@ fn actions(
         let id = run.id.clone();
         let stop = Button::new(ids::BOARD_STOP)
             .icon(inline_icon(IconName::Square))
-            .label(STOP)
-            .tooltip(STOP_NOTE)
+            .label(say::board::stop())
+            .tooltip(say::board::stops_every_lane_puts())
             .word(theme.foreground, cx)
             .map(|stop| {
                 if beside {
@@ -87,14 +86,14 @@ fn actions(
             .ghost()
             .icon(IconName::ExternalLink)
             .text_color(theme.muted_foreground)
-            .accessibility_label(AS_A_PAGE)
-            .tooltip(AS_A_PAGE)
+            .accessibility_label(say::board::open_report_in_browser())
+            .tooltip(say::board::open_report_in_browser())
             .on_click(move |_, _, cx| cx.open_with_system(&report))
             .into_any_element()
     });
     let (cockpit, scenario) = (page.cockpit.clone(), run.scenario.clone());
     let again = Button::new(ids::BOARD_AGAIN)
-        .label(AGAIN)
+        .label(say::board::new_run())
         .word(theme.foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| {
@@ -132,8 +131,10 @@ pub(super) fn opening(
                 .into_any_element()
         })
     } else {
-        let took = run.took.map(|took| format!("Took {}. ", seconds(took)));
-        let told = format!("{}{}", took.unwrap_or_default(), the_rest_of(run));
+        let took = run.took.map(|took| say::board::took(seconds(took)));
+        let rest = Some(the_rest_of(run).to_owned()).filter(|rest| !rest.is_empty());
+        let told: Vec<String> = took.into_iter().chain(rest).collect();
+        let told = told.join(" ");
         Some(
             v_flex()
                 .max_w(leaf::PAGE)
@@ -187,15 +188,16 @@ pub(super) fn opening(
 
 pub fn way_back(cockpit: &Entity<Cockpit>, cx: &App) -> Button {
     let known = cockpit.read(cx);
-    let label = known
-        .selected_session()
-        .map_or_else(|| BACK_HOME.to_owned(), |session| session.title.clone());
+    let label = known.selected_session().map_or_else(
+        || say::board::home().to_owned(),
+        |session| session.shown_title().to_owned(),
+    );
     let to = known.selected_session().map(|session| session.id);
     let cockpit = cockpit.clone();
     Button::new(ids::BOARD_BACK)
         .icon(inline_icon(IconName::ArrowLeft))
         .label(label.clone())
-        .tooltip(format!("Back to {label}"))
+        .tooltip(say::board::back_to(&label))
         .word(cx.theme().muted_foreground, cx)
         .on_click(move |_, _, cx| {
             cockpit.update(cx, |cockpit, cx| match to {
