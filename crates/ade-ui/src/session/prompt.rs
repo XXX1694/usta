@@ -168,17 +168,21 @@ fn page(key: EventId, paste: &Paste, window: &Window) -> AnyElement {
             }
         })
         .child(
-            list(list_state.clone(), move |at, _, cx| {
-                let line = lines.get(at).cloned();
-                div()
-                    .w_full()
-                    .pb(space::S1)
-                    .cursor_text()
-                    .children(line.map(|line| selectable(key, at, line, cx)))
-                    .into_any_element()
-            })
-            .size_full()
-            .contain_text_selection(ids::prompt_words(key)),
+            div()
+                .size_full()
+                .child(
+                    list(list_state.clone(), move |at, _, cx| {
+                        let line = lines.get(at).cloned();
+                        div()
+                            .w_full()
+                            .pb(space::S1)
+                            .cursor_text()
+                            .children(line.map(|line| selectable(key, at, line, cx)))
+                            .into_any_element()
+                    })
+                    .size_full(),
+                )
+                .contain_text_selection(ids::prompt_words(key)),
         )
         .test_support()
         .vertical_scrollbar(&list_state)
