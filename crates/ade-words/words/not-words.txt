@@ -144,6 +144,7 @@ ade-ui/src/launch.rs
 ade-ui/src/main.rs
 ade-ui/src/marks.rs
 ade-ui/src/offscreen
+ade-ui/src/panel/services/give.rs
 ade-ui/src/smoke.rs
 ade-ui/src/stage
 ade-ui/src/storage/far.rs

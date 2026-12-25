@@ -256,3 +256,51 @@ fn a_command_that_fails_says_why_under_its_service(cx: &mut TestAppContext) {
     assert_eq!(label(ids::SERVICE_TROUBLE, cx), why);
     assert!(is_there(ids::SERVICES_TERMINAL, cx));
 }
+
+#[gpui_kit::test]
+fn the_log_goes_into_the_field_once_without_its_keys(cx: &mut TestAppContext) {
+    let stopped = |root: &std::path::Path| line(root, "db", "exited", "harbor", 5433);
+    let (yard, cx) = yard(cx, stopped, &[]);
+    fs::write(yard.root.join(".env"), "DB_PASSWORD=USTA_LEAK_7f3a9c\n").unwrap();
+    let listed = line(&yard.root, "db", "exited", "harbor", 5433);
+    yard.pretend
+        .tool("docker")
+        .on(&["ps"], Says::printed(&listed))
+        .on(&["events"], Says::hangs())
+        .on(&["compose", "config"], Says::printed("db\n"))
+        .on(&["compose", "--profile"], Says::printed("db\n"))
+        .on(
+            &["compose", "-p", "harbor", "logs"],
+            Says::printed("ready\nFATAL: password USTA_LEAK_7f3a9c is wrong\n"),
+        )
+        .ready();
+    cx.update(|window, cx| window.click(ids::service("db"), cx));
+    wait_until(cx, "the log to be read", |cx| {
+        frame(cx);
+        is_there(ids::SERVICE_LOG_GIVE, cx)
+    });
+    let session = yard.view.read_with(cx, |view, _| view.session().clone());
+    session.update_in(cx, |session, window, cx| {
+        session.write("Please look", window, cx);
+    });
+    let message = |cx: &mut VisualTestContext| session.read_with(cx, |view, cx| view.message(cx));
+    cx.update(|window, cx| window.click(ids::SERVICE_LOG_GIVE, cx));
+    wait_until(cx, "the log to stand in the field", |cx| {
+        frame(cx);
+        message(cx).contains("log-of-db.txt")
+    });
+    let told = message(cx);
+    assert!(told.starts_with("Please look\n"), "{told}");
+    let given = ade_core::enclosed::opened(&told);
+    let [file] = given.files.as_slice() else {
+        panic!("one file goes along: {told}");
+    };
+    let written = fs::read_to_string(file).unwrap();
+    assert!(written.contains("FATAL: password") && !written.contains("USTA_LEAK"));
+
+    cx.update(|window, cx| window.click(ids::SERVICE_LOG_GIVE, cx));
+    frame(cx);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    frame(cx);
+    assert_eq!(message(cx), told, "twice is once");
+}

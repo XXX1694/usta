@@ -11,6 +11,8 @@ pub const SERVICES_UNREAD: &str = "services-unread";
 pub const OPEN_DOCKER: &str = "open-docker";
 pub const SERVICE_LOG: &str = "service-log";
 pub const SERVICE_LOG_CHOICE: &str = "service-log-choice";
+pub const SERVICE_LOG_FOOT: &str = "service-log-foot";
+pub const SERVICE_LOG_GIVE: &str = "service-log-give";
 pub const SERVICE_LOG_LATEST: &str = "service-log-latest";
 pub const SERVICE_LOG_SKIPPED: &str = "service-log-skipped";
 pub fn service_log_line(number: u64) -> ElementId {

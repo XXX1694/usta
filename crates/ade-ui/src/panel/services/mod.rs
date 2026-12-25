@@ -1,5 +1,6 @@
 mod acts;
 mod allow;
+mod give;
 mod lacks;
 mod list;
 mod log;
@@ -11,6 +12,7 @@ mod trouble;
 
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::PathBuf;
 
 use ade_core::ProjectId;
 use ade_services::{News, Pace, Seen, Service, Watch};
@@ -25,6 +27,7 @@ use tokio::sync::mpsc::unbounded_channel;
 use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
+use crate::session::SessionView;
 use acts::{Doing, Trouble};
 use allow::Asks;
 use log::OpenLog;
@@ -59,21 +62,30 @@ pub struct ServicesView {
     asks: Option<Asks>,
     allowing: Option<Task<()>>,
     stopped_by_hand: HashSet<Key>,
+    session: Entity<SessionView>,
+    has_words: bool,
+    given: Option<Task<()>>,
+    gave: Option<(String, PathBuf)>,
     log: Option<OpenLog>,
     reopens: Option<Key>,
     rows: ListState,
     walk: Walk<Key>,
     scroll: ScrollHandle,
     _hears: Option<Task<()>>,
-    _follows: [Subscription; 2],
+    _follows: [Subscription; 3],
 }
 
 impl ServicesView {
-    pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        cockpit: Entity<Cockpit>,
+        session: Entity<SessionView>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let terminals = cockpit.read(cx).terminals().clone();
         let follows = [
             cx.observe(&cockpit, |this, _, cx| this.follow(cx)),
             cx.observe(&terminals, |this, _, cx| this.hear_the_terminal(cx)),
+            cx.observe(&session, |this, _, cx| this.see_the_field(cx)),
         ];
         Self {
             cockpit,
@@ -90,6 +102,10 @@ impl ServicesView {
             asks: None,
             allowing: None,
             stopped_by_hand: HashSet::new(),
+            session,
+            has_words: false,
+            given: None,
+            gave: None,
             log: None,
             reopens: None,
             rows: Self::rows_of_a_log(cx),
@@ -98,6 +114,10 @@ impl ServicesView {
             _hears: None,
             _follows: follows,
         }
+    }
+
+    pub fn session(&self) -> &Entity<SessionView> {
+        &self.session
     }
 
     pub fn services(&self) -> Vec<Service> {

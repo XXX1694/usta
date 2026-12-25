@@ -49,8 +49,8 @@ impl Panel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let team = cx.new(|cx| TeamView::new(cockpit.clone(), session, cx));
-        let services = cx.new(|cx| ServicesView::new(cockpit.clone(), cx));
+        let team = cx.new(|cx| TeamView::new(cockpit.clone(), session.clone(), cx));
+        let services = cx.new(|cx| ServicesView::new(cockpit.clone(), session, cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);

@@ -286,3 +286,17 @@ ru = "Остановить все? С ними работает {session}"
 [the_data_stays]
 en = "The data stays."
 ru = "Данные останутся."
+
+[give_to]
+with = ["agent"]
+en = "Give to {agent}"
+ru = "Отдать {agent}"
+
+[in_the_field]
+en = "In the field"
+ru = "В поле"
+
+[lines_without_keys]
+with = ["n: count"]
+en = { one = "{n} line, keys are cut out", other = "{n} lines, keys are cut out" }
+ru = { one = "{n} строка, ключи вырезаны", few = "{n} строки, ключи вырезаны", many = "{n} строк, ключи вырезаны" }

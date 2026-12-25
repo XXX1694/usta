@@ -130,6 +130,25 @@ impl OpenLog {
     pub(super) fn ends_choosing(&mut self) {
         self.is_choosing = false;
     }
+
+    pub(super) fn has_a_choice(&self) -> bool {
+        self.chosen.is_some()
+    }
+
+    pub(super) fn given(&self) -> &[Line] {
+        let (from, to) = match self.chosen() {
+            Some(chosen) => {
+                let before = |line: &Line| line.number < *chosen.start();
+                let within = |line: &Line| line.number <= *chosen.end();
+                (
+                    self.lines.partition_point(before),
+                    self.lines.partition_point(within),
+                )
+            }
+            None => (0, self.lines.len()),
+        };
+        &self.lines[from.max(to.saturating_sub(services::MOST_GIVEN))..to]
+    }
 }
 
 impl ServicesView {
@@ -339,5 +358,16 @@ mod tests {
         assert_eq!(chosen(&log), [5]);
         log.choose_from(5, false);
         assert!(chosen(&log).is_empty());
+    }
+
+    #[test]
+    fn what_is_chosen_is_given_and_else_the_last_lines() {
+        let mut log = log();
+        log.takes(page(0, 1_000));
+        assert_eq!(log.given().len(), services::MOST_GIVEN);
+        assert_eq!(log.given().last().map(|line| line.number), Some(999));
+        log.choose_from(12, false);
+        log.choose_from(20, true);
+        assert_eq!(numbers(log.given()), (12..=20).collect::<Vec<_>>());
     }
 }

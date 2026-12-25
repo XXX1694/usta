@@ -86,17 +86,23 @@ impl ServicesView {
             .child(body)
             .children(new_lines(log, cx))
             .test_support();
+        let page = v_flex()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .px(space::S5)
+            .pb(space::S4)
+            .gap(space::S2)
+            .child(head(log, cx))
+            .children(skipped(log, cx))
+            .child(sheet);
         Some(
             v_flex()
                 .flex_1()
                 .min_h_0()
                 .w_full()
-                .px(space::S5)
-                .pb(space::S4)
-                .gap(space::S2)
-                .child(head(log, cx))
-                .children(skipped(log, cx))
-                .child(sheet)
+                .child(page)
+                .children(self.foot(log, cx))
                 .into_any_element(),
         )
     }
