@@ -1,4 +1,7 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::known_or_usual;
 
@@ -16,6 +19,8 @@ pub struct LookChoice {
     pub by_night: Option<String>,
     #[serde(deserialize_with = "known_or_usual")]
     pub follows_system: bool,
+    #[serde(flatten)]
+    pub from_later: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

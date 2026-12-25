@@ -224,6 +224,7 @@ impl Terminals {
             return;
         };
         let launch = known.launch.clone();
+        self.ends(session, tab, cx);
         let seat = self.seat(session, &launch);
         let (view, events) = self.start(seat, session, tab, &launch, window, cx);
         if let Some(known) = self

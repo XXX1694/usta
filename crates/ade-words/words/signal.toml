@@ -66,6 +66,11 @@ ru = "Проверки упали"
 en = "Claude Code closed with an error"
 ru = "Claude Code упал"
 
+[waits_for_the_limit]
+with = ["at"]
+en = "Waiting for the limit, until {at}"
+ru = "Ждёт сброса лимита, до {at}"
+
 [limit_until]
 with = ["at"]
 en = "Limit, resets {at}"

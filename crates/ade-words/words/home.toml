@@ -1,0 +1,180 @@
+[nothing_needs_you]
+en = "Nothing needs you."
+ru = "Ничего не ждёт вас."
+
+[need_you]
+with = ["n: spelled"]
+en = { one = "{^n} needs you.", other = "{^n} need you." }
+ru = { one = "{^n} задача ждёт вас.", few = "{^n} задачи ждут вас.", many = "{^n} задач ждут вас." }
+
+[nothing_is_running]
+en = "Nothing is running."
+ru = "Ничего не запущено."
+
+[at_work]
+with = ["n: spelled"]
+en = { one = "{^n} working.", other = "{^n} working." }
+ru = { one = "{^n} в работе.", few = "{^n} в работе.", many = "{^n} в работе." }
+
+[one_is_ready]
+with = ["name"]
+en = "{name} is ready."
+ru = "Готова {name}."
+
+[are_ready]
+with = ["n: spelled"]
+en = { one = "{^n} ready.", other = "{^n} ready." }
+ru = { one = "Готова {n}.", few = "Готовы {n}.", many = "Готовы {n}." }
+
+[working]
+en = "Working"
+ru = "Работают"
+
+[ready]
+en = "Ready"
+ru = "Готово"
+
+[at_rest]
+en = "At rest"
+ru = "Без дела"
+
+[more]
+with = ["n: count"]
+en = { one = "{n} more", other = "{n} more" }
+ru = { one = "Ещё {n}", few = "Ещё {n}", many = "Ещё {n}" }
+
+[fewer]
+en = "Fewer"
+ru = "Свернуть"
+
+[more_lines]
+with = ["n: count"]
+en = { one = "{n} more line", other = "{n} more lines" }
+ru = { one = "Ещё {n} строка", few = "Ещё {n} строки", many = "Ещё {n} строк" }
+
+[tests_passed]
+en = "Tests passed"
+ru = "Тесты прошли"
+
+[check_passed]
+with = ["name"]
+en = "Passed: {name}"
+ru = "Прошло: {name}"
+
+[checks_passed]
+en = "Checks passed"
+ru = "Проверки прошли"
+
+[not_checked]
+en = "Not checked"
+ru = "Не проверено"
+
+[steps_left]
+with = ["n: count"]
+en = { one = "{n} step left", other = "{n} steps left" }
+ru = { one = "Остался {n} шаг", few = "Осталось {n} шага", many = "Осталось {n} шагов" }
+
+[review]
+en = "Review"
+ru = "Смотреть"
+
+[answer]
+en = "Answer"
+ru = "Ответить"
+
+[open]
+en = "Open"
+ru = "Открыть"
+
+[open_the_chat]
+en = "Open the chat"
+ru = "Открыть чат"
+
+[copying]
+en = "Copying your session history"
+ru = "История сессий копируется"
+
+[projects]
+with = ["n: count"]
+en = { one = "{n} project", other = "{n} projects" }
+ru = { one = "{n} проект", few = "{n} проекта", many = "{n} проектов" }
+
+[no_sessions_yet]
+en = "No sessions yet"
+ru = "Сессий ещё не было"
+
+[repair]
+en = "Repair"
+ru = "Починить"
+
+[spoken_step]
+with = ["at", "all"]
+en = "step {at} of {all}"
+ru = "шаг {at} из {all}"
+
+[spoken_lines]
+with = ["added", "removed"]
+en = "{added} added, {removed} removed"
+ru = "добавлено {added}, удалено {removed}"
+
+[failed_now]
+en = "Failed just now"
+ru = "Только что упала"
+
+[failed_ago]
+with = ["age"]
+en = "Failed {age} ago"
+ru = "Упала {age} назад"
+
+[told_ago]
+with = ["what", "age"]
+en = "{what}, {age} ago"
+ru = "{what}, {age} назад"
+
+[choose_a_project]
+en = "Choose a project"
+ru = "Выберите проект"
+
+[choose_a_project_note]
+en = "The folder with your code. An empty one is fine too."
+ru = "Папка с вашим кодом. Пустая тоже подойдёт."
+
+[choose_a_folder]
+en = "Choose a folder"
+ru = "Выбрать папку"
+
+[or_drop_it]
+en = "Or drop it on this window"
+ru = "Или бросьте её в это окно"
+
+[see_a_demo]
+en = "See a demo"
+ru = "Посмотреть пример"
+
+[company_signs_me_in]
+en = "My company signs me in"
+ru = "Вход даёт моя компания"
+
+[goes_on_without]
+en = "Goes on without this step"
+ru = "Дальше без этого шага"
+
+[account]
+en = "Account"
+ru = "Аккаунт"
+
+[project]
+en = "Project"
+ru = "Проект"
+
+[steps_to_the_first_answer]
+en = "Steps to the first answer"
+ru = "Шаги до первого ответа"
+
+[step_done]
+en = "done"
+ru = "готово"
+
+[step_to_do]
+en = "to do"
+ru = "впереди"

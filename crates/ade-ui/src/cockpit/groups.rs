@@ -4,6 +4,7 @@ use ade_core::{AgentStatus, GateStatus, ProjectId, SessionId, TaskSession, time}
 use ade_words as say;
 
 use super::state::CockpitState;
+use crate::signal::Sign;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GroupKey {
@@ -49,11 +50,10 @@ impl GroupKey {
     }
 
     fn of(session: &TaskSession) -> Option<Self> {
-        let waits_for_time = session.waits_for_time(time::now());
         match HomeKey::of(session) {
             HomeKey::NeedsYou => Some(Self::NeedsYou),
             HomeKey::Working => Some(Self::Working),
-            _ => waits_for_time.then_some(Self::Working),
+            HomeKey::Review | HomeKey::Idle => None,
         }
     }
 }
@@ -140,10 +140,19 @@ impl HomeKey {
 
     pub fn title(self) -> &'static str {
         match self {
-            HomeKey::NeedsYou => "Needs you",
-            HomeKey::Working => "Working",
-            HomeKey::Review => "Ready for review",
-            HomeKey::Idle => "Idle",
+            HomeKey::NeedsYou => say::signal::needs_you(),
+            HomeKey::Working => say::home::working(),
+            HomeKey::Review => say::home::ready(),
+            HomeKey::Idle => say::home::at_rest(),
+        }
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            HomeKey::NeedsYou => "needs-you",
+            HomeKey::Working => "working",
+            HomeKey::Review => "review",
+            HomeKey::Idle => "at-rest",
         }
     }
 
@@ -163,29 +172,17 @@ impl HomeKey {
         }
     }
 
+    pub(crate) fn told_by(sign: Sign, session: &TaskSession) -> Self {
+        match (sign, Self::of(session)) {
+            (_, HomeKey::NeedsYou) => HomeKey::NeedsYou,
+            (sign, _) if sign.needs_me() => HomeKey::NeedsYou,
+            (sign, _) if sign.works() => HomeKey::Working,
+            (Sign::Ready, _) => HomeKey::Review,
+            _ => HomeKey::Idle,
+        }
+    }
+
     pub(super) fn waits_for_you(self) -> bool {
         matches!(self, HomeKey::NeedsYou | HomeKey::Review)
     }
-}
-
-#[derive(Debug)]
-pub struct HomeSection<'a> {
-    pub key: HomeKey,
-    pub sessions: Vec<&'a Arc<TaskSession>>,
-}
-
-pub fn home_sections(state: &CockpitState) -> Vec<HomeSection<'_>> {
-    let sessions = state.on_home();
-    HomeKey::ORDER
-        .into_iter()
-        .map(|key| HomeSection {
-            key,
-            sessions: sessions
-                .iter()
-                .copied()
-                .filter(|session| HomeKey::of(session) == key)
-                .collect(),
-        })
-        .filter(|section| !section.sessions.is_empty())
-        .collect()
 }
