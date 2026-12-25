@@ -55,6 +55,24 @@ pub(super) const RED_AT_THE_END: Role = Role {
     ..CURRENCY
 };
 
+pub(super) const SENT: Role = Role {
+    status: AgentStatus::ReadyForReview,
+    gate: GateStatus::Passed,
+    activity: Some("Ready for review"),
+    heard: 9 * MINUTE,
+    began: 40 * MINUTE,
+    beats: &[
+        Beat::Prompt(CURRENCY_PICKER.prompt),
+        Beat::Play(&[
+            Step::Say(CURRENCY_PICKER.opening),
+            FIX,
+            GREEN,
+            Step::Say(CURRENCY_PICKER.closing),
+        ]),
+    ],
+    ..CURRENCY
+};
+
 pub(super) const WINNING: Role = Role {
     status: AgentStatus::Working,
     gate: GateStatus::Failed,

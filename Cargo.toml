@@ -8,11 +8,13 @@ members = [
     "crates/ade-devices",
     "crates/ade-draw",
     "crates/ade-files",
+    "crates/ade-forge",
     "crates/ade-git",
     "crates/ade-host",
     "crates/ade-mcp",
     "crates/ade-project",
     "crates/ade-release",
+    "crates/ade-services",
     "crates/ade-terminal",
     "crates/ade-ui",
     "crates/ade-words",
@@ -32,11 +34,13 @@ ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
 ade-devices = { path = "crates/ade-devices" }
 ade-draw = { path = "crates/ade-draw" }
+ade-forge = { path = "crates/ade-forge" }
 ade-git = { path = "crates/ade-git" }
 ade-host = { path = "crates/ade-host" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-release = { path = "crates/ade-release" }
+ade-services = { path = "crates/ade-services" }
 ade-terminal = { path = "crates/ade-terminal" }
 ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }

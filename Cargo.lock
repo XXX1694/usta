@@ -307,6 +307,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-forge"
+version = "0.6.3"
+dependencies = [
+ "ade-core",
+ "chrono",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "ade-git"
 version = "0.6.3"
 dependencies = [
@@ -396,6 +407,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-services"
+version = "0.6.3"
+dependencies = [
+ "ade-core",
+ "chrono",
+ "libc",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "ade-terminal"
 version = "0.6.3"
 dependencies = [
@@ -418,11 +443,13 @@ dependencies = [
  "ade-core",
  "ade-devices",
  "ade-draw",
+ "ade-forge",
  "ade-git",
  "ade-host",
  "ade-mcp",
  "ade-project",
  "ade-release",
+ "ade-services",
  "ade-terminal",
  "ade-words",
  "anyhow",

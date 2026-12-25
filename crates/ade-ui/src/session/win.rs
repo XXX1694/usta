@@ -1,7 +1,9 @@
 use std::time::Instant;
 
-use ade_core::{AgentKind, AgentStatus, EventId, TaskSession, time};
+use ade_core::forge::{PrId, PrState};
+use ade_core::{AgentKind, AgentStatus, EventId, SessionId, TaskSession, time};
 use ade_words as say;
+use chrono::{DateTime, Utc};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
@@ -10,46 +12,73 @@ use super::SessionView;
 use super::sheet::Sheet;
 use super::thinking::Finished;
 use crate::berkut::{WING_LASTS, wing};
+use crate::closed::Part;
 use crate::craft::clock;
+use crate::forge::name_of;
 use crate::ids;
 use crate::motion::{entering, now, progress};
 use crate::offscreen;
 use crate::tokens::{Type, size, space, waits};
 use crate::widgets::still_mark;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Victory {
+    Merged(PrId),
+    GreenAgain(EventId),
+}
+
+#[derive(Clone, Debug)]
 pub(super) struct Win {
-    id: EventId,
+    of: Victory,
     since: Instant,
 }
 
+type Won = (Victory, DateTime<Utc>);
+
 impl SessionView {
+    fn merged_pr(&self, session: SessionId, cx: &App) -> Option<Won> {
+        let known = self.cockpit.read(cx).pr_of(session)?;
+        let seen = known.seen.as_ref()?;
+        let is_merged = seen.state == PrState::Merged && Part::Links.is_open();
+        is_merged.then(|| (Victory::Merged(seen.id.clone()), seen.changed_at))
+    }
+
+    fn green_again(
+        &self,
+        session: SessionId,
+        asked: Option<DateTime<Utc>>,
+        cx: &App,
+    ) -> Option<Won> {
+        let timeline = self.cockpit.read(cx).state().timeline(session)?;
+        let green = timeline.recovered()?;
+        if asked.is_some_and(|asked| green.started_at < asked) {
+            return None;
+        }
+        let ended = green.finished_at.unwrap_or(green.started_at);
+        Some((Victory::GreenAgain(green.id), ended))
+    }
+
     pub(super) fn win_now(
         &mut self,
         session: &TaskSession,
         window: &Window,
         cx: &App,
     ) -> Option<Win> {
-        let timeline = self.cockpit.read(cx).state().timeline(session.id)?;
-        let green = timeline.recovered()?;
         let asked = self.asked_at(session.id, cx);
-        if asked.is_some_and(|asked| green.started_at < asked) {
-            return None;
-        }
+        let merged = self
+            .merged_pr(session.id, cx)
+            .filter(|(_, at)| asked.is_none_or(|asked| *at >= asked));
+        let (of, ended) = merged.or_else(|| self.green_again(session.id, asked, cx))?;
         let known = self.life.wins.get(&session.id);
-        if let Some(known) = known.filter(|known| known.id == green.id) {
-            return Some(*known);
+        if let Some(known) = known.filter(|known| known.of == of) {
+            return Some(known.clone());
         }
-        let ended = green.finished_at.unwrap_or(green.started_at);
         let age = (time::now() - ended).to_std().unwrap_or_default();
         if age > waits::A_WIN_IS_NEWS || !offscreen::is_looked_at(window) {
             return None;
         }
-        let win = Win {
-            id: green.id,
-            since: now(cx),
-        };
-        self.life.wins.insert(session.id, win);
+        let win = Win { of, since: now(cx) };
+        self.life.wins.insert(session.id, win.clone());
         Some(win)
     }
 }
@@ -76,9 +105,10 @@ pub(super) fn win_line(
         .child(still_mark(session.agent, status, proud, cx))
         .into_any_element();
     let (beside, inline) = sheet.placed(sign);
-    let told = SharedString::from(match finished {
-        Some(finished) => say::win::checks_again_in(clock(finished.took())),
-        None => say::win::checks_again().to_owned(),
+    let told = SharedString::from(match (&win.of, finished) {
+        (Victory::Merged(pr), _) => say::pr::merged(name_of(pr)),
+        (_, Some(finished)) => say::win::checks_again_in(clock(finished.took())),
+        (_, None) => say::win::checks_again().to_owned(),
     });
     let line = h_flex()
         .id(ids::SESSION_WON)

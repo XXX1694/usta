@@ -52,6 +52,9 @@ pub enum Scene {
     Permission,
     PermissionEdit,
     PermissionDelete,
+    Guard,
+    GuardServer,
+    GuardText,
     Plan,
     Question,
     Preview,
@@ -67,6 +70,11 @@ pub enum Scene {
     TeamNamed,
     TeamLong,
     TeamCrowd,
+    PrFailed,
+    PrGreen,
+    PrTalk,
+    PrMerged,
+    PrForm,
 }
 
 pub struct Staged {
@@ -79,7 +87,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 23] = [
+    pub const ALL: [Scene; 31] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -88,6 +96,9 @@ impl Scene {
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
+        Scene::Guard,
+        Scene::GuardServer,
+        Scene::GuardText,
         Scene::Plan,
         Scene::Question,
         Scene::Preview,
@@ -103,6 +114,11 @@ impl Scene {
         Scene::TeamNamed,
         Scene::TeamLong,
         Scene::TeamCrowd,
+        Scene::PrFailed,
+        Scene::PrGreen,
+        Scene::PrTalk,
+        Scene::PrMerged,
+        Scene::PrForm,
     ];
 
     pub fn name(self) -> &'static str {
@@ -115,6 +131,9 @@ impl Scene {
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
+            Scene::Guard => "guard",
+            Scene::GuardServer => "guard-server",
+            Scene::GuardText => "guard-text",
             Scene::Plan => "plan",
             Scene::Question => "question",
             Scene::Preview => "preview",
@@ -130,6 +149,11 @@ impl Scene {
             Scene::TeamNamed => "team-named",
             Scene::TeamLong => "team-long",
             Scene::TeamCrowd => "team-crowd",
+            Scene::PrFailed => "pr-failed",
+            Scene::PrGreen => "pr-green",
+            Scene::PrTalk => "pr-talk",
+            Scene::PrMerged => "pr-merged",
+            Scene::PrForm => "pr-form",
         }
     }
 
@@ -156,6 +180,13 @@ impl Scene {
         matches!(self, Scene::Board | Scene::BoardReport)
     }
 
+    pub fn has_a_pr(self) -> bool {
+        matches!(
+            self,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm
+        )
+    }
+
     pub fn held_at() -> DateTime<Utc> {
         DateTime::<Utc>::UNIX_EPOCH + TimeDelta::seconds(HELD_AT)
     }
@@ -169,6 +200,9 @@ impl Scene {
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
             Scene::PermissionDelete => &offline::DELETING,
+            Scene::Guard => &offline::MERGING,
+            Scene::GuardServer => &offline::RESTARTING,
+            Scene::GuardText => &offline::SEEDING,
             Scene::Plan => &offline::PLANNING,
             Scene::Question => &sign_in::ASKING,
             Scene::Preview => &sign_in::CHECKING,
@@ -184,6 +218,9 @@ impl Scene {
             Scene::TeamNamed => &receipts::NAMED,
             Scene::TeamLong => &receipts::LONG,
             Scene::TeamCrowd => &crowd::ROLE,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
+                &rested::SENT
+            }
         }
     }
 

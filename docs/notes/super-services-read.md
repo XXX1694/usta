@@ -1,0 +1,6 @@
+## Progress
+
+- 2026-12-25. **The services of a project are read, not driven.** The new crate `ade-services` asks `docker ps` once with a form of its own (labels one by one, because the joined ones break on a comma), `docker compose config --services` for names that have no container yet, and `lsof` for a port that no container holds. `docker inspect` and `docker compose config` without a flag are never called: they print passwords. Health, the exit code and the ports come from the same `docker ps`, so there is no second call for them. A container belongs to the project when its folder is the project or one of its worktrees; a worktree whose file names its project shares the services with the main folder.
+- Exit codes 130 and 143 count as stopped: somebody asked the program to end. 137 stays a failure, because it may be the memory.
+- `Watch` lives as long as somebody holds it: one reading for all events within 300 ms, every 10 s when `docker events` is silent, every 5 s until Docker runs. Healthcheck events are filtered out by Docker itself.
+- `Log` keeps 5,000 lines and 4 MB, tells of news ten times a second at most and counts the lines nobody saw. A fault is known by its level, its name or a status 5xx; the lines of its trace belong to it.

@@ -12,6 +12,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
 use tracing_subscriber::util::SubscriberInitExt as _;
 
+use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::demo;
@@ -256,6 +257,7 @@ fn connect(
     }
     cx.on_app_quit(move |cx| {
         ade_project::gates::stop_all();
+        ade_core::end_all_flows();
         let (stored, (bridge, toolbox)) = (kept.take(), heard.take());
         let saved = stored.map(|stored| cx.background_spawn(storage::put_away(stored)));
         let retired = quit::at_once(move || {
@@ -335,6 +337,9 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 cockpit.feel_the_connection(std::sync::Arc::new(ade_bridge::reaches_claude));
                 cockpit.check_readiness(cx);
                 cockpit.look_where_usta_stands(cx);
+                if Part::Links.is_open() {
+                    cockpit.follow_the_prs_of_this_mac(cx);
+                }
             });
         }
         match (pretend, launch.scene) {

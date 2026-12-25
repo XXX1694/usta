@@ -11,6 +11,9 @@ pub mod disk;
 pub mod enclosed;
 pub mod error;
 pub mod fact;
+pub mod forge;
+pub mod given;
+pub mod guard;
 pub mod handoff;
 pub mod ids;
 pub mod journal;
@@ -21,6 +24,7 @@ pub mod listens;
 pub mod made;
 pub mod model;
 pub mod open_files;
+mod plain;
 pub mod prefs;
 mod private;
 pub mod program;
@@ -31,9 +35,11 @@ pub mod reply;
 pub mod rested;
 pub mod session;
 mod shell;
+pub mod shell_steps;
 pub mod spending;
 pub mod spent;
 pub mod store;
+pub mod strangers;
 pub mod team;
 pub mod telemetry;
 pub mod tidies;
@@ -73,11 +79,14 @@ pub use listens::Listens;
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
+pub use plain::plain;
 pub use prefs::{
     Density, HintsSeen, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize,
 };
 pub use private::is_private;
-pub use program::{Answer, Leash, Program, ProgramError, find_program};
+pub use program::{
+    Answer, Environment, Flow, Leash, Piece, Program, ProgramError, end_all_flows, find_program,
+};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use recorder::{Recorder, Writes, spawn_recorder};

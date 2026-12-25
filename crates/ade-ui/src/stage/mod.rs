@@ -1,9 +1,11 @@
 mod agents;
 mod board;
+mod forge;
 mod git;
 mod memory;
 mod minute;
 mod phones;
+mod services;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -134,7 +136,11 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     };
     let stage = stand(cast, shell, toolbox.clone(), bus, cx);
     let cockpit = shell.read(cx).cockpit().clone();
+    let panel = shell.read(cx).panel().clone();
     cockpit.update(cx, |cockpit, cx| {
+        if let Some(sent) = shown.filter(|_| scene.has_a_pr()) {
+            show_what_was_sent(cockpit, sent, cx);
+        }
         if let Some(shown) = shown {
             cockpit.open_session(shown, cx);
         }
@@ -145,7 +151,17 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if scene.has_a_team() {
             cockpit.show_panel(PanelTab::Team, cx);
         }
+        if scene.has_a_pr() {
+            forge::follow(scene, cockpit, cx);
+        }
     });
+    let of = cockpit
+        .read(cx)
+        .selected_project()
+        .map(|project| project.id);
+    if let Some(project) = of {
+        services::set(project, &cockpit, &panel, cx);
+    }
     let page = shell.read(cx).board().clone();
     let shown = shown.filter(|_| scene.has_a_board());
     let run = shown.and_then(|session| board::set(scene, session, &cockpit, page, &toolbox, cx));
@@ -176,6 +192,15 @@ fn show_clean_git(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Co
             cx,
         );
     }
+}
+
+fn show_what_was_sent(cockpit: &mut Cockpit, session: SessionId, cx: &mut Context<Cockpit>) {
+    let Some(known) = cockpit.state().session(session).cloned() else {
+        return;
+    };
+    let mut view = git::view_of(&known, None);
+    forge::sent(&mut view);
+    cockpit.show_git(known.project_root.clone(), view, cx);
 }
 
 fn listen(replies: BusSubscription, cx: &mut Context<Stage>) -> Task<()> {

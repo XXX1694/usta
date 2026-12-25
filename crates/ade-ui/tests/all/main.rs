@@ -4,6 +4,9 @@
 mod many_files;
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
+#[allow(dead_code)]
+#[path = "../../../ade-core/tests/shared/pretend.rs"]
+mod pretend;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 #[path = "../../../ade-core/tests/shared/source.rs"]
@@ -34,6 +37,7 @@ mod changes_files;
 mod changes_kept;
 mod changes_keys;
 mod changes_list;
+mod changes_pr;
 mod changes_race;
 mod changes_undo;
 mod closed;
@@ -54,6 +58,7 @@ mod composer_recall;
 mod composer_room;
 mod composer_stop;
 mod composer_targets;
+mod connections;
 mod devices;
 mod drawings;
 mod drop;
@@ -77,6 +82,7 @@ mod frame;
 mod git_follows;
 mod git_servers;
 mod git_troubles;
+mod given;
 mod ground;
 mod grouping;
 mod hints;
@@ -111,6 +117,7 @@ mod moved;
 mod names;
 mod never_ran;
 mod new_session;
+mod new_session_issue;
 mod new_session_task;
 mod news;
 mod no_news;
@@ -130,6 +137,12 @@ mod panel_window;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 mod ports;
+mod pr_form;
+mod pr_home;
+mod pr_issue;
+mod pr_merge;
+mod pr_sheet;
+mod pr_whole_way;
 mod preview_follows;
 mod preview_touch;
 mod project;
@@ -151,6 +164,11 @@ mod run;
 mod said;
 mod scenes;
 mod second_chances;
+mod server_logs;
+mod servers;
+mod services;
+mod services_acts;
+mod services_log;
 mod session_clock;
 mod session_look;
 mod session_memory;
@@ -176,6 +194,7 @@ mod still_text;
 mod storage;
 mod subagent_answers;
 mod support;
+mod task_links;
 mod team_view;
 mod terminals;
 mod text_size;

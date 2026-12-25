@@ -121,8 +121,10 @@ impl Cockpit {
         cx: &mut Context<Self>,
     ) -> Option<SessionId> {
         let project = Arc::clone(self.state.project(project)?);
-        let mut session =
-            TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone()).with_project(project.id);
+        let id = self.takes_the_place_to_come(project.id);
+        let mut session = TaskSession::new(NEW_SESSION_TITLE, "", project.root.clone())
+            .with_id(id)
+            .with_project(project.id);
         if let Some(task) = &task {
             session.waits_with(task);
         }
@@ -142,6 +144,9 @@ impl Cockpit {
     ) -> SessionId {
         session.does(Told::RunningInTheTerminal);
         let id = session.id;
+        if let Some(others) = self.strangers_it_begins_with(id) {
+            session.strangers.get_or_insert_default().meet(&others);
+        }
         self.loaded.insert(id);
         self.terminals.update(cx, |terminals, cx| {
             if session.slot.is_some() {

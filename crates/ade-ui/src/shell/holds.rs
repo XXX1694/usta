@@ -26,7 +26,7 @@ impl Shell {
                 }
                 false => {
                     cockpit.hold_command(false, cx);
-                    Some(cockpit.leaves().timestamp_millis())
+                    Some(cockpit.leaves(cx).timestamp_millis())
                 }
             });
             layout_memory::change(cx, |kept| kept.left_at = left_at);

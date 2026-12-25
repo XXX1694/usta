@@ -37,12 +37,14 @@ pub struct Question {
 }
 
 type Answered = Rc<dyn Fn(&mut Window, &mut App)>;
+type Whole = Rc<dyn Fn(&App) -> bool>;
 
 struct Choice {
     answer: &'static str,
     weight: Weight,
     answered: Answered,
     other: Option<Other>,
+    is_whole: Option<Whole>,
     yes: FocusHandle,
     no: FocusHandle,
 }
@@ -188,6 +190,29 @@ pub fn ask_for_name(
     });
 }
 
+pub struct Filling {
+    pub title: &'static str,
+    pub answer: &'static str,
+    pub first: Entity<InputState>,
+    pub is_whole: Whole,
+}
+
+pub fn fill<B: IntoElement + 'static>(
+    filling: Filling,
+    body: impl Fn(&App) -> B + 'static,
+    window: &mut Window,
+    cx: &mut App,
+    filled: impl Fn(&mut Window, &mut App) + 'static,
+) {
+    let mut choice = Choice::new(filling.answer, Weight::Usual, filled, cx);
+    choice.is_whole = Some(filling.is_whole);
+    let first = filling.first;
+    open(filling.title.into(), body, choice, window, cx);
+    window.defer(cx, move |window, cx| {
+        first.update(cx, |field, cx| field.focus(window, cx));
+    });
+}
+
 impl Other {
     fn new(
         label: &'static str,
@@ -216,6 +241,7 @@ impl Choice {
             weight,
             answered: Rc::new(answered),
             other: None,
+            is_whole: None,
             yes: cx.focus_handle(),
             no: cx.focus_handle(),
         }
@@ -231,7 +257,7 @@ fn open<B: IntoElement + 'static>(
 ) {
     window.open_alert_dialog(cx, move |alert, window, cx| {
         let (confirmed, refused) = (Rc::clone(&choice.answered), choice.no.clone());
-        let other = choice.other.clone();
+        let (other, whole) = (choice.other.clone(), choice.is_whole.clone());
         alert
             .entrance(DialogEntrance::Fade)
             .rounded(radius::LG)
@@ -246,6 +272,7 @@ fn open<B: IntoElement + 'static>(
                 match &other {
                     _ if refused.is_focused(window) => {}
                     Some(other) if other.focus.is_focused(window) => (other.taken)(window, cx),
+                    _ if whole.as_ref().is_some_and(|whole| !whole(cx)) => return false,
                     _ => confirmed(window, cx),
                 }
                 true
@@ -274,7 +301,10 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
             answered(window, cx);
         });
     let answer = match choice.weight {
-        Weight::Usual => answer.commit(false, cx),
+        Weight::Usual => {
+            let whole = choice.is_whole.as_ref();
+            answer.commit(whole.is_some_and(|whole| !whole(cx)), cx)
+        }
         Weight::Bright => answer.bright(cx),
         Weight::Destructive => answer.custom(grave(cx)).font_semibold(),
     };

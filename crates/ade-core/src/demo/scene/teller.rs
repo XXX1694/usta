@@ -11,7 +11,6 @@ use crate::ids::{EventId, SessionId};
 use crate::session::{DiffStat, GateStatus, Stage, TaskSession};
 use crate::telemetry::TaskState;
 use crate::trace::{PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload};
-use crate::wish;
 
 const PERSON: &str = "You";
 pub(super) const BETWEEN: i64 = 2;
@@ -275,7 +274,7 @@ impl Teller {
         asked.always = vec![request.always.to_owned()];
         asked.lasting = quoted(request.always);
         if request.tool == "Bash" {
-            let wish = wish::of(request.text);
+            let wish = request.wish(self.session.strangers.as_ref());
             if self.session.attention.is_some() {
                 self.session.asks_for(Fact::Wants(wish.clone()));
             }

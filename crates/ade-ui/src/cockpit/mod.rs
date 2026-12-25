@@ -12,15 +12,18 @@ mod choices;
 mod commands;
 mod commits;
 mod devices;
+mod docker;
 mod door;
 mod earlier;
 mod exits;
 mod farewell;
 mod files;
 mod first_tasks;
+mod forge;
 mod frame;
 mod gateways;
 mod git;
+mod given;
 mod ground;
 mod groups;
 mod history;
@@ -43,11 +46,13 @@ mod repair;
 mod review;
 mod run;
 mod server;
+mod services;
 mod setup;
 mod sharing;
 mod side;
 mod slots;
 mod spoken;
+mod ssh;
 mod stand_in;
 mod start;
 mod state;
@@ -65,7 +70,7 @@ use std::sync::Arc;
 use ade_bridge::{Health, Installer};
 use ade_core::{
     AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
-    TaskSession, UserReply, time, title_of,
+    TaskSession, time, title_of,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
@@ -78,9 +83,13 @@ pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use devices::surface_of;
+pub use docker::{AsksDocker, FindsDocker};
 pub use files::ShowFile;
+pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal, TakenIssue};
+pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
+pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
@@ -159,13 +168,16 @@ pub struct Cockpit {
     keeping: keeping::Keeping,
     setups: setup::Setups,
     gits: git::Gits,
+    forge: forge::Forge,
     commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ssh: ssh::Ssh,
     ports: ports::Ports,
+    services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
@@ -189,6 +201,7 @@ impl Cockpit {
         cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
             .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
+        let services = services::Services::beside(&terminals, cx);
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -228,13 +241,16 @@ impl Cockpit {
             keeping: keeping::Keeping::default(),
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
+            forge: forge::Forge::default(),
             commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
+            services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
@@ -242,7 +258,10 @@ impl Cockpit {
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
-                cx.observe_self(|this, cx| this.follow_troubles(cx)),
+                cx.observe_self(|this, cx| {
+                    this.follow_troubles(cx);
+                    this.keep_up_with_the_prs(cx);
+                }),
                 setups,
             ],
         }
@@ -331,6 +350,7 @@ impl Cockpit {
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
+                self.forge.forget(id);
                 self.repairs.forget(id);
                 self.sharing.forget(id);
                 self.servers.forget(id);
@@ -354,6 +374,7 @@ impl Cockpit {
         self.follow_devices(&batch, cx);
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
+        self.hear_prs(&batch, cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {
@@ -372,16 +393,6 @@ impl Cockpit {
             self.follow_earlier(cx);
             self.keep_looking(cx);
             cx.notify();
-        }
-    }
-
-    pub fn reply(&self, reply: UserReply) -> bool {
-        match &self.bus {
-            Some(bus) => {
-                bus.publish_reply(reply);
-                true
-            }
-            None => false,
         }
     }
 }

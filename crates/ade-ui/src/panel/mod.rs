@@ -1,10 +1,12 @@
 mod apart;
 pub(crate) mod changes;
 mod live;
+pub(crate) mod new_tab;
 mod outputs;
 mod preview;
 mod run_control;
 mod runtime;
+pub(crate) mod services;
 mod terminal;
 mod verification;
 
@@ -19,6 +21,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::{FileView, Outputs};
+pub use self::services::ServicesView;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
@@ -39,7 +42,8 @@ pub struct Panel {
     live: Option<live::Live>,
     review: changes::ReviewState,
     team: Entity<TeamView>,
-    _subscriptions: [Subscription; 5],
+    services: Entity<ServicesView>,
+    _subscriptions: [Subscription; 6],
 }
 
 impl Panel {
@@ -50,6 +54,7 @@ impl Panel {
         cx: &mut Context<Self>,
     ) -> Self {
         let team = cx.new(|cx| TeamView::new(cockpit.clone(), session.clone(), cx));
+        let services = cx.new(|cx| ServicesView::new(cockpit.clone(), session.clone(), cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
@@ -74,9 +79,11 @@ impl Panel {
                         this.review.forget(removed);
                     }
                     Change::Committed(session) => this.committed(session, window, cx),
+                    Change::PrMade(session) => this.review.lets_the_form_go(session),
                     _ => {}
                 },
             );
+        let turned = cx.subscribe(&services, |_, _, _: &services::Turned, cx| cx.notify());
         let wanted = cx.subscribe(&cockpit, |this, _, file: &ShowFile, cx| {
             this.review.wanted = Some(file.clone());
             cx.notify();
@@ -91,7 +98,8 @@ impl Panel {
             live: None,
             review: changes::ReviewState::new(window, cx),
             team,
-            _subscriptions: [observer, chat, changes, docks, wanted],
+            services,
+            _subscriptions: [observer, chat, changes, docks, wanted, turned],
         }
     }
 
@@ -120,6 +128,7 @@ impl Panel {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
             cockpit.knock_while_shown(page, cx);
+            cockpit.look_for_services(shown, cx);
         });
     }
 
@@ -149,6 +158,10 @@ impl Panel {
 impl Panel {
     pub fn team(&self) -> &Entity<TeamView> {
         &self.team
+    }
+
+    pub fn services(&self) -> &Entity<ServicesView> {
+        &self.services
     }
 
     fn edited_files(&mut self, session: &TaskSession, cx: &App) -> Rc<Vec<Rc<FileView>>> {

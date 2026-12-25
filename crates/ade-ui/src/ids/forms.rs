@@ -59,6 +59,19 @@ pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
 pub const NEW_SESSION_FAULT: &str = "new-session";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
+pub const NEW_SESSION_FROM_ISSUE: &str = "new-session-from-issue";
+pub const NEW_SESSION_PICKS: &str = "new-session-picks";
+pub const NEW_SESSION_PICKS_LIST: &str = "new-session-picks-list";
+pub const NEW_SESSION_PICKS_FIND: &str = "new-session-picks-find";
+pub const NEW_SESSION_PICKS_ALL: &str = "new-session-picks-all";
+pub const NEW_SESSION_PICKS_BACK: &str = "new-session-picks-back";
+pub const NEW_SESSION_PICKS_TOLD: &str = "new-session-picks-told";
+pub const NEW_SESSION_ISSUE: &str = "new-session-issue";
+pub const NEW_SESSION_ISSUE_TEXT: &str = "new-session-issue-text";
+pub const NEW_SESSION_ISSUE_TOLD: &str = "new-session-issue-told";
+pub const NEW_SESSION_ISSUE_WHOLE: &str = "new-session-issue-whole";
+pub const NEW_SESSION_ISSUE_AWAY: &str = "new-session-issue-away";
+pub const NEW_SESSION_ISSUE_MEND: &str = "new-session-issue-mend";
 
 pub const SETTINGS: &str = "settings";
 
@@ -86,6 +99,7 @@ pub const SETTINGS_MODEL: &str = "settings-model";
 pub const SETTINGS_EFFORT: &str = "settings-effort";
 pub const SETTINGS_ORCHESTRATOR: &str = "settings-orchestrator";
 pub const SETTINGS_DEVICE_TOOLS: &str = "settings-device-tools";
+pub const SETTINGS_ASKS_BEFORE_FINAL: &str = "settings-asks-before-final";
 pub const SETTINGS_OPTION_META: &str = "settings-option-meta";
 pub const SETTINGS_REDUCE_MOTION: &str = "settings-reduce-motion";
 pub const SETTINGS_MOTION_SYSTEM: &str = "settings-motion-system";

@@ -18,6 +18,7 @@ take() {
   [ "$scene" = minute ] && stage=()
   local tips=""
   [ -z "$steps" ] || ! grep -q '^# tips' "$steps" || tips=1
+  local told="$([ -z "$steps" ] || sed -n 's/^# env //p' "$steps")"
   mkdir -p "${file:h}"
   {
     print "wait 2500"
@@ -28,7 +29,7 @@ take() {
     print "quit"
   } > "$room/script.txt"
   USTA_SCRIPT="$room/script.txt" GPUI_KIT_DRIVER="socket:$room/s" GPUI_KIT_DRIVER_SIZE="$size" \
-    USTA_TONGUE="$tongue" USTA_LOOK="$look" USTA_MOTION="$motion" USTA_TIPS="$tips" \
+    USTA_TONGUE="$tongue" USTA_LOOK="$look" USTA_MOTION="$motion" USTA_TIPS="$tips" env ${=told} \
     perl -e 'alarm 120; exec @ARGV' "$usta" --demo $stage > "$room/told" 2>&1
   if [ -s "$file" ]; then print "ok ${file#$out/}"; else
     print "none ${file#$out/}"; tail -5 "$room/told"; missing=$((missing + 1))
@@ -43,7 +44,7 @@ is_wanted() {
 for look in ${=LOOKS:-black}; do
   for tongue in ${=TONGUES:-en ru}; do
     for size in ${=SIZES:-1440x900 1000x700 880x640}; do
-      for scene in ${=SCENES:-home chat permission permission-edit permission-delete question plan team team-crowd preview drawings}; do
+      for scene in ${=SCENES:-home chat permission permission-edit permission-delete guard guard-server guard-text question plan team team-crowd preview drawings}; do
         take "$scene" "$scene" "$size" "$tongue" "$look" ""
       done
       for steps in scripts/shots/*.txt(N); do

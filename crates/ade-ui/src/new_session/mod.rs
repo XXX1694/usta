@@ -1,19 +1,27 @@
 mod fields;
+mod issue;
+mod issue_view;
+mod picks;
+mod picks_view;
 mod place;
 mod start;
+mod task_link;
 mod view;
 
 use ade_core::{AgentKind, ProjectId};
 use ade_git::CommitId;
+use ade_services::TaskLink;
 use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Global, Subscription, Window};
 
+use self::issue::Sighted;
+use self::picks::Picks;
 use self::place::usual_place;
 use self::start::Coming;
-use crate::cockpit::{CenterView, Choices, Cockpit, Watching};
+use crate::cockpit::{CenterView, Choices, Cockpit, TakenIssue, Watching};
 use crate::fault::Fault;
 use crate::readiness::mend;
 use crate::readiness::words::Told;
@@ -30,7 +38,10 @@ pub enum Place {
 }
 
 #[derive(Default)]
-struct Written(String);
+struct Written {
+    words: String,
+    issue: Option<TakenIssue>,
+}
 
 impl Global for Written {}
 
@@ -38,11 +49,15 @@ pub struct NewSessionForm {
     cockpit: Entity<Cockpit>,
     task: Entity<TextareaState>,
     project: Option<ProjectId>,
+    link: Option<TaskLink>,
     choices: Choices,
     place: Place,
     branch: Entity<InputState>,
     offered_branch: Option<String>,
     from: Option<CommitId>,
+    issue: Option<Sighted>,
+    left: Option<String>,
+    picks: Option<Picks>,
     setup: bool,
     waiting: Option<Coming>,
     hurried: Option<String>,
@@ -128,21 +143,29 @@ impl NewSessionForm {
         cx: &mut Context<Self>,
     ) -> Self {
         let branch = cx.new(|cx| InputState::new(window, cx));
-        let kept = cx.default_global::<Written>().0.clone();
+        let kept = cx.default_global::<Written>();
+        let (kept, issue) = (kept.words.clone(), kept.issue.clone());
         let task = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(1, TASK_LINES)
                 .submit_on_enter(true)
                 .placeholder(say::new_session::what_should_claude_do())
-                .default_value(kept)
+                .default_value(kept.clone())
         });
         let subscriptions = [
-            cx.subscribe(&task, |_, task, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    let written = task.read(cx).value().to_string();
-                    cx.default_global::<Written>().0 = written;
-                }
-            }),
+            cx.subscribe_in(
+                &task,
+                window,
+                |this, task, event: &InputEvent, window, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        let written = task.read(cx).value().to_string();
+                        this.link = task_link::found_in(&written);
+                        cx.default_global::<Written>().words = written;
+                        this.look_for_an_issue(window, cx);
+                        cx.notify();
+                    }
+                },
+            ),
             cx.observe_in(&cockpit, window, |this, _, window, cx| {
                 this.follow(window, cx);
             }),
@@ -169,11 +192,15 @@ impl NewSessionForm {
             cockpit,
             task,
             project,
+            link: task_link::found_in(&kept),
             choices: prefs::current(cx).into(),
             place: usual_place(project, cx),
             branch,
             offered_branch: None,
             from: None,
+            issue: issue.map(Sighted::taken_before),
+            left: None,
+            picks: None,
             setup: false,
             waiting: None,
             hurried: None,
@@ -185,6 +212,7 @@ impl NewSessionForm {
             _subscriptions: subscriptions,
         };
         form.learn_worktrees(cx);
+        form.learn_the_server(cx);
         form.name_the_branch(window, cx);
         form
     }
@@ -215,11 +243,14 @@ impl NewSessionForm {
         }
         if self.project != Some(project) {
             self.from = None;
+            self.left = None;
+            self.picks = None;
         }
         self.project = Some(project);
         self.hurried = None;
         self.place = usual_place(self.project, cx);
         self.learn_worktrees(cx);
+        self.learn_the_server(cx);
         cx.notify();
     }
 

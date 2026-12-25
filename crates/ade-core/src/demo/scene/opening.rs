@@ -29,6 +29,7 @@ pub(super) fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
         .with_timestamps(began, now);
     session.slot = role.slot;
     session.effort = role.effort;
+    session.strangers = role.strangers();
     if let Some(activity) = role.activity {
         let turned = now - TimeDelta::seconds(i64::from(role.turn));
         session.goes_back_to(Line::recalled(activity), turned);

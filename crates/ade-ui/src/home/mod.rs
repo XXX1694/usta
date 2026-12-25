@@ -57,6 +57,7 @@ struct Entry {
     line: Rc<Line>,
     has_its_change: bool,
     asked: Option<String>,
+    way_to_the_pr: Option<&'static str>,
 }
 
 impl Entry {
@@ -81,6 +82,7 @@ impl Entry {
             line: Rc::new(line),
             has_its_change: session.diff.files > 0 && was_begun && is_its_own,
             asked: works.then(|| cockpit.last_request(session)).flatten(),
+            way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
     }
 
@@ -95,7 +97,7 @@ impl Entry {
     fn way(&self) -> &'static str {
         match self.waits_for_an_answer() {
             true => say::home::answer(),
-            false => say::home::open(),
+            false => self.way_to_the_pr.unwrap_or(say::home::open()),
         }
     }
 }
