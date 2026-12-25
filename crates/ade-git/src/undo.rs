@@ -1,26 +1,31 @@
 use std::collections::HashSet;
 use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::io::{ErrorKind, Write as _};
 use std::path::Path;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant, SystemTime};
+use std::{process, thread};
 
 use crate::error::GitError;
 use crate::foresight::{as_lines, changed, names_in};
 use crate::halfway::{Halfway, halfway};
 use crate::join::Joined;
 use crate::join::back::takes_back;
+use crate::leftover;
 use crate::repo;
 use crate::run::Git;
 
 const MERGE_HEAD: &str = "MERGE_HEAD";
 const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
-const HELD: &str = "index.lock";
+const INDEX: &str = "index";
+const OWN: &str = "usta";
 const EMPTY_MARK: &str = "MERGE_HEAD.usta";
 const BUSY: Duration = Duration::from_secs(5);
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 const NEVER_FORWARDS: &str = "no-ff";
+
+static LOOKS: AtomicU32 = AtomicU32::new(0);
 
 pub(crate) struct Before {
     branch: Option<String>,
@@ -99,6 +104,10 @@ impl Before {
     fn is_kept_whole(&self, git: &Git<'_>) -> Result<bool, GitError> {
         let differs = differs_from(git, &self.head)?;
         Ok(self.brought.iter().all(|path| differs.contains(path)))
+    }
+
+    pub(crate) fn clears_locks(&self, root: &Path, since: SystemTime) -> Result<(), GitError> {
+        leftover::clears_locks(root, self.branch.as_deref(), since)
     }
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
@@ -264,15 +273,21 @@ fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {
 }
 
 fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
-    let begun = Instant::now();
-    let output = loop {
-        let output = git.output(&["write-tree"])?;
-        let is_held = String::from_utf8_lossy(&output.stderr).contains(HELD);
-        if !is_held || begun.elapsed() >= BUSY {
-            break output;
-        }
-        thread::sleep(LOOKS_AGAIN);
-    };
+    let folder = repo::git_dir(&repo::open(git.dir())?)?;
+    let own = folder.join(OWN);
+    fs::create_dir_all(&own)?;
+    let look = LOOKS.fetch_add(1, Ordering::Relaxed);
+    let copy = own.join(format!("looked-{}-{look}.index", process::id()));
+    if let Err(error) = fs::copy(folder.join(INDEX), &copy)
+        && error.kind() != ErrorKind::NotFound
+    {
+        return Err(error.into());
+    }
+    let output = Git::at(git.dir())
+        .with("GIT_INDEX_FILE", repo::utf8(&copy)?)
+        .output(&["write-tree"]);
+    let _ = fs::remove_file(&copy);
+    let output = output?;
     let tree = String::from_utf8_lossy(&output.stdout).trim().to_owned();
     Ok(output.status.success().then_some(tree))
 }
@@ -280,4 +295,57 @@ fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
 fn conflicts_of(git: &Git<'_>) -> Result<Vec<String>, GitError> {
     let listing = git.run(&["diff", "--name-only", "--diff-filter=U", "-z"])?;
     Ok(names_in(&listing))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use super::*;
+    use crate::run::isolate;
+
+    #[test]
+    fn a_look_at_the_index_asks_nobody_for_its_lock() {
+        isolate();
+        let folder = tempfile::tempdir().unwrap();
+        let git = Git::at(folder.path());
+        git.run(&["init", "--quiet"]).unwrap();
+        fs::write(folder.path().join("a.txt"), "one\n").unwrap();
+        git.run(&["add", "a.txt"]).unwrap();
+        let tree = git.text(&["write-tree"]).unwrap();
+        let lock = folder.path().join(".git/index.lock");
+        fs::write(&lock, "").unwrap();
+        let begun = Instant::now();
+        assert_eq!(staged(&git).unwrap(), Some(tree));
+        assert!(begun.elapsed() < BUSY, "{:?}", begun.elapsed());
+        assert!(lock.exists(), "it is somebody else's");
+        let own = fs::read_dir(folder.path().join(".git/usta")).unwrap();
+        assert_eq!(own.count(), 0, "the copy is gone");
+    }
+
+    #[test]
+    fn a_person_can_stage_while_usta_looks() {
+        isolate();
+        let folder = tempfile::tempdir().unwrap();
+        let git = Git::at(folder.path());
+        git.run(&["init", "--quiet"]).unwrap();
+        for number in 0..400 {
+            fs::write(folder.path().join(format!("{number}.txt")), "one\n").unwrap();
+        }
+        git.run(&["add", "-A"]).unwrap();
+        let is_over = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                while !is_over.load(Ordering::Relaxed) {
+                    staged(&Git::at(folder.path())).unwrap();
+                }
+            });
+            let refused = (0..60).find_map(|number| {
+                fs::write(folder.path().join("work.txt"), number.to_string()).unwrap();
+                git.run(&["add", "-A"]).err()
+            });
+            is_over.store(true, Ordering::Relaxed);
+            assert!(refused.is_none(), "{refused:?}");
+        });
+    }
 }

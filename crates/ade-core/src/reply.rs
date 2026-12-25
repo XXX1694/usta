@@ -23,6 +23,9 @@ pub enum UserReply {
         session_id: SessionId,
         mode: PermissionMode,
     },
+    AsksInTerminal {
+        session_id: SessionId,
+    },
     AnsweredInTerminal {
         session_id: SessionId,
     },
@@ -34,6 +37,7 @@ impl UserReply {
             UserReply::Permission { session_id, .. }
             | UserReply::Question { session_id, .. }
             | UserReply::PermissionMode { session_id, .. }
+            | UserReply::AsksInTerminal { session_id }
             | UserReply::AnsweredInTerminal { session_id } => *session_id,
         }
     }
@@ -43,7 +47,9 @@ impl UserReply {
             UserReply::Permission { request_id, .. } | UserReply::Question { request_id, .. } => {
                 Some(request_id)
             }
-            UserReply::PermissionMode { .. } | UserReply::AnsweredInTerminal { .. } => None,
+            UserReply::PermissionMode { .. }
+            | UserReply::AsksInTerminal { .. }
+            | UserReply::AnsweredInTerminal { .. } => None,
         }
     }
 }

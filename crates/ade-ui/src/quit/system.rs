@@ -1,15 +1,16 @@
 use std::cell::Cell;
+use std::future;
 use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{AnyWindowHandle, App, Entity, Task, Window};
+use gpui_kit::{AnyWindowHandle, App, AsyncWindowContext, Entity, Task, Window};
 use tokio::sync::oneshot;
 
 use super::words::Parting;
 use super::{
-    LAST_WORDS, LONGEST_SAVE, Why, is_asking, note_the_question, parting_of, ready_within,
-    requested,
+    LAST_WORDS, LONGEST_SAVE, Why, is_asking, note_the_question, only_git_is_at_work, parting_of,
+    ready_within, requested,
 };
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask_out_of_the_blue};
@@ -17,6 +18,8 @@ use crate::offscreen;
 
 pub const PATIENCE: Duration = Duration::from_secs(25);
 const PUT_BACK: Duration = Duration::from_secs(8);
+const GIT_ENDS_SOON: Duration = Duration::from_secs(3);
+const LOOKS_EVERY: Duration = Duration::from_millis(100);
 
 #[cfg(target_os = "macos")]
 pub fn heed(cockpit: &Entity<Cockpit>, handle: AnyWindowHandle, cx: &mut App) {
@@ -30,10 +33,7 @@ pub fn heed(cockpit: &Entity<Cockpit>, handle: AnyWindowHandle, cx: &mut App) {
         while let Some(why) = asked.recv().await {
             let goes = cx.update(|cx| {
                 handle.update(cx, |_, window, cx| {
-                    if parting_of(&cockpit, why, cx).is_some() {
-                        native::unfolds(window);
-                    }
-                    may_go(&cockpit, why, window, cx)
+                    goes(&cockpit, why, native::unfolds, window, cx)
                 })
             });
             let goes = match goes {
@@ -55,9 +55,52 @@ pub fn may_go(
     window: &mut Window,
     cx: &mut App,
 ) -> Task<bool> {
+    goes(cockpit, why, |_| {}, window, cx)
+}
+
+fn goes(
+    cockpit: &Entity<Cockpit>,
+    why: Why,
+    unfolds: fn(&Window),
+    window: &mut Window,
+    cx: &mut App,
+) -> Task<bool> {
+    if !only_git_is_at_work(cockpit, why, cx) {
+        return goes_within(PATIENCE, cockpit, why, unfolds, window, cx);
+    }
+    let cockpit = cockpit.clone();
+    let clock = cx.background_executor().clone();
+    window.spawn(cx, async move |cx| {
+        let begun = clock.now();
+        let waited = || clock.now().saturating_duration_since(begun);
+        while waited() < GIT_ENDS_SOON {
+            clock.timer(LOOKS_EVERY).await;
+            let waits = cx.update(|_, cx| only_git_is_at_work(&cockpit, why, cx));
+            if !waits.unwrap_or_default() {
+                break;
+            }
+        }
+        let left = PATIENCE.saturating_sub(waited());
+        let goes = cx.update(|window, cx| goes_within(left, &cockpit, why, unfolds, window, cx));
+        match goes {
+            Ok(goes) => goes.await,
+            Err(_) => true,
+        }
+    })
+}
+
+fn goes_within(
+    whole: Duration,
+    cockpit: &Entity<Cockpit>,
+    why: Why,
+    unfolds: fn(&Window),
+    window: &mut Window,
+    cx: &mut App,
+) -> Task<bool> {
     let Some(parting) = parting_of(cockpit, why, cx) else {
-        return once_ready(Task::ready(true), PATIENCE, cx);
+        return once_ready(Task::ready(true), whole, cx);
     };
+    unfolds(window);
     offscreen::bring_forward(window, cx);
     if why == Why::Asked {
         requested(cockpit, true, window, cx);
@@ -69,8 +112,10 @@ pub fn may_go(
         .read(cx)
         .scenarios_going()
         .is_empty();
-    let answered = answered(parting, time_to_answer(gives_back), window, cx);
-    once_ready(answered, PATIENCE, cx)
+    let patience = time_to_answer(gives_back).saturating_sub(PATIENCE.saturating_sub(whole));
+    let ends_with_git = only_git_is_at_work(cockpit, why, cx).then(|| (cockpit.clone(), why));
+    let answered = answered(parting, patience, ends_with_git, window, cx);
+    once_ready(answered, whole, cx)
 }
 
 fn time_to_answer(gives_back: bool) -> Duration {
@@ -93,7 +138,34 @@ fn once_ready(answered: Task<bool>, whole: Duration, cx: &mut App) -> Task<bool>
     })
 }
 
-fn answered(parting: Parting, patience: Duration, window: &mut Window, cx: &mut App) -> Task<bool> {
+async fn nothing_is_left(asked: Option<(Entity<Cockpit>, Why)>, mut cx: AsyncWindowContext) {
+    let Some((cockpit, why)) = asked else {
+        return future::pending().await;
+    };
+    loop {
+        cx.background_executor().timer(LOOKS_EVERY).await;
+        let is_at_work = cx.update(|_, cx| parting_of(&cockpit, why, cx).is_some());
+        if !is_at_work.unwrap_or_default() {
+            return;
+        }
+    }
+}
+
+fn takes_the_question_back(cx: &mut AsyncWindowContext) {
+    let _ = cx.update(|window, cx| {
+        if is_asking(window, cx) {
+            window.close_dialog(cx);
+        }
+    });
+}
+
+fn answered(
+    parting: Parting,
+    patience: Duration,
+    ends_with_git: Option<(Entity<Cockpit>, Why)>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Task<bool> {
     if is_asking(window, cx) {
         window.close_dialog(cx);
     }
@@ -117,12 +189,12 @@ fn answered(parting: Parting, patience: Duration, window: &mut Window, cx: &mut 
         tokio::select! {
             biased;
             said = said => said.is_ok(),
+            () = nothing_is_left(ends_with_git, cx.clone()) => {
+                takes_the_question_back(cx);
+                true
+            }
             () = patience => {
-                let _ = cx.update(|window, cx| {
-                    if is_asking(window, cx) {
-                        window.close_dialog(cx);
-                    }
-                });
+                takes_the_question_back(cx);
                 false
             }
         }
@@ -130,12 +202,4 @@ fn answered(parting: Parting, patience: Duration, window: &mut Window, cx: &mut 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_question_leaves_time_for_what_follows_a_yes() {
-        assert_eq!(time_to_answer(false) + LAST_WORDS + LONGEST_SAVE, PATIENCE);
-        assert_eq!(time_to_answer(true) + PUT_BACK, PATIENCE);
-    }
-}
+mod tests;

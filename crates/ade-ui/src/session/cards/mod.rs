@@ -86,7 +86,7 @@ pub(super) fn beside(
             .items_end()
             .children(sign.into())
             .when(sheet.annotated(), |lane| {
-                lane.child(hour(event, size::META_LINE, letter::NOTE, cx))
+                lane.child(hour(event, size::META_LINE.px(), letter::NOTE.px(), cx))
             })
             .into_any_element()
     })

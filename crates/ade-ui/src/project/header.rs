@@ -85,7 +85,9 @@ pub(super) fn header(
     let path = h_flex()
         .w_full()
         .gap(space::S2)
-        .when(!leaf.annotated(), |line| line.child(logo(size::ICON_SM)))
+        .when(!leaf.annotated(), |line| {
+            line.child(logo(size::ICON_SM.px()))
+        })
         .child(
             mono(home_path(&project.root), cx)
                 .min_w_0()
@@ -121,7 +123,7 @@ pub(super) fn header(
         leaf,
         Opening {
             title: project.name.clone().into(),
-            sign: Some(logo(size::LOGO)),
+            sign: Some(logo(size::LOGO.px())),
             under: Some(path),
             actions: Some(actions.into_any_element()),
         },

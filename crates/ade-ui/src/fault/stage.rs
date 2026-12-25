@@ -18,6 +18,6 @@ pub(crate) fn alone(fault: Fault, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
         .px(space::S6)
         .pb(size::HEAD)
         .gap(space::S8)
-        .child(brand_mark(size::TILE, cx))
+        .child(brand_mark(size::TILE.px(), cx))
         .child(v_flex().w_full().max_w(layout::STAGE_WIDTH).child(notice))
 }

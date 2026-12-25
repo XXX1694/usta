@@ -4,6 +4,7 @@ use ade_core::Scene;
 use anyhow::{Context as _, Result, bail};
 
 use crate::carried::{self, Board};
+use crate::closed;
 use crate::storage;
 
 const WORKTREES: &str = "worktrees";
@@ -146,9 +147,12 @@ impl Launch {
 }
 
 fn scene_of(name: Option<String>) -> Result<Scene> {
-    let known: Vec<&str> = Scene::ALL.iter().map(|scene| scene.name()).collect();
+    let is_open = |scene: &Scene| !closed::hides_scene(scene.name());
+    let open = Scene::ALL.iter().filter(|scene| is_open(scene));
+    let known: Vec<&str> = open.map(|scene| scene.name()).collect();
     name.as_deref()
         .and_then(Scene::named)
+        .filter(is_open)
         .with_context(|| format!("`--scene` needs one of: {}\n{USAGE}", known.join(", ")))
 }
 

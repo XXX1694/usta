@@ -1,0 +1,36 @@
+
+⏺ Keychain
+
+✻ Crunched for 2s · done 12:45 AM
+
+❯ Use the AskUserQuestion tool once with one question "Which city?" with options "Oslo" and "Riga".
+  Then reply with only the word.
+
+⏺ Declined to answer Claude's questions:
+  ⎿  · Which city? (Oslo / Riga)
+
+❯ Use the AskUserQuestion tool once with one question "Which color?" with options "Red" and "Blue".
+  Then reply with only the word.
+
+⏺ Answered Claude's questions:
+  ⎿  · Which color? → Blue
+  ⎿  Allowed by PermissionRequest hook
+
+⏺ Blue
+
+✻ Sautéed for 3s · done 12:46 AM
+
+❯ Use the AskUserQuestion tool once with two questions: first "Which fruits?" with multiSelect true
+  and options "Apple", "Pear", "Plum"; second "Which size?" with options "Small", "Large". Then
+  reply with only the word ok.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Fruits   Size ✔   Submit
+
+  Fruits:  Not answered
+  Size:    Small
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

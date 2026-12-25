@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{Project, ProjectId};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, Sizable as _, Size, StyledExt, h_flex};
@@ -23,13 +24,9 @@ use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
 use crate::{ids, projects};
 
-const PROJECTS: &str = "Projects";
-const ADD_PROJECT: &str = "Add project";
-const EARLIER: &str = "Earlier sessions";
-
 pub(crate) fn quiet_logo(stack: Option<&str>, cx: &App) -> Div {
     let grey = command_icon(stack)
-        .with_size(Size::Size(size::ICON))
+        .with_size(Size::Size(size::ICON.px()))
         .text_color(fill::idle(cx).opacity(toc::LOGO));
     div()
         .relative()
@@ -46,7 +43,7 @@ pub(crate) fn quiet_logo(stack: Option<&str>, cx: &App) -> Div {
                 .inset_0()
                 .invisible()
                 .group_hover(ROW_GROUP, |logo| logo.visible())
-                .child(stack_mark(stack, size::ICON, cx)),
+                .child(stack_mark(stack, size::ICON.px(), cx)),
         )
 }
 
@@ -97,13 +94,13 @@ impl Sidebar {
         let row = caption_row(cx)
             .id(ids::SIDEBAR_PROJECTS)
             .pr(space::ICON_EDGE)
-            .child(div().flex_1().child(PROJECTS))
+            .child(div().flex_1().child(say::commands::projects()))
             .child(
                 Button::new(ids::SIDEBAR_ADD_PROJECT)
                     .ghost()
                     .icon(IconName::Plus)
                     .text_color(cx.theme().muted_foreground)
-                    .tooltip_with_action(ADD_PROJECT, &AddProject, None)
+                    .tooltip_with_action(say::commands::add_project(), &AddProject, None)
                     .on_click(move |_, window, cx| {
                         projects::pick_to_begin(&adder, window, cx);
                     }),
@@ -123,9 +120,9 @@ impl Sidebar {
         let cockpit = self.cockpit.clone();
         Button::new(ids::earlier(project, false))
             .xsmall()
-            .label(format!("{count} earlier"))
+            .label(say::sidebar::count_earlier(count))
             .word(cx.theme().muted_foreground, cx)
-            .accessibility_label(EARLIER)
+            .accessibility_label(say::sidebar::earlier_sessions())
             .tab_stop(stop)
             .on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| cockpit.toggle_earlier(project, false, cx));

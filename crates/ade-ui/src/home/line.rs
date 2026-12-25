@@ -152,8 +152,8 @@ fn said(session: &TaskSession, state: &CockpitState, now: DateTime<Utc>) -> Opti
 
 pub(super) fn height(session: &TaskSession, state: &CockpitState, leaf: Leaf) -> Pixels {
     match leaf {
-        Leaf::Plain if said(session, state, time::now()).is_some() => size::ROW_TWO,
-        _ => size::ROW_LG,
+        Leaf::Plain if said(session, state, time::now()).is_some() => size::ROW_TWO.px(),
+        _ => size::ROW_LG.px(),
     }
 }
 
@@ -161,7 +161,7 @@ fn band(height: Pixels) -> (Pixels, Pixels) {
     match height > size::ROW_LG {
         true => {
             let words = size::TITLE_LINE + size::META_LINE;
-            (size::TITLE_LINE, (height - words) / 2.)
+            (size::TITLE_LINE.px(), (height - words) / 2.)
         }
         false => (height, Pixels::ZERO),
     }

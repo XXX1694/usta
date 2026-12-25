@@ -1,0 +1,4 @@
+[unsaved_name]
+with = ["name"]
+en = "{name} (unsaved)"
+ru = "{name} (не сохранено)"

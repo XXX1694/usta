@@ -69,8 +69,8 @@ impl Emulator {
         snapshot::capture(&self.term, &self.palette)
     }
 
-    pub fn foot(&self, count: usize) -> Vec<String> {
-        screen::foot(&self.term, count)
+    pub fn lines(&self) -> Vec<String> {
+        screen::lines(&self.term)
     }
 
     pub fn whole_text(&self) -> String {

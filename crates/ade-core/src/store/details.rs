@@ -20,6 +20,7 @@ const GIT: &str = "git ";
 const AT_ONCE: usize = 64;
 const WORTH_GIVING_BACK: u64 = 4 * 1024 * 1024;
 const TENTHS: u64 = 10;
+const WRITTEN_BACK_IN_TIME: u64 = 500 * 1024 * 1024;
 const OLD: TimeDelta = TimeDelta::days(30);
 
 const OLD_SESSIONS: &str = "SELECT id FROM sessions WHERE updated_at < ?1";
@@ -100,6 +101,9 @@ impl Store {
         now: DateTime<Utc>,
         packing: &mut Packing,
     ) -> Result<bool, StoreError> {
+        if self.hurry.is_leaving() {
+            return Ok(false);
+        }
         let mut connection = self.lock()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let next = || {
@@ -147,19 +151,29 @@ impl Store {
         let connection = self.lock()?;
         let whole = copies::size_of(&connection)?;
         let freed: i64 = connection.query_row(FREED, [], |row| row.get(0))?;
-        let free = copies::free_in(&connection)?.saturating_add(uncount(freed));
-        let has_room = connection.path().is_none_or(|file| {
+        let room = connection.path().and_then(|file| {
             let folder = std::path::Path::new(file).with_file_name("");
-            disk::free_space(&folder).is_none_or(|room| room > whole.saturating_mul(2))
+            disk::free_space(&folder)
         });
-        if free < WORTH_GIVING_BACK.max(whole / TENTHS) || !has_room {
+        let space = Space {
+            whole,
+            unused: copies::free_in(&connection)?,
+            freed: uncount(freed),
+            room,
+        };
+        if !space.is_worth_giving_back() {
             return Ok(false);
         }
-        connection.execute_batch(
-            "VACUUM; UPDATE sessions SET freed = 0 WHERE freed > 0; \
-             PRAGMA wal_checkpoint(TRUNCATE);",
-        )?;
-        Ok(true)
+        let given = self
+            .hurry
+            .unless_leaving(&connection, || connection.execute_batch("VACUUM"))?;
+        if given {
+            connection.execute_batch("UPDATE sessions SET freed = 0 WHERE freed > 0")?;
+            self.hurry.unless_leaving(&connection, || {
+                connection.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+            })?;
+        }
+        Ok(given)
     }
 
     pub fn size(&self, now: DateTime<Utc>) -> Result<StoreSize, StoreError> {
@@ -182,6 +196,26 @@ impl Store {
     }
 }
 
+struct Space {
+    whole: u64,
+    unused: u64,
+    freed: u64,
+    room: Option<u64>,
+}
+
+impl Space {
+    fn is_worth_giving_back(&self) -> bool {
+        let free = self.unused.saturating_add(self.freed);
+        let stays = self.whole.saturating_sub(self.unused);
+        let has_room = self
+            .room
+            .is_none_or(|room| room > self.whole.saturating_mul(2));
+        free >= WORTH_GIVING_BACK.max(self.whole / TENTHS)
+            && stays <= WRITTEN_BACK_IN_TIME
+            && has_room
+    }
+}
+
 type Heavy = (i64, String, Details);
 
 fn heavy_in(
@@ -201,3 +235,6 @@ fn heavy_in(
 fn length(bytes: impl AsRef<[u8]>) -> u64 {
     u64::try_from(bytes.as_ref().len()).unwrap_or(u64::MAX)
 }
+
+#[cfg(test)]
+mod tests;

@@ -74,7 +74,7 @@ fn samples() -> [Value; 6] {
 }
 
 pub(super) fn set_up(cx: &mut App) {
-    let room = room_for(sheet::MEASURE);
+    let room = room_for(sheet::MEASURE.px());
     let plates = samples()
         .iter()
         .enumerate()

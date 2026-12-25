@@ -59,10 +59,10 @@ pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, 
 pub use project::{Project, Surface, reordered};
 pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
 pub use queue::{QueueAsk, QueueDo, QueueDraft, QueueReason, QueueRules, QueueStep, QueuedTask};
-pub use recorder::{Recorder, spawn_recorder};
+pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
-    AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,
+    AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession, title_of,
 };
 pub use spent::{AgentSpent, Spent};
 pub use store::{

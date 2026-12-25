@@ -73,6 +73,6 @@ mod tests {
             assert_eq!(settled.top(&after, at), after.top(at));
         }
         assert_eq!(settled.late(&after), (Pixels::ZERO, Pixels::ZERO));
-        assert_eq!(begins.late(&after), (ROW, ROW + NAMES));
+        assert_eq!(begins.late(&after), (ROW.px(), (ROW + NAMES).px()));
     }
 }
