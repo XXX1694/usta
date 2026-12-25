@@ -14,7 +14,7 @@ use crate::frame::Frame;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::seats::Seats;
-use crate::stop::end_all;
+use crate::stop::{end_all, end_one};
 use crate::windows::Windows;
 use crate::wire::{Hello, Leaves, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
 
@@ -175,6 +175,11 @@ impl Host {
             ToHost::Palette(shades) => {
                 for seat in self.seats.everyone() {
                     seat.wears(shades.into());
+                }
+            }
+            ToHost::End(terminal) => {
+                if let Some(seat) = self.seats.seat(terminal) {
+                    tokio::spawn(end_one(seat));
                 }
             }
             ToHost::Stop(when) => {

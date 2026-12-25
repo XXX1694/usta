@@ -1,0 +1,99 @@
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use alacritty_terminal::sync::FairMutex;
+use alacritty_terminal::term::Term;
+use alacritty_terminal::vte::ansi::Processor;
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
+use crate::event::TerminalEvent;
+use crate::grid_size::GridSize;
+use crate::proxy::{Order, Proxy, Shared, Way};
+use crate::spawn::SpawnOptions;
+use crate::terminal::{Terminal, blank};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FarOrder {
+    Input(Vec<u8>),
+    Resize(GridSize),
+    Leave,
+    End,
+}
+
+impl From<Order> for FarOrder {
+    fn from(order: Order) -> Self {
+        match order {
+            Order::Input(bytes) => FarOrder::Input(bytes.into_owned()),
+            Order::Resize(size) => FarOrder::Resize(size),
+            Order::Leave => FarOrder::Leave,
+            Order::End => FarOrder::End,
+        }
+    }
+}
+
+pub struct FarEnd {
+    term: Arc<FairMutex<Term<Proxy>>>,
+    shared: Arc<Shared>,
+    options: SpawnOptions,
+    parser: Mutex<Processor>,
+}
+
+impl Terminal {
+    pub fn far(
+        options: SpawnOptions,
+        orders: impl Fn(FarOrder) -> bool + Send + Sync + 'static,
+    ) -> (Self, FarEnd, UnboundedReceiver<TerminalEvent>) {
+        let (events, receiver) = unbounded_channel();
+        let shared = Arc::new(Shared::new(options.size, options.palette, events));
+        shared.connect(Way::Far(Box::new(move |order| orders(order.into()))));
+        let term = blank(&options, options.size, Proxy(Arc::clone(&shared)));
+        let term = Arc::new(FairMutex::new(term));
+        let end = FarEnd {
+            term: Arc::clone(&term),
+            shared: Arc::clone(&shared),
+            options,
+            parser: Mutex::new(Processor::new()),
+        };
+        (Self { term, shared }, end, receiver)
+    }
+}
+
+impl FarEnd {
+    fn parser(&self) -> MutexGuard<'_, Processor> {
+        self.parser.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn shows(&self, size: GridSize, title: Option<String>, ansi: &[u8]) {
+        let mut parser = self.parser();
+        *parser = Processor::new();
+        let mut fresh = blank(&self.options, size, Proxy(Arc::clone(&self.shared)));
+        parser.advance(&mut fresh, ansi);
+        self.shared.set_size(size);
+        *self.term.lock() = fresh;
+        self.shared.emit(match title {
+            Some(title) => TerminalEvent::Title(title),
+            None => TerminalEvent::TitleReset,
+        });
+        self.shared.wake();
+    }
+
+    pub fn output(&self, bytes: &[u8]) {
+        self.parser().advance(&mut *self.term.lock(), bytes);
+        self.shared.wake();
+    }
+
+    pub fn holds_a_frame_back(&self) -> bool {
+        self.parser().sync_bytes_count() > 0
+    }
+
+    pub fn shows_the_frame(&self) {
+        self.parser().stop_sync(&mut *self.term.lock());
+        self.shared.wake();
+    }
+
+    pub fn ended(&self, code: Option<i32>, signal: Option<i32>) {
+        if let Some(signal) = signal {
+            self.shared.emit(TerminalEvent::Signalled(signal));
+        }
+        self.shared.exit(code);
+    }
+}
