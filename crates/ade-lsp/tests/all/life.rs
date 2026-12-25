@@ -1,4 +1,6 @@
-use ade_lsp::{Lead, LspError, Standing};
+use std::collections::BTreeSet;
+
+use ade_lsp::{Applying, Event, Lead, LspError, Standing};
 
 use crate::support::{Desk, PATIENCE, lives, until};
 
@@ -191,4 +193,62 @@ fn a_change_of_another_file_is_a_reason_to_ask_for_mistakes_anew() {
     let other = desk.path.with_file_name("other.rs");
     desk.servers.changed_on_the_disk(vec![other]);
     until("another question", || (asked() > before).then_some(()));
+}
+
+fn is_asked_to_change_files(desk: &Desk) -> Applying {
+    let remedies = desk.servers.remedies(&desk.path, 3..3, Vec::new()).wait();
+    let remedies = remedies.unwrap();
+    let shout = remedies.iter().find(|it| it.has_a_command()).unwrap();
+    let ran = desk.servers.runs(&desk.path, shout).unwrap();
+    ran.wait().unwrap();
+    until("the edits", || match desk.told.recv().unwrap() {
+        Event::Rewrites(edits, applying) => {
+            assert_eq!(edits.unwrap().len(), 1);
+            Some(applying)
+        }
+        _ => None,
+    })
+}
+
+#[test]
+fn a_server_hears_that_its_edits_landed_only_when_they_did() {
+    let desk = Desk::new("knows-all");
+    desk.opens(TEXT);
+    let heard = |words: &str| {
+        let log = desk.log();
+        log.iter().filter(|line| *line == words).count()
+    };
+    let (landed, refused) = ("heard {\"applied\":true}", "heard {\"applied\":false}");
+    let applying = is_asked_to_change_files(&desk);
+    asks(&desk, TEXT);
+    assert_eq!((heard(landed), heard(refused)), (0, 0), "nobody decided");
+    applying.is_done(true);
+    until("the first word", || (heard(landed) == 1).then_some(()));
+    drop(is_asked_to_change_files(&desk));
+    until("the second word", || (heard(refused) == 1).then_some(()));
+    assert_eq!(heard(landed), 1);
+}
+
+#[test]
+fn a_project_is_checked_only_when_no_agent_works_in_it() {
+    let desk = Desk::new("reads");
+    let checks = || {
+        let log = desk.log();
+        let checks = log.iter().filter(|it| *it == "rust-analyzer/runFlycheck");
+        checks.count()
+    };
+    let checked = |times: usize| {
+        until("a check", || (checks() == times).then_some(()));
+    };
+    desk.opens(TEXT);
+    checked(1);
+    desk.servers.is_saved(&desk.path);
+    checked(2);
+    let folder = desk.path.parent().unwrap().to_owned();
+    desk.servers.agents_work_in(BTreeSet::from([folder]));
+    desk.servers.is_saved(&desk.path);
+    asks(&desk, TEXT);
+    assert_eq!(checks(), 2, "an agent works");
+    desk.servers.agents_work_in(BTreeSet::new());
+    checked(3);
 }

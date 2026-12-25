@@ -65,7 +65,8 @@ impl CodePage {
             cx.update(|window, cx| match made {
                 Some(sweep) => {
                     page.update(cx, |page, cx| {
-                        page.sweeps_from(Origin::Elsewhere, vec![sweep], window, cx);
+                        page.sweeps_from(Origin::Elsewhere, vec![sweep], window, cx)
+                            .detach();
                     })
                     .ok();
                 }

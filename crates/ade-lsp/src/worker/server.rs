@@ -32,6 +32,8 @@ pub(super) struct Server {
     pub(super) errands: Vec<String>,
     pub(super) is_restless: bool,
     pub(super) is_silent: bool,
+    pub(super) has_read: bool,
+    pub(super) owes_a_check: bool,
     pub(super) sought_at: Duration,
     pub(super) pushed: HashMap<PathBuf, Vec<Value>>,
     pub(super) pulled: HashMap<PathBuf, Vec<Value>>,
@@ -95,6 +97,8 @@ impl Server {
         self.errands.clear();
         self.is_restless = false;
         self.is_silent = false;
+        self.has_read = false;
+        self.owes_a_check = false;
         self.pushed.clear();
         self.pulled.clear();
         self.looks_at.clear();

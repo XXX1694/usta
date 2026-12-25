@@ -89,8 +89,10 @@ impl CodePage {
             let (sweeps, left) = made.await;
             cx.update(|window, cx| {
                 says_what_was_left(&left, window, cx);
-                page.update(cx, |page, cx| page.sweeps(sweeps, window, cx))
-                    .ok();
+                page.update(cx, |page, cx| {
+                    page.sweeps(sweeps, window, cx).detach();
+                })
+                .ok();
             })
             .ok();
         })

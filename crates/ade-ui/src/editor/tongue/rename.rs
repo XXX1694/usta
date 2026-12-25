@@ -191,7 +191,7 @@ impl CodePage {
             Stands::Shown(sweeps) => {
                 let sweeps = std::mem::take(sweeps);
                 self.renames_no_more(window, cx);
-                self.sweeps(sweeps, window, cx);
+                self.sweeps(sweeps, window, cx).detach();
             }
             Stands::Naming => self.asks_to_rename(window, cx),
         }

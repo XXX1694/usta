@@ -166,7 +166,10 @@ fn serves() {
     while let Some(message) = hears(&mut from) {
         let method = message["method"].as_str().unwrap_or_default().to_owned();
         let (id, params) = (message["id"].clone(), &message["params"]);
-        writeln!(log, "{method}").unwrap();
+        match method.as_str() {
+            "" => writeln!(log, "heard {}", message["result"]).unwrap(),
+            method => writeln!(log, "{method}").unwrap(),
+        }
         match method.as_str() {
             "initialize" if is("never-begins") => {}
             "textDocument/hover" if is("hangs") => {}

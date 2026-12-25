@@ -1,4 +1,5 @@
 mod able;
+mod applying;
 mod ask;
 mod book;
 mod client;
@@ -15,8 +16,9 @@ pub mod uri;
 mod wire;
 mod worker;
 
+pub use applying::Applying;
 pub use ask::{Lead, Mistake, Symbol, Target, Told, Weight};
-pub use client::{Asked, Client, Heard};
+pub use client::{Asked, Client, Heard, Reply};
 pub use error::LspError;
 pub use offer::{Offer, Offers, Put, Rewritten};
 pub use pool::{Answer, Event, Finds, Key, PATIENCE, Servers, Standing, Ways};

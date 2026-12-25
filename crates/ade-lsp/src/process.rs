@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use ade_core::Program;
 use serde_json::Value;
 
-use crate::client::{Client, Heard};
+use crate::client::{Client, Heard, Reply};
 
 const LINES_KEPT: usize = 200;
 const LONGEST_LINE: usize = 2_000;
@@ -55,7 +55,7 @@ impl Process {
         program: &Program,
         root: &Path,
         args: &[&str],
-        answers: impl Fn(&str, &Value) -> Option<Value> + Send + 'static,
+        answers: impl Fn(&str, &Value, Reply) + Send + 'static,
         hears: impl Fn(Heard) + Send + 'static,
     ) -> io::Result<Self> {
         let mut child = program.clone().in_folder(root).talked_to(args)?;

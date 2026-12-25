@@ -156,10 +156,14 @@ impl Tongue {
             Tongue::Rust => json!({
                 "cargo": { "targetDir": true },
                 "cachePriming": { "enable": false },
-                "checkOnSave": true,
+                "checkOnSave": false,
             }),
             _ => json!({}),
         }
+    }
+
+    pub(crate) fn check(self) -> Option<&'static str> {
+        (self == Tongue::Rust).then_some("rust-analyzer/runFlycheck")
     }
 
     pub(crate) fn section(self) -> &'static str {

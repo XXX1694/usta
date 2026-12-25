@@ -5,7 +5,7 @@ use ade_files::{Many, Opened, Planned, Refused, Spans, Taken};
 use ade_words as say;
 use gpui_kit::component::input::Rope;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, Context, Task, Window};
 
 use super::{CodePage, by_hand};
 use crate::editor::reasons::{Reason, Unsaved};
@@ -104,12 +104,17 @@ impl Swept {
 }
 
 impl CodePage {
-    pub fn sweeps(&mut self, all: Vec<Sweep>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn sweeps(
+        &mut self,
+        all: Vec<Sweep>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<bool> {
         let from = match self.path_in_front() {
             Some(path) => Origin::Page(path.to_owned()),
             None => Origin::Hunt,
         };
-        self.sweeps_from(from, all, window, cx);
+        self.sweeps_from(from, all, window, cx)
     }
 
     pub(in crate::editor) fn sweeps_from(
@@ -118,7 +123,7 @@ impl CodePage {
         all: Vec<Sweep>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Task<bool> {
         let counts: Vec<(PathBuf, usize)> = all
             .iter()
             .map(|sweep| (sweep.path.clone(), sweep.places))
@@ -149,9 +154,10 @@ impl CodePage {
         cx.spawn_in(window, async move |page, cx| {
             let mut many = written.await;
             let (stopped, not_back) = (many.stopped.take(), many.not_back.clone());
-            cx.update(|window, cx| {
+            left.extend(many.left.iter().cloned());
+            let is_whole = stopped.is_none() && left.is_empty();
+            let told = cx.update(|window, cx| {
                 page.update(cx, |page, cx| {
-                    left.extend(many.left.iter().cloned());
                     by_hand::are_saved(paths_of(&many), cx);
                     let is_left = |path: &PathBuf| left.contains(path);
                     let done = counts.iter().filter(|(path, _)| !is_left(path));
@@ -171,11 +177,10 @@ impl CodePage {
                         None => page.has_swept(swept, window, cx),
                     }
                 })
-                .ok();
-            })
-            .ok();
+                .is_ok()
+            });
+            is_whole && told.unwrap_or(false)
         })
-        .detach();
     }
 
     fn turns(

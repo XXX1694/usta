@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use ade_files::{Span, Spans};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
+use crate::applying::Applying;
 use crate::ask::{Lead, Mistake, Symbol, Target, Told, symbols, targets, told};
 use crate::book::Page;
 use crate::client::Asked;
@@ -44,7 +46,7 @@ pub enum Standing {
     },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub enum Event {
     Standing(Key, Standing),
     Mistakes {
@@ -52,7 +54,7 @@ pub enum Event {
         of: Arc<str>,
         mistakes: Vec<Mistake>,
     },
-    Rewrites(Key, Result<Vec<Rewritten>, LspError>),
+    Rewrites(Result<Vec<Rewritten>, LspError>, Applying),
 }
 
 pub type Finds = Box<dyn Fn(&Key, &Recipe) -> Option<Program> + Send + Sync>;
@@ -175,6 +177,10 @@ impl Servers {
 
     pub fn changed_on_the_disk(&self, paths: Vec<PathBuf>) {
         self.sends(Job::ChangedOnTheDisk(paths));
+    }
+
+    pub fn agents_work_in(&self, folders: BTreeSet<PathBuf>) {
+        self.sends(Job::AgentsWorkIn(folders));
     }
 
     pub fn asks_again(&self, key: Key) {

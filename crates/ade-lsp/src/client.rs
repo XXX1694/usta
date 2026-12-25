@@ -19,6 +19,11 @@ const CANCEL: &str = "$/cancelRequest";
 
 type Heeds = Box<dyn FnOnce(Result<Value, LspError>) + Send>;
 
+pub struct Reply {
+    to: Client,
+    id: Value,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Heard {
     Told { method: String, params: Value },
@@ -63,11 +68,24 @@ fn writes(out: &Receiver<Vec<u8>>, queued: &AtomicUsize, into: impl Write) {
     }
 }
 
+impl Reply {
+    pub fn gives(self, result: &Value) {
+        let told = json!({ "jsonrpc": "2.0", "id": self.id, "result": result });
+        self.to.sends(&told);
+    }
+
+    pub fn does_not_know(self, method: &str) {
+        let error = json!({ "code": NOT_KNOWN, "message": method });
+        let told = json!({ "jsonrpc": "2.0", "id": self.id, "error": error });
+        self.to.sends(&told);
+    }
+}
+
 impl Client {
     pub fn over(
         from: impl Read + Send + 'static,
         into: impl Write + Send + 'static,
-        answers: impl Fn(&str, &Value) -> Option<Value> + Send + 'static,
+        answers: impl Fn(&str, &Value, Reply) + Send + 'static,
         hears: impl Fn(Heard) + Send + 'static,
     ) -> Self {
         let (out, to_write) = channel();
@@ -102,7 +120,7 @@ impl Client {
     fn takes(
         &self,
         mut message: Value,
-        answers: &impl Fn(&str, &Value) -> Option<Value>,
+        answers: &impl Fn(&str, &Value, Reply),
         hears: &impl Fn(Heard),
     ) {
         let id = message.get("id").filter(|id| !id.is_null()).cloned();
@@ -111,15 +129,8 @@ impl Client {
         match (method, id) {
             (Some(method), Some(id)) => {
                 let params = message.get("params").unwrap_or(&Value::Null);
-                let answer = match answers(&method, params) {
-                    Some(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
-                    None => json!({
-                        "jsonrpc": "2.0",
-                        "id": id,
-                        "error": { "code": NOT_KNOWN, "message": method },
-                    }),
-                };
-                self.sends(&answer);
+                let to = self.clone();
+                answers(&method, params, Reply { to, id });
             }
             (Some(method), None) => {
                 let params = message.get_mut("params").map(Value::take);

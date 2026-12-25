@@ -2,7 +2,7 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_lsp::{LspError, PATIENCE, Remedy, Rewritten};
+use ade_lsp::{Applying, LspError, PATIENCE, Remedy, Rewritten};
 use ade_words as say;
 use anyhow::Result;
 use gpui_kit::component::input::{CodeActionProvider, EditorState};
@@ -174,6 +174,7 @@ impl CodePage {
     pub(super) fn hears_what_was_rewritten(
         &mut self,
         rewritten: Result<Vec<Rewritten>, LspError>,
+        applying: Applying,
         cx: &mut Context<Self>,
     ) {
         let Some(known) = self.tongues.awaits_edits.clone() else {
@@ -182,19 +183,20 @@ impl CodePage {
         };
         let handle = self.window;
         cx.spawn(async move |page, cx| {
-            handle
-                .update(cx, |_, window, cx| {
-                    let Ok(rewritten) = rewritten else {
-                        let told = Toast::warning(say::code::moves_files());
-                        return toasts::push(told, window, cx);
-                    };
-                    page.update(cx, |page, cx| {
-                        page.takes_what_was_rewritten(rewritten, known, window, cx)
-                            .detach();
-                    })
-                    .ok();
+            let lands = handle.update(cx, |_, window, cx| {
+                let Ok(rewritten) = rewritten else {
+                    let told = Toast::warning(say::code::moves_files());
+                    toasts::push(told, window, cx);
+                    return None;
+                };
+                page.update(cx, |page, cx| {
+                    page.takes_what_was_rewritten(rewritten, known, window, cx)
                 })
-                .ok();
+                .ok()
+            });
+            if let Some(lands) = lands.ok().flatten() {
+                applying.is_done(lands.await);
+            }
         })
         .detach();
     }
@@ -210,16 +212,19 @@ impl CodePage {
         let made = cx.background_spawn(async move { swept(rewritten, &known) });
         cx.spawn_in(window, async move |page, cx| {
             let sweeps = made.await;
-            let landed = cx.update(|window, cx| {
+            let lands = cx.update(|window, cx| {
                 if sweeps.len() < count {
                     let words = say::code::nothing_was_changed(count - sweeps.len());
                     toasts::push(Toast::warning(words), window, cx);
-                    return false;
+                    return None;
                 }
                 page.update(cx, |page, cx| page.sweeps(sweeps, window, cx))
-                    .is_ok()
+                    .ok()
             });
-            landed.unwrap_or(false)
+            match lands.ok().flatten() {
+                Some(lands) => lands.await,
+                None => false,
+            }
         })
     }
 }

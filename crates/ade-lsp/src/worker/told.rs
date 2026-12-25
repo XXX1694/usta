@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -6,8 +7,9 @@ use serde_json::{Value, json};
 use super::disk::watches;
 use super::{Job, Worker};
 use crate::able::Able;
+use crate::applying::Applying;
 use crate::ask::mistakes;
-use crate::client::Heard;
+use crate::client::{Heard, Reply};
 use crate::error::LspError;
 use crate::life::Happened;
 use crate::offer::rewritten;
@@ -98,6 +100,38 @@ fn settings_asked(tongue: Tongue, params: &Value) -> Value {
     items.into_iter().flatten().map(setting).collect()
 }
 
+fn answers(jobs: Sender<Job>, key: Key, turn: u64) -> impl Fn(&str, &Value, Reply) {
+    move |method: &str, params: &Value, reply: Reply| {
+        let result = match method {
+            "workspace/applyEdit" => {
+                let edits = params.get("edit").map(rewritten);
+                let edits = edits.unwrap_or_else(|| Ok(Vec::new()));
+                jobs.send(Job::Rewrites(edits, Applying::over(reply))).ok();
+                return;
+            }
+            "workspace/configuration" => settings_asked(key.tongue, params),
+            "client/registerCapability" | "client/unregisterCapability" => {
+                let learned = Job::Learned(key.clone(), turn, method.to_owned(), params.clone());
+                jobs.send(learned).ok();
+                Value::Null
+            }
+            "workspace/workspaceFolders" => json!([{
+                "uri": uri::of(&key.root),
+                "name": key.root.file_name().unwrap_or_default().to_string_lossy(),
+            }]),
+            "window/showDocument" => json!({ "success": false }),
+            "workspace/diagnostic/refresh" => {
+                jobs.send(Job::LooksAgain(key.clone())).ok();
+                Value::Null
+            }
+            "window/workDoneProgress/create" | "window/showMessageRequest" => Value::Null,
+            method if method.ends_with("/refresh") => Value::Null,
+            _ => return reply.does_not_know(method),
+        };
+        reply.gives(&result);
+    }
+}
+
 impl Worker {
     pub(super) fn starts(&mut self, key: &Key) {
         self.makes_room(key);
@@ -107,37 +141,7 @@ impl Worker {
         server.turn += 1;
         server.forgets_what_was_told();
         let turn = server.turn;
-        let answers = {
-            let (jobs, key) = (self.jobs.clone(), key.clone());
-            move |method: &str, params: &Value| match method {
-                "workspace/configuration" => Some(settings_asked(key.tongue, params)),
-                "client/registerCapability" | "client/unregisterCapability" => {
-                    let learned =
-                        Job::Learned(key.clone(), turn, method.to_owned(), params.clone());
-                    jobs.send(learned).ok();
-                    Some(Value::Null)
-                }
-                "window/workDoneProgress/create" | "window/showMessageRequest" => Some(Value::Null),
-                "workspace/workspaceFolders" => Some(json!([{
-                    "uri": uri::of(&key.root),
-                    "name": key.root.file_name().unwrap_or_default().to_string_lossy(),
-                }])),
-                "workspace/applyEdit" => {
-                    let edits = params.get("edit").map(rewritten);
-                    let edits = edits.unwrap_or_else(|| Ok(Vec::new()));
-                    let is_something = edits.as_ref().is_ok_and(|edits| !edits.is_empty());
-                    jobs.send(Job::Rewrites(key.clone(), edits)).ok();
-                    Some(json!({ "applied": is_something }))
-                }
-                "window/showDocument" => Some(json!({ "success": false })),
-                "workspace/diagnostic/refresh" => {
-                    jobs.send(Job::LooksAgain(key.clone())).ok();
-                    Some(Value::Null)
-                }
-                method if method.ends_with("/refresh") => Some(Value::Null),
-                _ => None,
-            }
-        };
+        let answers = answers(self.jobs.clone(), key.clone(), turn);
         let hears = {
             let (jobs, key) = (self.jobs.clone(), key.clone());
             move |heard: Heard| {
@@ -231,6 +235,9 @@ impl Worker {
             "textDocument/publishDiagnostics" => self.has_pushed(key, params),
             "experimental/serverStatus" => {
                 let is_quiet = params.get("quiescent").and_then(Value::as_bool);
+                let has_read = is_quiet == Some(true);
+                server.owes_a_check |= has_read && (server.is_restless || !server.has_read);
+                server.has_read |= has_read;
                 server.is_restless = is_quiet == Some(false);
             }
             "$/progress" => {

@@ -201,7 +201,6 @@ mod tests {
         let edit = json!([{ "range": range(0, 3), "newText": "sum" }]);
         let by_documents = json!({ "documentChanges": [
             { "textDocument": { "uri": "file:///a.rs", "version": 1 }, "edits": edit },
-            { "kind": "rename", "oldUri": "file:///a", "newUri": "file:///b" },
         ]});
         let by_addresses = json!({ "changes": { "file:///a.rs": edit } });
         for answer in [by_documents, by_addresses] {

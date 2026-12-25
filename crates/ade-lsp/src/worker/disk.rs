@@ -56,6 +56,9 @@ impl Worker {
         }
         for key in stirred {
             self.looks_again(&key);
+            if self.is_in_hands(&key.root) {
+                self.owes_a_check(&key);
+            }
         }
     }
 }

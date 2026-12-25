@@ -53,6 +53,7 @@ pub struct Tongues {
     pub(super) hears: Option<Task<()>>,
     awaits_edits: Option<Arc<rename::Known>>,
     asked_of: Option<Arc<rename::Known>>,
+    worked_in: Option<BTreeSet<PathBuf>>,
 }
 
 pub(super) fn home_of(path: &Path, within: &Path, project: &Path) -> Option<Home> {
@@ -83,6 +84,14 @@ impl Tongues {
         });
         self.servers = Some(Arc::new(servers));
         Some(told)
+    }
+
+    pub(super) fn agents_work_in(&mut self, folders: BTreeSet<PathBuf>) {
+        let is_known = self.worked_in.as_ref() == Some(&folders);
+        if let Some(servers) = self.servers.as_ref().filter(|_| !is_known) {
+            servers.agents_work_in(folders.clone());
+            self.worked_in = Some(folders);
+        }
     }
 
     pub fn finds_by(&mut self, finds: Finds) {

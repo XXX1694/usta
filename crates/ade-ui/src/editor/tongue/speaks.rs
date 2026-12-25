@@ -1,7 +1,8 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ade_core::AgentStatus;
 use ade_lsp::{Event, Standing};
 use gpui_kit::prelude::*;
 use gpui_kit::{ClipboardItem, Context, Entity, Window};
@@ -90,6 +91,7 @@ impl CodePage {
             return;
         }
         self.listens_to_the_servers(cx);
+        self.tells_where_agents_work(cx);
         let Some(servers) = self.tongues.servers().cloned() else {
             return;
         };
@@ -126,7 +128,9 @@ impl CodePage {
                 }
                 self.tongues.stands(key, standing);
             }
-            Event::Rewrites(_, rewritten) => self.hears_what_was_rewritten(rewritten, cx),
+            Event::Rewrites(rewritten, applying) => {
+                self.hears_what_was_rewritten(rewritten, applying, cx);
+            }
             Event::Mistakes { path, of, mistakes } => {
                 if let Some(document) = self.document(&path).cloned() {
                     document.update(cx, |document, cx| document.has_mistakes(of, mistakes, cx));
@@ -171,6 +175,13 @@ impl CodePage {
         if let Some(servers) = self.tongues.servers() {
             servers.closes(path);
         }
+    }
+
+    pub(in crate::editor) fn tells_where_agents_work(&mut self, cx: &Context<Self>) {
+        let sessions = self.cockpit.read(cx).state().sessions().iter();
+        let at_work = sessions.filter(|it| it.agent_status == AgentStatus::Working);
+        let folders: BTreeSet<PathBuf> = at_work.map(|it| it.project_root.clone()).collect();
+        self.tongues.agents_work_in(folders);
     }
 
     pub(in crate::editor) fn tells_what_changed_on_the_disk(&mut self, cx: &mut Context<Self>) {

@@ -1,9 +1,10 @@
+mod checking;
 mod disk;
 mod patience;
 mod server;
 mod told;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
@@ -14,6 +15,7 @@ use ade_core::Program;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
+use crate::applying::Applying;
 use crate::book::Page;
 use crate::client::{Asked, Heard};
 use crate::error::LspError;
@@ -22,6 +24,7 @@ use crate::offer::Rewritten;
 use crate::pool::{Event, Key, Standing, Ways};
 use crate::recipe::{Recipe, Tongue};
 use crate::{root, uri};
+use checking::Hands;
 use server::Server;
 
 const MOST_WAIT: usize = 64;
@@ -54,6 +57,7 @@ pub(crate) enum Job {
     Closes(PathBuf),
     ChangedOnTheDisk(Vec<PathBuf>),
     Asks(Question),
+    AgentsWorkIn(BTreeSet<PathBuf>),
     AsksAgain(Key),
     SeeksAgain(Key),
     Leaves {
@@ -67,7 +71,7 @@ pub(crate) enum Job {
     Begun(Key, u64, Result<Value, LspError>),
     Heard(Key, u64, Heard),
     Learned(Key, u64, String, Value),
-    Rewrites(Key, Result<Vec<Rewritten>, LspError>),
+    Rewrites(Result<Vec<Rewritten>, LspError>, Applying),
     HasMistakes(Key, u64, PathBuf, i64, Result<Value, LspError>),
     Ends,
 }
@@ -78,6 +82,7 @@ pub(crate) struct Worker {
     tells: Arc<dyn Fn(Event) + Send + Sync>,
     servers: BTreeMap<Key, Server>,
     homes: HashMap<PathBuf, Key>,
+    hands: Hands,
     began: Instant,
 }
 
@@ -93,6 +98,7 @@ impl Worker {
             tells,
             servers: BTreeMap::new(),
             homes: HashMap::new(),
+            hands: Hands::default(),
             began: Instant::now(),
         }
     }
@@ -102,13 +108,18 @@ impl Worker {
     }
 
     fn next_due(&self) -> Option<Duration> {
-        let due = self.servers.values().flat_map(|server| {
+        let due = self.servers.iter().flat_map(|(key, server)| {
+            let owes = server.owes_a_check && server.client().is_some();
+            let checks = owes.then(|| self.hands.are_off(&key.root)).flatten();
             let answers = match server.is_silent {
                 true => Some(self.now() + LOOKS_AGAIN_AFTER),
                 false => self.is_silent_at(server),
             };
             let looks = server.looks_at.values().copied();
-            looks.chain(server.keeper.due()).chain(answers)
+            looks
+                .chain(server.keeper.due())
+                .chain(answers)
+                .chain(checks)
         });
         due.min()
     }
@@ -144,6 +155,7 @@ impl Worker {
             Job::Closes(path) => self.closes(&path),
             Job::ChangedOnTheDisk(paths) => self.changed_on_the_disk(&paths),
             Job::Asks(question) => self.asks(question),
+            Job::AgentsWorkIn(folders) => self.agents_work_in(folders),
             Job::AsksAgain(key) => self.happens(&key, Happened::AskedAgain),
             Job::SeeksAgain(key) => self.seeks_again(&key),
             Job::Leaves {
@@ -160,7 +172,7 @@ impl Worker {
             Job::Begun(key, turn, answer) => self.has_begun(&key, turn, answer),
             Job::Heard(key, turn, heard) => self.hears(&key, turn, heard),
             Job::Learned(key, turn, method, params) => self.learns(&key, turn, &method, &params),
-            Job::Rewrites(key, rewritten) => (self.tells)(Event::Rewrites(key, rewritten)),
+            Job::Rewrites(edits, applying) => (self.tells)(Event::Rewrites(edits, applying)),
             Job::HasMistakes(key, turn, path, version, answer) => {
                 self.has_pulled(&key, turn, &path, version, answer);
             }
@@ -202,9 +214,10 @@ impl Worker {
     }
 
     fn is_saved(&mut self, path: &Path) {
-        if let Some((_, server)) = self.at_home(path) {
+        if let Some((key, server)) = self.at_home(path) {
             let saved = json!({ "textDocument": { "uri": uri::of(path) } });
             server.tell("textDocument/didSave", Some(&saved));
+            self.owes_a_check(&key);
         }
     }
 
@@ -238,6 +251,7 @@ impl Worker {
             self.looks_whether_it_answers(&key);
             self.happens(&key, Happened::TimePassed);
             self.looks_at_what_is_due(&key);
+            self.checks_what_it_owes(&key);
         }
     }
 
