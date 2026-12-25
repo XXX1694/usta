@@ -306,6 +306,11 @@ pub(crate) fn leave(cx: &mut App) -> bool {
     false
 }
 
+pub(crate) fn leave_for_the_new_one(cx: &mut App) {
+    apart::stops_all_at_the_end(false, cx);
+    leave(cx);
+}
+
 #[derive(Default)]
 struct Asked(Weak<()>);
 

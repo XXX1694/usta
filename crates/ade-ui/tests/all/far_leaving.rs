@@ -14,7 +14,7 @@ use crate::support::settings::click;
 use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
 use crate::support::{agent_screen, frame, project, use_fake_agent, wait_until};
 
-fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
+pub fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
     let folder = stand.folder.path().join("agent");
     std::fs::create_dir_all(&folder).unwrap();
     let agent = use_fake_agent(&stand.shell, &folder, cx);
@@ -28,7 +28,7 @@ fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionI
     (id, agent.process())
 }
 
-fn lives(process: &str) -> bool {
+pub fn lives(process: &str) -> bool {
     let told = Command::new("/bin/ps")
         .args(["-o", "stat=", "-p", process])
         .output();
