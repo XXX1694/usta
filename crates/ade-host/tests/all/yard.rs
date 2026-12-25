@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
@@ -89,7 +88,6 @@ fn outfit(folder: &Path) -> Outfit {
     Outfit {
         kit,
         worktrees: root.join("worktrees"),
-        with_their_own_line: BTreeSet::new(),
     }
 }
 

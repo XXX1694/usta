@@ -108,11 +108,7 @@ impl Terminals {
             pins: pins.collect(),
             ..host.kit(self.offer(cx))
         };
-        Outfit {
-            kit,
-            worktrees,
-            with_their_own_line: self.with_its_own_line.iter().copied().collect(),
-        }
+        Outfit { kit, worktrees }
     }
 
     pub fn claude_version(&self) -> Option<CliVersion> {

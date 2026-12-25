@@ -133,7 +133,6 @@ impl Cockpit {
         self.terminals.update(cx, |terminals, _| {
             terminals.note_the_status_line(project, hooks.has_its_own_line);
         });
-        self.gives_the_outfit(cx);
         self.owe_hooks(project, hooks.health);
         if let Some(said) = hooks.failed {
             self.hooks_failed(project);
