@@ -115,7 +115,7 @@ pub enum TerminalsEvent {
     },
     AgentFailed(SessionId),
     AgentClosed(SessionId),
-    NotTyped(SessionId),
+    NotTyped(SessionId, u64),
 }
 
 pub struct Terminals {

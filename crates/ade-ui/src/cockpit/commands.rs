@@ -275,7 +275,7 @@ impl Cockpit {
             }
             TerminalsEvent::AgentFailed(session) => self.agent_failed(session, cx),
             TerminalsEvent::AgentClosed(session) => self.release_device(session, cx),
-            TerminalsEvent::NotTyped(session) => self.was_not_typed(session, cx),
+            TerminalsEvent::NotTyped(session, bytes) => self.was_not_typed(session, bytes, cx),
         }
     }
 

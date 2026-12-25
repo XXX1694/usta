@@ -1,22 +1,21 @@
-use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::Tools;
 use ade_core::{StoreAsk, TerminalId, WindowId};
-use ade_terminal::FarEnd;
 use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::sleep;
 
+use super::ends::{Ends, held};
 use super::lent::Lent;
 use super::speech::{Answer, Speech};
 use super::unsaid::Unsaid;
-use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
+use crate::frame::{Frame, LONGEST_TYPED};
 use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::enter;
@@ -26,20 +25,6 @@ const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
 const A_FRAME_IS_WHOLE_WITHIN: Duration = Duration::from_millis(150);
 const MOST_READ_AHEAD: usize = 64;
-const TRIES_BEFORE_A_REFUSAL: usize = 3;
-const NAMED: usize = 16;
-
-pub(super) struct Kept {
-    pub(super) end: FarEnd,
-    pub(super) begins: Option<oneshot::Sender<Result<(), String>>>,
-    pub(super) is_told: bool,
-}
-
-pub(super) type Ends = Arc<Mutex<HashMap<TerminalId, Kept>>>;
-
-pub(super) fn held(ends: &Ends) -> MutexGuard<'_, HashMap<TerminalId, Kept>> {
-    ends.lock().unwrap_or_else(PoisonError::into_inner)
-}
 
 pub(super) enum Order {
     Say(ToHost),
@@ -111,11 +96,11 @@ impl Holder {
             }
             tracing::warn!(%error, "the host is not there");
             in_vain += 1;
-            if in_vain >= TRIES_BEFORE_A_REFUSAL {
-                self.refuses_who_waits(&error);
-            }
+            self.was_tried(in_vain, &error);
             self.tells.send_replace(Some(error));
-            sleep(pause).await;
+            if !self.waits(pause).await {
+                return;
+            }
             pause = (pause * 2).min(LONGEST_PAUSE);
         }
     }
@@ -192,11 +177,10 @@ impl Holder {
     fn still_there(&self, welcome: &Welcome) -> Vec<TerminalId> {
         let mut ends = held(&self.ends);
         let is_there = |id: &TerminalId| welcome.terminals.iter().any(|seen| seen.terminal == *id);
-        let gone: Vec<TerminalId> = ends
+        let gone = ends
             .iter()
-            .filter(|(id, kept)| kept.is_told && !is_there(id))
-            .map(|(id, _)| *id)
-            .collect();
+            .filter(|(id, kept)| kept.is_told && !is_there(id));
+        let gone: Vec<TerminalId> = gone.map(|(id, _)| *id).collect();
         for id in gone {
             if let Some(kept) = ends.remove(&id) {
                 kept.ends_because("the host ended");
@@ -204,17 +188,6 @@ impl Holder {
         }
         let told = ends.iter().filter(|(_, kept)| kept.is_told);
         told.map(|(id, _)| *id).collect()
-    }
-
-    fn refuses_who_waits(&self, why: &str) {
-        let mut ends = held(&self.ends);
-        let waiting = ends.iter().filter(|(_, kept)| kept.begins.is_some());
-        let waiting: Vec<TerminalId> = waiting.map(|(id, _)| *id).collect();
-        for id in waiting {
-            if let Some(kept) = ends.remove(&id) {
-                kept.ends_because(why);
-            }
-        }
     }
 
     async fn gives(&mut self, to: &mut OwnedWriteHalf, order: ToHost) -> io::Result<()> {
@@ -227,19 +200,11 @@ impl Holder {
         Ok(())
     }
 
-    fn was_not_said(&mut self, order: ToHost) {
-        if let ToHost::Input(terminal, bytes) = &order {
-            if let Some(kept) = held(&self.ends).get(terminal) {
-                kept.end.was_not_given(bytes.len() as u64);
-            }
-        } else {
-            self.unsaid.keeps(order);
-        }
-    }
-
     fn is_still_wanted(&self, order: &ToHost) -> bool {
         match order {
-            ToHost::Spawn(spawn) => held(&self.ends).contains_key(&spawn.terminal),
+            ToHost::Spawn(Spawn { terminal, .. })
+            | ToHost::Attach(terminal)
+            | ToHost::Input(terminal, _) => held(&self.ends).contains_key(terminal),
             _ => true,
         }
     }
@@ -250,7 +215,7 @@ impl Holder {
             ToHost::Palette(shades) => return !self.unsaid.was_told_of(shades),
             _ => return self.is_still_wanted(order),
         };
-        let is_short = bytes.len() + NAMED < LONGEST_FROM_A_WINDOW;
+        let is_short = bytes.len() < LONGEST_TYPED;
         if !is_short && let Some(kept) = held(&self.ends).get(terminal) {
             kept.end.was_not_given(bytes.len() as u64);
         }
@@ -328,15 +293,6 @@ impl Holder {
             }
             ToWindow::Challenge(_) | ToWindow::Welcome(_) | ToWindow::Leaving(..) => {}
             other => self.speech.hears(other),
-        }
-    }
-}
-
-impl Kept {
-    fn ends_because(self, why: &str) {
-        match self.begins {
-            Some(begins) => drop(begins.send(Err(why.to_owned()))),
-            None => self.end.ended(None, None),
         }
     }
 }

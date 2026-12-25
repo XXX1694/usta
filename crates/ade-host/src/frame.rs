@@ -4,6 +4,8 @@ use tokio::io::{AsyncRead, AsyncReadExt as _};
 
 pub const LONGEST: usize = 64 * 1024 * 1024;
 pub(crate) const LONGEST_FROM_A_WINDOW: usize = 8 * 1024 * 1024;
+pub(crate) const NAMED: usize = 16;
+pub const LONGEST_TYPED: usize = LONGEST_FROM_A_WINDOW - NAMED;
 const HEAD: usize = 5;
 const AT_ONCE: usize = 256 * 1024;
 

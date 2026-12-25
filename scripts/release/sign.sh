@@ -31,4 +31,9 @@ if ! grep -q "status: Accepted" "$room/told"; then
   echo "Apple did not notarize $(basename "$what")" >&2
   exit 1
 fi
-xcrun stapler staple -q "$what"
+tries=1
+until xcrun stapler staple -q "$what"; do
+  [ "$tries" -lt 6 ] || { echo "the ticket of Apple for $(basename "$what") did not come" >&2; exit 1; }
+  tries=$((tries + 1))
+  sleep "${USTA_STAPLE_PAUSE:-15}"
+done

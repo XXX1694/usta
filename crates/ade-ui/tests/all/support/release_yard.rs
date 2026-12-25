@@ -35,6 +35,9 @@ case "$1 $2" in
 "notarytool submit") cat "$0.verdict" ;;
 "notarytool log") echo "the log of $3" ;;
 "stapler validate") [ -f "$0.ticket" ] ;;
+"stapler staple")
+  left="$(cat "$0.busy" 2>/dev/null || echo 0)"
+  [ "$left" -eq 0 ] || { echo "$((left - 1))" > "$0.busy"; exit 68; } ;;
 esac"#;
 
 pub struct Yard {

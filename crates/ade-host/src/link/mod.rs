@@ -1,3 +1,5 @@
+mod away;
+mod ends;
 mod holder;
 mod lent;
 mod speech;
@@ -17,7 +19,8 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::place::Place;
 use crate::wire::{LedgerIs, NotWritten, Seen, Spawn, ToHost};
-use holder::{Ends, Holder, Kept, Order, held};
+use ends::{Ends, Kept, held};
+use holder::{Holder, Order};
 use lent::Lent;
 use speech::{Answer, Speech, Tells};
 use unsaid::Unsaid;

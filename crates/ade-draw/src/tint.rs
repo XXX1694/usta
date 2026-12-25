@@ -23,6 +23,7 @@ const NO_COLOUR: [&str; 7] = [
 ];
 const STYLE: &str = "<style>";
 const STYLE_ENDS: &str = "</style>";
+const MASK: &str = "<mask";
 
 fn shade(word: &str) -> Option<Shade> {
     let word = word.to_ascii_lowercase();
@@ -128,6 +129,9 @@ fn whole(svg: &str, to: &dyn Fn(Shade) -> Option<Shade>) -> Option<String> {
 
 impl Picture {
     pub fn tinted(&self, to: &dyn Fn(Shade) -> Option<Shade>) -> Option<Self> {
+        if self.svg.contains(MASK) {
+            return None;
+        }
         Some(Self {
             svg: whole(&self.svg, to)?,
             ..self.clone()
@@ -182,6 +186,14 @@ mod tests {
         ] {
             assert!(svg.contains(part), "{part} in {svg}");
         }
+    }
+
+    #[test]
+    fn white_in_a_mask_means_seen_so_a_picture_with_one_is_left_alone() {
+        let masked = "<defs><mask id=\"m\"><rect fill=\"#fff\"/></mask></defs><rect \
+                      mask=\"url(#m)\" fill=\"#111\"/>";
+        assert_eq!(turned(masked), None);
+        assert!(turned("<rect fill=\"#111\"/><text>a &lt;mask&gt; here</text>").is_some());
     }
 
     #[test]

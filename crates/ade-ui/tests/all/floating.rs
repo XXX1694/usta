@@ -32,7 +32,7 @@ fn request(running: &TaskSession) -> TraceEvent {
     trace(running, TraceKind::Permission, "Bash").with_payload(TracePayload::Permission {
         request_id: "permission-1".to_owned(),
         tool: "Bash".to_owned(),
-        detail: "rm -r build".to_owned(),
+        detail: "npm run build".to_owned(),
         asked: None,
         decision: None,
     })
