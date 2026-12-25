@@ -1,6 +1,7 @@
 mod answers;
 mod columns;
 mod comment;
+mod drafting;
 mod drafts;
 mod file;
 mod footer;
@@ -8,9 +9,12 @@ mod git;
 mod head;
 mod index;
 mod lines;
+mod merging;
 mod more;
 mod next;
 mod one_line;
+mod pr;
+mod sheet;
 mod shelf;
 mod steps;
 mod takes;
@@ -25,6 +29,7 @@ use ade_git::{ChangeKind, FileDiff};
 use ade_words as say;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Entity, TestSupportExt, Window, div, list, transparent_black};
 
@@ -34,9 +39,12 @@ pub(crate) use self::lines::side_of;
 
 use self::answers::{Act, Answers};
 use self::columns::Columns;
+use self::drafting::Form;
 use self::drafts::Draft;
 pub(super) use self::drafts::Written;
 use self::index::Index;
+use self::merging::Asks;
+use self::sheet::Sheet;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
 use super::Panel;
@@ -45,6 +53,8 @@ use crate::dialogs::{Question, Weight, ask};
 use crate::focus::Walk;
 use crate::ids;
 use crate::text_size;
+use crate::tips::{self, Tip};
+use crate::tokens::space;
 use crate::tongue;
 use crate::turning::Deed;
 
@@ -74,6 +84,9 @@ pub(super) struct ReviewState {
     drafts: HashMap<SessionId, Draft>,
     committing: HashMap<SessionId, String>,
     answers: Answers,
+    sheet: Sheet,
+    asks: Option<Asks>,
+    forms: HashMap<SessionId, Form>,
 }
 
 impl ReviewState {
@@ -120,13 +133,22 @@ impl ReviewState {
             drafts: HashMap::new(),
             committing: HashMap::new(),
             answers: Answers::default(),
+            sheet: Sheet::default(),
+            asks: None,
+            forms: HashMap::new(),
         }
+    }
+
+    pub(super) fn lets_the_form_go(&mut self, session: SessionId) {
+        self.forms.remove(&session);
     }
 
     pub(super) fn forget(&mut self, session: SessionId) {
         self.drafts.remove(&session);
         self.committing.remove(&session);
         self.answers.forget(session);
+        self.sheet.forget(session);
+        self.forms.remove(&session);
         self.shelf.forget(session);
         self.index.forget(session);
         if self
@@ -145,7 +167,17 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
         Some(view) => {
             panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
             panel.lead_to_the_wanted(session.id);
-            git::review(panel, session, &view, cx)
+            panel.drop_a_stale_question(session.id, cx);
+            let tip = tips::line(Tip::AskAboutALine, &panel.cockpit, cx);
+            let review = git::review(panel, session, &view, cx);
+            let Some(tip) = tip else {
+                return review;
+            };
+            v_flex()
+                .size_full()
+                .child(div().flex_none().px(space::S5).child(tip))
+                .child(div().flex_1().min_h_0().child(review))
+                .into_any_element()
         }
         None => {
             let files = panel.edited_files(session, cx);

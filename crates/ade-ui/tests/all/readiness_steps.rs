@@ -255,3 +255,29 @@ fn a_look_after_the_installer_says_what_it_looks_at_and_offers_no_cancel(cx: &mu
     assert_eq!(state.as_deref(), Some("Checking that it starts…"));
     assert!(!leaves, "there is nothing to cancel");
 }
+
+#[gpui_kit::test]
+fn an_installer_that_takes_long_is_counted_and_shows_another_way(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.answers_steps_with("echo Installing; read forever");
+    let (shell, cx) = open(cx, None);
+    let cockpit = mac.move_in(&shell, cx);
+    check(&cockpit, cx);
+    settled(&cockpit, cx);
+    cx.update(|window, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.install_claude(window, cx));
+    });
+    frame(cx);
+    assert!(shows(cx, ids::STEP_WAITED), "the wait is counted at once");
+    assert!(!shows(cx, ids::STEP_SLOW));
+    for _ in 0..92 {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        frame(cx);
+    }
+    assert!(shows(cx, ids::STEP_SLOW));
+    assert!(shows(cx, ids::STEP), "nothing is taken away");
+    cx.update(|window, cx| window.click(ids::STEP_COPY, cx));
+    frame(cx);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard()?.text());
+    assert_eq!(copied, Some(told(cx, ids::STEP_COMMAND)));
+}

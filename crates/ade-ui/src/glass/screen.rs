@@ -345,7 +345,8 @@ impl Render for Screen {
                     picture: shown.as_ref(),
                     shown: developed,
                 };
-                face.on_its_way(passing.as_ref(), at).paint(paints, window);
+                face.on_its_way(passing.as_ref(), bounds, at)
+                    .paint(paints, window);
                 Self::follow_the_pointer(&this, hitbox, window);
                 if types {
                     window.handle_input(&focus, typed.within(bounds), cx);

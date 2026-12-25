@@ -4,6 +4,7 @@ use ade_words as say;
 use gpui_kit::{App, Context, Window};
 
 use super::{Cockpit, PanelTab, ProjectSetup};
+use crate::demo;
 use crate::terminals::{RUN_TAB, SETUP_TAB};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,6 +172,9 @@ impl Cockpit {
     }
 
     pub fn run_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if demo::refuses(window, cx) {
+            return;
+        }
         if let Some(session) = self.shown_session() {
             self.run_project_of(session, window, cx);
         }
