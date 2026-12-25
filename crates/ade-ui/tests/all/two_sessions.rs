@@ -46,7 +46,7 @@ fn told(harbor: &Project, sessions: &[TaskSession]) -> Vec<BusEvent> {
 }
 
 pub fn side_by_side(cx: &mut TestAppContext) -> Desk<'_> {
-    let (shell, cx) = open(cx, None);
+    let (shell, cx) = open(cx, Some(EventBus::new(256)));
     cx.simulate_resize(size(px(1440.), px(900.)));
     let cockpit = bind(&shell, cx);
     let harbor = project("harbor_app");
