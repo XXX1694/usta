@@ -26,11 +26,8 @@ async fn a_program_goes_on_while_no_window_looks_and_nothing_of_it_is_lost() {
     assert_eq!(known[0].ended, None);
     let mut screen = again.attaches(terminal).await;
     again.until(&mut screen, "line 200").await;
-    let text = screen.text();
-    let lines: Vec<&str> = text
-        .lines()
-        .filter(|line| line.starts_with("line"))
-        .collect();
+    let mut lines = screen.history();
+    lines.retain(|line| line.starts_with("line"));
     let expected: Vec<String> = (1..=200).map(|number| format!("line {number}")).collect();
     assert_eq!(lines, expected);
 

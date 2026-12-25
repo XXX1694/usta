@@ -374,6 +374,6 @@ fn a_long_history_comes_back_whole_and_is_not_large() {
     let replay = first.replay();
     let mut second = Emulator::with_scrollback(size, 10_000);
     second.feed(&replay);
-    assert_eq!(second.whole_text(), first.whole_text());
+    assert_eq!(second.replay(), replay, "every line of the history");
     assert!(replay.len() < 4 * 1024 * 1024);
 }

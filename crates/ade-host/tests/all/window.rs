@@ -160,6 +160,11 @@ impl Screen {
         self.emulator.whole_text()
     }
 
+    pub fn history(&mut self) -> Vec<String> {
+        let told = String::from_utf8(self.emulator.replay()).unwrap();
+        told.split("\r\n").map(str::to_owned).collect()
+    }
+
     pub fn learns(&mut self, said: ToWindow) {
         match said {
             ToWindow::Output(terminal, seq, bytes) if terminal == self.shown.terminal => {
