@@ -248,3 +248,4 @@ Helvetica
 Arial
 IBM Plex Sans
 Lilex
+(?P<path>(?:~|\.{1,2})?/?(?:[\w@+.\-]+/)*[\w@+\-]*\.?[\w@+\-]*(?:\.[\w@+\-]+)*)
