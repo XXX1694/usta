@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use ade_core::{EventId, ProjectId, SessionId, TaskSession};
 use ade_project::MadeIn;
 use ade_words as say;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Window};
 

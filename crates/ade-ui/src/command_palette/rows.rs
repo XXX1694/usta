@@ -249,7 +249,8 @@ impl Row {
             Face::Command { aside, .. } => aside.as_ref(),
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
-            | Face::Spoken { project, .. } => project.as_ref(),
+            | Face::Spoken { project, .. }
+            | Face::Decision { project, .. } => project.as_ref(),
             Face::More => None,
         }
     }

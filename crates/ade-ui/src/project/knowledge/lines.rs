@@ -1,9 +1,9 @@
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
+use ade_project::KitKind;
 use ade_project::knowledge::{Loads, Note, Owner, Sort, Source};
-use ade_project::{KitKind, MadeIn};
 use ade_words as say;
 use ade_words::figures::grouped;
 
