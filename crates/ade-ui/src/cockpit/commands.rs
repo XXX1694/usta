@@ -154,10 +154,10 @@ impl Cockpit {
         }
         self.dispatch(BusEvent::Session(Arc::new(session)), cx);
         if front {
-            self.selected = Some(id);
+            self.turns_to(id);
             self.terminal_maximized = false;
             self.view = CenterView::Session;
-            self.look_for_a_terminal(id, cx);
+            self.look_for_a_terminal(cx);
             if lives_in_a_terminal {
                 self.turn_the_panel_to(PanelTab::Terminal);
                 self.reveal_panel(cx);
@@ -178,18 +178,47 @@ impl Cockpit {
             self.turn_the_panel_to(PanelTab::Terminal);
             self.reveal_panel(cx);
             self.stand_a_terminal(session, window, cx);
-            self.terminals.update(cx, |terminals, cx| {
-                terminals.focus_active(session, window, cx);
-            });
+            self.types_in_the_terminal(session, window, cx);
         }
         cx.notify();
     }
 
     pub fn pick_panel(&mut self, tab: PanelTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_panel(tab, cx);
-        if let Some(session) = self.shown_session().filter(|_| tab == PanelTab::Terminal) {
+        let session = self.panel_session_in_sight();
+        match session {
+            Some(session) => self.show_panel_of(session, tab, cx),
+            None => self.show_panel(tab, cx),
+        }
+        if let Some(session) = session.filter(|_| tab == PanelTab::Terminal) {
             self.stand_a_terminal(session, window, cx);
         }
+    }
+
+    pub(crate) fn open_terminal_of(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_panel_of(session, PanelTab::Terminal, cx);
+        self.stand_a_terminal(session, window, cx);
+        self.types_in_the_terminal(session, window, cx);
+    }
+
+    pub(crate) fn new_terminal_of(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(known) = self.state.session(session) else {
+            return;
+        };
+        self.terminals.update(cx, |terminals, cx| {
+            terminals.open_preset(known, Preset::Shell, window, cx);
+        });
+        self.show_panel_of(session, PanelTab::Terminal, cx);
+        self.types_in_the_terminal(session, window, cx);
     }
 
     fn stand_a_terminal(
@@ -230,9 +259,7 @@ impl Cockpit {
         self.turn_the_panel_to(PanelTab::Terminal);
         self.reveal_panel(cx);
         self.terminal_maximized = true;
-        self.terminals.update(cx, |terminals, cx| {
-            terminals.focus_active(session, window, cx);
-        });
+        self.types_in_the_terminal(session, window, cx);
         cx.notify();
     }
 

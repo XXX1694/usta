@@ -7,11 +7,14 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Entity, MouseButton, SharedString, Stateful, TestSupportExt,
+    Window, div,
+};
 
 use super::Sidebar;
 use super::nav::nav_row;
-use crate::cockpit::CenterView;
+use crate::cockpit::{CenterView, Cockpit};
 use crate::fill;
 use crate::tokens::{Type, space};
 use crate::trouble::reset_time;
@@ -78,7 +81,7 @@ fn fullest(limits: &[Spent]) -> Option<&Spent> {
     limits.iter().rev().max_by_key(|limit| limit.percent)
 }
 
-fn usage(limits: &[Spent], cx: &App) -> impl IntoElement + use<> {
+fn usage(limits: &[Spent], cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoElement + use<> {
     let said = limits.iter().map(Spent::told).collect::<Vec<_>>();
     let said = SharedString::from(said.join("\n"));
     let is_told = limits.iter().any(Spent::is_near);
@@ -87,12 +90,13 @@ fn usage(limits: &[Spent], cx: &App) -> impl IntoElement + use<> {
         true => cx.theme().foreground,
         false => fill::idle(cx),
     };
-    div()
-        .id(ids::PLAN_USAGE)
+    let bright = cx.theme().foreground;
+    leads_to_usage(div().id(ids::PLAN_USAGE), cockpit)
         .flex_none()
         .type_caption()
         .tabular()
         .text_color(ink)
+        .hover(|limit| limit.text_color(bright))
         .children(
             shown.map(|limit| SharedString::from(format!("{} {}%", limit.label(), limit.percent))),
         )
@@ -100,7 +104,17 @@ fn usage(limits: &[Spent], cx: &App) -> impl IntoElement + use<> {
         .test_support()
 }
 
-fn nearly_spent(limits: &[Spent], cx: &App) -> Option<impl IntoElement> {
+fn leads_to_usage(place: Stateful<Div>, cockpit: &Entity<Cockpit>) -> Stateful<Div> {
+    let cockpit = cockpit.clone();
+    place
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            cockpit.update(cx, |cockpit, cx| cockpit.show_usage(cx));
+        })
+}
+
+fn nearly_spent(limits: &[Spent], cockpit: &Entity<Cockpit>, cx: &App) -> Option<impl IntoElement> {
     let near: Vec<SharedString> = limits
         .iter()
         .filter(|limit| limit.is_near())
@@ -111,8 +125,7 @@ fn nearly_spent(limits: &[Spent], cx: &App) -> Option<impl IntoElement> {
         })
         .collect();
     (!near.is_empty()).then(|| {
-        v_flex()
-            .id(ids::PLAN_NEAR)
+        leads_to_usage(v_flex().id(ids::PLAN_NEAR), cockpit)
             .w_full()
             .px(space::S3)
             .type_caption()
@@ -156,10 +169,18 @@ impl Sidebar {
                 )
             })
             .children(newer)
-            .children(limits.as_ref().and_then(|limits| nearly_spent(limits, cx)))
+            .children(
+                limits
+                    .as_ref()
+                    .and_then(|limits| nearly_spent(limits, &self.cockpit, cx)),
+            )
             .child(
                 settings
-                    .children(limits.as_ref().map(|limits| usage(limits, cx)))
+                    .children(
+                        limits
+                            .as_ref()
+                            .map(|limits| usage(limits, &self.cockpit, cx)),
+                    )
                     .on_click(move |_, _, cx| {
                         opener.update(cx, |cockpit, cx| cockpit.show_settings(cx));
                     })

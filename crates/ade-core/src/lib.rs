@@ -33,6 +33,7 @@ pub mod reply;
 pub mod rested;
 pub mod session;
 mod shell;
+pub mod spending;
 pub mod spent;
 pub mod store;
 pub mod team;
@@ -65,7 +66,7 @@ pub use fact::{Fact, Line};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{ActivityId, EventId, HandoffId, ProjectId, SessionId, TerminalId, WindowId};
 pub use lack::{Lack, Remedy};
-pub use layout::{LAYOUT_FILE, Layout, WindowPlace};
+pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use listens::Listens;
 pub use made::{Claim, GitCommand};
@@ -84,6 +85,7 @@ pub use session::{
     AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
     title_of,
 };
+pub use spending::Spending;
 pub use spent::{AgentSpent, Spent};
 pub use store::{
     EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
