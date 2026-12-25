@@ -6,18 +6,21 @@ use ade_core::{
     TracePayload, time,
 };
 use ade_ui::cockpit::{Fork, Forks};
-use ade_ui::{Shell, toasts};
+use ade_ui::{Shell, ids, toasts};
 use chrono::{DateTime, TimeDelta, Utc};
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use serde_json::json;
 
 use crate::script::script;
+use crate::support::kept::MENU;
 use crate::support::stored::stand;
 use crate::support::yard::{Desk, branch_of, desk};
-use crate::support::{cockpit, feed, open, open_session, trace, wait_until};
+use crate::support::{cockpit, feed, frame, open, open_session, trace, wait_until};
 
 const TALK: &str = "6020c294-1a2b-4c3d-8e9f-001122334455";
 const ANSWER: &str = "bc09e781-f597-45c7-9bff-a16ea9d35b78";
+const CONTINUE_SEPARATELY: usize = 4;
 const AGENT: &str = concat!(
     "case \"$*\" in *--fork-session*)\n",
     "  printf '%s\\n' \"$*\" > \"$0.copy\"\n",
@@ -189,6 +192,23 @@ fn from_an_earlier_message_the_talk_ends_with_its_answer(cx: &mut TestAppContext
     let talk = talk(&shell, cx);
     assert!(talk.goes_on(talk.messages[0], false, cx));
     talk.opened(cx);
+    let copy = noted(&talk.agent, ".copy");
+    assert!(
+        copy.contains(&format!("--resume-session-at {ANSWER}")),
+        "{copy}"
+    );
+}
+
+#[gpui_kit::test]
+fn the_menu_of_a_message_has_both_ways(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let talk = talk(&shell, cx);
+    frame(cx);
+    cx.update(|window, cx| window.right_click(ids::prompt(talk.messages[0]), cx));
+    frame(cx);
+    cx.update(|window, cx| window.within(MENU).click(CONTINUE_SEPARATELY, cx));
+    let fork = talk.opened(cx);
+    assert_eq!(fork.slot, None, "in the same folder");
     let copy = noted(&talk.agent, ".copy");
     assert!(
         copy.contains(&format!("--resume-session-at {ANSWER}")),
