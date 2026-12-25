@@ -17,6 +17,7 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-host/src/files.rs
 ade-host/src/frame.rs
+ade-host/src/launch/
 ade-host/src/ledger.rs
 ade-host/src/link/
 ade-host/src/seats.rs
@@ -177,6 +178,7 @@ ade-ui/src/toasts.rs
 ade-ui/src/trouble/
 ade-ui/src/turning.rs
 ade-ui/src/widgets.rs
+ade-host/src/exit.rs
 # single texts
 Usta
 Claude Code
