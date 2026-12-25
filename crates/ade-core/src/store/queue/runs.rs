@@ -6,6 +6,9 @@ use crate::queue::{PlanSeen, PlanWindow, QueueRules, QueueRun, QueueSend, Spent}
 use crate::store::Store;
 use crate::store::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
 
+const SENDS: &str = "SELECT key, task_id, run, why, state, prompt_id, planned_at, typed_at, \
+    heard_at FROM queue_sends";
+
 type At = Option<chrono::DateTime<chrono::Utc>>;
 
 fn at(row: &Row<'_>, column: &'static str) -> Result<At, StoreError> {
@@ -120,18 +123,20 @@ fn read_all<T>(
 
 impl Store {
     pub fn runs_of(&self, task: QueueTaskId) -> Result<Vec<QueueRun>, StoreError> {
-        let sql = "SELECT * FROM queue_runs WHERE task_id = ?1 ORDER BY n";
+        let sql = "SELECT task_id, n, session_id, agent_session, why, began_at, ended_at, exit, \
+             dollars, five_from, five_to, week_from, week_to FROM queue_runs \
+             WHERE task_id = ?1 ORDER BY n";
         read_all(&*self.lock()?, sql, &[&task.to_string()], read_run)
     }
 
     pub fn sends(&self) -> Result<Vec<QueueSend>, StoreError> {
-        let sql = "SELECT * FROM queue_sends ORDER BY planned_at, key";
-        read_all(&*self.lock()?, sql, &[], read_send)
+        let sql = format!("{SENDS} ORDER BY planned_at, key");
+        read_all(&*self.lock()?, &sql, &[], read_send)
     }
 
     pub fn send(&self, key: &str) -> Result<Option<QueueSend>, StoreError> {
-        let sql = "SELECT * FROM queue_sends WHERE key = ?1";
-        let mut found = read_all(&*self.lock()?, sql, &[&key], read_send)?;
+        let sql = format!("{SENDS} WHERE key = ?1");
+        let mut found = read_all(&*self.lock()?, &sql, &[&key], read_send)?;
         Ok(found.pop())
     }
 
@@ -182,7 +187,7 @@ impl Store {
     }
 
     pub fn plan_seen(&self) -> Result<Vec<PlanSeen>, StoreError> {
-        let sql = "SELECT * FROM plan_seen ORDER BY window";
+        let sql = "SELECT window, used, resets_at, seen_at FROM plan_seen ORDER BY window";
         read_all(&*self.lock()?, sql, &[], |row| {
             let code: String = row.get("window")?;
             Ok(PlanSeen {

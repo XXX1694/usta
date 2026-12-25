@@ -5,6 +5,10 @@ use crate::ids::QueueTaskId;
 use crate::queue::{AfterRule, QueuedTask, TaskAfter, TaskCheck, TaskPlace};
 use crate::store::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
 
+const COLUMNS: &str = "id, position, project_id, text, place, place_of, check_kind, own_check, \
+    after_kind, after_task, after_rule, after_at, model, effort, mode, phone, state, reason, \
+    session_id, again_of, continue_at, stops, mended, resets, created_at, changed_at, \
+    started_at, ended_at, seen_at";
 const UPSERT: &str = "INSERT INTO queue_tasks (id, position, project_id, text, place, place_of, \
     check_kind, own_check, after_kind, after_task, after_rule, after_at, model, effort, mode, \
     phone, state, reason, session_id, again_of, continue_at, stops, mended, resets, created_at, \
@@ -215,8 +219,9 @@ fn read(row: &Row<'_>) -> Result<QueuedTask, StoreError> {
 }
 
 pub(super) fn all(connection: &Connection) -> Result<Vec<QueuedTask>, StoreError> {
-    let mut statement =
-        connection.prepare("SELECT * FROM queue_tasks ORDER BY position, created_at, id")?;
+    let mut statement = connection.prepare(&format!(
+        "SELECT {COLUMNS} FROM queue_tasks ORDER BY position, created_at, id"
+    ))?;
     let mut rows = statement.query([])?;
     let mut tasks = Vec::new();
     while let Some(row) = rows.next()? {
@@ -230,8 +235,9 @@ pub(super) fn one(
     column: &'static str,
     value: &str,
 ) -> Result<Option<QueuedTask>, StoreError> {
-    let mut statement =
-        connection.prepare(&format!("SELECT * FROM queue_tasks WHERE {column} = ?1"))?;
+    let mut statement = connection.prepare(&format!(
+        "SELECT {COLUMNS} FROM queue_tasks WHERE {column} = ?1"
+    ))?;
     let mut rows = statement.query([value])?;
     rows.next()?.map(read).transpose()
 }
