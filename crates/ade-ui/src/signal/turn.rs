@@ -78,14 +78,15 @@ type Known<T> = RefCell<HashMap<SessionId, (Mark, T)>>;
 pub(crate) struct Turns {
     turns: Known<Turn>,
     requests: Known<Option<String>>,
+    edits: Known<bool>,
 }
 
 fn kept<T: Clone>(
     known: &Known<T>,
     (session, timeline): (SessionId, &Timeline),
+    mark: Mark,
     read: impl FnOnce(&Timeline) -> T,
 ) -> T {
-    let mark = mark_of(timeline);
     let mut known = known.borrow_mut();
     match known.get(&session) {
         Some((at, told)) if *at == mark => told.clone(),
@@ -118,15 +119,25 @@ fn mark_of(timeline: &Timeline) -> Mark {
 
 impl Turns {
     pub(crate) fn of(&self, session: SessionId, timeline: &Timeline) -> Turn {
-        kept(&self.turns, (session, timeline), Turn::of)
+        let mark = mark_of(timeline);
+        kept(&self.turns, (session, timeline), mark, Turn::of)
     }
 
     pub(crate) fn last_request(&self, session: SessionId, timeline: &Timeline) -> Option<String> {
-        kept(&self.requests, (session, timeline), last_request)
+        let mark = mark_of(timeline);
+        kept(&self.requests, (session, timeline), mark, last_request)
+    }
+
+    pub(crate) fn has_edited(&self, session: SessionId, timeline: &Timeline) -> bool {
+        let mark = (0, timeline.outputs_revision(), None);
+        kept(&self.edits, (session, timeline), mark, |timeline| {
+            timeline.edited_count() > 0
+        })
     }
 
     pub(crate) fn forget(&self, session: SessionId) {
         self.turns.borrow_mut().remove(&session);
         self.requests.borrow_mut().remove(&session);
+        self.edits.borrow_mut().remove(&session);
     }
 }

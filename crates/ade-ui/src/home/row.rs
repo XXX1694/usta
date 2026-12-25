@@ -33,13 +33,14 @@ fn step_now(session: &TaskSession) -> Option<String> {
 
 pub(super) fn text_of(entry: &Entry) -> Option<String> {
     let line = &entry.line;
-    let told = match (entry.section, line.sign) {
-        (HomeKey::Working, Sign::Silent) => line.said(),
-        (HomeKey::Working, _) => step_now(&entry.session).or_else(|| entry.asked.clone()),
-        (HomeKey::Review, _) => line.proof.clone(),
+    match entry.section {
+        HomeKey::Working if line.sign == Sign::Silent => line.text.clone(),
+        HomeKey::Working => step_now(&entry.session)
+            .or_else(|| entry.asked.clone())
+            .or_else(|| line.text.clone()),
+        HomeKey::Review => line.proof.clone().or_else(|| line.said()),
         _ => line.said(),
-    };
-    told.or_else(|| line.said())
+    }
 }
 
 pub(super) fn height(leaf: Leaf) -> Pixels {

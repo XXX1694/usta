@@ -18,6 +18,8 @@ mod waiting;
 mod wants;
 pub(crate) mod welcome;
 
+use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -36,7 +38,7 @@ use self::quiet::Quiet;
 use self::sections::Item;
 use self::stand::Stand;
 use crate::cockpit::{Cockpit, HomeKey};
-use crate::signal::{Around, Files, Line, line as line_of};
+use crate::signal::{self, Line, Sign};
 use crate::tokens::{Type, home as measure, size, space};
 use crate::{ids, page};
 
@@ -54,17 +56,23 @@ struct Entry {
 }
 
 impl Entry {
-    fn of(session: &Arc<TaskSession>, cockpit: &Cockpit, now: DateTime<Utc>) -> Self {
-        let around = Around::of(session, cockpit);
-        let line = line_of(session, &around, now);
+    fn of(
+        session: &Arc<TaskSession>,
+        is_alone: bool,
+        cockpit: &Cockpit,
+        now: DateTime<Utc>,
+    ) -> Self {
+        let line = signal::of(session, cockpit, now);
         let section = HomeKey::told_by(line.sign, session);
-        let is_its_own = section == HomeKey::Working || around.turn.files != Files::Untouched;
-        let works = section == HomeKey::Working;
+        let is_its_own = session.slot.is_some()
+            || (is_alone && section != HomeKey::Idle)
+            || cockpit.has_edited(session);
+        let (works, was_begun) = (section == HomeKey::Working, line.sign != Sign::NotStarted);
         Self {
             session: Arc::clone(session),
             section,
             line: Rc::new(line),
-            has_its_change: is_its_own && session.diff.files > 0,
+            has_its_change: session.diff.files > 0 && was_begun && is_its_own,
             asked: works.then(|| cockpit.last_request(session)).flatten(),
         }
     }
@@ -176,9 +184,15 @@ pub(crate) fn center_width(cockpit: &Entity<Cockpit>, cx: &App) -> gpui_kit::Pix
 
 fn entries(cockpit: &Entity<Cockpit>, cx: &App) -> Vec<Entry> {
     let (cockpit, now) = (cockpit.read(cx), time::now());
-    let shown = cockpit.state().on_home().into_iter();
+    let shown = cockpit.state().on_home();
+    let mut folders: HashMap<&Path, usize> = HashMap::new();
+    for session in &shown {
+        *folders.entry(&session.project_root).or_default() += 1;
+    }
+    let is_alone = |session: &TaskSession| folders.get(&*session.project_root) == Some(&1);
     let mut entries: Vec<Entry> = shown
-        .map(|session| Entry::of(session, cockpit, now))
+        .iter()
+        .map(|session| Entry::of(session, is_alone(session), cockpit, now))
         .collect();
     entries.sort_by_key(|entry| HomeKey::ORDER.iter().position(|key| *key == entry.section));
     entries

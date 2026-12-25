@@ -197,3 +197,61 @@ fn who_waits_for_the_limit_is_at_rest_and_is_not_counted_as_working(cx: &mut Tes
     let is_told = words.starts_with("Count the total|Waiting for the limit, until ");
     assert!(is_told, "{words}");
 }
+
+#[gpui_kit::test]
+fn a_change_of_a_shared_folder_stands_only_beside_who_made_it(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let changed = DiffStat {
+        added: 9,
+        removed: 1,
+        files: 1,
+    };
+    let works =
+        |desk: &Desk<'_>, title| desk.session(title, AgentStatus::Working).with_diff(changed);
+    let alone = works(&desk, "Count the total");
+    desk.hears(vec![told(&alone), asked_for(&alone, "Tell me")]);
+    let changes = |desk: &mut Desk<'_>| -> Vec<(String, bool)> {
+        let sections = desk.sections().into_iter();
+        let mut told: Vec<_> = sections.map(|(_, title, own)| (title, own)).collect();
+        told.sort();
+        told
+    };
+    let named = |title: &str, own| (title.to_owned(), own);
+    assert_eq!(changes(&mut desk), [named("Count the total", true)]);
+
+    let other = works(&desk, "Dark mode");
+    desk.hears(vec![
+        told(&other),
+        asked_for(&other, "Paint it"),
+        did(&other, TraceKind::FileEdit),
+    ]);
+    assert_eq!(
+        changes(&mut desk),
+        [named("Count the total", false), named("Dark mode", true)]
+    );
+
+    let mut new = works(&desk, "New session");
+    new.agent_status = AgentStatus::Idle;
+    new.prompt = String::new();
+    desk.hears(vec![told(&new)]);
+    let of_the_new_one = changes(&mut desk).pop();
+    assert_eq!(of_the_new_one, Some(named("New session", false)));
+}
+
+#[gpui_kit::test]
+fn how_long_a_turn_goes_on_is_told_once(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let mut works = desk.session("Count the total", AgentStatus::Working);
+    let began = time::now() - TimeDelta::minutes(3);
+    works.turn_started_at = Some(began);
+    let reads = ade_words::Told::Reading {
+        file: "total.dart".to_owned(),
+    };
+    works.goes_back_to(reads, began);
+    desk.hears(vec![told(&works)]);
+    desk.pass(RESTED);
+    assert_eq!(
+        desk.row_words(works.id),
+        "Count the total|Reading total.dart"
+    );
+}
