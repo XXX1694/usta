@@ -260,7 +260,7 @@ fn cases() -> Vec<Case> {
             ],
             Tone::Failed,
             "Tests failed. Some tests passed.",
-            "Тесты упали. Часть тестов прошла.",
+            "Тесты не прошли. Часть тестов прошла.",
         ),
         case(
             vec![

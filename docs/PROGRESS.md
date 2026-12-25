@@ -693,6 +693,8 @@ Stage 1 of the new plan, version 0.5.1 (criteria F-01 to F-17 of `.ade/runtime/s
 - 2026-12-25. **GitHub checks and builds, a Mac with the key only signs.** `check.sh` takes a part (`lint`, `crates`, `window`), and GitHub runs the three at once for every branch `super/**`; a quick look on Linux (form, words, drawings) stands before them. `again.yml` asks again for a job that GitHub gave no Mac within 15 minutes, up to five times. A tag builds the image on GitHub and is not checked a second time when its commit has a green check already.
 - `bundle-macos.sh` builds the app and hands it to `release/wrap.sh`, which signs it and makes the disk image. `release/finish.sh` takes the image GitHub made for the tag, wraps the app anew with the signature, has Apple check it and publishes it; it refuses without a green check of that commit.
 - The secrets for signing live in the environment `release`, open to tags `v*` only: a job of a branch cannot read them.
+- A driven run believes its screen is at least 2560×1600 (`offscreen/spacious.rs`). GPUI cuts a new window to the visible part of the display, so on the small screen of GitHub a picture of 1440×900 came out as 1024×674. The scale is still the one of the real screen: pictures from GitHub are @1x.
+- 2026-12-25. **A last message was told twice on a busy Mac.** A hook that came late found the end of the turn already in the transcript; the message was told before the command it follows, and once more at `Stop`. What was told since the last prompt is not told again (`said_since_the_prompt`). Found by GitHub, held by `transcript::a_last_message_that_was_read_before_a_late_hook_is_told_once`.
 
 ### Parts that are not ready
 
