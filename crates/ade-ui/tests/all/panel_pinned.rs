@@ -126,8 +126,12 @@ fn a_button_of_a_pinned_panel_opens_the_terminal_of_its_own_folder(cx: &mut Test
     let mut set = pinned(cx);
     let session = set.desk.session;
     let head = set.desk.repo.git(&["rev-parse", "HEAD"]);
-    fs::write(set.desk.repo.root.join(".git/MERGE_HEAD"), head + "\n").unwrap();
-    set.desk.wait_for(set.cx, "the merge under way", |view| {
+    fs::write(
+        set.desk.repo.root.join(".git/CHERRY_PICK_HEAD"),
+        head + "\n",
+    )
+    .unwrap();
+    set.desk.wait_for(set.cx, "the picking under way", |view| {
         view.under_way.is_some()
     });
     set.there(|window, cx| window.click(ids::CHANGES_OPEN_PR, cx));
