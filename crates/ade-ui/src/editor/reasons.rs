@@ -41,6 +41,7 @@ pub enum Reason {
     Private,
     MayServe(&'static str),
     ServerFell(&'static str),
+    ServerSilent(&'static str),
     NoServer {
         program: &'static str,
         install: &'static str,
@@ -79,7 +80,7 @@ impl Reason {
             Reason::Joined(_) => 12,
             Reason::Private => 13,
             Reason::MayServe(_) => 14,
-            Reason::ServerFell(_) => 15,
+            Reason::ServerFell(_) | Reason::ServerSilent(_) => 15,
             Reason::NoServer { .. } => 16,
             Reason::Swept { .. } => 17,
         }
@@ -142,6 +143,7 @@ impl Reason {
             Reason::Private => say::code::private_file().into(),
             Reason::MayServe(program) => say::code::hints_run_the_code(program).into(),
             Reason::ServerFell(program) => say::code::server_fell(program).into(),
+            Reason::ServerSilent(program) => say::code::server_silent(program).into(),
             Reason::NoServer { program, .. } => say::code::no_server(program).into(),
             Reason::Swept { places, files } => {
                 let places = say::code::so_many_places(places);
@@ -174,6 +176,7 @@ impl Reason {
             Reason::Joined(_) => &[Act::ShowJoined, Act::TakeJoinedBack],
             Reason::MayServe(_) => &[Act::StartServer, Act::NotHere],
             Reason::ServerFell(_) => &[Act::StartAgain, Act::CopyLastWords],
+            Reason::ServerSilent(_) => &[Act::StartAgain],
             Reason::NoServer { .. } => &[Act::CopyInstall, Act::DoNotShow],
             Reason::Swept { .. } => &[Act::SweepBack, Act::ForgetTheSweep],
         }
@@ -230,6 +233,7 @@ mod tests {
         Reason::Private,
         Reason::MayServe("gopls"),
         Reason::ServerFell("gopls"),
+        Reason::ServerSilent("gopls"),
         Reason::NoServer {
             program: "gopls",
             install: "",

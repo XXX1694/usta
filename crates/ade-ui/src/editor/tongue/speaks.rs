@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ade_lsp::{Event, Standing};
 use gpui_kit::prelude::*;
-use gpui_kit::{ClipboardItem, Context, Entity};
+use gpui_kit::{ClipboardItem, Context, Entity, Window};
 
 use super::{Asker, Finds, Home, Tongues, home_of};
 use crate::closed::Part;
@@ -231,10 +231,16 @@ impl CodePage {
         cx.notify();
     }
 
+    pub fn starts_the_server_anew(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(path) = self.path_in_front().map(Path::to_owned) {
+            self.answers_about_the_server(Act::StartAgain, &path, cx);
+        }
+    }
+
     pub(in crate::editor) fn seeks_the_missing_servers(&self) {
         if let Some(servers) = self.tongues.servers() {
             for key in self.tongues.missing() {
-                servers.asks_again(key);
+                servers.seeks_again(key);
             }
         }
     }

@@ -8,6 +8,8 @@ pub enum LspError {
     Unable,
     #[error("the server refused: {words}")]
     Refused { code: i64, words: String },
+    #[error("the server wants to move, create or delete files")]
+    MovesFiles,
     #[error("the answer makes no sense")]
     Odd,
 }

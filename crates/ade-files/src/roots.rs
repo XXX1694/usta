@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -84,10 +84,7 @@ fn gathers(
             let wanted = paths.into_iter().filter(|path| is_wanted(path));
             stirred.extend(wanted.take(MOST));
             let left = LONGEST_BURST.saturating_sub(began.elapsed()).min(QUIET);
-            next = match inbox.recv_timeout(left) {
-                Ok(paths) => Some(paths),
-                Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => None,
-            };
+            next = inbox.recv_timeout(left).ok();
         }
         if !stirred.is_empty() {
             on_change(stirred.into_iter().take(MOST).collect());

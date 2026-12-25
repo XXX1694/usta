@@ -776,3 +776,12 @@ ru = { one = "{n} файл изменён, вернуть не вышло: {name
 with = ["n: count"]
 en = { one = "Changed in {n} file. Click to undo.", other = "Changed in {n} files. Click to undo." }
 ru = { one = "Изменено в {n} файле. Щёлкните, чтобы отменить.", few = "Изменено в {n} файлах. Щёлкните, чтобы отменить.", many = "Изменено в {n} файлах. Щёлкните, чтобы отменить." }
+
+[server_silent]
+with = ["server"]
+en = "{server} does not answer."
+ru = "{server} не отвечает."
+
+[moves_files]
+en = "The server wants to move files too. Nothing was changed."
+ru = "Сервер хочет переставить и файлы. Ничего не изменено."

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use ade_files::{Span, Spans};
 use serde_json::Value;
 
+use crate::error::LspError;
 use crate::place::{Lines, Position, heard_range};
 use crate::uri;
 
@@ -104,13 +105,17 @@ pub(crate) fn formed(answer: &Value, text: &str) -> Spans {
     Spans::new(spans, text).unwrap_or_default()
 }
 
-pub(crate) fn rewritten(answer: &Value) -> Vec<Rewritten> {
+pub(crate) fn rewritten(answer: &Value) -> Result<Vec<Rewritten>, LspError> {
     let edit = |edit: &Value| Some((heard_range(edit.get("range")?)?, word(edit, "newText")?));
     let edits = |edits: &Value| -> Vec<(Range<Position>, String)> {
         let edits = edits.as_array().into_iter().flatten();
         edits.filter_map(edit).collect()
     };
     let changes = answer.get("documentChanges").and_then(Value::as_array);
+    let mut told = changes.into_iter().flatten();
+    if told.any(|change| change.get("kind").is_some()) {
+        return Err(LspError::MovesFiles);
+    }
     let documents = changes.into_iter().flatten().filter_map(|change| {
         let address = change.pointer("/textDocument/uri")?.as_str()?;
         Some((address.to_owned(), edits(change.get("edits")?)))
@@ -127,7 +132,7 @@ pub(crate) fn rewritten(answer: &Value) -> Vec<Rewritten> {
         let path = uri::path(&address)?;
         (!edits.is_empty()).then_some(Rewritten { path, edits })
     });
-    rewritten.collect()
+    Ok(rewritten.collect())
 }
 
 impl Rewritten {
@@ -200,12 +205,16 @@ mod tests {
         ]});
         let by_addresses = json!({ "changes": { "file:///a.rs": edit } });
         for answer in [by_documents, by_addresses] {
-            let found = rewritten(&answer);
+            let found = rewritten(&answer).unwrap();
             assert_eq!(found.len(), 1);
             assert!(found[0].is_of(Path::new("/a.rs")));
             let spans = found[0].spans("abc d").unwrap();
             assert_eq!(spans.apply("abc d").unwrap(), "sum d");
         }
-        assert!(rewritten(&Value::Null).is_empty());
+        assert!(rewritten(&Value::Null).unwrap().is_empty());
+        let moves = json!({ "documentChanges": [
+            { "kind": "rename", "oldUri": "file:///a.rs", "newUri": "file:///b.rs" },
+        ] });
+        assert_eq!(rewritten(&moves), Err(LspError::MovesFiles));
     }
 }

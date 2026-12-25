@@ -8,6 +8,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 use super::SlotRow;
 use super::work::{self, explain};
 use crate::cockpit::Cockpit;
+use crate::editor::page::leaving;
 use crate::fault::{Fault, about_a_changed_worktree};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,10 +43,13 @@ impl Cockpit {
         });
         cx.spawn(async move |this, cx| {
             let tidied = job.await;
-            this.update(cx, |this, cx| this.cleared(project, tidied, cx))
-                .ok()
-                .flatten()
-                .unwrap_or_default()
+            this.update(cx, |this, cx| {
+                leaving::servers_leave_what_is_gone(cx);
+                this.cleared(project, tidied, cx)
+            })
+            .ok()
+            .flatten()
+            .unwrap_or_default()
         })
     }
 
@@ -59,7 +63,18 @@ impl Cockpit {
             return Task::ready(());
         };
         let in_use = self.holders(cx);
+        let rows = self
+            .worktrees(project)
+            .into_iter()
+            .flat_map(|all| &all.slots);
+        let folder = rows
+            .map(|row| &row.slot)
+            .find(|slot| slot.index == left.index);
+        let servers_left = folder.and_then(|slot| leaving::servers_leave(&slot.path, cx));
         let job = cx.background_spawn(async move {
+            if let Some(servers_left) = servers_left {
+                servers_left.await.ok();
+            }
             remove(&yard, &in_use, &left, fate).map_err(|error| match error {
                 GitError::SlotTaken(_) | GitError::SlotDirty | GitError::ChangedMeanwhile(_) => {
                     Box::new(about_a_changed_worktree())

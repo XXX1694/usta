@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::thread;
+use std::time::Instant;
 
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -26,13 +28,15 @@ pub enum Heard {
 #[derive(Default)]
 struct Waiting {
     last: i64,
-    heeds: HashMap<i64, Heeds>,
+    heeds: HashMap<i64, (Instant, Heeds)>,
+    heard_at: Option<Instant>,
     is_over: bool,
 }
 
 struct Inner {
     waiting: Mutex<Waiting>,
     out: Mutex<Option<Sender<Vec<u8>>>>,
+    queued: Arc<AtomicUsize>,
 }
 
 #[derive(Clone)]
@@ -49,12 +53,13 @@ fn locked<T>(of: &Mutex<T>) -> MutexGuard<'_, T> {
     of.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn writes(out: &Receiver<Vec<u8>>, into: impl Write) {
+fn writes(out: &Receiver<Vec<u8>>, queued: &AtomicUsize, into: impl Write) {
     let mut into = BufWriter::new(into);
     for body in out {
         if wire::write(&mut into, &body).is_err() {
             return;
         }
+        queued.fetch_sub(body.len(), Ordering::Relaxed);
     }
 }
 
@@ -66,15 +71,18 @@ impl Client {
         hears: impl Fn(Heard) + Send + 'static,
     ) -> Self {
         let (out, to_write) = channel();
+        let queued = Arc::new(AtomicUsize::new(0));
         let client = Self(Arc::new(Inner {
             waiting: Mutex::default(),
             out: Mutex::new(Some(out)),
+            queued: Arc::clone(&queued),
         }));
-        thread::spawn(move || writes(&to_write, into));
+        thread::spawn(move || writes(&to_write, &queued, into));
         let reading = client.clone();
         thread::spawn(move || {
             let mut from = BufReader::new(from);
             while let Ok(Some(body)) = wire::read(&mut from) {
+                locked(&reading.0.waiting).heard_at = Some(Instant::now());
                 match serde_json::from_slice(&body) {
                     Ok(Value::Array(all)) => {
                         for message in all {
@@ -124,7 +132,7 @@ impl Client {
                 let heeds = id
                     .as_i64()
                     .and_then(|id| locked(&self.0.waiting).heeds.remove(&id));
-                if let Some(heeds) = heeds {
+                if let Some((_, heeds)) = heeds {
                     heeds(result_of(&mut message));
                 }
             }
@@ -139,7 +147,7 @@ impl Client {
             std::mem::take(&mut waiting.heeds)
         };
         self.hangs_up();
-        for heeds in heeds.into_values() {
+        for (_, heeds) in heeds.into_values() {
             heeds(Err(LspError::Gone));
         }
     }
@@ -150,8 +158,28 @@ impl Client {
 
     fn sends(&self, message: &Value) {
         if let Some(out) = &*locked(&self.0.out) {
-            out.send(message.to_string().into_bytes()).ok();
+            let body = message.to_string().into_bytes();
+            self.0.queued.fetch_add(body.len(), Ordering::Relaxed);
+            out.send(body).ok();
         }
+    }
+
+    pub(crate) fn queued(&self) -> usize {
+        self.0.queued.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn keeps_waiting_since(&self) -> Option<Instant> {
+        let waiting = locked(&self.0.waiting);
+        let asked_at = waiting
+            .heeds
+            .values()
+            .map(|(asked_at, _)| *asked_at)
+            .min()?;
+        Some(
+            waiting
+                .heard_at
+                .map_or(asked_at, |heard_at| heard_at.max(asked_at)),
+        )
     }
 
     pub fn tell(&self, method: &str, params: &Value) {
@@ -172,7 +200,7 @@ impl Client {
             match waiting.is_over {
                 true => (id, Some(heeds)),
                 false => {
-                    waiting.heeds.insert(id, heeds);
+                    waiting.heeds.insert(id, (Instant::now(), heeds));
                     (id, None)
                 }
             }

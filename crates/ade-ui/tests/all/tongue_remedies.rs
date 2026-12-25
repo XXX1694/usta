@@ -1,6 +1,7 @@
 use ade_files::{Span, Spans};
 use ade_ui::toasts;
 use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
 use crate::support::{frame, wait_until};

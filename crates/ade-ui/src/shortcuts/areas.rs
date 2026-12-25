@@ -7,10 +7,19 @@ use super::code::on_the_page;
 use super::command::command;
 use crate::closed::Part;
 use crate::editor::ON_THE_PAGE;
-use crate::editor::page::Side;
+use crate::editor::page::{CodePage, Side};
 use crate::shell::Shell;
 
-actions!(usta, [SplitCode, JoinCode, CodeToTheLeft, CodeToTheRight]);
+actions!(
+    usta,
+    [
+        SplitCode,
+        JoinCode,
+        CodeToTheLeft,
+        CodeToTheRight,
+        RestartTheServer
+    ]
+);
 
 pub(super) fn commands() -> Vec<Command> {
     let code = Some(Part::Code);
@@ -43,6 +52,13 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::split_code_also,
             || Box::new(CodeToTheRight),
         ),
+        command(
+            code,
+            say::commands::restart_the_server,
+            IconName::RefreshCw,
+            say::commands::restart_the_server_also,
+            || Box::new(RestartTheServer),
+        ),
     ]
 }
 
@@ -67,4 +83,5 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     on_the_page::<CodeToTheRight>(shell, handle, cx, |page, window, cx| {
         page.turns_to(Side::Right, window, cx);
     });
+    on_the_page::<RestartTheServer>(shell, handle, cx, CodePage::starts_the_server_anew);
 }

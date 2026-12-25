@@ -134,8 +134,9 @@ impl Worker {
                     "name": key.root.file_name().unwrap_or_default().to_string_lossy(),
                 }])),
                 "workspace/applyEdit" => {
-                    let edits = params.get("edit").map(rewritten).unwrap_or_default();
-                    let is_something = !edits.is_empty();
+                    let edits = params.get("edit").map(rewritten);
+                    let edits = edits.unwrap_or_else(|| Ok(Vec::new()));
+                    let is_something = edits.as_ref().is_ok_and(|edits| !edits.is_empty());
                     jobs.send(Job::Rewrites(key.clone(), edits)).ok();
                     Some(json!({ "applied": is_something }))
                 }

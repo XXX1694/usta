@@ -33,6 +33,14 @@ pub struct Renaming {
     _hears: Subscription,
 }
 
+fn whole_words<'a>(text: &'a str, place: &Range<usize>) -> &'a str {
+    let is_of_a_word = |letter: char| letter.is_alphanumeric() || letter == '_';
+    let (before, after) = (&text[..place.start], &text[place.end..]);
+    let start = before.trim_end_matches(is_of_a_word).len();
+    let end = text.len() - after.trim_start_matches(is_of_a_word).len();
+    &text[start..end]
+}
+
 pub(super) struct Known {
     pub(super) open: HashMap<PathBuf, Rope>,
     pub(super) asked_at: SystemTime,
@@ -57,9 +65,8 @@ impl Known {
         let Some(was) = &self.was else {
             return true;
         };
-        let mut held = edits.iter().filter(|span| !span.old.is_empty()).peekable();
-        let is_named = held.peek().is_some();
-        is_named && held.all(|span| text[span.old.clone()].contains(was.as_str()))
+        let mut spans = edits.iter();
+        spans.all(|span| whole_words(text, &span.old).contains(was.as_str()))
     }
 }
 
@@ -238,6 +245,7 @@ impl CodePage {
         cx.notify();
         let refused = match found {
             Err(LspError::Refused { words, .. }) => words.into(),
+            Err(LspError::MovesFiles) => say::code::moves_files().into(),
             Err(_) | Ok((0, _)) => say::code::nothing_to_rename().into(),
             Ok((count, sweeps)) if sweeps.len() < count => {
                 say::code::not_every_file_can_change(count - sweeps.len()).into()
@@ -278,7 +286,9 @@ mod tests {
         assert!(known(Some("total")).still_holds(&edits(0..5, text), text));
         let moved = "let a = 1;\ntotal();\n";
         assert!(!known(Some("total")).still_holds(&edits(0..5, moved), moved));
-        assert!(!known(Some("total")).still_holds(&edits(0..0, text), text));
+        assert!(known(Some("total")).still_holds(&edits(5..5, text), text));
+        assert!(known(Some("total")).still_holds(&edits(2..3, text), text));
+        assert!(!known(Some("total")).still_holds(&edits(8..8, text), text));
         assert!(known(None).still_holds(&edits(0..5, moved), moved));
         let earlier = Known {
             asked_at: SystemTime::UNIX_EPOCH,

@@ -705,3 +705,11 @@ ru = "В правую область кода"
 [split_code_also]
 en = "split two files side by side columns"
 ru = "разделить два файла рядом колонки"
+
+[restart_the_server]
+en = "Restart the language server"
+ru = "Перезапустить языковой сервер"
+
+[restart_the_server_also]
+en = "hints lsp mistakes hangs"
+ru = "подсказки lsp ошибки завис"

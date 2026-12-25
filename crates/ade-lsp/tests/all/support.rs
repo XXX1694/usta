@@ -6,12 +6,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use ade_core::Program;
-use ade_lsp::{Event, Servers, Standing, Ways};
+use ade_lsp::{Event, Key, Servers, Standing, Tongue, Ways};
 use tempfile::TempDir;
 
 use crate::pretend::{LOG, MODE};
 
 const HANGS: Duration = Duration::from_secs(60);
+pub const PATIENCE: Duration = Duration::from_secs(3);
 
 pub struct Desk {
     pub room: TempDir,
@@ -63,6 +64,7 @@ impl Desk {
         let ways = Ways {
             finds: Box::new(move |_, _| (mode != "missing").then(&program)),
             at_most: 6,
+            patience: PATIENCE,
         };
         let servers = Servers::new(ways, move |event| {
             tells.send(event).ok();
@@ -79,6 +81,12 @@ impl Desk {
         let text = text.to_owned();
         let within = self.path.parent().unwrap();
         self.servers.opens(&self.path, within, move || text.into());
+    }
+
+    pub fn key(&self) -> Key {
+        let root = self.path.parent().unwrap().to_owned();
+        let tongue = Tongue::Rust;
+        Key { root, tongue }
     }
 
     pub fn changes(&self, text: &str) {

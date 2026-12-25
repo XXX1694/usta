@@ -71,7 +71,7 @@ impl Remedy {
         &self.raw
     }
 
-    pub fn edits(&self) -> Option<Vec<Rewritten>> {
+    pub fn edits(&self) -> Option<Result<Vec<Rewritten>, LspError>> {
         let edits = self.raw.get("edit").filter(|edit| !edit.is_null())?;
         Some(rewritten(edits))
     }
@@ -165,7 +165,7 @@ mod tests {
             "command": { "title": "t", "command": "after", "arguments": [] },
         });
         let both = Remedy::again(raw).unwrap();
-        assert_eq!(both.edits().unwrap().len(), 1);
+        assert_eq!(both.edits().unwrap().unwrap().len(), 1);
         assert!(both.has_a_command());
     }
 }

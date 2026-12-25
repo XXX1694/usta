@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::Program;
-use ade_lsp::{Event, Key, Servers, Standing, Tongue, Ways, root};
+use ade_lsp::{Event, Key, PATIENCE, Servers, Standing, Tongue, Ways, root};
 use gpui_kit::Task;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -74,6 +74,7 @@ impl Tongues {
         let ways = Ways {
             finds: Box::new(move |_, recipe| finds(recipe.program)),
             at_most: MOST_ALIVE,
+            patience: PATIENCE,
         };
         let servers = Servers::new(ways, move |event| {
             tells.send(event).ok();
@@ -134,6 +135,7 @@ impl Tongues {
                 starts_again: false,
                 ..
             } => Some(Reason::ServerFell(home.program)),
+            Standing::Silent => Some(Reason::ServerSilent(home.program)),
             _ => None,
         }
     }

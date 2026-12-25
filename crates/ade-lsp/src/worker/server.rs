@@ -29,6 +29,8 @@ pub(super) struct Server {
     pub(super) questions: Vec<Question>,
     pub(super) errands: Vec<String>,
     pub(super) is_restless: bool,
+    pub(super) is_silent: bool,
+    pub(super) sought_at: Duration,
     pub(super) pushed: HashMap<PathBuf, Vec<Value>>,
     pub(super) pulled: HashMap<PathBuf, Vec<Value>>,
     pub(super) looks_at: BTreeMap<PathBuf, Duration>,
@@ -37,6 +39,7 @@ pub(super) struct Server {
 impl Server {
     pub(super) fn standing(&self) -> Standing {
         match self.keeper.life() {
+            Life::Ready if self.is_silent => Standing::Silent,
             Life::Ready if self.is_restless || !self.errands.is_empty() => Standing::Reading,
             Life::Ready => Standing::Ready,
             Life::Seeking | Life::Starting => Standing::Starting,
@@ -89,6 +92,7 @@ impl Server {
         self.able = Able::default();
         self.errands.clear();
         self.is_restless = false;
+        self.is_silent = false;
         self.pushed.clear();
         self.pulled.clear();
         self.looks_at.clear();

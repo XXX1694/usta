@@ -33,7 +33,7 @@ actions!(
     ]
 );
 
-pub const BEHIND_CODE: [&str; 47] = [
+pub const BEHIND_CODE: [&str; 48] = [
     "usta::ToggleCode",
     "usta::OpenCodeFile",
     "usta::SaveFile",
@@ -81,6 +81,7 @@ pub const BEHIND_CODE: [&str; 47] = [
     "usta::JoinCode",
     "usta::CodeToTheLeft",
     "usta::CodeToTheRight",
+    "usta::RestartTheServer",
 ];
 
 pub(super) fn commands() -> Vec<Command> {

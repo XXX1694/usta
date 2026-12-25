@@ -14,7 +14,6 @@ use crate::client::{Client, Heard};
 const LINES_KEPT: usize = 200;
 const LONGEST_LINE: usize = 2_000;
 const LAST_WORDS_TAKE: Duration = Duration::from_millis(300);
-const TIME_TO_END: Duration = Duration::from_secs(5);
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
 
 type Said = Arc<Mutex<VecDeque<String>>>;
@@ -97,7 +96,7 @@ impl Process {
         }
     }
 
-    pub(crate) fn ends(mut self) {
+    pub(crate) fn ends_within(mut self, time: Duration) {
         let client = self.client.clone();
         client.ask_and_heed("shutdown", &Value::Null, {
             let client = client.clone();
@@ -106,9 +105,9 @@ impl Process {
                 client.hangs_up();
             }
         });
-        if !self.has_ended_within(TIME_TO_END) {
+        if !self.has_ended_within(time) {
             ends_the_group(self.child.id(), libc::SIGTERM);
-            self.has_ended_within(TIME_TO_END / 5);
+            self.has_ended_within(time / 5);
         }
         self.is_dropped();
     }

@@ -1,10 +1,14 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task, WeakEntity, Window};
+use tokio::sync::oneshot;
 
 use super::CodePage;
 use crate::editor::desk::How;
 use crate::editor::document::Document;
+
+const SERVERS_END_WITHIN: Duration = Duration::from_secs(1);
 
 struct Standing(WeakEntity<CodePage>);
 
@@ -39,8 +43,10 @@ pub(crate) fn gives_the_keyboard(window: &mut Window, cx: &mut App) {
 }
 
 pub(crate) fn keeps_everything(cx: &mut App) -> Option<Task<()>> {
-    let settled = page(cx)?.update(cx, |page, cx| page.settles(cx));
-    if settled.is_empty() {
+    let page = page(cx)?;
+    let servers_end = servers_leave(Path::new("/"), cx);
+    let settled = page.update(cx, |page, cx| page.settles(cx));
+    if settled.is_empty() && servers_end.is_none() {
         return None;
     }
     Some(cx.background_spawn(async move {
@@ -49,7 +55,23 @@ pub(crate) fn keeps_everything(cx: &mut App) -> Option<Task<()>> {
                 tracing::warn!("Usta quits with a text that was neither saved nor kept");
             }
         }
+        if let Some(servers_end) = servers_end {
+            servers_end.await.ok();
+        }
     }))
+}
+
+pub(crate) fn servers_leave(root: &Path, cx: &App) -> Option<oneshot::Receiver<()>> {
+    let page = page(cx)?.read(cx);
+    Some(page.tongues().servers()?.leaves(root, SERVERS_END_WITHIN))
+}
+
+pub(crate) fn servers_leave_what_is_gone(cx: &App) {
+    let page = page(cx);
+    let servers = page.and_then(|page| page.read(cx).tongues().servers().cloned());
+    if let Some(servers) = servers {
+        servers.leaves_what_is_gone();
+    }
 }
 
 pub(crate) fn saves_everything(window: &mut Window, cx: &mut App) -> Task<bool> {

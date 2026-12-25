@@ -168,6 +168,8 @@ fn serves() {
         let (id, params) = (message["id"].clone(), &message["params"]);
         writeln!(log, "{method}").unwrap();
         match method.as_str() {
+            "initialize" if is("never-begins") => {}
+            "textDocument/hover" if is("hangs") => {}
             "initialize" => {
                 let mut able = json!({
                     "definitionProvider": true,
@@ -253,6 +255,10 @@ fn serves() {
                 let edit = json!({ "changes": { address.as_str().unwrap(): edits } });
                 says.asks("workspace/applyEdit", &json!({ "edit": edit }));
                 says.answers(&id, &Value::Null);
+            }
+            "textDocument/rename" if is("moves-files") => {
+                let moved = json!({ "kind": "rename", "oldUri": address, "newUri": address });
+                says.answers(&id, &json!({ "documentChanges": [moved] }));
             }
             "textDocument/rename" => {
                 let new = &params["newName"];

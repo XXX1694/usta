@@ -25,6 +25,7 @@ pub enum Happened {
     Answered,
     Fell,
     AskedAgain,
+    SoughtAgain,
     Unneeded,
     TimePassed,
 }
@@ -35,6 +36,7 @@ pub enum Does {
     Seeks,
     Starts,
     OpensTheFiles,
+    StartsAnew,
     Ends,
 }
 
@@ -82,8 +84,13 @@ impl Keeper {
         }
         let (life, does) = match (self.life, happened) {
             (Life::Asleep, Happened::Wanted) => (Life::Seeking, Does::Seeks),
-            (Life::Missing, Happened::AskedAgain) => (Life::Seeking, Does::Seeks),
-            (Life::Seeking, Happened::Found) => (Life::Starting, Does::Starts),
+            (Life::Missing | Life::Asleep, Happened::AskedAgain) => (Life::Seeking, Does::Seeks),
+            (Life::Missing, Happened::SoughtAgain) => (Life::Missing, Does::Seeks),
+            (Life::Seeking | Life::Missing, Happened::Found) => (Life::Starting, Does::Starts),
+            (Life::Starting | Life::Ready, Happened::AskedAgain) => {
+                self.falls.clear();
+                (Life::Starting, Does::StartsAnew)
+            }
             (Life::Seeking, Happened::NotFound) => (Life::Missing, Does::Nothing),
             (Life::Starting, Happened::Answered) => (Life::Ready, Does::OpensTheFiles),
             (Life::Starting | Life::Ready, Happened::Fell) => (self.falls(now), Does::Nothing),

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Sender, channel};
 use std::task::{Context, Poll};
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use ade_core::Program;
 use ade_files::{Span, Spans};
@@ -35,6 +36,7 @@ pub enum Standing {
     Starting,
     Reading,
     Ready,
+    Silent,
     Resting,
     Fallen {
         starts_again: bool,
@@ -50,17 +52,20 @@ pub enum Event {
         of: Arc<str>,
         mistakes: Vec<Mistake>,
     },
-    Rewrites(Key, Vec<Rewritten>),
+    Rewrites(Key, Result<Vec<Rewritten>, LspError>),
 }
 
 pub type Finds = Box<dyn Fn(&Key, &Recipe) -> Option<Program> + Send + Sync>;
 
+pub const PATIENCE: Duration = Duration::from_secs(30);
+
 pub struct Ways {
     pub finds: Finds,
     pub at_most: usize,
+    pub patience: Duration,
 }
 
-type Reads<T> = Box<dyn FnOnce(Value, &str) -> T + Send>;
+type Reads<T> = Box<dyn FnOnce(Value, &str) -> Result<T, LspError> + Send>;
 
 enum Waits {
     ToAsk(oneshot::Receiver<Result<(Asked, Arc<str>), LspError>>),
@@ -97,7 +102,7 @@ impl<T> Future for Answer<T> {
                     let reads = self.reads.take();
                     return Poll::Ready(answer.and_then(|answer| {
                         let reads = reads.ok_or(LspError::Odd)?;
-                        Ok(reads(answer, &text))
+                        reads(answer, &text)
                     }));
                 }
             }
@@ -176,8 +181,22 @@ impl Servers {
         self.sends(Job::AsksAgain(key));
     }
 
-    pub fn leaves(&self, root: &Path) {
-        self.sends(Job::Leaves(root.to_owned()));
+    pub fn seeks_again(&self, key: Key) {
+        self.sends(Job::SeeksAgain(key));
+    }
+
+    pub fn leaves(&self, root: &Path, within: Duration) -> oneshot::Receiver<()> {
+        let (gives, given) = oneshot::channel();
+        self.sends(Job::Leaves {
+            root: root.to_owned(),
+            within,
+            gives,
+        });
+        given
+    }
+
+    pub fn leaves_what_is_gone(&self) {
+        self.sends(Job::LeavesTheGone);
     }
 
     pub(crate) fn asks<T>(
@@ -186,6 +205,18 @@ impl Servers {
         (ability, method): (&'static str, &'static str),
         params: impl FnOnce(&Page) -> Value + Send + 'static,
         reads: impl FnOnce(Value, &str) -> T + Send + 'static,
+    ) -> Answer<T> {
+        self.asks_and_judges(path, (ability, method), params, move |answer, text| {
+            Ok(reads(answer, text))
+        })
+    }
+
+    fn asks_and_judges<T>(
+        &self,
+        path: &Path,
+        (ability, method): (&'static str, &'static str),
+        params: impl FnOnce(&Page) -> Value + Send + 'static,
+        reads: impl FnOnce(Value, &str) -> Result<T, LspError> + Send + 'static,
     ) -> Answer<T> {
         let (gives, given) = oneshot::channel();
         self.sends(Job::Asks(Question {
@@ -279,7 +310,7 @@ impl Servers {
             params
         };
         let asked = ("renameProvider", "textDocument/rename");
-        self.asks(path, asked, params, |answer, _| rewritten(&answer))
+        self.asks_and_judges(path, asked, params, |answer, _| rewritten(&answer))
     }
 
     pub fn forms(&self, path: &Path, tab: usize, by_spaces: bool) -> Answer<Spans> {

@@ -19,6 +19,6 @@ pub use ask::{Lead, Mistake, Symbol, Target, Told, Weight};
 pub use client::{Asked, Client, Heard};
 pub use error::LspError;
 pub use offer::{Offer, Offers, Put, Rewritten};
-pub use pool::{Answer, Event, Finds, Key, Servers, Standing, Ways};
+pub use pool::{Answer, Event, Finds, Key, PATIENCE, Servers, Standing, Ways};
 pub use recipe::Tongue;
 pub use remedy::Remedy;

@@ -1,6 +1,6 @@
 use ade_lsp::{Lead, LspError, Standing};
 
-use crate::support::{Desk, lives, until};
+use crate::support::{Desk, PATIENCE, lives, until};
 
 const TEXT: &str = "fn total() {}\nlet a = \"\u{1f389}\"; total();\n";
 
@@ -128,4 +128,50 @@ fn a_server_hears_of_every_source_that_changes_under_its_root() {
         log.contains("workspace/didChangeWatchedFiles")
             .then_some(())
     });
+}
+
+#[test]
+fn a_server_that_never_begins_is_taken_for_fallen() {
+    let desk = Desk::new("never-begins");
+    desk.opens(TEXT);
+    desk.stands(|it| matches!(it, Standing::Fallen { .. }));
+    let server = desk.numbers("began")[0];
+    until("the hung one to be gone", || (!lives(server)).then_some(()));
+}
+
+#[test]
+fn a_server_that_stops_answering_is_told_of_and_starts_anew_when_asked() {
+    let desk = Desk::new("hangs");
+    desk.opens(TEXT);
+    desk.stands(|it| *it == Standing::Ready);
+    let first = desk.numbers("began")[0];
+    let asked = desk.servers.tells_of(&desk.path, 3);
+    desk.stands(|it| *it == Standing::Silent);
+    assert!(lives(first), "nobody ends it unasked");
+    desk.servers.asks_again(desk.key());
+    assert_eq!(asked.wait(), Err(LspError::Gone));
+    desk.stands(|it| *it == Standing::Ready);
+    until("the first to be gone", || (!lives(first)).then_some(()));
+    assert_eq!(asks(&desk, TEXT), 3, "the new one answers");
+}
+
+#[test]
+fn a_server_is_gone_before_its_folder_is() {
+    let desk = Desk::new("has-a-child");
+    desk.opens(TEXT);
+    desk.stands(|it| *it == Standing::Ready);
+    let (server, child) = (desk.numbers("began")[0], desk.numbers("child")[0]);
+    let left = desk.servers.leaves(desk.room.path(), PATIENCE);
+    left.blocking_recv().unwrap();
+    assert!(!lives(server) && !lives(child));
+    let asked = desk.servers.leads(&desk.path, 3, Lead::Definition).wait();
+    assert_eq!(asked, Err(LspError::Nobody));
+}
+
+#[test]
+fn a_rename_that_moves_files_is_refused_whole() {
+    let desk = Desk::new("knows-all,moves-files");
+    desk.opens(TEXT);
+    let renamed = desk.servers.renames(&desk.path, 3, "sum").wait();
+    assert_eq!(renamed.unwrap_err(), LspError::MovesFiles);
 }

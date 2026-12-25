@@ -1,3 +1,4 @@
+mod patience;
 mod server;
 mod told;
 
@@ -24,6 +25,8 @@ use server::Server;
 
 const MOST_WAIT: usize = 64;
 const MOST_OF_RUST: usize = 3;
+const LOOKS_AGAIN_AFTER: Duration = Duration::from_secs(2);
+const TIME_TO_END: Duration = Duration::from_secs(5);
 
 pub(crate) type Written = Box<dyn FnOnce() -> Arc<str> + Send>;
 pub(crate) type Given = Result<(Asked, Arc<str>), LspError>;
@@ -51,12 +54,18 @@ pub(crate) enum Job {
     ChangedOnTheDisk(Vec<PathBuf>),
     Asks(Question),
     AsksAgain(Key),
-    Leaves(PathBuf),
+    SeeksAgain(Key),
+    Leaves {
+        root: PathBuf,
+        within: Duration,
+        gives: oneshot::Sender<()>,
+    },
+    LeavesTheGone,
     Found(Key, Option<Program>),
     Begun(Key, u64, Result<Value, LspError>),
     Heard(Key, u64, Heard),
     Learned(Key, u64, String, Value),
-    Rewrites(Key, Vec<Rewritten>),
+    Rewrites(Key, Result<Vec<Rewritten>, LspError>),
     HasMistakes(Key, u64, PathBuf, i64, Result<Value, LspError>),
     Ends,
 }
@@ -91,9 +100,14 @@ impl Worker {
     }
 
     fn next_due(&self) -> Option<Duration> {
-        let servers = self.servers.values();
-        let due =
-            servers.flat_map(|server| server.looks_at.values().copied().chain(server.keeper.due()));
+        let due = self.servers.values().flat_map(|server| {
+            let answers = match server.is_silent {
+                true => Some(self.now() + LOOKS_AGAIN_AFTER),
+                false => self.is_silent_at(server),
+            };
+            let looks = server.looks_at.values().copied();
+            looks.chain(server.keeper.due()).chain(answers)
+        });
         due.min()
     }
 
@@ -113,7 +127,7 @@ impl Worker {
         let processes = self.servers.values_mut();
         let processes = processes.filter_map(|server| server.process.take());
         let ending: Vec<_> = processes
-            .map(|process| thread::spawn(move || process.ends()))
+            .map(|process| thread::spawn(move || process.ends_within(TIME_TO_END)))
             .collect();
         for ending in ending {
             ending.join().ok();
@@ -129,7 +143,16 @@ impl Worker {
             Job::ChangedOnTheDisk(paths) => self.changed_on_the_disk(&paths),
             Job::Asks(question) => self.asks(question),
             Job::AsksAgain(key) => self.happens(&key, Happened::AskedAgain),
-            Job::Leaves(root) => self.leaves(&root),
+            Job::SeeksAgain(key) => self.seeks_again(&key),
+            Job::Leaves {
+                root,
+                within,
+                gives,
+            } => self.leaves(|key| key.root.starts_with(&root), within, gives),
+            Job::LeavesTheGone => {
+                let (gives, _) = oneshot::channel();
+                self.leaves(|key| !key.root.exists(), Duration::ZERO, gives);
+            }
             Job::Found(key, program) => self.is_found(&key, program),
             Job::Begun(key, turn, answer) => self.has_begun(&key, turn, answer),
             Job::Heard(key, turn, heard) => self.hears(&key, turn, heard),
@@ -228,23 +251,10 @@ impl Worker {
         self.happens(&key, Happened::Wanted);
     }
 
-    fn leaves(&mut self, root: &Path) {
-        let left: Vec<Key> = self
-            .servers
-            .keys()
-            .filter(|key| key.root.starts_with(root))
-            .cloned()
-            .collect();
-        for key in left {
-            self.happens(&key, Happened::Unneeded);
-            self.homes.retain(|_, home| *home != key);
-            self.servers.remove(&key);
-        }
-    }
-
     fn time_passes(&mut self) {
         let keys: Vec<Key> = self.servers.keys().cloned().collect();
         for key in keys {
+            self.looks_whether_it_answers(&key);
             self.happens(&key, Happened::TimePassed);
             self.looks_at_what_is_due(&key);
         }
@@ -263,14 +273,24 @@ impl Worker {
         }
         match server.keeper.takes(happened, now) {
             Does::Nothing => {}
-            Does::Seeks => self.seeks(key),
+            Does::Seeks => {
+                server.sought_at = now;
+                self.seeks(key);
+            }
             Does::Starts => self.starts(key),
+            Does::StartsAnew => {
+                server.forgets_the_process();
+                if let Some(process) = server.process.take() {
+                    thread::spawn(move || drop(process));
+                }
+                self.starts(key);
+            }
             Does::OpensTheFiles => self.opens_the_files(key),
             Does::Ends => {
                 server.turn += 1;
                 server.forgets_the_process();
                 if let Some(process) = server.process.take() {
-                    thread::spawn(move || process.ends());
+                    thread::spawn(move || process.ends_within(TIME_TO_END));
                 }
             }
         }

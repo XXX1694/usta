@@ -2,12 +2,12 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_lsp::{LspError, Remedy, Rewritten};
+use ade_lsp::{LspError, PATIENCE, Remedy, Rewritten};
 use ade_words as say;
 use anyhow::Result;
 use gpui_kit::component::input::{CodeActionProvider, EditorState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, SharedString, Task, WeakEntity, Window};
+use gpui_kit::{App, AsyncWindowContext, Context, Entity, SharedString, Task, WeakEntity, Window};
 use lsp_types::CodeAction;
 
 use super::ask::Asker;
@@ -92,6 +92,11 @@ impl CodeActionProvider for Remedies {
     }
 }
 
+fn says(words: &'static str, cx: &mut AsyncWindowContext) {
+    cx.update(|window, cx| toasts::push(Toast::warning(words), window, cx))
+        .ok();
+}
+
 async fn made_whole(asker: &Asker, remedy: Remedy) -> Result<Remedy, LspError> {
     if remedy.edits().is_some() {
         return Ok(remedy);
@@ -115,46 +120,60 @@ impl CodePage {
         cx.spawn_in(window, async move |page, cx| {
             let known = page.read_with(cx, |page, _| page.tongues.asked_of.clone());
             let known = known.ok().flatten();
-            let whole = made_whole(&asker, remedy).await;
-            let is_done = match &whole {
-                Ok(whole) => {
-                    let edits = whole.edits();
-                    let has_edits = edits.is_some();
-                    cx.update(|window, cx| {
-                        page.update(cx, |page, cx| {
-                            let texts = whole.has_a_command().then(|| page.opened_texts(cx));
-                            page.tongues.awaits_edits = texts.map(Known::now).map(Arc::new);
-                            if let (Some(edits), Some(known)) = (edits, known) {
-                                page.takes_what_was_rewritten(edits, known, window, cx);
-                            }
-                        })
-                        .ok();
+            let Ok(whole) = made_whole(&asker, remedy).await else {
+                return says(say::code::the_server_did_nothing(), cx);
+            };
+            let Ok(edits) = whole.edits().transpose() else {
+                return says(say::code::moves_files(), cx);
+            };
+            let has_edits = edits.is_some();
+            if let (Some(edits), Some(known)) = (edits, known) {
+                let lands = cx.update(|window, cx| {
+                    page.update(cx, |page, cx| {
+                        page.takes_what_was_rewritten(edits, known, window, cx)
                     })
-                    .ok();
-                    match asker.servers.runs(&asker.path, whole) {
-                        Ok(ran) => ran.await.is_ok() || has_edits,
-                        Err(_) => has_edits,
-                    }
+                });
+                let Ok(Ok(lands)) = lands else {
+                    return;
+                };
+                if !lands.await {
+                    return;
                 }
+            }
+            if !whole.has_a_command() {
+                if !has_edits {
+                    says(say::code::the_server_did_nothing(), cx);
+                }
+                return;
+            }
+            page.update(cx, |page, cx| page.awaits_edits(cx)).ok();
+            let clock = cx.background_executor().clone();
+            let is_done = match asker.servers.runs(&asker.path, &whole) {
+                Ok(ran) => tokio::select! {
+                    biased;
+                    ran = ran => ran.is_ok(),
+                    () = clock.timer(PATIENCE) => false,
+                },
                 Err(_) => false,
             };
-            if !is_done {
-                cx.update(|window, cx| {
-                    let told = Toast::warning(say::code::the_server_did_nothing());
-                    toasts::push(told, window, cx);
-                })
-                .ok();
+            if !is_done && !has_edits {
+                says(say::code::the_server_did_nothing(), cx);
             }
-            cx.background_executor().timer(AFTER_A_COMMAND).await;
+            clock.timer(AFTER_A_COMMAND).await;
             page.update(cx, |page, _| page.tongues.awaits_edits = None)
                 .ok();
         })
         .detach();
     }
 
+    fn awaits_edits(&mut self, cx: &mut Context<Self>) {
+        let known = Known::now(self.opened_texts(cx));
+        self.tongues.awaits_edits = Some(Arc::new(known));
+    }
+
     pub(super) fn hears_what_was_rewritten(
         &mut self,
-        rewritten: Vec<Rewritten>,
+        rewritten: Result<Vec<Rewritten>, LspError>,
         cx: &mut Context<Self>,
     ) {
         let Some(known) = self.tongues.awaits_edits.clone() else {
@@ -165,8 +184,13 @@ impl CodePage {
         cx.spawn(async move |page, cx| {
             handle
                 .update(cx, |_, window, cx| {
+                    let Ok(rewritten) = rewritten else {
+                        let told = Toast::warning(say::code::moves_files());
+                        return toasts::push(told, window, cx);
+                    };
                     page.update(cx, |page, cx| {
-                        page.takes_what_was_rewritten(rewritten, known, window, cx);
+                        page.takes_what_was_rewritten(rewritten, known, window, cx)
+                            .detach();
                     })
                     .ok();
                 })
@@ -181,21 +205,21 @@ impl CodePage {
         known: Arc<Known>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> Task<bool> {
         let count = rewritten.len();
         let made = cx.background_spawn(async move { swept(rewritten, &known) });
         cx.spawn_in(window, async move |page, cx| {
             let sweeps = made.await;
-            cx.update(|window, cx| {
+            let landed = cx.update(|window, cx| {
                 if sweeps.len() < count {
                     let words = say::code::nothing_was_changed(count - sweeps.len());
-                    return toasts::push(Toast::warning(words), window, cx);
+                    toasts::push(Toast::warning(words), window, cx);
+                    return false;
                 }
                 page.update(cx, |page, cx| page.sweeps(sweeps, window, cx))
-                    .ok();
-            })
-            .ok();
+                    .is_ok()
+            });
+            landed.unwrap_or(false)
         })
-        .detach();
     }
 }
