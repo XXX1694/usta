@@ -1,6 +1,7 @@
 mod face;
 mod keys;
 mod lights;
+mod steps;
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ use ade_files::{Span, Spans};
 use ade_lsp::Lead;
 use ade_vim::{Ask, Did, Key, Mode, News, Scroll, View, Vim};
 use ade_words as say;
-use gpui_kit::component::input::{EditorState, Redo, RopeExt as _, Undo};
+use gpui_kit::component::input::{EditorState, RopeExt as _};
 use gpui_kit::{
     App, ClipboardItem, Context, Entity, Focusable as _, KeystrokeEvent, Subscription, Window,
 };
@@ -17,6 +18,7 @@ use gpui_kit::{
 pub(super) use self::face::{block, told_mode};
 use self::keys::{is_for_the_window, key_of};
 use self::lights::Lit;
+use self::steps::{Stops, Way};
 use super::document::Document;
 use super::page::CodePage;
 use crate::cockpit::CenterView;
@@ -29,6 +31,7 @@ const A_TAB: &str = "\t";
 pub(in crate::editor) struct Pilot {
     vim: Vim,
     lit: Option<Lit>,
+    stops: Stops,
     left: Option<Left>,
 }
 
@@ -145,7 +148,8 @@ impl CodePage {
         }
         let path = front.read(cx).path().to_owned();
         let here = stands(read, &path);
-        let text = read.text().to_string();
+        let before = read.text().clone();
+        let text = before.to_string();
         let (half, indent) = (half_a_page(read), unit_of(read));
         let Some(pilot) = &mut self.pilot else {
             return;
@@ -171,10 +175,14 @@ impl CodePage {
             indent: &indent,
             clipboard: clipboard.as_deref(),
         };
+        let was_typing = pilot.vim.mode() == Mode::Insert;
         let did = pilot.vim.takes(key, &view);
         if !did.is_taken {
             pilot.left = None;
             return;
+        }
+        if !was_typing && (did.edit.is_some() || pilot.vim.mode() == Mode::Insert) {
+            pilot.stops.begins(before);
         }
         cx.stop_propagation();
         self.lets_the_agent_go(cx);
@@ -218,30 +226,6 @@ impl CodePage {
         }
     }
 
-    fn stands_where_it_was_undone(
-        &self,
-        field: &Entity<EditorState>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let (page, field) = (cx.weak_entity(), field.clone());
-        window.defer(cx, move |_, cx| {
-            field.update(cx, |field, cx| {
-                let start = field.selected_range().start;
-                field.set_selected_range(start..start, cx);
-            });
-            page.update(cx, |page, cx| {
-                let path = page.path_in_front().map(Path::to_owned);
-                if let (Some(pilot), Some(path)) = (&mut page.pilot, path) {
-                    pilot.left = Some(stands(field.read(cx), &path));
-                    let start = field.read(cx).cursor();
-                    pilot.vim.is_moved(start..start, start);
-                }
-            })
-            .ok();
-        });
-    }
-
     fn does_what_vim_asks(
         &mut self,
         ask: Ask,
@@ -251,18 +235,8 @@ impl CodePage {
     ) {
         let front = self.path_in_front().map(Path::to_owned);
         match ask {
-            Ask::Undo(times) => {
-                for _ in 0..times {
-                    window.dispatch_action(Box::new(Undo), cx);
-                }
-                self.stands_where_it_was_undone(field, window, cx);
-            }
-            Ask::Redo(times) => {
-                for _ in 0..times {
-                    window.dispatch_action(Box::new(Redo), cx);
-                }
-                self.stands_where_it_was_undone(field, window, cx);
-            }
+            Ask::Undo(times) => self.walks_the_steps((Way::Back, times), field, window, cx),
+            Ask::Redo(times) => self.walks_the_steps((Way::Again, times), field, window, cx),
             Ask::Save => self.save_by_key(window, cx),
             Ask::SaveAll => self.saves_everything(window, cx),
             Ask::Close => self.close_the_front(window, cx),

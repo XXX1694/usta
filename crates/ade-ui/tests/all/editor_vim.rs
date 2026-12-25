@@ -104,6 +104,30 @@ fn what_vim_did_is_undone_by_one_letter(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_command_and_the_words_typed_after_it_are_undone_together(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_with_vim(TEXT);
+    yard.commands("cw");
+    yard.types("new");
+    yard.presses("escape");
+    yard.commands("wdw");
+    assert_eq!(yard.text(), "new three\nfour five\n");
+    yard.commands("u");
+    frame(yard.cx);
+    assert_eq!(yard.text(), "new two three\nfour five\n");
+    yard.commands("u");
+    frame(yard.cx);
+    assert_eq!(yard.text(), TEXT);
+    yard.commands("2");
+    yard.presses("ctrl-r");
+    frame(yard.cx);
+    assert_eq!(yard.text(), "new three\nfour five\n");
+    yard.commands("2u");
+    frame(yard.cx);
+    assert_eq!(yard.text(), TEXT);
+}
+
+#[gpui_kit::test]
 fn commands_after_a_colon_save_and_close(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.stands_with_vim(TEXT);
