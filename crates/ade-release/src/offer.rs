@@ -10,6 +10,9 @@ const DIGITS: usize = 64;
 const MOST_NOTES: usize = 4_000;
 const CHANGES: &str = "## What's Changed";
 const MOST_LINES: usize = 12;
+const HEADLINE: &str = "<!-- usta ";
+const END_OF_HEADLINE: &str = " -->";
+const LONGEST_HEADLINE: usize = 24;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offer {
@@ -31,6 +34,15 @@ impl Offer {
             .as_ref()
             .and_then(|answer| answer.get("body")?.as_str());
         body.map(changes_in).unwrap_or_default()
+    }
+
+    pub fn headlines_in(answer: &str) -> Vec<String> {
+        let answer: Option<Value> = serde_json::from_str(answer).ok();
+        let body = answer
+            .as_ref()
+            .and_then(|answer| answer.get("body")?.as_str());
+        let lines = body.unwrap_or_default().lines().take(MOST_LINES);
+        lines.filter_map(headline_in).collect()
     }
 
     pub fn from_answer(answer: &str) -> Option<Self> {
@@ -60,6 +72,16 @@ fn tag_of(answer: &Value) -> Option<(String, Release)> {
     let is_plain = |it: char| it.is_ascii_alphanumeric() || "v.-".contains(it);
     let release = Release::tagged(tag).filter(|_| tag.chars().all(is_plain))?;
     Some((tag.to_owned(), release))
+}
+
+fn headline_in(line: &str) -> Option<String> {
+    let said = line.trim().strip_prefix(HEADLINE)?;
+    let said = said.strip_suffix(END_OF_HEADLINE)?;
+    let (tongue, words) = said.split_once(": ")?;
+    let is_tongue = tongue.len() == 2 && tongue.bytes().all(|it| it.is_ascii_lowercase());
+    let is_plain = |it: char| it.is_alphanumeric() || " ,.'’-".contains(it);
+    let fits = (1..=LONGEST_HEADLINE).contains(&words.chars().count());
+    (is_tongue && fits && words.chars().all(is_plain)).then(|| format!("{tongue} {words}"))
 }
 
 fn changes_in(body: &str) -> Vec<String> {
@@ -103,7 +125,9 @@ mod tests {
             "digest": digest,
             "browser_download_url": "https://example.com/other.dmg",
         });
-        let body = "For macOS 13 or newer.\n\n1. Download `Usta.dmg`.\n\n## What's Changed\n\
+        let body = "<!-- usta en: Two chats side by side -->\n<!-- usta ru: Два чата рядом -->\n\
+            <!-- usta en: <b>Not words</b> -->\n<!-- usta en: far longer than a row can ever show -->\n\
+            For macOS 13 or newer.\n\n1. Download `Usta.dmg`.\n\n## What's Changed\n\
             * A log one can read by @dev in https://github.com/dev/usta/pull/22\n\
             * `Bold` <b>words</b> **here** by @dev in https://github.com/dev/usta/pull/23\n\n\
             **Full Changelog**: https://github.com/dev/usta/compare/a...b";
@@ -129,6 +153,16 @@ mod tests {
         let notes = Offer::notes_in(&answer("v0.6.0-beta.31", IMAGE, 31_293_975, DIGEST));
         assert_eq!(notes, ["A log one can read", "Bold words here"]);
         assert_eq!(Offer::notes_in("[]"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_version_says_in_a_few_words_what_it_is_good_for() {
+        let headlines = Offer::headlines_in(&answer("v0.6.2-beta.32", IMAGE, 31_293_975, DIGEST));
+        assert_eq!(
+            headlines,
+            ["en Two chats side by side", "ru Два чата рядом"]
+        );
+        assert_eq!(Offer::headlines_in("[]"), Vec::<String>::new());
     }
 
     #[test]

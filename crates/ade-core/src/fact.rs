@@ -103,10 +103,8 @@ impl Fact {
 
     pub(crate) fn is_told_by(&self, text: &str) -> bool {
         let tells = |own: &str| {
-            own == text
-                || text
-                    .strip_suffix(CUT)
-                    .is_some_and(|text| own.starts_with(text))
+            let begins = |text: &str| own.starts_with(text);
+            own == text || text.strip_suffix(CUT).is_some_and(begins)
         };
         match self {
             Fact::Told(told) => {
@@ -218,9 +216,14 @@ pub(crate) fn if_known<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Fact
     Ok(written.as_object().and_then(Fact::read))
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
     pub(crate) text: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "if_known"
+    )]
     pub(crate) fact: Option<Fact>,
 }
 

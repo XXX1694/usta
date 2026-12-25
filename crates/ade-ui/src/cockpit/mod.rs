@@ -11,6 +11,7 @@ mod choices;
 mod commands;
 mod commits;
 mod devices;
+mod door;
 mod earlier;
 mod exits;
 mod farewell;
@@ -19,6 +20,7 @@ mod first_tasks;
 mod frame;
 mod gateways;
 mod git;
+mod given;
 mod ground;
 mod groups;
 mod history;
@@ -31,6 +33,7 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod ports;
 mod proofs;
 mod questions;
 mod readiness;
@@ -77,6 +80,7 @@ pub use devices::surface_of;
 pub use files::ShowFile;
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
+pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
@@ -89,9 +93,10 @@ pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
+pub(crate) use server::TAKES_LONG;
 pub use services::FindsDocker;
 pub use setup::{ProjectSetup, Saved};
-pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
@@ -100,6 +105,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::pen::Pen;
 use crate::signal::Turns;
 use crate::terminals::Terminals;
 
@@ -133,6 +139,7 @@ pub struct Cockpit {
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
     store: Option<Arc<Store>>,
+    pen: Option<Pen>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
     steady: steady::Steady,
@@ -155,6 +162,7 @@ pub struct Cockpit {
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ports: ports::Ports,
     services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
@@ -199,6 +207,7 @@ impl Cockpit {
             health: HashMap::new(),
             reviewed: HashSet::new(),
             store: None,
+            pen: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),
@@ -221,6 +230,7 @@ impl Cockpit {
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ports: ports::Ports::default(),
             services: services::Services::default(),
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),

@@ -12,6 +12,7 @@ use crate::safe::{private_folder, replace_as};
 
 const FOLDER: &str = "gates";
 const RUN_FOLDER: &str = "runs";
+const LEFT_FOLDER: &str = "files-left";
 const SERVICES_FOLDER: &str = "services";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +44,7 @@ pub struct ApprovedServices {
 pub struct Approvals {
     folder: PathBuf,
     runs: PathBuf,
+    left: PathBuf,
     services: PathBuf,
 }
 
@@ -51,6 +53,7 @@ impl Approvals {
         Self {
             folder: home.join(FOLDER),
             runs: home.join(RUN_FOLDER),
+            left: home.join(LEFT_FOLDER),
             services: home.join(SERVICES_FOLDER),
         }
     }
@@ -98,6 +101,17 @@ impl Approvals {
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
             Err(source) => Err(ProjectError::Unwritable { path, source }),
         }
+    }
+
+    pub fn leaves_files(&self, project: ProjectId) -> bool {
+        self.left.join(project.to_string()).exists()
+    }
+
+    pub fn leave_files(&self, project: ProjectId) -> Result<(), ProjectError> {
+        let path = self.left.join(project.to_string());
+        private_folder(&self.left)
+            .and_then(|()| replace_as(&path, b"", Some(0o600)))
+            .map_err(|source| ProjectError::Unwritable { path, source })
     }
 
     fn run_path(&self, project: ProjectId) -> PathBuf {

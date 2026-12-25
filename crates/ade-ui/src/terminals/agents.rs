@@ -3,10 +3,10 @@ use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
 use ade_bridge::readiness::{CliVersion, Installed};
+use ade_host::launch::pinned_models;
 
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
 use super::run::PUSH_TAB;
-use super::version::pinned_models;
 use super::{Launch, TabId, Terminals};
 use crate::prefs;
 use crate::terminal::TerminalView;
@@ -77,6 +77,10 @@ impl Terminals {
             for (name, value) in ade_git::cache_env(&home) {
                 options = options.with_env(name, value);
             }
+        }
+        let port = self.ports.get(&launch.directory).copied();
+        for (name, value) in port.map(ade_git::port_env).into_iter().flatten() {
+            options = options.with_env(name, value);
         }
         for (name, model) in self.pins(&launch.origin) {
             options = options.with_env(*name, *model);

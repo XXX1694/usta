@@ -77,12 +77,36 @@ impl Store {
         }
         let mut connection = self.connection.lock().map_err(|_| StoreError::Poisoned)?;
         prepare(file, &held)?;
+        self.moves(&mut connection, file, || change_over(file, now))
+            .and_then(|kept| {
+                drop(connection);
+                self.lock().map(|_| kept)
+            })
+    }
+
+    pub fn change_over(&self, file: &Path, now: DateTime<Utc>) -> Result<PathBuf, StoreError> {
+        let mut connection = self.connection.lock().map_err(|_| StoreError::Poisoned)?;
+        let kept = self.moves(&mut connection, file, || change_over(file, now))?;
+        drop(connection);
+        self.lock().map(|_| kept)
+    }
+
+    pub fn read_anew(&self, file: &Path) -> Result<(), StoreError> {
+        let mut connection = self.connection.lock().map_err(|_| StoreError::Poisoned)?;
+        self.moves(&mut connection, file, || Ok(()))?;
+        drop(connection);
+        self.lock().map(drop)
+    }
+
+    fn moves<T>(
+        &self,
+        connection: &mut Connection,
+        file: &Path,
+        change: impl FnOnce() -> io::Result<T>,
+    ) -> Result<T, StoreError> {
         *connection = Connection::open_in_memory()?;
         self.is_not_open(file)?;
-        let changed = change_over(file, now);
-        drop(connection);
-        self.lock().map(drop)?;
-        Ok(changed?)
+        Ok(change()?)
     }
 
     fn is_not_open(&self, file: &Path) -> Result<(), StoreError> {
@@ -110,7 +134,7 @@ fn cleared(file: &Path) -> io::Result<PathBuf> {
     Ok(fresh)
 }
 
-fn prepare(file: &Path, held: &Held) -> Result<(), StoreError> {
+pub fn prepare(file: &Path, held: &Held) -> Result<(), StoreError> {
     let fresh = cleared(file)?;
     or_nothing(file, begun(file, &fresh, held))
 }

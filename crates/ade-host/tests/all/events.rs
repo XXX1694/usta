@@ -2,56 +2,17 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    BusEvent, BusQueue, EventBus, SessionId, Stage, TaskSession, ToolStatus, TraceEvent, TraceKind,
+    BusEvent, BusQueue, SessionId, Stage, TaskSession, ToolStatus, TraceEvent, TraceKind,
     TracePayload, UserReply, WindowId, wire,
 };
 use ade_host::wire::{ToHost, ToWindow};
-use ade_host::{LONGEST_EVENT, LetterError, Letters, Place, run};
+use ade_host::{LONGEST_EVENT, LetterError, Letters};
 use serde_json::{Value, json};
-use tokio::net::UnixStream;
-use tokio::task::JoinHandle;
 
+use crate::house::House;
 use crate::window::{PATIENCE, Window};
 
 const SOON: Duration = Duration::from_millis(200);
-
-struct House {
-    _folder: tempfile::TempDir,
-    place: Place,
-    bus: EventBus,
-    host: JoinHandle<std::io::Result<()>>,
-}
-
-impl Drop for House {
-    fn drop(&mut self) {
-        self.host.abort();
-    }
-}
-
-impl House {
-    async fn stands() -> Self {
-        let folder = tempfile::tempdir().unwrap();
-        let place = Place::of(folder.path());
-        std::fs::create_dir_all(&place.folder).unwrap();
-        let bus = EventBus::new(64);
-        let (own, heard) = (place.clone(), bus.clone());
-        let host = tokio::spawn(async move { run(&own, None, heard, PATIENCE, || {}).await });
-        while UnixStream::connect(&place.socket).await.is_err() {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        Self {
-            _folder: folder,
-            place,
-            bus,
-            host,
-        }
-    }
-
-    async fn lets_in(&self, window: WindowId) -> Window {
-        let stream = UnixStream::connect(&self.place.socket).await.unwrap();
-        Window::greets_as(window, stream).await
-    }
-}
 
 fn state(title: &str) -> BusEvent {
     BusEvent::Session(Arc::new(TaskSession::new(title, "", "/work")))
@@ -307,6 +268,41 @@ async fn an_event_too_long_for_a_frame_is_left_to_the_store() {
     let refused = letters.writes(&writes_a_file(LONGEST_EVENT));
     assert!(matches!(refused, Err(LetterError::TooLong(_))));
     assert!(letters.again(0).is_empty(), "it is not tried for ever");
+}
+
+#[tokio::test]
+async fn what_a_tool_of_the_window_did_is_told_to_the_host() {
+    let house = House::stands().await;
+    let mut heard = house.bus.queue(|_| true);
+    let mut window = house.lets_in(WindowId::new()).await;
+    let row = |kind, payload| {
+        let row = TraceEvent::new(SessionId::new(), Stage::Direct, "usta", kind, "a step");
+        BusEvent::Trace(Arc::new(row.with_payload(payload)))
+    };
+    let drawing = TracePayload::Drawing {
+        key: "plan".to_owned(),
+        drawing: json!({ "title": "Plan" }),
+    };
+    let step = TracePayload::Device {
+        platform: "ios".to_owned(),
+        action: "tap".to_owned(),
+        detail: "Pay".to_owned(),
+        capture: None,
+    };
+    let mut letters = Letters::default();
+    for (number, event) in [
+        row(TraceKind::Drawing, drawing),
+        row(TraceKind::DeviceAction, step),
+        row(TraceKind::Message, TracePayload::None),
+    ]
+    .iter()
+    .enumerate()
+    {
+        window.says(letters.writes(event).unwrap()).await;
+        let expected = format!("heard {}", number + 1);
+        assert_eq!(told(&mut window).await, expected);
+    }
+    assert_eq!(all_heard(&mut heard).await.len(), 3);
 }
 
 #[tokio::test]

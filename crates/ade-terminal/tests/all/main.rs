@@ -6,6 +6,7 @@ mod own_process;
 mod script;
 
 mod alone;
+mod far;
 mod input;
 mod pty;
 mod screen;
