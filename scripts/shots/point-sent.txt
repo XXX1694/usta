@@ -1,0 +1,17 @@
+# scene preview
+# only 1440x900-ru 1440x900-en
+wait 600
+key cmd-shift-s
+wait 900
+key down
+key right
+key right
+key right
+key right
+wait 500
+key enter
+wait 1200
+type larger
+wait 300
+key enter
+wait 1600
