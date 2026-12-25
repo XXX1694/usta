@@ -208,7 +208,11 @@ fn told(all: &[Spending], days: u32, cockpit: &Cockpit, cx: &App) -> Div {
     let sum = whole(all);
     let body = v_flex().w_full().gap(space::S5);
     let silent = silent(cockpit.state().sessions());
-    let silent = silent.map(|name| page::hint(say::usage::does_not_tell(&name), cx));
+    let silent = silent.map(|name| {
+        page::hint(say::usage::does_not_tell(&name), cx)
+            .id(ids::usage_silent(&name))
+            .test_support()
+    });
     if sum == 0 {
         let quiet = cx.theme().muted_foreground;
         let nothing = div().type_body().text_color(quiet);
