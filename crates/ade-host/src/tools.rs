@@ -151,32 +151,37 @@ impl Tools for FarTools {
     }
 }
 
+async fn looks(
+    tools: Arc<dyn Tools>,
+    look: impl FnOnce(&dyn Tools) -> Value + Send + 'static,
+) -> Option<Value> {
+    let looked = tokio::task::spawn_blocking(move || look(&*tools));
+    looked.await.ok()
+}
+
 pub(crate) async fn answered(tools: Arc<dyn Tools>, asked: ToolAsked) -> Option<Value> {
-    let own = Arc::clone(&tools);
-    let looks = |look: Box<dyn FnOnce(&dyn Tools) -> Value + Send>| {
-        tokio::task::spawn_blocking(move || look(&*own))
-    };
-    let looked = match asked {
-        ToolAsked::Call(asked) => return Some(tools.call(asked).await),
+    match asked {
+        ToolAsked::Call(asked) => Some(tools.call(asked).await),
         ToolAsked::Heard {
             session,
             tool_use,
             by,
         } => {
             tools.heard(session, &tool_use, by);
-            return None;
+            None
         }
         ToolAsked::PlanOf {
             session,
             tool,
             arguments,
-        } => looks(Box::new(move |tools| {
-            json!(tools.plan_of(session, &tool, &arguments))
-        })),
-        ToolAsked::Names(asked) => looks(Box::new(move |tools| json!(tools.names(&asked)))),
-        ToolAsked::TypesAPassword { session, arguments } => looks(Box::new(move |tools| {
-            json!(tools.types_a_password(session, &arguments))
-        })),
-    };
-    looked.await.ok()
+        } => {
+            let plan = move |tools: &dyn Tools| json!(tools.plan_of(session, &tool, &arguments));
+            looks(tools, plan).await
+        }
+        ToolAsked::Names(asked) => looks(tools, move |tools| json!(tools.names(&asked))).await,
+        ToolAsked::TypesAPassword { session, arguments } => {
+            let types = move |tools: &dyn Tools| json!(tools.types_a_password(session, &arguments));
+            looks(tools, types).await
+        }
+    }
 }
