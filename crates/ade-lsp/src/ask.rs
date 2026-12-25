@@ -213,7 +213,7 @@ mod tests {
             place: Position { line: 1, wide: 2 }..Position { line: 1, wide: 5 },
         };
         for answer in [one.clone(), json!([one, one]), json!([link])] {
-            assert_eq!(targets(&answer), [wanted.clone()], "{answer}");
+            assert_eq!(targets(&answer), std::slice::from_ref(&wanted), "{answer}");
         }
         assert!(targets(&Value::Null).is_empty());
         assert!(targets(&json!([{ "uri": "https://a", "range": range(0, 0, 0) }])).is_empty());

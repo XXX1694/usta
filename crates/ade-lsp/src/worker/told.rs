@@ -60,10 +60,10 @@ fn settings_asked(tongue: Tongue, params: &Value) -> Value {
         match section.strip_prefix(tongue.section()) {
             Some("") => tongue.settings(),
             Some(rest) => {
-                let steps = rest.split('.').filter(|step| !step.is_empty());
                 let settings = tongue.settings();
-                let found = steps.fold(Some(&settings), |at, step| at?.get(step));
-                found.cloned().unwrap_or_default()
+                let steps = rest.split('.').filter(|step| !step.is_empty());
+                let path = steps.fold(String::new(), |path, step| format!("{path}/{step}"));
+                settings.pointer(&path).cloned().unwrap_or_default()
             }
             None => Value::Null,
         }

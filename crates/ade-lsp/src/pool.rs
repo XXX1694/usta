@@ -50,8 +50,10 @@ pub enum Event {
     },
 }
 
+pub type Finds = Box<dyn Fn(&Key, &Recipe) -> Option<Program> + Send + Sync>;
+
 pub struct Ways {
-    pub finds: Box<dyn Fn(&Key, &Recipe) -> Option<Program> + Send + Sync>,
+    pub finds: Finds,
     pub at_most: usize,
 }
 

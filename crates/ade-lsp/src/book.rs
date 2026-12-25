@@ -67,10 +67,6 @@ impl Book {
         self.0.get(path)
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
     pub(crate) fn paths(&self) -> impl Iterator<Item = &PathBuf> {
         self.0.keys()
     }
@@ -170,6 +166,6 @@ mod tests {
         let page = book.page(path).unwrap();
         assert_eq!(&*page.text_of(Some(5)), "one\n");
         assert_eq!(&*page.text_of(None), "two\n");
-        assert!(book.closes(path).is_some() && book.is_empty());
+        assert!(book.closes(path).is_some() && book.page(path).is_none());
     }
 }

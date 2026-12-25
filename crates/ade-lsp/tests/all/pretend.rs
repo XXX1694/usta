@@ -1,6 +1,6 @@
 use std::env;
 use std::fs::File;
-use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
+use std::io::{self, BufReader, Write as _};
 use std::process::{Command, exit};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -123,8 +123,9 @@ fn serves() {
         exit(1);
     }
     if is("has-a-child") {
-        let child = Command::new("/bin/sleep").arg("600").spawn().unwrap();
+        let mut child = Command::new("/bin/sleep").arg("600").spawn().unwrap();
         writeln!(log, "child {}", child.id()).unwrap();
+        thread::spawn(move || child.wait());
     }
     while let Some(message) = hears(&mut from) {
         let method = message["method"].as_str().unwrap_or_default().to_owned();
