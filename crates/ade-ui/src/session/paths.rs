@@ -257,6 +257,7 @@ mod tests {
             ("``a `src/a.rs` b``", "``a `src/a.rs` b``"),
             ("`cargo test src/a.rs`", "`cargo test src/a.rs`"),
             ("an open ` mark src/a.rs", "an open ` mark src/a.rs"),
+            ("", ""),
         ] {
             assert_eq!(linked(text), wanted);
         }
