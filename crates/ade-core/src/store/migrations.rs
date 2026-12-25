@@ -187,6 +187,7 @@ const MIGRATIONS: &[&str] = &[
     INSERT OR IGNORE INTO spending_totals (session_id, total) SELECT id, -1 FROM sessions;",
     "ALTER TABLE sessions ADD COLUMN strangers TEXT;",
     super::queue::TABLES,
+    "ALTER TABLE sessions ADD COLUMN guest TEXT;",
 ];
 
 pub(super) fn supported_version() -> u32 {

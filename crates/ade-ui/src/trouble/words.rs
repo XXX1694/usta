@@ -136,6 +136,7 @@ where
             Told::new(say::trouble::something_stopped_claude_code(), kept(trouble))
         }
         Cause::Cut => Told::new(say::trouble::usta_closed_while_agent(), kept(trouble)),
+        Cause::Guest(guest) => Told::new(guest.told().say(), kept(trouble)),
     }
 }
 

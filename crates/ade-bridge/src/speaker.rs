@@ -12,6 +12,19 @@ pub struct Speaker {
     session: SessionId,
 }
 
+#[derive(Clone)]
+pub struct Speakers(Shared);
+
+impl Speakers {
+    pub(crate) fn over(shared: Shared) -> Self {
+        Self(shared)
+    }
+
+    pub fn of(&self, session: SessionId) -> Speaker {
+        Speaker::of(self.0.clone(), session)
+    }
+}
+
 impl Speaker {
     pub(crate) fn of(shared: Shared, session: SessionId) -> Self {
         Self { shared, session }

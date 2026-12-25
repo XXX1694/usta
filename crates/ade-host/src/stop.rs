@@ -50,7 +50,7 @@ fn signals(sessions: &BTreeSet<u32>, signal: libc::c_int) {
     }
 }
 
-async fn end(sessions: &BTreeSet<u32>) {
+pub(crate) async fn end(sessions: &BTreeSet<u32>) {
     for signal in [libc::SIGHUP, libc::SIGCONT] {
         signals(sessions, signal);
     }

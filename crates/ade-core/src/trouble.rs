@@ -2,6 +2,7 @@ use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::guest::GuestTrouble;
 use crate::time;
 
 const MIDDLEMEN: [&str; 2] = ["proxy", "certificate"];
@@ -46,6 +47,7 @@ pub enum Cause {
     Crashed { code: i32 },
     Killed { signal: Option<i32> },
     Cut,
+    Guest(GuestTrouble),
 }
 
 const OF_ONE_AGENT: [Cause; 16] = [
@@ -104,6 +106,7 @@ impl Cause {
             Cause::Crashed { .. } => Told::Crashed,
             Cause::Killed { .. } => Told::Killed,
             Cause::Cut => Told::UstaClosed,
+            Cause::Guest(trouble) => trouble.told(),
         }
     }
 
@@ -126,6 +129,7 @@ impl Cause {
                 | Cause::Crashed { .. }
                 | Cause::Killed { .. }
                 | Cause::Cut
+                | Cause::Guest(_)
         )
     }
 

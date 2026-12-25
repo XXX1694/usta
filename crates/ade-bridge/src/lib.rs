@@ -81,7 +81,7 @@ pub use patch::{FileChange, file_change};
 pub use proofs::latest_proof;
 pub use reach::reaches_claude;
 pub use rested::Unguarded;
-pub use speaker::Speaker;
+pub use speaker::{Speaker, Speakers};
 pub use status::{Cost, Model, StatusLine, Usage, Window};
 pub use supervisor::{Falls, Part};
 pub use tools::{Answering, Asked, CallError, Caller, TOOL_USE_HEADER, Tools, call};
@@ -266,6 +266,10 @@ impl Bridge {
 
     pub fn speaker(&self, session: SessionId) -> Speaker {
         Speaker::of(self.served.clone(), session)
+    }
+
+    pub fn speakers(&self) -> Speakers {
+        Speakers::over(self.served.clone())
     }
 
     pub fn halts(&self) -> Halts {

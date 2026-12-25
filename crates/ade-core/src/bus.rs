@@ -12,6 +12,7 @@ use tokio::sync::{broadcast, mpsc};
 use crate::activity::ActivityItem;
 use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
+use crate::guest::{GuestAsk, GuestWish};
 use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, QueueTaskId, SessionId};
 use crate::project::Project;
@@ -39,6 +40,7 @@ pub enum BusEvent {
     Reply(Arc<UserReply>),
     Checkpoint(SessionId, Arc<CheckpointNews>),
     GoBack(Arc<GoBack>),
+    Guest(Arc<GuestAsk>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
     Change(SessionId, Arc<SessionChange>),
@@ -61,6 +63,7 @@ impl BusEvent {
             BusEvent::Reply(_)
             | BusEvent::Checkpoint(..)
             | BusEvent::GoBack(_)
+            | BusEvent::Guest(_)
             | BusEvent::Proof(_)
             | BusEvent::AgentSpent(..)
             | BusEvent::Change(..)
@@ -226,6 +229,10 @@ impl EventBus {
 
     pub fn go_back(&self, wanted: GoBack) -> usize {
         self.publish(BusEvent::GoBack(Arc::new(wanted)))
+    }
+
+    pub fn asks_a_guest(&self, session: SessionId, wish: GuestWish) -> usize {
+        self.publish(BusEvent::Guest(Arc::new(GuestAsk { session, wish })))
     }
 
     pub fn queue(&self, wanted: impl Fn(&BusEvent) -> bool + Send + Sync + 'static) -> BusQueue {

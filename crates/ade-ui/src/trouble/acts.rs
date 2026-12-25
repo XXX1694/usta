@@ -1,4 +1,4 @@
-use ade_core::{Cause, Limit, Trouble};
+use ade_core::{Cause, GuestTrouble, Limit, Trouble};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 
@@ -131,6 +131,8 @@ pub fn acts(trouble: &Trouble, now: DateTime<Utc>, case: Case) -> Acts {
         }
         Cause::FolderRefused | Cause::ConversationGone => Acts::only(Act::StartAgain),
         Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => Acts::only(going_on),
+        Cause::Guest(GuestTrouble::Closed { .. } | GuestTrouble::Deaf) => Acts::only(going_on),
+        Cause::Guest(_) => Acts::only(Act::StartAgain),
     }
 }
 

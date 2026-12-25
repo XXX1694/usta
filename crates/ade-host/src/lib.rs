@@ -9,6 +9,7 @@ mod falls;
 mod files;
 mod frame;
 mod greeting;
+mod guests;
 pub mod launch;
 mod ledger;
 mod letters;

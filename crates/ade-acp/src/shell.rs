@@ -1,19 +1,20 @@
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{self, PipeReader, Read as _};
-use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
+use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use ade_core::{kill_group, plain};
+use ade_core::{kill_group, leads_a_session, plain};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use crate::deed::command_line;
+use crate::talk::Notes;
 
 const SHELL: &str = "/bin/sh";
 const USUAL: usize = 1024 * 1024;
@@ -83,6 +84,7 @@ pub(crate) struct Shells {
     all: HashMap<String, Shell>,
     begun: u64,
     environment: Vec<(OsString, OsString)>,
+    notes: Option<Notes>,
 }
 
 fn reads(mut from: PipeReader, printed: &Mutex<Printed>, most: usize) {
@@ -105,11 +107,12 @@ pub(crate) fn told(status: ExitStatus) -> Value {
 }
 
 impl Shells {
-    pub(crate) fn with(command: &Command) -> Self {
+    pub(crate) fn with(command: &Command, notes: Notes) -> Self {
         let known = command.get_envs();
         let known = known.filter_map(|(name, value)| Some((name.to_owned(), value?.to_owned())));
         Self {
             environment: known.collect(),
+            notes: Some(notes),
             ..Self::default()
         }
     }
@@ -124,11 +127,14 @@ impl Shells {
             .envs(self.environment.iter().cloned())
             .envs(run.env.iter().map(|named| (&named.name, &named.value)))
             .current_dir(run.cwd.as_deref().unwrap_or(folder))
-            .process_group(0)
             .stdin(Stdio::null())
             .stdout(into.try_clone()?)
             .stderr(into);
+        leads_a_session(&mut command);
         let mut child = command.spawn()?;
+        if let Some(notes) = &self.notes {
+            notes(child.id());
+        }
         drop(command);
         let printed: Arc<Mutex<Printed>> = Arc::default();
         let (tells, ended) = watch::channel(None);

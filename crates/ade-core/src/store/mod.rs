@@ -191,6 +191,7 @@ impl Store {
                 BusEvent::Reply(_)
                 | BusEvent::Checkpoint(..)
                 | BusEvent::GoBack(_)
+                | BusEvent::Guest(_)
                 | BusEvent::Proof(_)
                 | BusEvent::AgentSpent(..)
                 | BusEvent::Change(..)

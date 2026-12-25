@@ -8,6 +8,7 @@ use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
+use crate::guest::{Guest, GuestAsk, GuestStart, GuestWish};
 use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
 use crate::project::Project;
@@ -19,12 +20,13 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 17] = [
+const KINDS: [&str; 18] = [
     "activity",
     "agent_spent",
     "change",
     "checkpoint",
     "go_back",
+    "guest",
     "handoff",
     "project",
     "project_removed",
@@ -51,6 +53,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::Reply(_) => "reply",
         BusEvent::Checkpoint(..) => "checkpoint",
         BusEvent::GoBack(_) => "go_back",
+        BusEvent::Guest(_) => "guest",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
         BusEvent::Change(..) => "change",
@@ -131,6 +134,17 @@ fn one_of_each() -> Vec<BusEvent> {
             checkpoint: "4f1".to_owned(),
             seen: Some("9c2".to_owned()),
             leave: vec!["src/cart.rs".to_owned()],
+        })),
+        BusEvent::Guest(Arc::new(GuestAsk {
+            session: id,
+            wish: GuestWish::Begin(Box::new(GuestStart {
+                guest: Guest::named("gemini", "Gemini CLI").always_asking(true),
+                folder: PathBuf::from("/work/harbor_app"),
+                shell: PathBuf::from("/bin/zsh"),
+                conversation: Some("c0de".to_owned()),
+                tools: None,
+                env: vec![("PORT".to_owned(), "5174".to_owned())],
+            })),
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),

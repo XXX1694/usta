@@ -20,7 +20,7 @@ const COLUMNS: &str = "id, title, prompt, project_root, branch, slot, stage, age
      project_id, agent, model, activity, attention, tasks, context_used, context_window, \
      plan_five_hour, plan_weekly, agent_session, transcript, effort, orchestrates, \
      trouble, plan_five_hour_resets, plan_weekly_resets, activity_fact, attention_fact, rested_at, \
-     strangers";
+     strangers, guest";
 const MARKS: &str = "given_title, archived, seen_at";
 
 const LEADS_NOBODY: u8 = 0;
@@ -66,6 +66,7 @@ struct SessionRow {
     facts: (Option<String>, Option<String>),
     rested_at: Option<i64>,
     strangers: Option<String>,
+    guest: Option<String>,
     given_title: Option<String>,
     archived: bool,
     seen_at: Option<i64>,
@@ -112,9 +113,10 @@ impl SessionRow {
             facts: (row.get(32)?, row.get(33)?),
             rested_at: row.get(34)?,
             strangers: row.get(35)?,
-            given_title: row.get(36)?,
-            archived: row.get(37)?,
-            seen_at: row.get(38)?,
+            guest: row.get(36)?,
+            given_title: row.get(37)?,
+            archived: row.get(38)?,
+            seen_at: row.get(39)?,
         })
     }
 
@@ -164,6 +166,9 @@ impl SessionRow {
         session.strangers = self
             .strangers
             .and_then(|strangers| serde_json::from_str(&strangers).ok());
+        session.guest = self
+            .guest
+            .and_then(|guest| serde_json::from_str(&guest).ok());
         session.agent_session = self.agent_session;
         session.transcript = self.transcript.map(PathBuf::from);
         if let Some(given) = self.given_title {
@@ -181,7 +186,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
         &format!(
             "INSERT INTO sessions ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, \
              ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, \
-             ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36) \
+             ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33, ?34, ?35, ?36, ?37) \
              ON CONFLICT (id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt, \
              project_root = excluded.project_root, branch = excluded.branch, \
              slot = excluded.slot, stage = excluded.stage, \
@@ -201,7 +206,7 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
              activity_fact = excluded.activity_fact, \
              attention_fact = excluded.attention_fact, \
              rested_at = excluded.rested_at, \
-             strangers = excluded.strangers, \
+             strangers = excluded.strangers, guest = excluded.guest, \
              archived = CASE WHEN excluded.agent_status IN ('done', 'failed') \
              THEN sessions.archived ELSE 0 END"
         ),
@@ -256,6 +261,11 @@ pub(super) fn upsert(connection: &Connection, session: &TaskSession) -> Result<(
             session.rested_at.map(millis),
             session
                 .strangers
+                .as_ref()
+                .map(serde_json::to_string)
+                .transpose()?,
+            session
+                .guest
                 .as_ref()
                 .map(serde_json::to_string)
                 .transpose()?,

@@ -1,11 +1,11 @@
 use std::io;
-use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
+use std::os::unix::process::ExitStatusExt as _;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use ade_core::kill_group;
 use ade_core::veil::without_keys;
+use ade_core::{kill_group, leads_a_session};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::task::JoinHandle;
@@ -43,8 +43,8 @@ impl Process {
     pub(crate) fn begins(
         mut command: std::process::Command,
     ) -> io::Result<(Self, ChildStdout, ChildStdin)> {
+        leads_a_session(&mut command);
         command
-            .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -62,6 +62,10 @@ impl Process {
             listens,
         };
         Ok((process, reads, writes))
+    }
+
+    pub(crate) fn leader(&self) -> Option<u32> {
+        self.leader
     }
 
     pub(crate) fn kills(&mut self) {

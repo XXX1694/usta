@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 
 use ade_bridge::Speaker;
 use serde_json::Value;
@@ -9,12 +10,15 @@ use crate::lacks::Lacks;
 use crate::life::Life;
 use crate::process::Exit;
 
+pub type Notes = Arc<dyn Fn(u32) + Send + Sync>;
+
 pub struct Begins {
     pub agent: String,
     pub command: Command,
     pub folder: PathBuf,
     pub conversation: Option<String>,
     pub servers: Vec<Value>,
+    pub notes: Notes,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,11 +48,14 @@ pub struct Talk {
 }
 
 impl Talk {
-    pub fn begins(begins: Begins, speaker: Speaker) -> Self {
+    pub fn begins(
+        prepares: impl Future<Output = Result<Begins, Lacks>> + Send + 'static,
+        speaker: Speaker,
+    ) -> Self {
         let (orders, given) = mpsc::unbounded_channel();
         let (tells, stage) = watch::channel(Stage::Starts);
         tokio::spawn(async move {
-            let over = Life::lives(begins, speaker, given, &tells).await;
+            let over = Life::lives(prepares, speaker, given, &tells).await;
             tells.send_replace(Stage::Over(over));
         });
         Self { orders, stage }

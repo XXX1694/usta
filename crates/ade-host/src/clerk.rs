@@ -2,7 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{Arrives, BusEvent, EventBus, QueueAsk, StoreAsk, StoreTrouble};
+use ade_core::{
+    Arrives, BusEvent, EventBus, QueueAsk, SessionChange, SessionId, StoreAsk, StoreTrouble,
+};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
@@ -22,6 +24,7 @@ pub(crate) enum Errand {
     Wears(Outfit),
     Reopens,
     Living(Arc<Outbox>, Arc<Windows>),
+    Settles(SessionId, SessionChange),
     QueueRests(oneshot::Sender<()>),
     Closes(oneshot::Sender<()>),
 }
@@ -60,6 +63,10 @@ impl Clerk {
 
     pub(crate) fn ledger(&self) -> watch::Receiver<LedgerIs> {
         self.ledger.clone()
+    }
+
+    pub(crate) fn errands(&self) -> mpsc::UnboundedSender<Errand> {
+        self.errands.clone()
     }
 
     pub(crate) fn takes(&self, errand: Errand) {
@@ -174,6 +181,8 @@ async fn works(
             (Errand::Tells(arrives, event), _) => {
                 arrives.publish(event);
             }
+            (Errand::Settles(id, change), Ok(ledger)) => ledger.changes(id, &change).await,
+            (Errand::Settles(..), Err(_)) => {}
             (Errand::Writes(number, ask, outbox), Ok(ledger)) => {
                 let written = ledger.writes(ask).await;
                 outbox.say(ToWindow::Written(number, written.err()));

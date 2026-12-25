@@ -158,6 +158,7 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  DROP TRIGGER deleted_session_handoff;
                  DROP TABLE deleted_sessions;
                  DROP TABLE copy_ports;
+                 ALTER TABLE sessions DROP COLUMN guest;
                  ALTER TABLE sessions DROP COLUMN strangers;",
             )
             .unwrap();
@@ -166,7 +167,7 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 16);
+    assert_eq!(store.schema_version().unwrap(), 18);
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept, session);
     assert_eq!(kept.effort, None);

@@ -1,3 +1,5 @@
+use ade_core::GuestTrouble;
+
 use crate::process::Exit;
 use crate::speech::{Refusal, WANTS_A_SIGN_IN};
 
@@ -32,6 +34,20 @@ pub enum Lacks {
 }
 
 impl Lacks {
+    pub fn trouble(&self) -> (GuestTrouble, Option<&str>) {
+        match self {
+            Lacks::Program => (GuestTrouble::Program, None),
+            Lacks::SignIn => (GuestTrouble::SignIn, None),
+            Lacks::Access(said) => (GuestTrouble::Access, Some(said)),
+            Lacks::Trust => (GuestTrouble::Trust, None),
+            Lacks::Update => (GuestTrouble::Update, None),
+            Lacks::Node => (GuestTrouble::Node, None),
+            Lacks::Protocol(theirs) => (GuestTrouble::Protocol(*theirs), None),
+            Lacks::Acp => (GuestTrouble::Acp, None),
+            Lacks::Unknown(said) => (GuestTrouble::NotStarted, Some(said)),
+        }
+    }
+
     pub(crate) fn refused(refusal: &Refusal) -> Self {
         let said = refusal.said.trim();
         let words = said.to_lowercase();

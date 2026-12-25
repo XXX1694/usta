@@ -1,6 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::future::pending;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Common, HookKind, Speaker, ToolCall};
@@ -58,13 +59,22 @@ async fn at(when: Option<Instant>) {
 
 impl Life {
     pub(crate) async fn lives(
-        mut begins: Begins,
+        prepares: impl Future<Output = Result<Begins, Lacks>>,
         speaker: Speaker,
         mut orders: mpsc::UnboundedReceiver<Order>,
         stage: &watch::Sender<Stage>,
     ) -> Over {
+        let mut said_early = VecDeque::new();
+        let prepared = tokio::select! {
+            prepared = prepares => prepared,
+            () = is_told_to_close(&mut orders, &mut said_early) => return Over::Closed,
+        };
+        let mut begins = match prepared {
+            Ok(begins) => begins,
+            Err(lacks) => return Over::Lacks(lacks),
+        };
         let command = std::mem::replace(&mut begins.command, std::process::Command::new(""));
-        let shells = Shells::with(&command);
+        let shells = Shells::with(&command, Arc::clone(&begins.notes));
         let (process, reads, writes) = match Process::begins(command) {
             Ok(begun) => begun,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -72,8 +82,10 @@ impl Life {
             }
             Err(error) => return Over::Lacks(Lacks::Unknown(error.to_string())),
         };
+        if let Some(leader) = process.leader() {
+            (begins.notes)(leader);
+        }
         let (mut link, mut words) = Link::over(reads, writes);
-        let mut said_early = VecDeque::new();
         let opened = tokio::select! {
             opened = opens(&begins, &mut link, &mut words) => opened,
             () = is_told_to_close(&mut orders, &mut said_early) => return Over::Closed,

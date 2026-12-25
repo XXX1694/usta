@@ -17,6 +17,7 @@ pub use answer::{Answer, ProgramError, SILENT};
 pub use environment::Environment;
 pub use flow::{Flow, Piece, end_all_flows};
 pub use leash::{Leash, kill_group};
+pub use quiet::leads_a_session;
 
 use crate::child_output::ChildOutput;
 use answer::last_lines;

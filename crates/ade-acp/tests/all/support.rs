@@ -1,5 +1,7 @@
+use std::future::ready;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_acp::{Begins, Over, Talk};
@@ -84,8 +86,9 @@ impl Rig {
             folder: self.folder.clone(),
             conversation: conversation.map(str::to_owned),
             servers: Vec::new(),
+            notes: Arc::new(|_| {}),
         };
-        Talk::begins(begins, self.speaker())
+        Talk::begins(ready(Ok(begins)), self.speaker())
     }
 
     pub async fn until<T>(

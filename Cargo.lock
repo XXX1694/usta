@@ -343,6 +343,7 @@ dependencies = [
 name = "ade-host"
 version = "0.6.3"
 dependencies = [
+ "ade-acp",
  "ade-bridge",
  "ade-core",
  "ade-git",

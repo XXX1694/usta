@@ -20,6 +20,7 @@ use crate::door::Door;
 use crate::falls::Fell;
 use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
+use crate::guests::Guests;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
@@ -45,6 +46,7 @@ struct Host {
     wants_to_stop: watch::Sender<Option<When>>,
     everyone: watch::Sender<Option<(Leaves, usize)>>,
     fell: Option<Fell>,
+    guests: Option<Arc<Guests>>,
 }
 
 pub async fn run(
@@ -79,9 +81,15 @@ pub async fn run(
     let fell = bridge
         .as_ref()
         .map(|it| Fell::with(it.falls(), windows.subscribe()));
+    let clerk = Clerk::sits_down(bus.clone(), place.store.clone(), grounds);
+    let guests = bridge.as_ref().map(|bridge| {
+        let seats = Arc::clone(&seats);
+        Guests::sit_down(&bus, bridge, &place.data, seats, clerk.errands())
+    });
     let host = Arc::new(Host {
         seats,
-        clerk: Clerk::sits_down(bus.clone(), place.store.clone(), grounds),
+        clerk,
+        guests,
         tools,
         known: Arc::new(Windows::on(bus)),
         windows,
@@ -118,7 +126,11 @@ pub async fn run(
     };
     let lock = door.closes();
     host.clerk.lets_the_queue_rest().await;
-    let stopped = end_all(&host.seats).await;
+    let guests = match &host.guests {
+        Some(guests) => guests.all_leave().await,
+        None => 0,
+    };
+    let stopped = guests + end_all(&host.seats).await;
     if let Some(bridge) = bridge {
         bridge.ending().settles().await;
     }
@@ -174,6 +186,11 @@ async fn lets_in(host: Arc<Host>, mut stream: UnixStream) {
 }
 
 impl Host {
+    fn has_nobody(&self) -> bool {
+        let guests = self.guests.as_ref();
+        self.seats.live().is_empty() && guests.is_none_or(|guests| guests.is_empty())
+    }
+
     async fn is_told_to_stop(&self) {
         let mut wants = self.wants_to_stop.subscribe();
         loop {
@@ -181,7 +198,7 @@ impl Host {
             let now = *wants.borrow_and_update();
             match now {
                 Some(When::Now) => return,
-                Some(When::WhenIdle) if self.seats.live().is_empty() => return,
+                Some(When::WhenIdle) if self.has_nobody() => return,
                 _ => {}
             }
             tokio::select! {

@@ -310,6 +310,34 @@ ru = "Выполнил не то, о чём спросил"
 en = "Reached its own limit for one turn"
 ru = "Дошёл до своего предела на один ход"
 
+[agent_not_installed]
+en = "The agent is not installed"
+ru = "Агент не установлен"
+
+[agent_too_old]
+en = "The agent is too old"
+ru = "Агент слишком старый"
+
+[agent_needs_node]
+en = "The agent needs Node"
+ru = "Агенту нужен Node"
+
+[agent_speaks_another_version]
+en = "The agent speaks another version of ACP"
+ru = "У агента другая версия ACP"
+
+[program_does_not_speak_acp]
+en = "This program does not speak ACP"
+ru = "Эта программа не говорит по ACP"
+
+[agent_closed_by_itself]
+en = "The agent closed by itself"
+ru = "Агент закрылся сам"
+
+[agent_did_not_listen]
+en = "The agent did not stop when asked"
+ru = "Агент не остановился по просьбе"
+
 [not_installed]
 en = "Claude Code is not installed"
 ru = "Claude Code не установлен"

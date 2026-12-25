@@ -71,9 +71,11 @@ pub(crate) fn sign(trouble: &Trouble, now: DateTime<Utc>) -> IconName {
         Cause::NotInstalled => IconName::Download,
         Cause::FolderMissing | Cause::FolderRefused => IconName::FolderX,
         Cause::ConversationGone => IconName::MessageSquareOff,
-        Cause::NotStarted | Cause::Crashed { .. } | Cause::Killed { .. } | Cause::Cut => {
-            IconName::PowerOff
-        }
+        Cause::NotStarted
+        | Cause::Crashed { .. }
+        | Cause::Killed { .. }
+        | Cause::Cut
+        | Cause::Guest(_) => IconName::PowerOff,
         Cause::Unknown | Cause::RanUnasked | Cause::RanAnother => IconName::TriangleAlert,
         Cause::OwnLimit => IconName::Hourglass,
     }
