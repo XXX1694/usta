@@ -1,2 +1,2 @@
-checks_again = "Тексеру қайтадан өтті"
-checks_again_in = "Тексеру қайтадан өтті, {time}"
+checks_again = "Тексеруден қайтадан өтті"
+checks_again_in = "Тексеруден қайтадан өтті, {time}"

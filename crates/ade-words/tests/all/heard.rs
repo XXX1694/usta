@@ -85,7 +85,7 @@ const IN_KAZAKH: [(&str, &str); 7] = [
         "Buy a ticket passed on 4 of 6 lanes. Pixel 9 failed at step 4 (Tap the button \"Pay\"): \
          looked for the button \"Pay\", the screen shows \"Cart\", \"Total\" and 3 more. Only this \
          device fails.",
-        "Buy a ticket: 6 ішінен 4 өтті. Pixel 9, 4-қадамда болмады (Түрту: «Pay» түймесі): \
+        "Buy a ticket: 6 жолақ ішінен 4 өтті. Pixel 9, 4-қадамнан өтпеді (Түрту: «Pay» түймесі): \
          табылмады: «Pay» түймесі, экранда «Cart», «Total» және тағы 3. Тек осы құрылғыда өтпейді.",
     ),
     (
