@@ -90,6 +90,19 @@ async fn who_is_taken_goes_on_and_the_others_are_closed_with_their_copies_whole(
     assert_eq!(kept.leaves_at, group.keep_until.unwrap());
     assert!(kept.left_out.is_empty() && kept.branch.is_some());
     assert_eq!(group.variant(2).unwrap().kept, None);
+    asks(&mut yard, VariantsDo::TakeNone(group.id)).await;
+    let (id, no) = (group.id, 2);
+    asks(&mut yard, VariantsDo::TakeAway { group: id, no }).await;
+    asks(&mut yard, VariantsDo::Rethink(group.id)).await;
+    let is_open = |group: &VariantGroup| group.state == GroupState::Ready;
+    yard.until_ways("the choice to be open", is_open).await;
+    let told = yard.ways_told();
+    let is_lost = |group: &VariantGroup| group.state == GroupState::None;
+    assert!(
+        !told.iter().any(|it| is_lost(it)),
+        "a late word loses nobody"
+    );
+    assert!(folder(&yard, group.variant(2).unwrap()).is_dir());
 }
 
 #[tokio::test(flavor = "multi_thread")]

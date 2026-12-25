@@ -11,6 +11,7 @@ use crate::support::keys::bind;
 use crate::support::pointer::{bounds, click_on};
 use crate::support::repo::Repo;
 use crate::support::stored::{Stand, stand_at_a_host};
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{frame, wait_until};
 
 const TASK: &str = "Uneven splits";
@@ -64,7 +65,7 @@ fn form(cx: &mut TestAppContext) -> (Form, &mut VisualTestContext) {
 fn click(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) {
     let at = bounds(cx, id).expect("it stands in the form").center();
     click_on(cx, at);
-    frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
 }
 
 fn label(cx: &mut VisualTestContext, id: &'static str) -> String {

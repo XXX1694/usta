@@ -30,15 +30,12 @@ impl Drive {
                 Ok(())
             }
             VariantsDo::TakeAway { group, no } => {
-                let known = self.variants.group(group);
-                let is_lost = known.is_some_and(|it| it.is_decided() && it.chosen != Some(no));
-                if !is_lost || self.variants.busy.contains(&(group, no)) {
-                    return Err(DraftRefused::NotToBeTaken);
-                }
+                self.is_lost_and_free(group, no)?;
                 self.takes_away(group, no);
                 Ok(())
             }
             VariantsDo::LeaveToThePerson { group, no } => {
+                self.is_lost_and_free(group, no)?;
                 self.variants.changes(group, |group| {
                     if let Some(variant) = group.variant_mut(no) {
                         variant.folder = Folder::WithThePerson;
@@ -46,6 +43,15 @@ impl Drive {
                 });
                 Ok(())
             }
+        }
+    }
+
+    fn is_lost_and_free(&self, id: VariantGroupId, no: u8) -> Result<(), DraftRefused> {
+        let known = self.variants.group(id).filter(|it| it.is_decided());
+        let is_lost = known.is_some_and(|it| it.others().any(|other| other.no == no));
+        match is_lost && !self.variants.busy.contains(&(id, no)) {
+            true => Ok(()),
+            false => Err(DraftRefused::NotToBeTaken),
         }
     }
 
@@ -168,7 +174,8 @@ impl Drive {
     }
 
     async fn takes_none(&mut self, id: VariantGroupId) -> Result<(), DraftRefused> {
-        let group = self.variants.group(id).ok_or(DraftRefused::NotToBeTaken)?;
+        let open = self.variants.group(id).filter(|it| it.chosen.is_none());
+        let group = open.ok_or(DraftRefused::NotToBeTaken)?;
         let mut steps = group.variants.iter().map(|variant| variant.course.step);
         let has_begun = group.has_copies || !steps.all(|step| step == QueueStep::Waiting);
         if has_begun || self.variants.taking.contains(&id) {
