@@ -101,7 +101,7 @@ fn is_said_to_be_elsewhere(call: Call<'_>) -> bool {
         let after = std::mem::replace(&mut follows_a_flag, is_a_flag && !word.contains('='));
         let value = match word.split_once('=') {
             Some((_, value)) if is_a_flag || setting(word).is_some() => Some(value),
-            _ => Some(word).filter(|_| after && !is_a_flag),
+            _ => (after && !is_a_flag).then_some(word),
         };
         value.is_some_and(is_live) || is_an_address_elsewhere(word)
     })
