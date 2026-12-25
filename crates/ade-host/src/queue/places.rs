@@ -1,0 +1,148 @@
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+
+use ade_core::{
+    PlanSeen, PlanWindow, ProjectId, QueueReason, QueueRules, QueueStep, QueuedTask, TaskAfter,
+    TaskPlace,
+};
+use chrono::{DateTime, TimeDelta, Utc};
+
+const MOST_ASKED: usize = 6;
+const MOST_COPIES: usize = 12;
+const LEAST_SPACE: u64 = 15 * 1024 * 1024 * 1024;
+const TOO_LATE: TimeDelta = TimeDelta::hours(4);
+const KNOWN_FOR: TimeDelta = TimeDelta::minutes(30);
+const WHOLE: u8 = 100;
+
+pub(crate) struct Ground<'a> {
+    pub(crate) tasks: &'a [QueuedTask],
+    pub(crate) rules: &'a QueueRules,
+    pub(crate) plan: &'a [PlanSeen],
+    pub(crate) plan_is_told: bool,
+    pub(crate) busy: &'a HashSet<PathBuf>,
+    pub(crate) roots: &'a HashMap<ProjectId, PathBuf>,
+    pub(crate) copies: &'a HashMap<ProjectId, usize>,
+    pub(crate) free_space: Option<u64>,
+    pub(crate) now: DateTime<Utc>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Look {
+    Goes,
+    Waits(QueueReason),
+    Never,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Plan {
+    Allows,
+    IsNotKnown,
+    IsKept(Option<DateTime<Utc>>),
+}
+
+impl Ground<'_> {
+    fn count(&self, is_so: impl Fn(QueueStep) -> bool) -> usize {
+        self.tasks.iter().filter(|task| is_so(task.step)).count()
+    }
+
+    pub(crate) fn has_a_place(&self) -> bool {
+        self.count(QueueStep::holds_a_place) < usize::from(self.rules.at_once)
+    }
+
+    pub(crate) fn plan_for(&self, task: &QueuedTask) -> Plan {
+        if !self.plan_is_told || !self.rules.keeps_the_reserve(self.now) {
+            return Plan::Allows;
+        }
+        let is_about = |window: &PlanWindow| match window {
+            PlanWindow::FiveHour | PlanWindow::Weekly => true,
+            PlanWindow::Model(name) => name.eq_ignore_ascii_case(task.model.alias()),
+        };
+        let mut known = self.plan.iter().filter(|seen| is_about(&seen.window));
+        let line = WHOLE.saturating_sub(self.rules.reserve);
+        let reached = known.clone().filter(|seen| seen.used_at(self.now) >= line);
+        let resets: Vec<_> = reached.map(|seen| seen.resets_at).collect();
+        if !resets.is_empty() {
+            return Plan::IsKept(resets.into_iter().max().flatten());
+        }
+        match known.any(|seen| self.now - seen.seen_at <= KNOWN_FOR) {
+            true => Plan::Allows,
+            false => Plan::IsNotKnown,
+        }
+    }
+
+    fn after(&self, task: &QueuedTask) -> Look {
+        match task.after {
+            TaskAfter::Now => Look::Goes,
+            TaskAfter::Time(at) if self.now < at => Look::Waits(QueueReason::AfterTime(at)),
+            TaskAfter::Time(at) if self.now - at > TOO_LATE => Look::Waits(QueueReason::Late),
+            TaskAfter::Time(_) => Look::Goes,
+            TaskAfter::Task(id, rule) => {
+                let before = self.tasks.iter().find(|other| other.id == id);
+                match before.map(|before| before.step) {
+                    Some(step) if rule.is_met_by(step) => Look::Goes,
+                    Some(step) if !step.is_over() => Look::Waits(QueueReason::AfterTask(id)),
+                    _ => Look::Never,
+                }
+            }
+        }
+    }
+
+    fn is_the_folder_busy(&self, task: &QueuedTask) -> bool {
+        let Some(root) = self.roots.get(&task.project_id) else {
+            return false;
+        };
+        let is_there = |other: &&QueuedTask| {
+            other.id != task.id
+                && other.project_id == task.project_id
+                && other.place == TaskPlace::Main
+        };
+        let mut there = self.tasks.iter().filter(is_there);
+        self.busy.contains(root) || there.any(|other| other.step.holds_its_folder())
+    }
+
+    fn room_of(&self, task: &QueuedTask) -> Option<QueueReason> {
+        let copies = self.copies.get(&task.project_id).copied();
+        match task.place {
+            TaskPlace::Main => self
+                .is_the_folder_busy(task)
+                .then_some(QueueReason::FolderBusy),
+            TaskPlace::SameCopy(_) => None,
+            TaskPlace::NewCopy => {
+                let is_full = copies.unwrap_or_default() >= MOST_COPIES;
+                let is_tight = self.free_space.is_some_and(|free| free < LEAST_SPACE);
+                (is_full || is_tight).then_some(QueueReason::NoSpace)
+            }
+        }
+    }
+
+    pub(crate) fn looks_at(&self, task: &QueuedTask) -> Look {
+        let after = self.after(task);
+        if after != Look::Goes {
+            return after;
+        }
+        let waits = |why| Look::Waits(why);
+        if task.reason == Some(QueueReason::HostWasDown) {
+            return waits(QueueReason::HostWasDown);
+        }
+        if self.rules.paused {
+            return waits(QueueReason::Paused);
+        }
+        if self.count(|step| step == QueueStep::Asked) >= MOST_ASKED {
+            return waits(QueueReason::AskedMany);
+        }
+        if !self.has_a_place() {
+            return waits(QueueReason::Places);
+        }
+        if let Some(why) = self.room_of(task) {
+            return waits(why);
+        }
+        match self.plan_for(task) {
+            Plan::Allows => Look::Goes,
+            Plan::IsNotKnown if self.count(QueueStep::holds_a_place) == 0 => Look::Goes,
+            Plan::IsNotKnown | Plan::IsKept(_) => waits(QueueReason::Reserve),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
