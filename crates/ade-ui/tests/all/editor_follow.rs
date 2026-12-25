@@ -14,7 +14,7 @@ use crate::support::{feed, frame, trace};
 const SHOP: [&str; 4] = ["lib/a.dart", "lib/b.dart", "lib/c.dart", "README.md"];
 
 impl Yard<'_> {
-    fn edits(&mut self, name: &str, line: usize) {
+    pub fn edits(&mut self, name: &str, line: usize) {
         let path = self.path(name).to_string_lossy().into_owned();
         let diff = format!("@@ -{line},1 +{line},1 @@\n-old\n+new");
         let event = trace(&self.session, TraceKind::FileEdit, "Edited a file")
@@ -60,7 +60,7 @@ impl Yard<'_> {
         })
     }
 
-    fn pace(&self) -> Option<Pace> {
+    pub fn pace(&self) -> Option<Pace> {
         let following =
             |page: &ade_ui::editor::page::CodePage| page.following().map(|it| it.pace());
         self.page.read_with(self.cx, |page, _| following(page))

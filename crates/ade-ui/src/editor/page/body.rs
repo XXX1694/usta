@@ -41,10 +41,13 @@ impl CodePage {
         let glow = glow::glow(field, read.lit());
         let marks = gutter::gutter(document, field, cx);
         let saying = saying::saying(read, field, cx);
-        let offers = self.offering().map(|offering| menu(offering, field, cx));
-        let naming = self.renaming();
+        let is_front = self.front() == Some(document);
+        let offers = self.offering().filter(|_| is_front);
+        let offers = offers.map(|offering| menu(offering, field, cx));
+        let naming = self.renaming().filter(|_| is_front);
         let naming = naming.map(|renaming| naming_of(renaming, field, cx));
         let blocks = beside(field, blocks);
+        let (pressed, scrolled) = (document.clone(), document.clone());
         let field = Editor::new(field)
             .appearance(false)
             .bordered(false)
@@ -63,11 +66,11 @@ impl CodePage {
             .child(blocks)
             .children(offers)
             .children(naming)
-            .capture_any_mouse_down(cx.listener(|page, _: &MouseDownEvent, _, cx| {
-                page.lets_the_agent_go(cx);
+            .capture_any_mouse_down(cx.listener(move |page, _: &MouseDownEvent, _, cx| {
+                page.is_touched(&pressed, cx);
             }))
-            .on_scroll(cx.listener(|page, _: &ScrollEvent, _, cx| {
-                page.lets_the_agent_go(cx);
+            .on_scroll(cx.listener(move |page, _: &ScrollEvent, _, cx| {
+                page.is_touched(&scrolled, cx);
             }))
             .capture_action(cx.listener(|page, enter: &Enter, window, cx| {
                 if !enter.secondary && page.takes_the_offer(window, cx) {

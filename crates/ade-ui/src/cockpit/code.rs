@@ -1,10 +1,34 @@
 use ade_core::SessionId;
-use gpui_kit::Context;
+use gpui_kit::{Context, Pixels};
 
 use super::{CenterView, Cockpit};
 use crate::closed::Part;
 
 impl Cockpit {
+    pub fn code_width(&self) -> Pixels {
+        let (fit, widths) = (self.fit(), self.fit_widths());
+        let mut left = widths.window;
+        if fit.sidebar {
+            left -= widths.sidebar;
+        }
+        if fit.panel {
+            left -= widths.panel;
+        }
+        left
+    }
+
+    pub fn hides_the_sidebar_for(&mut self, least: Pixels, cx: &mut Context<Self>) -> bool {
+        if !self.sidebar_shown() {
+            return false;
+        }
+        self.toggle_sidebar(cx);
+        let has_room = self.code_width() >= least;
+        if !has_room {
+            self.toggle_sidebar(cx);
+        }
+        has_room
+    }
+
     pub(super) fn may_have_the_chat_aside(&self) -> bool {
         self.view == CenterView::Code
             && !self.frame.panel_is_apart

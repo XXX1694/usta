@@ -685,3 +685,23 @@ ru = "Развернуть всё"
 [folds_also]
 en = "collapse expand block lines"
 ru = "складка скрыть блок строки"
+
+[split_code]
+en = "Open a second area of code"
+ru = "Вторая область кода"
+
+[join_code]
+en = "Close the second area of code"
+ru = "Убрать вторую область кода"
+
+[code_to_the_left]
+en = "Go to the left area of code"
+ru = "В левую область кода"
+
+[code_to_the_right]
+en = "Go to the right area of code"
+ru = "В правую область кода"
+
+[split_code_also]
+en = "split two files side by side columns"
+ru = "разделить два файла рядом колонки"

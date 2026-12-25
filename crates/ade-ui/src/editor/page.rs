@@ -1,5 +1,6 @@
 mod acting;
 mod again;
+mod areas;
 mod body;
 mod closing;
 mod giving;
@@ -14,6 +15,7 @@ mod stepping;
 pub mod sweeping;
 mod watching;
 
+pub use areas::{Areas, Side};
 pub use moving::renames;
 use sweeping::Swept;
 
@@ -71,6 +73,7 @@ pub struct CodePage {
     pub(super) hunt: Option<Hunt>,
     pub(super) following: Option<Following>,
     pub(super) trail: Trail,
+    areas: Option<Areas>,
     opens_in: Option<String>,
     pub(super) is_hunting: bool,
     pub(super) swept: Option<Swept>,
@@ -136,6 +139,7 @@ impl CodePage {
             hunt: None,
             following: None,
             trail: Trail::default(),
+            areas: None,
             opens_in: None,
             is_hunting: false,
             swept: None,
@@ -306,7 +310,8 @@ impl CodePage {
     ) -> Vec<AnyElement> {
         let read = document.read(cx);
         let mut parts = vec![path::path(self, read, cx).into_any_element()];
-        if let Some(finding) = &self.finding {
+        let is_front = self.front() == Some(document);
+        if let Some(finding) = self.finding.as_ref().filter(|_| is_front) {
             parts.push(find::bar(finding, cx).into_any_element());
         }
         let who = self.who_changed(document, cx);
@@ -349,6 +354,7 @@ impl Render for CodePage {
             _ if self.is_hunting() => hunt(self, cx).into_iter().collect(),
             _ => vec![nothing::nothing(self, cx).into_any_element()],
         };
+        let inside = self.in_two(inside, window, cx);
         let context = match self.place_at_the_cursor(cx) {
             Some(_) => STANDS_AT_A_PLACE,
             None => KEY_CONTEXT,

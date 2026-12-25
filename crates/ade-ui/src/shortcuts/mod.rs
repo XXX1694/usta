@@ -12,6 +12,7 @@ use crate::{about, command_palette, new_session, projects, quit, release, sounds
 
 const SOUNDS: &str = "sounds";
 
+mod areas;
 mod beside;
 mod code;
 mod command;
@@ -21,6 +22,7 @@ mod menu;
 mod step;
 mod text;
 
+pub use areas::*;
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use code::*;
 pub use command::{Command, commands, every_command, the_palette};
@@ -93,7 +95,8 @@ pub fn bind_keys(cx: &mut App) {
         .chain(menu::bindings())
         .chain(text::bindings())
         .chain(code::bindings())
-        .chain(lines::bindings());
+        .chain(lines::bindings())
+        .chain(areas::bindings());
     cx.bind_keys(closed::open_bindings(all));
 }
 
@@ -164,6 +167,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     ide::bind(shell, handle, cx);
     code::bind(shell, handle, cx);
     lines::bind(shell, handle, cx);
+    areas::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();

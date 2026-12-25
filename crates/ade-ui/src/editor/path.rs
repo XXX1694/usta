@@ -44,6 +44,8 @@ pub(super) fn path(
             .child(div().truncate().child(name))
             .child(div().flex_none().child(BETWEEN))
     });
+    let is_the_agents = page.place_of_the_agent(cx) == Some(path);
+    let follows = is_the_agents.then(|| page.label_of_following(cx)).flatten();
     h_flex()
         .id(ids::CODE_PATH)
         .flex_none()
@@ -63,7 +65,7 @@ pub(super) fn path(
         )
         .child(div().flex_1())
         .children(told(page, document, cx))
-        .children(page.label_of_following(cx))
+        .children(follows)
         .test_support()
 }
 

@@ -35,6 +35,9 @@ impl CodePage {
             }
             self.desk.moves(was, is);
             self.trail.moves(was, is);
+            if let Some(areas) = &mut self.areas {
+                areas.moves(was, is);
+            }
             self.speaks_no_more_of(was);
             for all in [&mut self.opened, &mut self.let_go] {
                 if let Some(opened) = all.remove(was) {

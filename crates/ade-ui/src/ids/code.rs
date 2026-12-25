@@ -6,6 +6,8 @@ use super::scoped;
 
 pub const CODE_PAGE: &str = "code-page";
 pub const CODE_TABS: &str = "code-tabs";
+pub const CODE_LEFT: &str = "code-left";
+pub const CODE_RIGHT: &str = "code-right";
 pub const CODE_MORE_TABS: &str = "code-more-tabs";
 pub const CODE_TO_CHAT: &str = "code-to-chat";
 pub const CODE_PATH: &str = "code-path";

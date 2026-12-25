@@ -13,7 +13,6 @@ use super::document::Document;
 use super::hunt;
 use super::page::CodePage;
 use crate::choice::menu_of;
-use crate::home::center_width;
 use crate::names::Script;
 use crate::shortcuts::ToggleCode;
 use crate::theme::layout;
@@ -39,6 +38,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
         read.desk().tabs().len(),
     );
     let is_front = read.path_in_front() == Some(tab.path.as_path());
+    let is_seen = is_front || (read.is_in_two(cx) && read.other_area() == Some(&tab.path));
     let document = read.document(&tab.path).map(|document| document.read(cx));
     let is_edited = document.is_some_and(Document::is_edited) || read.is_left_unsaved(&tab.path);
     let is_disputed = document.is_some_and(Document::waits_for_a_choice);
@@ -104,7 +104,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
             .flex_none()
             .h_full()
             .px(space::S2)
-            .text_color(if is_front { bright } else { quiet })
+            .text_color(if is_seen { bright } else { quiet })
             .child(
                 h_flex()
                     .h_full()
@@ -158,7 +158,7 @@ pub(crate) fn tabs(
         Some(_) => hunt::width(window, cx),
         None => Pixels::ZERO,
     };
-    let room = center_width(&cockpit, cx) - layout::CORNER_ROOM.px() - layout::LIGHTS_ROOM;
+    let room = cockpit.read(cx).code_width() - layout::CORNER_ROOM.px() - layout::LIGHTS_ROOM;
     let room = room - taken;
     let shown = in_view(&widths, front, first, room.into());
     page.update(cx, |page, _| page.first_tab = shown.start);

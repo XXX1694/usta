@@ -762,3 +762,7 @@ ru = "Сервер ничего не сделал"
 with = ["n: count"]
 en = { one = "{n} file cannot be changed, so nothing was", other = "{n} files cannot be changed, so nothing was" }
 ru = { one = "{n} файл нельзя изменить, поэтому ничего не тронуто", few = "{n} файла нельзя изменить, поэтому ничего не тронуто", many = "{n} файлов нельзя изменить, поэтому ничего не тронуто" }
+
+[no_room_for_two]
+en = "Not enough room for two"
+ru = "Для двух областей мало места"

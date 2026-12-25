@@ -73,6 +73,7 @@ mod editor_lines;
 mod editor_page;
 mod editor_place;
 mod editor_race;
+mod editor_two;
 mod editor_typing;
 mod failures;
 mod far_history;

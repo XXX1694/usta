@@ -54,6 +54,8 @@ impl Part {
                 marks: &[
                     ids::CODE_PAGE,
                     ids::CODE_TABS,
+                    ids::CODE_LEFT,
+                    ids::CODE_RIGHT,
                     ids::CODE_TO_CHAT,
                     ids::FILES,
                     ids::FLOOR_FILES,

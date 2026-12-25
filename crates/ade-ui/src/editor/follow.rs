@@ -83,7 +83,7 @@ impl CodePage {
     }
 
     pub(super) fn goes_after_the_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let front = self.path_in_front().map(Path::to_owned);
+        let front = self.place_of_the_agent(cx).map(Path::to_owned);
         let Some(session) = self.following.as_ref().map(|it| it.session) else {
             return;
         };
@@ -143,7 +143,12 @@ impl CodePage {
             true => How::ToStay,
             false => How::Preview,
         };
-        if self.path_in_front() != Some(&edited.path) {
+        if self.is_in_two(cx) {
+            if self.path_in_front() == Some(&edited.path) {
+                return;
+            }
+            self.shows_in_the_other(&edited.path, how, window, cx);
+        } else if self.path_in_front() != Some(&edited.path) {
             let had_the_keyboard = self
                 .front()
                 .and_then(|front| front.read(cx).field())
@@ -153,8 +158,8 @@ impl CodePage {
                 self.takes_the_keyboard(window, cx);
             }
         }
-        if let Some(front) = self.front().cloned() {
-            front.update(cx, |document, cx| {
+        if let Some(followed) = self.page_of_the_agent(cx).cloned() {
+            followed.update(cx, |document, cx| {
                 document.shows_where_it_is_edited(edited.place, cx);
             });
         }
@@ -193,7 +198,8 @@ impl CodePage {
         if self.following.is_none() || event.keystroke.modifiers.platform {
             return;
         }
-        let field = self.front().and_then(|front| front.read(cx).field());
+        let followed = self.page_of_the_agent(cx);
+        let field = followed.and_then(|followed| followed.read(cx).field());
         if field.is_some_and(|field| field.focus_handle(cx).is_focused(window)) {
             self.lets_the_agent_go(cx);
         }
@@ -209,20 +215,20 @@ impl CodePage {
     }
 
     pub(super) fn looks_at_what_was_lit(&mut self, cx: &mut Context<Self>) {
-        let Some(front) = self.front().cloned() else {
+        let Some(followed) = self.page_of_the_agent(cx).cloned() else {
             return;
         };
         let following = self.following.as_mut();
         let Some(following) = following.filter(|it| it.pace == Pace::Goes) else {
             return;
         };
-        let lit = front.read(cx).lit();
+        let lit = followed.read(cx).lit();
         let lit = lit.and_then(|lit| Some((lit.since, lit.places.first()?.clone())));
         let Some((since, place)) = lit.filter(|(since, _)| following.lit != Some(*since)) else {
             return;
         };
         following.lit = Some(since);
-        front.update(cx, |document, cx| document.shows_a_place(&place, cx));
+        followed.update(cx, |document, cx| document.shows_a_place(&place, cx));
     }
 
     pub(super) fn label_of_following(&self, cx: &Context<Self>) -> Option<Button> {
