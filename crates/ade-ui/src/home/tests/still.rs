@@ -206,3 +206,17 @@ fn a_session_the_queue_tells_of_is_a_row_again_once_it_was_seen(cx: &mut TestApp
     assert!(home.drawn.contains(&ready.id));
     home.is_as_fresh_as_a_full_redraw("the news of the night were seen");
 }
+
+#[gpui_kit::test]
+fn a_screen_reader_hears_a_row_that_rests(cx: &mut TestAppContext) {
+    let mut home = watched(cx);
+    home.stops_moving();
+    home.desk.cx.simulate_accessibility_activation();
+    home.rests(1);
+    let told = home.shown(Who::Works).spoken;
+    let heard = home
+        .desk
+        .cx
+        .update(|window, _| window.debug_a11y_tree_json());
+    assert!(heard.is_some_and(|tree| tree.contains(&*told)), "{told}");
+}
