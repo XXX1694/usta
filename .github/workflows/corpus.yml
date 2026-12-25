@@ -1,0 +1,56 @@
+name: corpus
+
+on:
+  push:
+    branches: ["corpus/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corpus-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --no-self-update
+          rustup default 1.100.1
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: corpus-${{ hashFiles('Cargo.lock') }}
+
+      - name: Rules other people wrote
+        run: ./scripts/corpus.sh "$RUNNER_TEMP/corpus"
+
+      - name: What the rules of a quarrel find there
+        run: |
+          set -o pipefail
+          mkdir -p target/corpus
+          USTA_CORPUS="$RUNNER_TEMP/corpus" cargo test -p ade-project --test all -- --ignored --nocapture corpus 2>&1 | tee target/corpus/found.txt
+
+      - name: How long a hundred files take
+        run: |
+          set -o pipefail
+          for turn in 1 2 3; do
+            cargo test -p ade-project --test all -- --ignored --nocapture sharp_ 2>&1 | tee -a target/corpus/speed.txt
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: corpus
+          path: target/corpus

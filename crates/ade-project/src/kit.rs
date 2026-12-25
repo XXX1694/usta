@@ -129,6 +129,16 @@ impl Kit {
         })
     }
 
+    pub fn name_of(&self, kind: KitKind, file: &Path) -> Option<String> {
+        let named = match kind {
+            KitKind::Agent => file.file_stem(),
+            KitKind::Skill => file.parent().and_then(Path::file_name),
+        };
+        let name = named?.to_str()?.to_owned();
+        let is_it = self.path(kind, &name).is_ok_and(|path| path == file);
+        is_it.then_some(name)
+    }
+
     pub fn has(&self, kind: KitKind, name: &str) -> bool {
         self.path(kind, name).is_ok_and(|path| path.is_file())
     }
@@ -317,6 +327,10 @@ pub fn plain_name(name: &str) -> bool {
 }
 
 pub fn slug(text: &str) -> String {
+    latin_slug(text).unwrap_or_else(|| "prompt".to_owned())
+}
+
+pub(crate) fn latin_slug(text: &str) -> Option<String> {
     let mut name = String::new();
     for next in text.chars().flat_map(char::to_lowercase) {
         if next.is_ascii_alphanumeric() {
@@ -329,11 +343,7 @@ pub fn slug(text: &str) -> String {
     }
     let name: String = name.trim_end_matches('-').chars().take(MAX_NAME).collect();
     let name = name.trim_end_matches('-').to_owned();
-    if name.is_empty() {
-        "prompt".to_owned()
-    } else {
-        name
-    }
+    (!name.is_empty()).then_some(name)
 }
 
 fn latin(letter: char) -> Option<&'static str> {

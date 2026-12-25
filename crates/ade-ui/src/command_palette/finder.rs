@@ -14,6 +14,7 @@ use super::arranged::{Sources, arranged, only_commands, resting, section};
 use super::asked::{Asked, Sign};
 use super::foot::nothing_with;
 use super::found::{Look, in_text_row, new_file_row, nothing_row, nowhere_row, spot_row};
+use super::here::decided;
 use super::in_text::InText;
 use super::rows::{Kind, Row, Section};
 use super::stop::Stop;
@@ -284,13 +285,15 @@ impl Palette {
                 best = arranged.best.map(|row| (finder.asked.clone(), row));
                 meant = arranged.sought;
                 let talks = self.talks.section();
+                let decided = decided(self.cockpit.read(cx), &self.words);
                 let is_read = finder.index.is_some() && !finder.is_ranking;
                 let is_told = is_read && !self.talks.is_asked();
-                let has_found = best.is_some() || talks.is_some();
+                let has_found = best.is_some() || talks.is_some() || decided.is_some();
                 let further = finder.further(is_told, has_found);
                 let talks = talks.unwrap_or_else(|| section(Kind::Talks, Vec::new()));
                 let last = [talks, further];
-                arranged.sections.into_iter().chain(last).collect()
+                let sections = arranged.sections.into_iter();
+                sections.chain(decided).chain(last).collect()
             }
         };
         let is_empty = |section: &Section| section.rows.is_empty();
