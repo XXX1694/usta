@@ -155,6 +155,10 @@ impl QueuedTask {
         })
     }
 
+    pub fn holds_its_copy(&self) -> bool {
+        !self.step.is_over() || self.seen_at.is_none()
+    }
+
     pub fn waits_for(&self) -> Option<QueueTaskId> {
         match (self.after, self.place) {
             (TaskAfter::Task(id, _), _) | (_, TaskPlace::SameCopy(id)) => Some(id),

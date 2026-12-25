@@ -137,7 +137,7 @@ impl Drive {
         for task in &self.tasks {
             let session = task.session_id.and_then(|id| self.sessions.get(&id));
             let holds = session.is_some_and(|session| session.slot.is_some());
-            if holds && task.seen_at.is_none() {
+            if holds && task.holds_its_copy() {
                 *copies.entry(task.project_id).or_default() += 1;
             }
         }
@@ -148,11 +148,15 @@ impl Drive {
         let Some(outfit) = &self.outfit else {
             return;
         };
+        let waiting = self.limited_first();
+        if waiting.is_empty() {
+            return;
+        }
         let worktrees = outfit.worktrees.clone();
         let (busy, copies) = (self.busy(), self.copies());
         let free = spawn_blocking(move || ade_core::disk::free_space(&worktrees)).await;
         let free = free.ok().flatten();
-        for id in self.limited_first() {
+        for id in waiting {
             let Some(task) = self.task(id).cloned() else {
                 continue;
             };

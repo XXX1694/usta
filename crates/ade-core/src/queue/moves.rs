@@ -114,7 +114,9 @@ impl QueuedTask {
             (Step::Preparing, News::IsReady) => {
                 return Ok(task.goes(Step::Starting, None, at).sending(SendWhy::Task));
             }
-            (Step::Preparing, News::IsNotReady(why)) if why.is_of_the_preparation() => {
+            (Step::Preparing | Step::Starting, News::IsNotReady(why))
+                if why.is_of_the_preparation() =>
+            {
                 task.goes(Step::Failed, Some(why), at)
             }
             (Step::Starting, News::NotHeard) => {

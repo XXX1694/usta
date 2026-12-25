@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use ade_core::{BusEvent, DraftRefused, QueueAsk, QueueDo, QueueRules, QueueTaskId, QueuedTask};
+use ade_core::{
+    BusEvent, DraftRefused, QueueAsk, QueueDo, QueueRules, QueueTaskId, QueuedTask, SessionId,
+};
 use ade_host::Link;
 use ade_host::wire::Outfit;
 use gpui_kit::{AppContext as _, Context, Subscription, Task};
@@ -25,6 +27,11 @@ impl Queued {
 
     pub fn task(&self, id: QueueTaskId) -> Option<&Arc<QueuedTask>> {
         self.tasks.iter().find(|task| task.id == id)
+    }
+
+    pub(super) fn keep_their_copies(&self) -> impl Iterator<Item = SessionId> {
+        let held = self.tasks.iter().filter(|task| task.holds_its_copy());
+        held.filter_map(|task| task.session_id)
     }
 
     pub(super) fn hears(&mut self, event: &BusEvent) -> bool {

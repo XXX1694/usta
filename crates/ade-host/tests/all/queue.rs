@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 
 use ade_core::{
     BusEvent, Cause, Notice, Outcome, PermissionDecision, QueueDo, QueueDraft, QueueReason,
-    QueueStep, QueuedTask, Store, TaskCheck, TaskPlace, TracePayload, UserReply, WindowId,
+    QueueStep, QueuedTask, SessionId, Store, TaskCheck, TaskPlace, TracePayload, UserReply,
+    WindowId,
 };
 use ade_host::wire::ToHost;
 use ade_project::{Approvals, Run};
@@ -218,6 +219,48 @@ async fn a_task_that_was_stopped_takes_its_agent_along() {
         assert!(begun.elapsed() < PATIENCE, "its agent is still there");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_copy_nobody_looked_at_yet_is_not_given_to_the_next_task() {
+    let mut yard = Yard::opens().await;
+    let first = yard.adds(yard.draft("one commits")).await;
+    let first = yard.is_in(first, QueueStep::Done).await;
+    fs::write(yard.at("leave"), "").unwrap();
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let session = |task: &QueuedTask| store.session(task.session_id.unwrap()).unwrap();
+    let begun = Instant::now();
+    let left = loop {
+        if let Some(known) = session(&first).filter(|known| !known.is_active()) {
+            break known;
+        }
+        assert!(begun.elapsed() < PATIENCE, "its agent has left");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
+    let second = yard.adds(yard.draft("another")).await;
+    let second = yard.is_in(second, QueueStep::Done).await;
+    assert_ne!(session(&second).unwrap().project_root, left.project_root);
+    let kept = fs::read_to_string(left.project_root.join("kept.txt")).unwrap();
+    assert_eq!(kept, "one commits\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_whose_session_was_not_written_begins_again() {
+    let mut yard = Yard::opens().await;
+    yard.asks(QueueDo::Pause).await;
+    let id = yard.adds(yard.draft("two")).await;
+    let shop = yard.shop.clone();
+    drop(yard.window);
+    let folder = yard.house.stops().await;
+    let store = Store::open(&folder.path().join("usta.db")).unwrap();
+    let mut task = store.queue().unwrap().remove(0);
+    (task.step, task.session_id) = (QueueStep::Starting, Some(SessionId::new()));
+    store.keep_queued(&[task], None, None).unwrap();
+    drop(store);
+    let mut yard = Yard::over(folder, shop).await;
+    yard.asks(QueueDo::Resume).await;
+    yard.is_in(id, QueueStep::Done).await;
+    assert_eq!(yard.read("heard"), "two\n", "once");
 }
 
 #[tokio::test(flavor = "multi_thread")]

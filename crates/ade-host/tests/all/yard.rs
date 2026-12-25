@@ -49,6 +49,14 @@ while IFS= read -r line; do
     until [ -e checking ]; do sleep 0.05; done
     exit 3
     ;;
+  *commits*)
+    echo "$text" > kept.txt
+    git add kept.txt
+    git commit -qm "$text"
+    hook ask Stop ',"last_assistant_message":"It is done"' > /dev/null
+    until [ -e '@ROOT@/leave' ]; do sleep 0.05; done
+    exit 0
+    ;;
   *holds*) while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done ;;
   *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
   esac

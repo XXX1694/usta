@@ -205,10 +205,15 @@ impl Drive {
         let Some(live) = self.live.get(&id).filter(is_this) else {
             return;
         };
-        if live.is_let_go {
-            if self.task(id).is_none_or(|task| task.step.is_over()) {
-                self.live.remove(&id);
+        let (session, is_let_go) = (live.session, live.is_let_go);
+        if self.is_over(id) {
+            self.live.remove(&id);
+            if self.sessions.get(&session).is_some_and(|it| it.is_active()) {
+                self.settles(session, None);
             }
+            return;
+        }
+        if is_let_go {
             return;
         }
         if self.task(id).map(|task| task.step) == Some(QueueStep::Limited) {
@@ -217,6 +222,13 @@ impl Drive {
         }
         self.falls(id, cause.unwrap_or(Cause::Crashed { code: 0 }))
             .await;
+        if self.is_over(id) {
+            self.live.remove(&id);
+        }
+    }
+
+    fn is_over(&self, id: QueueTaskId) -> bool {
+        self.task(id).is_none_or(|task| task.step.is_over())
     }
 
     async fn falls(&mut self, id: QueueTaskId, cause: Cause) {

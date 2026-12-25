@@ -84,6 +84,10 @@ impl Seat {
         held(&self.page)
     }
 
+    pub(crate) fn session(&self) -> Option<SessionId> {
+        self.session
+    }
+
     pub(crate) fn is_live(&self) -> bool {
         self.page().ended.is_none()
     }

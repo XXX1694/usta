@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
-    SessionId, Store, TaskPlace, TaskSession,
+    SendWhy, SessionId, Store, TaskPlace, TaskSession,
 };
 use ade_git::{GitError, Holders, Ports};
 use ade_project::Approvals;
@@ -114,10 +114,12 @@ impl Drive {
 
     fn in_use(&self) -> Vec<String> {
         let sessions = self.sessions.values().filter(|session| session.is_active());
-        let of_tasks = self.tasks.iter().filter(|task| !task.step.is_over());
+        let of_tasks = self.tasks.iter().filter(|task| task.holds_its_copy());
         let of_tasks = of_tasks.filter_map(|task| task.session_id);
+        let seated = self.desk.seats.live().into_iter();
+        let seated = seated.filter_map(|seat| seat.session());
         let all = sessions.map(|session| session.id).chain(of_tasks);
-        all.map(|id| id.to_string()).collect()
+        all.chain(seated).map(|id| id.to_string()).collect()
     }
 
     pub(super) fn prepares(&mut self, id: QueueTaskId) {
@@ -177,10 +179,9 @@ impl Drive {
         let Some(task) = self.task(id).cloned() else {
             return;
         };
-        let Some(session) = task
-            .session_id
-            .filter(|_| task.step == QueueStep::Preparing)
-        else {
+        let was_begun = task.step == QueueStep::Starting;
+        let is_awaited = was_begun || task.step == QueueStep::Preparing;
+        let Some(session) = task.session_id.filter(|_| is_awaited) else {
             return;
         };
         if let Some(port) = ready.port {
@@ -192,6 +193,7 @@ impl Drive {
             .publish(BusEvent::Session(Arc::clone(&session)));
         self.sessions.insert(session.id, Arc::clone(&session));
         match &ready.setup {
+            _ if was_begun => self.starts(id, &session, None, Some(SendWhy::Task)),
             Some(line) => self.sets_up(id, &session, line),
             None => self.is_set_up(id, None).await,
         }

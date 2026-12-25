@@ -89,6 +89,8 @@ impl Drive {
 
     fn checks_again(&self, id: QueueTaskId, task: &QueuedTask, session: Option<Arc<TaskSession>>) {
         let (Some(outfit), Some(session)) = (&self.outfit, session) else {
+            let gone = QueueNews::ChecksDidNotRun(String::new());
+            let _ = self.own.send(Word::News(id, gone));
             return;
         };
         let (approvals, project) = (self.grounds.approvals.clone(), task.project_id);
@@ -140,13 +142,14 @@ impl Drive {
     async fn was_cut(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
         let news = QueueNews::Fell(Cause::Cut);
         let moved = self.moves_with(id, news, Some(RunWhy::Mend)).await;
-        let (Some(moved), Some(session)) = (moved, session) else {
+        let Some(moved) = moved.filter(|moved| moved.task.step == QueueStep::Starting) else {
             return;
         };
-        if moved.task.step == QueueStep::Starting {
-            let conversation = session.agent_session.clone();
-            self.starts(id, &session, conversation.as_deref(), moved.sends);
-        }
+        let Some(session) = session else {
+            return self.prepares(id);
+        };
+        let conversation = session.agent_session.clone();
+        self.starts(id, &session, conversation.as_deref(), moved.sends);
     }
 }
 

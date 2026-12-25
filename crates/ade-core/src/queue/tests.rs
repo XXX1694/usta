@@ -100,6 +100,7 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
         (
             Starting,
             &[
+                ("not ready", Failed),
                 ("heard", Working),
                 ("not heard", Failed),
                 ("asks", Asked),
@@ -190,6 +191,16 @@ fn a_task_moves_as_the_contract_says_and_in_no_other_way() {
     }
     let named: Vec<QueueStep> = MOVES.iter().map(|(step, _)| *step).collect();
     assert_eq!(named, QueueStep::ALL);
+}
+
+#[test]
+fn a_copy_is_held_until_somebody_has_looked_at_its_task() {
+    for step in QueueStep::ALL {
+        let mut task = in_step(step);
+        assert!(task.holds_its_copy(), "{step:?}");
+        task.seen_at = Some(time::now());
+        assert_eq!(task.holds_its_copy(), !step.is_over(), "{step:?}");
+    }
 }
 
 struct Dice(u64);
