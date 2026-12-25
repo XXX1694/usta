@@ -10,7 +10,7 @@ use ade_project::settings_file;
 use ade_ui::cockpit::{CenterView, Choices};
 use ade_ui::{Shell, ids, new_session, sight, toasts};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::failing::{headline, offers};
 use crate::support::repo::Repo;
@@ -202,6 +202,7 @@ fn usta_leaves_every_project_on_one_press_and_takes_nothing_else_along(cx: &mut 
     fs::write(&file, "{ \"model\": \"opus\" }").unwrap();
     let ids_of = [stand.add(&shop, cx), stand.add(&blog, cx)];
     assert!(fs::read_to_string(&file).unwrap().contains("usta-hook"));
+    cx.simulate_resize(size(px(1440.), px(1600.)));
     stand
         .cockpit
         .update(cx, |cockpit, cx| cockpit.show_settings(cx));

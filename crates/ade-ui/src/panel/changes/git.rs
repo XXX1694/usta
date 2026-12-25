@@ -46,7 +46,7 @@ pub(super) fn review(
         .size_full()
         .child(div().flex_1().min_h_0().child(body))
         .children(without_its_file(panel, session.id, &view.files, cx))
-        .children(noted(panel, session.id, panel.commits_next(view, cx), cx))
+        .children(noted(panel, session.id, panel.a_fault_yields(view, cx), cx))
         .child(match asks {
             Some(asks) => asks,
             None => footer(panel, session, view, busy, cx).into_any_element(),
@@ -65,20 +65,20 @@ fn clean(view: &GitView, cx: &App) -> Div {
 pub(super) fn noted(
     panel: &Panel,
     session: SessionId,
-    commits_next: bool,
+    yields: bool,
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
     let cockpit = panel.cockpit.read(cx);
     let Some(mut note) = cockpit.git_note(session).cloned() else {
         if let Some(unread) = cockpit.fault_of_reading(session) {
             let notice = Notice::new(ids::GIT, unread, &panel.cockpit);
-            return Some(framed(notice, cx));
+            return Some(framed(notice.yields_when(yields), cx));
         }
         let shared = cockpit.fault_of_sharing(session)?;
         return Some(fault_block(session, shared, true, panel, cx));
     };
     Some(match note.fault.take() {
-        Some(fault) => fault_block(session, fault, commits_next, panel, cx),
+        Some(fault) => fault_block(session, fault, yields, panel, cx),
         None if panel.review.answers.has_said(session, &note.text) => return None,
         None => note_line(session, note, cx).into_any_element(),
     })
@@ -104,16 +104,12 @@ fn dismissing(session: SessionId, cx: &Context<Panel>) -> Button {
 fn fault_block(
     session: SessionId,
     fault: Fault,
-    written: bool,
+    yields: bool,
     panel: &Panel,
     cx: &Context<Panel>,
 ) -> AnyElement {
     let notice = Notice::new(ids::GIT, fault, &panel.cockpit).closed_by(dismissing(session, cx));
-    let notice = match written {
-        true => notice.yields_to_another_button(),
-        false => notice,
-    };
-    framed(notice, cx)
+    framed(notice.yields_when(yields), cx)
 }
 
 fn framed(notice: Notice, cx: &App) -> AnyElement {

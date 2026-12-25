@@ -2,6 +2,7 @@ use ade_core::SessionId;
 use ade_core::forge::{Check, Outcome, Pr};
 use ade_words::{self as say, figures};
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Role, SharedString, TestSupportExt, div};
@@ -12,7 +13,7 @@ use crate::cockpit::{Cockpit, Heard, order_of};
 use crate::focus::Keyboard as _;
 use crate::panel::Panel;
 use crate::tokens::{Type, radius, size, space};
-use crate::widgets::{dot, inline_icon, mono};
+use crate::widgets::{dot, inline_icon, mono, plain};
 use crate::{fill, ids};
 
 const ERROR: &str = "##[error]";
@@ -79,7 +80,7 @@ fn log_line(line: &str, cx: &App) -> AnyElement {
         None => (line, theme.foreground),
     };
     let line = mono(text.to_owned(), cx).w_full().text_color(ink);
-    line.into_any_element()
+    line.test_text(text.to_owned()).into_any_element()
 }
 
 fn log(panel: &Panel, check: &Check, server: &str, cx: &Context<Panel>) -> Option<AnyElement> {
@@ -156,7 +157,7 @@ fn row(
                 .min_w_0()
                 .truncate()
                 .text_color(ink)
-                .child(SharedString::from(check.name.clone())),
+                .child(plain(check.name.clone().into())),
         )
         .child(
             quiet(check.failed_step.clone().unwrap_or_default(), cx)
@@ -206,7 +207,7 @@ fn passed(
             cx.notify();
         }))
         .child(sign(&Outcome::Passed, cx))
-        .child(SharedString::from(told))
+        .child(plain(told.into()))
         .child(inline_icon(chevron).text_color(cx.theme().muted_foreground))
         .test_support()
 }

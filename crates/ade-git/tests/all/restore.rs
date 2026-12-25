@@ -93,9 +93,74 @@ fn a_file_that_changed_meanwhile_stops_the_whole_discard() {
 
     let taken = discard_every(&repo.root, &files);
 
-    assert!(matches!(taken, Err(GitError::Stale)));
+    let stopped = taken.unwrap_err();
+    assert!(matches!(stopped.error, GitError::Stale));
+    assert!(stopped.left.is_none(), "nothing was touched");
     assert_eq!(repo.read("story.txt"), edited);
     assert_eq!(repo.read("zebra.txt"), "written since\n");
+}
+
+fn patches(repo: &Repo) -> usize {
+    let shelf = repo.root.join(".git/usta/reverted");
+    fs::read_dir(shelf).map_or(0, Iterator::count)
+}
+
+#[test]
+fn a_discard_of_many_files_leaves_one_patch() {
+    let repo = Repo::new();
+    story(&repo);
+    for at in 0..5 {
+        repo.write(&format!("new_{at}.txt"), "fresh\n");
+    }
+    let files = changes(&repo.root).unwrap();
+    discard_every(&repo.root, &files).unwrap();
+    assert_eq!(patches(&repo), 1, "older ones are not pushed out");
+}
+
+#[test]
+fn without_a_place_for_the_patch_nothing_is_discarded() {
+    let repo = Repo::new();
+    let (_, edited) = story(&repo);
+    repo.write("new.txt", "fresh\n");
+    repo.write(".git/usta", "a file where the folder should be");
+    let files = changes(&repo.root).unwrap();
+    let stopped = discard_every(&repo.root, &files).unwrap_err();
+    assert!(stopped.left.is_none());
+    assert_eq!(repo.read("story.txt"), edited);
+    assert_eq!(repo.read("new.txt"), "fresh\n");
+}
+
+#[test]
+fn what_cannot_be_put_back_is_named_and_can_be_brought_back_later() {
+    let repo = Repo::new();
+    repo.write(".gitattributes", "middle.txt filter=agent\n");
+    repo.write("middle.txt", "one\n");
+    repo.write("zebra.txt", "one\n");
+    repo.commit_all("two files");
+    let writes = "[ -e .git/wrote ] || { echo agent > again.txt; echo more >> zebra.txt; touch .git/wrote; }; cat";
+    repo.git(&["config", "filter.agent.smudge", writes]);
+    repo.write("again.txt", "words of the person\n");
+    repo.write("middle.txt", "one and a half\n");
+    repo.write("zebra.txt", "two\n");
+    let mut files = changes(&repo.root).unwrap();
+    files.sort_by(|one, other| one.path.cmp(&other.path));
+    let paths: Vec<&str> = files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["again.txt", "middle.txt", "zebra.txt"]);
+
+    let stopped = discard_every(&repo.root, &files).unwrap_err();
+
+    assert!(matches!(stopped.error, GitError::Stale));
+    assert_eq!(repo.read("zebra.txt"), "two\nmore\n");
+    assert_eq!(repo.read("middle.txt"), "one and a half\n", "it came back");
+    assert_eq!(repo.read("again.txt"), "agent\n");
+    let left = stopped.left.expect("the words of the person are not lost");
+    assert_eq!(left.files, 1);
+    let kept = fs::read_to_string(&left.reverted.backup).unwrap();
+    assert!(kept.contains("words of the person"), "{kept}");
+
+    fs::remove_file(repo.root.join("again.txt")).unwrap();
+    restore(&repo.root, &left.reverted).unwrap();
+    assert_eq!(repo.read("again.txt"), "words of the person\n");
 }
 
 #[test]

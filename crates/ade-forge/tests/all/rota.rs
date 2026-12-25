@@ -220,7 +220,8 @@ fn github_that_thinks_is_asked_again_soon() {
             ..pr(&[Outcome::Passed])
         })
     };
-    assert_eq!(Day::with_a_pr().times(330, always), [0, 3, 9, 309]);
+    let rare = Day::with_a_pr().times(330, always);
+    assert_eq!(rare, [0, 3, 9, 21, 321]);
 }
 
 #[test]

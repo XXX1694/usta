@@ -1,6 +1,6 @@
 use ade_core::{ProjectId, SessionId};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Div, KeyDownEvent, Role, SharedString, Stateful, Window};
+use gpui_kit::{App, ClickEvent, Context, Div, KeyDownEvent, Role, SharedString, Stateful, Window};
 
 use super::Sidebar;
 use super::lines::Line;
@@ -41,9 +41,14 @@ impl Sidebar {
             .aria_label(name)
             .keyboard_ring(cx)
             .kept_by_keyboard()
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 this.walk.stand(spot);
-                this.press(spot, cx);
+                match spot {
+                    Spot::Session(id) if event.modifiers().alt => this
+                        .cockpit
+                        .update(cx, |cockpit, cx| cockpit.open_beside(id, cx)),
+                    _ => this.press(spot, cx),
+                }
             }))
             .when(self.walk.is_here(spot), |row| {
                 row.child(self.walk.sight_in(&self.scroll))

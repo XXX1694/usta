@@ -11,10 +11,12 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::support::device::{Notes, TwoPhones};
+use crate::support::wakeups::pass;
 use crate::support::{cockpit, feed, frame, open_on, open_session, wait_until, world};
 
 const IPHONE: &str = "ios:sim-1";
 const PIXEL: &str = "android:emu-1";
+const STANDS: usize = 40;
 
 struct Desk<'a> {
     shell: Entity<Shell>,
@@ -127,6 +129,16 @@ impl Desk<'_> {
             .update(self.cx, |cockpit, cx| cockpit.show_surface(surface, cx));
     }
 
+    fn coming(&mut self) -> usize {
+        let panel = self
+            .shell
+            .read_with(self.cx, |shell, _| shell.panel().clone());
+        panel.read_with(self.cx, |panel, cx| {
+            let screens = panel.screens(self.session.id).into_iter();
+            screens.filter(|screen| screen.read(cx).is_coming()).count()
+        })
+    }
+
     fn asks_again(&mut self) {
         let prompt = TraceEvent::new(
             self.session.id,
@@ -148,6 +160,24 @@ fn the_preview_goes_with_the_agent_from_phone_to_phone(cx: &mut TestAppContext) 
     assert_eq!(desk.shown(), Some(Surface::IosSim));
     desk.acts(None, PIXEL);
     assert_eq!(desk.shown(), Some(Surface::Android));
+}
+
+#[gpui_kit::test]
+fn the_next_phone_comes_out_of_the_one_before_and_then_nothing_moves(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.acts(None, IPHONE);
+    desk.passes(3);
+    assert_eq!(desk.coming(), 0, "the first one comes by itself");
+    desk.picks(Surface::Android);
+    pass(1, desk.cx);
+    assert_eq!(desk.coming(), 1);
+    pass(STANDS, desk.cx);
+    assert_eq!(desk.coming(), 0);
+
+    desk.cx.update(|_, cx| cx.set_reduce_motion(true));
+    desk.picks(Surface::IosSim);
+    pass(1, desk.cx);
+    assert_eq!(desk.coming(), 0, "with reduce motion it is there at once");
 }
 
 #[gpui_kit::test]

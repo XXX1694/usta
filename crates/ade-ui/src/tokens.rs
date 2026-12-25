@@ -3,6 +3,7 @@ use std::sync::{Arc, LazyLock};
 use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, point, px};
 
 pub mod answer;
+pub mod beside;
 pub mod commits;
 pub mod crew;
 pub mod cursor;
@@ -50,27 +51,27 @@ pub mod size {
     pub const ICON_SM: Size = at(14.);
     pub const MARK: Size = at(20.);
     pub const DOT: Pixels = px(8.);
-    pub const ROW_SM: Size = at(28.);
-    pub const ROW: Size = at(32.);
-    pub const CHECK: Size = at(34.);
-    pub const ROW_LG: Size = at(36.);
+    pub const ROW_SM: Size = at(28.).breathes(24., 32.);
+    pub const ROW: Size = at(32.).breathes(28., 36.);
+    pub const CHECK: Size = at(34.).breathes(30., 38.);
+    pub const ROW_LG: Size = at(36.).breathes(32., 40.);
     pub const ROW_XL: Size = at(40.);
     pub const SUBBAR: Size = at(44.);
     pub const HEAD: Pixels = px(52.);
-    pub const ROW_TWO: Size = at(48.);
+    pub const ROW_TWO: Size = at(48.).breathes(44., 54.);
     pub const KEY: Size = at(20.);
     pub const FIELD_INSET: Pixels = px(10.);
     pub const DIGIT: Size = at(8.);
     pub const STRIPE: Pixels = px(2.);
     pub const SIGN: Size = at(16.);
-    pub const CODE_LINE: Size = at(20.);
+    pub const CODE_LINE: Size = at(20.).breathes(18., 22.);
     pub const META_LINE: Size = at(18.);
     pub const QUESTION_LINE: Size = at(34.);
     pub const TITLE_LINE: Size = at(22.);
     pub const HEADLINE: Size = at(24.);
     pub const LIVING_LINE: Size = at(24.);
     pub const DISPLAY_LINE: Size = at(42.);
-    pub const PROSE_LINE: Size = at(27.);
+    pub const PROSE_LINE: Size = at(27.).breathes(24., 30.);
     pub const CHAPTER_LINE: Size = at(24.);
     pub const ASKED: Size = at(320.);
     pub const PLAN: Size = at(400.);
@@ -258,7 +259,7 @@ pub mod markdown {
 pub mod sheet {
     use gpui_kit::{Pixels, px};
 
-    use super::scale::{Size, at};
+    use super::scale::{Size, at, by_density};
 
     pub const MEASURE: Size = at(600.);
     pub const EDGE: Pixels = px(24.);
@@ -268,9 +269,7 @@ pub mod sheet {
     pub const SLIP_END: Pixels = px(12.);
     pub const RULE: Pixels = px(2.);
     pub const RULE_HANG: Pixels = px(14.);
-    pub const HALF: Pixels = px(13.);
-    pub const ENTRY: Size = at(26.);
-    pub const CHAPTER: Pixels = px(48.);
+    pub const ENTRY: Size = at(26.).breathes(24., 30.);
     pub const ANNOTATED: Size = at(620.);
     pub const LANE: Size = at(34.);
     pub const LANE_GAP: Pixels = px(18.);
@@ -279,6 +278,14 @@ pub mod sheet {
     pub const AIR_OVER_LETTERS: Pixels = px(6.);
     pub const ONE_OR_TWO_LINES: Size = at(64.);
     pub const LONG_WORD: Size = at(110.);
+
+    pub fn half() -> Pixels {
+        by_density([px(10.), px(13.), px(16.)])
+    }
+
+    pub fn chapter() -> Pixels {
+        by_density([px(36.), px(48.), px(60.)])
+    }
 }
 
 pub mod leaf {

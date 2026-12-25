@@ -1,10 +1,11 @@
 use ade_core::SessionId;
 use ade_core::forge::{Note, Pr, Thread};
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, TestSupportExt, div};
 
 use super::super::footer::quiet;
 use super::head;
@@ -13,7 +14,7 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::theme::layout;
 use crate::tokens::{Type, space};
-use crate::widgets::mono;
+use crate::widgets::{mono, plain};
 use crate::words::Words as _;
 
 const MOST: usize = 20;
@@ -42,12 +43,12 @@ fn said(note: &Note, place: Option<String>, cx: &App) -> AnyElement {
                         .type_body()
                         .font_medium()
                         .truncate()
-                        .child(SharedString::from(note.author.login.clone())),
+                        .child(plain(note.author.login.clone().into())),
                 )
                 .children(is_outside.then(|| quiet(say::pr::outside(), cx).flex_none()))
                 .children(place.map(|place| {
-                    let place = mono(place, cx).text_color(theme.muted_foreground);
-                    place.ml_auto().min_w_0().truncate()
+                    let named = mono(place.clone(), cx).text_color(theme.muted_foreground);
+                    named.ml_auto().min_w_0().truncate().test_text(place)
                 })),
         )
         .child(
@@ -55,7 +56,7 @@ fn said(note: &Note, place: Option<String>, cx: &App) -> AnyElement {
                 .w_full()
                 .type_body()
                 .line_clamp(layout::COMMENT_LINES)
-                .child(SharedString::from(note.text.clone())),
+                .child(plain(note.text.clone().into())),
         )
         .children(
             note.hid_something

@@ -113,7 +113,7 @@ impl TeamView {
         let is_still = cx.reduce_motion();
         let live = self.live(cx)?;
         let (picture, whole) = self.picture_now(&live, at, cx)?;
-        let session = self.cockpit.read(cx).selected_session()?;
+        let session = self.cockpit.read(cx).session_of_the_panel()?;
         let cast = Cast::of(&whole, &session.project_root);
         let is_a_film = self.film.is_some();
         let rewinds = self.rewinds(at, cx);
@@ -180,7 +180,7 @@ impl TeamView {
             before: view.before.as_deref().filter(|_| !is_a_film && !is_still),
         };
         let page = view.member.and_then(|key| {
-            let team = view.cockpit.read(cx).team()?;
+            let team = view.cockpit.read(cx).team_of_the_panel()?;
             view.page((team, key), (&picture, &cast), &eye, cx)
         });
         let body = page.unwrap_or_else(|| view.list(&around, &live, window, cx));

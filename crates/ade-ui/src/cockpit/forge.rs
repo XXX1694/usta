@@ -7,6 +7,7 @@ use ade_forge::{Doors, Keeper, News, Place};
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::{Cockpit, GitView};
+use crate::forge::doors_of_this_mac;
 
 const ORIGIN: &str = "origin/";
 
@@ -57,6 +58,11 @@ impl Forge {
 }
 
 impl Cockpit {
+    pub fn follow_the_prs_of_this_mac(&mut self, cx: &mut Context<Self>) {
+        let shell = self.terminals.read(cx).shell().to_owned();
+        self.follow_prs(Arc::new(doors_of_this_mac(shell)), cx);
+    }
+
     pub fn follow_prs(&mut self, doors: Arc<dyn Doors>, cx: &mut Context<Self>) {
         let Some(bus) = self.bus.clone() else {
             return;

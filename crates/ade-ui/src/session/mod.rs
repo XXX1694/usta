@@ -29,10 +29,12 @@ mod item;
 mod items;
 mod jump;
 mod keys;
+mod leads;
 mod leaving;
 mod life;
 pub(crate) mod notice;
 mod pages;
+mod pair;
 mod prompt;
 pub(crate) mod queue;
 pub(crate) mod reader;
@@ -68,24 +70,20 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::{AgentKind, AgentStatus, EventId, SessionId};
+use ade_core::{AgentKind, EventId, SessionId};
 use gpui_kit::component::input::{InputEvent, TextareaState};
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    TestSupportExt, Window, div, list,
+    Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription, Window,
 };
 
 use crate::board::Moved;
 use crate::cockpit::{Change, Cockpit};
-use crate::column_head;
 use crate::focus::Walk;
-use crate::ids;
 use crate::look::Look;
-use crate::motion::{Edge, Reveal, Toggles};
+use crate::motion::{Edge, Toggles};
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
@@ -141,6 +139,7 @@ pub struct SessionView {
     notice: notice::NoticeState,
     blank: blank::Blank,
     keeping: unsent::Keeping,
+    pair: pair::Paired,
     life: life::Life,
     _subscriptions: [Subscription; 10],
 }
@@ -166,12 +165,16 @@ impl SessionView {
         let subscriptions =
             [
                 cx.observe_in(&cockpit, window, |this, _, window, cx| {
+                    if this.is_behind() {
+                        return;
+                    }
                     this.follow_selection(window, cx);
                     this.follow_the_agent(window, cx);
                     this.flush_queue(cx);
                 }),
                 cx.subscribe_in(&cockpit, window, |this, _, change: &Change, window, cx| {
                     match *change {
+                        Change::Draft(_) | Change::HistoryRenewed if this.is_behind() => {}
                         Change::Draft(_) => this.take_drafts(window, cx),
                         Change::HistoryRenewed => this.keep_all_unsent(cx),
                         change => this.apply(change, window, cx),
@@ -257,6 +260,7 @@ impl SessionView {
             notice: notice::NoticeState::default(),
             blank: blank::Blank::default(),
             keeping: unsent::Keeping::default(),
+            pair: pair::Paired::default(),
             life: life::Life::default(),
             _subscriptions: subscriptions,
         }
@@ -273,26 +277,13 @@ impl SessionView {
     pub fn composer(&self) -> &Entity<TextareaState> {
         &self.composer
     }
-
-    fn shown_status(&self, cx: &App) -> AgentStatus {
-        self.shown
-            .and_then(|id| self.cockpit.read(cx).state().session(id))
-            .map_or(AgentStatus::Idle, |session| session.agent_status)
-    }
-
-    fn reveal(&self, key: EventId, window: &Window, cx: &App) -> Reveal {
-        Reveal::new(
-            &ids::timeline_detail(key),
-            self.is_expanded(key),
-            self.folds.since(key),
-            window,
-            cx,
-        )
-    }
 }
 
 impl Render for SessionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.is_behind() {
+            return self.stands_behind(window, cx);
+        }
         let view = self.cockpit.read(cx);
         let Some(session) = view.selected_session().cloned() else {
             return quiet(say::session::no_session_open(), cx).into_any_element();
@@ -327,7 +318,7 @@ impl Render for SessionView {
                 |at| at.size.width,
                 cx.entity(),
             ))
-            .child(self.header(&session, project.as_deref(), window, cx))
+            .child(self.head(&session, project.as_deref(), window, cx))
             .children(tasks::checklist(
                 &session,
                 (
@@ -338,33 +329,9 @@ impl Render for SessionView {
                 cx,
             ))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(if self.list.item_count() == 0 {
-                blank::blank(self, &session, window, cx)
-            } else {
-                div()
-                    .id(ids::SESSION_TIMELINE)
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.feed_keys(cx))
-                    .child(self.measured_feed())
-                    .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
-                    .child(sheet::measured(
-                        self.feed.clone(),
-                        |at| at.size.height,
-                        cx.entity(),
-                    ))
-                    .child(edge::clean_start(sheet, cx))
-                    .when(self.scrolled_under(&session), |feed| {
-                        feed.child(column_head::edge(cx).top_0())
-                    })
-                    .when(!self.follows_the_end(), |feed| {
-                        feed.child(column_head::edge(cx).bottom_0())
-                    })
-                    .test_support()
-                    .vertical_scrollbar(&self.list)
-                    .child(jump::watched(self, cx))
-                    .into_any_element()
+            .child(match self.list.item_count() {
+                0 => blank::blank(self, &session, window, cx),
+                _ => self.timeline(&session, sheet, window, cx),
             })
             .child(
                 v_flex()

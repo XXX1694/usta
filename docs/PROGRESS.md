@@ -1219,6 +1219,188 @@ What two reviews of the update found, all of it repaired:
 - `cargo test` in a workspace whose root is a package itself runs only that package, and nothing in the command says so: it still counts as the whole.
 - The code of a failed command is read from what Claude Code says ("Exit code 127").
 
+### 0.6.2: two chats side by side, 2026-12-25
+
+**sight-beside**
+
+- `cockpit/pair.rs`: `selected` is still the active session, so everything that asked for the open one asks for the active one. `Pair` holds the other, which half is active, the share of the left column and what `layout.json` remembers (`beside`).
+- `session/pair.rs`: the front `SessionView` never changes: it holds the message box, the drafts, the queue and the files. The second view only shows. When a column becomes active the two trade their feeds, so the scroll stays and nothing typed can reach the quiet one.
+- A cover lies over the quiet column: the first click only makes it active, the wheel still scrolls it. Focus that comes there with Tab makes it active too.
+- `cockpit/frame.rs`: what gives way first follows from what was asked for last (`Lead`). Two sessions take 440 each.
+
+**sight-panel-window**
+
+- `shell/apart.rs`: the window has a `Panel` of its own; what was written there (a commit message, a comment) and which files were seen are handed over both ways (`panel/apart.rs`).
+- While it is apart `Cockpit::panel_shown` is true and the main window keeps no room for it. Whoever wants to show the panel emits `PanelWanted`.
+- A terminal hears its focus in the window it stands in (`TerminalView::stands_in`).
+- `layout.json` keeps the place of the window (`panel_window`); it opens again with Usta. If its screen is gone it opens in the middle.
+
+**sight-next**
+
+- `Foot::of(&GitView, ..)` in `panel/changes/next.rs` is the one decision: the line, the next step and the others. `steps.rs` draws them. While a step answers ("Committing", "Committed") its button stays, then the next step comes.
+- A branch counts as sent only on a copy of its own, `origin/<branch>`: a new worktree that follows `origin/main` has nothing to push.
+- `GitAction::Get` brings the newer commits in and does nothing after it.
+- `ade_git::discard_every` stops at the first file that changed since the look and puts the others back. `begin_branch` makes a branch and stands on it with the edits.
+- `cockpit/review/perform.rs` holds what each action does, its words are in `words/git.toml`.
+
+**sight-files**
+
+- The list is a part of the first row of `Shelf` and scrolls away with it. Its height is counted, not measured (`index::height`), so the first file can be led to under it.
+
+**sight-rest**
+
+- `SessionView::leads` says that the main action is in the chat: an open card, a notice with a repair, or a draft. `Panel` keeps it as `chat_leads`; `Panel::leads` adds a comment with words and an agent at work. `Words::first(leads, ..)` draws the filled or the neutral block. In the feed only the last card that waits is filled, in the quiet column none; the card of the Team tab leads while the chat shows no card. Test `one_filled`: every scene, three tabs, with and without a draft.
+- `Cockpit::panel_session` is the session of the panel: the pinned one while the panel is apart, else the active one. Everything in `panel/`, `team/` and the surfaces of Preview asks for it. `in_use` keeps its history and its git alive. Whoever asks for the panel by a command (`reveal_panel`) lets go of the pin. The place is kept as `panel_stays_with` in `layout.json`.
+- An action with a known session keeps the panel on it (`show_panel_of`, `reveal_panel_of`): Run, Setup, git in the terminal, Open terminal, a file named by the Team tab. In the panel's window the keys of the tabs, of the terminal and of Run act in its own session (`PanelWindow`). `PanelWanted::types` gives the keyboard to the terminal in the window where it stands.
+- A draft that is offered to a session that is not open goes to its kept words at once (`SessionView::takes_in`), so it is there after a restart too.
+- `ade_git::discard_every` answers with `Stopped { error, left }`: `left` is what could not be put back, as a patch of its own.
+- Spending: a session that was in the store before migration 14 has the mark -1 and begins with its first total uncounted; every other first total counts. After `/clear` Claude Code begins from nothing, `cleared_at` tells it. Whether `--resume` begins anew is not documented.
+- `PRAGMA secure_delete` is on for every connection of the store. `FAST` was not enough: it leaves freed pages as they were. FTS5 refuses its own `secure-delete` for a table with `contentless_delete`, so the words leave the index by our merge (`forget_the_deleted`), and the pages it frees are zeroed. Copies of the history that were made before an update keep what was deleted after them.
+- `glass/passing.rs`: the old picture goes in 60 ms, the contour travels 430, the new picture comes from the 90th for 240.
+- `signal/closing.rs` remembers per session whether it waited, so a row that changes its place still closes its circle.
+- Scenes `home-away` and `win`; a scene has a store in memory, so search in talks and Usage work in the demo (`stage/memory.rs`).
+- `tests/perf/pair.rs` measures two chats beside each other.
+
+**sight-usage**
+
+- The store keeps what each session adds to its cost, by day and model (`spending`, `spending_totals`, schema 14). It counts from the day of the update on: what an older session cost before is not known by day. A deleted session leaves only its sum.
+- The parts always make the whole to the cent, what is not shown or not known any more is "Other".
+
+**sight-wing**
+
+- `Timeline::recovered` tells the check that was red and is green, while no other check is red. A goal that is reached is not heard yet: Claude Code tells Usta nothing about it. A merged PR waits for the servers.
+- The wing is played once for a check, when the window is in front, within ten minutes. In a chat narrower than 620 there is no room left of the eagle: only the words come.
+
+**look-own**
+
+- `look/shade.rs` counts in OKLCH and moves an ink away from its ground until it reads. `look/pairs.rs` holds the least contrasts, the tests read the same numbers. `look/accent.rs` dyes a look with an accent. A colour closer than 25° to amber or red is refused, it means something else.
+- `look/own.rs` reads a theme file, `look/write.rs` writes one, `look/shelf.rs` keeps `themes/*.toml` beside `settings.json`. Files are read at start and each time the window comes to the front. The id of such a theme is `own:<file>`.
+- `look/font.rs`: a font is kept by a plain name (`system`, `New York`, `monospaced` or a family). macOS has no family called New York, it is `.AppleSystemUIFontSerif`. Avenir Next and Trebuchet MS are not offered, they lack the Kazakh letters.
+- Unlike the paper, there is no `.last.toml`: a theme that broke while Usta was closed starts from black, or from the light one of the day.
+
+**look-pace**
+
+- `at(32.).breathes(28., 36.)` is a size that follows the density, `at(32.)` does not. `sheet::half()` and `sheet::chapter()` are the air of the chat. `USTA_DENSITY=tight|roomy` shows a density to the driver.
+
+**night-veil**
+
+- 2026-12-25. **A veil over the bus** (`ade-core/src/veil/{values,over}.rs`, `ade-bridge/src/engine/hushed.rs`). Every event passes it before anybody hears it, so the window, the store and the phone get the same hidden text.
+  - Hidden are the values of the private files of the folder (`is_private`, now in `ade-core`), keys that show by their beginning (`ghp_`, `sk-`, …), keys of a server between BEGIN and END, and a name with a password in an address.
+  - What a tool reads from a private file or writes into it is not told at all, only that it did and how many lines changed.
+  - The values are read into memory when Usta meets the folder, again with every message, and before the event of a tool that names a private file is told. They are written nowhere, a print of them shows only their number.
+  - Ordinary values stay readable: under eight letters, addresses of this Mac, folders, names of environments, words without a digit whose name does not say it is a secret.
+  - The answers of the person go to the agent as they are.
+
+**night-ports**
+
+- 2026-12-25. **Every worktree has ten ports of its own** in 42000–48999 (`ade-git/src/ports.rs`, table `copy_ports`). The block is bound to the folder of the worktree and stays with it; a worktree that is gone gives it back at the next hand-out or cleaning.
+  - The agent, Run and Setup of a worktree get `USTA_PORT`, `USTA_PORTS` and `PORT`. The project folder gets none of them, and a Usta started from a worktree does not hand its own on.
+  - Before each Run the first port is asked on 127.0.0.1 and ::1. A server of the same session that was just stopped has 2 s to let go. If somebody else has the port, the worktree moves to the next free block, and the preview says so until the next run.
+  - **The address of the preview:** what the server of this session said while it runs, else `run.preview` with the port of the worktree. An address on another host stays as it is. What an ended server had said is forgotten in a worktree, so nobody's page on 5173 shows there.
+  - Vite, Astro and Angular do not read `PORT`. The suggested command tells them: `npm run dev -- --port ${USTA_PORT:-5173}`. A project that sets its own port, starts several programs, or a Mac whose shell is fish gets the command as before. Commands that were approved already are not touched.
+
+**night-env**
+
+- 2026-12-25. **The window about files that stay** (`cockpit/slots/along.rs`, `session/along.rs`). Git ignores `.env`, so a new worktree has none. Usta says so once for a project, above the message field of its first new worktree, with the names and never the contents.
+  - "Bring them along" writes `.worktreeinclude` with these names, each one anchored to its place, and puts the files into this worktree at once (`Pool::brings_along`). A list that is there already is never touched. The person commits it.
+  - "Not needed" is kept for the project on this Mac (`files-left/<project>` beside the approvals) and nobody asks again. The page of the project, tab Worktrees, still offers the files.
+  - Files of a list that did not come (too big without APFS clones, a link out of the project, changed in the worktree) are named in the same place with the reason.
+- Nothing is asked in a project that has the list, and nothing when no private file is ignored.
+
+**sight-chat**
+
+- `crew/order.rs` puts the members in the order of the tree, the indent (`depth_of`) already spoke of it.
+- `GitError::NoFolder` parts a folder that is gone from a folder without git: Commits offered "Set up git" for a project that was moved, now it offers to find the folder.
+- `crew/sight.rs`: while the list of agents opens, the chat goes up with it, until the list ends 12 over the foot or its head stands on top.
+
+**release-062-headline**
+
+- 2026-12-25. **Linux compiles for the Mac.** `compile.yml` runs clippy of the whole program for `aarch64-apple-darwin` on `ubuntu-latest` (`scripts/for-the-mac.sh` stands in for the C compiler and the Metal shaders, which clippy never links): 20 to 60 s, no queue for a Mac. A commit that begins `compile: ` is only compiled; any other also runs the tests of what it touches on the Macs. A release asks `scripts/green.sh` for a run in which lint, crates and window all passed.
+- A version has a headline of at most 24 letters in English and Russian in `scripts/release/headlines.txt`; `notes.sh` puts it into the page of the release as a comment, and the row of an update shows it (`Offer::headlines_in`). A test asks for the headline of the version in `Cargo.toml`.
+
+**bridge-frozen**
+
+- 2026-12-25. **A frozen Usta refuses as a busy one does** (`ade-bridge/src/forwarder.rs`, words in `refusals.rs`). It takes the connection and says nothing, not even to `/alive`: `PreToolUse` is refused for a minute, then let go for 30 s at a time as before. An agent of the host is refused without an end, and the mark `endpoint.stalled` does not let it by. A status line, a kept file or a start of a session that meets a frozen Usta leaves a mark of its own, `endpoint.frozen`: it spares them the next 30 s and silences no guard.
+- Waiting longer is no way out: a guard has 10 s in the settings of Claude Code, and Claude Code runs the call when a hook is late.
+- An answer of the bridge ends the rest of every hook that gave up before it, and rests that overlap are one line in the journal (`ade-bridge/src/rested.rs`). Seen in the four-hour soak: eight lines for one stop, which fell on the seconds `vmmap` and `heap` looked at Usta.
+
+**editor-told**
+
+- 2026-12-25. **Every saved line that is gone is told (C-05).** The race failed once on a slow Mac of GitHub: "nobody told of theirs 0". Its seed gives the whole story: the agent wrote a line at the end of the file that the save was just exchanging, it came to the person a moment later (`Taken::late`) and was saved with the next save; then the agent wrote over it what it had read before that save. In that run the answer did name both places, only the race did not listen. But when the agent's line stands in the same place, the answer was silent for every file but a private one.
+- `Basis::meets` names every place now whose saved lines are gone (`Overwritten::places`), and says of each whether it is what it was before the save (`is_as_before`): then the agent surely wrote from an old copy. Otherwise he may as well have rewritten the lines on purpose; that deserves a quieter word on the screen, not silence.
+- The race asks for it: in the lanes with an open tab every line that left the screen, of the person or of the agent, has to be named.
+
+**host-changes**
+
+- 2026-12-25. **The window says what changes in a session (for step 7 of N-01).** Nine places in the cockpit copied a whole `TaskSession`, changed a field and published the copy. They now go through `Cockpit::change(id, SessionChange)`, a small list of what a window may change: how it settled, a note, a trouble that is over, mode, effort, model, branch and diff, folder. Nothing looks different: the window still applies it at once and publishes the session.
+- With a host the same change goes over the wire as `BusEvent::Change`, and the host applies it to its own copy. Two sides that write at the same moment then no longer undo each other's fields.
+
+**host-history**
+
+- 2026-12-25. **The window writes through its host (step 7 of N-01, second part).** With `USTA_HOST=1` the window opens the store only to read (`storage/far.rs`); marks, deletions, commits, unsent words and a new history go to the host as `StoreAsk`, everything else as events. `Keeps` (`pen.rs`) is either the own recorder or the link, and the rest of the window does not know which.
+- A window sends a copy of a session only once, when it makes the session. After that it asks for a `SessionChange`; the host refuses copies of a session it knows, since it is the only one that publishes them.
+- Who reads again waits until the host has written (`Writes::asked_through`): what the window said before is sent first, then the question whether everything is on the disk.
+- A history that is shut, damaged or being copied looks the same as before, `history_damage.rs` and `history.rs` run against both.
+- The host writes into the journal of its window (F-09).
+
+**host-launch**
+
+- 2026-12-25. **What starts an agent lives in the host's crate (piece 3 of the Night).** `ade_host::launch::Kit` makes the line of a new or a resumed session: the shell, Claude Code's place, the status line, the tools and the compacting. The window makes a kit from its settings and starts agents as before; a kit can be written down, the id of the session is filled in at the start, so the host can start an agent when no window is there. The prompts of an orchestrating session moved along (`docs/HARNESS.md`).
+- `ade_host::exit` says why an agent ended, from the code, the signal and its last lines. `ade_host::copies::Yard` prepares a copy of the project: the slot, the branch, the hooks. Both are used by the window today and by the queue next.
+- Nothing changes for the person.
+
+**host-leaving**
+
+- 2026-12-25. **Leaving with a choice (step 9 of N-01, N-03).** With a host, ⌘Q counts what goes on: agents at work, agents that wait for the person, other programs. "Leave them working" has the focus and only closes the window, "Stop all and quit" ends every program at the host (SIGHUP, after 3 s SIGKILL) and waits up to 5 s. If nothing is at work, idle agents are stopped without a question, as today. Logging out, restarting and shutting down the Mac ask as before and stop everything.
+- A scenario that plays on a device still asks the old question: it needs the window.
+- Without a window: `usta-host stop --data <folder>`.
+- Not here yet: Usta staying in the Dock without a window, notifications of the host, the sentence about a Mac that stays awake (piece 11), "When I quit" in Settings.
+- **While no host is there** (`link/away.rs`): what the person types, and a terminal that was asked for, wait for the next connection, up to 1 MiB. After the third attempt (about a second) the typing is told back, waiting terminals say why, and if the lock says that the host is dead its tabs end at once instead of looking alive. A link that was dropped stops knocking.
+- Somebody who scrolled up stays at the same lines when the host sends the whole screen anew; a selection is lost then.
+- What a program did not take has two sentences: paste it again, or, over 8 MiB, save it in a file. The words of the host, also those of `usta-host stop`, are in `host.toml`; the command speaks the language of `LANG`.
+
+**host-ledger**
+
+- 2026-12-25. **The host writes the history (step 7 of N-01, first part).** `usta-host run --data <folder> --store <file>` opens the store, updates it if needed, puts to rest every session the last host took along (all of them, not the last 48), writes down what comes over its bus and holds the bridge at a socket. Without `--store` it holds terminals only. The window does not use this yet.
+- Everything a window says goes through one clerk, in order: events to the bus, `SessionChange` to the host's own copy of the session, `StoreAsk` (commit, marks, delete, unsent, new folder) to the store with an answer. Typing does not wait for the store.
+- `Welcome.ledger` and the frame `Ledger` say whether the history is being opened, open or shut and why. If it is shut, terminals work, writes are refused with the reason.
+- Moved to `ade-core`: `rested`, `Tidies`. The host's log is `host/host.log`, emptied at the next start once it is over 1 MiB.
+- Tools without a window answer "The Usta window is closed"; the way to the window is the next part.
+
+**host-reopen**
+
+- 2026-12-25. **The next window finds what the last one left running (step 8 of N-01).** The host keeps with every terminal what the window said it is (`Spawn.about`: agent, shell, Run, Setup, Push, with its command and folder) and tells it in `Welcome.terminals`. A new window reads the history, opens these tabs again on the snapshot of the host, and asks the host for the living sessions as they are now: what is not in the store (when the agent was last heard, its mode, its helpers) comes from there.
+- Found terminals say `Found`, not `Started`: a session in the middle of a turn stays in the middle of its turn.
+- A card that waits at the host waits in the next window too, with its whole command, and it can be answered there. Rows of a living session are not closed when they are read from the store: the host closed the dead ones when it began. If something of a session was heard before its history was read, both are put together.
+- An answer the host did not take (it is another host by now, or the card was not shown to this window) brings the card back and says so.
+- `far_kill.rs` holds N-02 with real processes: the window is killed with `kill -9` in the middle of a turn, the stand-in agent goes on, asks while nobody looks, and the next window shows the whole turn and answers the card. It is a `sharp_` test and needs `usta-host` beside `ade-ui`.
+
+**host-tools**
+
+- 2026-12-25. **The window lends its tools (step 7 of N-01, third part).** Devices, previews and drawings need a window, the bridge that agents talk to is at the host. The window says `LendTools`, the host asks it with `ToolAsk` and gets `ToolAnswer`; with several windows the last one that came is asked. Without a window a call answers "The Usta window is closed", and a call that waited when the window went is answered the same.
+- What a tool did (a step on a device, a drawing, a message) is told to the host as an event of the window; other rows are refused from a window.
+- A host that cannot stand up: after three attempts a terminal that waits for it says why, and it is not started later behind the person's back.
+- **What happens to the bridge of the host is told in the window.** The host sends `Falls` (frame 78) at the start and at every change, `Link::falls` hands it to `Cockpit::hears`: a socket that was taken away, an agent that is not heard, a time without checks are the same lines as before. A new host starts its count anew, which is not a new fall. If the socket was taken away while no window was there, the host remembers it and tells the next window once; a host that ends before a window comes does not tell it.
+
+**look-words-last-look**
+
+- `segmented_within(room, …)` measures its words: when they do not fit it takes the air between them first, then the figures. The head of the team goes on to a second line, the board of devices keeps only its sign, the buttons under the changes wrap.
+- `tests/all/wide_words.rs` walks the chat, the team and the preview through both tongues, 100 to 130 % and three windows.
+
+**night-points**
+
+- 2026-12-25. **Points to go back to know whose the files are** (`ade-git/src/checkpoint/{foresee,mine}.rs`, `ade-bridge/src/engine/keeper.rs`). There is no window yet, this is what it will stand on.
+  - `Checkpoints::foresee` tells what a return would do and changes nothing: what becomes as it was, what goes, what comes again, what stays and why (ignored, too large, a repository of its own), whose changes they are, and a mark of the files as they were seen.
+  - `go_back_as_seen` refuses when the files changed after the look (`ChangedMeanwhile` with their names) and leaves the files it is told to leave. "Undo" is a return to the point it kept before.
+  - Besides the point before each message there is a mark when the agent comes to rest, and one when it goes on by itself. What changed between a rest and the next message is the person's; a file both changed is the person's as a whole. A turn that has no mark at its end says that nobody knows (`knows_mine`).
+  - The marks are taken one after another in the order of the session, so a quick next message cannot come before the end of the last turn.
+- Points are kept for 30 days, 200 for a session, and as long as the store of a folder is under 1 GiB. Then the oldest go.
+
+**program**
+
+- 2026-12-25. **Programs of others are run from one place.** `Program`, `find_program` and `Leash` moved from `ade-devices` to `ade-core::program`; `ade-devices` turns their errors into its own and behaves as before, except that a limit now ends the whole process group and not only the program itself. `Program::ask` gives the exit code and both voices, `asked` turns a failure into `Lack`: what is missing, and `Lack::remedy`, what can be pressed. `unattended` closes every way to ask a person (closed input, a session without a terminal, `GH_PROMPT_DISABLED` and its like), `as_in_the_terminal` starts the program through the login shell, so that a `GH_TOKEN` that only stands in `.zshrc` reaches `gh` without Usta reading it. An answer is bounded (64 MB, `at_most`): a flood ends at its bound, not at the time limit.
+- `crates/ade-core/tests/shared/pretend.rs` is the one stand-in for `gh`, `glab`, `docker`, `claude`, `lsof` and `ssh` in tests: it answers in turn, stays silent, hangs, floods, and writes down every call. A call that would show a key, remove something or merge past the rules fails the test by itself (`Called::is_forbidden`).
+
 ## Known issues
 
 - When the history on the disk is found broken and a new one is begun, it starts from what the window holds. For a chat aside that is what it held when the damage was found: its last 450 to 600 events, not up to 1500 rows.
@@ -1275,6 +1457,18 @@ What two reviews of the update found, all of it repaired:
 - A check with a stash that puts files of the merge back without a reset (`git stash push <paths>`, `git stash -p`, a formatter that undoes a change of spaces), or in a project without a log of HEAD (`core.logAllRefUpdates=false`), is taken for a disturbance. The files stay as they are.
 - An edit a person makes without touching the index while such a check runs is written over by the `git reset --hard` of the check itself, as with `git merge` in a terminal.
 - A check that is stopped while it holds `index.lock` leaves the file behind. Usta then waits 2 s for the lock to go by itself and looks for about 0.4 s for a program that has it open, before it takes the lock away (`leftover.rs`). With the processor nearly taken away from it, clearing one took 15 s in one measurement.
+- A value that is short, encoded or cut into pieces is not recognised.
+- A value of a private file with letters and digits is hidden everywhere, also when it is no secret, such as the name of a region.
+- Not in this piece: a card before the agent commits `.env`, a private file that is taken into a commit from the window only when it is marked, and a worktree with a loose `.env` that is not used again.
+- What was written before this version stays as it is.
+- A server that neither reads `PORT` nor says its address is looked for on the port of the worktree and not found there. `$USTA_PORT` in the dev command helps.
+- When the agent of a worktree has started the server itself and a person presses Run too, the port counts as taken and the second server gets the next block.
+- Cookies on `localhost` do not know ports. The browser of the preview has a profile of its own for each start, a page opened in the person's browser shares them.
+- "Bring them along" on the page of the project only writes the list. Worktrees that stand already get the files when they are given out again.
+- An agent that was started before the files came does not know about them until it looks.
+- What a person changes while the agent works counts as the agent's.
+- What the agent changes in the first moment after it goes on by itself may count as the person's. It is left alone then, not lost.
+- The points of a folder grow with every turn now, not only with every message.
 
 ### Open questions from design pass 2
 

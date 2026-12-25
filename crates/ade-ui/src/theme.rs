@@ -34,6 +34,9 @@ pub mod layout {
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
     pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
+    pub const PANEL_WINDOW_WIDTH: Pixels = px(720.);
+    pub const PANEL_WINDOW_HEIGHT: Pixels = px(800.);
+    pub const PANEL_WINDOW_LEAST: Pixels = px(480.);
     pub const REACHABLE_WIDTH: Pixels = px(200.);
     pub const REACHABLE_HEIGHT: Pixels = px(52.);
     pub const REFUSAL_WIDTH: Pixels = px(440.);

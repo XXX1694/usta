@@ -65,7 +65,7 @@ impl Steps<'_> {
         let pr = foot.pr.as_ref().map(|pr| pr.id.clone());
         let server = pr.as_ref().map_or("", |pr| pr.repo.kind.name());
         let rests = self.busy || step.rests();
-        let leads = matches!(step, PrStep::Merge { .. }) && self.is_free();
+        let leads = self.panel.leads_with_a_step(cx);
         let session = self.session.id;
         let is_given = step.gives() && self.panel.was_given_now(session, cx);
         let deed = self.panel.cockpit.read(cx).pr_deed(session);
@@ -77,9 +77,10 @@ impl Steps<'_> {
             None => step.label(server, called(self.session.agent)),
         };
         let button = Button::new(ids::CHANGES_PR).label(label);
-        let button = match rests || leads {
-            true => button.commit(rests, cx),
-            false => button.offered(cx.theme().foreground, cx),
+        let button = match step {
+            PrStep::Merge { .. } => button.first(leads, rests, cx),
+            _ if rests => button.commit(true, cx),
+            _ => button.offered(cx.theme().foreground, cx),
         };
         button
             .font_weight(FontWeight::MEDIUM)

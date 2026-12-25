@@ -103,17 +103,25 @@ pub fn place_of(window: &Window, cx: &App) -> Option<WindowPlace> {
     })
 }
 
+fn least_window() -> Size<Pixels> {
+    gpui_kit::size(layout::WINDOW_MIN_WIDTH, layout::WINDOW_MIN_HEIGHT)
+}
+
 pub fn placed_on(place: &WindowPlace, screen: Size<Pixels>) -> Option<Bounds<Pixels>> {
+    placed_at_least(place, least_window(), screen)
+}
+
+fn placed_at_least(
+    place: &WindowPlace,
+    least: Size<Pixels>,
+    screen: Size<Pixels>,
+) -> Option<Bounds<Pixels>> {
     let figures = [place.x, place.y, place.width, place.height];
     if !figures.iter().all(|figure| figure.is_finite()) {
         return None;
     }
-    let width = px(place.width)
-        .max(layout::WINDOW_MIN_WIDTH)
-        .min(screen.width);
-    let height = px(place.height)
-        .max(layout::WINDOW_MIN_HEIGHT)
-        .min(screen.height);
+    let width = px(place.width).max(least.width).min(screen.width);
+    let height = px(place.height).max(least.height).min(screen.height);
     let (x, y) = (px(place.x), px(place.y));
     let seen = (x + width).min(screen.width) - x.max(px(0.));
     let reachable = seen >= layout::REACHABLE_WIDTH
@@ -126,13 +134,21 @@ pub fn placed_on(place: &WindowPlace, screen: Size<Pixels>) -> Option<Bounds<Pix
 }
 
 pub fn restored(place: Option<WindowPlace>, cx: &App) -> Option<(DisplayId, Bounds<Pixels>)> {
+    restored_at_least(place, least_window(), cx)
+}
+
+pub fn restored_at_least(
+    place: Option<WindowPlace>,
+    least: Size<Pixels>,
+    cx: &App,
+) -> Option<(DisplayId, Bounds<Pixels>)> {
     let place = place?;
     let display = cx.displays().into_iter().find(|display| {
         display
             .uuid()
             .is_ok_and(|uuid| uuid.to_string() == place.display)
     })?;
-    let bounds = placed_on(&place, display.bounds().size)?;
+    let bounds = placed_at_least(&place, least, display.bounds().size)?;
     Some((display.id(), bounds))
 }
 
