@@ -308,9 +308,7 @@ impl Render for SessionView {
             return quiet("No session open", cx).into_any_element();
         };
         let project = view.state().project_of(&session).cloned();
-        if self.folds.moving(cx) || self.crews_move(cx) {
-            self.list.pause_following_tail();
-        }
+        self.stand_while_rows_open(window, cx);
         self.stand_while_it_settles();
         self.texts.turn();
         self.step_into_feed(window, cx);

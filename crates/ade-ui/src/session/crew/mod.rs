@@ -1,7 +1,8 @@
 mod block;
 mod disc;
-pub(crate) mod order;
+mod order;
 mod row;
+mod sight;
 mod told;
 
 pub(super) use block::block;
@@ -23,6 +24,7 @@ pub(super) struct Crews {
     open: HashSet<EventId>,
     folds: Toggles<EventId>,
     places: Places,
+    opened: Option<sight::Opened>,
 }
 
 pub(super) enum Part {
@@ -124,7 +126,9 @@ impl SessionView {
     }
 
     pub(super) fn toggle_crew(&mut self, lead: EventId, ix: usize, cx: &mut Context<Self>) {
-        self.turn_crew(lead, !self.is_crew_open(lead), cx);
+        let opens = !self.is_crew_open(lead);
+        self.turn_crew(lead, opens, cx);
+        self.crews.opened = opens.then(|| sight::Opened::at(ix));
         self.walk.stand(super::walk::Spot::Crew(lead));
         self.goes_elsewhere();
         self.list.remeasure_items(ix..ix + 1);

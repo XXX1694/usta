@@ -11,8 +11,11 @@ pub(crate) fn open(path: &Path) -> Result<gix::Repository, GitError> {
     } else {
         gix::open::Options::default()
     };
-    let repo = gix::discover_opts(path, Default::default(), options)
-        .map_err(|_| GitError::NotARepository(path.to_path_buf()))?;
+    let repo =
+        gix::discover_opts(path, Default::default(), options).map_err(|_| match path.is_dir() {
+            true => GitError::NotARepository(path.to_path_buf()),
+            false => GitError::NoFolder(path.to_path_buf()),
+        })?;
     if repo.workdir().is_none() {
         return Err(GitError::NotARepository(path.to_path_buf()));
     }

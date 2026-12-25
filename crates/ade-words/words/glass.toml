@@ -1,0 +1,19 @@
+[you]
+en = "You"
+ru = "Вы"
+
+[you_have_it]
+en = "You have it"
+ru = "Управляете вы"
+
+[agent]
+en = "Agent"
+ru = "Агент"
+
+[agent_uses_it]
+en = "Agent is using it"
+ru = "Управляет агент"
+
+[agent_waits]
+en = "You have it, the agent waits"
+ru = "Управляете вы, агент ждёт"

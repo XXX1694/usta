@@ -16,7 +16,6 @@ use crate::widgets::{dot, row_icon};
 use crate::words::Words as _;
 
 const LIVE: &str = "Live";
-const STILL: &str = "Live, nothing moves";
 const STILL_NOTE: &str = "Nothing changes on the screen";
 const SLOW: &str = "Just started";
 const SLOW_NOTE: &str = "Its first seconds are slow";
@@ -83,7 +82,7 @@ impl Screen {
             },
             State::Live if self.is_still() => Said {
                 note: Some(STILL_NOTE.into()),
-                ..quiet(STILL.into())
+                ..quiet(LIVE.into())
             },
             State::Live => Said {
                 color: theme.success,

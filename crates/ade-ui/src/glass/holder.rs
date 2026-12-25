@@ -1,5 +1,6 @@
 use ade_devices::live::Live;
 use ade_mcp::News;
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
@@ -18,9 +19,6 @@ use crate::tokens::space;
 use crate::widgets::dot;
 use crate::words::Words as _;
 
-const YOU: &str = "You";
-const AGENT: &str = "Agent";
-const AGENT_WAITS: &str = "You, the agent waits";
 const TAKE_OVER: &str = "Take over";
 const TAKE_OVER_NOTE: &str = "The agent waits while you use the screen";
 const GIVE_BACK: &str = "Give back";
@@ -80,10 +78,10 @@ impl Screen {
 
     pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
         if self.live().hold().is_held() {
-            let name = if self.is_waited_for() && !self.is_narrow() {
-                AGENT_WAITS
-            } else {
-                YOU
+            let name = match (self.is_narrow(), self.is_waited_for()) {
+                (true, _) => say::glass::you(),
+                (false, true) => say::glass::agent_waits(),
+                (false, false) => say::glass::you_have_it(),
             };
             return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
         }
@@ -96,7 +94,13 @@ impl Screen {
                 let ink = cx.theme().muted_foreground;
                 self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink))
             }
-            None => self.held_by(sign, SharedString::from(AGENT)),
+            None => {
+                let name = match self.is_narrow() {
+                    true => say::glass::agent(),
+                    false => say::glass::agent_uses_it(),
+                };
+                self.held_by(sign, SharedString::from(name))
+            }
         }
     }
 
