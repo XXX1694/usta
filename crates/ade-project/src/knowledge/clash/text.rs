@@ -36,6 +36,12 @@ pub fn pages(known: &Knowledge) -> Vec<Page<'_>> {
         .collect()
 }
 
+impl<'a> Page<'a> {
+    pub fn new(source: &'a Source, whole: String) -> Self {
+        Self { source, whole }
+    }
+}
+
 impl Page<'_> {
     pub fn text(&self) -> Text<'_> {
         let mut heading = "";
