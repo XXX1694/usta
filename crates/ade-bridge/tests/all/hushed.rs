@@ -154,3 +154,126 @@ async fn a_command_that_only_names_a_private_file_keeps_its_words() {
     let told = all_told(&rig);
     assert!(told.contains(command) && told.contains(printed), "{told}");
 }
+
+async fn told_after(command: &str, printed: &str, files: &[(&str, &str)]) -> String {
+    let mut rig = rig().await;
+    let folder = repository();
+    for (name, text) in files {
+        std::fs::write(folder.path().join(name), text).unwrap();
+    }
+    works_in(&mut rig, folder.path()).await;
+    rig.told("PreToolUse", asked("1", command)).await;
+    rig.told("PostToolUse", ran("1", command, printed)).await;
+    says(&mut rig, &format!("Now I know {MARK}.")).await;
+    all_told(&rig)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_value_printed_with_its_name_is_never_told() {
+    for (command, printed) in [
+        ("printenv", format!("HOME=/Users/dev\nJIRA_TOKEN={MARK}\n")),
+        (
+            "docker inspect web",
+            format!("  \"Env\": [\n    \"DB_PASSWORD={MARK}\",\n"),
+        ),
+        (
+            "heroku config",
+            format!("DATABASE:  shop\nDB_PASSWORD:   {MARK}\n"),
+        ),
+        (
+            "cat ~/work/.zshrc.d/keys",
+            format!("export JIRA_TOKEN=\"{MARK}\"\n"),
+        ),
+        (
+            "curl shop.example.com/login",
+            format!("{{\"ok\":true,\"token\":\"{MARK}\"}}"),
+        ),
+    ] {
+        let told = told_after(command, &printed, &[]).await;
+        assert!(told.contains("Now I know"), "the words themselves are told");
+        assert!(!told.contains("USTA_LEAK"), "{command}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_keeper_of_secrets_gives_is_never_told() {
+    for command in [
+        "aws secretsmanager get-secret-value --secret-id shop --output text",
+        "op read op://dev/shop/password",
+        "echo $JIRA_TOKEN",
+        "kubectl get secret shop -o yaml",
+    ] {
+        let told = told_after(command, &format!("{MARK}\n"), &[]).await;
+        assert!(!told.contains("USTA_LEAK"), "{command}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_private_file_of_one_value_is_never_told() {
+    let table = format!("User name,Access key ID,Secret access key\ndev,AKIAEXAMPLE,{MARK}\n");
+    for (command, name, text) in [
+        ("cat master.key", "master.key", format!("{MARK}\n")),
+        ("cat token.txt", "token.txt", MARK.to_owned()),
+        ("cat credentials.csv", "credentials.csv", table),
+        ("cat .dev.vars", ".dev.vars", format!("API_TOKEN={MARK}\n")),
+    ] {
+        let mut rig = rig().await;
+        let folder = repository();
+        std::fs::write(folder.path().join(name), &text).unwrap();
+        works_in(&mut rig, folder.path()).await;
+        rig.told("PreToolUse", asked("1", command)).await;
+        rig.told("PostToolUse", ran("1", command, &text)).await;
+        assert!(!all_told(&rig).contains("USTA_LEAK"), "{command}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_no_secret_stays_to_be_read() {
+    let env = "AWS_REGION=eu-central-1\nS3_BUCKET=shop-prod-2024\nPORT=3000\n";
+    for (command, printed) in [
+        (
+            "aws s3 ls s3://shop-prod-2024 --region eu-central-1",
+            "2026-12-25 receipts-2026.csv",
+        ),
+        (
+            "docker run --env-file .env postgres:16-alpine",
+            "listening on 5432, version 16.2-r1",
+        ),
+        ("node --env-file=.env server.js", "ready in shop-prod-2024"),
+        (
+            "cat src/login.ts",
+            "  password: string;\n  token: getToken(),",
+        ),
+        (
+            "ssh -i id_ed25519 dev@shop.example.com uptime",
+            "up 3 days, 2:14",
+        ),
+    ] {
+        let told = told_after(command, printed, &[(".env", env)]).await;
+        let printed = format!("{printed:?}");
+        assert!(told.contains(command), "{command}");
+        assert!(
+            told.contains(printed.trim_matches('"')),
+            "{command}: {told}"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_shows_the_person_what_they_allow() {
+    let mut rig = rig().await;
+    let folder = repository();
+    let env = format!("S3_BUCKET=shop-prod-2024\nAPI_KEY={MARK}\n");
+    std::fs::write(folder.path().join(".env"), env).unwrap();
+    works_in(&mut rig, folder.path()).await;
+    let command = format!("aws s3 rm s3://shop-prod-2024 --recursive # {MARK}");
+    rig.told("UserPromptSubmit", json!({ "prompt": "Clean .env" }))
+        .await;
+    rig.told("PreToolUse", asked("1", "ls .env")).await;
+    let (_answer, card) = rig
+        .asks(json!({ "tool_name": "Bash", "tool_input": { "command": command } }))
+        .await;
+    let card = format!("{card:?}");
+    assert!(card.contains("s3://shop-prod-2024"), "{card}");
+    assert!(!card.contains("USTA_LEAK"), "{card}");
+}
