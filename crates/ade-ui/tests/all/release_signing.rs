@@ -137,7 +137,7 @@ fn a_ticket_that_does_not_come_at_once_is_asked_for_again() {
 #[test]
 fn every_release_says_in_a_few_words_what_it_is_good_for() {
     let headlines = include_str!("../../../../scripts/release/headlines.txt");
-    for tongue in ["en", "ru"] {
+    for tongue in ["en", "ru", "kk"] {
         let begins = format!("{}|{tongue}|", env!("CARGO_PKG_VERSION"));
         let words = headlines
             .lines()

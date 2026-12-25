@@ -5,7 +5,7 @@ use ade_git::{CommitId, Log, NameKind};
 
 use super::sample::Sample;
 use super::show::project_at_work;
-use crate::cockpit::pretended;
+use crate::cockpit::{pretended, pretended_merge};
 
 const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
@@ -17,9 +17,16 @@ pub(super) struct Story {
     pub(super) by_agents: Vec<CommitId>,
 }
 
+#[derive(Clone, Copy, Default)]
+pub(super) struct Since<'a> {
+    pub(super) made: Option<(&'a str, &'a str)>,
+    pub(super) is_merged: bool,
+}
+
 struct Teller {
     sample: Sample,
     by_agents: Vec<CommitId>,
+    tips: Vec<(String, CommitId)>,
     now: i64,
 }
 
@@ -27,9 +34,9 @@ pub(super) fn folder_of(branch: &str) -> PathBuf {
     Path::new(PLACE).join(branch)
 }
 
-pub(super) fn story_of(project: &str, made: Option<(&str, &str)>) -> Story {
+pub(super) fn story_of(project: &str, since: Since<'_>) -> Story {
     match project {
-        "harbor_app" => harbor(made),
+        "harbor_app" => harbor(since),
         "atlas-web" => atlas(),
         "ledger-api" => ledger(),
         "pulse-ios" => pulse(),
@@ -45,6 +52,7 @@ impl Teller {
         Self {
             sample: Sample::by("Dana Ospan"),
             by_agents: Vec::new(),
+            tips: Vec::new(),
             now: time::now().timestamp(),
         }
     }
@@ -59,10 +67,32 @@ impl Teller {
             tip = self.commit(subject, *ago, &[tip]);
             self.by_agents.push(tip);
         }
-        self.sample.worktree(branch, tip, folder_of(branch));
+        self.tips.push((branch.to_owned(), tip));
+    }
+
+    fn goes_on(&mut self, main: CommitId, since: Since<'_>) -> CommitId {
+        let Some((branch, message)) = since.made else {
+            return main;
+        };
+        let at = self.tips.iter().position(|(known, _)| known == branch);
+        let before = at.map_or(main, |at| self.tips.remove(at).1);
+        let tip = pretended();
+        self.sample.commit_called(tip, message, self.now, &[before]);
+        self.tips.push((branch.to_owned(), tip));
+        if !since.is_merged {
+            return main;
+        }
+        let merge = pretended_merge();
+        let subject = format!("merge: {branch}");
+        self.sample
+            .commit_called(merge, &subject, self.now + 1, &[main, tip]);
+        merge
     }
 
     fn ends(mut self, main: CommitId, on_the_server: CommitId) -> Story {
+        for (branch, tip) in std::mem::take(&mut self.tips) {
+            self.sample.worktree(&branch, tip, folder_of(&branch));
+        }
         self.sample.here("main", main, folder_of("main"));
         self.sample.on_the_server("main", on_the_server);
         Story {
@@ -72,7 +102,7 @@ impl Teller {
     }
 }
 
-fn harbor(made: Option<(&str, &str)>) -> Story {
+fn harbor(since: Since<'_>) -> Story {
     let mut told = Teller::new();
     let start = told.commit("Start the app", 40 * DAY, &[]);
     let trips = told.commit("feat: trips and expenses", 9 * DAY, &[start]);
@@ -98,13 +128,8 @@ fn harbor(made: Option<(&str, &str)>) -> Story {
             ("test(auth): a phone without a finger", 2 * MINUTE),
         ],
     );
-    if let Some((branch, message)) = made {
-        let tip = pretended();
-        let now = told.now;
-        told.sample.commit_called(tip, message, now, &[guide]);
-        told.sample.worktree(branch, tip, folder_of(branch));
-    }
-    told.ends(guide, money)
+    let main = told.goes_on(guide, since);
+    told.ends(main, money)
 }
 
 fn atlas() -> Story {
@@ -161,7 +186,7 @@ mod tests {
             ("ledger-api", &["feature/idempotency-keys"][..]),
             ("pulse-ios", &[][..]),
         ] {
-            let story = story_of(project, None);
+            let story = story_of(project, Since::default());
             let view = View {
                 open: branches.first().map(|branch| folder_of(branch)),
                 at_work: branches.iter().map(|branch| folder_of(branch)).collect(),
@@ -196,10 +221,17 @@ mod tests {
             };
             story.log.seen(&view, None)
         };
-        let before = seen(story_of("harbor_app", None));
-        let after = seen(story_of("harbor_app", Some(("feature/face-id", "Face ID"))));
+        let since = |is_merged| Since {
+            made: Some(("feature/face-id", "Face ID")),
+            is_merged,
+        };
+        let before = seen(story_of("harbor_app", Since::default()));
+        let after = seen(story_of("harbor_app", since(false)));
         assert_eq!(after.len(), before.len() + 1);
         assert_eq!(after.commit(0).map(|commit| commit.id), Some(pretended()));
         assert_eq!(after.names(0)[0].text, "feature/face-id");
+        let merged = seen(story_of("harbor_app", since(true)));
+        assert_eq!(merged.len(), after.len() + 1);
+        assert!(merged.commit(0).is_some_and(|commit| commit.is_merge()));
     }
 }

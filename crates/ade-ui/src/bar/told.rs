@@ -46,7 +46,7 @@ pub fn row(facts: &Facts, is_whole: bool) -> Row {
     let is_told_by_the_queue = queue.is_some_and(|queue| matches!(queue.goes, Goes::Until(_)));
     let right = [
         reading.and_then(around::server),
-        reading.map(around::place),
+        reading.and_then(around::place),
         facts.services.as_ref().map(around::services),
         port.map(around::port),
         queue.map(around::queue),

@@ -159,6 +159,7 @@ pub struct SessionView {
     pair: pair::Paired,
     life: life::Life,
     triage: Option<WeakEntity<Triage>>,
+    pointed: Option<EventId>,
     _subscriptions: [Subscription; 10],
 }
 
@@ -287,6 +288,7 @@ impl SessionView {
             pair: pair::Paired::default(),
             life: life::Life::default(),
             triage: None,
+            pointed: None,
             _subscriptions: subscriptions,
         }
     }

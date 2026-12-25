@@ -8,12 +8,14 @@ use ade_core::{AgentStatus, BusEvent, PlanUsage, TaskSession, time};
 use ade_git::{ChangeKind, FileDiff, Snapshot};
 use ade_ui::bar::cell::What;
 use ade_ui::cockpit::{CenterView, Cockpit, GitView, PanelTab};
-use ade_ui::{Shell, ids, prefs, tongue};
+use ade_ui::{Shell, ids, prefs};
+use ade_words::{Tongue, here};
 use chrono::TimeDelta;
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, Subscription, TestAppContext, VisualTestContext, px, size};
 
+use crate::own_process::ran_in_its_own_process;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::settings::click;
 use crate::support::wakeups::{TICK, let_cards_rest, pass};
@@ -169,6 +171,9 @@ impl Desk<'_> {
 
 #[gpui_kit::test]
 fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
+    if ran_in_its_own_process() {
+        return;
+    }
     let mut desk = desk(cx);
     assert_eq!(desk.says(ids::BAR_BRANCH), format!("{BRANCH} ↑1"));
     assert_eq!(desk.says(ids::BAR_CHANGES), "1 file +61 −9");
@@ -184,8 +189,8 @@ fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
     assert_eq!((bar.size.height, bar.size.width), (px(24.), window.width));
     assert_eq!(bar.bottom(), window.height);
 
-    desk.cx
-        .update(|_, cx| tongue::follow(Some(ade_words::Tongue::Russian), cx));
+    let _in_russian = here(Tongue::Russian);
+    desk.cockpit.update(desk.cx, |_, cx| cx.notify());
     desk.rests();
     assert_eq!(desk.says(ids::BAR_AGENTS), "1 работает 1 ждёт вас");
     assert_eq!(
@@ -278,7 +283,7 @@ fn each_cell_opens_its_own_place(cx: &mut TestAppContext) {
         let of = |id| window.find(id).bounds();
         (of(ids::SETTINGS_SCROLL), of(ids::SETTINGS_USTA_CHAPTER))
     });
-    assert!(chapter.top() < page.bottom() && chapter.bottom() > page.top());
+    assert!(chapter.top() < page.center().y && chapter.bottom() > page.top());
 }
 
 #[gpui_kit::test]
