@@ -53,11 +53,30 @@ fn may_be_used(terms: &str) -> bool {
     inside.map_or_else(|| ALLOWED.contains(&terms), may_be_used)
 }
 
-fn said(program: &str, args: &[&str]) -> Vec<u8> {
+fn said(program: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     let said = Command::new(program).args(args).output().unwrap();
-    let errors = String::from_utf8_lossy(&said.stderr).into_owned();
-    assert!(said.status.success(), "{errors}");
-    said.stdout
+    match said.status.success() {
+        true => Ok(said.stdout),
+        false => Err(String::from_utf8_lossy(&said.stderr).into_owned()),
+    }
+}
+
+fn metadata(host: &str) -> Value {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
+    let asked = [
+        "metadata",
+        "--locked",
+        "--format-version=1",
+        "--features=ade-ui/code",
+        "--filter-platform",
+        host,
+        "--manifest-path",
+        root,
+        "--offline",
+    ];
+    let downloads = &asked[..asked.len() - 1];
+    let told = said(env!("CARGO"), &asked).or_else(|_| said(env!("CARGO"), downloads));
+    serde_json::from_slice(&told.unwrap()).unwrap()
 }
 
 #[test]
@@ -78,24 +97,9 @@ fn terms_are_read_with_their_brackets_and_choices() {
 
 #[test]
 fn every_crate_of_the_build_has_terms_that_let_us_ship_it() {
-    let told = String::from_utf8(said("rustc", &["-vV"])).unwrap();
+    let told = String::from_utf8(said("rustc", &["-vV"]).unwrap()).unwrap();
     let host = told.lines().find_map(|line| line.strip_prefix("host: "));
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
-    let metadata = said(
-        env!("CARGO"),
-        &[
-            "metadata",
-            "--offline",
-            "--locked",
-            "--format-version=1",
-            "--features=ade-ui/code",
-            "--filter-platform",
-            host.unwrap(),
-            "--manifest-path",
-            root,
-        ],
-    );
-    let metadata: Value = serde_json::from_slice(&metadata).unwrap();
+    let metadata = metadata(host.unwrap());
     let packages = metadata["packages"].as_array().unwrap();
     assert!(packages.len() > 100);
     let refused = packages.iter().filter_map(|package| {
