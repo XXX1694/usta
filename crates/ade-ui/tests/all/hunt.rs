@@ -205,3 +205,31 @@ fn an_unfinished_expression_says_so_and_masks_narrow_the_search(cx: &mut TestApp
             .read_with(yard.cx, |page, _| page.hunt().is_none())
     );
 }
+
+#[gpui_kit::test]
+fn an_open_file_without_edits_is_saved_after_a_replacement(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.has_the_shop();
+    let total = yard.path("lib/total.dart");
+    yard.cx.update(|window, cx| {
+        yard.page.update(cx, |page, cx| {
+            page.open(&total, ade_ui::editor::desk::How::ToStay, window, cx);
+        });
+    });
+    frame(yard.cx);
+    frame(yard.cx);
+    yard.hunts("weight");
+    yard.presses("cmd-enter");
+    frame(yard.cx);
+    yard.cx.simulate_input("load");
+    yard.presses("cmd-enter");
+    wait_until(yard.cx, "the file of the tab to be written", |_| {
+        fs::read_to_string(&total).unwrap() == TOTAL.replace("weight", "load")
+    });
+    let page = yard.page.clone();
+    wait_until(yard.cx, "the tab to be clean", |cx| {
+        page.read_with(cx, |page, cx| {
+            !page.document(&total).unwrap().read(cx).is_edited()
+        })
+    });
+}
