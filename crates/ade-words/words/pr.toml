@@ -499,6 +499,10 @@ ru = "Claude больше не чинит: та же ошибка дважды"
 en = "Claude stopped fixing: the message did not reach it"
 ru = "Claude больше не чинит: сообщение не дошло"
 
+[stopped_without_a_commit]
+en = "Claude stopped fixing: it committed nothing"
+ru = "Claude больше не чинит: новых коммитов нет"
+
 [fixed_here]
 en = "Fixed here, not pushed"
 ru = "Исправлено здесь, не отправлено"

@@ -142,6 +142,10 @@ fn the_foot_says_which_try_it_is_and_why_it_stopped(cx: &mut TestAppContext) {
             "Claude stopped fixing: the same error twice",
         ),
         (
+            MendStand::Stopped(WhyOff::NoCommit),
+            "Claude stopped fixing: it committed nothing",
+        ),
+        (
             MendStand::Waits(Wait::PersonWorks),
             "Fixing waits while you work here",
         ),

@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
 use ade_core::forge::{MendStand, Mending, Pr, Repair, Step};
-use ade_core::{BusEvent, SessionId};
+use ade_core::{BusEvent, SessionId, TaskSession};
 use ade_forge::Fall;
 use ade_git::Tip;
 use chrono::{DateTime, Utc};
+
+use super::super::sight::A_COMMAND_MAY_RUN;
 
 pub(super) struct Mend {
     pub(super) repair: Repair,
@@ -16,6 +18,7 @@ pub(super) struct Mend {
     pub(super) begun_by_the_person_at: Option<String>,
     pub(super) mended: Option<(String, usize)>,
     pub(super) typed: Option<String>,
+    pub(super) heard_at: Option<DateTime<Utc>>,
     pub(super) tip: Option<Tip>,
     pub(super) stand: MendStand,
 }
@@ -36,6 +39,7 @@ impl Mend {
             begun_by_the_person_at: None,
             mended: None,
             typed: None,
+            heard_at: None,
             tip: None,
             stand,
         }
@@ -48,6 +52,16 @@ impl Mend {
             stand: self.stand.clone(),
         };
         BusEvent::Mending(session, Some(Arc::new(mending)))
+    }
+
+    pub(super) fn has_answered(&self, session: &TaskSession, now: DateTime<Utc>) -> bool {
+        let rested = session.rested_at;
+        let is_late = rested.is_some_and(|rested| now - rested >= A_COMMAND_MAY_RUN);
+        let is_alone = session.commands_left_running == 0 || is_late;
+        self.heard_at.is_some()
+            && rested >= self.heard_at
+            && !session.waits_for_subagents
+            && is_alone
     }
 
     pub(super) fn falls_here(&self) -> &[Fall] {

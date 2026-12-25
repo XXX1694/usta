@@ -11,6 +11,7 @@ fn why_it_stopped(why: WhyOff) -> Option<String> {
         WhyOff::ThreeTries => say::pr::stopped_after_the_tries(MOST_TRIES),
         WhyOff::SameError => say::pr::stopped_at_the_same_error().to_owned(),
         WhyOff::NotHeard => say::pr::stopped_unheard().to_owned(),
+        WhyOff::NoCommit => say::pr::stopped_without_a_commit().to_owned(),
         WhyOff::Person => return None,
     })
 }

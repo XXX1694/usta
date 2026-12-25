@@ -1,5 +1,5 @@
 ## Changelog
-- Let Claude fix the checks of a pull request: a failed check goes to Claude with its log, up to three times, and you see which try it is. It stops by itself at the same error twice, and waits while you work in the session or your plan rests.
+- Let Claude fix the checks of a pull request: a failed check goes to Claude with its log, up to three times, and you see which try it is. It stops by itself at the same error twice or when nothing was committed, and waits while you work in the session or your plan rests.
 
 - Usta asks before Claude runs what it has just downloaded, in every mode: `curl … | sh`, `bash <(curl …)`, `sh -c "$(curl …)"`, or a file saved and started by one command.
 

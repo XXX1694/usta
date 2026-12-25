@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ade_core::forge::{MendAsk, MendStand, Merging, Outcome, Rules, WhyOff};
-use ade_core::{BusEvent, BusQueue, SendState, SendWhy, SessionId, Store};
+use ade_core::{BusEvent, BusQueue, Project, SendState, SendWhy, SessionId, Store};
 use ade_forge::{
     Body, Door, Doors, Draft, Issue, JobId, Kind, Lack, Marks, Pr, PrId, Read, Repo, Sought, Thread,
 };
@@ -143,6 +143,14 @@ async fn a_red_pr() -> (Yard, Arc<Server>, SessionId, BusQueue) {
 
 async fn a_red_pr_whose_log(is_there: bool) -> (Yard, Arc<Server>, SessionId, BusQueue) {
     let (folder, shop) = a_folder_with_a_shop();
+    a_red_pr_in(folder, shop, is_there).await
+}
+
+async fn a_red_pr_in(
+    folder: tempfile::TempDir,
+    shop: Project,
+    is_there: bool,
+) -> (Yard, Arc<Server>, SessionId, BusQueue) {
     let head = stands_on_a_sent_branch(&shop.root);
     let server = Arc::new(Server {
         says: Mutex::new(pr(&head, &Outcome::Failed)),
@@ -265,6 +273,15 @@ async fn the_same_error_twice_stops_it_and_the_person_may_stop_it_too() {
     stands(&mut told, &MendStand::Armed).await;
     tokio::time::sleep(Duration::from_secs(6)).await;
     assert_eq!(sent(&yard).len(), 2, "a commit is sent once for ever");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_that_commits_nothing_is_told_as_it_is() {
+    let (folder, shop) = a_folder_with_a_shop();
+    std::fs::write(folder.path().join("gives-up"), "").unwrap();
+    let (yard, _server, _, mut told) = a_red_pr_in(folder, shop, true).await;
+    stands(&mut told, &MendStand::Stopped(WhyOff::NoCommit)).await;
+    assert_eq!(sent(&yard).len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

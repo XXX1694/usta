@@ -221,7 +221,10 @@ impl Drive {
         };
         mend.is_sending = false;
         match how {
-            Delivered::Heard(_) | Delivered::Before(_) => mend.repair.takes(made),
+            Delivered::Heard(at) | Delivered::Before(at) => {
+                mend.heard_at = Some(at);
+                mend.repair.takes(made);
+            }
             Delivered::NotHeard => mend.repair.why_off = Some(WhyOff::NotHeard),
             Delivered::NotFree => return,
             Delivered::NotKept(error) => return said(Err(error)),
@@ -289,6 +292,7 @@ impl Drive {
             is_sent: tip.is_sent,
             is_agent_there: terminal.is_some(),
             is_agent_free: is_free && !mend.is_sending,
+            has_it_answered: mend.has_answered(&session, now),
             does_a_person_work: mend.begun_by_the_person_at.as_deref() == Some(&*pr.head),
             plan_rests_until,
         };

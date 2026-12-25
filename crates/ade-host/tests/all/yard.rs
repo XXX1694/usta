@@ -137,7 +137,7 @@ while IFS= read -r line; do
   *'failed on PR'*)
     if [ -x '@ROOT@/mends' ]; then
       '@ROOT@/mends' >> '@ROOT@/mended' 2>&1
-    else
+    elif [ ! -e '@ROOT@/gives-up' ]; then
       echo "$text" >> kept.txt
       git add kept.txt
       git commit -qm "fix: what the check found"

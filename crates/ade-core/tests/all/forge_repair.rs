@@ -69,6 +69,7 @@ fn at(head: &str) -> Here<'_> {
         is_sent: true,
         is_agent_there: true,
         is_agent_free: true,
+        has_it_answered: false,
         does_a_person_work: false,
         plan_rests_until: None,
     }
@@ -174,6 +175,23 @@ fn a_mend_that_was_not_pushed_waits_for_the_push() {
         ..only_here
     };
     assert_eq!(repair.next(&red("a"), &fell(LOG), &at_work), Step::Rests);
+}
+
+#[test]
+fn an_answer_without_a_commit_ends_it() {
+    let mut repair = repair();
+    repair.takes(sent(&repair, "a", LOG));
+    let answered = Here {
+        has_it_answered: true,
+        ..at("a")
+    };
+    let step = |here: &Here| repair.next(&red("a"), &fell(LOG), here);
+    assert_eq!(step(&answered), Step::Stops(WhyOff::NoCommit));
+    let at_work = Here {
+        is_agent_free: false,
+        ..answered
+    };
+    assert_eq!(step(&at_work), Step::Rests);
 }
 
 #[test]

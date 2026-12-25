@@ -180,6 +180,9 @@ impl Cockpit {
                     });
                 }
                 BusRecv::Event(BusEvent::Mending(session, told)) => {
+                    if told.as_ref().is_some_and(|told| in_short(told).is_some()) {
+                        self.forge.announced.remove(session);
+                    }
                     match told {
                         Some(told) => self.forge.mends.insert(*session, Arc::clone(told)),
                         None => self.forge.mends.remove(session),

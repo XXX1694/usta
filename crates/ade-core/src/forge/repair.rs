@@ -39,6 +39,7 @@ pub enum WhyOff {
     ThreeTries,
     SameError,
     NotHeard,
+    NoCommit,
     Person,
 }
 
@@ -66,6 +67,7 @@ pub struct Here<'a> {
     pub is_sent: bool,
     pub is_agent_there: bool,
     pub is_agent_free: bool,
+    pub has_it_answered: bool,
     pub does_a_person_work: bool,
     pub plan_rests_until: Option<DateTime<Utc>>,
 }
@@ -134,9 +136,11 @@ impl Repair {
         }
         let is_pushed = here.head == pr.head;
         if self.was_sent(&pr.head) {
-            return match here.is_agent_free && !is_pushed && !here.is_sent {
-                true => Step::Waits(Wait::NotPushed),
-                false => Step::Rests,
+            return match is_pushed {
+                _ if !here.is_agent_free => Step::Rests,
+                true if here.has_it_answered => Step::Stops(WhyOff::NoCommit),
+                false if !here.is_sent => Step::Waits(Wait::NotPushed),
+                _ => Step::Rests,
             };
         }
         if fell.is_empty() || !is_pushed {
