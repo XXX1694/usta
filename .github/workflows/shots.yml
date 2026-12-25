@@ -1,0 +1,71 @@
+name: shots
+
+on:
+  push:
+    branches: ["shots/**"]
+  workflow_dispatch:
+    inputs:
+      scenes:
+        description: Scenes of the demo, by a space
+        default: ""
+      sizes:
+        default: ""
+      tongues:
+        default: ""
+      looks:
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  take:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: 0
+      SCENES: ${{ inputs.scenes }}
+      SIZES: ${{ inputs.sizes }}
+      TONGUES: ${{ inputs.tongues }}
+      LOOKS: ${{ inputs.looks }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-shots
+          restore-keys: |
+            check-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: Usta without a window
+        run: cargo build -p ade-ui --features driver
+
+      - name: The pictures
+        run: |
+          [ ! -f scripts/shots/plan.sh ] || . scripts/shots/plan.sh
+          ./scripts/shots.sh target/debug/ade-ui shots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: shots
+          if-no-files-found: ignore
