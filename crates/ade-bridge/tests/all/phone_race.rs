@@ -94,6 +94,24 @@ async fn an_allow_the_phone_overtook_becomes_a_denial() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_denial_is_of_the_last_question_and_not_of_the_one_before() {
+    let mut rig = rig().await;
+    is_linked(&mut rig).await;
+    let of_a_server = json!({ "tool_name": "mcp__memory__write", "tool_input": { "text": "a" } });
+    let (first, noted) = holds(&mut rig, of_a_server).await;
+    rig.allows(&noted);
+    assert_eq!(first.await.unwrap().0, 200);
+    let (second, card) = holds(&mut rig, bash("toolu_2", "make")).await;
+    second.abort();
+    rig.quiet().await;
+    hears(&mut rig, "Interrupt", refused_by_the_person(), Some(ID)).await;
+    let denied = Some(PermissionDecision::Deny);
+    assert_eq!(decided(&rig.row(card.id)).0, denied);
+    let allowed = (Some(PermissionDecision::AllowOnce), Some(Settled::Here));
+    assert_eq!(decided(&rig.row(noted.id)), allowed);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_denial_that_did_not_hold_is_corrected_with_the_row_of_the_command() {
     let mut rig = rig().await;
     is_linked(&mut rig).await;

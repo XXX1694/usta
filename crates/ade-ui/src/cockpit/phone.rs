@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
+use std::path::Path;
 
 use ade_bridge::phone::{known_before, own_folder, sends_every_session};
 use ade_bridge::readiness::Step;
@@ -62,10 +63,14 @@ impl Cockpit {
 
     pub fn phone_stand(&self, id: SessionId) -> Option<Stand> {
         let session = self.state.session(id)?;
-        let comes_by_a_gateway = self.repairs.gateways.has(&session.project_root);
-        let gateway = comes_by_a_gateway.then_some(PhoneLack::Elsewhere);
-        let known = self.phone_lack().or(gateway);
+        let known = self.known_lack(&session.project_root);
         Some(Stand::of(session, known, self.phones.beside, time::now()))
+    }
+
+    fn known_lack(&self, root: &Path) -> Option<PhoneLack> {
+        let comes_by_a_gateway = self.repairs.gateways.has(root);
+        let gateway = comes_by_a_gateway.then_some(PhoneLack::Elsewhere);
+        self.phone_lack().or(gateway)
     }
 
     pub fn looks_beside_the_phone(&mut self, cx: &mut Context<Self>) {
@@ -110,8 +115,10 @@ impl Cockpit {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        match self.phone_stand(id) {
-            Some(Stand::Lacking(lack)) if self.phone_lack().is_some() => {
+        let session = self.state.session(id);
+        let known = session.and_then(|session| self.known_lack(&session.project_root));
+        match (self.phone_stand(id), known) {
+            (Some(Stand::Lacking(_)), Some(lack)) => {
                 let told = reason(&lack);
                 let toast = match told.advice {
                     Some(advice) => Toast::warning(advice).title(told.headline),
@@ -119,8 +126,8 @@ impl Cockpit {
                 };
                 toasts::push(toast, window, cx);
             }
-            Some(Stand::On { .. } | Stand::AfterTheTurn | Stand::Connecting) | None => {}
-            Some(_) => self.wants_the_phone(id),
+            (Some(Stand::Off | Stand::Lost | Stand::Lacking(_)), _) => self.wants_the_phone(id),
+            _ => {}
         }
     }
 

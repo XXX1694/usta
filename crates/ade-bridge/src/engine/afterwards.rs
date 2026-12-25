@@ -170,7 +170,8 @@ impl Live {
             .into_iter()
             .partition(|ask| whose.covers(ask.by()));
         self.asks = kept;
-        for mut ask in gone {
+        let last = gone.len().saturating_sub(1);
+        for (at, mut ask) in gone.into_iter().enumerate() {
             ask.let_go();
             match ask {
                 Ask::Permission {
@@ -179,6 +180,10 @@ impl Live {
                     tool_name,
                     ..
                 } => {
+                    let end = match end {
+                        End::Denied if at != last && said.is_some() => End::Passed,
+                        end => end,
+                    };
                     if let Some(now) = at_the_end((&event, &tool_name), said, end) {
                         corrects(&mut event, now, bus);
                     }

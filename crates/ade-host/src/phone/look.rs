@@ -28,7 +28,7 @@ impl Look<'_> {
         })
     }
 
-    async fn link_since(&self, since: DateTime<Utc>) -> Option<PhoneNews> {
+    pub(super) async fn link_since(&self, since: DateTime<Utc>) -> Option<PhoneNews> {
         let transcript = self.session.transcript.clone()?;
         let found = spawn_blocking(move || linked_since(&transcript, since)).await;
         match found.ok()? {
@@ -38,10 +38,6 @@ impl Look<'_> {
                 None
             }
         }
-    }
-
-    pub(super) async fn finds_the_link(&self) -> Option<PhoneNews> {
-        self.link_since(DateTime::UNIX_EPOCH).await
     }
 
     fn news(&self, age: TimeDelta) -> Option<PhoneNews> {

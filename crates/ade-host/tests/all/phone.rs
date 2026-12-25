@@ -42,6 +42,7 @@ echo >> '@ROOT@/started'
 rests
 hook notify SessionStart ',"source":"startup"'
 case " $* " in *' --remote-control '*) links ;; esac
+[ ! -e '@ROOT@/every-session' ] || links
 while IFS= read -r line; do
   text="$(printf '%s' "$line" | sed 's/.*200~//; s/.\[201~.*//')"
   echo "$text" >> '@ROOT@/heard'
@@ -142,6 +143,21 @@ async fn a_chat_goes_to_the_phone_once_and_only_after_its_turn() {
     assert_eq!(linked.phone.wanted, Some(true));
     tokio::time::sleep(Duration::from_millis(1_500)).await;
     assert_eq!(yard.read("heard"), "one holds\n/remote-control\n", "once");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_that_went_to_the_phone_by_itself_is_shown_and_not_sent_again() {
+    let mut yard = opens().await;
+    fs::write(yard.at("every-session"), "").unwrap();
+    let chat = yard.begins_a_chat().await.id;
+    let is_linked = |it: &TaskSession| it.phone.link.url() == Some(LINK);
+    let linked = session_is(&mut yard, "the link", is_linked).await;
+    assert_eq!(linked.phone.wanted, None, "nobody asked for it");
+    says(&mut yard, 1, chat, PhoneNews::Wanted).await;
+    let is_wanted = |it: &TaskSession| it.phone.wanted == Some(true);
+    session_is(&mut yard, "the wish", is_wanted).await;
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert_eq!(yard.read("heard"), "", "it is there, nothing is typed");
 }
 
 #[tokio::test(flavor = "multi_thread")]

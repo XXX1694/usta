@@ -1,72 +1,56 @@
 use ade_core::{PhoneLack, QueueDo, QueueStep, QueueTaskId, QueuedTask};
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, Pixels, SharedString, TestSupportExt, div};
+use gpui_kit::{App, Div, Entity, Pixels, SharedString, TestSupportExt, div};
 
 use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::phone::{reason, why};
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, press, size};
 use crate::widgets::inline_icon;
+use crate::words::Words as _;
 use crate::{fill, ids, prefs};
 
 #[derive(Clone)]
 pub(super) struct Night {
-    lack: Option<PhoneLack>,
+    lack: PhoneLack,
 }
 
 impl Night {
     pub(super) fn of(cockpit: &Cockpit) -> Option<Self> {
         let lack = cockpit.night_without_the_phone()?;
-        Some(Self { lack: Some(lack) })
+        Some(Self { lack })
     }
 
-    pub(super) fn height(&self) -> Pixels {
-        match self.lack {
-            Some(_) => size::ROW.px(),
-            None => Pixels::ZERO,
-        }
+    pub(super) fn height() -> Pixels {
+        size::ROW.px()
     }
 
-    pub(super) fn drawn(
-        &self,
-        cockpit: &Entity<Cockpit>,
-        cx: &App,
-    ) -> Option<impl IntoElement + use<>> {
-        let lack = self.lack.as_ref()?;
-        let told = SharedString::from(say::phone::tonight_without(why(lack)));
-        let act = reason(lack).act;
-        let (cockpit, quiet) = (cockpit.clone(), cx.theme().muted_foreground);
-        let line = h_flex()
-            .id(ids::PHONE_NIGHT)
-            .w_full()
-            .h(size::ROW)
-            .gap(space::S1)
-            .type_meta()
-            .text_color(quiet)
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .child(told.clone())
-                    .test_text(told),
-            );
-        Some(match act {
-            Some(act) => line
-                .cursor_pointer()
-                .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
-                .on_click(move |_, window, cx| {
-                    cockpit.update(cx, |cockpit, cx| {
-                        cockpit.mends_the_phone(&act, window, cx);
-                    });
-                })
-                .test_support(),
-            None => line.test_support(),
-        })
+    pub(super) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
+        let told = SharedString::from(say::phone::tonight_without(why(&self.lack)));
+        let quiet = cx.theme().muted_foreground;
+        let line = h_flex().w_full().h(size::ROW);
+        let Some(act) = reason(&self.lack).act else {
+            let told = div().type_meta().text_color(quiet).child(told);
+            return line.child(told.id(ids::PHONE_NIGHT).test_support());
+        };
+        let cockpit = cockpit.clone();
+        let mends = Button::new(ids::PHONE_NIGHT)
+            .small()
+            .label(told)
+            .word(quiet, cx)
+            .ml(-press::PAD)
+            .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
+            .on_click(move |_, window, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.mends_the_phone(&act, window, cx);
+                });
+            });
+        line.child(mends)
     }
 }
 

@@ -53,7 +53,7 @@ impl Top {
 
     pub(in crate::home) fn height(&self) -> Pixels {
         let line = self.head.as_ref().map(|_| size::ROW_XL.px());
-        let phone = self.phone.as_ref().map(Night::height);
+        let phone = self.phone.as_ref().map(|_| Night::height());
         heading_height() + line.unwrap_or_default() + phone.unwrap_or_default()
     }
 

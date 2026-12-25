@@ -7,7 +7,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, Entity, Role, SharedString, Stateful, TestSupportExt, Window, div,
+    AnyElement, App, Div, Entity, Role, SharedString, Stateful, TestSupportExt, div,
 };
 
 use super::qr;
@@ -187,7 +187,7 @@ pub(crate) fn face(
         .children(button.map(|button| h_flex().child(button)))
 }
 
-pub fn card(cockpit: &Entity<Cockpit>, id: SessionId, _: &mut Window, cx: &mut App) -> AnyElement {
+pub fn card(cockpit: &Entity<Cockpit>, id: SessionId, cx: &App) -> AnyElement {
     let view = cockpit.read(cx);
     let title = view.state().session(id);
     let title = title.map(|session| session.shown_title().to_owned());

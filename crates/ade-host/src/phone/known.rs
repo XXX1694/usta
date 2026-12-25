@@ -17,6 +17,7 @@ const ENTER: &[u8] = b"\r";
 const BEFORE_ENTER: Duration = Duration::from_millis(150);
 const KEEPS_AWAKE_FOR: Duration = Duration::from_secs(60 * 60);
 const LOOKS_FOR_A_LINK: u8 = 20;
+const NOT_AT_EVERY_LOOK: u8 = 4;
 
 pub(super) struct Known {
     session: Arc<TaskSession>,
@@ -49,7 +50,7 @@ impl Known {
         if session.phone.link != PhoneLink::AfterTheTurn {
             self.was_typed = false;
         }
-        if !matches!(session.phone.link, PhoneLink::On { url: None, .. }) {
+        if session.phone.link.is_on() != self.session.phone.link.is_on() {
             self.looks_for_a_link = 0;
         }
         let waits = session.agent_status == AgentStatus::NeedsYou && session.phone.link.is_on();
@@ -83,13 +84,18 @@ impl Known {
         since.is_some_and(|since| since.elapsed() < KEEPS_AWAKE_FOR)
     }
 
+    fn may_find_a_link(&self) -> bool {
+        self.looks_for_a_link < LOOKS_FOR_A_LINK
+    }
+
     pub(super) fn is_to_be_looked_at(&self) -> bool {
         let is_awaited = match &self.session.phone.link {
             PhoneLink::AfterTheTurn => !self.was_typed,
             PhoneLink::Asked { .. } => true,
             PhoneLink::Refused { lack } => *lack == PhoneLack::Consent,
-            PhoneLink::On { url: None, .. } => self.looks_for_a_link < LOOKS_FOR_A_LINK,
-            PhoneLink::On { .. } | PhoneLink::Off | PhoneLink::Lost { .. } => false,
+            PhoneLink::On { url: None, .. } => self.may_find_a_link(),
+            PhoneLink::Off => self.may_find_a_link() && self.session.heard_at.is_some(),
+            PhoneLink::On { .. } | PhoneLink::Lost { .. } => false,
         };
         is_awaited || !self.shown.is_empty() || self.waits_since.is_some()
     }
@@ -112,15 +118,22 @@ impl Known {
         };
         match &self.session.phone.link {
             PhoneLink::AfterTheTurn if self.may_be_typed_to(seat) => {
+                let is_there = look.link_since(seat.began()).await;
                 self.said_before = look.refusal();
                 self.was_typed = true;
-                if types(seat).await {
+                if let Some(link) = is_there {
+                    told.push(says(id, link));
+                } else if types(seat).await {
                     told.push(says(id, ade_core::PhoneNews::Asked));
                 }
             }
-            PhoneLink::On { url: None, .. } => {
-                self.looks_for_a_link = self.looks_for_a_link.saturating_add(1);
-                told.extend(look.finds_the_link().await.map(|news| says(id, news)));
+            PhoneLink::Off | PhoneLink::On { url: None, .. } if self.may_find_a_link() => {
+                let is_due = self.looks_for_a_link.is_multiple_of(NOT_AT_EVERY_LOOK);
+                self.looks_for_a_link += 1;
+                if is_due {
+                    let link = look.link_since(seat.began()).await;
+                    told.extend(link.map(|link| says(id, link)));
+                }
             }
             PhoneLink::Asked { since } => {
                 let news = reads(&look, *since).await;

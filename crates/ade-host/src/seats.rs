@@ -2,9 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{AgentKind, SessionId, TerminalId};
+use ade_core::{AgentKind, SessionId, TerminalId, time};
 use ade_terminal::reading::Reading;
 use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError, Why, hold};
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 use tokio::sync::Notify;
 
@@ -46,6 +47,7 @@ pub(crate) struct Seat {
     terminal: TerminalId,
     session: Option<SessionId>,
     about: Value,
+    began: DateTime<Utc>,
     line: Line,
     page: Mutex<Page>,
     changes: Arc<Notify>,
@@ -66,6 +68,7 @@ impl Seat {
                 terminal: spawn.terminal,
                 session: spawn.session,
                 about: spawn.about.clone(),
+                began: time::now(),
                 line: line.clone(),
                 page: Mutex::new(Page {
                     emulator,
@@ -119,6 +122,10 @@ impl Seat {
     pub(crate) fn is_free_for_a_message(&self) -> bool {
         let page = self.page();
         page.ended.is_none() && page.emulator.is_free_for_a_message()
+    }
+
+    pub(crate) fn began(&self) -> DateTime<Utc> {
+        self.began
     }
 
     pub(crate) fn reading(&self) -> Reading {

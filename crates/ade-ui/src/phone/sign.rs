@@ -71,7 +71,7 @@ pub(crate) fn sign(
                 }
             })
             .trigger(button)
-            .content(move |_, window, cx| card(&shown, id, window, cx))
+            .content(move |_, _, cx| card(&shown, id, cx))
             .into_any_element(),
     )
 }
