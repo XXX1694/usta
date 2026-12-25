@@ -176,7 +176,8 @@ impl Live {
                     self.rest(Told::ConversationClosed);
                 }
             }
-            HookKind::TaskCreated { .. }
+            HookKind::InstructionsLoaded(_)
+            | HookKind::TaskCreated { .. }
             | HookKind::TaskCompleted { .. }
             | HookKind::PreCompact { .. }
             | HookKind::PostCompact

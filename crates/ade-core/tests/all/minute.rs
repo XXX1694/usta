@@ -137,6 +137,7 @@ fn the_minute_tells_its_acts_in_their_order() {
             Telling::Works,
             Telling::Checks,
             Telling::Calls,
+            Telling::Ready,
             Telling::Over
         ]
     );

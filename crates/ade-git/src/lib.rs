@@ -18,6 +18,7 @@ mod join;
 mod lease;
 mod leftover;
 mod limit;
+mod listing;
 mod merge;
 mod only_here;
 mod passing;
@@ -41,6 +42,7 @@ mod seen;
 mod since;
 mod snag;
 mod snapshot;
+mod staged;
 mod taken_out;
 mod undo;
 mod usage;
@@ -67,6 +69,7 @@ pub use include::{
 };
 pub use lease::Holders;
 pub use limit::Limit;
+pub use listing::{files_of, ignored_among};
 pub use merge::MergeOutcome;
 pub use only_here::{OnlyHere, Own};
 pub use passing::{Passing, passing};
@@ -91,5 +94,6 @@ pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,
     is_repository, snapshot,
 };
+pub use staged::{ToCommit, to_commit};
 pub use taken_out::TakenOut;
 pub use watch::{Watch, watch};
