@@ -75,7 +75,7 @@ fn of_a_private_file_only_the_path_is_given(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_place_that_the_agent_told_opens_at_its_line(cx: &mut TestAppContext) {
-    let mut yard = yard(cx, &SHOP);
+    let yard = yard(cx, &SHOP);
     fs::write(yard.path("lib/total.dart"), TOTAL).unwrap();
     let cockpit = yard
         .shell
