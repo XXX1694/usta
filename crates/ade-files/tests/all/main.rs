@@ -8,6 +8,7 @@ mod keeps_the_file;
 mod kept;
 mod killed_while_saving;
 mod killed_while_typing;
+mod many;
 mod meet;
 mod opens;
 mod other_disks;
