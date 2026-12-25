@@ -86,6 +86,7 @@ impl CodePage {
     pub fn new(cockpit: Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let follows = [
             cx.observe_in(&cockpit, window, |page, _, window, cx| {
+                page.lends_the_sidebar(cx);
                 page.tells_what_changed_on_the_disk(cx);
                 page.goes_after_the_agent(window, cx);
                 cx.notify();
