@@ -292,6 +292,11 @@ with = ["agent"]
 en = "Give to {agent}"
 ru = "Отдать {agent}"
 
+[give_the_log_of]
+with = ["name", "agent"]
+en = "Give the log of {name} to {agent}"
+ru = "Отдать {agent} лог {name}"
+
 [in_the_field]
 en = "In the field"
 ru = "В поле"

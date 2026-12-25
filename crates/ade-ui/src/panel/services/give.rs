@@ -90,8 +90,10 @@ impl ServicesView {
             true => say::services::in_the_field().to_owned(),
             false => say::services::give_to(agent),
         };
+        let spoken = say::services::give_the_log_of(&log.name, agent);
         let button = Button::new(ids::SERVICE_LOG_GIVE)
             .label(label)
+            .accessibility_label(spoken)
             .on_click(cx.listener(|this, _, window, cx| this.give(window, cx)));
         let button = match self.chat_leads {
             true => button.offered(theme.foreground, cx),
