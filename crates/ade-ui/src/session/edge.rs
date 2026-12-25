@@ -11,8 +11,8 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::chapter::opens_a_chapter;
 use super::items::{Shape, body_of, first_word};
-use super::prompt::opens_a_chapter;
 use super::said::dressed;
 use super::setting::arriving;
 use super::sheet::Sheet;

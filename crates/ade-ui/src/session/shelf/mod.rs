@@ -195,6 +195,7 @@ impl SessionView {
         let text = self.with_its_files(session, &words, cx);
         self.drafts.forget(session);
         self.clear_the_shelf(session, cx);
+        self.gives_the_draft_back_to(session, cx);
         self.queue_for(session, &text, cx);
     }
 

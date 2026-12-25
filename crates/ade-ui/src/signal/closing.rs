@@ -4,15 +4,14 @@ use std::time::Instant;
 
 use ade_core::{AgentKind, SessionId};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Global, Hsla, IntoElement, Pixels, Window, div, px};
+use gpui_kit::{App, Div, Global, Hsla, IntoElement, Pixels, Window, div};
 
 use super::{Sign, sign};
 use crate::fill;
 use crate::motion::{now, progress};
+use crate::theme::layout::HAIRLINE;
 use crate::tokens::motion::TURN;
 use crate::tokens::size;
-
-const RIM: Pixels = px(1.);
 
 #[derive(Clone, Copy, Default)]
 struct Turned {
@@ -48,7 +47,7 @@ pub(super) struct Flag {
 
 fn rim(share: f32) -> Pixels {
     let whole = size::DOT / 2.;
-    RIM + (whole - RIM) * share
+    HAIRLINE + (whole - HAIRLINE) * share
 }
 
 fn closing(share: f32, ink: Hsla) -> Div {
