@@ -27,13 +27,11 @@ for ref in origin/beta $(git for-each-ref --format='%(refname:short)' 'refs/remo
 done
 [ -n "$base" ] || { echo "parts=$whole"; exit 0; }
 changed="$(git diff --name-only "$base" HEAD)"
-if echo "$changed" | grep -qE '^(Cargo\.(toml|lock)|scripts/check\.sh)$'; then
-  echo "crates="
-  echo 'parts=[{"part":"window","run":"window"},{"part":"crates","run":"crates"}]'
-  exit 0
-fi
-
+of_the_mac='ade-files|ade-host|ade-release|ade-devices'
 touched="$(echo "$changed" | sed -n 's|^crates/\([a-z-]*\)/.*|\1|p' | sort -u)"
+if echo "$changed" | grep -qE '^(Cargo\.(toml|lock)|scripts/check\.sh)$'; then
+  touched="$(ls crates)"
+fi
 more=yes
 while [ -n "$more" ]; do
   more=""
@@ -50,7 +48,10 @@ while [ -n "$more" ]; do
   done
 done
 crates="$(echo "$touched" | grep -v '^$' | grep -vxE 'ade-ui|ade-words|ade-draw' | sort | tr '\n' ' ' | sed 's/ $//' || true)"
+only() { echo "$crates" | tr ' ' '\n' | grep "$@" | tr '\n' ' ' | sed 's/ $//' || true; }
+mac="$(only -xE "$of_the_mac")"
+echo "linux=$(only -vxE "$of_the_mac")"
 parts='{"part":"window","run":"window"}'
-[ -z "$crates" ] || parts="$parts,{\"part\":\"crates\",\"run\":\"crates\"}"
-echo "crates=$crates"
+[ -z "$mac" ] || parts="$parts,{\"part\":\"crates\",\"run\":\"crates\"}"
+echo "crates=$mac"
 echo "parts=[$parts]"

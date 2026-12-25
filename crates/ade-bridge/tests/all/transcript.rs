@@ -226,8 +226,8 @@ async fn a_last_message_that_was_read_before_a_late_hook_is_told_once() {
         finished["tool_response"] = json!({ "stdout": "", "stderr": "", "interrupted": false });
         send(&rig, "PostToolUse", finished).await;
         send(&rig, "Stop", json!({ "last_assistant_message": "Done." })).await;
+        rig.quiet().await;
     }
-    rig.quiet().await;
     let rows = rig.rows();
     let said = rows.iter().filter_map(|row| match &row.payload {
         TracePayload::Text { text } if row.kind == TraceKind::Message => Some(text.as_str()),
