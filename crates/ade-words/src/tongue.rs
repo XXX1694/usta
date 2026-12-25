@@ -2,6 +2,8 @@ use std::cell::Cell;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU8, Ordering};
 
+pub const KAZAKH_IS_READY: bool = false;
+
 static SPOKEN: AtomicU8 = AtomicU8::new(0);
 
 thread_local! {
@@ -40,6 +42,10 @@ impl Tongue {
             Tongue::Russian => "Русский",
             Tongue::Kazakh => "Қазақша",
         }
+    }
+
+    pub fn is_ready(self) -> bool {
+        self != Tongue::Kazakh || KAZAKH_IS_READY
     }
 
     pub fn is_whole(self) -> bool {

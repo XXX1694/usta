@@ -1,6 +1,6 @@
 use ade_words::{ALL, Entry, Tongue};
 
-const NEVER: [&str; 12] = [
+const NEVER: [&str; 15] = [
     "!",
     "пожалуйста",
     "успешно",
@@ -8,6 +8,9 @@ const NEVER: [&str; 12] = [
     "является",
     "произвед",
     "осуществля",
+    "өтінеміз",
+    "сәтті",
+    "болып табылады",
     "please",
     "successfully",
     "Oops",
@@ -50,11 +53,14 @@ fn the_voice_holds() {
 }
 
 #[test]
-fn every_word_has_its_own_name_and_two_tongues_are_whole() {
+fn every_word_has_its_own_name_and_every_tongue_that_is_offered_is_whole() {
     let mut names: Vec<&str> = ALL.iter().map(|entry| entry.name).collect();
     let all = names.len();
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), all);
-    assert!(Tongue::English.is_whole() && Tongue::Russian.is_whole());
+    assert!(Tongue::English.is_ready() && Tongue::Russian.is_ready());
+    for tongue in Tongue::ALL.into_iter().filter(|tongue| tongue.is_ready()) {
+        assert!(tongue.is_whole(), "{}", tongue.own_name());
+    }
 }
