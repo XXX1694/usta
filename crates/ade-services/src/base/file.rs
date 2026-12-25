@@ -47,7 +47,7 @@ fn is_a_base(file: &Path) -> bool {
         ENDINGS.contains(&end.as_str())
     });
     let mut head = [0; BEGINS_WITH.len()];
-    let is_read = || File::open(file)?.read_exact(&mut head);
+    let mut is_read = || File::open(file)?.read_exact(&mut head);
     is_named_so && is_read().is_ok() && head == BEGINS_WITH
 }
 

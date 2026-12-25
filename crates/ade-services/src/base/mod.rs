@@ -7,7 +7,7 @@ mod written;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use ade_core::Base;
+use ade_core::{Base, Lack};
 
 use self::address::Address;
 use self::record::{Own, Record, named_after, own_name};
@@ -45,8 +45,7 @@ pub struct Found {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Trouble {
-    NoDocker,
-    DockerSleeps,
+    Docker(Lack),
     ServiceSleeps { service: String },
     Strange { name: String },
     IsAnother { variable: String },
@@ -319,7 +318,10 @@ impl Bases {
         else {
             return Ok(());
         };
-        let docker = self.docker.as_ref().ok_or(Trouble::NoDocker)?;
+        let docker = self
+            .docker
+            .as_ref()
+            .ok_or(Trouble::Docker(Lack::NoProgram))?;
         let verb = match is_the_same_work {
             true => Verb::Keep,
             false => Verb::Make,
@@ -350,7 +352,10 @@ impl Bases {
         if !own.is_made {
             return Ok(());
         }
-        let docker = self.docker.as_ref().ok_or(Trouble::NoDocker)?;
+        let docker = self
+            .docker
+            .as_ref()
+            .ok_or(Trouble::Docker(Lack::NoProgram))?;
         let wish = Wish {
             verb: Verb::Drop,
             engine: *engine,

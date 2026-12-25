@@ -42,16 +42,11 @@ pub(crate) struct Wish<'a> {
 
 fn told(lack: Lack, name: &str) -> Trouble {
     match lack {
-        Lack::NoProgram => Trouble::NoDocker,
-        Lack::NotRunning => Trouble::DockerSleeps,
         Lack::Said(why) => Trouble::Said {
             name: name.to_owned(),
             why: first_complaint(&why),
         },
-        other => Trouble::Said {
-            name: name.to_owned(),
-            why: other.to_string(),
-        },
+        other => Trouble::Docker(other),
     }
 }
 

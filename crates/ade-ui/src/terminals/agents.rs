@@ -84,6 +84,10 @@ impl Terminals {
                 options = options.with_env(name, value);
             }
         }
+        let own_env = self.own_env.get(&launch.directory);
+        for (name, value) in own_env.into_iter().flatten() {
+            options = options.with_env(name, value);
+        }
         let port = self.ports.get(&launch.directory).copied();
         for (name, value) in port.map(ade_git::port_env).into_iter().flatten() {
             options = options.with_env(name, value);

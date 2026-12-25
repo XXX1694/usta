@@ -26,6 +26,7 @@ pub enum Notice {
     WentOnAfterAFall,
     SharedItsFolder,
     LeftACommand,
+    NoOwnBase,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -62,6 +63,7 @@ pub struct Facts<'a> {
     pub private_files: Vec<String>,
     pub was_alone: bool,
     pub left_a_command: bool,
+    pub without_a_base: bool,
 }
 
 fn cost_of(runs: &[QueueRun], was_alone: bool, now: DateTime<Utc>) -> Cost {
@@ -127,6 +129,9 @@ impl Morning {
         }
         if facts.left_a_command {
             notices.push(Notice::LeftACommand);
+        }
+        if facts.without_a_base {
+            notices.push(Notice::NoOwnBase);
         }
         if proof.as_ref().is_some_and(|proof| proof.shared) {
             notices.push(Notice::SharedItsFolder);
@@ -202,6 +207,7 @@ mod tests {
             private_files: Vec::new(),
             was_alone: true,
             left_a_command: false,
+            without_a_base: false,
         }
     }
 

@@ -7,11 +7,13 @@ use ade_core::{
 };
 use ade_git::{GitError, Holders, Ports};
 use ade_project::Approvals;
+use ade_services::{Docker, Given};
 use ade_words::Told;
 use tokio::task::spawn_blocking;
 
 use super::Word;
 use super::drive::{Drive, said};
+use crate::bases::OwnBases;
 use crate::copies::Yard;
 use crate::wire::Outfit;
 
@@ -23,6 +25,7 @@ pub(crate) struct Ready {
     branch: Option<String>,
     setup: Option<String>,
     port: Option<u16>,
+    base: Given,
 }
 
 #[derive(Clone)]
@@ -69,6 +72,7 @@ impl Ground {
             branch: equipped.slot.branch,
             setup: self.setup(),
             port: equipped.port.map(|lent| lent.first),
+            base: equipped.base,
         })
     }
 
@@ -90,6 +94,7 @@ impl Ground {
             branch: None,
             setup: None,
             port: None,
+            base: Given::default(),
         })
     }
 
@@ -100,6 +105,7 @@ impl Ground {
             branch: before.branch.clone(),
             setup: None,
             port: None,
+            base: Given::default(),
         })
     }
 }
@@ -110,6 +116,29 @@ impl Drive {
         if self.moves(id, news).await.is_some() {
             self.prepares(id);
         }
+    }
+
+    pub(super) fn bases_of(&self, project: ProjectId) -> OwnBases {
+        let approvals = self.grounds.approvals.clone();
+        OwnBases::of(approvals, project, Arc::new(Docker::locate))
+    }
+
+    pub(super) async fn knows_the_bases(&mut self) {
+        let sessions = self.sessions.values().filter(|it| it.slot.is_some());
+        let copies = sessions.filter_map(|session| {
+            let project = session.project_id?;
+            let root = self.roots.get(&project)?.clone();
+            Some((self.bases_of(project), root, session.project_root.clone()))
+        });
+        let copies: Vec<_> = copies.collect();
+        let read = spawn_blocking(move || {
+            let known = copies.into_iter().map(|(bases, root, copy)| {
+                let env = bases.known_to(&root, &copy).env;
+                (copy, env)
+            });
+            known.filter(|(_, env)| !env.is_empty()).collect()
+        });
+        self.base_env = read.await.unwrap_or_default();
     }
 
     fn in_use(&self) -> Vec<String> {
@@ -145,6 +174,7 @@ impl Drive {
                 limit: COPIES,
                 hooks: Some(self.grounds.hooks.clone()),
                 ports: Some(ports),
+                bases: Some(self.bases_of(task.project_id)),
             },
             approvals: self.grounds.approvals.clone(),
             project: task.project_id,
@@ -187,6 +217,12 @@ impl Drive {
         if let Some(port) = ready.port {
             self.ports.insert(ready.root.clone(), port);
         }
+        if !ready.base.troubles.is_empty() {
+            tracing::warn!(troubles = ?ready.base.troubles, "a worktree has no base of its own");
+            self.without_a_base.insert(id);
+        }
+        self.base_env
+            .insert(ready.root.clone(), ready.base.env.clone());
         let session = Arc::new(Self::session_of(&task, session, &ready));
         self.desk
             .bus

@@ -1,4 +1,5 @@
 mod awake;
+pub mod bases;
 mod caller;
 mod cards;
 mod clerk;

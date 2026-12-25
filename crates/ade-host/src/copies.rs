@@ -4,7 +4,10 @@ use std::sync::Arc;
 use ade_bridge::Installer;
 use ade_core::{SessionId, time};
 use ade_git::{CommitId, GitError, Holders, Lent, Pool, Ports, Slot};
+use ade_services::Given;
 use chrono::Local;
+
+use crate::bases::OwnBases;
 
 const BRANCH_OF_A_DAY: &str = "task/%b-%d";
 const LETTERS_OF_A_SESSION: usize = 4;
@@ -17,11 +20,13 @@ pub struct Yard {
     pub limit: u8,
     pub hooks: Option<Installer>,
     pub ports: Option<Arc<dyn Ports>>,
+    pub bases: Option<OwnBases>,
 }
 
 pub struct Equipped {
     pub slot: Slot,
     pub port: Option<Lent>,
+    pub base: Given,
     pub without_hooks: Option<String>,
 }
 
@@ -66,6 +71,18 @@ impl Yard {
         }
     }
 
+    fn gives_a_base(&self, slot: &Slot) -> Given {
+        let bases = self.bases.as_ref();
+        let given = bases.map(|bases| bases.gives(&self.root, &slot.path, slot.branch.as_deref()));
+        given.unwrap_or_default()
+    }
+
+    pub fn takes_the_bases_back(&self) {
+        if let (Some(bases), Ok(Some(pool))) = (&self.bases, self.pool()) {
+            bases.takes_back_from_the_gone(&self.root, pool.folder());
+        }
+    }
+
     fn equips(&self, slot: Slot) -> Equipped {
         let without_hooks = self.hooks.as_ref().and_then(|hooks| {
             let failed = hooks.install(&slot.path).err().map(|error| {
@@ -79,6 +96,7 @@ impl Yard {
         });
         Equipped {
             port: self.port_of(&slot.path),
+            base: self.gives_a_base(&slot),
             slot,
             without_hooks,
         }

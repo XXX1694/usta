@@ -19,6 +19,7 @@ pub enum Part {
     Code,
     Links,
     Schedule,
+    OwnBase,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -45,14 +46,15 @@ const OF_THE_LINKS: &[&str] = &[
     ids::TASK_LINK,
 ];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
+const OF_THE_BASES: &[&str] = &[ids::BASES_SWITCH];
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Schedule];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Schedule, Part::OwnBase];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule => !IS_RELEASED.get(),
+            Part::Code | Part::Schedule | Part::OwnBase => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -66,6 +68,10 @@ impl Part {
             },
             Part::Schedule => Behind {
                 marks: OF_THE_SCHEDULE,
+                ..NOTHING
+            },
+            Part::OwnBase => Behind {
+                marks: OF_THE_BASES,
                 ..NOTHING
             },
             Part::Code => NOTHING,

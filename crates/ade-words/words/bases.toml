@@ -1,0 +1,100 @@
+[title]
+en = "Database"
+ru = "База данных"
+
+[own_for_every_copy]
+en = "Every worktree has its own database"
+ru = "Своя база у каждой рабочей копии"
+
+[what_a_copy_gets]
+with = ["name"]
+en = "A new worktree gets {name} with the data of the common one. Another branch begins with a fresh one."
+ru = "Новая копия получает {name} с данными общей. Для другой ветки база делается заново."
+
+[what_a_copy_gets_of_files]
+en = "A new worktree gets the file with the data of now. Another branch begins with a fresh one."
+ru = "Новая копия получает этот файл с нынешними данными. Для другой ветки он кладётся заново."
+
+[a_file]
+en = "SQLite file"
+ru = "файл SQLite"
+
+[of_a_service]
+with = ["engine", "service", "variables"]
+en = "{engine} of {service}, {variables}"
+ru = "{engine} из {service}, {variables}"
+
+[is_elsewhere]
+with = ["variable"]
+en = "{variable}: this database is on another computer. Usta leaves it alone."
+ru = "{variable}: эта база на другом компьютере. Usta её не трогает."
+
+[is_nobodys]
+with = ["variable", "port"]
+en = "{variable}: no service of the project has the port {port}. Whose database it is, Usta does not know."
+ru = "{variable}: порт {port} не у служб проекта. Чья это база, Usta не знает."
+
+[is_built]
+with = ["variable"]
+en = "{variable}: the address is put together from other variables. Usta cannot read it."
+ru = "{variable}: адрес собран из других переменных. Usta его не читает."
+
+[has_two_answers]
+with = ["variable"]
+en = "{variable}: the .env files name two different databases. Which one counts, Usta does not know."
+ru = "{variable}: в файлах .env две разные базы. Какая из них верная, Usta не знает."
+
+[compose_unread]
+with = ["variable"]
+en = "{variable}: Docker did not answer, so the service is not known."
+ru = "{variable}: Docker не ответил, поэтому служба неизвестна."
+
+[have_changed]
+en = "The databases of the project have changed since you turned this on."
+ru = "Базы проекта изменились с тех пор, как вы это включили."
+
+[take_these]
+en = "Take these"
+ru = "Взять эти"
+
+[no_own_base]
+en = "This worktree has no database of its own"
+ru = "У этой копии нет своей базы"
+
+[common_is_safe]
+with = ["why"]
+en = "{why} The common one stays untouched: the worktree does not see it."
+ru = "{why} Общая база цела: копия её не видит."
+
+[no_docker]
+en = "Docker is not installed."
+ru = "Docker не установлен."
+
+[docker_is_silent]
+en = "Docker does not answer."
+ru = "Docker не отвечает."
+
+[service_sleeps]
+with = ["service"]
+en = "The service {service} is not running."
+ru = "Служба {service} не запущена."
+
+[strange]
+with = ["name"]
+en = "There already is a database {name}, and Usta did not make it."
+ru = "База {name} уже есть, и сделала её не Usta."
+
+[is_another]
+with = ["variable"]
+en = "{variable} names another database now."
+ru = "{variable} теперь называет другую базу."
+
+[was_not_made]
+with = ["name", "why"]
+en = "{name} was not made: {why}."
+ru = "{name} не создана: {why}."
+
+[base_of_the_copy]
+with = ["name"]
+en = "database {name}"
+ru = "база {name}"

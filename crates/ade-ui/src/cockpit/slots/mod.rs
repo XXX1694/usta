@@ -117,6 +117,7 @@ impl Cockpit {
                 .min(ade_git::MOST_FOR_A_PERSON),
             hooks: self.hooks.clone(),
             ports: self.lender(),
+            bases: self.own_bases(project),
         })
     }
 

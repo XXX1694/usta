@@ -77,6 +77,8 @@ pub(crate) struct Drive {
     pub(super) carried: HashMap<SessionId, Option<DateTime<Utc>>>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) ports: HashMap<PathBuf, u16>,
+    pub(super) base_env: HashMap<PathBuf, Vec<(String, String)>>,
+    pub(super) without_a_base: HashSet<QueueTaskId>,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
@@ -144,6 +146,8 @@ impl Drive {
                 .into_iter()
                 .map(|(first, copy)| (copy, first))
                 .collect(),
+            base_env: HashMap::new(),
+            without_a_base: HashSet::new(),
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
@@ -155,6 +159,7 @@ impl Drive {
         for task in drive.tasks.clone() {
             drive.may_have_lost_the_network(&task);
         }
+        drive.knows_the_bases().await;
         drive.rises(&sends).await;
         drive.catches_up_with_mornings().await;
         Ok(drive)

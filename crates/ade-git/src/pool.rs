@@ -165,6 +165,10 @@ impl Pool {
         usage::bytes(&self.existing(index)?)
     }
 
+    pub fn folder(&self) -> &Path {
+        &self.home
+    }
+
     pub(crate) fn slot_path(&self, index: u8) -> PathBuf {
         self.home.join(format!("slot-{index}"))
     }
@@ -174,7 +178,7 @@ impl Pool {
     }
 
     pub(crate) fn brought_path(&self, index: u8) -> PathBuf {
-        self.home.join(format!("slot-{index}.brought.json"))
+        self.home.join(format!("slot-{index}.{}", brought::RECORD))
     }
 
     pub(crate) fn drafts_path(&self, index: u8) -> PathBuf {

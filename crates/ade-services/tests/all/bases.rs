@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use ade_core::{Base, Engine};
+use ade_core::{Base, Engine, Lack};
 use ade_services::{Bases, Docker, Found, Trouble, Unsure};
 
 use crate::pretend::{Says, Tool};
@@ -136,7 +136,7 @@ fn a_copy_never_falls_back_to_the_common_base() {
     let own = "postgres://app:s3cret@localhost:5433/harbor_dev_copy_1";
     type Stands = fn(&Shop) -> Option<Docker>;
     let ways: [(Stands, Trouble); 3] = [
-        (|_| None, Trouble::NoDocker),
+        (|_| None, Trouble::Docker(Lack::NoProgram)),
         (
             |shop| Some(at(shop.docker().on(&["ps", "-a"], Says::silent()))),
             Trouble::ServiceSleeps {

@@ -123,6 +123,7 @@ pub struct Terminals {
     docks: HashMap<SessionId, Dock>,
     shared_caches: HashSet<SessionId>,
     ports: HashMap<PathBuf, u16>,
+    own_env: HashMap<PathBuf, Vec<(String, String)>>,
     next: u64,
     shell: String,
     tools: Option<ToolServer>,
@@ -147,6 +148,7 @@ impl Terminals {
             docks: HashMap::new(),
             shared_caches: HashSet::new(),
             ports: HashMap::new(),
+            own_env: HashMap::new(),
             next: 1,
             shell: shell.into(),
             tools: None,
@@ -271,6 +273,10 @@ impl Terminals {
             dock.active = dock.neighbour_of(at);
         }
         cx.notify();
+    }
+
+    pub(crate) fn lend_env(&mut self, copy: &Path, env: Vec<(String, String)>) {
+        self.own_env.insert(copy.to_owned(), env);
     }
 
     pub(crate) fn lend_port(&mut self, copy: &Path, first: u16) {
