@@ -160,8 +160,8 @@ fn terminal_tab(
 fn ending(tab: &TerminalTab, cx: &App) -> Div {
     let theme = cx.theme();
     let (word, tone) = match tab.view.read(cx).failure() {
-        Some(_) => ("failed", theme.danger),
-        None => ("ended", theme.muted_foreground),
+        Some(_) => (say::panel::tab_failed(), theme.danger),
+        None => (say::panel::tab_ended(), theme.muted_foreground),
     };
     div()
         .flex_none()

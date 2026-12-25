@@ -1,14 +1,17 @@
-use ade_core::PermissionMode;
 use ade_core::veil::{KEY, Values};
+use ade_core::{PermissionMode, ProjectId, QueueDraft};
 use ade_words as say;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
 use super::{Check, NewTaskForm};
 use crate::folio::labelled;
 use crate::ids;
 use crate::page::hint;
-use crate::tokens::space;
+use crate::tokens::{press, space};
+use crate::words::Words as _;
 
 impl NewTaskForm {
     pub(super) fn holds_a_key(&self, cx: &App) -> bool {
@@ -45,12 +48,52 @@ impl NewTaskForm {
         })
     }
 
-    pub(super) fn told(&self, cx: &App) -> Div {
-        let told = self
-            .warning(cx)
-            .unwrap_or_else(|| say::queue::lid_and_power().into());
+    fn unopened(&self, cx: &App) -> Option<ProjectId> {
+        let cockpit = self.cockpit.read(cx);
+        let project = self.project.filter(|_| self.problem.is_none())?;
+        cockpit
+            .claude_waits_to_be_opened_in(project)
+            .then_some(project)
+    }
+
+    fn opens_claude(&mut self, project: ProjectId, window: &mut Window, cx: &mut Context<Self>) {
+        let written = self.written(cx);
+        let draft = self
+            .draft(cx)
+            .unwrap_or_else(|_| QueueDraft::new(project, written));
+        let cockpit = self.cockpit.clone();
+        window.close_dialog(cx);
+        cockpit.update(cx, |cockpit, cx| {
+            if !draft.text.is_empty() {
+                cockpit.puts_the_draft_by(draft);
+            }
+            cockpit.opens_claude_in(project, window, cx);
+        });
+    }
+
+    pub(super) fn told(&self, cx: &Context<Self>) -> Div {
+        let unopened = self.unopened(cx);
+        let told = match unopened {
+            Some(_) => say::queue::never_opened().into(),
+            None => self
+                .warning(cx)
+                .unwrap_or_else(|| say::queue::lid_and_power().into()),
+        };
         let line = div().id(ids::NEW_TASK_TOLD).role(Role::Status);
         let line = line.aria_label(told.clone()).child(hint(told, cx));
-        labelled("", line.test_support(), cx).pt(space::S2)
+        let opens = unopened.map(|project| {
+            Button::new(ids::NEW_TASK_OPENS_CLAUDE)
+                .label(say::queue::open_it_now())
+                .word(cx.theme().foreground, cx)
+                .ml(-press::PAD)
+                .on_click(cx.listener(move |form, _, window, cx| {
+                    form.opens_claude(project, window, cx);
+                }))
+        });
+        let told = v_flex()
+            .w_full()
+            .child(line.test_support())
+            .children(opens.map(|opens| h_flex().child(opens)));
+        labelled("", told, cx).pt(space::S2)
     }
 }

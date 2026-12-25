@@ -91,8 +91,7 @@ impl NewTaskForm {
                     let item = PopupMenuItem::new(project.name.clone());
                     menu.item(item.checked(current == Some(id)).on_click(move |_, _, cx| {
                         form.update(cx, |form, cx| {
-                            form.project = Some(id);
-                            cx.notify();
+                            form.takes_the_project(id, cx);
                         })
                         .ok();
                     }))

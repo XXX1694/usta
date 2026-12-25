@@ -104,6 +104,10 @@ fn a_project_without_settings_gets_every_hook_and_no_status_line() {
     assert!(written.get("statusLine").is_none());
     let given: Value = serde_json::from_str(&installer.for_one_session()).unwrap();
     assert_eq!(given["statusLine"], ours(home.path()));
+    assert_eq!(
+        given["disableAllHooks"], false,
+        "no repository turns the guard off"
+    );
     assert_eq!(installer.health(project.path()), Health::Installed);
     assert!(!project.path().join(".claude/settings.json").exists());
 }
