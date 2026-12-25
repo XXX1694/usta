@@ -1,5 +1,5 @@
 use std::cell::Cell;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -245,7 +245,7 @@ impl Update {
                     Brought::Staged(staged) => Some(Hold::on(&[&staged.bundle])),
                     Brought::Image(_) => None,
                 };
-                Ok((brought, hold))
+                Ok::<_, Fault>((brought, hold))
             });
             let brought = brought.await;
             this.update(cx, |update, cx| update.has_brought(brought, &own, cx))
