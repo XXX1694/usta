@@ -4,8 +4,8 @@ use std::sync::Arc;
 use ade_core::SessionId;
 use ade_git::{Merging, Parted, Side, Sides};
 use ade_words as say;
-use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::{AnyElement, App, Context, Entity, IntoElement as _, SharedString, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Context, Entity, SharedString, Window};
 
 use super::CodePage;
 use crate::cockpit::GitAction;
@@ -21,13 +21,15 @@ use crate::theme::layout;
 struct Here<'a> {
     session: SessionId,
     root: &'a Path,
+    real: &'a Path,
     merging: &'a Merging,
     branch: Option<&'a str>,
 }
 
 impl Here<'_> {
     fn name_of(&self, path: &Path) -> Option<String> {
-        let inside = path.strip_prefix(self.root).ok()?;
+        let inside = path.strip_prefix(self.root);
+        let inside = inside.or_else(|_| path.strip_prefix(self.real)).ok()?;
         Some(inside.to_string_lossy().into_owned())
     }
 
@@ -44,6 +46,7 @@ impl CodePage {
         Some(Here {
             session: session.id,
             root: &session.project_root,
+            real: &view.snapshot.root,
             merging: view.merging.as_deref()?,
             branch: view.snapshot.branch.as_deref(),
         })

@@ -88,7 +88,9 @@ impl NewSessionForm {
             .child(
                 div()
                     .flex_none()
+                    .min_w(space::S6)
                     .type_meta()
+                    .tabular()
                     .text_color(quiet)
                     .child(plain(number.to_string().into())),
             )

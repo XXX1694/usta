@@ -17,7 +17,7 @@ use crate::cockpit::{Cockpit, Drafted, GitAction, PrDeed, holds_a_key, issue_clo
 use crate::folio::{blank, lines};
 use crate::panel::Panel;
 use crate::theme::layout;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, press, size, space};
 use crate::words::Words as _;
 use crate::{ids, page, publish};
 
@@ -226,6 +226,7 @@ pub(super) fn form(
                     Button::new(ids::PR_FORM_CLOSE)
                         .label(say::common::cancel())
                         .word(theme.muted_foreground, cx)
+                        .mr(-press::PAD)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.put_the_form_away(session, cx);
                         })),

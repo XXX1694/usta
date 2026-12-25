@@ -349,3 +349,11 @@ ru = "Стало"
 [picture_new]
 en = "New"
 ru = "Новая"
+
+[tab_failed]
+en = "failed"
+ru = "не вышло"
+
+[tab_ended]
+en = "ended"
+ru = "закончился"
