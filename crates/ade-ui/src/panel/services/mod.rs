@@ -17,7 +17,7 @@ use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
-use ade_core::ProjectId;
+use ade_core::{ProjectId, SessionId};
 use ade_services::{News, Pace, Seen, Service, Watch};
 use ade_words as say;
 use gpui_kit::component::v_flex;
@@ -80,6 +80,7 @@ pub struct ServicesView {
     chat_leads: bool,
     given: Option<Task<()>>,
     gave: Option<(String, PathBuf)>,
+    told_of_strangers: HashSet<SessionId>,
     log: Option<OpenLog>,
     reopens: Option<Key>,
     rows: ListState,
@@ -123,6 +124,7 @@ impl ServicesView {
             chat_leads: false,
             given: None,
             gave: None,
+            told_of_strangers: HashSet::new(),
             log: None,
             reopens: None,
             rows: Self::rows_of_a_log(cx),

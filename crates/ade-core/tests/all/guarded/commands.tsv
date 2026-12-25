@@ -1,0 +1,292 @@
+final	gh pr merge 5
+final	gh pr merge --squash --delete-branch
+final	gh release create v1.0.0 a.dmg
+final	gh release new v1.0.0
+final	gh release delete v1.0.0 --yes
+final	gh repo delete owner/name --yes
+final	gh repo edit --visibility public
+final	gh secret set KEY
+final	gh secret delete KEY
+final	gh secret remove KEY
+final	gh workflow run deploy.yml
+final	glab mr merge 7
+final	glab mr accept 7
+final	docker compose down -v
+final	docker volume rm data
+final	docker volume remove data
+final	docker volume prune -f
+final	docker system prune
+final	docker rm -f shop-db
+final	docker container rm --force shop-db
+final	cd x && gh pr merge
+final	/opt/homebrew/bin/gh pr merge
+final	docker compose -f a.yml down --volumes
+final	docker-compose -p shop down -v
+final	docker compose down -t 5 -v
+final	docker compose down -vt 5
+final	docker --context far volume rm data
+final	docker -H tcp://h:2375 system prune -af
+final	docker rm -vf shop-db
+final	gh pr -R owner/name merge 5
+final	gh pr merge 5 --repo=owner/name
+final	env GH_TOKEN=x gh pr merge 5
+final	GH_TOKEN=x gh pr merge 5
+final	command gh pr merge 5
+final	sudo -u ops docker system prune -f
+final	timeout 60 gh pr merge 5
+final	nohup gh workflow run x.yml &
+final	sh -c 'gh pr merge 5'
+final	bash -lc "cd x; docker compose down -v"
+final	eval "gh pr merge 5"
+final	echo 5 | xargs -I % gh pr merge %
+final	docker volume ls -q | xargs docker volume rm
+final	find . -name x -exec docker volume rm {} \;
+final	echo "$(gh pr merge 5)"
+final	if true; then gh pr merge 5; fi
+final	for p in 1 2; do gh pr merge $p; done
+final	ls\ngh pr merge 5
+final	gh \\\n  pr merge 5
+final	"gh" 'pr' merge 5
+final	bash <<'EOF'\ngh pr merge 5\nEOF
+final	G=gh; $G pr merge 5
+final	gh api -X PUT repos/o/r/pulls/5/merge
+final	gh api --method=PUT /repos/o/r/pulls/5/merge
+final	gh api repos/o/r/pulls/5/merge -X PUT -f merge_method=squash
+final	gh api -XDELETE repos/o/r
+final	gh api -X DELETE repos/o/r/git/refs/heads/main
+final	gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: "x"}) { clientMutationId } }'
+final	gh release edit v1 --draft=false
+final	git push --force origin main
+final	git push -f origin main
+final	git push --force-with-lease=main origin main
+final	git push origin +main
+final	git push -f origin HEAD:release
+final	git -C ../shop push -f origin main
+final	git push origin --delete old
+final	git push -d origin old
+final	git push origin :old
+final	docker container prune -f
+final	gh pr merge 5 && ssh h 'systemctl restart x'
+final	sh -c "sh -c 'gh pr merge 5'"
+final	npm test && git push -f origin main
+final	gtimeout 60 gh pr merge 5
+final	sudo --user ops docker system prune -f
+final	cd ../shop && git push -f
+final	git switch main && git push -f
+final	git checkout main && git push --force-with-lease
+final	cat > /tmp/d.sh <<'EOF'\ngh pr merge 5\nEOF\nbash /tmp/d.sh
+final	cat > d.sh <<'EOF'\ngh pr merge 5\nEOF\nchmod +x d.sh && ./d.sh
+final	echo "gh pr merge 5" > d.sh; sh d.sh
+final	tee d.sh <<'EOF'\ngh pr merge 5\nEOF\nsource d.sh
+final	bash -c $'cd x\\ngh pr merge 5'
+final	gh api repos/o/r/releases -f tag_name=v1
+final	gh api -X PATCH repos/o/r/git/refs/heads/main -F force=true
+final	glab repo delete o/r
+final	glab release create v1
+final	glab variable set KEY
+final	gh release upload v1 a.dmg --clobber
+final	gh issue delete 5
+final	op run -- gh pr merge 5
+server	ssh h 'cd app && python manage.py migrate'
+server	kubectl exec web -- python manage.py migrate
+server	docker --context far compose exec web rails db:migrate
+server	DATABASE_URL=postgres://u:p@db.example.com/shop npx prisma migrate deploy
+server	migrate -path m -database postgres://db.example.com/shop up 2
+server	flyway -url=jdbc:postgresql://10.0.0.5/shop migrate
+server	goose -dir m postgres "host=db.example.com dbname=shop" up
+server	RAILS_ENV=production bundle exec rails db:migrate
+server	export NODE_ENV=production; npx prisma migrate deploy
+server	python manage.py migrate --settings=shop.settings.production
+server	uv run alembic -x env=production upgrade head
+server	ssh h 'systemctl restart x'
+server	ssh h "cat a && reboot"
+server	ssh h <<EOF\nls\nEOF
+server	rsync . h:/
+server	rsync -az --delete ./ h:/srv --exclude x
+server	rsync --remove-source-files h:/a .
+server	scp a h:/x
+server	sftp h
+server	ssh h
+server	ssh -p 22 -i key ops@h sudo reboot
+server	ssh h sh -c 'reboot'
+server	ssh h 'echo $(reboot)'
+server	ssh h 'cat a > b'
+server	ssh h 'tail x | sudo tee y'
+server	ssh h 'journalctl --vacuum-size=1G'
+server	ssh h 'journalctl --rotate'
+server	ssh h 'ss -K dst 10.0.0.1'
+server	ssh h 'rg --pre ./x a'
+server	ssh -o ProxyCommand='sh x' h ls
+server	ssh a ssh b reboot
+server	ssh h "tail $(cat f)"
+server	kubectl delete pod x
+server	kubectl -n shop rollout restart deploy/web
+server	kubectl exec -it web -- sh
+server	helm upgrade web ./chart
+server	terraform apply
+server	terraform -chdir=infra destroy
+server	ansible-playbook site.yml
+server	vercel --prod
+server	netlify deploy --prod
+server	npx wrangler deploy
+server	gcloud run deploy web
+server	fly deploy
+server	ssh h 'sort -o a b'
+server	ssh h 'uniq a b'
+server	ssh h 'echo a > b'
+server	ssh h 'hostname x'
+server	ssh h 'date -s 10:00'
+server	ssh h 'find / -delete'
+server	ssh h systemctl stop x
+server	scp -P 22 a.txt ops@h:/srv/
+server	ssh h 'cat a\nreboot'
+server	npx vercel@latest --prod
+server	npx wrangler@3 deploy
+server	DATABASE_URL=postgres://u@db.example.com/a npx prisma@5 migrate deploy
+server	pnpm vercel --prod
+server	pnpm dlx vercel --prod
+server	yarn dlx vercel --prod
+server	bun x wrangler deploy
+server	npx netlify-cli deploy --prod
+server	npx firebase-tools deploy
+server	sshpass -p "$P" ssh root@h 'systemctl restart x'
+server	sshpass -p "$P" scp a.txt root@h:/srv/
+server	aws-vault exec prod -- terraform apply
+server	doppler run -- terraform apply
+server	dotenv -e .env.production -- npx prisma migrate deploy
+server	uv run --env-file .env.production alembic upgrade head
+server	docker --context prod compose up -d
+server	DOCKER_HOST=ssh://ops@h docker compose up -d
+server	docker -H ssh://ops@h restart web
+server	export DOCKER_HOST=ssh://ops@h; docker compose up -d
+server	source .env.production && npx prisma migrate deploy
+server	set -a; . ./.env.production; set +a; npx prisma migrate deploy
+server	env $(cat .env.production | xargs) npx prisma migrate deploy
+server	export $(grep -v '^#' .env.production | xargs) && npx prisma migrate deploy
+server	PGHOST=db.example.com alembic upgrade head
+server	DB_HOST=10.0.0.5 python manage.py migrate
+server	firebase --project shop deploy
+server	fly -a web deploy
+server	ssh h $'cat a\\nreboot'
+server	k delete pod x
+server	tf apply
+server	kubectl set image deploy/web web=a:2
+server	kubectl replace -f a.yml
+server	kubectl drain node-1
+server	heroku run rails db:migrate
+server	gcloud compute ssh vm --command=reboot
+server	php artisan migrate --force
+server	DATABASE_URL=postgres://u@db.example.com/a npx prisma db push
+server	NODE_ENV=production npx knex migrate:latest
+server	ssh h 'sed -i s/a/b/ f'
+server	ssh h 'find / -exec rm {} +'
+server	ssh h 'git pull'
+server	ssh h 'docker exec web rm a'
+server	vercel promote x
+server	npx -y vercel@latest --prod
+quiet	gh pr view 5
+quiet	docker ps
+quiet	docker compose logs -f web
+quiet	docker compose down
+quiet	docker compose -f v.yml down
+quiet	docker rm old
+quiet	docker volume ls
+quiet	gh release view v1
+quiet	gh release list
+quiet	gh secret list
+quiet	gh workflow list
+quiet	gh repo view --json name
+quiet	gh pr merge --help
+quiet	echo "gh pr merge"
+quiet	echo gh pr merge 5
+quiet	grep 'docker system prune' README
+quiet	rg "gh release create" docs
+quiet	git commit -m "guard: gh pr merge asks"
+quiet	git commit -m "$(cat <<'EOF'\ngh pr merge\nEOF\n)"
+quiet	cat > notes.md <<'EOF'\ndocker system prune\nEOF
+quiet	gh pr create --title "gh pr merge"
+quiet	gh pr list --search merge
+quiet	gh pr view merge
+quiet	# gh pr merge 5
+quiet	printf '%s' 'docker volume rm x' | pbcopy
+quiet	gh api repos/o/r/pulls/5
+quiet	gh api -X GET repos/o/r/pulls/5/merge
+quiet	gh api -X POST repos/o/r/issues/5/comments -f body=merge
+quiet	gh release edit v1 --notes x
+quiet	gh release edit v1 --draft
+quiet	git push
+quiet	git push -u origin work
+quiet	git push --force-with-lease origin work
+quiet	git push -f
+quiet	git push origin main:notes/+x
+quiet	npx prisma migrate deploy
+quiet	uv run alembic upgrade head
+quiet	bundle exec rails db:migrate
+quiet	python3 manage.py migrate
+quiet	docker compose exec web python manage.py migrate
+quiet	DATABASE_URL=postgres://localhost:5432/shop npx prisma migrate deploy
+quiet	migrate -path m -database postgres://127.0.0.1/shop up
+quiet	migrate -path m -database postgres://db:5432/shop up
+quiet	DATABASE_URL=$URL npx prisma migrate deploy
+quiet	python manage.py migrate shop 0004_production_notes
+quiet	ssh h 'journalctl -n 50 | grep err'
+quiet	ssh h 'tail -n 50 /var/log/x 2>/dev/null'
+quiet	ssh h 'sudo systemctl status nginx 2>&1'
+quiet	ssh h 'docker compose -f a.yml ps'
+quiet	ssh h 'kubectl -n shop get pods'
+quiet	ssh -V
+quiet	scp h:/var/log/x .
+quiet	rsync -az h:/srv/logs ./logs
+quiet	kubectl get pods
+quiet	terraform plan
+quiet	alembic history
+quiet	npx prisma migrate dev
+quiet	rails db:migrate:status
+quiet	vercel
+quiet	firebase emulators:start
+quiet	ssh h 'cd /var/log && ls'
+quiet	ssh h 'cat x | sort | uniq -c | wc -l'
+quiet	ssh h 'echo a; date; hostname'
+quiet	python3 manage.py migrate --plan
+quiet	ssh h 'for f in a b; do cat $f; done'
+quiet	kubectl rollout status deploy/web
+quiet	kubectl apply -f a.yml --dry-run=client
+quiet	helm list
+quiet	git push --force --dry-run origin main
+quiet	wrangler deploy --dry-run
+quiet	docker image prune -f
+quiet	bash build.sh
+quiet	sh -c 'cargo test'
+quiet	ssh h 'find /var/log -name x'
+quiet	ssh h "sed -n '1,50p' f"
+quiet	ssh h 'docker inspect web'
+quiet	ssh h 'docker images'
+quiet	ssh h 'nginx -t'
+quiet	ssh h 'crontab -l'
+quiet	ssh h 'git status'
+quiet	ssh h 'lsof -i'
+quiet	ssh h 'command -v docker'
+quiet	ssh h 'set -e; cat f'
+quiet	ssh h 'D=/srv; ls $D'
+quiet	ssh h 'docker exec web cat f'
+quiet	ssh -T git@github.com
+quiet	kubectl --context minikube apply -f a.yml
+quiet	kubectl --context kind-dev delete pod x
+quiet	vercel build --prod
+quiet	gh release create v1 --draft
+quiet	NODE_ENV=production npm run build && npx prisma migrate deploy
+quiet	docker --context prod ps
+quiet	cd app && git push -f
+quiet	git switch work && git push -f
+quiet	git checkout -- a.rs && git push -f
+quiet	npx prisma@5 migrate deploy
+quiet	php artisan migrate
+quiet	npx prisma db push
+quiet	cat > d.sh <<'EOF'\ngh pr merge 5\nEOF
+quiet	pnpm install
+quiet	yarn build
+quiet	bun run test
+quiet	gcloud compute ssh vm --command=uptime
+quiet	PGHOST=localhost alembic upgrade head
+quiet	docker --context orbstack compose up -d
+quiet	docker --context prod exec web cat f

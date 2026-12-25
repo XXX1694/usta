@@ -241,6 +241,20 @@ fn keys_reach_the_panel_the_composer_and_the_settings(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_guard_is_turned_off_and_on_again_in_settings(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = with_keys(&shell, cx);
+    press(cx, "cmd-,");
+    assert_eq!(shown(&cockpit, cx).0, CenterView::Settings);
+    for asks in [false, true] {
+        cx.update(|window, cx| window.click(ids::SETTINGS_ASKS_BEFORE_FINAL, cx));
+        frame(cx);
+        let kept = cx.update(|_, cx| prefs::current(cx).asks_before_final);
+        assert_eq!(kept, asks);
+    }
+}
+
+#[gpui_kit::test]
 fn settings_change_at_once_and_are_kept_in_their_file(cx: &mut TestAppContext) {
     let home = TempDir::new().unwrap();
     let file = home.path().join("settings.json");

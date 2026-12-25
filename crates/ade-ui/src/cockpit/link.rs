@@ -124,6 +124,7 @@ impl Cockpit {
     pub fn offers_auto(&self, id: SessionId) -> bool {
         let asks_a_person = self.state.session(id).is_some_and(|session| {
             session.agent == AgentKind::Claude
+                && session.strangers.is_none()
                 && matches!(
                     session.permission_mode,
                     PermissionMode::Default | PermissionMode::AcceptEdits

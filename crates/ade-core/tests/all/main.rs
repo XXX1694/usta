@@ -26,6 +26,7 @@ mod doing;
 mod drawings;
 mod facts;
 mod given;
+mod guarded;
 mod held_time;
 mod journal;
 mod journal_calls;

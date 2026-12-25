@@ -93,3 +93,7 @@ ru = { one = "{n} раз", few = "{n} раза", many = "{n} раз" }
 [one_example_and_the_count]
 en = "1 example and the count"
 ru = "1 пример и счёт"
+
+[claude_will_ask_here]
+en = "Claude will ask before each command here."
+ru = "Здесь Claude спросит перед каждой командой."

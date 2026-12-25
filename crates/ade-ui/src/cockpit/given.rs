@@ -2,8 +2,9 @@ use std::io;
 use std::path::PathBuf;
 
 use ade_core::given::{self, Cleaned, Given};
+use ade_core::strangers::Strangers;
 use ade_core::veil::Values;
-use ade_core::{SessionId, time};
+use ade_core::{SessionId, UserReply, time};
 use gpui_kit::{App, AppContext as _, Task};
 
 use super::Cockpit;
@@ -50,6 +51,13 @@ impl Gift {
 }
 
 impl Cockpit {
+    pub fn tell_of_strangers(&self, session: SessionId, strangers: Strangers) {
+        self.reply(UserReply::HasTextOf {
+            session_id: session,
+            strangers,
+        });
+    }
+
     pub fn wrap(
         &self,
         session: SessionId,

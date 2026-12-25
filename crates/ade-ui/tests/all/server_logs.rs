@@ -1,7 +1,10 @@
 use std::fs;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, Project, ProjectId, Surface};
+use ade_core::strangers::Strangers;
+use ade_core::{
+    AgentStatus, BusEvent, BusSubscription, EventBus, Project, ProjectId, Surface, UserReply,
+};
 use ade_project::{LogSource, LogSources};
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::sources::{Flowing, Place};
@@ -21,6 +24,7 @@ struct Yard {
     view: Entity<ServicesView>,
     room: TempDir,
     project: ProjectId,
+    replies: BusSubscription,
 }
 
 fn yard<'a>(
@@ -37,7 +41,9 @@ fn yard<'a>(
     source.was_on = was_on;
     let home = room.path().join("home");
     LogSources::at(&home).save(project.id, &[source]).unwrap();
-    let (shell, cx) = open(cx, None);
+    let bus = EventBus::new();
+    let replies = bus.queue(|event| matches!(event, BusEvent::Reply(_)));
+    let (shell, cx) = open(cx, Some(bus));
     use_plain_shell(&shell, cx);
     let running = session(&project, "Uneven splits", AgentStatus::Working);
     let cockpit = cockpit(&shell, cx);
@@ -62,6 +68,7 @@ fn yard<'a>(
         view,
         room,
         project: project.id,
+        replies,
     };
     (yard, cx)
 }
@@ -106,7 +113,7 @@ fn errors_of_a_server_stand_in_groups_and_one_goes_to_the_agent(cx: &mut TestApp
         "for n in 1 2 3; do echo \"INFO order $n\"; echo \"ERROR payment $n failed {KEY}\"; \
          echo '    at charge (pay.js:9)'; done; sleep 60"
     );
-    let (yard, cx) = yard(cx, &says, false);
+    let (mut yard, cx) = yard(cx, &says, false);
     assert_eq!(yard.flowing(cx), Flowing::Stopped, "it never starts itself");
     press(ids::far_log("harbor-web"), cx);
     press(ids::far_log_act("harbor-web"), cx);
@@ -131,6 +138,14 @@ fn errors_of_a_server_stand_in_groups_and_one_goes_to_the_agent(cx: &mut TestApp
     });
     let told = message(cx);
     assert!(told.contains("came 3 times"), "{told}");
+    let marked = std::iter::from_fn(|| yard.replies.try_recv()).find_map(|event| match event {
+        BusEvent::Reply(reply) => match &*reply {
+            UserReply::HasTextOf { strangers, .. } => Some(strangers.clone()),
+            _ => None,
+        },
+        _ => None,
+    });
+    assert_eq!(marked, Some(Strangers::place("harbor-web")));
     let given = ade_core::enclosed::opened(&told);
     let written = fs::read_to_string(given.files[0]).unwrap();
     assert!(written.contains("Seen 3 times") && written.contains("at charge"));

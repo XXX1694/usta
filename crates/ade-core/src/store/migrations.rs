@@ -185,6 +185,7 @@ const MIGRATIONS: &[&str] = &[
         cleared_at INTEGER
     );
     INSERT OR IGNORE INTO spending_totals (session_id, total) SELECT id, -1 FROM sessions;",
+    "ALTER TABLE sessions ADD COLUMN strangers TEXT;",
 ];
 
 pub(super) fn supported_version() -> u32 {

@@ -1,9 +1,10 @@
+use ade_core::strangers::Strangers;
 use ade_core::{AgentKind, enclosed};
 use ade_services::{Condition, Group, Line};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 
@@ -100,6 +101,7 @@ impl ServicesView {
             false => button.commit(false, cx),
         };
         let told = SharedString::from(told);
+        let warns = log.errors.is_some() && self.is_not_told_of_strangers(cx);
         let foot = h_flex()
             .id(ids::SERVICE_LOG_FOOT)
             .flex_none()
@@ -110,18 +112,25 @@ impl ServicesView {
             .border_t_1()
             .border_color(line)
             .child(
-                div()
+                v_flex()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
                     .type_meta()
                     .text_color(quiet)
-                    .child(told.clone())
-                    .test_text(told),
+                    .children(warns.then(say::servers::claude_will_ask_here))
+                    .child(div().truncate().child(told.clone()).test_text(told)),
             )
             .child(button)
             .test_support();
         Some(foot.into_any_element())
+    }
+
+    fn is_not_told_of_strangers(&self, cx: &Context<Self>) -> bool {
+        let session = self.cockpit.read(cx).session_of_the_panel();
+        session.is_some_and(|session| {
+            let is_told = self.told_of_strangers.contains(&session.id);
+            session.agent == AgentKind::Claude && !is_told
+        })
     }
 
     pub(super) fn see_the_field(&mut self, cx: &mut Context<Self>) {
@@ -164,6 +173,7 @@ impl ServicesView {
             Some(_) => format!("a server, the log \"{name}\""),
             None => format!("Docker, service \"{name}\""),
         };
+        let strangers = log.errors.is_some().then(|| Strangers::place(&name));
         let gift = Gift {
             kind: Kind::Log,
             name: format!("log of {name}"),
@@ -185,7 +195,13 @@ impl ServicesView {
                     let path = wrapped.file.to_string_lossy().into_owned();
                     let draft = enclosed::enclose(&words, [path]);
                     this.gave = Some((text, wrapped.file));
+                    if strangers.is_some() {
+                        this.told_of_strangers.insert(session);
+                    }
                     this.cockpit.update(cx, |cockpit, cx| {
+                        if let Some(strangers) = strangers {
+                            cockpit.tell_of_strangers(session, strangers);
+                        }
                         cockpit.offer_draft(session, draft, cx);
                     });
                 }
