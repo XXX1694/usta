@@ -10,6 +10,7 @@ use crate::closed::Part;
 use crate::command_palette::{self, asked::Sign};
 use crate::editor::ON_THE_PAGE;
 use crate::editor::lines::Way;
+use crate::editor::page::CodePage;
 use crate::shell::Shell;
 
 actions!(
