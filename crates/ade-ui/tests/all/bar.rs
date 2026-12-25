@@ -14,6 +14,7 @@ use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, Subscription, TestAppContext, VisualTestContext, px, size};
 
+use crate::own_process::ran_in_its_own_process;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::settings::click;
 use crate::support::wakeups::{TICK, let_cards_rest, pass};
@@ -169,6 +170,9 @@ impl Desk<'_> {
 
 #[gpui_kit::test]
 fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
+    if ran_in_its_own_process() {
+        return;
+    }
     let mut desk = desk(cx);
     assert_eq!(desk.says(ids::BAR_BRANCH), format!("{BRANCH} ↑1"));
     assert_eq!(desk.says(ids::BAR_CHANGES), "1 file +61 −9");
