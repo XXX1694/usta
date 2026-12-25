@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
+use ade_core::gist::gist;
 use ade_core::{EventBus, TraceKind, TracePayload};
 use ade_words::Told;
 use serde_json::Value;
@@ -11,7 +12,6 @@ use crate::describe::{file_name, shorten};
 
 const TOO_OFTEN: u32 = 3;
 const REMEMBERED: usize = 64;
-const COMPARED: usize = 2_000;
 const NAMED: usize = 100;
 
 struct Failure {
@@ -95,15 +95,6 @@ impl Loops {
         let facts: Vec<String> = mine.into_iter().map(|(_, fact)| fact).collect();
         (!facts.is_empty()).then(|| facts.join(" "))
     }
-}
-
-fn gist(output: &str) -> String {
-    let kept: Vec<char> = output
-        .chars()
-        .filter(|sign| !sign.is_ascii_digit() && !sign.is_whitespace())
-        .collect();
-    let from = kept.len().saturating_sub(COMPARED);
-    kept[from..].iter().collect()
 }
 
 fn text<'a>(input: &'a Value, field: &str) -> &'a str {

@@ -14,6 +14,7 @@ mod pages;
 mod ports;
 mod project;
 mod renew;
+mod repair;
 mod requests;
 mod session;
 mod spending;

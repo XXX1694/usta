@@ -25,6 +25,7 @@ mod demo_replies;
 mod doing;
 mod drawings;
 mod facts;
+mod forge_repair;
 mod forge_repo;
 mod forge_stands;
 mod given;
