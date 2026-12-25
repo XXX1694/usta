@@ -81,6 +81,7 @@ fn asked(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) -> Tr
             question: "Which one?".to_owned(),
             options: vec!["One".to_owned(), "Two".to_owned()],
             answer: None,
+            about: Vec::new(),
         });
     feed(shell, cx, vec![BusEvent::Trace(Arc::new(question.clone()))]);
     question

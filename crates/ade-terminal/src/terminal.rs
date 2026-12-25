@@ -1,11 +1,12 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use alacritty_terminal::event_loop::{EventLoop, Msg};
+use alacritty_terminal::event_loop::EventLoop;
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::{Config, Term};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
+use crate::color::Palette;
 use crate::error::TerminalError;
 use crate::event::TerminalEvent;
 use crate::grid_size::GridSize;
@@ -13,16 +14,24 @@ use crate::input::{
     InputModes, KeyPress, MouseReport, encode_focus, encode_key, encode_mouse, encode_paste,
     wheel_as_keys,
 };
-use crate::proxy::{Proxy, Shared};
+use crate::proxy::{Order, Proxy, Shared, Way};
 use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
 use crate::spawn::{SpawnOptions, open};
 use crate::tidy::Tidying;
 
 pub struct Terminal {
-    term: Arc<FairMutex<Term<Proxy>>>,
-    shared: Arc<Shared>,
-    tidying: Arc<Tidying>,
+    pub(crate) term: Arc<FairMutex<Term<Proxy>>>,
+    pub(crate) shared: Arc<Shared>,
+    pub(crate) tidying: Arc<Tidying>,
+}
+
+pub(crate) fn blank(options: &SpawnOptions, size: GridSize, proxy: Proxy) -> Term<Proxy> {
+    let config = Config {
+        scrolling_history: options.scrollback,
+        ..Config::default()
+    };
+    Term::new(config, &size, proxy)
 }
 
 impl Terminal {
@@ -32,19 +41,11 @@ impl Terminal {
         let (events, receiver) = unbounded_channel();
         let shared = Arc::new(Shared::new(options.size, options.palette, events));
         let proxy = Proxy(Arc::clone(&shared));
-        let config = Config {
-            scrolling_history: options.scrollback,
-            ..Config::default()
-        };
-        let term = Arc::new(FairMutex::new(Term::new(
-            config,
-            &options.size,
-            proxy.clone(),
-        )));
-
+        let term = blank(&options, options.size, proxy.clone());
+        let term = Arc::new(FairMutex::new(term));
         let pty = open(&options)?;
         let event_loop = EventLoop::new(Arc::clone(&term), proxy, pty, true, false)?;
-        shared.connect(event_loop.channel());
+        shared.connect(Way::Own(event_loop.channel()));
         drop(event_loop.spawn());
         let tidying = Arc::default();
         let terminal = Self {
@@ -53,6 +54,10 @@ impl Terminal {
             tidying,
         };
         Ok((terminal, receiver))
+    }
+
+    pub fn ends(&self) -> bool {
+        self.shared.send(Order::End)
     }
 
     pub fn write(&self, bytes: impl Into<Cow<'static, [u8]>>) -> bool {
@@ -104,7 +109,7 @@ impl Terminal {
         }
         self.shared.set_size(size);
         screen::resize(&mut self.term.lock(), size);
-        self.shared.send(Msg::Resize(size.window()));
+        self.shared.send(Order::Resize(size));
         if size.columns != known.columns {
             self.tidying.ask(&self.term);
         }
@@ -122,17 +127,22 @@ impl Terminal {
         self.shared.take_dirty()
     }
 
+    pub fn set_palette(&self, palette: Palette) {
+        self.shared.set_palette(palette);
+        self.shared.send(Order::Palette(palette));
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         self.shared.take_dirty();
         let term = self.term.lock();
         if !screen::modes(&term).alt_screen && self.tidying.takes_what_is_owed() {
             self.tidying.ask(&self.term);
         }
-        snapshot::capture(&term, self.shared.palette())
+        snapshot::capture(&term, &self.shared.palette())
     }
 
     pub fn screen_text(&self) -> String {
-        snapshot::capture(&self.term.lock(), self.shared.palette()).text()
+        snapshot::capture(&self.term.lock(), &self.shared.palette()).text()
     }
 
     pub fn lines(&self) -> Vec<String> {
@@ -174,6 +184,6 @@ impl Terminal {
 
 impl Drop for Terminal {
     fn drop(&mut self) {
-        self.shared.send(Msg::Shutdown);
+        self.shared.send(Order::Leave);
     }
 }

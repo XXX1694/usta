@@ -2,6 +2,7 @@ use super::act::Act;
 use super::call::Call;
 use super::ground::Ground;
 use super::step::Found;
+use super::things::looks_like_a_file;
 
 const READERS: [&str; 15] = [
     "cat", "head", "tail", "less", "wc", "stat", "jq", "file", "nl", "cut", "sort", "uniq", "tr",
@@ -173,6 +174,9 @@ fn delete(call: Call<'_>, ground: &Ground) -> Act {
         || call.has_letter('R');
     match (is_outside, is_whole) {
         (true, _) => Act::DeleteOutside,
+        (_, true) if rest.len() > 1 && rest.iter().any(|path| looks_like_a_file(path)) => {
+            Act::DeleteFilesAndFolders
+        }
         (_, true) => Act::DeleteFolder,
         _ => Act::DeleteFiles,
     }

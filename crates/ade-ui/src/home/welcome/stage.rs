@@ -1,3 +1,4 @@
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -14,11 +15,6 @@ use crate::words::Words as _;
 use crate::{demo, ids, projects};
 
 const NAME: &str = "Usta";
-const CHOOSE: &str = "Choose a folder";
-const DROP: &str = "Or drop it on this window";
-const DEMO: &str = "See a demo";
-const GO_ON: &str = "My company signs me in";
-const WHY_GO_ON: &str = "Goes on without this step";
 
 fn brand(cx: &App) -> Div {
     h_flex()
@@ -30,7 +26,7 @@ fn brand(cx: &App) -> Div {
 fn demo_word(cx: &App) -> Option<Button> {
     demo::can_be_seen(cx).then(|| {
         Button::new(ids::WELCOME_DEMO)
-            .label(DEMO)
+            .label(say::home::see_a_demo())
             .word(cx.theme().muted_foreground, cx)
             .on_click(|_, window, cx| demo::enter(window, cx))
     })
@@ -40,18 +36,18 @@ impl Welcome {
     fn choose(&self, cx: &App) -> Button {
         let cockpit = self.cockpit.clone();
         Button::new(ids::HOME_START)
-            .label(CHOOSE)
+            .label(say::home::choose_a_folder())
             .commit(false, cx)
             .track_focus(&self.first)
-            .tooltip_with_action("Add project", &AddProject, None)
+            .tooltip_with_action(say::commands::add_project(), &AddProject, None)
             .on_click(move |_, window, cx| projects::pick_to_begin(&cockpit, window, cx))
     }
 
     fn past(&self, cx: &App) -> Button {
         let cockpit = self.cockpit.clone();
         Button::new(ids::WELCOME_GO_ON)
-            .label(GO_ON)
-            .tooltip(WHY_GO_ON)
+            .label(say::home::company_signs_me_in())
+            .tooltip(say::home::goes_on_without())
             .word_once_moved(
                 self.stirred.since(Now::Account),
                 cx.theme().muted_foreground,
@@ -87,7 +83,7 @@ impl Welcome {
                 div()
                     .type_meta()
                     .text_color(cx.theme().muted_foreground)
-                    .child(DROP),
+                    .child(say::home::or_drop_it()),
             ),
             _ => mend::command(told, self.cockpit.read(cx).readiness(), cx),
         }

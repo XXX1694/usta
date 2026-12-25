@@ -16,7 +16,13 @@ async fn asks(rig: &Rig, event: &str, body: Value) -> TcpStream {
         ("X-Usta-Ask", ASK),
     ];
     let path = format!("/ask/{event}");
-    open_with(rig.bridge.port(), &path, &headers, &hook(event, body)).await
+    open_with(
+        rig.bridge.port().unwrap(),
+        &path,
+        &headers,
+        &hook(event, body),
+    )
+    .await
 }
 
 fn allow(rig: &Rig, card: &TraceEvent) {

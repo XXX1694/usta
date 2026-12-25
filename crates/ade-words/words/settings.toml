@@ -54,6 +54,50 @@ ru = "Запуск, чтение экрана, нажатия, ввод, жес�
 en = "Look"
 ru = "Вид"
 
+[theme]
+en = "Theme"
+ru = "Тема"
+
+[as_in_macos]
+en = "As in macOS"
+ru = "Как в macOS"
+
+[light_by_day]
+en = "Light by day, dark by night"
+ru = "Светлая днём, тёмная ночью"
+
+[by_day]
+en = "By day"
+ru = "Днём"
+
+[by_night]
+en = "By night"
+ru = "Ночью"
+
+[black]
+en = "Black"
+ru = "Чёрная"
+
+[graphite]
+en = "Graphite"
+ru = "Графит"
+
+[high_contrast]
+en = "High contrast"
+ru = "Контрастная"
+
+[light]
+en = "Light"
+ru = "Светлая"
+
+[kiiz]
+en = "Kiiz"
+ru = "Киіз"
+
+[dala]
+en = "Dala"
+ru = "Дала"
+
 [text_size]
 en = "Text size"
 ru = "Размер текста"

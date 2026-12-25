@@ -49,6 +49,7 @@ fn question() -> (TraceKind, TracePayload) {
         question: "Which store?".to_owned(),
         options: Vec::new(),
         answer: None,
+        about: Vec::new(),
     };
     (TraceKind::Question, payload)
 }
@@ -160,7 +161,7 @@ fn nothing_is_typed_over_a_dialog_that_waits_in_the_terminal(cx: &mut TestAppCon
 
 #[gpui_kit::test]
 fn a_card_says_what_allow_always_will_do_under_that_button(cx: &mut TestAppContext) {
-    let mut asked = Asked::new(AskedKind::Command, "rm -r build");
+    let mut asked = Asked::new(AskedKind::Command, "npm run build");
     asked.always = vec![
         "accepts every edit without asking for the rest of the session".to_owned(),
         "lets the agent work in /tmp/notes for the rest of the session".to_owned(),
@@ -174,7 +175,7 @@ fn a_card_says_what_allow_always_will_do_under_that_button(cx: &mut TestAppConte
         assert!(lasting.bounds().top() >= always.bottom());
         assert!(lasting.bounds().top() - always.bottom() <= px(8.));
         let own_edge = lasting.bounds().left() - always.left();
-        assert!(own_edge.abs() <= px(1.), "{own_edge:?}");
+        assert_eq!(own_edge, px(6.), "it stands under the words");
     });
 }
 
@@ -189,8 +190,8 @@ fn a_short_rule_stands_on_the_button_and_is_read_out_whole(cx: &mut TestAppConte
         let action = |action| ids::permission_action(stage.card, action);
         let always = window.find(action("always"));
         let spoken = always.label().unwrap_or_default().to_owned();
-        let expected = "Always allow \"npm test …\" in this project. Allows commands that start \
-                        with \"npm test\" without asking in this project";
+        let expected = "Always allow “npm test …” in this project. Allows commands that start \
+                        with “npm test” without asking in this project";
         assert_eq!(spoken, expected);
         assert!(window.try_find(action("lasting")).is_none());
     });

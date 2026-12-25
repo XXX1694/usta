@@ -8,7 +8,9 @@ use serde_json::{Value, json};
 
 use tokio::sync::mpsc::unbounded_channel;
 
+use crate::doorstep::{Bound, Doorstep};
 use crate::guards::Guards;
+use crate::key::Key;
 use crate::server::{Door, Incoming, Shared};
 use crate::support::{Answered, PATIENCE, Rig, bash, hook, post, rig, waiting_card};
 
@@ -184,9 +186,13 @@ async fn a_session_that_keeps_falling_leaves_the_others_their_ears() {
 async fn a_door_that_fell_opens_on_the_same_port_and_nobody_is_turned_away() {
     let (incoming, mut heard) = unbounded_channel();
     let guards = Guards::on(&EventBus::new(16));
-    let shared = Shared::new("token", incoming, guards, None, AT_ONCE);
-    let door = Door::open(shared).unwrap();
-    let port = door.port().unwrap();
+    let key = Key::new().unwrap();
+    let shared = Shared::new(key.clone(), incoming, guards, None, AT_ONCE);
+    let bound = Bound::to_a_port().unwrap();
+    let Doorstep::Port(port) = bound.doorstep().unwrap() else {
+        panic!("a port was asked for");
+    };
+    let door = Door::over(bound, shared);
     let session = SessionId::new().to_string();
     let first = tokio::spawn(door.serve());
     first.abort();
@@ -194,7 +200,14 @@ async fn a_door_that_fell_opens_on_the_same_port_and_nobody_is_turned_away() {
 
     let body = hook("Stop", json!({}));
     let knocks = tokio::spawn(async move {
-        post(port, "/notify/Stop", Some("token"), Some(&session), &body).await
+        post(
+            port,
+            "/notify/Stop",
+            Some(&key.now()),
+            Some(&session),
+            &body,
+        )
+        .await
     });
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(!knocks.is_finished());

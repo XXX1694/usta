@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::io;
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::WindowId;
@@ -12,7 +13,7 @@ use crate::greeting::{greets, is_the_host_behind};
 use crate::lock::{holder, is_held};
 use crate::place::Place;
 use crate::processes::{children_of, groups_in, is_anybody_in, is_named_as_a_host, number};
-use crate::seats::Seats;
+use crate::seats::{Seat, Seats};
 use crate::serve::BUILD;
 use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
 
@@ -54,6 +55,10 @@ async fn end(sessions: &BTreeSet<u32>) {
         signals(sessions, libc::SIGKILL);
         are_gone(sessions, DIES).await;
     }
+}
+
+pub(crate) async fn end_one(seat: Arc<Seat>) {
+    end(&BTreeSet::from([seat.process()])).await;
 }
 
 pub(crate) async fn end_all(seats: &Seats) -> usize {

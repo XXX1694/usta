@@ -1,23 +1,10 @@
-use std::fs::{self, File, Metadata};
+use std::fs::File;
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 use std::path::Path;
 
-use ade_core::disk;
-
-pub(crate) fn own_folder(folder: &Path) -> io::Result<()> {
-    disk::create_own_folder(folder)?;
-    let known = fs::symlink_metadata(folder)?;
-    if !known.is_dir() || !is_ours(&known) {
-        let told = format!("{} is not a folder of its own", folder.display());
-        return Err(io::Error::new(ErrorKind::PermissionDenied, told));
-    }
-    disk::close_folder(folder)
-}
-
-fn is_ours(known: &Metadata) -> bool {
-    known.uid() == unsafe { libc::geteuid() }
-}
+use ade_core::disk::is_ours;
+pub(crate) use ade_core::disk::{Mark, mark, mark_of, own_folder};
 
 pub(crate) fn own_file(file: &Path) -> io::Result<File> {
     let open = File::options()
@@ -34,14 +21,4 @@ pub(crate) fn own_file(file: &Path) -> io::Result<File> {
         return Err(io::Error::new(ErrorKind::PermissionDenied, told));
     }
     Ok(open)
-}
-
-pub(crate) type Mark = (u64, u64);
-
-pub(crate) fn mark(known: &Metadata) -> Mark {
-    (known.dev(), known.ino())
-}
-
-pub(crate) fn mark_of(path: &Path) -> Option<Mark> {
-    fs::symlink_metadata(path).ok().as_ref().map(mark)
 }

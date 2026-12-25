@@ -27,7 +27,7 @@ use crate::session::SessionView;
 use crate::settings;
 use crate::sidebar::Sidebar;
 use crate::theme::layout;
-use crate::toasts::{self, Toast};
+use crate::toasts::{self, Side, Toast};
 use crate::tokens::{space, team};
 
 mod columns;
@@ -303,6 +303,10 @@ impl Render for Shell {
                 cx,
             )
         });
+        let side = match shown == CenterView::Home {
+            true => Side::Bottom,
+            false => Side::Top,
+        };
         let [aside, beside] = moving;
         let center = v_flex()
             .relative()
@@ -316,7 +320,7 @@ impl Render for Shell {
                     .child(Slides::carry(&moving, center)),
             )
             .children([aside.leaves(cx), beside.leaves(cx)].into_iter().flatten())
-            .children(toasts::layer(cx));
+            .children(toasts::layer(side, cx));
         v_flex()
             .relative()
             .size_full()

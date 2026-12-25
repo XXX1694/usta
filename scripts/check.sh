@@ -1,5 +1,10 @@
 #!/bin/sh
 set -u
+share="${1:-all}"
+case "$share" in
+  all | lint | crates | window) ;;
+  *) echo "usage: check.sh [lint | crates | window]" >&2; exit 2 ;;
+esac
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 1
 PATH="$PATH:$HOME/.cargo/bin"
@@ -21,6 +26,7 @@ else
   name="uncommitted"
   commit="none, there are uncommitted changes on $sha"
 fi
+[ "$share" = all ] || name="$name-$share"
 report="$kept/$name.txt"
 log="$kept/$name.log"
 draft="$kept/$name.draft"
@@ -56,22 +62,36 @@ smoke() {
 
 tests_ran() { awk '/^test result:/ {ran += $4 + $6} END {print ran + 0; exit !ran}' "$log"; }
 
+tests() {
+  case "$share" in
+    crates) cargo test --workspace --exclude ade-ui "$@" ;;
+    window) cargo test -p ade-ui --features driver "$@" ;;
+    *) cargo test --workspace --features ade-ui/driver "$@" ;;
+  esac
+}
+
 sharp() {
-  told="$(cargo test --workspace --features ade-ui/driver --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
+  told="$(tests --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
   code=$?
   echo "$told"
-  [ "$code" -eq 0 ] && echo "$told" | grep -q 'sharp_.* \.\.\. ok$'
+  [ "$code" -eq 0 ] && { [ "$share" = window ] || echo "$told" | grep -q 'sharp_.* \.\.\. ok$'; }
 }
 
 say "commit         $commit"
+[ "$share" = all ] || say "part           $share"
 say "began          $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-step fmt cargo fmt --all -- --check
-step clippy cargo clippy --workspace --all-targets -- -D warnings
-step clippy-driver cargo clippy -p ade-ui --all-targets --features driver -- -D warnings
-step tests cargo test --workspace --features ade-ui/driver --no-fail-fast -- --skip sharp_
-step tests-ran tests_ran
-step smoke smoke
-step sharp sharp
+if [ "$share" = all ] || [ "$share" = lint ]; then
+  step fmt cargo fmt --all -- --check
+  step clippy cargo clippy --workspace --all-targets -- -D warnings
+  step clippy-driver cargo clippy -p ade-ui --all-targets --features driver -- -D warnings
+fi
+if [ "$share" = window ]; then step host cargo build -p ade-host; fi
+if [ "$share" != lint ]; then
+  step tests tests --no-fail-fast -- --skip sharp_
+  step tests-ran tests_ran
+fi
+if [ "$share" = all ] || [ "$share" = window ]; then step smoke smoke; fi
+if [ "$share" != lint ]; then step sharp sharp; fi
 
 tests="$(awk '/^test result:/ {passed += $4; failed += $6; ignored += $8}
   END {printf "passed %d, failed %d, ignored %d", passed, failed, ignored}' "$log")"

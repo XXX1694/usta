@@ -1,6 +1,10 @@
 mod file;
 mod kit;
+pub mod logo;
+mod native;
 mod parts;
+mod picture;
+mod ready;
 #[cfg(test)]
 mod tests;
 
@@ -15,6 +19,8 @@ pub use self::parts::{
     Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Scroll, Shares, State,
     Team, Terminal,
 };
+pub use self::picture::{Placed, place};
+pub use self::ready::{chosen, follow, name_of, named, ready};
 use crate::code::{Highlighter, highlighter};
 use crate::tokens::mix;
 
@@ -59,11 +65,11 @@ pub trait ActiveLook {
 
 impl ActiveLook for App {
     fn look(&self) -> &Look {
-        self.try_global::<Look>().unwrap_or_else(|| black())
+        self.try_global::<Look>().unwrap_or_else(|| usual())
     }
 }
 
-pub fn black() -> &'static Look {
+pub fn usual() -> &'static Look {
     &BLACK_LOOK
 }
 
@@ -75,6 +81,11 @@ pub fn wear(look: &Look, bundled_fonts: bool, cx: &mut App) {
     };
     kit::dress(&look, bundled_fonts, cx);
     cx.set_global(look);
+}
+
+fn wear_as(look: &Look, cx: &mut App) {
+    let bundled_fonts = cx.look().has_own_fonts;
+    wear(look, bundled_fonts, cx);
 }
 
 pub(crate) fn wear_again(cx: &mut App) {

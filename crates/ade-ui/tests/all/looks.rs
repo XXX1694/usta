@@ -1,0 +1,99 @@
+use ade_core::LookChoice;
+use ade_ui::look::{self, ActiveLook as _, Look};
+use ade_ui::{ids, prefs, shortcuts};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{Background, Hsla, TestAppContext, VisualTestContext, px, size};
+
+use crate::support::{cockpit, feed, frame, open, open_session, world};
+
+fn choice(theme: Option<&str>, follows_system: bool) -> LookChoice {
+    LookChoice {
+        theme: theme.map(str::to_owned),
+        by_day: None,
+        by_night: None,
+        follows_system,
+        ..LookChoice::default()
+    }
+}
+
+#[test]
+fn every_ready_look_is_whole_and_has_a_name_of_its_own() {
+    let looks = look::ready();
+    let ids: Vec<&str> = looks.iter().map(|look| look.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["black", "graphite", "contrast", "light", "kiiz", "dala"]
+    );
+    let mut names: Vec<&str> = ids.iter().map(|id| look::name_of(id)).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), looks.len());
+    let light: Vec<&str> = looks
+        .iter()
+        .filter(|look| !look.is_dark)
+        .map(|look| look.id.as_str())
+        .collect();
+    assert_eq!(light, ["light", "kiiz"]);
+}
+
+#[test]
+fn the_look_is_the_chosen_one_or_the_one_of_the_hour() {
+    let id = |choice: &LookChoice, is_night| look::chosen(choice, is_night).id.as_str();
+    assert_eq!(id(&LookChoice::default(), false), "black");
+    assert_eq!(id(&choice(Some("dala"), false), false), "dala");
+    assert_eq!(id(&choice(Some("from_a_later_usta"), false), true), "black");
+    let follows = choice(Some("dala"), true);
+    assert_eq!(
+        (id(&follows, false), id(&follows, true)),
+        ("light", "black")
+    );
+    let own = LookChoice {
+        by_day: Some("kiiz".to_owned()),
+        by_night: Some("graphite".to_owned()),
+        ..follows
+    };
+    assert_eq!((id(&own, false), id(&own, true)), ("kiiz", "graphite"));
+}
+
+fn painted(cx: &mut VisualTestContext) -> Vec<Background> {
+    let quads = cx.update(|window, _| window.painted_quads());
+    quads.into_iter().map(|quad| quad.background).collect()
+}
+
+fn page(look: &Look) -> Hsla {
+    look.ground.page
+}
+
+#[gpui_kit::test]
+fn a_new_look_reaches_what_is_open(cx: &mut TestAppContext) {
+    let (_, working, _, events) = world();
+    let (shell, cx) = open(cx, None);
+    cx.update(|window, cx| {
+        look::wear(look::usual(), false, cx);
+        shortcuts::bind_keys(cx);
+        shortcuts::bind(&shell, window, cx);
+    });
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    feed(&shell, cx, events);
+    open_session(&shell, cx, working.id);
+    cx.update(|_, cx| {
+        prefs::change(cx, |prefs| prefs.look.theme = Some("light".to_owned()));
+    });
+    frame(cx);
+    let light = look::named("light").unwrap();
+    assert_eq!(cx.update(|_, cx| cx.look().id.clone()), "light");
+    assert_eq!(cx.update(|_, cx| cx.theme().background), page(light));
+    let black = Background::from(page(look::usual()));
+    assert!(!painted(cx).contains(&black), "a piece of black is left");
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    let has = |cx: &mut VisualTestContext, id: &'static str| {
+        cx.update(|window, _| window.try_find(id).is_some())
+    };
+    assert!(has(cx, ids::SETTINGS_THEME) && !has(cx, ids::SETTINGS_BY_DAY));
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.look.follows_system = true));
+    frame(cx);
+    assert!(!has(cx, ids::SETTINGS_THEME) && has(cx, ids::SETTINGS_BY_DAY));
+}

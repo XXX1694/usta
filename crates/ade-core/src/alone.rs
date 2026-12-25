@@ -1,5 +1,7 @@
 use std::process::Command;
 
+pub const HELD_BY: &str = "USTA_HELD_BY";
+
 pub fn ready_to_fork() {
     #[cfg(target_os = "macos")]
     system::notify_is_valid_token(0);

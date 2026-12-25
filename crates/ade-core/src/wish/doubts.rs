@@ -80,6 +80,23 @@ pub(super) fn holds_hooks(path: &str) -> bool {
     path.split('/').any(|part| HOLDS_HOOKS.contains(&part))
 }
 
+pub(super) fn where_it_runs_by_itself(path: &str) -> Option<usize> {
+    const PLACES: [&str; 6] = [
+        ".husky/",
+        ".git/hooks/",
+        ".git/config",
+        ".claude/hooks/",
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+    ];
+    PLACES.iter().find_map(|place| {
+        let at = path.rfind(place)?;
+        let begins_a_part = at == 0 || path[..at].ends_with('/');
+        let ends_it = place.ends_with('/') || at + place.len() == path.len();
+        (begins_a_part && ends_it).then_some(at)
+    })
+}
+
 pub(super) fn runs_another(call: Call<'_>, ground: &Ground) -> bool {
     let named = call
         .flags()
