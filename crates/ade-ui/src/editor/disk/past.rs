@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_files::{Span, Spans};
 use ade_git::line_changes;
 use chrono::{DateTime, Local};
 
@@ -39,42 +38,5 @@ impl Disk {
             }
         }
         past
-    }
-}
-
-pub(in crate::editor) fn turned_into(now: &str, then: &str) -> Option<Spans> {
-    let same = |(one, other): &(char, char)| one == other;
-    let ahead = now.chars().zip(then.chars()).take_while(same);
-    let start: usize = ahead.map(|(letter, _)| letter.len_utf8()).sum();
-    let (left, wanted) = (&now[start..], &then[start..]);
-    let behind = left.chars().rev().zip(wanted.chars().rev());
-    let end: usize = behind
-        .take_while(same)
-        .map(|(letter, _)| letter.len_utf8())
-        .sum();
-    let span = Span {
-        old: start..now.len() - end,
-        new: wanted[..wanted.len() - end].to_owned(),
-    };
-    Spans::new(vec![span], now).ok()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_what_differs_is_turned_into_the_earlier_text() {
-        for (now, then) in [
-            ("one\ntwo\n", "one\n2\ntwo\n"),
-            ("aa", "a"),
-            ("a", "aa"),
-            ("\u{436}\u{437}", "\u{436}\u{438}"),
-            ("", "x"),
-            ("same", "same"),
-        ] {
-            let turned = turned_into(now, then).unwrap();
-            assert_eq!(turned.apply(now).as_deref(), Some(then));
-        }
     }
 }

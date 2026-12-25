@@ -75,9 +75,6 @@ pub(super) fn server_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
 }
 
 pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
-    if !decisions::can_be_kept() {
-        return None;
-    }
     let found = cockpit
         .decisions()
         .iter()

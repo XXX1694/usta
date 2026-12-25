@@ -4,6 +4,7 @@ pub mod board;
 pub mod closing;
 pub mod device;
 pub mod failing;
+mod fields;
 pub mod forge;
 pub mod heard;
 pub mod history;
@@ -75,6 +76,7 @@ fn open_rooted(
 ) -> (Entity<Shell>, &mut VisualTestContext) {
     ade_git::isolate();
     cx.update(gpui_kit::init);
+    cx.update(fields::have_the_keys_of_the_mac);
     cx.update(wears_the_measured_look);
     let built = Rc::new(RefCell::new(None));
     let slot = built.clone();

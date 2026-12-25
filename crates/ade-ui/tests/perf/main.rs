@@ -17,6 +17,7 @@ mod files;
 mod idle;
 mod live;
 mod overview;
+mod page;
 mod pair;
 mod review;
 mod rows;

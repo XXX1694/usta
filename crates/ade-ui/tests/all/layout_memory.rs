@@ -113,6 +113,7 @@ fn a_project_that_shows_its_files_shows_them_after_a_restart(cx: &mut TestAppCon
     cx.update(|cx| layout_memory::install(Some(kept_file), kept, cx));
     let bus = EventBus::new(64);
     let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
     let events = vec![
         BusEvent::Project(Arc::new(harbor.clone())),
         BusEvent::Session(Arc::new(running.clone())),

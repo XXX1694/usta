@@ -14,6 +14,7 @@ const FILES: usize = 50_000;
 const FRAME: Duration = Duration::from_millis(8);
 const FOUND: Duration = Duration::from_millis(50);
 const STEPS: usize = 200;
+const FOLDS: usize = 40;
 
 #[gpui_kit::test]
 #[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
@@ -52,6 +53,13 @@ fn fifty_thousand_files_scroll_and_filter_within_a_frame(cx: &mut TestAppContext
         files.read_with(cx, |files, _| files.rows().len() > FILES)
     });
     memory("fifty_thousand_files");
+    let mut unfolded = Frames::new("files_a_folder_is_shut_and_opened");
+    for _ in 0..FOLDS {
+        unfolded.frame(cx, |cx| {
+            files.update(cx, |files, cx| files.toggles(&root.join("lib/part_1"), cx));
+        });
+    }
+    let unfolded = unfolded.report();
     let place = cx.update(|window, _| window.find(ids::FILES_LIST).bounds().center());
     let mut frames = Frames::new("files_scroll");
     for step in 0..STEPS {
@@ -82,6 +90,10 @@ fn fifty_thousand_files_scroll_and_filter_within_a_frame(cx: &mut TestAppContext
         frames.frame(cx, |cx| cx.simulate_input(&letter.to_string()));
     }
     let found = frames.report();
+    assert!(
+        cfg!(debug_assertions) || unfolded < FRAME,
+        "a folder must open within {FRAME:?}, took {unfolded:?}"
+    );
     assert!(
         cfg!(debug_assertions) || found < FOUND,
         "the rows must be there within {FOUND:?} of a letter, took {found:?}"

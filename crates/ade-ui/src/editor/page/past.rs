@@ -1,13 +1,13 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use ade_files::Spans;
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
 use super::CodePage;
 use super::leaving::page;
 use crate::command_palette::open_past;
-use crate::editor::disk::past::turned_into;
 use crate::toasts::{self, Toast};
 
 pub(crate) fn takes_the_past(path: &Path, then: &str, window: &mut Window, cx: &mut App) {
@@ -49,8 +49,8 @@ impl CodePage {
             let now = document
                 .field()
                 .map(|field| field.read(cx).text().to_string());
-            if let Some(edits) = now.and_then(|now| turned_into(&now, then)) {
-                document.replaces(&edits, window, cx);
+            if let Some(now) = now {
+                document.replaces(&Spans::between(&now, then), window, cx);
             }
         });
         self.takes_the_keyboard(window, cx);
