@@ -94,7 +94,7 @@ impl Drive {
         let live = Live {
             owes,
             tries,
-            is_fresh: conversation.is_none(),
+            knows_the_task: conversation.is_some(),
             ..Live::at(terminal, session.id)
         };
         self.live.insert(id, live);
@@ -174,8 +174,7 @@ impl Drive {
         if matches!(task.step, QueueStep::Asked | QueueStep::Limited) {
             return;
         }
-        let knows_the_task = !live.is_fresh || live.heard.is_some();
-        let words = match knows_the_task && why != SendWhy::Task {
+        let words = match live.knows_the_task && why != SendWhy::Task {
             true => GO_ON.to_owned(),
             false => task.text.clone(),
         };

@@ -228,7 +228,7 @@ impl Drive {
             }
             Delivered::Heard(at) | Delivered::Before(at) => {
                 live.owes = live.owes.filter(|owed| *owed != why);
-                live.heard = Some(at);
+                (live.heard, live.knows_the_task) = (Some(at), true);
                 self.moves(id, QueueNews::Heard).await;
             }
             _ if ended.is_some() => {}
