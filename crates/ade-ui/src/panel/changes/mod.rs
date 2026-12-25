@@ -8,6 +8,7 @@ mod git;
 mod head;
 mod index;
 mod lines;
+mod merging;
 mod more;
 mod next;
 mod pr;
@@ -37,6 +38,7 @@ use self::answers::{Act, Answers};
 use self::columns::Columns;
 use self::drafts::Draft;
 use self::index::Index;
+use self::merging::Asks;
 use self::sheet::Sheet;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
@@ -75,6 +77,7 @@ pub(super) struct ReviewState {
     committing: HashMap<SessionId, String>,
     answers: Answers,
     sheet: Sheet,
+    asks: Option<Asks>,
 }
 
 impl ReviewState {
@@ -121,6 +124,7 @@ impl ReviewState {
             committing: HashMap::new(),
             answers: Answers::default(),
             sheet: Sheet::default(),
+            asks: None,
         }
     }
 
@@ -147,6 +151,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
         Some(view) => {
             panel.follow_files(session.id, Shown::Review(Arc::clone(&view)));
             panel.lead_to_the_wanted(session.id);
+            panel.drop_a_stale_question(session.id, cx);
             git::review(panel, session, &view, cx)
         }
         None => {

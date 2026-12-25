@@ -117,6 +117,18 @@ impl Foot {
         }
     }
 
+    pub(super) fn also(mut self, others: Vec<PrOther>, may_not_merge: bool) -> Self {
+        if self.pr.is_none() {
+            return self;
+        }
+        let these = others.into_iter().map(Other::Pr);
+        self.others.splice(0..0, these);
+        if may_not_merge && matches!(self.next, Some(Next::Pr(PrStep::Merge { .. }))) {
+            self.next = None;
+        }
+        self
+    }
+
     pub(super) fn on_the_sheet(self, gives: Option<PrStep>) -> Self {
         let sees = [PrStep::SeeWhatFailed, PrStep::SeeComments].map(Next::Pr);
         match (self.next, gives) {

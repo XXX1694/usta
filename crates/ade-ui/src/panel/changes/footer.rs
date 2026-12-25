@@ -196,8 +196,9 @@ fn over(foot: &Foot, session: SessionId, cx: &Context<Panel>) -> Option<impl Int
     Some(row.test_support())
 }
 
-fn under(foot: &Foot, cx: &App) -> Option<impl IntoElement + use<>> {
-    let line = foot.pr.as_ref()?.under.clone()?;
+fn under(foot: &Foot, refused: Option<String>, cx: &App) -> Option<impl IntoElement + use<>> {
+    let missing = foot.pr.as_ref().and_then(|pr| pr.under.clone());
+    let line = refused.or(missing)?;
     let line = quiet(line, cx).id(ids::CHANGES_PR_UNDER);
     Some(line.pb(space::S1).test_support())
 }
@@ -240,7 +241,11 @@ pub(super) fn footer(
     );
     let pr = cockpit.pr_of(session.id).filter(|_| Part::Links.is_open());
     let pr = pr.and_then(|pr| PrLine::of(pr, time::now()));
-    let foot = foot.with(pr, view);
+    let busy = busy || panel.was_just_refused(session.id, cx);
+    let foot = foot.with(pr, view).also(
+        panel.other_things_to_do(session.id, cx),
+        panel.may_not_merge(session.id, cx),
+    );
     let foot = match panel.sheet_of(session.id, view, cx) {
         Some(_) => foot.on_the_sheet(panel.what_can_be_given(session, cx)),
         None => foot,
@@ -248,6 +253,7 @@ pub(super) fn footer(
     let foot = panel.foot_while_it_answers(session.id, foot);
     let evidence = cockpit.evidence_of(session);
     let is_short = !shown && foot.next.is_none() && foot.others.is_empty();
+    let refused = panel.why_it_was_refused(session.id, cx);
     let steps = Steps {
         panel,
         session,
@@ -268,7 +274,7 @@ pub(super) fn footer(
                         .child(layout_button(panel.shows_split(), cx))
                 }),
         )
-        .children(under(&foot, cx))
+        .children(under(&foot, refused, cx))
         .children(evidence.map(|evidence| {
             div()
                 .id(ids::CHANGES_PROOF)

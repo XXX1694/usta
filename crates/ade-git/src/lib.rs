@@ -69,7 +69,7 @@ pub use passing::{Passing, passing};
 pub use pool::{MOST_FOR_A_PERSON, Pool, Slot};
 pub use ports::{Lent, free_ports_of_the_gone, port_env, port_of, port_to_run};
 pub use private::{is_private, secrets_of};
-pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within};
+pub use pull::{Brought, bring_in, bring_in_a_stranger, bring_in_the_base, bring_in_within, fetch_own_branch};
 pub use rehouse::rehouse;
 pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,

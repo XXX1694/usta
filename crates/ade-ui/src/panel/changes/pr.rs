@@ -1,4 +1,4 @@
-use ade_core::forge::PrId;
+use ade_core::forge::{PrId, PrState};
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
@@ -6,11 +6,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, FontWeight, Window};
 
+use super::merging::may_merge_anyway;
 use super::next::Foot;
 use super::steps::Steps;
-use crate::cockpit::{Cockpit, GitAction, Heard};
+use crate::cockpit::{Cockpit, GitAction, Heard, PrDeed};
 use crate::fault::{Errand, Mend};
-use crate::forge::{PrStep, about_conflicts};
+use crate::forge::{PrOther, PrStep, about_conflicts};
 use crate::ids;
 use crate::panel::Panel;
 use crate::session_menu::end_and_put_away;
@@ -67,9 +68,13 @@ impl Steps<'_> {
         let leads = matches!(step, PrStep::Merge { .. }) && self.is_free();
         let session = self.session.id;
         let is_given = step.gives() && self.panel.was_given_now(session, cx);
-        let label = match is_given {
-            true => say::pr::in_the_field().to_owned(),
-            false => step.label(server, called(self.session.agent)),
+        let deed = self.panel.cockpit.read(cx).pr_deed(session);
+        let rests = rests || deed.is_some();
+        let label = match deed {
+            Some(PrDeed::Merging) => say::acts::merging().to_owned(),
+            Some(PrDeed::RunningAgain) => say::pr::starting_again().to_owned(),
+            None if is_given => say::pr::in_the_field().to_owned(),
+            None => step.label(server, called(self.session.agent)),
         };
         let button = Button::new(ids::CHANGES_PR).label(label);
         let button = match rests || leads {
@@ -139,10 +144,15 @@ impl Panel {
             PrStep::GiveTheLog { .. } | PrStep::GiveTheComments(_) => {
                 self.give(session, step, window, cx);
             }
-            PrStep::SeeWhatFailed | PrStep::RunAgain => cx.open_url(&page(CHECKS)),
+            PrStep::SeeWhatFailed => cx.open_url(&page(CHECKS)),
+            PrStep::RunAgain => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.run_the_checks_again(session, cx));
+            }
             PrStep::SeeComments => cx.open_url(&page(FILES)),
             PrStep::SeeConflicts => cx.open_url(&page(CONFLICTS)),
-            PrStep::Merge { .. } | PrStep::OpenPage => cx.open_url(&page("")),
+            PrStep::Merge { .. } => self.ask_to_merge(session, false, window, cx),
+            PrStep::OpenPage => cx.open_url(&page("")),
             PrStep::Get => {
                 if let Some(base) = self.base_of_the_pr(session, cx) {
                     self.act(session, GitAction::GetTheBase(base), cx);
@@ -161,6 +171,37 @@ impl Panel {
                 });
             }
         }
+    }
+
+    pub(super) fn other_things_to_do(&self, session: SessionId, cx: &App) -> Vec<PrOther> {
+        let cockpit = self.cockpit.read(cx);
+        let seen = cockpit.pr_of(session).and_then(|known| known.seen.as_ref());
+        let Some(pr) = seen else {
+            return Vec::new();
+        };
+        let rules = cockpit.rules_of(&pr.id.repo);
+        let may_merge = rules.is_some_and(|rules| rules.may_merge);
+        let is_red = !pr.is_over() && pr.failed().next().is_some();
+        let has_a_branch = pr.state == PrState::Merged
+            && !pr.from_a_fork
+            && rules.is_some_and(|rules| rules.may_merge && !rules.deletes_branch)
+            && !cockpit.has_dropped_the_branch_of(&pr.id);
+        let all = [
+            (is_red, PrOther::RunAgain),
+            (may_merge && may_merge_anyway(pr), PrOther::MergeAnyway),
+            (has_a_branch, PrOther::DeleteTheBranch),
+        ];
+        let these = all
+            .into_iter()
+            .filter_map(|(is_so, other)| is_so.then_some(other));
+        these.collect()
+    }
+
+    pub(super) fn may_not_merge(&self, session: SessionId, cx: &App) -> bool {
+        let cockpit = self.cockpit.read(cx);
+        let repo = cockpit.pr_of(session).map(|known| &known.repo);
+        let rules = repo.and_then(|repo| cockpit.rules_of(repo));
+        rules.is_some_and(|rules| !rules.may_merge)
     }
 
     fn base_of_the_pr(&self, session: SessionId, cx: &App) -> Option<String> {

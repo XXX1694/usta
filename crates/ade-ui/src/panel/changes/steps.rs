@@ -49,6 +49,9 @@ impl Other {
             Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
             Other::DiscardAll => say::next::discard_all().to_owned(),
             Other::Pr(PrOther::OpenPage) => say::pr::open_page(server),
+            Other::Pr(PrOther::RunAgain) => say::pr::run_again().to_owned(),
+            Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway().to_owned(),
+            Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch().to_owned(),
             Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve().to_owned(),
         }
     }
@@ -121,6 +124,15 @@ impl Doer {
                     PrOther::OpenPage => cx.open_url(&pr.page()),
                     PrOther::AskToResolve => {
                         panel.ask_about_the_conflicts(session, &pr, window, cx);
+                    }
+                    PrOther::RunAgain => {
+                        panel
+                            .cockpit
+                            .update(cx, |cockpit, cx| cockpit.run_the_checks_again(session, cx));
+                    }
+                    PrOther::MergeAnyway => panel.ask_to_merge(session, true, window, cx),
+                    PrOther::DeleteTheBranch => {
+                        panel.ask_to_delete_the_branch(session, window, cx);
                     }
                 };
                 self.panel.update(cx, goes).ok();

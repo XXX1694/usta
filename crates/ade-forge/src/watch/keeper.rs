@@ -28,6 +28,7 @@ enum Word {
     Numbered(SessionId, PrId),
     Pushed(SessionId),
     Again(SessionId),
+    Soon(PrId, Vec<i64>),
     Found(SessionId, Place, Result<Vec<PrId>, Lack>),
     Read(PrId, Box<Result<Read<Pr>, Lack>>),
     Leaves,
@@ -73,6 +74,10 @@ impl Keeper {
 
     pub fn pushed(&self, session: SessionId) {
         self.tell(Word::Pushed(session));
+    }
+
+    pub fn soon(&self, pr: PrId, seconds: Vec<i64>) {
+        self.tell(Word::Soon(pr, seconds));
     }
 
     pub fn again(&self, session: SessionId) {
@@ -134,6 +139,7 @@ fn takes(rota: &mut Rota, word: Word) -> Vec<News> {
         Word::Window(is_open) => rota.window(is_open),
         Word::Pushed(session) => rota.pushed(session, now),
         Word::Again(session) => rota.again(session, now),
+        Word::Soon(pr, seconds) => rota.soon(&pr, &seconds, now),
         Word::Leaves => {}
     }
     Vec::new()

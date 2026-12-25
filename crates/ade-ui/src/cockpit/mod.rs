@@ -34,6 +34,7 @@ mod navigation;
 mod outlived;
 mod pages;
 mod ports;
+mod pr_deeds;
 mod pr_talk;
 mod proofs;
 mod questions;
@@ -87,6 +88,7 @@ pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
+pub use pr_deeds::{PrDeed, Refusal};
 pub(crate) use pr_talk::order_of;
 pub use pr_talk::{CheckLog, Heard};
 pub use readiness::Watching;
@@ -158,6 +160,7 @@ pub struct Cockpit {
     gits: git::Gits,
     forge: forge::Forge,
     talk: pr_talk::Talk,
+    deeds: pr_deeds::Deeds,
     commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
@@ -227,6 +230,7 @@ impl Cockpit {
             gits: git::Gits::default(),
             forge: forge::Forge::default(),
             talk: pr_talk::Talk::default(),
+            deeds: pr_deeds::Deeds::default(),
             commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
@@ -345,6 +349,7 @@ impl Cockpit {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
                 self.talk.forget(id);
+                self.deeds.forget(id);
                 self.repairs.forget(id);
                 self.sharing.forget(id);
                 self.servers.forget(id);

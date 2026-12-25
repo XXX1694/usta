@@ -82,6 +82,7 @@ impl Cockpit {
         let Some((session, pr)) = shown.zip(seen).filter(|(_, pr)| !pr.is_over()) else {
             return;
         };
+        self.read_the_rules(&pr.id.repo, cx);
         if let Some(job) = first_to_read(&pr) {
             self.read_the_log(session, &pr.id, job, false, cx);
         }

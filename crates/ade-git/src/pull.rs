@@ -31,6 +31,16 @@ pub fn bring_in_a_stranger(root: &Path) -> Result<Brought, GitError> {
     bring(root, Kin::Stranger, &Limit::of(LIMIT))
 }
 
+pub fn fetch_own_branch(root: &Path) -> Result<(), GitError> {
+    let repo = repo::open(root)?;
+    let branch = repo::branch(&repo)?.ok_or(GitError::Detached)?;
+    let refspec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
+    Git::at(&repo::root(&repo)?).runs_within(
+        &["fetch", "--quiet", "origin", &refspec],
+        &Limit::of(FETCH_LIMIT),
+    )
+}
+
 pub fn bring_in_the_base(root: &Path, base: &str) -> Result<Brought, GitError> {
     bring_from(root, Some(base), Kin::Known, &Limit::of(LIMIT))
 }

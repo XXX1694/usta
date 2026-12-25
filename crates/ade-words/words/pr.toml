@@ -314,3 +314,80 @@ ru = "Claude"
 [codex]
 en = "Codex"
 ru = "Codex"
+
+[merge_asks]
+with = ["pr", "base"]
+en = "Merge {pr} into {base}?"
+ru = "Слить {pr} в {base}?"
+
+[as_one]
+en = "As one commit"
+ru = "Одним коммитом"
+
+[with_every]
+en = "With every commit"
+ru = "Со всеми коммитами"
+
+[on_top]
+with = ["base"]
+en = "As commits on top of {base}"
+ru = "Коммитами поверх {base}"
+
+[not_merged]
+with = ["pr"]
+en = "{pr} was not merged"
+ru = "{pr} не слит"
+
+[server_said]
+with = ["server", "words"]
+en = "{server}: {words}"
+ru = "{server}: {words}"
+
+[merge_anyway]
+en = "Merge anyway…"
+ru = "Слить всё равно…"
+
+[merges_anyway]
+en = "Merge anyway"
+ru = "Слить всё равно"
+
+[check_is_red]
+with = ["check"]
+en = "The check {check} failed"
+ru = "Проверка {check} упала"
+
+[checks_are_red]
+with = ["n: count"]
+en = { one = "{n} check failed", other = "{n} checks failed" }
+ru = { one = "Упала {n} проверка", few = "Упали {n} проверки", many = "Упали {n} проверок" }
+
+[delete_the_branch]
+en = "Delete the branch…"
+ru = "Удалить ветку…"
+
+[delete_the_branch_there]
+with = ["branch", "server"]
+en = "Delete {branch} on {server}?"
+ru = "Удалить {branch} на {server}?"
+
+[commits_stay]
+en = "Your commits stay in the PR and in your folder."
+ru = "Коммиты останутся в PR и в вашей папке."
+
+[deletes_the_branch]
+en = "Delete the branch"
+ru = "Удалить ветку"
+
+[starting_again]
+en = "Starting again"
+ru = "Запускаю ещё раз"
+
+[new_there]
+with = ["server"]
+en = "New on {server}"
+ru = "Новое на {server}"
+
+[commits]
+with = ["n: count"]
+en = { one = "{n} commit", other = "{n} commits" }
+ru = { one = "{n} коммит", few = "{n} коммита", many = "{n} коммитов" }

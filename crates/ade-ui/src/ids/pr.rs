@@ -10,6 +10,11 @@ pub const PR_BACK: &str = "pr-back";
 pub const PR_LOG: &str = "pr-log";
 pub const PR_PASSED: &str = "pr-passed";
 pub const PR_MORE_COMMENTS: &str = "pr-more-comments";
+pub const PR_MERGE_ASKS: &str = "pr-merge-asks";
+pub const PR_MERGES: &str = "pr-merges";
+pub const PR_MERGES_NOT: &str = "pr-merges-not";
+pub const PR_WAY: &str = "pr-way";
+pub const PR_NEW_THERE: &str = "pr-new-there";
 
 pub fn pr_check(group: &str, name: &str) -> ElementId {
     scoped("pr-check", format!("{group}/{name}"))

@@ -111,6 +111,7 @@ impl Cockpit {
         for message in batch {
             match message {
                 BusRecv::Event(BusEvent::Forge(session, news)) => {
+                    self.deeds.hears(*session, news.as_deref());
                     match news {
                         Some(news) => self.forge.followed.insert(*session, Arc::clone(news)),
                         None => self.forge.followed.remove(session),
@@ -135,7 +136,7 @@ impl Cockpit {
         }
     }
 
-    fn write_the_prs(&mut self, asks: Vec<StoreAsk>, cx: &Context<Self>) {
+    pub(super) fn write_the_prs(&mut self, asks: Vec<StoreAsk>, cx: &Context<Self>) {
         let Some(pen) = self.pen.clone().filter(|_| !asks.is_empty()) else {
             return;
         };
@@ -202,6 +203,12 @@ impl Cockpit {
         };
         self.forge.told.insert(id, told);
         is_let_go
+    }
+
+    pub(super) fn look_soon(&self, pr: &PrId, seconds: &[i64]) {
+        if let Some(keeper) = &self.forge.keeper {
+            keeper.soon(pr.clone(), seconds.to_vec());
+        }
     }
 
     pub fn look_at_the_pr_again(&self, session: SessionId) {

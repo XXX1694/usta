@@ -29,6 +29,9 @@ pub(crate) enum PrStep {
 pub(crate) enum PrOther {
     OpenPage,
     AskToResolve,
+    RunAgain,
+    MergeAnyway,
+    DeleteTheBranch,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

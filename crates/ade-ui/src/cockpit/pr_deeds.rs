@@ -1,0 +1,273 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Instant;
+
+use ade_core::forge::{Followed, JobId, Merging, Outcome, Pr, PrId, PrStage, Repo, Rules};
+use ade_core::{Lack, SessionId, StoreAsk};
+use ade_forge::Door;
+use gpui_kit::{AppContext as _, Context};
+
+use super::{Cockpit, Heard};
+use crate::motion::now;
+use crate::tokens::waits;
+
+const AFTER_A_MERGE: [i64; 4] = [0, 2, 10, 60];
+const AFTER_A_START: [i64; 3] = [3, 10, 30];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrDeed {
+    Merging,
+    RunningAgain,
+}
+
+#[derive(Clone, Debug)]
+pub struct Refusal {
+    pub why: Lack,
+    pub head: String,
+    pub at: Instant,
+}
+
+#[derive(Default)]
+pub(super) struct Deeds {
+    going: HashMap<SessionId, PrDeed>,
+    refused: HashMap<SessionId, Refusal>,
+    rules: HashMap<Repo, Heard<Rules>>,
+    ways: HashMap<Repo, Merging>,
+    dropped: Vec<PrId>,
+}
+
+impl Deeds {
+    pub(super) fn forget(&mut self, session: SessionId) {
+        self.going.remove(&session);
+        self.refused.remove(&session);
+    }
+
+    pub(super) fn hears(&mut self, session: SessionId, followed: Option<&Followed>) {
+        let Some(seen) = followed.and_then(|followed| followed.seen.as_ref()) else {
+            return;
+        };
+        let is_done = match self.going.get(&session) {
+            Some(PrDeed::Merging) => PrStage::from(seen.state) != PrStage::Open,
+            Some(PrDeed::RunningAgain) => seen.is_going(),
+            None => false,
+        };
+        if is_done {
+            self.going.remove(&session);
+        }
+    }
+}
+
+impl Cockpit {
+    pub fn pr_deed(&self, session: SessionId) -> Option<PrDeed> {
+        self.deeds.going.get(&session).copied()
+    }
+
+    pub fn refusal_of(&self, session: SessionId) -> Option<&Refusal> {
+        let refusal = self.deeds.refused.get(&session)?;
+        let seen = self.pr_of(session)?.seen.as_ref()?;
+        let is_so = refusal.why == Lack::Moved || seen.head == refusal.head;
+        Some(refusal).filter(|_| is_so && !seen.is_over())
+    }
+
+    pub fn rules_of(&self, repo: &Repo) -> Option<&Rules> {
+        match self.deeds.rules.get(repo)? {
+            Heard::Here(rules) => Some(rules),
+            _ => None,
+        }
+    }
+
+    pub fn way_of_merging(&self, repo: &Repo) -> Option<Merging> {
+        let last = self.deeds.ways.get(repo).copied();
+        self.rules_of(repo)?.way(last)
+    }
+
+    pub fn choose_the_way(&mut self, repo: &Repo, way: Merging, cx: &mut Context<Self>) {
+        self.deeds.ways.insert(repo.clone(), way);
+        cx.notify();
+    }
+
+    pub fn has_dropped_the_branch_of(&self, pr: &PrId) -> bool {
+        self.deeds.dropped.contains(pr)
+    }
+
+    pub(super) fn read_the_rules(&mut self, repo: &Repo, cx: &mut Context<Self>) {
+        if self.deeds.rules.contains_key(repo) {
+            return;
+        }
+        let Some(doors) = self.doors() else {
+            return;
+        };
+        self.deeds.rules.insert(repo.clone(), Heard::Reading);
+        let asked = repo.clone();
+        let read = cx.background_spawn(async move { doors.door(asked.kind)?.rules(&asked) });
+        let repo = repo.clone();
+        cx.spawn(async move |this, cx| {
+            let heard = match read.await {
+                Ok(rules) => Heard::Here(Arc::new(rules)),
+                Err(lack) => Heard::Missing(lack),
+            };
+            this.update(cx, |this, cx| {
+                this.deeds.rules.insert(repo, heard);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn does_there(
+        &mut self,
+        session: SessionId,
+        deed: PrDeed,
+        does: impl FnOnce(&dyn Door, &Pr) -> Result<(), Lack> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let seen = self.pr_of(session).and_then(|known| known.seen.clone());
+        let (Some(doors), Some(pr)) = (self.doors(), seen) else {
+            return false;
+        };
+        if self.deeds.going.contains_key(&session) {
+            return false;
+        }
+        self.deeds.refused.remove(&session);
+        self.deeds.going.insert(session, deed);
+        let (id, head) = (pr.id.clone(), pr.head.clone());
+        let done = cx.background_spawn(async move {
+            let door = doors.door(pr.id.repo.kind)?;
+            does(&*door, &pr)
+        });
+        cx.spawn(async move |this, cx| {
+            let done = done.await;
+            this.update(cx, |this, cx| this.was_done(session, &id, head, done, cx))
+                .ok();
+        })
+        .detach();
+        cx.notify();
+        true
+    }
+
+    fn was_done(
+        &mut self,
+        session: SessionId,
+        id: &PrId,
+        head: String,
+        done: Result<(), Lack>,
+        cx: &mut Context<Self>,
+    ) {
+        let deed = self.deeds.going.get(&session).copied();
+        match done {
+            Ok(()) => {
+                let soon: &[i64] = match deed {
+                    Some(PrDeed::Merging) => &AFTER_A_MERGE,
+                    _ => &AFTER_A_START,
+                };
+                self.look_soon(id, soon);
+                self.lets_go_in_a_while(session, cx);
+            }
+            Err(why) => {
+                self.deeds.going.remove(&session);
+                if why == Lack::Moved {
+                    self.fetch_what_is_newer(session, cx);
+                }
+                self.look_at_the_pr_again(session);
+                let at = now(cx);
+                let refusal = Refusal { why, head, at };
+                self.deeds.refused.insert(session, refusal);
+                cx.notify();
+            }
+        }
+        cx.notify();
+    }
+
+    fn lets_go_in_a_while(&self, session: SessionId, cx: &Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(waits::A_SERVER_ANSWERS)
+                .await;
+            this.update(cx, |this, cx| {
+                this.deeds.going.remove(&session);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn fetch_what_is_newer(&self, session: SessionId, cx: &Context<Self>) {
+        let known = self.state().session(session);
+        let Some(root) = known.map(|session| session.project_root.clone()) else {
+            return;
+        };
+        let folder = root.clone();
+        let fetched = cx.background_spawn(async move { ade_git::fetch_own_branch(&folder) });
+        cx.spawn(async move |this, cx| {
+            if let Err(error) = fetched.await {
+                tracing::warn!(kind = %error.in_short(), "newer commits were not fetched");
+            }
+            this.update(cx, |this, cx| this.refresh_git(&root, cx)).ok();
+        })
+        .detach();
+    }
+
+    pub fn merge_the_pr(
+        &mut self,
+        session: SessionId,
+        head: String,
+        way: Merging,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(followed) = self.pr_of(session).cloned() else {
+            return false;
+        };
+        let begun = StoreAsk::Pr {
+            session,
+            followed: Some(Box::new(Followed {
+                stage: PrStage::Merging,
+                ..Followed::clone(&followed)
+            })),
+        };
+        self.write_the_prs(vec![begun], cx);
+        let does = move |door: &dyn Door, pr: &Pr| door.merge(&pr.id, way, &head);
+        self.does_there(session, PrDeed::Merging, does, cx)
+    }
+
+    pub fn run_the_checks_again(&mut self, session: SessionId, cx: &mut Context<Self>) -> bool {
+        let does = |door: &dyn Door, pr: &Pr| {
+            let not_run = pr.checks.iter().any(|it| it.outcome == Outcome::NotRun);
+            let wanted = match not_run {
+                true => Outcome::NotRun,
+                false => Outcome::Failed,
+            };
+            let these = pr.checks.iter().filter(|check| check.outcome == wanted);
+            let mut jobs: Vec<JobId> = these.filter_map(|check| check.job).collect();
+            jobs.dedup();
+            jobs.into_iter()
+                .try_for_each(|job| door.run_again(&pr.id, job))
+        };
+        self.does_there(session, PrDeed::RunningAgain, does, cx)
+    }
+
+    pub fn delete_the_branch(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let seen = self.pr_of(session).and_then(|known| known.seen.clone());
+        let (Some(doors), Some(pr)) = (self.doors(), seen) else {
+            return;
+        };
+        let id = pr.id.clone();
+        let done = cx.background_spawn(async move {
+            let door = doors.door(pr.id.repo.kind)?;
+            door.delete_branch(&pr.id.repo, &pr.branch, &pr.head)
+        });
+        cx.spawn(async move |this, cx| {
+            let done = done.await;
+            this.update(cx, |this, cx| {
+                match done {
+                    Ok(()) => this.deeds.dropped.push(id),
+                    Err(error) => tracing::warn!(?error, "the branch stays on the server"),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
