@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, App, Div, Pixels, canvas, div, px};
 
 use super::SessionView;
 use super::items::Shape;
-use crate::tokens::{sheet, space};
+use crate::tokens::{answer, sheet, space};
 
 const MOST_BETWEEN: usize = 200;
 const SHOWN_AGAIN_AMONG: usize = 4;
@@ -49,6 +49,7 @@ pub(super) struct Hold {
     measured: Rc<RefCell<Measured>>,
     last: Cell<Option<(EventId, Pixels)>>,
     is_under: Cell<bool>,
+    measures_once: bool,
 }
 
 impl SessionView {
@@ -66,8 +67,30 @@ impl SessionView {
     }
 
     pub(super) fn hold_the_text(&mut self) {
-        if self.list.is_following_tail() {
-            self.hold.anchor = self.hold.measured.borrow().seen;
+        if self.follows_the_end() {
+            self.hold_where_it_stands();
+        }
+    }
+
+    pub(super) fn hold_where_it_stands(&mut self) {
+        self.hold.anchor = self.hold.measured.borrow().seen;
+    }
+
+    pub(super) fn measure_the_end_once(&mut self) {
+        self.hold.measures_once = true;
+    }
+
+    pub(super) fn was_scrolled(&self, cx: &App) -> bool {
+        let seen = self.hold.measured.borrow().seen;
+        let Some((seen, anchor)) = seen.zip(self.hold.anchor) else {
+            return false;
+        };
+        match seen.key == anchor.key {
+            true => (seen.top - anchor.top).abs() > answer::A_BREATH,
+            false => {
+                let mut told = self.told_items(cx).iter();
+                told.any(|item| item.key() == anchor.key)
+            }
         }
     }
 
@@ -79,9 +102,10 @@ impl SessionView {
     }
 
     pub(super) fn begin_frame(&mut self) {
+        let measures = std::mem::take(&mut self.hold.measures_once);
         self.hold.frame = Frame {
             entries: self.list.item_count(),
-            at_the_end: self.list.is_following_tail(),
+            at_the_end: self.follows_the_end() || self.settling.is_some() || measures,
         };
     }
 
@@ -114,7 +138,7 @@ impl SessionView {
             let measured = self.hold.measured.borrow();
             above += measured.heights.get(&at.1).copied().unwrap_or_default();
         }
-        let height = (free - above).max(px(0.));
+        let height = (free - above).max(px(0.)) + self.room_to_settle();
         self.hold.last.set(Some((key, height)));
         Some(height)
     }

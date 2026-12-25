@@ -1,0 +1,148 @@
+[needs_you]
+en = "Needs you"
+ru = "Ждут вас"
+
+[working]
+en = "Working"
+ru = "Работают"
+
+[wait_for_you]
+en = "Needs you"
+ru = "Ждёт вас"
+
+[pinned]
+en = "Pinned"
+ru = "Закреплены"
+
+[other]
+en = "Other"
+ru = "Прочие"
+
+[lasting]
+with = ["step", "time"]
+en = "{step}, {time}"
+ru = "{step}, {time}"
+
+[silent]
+with = ["time"]
+en = "Silent for {time}"
+ru = "Молчит {time}"
+
+[starting]
+en = "Starting"
+ru = "Запускается"
+
+[thinking]
+en = "Thinking"
+ru = "Думает"
+
+[checking_one_of]
+with = ["name", "at", "all"]
+en = "Checking: {name}, {at} of {all}"
+ru = "Проверяет: {name}, {at} из {all}"
+
+[plan_ready]
+en = "Plan ready to read"
+ru = "План готов, прочитайте"
+
+[answer_in_the_terminal]
+en = "Answer in the terminal"
+ru = "Ответьте в терминале"
+
+[tests_failed]
+en = "Tests failed"
+ru = "Тесты упали"
+
+[check_failed]
+with = ["name"]
+en = "{name} failed"
+ru = "Не прошло: {name}"
+
+[checks_failed]
+en = "Checks failed"
+ru = "Проверки упали"
+
+[closed_with_an_error]
+en = "Claude Code closed with an error"
+ru = "Claude Code упал"
+
+[limit_until]
+with = ["at"]
+en = "Limit, resets {at}"
+ru = "Лимит, сброс в {at}"
+
+[limit_of_a_model_until]
+with = ["model", "at"]
+en = "{model} limit, resets {at}"
+ru = "Лимит {model}, сброс в {at}"
+
+[limit_is_back]
+en = "Your limit has reset"
+ru = "Лимит снова есть"
+
+[message_waits]
+en = "Message queued"
+ru = "Сообщение в очереди"
+
+[ready_tests_passed]
+en = "Ready, tests passed"
+ru = "Готово, тесты прошли"
+
+[ready_check_passed]
+with = ["name"]
+en = "Ready, {name} passed"
+ru = "Готово, прошло: {name}"
+
+[ready_checks_passed]
+en = "Ready, checks passed"
+ru = "Готово, проверки прошли"
+
+[finished_not_checked]
+en = "Finished, not checked"
+ru = "Закончено, не проверено"
+
+[answered_steps_left]
+with = ["n: count"]
+en = { one = "Answered, {n} step left", other = "Answered, {n} steps left" }
+ru = { one = "Ответил, остался {n} шаг", few = "Ответил, осталось {n} шага", many = "Ответил, осталось {n} шагов" }
+
+[finished]
+en = "Finished"
+ru = "Закончено"
+
+[cut_off]
+en = "Cut off when Usta closed"
+ru = "Прервана: Usta закрылась"
+
+[tests]
+en = "tests"
+ru = "тесты"
+
+[answered]
+en = "Answered, no files changed"
+ru = "Ответил, файлы не менял"
+
+[not_started]
+en = "Not started"
+ru = "Не начато"
+
+[you_stopped_it]
+en = "You stopped it"
+ru = "Вы остановили"
+
+[spoken_steps]
+with = ["done", "all"]
+en = "{done} of {all} steps done"
+ru = "готово шагов: {done} из {all}"
+
+[spoken_needs_you]
+en = "needs you"
+ru = "ждёт вас"
+
+[spoken_working]
+en = "working"
+ru = "работает"
+
+[spoken_ended]
+en = "ended"
+ru = "закончена"

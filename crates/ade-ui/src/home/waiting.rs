@@ -45,7 +45,7 @@ impl Waiting {
         window: &Window,
         cx: &App,
     ) -> Self {
-        let wants = Wants::of(&entry.session, cockpit.read(cx).state(), time::now());
+        let wants = Wants::of(&entry, cockpit.read(cx).state());
         let (text, face) = match wants.command {
             Some(command) => (command, Face::Code),
             None => (wants.title, Face::Words),
@@ -107,7 +107,7 @@ impl Waiting {
         let id = session.id;
         let spot = Spot::Session(id);
         let now = time::now();
-        let told = Told::of(session, cockpit.read(cx).state(), now);
+        let told = Told::of(session, &self.entry.line, cockpit.read(cx));
         let acts = keys.acts(spot, window, cx);
         let press = opens(id, held, keys, cx);
         let pressed = press.clone();
@@ -133,10 +133,10 @@ impl Waiting {
             .flex_none()
             .w(home::SIGNS)
             .h(size::TITLE_LINE)
-            .child(mark(session, false, PLACE, cx));
+            .child(mark(session, self.entry.line.sign, false, PLACE, cx));
         let row = h_flex().id(ids::session_menu(PLACE, id)).size_full();
         let row = keys
-            .walkable(row, spot, spoken(session), press, cx)
+            .walkable(row, spot, spoken(session, &self.entry.line), press, cx)
             .cursor_pointer()
             .items_start()
             .py(home::WAITS_PAD)
