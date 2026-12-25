@@ -209,7 +209,14 @@ impl ServicesView {
             match (was_in_view, self.is_in_view) {
                 (true, false) => self.put_the_log_away(),
                 (false, true) => {
-                    self.follow_the_log(cx);
+                    let told = wanted.and_then(|project| {
+                        let cockpit = self.cockpit.read(cx);
+                        cockpit.pretended_services(project).cloned()
+                    });
+                    match told {
+                        Some(news) => self.hears(news, cx),
+                        None => self.follow_the_log(cx),
+                    }
                     self.follow_a_source(cx);
                 }
                 _ => {}

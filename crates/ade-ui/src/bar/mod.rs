@@ -65,6 +65,7 @@ pub struct Bar {
     walk: Walk<What>,
     came_from: Option<WeakFocusHandle>,
     counted: Option<Instant>,
+    was_flying: bool,
     _counts_later: Option<Task<()>>,
     _fades: Option<Task<()>>,
     _minutes: Task<()>,
@@ -126,6 +127,7 @@ impl Bar {
             walk: Walk::new(cx),
             came_from: None,
             counted: None,
+            was_flying: false,
             _counts_later: None,
             _fades: None,
             _minutes: minutes,
@@ -187,7 +189,7 @@ impl Bar {
 
     fn lays_out(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Drawn> {
         let is_flying = release::is_on_its_way(cx);
-        if is_flying {
+        if std::mem::replace(&mut self.was_flying, is_flying) || is_flying {
             self.looks(cx);
         }
         let ground = Ground {
