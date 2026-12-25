@@ -21,7 +21,8 @@ impl Store {
     }
 
     pub fn holds_words_of_the_deleted(&self) -> Result<bool, StoreError> {
-        holds_the_deleted(&self.lock()?)
+        let connection = self.lock()?;
+        holds_the_deleted(&connection)
     }
 
     pub fn forget_the_deleted(&self, pages: u16) -> Result<bool, StoreError> {
