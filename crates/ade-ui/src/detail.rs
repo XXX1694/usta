@@ -330,6 +330,7 @@ mod tests {
                 command: "make".to_owned(),
                 status: GateStatus::Passed,
                 output: String::new(),
+                ended: None,
             }),
             told(TracePayload::None),
         ];

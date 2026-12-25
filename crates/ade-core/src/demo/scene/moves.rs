@@ -129,6 +129,7 @@ pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {
                     (true, false) => GateStatus::Failed,
                 },
                 output: if done { *output } else { "" }.to_owned(),
+                ended: None,
             },
         },
         Step::Device {

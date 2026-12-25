@@ -28,6 +28,7 @@ mod open_files;
 mod phone_scenes;
 mod prefs;
 mod proof;
+mod proof_told;
 mod scenes;
 mod serialization;
 mod store;
