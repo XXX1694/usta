@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::values::Values;
 use crate::bus::BusEvent;
 use crate::change::SessionChange;
+use crate::given;
 use crate::private::is_private;
 use crate::trace::{TraceEvent, TracePayload};
 
@@ -106,6 +107,15 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
             removed: *removed,
             diff: String::new(),
         }),
+        TracePayload::Command {
+            command,
+            exit_code,
+            output,
+        } if given::is_named_in(command) && !output.is_empty() => Some(TracePayload::Command {
+            command: command.clone(),
+            exit_code: *exit_code,
+            output: CONTENT.to_owned(),
+        }),
         TracePayload::Tool {
             tool,
             input,
@@ -133,5 +143,5 @@ fn without_the_content(payload: &TracePayload) -> Option<TracePayload> {
 
 fn is_about_a_private_file(input: &Value) -> bool {
     let mut named = PATHS.iter().filter_map(|name| input.get(name)?.as_str());
-    named.any(is_private)
+    named.any(|path| is_private(path) || given::is_named_in(path))
 }
