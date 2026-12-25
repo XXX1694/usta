@@ -18,12 +18,14 @@ const MOST_IN_A_ROW: usize = 4;
 const WALKS: usize = 8;
 const AT_ONCE: usize = Scene::ALL.len().div_ceil(WALKS);
 const WHERE_IT_OPENS: usize = 1;
-const HELD_BY_A_LIST: [(&str, &str); 5] = [
+const A_DASH_AND_AN_ID: usize = 37;
+const HELD_BY_A_LIST: [(&str, &str); 6] = [
     ("timeline-row", ids::FEED_KEYS),
     ("crew", ids::FEED_KEYS),
     ("subagent", ids::FEED_KEYS),
     ("changes-index-file", ids::DIFF_KEYS),
     ("home-answer", "session-menu"),
+    ("queue-over-way", "queue-over"),
 ];
 const IN_EVERY_PLACE: [Scene; 6] = [
     Scene::Home,
@@ -147,7 +149,11 @@ fn out_of_reach(cx: &mut VisualTestContext) -> Vec<String> {
     let wanted: BTreeSet<String> = seen.iter().map(told).collect();
     let reached = reached(cx);
     let is_held = |missed: &str| {
-        let own = |kind: &str, name: &str| kind.split(' ').next() == Some(name);
+        let own = |kind: &str, name: &str| {
+            let kind = kind.split(' ').next().unwrap_or_default();
+            let rest = kind.strip_prefix(name);
+            rest.is_some_and(|rest| rest.is_empty() || rest.len() == A_DASH_AND_AN_ID)
+        };
         let lists = HELD_BY_A_LIST.iter().filter(|(row, _)| own(missed, row));
         let mut lists = lists.map(|(_, list)| list);
         lists.any(|list| reached.kinds.iter().any(|kind| own(kind, list)))

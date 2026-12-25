@@ -105,12 +105,11 @@ impl Guards {
                 reason(guard, None)
             }
         };
+        let secret = commits_a_secret(event, call).await;
+        let said: Vec<String> = secret.into_iter().chain(reason).collect();
         Verdict {
             refusal: None,
-            question: match reason {
-                Some(reason) => Some(asks_first(&reason)),
-                None => commits_a_secret(event, call).await,
-            },
+            question: (!said.is_empty()).then(|| asks_first(&said.join(" "))),
         }
     }
 }
@@ -162,10 +161,10 @@ impl Duty {
     }
 }
 
-async fn commits_a_secret(event: &HookEvent, call: &ToolCall) -> Option<Value> {
+async fn commits_a_secret(event: &HookEvent, call: &ToolCall) -> Option<String> {
     let folder = event.common.cwd.clone()?;
     let (tool, input) = (call.tool_name.clone(), call.tool_input.clone());
-    let looks = move || secret_guard::verdict(&tool, &input, &folder);
+    let looks = move || secret_guard::reason(&tool, &input, &folder);
     tokio::task::spawn_blocking(looks).await.ok().flatten()
 }
 
