@@ -145,7 +145,7 @@ async fn a_host_that_only_begins_or_already_ends_is_waited_for() {
     let another = claim(&room.place).unwrap().unwrap();
     let place = room.place.clone();
     let reaches = tokio::spawn(async move { reach(&place, program()).await });
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    tokio::time::sleep(Duration::from_secs(6)).await;
     assert!(!reaches.is_finished(), "nobody stands behind the door yet");
     drop(another);
     Window::greets(reaches.await.unwrap().unwrap()).await;
