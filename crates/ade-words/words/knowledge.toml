@@ -141,7 +141,7 @@ ru = "больше 4 МБ"
 
 [too_deep]
 en = "more than four steps away"
-ru = "дальше четырёх шагов"
+ru = "вложен глубже четырёх уровней"
 
 [waits_for_approval]
 en = "waits for your approval"
@@ -232,8 +232,8 @@ ru = "Строк в {file}: {n}, советуют до {most}"
 
 [many_letters]
 with = ["file", "n", "most"]
-en = "{file} has {n} characters, Claude Code warns from {most}"
-ru = "Знаков в {file}: {n}, Claude Code предупреждает от {most}"
+en = "{file} has {n} characters, Claude Code warns above {most}"
+ru = "Знаков в {file}: {n}, Claude Code предупреждает после {most}"
 
 [end_is_not_read]
 with = ["n: count"]
@@ -243,12 +243,12 @@ ru = { one = "Последняя {n} строка MEMORY.md не читаетс�
 [many_skills]
 with = ["n", "most"]
 en = "Skills take {n} tokens, Claude Code reads {most}"
-ru = "Навыки занимают {n} токенов, Claude Code читает {most}"
+ru = "Токенов на навыки: {n}, Claude Code читает {most}"
 
 [many_agents]
 with = ["n", "most"]
-en = "Agents take {n} tokens, Claude Code warns from {most}"
-ru = "Агенты занимают {n} токенов, Claude Code предупреждает от {most}"
+en = "Agents take {n} tokens, Claude Code warns above {most}"
+ru = "Токенов на агентов: {n}, Claude Code предупреждает после {most}"
 
 [open]
 en = "Open"
@@ -349,11 +349,11 @@ ru = "Пока вы писали, файл изменили вне Usta. Нич�
 
 [take_theirs]
 en = "Take the version on disk"
-ru = "Взять версию с диска"
+ru = "Открыть с диска"
 
 [keep_mine]
 en = "Save mine over it"
-ru = "Сохранить мою поверх"
+ru = "Сохранить мою"
 
 [leads_to]
 with = ["file"]

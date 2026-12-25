@@ -7,4 +7,4 @@
 
 ## Design
 
-- Knowledge: one sentence with the weight, a strip of 4 pt in four greys (yours, plugins, Usta, Claude Code and tools), then rows of 40 in up to four sections. A row names its owner; only what did not load says why. Folds open in place. One Tab stop with arrows inside, Enter opens, Backspace asks before it deletes.
+- Knowledge: one sentence with the weight, a strip of 4 pt in four greys from bright to quiet, each at least 3:1 on the page (yours, plugins, Usta, Claude Code and tools), then rows of 40 in up to four sections. A row names its owner; only what did not load says why. Folds open in place. One Tab stop with arrows inside, Enter opens, Backspace asks before it deletes. The ring and the hover of a row go 12 pt past its text and are rounded, as in the table of a board; the line between rows belongs to the entry around the row, so it never cuts the ring. An unfolded decision is one entry: its words without lines, then what can be done with it in one row (← → or ↑ ↓).

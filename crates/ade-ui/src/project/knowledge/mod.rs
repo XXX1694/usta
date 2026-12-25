@@ -211,7 +211,8 @@ impl ProjectView {
         let fields = &mut self.forms.knowledge;
         fields.decided = decided;
         fields.lines = fields.told();
-        let order = fields.lines.iter().map(Line::key).collect();
+        let stops = fields.lines.iter().filter(|line| !line.is_long);
+        let order = stops.map(Line::key).collect();
         let held = fields.walk.is_focused(window);
         fields.walk.lay(order, None, held);
         let Some(key) = fields.seeks.last().copied() else {
@@ -328,12 +329,15 @@ impl ProjectView {
         let Some(here) = self.forms.knowledge.walk.here() else {
             return;
         };
-        let is_open = self
-            .forms
-            .knowledge
-            .line(here)
-            .and_then(|line| line.is_open);
-        match (event.keystroke.key.as_str(), is_open) {
+        let line = self.forms.knowledge.line(here);
+        let is_open = line.and_then(|line| line.is_open);
+        let is_a_word = line.is_some_and(|line| line.is_a_word);
+        let key = match (event.keystroke.key.as_str(), is_a_word) {
+            ("right", true) => "down",
+            ("left", true) => "up",
+            (key, _) => key,
+        };
+        match (key, is_open) {
             ("right", Some(false)) | ("left", Some(true)) => {
                 self.act_on(here, window, cx);
             }

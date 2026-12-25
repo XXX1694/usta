@@ -231,3 +231,43 @@ fn the_mark_of_a_decision_takes_no_room_in_the_chat(cx: &mut TestAppContext) {
         assert!(mark.right() <= text.left(), "it stands in the margin");
     });
 }
+
+#[gpui_kit::test]
+fn what_can_be_done_with_a_decision_stands_in_one_row_under_its_words(cx: &mut TestAppContext) {
+    let (harbor, cx) = harbor(cx);
+    let new = harbor.decided("6020c294-1a2b-4c3d-8e9f-001122334455");
+    decide(harbor.root(), &new).unwrap();
+    let cockpit = cockpit(&harbor.shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.look_at_decisions(cx));
+    frame(cx);
+    bind(&harbor.shell, cx);
+    press(cx, "cmd-k");
+    cx.update(|window, cx| window.input("гостевая", cx));
+    frame(cx);
+    press(cx, "enter");
+    frame(cx);
+    let lines = harbor.lines(cx);
+    let words: Vec<_> = lines.iter().filter(|line| line.is_a_word).collect();
+    assert!(matches!(words[0].act, Act::Open(_)) && matches!(words[1].act, Act::AddRule(_)));
+    let said = lines.iter().rfind(|line| line.is_long).unwrap();
+    cx.update(|window, _| {
+        let place = |line: &Line| window.find(ids::knowledge_row(&line.id)).bounds();
+        let (said, file, rule) = (place(said), place(words[0]), place(words[1]));
+        assert!(said.bottom() <= file.top(), "{said:?} {file:?}");
+        assert_eq!(file.top(), rule.top());
+        assert!(file.right() <= rule.left(), "{file:?} {rule:?}");
+        for line in lines.iter().filter(|line| line.is_open.is_some()) {
+            let entry = window.find(ids::knowledge_entry(&line.id)).bounds();
+            let row = place(line);
+            assert!(row.bottom() < entry.bottom(), "no line runs over the ring");
+        }
+    });
+    press(cx, "down");
+    press(cx, "right");
+    press(cx, "enter");
+    frame(cx);
+    cx.update(|window, _| {
+        let saves = window.try_find(ids::KNOWLEDGE_SAVE).is_some();
+        assert!(saves, "past the words and on to the rule");
+    });
+}

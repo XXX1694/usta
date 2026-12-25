@@ -20,6 +20,10 @@ pub fn knowledge_row(name: &str) -> ElementId {
     scoped("knowledge-row", name.to_owned())
 }
 
+pub fn knowledge_entry(name: &str) -> ElementId {
+    scoped("knowledge-entry", name.to_owned())
+}
+
 pub fn knowledge_remove(name: &str) -> ElementId {
     scoped("knowledge-remove", name.to_owned())
 }
