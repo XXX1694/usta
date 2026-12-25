@@ -18,7 +18,8 @@ actions!(
         CodeToTheLeft,
         CodeToTheRight,
         RestartTheServer,
-        PastVersions
+        PastVersions,
+        PutBackTheChange
     ]
 );
 
@@ -67,6 +68,13 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::past_versions_also,
             || Box::new(PastVersions),
         ),
+        command(
+            code,
+            say::commands::put_back_the_change,
+            IconName::Undo2,
+            say::commands::put_back_the_change_also,
+            || Box::new(PutBackTheChange),
+        ),
     ]
 }
 
@@ -77,6 +85,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-\\", JoinCode, here),
         KeyBinding::new("cmd-alt-left", CodeToTheLeft, here),
         KeyBinding::new("cmd-alt-right", CodeToTheRight, here),
+        KeyBinding::new("cmd-alt-z", PutBackTheChange, here),
     ]
 }
 
@@ -93,4 +102,5 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     on_the_page::<RestartTheServer>(shell, handle, cx, CodePage::starts_the_server_anew);
     on_the_page::<PastVersions>(shell, handle, cx, CodePage::shows_past_versions);
+    on_the_page::<PutBackTheChange>(shell, handle, cx, CodePage::puts_the_change_back_here);
 }

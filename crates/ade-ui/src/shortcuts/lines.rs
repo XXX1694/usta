@@ -49,45 +49,6 @@ actions!(
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 36] = [
-    "usta::SplitCode",
-    "usta::JoinCode",
-    "usta::CodeToTheLeft",
-    "usta::CodeToTheRight",
-    "usta::RestartTheServer",
-    "usta::PastVersions",
-    "usta::FoldHere",
-    "usta::OpenTheFold",
-    "usta::FoldEverything",
-    "usta::OpenEveryFold",
-    "usta::FormatOnSave",
-    "usta::OpenOutside",
-    "usta::StepBack",
-    "usta::StepAhead",
-    "usta::GiveToTheChat",
-    "usta::RenameSymbol",
-    "usta::FormatFile",
-    "usta::OfferRemedies",
-    "usta::OfferWords",
-    "usta::FindTheReferences",
-    "usta::SymbolsHere",
-    "usta::SymbolsOfTheProject",
-    "usta::GoToTheDefinition",
-    "usta::MoveLineUp",
-    "usta::MoveLineDown",
-    "usta::DoubleLineUp",
-    "usta::DoubleLineDown",
-    "usta::RemoveLine",
-    "usta::RemarkLines",
-    "usta::ChooseNextSame",
-    "usta::ChooseEverySame",
-    "usta::FindInFile",
-    "usta::FindNext",
-    "usta::ReplaceInFile",
-    "usta::GoToLine",
-    "usta::SaveFile",
-];
-
 pub(super) fn commands() -> Vec<Command> {
     let code = Some(Part::Code);
     let line = |label, icon, also, action| command(code, label, icon, also, action);

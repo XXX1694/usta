@@ -148,6 +148,23 @@ impl Document {
         lines.collect::<Vec<_>>().join("\n")
     }
 
+    pub fn puts_back_what_is_here(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(field) = self.field().map(|field| field.read(cx)) else {
+            return;
+        };
+        let row = field.text().offset_to_point(field.cursor()).row;
+        let is_here = |change: &&LineChange| match change.new.is_empty() {
+            true => [row, row + 1].contains(&change.new.start),
+            false => change.new.contains(&row),
+        };
+        let Some(here) = self.git.changes.iter().find(is_here).cloned() else {
+            return;
+        };
+        self.git.looked_at = Some(here);
+        self.git.seen_there = self.stands_in_the_mark(cx);
+        self.puts_the_change_back(window, cx);
+    }
+
     pub fn puts_the_change_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.stands_in_the_mark(cx) != self.git.seen_there {
             return self.compares(Duration::ZERO, cx);
