@@ -81,6 +81,7 @@ fn a_word_is_found_in_the_project_and_enter_leads_to_it(cx: &mut TestAppContext)
     assert!(matches!(row, Row::Line(0, 0)), "{row:?}");
     yard.presses("enter");
     frame(yard.cx);
+    frame(yard.cx);
     assert!(!yard.is_hunting());
     let chosen = yard.page.read_with(yard.cx, |page, cx| {
         let field = page.front().unwrap().read(cx).field().unwrap().read(cx);

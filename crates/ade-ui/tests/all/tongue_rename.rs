@@ -52,6 +52,7 @@ fn a_symbol_is_renamed_where_it_stands(cx: &mut TestAppContext) {
         places: 2,
         files: 1,
     };
+    yard.waits_for_the_sweep();
     assert_eq!(yard.sweep(), Some(swept));
     frame(yard.cx);
     yard.answers(0);
