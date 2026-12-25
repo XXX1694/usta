@@ -81,7 +81,14 @@ impl TeamView {
         let room = self.room_now().unwrap_or(Self::roomy_guess(window));
         let inner = room.width - f32::from(score::side(room)) * 2.0;
         let plan = match is_a_score {
-            true => Plan::of_a_score(&whole, (inner, self.room_for_voices(room)), &self.kept_open),
+            true => Plan::of_a_score(
+                &whole,
+                (
+                    inner,
+                    score::room_for_voices(room, whole.shared_files().count()),
+                ),
+                &self.kept_open,
+            ),
             false => Plan::of(&picture, room, &self.kept_open),
         };
         self.lay_the_walk(plan.order(), window, cx);

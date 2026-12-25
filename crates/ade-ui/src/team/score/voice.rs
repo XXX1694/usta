@@ -78,6 +78,7 @@ impl TeamView {
         let ink = match now {
             None => fill::off(cx),
             Some(now) if is_lit || is_bright(now) => theme.foreground,
+            Some(now) if now.is_open() => fill::soft(cx),
             Some(_) => theme.muted_foreground,
         };
         let words = div()

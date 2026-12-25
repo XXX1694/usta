@@ -14,7 +14,7 @@ use super::around::Around;
 use super::plan::Room;
 use super::scale::Lanes;
 use crate::ids;
-use crate::tokens::{score, space};
+use crate::tokens::{home, score, size, space};
 use ade_core::Picture;
 
 pub(super) fn side(room: Room) -> Pixels {
@@ -33,6 +33,16 @@ pub(super) fn lanes(width: f32) -> Lanes {
     }
 }
 
+pub(super) fn room_for_voices(room: Room, files: usize) -> f32 {
+    let sentence = match room.width >= score::LEAST.points() {
+        true => size::DISPLAY_LINE,
+        false => home::NARROW_SENTENCE,
+    };
+    let above = score::UNDER_THE_HEAD + score::TOLD.px() + score::RULER.px() + sentence.px();
+    let below = space::S3 + size::ROW_SM.px() * files as f32;
+    room.height - f32::from(above + below)
+}
+
 impl TeamView {
     pub(super) fn is_a_score(&self, cx: &App) -> bool {
         let view = self.cockpit.read(cx);
@@ -41,16 +51,6 @@ impl TeamView {
             room.is_some_and(|room| room.width >= score::LEAST.points())
         };
         view.team_is_whole() || (view.panel_is_apart() && is_wide())
-    }
-
-    pub(super) fn room_for_voices(&self, room: Room) -> f32 {
-        let seen = f32::from(self.rows.bounds().size.height);
-        let around = score::UNDER_THE_HEAD.as_f32() + score::RULER.points() + score::TOLD.points();
-        let guessed = room.height - around - score::ROW.points() * 2.0;
-        match seen > 0.0 {
-            true => seen,
-            false => guessed,
-        }
     }
 
     pub(super) fn score(
