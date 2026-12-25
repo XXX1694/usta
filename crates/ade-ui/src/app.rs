@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use ade_bridge::Bridge;
 use ade_core::journal::Pen;
 use ade_core::{
     BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
@@ -108,7 +107,7 @@ pub fn run(launch: Launch) -> Result<()> {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);
         match &host {
             Some(host) => (Ok(Hears::AtTheHost(std::sync::Arc::clone(host))), ear),
-            None => (runtime.block_on(ear.listen()).map(Hears::Here), ear),
+            None => (runtime.block_on(ear.listen()).map(Hears::from), ear),
         }
     });
     let keeper = launch

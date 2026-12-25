@@ -304,7 +304,7 @@ fn a_bridge_that_did_not_start_tries_again_by_itself(cx: &mut TestAppContext) {
     let heard = Heard::default();
     let bridge = stand.runtime.block_on(ear.listen());
     assert!(bridge.is_err());
-    cx.update(|_, cx| hearing::settle(&stand.cockpit, bridge.map(Hears::Here), ear, &heard, cx));
+    cx.update(|_, cx| hearing::settle(&stand.cockpit, bridge.map(Hears::from), ear, &heard, cx));
     frame(cx);
     let told = |cx: &mut VisualTestContext| {
         stand.cockpit.update(cx, |cockpit, cx| {
