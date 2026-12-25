@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ade_git::{Brought, GitError, Halfway, Limit, bring_in, bring_in_within, under_way};
 
@@ -278,7 +278,7 @@ fn a_merge_is_finished_also_when_usta_is_gone() {
         usta.kill().unwrap();
         usta.wait().unwrap();
         fs::write(&go, "").unwrap();
-        let begun = std::time::Instant::now();
+        let begun = Instant::now();
         while repo.git(&["rev-parse", "HEAD"]) == head || under_way(&repo.root).is_some() {
             assert!(begun.elapsed() < LONG, "{at}: git did not go on alone");
             thread::sleep(Duration::from_millis(20));
@@ -572,4 +572,27 @@ fn a_merge_is_not_stopped_while_git_writes_its_files() {
         "no half of a merge"
     );
     assert_eq!(under_way(&repo.root), None);
+}
+
+#[test]
+fn a_reset_made_by_the_check_itself_is_not_taken_for_the_merge() {
+    let repo = plain();
+    let head = repo.git(&["rev-parse", "HEAD"]);
+    let unseen = "touch .git/index.lock\ncp .git/index .git/other\n\
+                  GIT_INDEX_FILE=.git/other git reset --quiet --hard\n\
+                  mv .git/other .git/index\nrm .git/index.lock";
+    let does = format!("{unseen}\nwhile :; do sleep 0.05; done");
+    repo.hook("pre-merge-commit", &does);
+    let begun = Instant::now();
+    let ended = bring_in_within(&repo.root, &Limit::of(Duration::from_secs(20)));
+    let log = repo.read(".git/logs/HEAD");
+    let last = log.lines().last().unwrap();
+    assert!(
+        last.ends_with("merge refs/remotes/origin/main: updating HEAD"),
+        "{last}"
+    );
+    assert!(matches!(ended, Err(GitError::Disturbed)), "{ended:?}");
+    assert!(begun.elapsed() < Duration::from_secs(15));
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
 }

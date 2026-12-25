@@ -58,18 +58,6 @@ ru = "Сливать нечего"
 en = "It did not answer in four seconds."
 ru = "Не ответила за четыре секунды."
 
-[pinned]
-en = "Pinned"
-ru = "Закреплённые"
-
-[active]
-en = "Active"
-ru = "Активные"
-
-[other]
-en = "Other"
-ru = "Другие"
-
 [needs_you]
 en = "Needs you"
 ru = "Ждёт вас"

@@ -151,7 +151,6 @@ ade-ui/src/panel/
 ade-ui/src/prefs.rs
 ade-ui/src/segmented.rs
 ade-ui/src/session/
-ade-ui/src/signal.rs
 ade-ui/src/status.rs
 ade-ui/src/terminal/
 ade-ui/src/toasts.rs

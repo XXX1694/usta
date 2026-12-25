@@ -99,13 +99,14 @@ impl Live {
     }
 
     fn task_update(&mut self, input: &Value) {
+        let id = input.get("taskId").cloned().unwrap_or(Value::Null);
         let state = match input.get("status").and_then(Value::as_str) {
             Some("completed") => TaskState::Done,
             Some("in_progress") => TaskState::InProgress,
             Some("pending") => TaskState::Pending,
+            Some("deleted") => return self.drop_task(&id),
             _ => return,
         };
-        let id = input.get("taskId").cloned().unwrap_or(Value::Null);
         self.task(&id, "", state);
     }
 

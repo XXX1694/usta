@@ -162,19 +162,16 @@ fn sidebar_groups_place_each_session_once() {
     assert_eq!(
         layout,
         [
+            (GroupKey::NeedsYou, vec!["Sticky header".to_owned()]),
             (
-                GroupKey::Active,
-                vec![
-                    "Biometric unlock".to_owned(),
-                    "Currency picker".to_owned(),
-                    "Sticky header".to_owned()
-                ]
+                GroupKey::Working,
+                vec!["Biometric unlock".to_owned(), "Currency picker".to_owned()]
             ),
             (GroupKey::Project(harbor.id), vec![]),
             (GroupKey::Project(atlas.id), vec!["Empty state".to_owned()]),
         ]
     );
-    assert_eq!(groups[1].title, "harbor_app");
+    assert_eq!(groups[2].title, "harbor_app");
 
     let groups = sidebar_groups(&state, &[review.id, unlock.id]);
     let layout: Vec<(GroupKey, Vec<String>)> = groups
@@ -188,10 +185,8 @@ fn sidebar_groups_place_each_session_once() {
                 GroupKey::Pinned,
                 vec!["Empty state".to_owned(), "Biometric unlock".to_owned()]
             ),
-            (
-                GroupKey::Active,
-                vec!["Currency picker".to_owned(), "Sticky header".to_owned()]
-            ),
+            (GroupKey::NeedsYou, vec!["Sticky header".to_owned()]),
+            (GroupKey::Working, vec!["Currency picker".to_owned()]),
             (GroupKey::Project(harbor.id), vec![]),
             (GroupKey::Project(atlas.id), vec![]),
         ]

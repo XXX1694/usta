@@ -2,7 +2,7 @@ use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::Context;
 
-use super::{CenterView, Cockpit, HomeKey, sidebar_groups};
+use super::{CenterView, Cockpit, HomeKey};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelTab {
@@ -89,7 +89,7 @@ impl Cockpit {
 
     pub fn listed_sessions(&self) -> Vec<SessionId> {
         let mut listed = Vec::new();
-        for group in sidebar_groups(&self.state, &self.pinned) {
+        for group in self.listed_groups() {
             for session in group.sessions {
                 if !listed.contains(&session.id) {
                     listed.push(session.id);

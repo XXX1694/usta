@@ -122,7 +122,7 @@ fn the_palette_offers_the_sessions_that_wait_first(cx: &mut TestAppContext) {
     cockpit.read_with(cx, |cockpit, cx| {
         let sections = command_palette::sections(cockpit, cx);
         let sessions: Vec<&str> = sections[0].rows.iter().map(|row| &*row.label).collect();
-        assert_eq!(sessions, [&*asking.title, &*working.title, &*failed.title]);
+        assert_eq!(sessions, [&*failed.title, &*asking.title, &*working.title]);
     });
 }
 
@@ -149,8 +149,8 @@ fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppCo
     assert_eq!(listed.len(), 4);
     assert_eq!(
         listed,
-        [failed.id, working.id, asking.id, idle.id],
-        "active sessions lead the sidebar, in the order of their projects"
+        [failed.id, asking.id, working.id, idle.id],
+        "who needs me leads the sidebar, then who works, in the order of their projects"
     );
 
     press(cx, "ctrl-tab");

@@ -135,6 +135,10 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn can_be_read_again(&self) -> bool {
+        self.keeping.outage.is_none() && !self.keeping.is_hurt
+    }
+
     fn told_here(&self) -> impl Iterator<Item = BusEvent> + '_ {
         let sessions = self.state.sessions().iter();
         sessions

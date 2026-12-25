@@ -7,6 +7,7 @@ use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg,
 
 use crate::berkut::{self, Ink, Mood, berkut};
 use crate::fill;
+use crate::look::ActiveLook as _;
 use crate::marks::SHELL_ICON;
 use crate::pulse::in_time;
 use crate::status::gate_word;
@@ -86,11 +87,26 @@ pub fn toiling_mark(
     if cx.reduce_motion() {
         return berkut(side, ink, Mood::Still).into_any_element();
     }
+    let ink = match toil {
+        Toil::Thinks | Toil::Waits | Toil::Checks if !cx.look().is_dark => Ink {
+            body: fill::idle(cx),
+            spark: cx.look().accent.mark,
+            ..ink
+        },
+        _ => ink,
+    };
     in_time(motion::MARK, move |at| {
         let mood = Mood::At(toil, (at + phase).fract());
         berkut(side, ink, mood).into_any_element()
     })
     .into_any_element()
+}
+
+pub fn waiting_mark(agent: AgentKind, side: Pixels, cx: &App) -> AnyElement {
+    if agent == AgentKind::Shell {
+        return glyph(SHELL_ICON, side, true, cx).into_any_element();
+    }
+    berkut(side, ink(fill::waiting(cx), cx), Mood::Still).into_any_element()
 }
 
 pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -> AnyElement {

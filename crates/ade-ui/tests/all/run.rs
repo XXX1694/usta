@@ -191,6 +191,7 @@ fn check_results_show_on_the_session_and_in_the_sidebar(cx: &mut TestAppContext)
     });
     checked.gate_status = GateStatus::Failed;
     checked.touch();
+    checked.heard_at = Some(checked.updated_at);
     feed(
         &shell,
         cx,

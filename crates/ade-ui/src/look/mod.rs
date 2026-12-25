@@ -3,6 +3,7 @@ mod kit;
 pub mod logo;
 mod native;
 mod parts;
+mod picture;
 mod ready;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,7 @@ pub use self::parts::{
     Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Scroll, Shares, State,
     Team, Terminal,
 };
+pub use self::picture::{Placed, place};
 pub use self::ready::{chosen, follow, name_of, named, ready};
 use crate::code::{Highlighter, highlighter};
 use crate::tokens::mix;
