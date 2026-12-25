@@ -9,7 +9,7 @@ use gpui_kit::{App, Context, FontWeight, Window};
 use super::next::Foot;
 use super::steps::Steps;
 use crate::fault::{Errand, Mend};
-use crate::forge::PrStep;
+use crate::forge::{PrStep, about_conflicts};
 use crate::panel::Panel;
 use crate::session_menu::end_and_put_away;
 use crate::words::Words as _;
@@ -108,11 +108,7 @@ impl Panel {
         let Some(base) = self.base_of_the_pr(session, cx) else {
             return;
         };
-        let words = format!(
-            "PR {} conflicts with {base}. Fetch origin, merge origin/{base} into this branch, \
-             resolve the conflicts, then commit and push.",
-            pr.number
-        );
+        let words = about_conflicts(pr, &base);
         let cockpit = self.cockpit.clone();
         window.defer(cx, move |window, cx| {
             Mend::Ask(session, words).run(&cockpit, window, cx);

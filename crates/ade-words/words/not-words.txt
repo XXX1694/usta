@@ -131,6 +131,7 @@ ade-ui/src/contrast.rs
 ade-ui/src/fault/git/asks.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
+ade-ui/src/forge/asks.rs
 ade-ui/src/gallery
 ade-ui/src/glass/buffer.rs
 ade-ui/src/glass/metal.rs
@@ -156,6 +157,7 @@ ade-project/src/gates.rs
 ade-project/src/gates/
 ade-project/src/kit.rs
 # single texts
+gh auth login --hostname github.com
 Usta
 Claude Code
 Codex
