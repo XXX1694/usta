@@ -12,6 +12,8 @@ use crate::support::phone::{ID, asks, chosen, decided, hears, holds, is_linked};
 use crate::support::{Rig, answer_on, bash, rig, waiting_card};
 
 const RACES: u32 = 100;
+const ONE_IN: u32 = 5;
+const LONG_ENOUGH: Duration = Duration::from_secs(20);
 
 fn ran(id: &str, command: &str) -> Value {
     let mut call = bash(id, command);
@@ -212,10 +214,17 @@ async fn a_hundred_races_are_written_down_as_they_ended() {
         let (id, command) = (format!("toolu_{race}"), format!("make part-{race}"));
         let stream = asks(&rig, bash(&id, &command)).await;
         let card = rig.until("the card", waiting_card).await;
-        let patience = Duration::from_micros(u64::from(race) * 40);
-        let agent = tokio::spawn(takes_what_comes_first(stream, patience));
+        let patience = match race % ONE_IN {
+            0 => None,
+            1 => Some(LONG_ENOUGH),
+            _ => Some(Duration::from_micros(u64::from(race) * 40)),
+        };
+        let agent = patience.map(|it| tokio::spawn(takes_what_comes_first(stream, it)));
         rig.allows(&card);
-        let is_from_here = agent.await.unwrap();
+        let is_from_here = match agent {
+            Some(agent) => agent.await.unwrap(),
+            None => false,
+        };
         let ran_at_all = is_from_here || race % 2 == 0;
         let before = rig.seen.len();
         match ran_at_all {
@@ -244,7 +253,8 @@ async fn a_hundred_races_are_written_down_as_they_ended() {
             .retain(|event| matches!(event, BusEvent::Session(_)));
     }
     println!("{from_here} answers were taken here, {from_there} elsewhere");
-    assert!(from_here > 0 && from_there > 0, "both sides win sometimes");
+    assert!(from_here >= RACES / ONE_IN, "who waits is told");
+    assert!(from_there >= RACES / ONE_IN, "who left is not");
 }
 
 #[tokio::test(flavor = "multi_thread")]
