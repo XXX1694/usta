@@ -28,11 +28,6 @@ const SECRETS: [&str; 9] = [
     "toolu_",
 ];
 
-fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
-    let id = id.into();
-    cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
-}
-
 fn is_on_the_page(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     let id = id.into();
     cx.update(|window, _| window.try_find(id).is_some())
