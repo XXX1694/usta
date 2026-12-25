@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use std::sync::{Arc, Barrier};
+use std::thread;
 
 use ade_core::{
     AgentStatus, BusEvent, DiffStat, GateResult, GateStatus, HandoffPacket, SessionId, Stage,
@@ -39,6 +40,24 @@ fn migrations_apply_once_and_survive_reopen() {
 }
 
 #[test]
+fn a_new_history_that_several_open_at_once_opens_for_each() {
+    for _ in 0..20 {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("ade.sqlite");
+        let together = Barrier::new(4);
+        thread::scope(|scope| {
+            for _ in 0..4 {
+                scope.spawn(|| {
+                    together.wait();
+                    let store = Store::open(&path).unwrap();
+                    assert_eq!(store.schema_version().unwrap(), 14);
+                });
+            }
+        });
+    }
+}
+
+#[test]
 fn newer_schema_is_rejected() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("future.sqlite");
@@ -52,7 +71,7 @@ fn newer_schema_is_rejected() {
         error,
         StoreError::SchemaTooNew {
             found: 99,
-            supported: 13
+            supported: 14
         }
     ));
 }

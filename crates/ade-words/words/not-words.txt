@@ -34,6 +34,7 @@ ade-bridge/src/install.rs
 ade-bridge/src/orchestrator_guard.rs
 ade-bridge/src/paste.rs
 ade-bridge/src/readiness/
+ade-bridge/src/refusals.rs
 ade-bridge/src/report.rs
 ade-bridge/src/reset.rs
 ade-bridge/src/server/

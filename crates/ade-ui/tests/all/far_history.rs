@@ -35,11 +35,13 @@ fn what_the_window_changes_is_written_by_its_host(cx: &mut TestAppContext) {
             && known.title == "The rounding"
             && reads.session(gone.id).unwrap().is_none()
     });
+    wait_until(cx, "the window to let go of what the host deleted", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.state().session(gone.id).is_none())
+    });
     cockpit.read_with(cx, |cockpit, _| {
         let known = cockpit.state().session(working.id).unwrap();
         assert_eq!(known.title, "The rounding");
         assert_eq!(known.effort, Some(Effort::Max));
-        assert!(cockpit.state().session(gone.id).is_none());
     });
 }
 
