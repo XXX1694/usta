@@ -459,3 +459,20 @@ ru = "читает {who}"
 with = ["who"]
 en = "{who} edits it"
 ru = "правит {who}"
+
+[an_unsaved_text_is_here]
+en = "An unsaved text has this name"
+ru = "Под этим именем есть несохранённый текст"
+
+[there_is_work_in_it]
+en = "Something is written in it since it was made."
+ru = "С тех пор как вы его создали, в нём уже что-то написано."
+
+[is_in_now]
+with = ["name", "folder"]
+en = "{name} is in {folder} now"
+ru = "{name} теперь в {folder}"
+
+[closed_unsaved]
+en = "Closed, not saved. The text is kept: click to open it."
+ru = "Закрыт без сохранения. Текст цел: нажмите, чтобы открыть."

@@ -50,7 +50,9 @@ impl Desk {
         &self.recent
     }
 
-    pub fn recalls(&mut self, recent: Vec<PathBuf>) {
+    pub fn recalls(&mut self, mut recent: Vec<PathBuf>) {
+        let mut seen = HashSet::new();
+        recent.retain(|path| seen.insert(path.clone()));
         self.recent = recent;
         self.is_seen();
     }

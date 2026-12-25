@@ -196,7 +196,10 @@ impl Document {
             Read::Text(sheet) => Body::Text(Box::new(self.laid_out(*sheet, window, cx))),
         };
         let changed_there = Some(Reason::NotSaved(Unsaved::ChangedThere));
-        if self.page().and_then(|page| page.trouble) == changed_there {
+        if let Body::Text(page) = &mut self.body
+            && page.trouble == changed_there
+        {
+            page.trouble = None;
             self.looks(window, cx);
         }
         self.goes_on(cx);

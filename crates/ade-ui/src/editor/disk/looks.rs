@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use ade_files::{Basis, Found, Met, Opened, Stamp, Watch, open_after};
+use ade_files::{Basis, Found, Meeting, Met, Opened, Spans, Stamp, Watch, open_after};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::{Disk, Read, Shut};
@@ -17,6 +17,24 @@ pub(super) struct Eye {
 pub struct Came {
     pub now: Opened,
     pub met: Met,
+    pub after: Arc<str>,
+}
+
+impl Came {
+    fn new(ours: &str, now: Opened, mut met: Met) -> Self {
+        let after: Arc<str> = match &met.meeting {
+            Meeting::Theirs(edits) | Meeting::Both(edits) => edits.apply(ours).map(Into::into),
+            Meeting::Same | Meeting::Clash(_) => None,
+        }
+        .unwrap_or_else(|| ours.into());
+        if let Some(over) = met.overwritten.as_mut().filter(|_| *now.text != *after) {
+            let edits = Spans::between(&now.text, &after);
+            for place in &mut over.places {
+                place.now = edits.carry(place.now.start)..edits.carry(place.now.end);
+            }
+        }
+        Self { now, met, after }
+    }
 }
 
 pub enum Looked {
@@ -103,6 +121,6 @@ impl Disk {
             Err(_) => return Looked::Became(Shut::Unreadable),
         };
         let met = basis.meets(path, ours, &now, &self.kept);
-        Looked::Came(Box::new(Came { now, met }))
+        Looked::Came(Box::new(Came::new(ours, now, met)))
     }
 }

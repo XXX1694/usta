@@ -43,22 +43,26 @@ impl CodePage {
 
     fn recalls(&mut self, recall: Recall, window: &mut Window, cx: &mut Context<Self>) {
         let torn: Vec<PathBuf> = recall.torn.iter().map(|torn| torn.path.clone()).collect();
-        if self.desk.tabs().is_empty() {
-            let Memory {
-                tabs,
-                front,
-                recent,
-                ..
-            } = recall.memory.clone();
-            let known = |path: &PathBuf| tabs.iter().any(|tab| tab.path == *path);
-            let more = torn.iter().filter(|path| !known(path)).map(|path| Tab {
-                path: path.clone(),
-                is_preview: false,
-            });
-            let more: Vec<Tab> = more.collect();
-            self.desk = Desk::again([tabs, more].concat(), front);
-            self.desk.recalls(recent);
-        }
+        let Memory {
+            tabs,
+            front,
+            recent,
+            ..
+        } = recall.memory.clone();
+        let (now, front_now) = self.desk.memory();
+        let forgotten = torn.iter().chain(&recall.unsaved).map(|path| Tab {
+            path: path.clone(),
+            is_preview: false,
+        });
+        let before = tabs.len();
+        let tabs: Vec<Tab> = tabs.into_iter().chain(forgotten).collect();
+        let front = match now.is_empty() {
+            true => front.min(before.max(1) - 1),
+            false => tabs.len() + front_now,
+        };
+        let recent = [self.desk.recent(), &recent].concat();
+        self.desk = Desk::again([tabs, now].concat(), front);
+        self.desk.recalls(recent);
         self.recalled = Some(recall);
         if let [first, ..] = torn.as_slice() {
             self.tells_of_a_torn_file(first, window, cx);

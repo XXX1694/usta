@@ -25,6 +25,8 @@ pub enum NotMade {
     NoAccess,
     #[error("the file is not there any more")]
     Gone,
+    #[error("an unsaved text has this name")]
+    Unsaved,
     #[error("it could not be done: {0}")]
     Failed(#[source] io::Error),
 }

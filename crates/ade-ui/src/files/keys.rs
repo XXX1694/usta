@@ -109,8 +109,9 @@ impl Files {
         let here = self.row_here().map(|(_, row)| row.clone());
         if held.platform {
             match (key, here) {
+                ("backspace", _) if self.filter.is_on() => self.stops_filtering(cx),
                 ("backspace", Some(row)) => self.bins(&row.path, window, cx),
-                ("z", _) if !held.shift => self.undoes(cx),
+                ("z", _) if !held.shift => self.undoes(window, cx),
                 _ => return false,
             }
             return true;
@@ -130,6 +131,7 @@ impl Files {
             }
             ("right", _) => self.goes_right(cx),
             ("left", _) => self.goes_left(cx),
+            ("enter", _) if self.filter.waits_with_the_enter() => {}
             ("enter", Some(row)) if held.alt || self.filter.is_on() => match row.is_folder() {
                 true => self.toggles(&row.path, cx),
                 false => self.opens(&row.path, false, cx),

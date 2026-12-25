@@ -2,9 +2,10 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use ade_ui::cockpit::FileMoved;
 use ade_ui::editor::desk::How;
 use ade_ui::editor::memory::Memory;
-use ade_ui::editor::page::CodePage;
+use ade_ui::editor::page::{CodePage, renames};
 use ade_ui::editor::reasons::Reason;
 use gpui_kit::{AppContext as _, TestAppContext};
 
@@ -168,4 +169,49 @@ fn a_closed_tab_does_not_come_back(cx: &mut TestAppContext) {
     bench.rests();
     bench.starts_again();
     assert_eq!(bench.tabs(), ["*one.rs"]);
+}
+
+#[gpui_kit::test]
+fn an_unsaved_text_of_a_closed_tab_comes_back_after_a_restart(cx: &mut TestAppContext) {
+    let (_shell, mut bench) = bench(cx);
+    let files = ["one.txt", "two.txt"].map(|name| bench.file(name, "a\n"));
+    bench.opens(&files[0]);
+    bench.opens(&files[1]);
+    bench.cx.simulate_input("mine ");
+    bench.rests();
+    bench.presses("cmd-w");
+    assert_eq!(bench.tabs(), ["*one.txt"]);
+    bench.rests();
+    bench.starts_again();
+    assert_eq!(bench.tabs(), ["*one.txt", "two.txt"]);
+}
+
+#[gpui_kit::test]
+fn a_tab_that_was_not_looked_at_goes_with_its_file(cx: &mut TestAppContext) {
+    let (_shell, mut bench) = bench(cx);
+    let path = bench.file("total.txt", "one\n");
+    bench.opens(&path);
+    bench.cx.simulate_input("mine ");
+    bench.rests();
+    bench.starts_again();
+    let moved = path.with_file_name("sum.txt");
+    let renamed = bench
+        .cx
+        .update(|_, cx| renames(path.clone(), moved.clone(), cx));
+    let renamed = bench.cx.foreground_executor().block_test(renamed);
+    assert!(renamed.is_ok());
+    bench.cockpit.update(bench.cx, |_, cx| {
+        cx.emit(FileMoved {
+            from: path.clone(),
+            to: moved.clone(),
+        });
+    });
+    frame(bench.cx);
+    assert_eq!(bench.tabs(), ["*sum.txt"]);
+    bench.wakes();
+    let text = bench.page.read_with(bench.cx, |page, cx| {
+        let field = page.front().unwrap().read(cx).field().unwrap();
+        field.read(cx).text().to_string()
+    });
+    assert_eq!(text, "mine one\n");
 }

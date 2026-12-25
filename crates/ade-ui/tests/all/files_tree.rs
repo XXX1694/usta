@@ -75,7 +75,7 @@ impl Yard<'_> {
         root.join("shop").join(name)
     }
 
-    fn takes_the_keyboard(&mut self) {
+    pub fn takes_the_keyboard(&mut self) {
         self.cx.update(|window, cx| {
             self.files
                 .update(cx, |files, cx| files.take_keyboard(window, cx));
@@ -83,7 +83,7 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
-    fn rows(&self) -> Vec<String> {
+    pub fn rows(&self) -> Vec<String> {
         self.files.read_with(self.cx, |files, _| {
             let rows = files.rows().iter().map(|row| {
                 let name = match row.kind {
@@ -129,20 +129,20 @@ impl Yard<'_> {
         })
     }
 
-    fn named(&self) -> Option<(String, Option<String>)> {
+    pub fn named(&self) -> Option<(String, Option<String>)> {
         self.files.read_with(self.cx, |files, cx| {
             let (name, problem) = files.name_in_question(cx)?;
             Some((name, problem.map(|problem| problem.to_string())))
         })
     }
 
-    fn told(&self) -> Option<String> {
+    pub fn told(&self) -> Option<String> {
         self.files
             .read_with(self.cx, |files, _| files.told().map(ToString::to_string))
     }
 }
 
-const SHOP: [&str; 6] = [
+pub const SHOP: [&str; 6] = [
     "lib/basket/basket.dart",
     "lib/basket/total.dart",
     "lib/main.dart",

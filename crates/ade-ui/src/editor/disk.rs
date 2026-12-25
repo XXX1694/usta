@@ -11,6 +11,8 @@ use ade_files::{
     Save, Saved, Spans, Taken, Torn, Turn, Why, at_start, create, meet, open, save,
 };
 
+use gpui_kit::component::input::Rope;
+
 use self::looks::Eye;
 pub use self::looks::{Came, Looked, Stirred};
 pub use self::recall::Recall;
@@ -19,7 +21,7 @@ use super::reasons::{Reason, Unsaved};
 
 const KEPT: &str = "kept";
 const DRAFTS: &str = "drafts";
-const MOST_TRIES: usize = 8;
+const AT_ONCE: usize = 256 * 1024;
 
 #[derive(Debug, Default)]
 pub struct Begun {
@@ -69,7 +71,6 @@ pub struct Ask {
 }
 
 pub struct Done {
-    pub asked: Arc<str>,
     pub basis: Basis,
     pub taken: Option<Taken>,
 }
@@ -130,7 +131,7 @@ impl Disk {
     pub fn read(&self, path: &Path) -> Read {
         self.begin();
         let read = match self.drafts.of(path) {
-            Some(left) => self.read_left(path, left),
+            Some(left) => read_left(left),
             None => open(path).map_or(Read::Shut(Shut::Unreadable), Read::from),
         };
         self.follows(path, &read);
@@ -144,81 +145,14 @@ impl Disk {
         }
     }
 
-    fn read_left(&self, path: &Path, left: Left) -> Read {
-        let mut sheet = Sheet {
-            text: left.text.into(),
-            basis: left.basis,
-            access: Access::Free,
-            trouble: None,
-            is_left: true,
-            is_private: false,
-            cursor: left.cursors.into_iter().next().unwrap_or_default(),
-        };
-        match left.now {
-            Now::AsItWas => {}
-            Now::Missing => sheet.trouble = Some(Reason::Gone),
-            Now::Changed(Found::Text(now)) => {
-                sheet.access = now.access;
-                let edits = self.brought(path, &sheet.text, &sheet.basis, &now);
-                match edits.and_then(|edits| Some((edits.apply(&sheet.text)?, edits))) {
-                    Some((text, edits)) => {
-                        let Range { start, end } = sheet.cursor;
-                        sheet.cursor = edits.carry(start)..edits.carry(end);
-                        sheet.text = text.into();
-                        sheet.basis = Basis::found(&now);
-                    }
-                    None => sheet.trouble = Some(Reason::NotSaved(Unsaved::ChangedThere)),
-                }
-            }
-            Now::Changed(other) => return other.into(),
+    pub fn write(&self, ask: &Ask) -> Wrote {
+        match self.put(&ask.path, &ask.text, &ask.basis, ask.is_gone) {
+            Ok(Saved { stamp, taken }) => Wrote::Saved(Box::new(Done {
+                basis: ask.basis.saved(Arc::clone(&ask.text), stamp),
+                taken,
+            })),
+            Err(refused) => Wrote::Refused(told(&refused)),
         }
-        Read::Text(Box::new(sheet))
-    }
-
-    fn brought(&self, path: &Path, ours: &str, basis: &Basis, now: &Opened) -> Option<Spans> {
-        match basis.meets(path, ours, now, &self.kept).meeting {
-            Meeting::Same => Some(Spans::default()),
-            Meeting::Theirs(edits) | Meeting::Both(edits) => Some(edits),
-            Meeting::Clash(_) => None,
-        }
-    }
-
-    pub fn write(&self, ask: Ask) -> Wrote {
-        let Ask {
-            path,
-            text: asked,
-            mut basis,
-            mut is_gone,
-        } = ask;
-        let mut text = Arc::clone(&asked);
-        for _ in 0..MOST_TRIES {
-            let refused = match self.put(&path, &text, &basis, is_gone) {
-                Ok(Saved { stamp, taken }) => {
-                    let basis = basis.saved(text, stamp);
-                    return Wrote::Saved(Box::new(Done {
-                        asked,
-                        basis,
-                        taken,
-                    }));
-                }
-                Err(refused) => refused,
-            };
-            let now = match refused {
-                Refused::Changed(found) => match *found {
-                    Found::Text(now) => now,
-                    _ => return Wrote::Refused(Reason::NotSaved(Unsaved::WriteFailed)),
-                },
-                refused => return Wrote::Refused(told(&refused)),
-            };
-            let edits = self.brought(&path, &text, &basis, &now);
-            let Some(joined) = edits.and_then(|edits| edits.apply(&text)) else {
-                break;
-            };
-            text = joined.into();
-            basis = Basis::found(&now);
-            is_gone = false;
-        }
-        Wrote::Refused(Reason::NotSaved(Unsaved::ChangedThere))
     }
 
     fn put(&self, path: &Path, text: &str, basis: &Basis, is_gone: bool) -> Result<Saved, Refused> {
@@ -256,6 +190,38 @@ impl Disk {
     pub fn forget(&self, turn: Turn, path: &Path) {
         self.drafts.forget(turn, path);
     }
+
+    pub fn has_unsaved_under(&self, place: &Path) -> bool {
+        self.drafts.has_any_under(place)
+    }
+
+    pub fn goes_along(&self, from: &Path, to: &Path) {
+        if let Err(error) = self.drafts.go_along(from, to) {
+            tracing::warn!(%error, "an unsaved text did not go with its file");
+        }
+    }
+}
+
+fn read_left(left: Left) -> Read {
+    let mut sheet = Sheet {
+        text: left.text.into(),
+        basis: left.basis,
+        access: Access::Free,
+        trouble: None,
+        is_left: true,
+        is_private: false,
+        cursor: left.cursors.into_iter().next().unwrap_or_default(),
+    };
+    match left.now {
+        Now::AsItWas => {}
+        Now::Missing => sheet.trouble = Some(Reason::Gone),
+        Now::Changed(Found::Text(now)) => {
+            sheet.access = now.access;
+            sheet.trouble = Some(Reason::NotSaved(Unsaved::ChangedThere));
+        }
+        Now::Changed(other) => return other.into(),
+    }
+    Read::Text(Box::new(sheet))
 }
 
 fn told(refused: &Refused) -> Reason {
@@ -272,20 +238,49 @@ fn told(refused: &Refused) -> Reason {
     })
 }
 
-pub fn came_late(basis: &Basis, taken: &Taken, ours: &str) -> Option<String> {
-    let late = taken.late().ok()??;
-    if late.text.is_empty() {
-        return None;
-    }
-    with_every_line(basis.meets_late(ours, &late)?, ours)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotNow;
+
+pub enum Late {
+    Nothing,
+    Lines(String),
+    TooMuch(Box<Opened>),
 }
 
-pub fn catch_up(asked: &str, now: &str, written: &str) -> Option<Spans> {
-    if asked == written {
-        return None;
+pub fn came_late(basis: &Basis, taken: &Taken, ours: &str) -> Late {
+    let late = match taken.late() {
+        Ok(Some(late)) if !late.text.is_empty() => late,
+        _ => return Late::Nothing,
+    };
+    match basis.meets_late(ours, &late) {
+        None => Late::Nothing,
+        Some(Meeting::Clash(clash)) if clash.is_whole() && is_a_lot(ours) => {
+            Late::TooMuch(Box::new(late))
+        }
+        Some(meeting) => with_every_line(meeting, ours).map_or(Late::Nothing, Late::Lines),
     }
-    let text = with_every_line(meet(asked, now, written), now)?;
-    Some(Spans::between(now, &text))
+}
+
+pub fn is_a_lot(text: &str) -> bool {
+    text.len() > AT_ONCE
+}
+
+pub fn is_a_lot_of(text: &Rope) -> bool {
+    text.len() > AT_ONCE
+}
+
+pub fn catch_up(asked: &str, now: &str, written: &str) -> Result<Option<Spans>, NotNow> {
+    if asked == written {
+        return Ok(None);
+    }
+    if asked == now {
+        return Ok(Some(Spans::between(now, written)));
+    }
+    if is_a_lot(now) || is_a_lot(written) {
+        return Err(NotNow);
+    }
+    let text = with_every_line(meet(asked, now, written), now);
+    Ok(text.map(|text| Spans::between(now, &text)))
 }
 
 fn with_every_line(meeting: Meeting, ours: &str) -> Option<String> {
@@ -324,9 +319,13 @@ mod tests {
                 Some("a\nmine\nhis\nc\n"),
             ),
         ] {
-            let edits = catch_up(asked, now, written);
+            let edits = catch_up(asked, now, written).unwrap();
             let found = edits.map(|edits| edits.apply(now).unwrap());
             assert_eq!(found.as_deref(), wanted, "{now:?} and {written:?}");
         }
+        let large = "line\n".repeat(AT_ONCE);
+        let (now, written) = (format!("mine\n{large}"), format!("{large}his\n"));
+        assert_eq!(catch_up(&large, &now, &written), Err(NotNow));
+        assert!(catch_up(&large, &large, &written).unwrap().is_some());
     }
 }

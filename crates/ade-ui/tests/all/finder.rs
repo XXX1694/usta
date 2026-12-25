@@ -24,10 +24,10 @@ const ANSWERED: Duration = Duration::from_millis(400);
 impl Yard<'_> {
     fn seeks(&mut self, words: &str) {
         self.presses("cmd-p");
-        self.asks(words);
+        self.says(words);
     }
 
-    fn asks(&mut self, words: &str) {
+    fn says(&mut self, words: &str) {
         self.types(words);
         live_for(ANSWERED, self.cx);
         frame(self.cx);
@@ -121,7 +121,7 @@ fn a_line_after_the_name_and_a_line_alone(cx: &mut TestAppContext) {
     assert_eq!(yard.chosen(), (3, String::new()));
 
     yard.presses("ctrl-g");
-    yard.asks("2");
+    yard.says("2");
     yard.presses("enter");
     assert_eq!(yard.chosen().0, 2);
     yard.seeks(":90");

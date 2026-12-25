@@ -6,6 +6,8 @@ mod moving;
 mod places;
 mod watching;
 
+pub use moving::renames;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

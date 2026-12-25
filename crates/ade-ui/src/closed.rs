@@ -51,7 +51,14 @@ impl Part {
         match self {
             Part::Code => Behind {
                 actions: &shortcuts::BEHIND_CODE,
-                marks: &[ids::CODE_PAGE, ids::CODE_TABS, ids::CODE_TO_CHAT],
+                marks: &[
+                    ids::CODE_PAGE,
+                    ids::CODE_TABS,
+                    ids::CODE_TO_CHAT,
+                    ids::FILES,
+                    ids::FLOOR_FILES,
+                    ids::FILES_ADD,
+                ],
                 ..NOTHING
             },
             Part::Links | Part::Host => NOTHING,

@@ -75,6 +75,7 @@ mod far_reopen;
 mod far_terminal;
 mod feed_keys;
 mod field;
+mod files_care;
 mod files_tree;
 mod finder;
 mod first_chat;

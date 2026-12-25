@@ -114,6 +114,7 @@ impl Document {
                     this.looked(&ours, looked, window, cx);
                 }
                 this.looks_if_asked(window, cx);
+                this.tells_whether_it_was_saved();
             });
         })
         .detach();
@@ -134,9 +135,22 @@ impl Document {
         .detach();
     }
 
+    fn has_gone_on(&self, ours: &str, cx: &Context<Self>) -> bool {
+        self.field().is_some_and(|field| {
+            let text = field.read(cx).text();
+            let is_a_lot = disk::is_a_lot(ours) || disk::is_a_lot_of(text);
+            is_a_lot && *text != *ours
+        })
+    }
+
     fn looked(&mut self, ours: &str, looked: Looked, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(looked, Looked::Came(_)) && self.has_gone_on(ours, cx) {
+            return self.looks_later(window, cx);
+        }
+        let is_to_be_saved = !matches!(looked, Looked::Came(_)) && self.contest.was_asked_to_save();
         match looked {
             Looked::Came(came) => return self.meets(ours, *came, window, cx),
+            Looked::AsItWas if is_to_be_saved => return self.save(window, cx),
             Looked::Became(shut) if !self.is_edited => self.body = Body::Shut(shut),
             Looked::AsItWas => self.is_troubled_no_more(Reason::Gone),
             Looked::Gone => self.is_in_trouble(Reason::Gone),
@@ -158,18 +172,22 @@ impl Document {
     }
 
     fn meets(&mut self, ours: &str, came: Came, window: &mut Window, cx: &mut Context<Self>) {
-        let Came { now: found, met } = came;
+        let Came {
+            now: found,
+            met,
+            after,
+        } = came;
         if self.contest.is_with(&found) {
+            self.contest.was_asked_to_save();
             return;
         }
         self.news.changed_at = Some(now(cx));
-        let text = Arc::clone(&found.text);
         let over = met.overwritten;
         let over = over.filter(|_| !self.contest.is_settled_in_part());
         match met.meeting {
-            Meeting::Same => self.joined(ours, found, &Spans::default(), window, cx),
+            Meeting::Same => self.joined((ours, &after), found, Spans::default(), window, cx),
             Meeting::Theirs(edits) | Meeting::Both(edits) => {
-                self.joined(ours, found, &edits, window, cx);
+                self.joined((ours, &after), found, edits, window, cx);
             }
             Meeting::Clash(clash) => {
                 if let Body::Text(page) = &mut self.body {
@@ -180,38 +198,44 @@ impl Document {
             }
         }
         if let Some(over) = over {
-            self.loses(over, &text, cx);
+            self.loses(over, &after, cx);
         }
         cx.notify();
     }
 
     fn joined(
         &mut self,
-        ours: &str,
+        (ours, after): (&str, &str),
         found: Opened,
-        edits: &Spans,
+        edits: Spans,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.contest.closes();
-        let was_edited = self.is_edited;
-        let Body::Text(page) = &mut self.body else {
+        let Some(field) = self.field().cloned() else {
             return;
         };
-        page.trouble = None;
-        page.access = found.access;
-        let field = page.field.clone();
+        let before = field.read(cx).text().to_string();
+        let brought = match before == ours {
+            true => Ok(Some(edits).filter(|edits| !edits.is_empty())),
+            false => disk::catch_up(ours, &before, after),
+        };
+        let Ok(brought) = brought else {
+            return self.looks_later(window, cx);
+        };
+        self.contest.closes();
+        let was_edited = self.is_edited;
+        if let Body::Text(page) = &mut self.body {
+            page.trouble = None;
+            page.access = found.access;
+        }
         self.stands_on(Basis::found(&found));
-        if let Some(after) = edits.apply(ours).filter(|_| !edits.is_empty()) {
-            let before = field.read(cx).text().to_string();
-            if let Some(brought) = disk::catch_up(ours, &before, &after) {
-                self.brings(&brought, window, cx);
-                let places = places_of(&brought);
-                if was_edited {
-                    self.joins(before.into(), places.len(), cx);
-                }
-                self.lights(places, cx);
+        if let Some(brought) = brought {
+            self.brings(&brought, window, cx);
+            let places = places_of(&brought);
+            if was_edited {
+                self.joins(before.into(), places.len(), cx);
             }
+            self.lights(places, cx);
         }
         self.changed(cx);
         if self.contest.was_asked_to_save() {
@@ -285,8 +309,10 @@ impl Document {
             return;
         };
         let text = field.read(cx).text().to_string();
-        if let Some(edits) = disk::catch_up(&joined.after, &text, &joined.before) {
-            self.brings(&edits, window, cx);
+        match disk::catch_up(&joined.after, &text, &joined.before) {
+            Ok(Some(edits)) => self.brings(&edits, window, cx),
+            Ok(None) => {}
+            Err(_) => self.news.joined = Some(joined),
         }
         cx.notify();
     }
