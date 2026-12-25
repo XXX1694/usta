@@ -1,11 +1,11 @@
 use ade_core::SessionId;
-use ade_core::forge::{Check, Outcome, Pr};
+use ade_core::forge::{Check, JobId, Outcome, Pr, PrId};
 use ade_words::{self as say, figures};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, SharedString, TestSupportExt, div};
 
 use super::super::footer::quiet;
 use super::head;
@@ -104,6 +104,30 @@ fn log(panel: &Panel, check: &Check, server: &str, cx: &Context<Panel>) -> Optio
     })
 }
 
+#[derive(Clone)]
+struct Turned {
+    key: String,
+    id: PrId,
+    job: Option<JobId>,
+}
+
+impl Panel {
+    fn turn_a_check(&mut self, session: SessionId, check: &Turned, cx: &mut Context<Self>) {
+        let turned = &mut self.review.sheet.turned;
+        let place = (session, check.key.clone());
+        if !turned.remove(&place) {
+            turned.insert(place);
+        }
+        if let Some(job) = check.job {
+            let reads = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
+                cockpit.read_the_log(session, &check.id, job, true, cx);
+            };
+            self.cockpit.update(cx, reads);
+        }
+        cx.notify();
+    }
+}
+
 fn row(
     panel: &Panel,
     session: SessionId,
@@ -123,7 +147,12 @@ fn row(
         true => theme.muted_foreground,
         false => theme.foreground,
     };
-    let (id, job) = (pr.id.clone(), check.job);
+    let by_key = Turned {
+        key,
+        id: pr.id.clone(),
+        job: check.job,
+    };
+    let by_click = by_key.clone();
     let line = h_flex()
         .id(ids::pr_check(&check.group, &check.name))
         .w_full()
@@ -136,19 +165,19 @@ fn row(
             row.aria_expanded(is_open)
                 .cursor_pointer()
                 .keyboard_stop(cx)
+                .on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
+                    let wanted = match event.keystroke.key.as_str() {
+                        "right" => true,
+                        "left" => false,
+                        _ => return,
+                    };
+                    if wanted != is_open {
+                        this.turn_a_check(session, &by_key, cx);
+                    }
+                    cx.stop_propagation();
+                }))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    let turned = &mut this.review.sheet.turned;
-                    let place = (session, key.clone());
-                    if !turned.remove(&place) {
-                        turned.insert(place);
-                    }
-                    if let Some(job) = job {
-                        let reads = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
-                            cockpit.read_the_log(session, &id, job, true, cx);
-                        };
-                        this.cockpit.update(cx, reads);
-                    }
-                    cx.notify();
+                    this.turn_a_check(session, &by_click, cx);
                 }))
         })
         .child(sign(&check.outcome, cx))

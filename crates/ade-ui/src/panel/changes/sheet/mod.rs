@@ -13,7 +13,7 @@ use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, ScrollHandle, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, Div, KeyDownEvent, ScrollHandle, TestSupportExt, div};
 
 use super::footer::quiet;
 use crate::closed::Part;
@@ -21,6 +21,7 @@ use crate::cockpit::GitView;
 use crate::forge::name_of;
 use crate::motion::now;
 use crate::panel::Panel;
+use crate::shortcuts::FocusComposer;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space, waits};
 use crate::widgets::{inline_icon, plain, section_label};
@@ -212,11 +213,25 @@ pub(super) fn sheet(
 ) -> AnyElement {
     let newer_there = panel.cockpit.read(cx).newer_there(session.id);
     let is_behind = view.snapshot.behind > 0 && !newer_there.is_empty();
+    let (id, covers_the_files) = (session.id, !view.files.is_empty());
     let body = v_flex()
+        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+            if event.keystroke.modifiers.modified() {
+                return;
+            }
+            match event.keystroke.key.as_str() {
+                "down" => window.focus_next(cx),
+                "up" => window.focus_prev(cx),
+                "escape" if covers_the_files => this.turn_the_sheet(id, false, cx),
+                "escape" => window.dispatch_action(Box::new(FocusComposer), cx),
+                _ => return,
+            }
+            cx.stop_propagation();
+        }))
         .w_full()
         .px(space::S5)
         .pb(space::S5)
-        .child(opening(session.id, pr, !view.files.is_empty(), cx))
+        .child(opening(session.id, pr, covers_the_files, cx))
         .children(is_behind.then(|| newer(newer_there, pr.id.repo.kind.name(), cx)))
         .children(checks::checks(panel, session.id, pr, cx))
         .children(comments::comments(panel, session.id, pr, cx));
