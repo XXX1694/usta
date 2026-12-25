@@ -6,7 +6,7 @@
 - Every cell is a button: a click opens its place, the tooltip says the rest. F6 leads into the bar from anywhere but a terminal, the arrows walk it, Enter opens, Esc goes back.
 - What failed or waits for you is bright, everything else is quiet. In a narrow window the least important cells leave first; what failed, who waits, the limit and the version always stay.
 - A new version of Usta is offered in the bar: the feather falls into its cell once, "Update to 0.7.1" does it at once, a right click says what is new or puts it off.
-- Settings moved to the gear in the left corner of the bar. The sidebar has no foot any more, so more sessions fit.
+- Settings moved to the gear in the left corner of the bar, it is bright while Settings are open. The sidebar has no foot any more, so more sessions fit.
 - The bar can be hidden with a right click, in the palette and in Settings, Look. A fault of the app shows itself even then.
 
 ## Progress
