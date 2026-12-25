@@ -45,7 +45,7 @@ impl SessionView {
 
     pub(super) fn note_the_end(&mut self, session: &TaskSession, cx: &App) {
         let id = session.id;
-        if session.agent_status != AgentStatus::ReadyForReview {
+        if !is_over(session.agent_status) {
             self.finished.remove(&id);
             return;
         }
@@ -72,8 +72,8 @@ impl SessionView {
     }
 
     pub(super) fn finished(&self, session: &TaskSession) -> Option<Finished> {
-        let is_over = session.agent_status == AgentStatus::ReadyForReview;
-        self.finished.get(&session.id).copied().filter(|_| is_over)
+        let finished = self.finished.get(&session.id).copied();
+        finished.filter(|_| is_over(session.agent_status))
     }
 
     pub(super) fn working_since(&mut self, session: &TaskSession, cx: &App) -> Option<Instant> {
@@ -83,6 +83,10 @@ impl SessionView {
         }
         Some(*self.working.entry(session.id).or_insert_with(|| now(cx)))
     }
+}
+
+fn is_over(status: AgentStatus) -> bool {
+    matches!(status, AgentStatus::ReadyForReview | AgentStatus::Done)
 }
 
 fn does_now(session: &TaskSession) -> Option<String> {

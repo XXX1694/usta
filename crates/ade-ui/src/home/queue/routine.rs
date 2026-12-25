@@ -20,12 +20,11 @@ use super::super::line::{line_frame, sign};
 use super::task::entry;
 use crate::cockpit::Cockpit;
 use crate::queue::routine;
-use crate::tokens::{Type, home, press, size, space};
+use crate::tokens::{Type, home, press, share, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 use crate::{fill, ids, new_task};
 
-const OFF: f32 = 0.55;
 
 #[derive(Clone)]
 pub(in crate::home) struct Line {
@@ -133,7 +132,7 @@ impl Line {
         div()
             .id(ids::routine_switch(id))
             .when(self.is_leaving, |switch| switch.invisible())
-            .when(!self.is_on, |switch| switch.opacity(OFF))
+            .when(!self.is_on, |switch| switch.opacity(share::RESTS))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 Switch::new(ids::routine_turns(id))

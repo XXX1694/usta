@@ -2,37 +2,24 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
-use ade_core::team::Member;
 use ade_core::{EventId, Picture};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, FontWeight, Window, div};
+use gpui_kit::{AnyElement, Context, Window, div};
 
 use super::TeamView;
 use super::around::Around;
 use super::eye::{Eye, Seen};
 use super::film::Film;
 use super::head::who_concludes;
-use super::measure::width_of;
 use super::opening::Opening;
-use super::plan::{Key, Plan, Row, text_left};
+use super::plan::Plan;
 use super::scale::{Lanes, Scale};
-use super::spots::{Leads, Named, Spot};
-use super::view::Turn;
+use super::score;
 use super::who::Cast;
 use super::words::urgent;
 use crate::motion::now;
-use crate::tokens::{face, space, team};
-
-struct Laid<'a> {
-    picture: &'a Picture,
-    beside: Option<EventId>,
-    cast: &'a Cast,
-    plan: &'a Plan<'a>,
-    scale: Scale,
-    lanes: Lanes,
-    turn: Turn,
-}
+use crate::tokens::{leaf, sheet, space};
 
 fn lanes(width: f32) -> Lanes {
     let edge = f32::from(space::S2);
@@ -42,66 +29,33 @@ fn lanes(width: f32) -> Lanes {
     }
 }
 
-fn spots(leads: &mut Leads, laid: &Laid<'_>, window: &Window, cx: &App) -> HashMap<Key, Spot> {
-    let mut spots = HashMap::new();
-    let asks_openly = |member: &Member| {
-        let now = laid.picture.who(member.key());
-        let ask = now.and_then(|now| now.asks().first());
-        ask.is_some_and(|ask| laid.beside != Some(ask.id))
-    };
-    for row in &laid.plan.rows {
-        let Row::Member { member, depth } = row else {
-            continue;
-        };
-        let name = laid.cast.name(member.key());
-        let wide = width_of(&name, face::BODY.px(), FontWeight::MEDIUM, window, cx);
-        let room = laid.plan.width - text_left(*depth) - f32::from(space::S2);
-        let named = Named {
-            key: member.key(),
-            wide: wide.min(room * team::NAME_SHARE),
-            asks: asks_openly(member),
-        };
-        let first = member.spans().first().map(|span| span.from);
-        let began = laid.scale.share(first.unwrap_or(member.began()));
-        let bar_starts = laid.lanes.at(began);
-        let is_seen = laid.turn.share > 0.0;
-        let spot = leads.spot(&named, bar_starts, laid.lanes, is_seen, window, cx);
-        spots.insert(member.key(), spot);
-    }
-    spots
-}
-
 impl TeamView {
-    fn rewinds(&self, at: Instant, cx: &App) -> Option<f32> {
-        let film = self.film.as_ref()?;
-        let is_moving = self.line.moves(at) && !cx.reduce_motion();
-        is_moving.then(|| self.line.towards(film.share_of_the_whole(at), at))
-    }
-
     fn picture_now(
         &mut self,
         live: &Rc<Picture>,
         at: Instant,
-        cx: &App,
+        cx: &mut Context<Self>,
     ) -> Option<(Rc<Picture>, Rc<Picture>)> {
-        self.end_the_film_at_its_end(at);
-        let Some(film) = &self.film else {
-            self.seen.meet(live, at);
-            return Some((Rc::clone(live), Rc::clone(live)));
-        };
-        let picture = match self.rewinds(at, cx) {
-            Some(share) => film.picture_at(share)?,
-            None => film.reel.picture(film.at(at))?,
-        };
-        let has_not_left = self.rewinds(at, cx).is_some_and(|share| share >= 1.0);
-        let is_at_the_end = film.is_over(at) || has_not_left;
-        let picture = match is_at_the_end && live.main.ended().is_some() {
-            true => picture.at_rest(),
-            false => picture,
-        };
-        let picture = Rc::new(picture);
-        let whole = film.whole.clone().unwrap_or_else(|| Rc::clone(&picture));
-        Some((picture, whole))
+        self.end_the_film_at_its_end(at, cx);
+        match &self.film {
+            Some(film) => Some((film.picture(at)?, Rc::clone(&film.whole))),
+            None => {
+                self.seen.meet(live, at);
+                Some((Rc::clone(live), Rc::clone(live)))
+            }
+        }
+    }
+
+    fn turns_whole(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let is_a_score = self.is_a_score(cx);
+        if std::mem::replace(&mut self.was_a_score, is_a_score) != is_a_score {
+            self.put_the_plate_away();
+            self.places.borrow_mut().clear();
+            if is_a_score {
+                window.focus(self.walk.focus(), cx);
+            }
+        }
+        is_a_score
     }
 
     pub(super) fn body(
@@ -111,12 +65,12 @@ impl TeamView {
     ) -> Option<AnyElement> {
         let at = now(cx);
         let is_still = cx.reduce_motion();
+        let is_a_score = self.turns_whole(window, cx);
         let live = self.live(cx)?;
         let (picture, whole) = self.picture_now(&live, at, cx)?;
         let session = self.cockpit.read(cx).session_of_the_panel()?;
         let cast = Cast::of(&whole, &session.project_root);
         let is_a_film = self.film.is_some();
-        let rewinds = self.rewinds(at, cx);
         let beside = match is_a_film {
             true => None,
             false => self.shown_beside(&picture, cx),
@@ -124,40 +78,38 @@ impl TeamView {
         let cards = self.asks((&picture, &cast), beside, window, cx);
         let tools = self.tools_asked_for(&picture, cx);
         self.open_what_is_told((&live, &cast), &tools, beside, at);
-        let turn = self.chosen().seen(window, cx);
         let room = self.room_now().unwrap_or(Self::roomy_guess(window));
-        let plan = match is_a_film {
-            true => Plan::of_a_film(&whole, room),
+        let inner = room.width - f32::from(score::side(room)) * 2.0;
+        let plan = match is_a_score {
+            true => Plan::of_a_score(
+                &whole,
+                (
+                    inner,
+                    score::room_for_voices(room, whole.shared_files().count()),
+                ),
+                &self.kept_open,
+            ),
             false => Plan::of(&picture, room, &self.kept_open),
         };
         self.lay_the_walk(plan.order(), window, cx);
-        let story = match is_a_film {
-            true => picture.at,
-            false => ade_core::time::now(),
+        let (story, scale) = match &self.film {
+            Some(film) => (film.story(at), film.scale()),
+            None => {
+                let now = ade_core::time::now();
+                (now, Scale::of(&picture, now))
+            }
         };
-        let scale = Scale::of(
-            &picture,
-            story,
-            self.film
-                .as_ref()
-                .and_then(|film| film.reel.time_at(film.reel.length())),
-        );
-        let laid = Laid {
-            picture: &picture,
-            beside,
-            cast: &cast,
-            plan: &plan,
-            scale,
-            lanes: lanes(room.width),
-            turn,
+        let line = match &self.film {
+            Some(film) => film.share(at),
+            None if is_still => 1.0,
+            None => self.line.towards(1.0, at),
         };
-        let spots = spots(&mut self.leads, &laid, window, cx);
         let seen = match &self.film {
             Some(film) => Seen::Film {
                 reel: &film.reel,
                 at: film.at(at),
                 from: film.from(),
-                plays: film.plays() && rewinds.is_none(),
+                plays: film.plays(),
             },
             None => Seen::Live(&self.seen),
         };
@@ -171,17 +123,25 @@ impl TeamView {
             beside,
             plan: &plan,
             scale,
-            lanes: laid.lanes,
-            spots: &spots,
+            lanes: match is_a_score {
+                true => score::lanes(inner),
+                false => lanes(room.width),
+            },
             eye: &eye,
-            turn,
-            rewinds,
-            fresh: view.line.words(at),
-            before: view.before.as_deref().filter(|_| !is_a_film && !is_still),
+            line,
+            is_a_score,
         };
         let page = view.member.and_then(|key| {
             let team = view.cockpit.read(cx).team_of_the_panel()?;
             view.page((team, key), (&picture, &cast), &eye, cx)
+        });
+        let page = page.map(|page| match is_a_score {
+            true => div()
+                .size_full()
+                .max_w(leaf::PAGE)
+                .child(page)
+                .into_any_element(),
+            false => page,
         });
         let body = page.unwrap_or_else(|| view.list(&around, &live, window, cx));
         let is_moving =
@@ -195,7 +155,15 @@ impl TeamView {
         let whole = v_flex()
             .size_full()
             .child(div().flex_1().min_h_0().w_full().child(body))
-            .children(cards);
+            .children(cards.map(|cards| {
+                match is_a_score {
+                    true => div()
+                        .px(score::side(room))
+                        .child(div().max_w(sheet::MEASURE).child(cards))
+                        .into_any_element(),
+                    false => cards,
+                }
+            }));
         Some(whole.into_any_element())
     }
 
@@ -231,19 +199,18 @@ impl TeamView {
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        v_flex()
-            .size_full()
-            .child(self.head(around, live, window, cx))
+        let measured = |body: AnyElement| {
+            let place = div().relative().flex_1().min_h_0().w_full();
+            place.child(self.watch_the_room()).child(body)
+        };
+        let list = v_flex().size_full();
+        if around.is_a_score {
+            let score = self.score(around, live, window, cx);
+            return list.child(measured(score)).into_any_element();
+        }
+        list.child(self.head(around, window, cx))
             .children(self.found((live, around.cast), window, cx))
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(self.watch_the_room())
-                    .child(self.tree(around, window, cx)),
-            )
+            .child(measured(self.tree(around, window, cx)))
             .into_any_element()
     }
 }

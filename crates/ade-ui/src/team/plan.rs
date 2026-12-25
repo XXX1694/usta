@@ -4,7 +4,7 @@ use ade_core::team::Member;
 use ade_core::{EventId, Picture, Standing};
 
 use super::words::{is_said, urgent_lines};
-use crate::tokens::{size, space, team};
+use crate::tokens::{score, size, space, team};
 
 pub(super) type Key = Option<EventId>;
 
@@ -195,16 +195,23 @@ impl<'a> Plan<'a> {
         }
     }
 
-    pub(super) fn of_a_film(whole: &'a Picture, room: Room) -> Self {
-        let rows = everybody(whole);
-        let has_words = whole.words.iter().any(|word| is_said(word, whole));
+    pub(super) fn of_a_score(
+        whole: &'a Picture,
+        (width, height): (f32, f32),
+        kept_open: &HashSet<Place>,
+    ) -> Self {
+        let mut rows = everybody(whole);
+        let is_long = |rows: &[Row<'_>]| {
+            let tall = rows.len() as f32 * score::ROW.points();
+            rows.len() > score::ROWS_WHOLE || tall > height
+        };
+        if is_long(&rows) {
+            rows = folded(&in_order(whole), whole, kept_open);
+        }
         Self {
             rows,
-            width: room.width,
-            talk: match has_words {
-                true => Talk::InALine,
-                false => Talk::Silent,
-            },
+            width,
+            talk: Talk::Silent,
         }
     }
 
@@ -270,10 +277,14 @@ mod tests {
     }
 
     #[test]
-    fn a_replay_has_a_row_for_everybody_from_the_start() {
+    fn a_score_shows_sixteen_whole_and_folds_who_is_done_in_a_low_window() {
         let many = picture(Scene::TeamCrowd);
-        let plan = Plan::of_a_film(&many, room(260.0));
-        assert_eq!(plan.rows.len(), 16);
+        let whole = Plan::of_a_score(&many, (1_000.0, 640.0), &HashSet::new());
+        assert_eq!(whole.rows.len(), 16);
+        let low = Plan::of_a_score(&many, (560.0, 380.0), &HashSet::new());
+        assert!(low.rows.len() < 16);
+        assert_eq!(counted(&low), 16, "nobody is lost, the rest is scrolled to");
+        assert!(!low.order().contains(&Place::More));
     }
 
     #[test]

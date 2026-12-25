@@ -74,6 +74,8 @@ pub fn agent_with_model(agent: AgentKind, model: Option<&str>) -> String {
     }
 }
 
+const TESTS: [&str; 2] = ["tests", "test"];
+
 pub fn gate_sign(status: GateStatus, cx: &App) -> (IconName, Option<Hsla>) {
     let theme = cx.theme();
     match status {
@@ -92,18 +94,30 @@ pub fn gate_word(status: GateStatus) -> &'static str {
     }
 }
 
-pub fn gate_label(status: GateStatus) -> &'static str {
+pub fn gate_told(check: &str, status: GateStatus) -> Option<String> {
+    let is_tests = TESTS.contains(&check);
     match status {
-        GateStatus::NotRun => say::window::checks_not_run(),
-        GateStatus::Running => say::window::checks_running(),
-        GateStatus::Passed => say::window::checks_passed(),
-        GateStatus::Failed => say::window::checks_did_not_pass(),
+        GateStatus::NotRun | GateStatus::Running => None,
+        GateStatus::Passed if is_tests => Some(say::window::tests_passed().to_owned()),
+        GateStatus::Failed if is_tests => Some(say::window::tests_did_not_pass().to_owned()),
+        GateStatus::Passed => Some(say::window::check_passed(check)),
+        GateStatus::Failed => Some(say::window::check_did_not_pass(check)),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_check_is_told_as_a_sentence_and_never_by_its_log() {
+        let told = |check, status| gate_told(check, status).unwrap_or_default();
+        assert_eq!(told("tests", GateStatus::Passed), "Tests passed");
+        assert_eq!(told("tests", GateStatus::Failed), "Tests failed");
+        assert_eq!(told("lint", GateStatus::Passed), "lint passed");
+        assert_eq!(told("lint", GateStatus::Failed), "lint failed");
+        assert_eq!(gate_told("tests", GateStatus::Running), None);
+    }
 
     #[test]
     fn statuses_use_the_inbox_wording() {
