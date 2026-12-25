@@ -48,6 +48,7 @@ fn stand<'a>(
     cx: &'a mut TestAppContext,
 ) -> Desk<'a> {
     let (shell, cx) = open(cx, None);
+    cx.executor().allow_parking();
     let cockpit = cockpit(&shell, cx);
     let told = sessions
         .iter()
