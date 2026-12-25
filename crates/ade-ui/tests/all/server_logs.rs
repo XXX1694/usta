@@ -211,7 +211,7 @@ fn a_held_panel_starts_the_log_of_its_own_project(cx: &mut TestAppContext) {
     fs::create_dir_all(&there).unwrap();
     let lagoon = Project::new("lagoon", &there);
     let other = session(&lagoon, "Tide tables", AgentStatus::Idle);
-    let (its, id) = (lagoon.id, other.id);
+    let id = other.id;
     let held = yard.cockpit.update(cx, |cockpit, cx| {
         let told = [
             BusEvent::Project(Arc::new(lagoon)),
@@ -236,7 +236,7 @@ fn a_held_panel_starts_the_log_of_its_own_project(cx: &mut TestAppContext) {
     yard.cockpit.read_with(cx, |cockpit, cx| {
         let terminals = cockpit.terminals().read(cx);
         assert_eq!(terminals.tabs(held).len(), 1);
-        assert!(terminals.tabs(id).is_empty(), "{its:?} has nothing to run");
+        assert!(terminals.tabs(id).is_empty(), "the open chat runs nothing");
     });
 }
 
