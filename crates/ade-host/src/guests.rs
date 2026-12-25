@@ -151,7 +151,8 @@ impl Guests {
         match (wish, talk) {
             (GuestWish::Begin(start), None) => self.begins(session, *start),
             (GuestWish::Begin(_), Some(_)) => {}
-            (GuestWish::Say(text), Some(talk)) => talk.says(text),
+            (GuestWish::Say { text, pictures }, Some(talk)) => talk.says_with(text, pictures),
+            (GuestWish::Choose { setting, value }, Some(talk)) => talk.chooses(setting, value),
             (GuestWish::Stop, Some(talk)) => talk.stops(),
             (GuestWish::Close, Some(talk)) => talk.closes(),
             (_, None) => tracing::warn!(%session, "a window speaks to an agent that is not here"),

@@ -1,5 +1,5 @@
 use ade_core::deeds;
-use ade_core::{EventBus, PermissionDecision, TraceKind, TracePayload, done_unasked};
+use ade_core::{Can, EventBus, PermissionDecision, TraceKind, TracePayload, done_unasked};
 use ade_words::Told;
 
 use super::Live;
@@ -38,6 +38,12 @@ impl Live {
             decision: Some(PermissionDecision::NotAsked),
         });
         bus.publish_trace(row.finished());
+    }
+
+    pub(super) fn guest_can(&mut self, can: Can) {
+        if let Some(guest) = &mut self.session.guest {
+            guest.can.learns(can);
+        }
     }
 
     pub(super) fn asked_oddly(&mut self, what: String, bus: &EventBus) {

@@ -1,8 +1,10 @@
 use ade_core::asked::is_plain;
-use ade_core::plain;
+use ade_core::{Can, plain};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
+
+use crate::able::{told_of_commands, told_of_settings};
 
 const JOINERS: [char; 2] = ['\u{200c}', '\u{200d}'];
 const LONGEST_TITLE: usize = 200;
@@ -88,6 +90,8 @@ pub(crate) enum Update {
     Plans(Vec<Value>),
     Uses(Usage),
     IsCalled(String),
+    Can(Box<Can>),
+    StandsIn(String),
     Compacts { is_over: bool },
     Notes(String),
     Unknown(String),
@@ -156,6 +160,9 @@ fn known(kind: &str, update: &Value) -> Option<Update> {
         "plan" => Update::Plans(update.get("entries")?.as_array()?.clone()),
         "usage_update" => Update::Uses(Usage::deserialize(update).ok()?),
         "session_info_update" => Update::IsCalled(seen_line(word(update, "title")?)),
+        "available_commands_update" => Update::Can(Box::new(told_of_commands(update))),
+        "config_option_update" => Update::Can(Box::new(told_of_settings(update))),
+        "current_mode_update" => Update::StandsIn(word(update, "currentModeId")?.to_owned()),
         "compaction_update" => Update::Compacts {
             is_over: word(update, "status").is_some_and(|status| status != "in_progress"),
         },

@@ -97,6 +97,7 @@ impl Live {
             Incoming::Thinks { thought, text, .. } => self.thinks(&thought, &text, bus),
             Incoming::Unasked { call, .. } => self.did_unasked(&call, bus),
             Incoming::AsksOddly { what, .. } => self.asked_oddly(what, bus),
+            Incoming::Can { can, .. } => self.guest_can(*can),
             Incoming::AreYouThere { .. } | Incoming::Everybody(_) | Incoming::Files { .. } => {}
             #[cfg(test)]
             Incoming::Fall(_) => panic!("a test dropped the engine"),

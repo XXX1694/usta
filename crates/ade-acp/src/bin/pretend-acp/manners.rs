@@ -11,6 +11,8 @@ const FLOOD: usize = 20 * 1024 * 1024;
 pub enum Manner {
     Polite,
     AsTold,
+    Able,
+    Yolo,
     Poor,
     V2,
     NoLogin,
@@ -25,6 +27,8 @@ impl Manner {
     pub fn named(name: &str) -> Self {
         match name {
             "as_told" => Manner::AsTold,
+            "able" => Manner::Able,
+            "yolo" => Manner::Yolo,
             "poor" => Manner::Poor,
             "v2" => Manner::V2,
             "no_login" => Manner::NoLogin,
@@ -34,6 +38,14 @@ impl Manner {
             "stubborn" => Manner::Stubborn,
             "limits" => Manner::Limits,
             _ => Manner::Polite,
+        }
+    }
+
+    pub fn mode(self) -> Option<&'static str> {
+        match self {
+            Manner::Able => Some("default"),
+            Manner::Yolo => Some("yolo"),
+            _ => None,
         }
     }
 }
@@ -170,7 +182,7 @@ impl Agent {
 
     pub fn acts(&mut self) -> &'static str {
         match self.manner {
-            Manner::AsTold => self.acts_as_told(),
+            Manner::AsTold | Manner::Able | Manner::Yolo | Manner::Poor => self.acts_as_told(),
             Manner::Noise => self.makes_noise(),
             Manner::Babbles => {
                 for line in 0..12 {

@@ -1,13 +1,16 @@
 use ade_bridge::{Cost, HookKind, StatusLine, ToolCall, Usage as Used, Window};
+use ade_core::Can;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::calls::{Told, is_long, terminal_in};
 use crate::life::{Life, context};
+use crate::pictures;
 use crate::requests::Errand;
 use crate::said::{Call, Chunk, Update, Usage, seen, seen_line, update, word};
 use crate::speech::{Answer, Refusal, WANTS_A_SIGN_IN};
 use crate::tale::{Piece, Voice};
+use crate::talk::Said;
 
 const DOLLARS: &str = "USD";
 const PLAN: &str = "TodoWrite";
@@ -58,12 +61,17 @@ fn standing(usage: &Usage) -> StatusLine {
     }
 }
 
+fn written(text: String) -> Value {
+    json!({ "type": "text", "text": text })
+}
+
 impl Life {
-    pub(crate) async fn is_told(&mut self, text: String) {
+    pub(crate) async fn is_told(&mut self, said: Said) {
         if self.turn.is_some() {
-            self.waiting.push_back(text);
+            self.waiting.push_back(said);
             return;
         }
+        let Said { text, pictures } = said;
         self.checks.abort_all();
         self.is_history = false;
         self.watch.is_alarmed = false;
@@ -73,14 +81,16 @@ impl Life {
         self.tells(asks()).await;
         let told = self.speaker.asks(self.common(), asks()).await;
         let facts = [self.brief.take(), told.as_ref().and_then(context)];
-        let blocks = facts.into_iter().flatten().chain([text]);
-        self.prompts(blocks.collect());
+        let texts = facts.into_iter().flatten().chain([text]);
+        let mut blocks = match self.can.takes_pictures {
+            true => pictures::blocks(&pictures).await,
+            false => Vec::new(),
+        };
+        blocks.extend(texts.map(written));
+        self.prompts(blocks);
     }
 
-    fn prompts(&mut self, texts: Vec<String>) {
-        let texts = texts.into_iter();
-        let blocks = texts.map(|text| json!({ "type": "text", "text": text }));
-        let prompt: Vec<Value> = blocks.collect();
+    fn prompts(&mut self, prompt: Vec<Value>) {
         let about = json!({ "sessionId": self.conversation, "prompt": prompt });
         self.turn = Some(Turn {
             number: self.link.asks("session/prompt", &about),
@@ -131,7 +141,7 @@ impl Life {
         let blocks = verdict.filter(|verdict| word(verdict, "decision") == Some("block"));
         let reason = blocks.and_then(|verdict| word(verdict, "reason"));
         if let Some(reason) = reason.filter(|_| self.turn.is_none()) {
-            self.prompts(vec![reason.to_owned()]);
+            self.prompts(vec![written(reason.to_owned())]);
         }
     }
 
@@ -159,7 +169,17 @@ impl Life {
 
     pub(crate) async fn is_updated(&mut self, said: &Value) {
         match update(said) {
-            Update::Uses(usage) if usage.size > 0 => self.speaker.stands(standing(&usage)),
+            Update::Uses(usage) if usage.size > 0 => {
+                let status = standing(&usage);
+                self.can(Can {
+                    tells_its_room: true,
+                    tells_its_price: status.cost.is_some(),
+                    ..Can::default()
+                });
+                self.speaker.stands(status);
+            }
+            Update::Can(can) => self.can(*can),
+            Update::StandsIn(mode) => self.stands_in_mode(&mode),
             Update::IsCalled(title) => self.speaker.stands(StatusLine {
                 session_name: Some(title),
                 ..StatusLine::default()
@@ -191,6 +211,10 @@ impl Life {
     }
 
     async fn plans(&mut self, entries: &[Value]) {
+        self.can(Can {
+            plans: true,
+            ..Can::default()
+        });
         let (tool_name, tool_input) = (PLAN.to_owned(), plan(entries));
         self.tells(HookKind::PreToolUse(ToolCall {
             tool_name: tool_name.clone(),

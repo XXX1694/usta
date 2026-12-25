@@ -1,3 +1,4 @@
+mod able;
 mod agents;
 mod allow;
 mod answers;
@@ -12,6 +13,7 @@ mod lacks;
 mod life;
 mod link;
 mod may;
+mod pictures;
 mod process;
 mod requests;
 mod said;

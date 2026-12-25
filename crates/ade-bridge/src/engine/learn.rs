@@ -127,6 +127,7 @@ impl Live {
         merged.commands_left_running = ours.commands_left_running;
         merged.gate_status = ours.gate_status;
         merged.strangers = ours.strangers.clone().or(merged.strangers);
+        merged.guest = ours.guest.clone().or(merged.guest);
         merged.tasks.clone_from(&ours.tasks);
         if heard.branch.is_none() {
             merged.diff = ours.diff;

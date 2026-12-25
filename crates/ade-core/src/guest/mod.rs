@@ -1,9 +1,13 @@
+mod can;
+
 use std::path::PathBuf;
 
 use ade_words::Told;
 use serde::{Deserialize, Serialize};
 
 use crate::ids::SessionId;
+
+pub use can::{Can, GuestCommand, Setting, SettingChoice, SettingKind};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Guest {
@@ -13,6 +17,8 @@ pub struct Guest {
     pub line: Option<String>,
     #[serde(default)]
     pub always_asks: bool,
+    #[serde(default)]
+    pub can: Can,
 }
 
 impl Guest {
@@ -22,6 +28,7 @@ impl Guest {
             name: name.into(),
             line: None,
             always_asks: false,
+            can: Can::default(),
         }
     }
 
@@ -55,9 +62,26 @@ pub struct GuestStart {
 #[serde(tag = "does", content = "with", rename_all = "snake_case")]
 pub enum GuestWish {
     Begin(Box<GuestStart>),
-    Say(String),
+    Say {
+        text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pictures: Vec<PathBuf>,
+    },
     Stop,
     Close,
+    Choose {
+        setting: Option<String>,
+        value: String,
+    },
+}
+
+impl GuestWish {
+    pub fn say(text: impl Into<String>) -> Self {
+        Self::Say {
+            text: text.into(),
+            pictures: Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

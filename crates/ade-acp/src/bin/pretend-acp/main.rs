@@ -26,6 +26,17 @@ fn told(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or_default().to_owned()
 }
 
+fn modes(now: &str) -> Value {
+    json!({
+        "currentModeId": now,
+        "availableModes": [
+            { "id": "default", "name": "Default" },
+            { "id": "plan", "name": "Plan" },
+            { "id": "yolo", "name": "YOLO" },
+        ],
+    })
+}
+
 impl Agent {
     fn greets(&self) -> Value {
         let version = if self.manner == Manner::V2 { 2 } else { 1 };
@@ -61,7 +72,23 @@ impl Agent {
                     return self.wire.refuses(id, error);
                 }
                 self.folder = told(about, "cwd").into();
-                self.wire.answers(id, json!({ "sessionId": self.session }));
+                let mut opened = json!({ "sessionId": self.session });
+                if let Some(mode) = self.manner.mode() {
+                    opened["modes"] = modes(mode);
+                }
+                self.wire.answers(id, opened);
+                if self.manner.mode().is_some() {
+                    self.tells(json!({
+                        "sessionUpdate": "available_commands_update",
+                        "availableCommands": [{ "name": "init", "description": "Write the rules" }],
+                    }));
+                }
+            }
+            "session/set_mode" => {
+                self.wire.answers(id, Value::Null);
+                self.tells(json!({
+                    "sessionUpdate": "current_mode_update", "currentModeId": about["modeId"],
+                }));
             }
             "session/load" => {
                 self.folder = told(about, "cwd").into();

@@ -5,11 +5,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Common, HookKind, Speaker, ToolCall};
+use ade_core::Can;
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep_until};
 
+use crate::able::Choice;
 use crate::allow::Yes;
 use crate::calls::Calls;
 use crate::deed::Deed;
@@ -19,9 +21,9 @@ use crate::process::Process;
 use crate::requests::Errand;
 use crate::shell::Shells;
 use crate::speech::{Answer, Heard};
-use crate::start::opens;
+use crate::start::{Opened, opens};
 use crate::tale::Tale;
-use crate::talk::{Begins, Order, Over, Stage};
+use crate::talk::{Begins, Order, Over, Said, Stage};
 use crate::turn::Turn;
 use crate::watch::Watch;
 
@@ -45,7 +47,9 @@ pub(crate) struct Life {
     pub(crate) rows: HashMap<String, ToolCall>,
     pub(crate) unseen: Vec<Deed>,
     pub(crate) made: u64,
-    pub(crate) waiting: VecDeque<String>,
+    pub(crate) can: Can,
+    pub(crate) chosen: HashMap<u64, Choice>,
+    pub(crate) waiting: VecDeque<Said>,
     pub(crate) brief: Option<String>,
     pub(crate) is_history: bool,
 }
@@ -90,8 +94,8 @@ impl Life {
             opened = opens(&begins, &mut link, &mut words) => opened,
             () = is_told_to_close(&mut orders, &mut said_early) => return Over::Closed,
         };
-        let conversation = match opened {
-            Ok(conversation) => conversation,
+        let Opened { conversation, can } = match opened {
+            Ok(opened) => opened,
             Err(no_start) => {
                 link.hangs_up();
                 let exit = process.leaves().await;
@@ -116,11 +120,15 @@ impl Life {
             rows: HashMap::new(),
             unseen: Vec::new(),
             made: 0,
+            can: Can::default(),
+            chosen: HashMap::new(),
             waiting: said_early,
             brief: None,
             is_history: begins.conversation.is_some(),
         };
         life.greets(begins.conversation.is_some()).await;
+        life.can(can);
+        life.never_allows_all();
         stage.send_replace(Stage::Stands);
         if let Some(text) = life.waiting.pop_front() {
             life.is_told(text).await;
@@ -164,6 +172,7 @@ impl Life {
                 order = orders.recv() => match order {
                     None | Some(Order::Closes) => return Some(Over::Closed),
                     Some(Order::Says(text)) => self.is_told(text).await,
+                    Some(Order::Chooses(setting, value)) => self.chooses(setting, value),
                     Some(Order::Stops) => self.stops(),
                 },
                 () = at(deadline) => return Some(Over::Deaf),
@@ -188,6 +197,8 @@ impl Life {
             Heard::Answers { number, answer } => {
                 if self.turn.as_ref().is_some_and(|turn| turn.is(number)) {
                     self.turn_is_over(answer).await;
+                } else {
+                    self.is_chosen(number, &answer);
                 }
             }
             Heard::Tells { method, about } if method == "session/update" => {
@@ -244,12 +255,13 @@ impl Life {
 
 async fn is_told_to_close(
     orders: &mut mpsc::UnboundedReceiver<Order>,
-    said_early: &mut VecDeque<String>,
+    said_early: &mut VecDeque<Said>,
 ) {
     loop {
         match orders.recv().await {
             None | Some(Order::Closes) => return,
-            Some(Order::Says(text)) => said_early.push_back(text),
+            Some(Order::Says(said)) => said_early.push_back(said),
+            Some(Order::Chooses(..)) => {}
             Some(Order::Stops) => said_early.clear(),
         }
     }

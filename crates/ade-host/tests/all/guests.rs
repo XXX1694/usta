@@ -154,8 +154,7 @@ async fn are_gone(processes: &[String]) {
 async fn an_agent_of_the_host_goes_on_when_its_window_is_gone() {
     let mut yard = Yard::opens().await;
     let session = yard.begins().await;
-    yard.wishes(&session, GuestWish::Say("a long one".to_owned()))
-        .await;
+    yard.wishes(&session, GuestWish::say("a long one")).await;
     yard.exists("begun").await;
     yard.window = Window::opens(&yard.room).await;
     yard.letters = Letters::default();
@@ -187,8 +186,7 @@ async fn an_agent_of_the_host_goes_on_when_its_window_is_gone() {
 async fn an_agent_that_leaves_says_so_and_leaves_nobody() {
     let mut yard = Yard::opens().await;
     let session = yard.begins().await;
-    yard.wishes(&session, GuestWish::Say("leave".to_owned()))
-        .await;
+    yard.wishes(&session, GuestWish::say("leave")).await;
     let ended = yard
         .session_that(|known| known.agent_status == AgentStatus::Failed)
         .await;
@@ -202,8 +200,7 @@ async fn an_agent_that_leaves_says_so_and_leaves_nobody() {
 async fn an_agent_that_is_closed_takes_its_children_along() {
     let mut yard = Yard::opens().await;
     let session = yard.begins().await;
-    yard.wishes(&session, GuestWish::Say("a long one".to_owned()))
-        .await;
+    yard.wishes(&session, GuestWish::say("a long one")).await;
     yard.exists("begun").await;
     let processes = yard.processes();
     assert_eq!(processes.len(), 2);

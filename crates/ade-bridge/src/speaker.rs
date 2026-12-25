@@ -1,4 +1,4 @@
-use ade_core::SessionId;
+use ade_core::{Can, SessionId};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
@@ -71,6 +71,12 @@ impl Speaker {
     pub fn did_unasked(&self, call: ToolCall) {
         let session = self.session;
         self.shared.takes(Incoming::Unasked { session, call });
+    }
+
+    pub fn can(&self, can: Can) {
+        let session = self.session;
+        let can = Box::new(can);
+        self.shared.takes(Incoming::Can { session, can });
     }
 
     pub fn asked_oddly(&self, what: String) {

@@ -1,3 +1,4 @@
+mod abilities;
 pub mod activity;
 pub mod alone;
 pub mod asked;
@@ -56,6 +57,7 @@ pub mod veil;
 pub mod wire;
 pub mod wish;
 
+pub use abilities::{Abilities, Ability};
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
@@ -68,7 +70,10 @@ pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Returns, Scene, Staged};
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
-pub use guest::{Guest, GuestAsk, GuestStart, GuestTrouble, GuestWish};
+pub use guest::{
+    Can, Guest, GuestAsk, GuestCommand, GuestStart, GuestTrouble, GuestWish, Setting,
+    SettingChoice, SettingKind,
+};
 pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
     ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, SessionId, TerminalId, WindowId,

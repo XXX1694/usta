@@ -1,9 +1,11 @@
 use std::time::Duration;
 
+use ade_core::Can;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, timeout_at};
 
+use crate::able::{told_at_the_start, told_of_settings};
 use crate::lacks::Lacks;
 use crate::link::{Link, Word};
 use crate::said::word;
@@ -28,6 +30,11 @@ impl NoStart {
             NoStart::IsGone => left(),
         })
     }
+}
+
+pub(crate) struct Opened {
+    pub(crate) conversation: String,
+    pub(crate) can: Can,
 }
 
 struct Opening<'a> {
@@ -76,7 +83,7 @@ pub(crate) async fn opens(
     begins: &Begins,
     link: &mut Link,
     words: &mut mpsc::Receiver<Word>,
-) -> Result<String, NoStart> {
+) -> Result<Opened, NoStart> {
     let mut opening = Opening { link, words };
     let refused = |refusal: Refusal| NoStart::Lacks(Lacks::refused(&refusal));
     let greets = (GREETS_WITHIN, &Lacks::Update);
@@ -93,12 +100,17 @@ pub(crate) async fn opens(
         Some(other) => return Err(NoStart::Lacks(Lacks::Protocol(other))),
         None => return Err(NoStart::Lacks(Lacks::Acp)),
     }
+    let mut can = told_at_the_start(&met);
     let place = json!({ "cwd": begins.folder, "mcpServers": begins.servers });
     let Some(known) = &begins.conversation else {
         let opened = opening.asks("session/new", &place, opens).await?;
         let opened = opened.map_err(refused)?;
         let id = word(&opened, "sessionId").map(str::to_owned);
-        return id.ok_or(NoStart::Lacks(Lacks::Acp));
+        can.learns(told_of_settings(&opened));
+        return Ok(Opened {
+            conversation: id.ok_or(NoStart::Lacks(Lacks::Acp))?,
+            can,
+        });
     };
     let mut place = place;
     place["sessionId"] = known.as_str().into();
@@ -107,8 +119,11 @@ pub(crate) async fn opens(
         false => "session/load",
     };
     let loaded = opening.asks(method, &place, opens).await?;
-    loaded.map_err(refused)?;
-    Ok(known.clone())
+    can.learns(told_of_settings(&loaded.map_err(refused)?));
+    Ok(Opened {
+        conversation: known.clone(),
+        can,
+    })
 }
 
 fn able(met: &Value, what: &str) -> bool {
