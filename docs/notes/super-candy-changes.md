@@ -1,9 +1,5 @@
 # super/candy-changes, after the papers of 0.7.0
 
-## Changelog
-
-Nothing new for a reader.
-
 ## Progress
 
 - The head of the sheet of a PR and its road said Merged half a second before the button did. Now all three say it at once (`is_on_its_way_to_main`).
