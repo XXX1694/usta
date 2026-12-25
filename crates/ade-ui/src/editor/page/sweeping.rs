@@ -33,9 +33,16 @@ struct Turned {
     is_saved: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::editor) enum Origin {
+    Page(PathBuf),
+    Hunt,
+    Elsewhere,
+}
+
 #[derive(Debug)]
 pub struct Swept {
-    from: Option<PathBuf>,
+    from: Origin,
     places: usize,
     files: usize,
     turned: Vec<Turned>,
@@ -68,7 +75,7 @@ fn planned(sweep: Sweep, was: Opened) -> Option<Planned> {
 
 impl Swept {
     pub(in crate::editor) fn is_of_the_hunt(&self) -> bool {
-        self.from.is_none()
+        self.from == Origin::Hunt
     }
 
     fn reason(&self) -> Reason {
@@ -81,7 +88,20 @@ impl Swept {
 
 impl CodePage {
     pub fn sweeps(&mut self, all: Vec<Sweep>, window: &mut Window, cx: &mut Context<Self>) {
-        let from = self.path_in_front().map(Path::to_owned);
+        let from = match self.path_in_front() {
+            Some(path) => Origin::Page(path.to_owned()),
+            None => Origin::Hunt,
+        };
+        self.sweeps_from(from, all, window, cx);
+    }
+
+    pub(in crate::editor) fn sweeps_from(
+        &mut self,
+        from: Origin,
+        all: Vec<Sweep>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let counts: Vec<(PathBuf, usize)> = all
             .iter()
             .map(|sweep| (sweep.path.clone(), sweep.places))
@@ -183,6 +203,14 @@ impl CodePage {
 
     fn has_swept(&mut self, swept: Swept, window: &mut Window, cx: &mut Context<Self>) {
         let (disk, written) = (Arc::clone(&self.disk), Arc::clone(&swept.written));
+        if swept.from == Origin::Elsewhere && swept.files > 0 {
+            let page = cx.weak_entity();
+            let told = Toast::info(say::code::a_line_is_changed()).on_click(move |window, cx| {
+                page.update(cx, |page, cx| page.sweeps_back(window, cx))
+                    .ok();
+            });
+            toasts::push(told, window, cx);
+        }
         self.swept = (swept.files > 0).then_some(swept);
         self.hunts_again(cx);
         cx.notify();
@@ -275,7 +303,8 @@ impl CodePage {
 
     pub fn reason_of_the_sweep(&self, path: &Path) -> Option<Reason> {
         let swept = self.swept.as_ref()?;
-        (swept.from.as_deref() == Some(path)).then(|| swept.reason())
+        let is_here = matches!(&swept.from, Origin::Page(from) if from == path);
+        is_here.then(|| swept.reason())
     }
 
     pub fn reason_of_the_swap(&self) -> Option<Reason> {

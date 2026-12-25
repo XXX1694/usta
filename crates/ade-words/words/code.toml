@@ -727,3 +727,11 @@ ru = "Программа по умолчанию"
 with = ["name"]
 en = "{name} did not open. Click to try again."
 ru = "{name}: не открылось. Щёлкните, чтобы попробовать ещё раз."
+
+[change_the_line]
+en = "Change the line"
+ru = "Править строку"
+
+[a_line_is_changed]
+en = "The line is changed. Click to undo."
+ru = "Строка изменена. Щёлкните, чтобы отменить."

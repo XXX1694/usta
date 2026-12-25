@@ -18,6 +18,9 @@ pub const COMMENT_BOX: &str = "comment-box";
 pub const COMMENT_INPUT: &str = "comment-input";
 pub const COMMENT_SEND: &str = "comment-send";
 pub const COMMENT_CANCEL: &str = "comment-cancel";
+pub const LINE_CHANGE: &str = "line-change";
+pub const LINE_FIELD: &str = "line-field";
+pub const LINE_SAVE: &str = "line-save";
 
 pub fn pinned(id: ElementId) -> ElementId {
     ElementId::from((id, "pinned"))

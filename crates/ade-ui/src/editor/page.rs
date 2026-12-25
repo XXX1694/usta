@@ -6,6 +6,7 @@ mod giving;
 pub(crate) mod known;
 pub(crate) mod leaving;
 mod moving;
+pub(crate) mod one_line;
 pub(crate) mod outside;
 mod places;
 mod shaping;

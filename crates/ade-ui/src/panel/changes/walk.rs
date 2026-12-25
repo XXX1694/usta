@@ -140,6 +140,7 @@ impl Panel {
             "pagedown" => rows.scroll_by(page),
             "enter" | "space" if !event.is_held => self.press_stop(here, window, cx),
             "right" if self.is_put_aside(here) => self.press_stop(here, window, cx),
+            "e" if !event.is_held => self.edits_the_stop(here, window, cx),
             "left" => {
                 if let Stop::Line { file, .. } = here {
                     self.go_to_stop(Stop::Head(file));
@@ -196,6 +197,17 @@ impl Panel {
                     self.comment_on(session, path, line, removed, window, cx);
                 }
             }
+        }
+    }
+
+    fn edits_the_stop(&mut self, stop: Stop, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some((session, path, _)), Stop::Line { file, hunk, at }) =
+            (self.stop_file(stop), stop)
+        else {
+            return;
+        };
+        if let Some((line, false)) = self.picked(file, hunk, at) {
+            self.edits_a_line_at((session, path, line), window, cx);
         }
     }
 

@@ -10,6 +10,7 @@ mod index;
 mod lines;
 mod more;
 mod next;
+mod one_line;
 mod shelf;
 mod steps;
 mod takes;
@@ -58,6 +59,7 @@ pub(super) struct Target {
 pub(super) struct ReviewState {
     columns: Columns,
     pub(super) target: Option<Target>,
+    pub(super) line: Option<one_line::LineEdit>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
     proposed: Option<String>,
@@ -103,6 +105,7 @@ impl ReviewState {
         Self {
             columns: Columns::default(),
             target: None,
+            line: None,
             comment,
             message,
             proposed: None,
