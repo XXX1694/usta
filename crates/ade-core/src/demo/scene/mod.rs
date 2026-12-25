@@ -264,9 +264,6 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
-            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
-                &rested::SENT
-            }
             Scene::Road => &rested::ON_THE_ROAD,
             Scene::PrFailed
             | Scene::PrGreen
