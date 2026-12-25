@@ -1,5 +1,5 @@
 ## Changelog
-- Paste a link to an issue or type its number into Task: Claude gets a phrase you can edit and the text of the issue as a file, and the branch is named after it. The pull request closes the issue, and Changes says whether it did.
+- Paste a link to an issue or type its number into Task: Claude gets a short phrase you can edit and the title and text of the issue as a file, and the branch is named after it. The pull request closes the issue, and Changes says whether it did.
 - A merged pull request opens the wing of the eagle once.
 
 ## Progress

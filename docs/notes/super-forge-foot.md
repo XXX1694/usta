@@ -3,7 +3,7 @@
 - The status line of Claude Code names the PR of the branch (`TaskSession::pr`), so its number is known without `gh`. A PR whose branch is another one is let go once it is read.
 - `cockpit/forge.rs` tells the keeper where every session stands and hears `BusEvent::Forge`; whoever keeps the followers later (the host of agents) publishes the same event. Everything stands behind `closed::Part::Links`.
 - `forge::PrLine::of` turns what is known into one line, one sign and at most one step, in both tongues; `Foot::with` puts it into the foot of Changes after everything that is still to do here.
-- Signing in is the person's: `Errand::SignInToGitHub` runs `gh auth login` in sight and closes when `gh auth status` is good.
+- Signing in is the person's: `Errand::SignIn` runs `gh auth login` or `glab auth login` in sight and closes when `auth status` is good.
 
 ## Design
 
