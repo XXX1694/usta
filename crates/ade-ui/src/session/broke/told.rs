@@ -26,7 +26,9 @@ pub(super) fn brief(note: &str) -> String {
 
 fn message_before(states: &[Vec<Checkpoint>], at: usize) -> Option<&Checkpoint> {
     let points = states.iter().take(at).flatten();
-    points.filter(|point| point.moment == Moment::Before).last()
+    points
+        .filter(|point| point.moment == Moment::Before)
+        .next_back()
 }
 
 pub(super) fn checks(states: &[Vec<Checkpoint>], at: usize) -> String {
