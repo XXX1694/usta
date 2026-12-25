@@ -110,6 +110,7 @@ ade-host/src/windows.rs
 ade-host/src/wire/
 ade-mcp/
 ade-project/src/concern.rs
+ade-project/src/decisions.rs
 ade-project/src/detect.rs
 ade-project/src/ended.rs
 ade-project/src/frontmatter.rs
