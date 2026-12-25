@@ -3,7 +3,10 @@ use serde_json::{Map, Value, json};
 const VERSION: &str = "2.0";
 pub(crate) const NOT_KNOWN: i64 = -32_601;
 pub(crate) const BAD_WORDS: i64 = -32_602;
+pub(crate) const INTERNAL: i64 = -32_603;
 pub(crate) const WANTS_A_SIGN_IN: i64 = -32_000;
+pub(crate) const NOT_FOUND: i64 = -32_002;
+pub(crate) const CANCELLED: i64 = -32_800;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Refusal {

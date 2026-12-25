@@ -52,6 +52,7 @@ use turn::{Compaction, StepOver, Turn};
 pub(crate) use gates::{Checks, Step};
 pub(crate) use keeper::Told;
 pub(crate) use switchboard::Engine;
+pub use verdict::DENIED;
 
 const MODE_GRACE: Duration = Duration::from_millis(300);
 const HEARD_EVERY_MS: i64 = 30_000;

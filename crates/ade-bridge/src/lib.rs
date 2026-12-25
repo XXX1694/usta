@@ -67,6 +67,7 @@ use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
 pub use doorstep::Doorstep;
+pub use engine::DENIED;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
 pub use forwarder::{Forwarder, SESSION_HEADER, SESSION_VARIABLE, new_token, quote};

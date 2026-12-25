@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 use ade_bridge::{HookKind, ToolCall};
 use serde_json::{Value, json};
 
-use crate::deed::{Deed, deeds};
-use crate::said::{Call, Status, seen, text_of};
+use crate::allow::What;
+use crate::deed::{Deed, all_at_once, deeds};
+use crate::said::{Call, Kind, Status, seen, text_of, word};
 
 const MOST_OPEN: usize = 256;
 const REMEMBERED: usize = 256;
@@ -14,6 +15,20 @@ const LONG_TEXT: usize = 64 * 1024;
 struct Known {
     call: Call,
     begun: Vec<Deed>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Told {
+    pub(crate) kinds: Vec<HookKind>,
+    pub(crate) now: Option<Now>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Now {
+    pub(crate) call: ToolCall,
+    pub(crate) what: Vec<What>,
+    pub(crate) acts: bool,
+    pub(crate) is_over: bool,
 }
 
 pub(crate) struct Calls {
@@ -36,13 +51,34 @@ fn joined(known: &mut Call, news: Call) {
     known.raw_output = told(news.raw_output).or(known.raw_output.take());
 }
 
-fn began(id: &str, deed: &Deed) -> HookKind {
-    HookKind::PreToolUse(ToolCall {
-        tool_name: deed.tool.clone(),
-        tool_input: deed.input.clone(),
-        tool_use_id: Some(id.to_owned()),
-        named: None,
-    })
+impl Deed {
+    pub(crate) fn call(&self, id: &str) -> ToolCall {
+        ToolCall {
+            tool_name: self.tool.clone(),
+            tool_input: self.input.clone(),
+            tool_use_id: Some(id.to_owned()),
+            named: None,
+        }
+    }
+
+    pub(crate) fn what(&self) -> Option<What> {
+        What::of(&self.tool, &self.input)
+    }
+}
+
+fn whats(deeds: &[Deed]) -> Vec<What> {
+    deeds.iter().filter_map(Deed::what).collect()
+}
+
+fn acts(call: &Call, what: &[What]) -> bool {
+    let kinds = [Kind::Execute, Kind::Edit, Kind::Delete, Kind::Move];
+    !what.is_empty() || call.kind.is_some_and(|kind| kinds.contains(&kind))
+}
+
+pub(crate) fn terminal_in(call: &Call) -> Option<&str> {
+    let mut parts = call.content.iter().flatten();
+    let shown = parts.find(|part| word(part, "type") == Some("terminal"))?;
+    word(shown, "terminalId")
 }
 
 fn printed(call: &Call) -> String {
@@ -123,24 +159,54 @@ impl Calls {
         self.open.values().any(|known| !known.begun.is_empty())
     }
 
-    pub(crate) fn takes(&mut self, news: Call) -> Vec<HookKind> {
+    pub(crate) fn takes(&mut self, news: Call) -> Told {
         let id = news.tool_call_id.clone();
         if self.over.contains(&id) {
-            return Vec::new();
+            return Told::default();
         }
         self.learns(news);
         let Some(known) = self.open.get(&id) else {
-            return Vec::new();
+            return Told::default();
         };
         let status = known.call.status.unwrap_or(Status::Pending);
         if status == Status::Pending {
-            return Vec::new();
+            return Told::default();
         }
-        let mut told = self.begins(&id);
-        if status != Status::InProgress {
-            told.extend(self.ends(&id));
+        let is_over = status != Status::InProgress;
+        let deeds = deeds(&known.call, &self.whose, &self.at);
+        let what = whats(&deeds);
+        let now = Now {
+            call: deeds[0].call(&id),
+            acts: acts(&known.call, &what) && status != Status::Failed,
+            what,
+            is_over,
+        };
+        let mut kinds = self.begins(&id);
+        if is_over {
+            kinds.extend(self.ends(&id, deeds));
         }
-        told
+        let now = Some(now);
+        Told { kinds, now }
+    }
+
+    pub(crate) fn is_not_told(&mut self, id: &str) {
+        self.open.remove(id);
+        self.order.retain(|open| open != id);
+        self.forgets_in_time(id);
+    }
+
+    pub(crate) fn runs(&self, command: &str) -> bool {
+        self.open.values().any(|known| {
+            let begun = known.begun.first().and_then(Deed::what);
+            matches!(begun, Some(What::Command(line)) if line == command)
+        })
+    }
+
+    fn forgets_in_time(&mut self, id: &str) {
+        if self.over.len() == REMEMBERED {
+            self.over.pop_front();
+        }
+        self.over.push_back(id.to_owned());
     }
 
     fn learns(&mut self, news: Call) {
@@ -170,31 +236,29 @@ impl Calls {
         }
         known.begun = deeds(&known.call, &self.whose, &self.at);
         let first = known.begun.first();
-        first.map(|deed| began(id, deed)).into_iter().collect()
+        let first = first.map(|deed| HookKind::PreToolUse(deed.call(id)));
+        first.into_iter().collect()
     }
 
-    fn ends(&mut self, id: &str) -> Vec<HookKind> {
+    fn ends(&mut self, id: &str, now: Vec<Deed>) -> Vec<HookKind> {
         let Some(known) = self.open.remove(id) else {
             return Vec::new();
         };
         self.order.retain(|open| open != id);
-        if self.over.len() == REMEMBERED {
-            self.over.pop_front();
-        }
-        self.over.push_back(id.to_owned());
-        let now = deeds(&known.call, &self.whose, &self.at);
+        self.forgets_in_time(id);
         let is_as_begun = known.begun.first().map(|deed| &deed.tool) == Some(&now[0].tool);
         let deeds = if is_as_begun { now } else { known.begun };
         let ended = deeds.into_iter().map(|deed| ended(id, &known.call, deed));
         ended.collect()
     }
 
-    pub(crate) fn asks(&mut self, news: Call) -> (Vec<HookKind>, Option<Deed>) {
+    pub(crate) fn asks(&mut self, news: Call) -> Option<(Vec<HookKind>, ToolCall, Vec<What>)> {
         let id = news.tool_call_id.clone();
         self.learns(news);
         let told = self.begins(&id);
-        let known = self.open.get(&id);
-        (told, known.and_then(|known| known.begun.first().cloned()))
+        let known = self.open.get(&id)?;
+        let deed = all_at_once(&known.begun, &known.call, &self.whose);
+        Some((told, deed.call(&id), whats(&known.begun)))
     }
 
     pub(crate) fn turn_is_over(&mut self) {
@@ -221,7 +285,7 @@ mod tests {
     }
 
     fn told(calls: &mut Calls, news: Value) -> Vec<HookKind> {
-        calls.takes(Call::deserialize(news).unwrap())
+        calls.takes(Call::deserialize(news).unwrap()).kinds
     }
 
     #[test]

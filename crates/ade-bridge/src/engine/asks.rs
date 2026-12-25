@@ -1,7 +1,7 @@
 use ade_core::deeds::{self, Tense};
 use ade_core::{
-    AgentKind, EventBus, Fact, Line, PermissionDecision, PermissionMode, QuestionAnswer, TraceEvent,
-    TraceKind, TracePayload, UserReply,
+    AgentKind, EventBus, Fact, Line, PermissionDecision, PermissionMode, QuestionAnswer,
+    TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use ade_words::Told;
 use serde_json::Value;

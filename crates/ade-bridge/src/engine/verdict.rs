@@ -1,7 +1,7 @@
 use ade_core::PermissionDecision;
 use serde_json::{Value, json};
 
-const DENIED: &str = "Denied in Usta";
+pub const DENIED: &str = "Denied in Usta";
 
 fn into_mode(mode: &str) -> Value {
     json!({ "type": "setMode", "mode": mode, "destination": "session" })

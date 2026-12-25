@@ -37,9 +37,10 @@ struct Opening<'a> {
 
 fn abilities() -> Value {
     json!({
-        "fs": { "readTextFile": false, "writeTextFile": false },
-        "terminal": false,
+        "fs": { "readTextFile": true, "writeTextFile": true },
+        "terminal": true,
         "auth": { "terminal": true },
+        "elicitation": { "form": {} },
         "session": { "notices": {}, "compaction": {} },
     })
 }

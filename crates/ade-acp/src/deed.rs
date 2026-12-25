@@ -215,6 +215,28 @@ fn in_its_own_words(call: &Call, whose: &str) -> (String, Value) {
     (tool, Value::Object(input))
 }
 
+pub(crate) fn changed(path: &str, before: Option<&str>, after: &str) -> Deed {
+    let change = Change {
+        path,
+        before,
+        after,
+    };
+    change.deed()
+}
+
+pub(crate) fn all_at_once(deeds: &[Deed], call: &Call, whose: &str) -> Deed {
+    if let [only] = deeds {
+        return only.clone();
+    }
+    let (tool, _) = in_its_own_words(call, whose);
+    let changes = deeds.iter().map(|deed| deed.input.clone());
+    Deed {
+        tool,
+        input: json!({ "changes": changes.collect::<Vec<Value>>() }),
+        done: Value::Null,
+    }
+}
+
 pub(crate) fn deeds(call: &Call, whose: &str, at: &Path) -> Vec<Deed> {
     let changes = changes(call);
     if !changes.is_empty() {

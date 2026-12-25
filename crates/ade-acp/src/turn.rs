@@ -2,8 +2,9 @@ use ade_bridge::{Cost, HookKind, StatusLine, ToolCall, Usage as Used, Window};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use crate::calls::is_long;
-use crate::life::{Errand, Life, context};
+use crate::calls::{Told, is_long, terminal_in};
+use crate::life::{Life, context};
+use crate::requests::Errand;
 use crate::said::{Call, Chunk, Update, Usage, seen, seen_line, update, word};
 use crate::speech::{Answer, Refusal, WANTS_A_SIGN_IN};
 use crate::tale::{Piece, Voice};
@@ -65,6 +66,7 @@ impl Life {
         }
         self.checks.abort_all();
         self.is_history = false;
+        self.watch.is_alarmed = false;
         let asks = || HookKind::UserPromptSubmit {
             prompt: text.clone(),
         };
@@ -91,7 +93,11 @@ impl Life {
         let piece = self.tale.ends();
         self.passes_on(piece).await;
         self.turn = None;
+        self.tells_what_no_call_told().await;
         self.calls.turn_is_over();
+        self.yes.turn_is_over();
+        self.watch.turn_is_over();
+        self.shells.turn_is_over();
         self.lets_go_of_questions();
         let reason = answer.as_ref().map(|answer| word(answer, "stopReason"));
         match reason {
@@ -207,7 +213,7 @@ impl Life {
         self.passes_on(before).await;
     }
 
-    async fn is_interrupted_by_a_deed(&mut self) {
+    pub(crate) async fn is_interrupted_by_a_deed(&mut self) {
         let piece = self.tale.ends();
         self.passes_on(piece).await;
     }
@@ -231,24 +237,35 @@ impl Life {
         }
     }
 
-    async fn does(&mut self, call: Call) {
+    async fn does(&mut self, mut call: Call) {
+        if let Some(name) = terminal_in(&call).map(str::to_owned) {
+            if self.rows.contains_key(&name) {
+                return self.calls.is_not_told(&call.tool_call_id);
+            }
+            if let Some(printed) = self.shells.printed(&name) {
+                let shown = json!({ "content": { "type": "text", "text": printed } });
+                call.content.get_or_insert_default().push(shown);
+            }
+        }
         let told = match is_long(&call) {
             false => self.calls.takes(call),
             true => self.reads_at_length(call).await,
         };
-        if told.is_empty() {
-            return;
+        if !told.kinds.is_empty() {
+            self.is_interrupted_by_a_deed().await;
         }
-        self.is_interrupted_by_a_deed().await;
-        for kind in told {
+        for kind in told.kinds {
             self.tells(kind).await;
+        }
+        if let Some(now) = told.now {
+            self.notices(now).await;
         }
         if self.turn.is_none() && !self.calls.is_anything_open() {
             self.rests(None);
         }
     }
 
-    async fn reads_at_length(&mut self, call: Call) -> Vec<HookKind> {
+    async fn reads_at_length(&mut self, call: Call) -> Told {
         let empty = self.calls.anew();
         let mut calls = std::mem::replace(&mut self.calls, empty);
         let read = tokio::task::spawn_blocking(move || {
@@ -262,7 +279,7 @@ impl Life {
             }
             Err(error) => {
                 tracing::error!(%error, "a change of an agent could not be read");
-                Vec::new()
+                Told::default()
             }
         }
     }

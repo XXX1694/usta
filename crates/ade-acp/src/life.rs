@@ -1,31 +1,30 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::future::pending;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use ade_bridge::{Common, HookKind, Speaker};
+use ade_bridge::{Common, HookKind, Speaker, ToolCall};
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep_until};
 
-use crate::asks::{Asked, Choice, cancelled, outcome};
+use crate::allow::Yes;
 use crate::calls::Calls;
+use crate::deed::Deed;
 use crate::lacks::Lacks;
 use crate::link::{Link, Word};
 use crate::process::Process;
-use crate::speech::{BAD_WORDS, Heard, NOT_KNOWN, Refusal};
+use crate::requests::Errand;
+use crate::shell::Shells;
+use crate::speech::{Answer, Heard};
 use crate::start::opens;
 use crate::tale::Tale;
 use crate::talk::{Begins, Order, Over, Stage};
 use crate::turn::Turn;
+use crate::watch::Watch;
 
-const STOPS_WITHIN: Duration = Duration::from_secs(10);
-
-pub(crate) enum Errand {
-    Decided(Value, Vec<Choice>, Option<Value>),
-    Checked(Option<Value>),
-}
+pub(crate) const STOPS_WITHIN: Duration = Duration::from_secs(10);
 
 pub(crate) struct Life {
     pub(crate) link: Link,
@@ -35,9 +34,16 @@ pub(crate) struct Life {
     pub(crate) calls: Calls,
     pub(crate) tale: Tale,
     pub(crate) turn: Option<Turn>,
-    pub(crate) open: Vec<Value>,
-    pub(crate) errands: JoinSet<Errand>,
+    pub(crate) open: Vec<(Value, Answer)>,
+    pub(crate) questions: JoinSet<Errand>,
+    pub(crate) jobs: JoinSet<Errand>,
     pub(crate) checks: JoinSet<Errand>,
+    pub(crate) yes: Yes,
+    pub(crate) watch: Watch,
+    pub(crate) shells: Shells,
+    pub(crate) rows: HashMap<String, ToolCall>,
+    pub(crate) unseen: Vec<Deed>,
+    pub(crate) made: u64,
     pub(crate) waiting: VecDeque<String>,
     pub(crate) brief: Option<String>,
     pub(crate) is_history: bool,
@@ -58,6 +64,7 @@ impl Life {
         stage: &watch::Sender<Stage>,
     ) -> Over {
         let command = std::mem::replace(&mut begins.command, std::process::Command::new(""));
+        let shells = Shells::with(&command);
         let (process, reads, writes) = match Process::begins(command) {
             Ok(begun) => begun,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -87,8 +94,15 @@ impl Life {
             tale: Tale::default(),
             turn: None,
             open: Vec::new(),
-            errands: JoinSet::new(),
+            questions: JoinSet::new(),
+            jobs: JoinSet::new(),
             checks: JoinSet::new(),
+            yes: Yes::default(),
+            watch: Watch::default(),
+            shells,
+            rows: HashMap::new(),
+            unseen: Vec::new(),
+            made: 0,
             waiting: VecDeque::new(),
             brief: None,
             is_history: begins.conversation.is_some(),
@@ -141,16 +155,9 @@ impl Life {
                     let piece = self.tale.flush();
                     self.passes_on(piece).await;
                 }
-                Some(done) = self.errands.join_next() => {
-                    if let Ok(Errand::Decided(id, choices, decision)) = done {
-                        self.is_decided(&id, &choices, decision.as_ref());
-                    }
-                }
-                Some(done) = self.checks.join_next() => {
-                    if let Ok(Errand::Checked(verdict)) = done {
-                        self.is_checked(verdict.as_ref()).await;
-                    }
-                }
+                Some(done) = self.questions.join_next() => self.may_be_done(done.ok()).await,
+                Some(done) = self.jobs.join_next() => self.may_be_done(done.ok()).await,
+                Some(done) = self.checks.join_next() => self.may_be_done(done.ok()).await,
                 word = words.recv() => match word {
                     None => return None,
                     Some(Word::Babbles) => return Some(Over::Lacks(Lacks::Acp)),
@@ -174,59 +181,19 @@ impl Life {
                 }
             }
             Heard::Tells { method, .. } => tracing::debug!(%method, "an agent told something else"),
-            Heard::Asks { id, method, about } if method == "session/request_permission" => {
-                match serde_json::from_value::<Asked>(about) {
-                    Ok(asked) if asked.session_id == self.conversation => {
-                        self.is_asked(id, asked).await;
-                    }
-                    _ => self.link.answers(&id, Ok(cancelled())),
-                }
-            }
-            Heard::Asks { id, method, .. } => {
-                let refusal = Refusal::new(NOT_KNOWN, format!("Usta does not know {method}"));
-                self.link.answers(&id, Err(refusal));
-            }
+            Heard::Asks { id, method, about } => self.is_asked(id, &method, about).await,
         }
     }
 
-    async fn is_asked(&mut self, id: Value, asked: Asked) {
-        let choices = asked.choices();
-        let piece = self.tale.ends();
-        self.passes_on(piece).await;
-        let (told, deed) = self.calls.asks(asked.tool_call);
-        for kind in told {
-            self.tells(kind).await;
-        }
-        let Some(deed) = deed else {
-            let refusal = Refusal::new(BAD_WORDS, "a request without a call");
-            return self.link.answers(&id, Err(refusal));
-        };
-        self.open.push(id.clone());
-        let (speaker, common) = (self.speaker.clone(), self.common());
-        self.errands.spawn(async move {
-            let kind = HookKind::PermissionRequest {
-                tool_name: deed.tool,
-                tool_input: deed.input,
-                permission_suggestions: Vec::new(),
-            };
-            let decision = speaker.asks(common, kind).await;
-            Errand::Decided(id, choices, decision)
-        });
-    }
-
-    fn is_decided(&mut self, id: &Value, choices: &[Choice], decision: Option<&Value>) {
-        let before = self.open.len();
-        self.open.retain(|open| open != id);
-        if self.open.len() < before {
-            self.link.answers(id, Ok(outcome(choices, decision)));
+    async fn may_be_done(&mut self, errand: Option<Errand>) {
+        if let Some(errand) = errand {
+            self.is_done(errand).await;
         }
     }
 
-    pub(crate) fn lets_go_of_questions(&mut self) {
-        self.errands.abort_all();
-        for id in std::mem::take(&mut self.open) {
-            self.link.answers(&id, Ok(cancelled()));
-        }
+    pub(crate) fn makes(&mut self, what: &str) -> String {
+        self.made += 1;
+        format!("{what}-{}", self.made)
     }
 
     fn stops(&mut self) {

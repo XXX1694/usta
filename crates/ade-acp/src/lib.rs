@@ -1,18 +1,26 @@
 mod agents;
+mod allow;
+mod answers;
 mod asks;
 mod calls;
 mod deed;
+mod files;
+mod form;
 mod frame;
 mod lacks;
 mod life;
 mod link;
+mod may;
 mod process;
+mod requests;
 mod said;
+mod shell;
 mod speech;
 mod start;
 mod tale;
 mod talk;
 mod turn;
+mod watch;
 
 pub use agents::{Described, known, named};
 pub use lacks::Lacks;
