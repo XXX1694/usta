@@ -270,6 +270,14 @@ mod tests {
                 "DB=postgres://dev:correct-horse@db.example.com/shop",
                 "correct-horse",
             ),
+            ("JWT_SECRET=/9f3kQabcdefgh1", "/9f3kQabcdefgh1"),
+            ("DB_PASSWORD_PROD=correct-horse", "correct-horse"),
+            ("PASS=\"ab #cdefgh12\" # mine", "ab #cdefgh12"),
+            ("PASS=pa\\$\\$w0rd1\nPORT=1", "pa$$w0rd1"),
+            (
+                "DB=postgres://dev:p%40ssw0rd1@db.example.com/shop",
+                "p@ssw0rd1",
+            ),
             (
                 "aws_secret_access_key = wJalrXUt/nFEMI+K7MDENG",
                 "wJalrXUt/nFEMI+K7MDENG",

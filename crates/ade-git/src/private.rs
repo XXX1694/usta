@@ -22,7 +22,7 @@ const SEEN: [&str; 5] = [
     "--exclude-standard",
 ];
 const MOST_FILES: usize = 200;
-const LARGEST: u64 = 256 * 1024;
+const LARGEST: u64 = 2 * 1024 * 1024;
 
 pub fn secrets_of(folder: &Path) -> Values {
     let Ok((root, project)) = houses(folder) else {
