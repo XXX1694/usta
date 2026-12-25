@@ -192,9 +192,8 @@ impl Traits {
     }
 
     fn left_of(&self, side: Side, (from, to): Span, size: &Size) -> Option<Span> {
-        let cuts = self.notches.iter().filter(|notch| notch.side == side);
-        let left = cuts.fold(Some((from, to)), |left, notch| {
-            let (from, to) = left?;
+        let mut cuts = self.notches.iter().filter(|notch| notch.side == side);
+        let left = cuts.try_fold((from, to), |(from, to), notch| {
             let end = notch.at + notch.open.max(size.least_cut);
             if to <= notch.at || from >= end {
                 Some((from, to))
