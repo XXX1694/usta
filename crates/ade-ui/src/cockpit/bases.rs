@@ -19,7 +19,7 @@ pub(super) struct Shelf {
     given: HashMap<PathBuf, Given>,
 }
 
-pub(crate) fn why_not(trouble: &WhyNot) -> String {
+fn why_not(trouble: &WhyNot) -> String {
     match trouble {
         WhyNot::Docker(Lack::NoProgram) => say::bases::no_docker().to_owned(),
         WhyNot::Docker(_) => say::bases::docker_is_silent().to_owned(),
@@ -142,5 +142,37 @@ impl Cockpit {
             .ok();
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_words::{Tongue, said_in};
+
+    use super::*;
+
+    #[test]
+    fn whatever_kept_a_base_from_being_made_is_a_sentence() {
+        let name = || "harbor_dev_copy_2".to_owned();
+        for trouble in [
+            WhyNot::Docker(Lack::NoProgram),
+            WhyNot::Docker(Lack::NotRunning),
+            WhyNot::ServiceSleeps {
+                service: "db".to_owned(),
+            },
+            WhyNot::Strange { name: name() },
+            WhyNot::IsAnother {
+                variable: "DATABASE_URL".to_owned(),
+            },
+            WhyNot::Said {
+                name: name(),
+                why: "no space left".to_owned(),
+            },
+        ] {
+            let told =
+                [Tongue::English, Tongue::Russian].map(|it| said_in(it, || why_not(&trouble)));
+            assert!(told.iter().all(|it| it.ends_with('.')), "{told:?}");
+            assert_ne!(told[0], told[1]);
+        }
     }
 }
