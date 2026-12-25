@@ -98,10 +98,7 @@ async fn who_is_taken_goes_on_and_the_others_are_closed_with_their_copies_whole(
     yard.until_ways("the choice to be open", is_open).await;
     let told = yard.ways_told();
     let is_lost = |group: &VariantGroup| group.state == GroupState::None;
-    assert!(
-        !told.iter().any(is_lost),
-        "a late word loses nobody"
-    );
+    assert!(!told.iter().any(is_lost), "a late word loses nobody");
     assert!(folder(&yard, group.variant(2).unwrap()).is_dir());
 }
 
