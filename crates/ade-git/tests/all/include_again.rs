@@ -1,13 +1,15 @@
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::path::Path;
+use std::process::Command;
 
-use ade_git::{INCLUDE_LIST, WhyLeftOut};
+use ade_git::{Holders, INCLUDE_LIST, WhyLeftOut};
 
 use crate::support::include::{
     LEAK, given, given_again, is_clean, left, mode, nobody_since_long, pool, project, read,
     set_mode,
 };
-use crate::support::{self};
+use crate::support::{self, Repo, git};
 
 #[test]
 fn a_worktree_given_out_again_gets_them_too() {
@@ -174,4 +176,123 @@ fn the_record_holds_no_value_and_an_old_one_is_read() {
     let second = given_again(&pool, &first, "b");
     assert_eq!(left(&second), [], "the same as in the project");
     assert_eq!(read(&second, ".env"), LEAK);
+}
+
+fn files_with(folder: &Path, words: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            found.extend(files_with(&path, words));
+        } else if fs::read(&path).is_ok_and(|text| holds(&text, words)) {
+            found.push(path.to_string_lossy().into_owned());
+        }
+    }
+    found
+}
+
+fn holds(text: &[u8], words: &str) -> bool {
+    text.windows(words.len())
+        .any(|some| some == words.as_bytes())
+}
+
+fn every_object(repo: &Repo) -> String {
+    repo.git(&["cat-file", "--batch-all-objects", "--batch"])
+}
+
+#[test]
+fn a_secret_we_brought_never_reaches_the_git_of_the_project() {
+    for is_changed in [false, true] {
+        let repo = project(".env\n");
+        repo.git(&["tag", "before", "HEAD~1"]);
+        repo.write(".env", LEAK);
+        let pool = pool(&repo, 2);
+        let slot = given(&pool, "a");
+        git(&slot.path, &["checkout", "--quiet", "--detach", "before"]);
+        support::write(&slot.path, "work.txt", b"left by the agent\n");
+        let changed = format!("{LEAK}-changed");
+        if is_changed {
+            support::write(&slot.path, ".env", changed.as_bytes());
+        }
+        assert!(pool.release(slot.index, "a").unwrap());
+        let next = given(&pool, "b");
+        assert_eq!(next.index == slot.index, !is_changed, "used again");
+        assert_eq!(read(&next, ".env"), LEAK);
+        assert_eq!(files_with(&repo.path(".git"), LEAK), [""; 0]);
+        assert!(!every_object(&repo).contains(LEAK));
+        match is_changed {
+            true => assert_eq!(read(&slot, ".env"), changed, "it is kept"),
+            false => {
+                let patches = files_with(&repo.path(".git/worktrees"), "left by the agent");
+                assert_eq!(patches.len(), 1, "{patches:?}");
+                assert_eq!(mode(Path::new(&patches[0])), 0o600);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_worktree_that_shows_our_file_is_not_taken_for_one_with_work() {
+    let repo = project(".env\n");
+    repo.git(&["tag", "before", "HEAD~1"]);
+    repo.write(".env", LEAK);
+    let pool = pool(&repo, 1);
+    let slot = given(&pool, "a");
+    git(&slot.path, &["checkout", "--quiet", "--detach", "before"]);
+    let nobody = Holders::now(Vec::new());
+    assert_eq!(pool.settle(&nobody).unwrap(), [slot.index]);
+    assert_eq!(nobody_since_long(&pool).removed, [slot.index]);
+}
+
+#[test]
+fn a_file_that_is_already_the_same_becomes_ours() {
+    let repo = project(".env\n");
+    repo.write(".env", "KEY=1\n");
+    let pool = pool(&repo, 1);
+    let first = given(&pool, "a");
+    fs::remove_file(pool.home().join("slot-1.brought.json")).unwrap();
+    let second = given_again(&pool, &first, "b");
+    repo.write(".env", "KEY=2\n");
+    let third = given_again(&pool, &second, "c");
+    assert_eq!(read(&third, ".env"), "KEY=2\n", "the old key does not stay");
+    assert_eq!(left(&third), []);
+}
+
+#[test]
+fn rights_closed_later_are_closed_in_the_worktree_too() {
+    let repo = project(".env\n");
+    repo.write(".env", "KEY=1\n");
+    set_mode(&repo.path(".env"), 0o644);
+    let pool = pool(&repo, 1);
+    let first = given(&pool, "a");
+    set_mode(&repo.path(".env"), 0o600);
+    let second = given_again(&pool, &first, "b");
+    assert_eq!(mode(&second.path.join(".env")), 0o600);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_locked_file_comes_unlocked_and_stops_no_other() {
+    let repo = project("*.key\n");
+    for (file, words) in [("a.key", "1"), ("b.key", "2"), ("z.key", "3")] {
+        repo.write(file, words);
+    }
+    let locks = |how: &str| {
+        let locked = Command::new("/usr/bin/chflags")
+            .arg(how)
+            .arg(repo.path("a.key"))
+            .status();
+        assert!(locked.unwrap().success());
+    };
+    locks("uchg");
+    let pool = pool(&repo, 1);
+    let first = given(&pool, "a");
+    assert_eq!(left(&first), []);
+    let words = ["a.key", "b.key", "z.key"].map(|file| read(&first, file));
+    assert_eq!(words, ["1", "2", "3"]);
+    locks("nouchg");
+    repo.write("a.key", "4");
+    let second = given_again(&pool, &first, "b");
+    assert_eq!(read(&second, "a.key"), "4");
+    assert_eq!(nobody_since_long(&pool).removed, [1]);
 }

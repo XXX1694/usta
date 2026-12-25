@@ -78,7 +78,7 @@ impl Brought {
         self.holds_a_file(path, place) || self.holds_a_folder(path, meta)
     }
 
-    fn holds_a_file(&self, path: &Path, place: &Path) -> bool {
+    pub(crate) fn holds_a_file(&self, path: &Path, place: &Path) -> bool {
         let known = path.to_str().and_then(|path| self.files.get(path));
         known.is_some_and(|known| Print::of(place).is_ok_and(|here| here.as_ref() == Some(known)))
     }

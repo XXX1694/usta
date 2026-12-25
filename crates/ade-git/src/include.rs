@@ -1,4 +1,5 @@
 mod arrive;
+mod place;
 mod print;
 
 use std::collections::{BTreeSet, HashSet};
@@ -14,6 +15,7 @@ use gix::ignore::{Search, search::Ignore};
 
 pub use arrive::{LeftOut, Why};
 pub(crate) use arrive::{Place, arrive};
+pub(crate) use place::leave_no_empty_folder;
 pub(crate) use print::Print;
 
 use crate::error::GitError;

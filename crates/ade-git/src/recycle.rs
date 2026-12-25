@@ -9,6 +9,7 @@ use crate::hidden::ignored_where_it_comes;
 use crate::limit::Limit;
 use crate::only_here::Sieve;
 use crate::pool::{Ground, Pool, hides_edits};
+use crate::private::is_private;
 use crate::repo;
 use crate::revert::PATCH_FORMAT;
 use crate::run::{Git, args};
@@ -17,7 +18,12 @@ use crate::snapshot;
 const GITIGNORE: &str = ".gitignore";
 const FETCH_LIMIT: Duration = Duration::from_secs(30);
 
-pub(crate) fn recycle(pool: &Pool, path: &Path, ground: &Ground<'_>) -> Result<(), GitError> {
+pub(crate) fn recycle(
+    pool: &Pool,
+    index: u8,
+    path: &Path,
+    ground: &Ground<'_>,
+) -> Result<(), GitError> {
     let Ground {
         branch,
         start,
@@ -31,6 +37,7 @@ pub(crate) fn recycle(pool: &Pool, path: &Path, ground: &Ground<'_>) -> Result<(
         let _ = main.finishes_within(&["fetch", "--quiet"], &Limit::of(FETCH_LIMIT));
     }
     let slot = Git::at(path);
+    pool.takes_its_own_away(index, path)?;
     if !snapshot::statuses(&repo)?.is_empty() {
         slot.run(&["add", "-A"])?;
         let leftovers = slot.run(&args(&[&["diff", "--cached"], &PATCH_FORMAT, &["HEAD"]]))?;
@@ -64,14 +71,18 @@ pub(crate) fn would_lose(
     let is_in_the_way = ignored_where_it_comes(path, comes)?
         .iter()
         .any(|file| sieve.keeps(Path::new(file)));
-    Ok(is_in_the_way || (has_a_new_gitignore(path)? && sieve.finds_any()?))
+    let loose = loose_files(path)?;
+    let is_a_secret = |file: &String| is_private(file) && !sieve.brought_it_so(Path::new(file));
+    if is_in_the_way || loose.iter().any(is_a_secret) {
+        return Ok(true);
+    }
+    let hides_more = |file: &String| Path::new(file).file_name() == Some(OsStr::new(GITIGNORE));
+    Ok(loose.iter().any(hides_more) && sieve.finds_any()?)
 }
 
-fn has_a_new_gitignore(slot: &Path) -> Result<bool, GitError> {
+pub(crate) fn loose_files(slot: &Path) -> Result<Vec<String>, GitError> {
     let new = ["ls-files", "--others", "--exclude-standard", "-z"];
-    let new = names_in(&Git::at(slot).run(&new)?);
-    let is_one = |path: &String| Path::new(path).file_name() == Some(OsStr::new(GITIGNORE));
-    Ok(new.iter().any(is_one))
+    Ok(names_in(&Git::at(slot).run(&new)?))
 }
 
 fn has_own_commits(repo: &gix::Repository, branch: &str, base: &str) -> Result<bool, GitError> {

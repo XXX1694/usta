@@ -1,18 +1,21 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, Metadata, Permissions};
 use std::io::{self, ErrorKind};
-use std::os::unix::fs::{PermissionsExt as _, symlink};
-use std::path::{Component, Path, PathBuf};
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
 
 use ade_core::disk;
 
+use super::place::{
+    clears_drafts, follows_the_rights, is_blocked, leads_out, leave_no_empty_folder,
+    put_where_nothing_is, write,
+};
 use super::print::Print;
 use super::{LIST, files, ignored_among};
 use crate::error::GitError;
 use crate::run::Git;
 
 const OWN_FOLDER: u32 = 0o700;
-const DRAFT: &str = "file";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Why {
@@ -41,7 +44,7 @@ pub(crate) struct Place<'a> {
 enum Stand {
     Free,
     Ours,
-    Same,
+    Same(Print),
     Changed,
     Strange,
 }
@@ -76,13 +79,14 @@ fn all_arrive(
         hidden,
         room: place.room,
         left_out: Vec::new(),
+        drafts: 0,
     };
-    let _ = fs::remove_file(place.drafts.join(DRAFT));
+    clears_drafts(place.drafts);
     disk::create_own_folder(place.drafts)?;
     let stays = arrival.takes(&coming);
     arrival.lets_go(&stays);
     let left_out = arrival.left_out;
-    let _ = fs::remove_dir(place.drafts);
+    clears_drafts(place.drafts);
     Ok(left_out)
 }
 
@@ -92,6 +96,7 @@ struct Arrival<'a> {
     hidden: HashSet<PathBuf>,
     room: u64,
     left_out: Vec<LeftOut>,
+    drafts: usize,
 }
 
 impl Arrival<'_> {
@@ -132,7 +137,10 @@ impl Arrival<'_> {
         }
         let target = self.place.slot.join(name);
         let replaces = match self.stand(name, source, &target)? {
-            Stand::Same => return Ok(()),
+            Stand::Same(print) => {
+                self.known.insert(name.to_owned(), print);
+                return follows_the_rights(meta, &target).map_err(refused);
+            }
             Stand::Changed => return Err(Why::Changed),
             Stand::Strange => return Err(Why::Stands),
             Stand::Ours => true,
@@ -157,7 +165,7 @@ impl Arrival<'_> {
         let there = Print::of(source).map_err(refused)?;
         let known = self.known.get(name);
         Ok(match (here, known) {
-            (Some(here), _) if Some(&here) == there.as_ref() => Stand::Same,
+            (Some(here), _) if Some(&here) == there.as_ref() => Stand::Same(here),
             (Some(here), Some(known)) if here != *known => Stand::Changed,
             (Some(_), Some(_)) => Stand::Ours,
             _ => Stand::Strange,
@@ -189,13 +197,14 @@ impl Arrival<'_> {
     }
 
     fn writes(
-        &self,
+        &mut self,
         source: &Path,
         meta: &Metadata,
         target: &Path,
         replaces: bool,
     ) -> Result<Print, Why> {
-        let draft = self.place.drafts.join(DRAFT);
+        self.drafts += 1;
+        let draft = self.place.drafts.join(self.drafts.to_string());
         let written = write(source, meta, &draft).and_then(|()| {
             let print = Print::of(&draft)?.ok_or(ErrorKind::InvalidInput)?;
             match replaces {
@@ -250,65 +259,8 @@ impl Arrival<'_> {
     }
 }
 
-fn is_blocked(slot: &Path, path: &Path) -> bool {
-    let mut above = path.ancestors().skip(1);
-    above.any(|folder| fs::symlink_metadata(slot.join(folder)).is_ok_and(|found| !found.is_dir()))
-}
-
 fn refused(_: io::Error) -> Why {
     Why::Refused
-}
-
-fn write(source: &Path, meta: &Metadata, draft: &Path) -> io::Result<()> {
-    if meta.is_symlink() {
-        return symlink(fs::read_link(source)?, draft);
-    }
-    if !meta.is_file() {
-        return Err(ErrorKind::InvalidInput.into());
-    }
-    fs::copy(source, draft)?;
-    fs::set_permissions(draft, Permissions::from_mode(meta.permissions().mode()))
-}
-
-fn put_where_nothing_is(draft: &Path, meta: &Metadata, target: &Path) -> io::Result<()> {
-    match meta.is_symlink() {
-        true => symlink(fs::read_link(draft)?, target),
-        false => fs::hard_link(draft, target),
-    }
-}
-
-fn leads_out(project: &Path, link: &Path) -> bool {
-    let Ok(leads) = fs::read_link(link) else {
-        return true;
-    };
-    if leads.is_absolute() {
-        return true;
-    }
-    let above = link.parent().unwrap_or(project);
-    if let Ok(real) = above.join(&leads).canonicalize() {
-        return !real.starts_with(project);
-    }
-    let mut depth = above
-        .strip_prefix(project)
-        .map_or(0, |inside| inside.components().count());
-    for part in leads.components() {
-        match part {
-            Component::ParentDir if depth == 0 => return true,
-            Component::ParentDir => depth -= 1,
-            Component::Normal(_) => depth += 1,
-            _ => {}
-        }
-    }
-    false
-}
-
-fn leave_no_empty_folder(slot: &Path, file: &Path) {
-    let above = file.ancestors().skip(1);
-    for folder in above.filter(|folder| !folder.as_os_str().is_empty()) {
-        if fs::remove_dir(slot.join(folder)).is_err() {
-            return;
-        }
-    }
 }
 
 #[cfg(test)]

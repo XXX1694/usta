@@ -6,7 +6,6 @@ use std::time::SystemTime;
 
 use crate::error::GitError;
 use crate::hidden::unseen_edits;
-use crate::ignored::ignored_directories;
 use crate::include::LeftOut;
 use crate::lease::{self, Holders, Lease};
 use crate::recycle;
@@ -102,39 +101,6 @@ impl Pool {
             .collect()
     }
 
-    pub fn reacquire(
-        &self,
-        index: u8,
-        holder: &str,
-        branch: &str,
-        base: &str,
-    ) -> Result<Slot, GitError> {
-        let _guard = self.lock()?;
-        let branch = self.checked_branch(branch)?;
-        let base = repo::revision(base)?;
-        let path = self.existing(index)?;
-        let lease = lease::read(&self.lease_path(index))?;
-        if lease.is_some_and(|lease| lease.holder == holder) {
-            return self.describe(index, Some(base));
-        }
-        let ground = Ground {
-            branch,
-            start: base,
-            is_new: false,
-        };
-        match self.fit(index, &path, base, &ground)? {
-            Fit::Free => {}
-            Fit::Busy => return Err(GitError::SlotTaken(index)),
-            Fit::Keeps => return Err(GitError::SlotKeeps(index)),
-        }
-        recycle::recycle(self, &path, &ground)?;
-        let left_out = self.equip(index, &path, &ignored_directories(&self.repo)?)?;
-        Ok(Slot {
-            left_out,
-            ..self.lease_out(index, holder, branch, base)?
-        })
-    }
-
     pub fn release(&self, index: u8, holder: &str) -> Result<bool, GitError> {
         let _guard = self.lock()?;
         let path = self.existing(index)?;
@@ -142,6 +108,7 @@ impl Pool {
         if !lease.is_some_and(|lease| lease.holder == holder) {
             return Ok(false);
         }
+        self.takes_its_own_away(index, &path)?;
         self.let_go(index, &path)?;
         Ok(true)
     }
@@ -155,6 +122,7 @@ impl Pool {
             if !lease.is_some_and(|lease| !holders.keeps(&lease)) {
                 continue;
             }
+            self.takes_its_own_away(index, &self.existing(index)?)?;
             let slot = self.describe(index, base.as_deref())?;
             if slot.keeps_only_saved_work() {
                 self.let_go(index, &slot.path)?;
