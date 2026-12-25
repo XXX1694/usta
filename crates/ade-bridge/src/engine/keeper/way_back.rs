@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::watch;
 
@@ -37,13 +38,16 @@ impl WayBack {
     }
 }
 
-pub(super) async fn closes(ways: &[WayBack]) {
-    for way in ways {
-        if !way.turns(Stage::Closed) {
-            let mut stage = way.0.subscribe();
-            let _ = stage.wait_for(|stage| *stage == Stage::Closed).await;
+pub(super) async fn closes(ways: &[WayBack], within: Duration) -> bool {
+    let all = async {
+        for way in ways {
+            if !way.turns(Stage::Closed) {
+                let mut stage = way.0.subscribe();
+                let _ = stage.wait_for(|stage| *stage == Stage::Closed).await;
+            }
         }
-    }
+    };
+    tokio::time::timeout(within, all).await.is_ok()
 }
 
 #[cfg(test)]
@@ -55,12 +59,10 @@ mod tests {
         let (waits, goes) = (WayBack::default(), WayBack::default());
         assert!(goes.begins());
         let both = [waits.clone(), goes.clone()];
-        let closing = tokio::spawn(async move { closes(&both).await });
-        tokio::task::yield_now().await;
+        assert!(!closes(&both, Duration::from_millis(10)).await);
         assert!(!waits.begins(), "nobody goes back after that");
-        assert!(!closing.is_finished());
         goes.ends();
-        closing.await.unwrap();
+        assert!(closes(&both, Duration::from_millis(10)).await);
         assert!(!goes.is_open());
     }
 }

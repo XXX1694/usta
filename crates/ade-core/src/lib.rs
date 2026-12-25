@@ -103,6 +103,6 @@ pub use trace::{
     board_platform, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
-pub use unsent::Unsent;
+pub use unsent::{Changing, Unsent};
 pub use untitled::UNTITLED;
 pub use wish::Wish;
