@@ -2,7 +2,9 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time};
+use ade_core::{
+    Checkpoint, EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time,
+};
 use ade_services::Server;
 use ade_words::{self as say, Tongue};
 use gpui_kit::assets::IconName;
@@ -11,7 +13,7 @@ use gpui_kit::{Action, App, SharedString};
 use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
 use crate::closed::Part;
-use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
+use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, hour, sidebar_groups};
 use crate::format::{age, home_path};
 use crate::marks::SHELL_ICON;
 use crate::panel::new_tab::told_of;
@@ -34,6 +36,7 @@ pub enum Target {
     Services,
     Connections,
     More,
+    Back(SessionId, Rc<Checkpoint>),
 }
 
 pub struct Row {
@@ -252,6 +255,25 @@ fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
     }
 }
 
+fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
+    let Some(session) = cockpit.shown_session() else {
+        return Vec::new();
+    };
+    let messages = cockpit.messages_to_go_back_to(session).into_iter();
+    let rows = messages.map(|(point, said)| {
+        let also = say::back::command_also().split(' ');
+        Row {
+            label: say::back::command_label(hour(point.taken_at)).into(),
+            keywords: also.map(SharedString::from).collect(),
+            target: Target::Back(session, Rc::new(point)),
+            face: Face::Message { said: said.into() },
+            other_names: Vec::new(),
+            at_rest: AtRest::Never,
+        }
+    });
+    rows.collect()
+}
+
 pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let projects = cockpit.state().projects();
     let has_a_namesake = |project: &Project| {
@@ -264,6 +286,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let commands = shortcuts::commands().into_iter();
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
     let commands = commands.chain(page_rows(cockpit));
+    let commands = commands.chain(back_rows(cockpit));
     [
         (say::commands::sessions(), session_rows(cockpit)),
         (
@@ -287,6 +310,7 @@ impl Row {
         match &self.face {
             Face::Project { folder, .. } => folder.as_ref(),
             Face::Command { aside, .. } => aside.as_ref(),
+            Face::Message { said } => Some(said),
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
             | Face::Spoken { project, .. } => project.as_ref(),

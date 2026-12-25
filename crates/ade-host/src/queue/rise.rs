@@ -1,0 +1,256 @@
+use std::sync::Arc;
+
+use ade_core::{
+    Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
+    TaskSession, time,
+};
+use ade_project::gates::{self, Report};
+use ade_words::Told;
+use chrono::{DateTime, TimeDelta, Utc};
+use tokio::task::spawn_blocking;
+
+use super::Word;
+use super::agent::{GO_ON, own_checks};
+use super::drive::{Drive, said};
+
+const GOES_ON_ALONE_AFTER: TimeDelta = TimeDelta::minutes(10);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Rise {
+    Stays,
+    Prepares,
+    StartsAnew,
+    GoesOn(SendWhy),
+    AsksTheTalk(SendWhy),
+    WasCut,
+    WaitsForItsReset,
+    ChecksAgain,
+}
+
+pub(crate) fn waits_for_the_person(last_sign: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    last_sign.is_none_or(|last| now - last >= GOES_ON_ALONE_AFTER)
+}
+
+pub(crate) fn rises(task: &QueuedTask, send: Option<&QueueSend>) -> Rise {
+    let state = send.map(|send| send.state);
+    let why = send.map_or(SendWhy::Task, |send| send.why);
+    match task.step {
+        QueueStep::Waiting => Rise::Stays,
+        QueueStep::Preparing => Rise::Prepares,
+        QueueStep::Starting => match state {
+            Some(SendState::Typed) => Rise::AsksTheTalk(why),
+            Some(SendState::Heard | SendState::ByClaude) => Rise::WasCut,
+            Some(SendState::Planned | SendState::GaveUp) | None => match (task.started_at, why) {
+                (None, _) => Rise::StartsAnew,
+                (Some(_), SendWhy::Task) => Rise::GoesOn(SendWhy::Mend),
+                (Some(_), why) => Rise::GoesOn(why),
+            },
+        },
+        QueueStep::Working | QueueStep::Asked => Rise::WasCut,
+        QueueStep::Limited => Rise::WaitsForItsReset,
+        QueueStep::Checking => Rise::ChecksAgain,
+        QueueStep::Done | QueueStep::Failed | QueueStep::Stopped | QueueStep::Skipped => {
+            Rise::Stays
+        }
+    }
+}
+
+fn told_by(report: &Report) -> QueueNews {
+    if report.passed() {
+        return QueueNews::Passed {
+            asks_in_words: false,
+        };
+    }
+    let fell = report.failures();
+    if report.for_agent().is_some() {
+        let names: Vec<&str> = fell.map(|it| it.check.name.as_str()).collect();
+        let names = names.join(", ");
+        return QueueNews::DidNotPass(Told::ChecksFailed { names }.in_english());
+    }
+    let reasons = fell.map(|it| format!("{} {}", it.check.name, it.outcome.label()));
+    let reasons = reasons.collect::<Vec<_>>().join("; ");
+    QueueNews::ChecksDidNotRun(Told::ChecksCouldNotRun { reasons }.in_english())
+}
+
+impl Drive {
+    pub(super) async fn goes_on(&mut self, id: QueueTaskId, rise: Rise) {
+        let Some(task) = self.task(id).cloned() else {
+            return;
+        };
+        let session = task
+            .session_id
+            .and_then(|id| self.sessions.get(&id).cloned());
+        match rise {
+            Rise::Stays | Rise::WaitsForItsReset => {}
+            Rise::Prepares => self.prepares(id),
+            Rise::StartsAnew => match session {
+                Some(session) => self.starts_again(id, session.id, None, Some(SendWhy::Task)),
+                None => self.prepares(id),
+            },
+            Rise::GoesOn(why) => match session {
+                Some(session) => self.goes_on_talking(id, &session, why),
+                None => self.prepares(id),
+            },
+            Rise::AsksTheTalk(why) => self.asks_the_talk(id, &task, session, why).await,
+            Rise::WasCut => self.was_cut(id, session).await,
+            Rise::ChecksAgain => self.checks_again(id, &task, session),
+        }
+    }
+
+    fn checks_again(&self, id: QueueTaskId, task: &QueuedTask, session: Option<Arc<TaskSession>>) {
+        let (Some(outfit), Some(session)) = (&self.outfit, session) else {
+            let gone = QueueNews::ChecksDidNotRun(String::new());
+            let _ = self.own.send(Word::News(id, gone));
+            return;
+        };
+        let (approvals, project) = (self.grounds.approvals.clone(), task.project_id);
+        let (own_checks, shell) = (own_checks(&task.check), outfit.kit.shell.clone());
+        let own = self.own.clone();
+        tokio::spawn(async move {
+            let known = spawn_blocking(move || match own_checks {
+                Some(own) => Some(own),
+                None => approvals.load(project).ok().flatten(),
+            });
+            let plan = known.await.ok().flatten();
+            let news = match plan.filter(|plan| !plan.checks.is_empty()) {
+                Some(plan) => {
+                    told_by(&gates::run(&shell, &session.project_root, &plan, |_| {}).await)
+                }
+                None => QueueNews::ChecksDidNotRun(String::new()),
+            };
+            let _ = own.send(Word::News(id, news));
+        });
+    }
+
+    async fn asks_the_talk(
+        &mut self,
+        id: QueueTaskId,
+        task: &QueuedTask,
+        session: Option<Arc<TaskSession>>,
+        why: SendWhy,
+    ) {
+        let Some(session) = session else {
+            return self.prepares(id);
+        };
+        let is_the_task = why == SendWhy::Task;
+        let words = match is_the_task {
+            true => task.text.as_str(),
+            false => GO_ON,
+        };
+        let key = task.send_key(why).unwrap_or_default();
+        let known = self.desk.asks(move |store| store.send(&key)).await;
+        let typed = known.ok().flatten().and_then(|send| send.typed_at);
+        let was_heard = match typed {
+            Some(typed) => self.desk.was_told(&session, words, typed).await,
+            None => false,
+        };
+        if !was_heard && !is_the_task {
+            return self.goes_on_talking(id, &session, why);
+        }
+        if !was_heard {
+            return self.starts_again(id, session.id, None, Some(why));
+        }
+        if let Some(mut send) = task.send(why, 1, time::now()) {
+            (send.state, send.typed_at, send.heard_at) = (SendState::Heard, typed, typed);
+            said(self.desk.asks(move |store| store.keep_send(&send)).await);
+        }
+        self.moves(id, QueueNews::Heard).await;
+        self.was_cut(id, Some(session)).await;
+    }
+
+    fn goes_on_talking(&mut self, id: QueueTaskId, session: &TaskSession, why: SendWhy) {
+        let conversation = session.agent_session.clone();
+        self.starts_again(id, session.id, conversation.as_deref(), Some(why));
+    }
+
+    async fn was_cut(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
+        let news = QueueNews::Fell(Cause::Cut);
+        let moved = self.moves_with(id, news, Some(RunWhy::Mend)).await;
+        let Some(moved) = moved.filter(|moved| moved.task.step == QueueStep::Starting) else {
+            return;
+        };
+        let Some(session) = session else {
+            return self.prepares(id);
+        };
+        let conversation = session.agent_session.clone();
+        self.starts_again(id, session.id, conversation.as_deref(), moved.sends);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{ProjectId, QueueDraft};
+
+    use super::*;
+
+    fn in_step(step: QueueStep) -> QueuedTask {
+        let mut task = QueuedTask::new(QueueDraft::new(ProjectId::new(), "Fix"), 0, time::now());
+        task.step = step;
+        task
+    }
+
+    #[test]
+    fn everything_unfinished_finds_its_way_back() {
+        let found: Vec<Rise> = QueueStep::ALL
+            .into_iter()
+            .map(|step| rises(&in_step(step), None))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                Rise::Stays,
+                Rise::Prepares,
+                Rise::StartsAnew,
+                Rise::WasCut,
+                Rise::WasCut,
+                Rise::WaitsForItsReset,
+                Rise::ChecksAgain,
+                Rise::Stays,
+                Rise::Stays,
+                Rise::Stays,
+                Rise::Stays,
+            ]
+        );
+    }
+
+    #[test]
+    fn what_was_typed_decides_about_a_start_that_was_cut() {
+        let task = in_step(QueueStep::Starting);
+        let mut send = task.send(SendWhy::Task, 1, time::now()).unwrap();
+        for (state, expected) in [
+            (SendState::Planned, Rise::StartsAnew),
+            (SendState::Typed, Rise::AsksTheTalk(SendWhy::Task)),
+            (SendState::Heard, Rise::WasCut),
+        ] {
+            send.state = state;
+            assert_eq!(rises(&task, Some(&send)), expected, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn a_task_that_was_begun_goes_on_and_does_not_begin_again() {
+        let mut task = in_step(QueueStep::Starting);
+        task.started_at = Some(time::now());
+        assert_eq!(rises(&task, None), Rise::GoesOn(SendWhy::Mend));
+        for why in [SendWhy::Mend, SendWhy::Reset] {
+            let mut send = task.send(why, 1, time::now()).unwrap();
+            for (state, expected) in [
+                (SendState::Planned, Rise::GoesOn(why)),
+                (SendState::Typed, Rise::AsksTheTalk(why)),
+                (SendState::Heard, Rise::WasCut),
+            ] {
+                send.state = state;
+                assert_eq!(rises(&task, Some(&send)), expected, "{why:?} {state:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn after_ten_minutes_the_person_decides() {
+        let now = time::now();
+        let ago = |minutes| Some(now - TimeDelta::minutes(minutes));
+        assert!(!waits_for_the_person(ago(9), now));
+        assert!(waits_for_the_person(ago(10), now));
+        assert!(waits_for_the_person(None, now));
+    }
+}

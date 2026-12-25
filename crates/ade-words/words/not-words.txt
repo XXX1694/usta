@@ -109,11 +109,14 @@ ade-git/src/remote.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
+ade-host/src/awake/
 ade-host/src/files.rs
 ade-host/src/frame.rs
 ade-host/src/launch/
 ade-host/src/ledger.rs
 ade-host/src/link/
+ade-host/src/queue/line.rs
+ade-host/src/queue/said.rs
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs

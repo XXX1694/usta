@@ -61,7 +61,12 @@ impl Part {
                 marks: OF_THE_LINKS,
                 ..NOTHING
             },
-            Part::Code | Part::Host => NOTHING,
+            Part::Code => NOTHING,
+            Part::Host => Behind {
+                actions: &["usta::NewTask"],
+                scenes: &["queue", "morning"],
+                ..NOTHING
+            },
         }
     }
 }

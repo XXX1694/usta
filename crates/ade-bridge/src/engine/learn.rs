@@ -88,6 +88,15 @@ impl Live {
         })
     }
 
+    fn is_put_to_rest_by(&self, heard: &TaskSession) -> bool {
+        let ours = &self.session;
+        let is_busy = matches!(
+            ours.agent_status,
+            AgentStatus::Working | AgentStatus::NeedsYou
+        );
+        is_busy && heard.agent_status == AgentStatus::Idle && heard.rested_at > ours.rested_at
+    }
+
     pub(super) fn learn(&mut self, heard: &TaskSession, bus: &EventBus) {
         let late = heard.updated_at <= self.session.updated_at;
         let ends = heard.agent_status.is_ended() && !self.session.agent_status.is_ended();
@@ -97,9 +106,14 @@ impl Live {
         if heard.agent_status.is_ended() {
             self.drop_checks(bus);
         }
+        let is_put_to_rest = self.is_put_to_rest_by(heard);
+        if is_put_to_rest {
+            self.leave(bus);
+        }
         let mut merged = heard.clone();
         let ours = &self.session;
-        if !heard.agent_status.is_ended() && !ours.agent_status.is_ended() {
+        let is_ended = heard.agent_status.is_ended() || ours.agent_status.is_ended();
+        if !is_ended && !is_put_to_rest {
             merged.agent_status = ours.agent_status;
             merged.does_and_asks_as(ours);
         }

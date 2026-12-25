@@ -1,5 +1,6 @@
 mod check;
 mod counted;
+mod joined;
 mod page;
 mod place;
 mod ran;

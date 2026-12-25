@@ -1,0 +1,79 @@
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use ade_host::{Stopped, holder, stop};
+
+use crate::window::{PATIENCE, Room, Window};
+
+fn told_by_ps(args: &[&str]) -> String {
+    let told = Command::new("/bin/ps").args(args).output().unwrap();
+    String::from_utf8_lossy(&told.stdout).into_owned()
+}
+
+fn left_of(room: &Room) -> Vec<String> {
+    let folder = room.folder.path().display().to_string();
+    let all = told_by_ps(&["-axww", "-o", "pid=,command="]);
+    let own = all.lines().filter(|line| line.contains(&folder));
+    own.map(str::to_owned).collect()
+}
+
+fn parent_of(process: u32) -> i32 {
+    let told = told_by_ps(&["-o", "ppid=", "-p", &process.to_string()]);
+    told.trim().parse().unwrap()
+}
+
+fn sends(signal: i32, process: i32) {
+    assert_eq!(unsafe { libc::kill(process, signal) }, 0);
+}
+
+async fn until(what: &str, is_so: impl Fn() -> bool) {
+    let begun = Instant::now();
+    while !is_so() {
+        assert!(begun.elapsed() < PATIENCE, "{what}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+async fn host_of(room: &Room) -> i32 {
+    let window = Window::opens(room).await;
+    i32::try_from(window.welcome.pid).unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_was_killed_stands_again_without_a_window() {
+    let room = Room::keeping();
+    let first = host_of(&room).await;
+    sends(libc::SIGKILL, first);
+    let is_another = || {
+        let now = holder(&room.place).unwrap();
+        now.is_some_and(|now| i32::try_from(now).unwrap() != first)
+    };
+    until("another host to stand", is_another).await;
+    let second = host_of(&room).await;
+    assert_ne!(second, first);
+    assert!(
+        parent_of(u32::try_from(second).unwrap()) > 1,
+        "it has a parent"
+    );
+    assert!(matches!(stop(&room.place).await, Ok(Stopped::Agents(0))));
+    until("nothing to be left", || left_of(&room).is_empty()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_frozen_host_is_ended_together_with_who_would_raise_it() {
+    let room = Room::keeping();
+    let host = host_of(&room).await;
+    sends(libc::SIGSTOP, host);
+    assert!(matches!(stop(&room.place).await, Ok(Stopped::ByForce)));
+    until("nothing to be left", || left_of(&room).is_empty()).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(left_of(&room), Vec::<String>::new(), "nobody raised it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_ends_the_parent_ends_the_host() {
+    let room = Room::keeping();
+    let host = host_of(&room).await;
+    sends(libc::SIGTERM, parent_of(u32::try_from(host).unwrap()));
+    until("nothing to be left", || left_of(&room).is_empty()).await;
+}

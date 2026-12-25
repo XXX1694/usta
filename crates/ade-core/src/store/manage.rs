@@ -41,6 +41,7 @@ pub(super) fn delete(connection: &Connection, id: SessionId) -> Result<(), Store
             params![id],
         )?;
     }
+    super::queue::forget_session(connection, &id)?;
     connection.execute("DELETE FROM sessions WHERE id = ?1", params![id])?;
     connection.execute(
         "INSERT OR IGNORE INTO deleted_sessions (id) VALUES (?1)",

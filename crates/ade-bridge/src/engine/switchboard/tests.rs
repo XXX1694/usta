@@ -12,11 +12,8 @@ const SILENCE: Duration = Duration::from_secs(6 * 60);
 async fn a_helper_that_says_nothing_is_noticed_on_the_round() {
     let bus = EventBus::new(256);
     let (own, incoming) = unbounded_channel();
-    let checks = Checks {
-        approvals: Approvals::at(std::path::Path::new("/nowhere")),
-        shell: "/bin/sh".to_owned(),
-        own: own.clone(),
-    };
+    let approvals = Approvals::at(std::path::Path::new("/nowhere"));
+    let checks = Checks::of(approvals, "/bin/sh", own.clone());
     let mut warnings = bus.queue(|event| match event {
         BusEvent::Trace(row) => row.kind == TraceKind::Error,
         _ => false,

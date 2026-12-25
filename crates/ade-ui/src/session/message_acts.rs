@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::back;
 use super::items::body_of;
 use crate::fill;
 use crate::ids;
@@ -20,8 +21,9 @@ use crate::words::Words as _;
 
 impl SessionView {
     fn is_led_to(&self, message: EventId, window: &Window) -> bool {
-        let is_on_the_pencil = self.walk.is_here(message.into()) && self.pencil.is_focused(window);
-        is_on_the_pencil || self.rings(message, window)
+        let signs = [&self.pencil, &self.way_back];
+        let is_on_a_sign = signs.iter().any(|sign| sign.is_focused(window));
+        self.rings(message, window) || (is_on_a_sign && self.walk.is_here(message.into()))
     }
 }
 
@@ -56,11 +58,13 @@ pub(super) fn beside_the_hour(
     window: &Window,
     cx: &Context<SessionView>,
 ) -> AnyElement {
+    let hour = back::explained(view, event, hour, cx);
     if view.is_behind() {
         return hour;
     }
     let is_led = view.is_led_to(event.id, window);
     let takes_its_place = !view.sheet().annotated();
+    let way_back = back::sign(view, event, is_led, cx);
     let acts = [pencil(view, event.id, window, cx)];
     let acts = h_flex()
         .absolute()
@@ -73,7 +77,8 @@ pub(super) fn beside_the_hour(
         })
         .when(!is_led, |acts| acts.invisible())
         .group_hover(ROW_GROUP, |acts| acts.visible())
-        .children(acts);
+        .children(acts)
+        .children(way_back);
     let hour = div().child(hour).when(takes_its_place, |hour| {
         hour.when(is_led, |hour| hour.invisible())
             .group_hover(ROW_GROUP, |hour| hour.invisible())
@@ -144,12 +149,23 @@ pub(super) fn menu(
             Some(selected) => menu.item(copies(say::editing::copy_selected(), selected)),
             None => menu,
         };
-        let view = view.clone();
+        let its = view.clone();
         let changes = PopupMenuItem::new(say::editing::change()).on_click(move |_, window, cx| {
-            view.update(cx, |view, cx| view.changes_a_message(message, window, cx));
+            its.update(cx, |view, cx| view.changes_a_message(message, window, cx));
         });
-        menu.item(copies(say::editing::copy_message(), whole.clone()))
+        let goes_back = view.read(cx).names_the_return(message, cx).map(|label| {
+            let view = view.clone();
+            PopupMenuItem::new(label).on_click(move |_, window, cx| {
+                view.update(cx, |view, cx| view.opens_the_return(message, window, cx));
+            })
+        });
+        let menu = menu
+            .item(copies(say::editing::copy_message(), whole.clone()))
             .separator()
-            .item(changes)
+            .item(changes);
+        match goes_back {
+            Some(goes_back) => menu.item(goes_back),
+            None => menu,
+        }
     }
 }

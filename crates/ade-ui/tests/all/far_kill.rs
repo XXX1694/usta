@@ -18,7 +18,7 @@ const USTA: &str = env!("CARGO_BIN_EXE_ade-ui");
 const PATIENCE: Duration = Duration::from_secs(90);
 const A_LOOK: Duration = Duration::from_millis(50);
 const SHIPS: usize = 30;
-const KILLED_AT: usize = 12;
+pub const KILLED_AT: usize = 12;
 const CONVERSATION: &str = "6020c294-1a2b-4c3d-8e9f-001122334455";
 
 const AGENT: &str = r#"#!/bin/sh
@@ -55,11 +55,11 @@ echo "the turn is over"
 exec cat
 "#;
 
-struct House {
+pub struct House {
     folder: TempDir,
 }
 
-struct Usta {
+pub struct Usta {
     process: Child,
     door: PathBuf,
 }
@@ -80,7 +80,7 @@ impl Drop for House {
     }
 }
 
-fn until<T>(what: &str, mut looks: impl FnMut() -> Option<T>) -> T {
+pub fn until<T>(what: &str, mut looks: impl FnMut() -> Option<T>) -> T {
     let begun = Instant::now();
     loop {
         if let Some(found) = looks() {
@@ -97,7 +97,7 @@ fn executable(file: &Path, text: &str) {
 }
 
 impl House {
-    fn stands() -> Self {
+    pub fn stands() -> Self {
         let house = Self {
             folder: tempfile::tempdir().unwrap(),
         };
@@ -129,19 +129,19 @@ impl House {
         house
     }
 
-    fn at(&self, name: &str) -> PathBuf {
+    pub fn at(&self, name: &str) -> PathBuf {
         self.folder.path().join(name)
     }
 
-    fn place(&self) -> Place {
+    pub fn place(&self) -> Place {
         Place::of(self.folder.path())
     }
 
-    fn store(&self) -> Store {
+    pub fn store(&self) -> Store {
         Store::open(&self.at("usta.db")).unwrap()
     }
 
-    fn opens(&self) -> Usta {
+    pub fn opens(&self) -> Usta {
         let host = Path::new(USTA).with_file_name("usta-host");
         assert!(host.is_file(), "build it first: cargo build -p ade-host");
         let door = self.at("driver");
@@ -177,7 +177,7 @@ impl House {
         usta
     }
 
-    fn sails(&self, session: SessionId) -> Vec<String> {
+    pub fn sails(&self, session: SessionId) -> Vec<String> {
         let rows = self.store().trace_events(session).unwrap();
         let commands = rows.iter().filter(|row| row.kind == TraceKind::Command);
         commands
@@ -189,7 +189,7 @@ impl House {
             .collect()
     }
 
-    fn decision(&self, session: SessionId) -> Option<Option<PermissionDecision>> {
+    pub fn decision(&self, session: SessionId) -> Option<Option<PermissionDecision>> {
         let rows = self.store().trace_events(session).unwrap();
         rows.iter().rev().find_map(|row| match &row.payload {
             TracePayload::Permission { decision, .. } => Some(*decision),
@@ -197,13 +197,13 @@ impl House {
         })
     }
 
-    fn status(&self, session: SessionId) -> AgentStatus {
+    pub fn status(&self, session: SessionId) -> AgentStatus {
         self.store().session(session).unwrap().unwrap().agent_status
     }
 }
 
 impl Usta {
-    fn tries(&self, order: &str) -> Option<Value> {
+    pub fn tries(&self, order: &str) -> Option<Value> {
         let mut stream = UnixStream::connect(&self.door).ok()?;
         stream.set_read_timeout(Some(PATIENCE)).ok()?;
         writeln!(stream, "{order}").ok()?;
@@ -212,7 +212,7 @@ impl Usta {
         serde_json::from_str(&told).ok()
     }
 
-    fn does(&self, order: &str) {
+    pub fn does(&self, order: &str) {
         let begun = Instant::now();
         loop {
             let told = self.tries(order);
@@ -224,7 +224,7 @@ impl Usta {
         }
     }
 
-    fn opens_the_form(&self) {
+    pub fn opens_the_form(&self) {
         until("the form of a new session with its project", || {
             let found = self.tries("find id:new-session-start")?;
             let button = found["elements"].get(0);
@@ -240,7 +240,7 @@ impl Usta {
         });
     }
 
-    fn dies(mut self) {
+    pub fn dies(mut self) {
         self.process.kill().unwrap();
         self.process.wait().unwrap();
     }

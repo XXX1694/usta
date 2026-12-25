@@ -14,6 +14,7 @@ case "$stage" in
   *) echo "unexpected folder: $stage" >&2; exit 1 ;;
 esac
 mkdir -p "$stage"
+"$root/scripts/release/sign.sh" "$app/Contents/MacOS/usta-host"
 "$root/scripts/release/sign.sh" "$app"
 
 again() {

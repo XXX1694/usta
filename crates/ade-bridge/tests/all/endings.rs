@@ -3,8 +3,9 @@
 use std::path::Path;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, BusEvent, GateStatus, ProjectId, TaskSession};
+use ade_core::{AgentStatus, BusEvent, GateStatus, ProjectId, SessionChange, TaskSession};
 use ade_project::{Approvals, Check, Gates};
+use ade_words::Told;
 use serde_json::json;
 
 use crate::support::{self, Rig, bash, rig};
@@ -116,4 +117,59 @@ async fn a_new_prompt_does_not_leave_the_checks_running_in_the_header() {
         .await;
     assert_eq!(asked.gate_status, GateStatus::NotRun);
     assert_eq!(asked.agent_status, AgentStatus::Working);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_of_an_agent_that_is_gone_is_over_when_its_host_says_so() {
+    let mut rig = rig().await;
+    rig.told("SessionStart", json!({ "source": "startup" }))
+        .await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Fix it" }))
+        .await;
+    let begins_again = json!({ "source": "resume" });
+    from_the_window(&mut rig, |session| session.agent_status = AgentStatus::Idle).await;
+    rig.told("SessionStart", begins_again.clone()).await;
+    let known = rig.latest_session();
+    assert_eq!(known.agent_status, AgentStatus::Working, "an old copy");
+
+    let rest = SessionChange::Settled {
+        status: AgentStatus::Idle,
+        note: Told::Resuming.into(),
+        trouble: None,
+    };
+    from_the_window(&mut rig, |session| *session = rest.on(session).unwrap()).await;
+    rig.told("SessionStart", begins_again).await;
+    let known = rig.latest_session();
+    assert_eq!(known.agent_status, AgentStatus::Idle);
+    rig.told("UserPromptSubmit", json!({ "prompt": "continue" }))
+        .await;
+    assert_eq!(rig.latest_session().agent_status, AgentStatus::Working);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_that_was_paused_goes_on_and_ends_like_any_other() {
+    let mut rig = rig().await;
+    rig.told("SessionStart", json!({ "source": "startup" }))
+        .await;
+    rig.told("UserPromptSubmit", json!({ "prompt": "Fix it" }))
+        .await;
+    let (halts, id) = (rig.bridge.halts(), rig.session.id);
+    halts.stops(id, "the reserve is kept");
+    let call = support::hook("PreToolUse", bash("toolu_1", "ls"));
+    let (_, told) = rig.send("/ask/PreToolUse", &call).await;
+    assert!(told.contains("\"continue\":false"), "{told}");
+    rig.quiet().await;
+    let rest = SessionChange::Settled {
+        status: AgentStatus::Idle,
+        note: Told::PlanLimit.into(),
+        trouble: None,
+    };
+    from_the_window(&mut rig, |session| *session = rest.on(session).unwrap()).await;
+    halts.lets_go_on(id);
+    let goes_on = json!({ "prompt": "continue" });
+    let working = rig.told("UserPromptSubmit", goes_on).await;
+    assert_eq!(working.agent_status, AgentStatus::Working);
+    let (_, ended) = rig.stops("It is done", &[]).await;
+    assert_eq!(ended.agent_status, AgentStatus::Idle);
+    assert!(ended.rested_at > working.turn_started_at, "{ended:?}");
 }

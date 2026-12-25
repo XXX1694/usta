@@ -12,6 +12,7 @@ use super::aside::{Aside, Extent};
 use super::first_tasks::FirstTasks;
 use super::groups::HomeKey;
 use super::left_open::LeftOpen;
+use super::queued::Queued;
 use super::teams::TeamsOf;
 
 const ENDED_LIMIT: usize = 8;
@@ -34,6 +35,7 @@ pub enum Change {
     Committed(SessionId),
     HistoryRenewed,
     AnswerLost(EventId),
+    Queue,
 }
 
 #[derive(Debug, Default)]
@@ -49,6 +51,7 @@ pub struct CockpitState {
     first_tasks: FirstTasks,
     pub(super) left_open: LeftOpen,
     runs_since: DateTime<Utc>,
+    queue: Queued,
 }
 
 fn was_cut_off(session: &TaskSession) -> bool {
@@ -78,6 +81,10 @@ impl CockpitState {
             true => event,
             false => event.settled(),
         }
+    }
+
+    pub fn queue(&self) -> &Queued {
+        &self.queue
     }
 
     pub fn projects(&self) -> &[Arc<Project>] {
@@ -254,7 +261,11 @@ impl CockpitState {
                     changes.push(Change::TimelineTrimmed(session));
                 }
             }
-            _ => {}
+            other => {
+                if self.queue.hears(other) {
+                    changes.push(Change::Queue);
+                }
+            }
         }
     }
 

@@ -116,6 +116,7 @@ impl Mend {
             Mend::OpenApp(_, program) => program.label(),
             Mend::ShowTheApp(_) => say::common::show_in_finder(),
             Mend::OpenHistory(Opening::Again) => say::common::try_again(),
+            Mend::OpenHistory(Opening::WithANewHost) => say::fault::restart_the_host(),
             Mend::OpenHistory(Opening::Anew) => say::fault::start_new_history(),
             Mend::OpenHistory(Opening::Back(_)) => say::fault::go_back(),
             Mend::GoBack(_) => say::fault::use_copy_dots(),

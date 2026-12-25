@@ -233,4 +233,23 @@ impl Cockpit {
         })
         .detach();
     }
+
+    pub(super) fn lets_go_of(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        self.backs.forget(id);
+        self.links.forget(id);
+        self.repairs.forget(id);
+        self.sharing.forget(id);
+        self.servers.forget(id);
+        self.loaded.remove(&id);
+        self.pages.forget(id);
+        self.turns.forget(id);
+        self.pinned.retain(|pinned| *pinned != id);
+        if !self.leaves_its_column(id) && self.selected == Some(id) {
+            self.selected = None;
+            self.view = CenterView::Home;
+        }
+        self.terminals
+            .update(cx, |terminals, cx| terminals.forget(id, cx));
+        self.release_device(id, cx);
+    }
 }

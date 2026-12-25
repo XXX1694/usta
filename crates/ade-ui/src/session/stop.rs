@@ -11,7 +11,7 @@ impl SessionView {
             .cockpit
             .update(cx, |cockpit, cx| cockpit.interrupt(session, cx));
         if stopped {
-            self.hold_queue(session);
+            self.hold_queue(session, cx);
             cx.notify();
         }
         stopped

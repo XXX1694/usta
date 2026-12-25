@@ -143,6 +143,10 @@ async fn what_the_window_wants_written_is_written_once_and_answered() {
             session: kept.id,
             words: words.clone(),
         },
+        StoreAsk::LendPort {
+            copy: "/copies/harbor/1".into(),
+            first: 42_000,
+        },
         StoreAsk::Rehouse {
             project: ade_core::ProjectId::new(),
             old: "/work/harbor".into(),
@@ -159,6 +163,8 @@ async fn what_the_window_wants_written_is_written_once_and_answered() {
     assert_eq!(found.given_title.as_deref(), Some("Given by hand"));
     assert_eq!(reads.session(gone.id).unwrap(), None);
     assert_eq!(reads.unsent().unwrap().get(&kept.id), Some(&words));
+    let lent = [(42_000, "/copies/harbor/1".into())];
+    assert_eq!(reads.ports_lent().unwrap(), lent);
 }
 
 #[tokio::test(flavor = "multi_thread")]

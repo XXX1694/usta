@@ -12,7 +12,9 @@ use crate::frame::Frame;
 use crate::greeting::{greets, is_the_host_behind};
 use crate::lock::{holder, is_held};
 use crate::place::Place;
-use crate::processes::{children_of, groups_in, is_anybody_in, is_named_as_a_host, number};
+use crate::processes::{
+    children_of, groups_in, is_anybody_in, is_named_as_a_host, number, raiser_of,
+};
 use crate::seats::{Seat, Seats};
 use crate::serve::BUILD;
 use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
@@ -20,6 +22,7 @@ use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, When, WireError};
 const GOES_BY_ITSELF: Duration = Duration::from_secs(3);
 const DIES: Duration = Duration::from_secs(2);
 const ANSWERS: Duration = Duration::from_secs(8);
+const WRITES_ITS_LAST: Duration = Duration::from_secs(10);
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
 
 #[derive(Debug, thiserror::Error)]
@@ -88,6 +91,10 @@ pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
         Ok(Err(StopError::Wire(error))) => return Err(error.into()),
         _ => {}
     }
+    let is_leaving = !place.socket.exists();
+    if is_leaving && is_free(place, WRITES_ITS_LAST).await? {
+        return Ok(Stopped::Agents(0));
+    }
     forces(place).await
 }
 
@@ -135,8 +142,9 @@ async fn forces(place: &Place) -> Result<Stopped, StopError> {
         return Err(StopError::Stranger(process));
     }
     let sessions = children_of(process);
+    let raiser = raiser_of(process);
     for signal in [libc::SIGTERM, libc::SIGKILL] {
-        if let Some(process) = number(process) {
+        for process in raiser.into_iter().chain([process]).filter_map(number) {
             unsafe { libc::kill(process, signal) };
         }
         if is_free(place, GOES_BY_ITSELF + DIES).await? {

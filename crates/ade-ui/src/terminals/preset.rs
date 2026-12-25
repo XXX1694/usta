@@ -3,7 +3,6 @@ use std::path::PathBuf;
 use ade_core::{AgentKind, TaskSession};
 use ade_host::launch::{CLAUDE, CODEX, Conversation, Kit, OF_THE_SESSION, ToolKit, tab_line};
 use ade_terminal::Command;
-use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Host<'a> {
@@ -23,19 +22,19 @@ impl<'a> From<&'a str> for Host<'a> {
 }
 
 impl Host<'_> {
-    fn kit(self, tools: Option<Offer<'_>>) -> Kit {
+    pub(super) fn kit(self, tools: Option<Offer<'_>>) -> Kit {
         Kit {
             shell: self.shell.to_owned(),
             claude: self.claude.to_owned(),
             status_line: self.settings.map(str::to_owned),
             tools: tools.map(|offer| offer.server.kit(offer.unasked)),
             compact_at: tools.and_then(|offer| offer.compact_at),
+            pins: Vec::new(),
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Preset {
     Shell,
     Claude,
@@ -50,6 +49,19 @@ impl Preset {
         Preset::ClaudeContinue,
         Preset::Codex,
     ];
+
+    pub(super) fn told(self) -> &'static str {
+        match self {
+            Preset::Shell => "shell",
+            Preset::Claude => "claude",
+            Preset::ClaudeContinue => "claude_continue",
+            Preset::Codex => "codex",
+        }
+    }
+
+    pub(super) fn called(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|preset| preset.told() == name)
+    }
 
     pub fn label(self) -> &'static str {
         match self {

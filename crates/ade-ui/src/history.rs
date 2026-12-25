@@ -6,6 +6,7 @@ use std::sync::Arc;
 use ade_words as say;
 use gpui_kit::{AnyWindowHandle, App, AsyncApp, Entity, WeakEntity, Window};
 
+use crate::closed::Part;
 use crate::cockpit::{Cockpit, Door};
 use crate::quit;
 use crate::release;
@@ -90,6 +91,14 @@ impl Gate {
     async fn open(self, opening: Opening, cx: &mut AsyncApp) {
         let opened = match opening {
             Opening::Again => self.keeper.open().await,
+            Opening::WithANewHost => {
+                let is_for_good = !Part::Host.is_open();
+                if self.keeper.ends_its_host(is_for_good).await && is_for_good {
+                    cx.update(|cx| cx.restart());
+                    return;
+                }
+                self.keeper.open().await
+            }
             Opening::Anew => self.keeper.begin_anew().await,
             Opening::Back(copy) => self.keeper.go_back(copy).await,
         };

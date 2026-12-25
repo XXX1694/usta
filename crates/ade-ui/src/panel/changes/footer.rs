@@ -154,7 +154,7 @@ impl Panel {
     }
 
     pub(super) fn a_fault_yields(&self, view: &GitView, cx: &App) -> bool {
-        let commits_next = self.leads_with_commit(cx) && !view.files.is_empty();
+        let commits_next = self.leads_with_commit(cx) && view.has_a_commit();
         self.yields(cx) || commits_next
     }
 

@@ -28,6 +28,13 @@ impl Seat {
         matches!(self, Seat::FoundThere(..))
     }
 
+    pub(crate) fn host(&self) -> Option<Arc<Link>> {
+        match self {
+            Seat::Here => None,
+            Seat::AtTheHost(link, ..) | Seat::FoundThere(link, _) => Some(Arc::clone(link)),
+        }
+    }
+
     pub(crate) fn ends(&self) {
         if let Seat::FoundThere(link, terminal) = self {
             link.ends(*terminal);
@@ -53,20 +60,31 @@ fn program() -> Option<PathBuf> {
     Some(own.with_file_name(PROGRAM)).filter(|program| program.is_file())
 }
 
+fn its_program(place: &Place) -> PathBuf {
+    let host = ade_host::holder(place).ok().flatten();
+    let program = host.and_then(ade_host::program_of_the_host);
+    program.unwrap_or_else(|| PathBuf::from(PROGRAM))
+}
+
 pub fn link_to_the_host(
     runtime: &Handle,
     data: &Path,
     store: &Path,
     bus: &EventBus,
 ) -> Option<Arc<Link>> {
-    if !Part::Host.is_open() {
+    let place = Place::of(data).keeping(store);
+    let holds_the_store = ade_host::is_held(&place).unwrap_or(false);
+    if !Part::Host.is_open() && !holds_the_store {
         return None;
     }
-    let Some(program) = program() else {
-        tracing::error!("the host does not lie beside Usta, terminals open here");
-        return None;
+    let program = match program() {
+        Some(program) => program,
+        None if holds_the_store => its_program(&place),
+        None => {
+            tracing::error!("the host does not lie beside Usta, terminals open here");
+            return None;
+        }
     };
-    let place = Place::of(data).keeping(store);
     let place = match journal::folder() {
         Some(folder) => place.noting_in(folder),
         None => place,

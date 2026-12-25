@@ -10,7 +10,7 @@ const LINES_OF_A_FOOT: usize = 4;
 const ROWS_AFTER_A_LIST: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Reading {
+pub enum Reading {
     Rests,
     Asks,
     Unclear,
@@ -122,14 +122,14 @@ fn takes_a_message(lines: &[String]) -> bool {
     first.is_some_and(|row| row.text.starts_with(SIGNS))
 }
 
-pub(crate) struct Screen {
+pub struct Screen {
     lines: Vec<String>,
     rules: Vec<usize>,
     is_a_box: bool,
 }
 
 impl Screen {
-    pub(crate) fn of(lines: &[String]) -> Self {
+    pub fn of(lines: &[String]) -> Self {
         let rules = rules(lines);
         Self {
             lines: lines.iter().map(|line| unboxed(line)).collect(),
@@ -153,7 +153,7 @@ impl Screen {
         }
     }
 
-    pub(crate) fn reading(&self) -> Reading {
+    pub fn reading(&self) -> Reading {
         if self.rules.is_empty() {
             return match names_a_way_out(&self.lines) || ends_with_a_list(&self.lines) {
                 true => Reading::Asks,
@@ -174,7 +174,7 @@ impl Screen {
         Reading::Unclear
     }
 
-    pub(crate) fn question(&self) -> String {
+    pub fn question(&self) -> String {
         [self.between(), self.below()].concat().join("\n")
     }
 }
@@ -187,7 +187,8 @@ mod tests {
     use super::*;
 
     fn screens(kind: &str) -> Vec<(String, Vec<String>)> {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cli-screens");
+        let folder =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../ade-ui/tests/fixtures/cli-screens");
         let mut found: Vec<(String, Vec<String>)> = fs::read_dir(folder.join(kind))
             .unwrap()
             .map(|entry| {
