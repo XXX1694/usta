@@ -58,6 +58,7 @@ mod services;
 mod setup;
 mod sharing;
 mod side;
+mod side_talk;
 mod slots;
 mod small;
 mod spoken;
@@ -72,6 +73,7 @@ mod trouble;
 mod undo;
 mod unopened;
 mod unsent;
+mod waits;
 mod whereabouts;
 
 use std::collections::{HashMap, HashSet};
@@ -124,7 +126,8 @@ pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
 pub use sharing::{Does, Edited, Hand, Where};
-pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use side_talk::{Answered, SideQuestion, question_beside};
+pub use slots::{Along, Fork, Forks, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
 pub(crate) use stand_in::{pretended, pretended_merge};
@@ -132,6 +135,7 @@ pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub(crate) use waits::{PanelStood, Place};
 
 use crate::board::Desk;
 use crate::bridge;
@@ -214,6 +218,7 @@ pub struct Cockpit {
     stand_ins: stand_in::StandIns,
     unopened: unopened::Unopened,
     at_the_host: queued::AtTheHost,
+    side_talks: side_talk::SideTalks,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -297,6 +302,7 @@ impl Cockpit {
             stand_ins: stand_in::StandIns::default(),
             unopened: unopened::Unopened::default(),
             at_the_host: queued::AtTheHost::default(),
+            side_talks: side_talk::SideTalks::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,

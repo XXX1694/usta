@@ -55,6 +55,7 @@ pub mod trouble;
 pub mod unsent;
 mod untitled;
 pub mod veil;
+mod whisper;
 pub mod wire;
 pub mod wish;
 
@@ -134,4 +135,5 @@ pub use trace::{
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
+pub use whisper::Whisper;
 pub use wish::Wish;

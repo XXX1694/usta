@@ -359,6 +359,7 @@ pub mod width {
     pub const CARD_SAMPLE: Size = at(760.);
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
+    pub const SIDE_TALK: Size = at(380.);
     pub const CHOICES: Size = at(464.);
     pub const EFFORT: Size = at(104.);
     pub const FOLDER: Size = at(88.);

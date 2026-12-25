@@ -15,7 +15,7 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 | `⌘R` / `⌘.` | Run / stop the project |
 | ``⌃` `` / ``⌃⇧` `` | Terminal / new terminal tab |
 | `⌘⇧D` | Device board |
-| `⌘⇧A` | The next session that needs you |
+| `⌘⇧A` | Through everything that waits for you, one after another; again puts one off |
 | `⌘⇧G` | Commit |
 | `⌘⇧T` | The team |
 | `⌘⇧E` | Model, effort and permissions |

@@ -44,6 +44,7 @@ impl Cockpit {
         self.hear_the_points(&batch, cx);
         self.follow_edits(&batch, now(cx));
         self.hear_proofs(&batch);
+        self.hear_what_is_beside(&batch, cx);
         self.hear_prs(&batch, cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);

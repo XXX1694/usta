@@ -34,6 +34,7 @@ use crate::sidebar::Sidebar;
 use crate::theme::layout;
 use crate::toasts::{self, Side, Toast};
 use crate::tokens::space;
+use crate::triage::Triage;
 
 mod apart;
 mod beside;
@@ -42,6 +43,7 @@ mod drops;
 mod holds;
 mod notes;
 mod parts;
+mod passes;
 mod remembers;
 mod slide;
 mod way_back;
@@ -59,6 +61,7 @@ pub struct Shell {
     beside_focus: FocusHandle,
     halves: Halves,
     panel: Entity<Panel>,
+    triage: Entity<Triage>,
     apart: Option<Stand>,
     window: AnyWindowHandle,
     _opening: Task<()>,
@@ -171,6 +174,7 @@ impl Shell {
                 this.shows_the_panel_window(wanted.types, cx);
             }),
         ];
+        let triage = Self::follows_the_triage((&cockpit, &session, &panel), window, cx);
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         let around = Around {
             sidebar: sidebar.clone(),
@@ -188,6 +192,7 @@ impl Shell {
             beside,
             beside_focus,
             halves: Halves::default(),
+            triage,
             panel,
             apart: None,
             window: window.window_handle(),
@@ -346,6 +351,7 @@ impl Render for Shell {
             .bg(theme.background)
             .text_color(theme.foreground)
             .on_modifiers_changed(cx.listener(Self::holds_a_key))
+            .capture_key_up(cx.listener(Self::lets_go_of_a_key))
             .capture_any_mouse_down(cx.listener(Self::stays_here))
             .on_drag_move(carried::wakes_the_pointer)
             .on_drag_move(cx.listener(Self::carried_over))

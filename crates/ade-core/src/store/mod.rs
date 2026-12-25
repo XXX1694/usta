@@ -5,6 +5,7 @@ mod codec;
 mod copies;
 mod details;
 mod forge;
+mod fork;
 mod handoff;
 mod hurry;
 mod made;
@@ -195,6 +196,7 @@ impl Store {
                 | BusEvent::GoBack(_)
                 | BusEvent::Proof(_)
                 | BusEvent::AgentSpent(..)
+                | BusEvent::Whisper(..)
                 | BusEvent::Forge(..)
                 | BusEvent::Mends(..)
                 | BusEvent::Mending(..)

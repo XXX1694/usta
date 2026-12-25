@@ -1,6 +1,7 @@
 mod along;
 mod arrival;
 mod clearing;
+mod forking;
 mod merging;
 mod problem;
 mod resuming;
@@ -21,6 +22,7 @@ use gpui_kit::{App, AppContext as _, Context, Window};
 pub use self::along::Along;
 use self::arrival::Vantage;
 pub use self::clearing::LeftBehind;
+pub use self::forking::{Fork, Forks};
 use self::problem::{Problem, told};
 use self::surveys::Surveys;
 use self::work::explain;
@@ -59,6 +61,7 @@ pub(super) struct Slots {
     arriving: HashSet<SessionId>,
     problems: HashMap<ProjectId, Problem>,
     along: HashMap<SessionId, Along>,
+    forking: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

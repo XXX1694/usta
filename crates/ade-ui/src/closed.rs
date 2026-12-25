@@ -19,6 +19,9 @@ pub enum Part {
     Code,
     Links,
     Schedule,
+    Triage,
+    Fork,
+    SideTalk,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -55,12 +58,19 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Schedule];
+    pub const ALL: [Part; 6] = [
+        Part::Code,
+        Part::Links,
+        Part::Schedule,
+        Part::Triage,
+        Part::Fork,
+        Part::SideTalk,
+    ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule => !IS_RELEASED.get(),
-            Part::Links => true,
+            Part::Code | Part::Schedule | Part::SideTalk => !IS_RELEASED.get(),
+            Part::Links | Part::Triage | Part::Fork => true,
         }
     }
 
@@ -83,6 +93,19 @@ impl Part {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
+                ..NOTHING
+            },
+            Part::Triage => Behind {
+                marks: &[ids::TRIAGE],
+                ..NOTHING
+            },
+            Part::Fork => Behind {
+                actions: &["usta::ContinueApart"],
+                ..NOTHING
+            },
+            Part::SideTalk => Behind {
+                actions: &["usta::AskOnTheSide"],
+                marks: &[ids::SIDE_SHEET],
                 ..NOTHING
             },
             Part::Schedule => Behind {
@@ -219,7 +242,7 @@ mod tests {
         assert!(Part::Code.is_open() && Part::Links.is_open());
         as_in_a_release(|| {
             assert!(!Part::Code.is_open(), "the editor is not ready");
-            assert!(Part::Links.is_open(), "this one is ready");
+            assert!([Part::Links, Part::Triage, Part::Fork].map(Part::is_open) == [true; 3]);
         });
         assert!(Part::Code.is_open(), "and only while it looks");
     }

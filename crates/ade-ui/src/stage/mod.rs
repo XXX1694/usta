@@ -8,6 +8,7 @@ mod minute;
 mod phones;
 mod road;
 mod services;
+mod side_talk;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -262,6 +263,7 @@ fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) ->
                 }
                 ForTheStage::Commit(session, message) => stage.commits(session, &message, cx),
                 ForTheStage::Push(session) => stage.goes_to(road::Place::Pushed, session, cx),
+                ForTheStage::Prompt(id, text) if side_talk::asks(&text) => Stage::whispers(id, cx),
                 ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
                 ForTheStage::Prompt(session, text) => {
                     let events = stage.player.prompt(session, &text);

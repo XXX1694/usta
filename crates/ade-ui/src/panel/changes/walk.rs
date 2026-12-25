@@ -257,6 +257,21 @@ impl Panel {
         lines.get(at).and_then(place_of)
     }
 
+    pub(crate) fn is_read_from_the_top(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let session = view.session_of_the_panel();
+        let followed = session.and_then(|session| {
+            let git = view.git_of(session)?;
+            self.sheet_of(session.id, git, cx)
+        });
+        let focus = match followed {
+            Some(_) => self.review.sheet.top(cx),
+            None => self.review.walk.focus().clone(),
+        };
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
     pub(super) fn back_to_the_line(&self, window: &mut Window, cx: &mut App) {
         if window.last_input_was_keyboard() {
             window.focus(self.review.walk.focus(), cx);

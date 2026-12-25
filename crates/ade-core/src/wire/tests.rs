@@ -24,8 +24,9 @@ use crate::session::{Stage, TaskSession};
 use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::whisper::Whisper;
 
-const KINDS: [&str; 22] = [
+const KINDS: [&str; 23] = [
     "activity",
     "agent_spent",
     "change",
@@ -48,6 +49,7 @@ const KINDS: [&str; 22] = [
     "session",
     "session_deleted",
     "trace",
+    "whisper",
 ];
 
 fn name(event: &BusEvent) -> &'static str {
@@ -64,6 +66,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Whisper(..) => "whisper",
         BusEvent::Forge(..) => "forge",
         BusEvent::Mends(..) => "mends",
         BusEvent::Mending(..) => "mending",
@@ -173,6 +176,13 @@ fn one_of_each() -> Vec<BusEvent> {
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
         BusEvent::Mends(id, Arc::new(MendAsk::On(mending.pr.clone()))),
         BusEvent::Mending(id, Some(Arc::new(mending))),
+        BusEvent::Whisper(
+            id,
+            Arc::new(Whisper {
+                agent: "a3b2".to_owned(),
+                text: "heron".to_owned(),
+            }),
+        ),
         BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),

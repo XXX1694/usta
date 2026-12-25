@@ -1,5 +1,6 @@
 mod actions;
 pub(crate) mod along;
+mod apart;
 mod arrivals;
 pub(crate) mod back;
 pub(crate) mod beside;
@@ -42,6 +43,7 @@ mod message_acts;
 pub(crate) mod notice;
 mod pages;
 mod pair;
+mod passing;
 mod paths;
 mod prompt;
 pub(crate) mod queue;
@@ -54,6 +56,7 @@ mod setting;
 mod settling;
 pub(crate) mod sheet;
 pub(crate) mod shelf;
+mod side_talk;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
 mod standing;
@@ -87,7 +90,7 @@ use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Context, Entity, FocusHandle, FollowMode, ListAlignment, ListState, Pixels, Subscription,
-    Window,
+    WeakEntity, Window,
 };
 
 use crate::board::Moved;
@@ -100,6 +103,7 @@ use crate::steady::Steady;
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
+use crate::triage::Triage;
 use crate::widgets::quiet;
 use crew::Crews;
 
@@ -159,6 +163,8 @@ pub struct SessionView {
     pair: pair::Paired,
     life: life::Life,
     pointed: Option<EventId>,
+    triage: Option<WeakEntity<Triage>>,
+    side_sheet: side_talk::SideSheet,
     _subscriptions: [Subscription; 11],
 }
 
@@ -297,6 +303,8 @@ impl SessionView {
             pair: pair::Paired::default(),
             life: life::Life::default(),
             pointed: None,
+            triage: None,
+            side_sheet: side_talk::SideSheet::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -347,6 +355,7 @@ impl Render for SessionView {
         let sheet = self.sheet();
         let is_aside = self.cockpit.read(cx).shows_the_chat_aside();
         let head = (!is_aside).then(|| self.head(&session, project.as_deref(), window, cx));
+        let side_sheet = self.side_sheet(&session, sheet, window, cx);
         v_flex()
             .relative()
             .size_full()
@@ -356,6 +365,7 @@ impl Render for SessionView {
                 cx.entity(),
             ))
             .children(head.map(IntoElement::into_any_element))
+            .children(self.strip_of_the_triage(sheet, window, cx))
             .children(tasks::checklist(
                 &session,
                 (
@@ -385,7 +395,8 @@ impl Render for SessionView {
                             .map(|queue| sheet.row(None, queue)),
                     )
                     .children(has_a_line.then(|| self.status(&session, since, window, cx)))
-                    .child(sheet.row(None, composer::composer(self, &session, window, cx))),
+                    .child(sheet.row(None, composer::composer(self, &session, window, cx)))
+                    .children(side_sheet),
             )
             .into_any_element()
     }

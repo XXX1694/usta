@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::Store;
@@ -37,6 +38,11 @@ pub enum StoreAsk {
     ChangeOver {
         file: PathBuf,
     },
+    Fork {
+        from: SessionId,
+        until: Option<DateTime<Utc>>,
+        fork: Box<TaskSession>,
+    },
     LendPort {
         copy: PathBuf,
         first: u16,
@@ -68,6 +74,7 @@ impl Store {
                 new,
                 stay,
             } => self.rehouse_sessions(*project, old, new, stay).map(drop),
+            StoreAsk::Fork { from, until, fork } => self.fork_session(*from, *until, fork),
             StoreAsk::LendPort { copy, first } => self.lend_port(copy, *first).map(drop),
             StoreAsk::FreePort { copy } => self.free_port_of(copy),
             StoreAsk::Pr { session, followed } => match followed {

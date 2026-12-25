@@ -59,5 +59,6 @@ mod team_ends;
 mod tools;
 mod transcript;
 mod troubles;
+mod whisper;
 mod who_is_first;
 mod words;

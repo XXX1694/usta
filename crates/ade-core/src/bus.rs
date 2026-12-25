@@ -23,6 +23,7 @@ use crate::session::TaskSession;
 use crate::spent::AgentSpent;
 use crate::trace::TraceEvent;
 use crate::veil::Values;
+use crate::whisper::Whisper;
 
 pub use crossing::{Arrives, Crossing, Way};
 
@@ -42,6 +43,7 @@ pub enum BusEvent {
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    Whisper(SessionId, Arc<Whisper>),
     Forge(SessionId, Option<Arc<Followed>>),
     Mends(SessionId, Arc<MendAsk>),
     Mending(SessionId, Option<Arc<Mending>>),
@@ -69,6 +71,7 @@ impl BusEvent {
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
             | BusEvent::AgentSpent(..)
+            | BusEvent::Whisper(..)
             | BusEvent::Forge(..)
             | BusEvent::Mends(..)
             | BusEvent::Mending(..)

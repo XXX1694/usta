@@ -6,6 +6,7 @@ mod collect;
 mod committed;
 mod diff;
 mod discard;
+mod edits;
 mod error;
 mod foresight;
 mod halfway;
@@ -58,6 +59,7 @@ pub use collect::{Collected, Fate};
 pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
+pub use edits::bring_edits;
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{

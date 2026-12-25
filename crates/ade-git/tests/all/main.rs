@@ -13,6 +13,7 @@ mod checks_that_stash;
 mod commit_hooks;
 mod commit_seen;
 mod diff;
+mod edits;
 mod foreseen;
 mod history;
 mod history_edges;

@@ -111,6 +111,7 @@ mod tokens;
 pub mod tongue;
 mod tools;
 pub mod trash;
+pub mod triage;
 mod trouble;
 pub(crate) mod turning;
 mod widgets;

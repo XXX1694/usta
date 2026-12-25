@@ -1,5 +1,6 @@
 mod about;
 mod agents;
+mod copies;
 mod host;
 mod preset;
 mod relay;
@@ -18,6 +19,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Focusable, Subscription, Window};
 
 use self::agents::Origin;
+pub use self::copies::Copier;
 pub use self::host::{Seat, link_to_the_host};
 pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,

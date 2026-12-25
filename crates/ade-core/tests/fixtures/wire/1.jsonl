@@ -20,3 +20,4 @@
 {"event":"mending","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"pr":{"repo":{"kind":"github","domain":"github.com","path":"harbor/app"},"number":42},"head":"3f9c2ab7","stand":{"type":"waits","to":{"plan":"2026-12-25T00:20:28.545Z"}}}]}
 {"event":"queue_routine","of":{"id":"01a2aa92-0f01-70e7-b20f-bae0b2a0c003","draft":{"task":{"project_id":"01a2aa92-0f01-70e7-b20f-bac39cd53979","text":"Check the dependencies","place":{"kind":"new_copy"},"check":{"kind":"project"},"after":{"kind":"now"},"model":"opus","effort":"high","mode":"default","phone":false},"days":{"on":"Mon"},"clock":"09:00:00"},"is_on":true,"since":"2026-12-25T21:00:00Z","created_at":"2026-12-25T21:00:00Z"}}
 {"event":"queue_routine_removed","of":"01a2aa92-0f01-70e7-b20f-bae0b2a0c003"}
+{"event":"whisper","of":["01a2aa92-0f01-70e7-b20f-bac2fe0f87a9",{"agent":"a3b238cafe874c7c4","text":"In cart.rs"}]}
