@@ -1,5 +1,8 @@
 use std::sync::Arc;
 
+use crate::support::pointer::bounds;
+use crate::support::repo::lines;
+use crate::support::review::desk;
 use crate::support::settings::click;
 use crate::support::{feed, frame, open, open_session, project, session, trace};
 use ade_core::{AgentStatus, BusEvent, TaskSession, TraceEvent, TraceKind, TracePayload};
@@ -103,4 +106,21 @@ fn only_the_changed_files_in_view_are_built_and_the_rest_come_with_scrolling(
             "what was marked as viewed stays so"
         );
     });
+}
+
+#[gpui_kit::test]
+fn a_file_that_comes_above_does_not_move_the_one_being_read(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.write(cx, "src/middle.txt", &lines(300), 1);
+    desk.write(cx, "src/zoo.txt", &lines(300), 1);
+    frame(cx);
+    wheel(cx, -900.);
+    let read = ids::changed_file("src/middle.txt");
+    let stands = |cx: &mut VisualTestContext| f32::from(bounds(cx, read.clone()).unwrap().top());
+    let was = stands(cx);
+    desk.write(cx, "src/above.txt", &lines(40), 1);
+    frame(cx);
+    let is = stands(cx);
+    assert!((is - was).abs() < 1., "it stood at {was}, it is at {is}");
 }
