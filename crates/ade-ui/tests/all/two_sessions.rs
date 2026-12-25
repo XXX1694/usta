@@ -253,7 +253,7 @@ fn enter_and_stop_reach_only_the_active_agent(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_column_closes_with_its_session_and_the_other_stays(cx: &mut TestAppContext) {
-    let mut desk = side_by_side(cx);
+    let desk = side_by_side(cx);
     let (splits, table) = (desk.splits.id, desk.table.id);
     press(desk.cx, "cmd-shift-\\");
     pass(STANDS, desk.cx);
