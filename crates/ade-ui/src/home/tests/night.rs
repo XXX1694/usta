@@ -129,7 +129,7 @@ fn a_night(cx: &mut TestAppContext) -> (Desk<'_>, Slept, [TaskSession; 2]) {
 #[gpui_kit::test]
 fn the_night_is_a_ladder_in_the_order_of_time(cx: &mut TestAppContext) {
     let (mut desk, night, [works, asks]) = a_night(cx);
-    let order = [1, 0, 2, 3].map(|at| ids::queue_over_line(night.tasks[at].id));
+    let order = [1, 0, 2, 3].map(|at| ids::queue_over(night.tasks[at].id));
     let tops = order.map(|row| desk.top_of(row));
     assert!(tops.is_sorted_by(|one, next| one < next), "{tops:?}");
     let question = desk.top_of(ids::session_menu("home", asks.id));
@@ -148,7 +148,7 @@ fn the_night_is_a_ladder_in_the_order_of_time(cx: &mut TestAppContext) {
 fn a_task_of_the_night_unfolds_in_its_place(cx: &mut TestAppContext) {
     let (mut desk, night, _) = a_night(cx);
     let first = night.tasks[1].clone();
-    let next = ids::queue_over_line(night.tasks[0].id);
+    let next = ids::queue_over(night.tasks[0].id);
     assert!(!desk.words_of(&first).contains("$2.80"));
     let was = desk.top_of(next.clone());
     desk.click(ids::queue_over(first.id));

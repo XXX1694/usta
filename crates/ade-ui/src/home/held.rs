@@ -8,7 +8,7 @@ use super::Entry;
 use super::wants::{Choice, Wants};
 use crate::motion::opened;
 use crate::session::cards::Rest;
-use crate::tokens::motion::{LEAVES, OPENS, REPEAT, REST};
+use crate::tokens::motion::{OPENS, REPEAT, REST};
 use crate::tokens::waits::ANSWER_ON_HOME_STANDS;
 
 #[derive(Clone, Copy)]
@@ -166,7 +166,7 @@ impl Held {
     }
 
     pub(super) fn folding(&mut self, at: Instant) -> Option<Folding> {
-        let is_over = |it: &mut Folding| at.saturating_duration_since(it.since) >= LEAVES;
+        let is_over = |it: &mut Folding| at.saturating_duration_since(it.since) >= OPENS;
         self.folding.take_if(is_over);
         self.folding.clone()
     }

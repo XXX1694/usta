@@ -7,7 +7,7 @@ use super::choice::option;
 use super::granting::told;
 use super::held::Folding;
 use crate::cockpit::Cockpit;
-use crate::motion::Edge;
+use crate::motion::{Edge, now, opened};
 use crate::signal::Told;
 use crate::tokens::{Type, kit, size, space};
 
@@ -52,18 +52,20 @@ impl Folding {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let edge = Edge::shown(false, Some(self.since), window, cx);
+        let passed = now(cx).saturating_duration_since(self.since);
+        window.request_animation_frame();
+        let gone = Edge::leaving(passed).words;
         let cut = cut_command(&self.wants, width, window, cx);
         let words = v_flex()
             .w_full()
-            .opacity(edge.words)
+            .opacity(gone)
             .child(self.head(cockpit, cx))
             .child(question(&self.wants))
             .children(self.wants.follows.iter().map(|it| consequence(*it, cx)))
             .children(cut.map(|cut| command(&cut, cx)))
             .children(self.answered(cx));
-        let words = (edge.words > 0.).then_some(words);
-        framed(Some(self.height * edge.opened))
+        let words = (gone > 0.).then_some(words);
+        framed(Some(self.height * (1.0 - opened(passed))))
             .child(inside().children(words))
             .into_any_element()
     }
