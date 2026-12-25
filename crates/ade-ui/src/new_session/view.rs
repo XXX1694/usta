@@ -259,11 +259,15 @@ impl NewSessionForm {
             .track_focus(&self.cancel_focus)
             .idle(cx, self.is_waiting())
             .on_click(cx.listener(|form, _, window, cx| form.cancel(window, cx)));
+        let answers = match self.picks.is_some() {
+            true => h_flex().w_full().justify_end().child(cancel),
+            false => parted(start, Some(cancel.into_any_element())),
+        };
         div()
             .w_full()
             .pl(measure::LABEL + measure::LABEL_GAP)
             .pt(space::S1)
-            .child(parted(start, Some(cancel.into_any_element())))
+            .child(answers)
     }
 
     fn task_row(&self, cx: &App) -> Option<Div> {
