@@ -1,17 +1,20 @@
 use ade_core::{EventBus, Scene, TextSize, time};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::{ids, stage, text_size};
 use ade_words::{Tongue, here};
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Bounds, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::agent::settle;
 use crate::support::pointer::bounds;
-use crate::support::{frame, open_on};
+use crate::support::{cockpit, frame, open_on};
 
 const TONGUES: [Tongue; 2] = [Tongue::English, Tongue::Russian];
+const AIR_OF_A_TAB: Pixels = px(10.);
 const WINDOWS: [(f32, f32); 3] = [(880., 640.), (1_000., 700.), (1_440., 900.)];
 
 fn in_every_window(
-    scene: Scene,
+    (scene, tab): (Scene, PanelTab),
     cx: &mut TestAppContext,
     look_at: impl Fn(&str, Pixels, &mut VisualTestContext),
 ) {
@@ -23,6 +26,7 @@ fn in_every_window(
         let toolbox = stage::scene_toolbox();
         stage::set(scene, &shell, toolbox, &bus, cx);
     });
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
     frame(cx);
     for tongue in TONGUES {
         let _here = here(tongue);
@@ -47,11 +51,16 @@ fn there(cx: &mut VisualTestContext, id: &'static str, told: &str) -> Bounds<Pix
     bounds(cx, id).unwrap_or_else(|| panic!("{told}: {id} is not drawn"))
 }
 
+fn tab_of(cx: &mut VisualTestContext, id: &'static str, at: usize) -> Bounds<Pixels> {
+    cx.update(|window, _| window.within(id).find(at).bounds())
+}
+
 #[gpui_kit::test]
 fn the_tabs_and_the_buttons_of_the_changes_stay_in_the_window(cx: &mut TestAppContext) {
-    in_every_window(Scene::Chat, cx, |told, edge, cx| {
-        let tabs = there(cx, ids::PANEL_TABS, told);
-        assert!(tabs.right() <= edge, "{told}: tabs {tabs:?}");
+    let changes = (Scene::Chat, PanelTab::Changes);
+    in_every_window(changes, cx, |told, edge, cx| {
+        let last = tab_of(cx, ids::PANEL_TABS, 3);
+        assert!(last.right() <= edge, "{told}: the last tab {last:?}");
         let commit = there(cx, ids::CHANGES_COMMIT, told);
         assert!(commit.right() <= edge, "{told}: commit {commit:?}");
         let branch = there(cx, ids::CHANGES_BRANCH, told);
@@ -61,30 +70,31 @@ fn the_tabs_and_the_buttons_of_the_changes_stay_in_the_window(cx: &mut TestAppCo
 
 #[gpui_kit::test]
 fn the_views_of_the_team_do_not_lie_on_its_headline(cx: &mut TestAppContext) {
-    in_every_window(Scene::Team, cx, |told, edge, cx| {
+    in_every_window((Scene::Team, PanelTab::Team), cx, |told, edge, cx| {
         let figures = there(cx, ids::TEAM_FIGURES, told);
-        let view = there(cx, ids::TEAM_VIEW, told);
+        let [tree, time] = [0, 1].map(|at| tab_of(cx, ids::TEAM_VIEW, at));
         let replay = there(cx, ids::TEAM_REPLAY, told);
         assert!(replay.right() <= edge, "{told}: replay {replay:?}");
-        assert!(!view.intersects(&replay), "{told}: {view:?} {replay:?}");
-        let is_below = view.top() >= figures.bottom();
+        assert!(!time.intersects(&replay), "{told}: {time:?} {replay:?}");
+        let is_below = tree.top() >= figures.bottom();
         let words = there(cx, ids::TEAM_COUNT, told);
         assert!(
-            is_below || words.right() <= view.left() + px(10.),
-            "{told}: {words:?} {view:?}"
+            is_below || words.right() <= tree.left() + AIR_OF_A_TAB,
+            "{told}: {words:?} {tree:?}"
         );
     });
 }
 
 #[gpui_kit::test]
 fn the_board_does_not_lie_on_the_names_of_the_devices(cx: &mut TestAppContext) {
-    in_every_window(Scene::Preview, cx, |told, edge, cx| {
-        let surfaces = there(cx, ids::PREVIEW_SURFACES, told);
+    let preview = (Scene::Preview, PanelTab::Preview);
+    in_every_window(preview, cx, |told, edge, cx| {
+        let last = tab_of(cx, ids::PREVIEW_SURFACES, 1);
         let board = there(cx, ids::PREVIEW_BOARD, told);
         assert!(board.right() <= edge, "{told}: board {board:?}");
         assert!(
-            board.left() >= surfaces.right() - px(10.),
-            "{told}: {surfaces:?} {board:?}"
+            board.left() >= last.right() - AIR_OF_A_TAB,
+            "{told}: {last:?} {board:?}"
         );
     });
 }
