@@ -7,7 +7,8 @@ use ade_core::{Lack, SessionId, StoreAsk};
 use ade_forge::Door;
 use gpui_kit::{AppContext as _, Context};
 
-use super::{Change, Cockpit, Heard};
+use super::Heard;
+use crate::cockpit::{Change, Cockpit};
 use crate::motion::now;
 use crate::tokens::waits;
 
@@ -61,45 +62,45 @@ impl Deeds {
 
 impl Cockpit {
     pub fn pr_deed(&self, session: SessionId) -> Option<PrDeed> {
-        self.deeds.going.get(&session).copied()
+        self.forge.deeds.going.get(&session).copied()
     }
 
     pub fn refusal_of(&self, session: SessionId) -> Option<&Refusal> {
-        let refusal = self.deeds.refused.get(&session)?;
+        let refusal = self.forge.deeds.refused.get(&session)?;
         let seen = self.pr_of(session)?.seen.as_ref()?;
         let is_so = refusal.why == Lack::Moved || seen.head == refusal.head;
         Some(refusal).filter(|_| is_so && !seen.is_over())
     }
 
     pub fn rules_of(&self, repo: &Repo) -> Option<&Rules> {
-        match self.deeds.rules.get(repo)? {
+        match self.forge.deeds.rules.get(repo)? {
             Heard::Here(rules) => Some(rules),
             _ => None,
         }
     }
 
     pub fn way_of_merging(&self, repo: &Repo) -> Option<Merging> {
-        let last = self.deeds.ways.get(repo).copied();
+        let last = self.forge.deeds.ways.get(repo).copied();
         self.rules_of(repo)?.way(last)
     }
 
     pub fn choose_the_way(&mut self, repo: &Repo, way: Merging, cx: &mut Context<Self>) {
-        self.deeds.ways.insert(repo.clone(), way);
+        self.forge.deeds.ways.insert(repo.clone(), way);
         cx.notify();
     }
 
     pub fn has_dropped_the_branch_of(&self, pr: &PrId) -> bool {
-        self.deeds.dropped.contains(pr)
+        self.forge.deeds.dropped.contains(pr)
     }
 
     pub(super) fn read_the_rules(&mut self, repo: &Repo, cx: &mut Context<Self>) {
-        if self.deeds.rules.contains_key(repo) {
+        if self.forge.deeds.rules.contains_key(repo) {
             return;
         }
         let Some(doors) = self.doors() else {
             return;
         };
-        self.deeds.rules.insert(repo.clone(), Heard::Reading);
+        self.forge.deeds.rules.insert(repo.clone(), Heard::Reading);
         let asked = repo.clone();
         let read = cx.background_spawn(async move { doors.door(asked.kind)?.rules(&asked) });
         let repo = repo.clone();
@@ -109,7 +110,7 @@ impl Cockpit {
                 Err(lack) => Heard::Missing(lack),
             };
             this.update(cx, |this, cx| {
-                this.deeds.rules.insert(repo, heard);
+                this.forge.deeds.rules.insert(repo, heard);
                 cx.notify();
             })
             .ok();
@@ -118,11 +119,11 @@ impl Cockpit {
     }
 
     pub(super) fn begins_a_deed(&mut self, session: SessionId, deed: PrDeed) -> bool {
-        if self.deeds.going.contains_key(&session) {
+        if self.forge.deeds.going.contains_key(&session) {
             return false;
         }
-        self.deeds.refused.remove(&session);
-        self.deeds.going.insert(session, deed);
+        self.forge.deeds.refused.remove(&session);
+        self.forge.deeds.going.insert(session, deed);
         true
     }
 
@@ -139,7 +140,7 @@ impl Cockpit {
                 cx.emit(Change::PrMade(session));
             }
             Err(why) => {
-                self.deeds.going.remove(&session);
+                self.forge.deeds.going.remove(&session);
                 self.write_the_prs(
                     vec![StoreAsk::Pr {
                         session,
@@ -148,7 +149,8 @@ impl Cockpit {
                     cx,
                 );
                 let (head, at) = (String::new(), now(cx));
-                self.deeds
+                self.forge
+                    .deeds
                     .refused
                     .insert(session, Refusal { why, head, at });
             }
@@ -157,7 +159,7 @@ impl Cockpit {
     }
 
     pub fn why_no_pr_was_made(&self, session: SessionId) -> Option<&Lack> {
-        let refusal = self.deeds.refused.get(&session)?;
+        let refusal = self.forge.deeds.refused.get(&session)?;
         refusal.head.is_empty().then_some(&refusal.why)
     }
 
@@ -198,7 +200,7 @@ impl Cockpit {
         done: Result<(), Lack>,
         cx: &mut Context<Self>,
     ) {
-        let deed = self.deeds.going.get(&session).copied();
+        let deed = self.forge.deeds.going.get(&session).copied();
         match done {
             Ok(()) => {
                 let soon: &[i64] = match deed {
@@ -209,14 +211,14 @@ impl Cockpit {
                 self.lets_go_in_a_while(session, cx);
             }
             Err(why) => {
-                self.deeds.going.remove(&session);
+                self.forge.deeds.going.remove(&session);
                 if why == Lack::Moved {
                     self.fetch_what_is_newer(session, cx);
                 }
                 self.look_at_the_pr_again(session);
                 let at = now(cx);
                 let refusal = Refusal { why, head, at };
-                self.deeds.refused.insert(session, refusal);
+                self.forge.deeds.refused.insert(session, refusal);
                 cx.notify();
             }
         }
@@ -229,7 +231,7 @@ impl Cockpit {
                 .timer(waits::A_SERVER_ANSWERS)
                 .await;
             this.update(cx, |this, cx| {
-                this.deeds.going.remove(&session);
+                this.forge.deeds.going.remove(&session);
                 cx.notify();
             })
             .ok();
@@ -305,7 +307,7 @@ impl Cockpit {
             let done = done.await;
             this.update(cx, |this, cx| {
                 match done {
-                    Ok(()) => this.deeds.dropped.push(id),
+                    Ok(()) => this.forge.deeds.dropped.push(id),
                     Err(error) => tracing::warn!(?error, "the branch stays on the server"),
                 }
                 cx.notify();

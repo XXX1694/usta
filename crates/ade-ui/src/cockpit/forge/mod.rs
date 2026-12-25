@@ -1,3 +1,7 @@
+mod deeds;
+mod drafts;
+mod talk;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -7,6 +11,11 @@ use ade_forge::{Doors, Keeper, News, Place};
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
+pub use self::deeds::{PrDeed, Refusal};
+pub use self::drafts::Drafted;
+pub(crate) use self::drafts::holds_a_key;
+pub(crate) use self::talk::order_of;
+pub use self::talk::{CheckLog, Heard};
 use super::{Change, Cockpit, GitView, HomeKey, PanelTab};
 use crate::closed::Part;
 use crate::forge::{PrLine, PrMood, PrStep};
@@ -28,6 +37,8 @@ pub(super) struct Forge {
     shown: Option<SessionId>,
     writing: Option<Task<()>>,
     announced: HashMap<SessionId, String>,
+    talk: talk::Talk,
+    deeds: deeds::Deeds,
 }
 
 fn place_in(git: &GitView, session: &TaskSession) -> Option<Place> {
@@ -42,6 +53,11 @@ fn place_in(git: &GitView, session: &TaskSession) -> Option<Place> {
 }
 
 impl Forge {
+    pub(super) fn forget(&mut self, session: SessionId) {
+        self.talk.forget(session);
+        self.deeds.forget(session);
+    }
+
     fn knows(&self, session: SessionId, place: &Place) -> bool {
         let known = self.followed.get(&session);
         known.is_some_and(|known| known.repo == place.repo && known.branch == place.branch)
@@ -117,12 +133,12 @@ impl Cockpit {
         .detach();
     }
 
-    pub(super) fn hear_prs(&mut self, batch: &[BusRecv], cx: &Context<Self>) {
+    pub(super) fn hear_prs(&mut self, batch: &[BusRecv], cx: &mut Context<Self>) {
         let mut asks = Vec::new();
         for message in batch {
             match message {
                 BusRecv::Event(BusEvent::Forge(session, news)) => {
-                    self.deeds.hears(*session, news.as_deref());
+                    self.forge.deeds.hears(*session, news.as_deref());
                     match news {
                         Some(news) => self.forge.followed.insert(*session, Arc::clone(news)),
                         None => self.forge.followed.remove(session),
@@ -145,6 +161,7 @@ impl Cockpit {
         if self.forge.keeper.is_some() {
             self.write_the_prs(asks, cx);
         }
+        self.weigh_the_prs(cx);
     }
 
     pub(super) fn write_the_prs(&mut self, asks: Vec<StoreAsk>, cx: &Context<Self>) {
@@ -164,7 +181,13 @@ impl Cockpit {
         }));
     }
 
-    pub(super) fn follow_the_branches(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn keep_up_with_the_prs(&mut self, cx: &mut Context<Self>) {
+        self.follow_the_branches(cx);
+        self.weigh_the_prs(cx);
+        self.read_what_is_shown(cx);
+    }
+
+    fn follow_the_branches(&mut self, cx: &mut Context<Self>) {
         let Some(keeper) = self.forge.keeper.take() else {
             return;
         };
@@ -227,7 +250,7 @@ impl Cockpit {
         PrMood::told_by(followed).filter(|_| is_told && is_about)
     }
 
-    pub(super) fn weigh_the_prs(&mut self, cx: &mut Context<Self>) {
+    fn weigh_the_prs(&mut self, cx: &mut Context<Self>) {
         if !Part::Links.is_open() {
             return;
         }

@@ -34,9 +34,6 @@ mod navigation;
 mod outlived;
 mod pages;
 mod ports;
-mod pr_deeds;
-mod pr_drafts;
-mod pr_talk;
 mod proofs;
 mod questions;
 mod readiness;
@@ -67,7 +64,7 @@ use std::sync::Arc;
 use ade_bridge::{Health, Installer};
 use ade_core::{
     AgentKind, BusRecv, BusSubscription, EventBus, Project, ProjectId, SessionId, Store, Surface,
-    TaskSession, UserReply, time, title_of,
+    TaskSession, time, title_of,
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
@@ -80,6 +77,8 @@ pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use devices::surface_of;
 pub use files::ShowFile;
+pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal};
+pub(crate) use forge::{holds_a_key, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
 pub use ground::Look;
@@ -89,11 +88,6 @@ pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
-pub use pr_deeds::{PrDeed, Refusal};
-pub use pr_drafts::Drafted;
-pub(crate) use pr_drafts::holds_a_key;
-pub(crate) use pr_talk::order_of;
-pub use pr_talk::{CheckLog, Heard};
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -162,8 +156,6 @@ pub struct Cockpit {
     setups: setup::Setups,
     gits: git::Gits,
     forge: forge::Forge,
-    talk: pr_talk::Talk,
-    deeds: pr_deeds::Deeds,
     commits: commits::Commits,
     grounds: ground::Grounds,
     reviews: review::Reviews,
@@ -232,8 +224,6 @@ impl Cockpit {
             setups: setup::Setups::default(),
             gits: git::Gits::default(),
             forge: forge::Forge::default(),
-            talk: pr_talk::Talk::default(),
-            deeds: pr_deeds::Deeds::default(),
             commits: commits::Commits::default(),
             grounds: ground::Grounds::default(),
             reviews: review::Reviews::default(),
@@ -250,9 +240,7 @@ impl Cockpit {
                 terminal_events,
                 cx.observe_self(|this, cx| {
                     this.follow_troubles(cx);
-                    this.follow_the_branches(cx);
-                    this.weigh_the_prs(cx);
-                    this.read_what_is_shown(cx);
+                    this.keep_up_with_the_prs(cx);
                 }),
                 setups,
             ],
@@ -352,8 +340,7 @@ impl Cockpit {
         for change in &changes {
             if let Change::SessionRemoved(id) = *change {
                 self.links.forget(id);
-                self.talk.forget(id);
-                self.deeds.forget(id);
+                self.forge.forget(id);
                 self.repairs.forget(id);
                 self.sharing.forget(id);
                 self.servers.forget(id);
@@ -378,7 +365,6 @@ impl Cockpit {
         self.follow_edits(&batch);
         self.hear_proofs(&batch);
         self.hear_prs(&batch, cx);
-        self.weigh_the_prs(cx);
         self.hear_commits(&batch);
         self.show_the_first_work(cx);
         if changes.contains(&Change::Projects) {
@@ -410,15 +396,5 @@ impl Cockpit {
         }
         self.follow_earlier(cx);
         cx.notify();
-    }
-
-    pub fn reply(&self, reply: UserReply) -> bool {
-        match &self.bus {
-            Some(bus) => {
-                bus.publish_reply(reply);
-                true
-            }
-            None => false,
-        }
     }
 }

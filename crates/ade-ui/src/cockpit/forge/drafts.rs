@@ -6,7 +6,8 @@ use ade_core::{SessionId, StoreAsk};
 use ade_forge::Draft;
 use gpui_kit::{AppContext as _, Context, Task};
 
-use super::{Cockpit, PrDeed};
+use super::PrDeed;
+use crate::cockpit::Cockpit;
 
 const MOST_COMMITS: usize = 50;
 const MOST_TEMPLATE: usize = 16 * 1024;

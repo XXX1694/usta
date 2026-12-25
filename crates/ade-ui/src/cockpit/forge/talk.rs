@@ -10,8 +10,8 @@ use ade_forge::cut;
 use chrono::{DateTime, Utc};
 use gpui_kit::{AppContext as _, Context};
 
-use super::Cockpit;
 use crate::closed::Part;
+use crate::cockpit::Cockpit;
 use crate::forge::{Label, quoted};
 
 const NEAR: usize = 12;
@@ -60,11 +60,11 @@ pub(crate) fn is_open(thread: &Thread) -> bool {
 
 impl Cockpit {
     pub fn log_of(&self, job: JobId) -> Option<&Heard<Option<CheckLog>>> {
-        self.talk.logs.get(&job)
+        self.forge.talk.logs.get(&job)
     }
 
     pub fn threads_of(&self, pr: &PrId) -> Vec<Thread> {
-        match self.talk.threads.get(pr) {
+        match self.forge.talk.threads.get(pr) {
             Some((_, Heard::Here(threads))) => {
                 let open = threads.iter().filter(|thread| is_open(thread));
                 open.cloned().collect()
@@ -86,7 +86,7 @@ impl Cockpit {
         if let Some(job) = first_to_read(&pr) {
             self.read_the_log(session, &pr.id, job, false, cx);
         }
-        let known = self.talk.threads.get(&pr.id);
+        let known = self.forge.talk.threads.get(&pr.id);
         let is_known = known.is_some_and(|(at, _)| *at == pr.changed_at);
         if pr.open_threads > 0 && !is_known {
             self.read_the_threads(&pr, cx);
@@ -101,7 +101,7 @@ impl Cockpit {
         once_more: bool,
         cx: &mut Context<Self>,
     ) {
-        let known = self.talk.logs.get(&job);
+        let known = self.forge.talk.logs.get(&job);
         let is_missing = matches!(known, Some(Heard::Missing(_)));
         if known.is_some() && !(once_more && is_missing) {
             return;
@@ -113,7 +113,7 @@ impl Cockpit {
         let (Some(doors), Some(root)) = (self.doors(), root) else {
             return;
         };
-        self.talk.logs.insert(job, Heard::Reading);
+        self.forge.talk.logs.insert(job, Heard::Reading);
         let pr = pr.clone();
         let read = cx.background_spawn(async move {
             let log = doors.door(pr.repo.kind)?.log(&pr, job)?;
@@ -130,7 +130,7 @@ impl Cockpit {
                 Err(lack) => Heard::Missing(lack),
             };
             this.update(cx, |this, cx| {
-                this.talk.logs.insert(job, heard);
+                this.forge.talk.logs.insert(job, heard);
                 cx.notify();
             })
             .ok();
@@ -143,9 +143,9 @@ impl Cockpit {
             return;
         };
         let (id, at) = (pr.id.clone(), pr.changed_at);
-        let before = self.talk.threads.remove(&id);
+        let before = self.forge.talk.threads.remove(&id);
         let before = before.map_or(Heard::Reading, |(_, heard)| heard);
-        self.talk.threads.insert(id.clone(), (at, before));
+        self.forge.talk.threads.insert(id.clone(), (at, before));
         let asked = id.clone();
         let read = cx.background_spawn(async move { doors.door(asked.repo.kind)?.threads(&asked) });
         cx.spawn(async move |this, cx| {
@@ -154,7 +154,7 @@ impl Cockpit {
                 Err(lack) => Heard::Missing(lack),
             };
             this.update(cx, |this, cx| {
-                this.talk.threads.insert(id, (at, heard));
+                this.forge.talk.threads.insert(id, (at, heard));
                 cx.notify();
             })
             .ok();
@@ -164,7 +164,7 @@ impl Cockpit {
 
     pub fn log_to_give(&self, pr: &Pr) -> Option<(Check, Arc<Option<CheckLog>>)> {
         let mut failed = pr.failed();
-        failed.find_map(|check| match self.talk.logs.get(&check.job?)? {
+        failed.find_map(|check| match self.forge.talk.logs.get(&check.job?)? {
             Heard::Here(log) if log.is_some() => Some((check.clone(), Arc::clone(log))),
             _ => None,
         })
@@ -211,7 +211,7 @@ impl Cockpit {
         };
         let Label { name, from, words } = label;
         let key = (session, name.clone());
-        let known = self.talk.given.get(&key).cloned();
+        let known = self.forge.talk.given.get(&key).cloned();
         let written = cx.background_spawn(async move {
             if let Some(path) = known.filter(|path| path.exists()) {
                 return Ok(path);
@@ -232,7 +232,7 @@ impl Cockpit {
             this.update(cx, |this, cx| match written {
                 Ok(path) => {
                     let draft = enclose(&words, [path.to_string_lossy()]);
-                    this.talk.given.insert(key, path);
+                    this.forge.talk.given.insert(key, path);
                     this.offer_draft(session, draft, cx);
                 }
                 Err(error) => tracing::warn!(%error, "a text for an agent was not written"),
