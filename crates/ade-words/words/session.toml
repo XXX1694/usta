@@ -561,3 +561,7 @@ ru = { one = "Показать всю {n} строку", few = "Показать
 with = ["lines"]
 en = "{lines} lines, scroll for the rest"
 ru = "Строк: {lines}, остальное ниже"
+
+[goal_is_active]
+en = "Goal, active"
+ru = "Цель, в работе"

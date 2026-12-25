@@ -134,6 +134,10 @@ with = ["server"]
 en = "On {server}, not on this Mac yet"
 ru = "На {server}, на этом Mac ещё нет"
 
+[and]
+en = "and"
+ru = "и"
+
 [merged]
 with = ["what"]
 en = "Merge {what}"

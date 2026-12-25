@@ -18,7 +18,6 @@ use super::words;
 use crate::code::{HunkPlace, Numbering, code_column, diff_cell, gutter, quiet_line, source_text};
 use crate::column_head::{self, Rule};
 use crate::fault::Notice;
-use crate::format::counted;
 use crate::panel::changes::{file_place, hidden_lines, side_of, story, sunk};
 use crate::syntax::Lang;
 use crate::text_size;
@@ -155,7 +154,7 @@ impl Reader {
     fn told(&self, detail: &CommitDetail, cx: &Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let who = format!("{}, {}", detail.author, words::on_the_day(detail.at));
-        let files = counted(detail.files.len() + detail.left_out, "file");
+        let files = say::count::files(detail.files.len() + detail.left_out);
         v_flex()
             .id(ids::COMMIT_WORDS)
             .w_full()

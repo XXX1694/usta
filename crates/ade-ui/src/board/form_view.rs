@@ -17,7 +17,6 @@ use super::variants::capital;
 use super::words::platform;
 use crate::choice::{Hang, Options, choice};
 use crate::folio::{blank, measure};
-use crate::format::counted;
 use crate::ids;
 use crate::page::{self, Leaf, Opening};
 use crate::tokens::{Type, board, leaf as paper, size, space};
@@ -32,7 +31,7 @@ pub(super) fn about(scenario: &Scenario) -> String {
         .keys()
         .map(|app| platform(app.word()))
         .collect();
-    let steps = counted(scenario.steps.len(), "step");
+    let steps = say::crew::steps(scenario.steps.len());
     let about = scenario.about.trim_end_matches('.').to_owned();
     [about, steps, on.join(", ")]
         .into_iter()

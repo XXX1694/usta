@@ -17,7 +17,6 @@ use crate::tokens::{Type, press, sheet, space, waits};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-const TITLE: &str = "Goal, active";
 const STOP_COMMAND: &str = "/goal clear";
 const STATUS_COMMAND: &str = "/goal";
 
@@ -175,7 +174,7 @@ pub fn sign(cx: &App) -> AnyElement {
     emblem(
         ids::GOAL_SIGN.into(),
         IconName::Target,
-        TITLE,
+        say::session::goal_is_active(),
         sheet::ENTRY.px(),
         ink,
     )

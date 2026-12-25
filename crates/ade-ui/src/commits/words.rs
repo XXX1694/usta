@@ -68,6 +68,10 @@ fn quoted(text: &str) -> Vec<&str> {
     named.split('\'').skip(1).step_by(2).collect()
 }
 
+fn together(names: &[&str]) -> String {
+    names.join(&format!(" {} ", say::commits::and()))
+}
+
 fn merged(subject: &str) -> Option<String> {
     let kind = prefix(subject);
     if subject.starts_with(MERGE) && kind > 0 {
@@ -79,11 +83,11 @@ fn merged(subject: &str) -> Option<String> {
     }
     let (kind, rest) = subject.strip_prefix("Merge ")?.split_once(' ')?;
     let names = match kind {
-        "branch" | "branches" | "tag" | "commit" => quoted(rest).join(" and "),
+        "branch" | "branches" | "tag" | "commit" => together(&quoted(rest)),
         "remote-tracking" => {
             let names = quoted(rest).into_iter();
             let own = names.map(|name| name.split_once('/').map_or(name, |(_, own)| own));
-            own.collect::<Vec<_>>().join(" and ")
+            together(&own.collect::<Vec<_>>())
         }
         "pull" => rest.split_once(" from ")?.1.split_once('/')?.1.to_owned(),
         _ => return None,
