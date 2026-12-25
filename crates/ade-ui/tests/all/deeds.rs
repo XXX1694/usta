@@ -4,7 +4,6 @@ use std::time::{Duration, Instant};
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
 use crate::support::keys::{bind, has_focus, press};
@@ -38,7 +37,7 @@ impl Hand {
         yard.presses(keys);
     }
 
-    fn is_done(self, more_than_zed: usize) {
+    fn ends(self, more_than_zed: usize) {
         let zed = KEYS_IN_ZED[self.deed - 1];
         let millis = self.began.elapsed().as_secs_f64() * 1_000.;
         println!(
@@ -77,7 +76,7 @@ impl Yard<'_> {
         wait_until(self.cx, "the text", |cx| {
             page.read_with(cx, |page, cx| {
                 let field = page.front().unwrap().read(cx).field().unwrap();
-                field.read(cx).text().to_string() == text
+                *field.read(cx).text() == *text
             })
         });
         self.presses("cmd-up");
@@ -99,7 +98,7 @@ fn deed_01_a_file_is_opened_by_a_piece_of_its_name(cx: &mut TestAppContext) {
     yard.says_and_settles("tot");
     hand.presses("enter", &mut yard);
     assert!(yard.is_at("lib/total.dart"));
-    hand.is_done(0);
+    hand.ends(0);
 }
 
 #[gpui_kit::test]
@@ -113,7 +112,7 @@ fn deeds_02_and_03_words_are_found_and_replaced_in_the_project(cx: &mut TestAppC
     yard.says_and_settles("weight");
     hand.presses("enter enter", &mut yard);
     assert!(yard.is_at("lib/basket.dart"));
-    hand.is_done(0);
+    hand.ends(0);
 
     let mut hand = Hand::begins(3);
     hand.presses("cmd-shift-f", &mut yard);
@@ -124,7 +123,7 @@ fn deeds_02_and_03_words_are_found_and_replaced_in_the_project(cx: &mut TestAppC
         fs::read_to_string(&basket).unwrap() == "load\n"
             && fs::read_to_string(&total).unwrap() == "a load\n"
     });
-    hand.is_done(0);
+    hand.ends(0);
 }
 
 #[gpui_kit::test]
@@ -144,7 +143,7 @@ fn deeds_04_and_05_a_name_leads_to_its_place_and_to_every_use(cx: &mut TestAppCo
     });
     hand.presses("ctrl--", &mut yard);
     assert_eq!(yard.cursor().0, from.0);
-    hand.is_done(0);
+    hand.ends(0);
 
     let mut hand = Hand::begins(5);
     hand.presses("shift-f12", &mut yard);
@@ -153,7 +152,7 @@ fn deeds_04_and_05_a_name_leads_to_its_place_and_to_every_use(cx: &mut TestAppCo
     frame(yard.cx);
     let second = "fn total() {}\nfn rate() { ".len();
     assert_eq!(yard.cursor().0, second);
-    hand.is_done(0);
+    hand.ends(0);
 }
 
 #[gpui_kit::test]
@@ -181,7 +180,7 @@ fn deed_06_a_name_is_changed_in_two_files_after_a_look_at_them(cx: &mut TestAppC
         fs::read_to_string(&other).unwrap() == "sum();\n"
     });
     let the_list_is_shown_first = 1;
-    hand.is_done(the_list_is_shown_first);
+    hand.ends(the_list_is_shown_first);
 }
 
 #[gpui_kit::test]
@@ -207,7 +206,7 @@ fn deeds_07_and_11_a_word_brings_its_import_and_a_symbol_is_found(cx: &mut TestA
             field.read(cx).text().to_string().starts_with("use map;")
         })
     });
-    hand.is_done(0);
+    hand.ends(0);
 
     let mut hand = Hand::begins(11);
     hand.presses("cmd-shift-o", &mut yard);
@@ -217,7 +216,7 @@ fn deeds_07_and_11_a_word_brings_its_import_and_a_symbol_is_found(cx: &mut TestA
     frame(yard.cx);
     let place = yard.text().find("total").unwrap();
     assert_eq!(yard.cursor().0, place);
-    hand.is_done(0);
+    hand.ends(0);
 }
 
 #[gpui_kit::test]
@@ -240,10 +239,10 @@ fn deed_08_a_mistake_is_mended_by_an_offered_deed(cx: &mut TestAppContext) {
     wait_until(yard.cx, "the line to be gone", |cx| {
         page.read_with(cx, |page, cx| {
             let field = page.front().unwrap().read(cx).field().unwrap();
-            field.read(cx).text().to_string() == "fn total() {}\n"
+            *field.read(cx).text() == *"fn total() {}\n"
         })
     });
-    hand.is_done(0);
+    hand.ends(0);
 }
 
 #[gpui_kit::test]
@@ -254,7 +253,7 @@ fn deeds_09_10_12_and_15_are_done_in_the_text(cx: &mut TestAppContext) {
     hand.presses("cmd-d cmd-d cmd-d", &mut yard);
     yard.cx.simulate_input("1");
     assert_eq!(yard.text(), TEXT.replace("one", "1"));
-    hand.is_done(0);
+    hand.ends(0);
 
     yard.presses("cmd-z escape cmd-up");
     let mut hand = Hand::begins(10);
@@ -263,17 +262,17 @@ fn deeds_09_10_12_and_15_are_done_in_the_text(cx: &mut TestAppContext) {
         &mut yard,
     );
     assert!(yard.text().starts_with("// one\n// two\n// one\n// two\n"));
-    hand.is_done(0);
+    hand.ends(0);
 
     let mut hand = Hand::begins(12);
     hand.presses("cmd-\\", &mut yard);
-    hand.is_done(0);
+    hand.ends(0);
 
     yard.presses("cmd-shift-\\ cmd-up shift-down");
     let mut hand = Hand::begins(15);
     hand.presses("cmd-l", &mut yard);
     assert!(yard.shows_the_chat());
-    hand.is_done(0);
+    hand.ends(0);
 }
 
 #[gpui_kit::test]
@@ -297,7 +296,7 @@ fn deeds_13_and_14_a_hunk_goes_back_and_the_rest_is_committed(cx: &mut TestAppCo
         view.files.len() == 1 && view.files[0].hunks.len() == 1
     });
     assert!(desk.repo.read(FILE).starts_with("line 1\nline 2\n"));
-    hand.is_done(0);
+    hand.ends(0);
 
     let mut hand = Hand::begins(14);
     press(cx, "cmd-shift-g");
@@ -307,5 +306,5 @@ fn deeds_13_and_14_a_hunk_goes_back_and_the_rest_is_committed(cx: &mut TestAppCo
     desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
     let subject = desk.repo.git(&["log", "-1", "--format=%s"]);
     assert_eq!(subject.trim(), "Say it better");
-    hand.is_done(0);
+    hand.ends(0);
 }
