@@ -57,11 +57,6 @@ impl DemoFeed {
         }
     }
 
-    pub fn with_config(mut self, config: DemoConfig) -> Self {
-        self.config = config;
-        self
-    }
-
     pub async fn run(self) {
         let mut tracks = JoinSet::new();
         for spec in PROJECTS {

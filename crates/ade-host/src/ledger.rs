@@ -85,6 +85,11 @@ impl Ledger {
         })
     }
 
+    pub(crate) async fn knows(&self, id: SessionId) -> bool {
+        self.learns(id).await;
+        held(&self.sessions).contains_key(&id)
+    }
+
     async fn learns(&self, id: SessionId) {
         if held(&self.sessions).contains_key(&id) {
             return;
@@ -95,7 +100,7 @@ impl Ledger {
                 let mut sessions = held(&self.sessions);
                 sessions.entry(id).or_insert_with(|| Arc::new(session));
             }
-            Ok(Ok(None)) => tracing::warn!(%id, "a change of a session nobody knows"),
+            Ok(Ok(None)) => {}
             Ok(Err(error)) => tracing::error!(%error, "a session cannot be read"),
             Err(error) => tracing::error!(%error, "a session cannot be read"),
         }
@@ -111,6 +116,11 @@ impl Ledger {
     }
 
     pub(crate) async fn writes(&self, ask: StoreAsk) -> Result<(), NotWritten> {
+        if ask == StoreAsk::Flush {
+            let refused = || broken("the last events are not written yet");
+            let is_written = self.recorder.flush().await;
+            return is_written.then_some(()).ok_or_else(refused);
+        }
         let store = Arc::clone(&self.store);
         let marked = match &ask {
             StoreAsk::Marks { session } => Some(session.clone()),

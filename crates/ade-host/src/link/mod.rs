@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use ade_core::{
-    Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId,
+    Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId, Writes,
 };
 use ade_terminal::{FarEnd, FarOrder, SpawnOptions, Terminal, TerminalEvent};
 use tokio::io::AsyncWriteExt as _;
@@ -46,7 +46,6 @@ fn held(ends: &Ends) -> MutexGuard<'_, HashMap<TerminalId, Kept>> {
 enum Order {
     Say(ToHost),
     Write(StoreAsk, Answer),
-    Settle(oneshot::Sender<()>),
 }
 
 pub struct Link {
@@ -58,6 +57,8 @@ pub struct Link {
     missed: watch::Receiver<u64>,
     outage: watch::Receiver<Option<StoreTrouble>>,
     here: Option<Arrives>,
+    flushes: mpsc::UnboundedSender<oneshot::Sender<bool>>,
+    lost: watch::Receiver<Vec<BusEvent>>,
 }
 
 impl Link {
@@ -73,7 +74,15 @@ impl Link {
         let (tells_ledger, ledger) = watch::channel(LedgerIs::Opening { copies: false });
         let (tells_missed, missed) = watch::channel(0);
         let (tells_outage, outage) = watch::channel(None);
-        let speech = Speech::over(bus, tells_missed, tells_ledger.clone(), tells_outage);
+        let (tells_lost, lost) = watch::channel(Vec::new());
+        let (flushes, flushed) = mpsc::unbounded_channel();
+        let speech = Speech::over(
+            bus,
+            tells_missed,
+            tells_ledger.clone(),
+            tells_outage,
+            tells_lost,
+        );
         let here = speech.here();
         let ends = Ends::default();
         let holder = Holder {
@@ -82,6 +91,7 @@ impl Link {
             window,
             ends: Arc::clone(&ends),
             given,
+            flushed,
             tells,
             speech,
             is_back: false,
@@ -96,6 +106,8 @@ impl Link {
             missed,
             outage,
             here,
+            flushes,
+            lost,
         }
     }
 
@@ -115,9 +127,12 @@ impl Link {
         let _ = self.orders.send(Order::Say(ToHost::Reopen));
     }
 
-    pub async fn settles(&self) -> bool {
-        let (answer, settled) = oneshot::channel();
-        self.orders.send(Order::Settle(answer)).is_ok() && settled.await.is_ok()
+    pub fn store_writes(&self) -> Writes {
+        Writes::asked_through(self.flushes.clone())
+    }
+
+    pub fn lost(&self) -> watch::Receiver<Vec<BusEvent>> {
+        self.lost.clone()
     }
 
     pub fn ledger(&self) -> watch::Receiver<LedgerIs> {
@@ -130,7 +145,11 @@ impl Link {
 
     pub async fn writes(&self, ask: StoreAsk) -> Result<(), NotWritten> {
         let (answer, written) = oneshot::channel();
-        if self.orders.send(Order::Write(ask, answer)).is_err() {
+        if self
+            .orders
+            .send(Order::Write(ask, Answer::Written(answer)))
+            .is_err()
+        {
             return Err(NotWritten::nowhere());
         }
         written.await.unwrap_or_else(|_| Err(NotWritten::nowhere()))
@@ -179,6 +198,7 @@ struct Holder {
     window: WindowId,
     ends: Ends,
     given: mpsc::UnboundedReceiver<Order>,
+    flushed: mpsc::UnboundedReceiver<oneshot::Sender<bool>>,
     tells: watch::Sender<Option<String>>,
     speech: Speech,
     is_back: bool,
@@ -265,9 +285,13 @@ impl Holder {
                         let ask = self.speech.asks(ask, answer);
                         says(&mut to, &ask).await?;
                     }
-                    Some(Order::Settle(answer)) => self.speech.settles(answer),
                     None => break Left::ByUs,
                 },
+                Some(answer) = self.flushed.recv() => {
+                    for said in self.speech.flushes(answer) {
+                        says(&mut to, &said).await?;
+                    }
+                }
                 event = self.speech.leaves() => {
                     let letter = event.and_then(|event| self.speech.letter(&event));
                     if let Some(letter) = letter {
@@ -347,6 +371,9 @@ impl Holder {
                 if let Some(kept) = ends.get(&terminal) {
                     kept.end.ended(end.code, end.signal);
                 }
+            }
+            ToWindow::Refused(refusal) if refusal.event.is_some() => {
+                self.speech.hears(ToWindow::Refused(refusal));
             }
             ToWindow::Refused(refusal) => {
                 let refused = refusal.terminal.and_then(|terminal| ends.remove(&terminal));

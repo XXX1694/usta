@@ -155,3 +155,35 @@ async fn what_the_window_saw_neither_answers_a_card_nor_ends_a_trouble() {
     assert_eq!(session.agent_status, AgentStatus::NeedsYou);
     assert!(session.trouble.is_some());
 }
+
+async fn seen_asking(rig: &mut Rig) -> TaskSession {
+    rig.bus.publish_reply(UserReply::AsksInTerminal {
+        session_id: rig.session.id,
+    });
+    rig.quiet().await;
+    rig.latest_session()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_the_window_saw_calls_the_person_until_it_is_answered() {
+    let mut rig = rig().await;
+    rig.told("SessionStart", json!({ "source": "startup" }))
+        .await;
+    let asked = seen_asking(&mut rig).await;
+    assert!(asked.asks_in_its_terminal());
+    let answered = seen_answered(&mut rig).await;
+    assert_eq!(answered.agent_status, AgentStatus::Idle);
+    assert_eq!(answered.attention, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_dialog_beside_a_card_is_no_second_question() {
+    let mut rig = rig().await;
+    let (request, card) = rig.asks(bash("toolu_1", "make")).await;
+    let before = rig.latest_session();
+    seen_asking(&mut rig).await;
+    let after = rig.latest_session();
+    assert_eq!(after.attention, before.attention);
+    assert!(rig.row(card.id).is_running());
+    request.abort();
+}

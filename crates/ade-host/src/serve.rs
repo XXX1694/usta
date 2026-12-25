@@ -3,16 +3,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::Bridge;
-use ade_core::{EventBus, WindowId};
+use ade_core::EventBus;
 use tokio::io::{AsyncWriteExt as _, BufReader};
+use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
-use tokio::net::{UnixListener, UnixStream};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
+use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
+use crate::caller::{Caller, Stranger};
 use crate::clerk::{Clerk, Errand};
+use crate::door::Door;
 use crate::frame::Frame;
+use crate::letters::LONGEST_EVENT;
+use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::seats::Seats;
@@ -23,6 +28,12 @@ use crate::wire::{Hello, Leaves, LedgerIs, PROTOCOL, Refusal, ToHost, ToWindow, 
 
 pub const BUILD: &str = env!("CARGO_PKG_VERSION");
 const LAST_WORDS: Duration = Duration::from_secs(1);
+const SAYS_HELLO_WITHIN: Duration = Duration::from_secs(5);
+const LONGEST_HELLO: usize = 64 * 1024;
+const LONGEST_FROM_A_WINDOW: usize = 2 * LONGEST_EVENT;
+const NO_HELLO: &str = "say hello first";
+const NOT_HERE: &str = "this terminal is not here";
+const OTHER_PROTOCOL: &str = "this host speaks another protocol";
 
 struct Host {
     seats: Seats,
@@ -35,6 +46,7 @@ struct Host {
 
 pub async fn run(
     place: &Place,
+    lock: Option<Lock>,
     bus: EventBus,
     idle: Duration,
     is_ready: impl FnOnce(),
@@ -43,9 +55,7 @@ pub async fn run(
         Some(_) => Some(stands_at_its_socket(place, &bus).await?),
         None => None,
     };
-    let _ = std::fs::remove_file(&place.socket);
-    let listener = UnixListener::bind(&place.socket)?;
-    ade_core::disk::close_socket(&place.socket)?;
+    let mut door = Door::opens(place, lock)?;
     let host = Arc::new(Host {
         seats: Seats::default(),
         clerk: Clerk::sits_down(bus.clone(), place.store.clone()),
@@ -54,32 +64,26 @@ pub async fn run(
         wants_to_stop: watch::Sender::new(None),
         everyone: watch::Sender::new(None),
     });
-    is_ready();
-    let (mut asked, mut ended) = (
+    let mut told = [
         signal(SignalKind::terminate())?,
         signal(SignalKind::interrupt())?,
-    );
+        signal(SignalKind::hangup())?,
+    ];
+    let [asked, ended, hung] = &mut told;
+    is_ready();
     let why = loop {
         tokio::select! {
-            coming = listener.accept() => match coming {
-                Ok((stream, _)) if is_ours(&stream) => {
-                    host.windows.send_modify(|count| *count += 1);
-                    tokio::spawn(serve(Arc::clone(&host), stream));
-                }
-                Ok(_) => tracing::warn!("somebody else knocked at the host"),
-                Err(error) => {
-                    tracing::warn!(%error, "a window could not be let in");
-                    tokio::time::sleep(LAST_WORDS).await;
-                }
-            },
+            stream = door.comes() => {
+                tokio::spawn(lets_in(Arc::clone(&host), stream));
+            }
             () = host.is_told_to_stop() => break Leaves::Stopped,
             () = host.is_idle_for(idle) => break Leaves::Idle,
             _ = asked.recv() => break Leaves::Stopped,
             _ = ended.recv() => break Leaves::Stopped,
+            _ = hung.recv() => break Leaves::Stopped,
         }
     };
-    drop(listener);
-    let _ = std::fs::remove_file(&place.socket);
+    let lock = door.closes();
     let stopped = end_all(&host.seats).await;
     if let Some(bridge) = bridge {
         bridge.ending().settles().await;
@@ -88,6 +92,7 @@ pub async fn run(
     host.everyone.send_replace(Some((why, stopped)));
     let mut windows = host.windows.subscribe();
     let _ = timeout(LAST_WORDS, windows.wait_for(|count| *count == 0)).await;
+    drop(lock);
     Ok(())
 }
 
@@ -100,9 +105,52 @@ async fn stands_at_its_socket(place: &Place, bus: &EventBus) -> io::Result<Bridg
     Ok(bridge)
 }
 
-fn is_ours(stream: &UnixStream) -> bool {
-    let own = unsafe { libc::geteuid() };
-    stream.peer_cred().is_ok_and(|peer| peer.uid() == own)
+fn refusal(why: impl ToString) -> ToWindow {
+    ToWindow::Refused(Refusal {
+        terminal: None,
+        event: None,
+        why: why.to_string(),
+    })
+}
+
+async fn turns_away(mut stream: UnixStream, why: impl ToString) {
+    let said = refusal(why)
+        .frame()
+        .ok()
+        .and_then(|frame| frame.bytes().ok());
+    if let Some(said) = said {
+        let _ = timeout(LAST_WORDS, stream.write_all(&said)).await;
+    }
+}
+
+async fn greeting(stream: &mut UnixStream) -> Result<Hello, &'static str> {
+    let first = timeout(SAYS_HELLO_WITHIN, Frame::read_up_to(stream, LONGEST_HELLO)).await;
+    let first = first
+        .map_err(|_| NO_HELLO)?
+        .ok()
+        .flatten()
+        .ok_or(NO_HELLO)?;
+    match ToHost::read(&first) {
+        Ok(Some(ToHost::Hello(hello))) => Ok(hello),
+        _ => Err(NO_HELLO),
+    }
+}
+
+async fn lets_in(host: Arc<Host>, mut stream: UnixStream) {
+    let caller = Caller::of(&stream);
+    let sessions = host.seats.sessions();
+    let looked = spawn_blocking(move || caller?.may_speak(&sessions)).await;
+    if let Err(refused) = looked.unwrap_or(Err(Stranger::Gone)) {
+        tracing::warn!(%refused, "who knocked at the host is not let in");
+        return turns_away(stream, refused).await;
+    }
+    let hello = match greeting(&mut stream).await {
+        Ok(hello) => hello,
+        Err(why) => return turns_away(stream, why).await,
+    };
+    host.windows.send_modify(|count| *count += 1);
+    serve(&host, hello, stream).await;
+    host.windows.send_modify(|count| *count -= 1);
 }
 
 impl Host {
@@ -153,30 +201,24 @@ impl Host {
         })
     }
 
-    fn does(&self, said: ToHost, who: &mut Option<WindowId>, outbox: &Arc<Outbox>) {
-        let refuses = |terminal, why: String| {
-            outbox.say(ToWindow::Refused(Refusal { terminal, why }));
+    fn does(&self, said: ToHost, who: &Hello, outbox: &Arc<Outbox>) {
+        let refuses = |terminal, event, why: String| {
+            outbox.say(ToWindow::Refused(Refusal {
+                terminal,
+                event,
+                why,
+            }));
         };
+        if who.protocol.major != PROTOCOL.major && !said.is_understood_for_ever() {
+            return refuses(None, None, OTHER_PROTOCOL.to_owned());
+        }
         match said {
-            ToHost::Hello(Hello {
-                protocol, window, ..
-            }) => {
-                if protocol.major != PROTOCOL.major {
-                    tracing::warn!("a window speaks another protocol");
-                }
-                *who = Some(window);
-                let ledger = self.clerk.ledger();
-                self.known
-                    .welcomes(window, outbox, ledger, |heard, ledger| {
-                        self.welcome(heard, ledger)
-                    });
-            }
+            ToHost::Hello(_) => refuses(None, None, "hello was said".to_owned()),
             ToHost::Publish(number, event) => {
-                let heard =
-                    who.and_then(|window| self.known.says(window, number, &event, &self.clerk));
-                match heard {
-                    Some(heard) => outbox.say(ToWindow::Heard(heard)),
-                    None => refuses(None, "say hello first".to_owned()),
+                let window = Some(who.window);
+                match self.known.says(window, number, &event, &self.clerk) {
+                    Ok(heard) => outbox.say(ToWindow::Heard(heard)),
+                    Err(why) => refuses(None, Some(number), why.to_owned()),
                 }
             }
             ToHost::Write(number, ask) => {
@@ -186,17 +228,20 @@ impl Host {
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, outbox) {
-                    refuses(Some(spawn.terminal), why);
+                    refuses(Some(spawn.terminal), None, why);
                 }
             }
             ToHost::Attach(terminal) => match self.seats.seat(terminal) {
-                Some(seat) => seat.shows(outbox),
-                None => refuses(Some(terminal), "this terminal is not here".to_owned()),
+                Some(seat) => seat.is_watched_by(outbox),
+                None => refuses(Some(terminal), None, NOT_HERE.to_owned()),
             },
             ToHost::Detach(terminal) => self.seats.leaves(terminal, outbox),
             ToHost::Input(terminal, bytes) => {
-                if let Some(seat) = self.seats.seat(terminal) {
-                    seat.writes(bytes);
+                if let Some(seat) = self.seats.seat(terminal)
+                    && !seat.writes(bytes)
+                    && seat.is_live()
+                {
+                    tracing::warn!("a program does not read what is typed");
                 }
             }
             ToHost::Resize(terminal, size) => {
@@ -221,15 +266,10 @@ impl Host {
     }
 }
 
-async fn hears(
-    host: &Host,
-    reads: OwnedReadHalf,
-    who: &mut Option<WindowId>,
-    outbox: &Arc<Outbox>,
-) {
+async fn hears(host: &Host, who: &Hello, reads: OwnedReadHalf, outbox: &Arc<Outbox>) {
     let mut reads = BufReader::new(reads);
     loop {
-        let frame = match Frame::read(&mut reads).await {
+        let frame = match Frame::read_up_to(&mut reads, LONGEST_FROM_A_WINDOW).await {
             Ok(Some(frame)) => frame,
             Ok(None) => return,
             Err(error) => {
@@ -240,10 +280,7 @@ async fn hears(
         match ToHost::read(&frame) {
             Ok(Some(said)) => host.does(said, who, outbox),
             Ok(None) => {}
-            Err(error) => outbox.say(ToWindow::Refused(Refusal {
-                terminal: None,
-                why: error.to_string(),
-            })),
+            Err(error) => outbox.say(refusal(error)),
         }
     }
 }
@@ -266,7 +303,7 @@ async fn says(host: &Host, mut writes: OwnedWriteHalf, outbox: &Arc<Outbox>) -> 
     }
 }
 
-async fn serve(host: Arc<Host>, stream: UnixStream) {
+async fn serve(host: &Host, who: Hello, stream: UnixStream) {
     let outbox = Arc::<Outbox>::default();
     let (reads, writes) = stream.into_split();
     let mut everyone = host.everyone.subscribe();
@@ -278,15 +315,17 @@ async fn serve(host: Arc<Host>, stream: UnixStream) {
         outbox.closes();
         std::future::pending::<()>().await;
     };
-    let mut who = None;
+    let ledger = host.clerk.ledger();
+    host.known
+        .welcomes(who.window, &outbox, ledger, |heard, ledger| {
+            host.welcome(heard, ledger)
+        });
     tokio::select! {
-        () = hears(&host, reads, &mut who, &outbox) => {}
-        _ = says(&host, writes, &outbox) => {}
+        () = hears(host, &who, reads, &outbox) => {}
+        _ = says(host, writes, &outbox) => {}
         () = leaves => {}
+        () = outbox.lets_go() => {}
     }
-    if let Some(window) = who {
-        host.known.goes(window, &outbox);
-    }
+    host.known.goes(who.window, &outbox);
     host.seats.is_left_by(&outbox);
-    host.windows.send_modify(|count| *count -= 1);
 }

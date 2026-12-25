@@ -44,6 +44,7 @@ pub const SIDEBAR_HOME: &str = "sidebar-home";
 pub const SIDEBAR_NEW_SESSION: &str = "sidebar-new-session";
 pub const SIDEBAR_GROUPS: &str = "sidebar-groups";
 pub const SIDEBAR_SEARCH: &str = "sidebar-search";
+pub const PALETTE_NOTHING: &str = "palette-nothing";
 pub const SHELL_COLUMNS: &str = "shell-columns";
 pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";
@@ -58,7 +59,6 @@ pub const SIDEBAR_TOGGLE: &str = "sidebar-toggle";
 pub const TASKS_TOGGLE: &str = "tasks-toggle";
 pub const TASKS_LIST: &str = "tasks-list";
 pub const EFFORT_POPOVER: &str = "effort-popover";
-pub const EFFORT_SLIDER: &str = "effort-slider";
 pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";
@@ -165,10 +165,6 @@ pub fn timeline_row(id: EventId) -> ElementId {
 
 pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
-}
-
-pub fn question_mark(id: EventId) -> ElementId {
-    scoped("question-mark", id.to_string())
 }
 
 pub fn emblem(id: EventId) -> ElementId {

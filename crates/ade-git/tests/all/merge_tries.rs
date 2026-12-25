@@ -540,3 +540,36 @@ fn a_mark_of_somebody_that_usta_had_no_time_to_give_back_is_given_back() {
     assert_eq!(repo.read(".git/MERGE_HEAD"), mark);
     assert!(!repo.path(".git/MERGE_HEAD.usta").exists());
 }
+
+#[test]
+fn a_check_that_refuses_writes_nothing_over_the_merge_of_somebody_else() {
+    for hook in CHECKS {
+        for _ in 0..6 {
+            let repo = plain();
+            let his = repo.git(&["rev-parse", "HEAD~1"]);
+            repo.hook(hook, &format!("echo {his} > .git/MERGE_HEAD\nexit 1"));
+            let ended = bring_in(&repo.root);
+            assert!(
+                matches!(ended, Err(GitError::Unfinished(Halfway::Merge))),
+                "{hook}: {ended:?}"
+            );
+            assert_eq!(repo.read(".git/MERGE_HEAD"), format!("{his}\n"), "{hook}");
+        }
+    }
+}
+
+#[test]
+fn a_merge_is_not_stopped_while_git_writes_its_files() {
+    let repo = plain();
+    repo.git(&["config", "filter.slow.smudge", "cat; sleep 3"]);
+    write(&repo.root, ".git/info/attributes", b"new.txt filter=slow\n");
+    repo.hook("pre-merge-commit", "while :; do sleep 0.05; done");
+    let ended = bring_in_within(&repo.root, &Limit::of(Duration::from_secs(1)));
+    assert!(matches!(ended, Err(GitError::MergeStopped(_))), "{ended:?}");
+    assert_eq!(
+        repo.git(&["status", "--porcelain"]),
+        "",
+        "no half of a merge"
+    );
+    assert_eq!(under_way(&repo.root), None);
+}

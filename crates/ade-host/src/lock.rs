@@ -4,36 +4,70 @@ use std::os::unix::net::UnixStream;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::files::{mark, mark_of, own_file};
 use crate::place::Place;
 
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
-const WAITS_FOR_ANOTHER: Duration = Duration::from_secs(10);
+pub(crate) const WAITS_FOR_ANOTHER: Duration = Duration::from_secs(10);
 
 pub struct Lock {
-    _file: File,
+    folder: File,
+    file: File,
 }
 
-fn open(place: &Place) -> io::Result<File> {
-    place.is_made()?;
-    File::options()
-        .create(true)
-        .truncate(false)
-        .read(true)
-        .write(true)
-        .open(place.lock())
+fn is_taken(of: &File, shared: bool) -> io::Result<bool> {
+    let tried = match shared {
+        true => of.try_lock_shared(),
+        false => of.try_lock(),
+    };
+    match tried {
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
+        Err(TryLockError::Error(error)) => Err(error),
+    }
+}
+
+fn signs(file: &mut File) -> io::Result<()> {
+    file.set_len(0)?;
+    file.rewind()?;
+    writeln!(file, "{}", std::process::id())
 }
 
 pub fn claim(place: &Place) -> io::Result<Option<Lock>> {
-    let mut file = open(place)?;
-    match file.try_lock() {
-        Ok(()) => {}
-        Err(TryLockError::WouldBlock) => return Ok(None),
-        Err(TryLockError::Error(error)) => return Err(error),
+    place.is_made()?;
+    let folder = File::open(&place.folder)?;
+    let mut file = own_file(&place.lock())?;
+    if is_taken(&folder, false)? || is_taken(&file, false)? {
+        return Ok(None);
     }
-    file.set_len(0)?;
-    file.rewind()?;
-    writeln!(file, "{}", std::process::id())?;
-    Ok(Some(Lock { _file: file }))
+    let is_the_same = mark_of(&place.lock()) == Some(mark(&file.metadata()?));
+    if !is_the_same || UnixStream::connect(&place.socket).is_ok() {
+        return Ok(None);
+    }
+    signs(&mut file)?;
+    Ok(Some(Lock { folder, file }))
+}
+
+impl Lock {
+    pub(crate) fn stands_again(&mut self, place: &Place) -> io::Result<bool> {
+        let is_there = mark_of(&place.lock()) == Some(mark(&self.file.metadata()?));
+        let has_its_folder = mark_of(&place.folder) == Some(mark(&self.folder.metadata()?));
+        if is_there && has_its_folder {
+            return Ok(false);
+        }
+        place.is_made()?;
+        let folder = File::open(&place.folder)?;
+        let mut file = own_file(&place.lock())?;
+        if (!has_its_folder && is_taken(&folder, false)?) || is_taken(&file, false)? {
+            return Err(io::ErrorKind::ResourceBusy.into());
+        }
+        signs(&mut file)?;
+        if !has_its_folder {
+            self.folder = folder;
+        }
+        self.file = file;
+        Ok(true)
+    }
 }
 
 pub fn claim_or_find(place: &Place) -> io::Result<Option<Lock>> {
@@ -50,17 +84,22 @@ pub fn claim_or_find(place: &Place) -> io::Result<Option<Lock>> {
     Err(io::ErrorKind::TimedOut.into())
 }
 
+pub(crate) fn is_held(place: &Place) -> io::Result<bool> {
+    match File::open(&place.folder) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+        Ok(folder) => is_taken(&folder, true),
+    }
+}
+
 pub fn holder(place: &Place) -> io::Result<Option<u32>> {
-    let mut file = match File::open(place.lock()) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        other => other?,
-    };
-    match file.try_lock_shared() {
-        Ok(()) => return Ok(None),
-        Err(TryLockError::WouldBlock) => {}
-        Err(TryLockError::Error(error)) => return Err(error),
+    if !is_held(place)? {
+        return Ok(None);
     }
     let mut told = String::new();
-    file.read_to_string(&mut told)?;
+    match File::open(place.lock()) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        other => other?.read_to_string(&mut told)?,
+    };
     Ok(told.trim().parse().ok())
 }

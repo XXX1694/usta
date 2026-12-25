@@ -8,7 +8,7 @@ use tokio::net::UnixStream;
 
 use crate::window::{PATIENCE, Room, Window, program};
 
-fn lives(process: &str) -> bool {
+pub fn lives(process: &str) -> bool {
     let told = Command::new("/bin/ps")
         .args(["-o", "stat=", "-p", process])
         .output()
@@ -17,7 +17,7 @@ fn lives(process: &str) -> bool {
     !told.trim().is_empty() && !told.trim().starts_with('Z')
 }
 
-async fn process_in(window: &mut Window, script: &str) -> String {
+pub async fn process_in(window: &mut Window, script: &str) -> String {
     let mut screen = window.runs(&format!("echo \"pid $$ .\"; {script}")).await;
     window.until(&mut screen, " .").await;
     let text = screen.text();
@@ -87,10 +87,11 @@ async fn a_host_that_does_not_answer_is_ended_and_its_programs_with_it() {
 async fn a_host_nobody_needs_leaves_by_itself() {
     let folder = tempfile::tempdir().unwrap();
     let place = Place::of(folder.path());
-    let lock = claim(&place).unwrap().unwrap();
+    let lock = claim(&place).unwrap();
     assert!(claim(&place).unwrap().is_none(), "one at a time");
     let (own, idle) = (place.clone(), Duration::from_millis(300));
-    let running = tokio::spawn(async move { run(&own, EventBus::default(), idle, || {}).await });
+    let bus = EventBus::default();
+    let running = tokio::spawn(async move { run(&own, lock, bus, idle, || {}).await });
     while !place.socket.exists() {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
@@ -103,5 +104,5 @@ async fn a_host_nobody_needs_leaves_by_itself() {
     let ended = tokio::time::timeout(PATIENCE, running).await;
     ended.unwrap().unwrap().unwrap();
     assert!(!place.socket.exists());
-    drop(lock);
+    assert!(claim(&place).unwrap().is_some(), "its place is free");
 }

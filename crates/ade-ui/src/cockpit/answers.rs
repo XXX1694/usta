@@ -12,6 +12,7 @@ const NEVER_ANNOUNCED: [char; 3] = ['/', '!', '#'];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wait {
     Start,
+    Setup,
     Return,
     Question,
     Look,
@@ -154,6 +155,9 @@ impl Cockpit {
             Some(SendBlock::Asks) if self.lies_unseen(id) => return Some(Wait::Look),
             Some(SendBlock::Asks) => return Some(Wait::Question),
             Some(SendBlock::CardOpen) | None => {}
+        }
+        if self.waits_for_its_setup(id) {
+            return Some(Wait::Setup);
         }
         if self.is_signed_out(session) {
             return Some(Wait::SignIn);

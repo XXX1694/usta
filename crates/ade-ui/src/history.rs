@@ -32,8 +32,9 @@ pub fn settle(
     match opened {
         Ok(stored) => {
             let (store, outage) = (Arc::clone(&stored.store), stored.recorder.outage());
-            let host = stored.recorder.host();
+            let (host, writes) = (stored.recorder.host(), stored.recorder.writes());
             cockpit.update(cx, |cockpit, cx| {
+                cockpit.reads_after(writes);
                 cockpit.history_opens(outage, door, cx);
                 cockpit.use_store(store, cx);
                 if let Some(host) = host {

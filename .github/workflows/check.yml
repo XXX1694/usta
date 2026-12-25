@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   all:
@@ -45,6 +45,9 @@ jobs:
 
       - name: A shell profile
         run: '[ -f "$HOME/.profile" ] || echo true > "$HOME/.profile"'
+
+      - name: A sleep of 15 ms takes 15 ms
+        run: sudo sysctl -w kern.timer.coalescing_enabled=0
 
       - name: The whole check
         run: ./scripts/check.sh
