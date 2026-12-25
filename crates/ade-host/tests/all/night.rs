@@ -3,11 +3,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    AfterRule, BusEvent, Cause, Morning, Notice, Outcome, PermissionDecision, QueueDo, QueueDraft,
-    QueueReason, QueueStep, QueueTaskId, Store, TaskAfter, TaskCheck, TraceEvent, TraceKind,
-    TracePayload, UserReply,
+    AfterRule, Cause, Morning, Notice, Outcome, QueueDo, QueueDraft, QueueReason, QueueStep,
+    QueueTaskId, Store, TaskAfter, TaskCheck, TraceEvent, TraceKind,
 };
-use ade_host::wire::ToHost;
 
 use crate::window::PATIENCE;
 use crate::yard::{Yard, a_folder_with_a_shop};
@@ -67,17 +65,7 @@ async fn puts_all_ahead(yard: &mut Yard) -> Night {
 
 async fn allows_what_is_asked(yard: &mut Yard) {
     let card = yard.shows_a_card().await;
-    let TracePayload::Permission { request_id, .. } = card.payload else {
-        unreachable!("a card of a permission was waited for");
-    };
-    let reply = UserReply::Permission {
-        session_id: card.session_id,
-        request_id,
-        decision: PermissionDecision::AllowOnce,
-        reason: None,
-    };
-    let written = ade_core::wire::write(&BusEvent::Reply(reply.into())).unwrap();
-    yard.window.says(ToHost::Publish(1, written)).await;
+    yard.allows(card).await;
 }
 
 async fn morning_of(store: &Store, is_whole: impl Fn(&[Morning]) -> bool) -> Vec<Morning> {
