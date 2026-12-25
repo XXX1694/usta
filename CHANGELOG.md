@@ -7,6 +7,7 @@
 - Six looks: Black as before, Graphite, High contrast, Light, and two with a Kazakh character, Kiiz (felt and the dyes of a carpet) and Dala (the steppe at night). Settings, Look. "As in macOS" puts one on by day and another by night, and everything that is open changes at once, the terminal and the drawings of agents too.
 - Home begins with one sentence: "Two need you. Three working, one ready." Below it stand who needs you, who works and what is ready.
 - Home has sections: what needs you, "Working" and "Ready". A row of who works says the step it is at, how many are left, how large the change is and how long it goes on.
+- A session that changed files and still has a step of its plan open stands under "Ready" on Home with "1 step left" and Review.
 - What a session wants stands above its command, also on Home.
 - Two sessions with names alike are told by what sets them apart: "Rate limit… /accounts".
 - Notices stand at the bottom of Home and no longer cover its first words.
