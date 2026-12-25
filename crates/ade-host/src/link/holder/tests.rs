@@ -68,6 +68,7 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
         }],
         heard: 0,
         refused: Vec::new(),
+        ledger: LedgerIs::Nowhere,
     }
 }
 
