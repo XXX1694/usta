@@ -2,7 +2,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, FollowMode, canvas, div};
+use gpui_kit::{AnyElement, App, Context, Div, canvas, div};
 
 use super::SessionView;
 use crate::ids;
@@ -15,8 +15,7 @@ const LATEST: &str = "Latest";
 
 impl SessionView {
     pub fn jump_to_latest(&mut self, cx: &mut Context<Self>) {
-        self.list.set_follow_mode(FollowMode::Tail);
-        self.list.scroll_to_end();
+        self.goes_to_the_end();
         cx.notify();
     }
 }
@@ -30,7 +29,7 @@ pub fn jump_button(cx: &App) -> Button {
 }
 
 pub(super) fn jump(view: &SessionView, cx: &Context<SessionView>) -> Option<Div> {
-    if view.list.is_following_tail() {
+    if view.follows_the_end() {
         return None;
     }
     let button = jump_button(cx).on_click(cx.listener(|view, _, _, cx| view.jump_to_latest(cx)));
@@ -46,7 +45,7 @@ pub(super) fn jump(view: &SessionView, cx: &Context<SessionView>) -> Option<Div>
 
 pub(super) fn watched(view: &SessionView, cx: &Context<SessionView>) -> AnyElement {
     let following = view.list.is_following_tail();
-    let settled = !view.folds.moving(cx) && !view.crews_move(cx);
+    let settled = !view.folds.moving(cx) && !view.crews_move(cx) && view.settling.is_none();
     let list = view.list.clone();
     let entity = cx.entity();
     canvas(

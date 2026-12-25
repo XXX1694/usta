@@ -104,6 +104,7 @@ mod one_tick;
 mod other_agents;
 mod own_terminal;
 mod pages;
+mod pages_aside;
 mod pages_beside;
 mod palette;
 #[cfg(target_os = "macos")]
@@ -143,6 +144,7 @@ mod slept;
 mod slide;
 mod starts;
 mod status_line;
+mod still_text;
 mod storage;
 mod subagent_answers;
 mod support;

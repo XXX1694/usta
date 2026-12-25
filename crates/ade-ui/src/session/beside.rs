@@ -67,7 +67,7 @@ impl SessionView {
             self.folds.turn(key, true, cx);
         }
         let ix = self.unfold_to(ix, cx);
-        self.list.pause_following_tail();
+        self.goes_elsewhere();
         self.list.remeasure_items(ix..ix + 1);
         self.list.scroll_to(ListOffset {
             item_ix: ix,
@@ -93,7 +93,7 @@ impl SessionView {
 
     pub(crate) fn shows_card(&self, card: EventId) -> bool {
         let seen = self.cards.is_seen(card);
-        seen.unwrap_or_else(|| self.list.is_following_tail())
+        seen.unwrap_or_else(|| self.follows_the_end())
     }
 
     fn asked(&self, cx: &App) -> Vec<(usize, EventId)> {
