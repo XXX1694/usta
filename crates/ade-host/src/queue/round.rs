@@ -81,7 +81,8 @@ impl Drive {
         }
         let is_silent = session.heard_at.is_none_or(|heard| heard < live.since);
         let hears_nothing = is_silent || (live.owes.is_some() && !live.is_typing);
-        let is_late = task.step == QueueStep::Starting && now - live.since > STARTS_WITHIN;
+        let since = live.since.max(task.changed_at);
+        let is_late = task.step == QueueStep::Starting && now - since > STARTS_WITHIN;
         let news = self.sight(&session, now).news(task);
         if let Some(news) = news {
             self.moves(id, news).await;
