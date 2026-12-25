@@ -24,7 +24,9 @@ cargo run -p ade-ui -- --smoke
 ./scripts/bundle-macos.sh
 ```
 
-`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in three parts at once (`check.sh lint`, `crates`, `window`) for every push of a branch `super/**` and after every merge, after a quick look at the form and the words on Linux. A job that got no Mac is asked for again by `again.yml`.
+`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in parts: a release branch, `beta` and a tag run all of it on Macs (`lint`, `crates`, `window`), a working branch `super/**` runs the window and most crates on Linux and asks for a Mac only for the crates that live there. A job that got no Mac is asked for again by `again.yml`.
+
+The window on Linux: `scripts/window-linux.sh` packs the built tests once and shares them out among machines. What only a Mac can tell stands name by name in `scripts/window-only-on-the-mac.txt`; the part `window-linux-list` fails when a name there is no test any more or passes without a Mac. A test that opens the clipboard, a font, Metal, a menu of macOS or a program of Apple belongs into that list, with the reason in the commit.
 
 `bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 

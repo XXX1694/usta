@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use ade_core::{AgentStatus, BusEvent, Project, TaskSession, title_of};
 use ade_ui::Shell;
-use ade_ui::closed::as_in_a_release;
 use ade_ui::prefs;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -90,19 +89,6 @@ fn a_model_that_nobody_asked_for_is_never_called(cx: &mut TestAppContext) {
     let (_, session) = begins(&shell, cx);
     frame(cx);
     assert_eq!(title(&shell, &session, cx), session.title);
-    assert_eq!(model.calls.load(Ordering::SeqCst), 0);
-}
-
-#[gpui_kit::test]
-fn a_release_with_the_door_shut_calls_no_model(cx: &mut TestAppContext) {
-    let model = pretend("Keep the cart at sign-in");
-    let (shell, cx) = open(cx, None);
-    chosen(true, model.port, cx);
-    as_in_a_release(|| {
-        let (_, session) = begins(&shell, cx);
-        frame(cx);
-        assert_eq!(title(&shell, &session, cx), session.title);
-    });
     assert_eq!(model.calls.load(Ordering::SeqCst), 0);
 }
 

@@ -30,7 +30,12 @@ fn what_is_dangerous_in_a_file_is_found() {
             "own": { "provider": { "type": "fetcher" } },
             "asks": { "use_api_socket": true },
             "loose": { "security_opt": ["seccomp:unconfined"] },
+            "firm": { "security_opt": ["no-new-privileges:true", "no-new-privileges"] },
             "near": { "ipc": "host" },
+            "raised": { "build": { "context": inside, "privileged": true } },
+            "free": { "build": { "context": inside, "entitlements": ["security.insecure"] } },
+            "wired": { "build": { "context": inside, "network": "host" } },
+            "linked": { "build": { "context": inside, "entitlements": ["network.host"] } },
             "hook": { "post_start": [{ "command": "a", "privileged": true }] },
             "guest": { "volumes_from": ["container:store"] },
             "made": { "build": {
@@ -61,7 +66,10 @@ fn what_is_dangerous_in_a_file_is_found() {
     let blueprint = docker.blueprint(&shop.root).unwrap().unwrap();
     let dangers = |name: &str| blueprint.plan(name).unwrap().dangers.clone();
     let outside = |folder: &str| vec![Danger::SeesOutside(PathBuf::from(folder))];
-    assert!(dangers("calm").is_empty());
+    assert!(dangers("calm").is_empty() && dangers("firm").is_empty());
+    for name in ["wired", "linked"] {
+        assert_eq!(dangers(name), [Danger::SharesTheNetwork], "{name}");
+    }
     let socket = Danger::ControlsDocker(PathBuf::from("/var/run/docker.sock"));
     assert_eq!(dangers("worker"), [socket]);
     assert_eq!(dangers("db"), outside("/Users/anya"));
@@ -73,7 +81,7 @@ fn what_is_dangerous_in_a_file_is_found() {
     assert_eq!(dangers("own"), [Danger::RunsHere("fetcher".to_owned())]);
     let socket = Danger::ControlsDocker(PathBuf::from("/var/run/docker.sock"));
     assert_eq!(dangers("asks"), [socket]);
-    for name in ["loose", "near", "hook"] {
+    for name in ["loose", "near", "hook", "raised", "free"] {
         assert_eq!(dangers(name), [Danger::HasFullRights], "{name}");
     }
     assert_eq!(

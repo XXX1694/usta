@@ -5,6 +5,7 @@
 | `ade-core` | Domain models, trace events, sessions, SQLite persistence, the event bus |
 | `ade-ui` | The GPUI Kit desktop app; the only crate that depends on `gpui-kit` |
 | `ade-terminal` | Embedded PTY, terminal grid model, agent dock sessions |
+| `ade-host` | The program that keeps terminals and agents alive without a window, and runs the queue |
 | `ade-bridge` | Claude Code bridge: hook endpoint and installer, status line, transcript tailing, activity mapping |
 | `ade-git` | Status, diffs, stage, commit, revert, worktree pool |
 | `ade-project` | Stack detection, project profiles, agent kit, checks through the Stop hook |

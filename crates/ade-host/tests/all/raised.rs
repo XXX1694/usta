@@ -1,7 +1,9 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use ade_host::{Stopped, holder, stop};
+use ade_core::{Project, QueueAsk, QueueDo, QueueDraft, QueuedTask, Store, TaskAfter, time};
+use ade_host::{Stopped, holder, is_held, stop, stop_for_the_person};
+use chrono::TimeDelta;
 
 use crate::window::{PATIENCE, Room, Window};
 
@@ -57,6 +59,42 @@ async fn a_host_that_was_killed_stands_again_without_a_window() {
     );
     assert!(matches!(stop(&room.place).await, Ok(Stopped::Agents(0))));
     until("nothing to be left", || left_of(&room).is_empty()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_fell_and_was_told_to_stop_is_not_raised() {
+    let room = Room::keeping();
+    let host = host_of(&room).await;
+    sends(libc::SIGKILL, host);
+    until("the host to be gone", || !is_held(&room.place).unwrap()).await;
+    assert!(matches!(stop(&room.place).await, Ok(Stopped::Agents(0))));
+    until("nothing to be left", || left_of(&room).is_empty()).await;
+    let again = stop(&room.place).await;
+    assert!(matches!(again, Ok(Stopped::NobodyWasThere)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_stops_all_finds_a_queue_that_waits() {
+    let room = Room::keeping();
+    let store = Store::open(&room.folder.path().join("usta.db")).unwrap();
+    let paused = |store: &Store| store.queue_rules().unwrap().paused;
+    host_of(&room).await;
+    assert!(stop_for_the_person(&room.place).await.is_ok());
+    assert!(!paused(&store), "there was nothing to wait for");
+
+    let shop = Project::new("shop", room.folder.path());
+    store.upsert_project(&shop).unwrap();
+    let mut draft = QueueDraft::new(shop.id, "Fix the rounding");
+    draft.after = TaskAfter::Time(time::now() + TimeDelta::hours(3));
+    let task = QueuedTask::new(draft, 0, time::now());
+    let request = QueueAsk::new(QueueDo::Pause).request;
+    store.put_in_the_queue(&task, request).unwrap();
+    host_of(&room).await;
+    assert!(stop(&room.place).await.is_ok());
+    assert!(!paused(&store), "an update changes nothing");
+    host_of(&room).await;
+    assert!(stop_for_the_person(&room.place).await.is_ok());
+    assert!(paused(&store), "nothing begins without the person");
 }
 
 #[tokio::test(flavor = "multi_thread")]

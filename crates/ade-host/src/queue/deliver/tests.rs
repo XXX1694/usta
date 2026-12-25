@@ -18,6 +18,7 @@ struct Rig {
     session: TaskSession,
     terminal: TerminalId,
     send: QueueSend,
+    words: OwnWords,
 }
 
 fn written(file: &Path) -> String {
@@ -64,6 +65,7 @@ impl Rig {
             session,
             terminal,
             send,
+            words: OwnWords::of_a_task(&task),
         }
     }
 
@@ -97,7 +99,9 @@ impl Rig {
 
     async fn delivers(&self) -> Delivered {
         let send = self.send.clone();
-        let sent = self.desk.delivers(send, TEXT, self.terminal, &self.session);
+        let sent = self
+            .desk
+            .delivers(send, &self.words, self.terminal, &self.session);
         sent.await
     }
 
@@ -138,16 +142,16 @@ async fn what_the_hook_did_not_say_is_looked_for_in_the_conversation() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_text_with_a_key_is_heard_although_the_key_is_hidden() {
-    let rig = Rig::with("ready", SOON).await;
+    let mut rig = Rig::with("ready", SOON).await;
     let words = format!("sign in with ghp_{}", "a1B2".repeat(9));
+    let draft = QueueDraft::new(ProjectId::new(), words.as_str());
+    rig.words = OwnWords::of_a_task(&QueuedTask::new(draft, 1, time::now()));
     let answers = async {
         let heard = rig.heard();
         until("the whole text", || written(&heard).ends_with('\r')).await;
         rig.says_the_hook(&words);
     };
-    let send = rig.send.clone();
-    let sent = rig.desk.delivers(send, &words, rig.terminal, &rig.session);
-    let (delivered, ()) = tokio::join!(sent, answers);
+    let (delivered, ()) = tokio::join!(rig.delivers(), answers);
     assert!(matches!(delivered, Delivered::Heard(_)));
 }
 

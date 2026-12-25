@@ -75,6 +75,15 @@ async fn an_agent_that_commits_the_env_asks_first() {
     let forced = there("git add -f .env");
     assert!(asked(&rig, elsewhere.path(), &forced).await.is_some());
     std::fs::remove_file(shop.join(".gitignore")).unwrap();
+    std::fs::create_dir_all(shop.join("web")).unwrap();
+    let whole = shop.canonicalize().unwrap().display().to_string();
+    let whole = format!("git add {whole}");
+    for wide in ["git add ./", "git add :/", "cd web && git add ..", &whole] {
+        let command = format!("{wide} && git commit -m 'A cart'");
+        assert!(asked(&rig, shop, &command).await.is_some(), "{wide}");
+    }
+    let beside = asked(&rig, shop, "cd web && git add ./").await;
+    assert_eq!(beside, None, "the folder beside holds no secret");
     let everything = there(everything);
     assert!(asked(&rig, elsewhere.path(), &everything).await.is_some());
 }

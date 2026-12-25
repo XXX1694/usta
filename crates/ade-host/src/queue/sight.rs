@@ -10,6 +10,7 @@ const A_MINUTE: TimeDelta = TimeDelta::minutes(1);
 const COMES_AGAIN_AFTER: TimeDelta = TimeDelta::minutes(15);
 const AGENT_MAY_BE_GONE: TimeDelta = TimeDelta::seconds(5);
 const TRIES_AFTER: [i64; 4] = [30, 60, 120, 300];
+const A_COMMAND_MAY_RUN: TimeDelta = TimeDelta::minutes(30);
 const WHOLE: u8 = 100;
 
 pub(crate) struct Sight<'a> {
@@ -96,10 +97,16 @@ impl Sight<'_> {
             session.agent_status,
             AgentStatus::Idle | AgentStatus::ReadyForReview | AgentStatus::GateFailed
         );
-        let is_alone = !session.waits_for_subagents;
+        let is_alone = !session.waits_for_subagents && !self.waits_for_a_command();
         let rested_since = self.heard.is_some() && session.rested_at >= self.heard;
         let has_checks = session.gate_status != GateStatus::NotRun;
         (is_resting && is_alone && rested_since).then(|| self.ended_with(has_checks))
+    }
+
+    fn waits_for_a_command(&self) -> bool {
+        let rested = self.session.rested_at;
+        let is_early = rested.is_none_or(|rested| self.now - rested < A_COMMAND_MAY_RUN);
+        self.session.commands_left_running > 0 && is_early
     }
 
     fn ended_with(&self, has_checks: bool) -> QueueNews {
@@ -113,6 +120,7 @@ impl Sight<'_> {
         match (self.session.gate_status, self.session.agent_status) {
             (GateStatus::Running, _) => None,
             (_, AgentStatus::Working) => Some(QueueNews::SentBack),
+            (GateStatus::Passed, _) if self.waits_for_a_command() => None,
             (GateStatus::Passed, _) => Some(QueueNews::Passed {
                 asks_in_words: self.asks_in_words(),
             }),

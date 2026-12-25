@@ -1,6 +1,6 @@
 use ade_core::{
-    BusEvent, DraftRefused, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueTaskId,
-    QueuedTask, TaskAfter, TaskPlace, may_be_removed, time,
+    BusEvent, DraftRefused, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueStep,
+    QueueTaskId, QueuedTask, TaskAfter, TaskPlace, may_be_removed, time,
 };
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
@@ -123,6 +123,17 @@ impl Drive {
         }
     }
 
+    pub(super) async fn puts_aside_who_works(&mut self) {
+        let is_at_work = |task: &&QueuedTask| {
+            let step = task.step;
+            task.started_at.is_some() && !step.is_over() && step != QueueStep::Limited
+        };
+        let at_work = self.tasks.iter().filter(is_at_work);
+        for id in at_work.map(|task| task.id).collect::<Vec<_>>() {
+            self.moves(id, QueueNews::IsPutAside).await;
+        }
+    }
+
     async fn spends_the_reserve(&mut self) {
         let now = time::now();
         let resets = self.plan.iter().filter_map(|seen| seen.resets_at);
@@ -161,6 +172,13 @@ impl Drive {
             QueueDo::Pause => {
                 (self.rules.paused, self.rules.why) = (true, None);
                 self.keeps_the_rules().await;
+            }
+            QueueDo::WaitForThePerson => {
+                if self.tasks.iter().any(|task| !task.step.is_over()) {
+                    (self.rules.paused, self.rules.why) = (true, None);
+                    self.keeps_the_rules().await;
+                    self.puts_aside_who_works().await;
+                }
             }
             QueueDo::Resume => {
                 (self.rules.paused, self.rules.why) = (false, None);

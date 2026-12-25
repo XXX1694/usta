@@ -6,7 +6,7 @@ use ade_project::{DecisionStatus, NewDecision, keys_to_cut};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputState, TextareaState};
-use gpui_kit::component::{ActiveTheme, WindowExt as _, v_flex};
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, TestSupportExt, Window, div};
 
@@ -175,19 +175,16 @@ impl Render for DecisionForm {
         let form = cx.weak_entity();
         let replaces = (!self.before.is_empty()).then(|| {
             let options = Options::named(self.replaces, &offered, |at| self.named(at));
-            labelled(
-                say::knowledge::replaces(),
-                choice(
-                    ids::DECISION_REPLACES,
-                    Hang::Start,
-                    options,
-                    move |at, cx| {
-                        form.update(cx, |form, cx| form.replace(at, cx)).ok();
-                    },
-                    cx,
-                ),
+            let picks = choice(
+                ids::DECISION_REPLACES,
+                Hang::Start,
+                options,
+                move |at, cx| {
+                    form.update(cx, |form, cx| form.replace(at, cx)).ok();
+                },
                 cx,
-            )
+            );
+            labelled(say::knowledge::replaces(), h_flex().child(picks), cx)
         });
         let told = [
             Some(say::knowledge::a_file_you_commit()),

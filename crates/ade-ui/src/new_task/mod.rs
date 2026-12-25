@@ -1,7 +1,7 @@
 mod view;
 mod when;
 
-use ade_core::veil::Values;
+use ade_core::veil::{KEY, Values};
 use ade_core::{
     AfterRule, DraftRefused, ProjectId, QueueDo, QueueDraft, QueueTaskId, QueuedTask, TaskAfter,
     TaskCheck, TaskPlace, time,
@@ -353,6 +353,8 @@ impl NewTaskForm {
     }
 
     fn warning(&self, cx: &App) -> Option<SharedString> {
+        let own_check = self.own_check.read(cx).value();
+        let was_forgotten = self.written(cx).contains(KEY) || own_check.contains(KEY);
         let holds_a_key = Values::default().veiled(&self.written(cx)).is_some();
         let has_checks = self
             .project
@@ -364,6 +366,7 @@ impl NewTaskForm {
         };
         self.problem.clone().or_else(|| {
             let told = match () {
+                () if was_forgotten => say::queue::key_was_forgotten(),
                 () if holds_a_key => say::queue::looks_like_a_key(),
                 () if self.choices.mode == ade_core::PermissionMode::Plan => {
                     say::queue::stops_with_a_plan()

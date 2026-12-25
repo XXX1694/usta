@@ -1,0 +1,7 @@
+# only 1440x900-en 880x640-ru
+# scene return
+# points
+scroll id:session-timeline 0 4000
+wait 900
+move id:back-hour-00000016-0000-4000-8000-000000000001
+wait 1500
