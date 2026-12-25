@@ -49,7 +49,7 @@ impl SessionView {
         let quiet = cx.theme().muted_foreground;
         let (icon, ink) = match &hunted.hunt {
             Hunt::Over(Finding::Broke(_)) => (IconName::X, cx.theme().danger),
-            _ => (IconName::History, quiet),
+            _ => (IconName::Search, quiet),
         };
         let named = say::broke::find_when();
         let sign = emblem(ids::BROKE_SIGN.into(), icon, named, size::ROW.px(), ink);
