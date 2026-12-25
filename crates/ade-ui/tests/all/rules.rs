@@ -197,7 +197,7 @@ fn two_presses_lead_from_a_message_to_a_saved_rule(cx: &mut TestAppContext) {
     let RuleStands::Kept(file) = stands else {
         panic!("{stands:?}");
     };
-    assert_eq!(desk.rules(), [file.clone()]);
+    assert_eq!(desk.rules(), std::slice::from_ref(&file));
     let text = fs::read_to_string(&file).unwrap();
     assert_eq!(text, format!("{FIRST}\n"), "a quote is not of the person");
 
