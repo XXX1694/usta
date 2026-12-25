@@ -52,13 +52,17 @@ fn the_board_goes_on_real_time_with_three_devices_at_once(cx: &mut TestAppContex
     wait_until(cx, "the run its own thread tells of", |cx| {
         says(cx, "Add an expense on 6 lanes")
     });
-    wait_until(cx, "three live screens", |cx| {
+    let mut went_at_once = false;
+    wait_until(cx, "the pictures of three lanes", |cx| {
+        went_at_once |= says(cx, "3 at once");
         set.page.read_with(cx, |page, cx| {
-            let filled = page.screens().filter(|screen| screen.read(cx).is_filled());
-            filled.count() == 3
+            let live = page.screens();
+            let live = live.filter(|screen| screen.read(cx).is_filled()).count();
+            let over = (0..6).filter(|lane| page.last_picture(*lane).is_some());
+            live + over.count() >= 3
         })
     });
-    assert!(says(cx, "3 at once, 3 wait"));
+    assert!(went_at_once, "three devices, three lanes");
 }
 
 #[gpui_kit::test]

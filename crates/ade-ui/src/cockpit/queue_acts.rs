@@ -1,4 +1,4 @@
-use ade_core::{DraftRefused, QueueDo, QueueStep, QueueTaskId};
+use ade_core::{DraftRefused, QueueDo, QueueStep, QueueTaskId, RoutineDo, RoutineId};
 use ade_words as say;
 use gpui_kit::{Context, Task};
 
@@ -14,6 +14,8 @@ pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
         DraftRefused::Empty => say::queue::refused_empty(),
         DraftRefused::NoCheck => say::queue::refused_no_check(),
         DraftRefused::Circle => say::queue::refused_circle(),
+        DraftRefused::HoldsAKey => say::queue::schedule_holds_no_key(),
+        DraftRefused::StillGoes => say::queue::refused_still_goes(),
         DraftRefused::Unknown | DraftRefused::OtherProject | DraftRefused::NotAfterItsCopy => {
             say::queue::refused_unknown()
         }
@@ -68,6 +70,29 @@ impl Cockpit {
 
     pub fn keeps_in_the_queue(&mut self, id: QueueTaskId, cx: &mut Context<Self>) {
         self.at_the_host.leaving.remove(&id);
+        cx.notify();
+    }
+
+    pub fn is_leaving_its_schedule(&self, id: RoutineId) -> bool {
+        self.at_the_host.off_the_schedule.contains_key(&id)
+    }
+
+    pub fn takes_off_the_schedule(&mut self, id: RoutineId, cx: &mut Context<Self>) {
+        let leaves: Task<()> = cx.spawn(async move |this, cx| {
+            let waits = cx.background_executor().timer(waits::TASK_MAY_COME_BACK);
+            waits.await;
+            let _ = this.update(cx, |this, cx| {
+                this.at_the_host.off_the_schedule.remove(&id);
+                this.tells_the_queue(QueueDo::Routine(RoutineDo::Remove(id)), cx);
+                cx.notify();
+            });
+        });
+        self.at_the_host.off_the_schedule.insert(id, leaves);
+        cx.notify();
+    }
+
+    pub fn keeps_its_schedule(&mut self, id: RoutineId, cx: &mut Context<Self>) {
+        self.at_the_host.off_the_schedule.remove(&id);
         cx.notify();
     }
 
