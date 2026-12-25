@@ -42,8 +42,8 @@ impl ServicesView {
         let opening = async move { finds().map(|docker| docker.open_its_app()) };
         let opening = cx.background_spawn(opening);
         self.starting = Some(cx.spawn(async move |this, cx| {
-            if let Some(Err(lack)) = opening.await {
-                tracing::warn!(?lack, "Docker could not be opened");
+            if let Some(Err(_)) = opening.await {
+                tracing::warn!("Docker could not be opened");
             } else {
                 cx.background_executor()
                     .timer(services::DOCKER_STARTS)

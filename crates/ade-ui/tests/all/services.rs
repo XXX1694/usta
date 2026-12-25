@@ -227,7 +227,7 @@ fn the_order_stands_while_the_pointer_is_over_the_list(cx: &mut TestAppContext) 
     view.update(cx, |view, cx| view.hears(fell, cx));
     frame(cx);
     assert_eq!(tops(cx), (api, db), "nothing slides from under the hand");
-    cx.update(|window, cx| window.hover(ids::PANEL_TABS, cx));
+    cx.update(|window, cx| window.hover(ids::COMPOSER, cx));
     frame(cx);
     assert_eq!(tops(cx), (db, api), "what fell stands on top");
 }
