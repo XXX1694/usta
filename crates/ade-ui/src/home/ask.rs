@@ -259,14 +259,7 @@ pub(super) fn question(wants: &Wants) -> Div {
 pub(super) fn cut_command(wants: &Wants, width: Pixels, window: &Window, cx: &App) -> Option<Cut> {
     let width = width - space::S4 * 2.;
     let text = wants.command.as_deref()?;
-    Some(cut(
-        text,
-        Face::Code,
-        home::COMMAND_LINES,
-        width,
-        window,
-        cx,
-    ))
+    Some(cut(text, home::COMMAND_LINES, width, window, cx))
 }
 
 fn head(
