@@ -30,12 +30,17 @@ MACOSX_DEPLOYMENT_TARGET=11.0
 CARGO_BUILD_TARGET="$mac"
 export PATH CC_aarch64_apple_darwin AR_aarch64_apple_darwin SDKROOT MACOSX_DEPLOYMENT_TARGET CARGO_BUILD_TARGET
 
-shaders() { find "target/$mac" -path '*apple-*/out' -type d 2>/dev/null; }
-drawn() { for out in $(shaders); do [ -f "$out/shaders.metallib" ] || return 1; done; [ -n "$(shaders)" ]; }
+shaders() { find "target/$mac" -type d -name out 2>/dev/null | grep apple || true; }
+drawn() {
+  [ -n "$(shaders)" ] || return 1
+  for out in $(shaders); do [ -f "$out/stitched_shaders.metal" ] || return 1; done
+}
 
 if ! drawn; then
-  cargo check -p gpui_platform_apple > /dev/null 2>&1 || true
-  cargo check -p gpui-fast-apple > /dev/null 2>&1 || true
-  for out in $(shaders); do : > "$out/shaders.metallib"; done
+  cargo clippy --workspace --all-targets --keep-going > /dev/null 2>&1 || true
+  for out in $(shaders); do
+    : > "$out/shaders.metallib"
+    : > "$out/stitched_shaders.metal"
+  done
 fi
 exec "$@"

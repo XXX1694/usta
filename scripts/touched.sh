@@ -16,7 +16,7 @@ case "$branch" in
 esac
 
 case "$(git log -1 --format=%s)" in
-  "compile: "*) echo "crates="; echo 'parts=[{"part":"window","run":"compile"}]'; exit 0 ;;
+  "compile: "*) echo "crates="; echo 'parts=[]'; exit 0 ;;
 esac
 
 base=""

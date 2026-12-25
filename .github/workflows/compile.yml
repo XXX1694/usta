@@ -24,10 +24,12 @@ jobs:
 
       - name: Rust
         id: rust
+        env:
+          AS_ON_THE_MAC: 1.100.1
         run: |
-          rustup toolchain install stable --profile minimal --component rustfmt --component clippy --target aarch64-apple-darwin --no-self-update
-          rustup default stable
-          echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+          rustup toolchain install "$AS_ON_THE_MAC" --profile minimal --component rustfmt --component clippy --target aarch64-apple-darwin --no-self-update
+          rustup default "$AS_ON_THE_MAC"
+          echo "version=$AS_ON_THE_MAC" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v6
         id: cache
@@ -54,13 +56,13 @@ jobs:
           if-no-files-found: ignore
 
       - name: Leave only what others wrote
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/super/ci-linux')
         run: |
           cargo clean --workspace --target aarch64-apple-darwin
           rm -rf target/check
 
       - uses: actions/cache/save@v6
-        if: always() && steps.cache.outputs.cache-hit != 'true'
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/super/ci-linux')
         with:
           path: |
             ~/.cargo/registry
