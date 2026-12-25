@@ -31,3 +31,9 @@ pub fn first_task(at: usize) -> ElementId {
 
 pub const DEMO_STRIP: &str = "demo-strip";
 pub const DEMO_LEAVE: &str = "demo-leave";
+pub const DEMO_AGAIN: &str = "demo-again";
+pub const DEMO_TOLD: &str = "demo-told";
+
+pub fn demo_act(at: usize) -> ElementId {
+    ElementId::from(("demo-act", at))
+}

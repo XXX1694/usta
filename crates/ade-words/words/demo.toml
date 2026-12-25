@@ -1,0 +1,27 @@
+[you_give]
+en = "This is a demo, nothing in it is real. You give the task."
+ru = "Это демо, в нём нет ничего настоящего. Вы ставите задачу."
+
+[they_work]
+en = "They do the work."
+ru = "Они делают."
+
+[they_check]
+en = "They check it on a phone."
+ru = "Проверяют на телефоне."
+
+[they_call]
+en = "They call you when they need you."
+ru = "Зовут, когда нужны вы."
+
+[it_is_done]
+en = "Done. You decided two things."
+ru = "Готово. От вас было два решения."
+
+[watch_again]
+en = "Watch again"
+ru = "Посмотреть ещё раз"
+
+[on_your_project]
+en = "Try it on your project"
+ru = "Теперь на своём проекте"

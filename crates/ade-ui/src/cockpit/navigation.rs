@@ -1,8 +1,9 @@
 use ade_core::SessionId;
 use ade_words as say;
-use gpui_kit::{Context, FocusHandle};
+use gpui_kit::{App, Context, FocusHandle};
 
 use super::{CenterView, Cockpit, HomeKey};
+use crate::demo;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelTab {
@@ -37,9 +38,13 @@ impl Cockpit {
         self.open_session(id, cx);
     }
 
-    pub fn panel_tabs(&self) -> impl Iterator<Item = PanelTab> + use<> {
-        let has_a_team = self.team().is_some();
-        let is_there = move |tab: &PanelTab| *tab != PanelTab::Team || has_a_team;
+    pub fn panel_tabs(&self, cx: &App) -> impl Iterator<Item = PanelTab> + use<> {
+        let (has_a_team, is_a_demo) = (self.team().is_some(), demo::is_here(cx));
+        let is_there = move |tab: &PanelTab| match tab {
+            PanelTab::Team => has_a_team,
+            PanelTab::Terminal => !is_a_demo,
+            PanelTab::Changes | PanelTab::Preview => true,
+        };
         PanelTab::ALL.into_iter().filter(is_there)
     }
 

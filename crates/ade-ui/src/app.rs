@@ -2,9 +2,7 @@ use std::path::PathBuf;
 
 use ade_bridge::Bridge;
 use ade_core::journal::Pen;
-use ade_core::{
-    BusSubscription, DemoFeed, EventBus, Layout, Scene, allow_many_files, journal, time,
-};
+use ade_core::{BusSubscription, EventBus, Layout, Scene, allow_many_files, journal, time};
 use ade_mcp::Toolbox;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -102,13 +100,6 @@ pub fn run(launch: Launch) -> Result<()> {
         Some(scene) => stage::toolbox_for(scene),
         None => stage::demo_toolbox(&bus),
     });
-    let demo = pretend
-        .clone()
-        .filter(|_| launch.scene.is_none())
-        .map(|toolbox| {
-            runtime.spawn(stage::hand_out(bus.subscribe(), toolbox));
-            runtime.spawn(DemoFeed::new(bus.clone()).run())
-        });
     let hearing = launch.bridge_home().map(|home| {
         let ear = Ear::new(runtime.handle(), bus.clone(), home);
         (runtime.block_on(ear.listen()), ear)
@@ -143,9 +134,6 @@ pub fn run(launch: Launch) -> Result<()> {
                 script.play(cx);
             }
         });
-    if let Some(demo) = demo {
-        demo.abort();
-    }
     drop(claimed);
     Ok(())
 }
@@ -208,6 +196,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
     }
     if launch.demo && launch.scene.is_none() {
         demo::stand_here(cx);
+        demo::open_through(demo::another_usta, cx);
     } else if !launch.smoke {
         demo::open_through(demo::another_usta, cx);
         if !offscreen::is_driven() {
@@ -344,9 +333,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         }
         match (pretend, launch.scene) {
             (Some(toolbox), Some(scene)) => stage::set(scene, &shell, toolbox, &bus, cx),
-            (Some(toolbox), None) => {
+            (Some(toolbox), None) if launch.smoke => {
                 cockpit.update(cx, |cockpit, cx| cockpit.use_tools(toolbox, None, cx));
             }
+            (Some(toolbox), None) => stage::begin(&shell, toolbox, &bus, window, cx),
             (None, _) => {}
         }
         shortcuts::bind(&shell, window, cx);

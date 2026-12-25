@@ -17,11 +17,7 @@ struct Stand(CenterView, Option<SessionId>, PanelTab);
 
 impl Stand {
     fn of(cockpit: &Cockpit) -> Self {
-        Self(
-            cockpit.view(),
-            cockpit.shown_session(),
-            cockpit.panel_tab(),
-        )
+        Self(cockpit.view(), cockpit.shown_session(), cockpit.panel_tab())
     }
 }
 

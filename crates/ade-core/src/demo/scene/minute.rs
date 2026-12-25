@@ -29,7 +29,11 @@ const TRIPS: Role = Role {
     prompt: "Show the total of a trip in the currency of the trip.",
     branch: "feature/trip-totals",
     slot: Some(1),
-    tasks: &["Convert the amounts", "Show the total", "Cover it with tests"],
+    tasks: &[
+        "Convert the amounts",
+        "Show the total",
+        "Cover it with tests",
+    ],
     status: AgentStatus::Working,
     activity: Some("Reading trip_summary.dart"),
     context: 22_400,
@@ -132,7 +136,10 @@ const CUES: &[Cue] = &[
         moves: &[
             Move::HandsIn(1, "The button stands under Sign in.", 8_100),
             Move::Does(MAIN, &Step::TaskDone(1)),
-            Move::Does(MAIN, &Step::Say("Both are in. Now I look at it on the phone.")),
+            Move::Does(
+                MAIN,
+                &Step::Say("Both are in. Now I look at it on the phone."),
+            ),
             Move::Does(MAIN, &Step::TaskStart(2)),
             Move::Hires(MAIN, &HIRED[2]),
         ],

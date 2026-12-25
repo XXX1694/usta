@@ -67,6 +67,17 @@ pub fn open(
     show(form, window, cx);
 }
 
+pub fn open_with(
+    cockpit: &Entity<Cockpit>,
+    project: Option<ProjectId>,
+    task: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    cx.default_global::<Written>().0 = task.to_owned();
+    open(cockpit, project, window, cx);
+}
+
 pub fn open_from(
     cockpit: &Entity<Cockpit>,
     project: ProjectId,
@@ -299,6 +310,9 @@ impl NewSessionForm {
     }
 
     fn fault(&self, cx: &App) -> Option<Fault> {
+        if demo::is_waiting(cx) {
+            return None;
+        }
         let project = self.project.filter(|_| !self.misses_a_step(cx))?;
         let view = self.cockpit.read(cx);
         let of_the_worktree = || {

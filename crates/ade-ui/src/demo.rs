@@ -4,15 +4,17 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread;
 
+use ade_core::Telling;
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Global, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Global, Role, TestSupportExt, Window, div};
 
 use crate::ids;
+use crate::motion::entering_in;
 use crate::toasts::{self, Toast};
-use crate::tokens::{Type, press, size, space};
+use crate::tokens::{Type, motion, press, size, space};
 use crate::words::Words as _;
 
 const FLAG: &str = "--demo";
@@ -21,11 +23,14 @@ const INSIDE_A_BUNDLE: &str = "Contents/MacOS";
 const KEY: &str = "demo";
 
 type Door = Arc<dyn Fn() -> io::Result<()> + Send + Sync>;
+type Begins = fn(&str, &mut App);
 
 #[derive(Clone, Default)]
 struct Demo {
     here: bool,
     door: Option<Door>,
+    begins: Option<Begins>,
+    told: Telling,
 }
 
 impl Global for Demo {}
@@ -40,6 +45,28 @@ pub fn stand_here(cx: &mut App) {
 
 pub(crate) fn is_here(cx: &App) -> bool {
     known(cx).here
+}
+
+pub(crate) fn waits_for_a_start(begins: Begins, cx: &mut App) {
+    let demo = cx.default_global::<Demo>();
+    demo.begins = Some(begins);
+    demo.told = Telling::Gives;
+}
+
+pub(crate) fn is_waiting(cx: &App) -> bool {
+    cx.try_global::<Demo>()
+        .is_some_and(|demo| demo.begins.is_some())
+}
+
+pub(crate) fn begin(task: &str, cx: &mut App) {
+    if let Some(begins) = cx.default_global::<Demo>().begins.take() {
+        begins(task, cx);
+    }
+}
+
+pub(crate) fn tells(telling: Telling, cx: &mut App) {
+    cx.default_global::<Demo>().told = telling;
+    cx.refresh_windows();
 }
 
 pub fn open_through(door: impl Fn() -> io::Result<()> + Send + Sync + 'static, cx: &mut App) {
@@ -110,23 +137,84 @@ pub(crate) fn enter(window: &mut Window, cx: &mut App) {
 }
 
 pub(crate) fn refuses(window: &mut Window, cx: &mut App) -> bool {
-    let here = known(cx).here;
-    if here {
+    let demo = known(cx);
+    let refused = demo.here && demo.begins.is_none();
+    if refused {
         toasts::push(
             Toast::info(say::window::this_is_demo_close()).key(KEY),
             window,
             cx,
         );
     }
-    here
+    refused
+}
+
+fn line(told: Telling) -> &'static str {
+    match told {
+        Telling::Gives => say::demo::you_give(),
+        Telling::Works => say::demo::they_work(),
+        Telling::Checks => say::demo::they_check(),
+        Telling::Calls => say::demo::they_call(),
+        Telling::Over => say::demo::it_is_done(),
+    }
+}
+
+fn plays_again(window: &mut Window, cx: &mut App) {
+    let Some(door) = known(cx).door else {
+        return;
+    };
+    let opened = cx.background_spawn(async move { door() });
+    window
+        .spawn(cx, async move |cx| {
+            let opened = opened.await;
+            cx.update(|window, cx| match opened {
+                Ok(()) => cx.quit(),
+                Err(error) => {
+                    let toast = Toast::error(error.to_string())
+                        .title(say::window::demo_did_not_open())
+                        .key(KEY);
+                    toasts::push(toast, window, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+}
+
+fn ways_on(demo: &Demo, cx: &App) -> Div {
+    let quiet = cx.theme().muted_foreground;
+    let leave = Button::new(ids::DEMO_LEAVE).on_click(|_, _, cx| cx.quit());
+    if demo.told != Telling::Over {
+        return h_flex().child(
+            leave
+                .label(say::window::close_demo())
+                .offered(cx.theme().foreground, cx),
+        );
+    }
+    let again = Button::new(ids::DEMO_AGAIN)
+        .label(say::demo::watch_again())
+        .word(quiet, cx)
+        .on_click(|_, window, cx| plays_again(window, cx));
+    h_flex()
+        .gap(space::S2)
+        .when(demo.door.is_some(), |ways| ways.child(again))
+        .child(leave.label(say::demo::on_your_project()).commit(false, cx))
 }
 
 pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
-    let leave = Button::new(ids::DEMO_LEAVE)
-        .label(say::window::close_demo())
-        .offered(cx.theme().foreground, cx)
-        .on_click(|_, _, cx| cx.quit());
-    known(cx).here.then(|| {
+    let demo = known(cx);
+    demo.here.then(|| {
+        let told = line(demo.told);
+        let line = div()
+            .id(ids::DEMO_TOLD)
+            .min_w_0()
+            .truncate()
+            .type_body()
+            .role(Role::Status)
+            .aria_label(told)
+            .child(told)
+            .test_support();
+        let comes = ids::demo_act(demo.told as usize);
         h_flex()
             .id(ids::DEMO_STRIP)
             .flex_none()
@@ -138,14 +226,13 @@ pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
             .border_t_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().background)
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .type_body()
-                    .child(say::window::this_is_demo_nothing()),
-            )
-            .child(div().flex_none().child(leave))
+            .child(entering_in(
+                motion::BASE,
+                div().min_w_0().child(line),
+                comes,
+                cx,
+            ))
+            .child(ways_on(&demo, cx).flex_none())
             .test_support()
             .into_any_element()
     })

@@ -51,19 +51,24 @@ fn whole() -> (SessionId, Seen) {
     };
     assert!(staged.player.pause().is_none(), "it waits for Start");
     let (star, begun) = staged.player.begins(MINUTE_TASK).unwrap();
-    assert!(staged.player.begins(MINUTE_TASK).is_none(), "it starts once");
+    assert!(
+        staged.player.begins(MINUTE_TASK).is_none(),
+        "it starts once"
+    );
     seen.events.extend(begun);
     seen.plays(&mut staged.player);
 
     let request_id = open_question(&seen.events, star).expect("the agent asks");
-    assert!(staged.player.pause().is_none(), "nobody answers for a person");
+    assert!(
+        staged.player.pause().is_none(),
+        "nobody answers for a person"
+    );
     assert!(staged.player.cues_left() > 0);
-    seen.events
-        .extend(staged.player.hear(&UserReply::Question {
-            session_id: star,
-            request_id,
-            answer: QuestionAnswer::Chosen { index: 0 },
-        }));
+    seen.events.extend(staged.player.hear(&UserReply::Question {
+        session_id: star,
+        request_id,
+        answer: QuestionAnswer::Chosen { index: 0 },
+    }));
     seen.plays(&mut staged.player);
     let now = sessions(&seen.events);
     let of_star = now.iter().rfind(|session| session.id == star).unwrap();

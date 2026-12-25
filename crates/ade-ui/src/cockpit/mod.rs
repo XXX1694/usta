@@ -91,6 +91,7 @@ pub use run::RunState;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
+pub use stand_in::Heard;
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;

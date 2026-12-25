@@ -96,6 +96,7 @@ mod look;
 mod looks;
 mod lost_agents;
 mod menu;
+mod minute;
 mod motion;
 mod moved;
 mod names;
