@@ -207,7 +207,8 @@ pub(super) fn asked(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App
         },
     };
     let Some((title, note, answer)) = staying.words() else {
-        match knows_who_works {
+        let queue = cockpit.read(cx).state().queue();
+        match knows_who_works && !queue.has_a_schedule() {
             true => stops_all_at_the_end(false, cx),
             false => leaves_all_working(cx),
         }

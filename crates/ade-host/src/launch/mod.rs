@@ -62,7 +62,9 @@ impl Kit {
     pub fn for_the_queue(&self) -> Self {
         let settings = self.status_line.as_deref().unwrap_or("{}");
         let mut settings: Map<String, Value> = serde_json::from_str(settings).unwrap_or_default();
-        settings.insert(GOES_ON_BY_ITSELF.to_owned(), Value::Bool(false));
+        for off in [GOES_ON_BY_ITSELF, ade_bridge::NO_HOOKS_AT_ALL] {
+            settings.insert(off.to_owned(), Value::Bool(false));
+        }
         Self {
             status_line: Some(Value::Object(settings).to_string()),
             ..self.clone()
@@ -141,5 +143,9 @@ mod tests {
             )
         );
         assert_eq!(read.resumes(&session, "x; rm -rf ~"), None);
+        for kit in [read, Kit::plain("/bin/zsh")] {
+            let line = &kit.for_the_queue().starts(&session).args[3];
+            assert!(line.contains(r#""disableAllHooks":false"#), "{line}");
+        }
     }
 }

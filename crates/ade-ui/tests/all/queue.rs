@@ -3,7 +3,7 @@ use std::sync::Arc;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
-use crate::support::{cockpit, feed, frame, open, project, session};
+use crate::support::{cockpit, feed, frame, open, project, session, wait_until};
 use ade_core::{
     AgentStatus, BusEvent, Cost, Morning, Notice, Outcome, Project, QueueDraft, QueueReason,
     QueueRules, QueueStep, QueuedTask, SessionId, time,
@@ -81,6 +81,29 @@ fn a_narrow_window_gives_the_head_of_the_queue_lines_of_its_own(cx: &mut TestApp
         assert!(act.right() <= head.right() + px(1.), "{width} {act:?}");
         assert!(head.bottom() <= row.top(), "{width} {head:?} {row:?}");
     }
+}
+
+#[gpui_kit::test]
+fn the_queue_names_the_project_that_would_stop_it(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let (shell, cx) = home(cx, &harbor, &[]);
+    let folder = tempfile::tempdir().unwrap();
+    let config = folder.path().join("claude.json");
+    let trusts = |projects: serde_json::Value| {
+        let known = serde_json::json!({ "hasCompletedOnboarding": true, "projects": projects });
+        std::fs::write(&config, known.to_string()).unwrap();
+    };
+    trusts(serde_json::json!({}));
+    let known = cockpit(&shell, cx);
+    known.update(cx, |it, _| it.read_greetings_from(Some(config.clone())));
+    feed(&shell, cx, vec![told(&task(&harbor, "Receipts", 0))]);
+    let is_named = |cx: &mut VisualTestContext| bounds(cx, ids::QUEUE_OPENS_CLAUDE).is_some();
+    wait_until(cx, "the queue to name it", |cx| is_named(cx));
+
+    let root = harbor.root.to_string_lossy().into_owned();
+    trusts(serde_json::json!({ root: { "hasTrustDialogAccepted": true } }));
+    known.update(cx, |it, cx| it.comes_back(cx));
+    wait_until(cx, "the queue to go on as usual", |cx| !is_named(cx));
 }
 
 #[gpui_kit::test]

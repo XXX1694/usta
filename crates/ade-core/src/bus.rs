@@ -15,10 +15,10 @@ use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::forge::Followed;
 use crate::guest::{GuestAsk, GuestWish};
 use crate::handoff::HandoffPacket;
-use crate::ids::{ProjectId, QueueTaskId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId};
 use crate::project::Project;
 use crate::proof::Proof;
-use crate::queue::{Morning, QueueRules, QueuedTask};
+use crate::queue::{Morning, QueueRules, QueuedTask, Routine};
 use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
@@ -50,6 +50,8 @@ pub enum BusEvent {
     QueueTaskRemoved(QueueTaskId),
     QueueState(Arc<QueueRules>),
     QueueMorning(Arc<Morning>),
+    QueueRoutine(Arc<Routine>),
+    QueueRoutineRemoved(RoutineId),
 }
 
 impl BusEvent {
@@ -73,7 +75,9 @@ impl BusEvent {
             | BusEvent::QueueTask(_)
             | BusEvent::QueueTaskRemoved(_)
             | BusEvent::QueueState(_)
-            | BusEvent::QueueMorning(_) => false,
+            | BusEvent::QueueMorning(_)
+            | BusEvent::QueueRoutine(_)
+            | BusEvent::QueueRoutineRemoved(_) => false,
         }
     }
 }
