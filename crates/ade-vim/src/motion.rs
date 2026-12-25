@@ -140,7 +140,8 @@ impl Motion {
                     times => below(text, at, times - 1)?,
                 };
                 let written = text.0[line..text.line_end(line)].trim_end();
-                onto(text.stays(line + written.len()))
+                let last = text.before(line + written.len());
+                onto(last.map_or(line, |(at, _)| at.max(line)))
             }
             Motion::ToTheTop => lines(text.first_letter(text.line_numbered(times))),
             Motion::ToTheBottom => lines(text.first_letter(match asked.count {

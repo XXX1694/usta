@@ -317,6 +317,7 @@ impl Vim {
             _ => motion.moves(text, &asked),
         };
         self.column = match motion {
+            _ if self.pending.operator.is_some() => None,
             _ if motion.keeps_the_column() => Some(column),
             Motion::LineEnd => Some(Column::Last),
             _ => None,

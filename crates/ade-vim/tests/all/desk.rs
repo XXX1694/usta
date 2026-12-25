@@ -1,4 +1,6 @@
-use ade_vim::{Ask, Did, Key, View, Vim};
+use std::mem;
+
+use ade_vim::{Ask, Did, Key, Mode, View, Vim};
 
 const NAMED: [(&str, Key); 13] = [
     ("Esc", Key::Esc),
@@ -51,6 +53,7 @@ pub struct Desk {
     pub asked: Vec<Ask>,
     before: Vec<(String, usize)>,
     after: Vec<(String, usize)>,
+    is_one_step: bool,
 }
 
 fn indent_of(text: &str, at: usize) -> String {
@@ -70,6 +73,7 @@ impl Desk {
             asked: Vec::new(),
             before: Vec::new(),
             after: Vec::new(),
+            is_one_step: false,
         }
     }
 
@@ -104,7 +108,7 @@ impl Desk {
             let Some((text, cursor)) = known else {
                 return;
             };
-            let now = (std::mem::replace(&mut self.text, text), self.cursor);
+            let now = (mem::replace(&mut self.text, text), self.cursor);
             match is_back {
                 true => self.after.push(now),
                 false => self.before.push(now),
@@ -123,16 +127,24 @@ impl Desk {
                 indent: "  ",
                 clipboard: self.clipboard.as_deref(),
             };
+            let was_typing = self.vim.mode() == Mode::Insert;
             let did = self.vim.takes(key, &view);
             if !did.is_taken {
+                if !mem::replace(&mut self.is_one_step, true) {
+                    self.before.push((self.text.clone(), self.cursor));
+                    self.after.clear();
+                }
                 self.writes(key);
                 continue;
             }
             if let Some((place, new)) = did.edit.clone() {
-                self.before.push((self.text.clone(), self.cursor));
-                self.after.clear();
+                if !was_typing {
+                    self.before.push((self.text.clone(), self.cursor));
+                    self.after.clear();
+                }
                 self.text.replace_range(place, &new);
             }
+            self.is_one_step = did.edit.is_some() && self.vim.mode() == Mode::Insert;
             self.cursor = did.cursor;
             for ask in &did.asks {
                 match ask {

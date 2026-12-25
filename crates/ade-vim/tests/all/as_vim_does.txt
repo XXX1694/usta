@@ -347,7 +347,7 @@ foo |foobar foo\n	*	foo |foobar foo\n
 |one\ntwo\nthree\n	:%d<CR>	|
 one\ntwo\nth|ree\n	:1,.s/o/0/<CR>	0ne\n|tw0\nthree\n
 |aaa\n	:s/a/b/g<CR>u	|aaa\n
-|a a a\n	:s/a/b/<CR>j:s/a/b/<CR>	|b a a\n
+|a a a\n	:s/a/b/<CR>j:s/a/b/<CR>	|b b a\n
 |one two\n	:s/\v(one) (two)/\2 \1/<CR>	|two one\n
 |one\n	:s/$/;/<CR>	|one;\n
   |one\n	:s/^/\/\/ /<CR>	|//   one\n
@@ -450,7 +450,7 @@ one\n|two\n	cbX<Esc>	|X\ntwo\n
 |one\n	:s/one/a&b&/<CR>	|aonebone\n
 |path/a\n	:s,/,.,<CR>	|path.a\n
 on|e two\n	yawP	one| one two\n
-on|e two\n	"ayawjP	|one two\n
+on|e two\n	"ayawjP	one| one two\n
 |one(two)\n	c%x<Esc>	|x\n
 |if (a) {\n	f(ci(b<Esc>	if (|b) {\n
 one t|wo\n	ylP	one t|wwo\n
