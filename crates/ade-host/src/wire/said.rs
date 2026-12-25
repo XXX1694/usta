@@ -95,6 +95,8 @@ pub struct Spawn {
     pub env: Vec<(String, String)>,
     pub size: Size,
     pub palette: Shades,
+    #[serde(default)]
+    pub about: Value,
 }
 
 impl Spawn {
@@ -108,7 +110,12 @@ impl Spawn {
             env: options.env.clone(),
             size: options.size.into(),
             palette: options.palette.into(),
+            about: Value::Null,
         }
+    }
+
+    pub fn about(self, about: Value) -> Self {
+        Self { about, ..self }
     }
 
     pub fn options(&self) -> SpawnOptions {
@@ -145,6 +152,8 @@ pub struct Seen {
     pub size: Size,
     #[serde(default)]
     pub ended: Option<End>,
+    #[serde(default)]
+    pub about: Value,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

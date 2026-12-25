@@ -43,7 +43,7 @@ pub(crate) struct Windows {
     all: Mutex<All>,
 }
 
-fn told(event: &BusEvent) -> ToWindow {
+pub(crate) fn told(event: &BusEvent) -> ToWindow {
     match wire::write(event) {
         Ok(written) if written.len() <= LONGEST_EVENT => ToWindow::Event(written),
         Ok(_) => ToWindow::Lagged(1),

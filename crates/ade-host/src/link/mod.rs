@@ -10,11 +10,12 @@ use ade_core::{
     Arrives, BusEvent, EventBus, SessionId, StoreAsk, StoreTrouble, TerminalId, WindowId,
 };
 use ade_terminal::{FarOrder, SpawnOptions, Terminal, TerminalEvent};
+use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::place::Place;
-use crate::wire::{LedgerIs, NotWritten, Spawn, ToHost};
+use crate::wire::{LedgerIs, NotWritten, Seen, Spawn, ToHost};
 use holder::{Ends, Holder, Kept, Order, held};
 use lent::Lent;
 use speech::Speech;
@@ -30,6 +31,7 @@ pub struct Link {
     missed: watch::Receiver<u64>,
     outage: watch::Receiver<Option<StoreTrouble>>,
     here: Option<Arrives>,
+    there: watch::Receiver<Vec<Seen>>,
 }
 
 impl Link {
@@ -47,6 +49,7 @@ impl Link {
         let (tells_outage, outage) = watch::channel(None);
         let speech = Speech::over(bus, tells_missed, tells_ledger.clone(), tells_outage);
         let here = speech.here();
+        let (tells_there, there) = watch::channel(Vec::new());
         let ends = Ends::default();
         let holder = Holder {
             place,
@@ -55,6 +58,7 @@ impl Link {
             ends: Arc::clone(&ends),
             given,
             tells,
+            tells_there,
             speech,
             lent: Lent::default(),
             is_back: false,
@@ -69,7 +73,16 @@ impl Link {
             missed,
             outage,
             here,
+            there,
         }
+    }
+
+    pub fn there(&self) -> Vec<Seen> {
+        self.there.borrow().clone()
+    }
+
+    pub fn asks_for_the_living(&self) {
+        let _ = self.orders.send(Order::Say(ToHost::TellTheLiving));
     }
 
     pub fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
@@ -121,9 +134,23 @@ impl Link {
         &self,
         session: Option<SessionId>,
         options: SpawnOptions,
+        about: Value,
     ) -> Result<Opened, String> {
         let id = TerminalId::new();
-        let spawn = Spawn::of(id, session, &options);
+        let spawn = Spawn::of(id, session, &options).about(about);
+        self.begins_with(id, options, ToHost::Spawn(spawn)).await
+    }
+
+    pub async fn shows(&self, id: TerminalId, options: SpawnOptions) -> Result<Opened, String> {
+        self.begins_with(id, options, ToHost::Attach(id)).await
+    }
+
+    async fn begins_with(
+        &self,
+        id: TerminalId,
+        options: SpawnOptions,
+        first: ToHost,
+    ) -> Result<Opened, String> {
         let orders = self.orders.clone();
         let (terminal, end, events) = Terminal::far(options, move |order| {
             let order = match order {
@@ -142,9 +169,7 @@ impl Link {
         };
         held(&self.ends).insert(id, kept);
         let gone = || "the host is gone".to_owned();
-        self.orders
-            .send(Order::Say(ToHost::Spawn(spawn)))
-            .map_err(|_| gone())?;
+        self.orders.send(Order::Say(first)).map_err(|_| gone())?;
         begun.await.map_err(|_| gone())??;
         Ok((terminal, events))
     }

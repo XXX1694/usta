@@ -246,6 +246,7 @@ impl Cockpit {
                 let note = IN_TERMINAL.to_owned();
                 self.settle_with(session, AgentStatus::Idle, note, cut, cx);
             }
+            TerminalsEvent::AgentFound(_) => cx.notify(),
             TerminalsEvent::AgentPrinted(session) => self.agent_printed(session, cx),
             TerminalsEvent::AgentTypedTo(session) => self.look_after_a_key(session, cx),
             TerminalsEvent::AgentExited { session, .. } if self.starts_again(session, cx) => {}

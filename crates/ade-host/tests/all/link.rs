@@ -7,6 +7,7 @@ use ade_core::{
 use ade_host::wire::LedgerIs;
 use ade_host::{Link, holder};
 use ade_terminal::{GridSize, Terminal, TerminalEvent};
+use serde_json::{Value, json};
 use tokio::net::UnixStream;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -50,7 +51,7 @@ async fn a_far_terminal_is_typed_into_resized_and_ends_like_an_own_one() {
     let room = Room::new();
     let link = links(&room, WindowId::new());
     let script = "printf '\\033]0;named\\007'; while read word; do echo \"$word $(stty size)\"; [ $word = bye ] && exit 3; done";
-    let (terminal, mut events) = link.opens(None, shell(script)).await.unwrap();
+    let (terminal, mut events) = link.opens(None, shell(script), Value::Null).await.unwrap();
     terminal.send_text("first\r");
     shows(&terminal, "first 10 60").await;
     terminal.resize(GridSize::new(44, 12));
@@ -78,10 +79,13 @@ async fn closing_a_far_terminal_ends_its_program_and_leaving_it_does_not() {
     let room = Room::new();
     let link = links(&room, WindowId::new());
     let (left, _events) = link
-        .opens(None, shell("echo stays; sleep 600"))
+        .opens(None, shell("echo stays; sleep 600"), Value::Null)
         .await
         .unwrap();
-    let (closed, mut events) = link.opens(None, shell("sleep 600")).await.unwrap();
+    let (closed, mut events) = link
+        .opens(None, shell("sleep 600"), Value::Null)
+        .await
+        .unwrap();
     shows(&left, "stays").await;
     drop(left);
     closed.ends();
@@ -98,7 +102,7 @@ async fn a_broken_connection_is_made_again_and_the_screen_is_whole() {
     let link = links(&room, id);
     let script =
         "i=0; while [ $i -lt 100 ]; do i=$((i+1)); echo \"line $i\"; sleep 0.01; done; read x";
-    let (terminal, _events) = link.opens(None, shell(script)).await.unwrap();
+    let (terminal, _events) = link.opens(None, shell(script), Value::Null).await.unwrap();
     shows(&terminal, "line 9\n").await;
     let stream = UnixStream::connect(&room.place.socket).await.unwrap();
     let thief = Window::greets_as(id, stream).await;
@@ -115,7 +119,7 @@ async fn a_dead_host_ends_its_terminals_and_the_next_one_opens_in_a_new_host() {
     let room = Room::new();
     let link = links(&room, WindowId::new());
     let (terminal, mut events) = link
-        .opens(None, shell("echo here; sleep 600"))
+        .opens(None, shell("echo here; sleep 600"), Value::Null)
         .await
         .unwrap();
     shows(&terminal, "here").await;
@@ -127,7 +131,7 @@ async fn a_dead_host_ends_its_terminals_and_the_next_one_opens_in_a_new_host() {
         "its last words stay"
     );
     let (next, _events) = link
-        .opens(None, shell("echo again; sleep 600"))
+        .opens(None, shell("echo again; sleep 600"), Value::Null)
         .await
         .unwrap();
     shows(&next, "again").await;
@@ -139,7 +143,7 @@ async fn what_cannot_be_started_is_told_with_its_reason() {
     let room = Room::new();
     let link = links(&room, WindowId::new());
     let options = shell("true").in_directory("/nowhere/at/all");
-    let error = link.opens(None, options).await.err().unwrap();
+    let error = link.opens(None, options, Value::Null).await.err().unwrap();
     assert!(error.contains("does not exist"), "{error}");
 }
 
@@ -233,4 +237,32 @@ async fn what_was_said_to_a_dying_host_is_said_to_the_next_one() {
         *link.missed().borrow() > 0,
         "the window reads the store anew"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_next_window_finds_what_the_last_one_left_running() {
+    let room = Room::keeping();
+    let session = ade_core::SessionId::new();
+    {
+        let (link, _bus) = with_a_bus(&room);
+        let (about, script) = (
+            json!({ "name": "Run" }),
+            "echo left; read x; echo got $x; read y",
+        );
+        let opened = link.opens(Some(session), shell(script), about).await;
+        shows(&opened.unwrap().0, "left").await;
+    }
+    let (link, _bus) = with_a_bus(&room);
+    until("the host to be reached", || !link.there().is_empty()).await;
+    let there = link.there();
+    let [seen] = there.as_slice() else {
+        panic!("one terminal: {there:?}");
+    };
+    assert_eq!(seen.session, Some(session));
+    assert_eq!(seen.about["name"], "Run");
+    assert_eq!(seen.ended, None);
+    let (terminal, _events) = link.shows(seen.terminal, shell("")).await.unwrap();
+    shows(&terminal, "left").await;
+    terminal.send_text("word\r");
+    shows(&terminal, "got word").await;
 }

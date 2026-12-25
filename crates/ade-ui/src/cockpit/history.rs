@@ -5,7 +5,7 @@ use ade_core::{
     BusEvent, BusRecv, LastPage, Page, SessionId, Store, StoreError, TaskSession, TraceEvent,
 };
 use ade_host::Link;
-use gpui_kit::{AppContext as _, Context};
+use gpui_kit::{AppContext as _, Context, Window};
 
 use super::pages::{newest, settled};
 use super::{Change, Cockpit, Trouble};
@@ -48,6 +48,20 @@ impl Cockpit {
                 }
             }
         });
+    }
+
+    pub fn finds_what_runs_at(
+        &mut self,
+        host: &Arc<Link>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for seen in host.there() {
+            self.terminals.update(cx, |terminals, cx| {
+                terminals.finds(host, seen, window, cx);
+            });
+        }
+        cx.notify();
     }
 
     pub(super) fn load_history(&mut self, id: SessionId, cx: &mut Context<Self>) {

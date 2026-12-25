@@ -136,6 +136,12 @@ impl Ledger {
         });
     }
 
+    pub(crate) fn living(&self) -> Vec<Arc<TaskSession>> {
+        let sessions = held(&self.sessions);
+        let living = sessions.values().filter(|session| session.is_active());
+        living.cloned().collect()
+    }
+
     pub(crate) fn outage(&self) -> watch::Receiver<Option<StoreTrouble>> {
         self.recorder.outage()
     }

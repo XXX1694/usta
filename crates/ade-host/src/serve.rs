@@ -189,6 +189,7 @@ impl Host {
                 let errand = Errand::Writes(number, ask, Arc::clone(outbox));
                 self.clerk.takes(errand);
             }
+            ToHost::TellTheLiving => self.clerk.takes(Errand::Living(Arc::clone(outbox))),
             ToHost::LendTools => self.tools.are_lent_by(outbox),
             ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer),
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),

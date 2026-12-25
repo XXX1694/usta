@@ -1,14 +1,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_core::{EventBus, SessionId, WindowId};
+use ade_core::{EventBus, SessionId, TerminalId, WindowId};
+use ade_host::wire::Seen;
 use ade_host::{Link, Place};
 use ade_terminal::{SpawnOptions, Terminal, TerminalEvent};
 use gpui_kit::{Context, Focusable as _, Window};
+use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::{TabId, Terminals};
+use super::{Launch, TabId, Terminals, about};
 use crate::closed::Part;
 
 const PROGRAM: &str = "usta-host";
@@ -17,17 +19,25 @@ const PROGRAM: &str = "usta-host";
 pub enum Seat {
     #[default]
     Here,
-    AtTheHost(Arc<Link>, SessionId),
+    AtTheHost(Arc<Link>, SessionId, Value),
+    FoundThere(Arc<Link>, TerminalId),
 }
 
 impl Seat {
+    pub(crate) fn was_found(&self) -> bool {
+        matches!(self, Seat::FoundThere(..))
+    }
+
     pub async fn opens(
         self,
         options: SpawnOptions,
     ) -> Result<(Terminal, UnboundedReceiver<TerminalEvent>), String> {
         match self {
             Seat::Here => Terminal::spawn(options).map_err(|error| error.to_string()),
-            Seat::AtTheHost(link, session) => link.opens(Some(session), options).await,
+            Seat::AtTheHost(link, session, about) => {
+                link.opens(Some(session), options, about).await
+            }
+            Seat::FoundThere(link, terminal) => link.shows(terminal, options).await,
         }
     }
 }
@@ -60,9 +70,22 @@ impl Terminals {
         self.host = Some(host);
     }
 
-    pub(super) fn seat(&self, session: SessionId) -> Seat {
+    pub fn finds(
+        &mut self,
+        host: &Arc<Link>,
+        seen: Seen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<SessionId> {
+        let (session, launch) = (seen.session?, about::read(seen.about)?);
+        let seat = Seat::FoundThere(Arc::clone(host), seen.terminal);
+        self.open_at(seat, session, launch, false, window, cx);
+        Some(session)
+    }
+
+    pub(super) fn seat(&self, session: SessionId, launch: &Launch) -> Seat {
         match &self.host {
-            Some(host) => Seat::AtTheHost(Arc::clone(host), session),
+            Some(host) => Seat::AtTheHost(Arc::clone(host), session, about::told(launch)),
             None => Seat::Here,
         }
     }

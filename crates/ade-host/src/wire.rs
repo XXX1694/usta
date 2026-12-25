@@ -38,6 +38,7 @@ pub enum ToHost {
     Write(u64, StoreAsk),
     Reopen,
     LendTools,
+    TellTheLiving,
     ToolAnswer(u64, Value),
 }
 
@@ -72,6 +73,7 @@ mod kind {
     pub(super) const TOOL_ANSWER: u8 = 11;
     pub(super) const REOPEN: u8 = 13;
     pub(super) const LEND_TOOLS: u8 = 14;
+    pub(super) const TELL_THE_LIVING: u8 = 15;
     pub(super) const WELCOME: u8 = 65;
     pub(super) const SNAPSHOT: u8 = 66;
     pub(super) const OUTPUT: u8 = 67;
@@ -144,6 +146,7 @@ impl ToHost {
             ToHost::Stop(when) => json(kind::STOP, when),
             ToHost::Reopen => Ok(Frame::new(kind::REOPEN, &[])),
             ToHost::LendTools => Ok(Frame::new(kind::LEND_TOOLS, &[])),
+            ToHost::TellTheLiving => Ok(Frame::new(kind::TELL_THE_LIVING, &[])),
             ToHost::ToolAnswer(call, answer) => json_numbered(kind::TOOL_ANSWER, *call, answer),
             ToHost::End(terminal) => Ok(Frame::new(kind::END, &[&name(*terminal)])),
         }
@@ -175,6 +178,7 @@ impl ToHost {
             kind::STOP => ToHost::Stop(told(&frame.body)?),
             kind::REOPEN => ToHost::Reopen,
             kind::LEND_TOOLS => ToHost::LendTools,
+            kind::TELL_THE_LIVING => ToHost::TellTheLiving,
             kind::TOOL_ANSWER => {
                 let (call, answer) = numbered(frame)?;
                 ToHost::ToolAnswer(call, told(answer)?)

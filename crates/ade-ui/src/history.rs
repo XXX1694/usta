@@ -37,6 +37,7 @@ pub fn settle(
                 cockpit.history_opens(outage, door, cx);
                 cockpit.use_store(store, cx);
                 if let Some(host) = host {
+                    cockpit.finds_what_runs_at(&host, window, cx);
                     cockpit.write_at_the_host(host, cx);
                 }
             });

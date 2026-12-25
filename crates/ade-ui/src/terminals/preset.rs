@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use ade_core::{AgentKind, SessionId, TaskSession};
 use ade_terminal::Command;
+use serde::{Deserialize, Serialize};
 
 use super::claude::{Conversation, launch_line, tab_line};
 
@@ -32,7 +33,8 @@ impl Host<'_> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Preset {
     Shell,
     Claude,

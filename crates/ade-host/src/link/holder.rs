@@ -19,7 +19,7 @@ use crate::frame::Frame;
 use crate::place::Place;
 use crate::serve::BUILD;
 use crate::start::reach;
-use crate::wire::{Hello, PROTOCOL, ToHost, ToWindow, Welcome};
+use crate::wire::{Hello, PROTOCOL, Seen, Spawn, ToHost, ToWindow, Welcome};
 
 const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
@@ -52,6 +52,7 @@ pub(super) struct Holder {
     pub(super) ends: Ends,
     pub(super) given: mpsc::UnboundedReceiver<Order>,
     pub(super) tells: watch::Sender<Option<String>>,
+    pub(super) tells_there: watch::Sender<Vec<Seen>>,
     pub(super) speech: Speech,
     pub(super) lent: Lent,
     pub(super) is_back: bool,
@@ -115,6 +116,8 @@ impl Holder {
         if std::mem::replace(&mut self.is_back, true) {
             self.speech.missed(1);
         }
+        let there = welcome.terminals.clone();
+        self.tells_there.send_replace(there);
         let ledger = welcome.ledger.clone();
         for said in self.speech.begins_again(welcome.heard, ledger) {
             says(&mut to, &said).await?;
@@ -181,8 +184,8 @@ impl Holder {
     fn notes(&self, order: &ToHost) {
         let mut ends = held(&self.ends);
         match order {
-            ToHost::Spawn(spawn) => {
-                if let Some(kept) = ends.get_mut(&spawn.terminal) {
+            ToHost::Spawn(Spawn { terminal, .. }) | ToHost::Attach(terminal) => {
+                if let Some(kept) = ends.get_mut(terminal) {
                     kept.is_told = true;
                 }
             }

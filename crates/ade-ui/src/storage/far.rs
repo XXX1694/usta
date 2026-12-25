@@ -35,10 +35,19 @@ fn shown(store: &Store, host: &Link) -> Result<()> {
     let recent = store.recent_sessions(RESTORED_SESSIONS)?;
     let is_known = |id| recent.iter().any(|known| known.id == id);
     let mut living = store.living_sessions()?;
+    for seen in host.there() {
+        let is_listed = |id| living.iter().any(|known| known.id == id);
+        if let Some(id) = seen.session.filter(|id| !is_listed(*id))
+            && let Some(session) = store.session(id)?
+        {
+            living.push(session);
+        }
+    }
     living.retain(|session| !is_known(session.id));
     for session in living.into_iter().chain(recent.into_iter().rev()) {
         host.tells_here(BusEvent::Session(Arc::new(session)));
     }
+    host.asks_for_the_living();
     Ok(())
 }
 

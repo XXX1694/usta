@@ -53,6 +53,7 @@ pub fn bind_keys(cx: &mut App) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalViewEvent {
     Started,
+    Found,
     Printed,
     Typed,
     TitleChanged,
@@ -85,6 +86,7 @@ pub struct TerminalView {
     marked: String,
     wheel: f32,
     spare: Option<(Seat, SpawnOptions)>,
+    was_found: bool,
     _pump: Task<()>,
     _focus: [Subscription; 2],
 }
@@ -116,7 +118,8 @@ impl TerminalView {
     ) -> Self {
         let focus = cx.focus_handle();
         let launched_at = time::now();
-        let spare = Some((seat.clone(), options.clone()));
+        let was_found = seat.was_found();
+        let spare = (!was_found).then(|| (seat.clone(), options.clone()));
         let pump = Self::pump(seat, options, cx);
         let focus_changes = [
             cx.on_focus(&focus, window, |this, _, cx| this.focus_changed(true, cx)),
@@ -141,6 +144,7 @@ impl TerminalView {
             marked: String::new(),
             wheel: 0.,
             spare,
+            was_found,
             _pump: pump,
             _focus: focus_changes,
         }
@@ -199,7 +203,10 @@ impl TerminalView {
     fn attach(&mut self, terminal: Terminal, cx: &mut Context<Self>) {
         self.link = Link::Live(terminal);
         self.stale = true;
-        cx.emit(TerminalViewEvent::Started);
+        cx.emit(match self.was_found {
+            true => TerminalViewEvent::Found,
+            false => TerminalViewEvent::Started,
+        });
         cx.notify();
     }
 

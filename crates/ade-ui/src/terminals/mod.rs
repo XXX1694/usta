@@ -1,7 +1,9 @@
+mod about;
 mod agents;
 mod claude;
 mod host;
 mod preset;
+mod relay;
 mod run;
 mod version;
 
@@ -106,6 +108,7 @@ impl Dock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalsEvent {
     AgentStarted(SessionId),
+    AgentFound(SessionId),
     AgentPrinted(SessionId),
     AgentTypedTo(SessionId),
     AgentExited {
@@ -222,7 +225,8 @@ impl Terminals {
             return;
         };
         let launch = known.launch.clone();
-        let (view, events) = self.start(session, tab, &launch, window, cx);
+        let seat = self.seat(session, &launch);
+        let (view, events) = self.start(seat, session, tab, &launch, window, cx);
         if let Some(known) = self
             .docks
             .get_mut(&session)
@@ -282,11 +286,24 @@ impl Terminals {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> TabId {
+        let seat = self.seat(session, &launch);
+        self.open_at(seat, session, launch, front, window, cx)
+    }
+
+    fn open_at(
+        &mut self,
+        seat: Seat,
+        session: SessionId,
+        launch: Launch,
+        front: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> TabId {
         let base = launch.origin.tab_name();
         let in_the_chat = launch.origin.is_told_in_the_chat();
         let id = TabId(self.next);
         self.next += 1;
-        let (view, events) = self.start(session, id, &launch, window, cx);
+        let (view, events) = self.start(seat, session, id, &launch, window, cx);
         if front && !in_the_chat {
             view.focus_handle(cx).focus(window, cx);
         }
@@ -310,6 +327,7 @@ impl Terminals {
 
     fn start(
         &self,
+        seat: Seat,
         session: SessionId,
         tab: TabId,
         launch: &Launch,
@@ -330,7 +348,6 @@ impl Terminals {
         for (name, model) in self.pins(&launch.origin) {
             options = options.with_env(*name, *model);
         }
-        let seat = self.seat(session);
         let view = cx.new(|cx| TerminalView::at(seat, tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);
@@ -348,40 +365,6 @@ impl Terminals {
     pub(crate) fn agent_starts_again(&self, session: SessionId, cx: &mut Context<Self>) -> bool {
         let agent = self.agent(session).map(|tab| tab.id);
         agent.is_some_and(|tab| self.starts_again(session, tab, cx))
-    }
-
-    fn relay(
-        &mut self,
-        session: SessionId,
-        tab: TabId,
-        event: TerminalViewEvent,
-        cx: &mut Context<Self>,
-    ) {
-        let is_the_agents = self.tab(session, tab).is_some_and(|tab| tab.agent);
-        if event == TerminalViewEvent::Typed && is_the_agents {
-            cx.emit(TerminalsEvent::AgentTypedTo(session));
-        }
-        if matches!(
-            event,
-            TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged
-        ) {
-            return;
-        }
-        if !is_the_agents && matches!(event, TerminalViewEvent::Exited(_)) {
-            self.starts_again(session, tab, cx);
-        }
-        if is_the_agents {
-            match event {
-                TerminalViewEvent::Started => cx.emit(TerminalsEvent::AgentStarted(session)),
-                TerminalViewEvent::Printed => cx.emit(TerminalsEvent::AgentPrinted(session)),
-                TerminalViewEvent::Exited(code) => {
-                    cx.emit(TerminalsEvent::AgentExited { session, code });
-                }
-                TerminalViewEvent::Failed => cx.emit(TerminalsEvent::AgentFailed(session)),
-                TerminalViewEvent::Typed | TerminalViewEvent::TitleChanged => {}
-            }
-        }
-        cx.notify();
     }
 }
 
