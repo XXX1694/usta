@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::{PlanSpent, QueueReason, QueueRun, QueueStep, QueuedTask, TaskCheck};
+use super::{PlanSpent, QueueReason, QueueRun, QueueStep, QueuedTask, Stretch, TaskCheck};
 use crate::ids::QueueTaskId;
 use crate::proof::{Proof, Tone};
 
@@ -53,6 +53,8 @@ pub struct Morning {
     pub notices: Vec<Notice>,
     #[serde(default)]
     pub cost: Cost,
+    #[serde(default)]
+    pub stretches: Vec<Stretch>,
     pub made_at: DateTime<Utc>,
 }
 
@@ -137,6 +139,7 @@ impl Morning {
             reason: task.reason.clone(),
             notices,
             cost: cost_of(facts.runs, facts.was_alone, now),
+            stretches: facts.runs.iter().map(|run| run.stretch(now)).collect(),
             proof,
             made_at: now,
         }
@@ -242,6 +245,9 @@ mod tests {
             ]
         );
         assert_eq!(morning.cost.seconds, 600);
+        let lasted = morning.stretches.iter();
+        let lasted: Vec<_> = lasted.map(|it| it.ended_at - it.began_at).collect();
+        assert_eq!(lasted, [TimeDelta::minutes(5); 2]);
         assert_eq!(morning.cost.dollars, Some(0.75));
         assert_eq!(
             morning.cost.five_hour,

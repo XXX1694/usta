@@ -247,6 +247,7 @@ mod tests {
                 proof: Some(proof.clone()),
                 notices: Vec::new(),
                 cost: Cost::default(),
+                stretches: Vec::new(),
                 made_at: now,
             };
             queued.hears(&BusEvent::QueueMorning(Arc::new(morning)));

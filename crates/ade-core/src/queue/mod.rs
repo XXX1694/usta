@@ -18,7 +18,7 @@ pub use morning::{Cost, Facts, Morning, Notice, Outcome};
 pub use moves::{MOST_RESETS, Move, NotNow, QueueNews};
 pub use reason::QueueReason;
 pub use rules::{MOST_AT_ONCE, PlanSeen, PlanWindow, QueueRules, RESERVES};
-pub use runs::{PlanSpent, QueueRun, RunWhy};
+pub use runs::{PlanSpent, QueueRun, RunWhy, Stretch};
 pub use sends::{QueueSend, SendState, SendWhy};
 pub use step::QueueStep;
 pub use task::{AfterRule, QueuedTask, TaskAfter, TaskCheck, TaskPlace};

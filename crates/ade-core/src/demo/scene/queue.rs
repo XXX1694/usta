@@ -9,7 +9,7 @@ use crate::ids::QueueTaskId;
 use crate::proof::{Proof, ProvenChange, ProvenCheck};
 use crate::queue::{
     AfterRule, Cost, Morning, Notice, Outcome, QueueDraft, QueueReason, QueueRules, QueueStep,
-    QueuedTask, TaskAfter,
+    QueuedTask, Stretch, TaskAfter,
 };
 
 const TASKS: u32 = 700;
@@ -126,12 +126,16 @@ pub(super) fn evening(now: DateTime<Utc>) -> Vec<BusEvent> {
     told(tasks).collect()
 }
 
+const WORKS_SINCE: u32 = 470;
+const ASKED: (u32, u32) = (250, 274);
+const SKIPPED: u32 = 249;
+
 struct Over {
     outcome: Outcome,
     reason: Option<QueueReason>,
     resets: u32,
     notices: &'static [&'static str],
-    minutes: u32,
+    runs: &'static [(u32, u32)],
     dollars: f64,
     changed: u32,
 }
@@ -141,31 +145,48 @@ const PLAIN: Over = Over {
     reason: None,
     resets: 0,
     notices: &[],
-    minutes: 0,
+    runs: &[],
     dollars: 0.,
     changed: 0,
 };
+
+impl Over {
+    fn stretches(&self, began: DateTime<Utc>) -> Vec<Stretch> {
+        let at = |minutes: u32| began + TimeDelta::minutes(i64::from(minutes));
+        let runs = self.runs.iter().enumerate();
+        let runs = runs.map(|(number, (from, to))| Stretch {
+            began_at: at(*from),
+            ended_at: at(*to),
+            is_after_a_limit: number > 0,
+        });
+        runs.collect()
+    }
+
+    fn minutes(&self) -> u32 {
+        self.runs.iter().map(|(from, to)| to - from).sum()
+    }
+}
 
 fn how_they_ended() -> [Over; 6] {
     [
         Over {
             outcome: Outcome::Proven,
             notices: &[".env"],
-            minutes: 54,
+            resets: 1,
+            runs: &[(118, 130), (180, 222)],
             dollars: 2.8,
             changed: 31,
             ..PLAIN
         },
         Over {
             outcome: Outcome::Proven,
-            resets: 1,
-            minutes: 65,
+            runs: &[(0, 65)],
             dollars: 3.4,
             changed: 64,
             ..PLAIN
         },
         Over {
-            minutes: 12,
+            runs: &[(105, 117)],
             dollars: 0.6,
             changed: 6,
             ..PLAIN
@@ -173,7 +194,7 @@ fn how_they_ended() -> [Over; 6] {
         Over {
             outcome: Outcome::Failed,
             reason: Some(QueueReason::Checks("tests".to_owned())),
-            minutes: 38,
+            runs: &[(66, 104)],
             dollars: 2.1,
             changed: 12,
             ..PLAIN
@@ -181,7 +202,7 @@ fn how_they_ended() -> [Over; 6] {
         Over {
             outcome: Outcome::Stopped,
             reason: Some(QueueReason::Circles("cargo build".to_owned())),
-            minutes: 26,
+            runs: &[(223, 249)],
             dollars: 1.2,
             changed: 45,
             ..PLAIN
@@ -223,10 +244,14 @@ pub(super) fn morning(now: DateTime<Utc>) -> Vec<BusEvent> {
     let began = now - TimeDelta::seconds(i64::from(NIGHT));
     let mut tasks = queued(&MORNING, began + TimeDelta::minutes(2));
     tasks[5].after = TaskAfter::Task(id(4), AfterRule::Good);
+    let after = |minutes: u32| began + TimeDelta::minutes(i64::from(minutes));
+    tasks[6].started_at = Some(after(WORKS_SINCE));
+    (tasks[7].started_at, tasks[7].changed_at) = (Some(after(ASKED.0)), after(ASKED.1));
     let mut mornings = Vec::new();
-    let mut at = began;
     for (task, over) in tasks.iter_mut().zip(how_they_ended()) {
-        at += TimeDelta::minutes(i64::from(over.minutes) + 9);
+        let stretches = over.stretches(began);
+        let at = stretches.last().map_or(after(SKIPPED), |run| run.ended_at);
+        task.started_at = stretches.first().map(|run| run.began_at);
         task.reason.clone_from(&over.reason);
         task.resets = over.resets;
         (task.ended_at, task.changed_at) = (Some(at), at);
@@ -241,10 +266,11 @@ pub(super) fn morning(now: DateTime<Utc>) -> Vec<BusEvent> {
             proof: proof(task, &over, at),
             notices: notices.collect(),
             cost: Cost {
-                seconds: u64::from(over.minutes * MINUTE),
+                seconds: u64::from(over.minutes() * MINUTE),
                 dollars: (over.dollars > 0.).then_some(over.dollars),
                 ..Cost::default()
             },
+            stretches,
             made_at: at,
         };
         mornings.push(BusEvent::QueueMorning(morning.into()));

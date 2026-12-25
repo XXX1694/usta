@@ -14,6 +14,7 @@ pub mod home;
 pub mod kit;
 pub mod motion;
 pub mod news;
+pub mod night;
 pub mod reading;
 pub mod scale;
 pub mod services;

@@ -1,0 +1,127 @@
+mod bars;
+mod rung;
+mod scale;
+mod top;
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use ade_core::{QueueStep, QueueTaskId, QueuedTask, SessionId, Stretch, time};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Entity, Window};
+
+use super::away::Away;
+use super::leaf::Columns;
+use super::sections::{Fold, Item, Unfolded};
+use crate::cockpit::{Absence, Cockpit};
+use crate::ids;
+use crate::tokens::night;
+use scale::{Scale, end};
+
+pub(super) use rung::Rung;
+pub(super) use top::Top;
+
+const LEAST: usize = 2;
+
+pub(super) struct Ladder {
+    rungs: Vec<Rung>,
+    top: Top,
+    sessions: Vec<SessionId>,
+}
+
+fn stands_here(task: &QueuedTask, absence: Absence) -> bool {
+    match task.step {
+        QueueStep::Starting | QueueStep::Working | QueueStep::Asked | QueueStep::Checking => {
+            let began = task.started_at.filter(|_| task.session_id.is_some());
+            began.is_some_and(|at| at <= absence.ended_at())
+        }
+        step if step.is_over() => {
+            let is_news = task.seen_at.is_none();
+            is_news && task.ended_at.is_some_and(|at| absence.covers(at))
+        }
+        _ => false,
+    }
+}
+
+fn runs_of(task: &QueuedTask, cockpit: &Cockpit) -> Vec<Stretch> {
+    let morning = cockpit.state().queue().morning(task.id);
+    if let Some(morning) = morning.filter(|_| task.step.is_over()) {
+        return morning.stretches.clone();
+    }
+    let until = match task.step {
+        QueueStep::Asked => task.changed_at,
+        _ => time::now(),
+    };
+    let began = task.started_at.filter(|_| !task.step.is_over());
+    let run = began.map(|began_at| Stretch {
+        began_at,
+        ended_at: until.max(began_at),
+        is_after_a_limit: false,
+    });
+    run.into_iter().collect()
+}
+
+pub(super) fn opened(window: &mut Window, cx: &mut App) -> Entity<Option<QueueTaskId>> {
+    window.use_keyed_state(ids::HOME_NIGHT_OPENED, cx, |_, _| None)
+}
+
+impl Ladder {
+    pub(super) fn of(
+        cockpit: &Entity<Cockpit>,
+        away: &Away,
+        columns: Columns,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Self> {
+        let absence = away.absence()?;
+        let view = cockpit.read(cx);
+        let tasks = view.state().queue().tasks().iter();
+        let mut tasks: Vec<(Arc<QueuedTask>, Vec<Stretch>)> = tasks
+            .filter(|task| stands_here(task, absence))
+            .map(|task| (Arc::clone(task), runs_of(task, view)))
+            .collect();
+        let has_run = |(_, runs): &&(Arc<QueuedTask>, Vec<Stretch>)| !runs.is_empty();
+        let is_news = tasks.iter().any(|(task, _)| task.step.is_over());
+        if !is_news || tasks.iter().filter(has_run).count() < LEAST {
+            return None;
+        }
+        tasks.sort_by_key(|(task, runs)| {
+            let began = runs.first().map(|run| run.began_at);
+            (began.or(task.ended_at), task.position)
+        });
+        let runs: Vec<&[Stretch]> = tasks.iter().map(|(_, runs)| &runs[..]).collect();
+        let scale = Rc::new(Scale::of(&runs, end(absence.ended_at(), time::now()))?);
+        let sessions = tasks.iter().filter(|(task, _)| !task.step.is_over());
+        let sessions = sessions.filter_map(|(task, _)| task.session_id).collect();
+        let open = *opened(window, cx).read(cx);
+        let view = cockpit.read(cx);
+        let rungs = tasks.iter().map(|(task, runs)| {
+            let is_open = open == Some(task.id);
+            Rung::of((task, runs), &scale, columns.leaf, is_open, view)
+        });
+        let rungs = rungs.collect();
+        let top = Top::of(scale, away.when(), columns.leaf);
+        Some(Self {
+            rungs,
+            top,
+            sessions,
+        })
+    }
+
+    pub(super) fn tells_of(&self, session: SessionId) -> bool {
+        self.sessions.contains(&session)
+    }
+
+    pub(super) fn items(self, window: &mut Window, cx: &mut App) -> Vec<Item> {
+        let is_open = Unfolded::kept(window, cx).read(cx).has(Fold::Night);
+        let rest = self.rungs.len().saturating_sub(night::ROWS_AT_ONCE);
+        let shown = match is_open {
+            true => self.rungs.len(),
+            false => night::ROWS_AT_ONCE,
+        };
+        let more = (rest > 0).then(|| Item::More(Fold::Night, (!is_open).then_some(rest)));
+        let rungs = self.rungs.into_iter().take(shown).map(Item::Rung);
+        let top = std::iter::once(Item::NightTop(self.top));
+        top.chain(rungs).chain(more).collect()
+    }
+}

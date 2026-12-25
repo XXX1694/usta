@@ -192,6 +192,10 @@ impl<T: Placed> Rooms<T> {
         held.any(|it| !it.stay.is_gone() && is_it(&it.line))
     }
 
+    pub(crate) fn held(&self) -> impl Iterator<Item = &T> {
+        self.held.iter().map(|held| &held.line)
+    }
+
     pub(crate) fn lets_go(&mut self, is_it: impl Fn(&T) -> bool, now: Instant) -> Option<Pixels> {
         let is_it = |held: &Held<T>| !held.stay.is_gone() && is_it(&held.line);
         let at = self.held.iter().position(is_it)?;

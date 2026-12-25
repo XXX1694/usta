@@ -59,11 +59,11 @@ fn begun(share: f32) -> f32 {
 pub(super) fn headline(
     stand: &Stand,
     columns: Columns,
-    asks: &Ask,
+    (asks, steps_back): (&Ask, bool),
     window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement + use<> {
-    let (leaf, steps_back) = (columns.leaf, asks.session().is_some());
+    let leaf = columns.leaf;
     let script = match (steps_back, leaf) {
         (true, _) => Script::name(face::TITLE.px()),
         (false, Leaf::Annotated) => Script::title(face::DISPLAY.px()),
