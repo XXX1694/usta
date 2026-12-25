@@ -52,6 +52,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 | `ade-board` | Scenarios as TOML, the runner without a model, variants, the limit, reports and films; knows devices, not agents |
 | `ade-mcp` | Built-in MCP server, screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web preview |
+| `ade-words` | Every word a person reads, in all languages side by side (`words/*.toml`), and numbers, dates and sizes in words |
 | `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
 | `ade-bench` | Tasks with a hidden check that measure the harness; not part of the app |
 
@@ -61,6 +62,7 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 - The UI must stay light, calm and minimal as described in `docs/VISION.md` → Visual design. Look at `.ade/design-refs/` before UI work. One outline icon set, one accent color, hairline borders, no clutter; when in doubt, remove.
 - Never write comments in code: no `//`, no `///`, no `//!`, no block comments. Code explains itself through names, types and small functions.
+- A word that a person reads is a key in `crates/ade-words/words/*.toml`, in English and in Russian, and is called as `say::area::key()`. No text in a view. The journal, errors under Details and what goes to an agent stay English in the code.
 - Never add AI attribution to commits or PRs: no `Co-Authored-By`, no "Generated with".
 - Depend on the `gpui-kit` facade only, never on `gpui-component` or `gpui` directly. Call `gpui_kit::init(cx)` first.
 - Never guess GPUI Kit APIs from React, CSS, or older GPUI / gpui-component versions. Verify every type and method in the installed crate source under `~/.cargo/registry/src` or at `https://gpui-kit.com/component/<name>.md` before using it. Use the `gpui-researcher` subagent for lookups.
