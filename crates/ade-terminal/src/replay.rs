@@ -37,6 +37,28 @@ const PRIVATE_MODES: [(TermMode, u16); 14] = [
 const PLAIN_MODES: [(TermMode, u16); 2] =
     [(TermMode::INSERT, 4), (TermMode::LINE_FEED_NEW_LINE, 20)];
 
+#[cfg(test)]
+const LEFT_OUT: [(TermMode, &str); 6] = [
+    (TermMode::VI, "nobody moves through a held terminal"),
+    (
+        TermMode::DISAMBIGUATE_ESC_CODES,
+        "the keyboard of kitty is off",
+    ),
+    (TermMode::REPORT_EVENT_TYPES, "the keyboard of kitty is off"),
+    (
+        TermMode::REPORT_ALTERNATE_KEYS,
+        "the keyboard of kitty is off",
+    ),
+    (
+        TermMode::REPORT_ALL_KEYS_AS_ESC,
+        "the keyboard of kitty is off",
+    ),
+    (
+        TermMode::REPORT_ASSOCIATED_TEXT,
+        "the keyboard of kitty is off",
+    ),
+];
+
 pub(crate) fn of<T: EventListener>(term: &mut Term<T>) -> Vec<u8> {
     let mut pen = Pen::default();
     if term.mode().contains(TermMode::ALT_SCREEN) {
