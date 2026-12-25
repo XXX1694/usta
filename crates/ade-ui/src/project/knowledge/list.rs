@@ -56,6 +56,7 @@ pub(super) fn list(
             }));
             if with_tools == Some(line.id.as_str()) {
                 rows.push(kit_tools(project, setup, cx));
+                rows.extend(kit_note(view, cx));
                 rows.extend(kit::suggested(project, setup, cx));
             }
         }
@@ -83,6 +84,12 @@ fn kit_tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>
         .py(space::S1)
         .pl(space::S5)
         .child(kit::tools(project, setup, cx))
+}
+
+fn kit_note(view: &ProjectView, cx: &Context<ProjectView>) -> Option<Stateful<Div>> {
+    let said = SharedString::from(view.forms.kit.note.clone()?);
+    let said = div().type_body().text_color(cx.theme().danger).child(said);
+    Some(page::entry(ids::KIT_NOTE).pl(space::S5).child(said))
 }
 
 fn model_of(line: &Line, setup: &ProjectSetup) -> Option<String> {
