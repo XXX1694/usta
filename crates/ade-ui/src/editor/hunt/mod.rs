@@ -283,6 +283,9 @@ impl CodePage {
             "z" if is_in_the_list && modifiers.platform && !modifiers.shift => {
                 self.sweeps_back(window, cx);
             }
+            "enter" if is_in_the_list && modifiers.platform => {
+                self.goes_on_to_swap(window, cx);
+            }
             _ if !is_in_the_list || modifiers.modified() => return,
             "up" | "down" => {
                 let by = if key == "up" { -1 } else { 1 };

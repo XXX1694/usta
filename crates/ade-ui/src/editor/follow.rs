@@ -8,7 +8,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{ClickEvent, Context, Focusable as _, Task, Window};
+use gpui_kit::{ClickEvent, Context, Focusable as _, KeystrokeEvent, Task, Window};
 
 use super::desk::How;
 use super::page::CodePage;
@@ -182,6 +182,21 @@ impl CodePage {
             .ok();
         }));
         cx.notify();
+    }
+
+    pub(super) fn hears_a_key(
+        &mut self,
+        event: &KeystrokeEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.following.is_none() || event.keystroke.modifiers.platform {
+            return;
+        }
+        let field = self.front().and_then(|front| front.read(cx).field());
+        if field.is_some_and(|field| field.focus_handle(cx).is_focused(window)) {
+            self.lets_the_agent_go(cx);
+        }
     }
 
     pub fn lets_the_agent_go(&mut self, cx: &mut Context<Self>) {

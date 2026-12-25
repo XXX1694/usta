@@ -4,8 +4,7 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, KeyDownEvent, MouseDownEvent, Pixels, ScrollEvent, SharedString,
-    div, relative,
+    AnyElement, Context, Entity, MouseDownEvent, Pixels, ScrollEvent, SharedString, div, relative,
 };
 
 use super::CodePage;
@@ -64,11 +63,6 @@ impl CodePage {
             .child(blocks)
             .children(offers)
             .children(naming)
-            .capture_key_down(cx.listener(|page, event: &KeyDownEvent, _, cx| {
-                if !event.keystroke.modifiers.platform {
-                    page.lets_the_agent_go(cx);
-                }
-            }))
             .capture_any_mouse_down(cx.listener(|page, _: &MouseDownEvent, _, cx| {
                 page.lets_the_agent_go(cx);
             }))
