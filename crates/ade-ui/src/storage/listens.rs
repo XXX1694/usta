@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use ade_core::{Hearing, Store, StoreError};
 use anyhow::Result;
+use tokio::sync::Notify;
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::sleep;
 
@@ -11,6 +12,7 @@ const AFTER_THE_START: Duration = Duration::from_secs(5);
 const A_BREATH: Duration = Duration::from_millis(50);
 const AFTER_A_FAILURE: Duration = Duration::from_secs(60 * 60);
 const AT_ONCE: usize = 100;
+const PAGES_AT_ONCE: u16 = 64;
 
 pub(super) struct Listens(JoinHandle<()>);
 
@@ -20,22 +22,47 @@ impl Listens {
     }
 
     fn after(pause: Duration, store: &Arc<Store>) -> Self {
+        let deletions = store.deletions();
         let store = Arc::downgrade(store);
         Self(tokio::spawn(async move {
             sleep(pause).await;
-            while store.strong_count() > 0 {
-                match hear(&store).await {
-                    Ok(0) => return,
-                    Ok(events) => {
-                        tracing::info!(events, "older talks can be searched");
-                        return;
-                    }
-                    Err(error) => tracing::warn!(%error, "older talks are not read"),
-                }
-                sleep(AFTER_A_FAILURE).await;
-            }
+            tokio::join!(hears_the_older(&store), forgets(&store, &deletions));
         }))
     }
+}
+
+async fn hears_the_older(store: &Weak<Store>) {
+    while store.strong_count() > 0 {
+        match hear(store).await {
+            Ok(0) => return,
+            Ok(events) => {
+                tracing::info!(events, "older talks can be searched");
+                return;
+            }
+            Err(error) => tracing::warn!(%error, "older talks are not read"),
+        }
+        sleep(AFTER_A_FAILURE).await;
+    }
+}
+
+async fn forgets(store: &Weak<Store>, deletions: &Notify) {
+    while store.strong_count() > 0 {
+        if let Err(error) = forget(store).await {
+            tracing::warn!(%error, "the words of deleted talks are still in the index");
+        }
+        deletions.notified().await;
+    }
+}
+
+async fn forget(store: &Weak<Store>) -> Result<()> {
+    while let Some(store) = store.upgrade() {
+        let step = spawn_blocking(move || store.forget_the_deleted(PAGES_AT_ONCE));
+        if !step.await?? {
+            break;
+        }
+        sleep(A_BREATH).await;
+    }
+    Ok(())
 }
 
 impl Drop for Listens {
@@ -87,6 +114,16 @@ mod tests {
         assert!(forgets.status().unwrap().success());
     }
 
+    fn talk(store: &Store, word: &str) -> TaskSession {
+        let session = TaskSession::new("Shop", "", "/work/shop");
+        store.upsert_session(&session).unwrap();
+        let text = format!("The {word} is painted");
+        let said = TraceEvent::new(session.id, Stage::Direct, "", TraceKind::Prompt, "Boat")
+            .with_payload(TracePayload::Text { text });
+        store.upsert_trace_event(&said).unwrap();
+        session
+    }
+
     #[tokio::test]
     async fn older_talks_are_read_while_usta_runs() {
         let folder = tempfile::tempdir().unwrap();
@@ -114,6 +151,22 @@ mod tests {
         store.tidies_no_more();
         assert_eq!(hear(&Arc::downgrade(&store)).await.unwrap(), 0);
         assert!(!store.hears_everything().unwrap());
+    }
+
+    #[tokio::test]
+    async fn the_words_of_a_deleted_talk_leave_the_file_while_usta_runs() {
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        let talks: Vec<TaskSession> = ["lighthouse", "harbour"]
+            .map(|word| talk(&store, word))
+            .into();
+        let listens = Listens::after(Duration::ZERO, &store);
+        store.delete_session(talks[0].id).unwrap();
+        while store.holds_words_of_the_deleted().unwrap() {
+            sleep(A_BREATH).await;
+        }
+        assert!(store.find_spoken("lighthouse", 5).unwrap().is_empty());
+        assert_eq!(store.find_spoken("harbour", 5).unwrap().len(), 1);
+        drop(listens);
     }
 
     #[tokio::test]
