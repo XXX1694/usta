@@ -14,9 +14,8 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use crate::clerk::{Clerk, Errand};
 use crate::door::Door;
-use crate::frame::Frame;
+use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
-use crate::letters::LONGEST_EVENT;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
@@ -29,7 +28,6 @@ use crate::wire::{Hello, Leaves, LedgerIs, PROTOCOL, Refusal, ToHost, ToWindow, 
 pub const BUILD: &str = env!("CARGO_PKG_VERSION");
 const LAST_WORDS: Duration = Duration::from_secs(1);
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
-const LONGEST_FROM_A_WINDOW: usize = 2 * LONGEST_EVENT;
 const NOT_HERE: &str = "this terminal is not here";
 const OTHER_PROTOCOL: &str = "this host speaks another protocol";
 
