@@ -134,6 +134,11 @@ impl SessionView {
         given.message.filter(|_| stands)
     }
 
+    pub fn given_first(&self, session: SessionId) -> Option<EventId> {
+        let given = self.queue.given.get(&session)?;
+        Some(given.event.id)
+    }
+
     pub(in crate::session) fn is_given(&self, message: EventId) -> bool {
         let mut given = self.queue.given.values();
         given.any(|given| given.event.id == message)

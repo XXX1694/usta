@@ -13,6 +13,7 @@ use super::SessionView;
 use super::items::{Place, Shape, body_of};
 use super::leaving::{answer_shown, told_aloud};
 use super::sheet::Sheet;
+use crate::flight;
 use crate::ids;
 use crate::motion::{self, Edge};
 use crate::surface::Card as _;
@@ -78,6 +79,13 @@ fn runs_alone(item: &TimelineItem) -> Option<DateTime<Utc>> {
         .map(|event| event.started_at)
 }
 
+fn is_in_the_air(item: &TimelineItem, cx: &App) -> bool {
+    let TimelineItem::Prompt(event) = item else {
+        return false;
+    };
+    flight::of(enclosed::opened(body_of(event)).words, cx).is_some()
+}
+
 fn is_brief(begun: DateTime<Utc>, status: AgentStatus) -> bool {
     let runs = (time::now() - begun).to_std().unwrap_or_default();
     match status {
@@ -99,7 +107,7 @@ impl SessionView {
         self.arrivals
             .fresh
             .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
-        if self.stood_since(item.key()).is_some() {
+        if self.stood_since(item.key()).is_some() || is_in_the_air(&item, cx) {
             return;
         }
         self.forget_heights();

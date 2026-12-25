@@ -6,6 +6,7 @@ use ade_ui::{Shell, ids, stage};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::support::pointer::bounds;
 use crate::support::wakeups::let_cards_rest;
 use crate::support::{cockpit, frame, open_on, wait_until};
 
@@ -104,6 +105,56 @@ fn the_chat_stands_still_until_it_is_told_to_move(cx: &mut TestAppContext) {
     assert!(set.cue());
     assert!(set.cue());
     assert_eq!(set.rows(), rows + 1);
+}
+
+#[gpui_kit::test]
+fn a_task_given_at_once_stands_where_it_will_be_told(cx: &mut TestAppContext) {
+    let mut set = set(Scene::ChatSent, cx);
+    let id = set.shown();
+    let queued = |set: &mut Set<'_>| {
+        set.shell
+            .read_with(set.cx, |shell, cx| shell.session().read(cx).queued(id))
+    };
+    assert_eq!(queued(&mut set).len(), 1, "Claude Code is still starting");
+    assert!(set.sees(ids::SESSION_FIRST) && set.sees(ids::SESSION_STARTING));
+    assert!(!set.sees(ids::SESSION_QUESTION));
+    assert!(
+        !set.sees(ids::QUEUE),
+        "it is not said again above the field"
+    );
+    let words = |set: &mut Set<'_>, message| bounds(set.cx, ids::prompt(message)).unwrap();
+    let given = set.shell.read_with(set.cx, |shell, cx| {
+        shell.session().read(cx).given_first(id).unwrap()
+    });
+    set.later(300);
+    let stood = words(&mut set, given);
+    let caption = bounds(set.cx, ids::SESSION_FIRST_WAITS).unwrap();
+    assert!(caption.top() >= stood.bottom() && caption.left() == stood.left());
+
+    assert!(set.cue(), "Claude Code is there");
+    frame(set.cx);
+    assert!(queued(&mut set).is_empty());
+    wait_until(set.cx, "the message to be told", |cx| {
+        frame(cx);
+        cx.update(|window, _| window.try_find(ids::SESSION_FIRST).is_none())
+    });
+    assert_eq!(set.rows(), 1);
+    let told = set.cockpit.read_with(set.cx, |cockpit, _| {
+        cockpit.state().timeline(id).unwrap().items()[0].key()
+    });
+    assert_eq!(words(&mut set, told), stood, "nothing has moved");
+    assert!(!set.sees(ids::SESSION_FIRST_WAITS), "only this line goes");
+}
+
+#[gpui_kit::test]
+fn a_task_taken_back_leaves_the_question(cx: &mut TestAppContext) {
+    let mut set = set(Scene::ChatSent, cx);
+    let id = set.shown();
+    set.cx
+        .update(|window, cx| window.click(ids::queued_remove(id, 0), cx));
+    frame(set.cx);
+    assert!(!set.sees(ids::SESSION_FIRST));
+    assert!(set.sees(ids::SESSION_QUESTION));
 }
 
 #[gpui_kit::test]

@@ -280,6 +280,38 @@ fn two_answers_in_a_row_do_not_move_the_text(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_card_and_the_text_above_it_move_as_one(cx: &mut TestAppContext) {
+    for window in SIZES {
+        let mut desk = desk(cx, window, Scene::Chat, |_| Vec::new());
+        desk.tell(Vec::new(), AgentStatus::Working);
+        pass(FRAMES, desk.cx);
+        let request = asks(&desk.session, None, None);
+        let (seen, _watch) = desk.watched();
+        let before = desk.top();
+        desk.tell(vec![request], AgentStatus::NeedsYou);
+        for _ in 0..FRAMES {
+            let top = bounds(desk.cx, ids::timeline_event(desk.mark)).map(|mark| mark.top());
+            seen.borrow_mut().extend(top);
+            pass(1, desk.cx);
+        }
+        let mut tops = seen.take();
+        tops.insert(0, before);
+        let steps: Vec<f32> = tops
+            .windows(2)
+            .map(|pair| f32::from(pair[0] - pair[1]))
+            .collect();
+        let whole = f32::from(before - *tops.last().unwrap());
+        assert!(steps.iter().all(|step| *step > -1.), "{window:?} {steps:?}");
+        let most = steps.iter().copied().fold(0., f32::max);
+        let is_shared = most <= (whole * 0.2).max(2.);
+        assert!(
+            is_shared,
+            "{window:?}: {most} of {whole} at once, {steps:?}"
+        );
+    }
+}
+
+#[gpui_kit::test]
 fn the_end_is_followed_again_after_an_answer(cx: &mut TestAppContext) {
     let mut asked = None;
     let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
