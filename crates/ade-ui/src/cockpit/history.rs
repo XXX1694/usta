@@ -8,7 +8,7 @@ use ade_core::{
 use ade_host::{Link, card_of};
 use gpui_kit::{AppContext as _, Context, Window};
 
-use super::pages::{newest, settled};
+use super::pages::newest;
 use super::{Change, Cockpit, Trouble};
 use crate::pen::Pen;
 
@@ -63,6 +63,7 @@ impl Cockpit {
             }
         });
         self.pen = Some(Pen::AtTheHost(host));
+        self.state.goes_on_since_the_host_began();
         self.keeping._missed = cx.spawn(async move |this, cx| {
             while missed.changed().await.is_ok() {
                 if this.update(cx, |this, cx| this.resync(cx)).is_err() {
@@ -109,12 +110,9 @@ impl Cockpit {
         let Some(store) = self.store.clone() else {
             return;
         };
-        let shown = self
-            .state
-            .timeline(id)
-            .is_some_and(|timeline| !timeline.is_empty());
+        let shown = self.shows_something_of(id);
         self.look_for_earlier(id);
-        if shown || !self.loaded.insert(id) {
+        if shown && !self.is_at_a_host() || !self.loaded.insert(id) {
             return;
         }
         let read = cx.background_spawn(async move { newest(&store, id) });
@@ -135,11 +133,8 @@ impl Cockpit {
     }
 
     fn show_history(&mut self, id: SessionId, last: LastPage, cx: &mut Context<Self>) {
-        let shown = self
-            .state
-            .timeline(id)
-            .is_some_and(|timeline| !timeline.is_empty());
-        if shown {
+        let shown = self.shows_something_of(id);
+        if shown && !self.is_at_a_host() {
             self.look_for_earlier(id);
             return;
         }
@@ -147,6 +142,9 @@ impl Cockpit {
             return;
         }
         self.pages.opens(id, &last);
+        if shown {
+            return self.retell(id, last, cx);
+        }
         let LastPage {
             page,
             crew,
@@ -154,8 +152,9 @@ impl Cockpit {
             outputs,
             ..
         } = last;
-        let batch = settled(page.events)
-            .map(|event| BusRecv::Event(BusEvent::Trace(event)))
+        let events = page.events.into_iter().map(self.state.as_it_stands(id));
+        let batch = events
+            .map(|event| BusRecv::Event(BusEvent::Trace(Arc::new(event))))
             .collect();
         self.receive(batch, cx);
         self.state.know_what_was_before(id, crew, steps, outputs);
@@ -246,14 +245,28 @@ impl Cockpit {
         }
         self.skipped = 0;
         self.receive(batch, cx);
-        if let Some(id) = shown
-            && let Some(is_cut) = self.state.retell(id, traces)
-        {
-            if is_cut {
-                self.begins_anew(id);
-            }
-            cx.emit(Change::TimelineTrimmed(id));
-            cx.notify();
+        if let Some(id) = shown {
+            self.retell(id, traces, cx);
         }
+    }
+
+    fn retell(&mut self, id: SessionId, stored: LastPage, cx: &mut Context<Self>) {
+        let Some(is_cut) = self.state.retell(id, stored) else {
+            return;
+        };
+        if is_cut {
+            self.begins_anew(id);
+        }
+        cx.emit(Change::TimelineTrimmed(id));
+        cx.notify();
+    }
+
+    fn is_at_a_host(&self) -> bool {
+        self.pen.as_ref().is_some_and(Pen::is_at_the_host)
+    }
+
+    fn shows_something_of(&self, id: SessionId) -> bool {
+        let timeline = self.state.timeline(id);
+        timeline.is_some_and(|timeline| !timeline.is_empty())
     }
 }

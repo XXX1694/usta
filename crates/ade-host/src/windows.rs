@@ -176,11 +176,11 @@ impl Windows {
         let refused = known.refused.iter().copied().collect();
         outbox.say(welcome(known.heard, refused, now));
         let shown = Shown::default();
-        for card in self.cards.waiting() {
+        self.cards.are_told(|card| {
             let card = BusEvent::Trace(card);
             notes(&shown, &card);
             outbox.say(told(&card));
-        }
+        });
         let carries = carries(crossing, ledger, Arc::clone(outbox), Arc::clone(&shown));
         known.bridge = Some(Bridge {
             arrives,
@@ -189,6 +189,11 @@ impl Windows {
             carries: tokio::spawn(carries),
         });
         all.forgets_the_oldest();
+    }
+
+    pub(crate) fn tells_what_waits(&self, outbox: &Outbox) {
+        let tells = |card| outbox.say(told(&BusEvent::Trace(card)));
+        self.cards.are_told(tells);
     }
 
     pub(crate) fn says(

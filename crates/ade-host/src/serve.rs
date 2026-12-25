@@ -35,7 +35,7 @@ struct Host {
     seats: Seats,
     clerk: Clerk,
     tools: Arc<FarTools>,
-    known: Windows,
+    known: Arc<Windows>,
     windows: watch::Sender<usize>,
     wants_to_stop: watch::Sender<Option<When>>,
     everyone: watch::Sender<Option<(Leaves, usize)>>,
@@ -58,7 +58,7 @@ pub async fn run(
         seats: Seats::default(),
         clerk: Clerk::sits_down(bus.clone(), place.store.clone()),
         tools,
-        known: Windows::on(bus),
+        known: Arc::new(Windows::on(bus)),
         windows: watch::Sender::new(0),
         wants_to_stop: watch::Sender::new(None),
         everyone: watch::Sender::new(None),
@@ -219,7 +219,10 @@ impl Host {
                 let errand = Errand::Writes(number, ask, Arc::clone(outbox));
                 self.clerk.takes(errand);
             }
-            ToHost::TellTheLiving => self.clerk.takes(Errand::Living(Arc::clone(outbox))),
+            ToHost::TellTheLiving => {
+                let errand = Errand::Living(Arc::clone(outbox), Arc::clone(&self.known));
+                self.clerk.takes(errand);
+            }
             ToHost::LendTools => self.tools.are_lent_by(outbox),
             ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer),
             ToHost::Reopen => self.clerk.takes(Errand::Reopens),

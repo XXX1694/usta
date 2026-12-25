@@ -25,6 +25,7 @@ const FIRST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(5);
 const A_FRAME_IS_WHOLE_WITHIN: Duration = Duration::from_millis(150);
 const MOST_READ_AHEAD: usize = 64;
+const TRIES_BEFORE_A_REFUSAL: usize = 3;
 const NAMED: usize = 16;
 
 pub(super) struct Kept {
@@ -83,6 +84,7 @@ async fn reads(mut from: OwnedReadHalf, to: mpsc::Sender<ToWindow>) {
 impl Holder {
     pub(super) async fn holds(mut self) {
         let mut pause = FIRST_PAUSE;
+        let mut in_vain = 0;
         loop {
             let hello = Hello {
                 protocol: PROTOCOL,
@@ -94,7 +96,7 @@ impl Holder {
                 Ok((stream, welcome)) => match self.talks(stream, welcome).await {
                     Ok(Left::ByUs) => return,
                     Ok(Left::ByTheHost) => {
-                        pause = FIRST_PAUSE;
+                        (pause, in_vain) = (FIRST_PAUSE, 0);
                         "the connection to the host broke".to_owned()
                     }
                     Err(error) => error.to_string(),
@@ -106,6 +108,10 @@ impl Holder {
                 return;
             }
             tracing::warn!(why = error, "the host is not there");
+            in_vain += 1;
+            if in_vain >= TRIES_BEFORE_A_REFUSAL {
+                self.refuses_who_waits(&error);
+            }
             self.tells.send_replace(Some(error));
             sleep(pause).await;
             pause = (pause * 2).min(LONGEST_PAUSE);
@@ -194,9 +200,22 @@ impl Holder {
         told.map(|(id, _)| *id).collect()
     }
 
+    fn refuses_who_waits(&self, why: &str) {
+        let mut ends = held(&self.ends);
+        let waiting = ends.iter().filter(|(_, kept)| kept.begins.is_some());
+        let waiting: Vec<TerminalId> = waiting.map(|(id, _)| *id).collect();
+        for id in waiting {
+            if let Some(kept) = ends.remove(&id) {
+                kept.ends_because(why);
+            }
+        }
+    }
+
     fn fits(&self, order: &ToHost) -> bool {
-        let ToHost::Input(terminal, bytes) = order else {
-            return true;
+        let (terminal, bytes) = match order {
+            ToHost::Input(terminal, bytes) => (terminal, bytes),
+            ToHost::Spawn(spawn) => return held(&self.ends).contains_key(&spawn.terminal),
+            _ => return true,
         };
         let is_short = bytes.len() + NAMED < LONGEST_FROM_A_WINDOW;
         if !is_short && let Some(kept) = held(&self.ends).get(terminal) {
