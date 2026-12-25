@@ -189,7 +189,7 @@ impl House {
     fn decision(&self, session: SessionId) -> Option<Option<PermissionDecision>> {
         let rows = self.store().trace_events(session).unwrap();
         rows.iter().rev().find_map(|row| match &row.payload {
-            TracePayload::Permission { decision, .. } => Some(decision.clone()),
+            TracePayload::Permission { decision, .. } => Some(*decision),
             _ => None,
         })
     }
@@ -216,7 +216,7 @@ impl Usta {
         });
     }
 
-    fn is_killed(mut self) {
+    fn dies(mut self) {
         self.process.kill().unwrap();
         self.process.wait().unwrap();
     }
@@ -248,7 +248,7 @@ fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_ca
         (house.sails(known).len() >= SHIPS / 5).then_some(known)
     });
     let host = holder(&house.place()).unwrap().unwrap();
-    first.is_killed();
+    first.dies();
     let at_the_kill = house.sails(session).len();
     assert!(
         at_the_kill < SHIPS,
@@ -289,7 +289,7 @@ fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_ca
     assert_eq!(sessions, BTreeSet::from([session]));
     let started = fs::read_to_string(house.at("started")).unwrap();
     assert_eq!(started, agent, "it was not started a second time");
-    second.is_killed();
+    second.dies();
     assert!(lives(agent.trim()));
 
     let runtime = tokio::runtime::Runtime::new().unwrap();
