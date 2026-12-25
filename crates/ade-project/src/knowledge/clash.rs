@@ -170,7 +170,8 @@ impl Clash {
 }
 
 pub fn clashes(known: &Knowledge, ground: &Ground) -> Vec<Clash> {
-    let texts = text::read(known);
+    let pages = text::pages(known);
+    let texts: Vec<Text> = pages.iter().map(text::Page::text).collect();
     let together: Vec<&Text> = texts.iter().filter(|text| text.is_always_there()).collect();
     let shared: Vec<&Text> = texts
         .iter()

@@ -223,6 +223,7 @@ impl Render for ProjectView {
         };
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);
+        self.follow_the_decision(cx);
         self.forms.run.sync(&setup.config.run, window, cx);
         self.lay_knowledge(window, cx);
         let leaf = page::leaf(&self.cockpit, cx);

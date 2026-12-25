@@ -87,8 +87,8 @@ pub fn opposed(texts: &[&Text]) -> Vec<Clash> {
     let mut told: Vec<Ruled> = Vec::new();
     let mut found: Vec<Clash> = Vec::new();
     for (at, text) in texts.iter().enumerate() {
-        for said in text.said() {
-            for (what, is_allowed) in ruled(&said) {
+        for said in &text.said {
+            for (what, is_allowed) in ruled(said) {
                 let one = Ruled {
                     what: what.to_owned(),
                     is_allowed,
@@ -122,8 +122,8 @@ pub fn opposed(texts: &[&Text]) -> Vec<Clash> {
 pub fn allowed(texts: &[&Text], allows: &[Allow]) -> Vec<Clash> {
     let mut found: Vec<Clash> = Vec::new();
     for text in texts {
-        for said in text.said() {
-            for (what, _) in ruled(&said)
+        for said in &text.said {
+            for (what, _) in ruled(said)
                 .into_iter()
                 .filter(|(_, is_allowed)| !is_allowed)
             {
@@ -146,7 +146,8 @@ pub fn allowed(texts: &[&Text], allows: &[Allow]) -> Vec<Clash> {
 }
 
 fn ruled<'a>(said: &Said<'a>) -> Vec<(&'a str, bool)> {
-    if said.is_code || said.is_heading() || has(said.heading, &NEGATIVE_HEADING) {
+    let is_ruled = !said.code.is_empty() && (said.names(&NEVER) || said.names(&ALWAYS));
+    if !is_ruled || said.is_code || said.is_heading() || has(said.heading, &NEGATIVE_HEADING) {
         return Vec::new();
     }
     let mut from = 0;

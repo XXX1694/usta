@@ -54,6 +54,7 @@ const UNLESS: [&str; 13] = [
     "только",
     "вместо",
 ];
+const MEASURES: [&str; 4] = ["line", "строк", "indent", "отступ"];
 const LINE_LENGTHS: std::ops::RangeInclusive<u32> = 60..=200;
 const FILE_LENGTHS: std::ops::RangeInclusive<u32> = 100..=5_000;
 const INDENTS: std::ops::RangeInclusive<u32> = 1..=8;
@@ -70,14 +71,14 @@ pub fn numbers(texts: &[&Text]) -> Vec<Clash> {
     let mut found: Vec<Clash> = Vec::new();
     let mut known: Vec<Measured> = Vec::new();
     for (at, text) in texts.iter().enumerate() {
-        for said in text.said() {
-            let Some((of, number)) = measured(&said) else {
+        for said in &text.said {
+            let Some((of, number)) = measured(said) else {
                 continue;
             };
             let one = Measured {
                 of,
                 number,
-                languages: languages(&said),
+                languages: languages(said),
                 at,
                 spot: Spot::of(text.source, said.number, said.text),
             };
@@ -122,7 +123,8 @@ fn languages(said: &Said) -> BTreeSet<String> {
 }
 
 fn measured(said: &Said) -> Option<(Measure, u32)> {
-    if said.is_code || said.is_heading() || said.has(&UNLESS) {
+    let is_told = !said.is_code && !said.is_heading() && said.names(&MEASURES);
+    if !is_told || said.has(&UNLESS) {
         return None;
     }
     let words = words(said.text);

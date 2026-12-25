@@ -94,6 +94,7 @@ fn a_model_that_nobody_asked_for_is_never_called(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_better_title_comes_and_gives_way_to_claude_and_to_the_person(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
     let model = pretend("Keep the cart at sign-in");
     let (shell, cx) = open(cx, None);
     chosen(true, model.port, cx);
@@ -113,6 +114,7 @@ fn a_better_title_comes_and_gives_way_to_claude_and_to_the_person(cx: &mut TestA
 
 #[gpui_kit::test]
 fn without_ollama_the_first_line_stays_the_title(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
     let (shell, cx) = open(cx, None);
     let gone = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = gone.local_addr().unwrap().port();

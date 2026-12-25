@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Role, SharedString, Stateful, TestSupportExt, div};
 
-use super::line::{Act, Fold, Line, Section};
+use super::line::{Act, Fold, Line, Removal, Section};
 use super::strip::strip;
 use super::{Fields, ProjectView};
 use crate::cockpit::ProjectSetup;
@@ -16,6 +16,7 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::project::kit;
+use crate::project::model::model_word;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::inline_icon;
 
@@ -48,7 +49,7 @@ pub(super) fn list(
     let sections = Section::ALL.into_iter().filter_map(|section| {
         let mut rows: Vec<Stateful<Div>> = Vec::new();
         for line in fields.lines.iter().filter(|line| line.section == section) {
-            rows.push(row(fields, line, cx));
+            rows.push(row(fields, line, model_of(line, setup), cx));
             if with_tools == Some(line.id.as_str()) {
                 rows.push(kit_tools(project, setup, cx));
                 rows.extend(kit::suggested(project, setup, cx));
@@ -80,7 +81,23 @@ fn kit_tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>
         .child(kit::tools(project, setup, cx))
 }
 
-fn row(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div> {
+fn model_of(line: &Line, setup: &ProjectSetup) -> Option<String> {
+    let Act::Kit(kind, name) = &line.act else {
+        return None;
+    };
+    let mut known = setup.kit.iter();
+    let item = known.find(|item| item.kind == *kind && item.name == *name)?;
+    item.model
+        .as_deref()
+        .map(|model| model_word(model).to_owned())
+}
+
+fn row(
+    fields: &Fields,
+    line: &Line,
+    model: Option<String>,
+    cx: &Context<ProjectView>,
+) -> Stateful<Div> {
     let key = line.key();
     let theme = cx.theme();
     let quiet = theme.muted_foreground;
@@ -128,6 +145,7 @@ fn row(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div>
         .gap(space::S3)
         .child(name)
         .children(label)
+        .children(model.map(|model| page::hint(model, cx).flex_none()))
         .children(note);
     let spoken = [
         Some(&line.name),
@@ -141,7 +159,10 @@ fn row(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div>
     .collect::<Vec<_>>()
     .join(", ");
     let entry = h_flex()
-        .id(ids::knowledge_row(&line.id))
+        .id(match &line.act {
+            Act::Kit(kind, name) => ids::kit_row(kind.label(), name),
+            _ => ids::knowledge_row(&line.id),
+        })
         .min_h(size::ROW_XL)
         .gap(space::S3)
         .role(Role::ListItem)
@@ -155,6 +176,7 @@ fn row(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div>
         )
         .child(words)
         .children(right)
+        .children(pencil(line, key, cx))
         .children(line.removal.is_some().then(|| bin(line, key, cx)))
         .when_some(hint, |row, hint| {
             row.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
@@ -168,8 +190,28 @@ fn row(fields: &Fields, line: &Line, cx: &Context<ProjectView>) -> Stateful<Div>
     fields.walk.stop(key, entry)
 }
 
+fn pencil(line: &Line, key: u64, cx: &Context<ProjectView>) -> Option<Button> {
+    let Act::Kit(kind, name) = &line.act else {
+        return None;
+    };
+    let pencil = Button::new(ids::kit_edit(kind.label(), name))
+        .ghost()
+        .icon(IconName::Pencil)
+        .text_color(cx.theme().muted_foreground)
+        .tooltip(say::project::edit())
+        .on_click(cx.listener(move |this, _, window, cx| {
+            cx.stop_propagation();
+            this.act_on(key, window, cx);
+        }));
+    Some(pencil)
+}
+
 fn bin(line: &Line, key: u64, cx: &Context<ProjectView>) -> Button {
-    Button::new(ids::knowledge_remove(&line.id))
+    let id = match &line.removal {
+        Some(Removal::Kit(kind, name)) => ids::kit_remove(kind.label(), name),
+        _ => ids::knowledge_remove(&line.id),
+    };
+    Button::new(id)
         .ghost()
         .icon(IconName::Trash)
         .text_color(cx.theme().muted_foreground)

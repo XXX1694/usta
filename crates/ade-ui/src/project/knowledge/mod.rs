@@ -1,3 +1,4 @@
+mod audit;
 mod decided;
 mod file;
 mod forget;
@@ -29,7 +30,6 @@ use crate::new_session;
 use crate::page::Leaf;
 
 const RULES: &str = "CLAUDE.md";
-const AUDIT: &str = "/doctor prompt-audit";
 
 pub(super) struct Fields {
     folds: HashSet<Fold>,
@@ -119,7 +119,6 @@ impl ProjectView {
     }
 
     pub(super) fn follow_knowledge(&mut self, cx: &mut Context<Self>) {
-        self.follow_the_decision(cx);
         if self.tab != ProjectTab::Kit || !is_open() {
             return;
         }
@@ -172,23 +171,20 @@ impl ProjectView {
         }
     }
 
-    fn follow_the_decision(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn follow_the_decision(&mut self, cx: &mut Context<Self>) {
         if !is_open() || !self.cockpit.read(cx).asks_for_a_decision() {
             return;
         }
-        let Some(project) = self.shown(cx) else {
-            return;
-        };
         let asked = self
             .cockpit
             .update(cx, |cockpit, _| cockpit.take_the_decision());
-        if let Some(forms) = self.forms_of(project) {
-            forms.knowledge.folds.insert(Fold::Decisions);
-            forms.knowledge.decision = asked;
-            forms.knowledge.file = None;
-            forms.kit.show(Mode::List);
-        }
-        self.show(ProjectTab::Kit, cx);
+        let forms = &mut self.forms;
+        forms.knowledge.folds.insert(Fold::Decisions);
+        forms.knowledge.decision = asked;
+        forms.knowledge.file = None;
+        forms.kit.show(Mode::List);
+        self.tab = ProjectTab::Kit;
+        self.look_at_knowledge(cx);
     }
 
     pub(super) fn lay_knowledge(&mut self, window: &Window, cx: &Context<Self>) {
@@ -252,7 +248,7 @@ impl ProjectView {
             Act::AddRule(rule) => self.add_a_rule(rule, window, cx),
             Act::AskClaude => {
                 if let Some(project) = project {
-                    new_session::open_with_a_task(&self.cockpit, project, AUDIT, window, cx);
+                    new_session::open_with_a_task(&self.cockpit, project, audit::ASKS, window, cx);
                 }
             }
             Act::Kit(kind, name) => {

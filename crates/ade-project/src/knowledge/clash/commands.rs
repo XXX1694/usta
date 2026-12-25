@@ -59,11 +59,8 @@ pub fn commands(texts: &[&Text], ground: &Ground) -> Vec<Clash> {
     let targets = known_in(ground, &MAKEFILES, target_names);
     let recipes = known_in(ground, &JUSTFILES, recipe_names);
     for text in texts {
-        for said in text.said() {
-            if said.has(&ELSEWHERE) || said.has(&MAY_BE_ABSENT) {
-                continue;
-            }
-            for command in said.code() {
+        for said in &text.said {
+            for command in &said.code {
                 let Some(wanted) = wanted(command) else {
                     continue;
                 };
@@ -79,16 +76,15 @@ pub fn commands(texts: &[&Text], ground: &Ground) -> Vec<Clash> {
                     continue;
                 };
                 let command = short(command, wanted.name);
-                if names_a_folder(&said, ground) {
-                    break;
+                if met.contains(&command) || is_about_another_place(said, ground) {
+                    continue;
                 }
-                if met.insert(command.clone()) {
-                    let place = ground.places.name_of(&known.file);
-                    found.push(Clash {
-                        about: About::NoCommand { command, place },
-                        spots: vec![Spot::of(text.source, said.number, said.text)],
-                    });
-                }
+                met.insert(command.clone());
+                let place = ground.places.name_of(&known.file);
+                found.push(Clash {
+                    about: About::NoCommand { command, place },
+                    spots: vec![Spot::of(text.source, said.number, said.text)],
+                });
             }
         }
     }
@@ -102,9 +98,13 @@ fn short(command: &str, name: &str) -> String {
     command[..end].to_owned()
 }
 
+fn is_about_another_place(said: &Said, ground: &Ground) -> bool {
+    said.has(&ELSEWHERE) || said.has(&MAY_BE_ABSENT) || names_a_folder(said, ground)
+}
+
 fn names_a_folder(said: &Said, ground: &Ground) -> bool {
     !said.is_code
-        && said.code().into_iter().any(|code| {
+        && said.code.iter().any(|code| {
             let folder = code.trim_start_matches("./").trim_end_matches('/');
             let is_inside = |file: &String| {
                 let rest = file.strip_prefix(folder);
@@ -160,10 +160,15 @@ fn known_in(
     files: &[&str],
     names_in: fn(&str) -> Option<HashSet<String>>,
 ) -> Option<Known> {
-    let file = files.iter().find_map(|name| {
-        let file = ground.places.root.join(name);
-        file.is_file().then_some(file)
-    })?;
+    let entries = fs::read_dir(&ground.places.root).ok()?;
+    let there: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .collect();
+    let name = files
+        .iter()
+        .find(|name| there.iter().any(|file| file == *name))?;
+    let file = ground.places.root.join(name);
     let names = names_in(&read(&file)?)?;
     Some(Known { names, file })
 }

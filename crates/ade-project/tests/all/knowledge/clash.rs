@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ade_project::knowledge::{About, Clash, Manager, Measure, keep_quiet, kept_quiet};
 use serde_json::json;
@@ -331,10 +331,7 @@ fn sharp_a_hundred_files_are_compared_in_a_fifth_of_a_second() {
     }
     home.write("harbor/Makefile", "fmt:\n");
     home.tree = (0..5_000).map(|file| format!("src/f{file}.rs")).collect();
-    let known = home.clashes(&[]);
-    assert!(!known.is_empty());
-    let begun = Instant::now();
-    home.clashes(&[]);
-    let took = begun.elapsed();
+    let (found, took) = home.clashes_in(&[]);
+    assert!(!found.is_empty());
     assert!(took < Duration::from_millis(200), "{took:?}");
 }

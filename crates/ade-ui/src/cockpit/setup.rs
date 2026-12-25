@@ -13,6 +13,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::oneshot;
 
 use super::{CenterView, Change, Cockpit};
+use crate::demo_ground::DemoGround;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProjectSetup {
@@ -44,6 +45,7 @@ pub(super) struct Place {
     home: Option<PathBuf>,
     pub(super) project: ProjectId,
     pub(super) root: PathBuf,
+    demo: Option<DemoGround>,
 }
 
 impl Place {
@@ -78,6 +80,9 @@ impl Place {
     }
 
     fn load(&self) -> ProjectSetup {
+        if let Some(ground) = &self.demo {
+            ground.stand();
+        }
         let mut setup = ProjectSetup {
             empty: ade_project::is_empty(&self.root),
             ..ProjectSetup::default()
@@ -267,11 +272,13 @@ impl Cockpit {
     }
 
     pub(super) fn place(&self, project: ProjectId) -> Option<Place> {
-        let root = self.state.project(project)?.root.clone();
+        let known = self.state.project(project)?.root.clone();
+        let demo = self.demo_ground.clone();
         Some(Place {
             home: self.setups.home.clone(),
             project,
-            root,
+            root: demo.as_ref().map_or(known, |ground| ground.root.clone()),
+            demo,
         })
     }
 

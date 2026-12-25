@@ -82,22 +82,15 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
             .and_then(Path::parent)
             .unwrap_or(&ground.places.root);
         let mut met = HashSet::new();
-        let lines = text.said();
-        let about_others: HashSet<usize> = lines
-            .iter()
-            .filter(|said| said.has(&OF_OTHERS))
-            .map(|said| said.part)
-            .collect();
-        for said in lines.iter().filter(|said| !said.is_code) {
-            if may_be_absent(said) || about_others.contains(&said.part) {
-                continue;
-            }
+        for said in text.said.iter().filter(|said| !said.is_code) {
             for path in own_code(said.text).into_iter().filter_map(a_path) {
-                let is_there = there.has(path)
-                    || ground.places.root.join(path).exists()
-                    || beside.join(path).exists();
                 let first = path.split('/').next().unwrap_or_default();
-                if !is_there && folders.contains(first) && met.insert(path.to_owned()) {
+                if !folders.contains(first) || met.contains(path) || there.has(path) {
+                    continue;
+                }
+                let is_there = ground.places.root.join(path).exists() || beside.join(path).exists();
+                let is_known = is_there || may_be_absent(said) || is_about_others(text, said);
+                if !is_known && met.insert(path) {
                     found.push(gone(text, said.number, said.text, path));
                 }
             }
@@ -110,6 +103,11 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
     let ignored = (ground.ignored)(&asked);
     found.retain(|clash| path_of(clash).is_none_or(|path| !ignored.contains(&path)));
     found
+}
+
+fn is_about_others(text: &Text, said: &Said) -> bool {
+    let mut beside = text.said.iter().filter(|other| other.part == said.part);
+    beside.any(|other| other.has(&OF_OTHERS))
 }
 
 fn own_code(line: &str) -> Vec<&str> {
@@ -126,6 +124,7 @@ fn own_code(line: &str) -> Vec<&str> {
 
 struct There {
     files: Vec<String>,
+    whole: HashSet<String>,
     names: HashSet<String>,
 }
 
@@ -134,11 +133,19 @@ impl There {
         let files: Vec<String> = tree.iter().map(|file| file.to_lowercase()).collect();
         let name = |file: &String| file.rsplit('/').next().unwrap_or(file).to_owned();
         let names = files.iter().map(name).collect();
-        Self { files, names }
+        let whole = files.iter().cloned().collect();
+        Self {
+            files,
+            whole,
+            names,
+        }
     }
 
     fn has(&self, path: &str) -> bool {
         let path = path.trim_start_matches("./").to_lowercase();
+        if self.whole.contains(&path) {
+            return true;
+        }
         let name = path.rsplit('/').next().unwrap_or(&path);
         self.names.contains(name)
             && self.files.iter().any(|file| {
@@ -200,11 +207,12 @@ fn a_path(code: &str) -> Option<&str> {
 }
 
 fn not_brought(text: &Text, there: &There, ground: &Ground) -> Vec<Clash> {
-    let Some(file) = text.source.file.as_deref() else {
+    let file = text.source.file.as_deref();
+    let Some(file) = file.filter(|_| text.whole.contains('@')) else {
         return Vec::new();
     };
-    let lines: Vec<&str> = text.whole().lines().collect();
-    imports(text.whole())
+    let lines: Vec<&str> = text.whole.lines().collect();
+    imports(text.whole)
         .into_iter()
         .filter_map(|import| {
             let path = import

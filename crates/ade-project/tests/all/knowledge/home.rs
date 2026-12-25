@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use ade_project::knowledge::{
     Clash, Ground, Knowledge, Places, SaidByUsta, Sort, Source, clashes, knowledge,
@@ -71,6 +72,10 @@ impl Home {
 
 impl Home {
     pub fn clashes(&self, ignored: &[&str]) -> Vec<Clash> {
+        self.clashes_in(ignored).0
+    }
+
+    pub fn clashes_in(&self, ignored: &[&str]) -> (Vec<Clash>, Duration) {
         let ignored = |asked: &[String]| -> HashSet<String> {
             asked
                 .iter()
@@ -83,7 +88,10 @@ impl Home {
             tree: &self.tree,
             ignored: &ignored,
         };
-        clashes(&self.knows(), &ground)
+        let known = self.knows();
+        let begun = Instant::now();
+        let found = clashes(&known, &ground);
+        (found, begun.elapsed())
     }
 
     pub fn has(&mut self, files: &[&str]) {

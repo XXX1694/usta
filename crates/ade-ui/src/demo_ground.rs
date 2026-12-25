@@ -61,7 +61,13 @@ impl DemoGround {
         }
     }
 
-    pub fn lay(&self) -> io::Result<()> {
+    pub fn stand(&self) {
+        if let Err(error) = self.lay() {
+            tracing::warn!(%error, "the files of the demo could not be written");
+        }
+    }
+
+    fn lay(&self) -> io::Result<()> {
         let folder = self.root.parent().unwrap_or(&self.root);
         for (name, text) in FILES {
             write(&folder.join(name), text)?;

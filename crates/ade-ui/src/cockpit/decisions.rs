@@ -80,9 +80,7 @@ impl Cockpit {
             let Some((ground, (project, _))) = demo else {
                 return all_in(places);
             };
-            if let Err(error) = ground.lay() {
-                tracing::warn!(%error, "the files of the demo could not be written");
-            }
+            ground.stand();
             all_in(vec![(project, ground.root)])
         });
         self.decided.looking = Some(cx.spawn(async move |this, cx| {

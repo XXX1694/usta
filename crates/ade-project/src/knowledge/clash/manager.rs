@@ -51,8 +51,8 @@ pub fn manager(texts: &[&Text], ground: &Ground) -> Option<Clash> {
     };
     let mut named: Vec<(Manager, Spot)> = Vec::new();
     for text in texts {
-        for said in text.said() {
-            for command in said.code() {
+        for said in &text.said {
+            for command in &said.code {
                 if let Some(manager) = Manager::of(command) {
                     named.push((manager, Spot::of(text.source, said.number, said.text)));
                 }

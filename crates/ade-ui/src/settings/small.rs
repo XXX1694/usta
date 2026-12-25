@@ -8,8 +8,8 @@ use gpui_kit::{App, Div, Entity, Task, Window};
 use super::switch;
 use crate::choice::{Hang, Options, choice};
 use crate::closed::Part;
-use crate::cockpit::away_from_the_window;
 use crate::ids;
+use crate::local_model::away_from_the_window;
 use crate::page::{self, Aside, Leaf};
 use crate::prefs;
 

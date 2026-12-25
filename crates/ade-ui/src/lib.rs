@@ -49,6 +49,7 @@ mod key_caps;
 mod launch;
 pub mod layout_memory;
 mod lazy;
+mod local_model;
 pub mod look;
 mod marks;
 mod motion;
