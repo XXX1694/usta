@@ -83,7 +83,7 @@ pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
 pub use seen::{Committed, Seen, commit_seen};
-pub use since::{is_in_the_history, paths_since, stands_at, subjects_since};
+pub use since::{is_in_the_history, newer_there, paths_since, stands_at, subjects_since};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,

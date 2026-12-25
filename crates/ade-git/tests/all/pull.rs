@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use crate::support::{Repo, git};
 use ade_git::{
     Brought, GitError, Snag, begin, bring_in, bring_in_a_stranger, bring_in_the_base, commit,
-    has_commits, has_met_origin, introduce, introduces_everywhere, is_in_the_history, push, snag,
-    snapshot, subjects_since,
+    fetch_own_branch, has_commits, has_met_origin, introduce, introduces_everywhere,
+    is_in_the_history, newer_there, push, snag, snapshot, subjects_since,
 };
 
 fn colleague(repo: &Repo, file: &str, text: &str) -> PathBuf {
@@ -281,6 +281,25 @@ fn a_branch_behind_its_base_takes_the_commits_of_the_base() {
     assert!(!is_in_the_history(&repo.root, "HEAD"));
     let again = bring_in_the_base(&repo.root, "main").unwrap();
     assert_eq!(again, Brought::Nothing);
+}
+
+#[test]
+fn newer_commits_there_are_told_with_their_authors() {
+    let repo = Repo::with_origin();
+    assert!(newer_there(&repo.root, 5).unwrap().is_empty());
+    colleague(&repo, "theirs.txt", "theirs\n");
+    assert!(
+        newer_there(&repo.root, 5).unwrap().is_empty(),
+        "not asked yet"
+    );
+
+    fetch_own_branch(&repo.root).unwrap();
+
+    let newer = newer_there(&repo.root, 5).unwrap();
+    assert_eq!(newer.len(), 1);
+    assert_eq!(newer[0].title, "from a colleague");
+    assert!(newer[0].sha.len() >= 7 && !newer[0].author.is_empty());
+    assert_eq!(snapshot(&repo.root).unwrap().behind, 1);
 }
 
 #[test]

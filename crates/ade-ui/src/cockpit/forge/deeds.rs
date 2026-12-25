@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use ade_core::forge::{Followed, JobId, Merging, Outcome, Pr, PrId, PrStage, Repo, Rules};
+use ade_core::forge::{Commit, Followed, JobId, Merging, Outcome, Pr, PrId, PrStage, Repo, Rules};
 use ade_core::{Lack, SessionId, StoreAsk};
 use ade_forge::Door;
 use gpui_kit::{AppContext as _, Context};
@@ -14,6 +14,7 @@ use crate::tokens::waits;
 
 const AFTER_A_MERGE: [i64; 4] = [0, 2, 10, 60];
 const AFTER_A_START: [i64; 3] = [3, 10, 30];
+const MOST_NEWER: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrDeed {
@@ -33,6 +34,7 @@ pub struct Refusal {
 pub(super) struct Deeds {
     going: HashMap<SessionId, PrDeed>,
     refused: HashMap<SessionId, Refusal>,
+    newer: HashMap<SessionId, Vec<Commit>>,
     rules: HashMap<Repo, Heard<Rules>>,
     ways: HashMap<Repo, Merging>,
     dropped: Vec<PrId>,
@@ -42,6 +44,7 @@ impl Deeds {
     pub(super) fn forget(&mut self, session: SessionId) {
         self.going.remove(&session);
         self.refused.remove(&session);
+        self.newer.remove(&session);
     }
 
     pub(super) fn hears(&mut self, session: SessionId, followed: Option<&Followed>) {
@@ -70,6 +73,11 @@ impl Cockpit {
         let seen = self.pr_of(session)?.seen.as_ref()?;
         let is_so = refusal.why == Lack::Moved || seen.head == refusal.head;
         Some(refusal).filter(|_| is_so && !seen.is_over())
+    }
+
+    pub fn newer_there(&self, session: SessionId) -> &[Commit] {
+        let newer = self.forge.deeds.newer.get(&session);
+        newer.map_or(&[], Vec::as_slice)
     }
 
     pub fn rules_of(&self, repo: &Repo) -> Option<&Rules> {
@@ -125,6 +133,7 @@ impl Cockpit {
             return false;
         }
         self.forge.deeds.refused.remove(&session);
+        self.forge.deeds.newer.remove(&session);
         self.forge.deeds.going.insert(session, deed);
         true
     }
@@ -247,12 +256,20 @@ impl Cockpit {
             return;
         };
         let folder = root.clone();
-        let fetched = cx.background_spawn(async move { ade_git::fetch_own_branch(&folder) });
+        let fetched = cx.background_spawn(async move {
+            ade_git::fetch_own_branch(&folder)?;
+            ade_git::newer_there(&folder, MOST_NEWER)
+        });
         cx.spawn(async move |this, cx| {
-            if let Err(error) = fetched.await {
+            let newer = fetched.await.unwrap_or_else(|error| {
                 tracing::warn!(kind = %error.in_short(), "newer commits were not fetched");
-            }
-            this.update(cx, |this, cx| this.refresh_git(&root, cx)).ok();
+                Vec::new()
+            });
+            this.update(cx, |this, cx| {
+                this.forge.deeds.newer.insert(session, newer);
+                this.refresh_git(&root, cx);
+            })
+            .ok();
         })
         .detach();
     }

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
-use ade_core::forge::{Followed, Pr};
+use ade_core::forge::{Commit, Followed, Pr};
 use ade_core::{SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -13,8 +13,9 @@ use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, ScrollHandle, div};
+use gpui_kit::{AnyElement, App, Context, Div, ScrollHandle, TestSupportExt, div};
 
+use super::footer::quiet;
 use crate::closed::Part;
 use crate::cockpit::GitView;
 use crate::forge::name_of;
@@ -108,6 +109,31 @@ impl Panel {
     }
 }
 
+fn newer(commits: &[Commit], server: &str, cx: &App) -> AnyElement {
+    let rows = commits.iter().map(|commit| {
+        h_flex()
+            .w_full()
+            .min_h(size::CHECK)
+            .gap(space::S2)
+            .type_body()
+            .child(quiet(commit.sha.clone(), cx).flex_none())
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .child(plain(commit.title.clone().into())),
+            )
+            .child(quiet(commit.author.clone(), cx).ml_auto().flex_none())
+    });
+    v_flex()
+        .id(ids::PR_NEW_THERE)
+        .w_full()
+        .child(head(&say::pr::new_there(server), None, cx))
+        .children(rows)
+        .test_support()
+        .into_any_element()
+}
+
 fn opening(
     session: SessionId,
     pr: &Pr,
@@ -184,11 +210,14 @@ pub(super) fn sheet(
     pr: &Pr,
     cx: &Context<Panel>,
 ) -> AnyElement {
+    let newer_there = panel.cockpit.read(cx).newer_there(session.id);
+    let is_behind = view.snapshot.behind > 0 && !newer_there.is_empty();
     let body = v_flex()
         .w_full()
         .px(space::S5)
         .pb(space::S5)
         .child(opening(session.id, pr, !view.files.is_empty(), cx))
+        .children(is_behind.then(|| newer(newer_there, pr.id.repo.kind.name(), cx)))
         .children(checks::checks(panel, session.id, pr, cx))
         .children(comments::comments(panel, session.id, pr, cx));
     let scroll = &panel.review.sheet.scroll;

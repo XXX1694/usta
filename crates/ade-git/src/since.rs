@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use ade_core::forge::{Commit, named};
+
 use crate::error::GitError;
 use crate::repo;
 use crate::run::Git;
@@ -33,6 +35,28 @@ pub fn subjects_since(root: &Path, base: &str, most: usize) -> Result<Vec<String
     let mut subjects: Vec<String> = told.lines().map(ToOwned::to_owned).collect();
     subjects.reverse();
     Ok(subjects)
+}
+
+pub fn newer_there(root: &Path, most: usize) -> Result<Vec<Commit>, GitError> {
+    let count = format!("--max-count={most}");
+    let asks = [
+        "log",
+        "-z",
+        "--format=%h%x1f%s%x1f%an",
+        &count,
+        "HEAD..@{upstream}",
+        "--",
+    ];
+    let told = String::from_utf8_lossy(&Git::at(root).run(&asks)?).into_owned();
+    let commits = told.split('\0').filter_map(|commit| {
+        let mut parts = commit.trim().splitn(3, '\u{1f}');
+        Some(Commit {
+            sha: parts.next().filter(|sha| !sha.is_empty())?.to_owned(),
+            title: named(parts.next()?),
+            author: named(parts.next()?),
+        })
+    });
+    Ok(commits.collect())
 }
 
 pub fn paths_since(root: &Path, commit: &str) -> Result<Vec<String>, GitError> {
