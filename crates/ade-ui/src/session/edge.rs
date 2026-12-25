@@ -79,7 +79,7 @@ impl SessionView {
     }
 
     fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {
-        if !self.list.is_following_tail() {
+        if !self.follows_the_end() {
             return None;
         }
         let ix = self.list.logical_scroll_top().item_ix;

@@ -1,6 +1,6 @@
 mod edge;
 
-pub use edge::{Edge, opened, turned_at};
+pub use edge::{Edge, closing_since, opened, turned_at};
 
 use std::collections::HashMap;
 use std::hash::Hash;

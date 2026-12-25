@@ -15,7 +15,8 @@ use crate::support::repo::Repo;
 use crate::support::settings::click;
 use crate::support::yard::{Desk, desk};
 use crate::support::{
-    agent_says, cockpit, feed, frame, later, open, session, use_fake_agent, wait_until,
+    agent_says, agent_screen, cockpit, feed, frame, later, open, session, use_fake_agent,
+    wait_until,
 };
 
 const TASK: &str = "Count the cart twice";
@@ -333,6 +334,19 @@ fn a_new_session_is_called_by_its_task_until_the_agent_names_it(cx: &mut TestApp
             "Count the cart twice, once with the coupon and once without it, and com…"
         );
         assert!(nothing_was_said(session), "the task still waits");
+    });
+}
+
+#[gpui_kit::test]
+fn a_test_never_starts_the_agent_of_this_mac(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    opens(&desk, cx);
+    writes(TASK, cx);
+    click(ids::NEW_SESSION_START, cx);
+    let session = shown(&shell, cx).unwrap();
+    wait_until(cx, "the agent that is none", |cx| {
+        agent_screen(&shell, session, cx).trim() == "ready"
     });
 }
 

@@ -2,7 +2,8 @@
 set -eu
 tag="${1:?usage: upload.sh <tag> <image>}"
 image="${2:?}"
-notes="$(dirname "$0")/notes.md"
+notes="$(dirname "$image")/notes.md"
+[ -s "$notes" ] || { echo "there is no notes.md beside the image" >&2; exit 1; }
 [ "$(basename "$image")" = Usta.dmg ] || { echo "the download link needs the name Usta.dmg" >&2; exit 1; }
 
 told="$(sh "$(dirname "$0")/tag.sh" "$tag")"

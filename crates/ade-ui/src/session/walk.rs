@@ -201,7 +201,10 @@ impl SessionView {
         let page = self.list.viewport_bounds().size.height * PAGE;
         match event.keystroke.key.as_str() {
             "escape" => self.focus_composer(window, cx),
-            "pageup" => self.list.scroll_by(-page),
+            "pageup" => {
+                self.goes_elsewhere();
+                self.list.scroll_by(-page);
+            }
             "pagedown" => self.list.scroll_by(page),
             "enter" | "space" if !event.is_held => self.press_here(here, window, cx),
             "right" => {
@@ -267,7 +270,7 @@ impl SessionView {
         let to = stops.iter().find(|stop| self.walk.is_here(stop.key));
         match to {
             Some(to) if Some(*to) != from => {
-                self.list.pause_following_tail();
+                self.goes_elsewhere();
                 if !self.is_in_sight(to.ix) {
                     self.list.scroll_to_reveal_item(to.ix);
                 }
@@ -279,11 +282,14 @@ impl SessionView {
     fn scroll_with(&mut self, key: &str) {
         match key {
             "home" => {
-                self.list.pause_following_tail();
+                self.goes_elsewhere();
                 self.list.scroll_to_reveal_item(0);
             }
-            "end" => self.list.scroll_to_end(),
-            "up" => self.list.scroll_by((-size::ROW_TWO).px()),
+            "end" => self.goes_to_the_end(),
+            "up" => {
+                self.goes_elsewhere();
+                self.list.scroll_by((-size::ROW_TWO).px());
+            }
             _ => self.list.scroll_by(size::ROW_TWO.px()),
         }
     }
