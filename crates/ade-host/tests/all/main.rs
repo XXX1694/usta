@@ -5,6 +5,7 @@ mod door;
 mod ends;
 mod events;
 mod falls;
+mod firm;
 mod frames;
 mod heavy;
 mod house;

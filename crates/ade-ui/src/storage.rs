@@ -167,6 +167,7 @@ impl Shut {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Opening {
     Again,
+    WithANewHost,
     Anew,
     Back(PathBuf),
 }
@@ -228,6 +229,16 @@ impl Keeper {
             let known = shut.clone();
             let looked = runtime.spawn_blocking(move || shut.with_its_way_back());
             Err(looked.await.unwrap_or(known))
+        }
+    }
+
+    pub fn open_with_a_new_host(&self) -> impl Future<Output = Result<Stored, Shut>> + use<> {
+        let keeper = self.clone();
+        async move {
+            if let Some(host) = &keeper.host {
+                host.starts_over().await;
+            }
+            keeper.open().await
         }
     }
 

@@ -15,6 +15,7 @@ use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
 const LONGEST_SNAPSHOT: usize = 32 * 1024 * 1024;
 const LAST_WORDS: usize = 256 * 1024;
 const MOST_ENDED: usize = 32;
+const MOST_NOBODY_WAS_TOLD_OF: usize = 1_024;
 
 struct Page {
     emulator: Emulator,
@@ -23,6 +24,7 @@ struct Page {
     ended: Option<End>,
     watchers: Vec<Arc<Outbox>>,
     is_at_rest: bool,
+    was_told_of: bool,
 }
 
 impl Page {
@@ -70,6 +72,7 @@ impl Seat {
                     ended: None,
                     watchers: Vec::new(),
                     is_at_rest: false,
+                    was_told_of: false,
                 }),
                 changes: Arc::clone(changes),
             });
@@ -166,6 +169,7 @@ impl Seat {
             title: page.title.clone(),
             size: Size::from(page.emulator.size()),
         };
+        page.was_told_of |= page.ended.is_some();
         let end = page.ended.map(|end| ToWindow::Exited(self.terminal, end));
         let all = std::iter::once(ToWindow::Snapshot(shown, ansi)).chain(end);
         to.shows(self.terminal, all);
@@ -208,6 +212,7 @@ impl Hears for Ear {
         for watcher in &page.watchers {
             watcher.say(ToWindow::Exited(self.0.terminal, end));
         }
+        page.was_told_of = !page.watchers.is_empty();
         page.rests();
         drop(page);
         self.0.changes.notify_waiters();
@@ -242,10 +247,16 @@ impl Seats {
 
     fn forgets_the_oldest_ends(&self) {
         let mut all = held(&self.all);
-        let ended = all.values().filter(|seat| seat.page().is_at_rest);
-        let ended: Vec<TerminalId> = ended.map(|seat| seat.terminal).collect();
-        for terminal in ended.iter().take(ended.len().saturating_sub(MOST_ENDED)) {
-            all.remove(terminal);
+        for (was_told_of, most) in [(true, MOST_ENDED), (false, MOST_NOBODY_WAS_TOLD_OF)] {
+            let is_one = |seat: &&Arc<Seat>| {
+                let page = seat.page();
+                page.is_at_rest && page.was_told_of == was_told_of
+            };
+            let ended = all.values().filter(is_one);
+            let ended: Vec<TerminalId> = ended.map(|seat| seat.terminal).collect();
+            for terminal in ended.iter().take(ended.len().saturating_sub(most)) {
+                all.remove(terminal);
+            }
         }
     }
 
@@ -350,6 +361,26 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
         }
         panic!("waited in vain for {what}");
+    }
+
+    #[test]
+    fn an_end_nobody_was_told_of_is_kept_until_somebody_is() {
+        let (seats, window) = (Seats::default(), Arc::<Outbox>::default());
+        let all: Vec<Arc<Seat>> = (0..40).map(|_| runs(&seats, "exit 3")).collect();
+        until("all to end", || seats.live().is_empty());
+        for seat in &all {
+            let mut page = seat.page();
+            page.watchers.clear();
+            page.was_told_of = false;
+            page.rests();
+        }
+        seats.forgets_the_oldest_ends();
+        assert_eq!(seats.everyone().len(), 40, "a window has to hear of each");
+        for seat in &all {
+            seat.shows(&window);
+        }
+        seats.forgets_the_oldest_ends();
+        assert_eq!(seats.everyone().len(), MOST_ENDED);
     }
 
     #[test]

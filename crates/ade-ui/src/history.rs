@@ -90,6 +90,7 @@ impl Gate {
     async fn open(self, opening: Opening, cx: &mut AsyncApp) {
         let opened = match opening {
             Opening::Again => self.keeper.open().await,
+            Opening::WithANewHost => self.keeper.open_with_a_new_host().await,
             Opening::Anew => self.keeper.begin_anew().await,
             Opening::Back(copy) => self.keeper.go_back(copy).await,
         };

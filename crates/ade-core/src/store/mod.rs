@@ -136,6 +136,14 @@ impl Store {
             .map_err(|error| naming(path, error))
     }
 
+    pub fn open_at_a_host(path: &Path) -> Result<Self, StoreError> {
+        let opened = opened(path).and_then(|connection| {
+            migrations::is_of_now(&connection)?;
+            Ok(Self::on(connection))
+        });
+        opened.map_err(|error| naming(path, error))
+    }
+
     fn open_without_a_copy(path: &Path) -> Result<Self, StoreError> {
         let mut connection = opened(path)?;
         migrations::migrate(&mut connection)?;
