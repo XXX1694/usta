@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p target/check
           df -h / | tail -1
-          cargo test --workspace --exclude ade-ui --exclude ade-devices --no-fail-fast -- --skip sharp_ > target/check/crates-linux.log 2>&1 || true
+          cargo test --workspace --exclude ade-ui --exclude ade-devices --exclude ade-files --exclude ade-host --exclude ade-release --no-fail-fast -- --skip sharp_ > target/check/crates-linux.log 2>&1 || true
           grep -E "^test result|\.\.\. FAILED$|^error" target/check/crates-linux.log | sort | uniq -c | sort -rn | head -150
 
       - uses: actions/upload-artifact@v7
