@@ -250,3 +250,37 @@ async fn quitting_one_usta_leaves_the_address_another_published() {
     assert!(!forwarder.endpoint.exists());
     assert!(!forwarder.pass.exists());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_hook_script_says_whether_the_phone_is_there_and_nothing_odd() {
+    let mut rig = rig().await;
+    let script = rig.bridge.forwarder().script.clone();
+    macos_has_looked_at(&script);
+    let session = rig.session.id.to_string();
+    let prompt = hook("UserPromptSubmit", json!({ "prompt": "Go" }));
+    for (told, is_on) in [
+        ("cse_1\r\nX-Usta-Session: 0", false),
+        ("a \"b\"", false),
+        ("", false),
+        ("cse_01AbC-9", true),
+    ] {
+        let (script, session, prompt) = (script.clone(), session.clone(), prompt.clone());
+        let sent = tokio::task::spawn_blocking(move || {
+            let mut child = Command::new(&script)
+                .args(["notify", "UserPromptSubmit"])
+                .env("USTA_SESSION", session)
+                .env("CLAUDE_CODE_BRIDGE_SESSION_ID", told)
+                .stdin(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut input = child.stdin.take().unwrap();
+            input.write_all(prompt.as_bytes()).unwrap();
+            drop(input);
+            child.wait().unwrap()
+        });
+        assert!(sent.await.unwrap().success());
+        rig.quiet().await;
+        let link = rig.latest_session().phone.link;
+        assert_eq!(link.is_on(), is_on, "{told:?}: {link:?}");
+    }
+}
