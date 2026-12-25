@@ -16,7 +16,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use serde_json::json;
 use tempfile::TempDir;
 
-use crate::support::{cockpit, feed, frame, open, open_session, session, trace, wait_until};
+use crate::support::{cockpit, feed, frame, later, open, open_session, session, trace, wait_until};
 
 const FIRST: &str = "Не трогай сгенерированные файлы";
 const SECOND: &str = "Опять ты правил cart.g.dart, я же просил";
@@ -119,7 +119,7 @@ impl Desk<'_> {
                     .is_some_and(|card| done(&card.stands))
             })
         });
-        crate::support::later(self.cx);
+        later(self.cx);
         frame(self.cx);
         self.stands(key).unwrap()
     }
@@ -131,6 +131,8 @@ impl Desk<'_> {
     }
 
     fn begins(&mut self, message: EventId) {
+        later(self.cx);
+        frame(self.cx);
         self.cx.update(|window, cx| {
             window.hover(ids::prompt(message), cx);
             window.render_frame(cx);
@@ -258,7 +260,7 @@ fn a_no_is_remembered_and_the_agent_hears_of_it(cx: &mut TestAppContext) {
     desk.waits(key, is_open);
     desk.click(ids::RULE_NO);
     desk.waits(key, |stands| *stands == RuleStands::Gone);
-    crate::support::later(desk.cx);
+    later(desk.cx);
     frame(desk.cx);
     assert!(!desk.sees(ids::rule_card(key)));
     let (home, project) = (desk.home(), desk.project.id.to_string());

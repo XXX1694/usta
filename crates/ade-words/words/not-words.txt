@@ -46,6 +46,7 @@ ade-bridge/src/window_guard.rs
 ade-core/src/activity.rs
 ade-core/src/asked.rs
 ade-core/src/bus.rs
+ade-core/src/deeds/mod.rs
 ade-core/src/deeds/names.rs
 ade-core/src/deeds/table.rs
 ade-core/src/demo
@@ -122,7 +123,9 @@ ade-project/src/detect.rs
 ade-project/src/ended.rs
 ade-project/src/frontmatter.rs
 ade-project/src/ground.rs
+ade-project/src/knowledge/alike.rs
 ade-project/src/knowledge/clash/
+ade-project/src/knowledge/new_rule.rs
 ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
@@ -150,6 +153,7 @@ ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/demo_ground.rs
 ade-ui/src/cockpit/collisions/letter.rs
+ade-ui/src/cockpit/rules/judge.rs
 ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/fault/git/asks.rs
 ade-ui/src/stage/forge.rs
