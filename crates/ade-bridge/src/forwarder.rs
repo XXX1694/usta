@@ -18,7 +18,7 @@ pub(crate) const ASK_SECONDS: u32 = 3_600;
 const MODES: [&str; 5] = ["ask", "guard", "keep", "notify", "status"];
 const NOT_CHECKED: &str = "Usta could not finish checking this call, so the call did not run. \
 Do the same once more.";
-const NOBODY_CHECKS: &str = "The part of Usta that runs this session has stopped. Nobody could \
+const NOBODY_CHECKS: &str = "The part of Usta that runs this session does not answer. Nobody could \
 check this call against what the person forbids, so it did not run. Do not repeat it and do not \
 try another way. Tell the person to open Usta and to continue this session there.";
 const TRIES_AT_A_SOCKET: u32 = 8;
@@ -197,7 +197,7 @@ finds_usta() {{
   if is_a_number "$door"; then
     socket= usta="http://127.0.0.1:$door"
   else
-    [ -S "$door" ] || return 1
+    [ -S "$door" ] && [ ! -L "${{door%/*}}" ] || return 1
     socket="$door" usta=http://usta
   fi
 }}
@@ -248,12 +248,17 @@ counts_the_silence() {{
   echo "$now $silence" > "$unheard.$$" && mv -f "$unheard.$$" "$unheard"
 }}
 
-lets_go() {{
+needs_its_host() {{
   door= owner=
   [ ! -r "$endpoint" ] || {{ IFS= read -r door && IFS= read -r owner; }} < "$endpoint"
   case "$1:$door" in
-  "guard PreToolUse:/"*) [ "${{{HELD_BY}:-}}" != "$owner" ] || printf '%s' {nobody} ;;
+  "guard PreToolUse:/"*) [ -n "$owner" ] && [ "${{{HELD_BY}:-}}" = "$owner" ] ;;
+  *) return 1 ;;
   esac
+}}
+
+lets_go() {{
+  ! needs_its_host "$1" || printf '%s' {nobody}
   exit 0
 }}
 
@@ -326,7 +331,10 @@ guard) route=ask limit={GUARD_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 keep) route=ask limit={KEEP_SECONDS} patience={TRIES_OF_A_GUARD} ;;
 status) limit=2 patience=1 ;;
 esac
-[ "$1" = notify ] || ! is_recent "$stalled" || exit 0
+if [ "$1" != notify ] && is_recent "$stalled"; then
+  finds_usta || lets_go "$1 ${{2:-}}"
+  exit 0
+fi
 waits_for_usta "$patience" || lets_go "$1 ${{2:-}}"
 [ -z "$socket" ] || body="$(cat)"
 answer="$(sends "$limit" "$route/${{2:-}}")"
@@ -349,6 +357,7 @@ if [ $code = {CURL_TIMED_OUT} ]; then
 fi
 if [ $code != 0 ]; then
   finds_usta || lets_go "$1 ${{2:-}}"
+  [ $code != {CURL_FOUND_NOBODY} ] || ! needs_its_host "$1 ${{2:-}}" || lets_go "$1 ${{2:-}}"
   [ "$1 ${{2:-}}" = "guard PreToolUse" ] || guards=no
   [ "$guards$code" != no{CURL_WAS_REFUSED} ] || exit 0
   counts_the_silence
