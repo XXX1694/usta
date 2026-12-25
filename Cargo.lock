@@ -327,8 +327,10 @@ version = "0.5.1"
 dependencies = [
  "ade-bridge",
  "ade-core",
+ "ade-git",
  "ade-terminal",
  "anyhow",
+ "chrono",
  "core-foundation",
  "libc",
  "security-framework",

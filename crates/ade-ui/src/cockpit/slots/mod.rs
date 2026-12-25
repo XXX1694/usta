@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use ade_core::{ProjectId, SessionId, TaskSession};
 use ade_git::{CommitId, Holders, OnlyHere, Slot, TakenOut};
+use ade_host::copies::Yard;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, AppContext as _, Context, Window};
 
@@ -20,7 +21,7 @@ use self::arrival::Vantage;
 pub use self::clearing::LeftBehind;
 use self::problem::{Problem, told};
 use self::surveys::Surveys;
-use self::work::{Yard, explain};
+use self::work::explain;
 use super::{Choices, Cockpit};
 use crate::fault::Fault;
 use crate::toasts;
@@ -220,7 +221,7 @@ impl Cockpit {
         let in_use = self.holders(cx);
         let vantage = self.vantage(window, cx);
         let job = cx.background_spawn(async move {
-            work::prepare(&yard, session, (&branch, from), &in_use)
+            yard.prepares(session, (&branch, from), &in_use)
                 .map_err(|error| explain(&error, &yard, None))
         });
         cx.spawn_in(window, async move |this, cx| {

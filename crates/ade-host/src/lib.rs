@@ -1,6 +1,7 @@
 mod caller;
 mod cards;
 mod clerk;
+pub mod copies;
 mod door;
 pub mod exit;
 mod files;

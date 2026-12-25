@@ -4,7 +4,7 @@ use gpui_kit::{AppContext as _, Context, Window};
 
 use super::arrival::Vantage;
 use super::problem::told;
-use super::work::{self, explain};
+use super::work::explain;
 use crate::cockpit::Cockpit;
 use crate::fault::Fault;
 use crate::toasts;
@@ -61,7 +61,7 @@ impl Cockpit {
         let holder = id.to_string();
         let title = session.title.clone();
         let job = cx.background_spawn(async move {
-            work::reclaim(&yard, index, &holder, &branch)
+            yard.reclaims(index, &holder, &branch)
                 .map_err(|error| explain(&error, &yard, Some(id)))
         });
         cx.spawn_in(window, async move |this, cx| {
