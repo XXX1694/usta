@@ -199,7 +199,7 @@ const OF_HEAD: &str = "4444444444444444444444444444444444444444";
 const MIXED: &str = "5555555555555555555555555555555555555555";
 
 impl Check {
-    fn has_stashed() -> Self {
+    fn runs() -> Self {
         let folder = folder();
         let gate = folder.path().join("gate");
         fs::create_dir(&gate).unwrap();
@@ -209,9 +209,13 @@ impl Check {
         for told in ["came", RUNS] {
             fs::write(gate.join(told), "").unwrap();
         }
-        let stash = folder.path().join(".git/refs/stash");
+        Self { folder, quiet }
+    }
+
+    fn has_stashed() -> Self {
+        let mut check = Self::runs();
+        let stash = check.folder.path().join(".git/refs/stash");
         fs::write(stash, format!("{HIS}\n")).unwrap();
-        let mut check = Self { folder, quiet };
         check.writes(OF_HEAD, true);
         assert!(check.lasts(OF_HEAD), "the check hides the merge");
         check
@@ -287,4 +291,13 @@ fn files_put_back_before_anybody_saw_them_given_back_are_no_refresh() {
         !check.lasts(OF_HEAD),
         "the check had given it back meanwhile"
     );
+}
+
+#[test]
+fn a_reset_by_a_check_that_has_not_stashed_is_heard_at_the_first_look() {
+    let mut check = Check::runs();
+    check.writes(MERGED, false);
+    assert!(check.lasts(MERGED));
+    check.writes(OF_HEAD, true);
+    assert!(!check.lasts(OF_HEAD), "nobody waits for it to come back");
 }
