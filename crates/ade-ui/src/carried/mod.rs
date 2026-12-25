@@ -11,7 +11,6 @@ mod seen;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use ade_words as say;
 use gpui_kit::{
     App, AppContext as _, ClipboardEntry, ClipboardItem, DragMoveEvent, ExternalPaths, Global,
     ImageFormat, PlatformInput, Window,

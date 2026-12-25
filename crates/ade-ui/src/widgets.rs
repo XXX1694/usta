@@ -1,4 +1,4 @@
-use ade_core::{AgentKind, AgentStatus, GateStatus, Toil};
+use ade_core::{AgentKind, AgentStatus, Toil};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, Disableable, Icon, StyledExt, h_flex, v_flex};

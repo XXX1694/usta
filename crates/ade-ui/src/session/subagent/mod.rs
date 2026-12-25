@@ -11,7 +11,6 @@ use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Wind
 use super::SessionView;
 use super::items::{Shape, step};
 use super::sheet::Sheet;
-use crate::format::counted;
 use crate::ids;
 use crate::tokens::{Type, space};
 

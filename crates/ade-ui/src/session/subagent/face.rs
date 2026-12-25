@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use ade_core::{AgentStatus, Subagent, SubagentState};
-use ade_words as say;
 use chrono::TimeDelta;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;

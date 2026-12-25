@@ -20,7 +20,6 @@ use super::reader::to_the_end;
 use super::sheet::rule;
 use super::shelf::enclosed_files;
 use crate::fill;
-use crate::format::counted;
 use crate::ids;
 use crate::theme::layout;
 use crate::tokens::{Type, face, inner_ring, radius, sheet, size, space};

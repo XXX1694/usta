@@ -16,7 +16,6 @@ use crate::choice::menu_of;
 use crate::cockpit::GitAction;
 use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::fill;
-use crate::format::counted;
 use crate::ids;
 use crate::panel::Panel;
 use crate::syntax::Lang;

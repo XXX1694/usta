@@ -11,7 +11,7 @@ use super::comment::without_its_file;
 use super::footer::footer;
 use crate::cockpit::{GitNote, GitView};
 use crate::fault::{Fault, Notice};
-use crate::format::{counted, home_path};
+use crate::format::home_path;
 use crate::ids;
 use crate::panel::Panel;
 use crate::tokens::{Type, space};

@@ -1,7 +1,6 @@
 use ade_words as say;
 
 use crate::cockpit::GitView;
-use crate::format::counted;
 
 pub(super) fn what_goes_in(view: &GitView, is_named: bool) -> String {
     let statuses = &view.snapshot.files;
