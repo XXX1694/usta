@@ -45,7 +45,9 @@ impl Drive {
         run.ended_at = Some(time::now());
         run.exit = exit;
         run.agent_session = session.and_then(|session| session.agent_session.clone());
-        run.dollars = session.and_then(|it| it.spent.as_ref().map(|spent| spent.dollars));
+        let spent = session.and_then(|it| it.spent.as_ref().map(|spent| spent.dollars));
+        let before = self.live.get(&id).map_or(0., |live| live.spent_before);
+        run.dollars = spent.map(|spent| (spent - before).max(0.));
         run.five_hour.to = self.used(&PlanWindow::FiveHour);
         run.weekly.to = self.used(&PlanWindow::Weekly);
         said(self.desk.asks(move |store| store.keep_run(&run)).await);

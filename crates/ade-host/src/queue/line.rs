@@ -13,8 +13,9 @@ use super::places::Plan;
 const QUIET_FOR: TimeDelta = TimeDelta::seconds(3);
 const SILENT_FOR: TimeDelta = TimeDelta::minutes(30);
 const CIRCLES_STOP_IT: usize = 2;
-const KEPT_RESERVE: &str = "Usta stopped this turn: the plan has come to the part the person keeps \
-in reserve. Do nothing more now. The work goes on by itself when the plan is reset.";
+const KEPT_RESERVE: &str = "Usta paused this work: the plan has come to the part the person keeps \
+in reserve. Say nothing and wait. The next message ends the pause: when it says continue, the plan \
+was reset, this call is allowed again and the work goes on from here.";
 const IN_CIRCLES: &str = "Usta stopped this task: it goes round in circles. Do nothing more, the \
 person will look at it.";
 

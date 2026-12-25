@@ -29,6 +29,9 @@ plan() {
   printf '{"session_id":"talk","rate_limits":{"five_hour":{"used_percentage":%s,"resets_at":%s}}}' "$1" "$(($(date +%s) + 7200))" |
     '@HOOK@' status > /dev/null
 }
+costs() {
+  printf '{"session_id":"talk","cost":{"total_cost_usd":%s}}' "$1" | '@HOOK@' status > /dev/null
+}
 stty -echo
 printf '\033[?2004h'
 echo "$PWD $*" >> '@ROOT@/started'
@@ -41,8 +44,12 @@ while IFS= read -r line; do
   hook notify UserPromptSubmit ",\"prompt\":\"$text\""
   case "$text" in
   *crash*) exit 3 ;;
-  continue) [ ! -e '@ROOT@/falls-again' ] || exit 3 ;;
+  continue)
+    [ ! -e '@ROOT@/falls-again' ] || exit 3
+    costs 0.75
+    ;;
   *uses*)
+    costs 0.25
     plan 85
     until hook guard PreToolUse ',"tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"ls"}' | grep -q '"continue":false'; do sleep 0.2; done
     continue

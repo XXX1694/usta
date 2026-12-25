@@ -36,6 +36,7 @@ pub(crate) struct Live {
     pub(crate) is_let_go: bool,
     pub(crate) halt: Option<Halt>,
     pub(crate) ended: Option<Cause>,
+    pub(crate) spent_before: f64,
 }
 
 impl Live {
@@ -52,6 +53,7 @@ impl Live {
             is_let_go: false,
             halt: None,
             ended: None,
+            spent_before: 0.,
         }
     }
 }

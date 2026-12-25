@@ -297,6 +297,15 @@ impl Drive {
         self.changes(session, &change);
     }
 
+    fn counts_from_here(&mut self, id: QueueTaskId) {
+        let Some(live) = self.live.get_mut(&id) else {
+            return;
+        };
+        let session = self.sessions.get(&live.session);
+        let spent = session.and_then(|session| session.spent.as_ref());
+        live.spent_before = spent.map_or(0., |spent| spent.dollars);
+    }
+
     pub(super) async fn goes_on_after_a_limit(&mut self, id: QueueTaskId) {
         let live = self.live.get(&id);
         let seat = live.and_then(|live| self.desk.seats.seat(live.terminal));
@@ -305,11 +314,12 @@ impl Drive {
             self.grounds.halts.lets_go_on(session);
         }
         let news = QueueNews::GoesOn { agent_lives };
-        let run = (!agent_lives).then_some(RunWhy::Reset);
-        let Some(moved) = self.moves_with(id, news, run).await else {
+        let moved = self.moves_with(id, news, Some(RunWhy::Reset)).await;
+        let Some(moved) = moved else {
             return;
         };
         if agent_lives {
+            self.counts_from_here(id);
             return;
         }
         let session = moved.task.session_id;

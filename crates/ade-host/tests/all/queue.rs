@@ -315,4 +315,8 @@ async fn the_reserve_stops_a_task_in_the_middle_until_the_person_spends_it() {
     let heard = yard.read("heard");
     assert!(heard.starts_with("this uses the plan\n"), "{heard}");
     assert_eq!(heard.matches("continue\n").count(), 1, "{heard}");
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let runs = store.runs_of(id).unwrap();
+    let spent: Vec<Option<f64>> = runs.iter().map(|run| run.dollars).collect();
+    assert_eq!(spent, [Some(0.25), Some(0.5)], "one agent, two parts");
 }
