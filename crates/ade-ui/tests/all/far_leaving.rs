@@ -244,7 +244,6 @@ fn a_schedule_stays_with_the_host_and_an_idle_agent_does_not(cx: &mut TestAppCon
     asks_to_quit(&stand, cx);
     assert!(!is_asked(cx), "a schedule is no question at every end");
     assert!(host.are_all_left_working(), "the host stays for it");
-    leaves(cx);
     let reads = Store::open(&stand.file()).unwrap();
     wait_until(cx, "the idle agent to be stopped", |_| {
         let known = reads.session(id).unwrap().unwrap();
