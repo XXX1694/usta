@@ -49,6 +49,10 @@ fn the_chat_stands_beside_the_code_and_goes_back(cx: &mut TestAppContext) {
     assert_eq!(yard.panel(), (true, PanelTab::Chat));
     assert!(yard.shows_the_chat());
     assert!(yard.sees(ids::COMPOSER) && yard.sees(ids::CODE_PAGE));
+    let kept = yard.shell.read_with(yard.cx, |shell, cx| {
+        shell.cockpit().read(cx).panel_to_keep()
+    });
+    assert!(kept.0, "it is remembered as the person left it");
     yard.presses("cmd-e");
     frame(yard.cx);
     assert_eq!(yard.view(), CenterView::Session);
