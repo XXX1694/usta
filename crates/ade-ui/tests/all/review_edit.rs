@@ -1,9 +1,11 @@
 use std::fs;
 
 use ade_ui::{ids, toasts};
+use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
+use crate::support::repo::lines;
 use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::click;
 use crate::support::{frame, open, wait_until};
@@ -72,4 +74,29 @@ fn a_line_that_the_agent_changed_meanwhile_is_left(cx: &mut TestAppContext) {
         !cx.update(|_, cx| toasts::shown(cx)).is_empty()
     });
     assert_eq!(fs::read_to_string(&file).unwrap(), theirs);
+}
+
+#[gpui_kit::test]
+fn the_rest_of_a_long_change_is_read_in_the_code(cx: &mut TestAppContext) {
+    const LONG: &str = "src/long.txt";
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    desk.write(cx, LONG, &lines(1_200), 1);
+    wait_until(cx, "the way to the rest", |cx| {
+        cx.update(|window, _| window.try_find(ids::changed_rest(LONG)).is_some())
+    });
+    let session = desk.session;
+    desk.cockpit.update(cx, |cockpit, cx| {
+        cockpit.edit_file_at(session, LONG, 501, cx);
+    });
+    let page = shell.read_with(cx, |shell, _| shell.code().clone());
+    wait_until(cx, "the first line that was not shown", |cx| {
+        page.read_with(cx, |page, cx| {
+            let field = page.front().and_then(|front| front.read(cx).field());
+            field.is_some_and(|field| {
+                let field = field.read(cx);
+                field.text().offset_to_point(field.cursor()).row == 500
+            })
+        })
+    });
 }

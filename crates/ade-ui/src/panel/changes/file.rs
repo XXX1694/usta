@@ -238,7 +238,7 @@ fn hunks(
         body = add_rows(body, panel.shows_split(), &rows, shown, cx);
     }
     body.when(hidden > 0, |body| {
-        body.child(hidden_lines(hidden, gutter, cx))
+        body.child(rest_of(panel, session, file, (hidden, gutter), cx))
     })
     .when(!commented, |body| {
         body.children(left_behind(panel, session, &file.path, cx))
@@ -259,6 +259,36 @@ fn add_rows(body: Div, split: bool, rows: &Shown<'_>, shown: usize, cx: &Context
 pub(crate) fn hidden_lines(hidden: usize, gutter: Pixels, cx: &App) -> Div {
     let text = say::panel::lines_not_shown(hidden);
     quiet_line(text, code_column(Some(gutter)), cx).pr(space::S3)
+}
+
+fn first_hidden(hunks: &[Hunk], shown: usize) -> Option<u32> {
+    let lines = hunks.iter().flat_map(|hunk| &hunk.lines);
+    lines.skip(shown).find_map(|line| line.new_line)
+}
+
+fn rest_of(
+    panel: &Panel,
+    session: SessionId,
+    file: &FileDiff,
+    (hidden, gutter): (usize, Pixels),
+    cx: &App,
+) -> Div {
+    let row = hidden_lines(hidden, gutter, cx);
+    let can_be_read = Part::Code.is_open() && file.kind != ChangeKind::Deleted;
+    let line = first_hidden(&file.hunks, layout::REVIEW_LINES).filter(|_| can_be_read);
+    let (cockpit, path) = (panel.cockpit.clone(), file.path.clone());
+    row.children(line.map(|line| {
+        Button::new(ids::changed_rest(&file.path))
+            .ghost()
+            .xsmall()
+            .flex_none()
+            .label(say::code::edit_here())
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.edit_file_at(session, &path, line, cx);
+                });
+            })
+    }))
 }
 
 fn tool(icon: IconName, cx: &App) -> Svg {
@@ -305,4 +335,38 @@ fn undo(
                 this.act(session, action, cx);
             }
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_git::{DiffLine, LineKind};
+
+    use super::*;
+
+    #[test]
+    fn what_is_not_shown_begins_at_a_line_of_the_new_text() {
+        let line = |kind, old_line, new_line| DiffLine {
+            kind,
+            old_line,
+            new_line,
+            text: String::new(),
+            missing_newline: false,
+        };
+        let lines = vec![
+            line(LineKind::Context, Some(4), Some(4)),
+            line(LineKind::Removed, Some(5), None),
+            line(LineKind::Added, None, Some(5)),
+        ];
+        let hunks = [Hunk {
+            old_start: 4,
+            old_len: 2,
+            new_start: 4,
+            new_len: 2,
+            section: None,
+            lines,
+        }];
+        assert_eq!(first_hidden(&hunks, 0), Some(4));
+        assert_eq!(first_hidden(&hunks, 1), Some(5));
+        assert_eq!(first_hidden(&hunks, 3), None);
+    }
 }

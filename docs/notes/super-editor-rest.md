@@ -1,0 +1,7 @@
+## Changelog
+
+- Where a long change is cut, "Edit here" opens the file at the first line that is not shown.
+
+## Progress
+
+- 2026-12-26. A file of the changes shows 500 lines, because the list knows files and not lines. The cut line leads into the code, where every line is there and the marks of git stand beside them.

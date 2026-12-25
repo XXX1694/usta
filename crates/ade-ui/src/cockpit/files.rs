@@ -127,6 +127,20 @@ impl Cockpit {
         }
     }
 
+    pub fn edit_file_at(
+        &mut self,
+        session: SessionId,
+        path: &str,
+        line: u32,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(session) = self.state.session(session) {
+            let path = session.project_root.join(path);
+            let line = usize::try_from(line).unwrap_or(usize::MAX);
+            self.open_at(path, Some(Spot::line(line)), cx);
+        }
+    }
+
     pub fn open_in_code(&mut self, path: PathBuf, is_look: bool, cx: &mut Context<Self>) {
         cx.emit(EditFile {
             path,
