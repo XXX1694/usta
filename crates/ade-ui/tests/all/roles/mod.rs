@@ -71,6 +71,7 @@ const CLOCKS: &[&str] = &[
     "files/acts.rs",
     "files/reads.rs",
     "hearing.rs",
+    "outside.rs",
     "prefs.rs",
     "projects/moving.rs",
     "quit.rs",
