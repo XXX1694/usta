@@ -2,12 +2,16 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write as _;
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use ade_files::Refused;
 
 use crate::support::{Room, make, names, opened, put, run};
+
+const HANGS: Duration = Duration::from_secs(120);
 
 struct Disk {
     at: PathBuf,
@@ -29,7 +33,13 @@ impl Disk {
 
 impl Drop for Disk {
     fn drop(&mut self) {
-        run("/usr/bin/hdiutil", &["detach", "-force"], &self.at);
+        let began = Instant::now();
+        let mut detach = Command::new("/usr/bin/hdiutil");
+        detach.args(["detach", "-force"]).arg(&self.at);
+        while !detach.output().unwrap().status.success() {
+            assert!(began.elapsed() < HANGS, "somebody holds {:?}", self.at);
+            thread::sleep(Duration::from_millis(200));
+        }
     }
 }
 
