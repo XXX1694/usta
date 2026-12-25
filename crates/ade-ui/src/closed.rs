@@ -16,6 +16,7 @@ thread_local! {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
+    Broke,
     Code,
     Links,
 }
@@ -43,20 +44,27 @@ const OF_THE_LINKS: &[&str] = &[
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
+const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
+const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 2] = [Part::Code, Part::Links];
+    pub const ALL: [Part; 3] = [Part::Broke, Part::Code, Part::Links];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code => !IS_RELEASED.get(),
+            Part::Broke | Part::Code => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
 
     pub fn behind(self) -> Behind {
         match self {
+            Part::Broke => Behind {
+                marks: OF_WHEN_IT_BROKE,
+                scenes: SCENES_OF_WHEN_IT_BROKE,
+                ..NOTHING
+            },
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
@@ -190,8 +198,9 @@ mod tests {
 
     #[test]
     fn a_release_opens_no_part_that_is_not_ready() {
-        assert!(Part::Code.is_open() && Part::Links.is_open());
+        assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
+            assert!(!Part::Broke.is_open(), "the search is not ready");
             assert!(!Part::Code.is_open(), "the editor is not ready");
             assert!(Part::Links.is_open(), "this one is ready");
         });

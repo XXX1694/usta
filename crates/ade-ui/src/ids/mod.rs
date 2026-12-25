@@ -5,6 +5,7 @@ use crate::cockpit::GroupKey;
 
 mod back;
 mod board;
+mod broke;
 mod changes;
 mod commits;
 mod composer;
@@ -35,6 +36,7 @@ mod worktrees;
 
 pub use back::*;
 pub use board::*;
+pub use broke::*;
 pub use changes::*;
 pub use commits::*;
 pub use composer::*;

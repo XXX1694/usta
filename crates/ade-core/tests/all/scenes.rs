@@ -335,7 +335,8 @@ fn a_scene_moves_only_when_it_is_told_to() {
             events.extend(staged.player.play().unwrap().events);
         }
         assert!(staged.player.play().is_none());
-        let stands_still = STILL.contains(&scene) || scene.has_a_pr();
+        let stands_still =
+            STILL.contains(&scene) || scene.has_a_pr() || scene.seeks_when_it_broke();
         assert_eq!(cues == 0, stands_still, "{}", scene.name());
         let Some(shown) = staged.shown.filter(|_| cues > 0) else {
             continue;

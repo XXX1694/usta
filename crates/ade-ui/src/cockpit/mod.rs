@@ -9,6 +9,7 @@ mod away;
 mod back;
 mod begin;
 mod board;
+mod broke;
 mod choices;
 mod commands;
 mod commits;
@@ -87,6 +88,7 @@ pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
 pub use back::{BackStands, NoPoint, hour};
+pub use broke::{Hunt, Hunted};
 pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
@@ -192,6 +194,7 @@ pub struct Cockpit {
     ssh: ssh::Ssh,
     ports: ports::Ports,
     backs: back::Backs,
+    hunts: broke::Hunts,
     services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
@@ -272,6 +275,7 @@ impl Cockpit {
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
             backs: back::Backs::default(),
+            hunts: broke::Hunts::default(),
             services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),

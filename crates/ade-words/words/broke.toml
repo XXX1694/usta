@@ -1,0 +1,181 @@
+[find_when]
+en = "Find when it broke"
+ru = "Найти, когда сломалось"
+
+[most_runs]
+with = ["check", "n: count"]
+en = { one = "{check}, one run at most", other = "{check}, {n} runs at most" }
+ru = { one = "{check}, не больше {n} прогона", few = "{check}, не больше {n} прогонов", many = "{check}, не больше {n} прогонов" }
+
+[last_run_took]
+with = ["time"]
+en = "The last run took {time}"
+ru = "Последний прогон занял {time}"
+
+[copies]
+en = "Making a copy of the project…"
+ru = "Готовит копию проекта…"
+
+[checks_at_first]
+en = "Checking the files before the first message"
+ru = "Проверяет файлы до первого сообщения"
+
+[checks_after]
+with = ["message"]
+en = "Checking after “{message}”"
+ru = "Проверяет после «{message}»"
+
+[checks_now]
+en = "Checking the files as they are now"
+ru = "Проверяет файлы, какие они сейчас"
+
+[run_of]
+with = ["at", "most"]
+en = "{at} of {most} at most"
+ru = "{at} из {most}, не больше"
+
+[at_first]
+en = "Before the first message"
+ru = "До первого сообщения"
+
+[after]
+with = ["message"]
+en = "After “{message}”"
+ru = "После «{message}»"
+
+[now]
+en = "As it is now"
+ru = "Как сейчас"
+
+[passed]
+en = "passed"
+ru = "прошла"
+
+[failed]
+en = "failed"
+ru = "не прошла"
+
+[not_checked]
+en = "could not be checked"
+ru = "проверить не вышло"
+
+[broke_after]
+with = ["message"]
+en = "Broke after “{message}”"
+ru = "Сломалось после «{message}»"
+
+[broke_by_hand]
+with = ["message"]
+en = "Broke by your edits after “{message}”"
+ru = "Сломалось от ваших правок после «{message}»"
+
+[broke_in_one_of]
+with = ["n: count"]
+en = { one = "Broke in one place", other = "Broke in one of {n} places" }
+ru = { one = "Сломалось в одном месте", few = "Сломалось в одном из {n} мест", many = "Сломалось в одном из {n} мест" }
+
+[by_hand]
+with = ["message"]
+en = "your edits after “{message}”"
+ru = "ваши правки после «{message}»"
+
+[quoted]
+with = ["message"]
+en = "“{message}”"
+ru = "«{message}»"
+
+[between_not_checked]
+en = "The places between them could not be checked"
+ru = "Места между ними проверить не вышло"
+
+[who_is_not_known]
+en = "Usta does not know who made these edits"
+ru = "Usta не знает, кто внёс эти правки"
+
+[changed]
+with = ["n: count"]
+en = { one = "{n} file changed", other = "{n} files changed" }
+ru = { one = "Изменён {n} файл", few = "Изменены {n} файла", many = "Изменено {n} файлов" }
+
+[runs_agree]
+with = ["n: count"]
+en = { one = "{n} run", other = "{n} runs agree" }
+ru = { one = "{n} прогон", few = "{n} прогона сходятся", many = "{n} прогонов сходятся" }
+
+[fails_at_first]
+en = "It fails before the first message too"
+ru = "Не проходит и до первого сообщения"
+
+[fails_everywhere]
+en = "It fails wherever it could be checked"
+ru = "Не проходит везде, где удалось проверить"
+
+[nobody_broke_it]
+en = "No message of this chat turned it red."
+ru = "Ни одно сообщение этого чата её не ломало."
+
+[no_green_place]
+en = "Usta found no place where it passes."
+ru = "Места, где она проходит, Usta не нашла."
+
+[unsteady]
+en = "This check is unsteady"
+ru = "Проверка нестабильна"
+
+[same_files]
+en = "The same files passed once and failed once, so no message is named."
+ru = "Одни и те же файлы то проходят, то нет, поэтому сообщение не названо."
+
+[passes_apart]
+en = "It passes in a separate copy"
+ru = "В отдельной копии проверка проходит"
+
+[not_the_files]
+en = "The files alone do not explain the failure."
+ru = "Одними файлами падение не объяснить."
+
+[nothing_checked]
+en = "No place could be checked"
+ru = "Ни одно место проверить не вышло"
+
+[does_not_start]
+en = "The check does not start in a copy."
+ru = "В копии проверка не запускается."
+
+[ran_too_long]
+en = "It ran out of time."
+ru = "Не хватило времени."
+
+[does_not_build]
+en = "The project does not build there."
+ru = "Проект там не собирается."
+
+[lacks]
+with = ["names"]
+en = "These files are gone since: {names}."
+ru = "С тех пор пропали файлы: {names}."
+
+[did_not_work]
+en = "The search did not work"
+ru = "Поиск не удался"
+
+[back_here]
+en = "Go back here"
+ru = "Вернуться сюда"
+
+[show_edits]
+en = "Show edits"
+ru = "Показать правки"
+
+[again]
+en = "Search again"
+ru = "Искать снова"
+
+[edits_after]
+with = ["message"]
+en = "Edits after “{message}”"
+ru = "Правки после «{message}»"
+
+[edits_not_read]
+en = "The edits could not be read"
+ru = "Прочитать правки не вышло"

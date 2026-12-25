@@ -4,6 +4,7 @@ use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, 
 
 pub mod answer;
 pub mod beside;
+pub mod broke;
 pub mod commits;
 pub mod crew;
 pub mod cursor;

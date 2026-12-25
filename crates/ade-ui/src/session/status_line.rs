@@ -78,6 +78,7 @@ impl SessionView {
             (None, None, None) => self.proof_line(session, sheet, cx),
             _ => None,
         };
+        let broke = self.when_it_broke(session, rests, sheet, window, cx);
         let starts = matches!(quiet, Some(Line::Starting | Line::StillStarting(_)));
         if at_work.is_none() && !starts {
             self.sign_rests(session.id);
@@ -100,7 +101,8 @@ impl SessionView {
                     .children(waits)
                     .children(quiet)
                     .children(done)
-                    .children(proof),
+                    .children(proof)
+                    .children(broke),
             )
             .children(jump::jump(self, cx))
     }

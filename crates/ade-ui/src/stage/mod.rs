@@ -1,5 +1,6 @@
 mod agents;
 mod board;
+mod broke;
 mod forge;
 mod git;
 mod memory;
@@ -160,6 +161,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         }
         if scene.has_a_pr() {
             forge::follow(scene, cockpit, cx);
+        }
+        if let Some(shown) = shown.filter(|_| scene.seeks_when_it_broke()) {
+            broke::set(scene, shown, cockpit, cx);
         }
     });
     let of = cockpit

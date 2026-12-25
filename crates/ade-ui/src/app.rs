@@ -375,7 +375,10 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
         };
         window.update(cx, |_, window, cx| {
             let cockpit = shell.read(cx).cockpit().clone();
-            cockpit.update(cx, |cockpit, _| cockpit.use_worktrees(worktrees));
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.use_worktrees(worktrees);
+                cockpit.clears_old_copies(cx);
+            });
             connect(
                 &cockpit,
                 hearing,

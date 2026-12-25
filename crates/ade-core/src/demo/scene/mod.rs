@@ -1,5 +1,6 @@
 mod beat;
 mod board;
+mod broke;
 mod cast;
 mod crew;
 mod crowd;
@@ -77,6 +78,10 @@ pub enum Scene {
     TeamCrowd,
     Return,
     ReturnBusy,
+    Broke,
+    BrokeSeeks,
+    BrokeFound,
+    BrokeUnsteady,
     PrFailed,
     PrGreen,
     PrTalk,
@@ -95,7 +100,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 35] = [
+    pub const ALL: [Scene; 39] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -126,6 +131,10 @@ impl Scene {
         Scene::TeamCrowd,
         Scene::Return,
         Scene::ReturnBusy,
+        Scene::Broke,
+        Scene::BrokeSeeks,
+        Scene::BrokeFound,
+        Scene::BrokeUnsteady,
         Scene::PrFailed,
         Scene::PrGreen,
         Scene::PrTalk,
@@ -165,6 +174,10 @@ impl Scene {
             Scene::TeamCrowd => "team-crowd",
             Scene::Return => "return",
             Scene::ReturnBusy => "return-busy",
+            Scene::Broke => "broke",
+            Scene::BrokeSeeks => "broke-seeks",
+            Scene::BrokeFound => "broke-found",
+            Scene::BrokeUnsteady => "broke-unsteady",
             Scene::PrFailed => "pr-failed",
             Scene::PrGreen => "pr-green",
             Scene::PrTalk => "pr-talk",
@@ -201,6 +214,13 @@ impl Scene {
 
     fn has_points(self) -> bool {
         matches!(self, Scene::Return | Scene::ReturnBusy)
+    }
+
+    pub fn seeks_when_it_broke(self) -> bool {
+        matches!(
+            self,
+            Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady
+        )
     }
 
     pub fn has_a_board(self) -> bool {
@@ -248,6 +268,9 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
+            Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady => {
+                &broke::ROLE
+            }
             Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
                 &rested::SENT
             }
