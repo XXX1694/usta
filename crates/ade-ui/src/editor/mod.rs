@@ -14,6 +14,7 @@ mod reason;
 pub mod reasons;
 pub mod settle;
 mod sites;
+pub mod spot;
 pub(crate) mod tabs;
 mod typing;
 

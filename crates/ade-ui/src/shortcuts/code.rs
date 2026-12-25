@@ -7,6 +7,7 @@ use super::command::command;
 use super::{Command, on};
 use crate::closed::Part;
 use crate::cockpit::CenterView;
+use crate::command_palette::{self, asked::Sign};
 use crate::editor::page::CodePage;
 use crate::editor::{AT_A_PLACE, ON_THE_PAGE};
 use crate::shell::Shell;
@@ -26,11 +27,12 @@ actions!(
         TakeOther,
         TakeBoth,
         ShowFiles,
-        NewCodeFile
+        NewCodeFile,
+        GoToLine
     ]
 );
 
-pub const BEHIND_CODE: [&str; 13] = [
+pub const BEHIND_CODE: [&str; 14] = [
     "usta::ToggleCode",
     "usta::OpenCodeFile",
     "usta::SaveFile",
@@ -44,6 +46,7 @@ pub const BEHIND_CODE: [&str; 13] = [
     "usta::TakeBoth",
     "usta::ShowFiles",
     "usta::NewCodeFile",
+    "usta::GoToLine",
 ];
 
 pub(super) fn commands() -> Vec<Command> {
@@ -77,6 +80,13 @@ pub(super) fn commands() -> Vec<Command> {
             say::commands::new_code_file_also,
             || Box::new(NewCodeFile),
         ),
+        command(
+            code,
+            say::commands::go_to_line,
+            IconName::ArrowRight,
+            say::commands::go_to_line_also,
+            || Box::new(GoToLine),
+        ),
     ]
 }
 
@@ -89,6 +99,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-w", CloseFile, here),
         KeyBinding::new("cmd-shift-]", NextFile, here),
         KeyBinding::new("cmd-shift-[", PreviousFile, here),
+        KeyBinding::new("ctrl-g", GoToLine, here),
         KeyBinding::new("f8", NextPlace, here),
         KeyBinding::new("shift-f8", PreviousPlace, here),
         KeyBinding::new("alt-1", TakeMine, at_a_place),
@@ -141,6 +152,11 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
             let files = sidebar.files().clone();
             files.update(cx, |files, cx| files.names_a_new_here(false, window, cx));
         });
+    });
+    on::<GoToLine>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        let sign = Sign::Line.letter().to_owned();
+        command_palette::open_with(&cockpit, sign, window, cx);
     });
     on_the_page::<OpenCodeFile>(shell, handle, cx, CodePage::asks_for_a_file);
     on_the_page::<SaveFile>(shell, handle, cx, CodePage::save);

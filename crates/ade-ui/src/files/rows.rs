@@ -40,22 +40,28 @@ fn inks(row: &Row, mark: Option<Mark>, cx: &App) -> Inks {
         (true, _) => quiet,
         (false, None) => fill::soft(cx),
     };
-    let mark = match mark {
-        Some(Mark::Conflicted) => theme.danger,
-        Some(Mark::Added) => fill::added(cx),
-        _ => fill::idle(cx),
-    };
-    Inks { name, mark }
+    Inks {
+        name,
+        mark: mark_ink(mark, cx),
+    }
 }
 
-fn bold(name: &str, letters: Option<(usize, usize)>) -> StyledText {
+pub(crate) fn mark_ink(mark: Option<Mark>, cx: &App) -> Hsla {
+    match mark {
+        Some(Mark::Conflicted) => cx.theme().danger,
+        Some(Mark::Added) => fill::added(cx),
+        _ => fill::idle(cx),
+    }
+}
+
+pub(crate) fn bold(name: &str, letters: impl IntoIterator<Item = Range<usize>>) -> StyledText {
     let style = HighlightStyle {
         font_weight: Some(FontWeight::BOLD),
         ..HighlightStyle::default()
     };
     let met: Vec<(Range<usize>, HighlightStyle)> = letters
         .into_iter()
-        .map(|(from, to)| (from..to, style))
+        .map(|letters| (letters, style))
         .collect();
     StyledText::new(name.to_owned()).with_highlights(met)
 }
@@ -253,7 +259,7 @@ impl Files {
                     .truncate()
                     .text_color(name)
                     .when(mark == Some(Mark::Deleted), |name| name.line_through())
-                    .child(bold(&row.name, row.letters)),
+                    .child(bold(&row.name, row.letters.map(|(from, to)| from..to))),
             )
             .children(who.map(|who| {
                 div()

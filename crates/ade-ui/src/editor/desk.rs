@@ -4,6 +4,8 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+const MOST_RECENT: usize = 50;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum How {
     Preview,
@@ -26,6 +28,7 @@ pub struct Name {
 pub struct Desk {
     tabs: Vec<Tab>,
     front: usize,
+    recent: Vec<PathBuf>,
 }
 
 impl Desk {
@@ -39,6 +42,27 @@ impl Desk {
         Self {
             front: front.unwrap_or(0),
             tabs,
+            recent: Vec::new(),
+        }
+    }
+
+    pub fn recent(&self) -> &[PathBuf] {
+        &self.recent
+    }
+
+    pub fn recalls(&mut self, recent: Vec<PathBuf>) {
+        self.recent = recent;
+        self.is_seen();
+    }
+
+    fn is_seen(&mut self) {
+        let Some(front) = self.front().map(Path::to_owned) else {
+            return;
+        };
+        if front.to_str().is_some() {
+            self.recent.retain(|path| *path != front);
+            self.recent.insert(0, front);
+            self.recent.truncate(MOST_RECENT);
         }
     }
 
@@ -62,6 +86,12 @@ impl Desk {
     }
 
     pub fn open(&mut self, path: &Path, how: How) -> Option<PathBuf> {
+        let left = self.puts_in_front(path, how);
+        self.is_seen();
+        left
+    }
+
+    fn puts_in_front(&mut self, path: &Path, how: How) -> Option<PathBuf> {
         if let Some(at) = self.place_of(path) {
             self.front = at;
             self.tabs[at].is_preview &= how == How::Preview;
@@ -83,6 +113,9 @@ impl Desk {
     }
 
     pub fn moves(&mut self, from: &Path, to: &Path) {
+        for path in self.recent.iter_mut().filter(|path| *path == from) {
+            to.clone_into(path);
+        }
         if self.place_of(to).is_some() {
             self.close(from);
         } else if let Some(at) = self.place_of(from) {
@@ -112,6 +145,7 @@ impl Desk {
         if count > 0 {
             let next = (self.front.cast_signed() + by).rem_euclid(count);
             self.front = next.cast_unsigned();
+            self.is_seen();
         }
     }
 

@@ -4,8 +4,9 @@ use ade_core::{ProjectId, SessionId};
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, EventEmitter};
 
-use super::{Cockpit, PanelTab, Trouble};
+use super::{CenterView, Cockpit, PanelTab, Trouble};
 use crate::closed::Part;
+use crate::editor::spot::Spot;
 use crate::syntax::Lang;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,7 @@ impl EventEmitter<ShowFile> for Cockpit {}
 pub struct EditFile {
     pub path: PathBuf,
     pub is_look: bool,
+    pub spot: Option<Spot>,
 }
 
 impl EventEmitter<EditFile> for Cockpit {}
@@ -104,7 +106,19 @@ impl Cockpit {
     }
 
     pub fn open_in_code(&mut self, path: PathBuf, is_look: bool, cx: &mut Context<Self>) {
-        cx.emit(EditFile { path, is_look });
+        cx.emit(EditFile {
+            path,
+            is_look,
+            spot: None,
+        });
+    }
+
+    pub fn open_at(&mut self, path: PathBuf, spot: Option<Spot>, cx: &mut Context<Self>) {
+        cx.emit(EditFile {
+            path,
+            is_look: false,
+            spot,
+        });
     }
 
     pub fn file_in_front(&self) -> Option<&Path> {
@@ -121,6 +135,26 @@ impl Cockpit {
     pub fn root_of_the_files(&self, project: Option<ProjectId>) -> Option<PathBuf> {
         let session = self.selected_session().map(|it| it.project_root.clone());
         session.or_else(|| Some(self.state.project(project?)?.root.clone()))
+    }
+
+    pub fn root_at_hand(&self) -> Option<PathBuf> {
+        let root = |id: ProjectId| Some(self.state.project(id)?.root.clone());
+        let shown = match self.view {
+            CenterView::Project(id) => root(id),
+            _ => None,
+        };
+        let in_front = self.file_in_front();
+        let projects = self.state.projects().iter().map(|project| &project.root);
+        let of_the_file = projects
+            .clone()
+            .find(|root| in_front.is_some_and(|path| path.starts_with(root)));
+        let session = self.root_of_the_files(None);
+        let has_the_file = |root: &PathBuf| in_front.is_none_or(|path| path.starts_with(root));
+        shown
+            .or_else(|| session.clone().filter(has_the_file))
+            .or_else(|| of_the_file.cloned())
+            .or(session)
+            .or_else(|| projects.clone().next().cloned())
     }
 
     pub fn open_drawn_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {

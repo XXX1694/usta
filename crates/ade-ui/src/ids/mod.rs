@@ -314,6 +314,10 @@ fn scoped(scope: &'static str, key: String) -> ElementId {
     ElementId::from((ElementId::from(scope), key))
 }
 
+pub fn palette_sign(letter: &str) -> ElementId {
+    scoped("palette-sign", letter.to_owned())
+}
+
 pub fn decided(card: EventId) -> ElementId {
     scoped("decided", card.to_string())
 }

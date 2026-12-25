@@ -22,10 +22,12 @@ use gpui_kit::{
 };
 
 use self::acts::Deed;
+pub(crate) use self::acts::about;
 use self::filter::Filter;
 use self::marks::Marks;
 use self::model::{Model, Row};
 use self::naming::Naming;
+pub(crate) use self::rows::{bold, mark_ink};
 use crate::cockpit::{Cockpit, GitView, Hand};
 use crate::commits::Chronicle;
 use crate::focus::Keyboard as _;

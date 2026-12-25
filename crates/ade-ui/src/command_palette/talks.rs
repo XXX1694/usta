@@ -6,7 +6,7 @@ use gpui_kit::{Context, Task};
 
 use super::Palette;
 use super::rank::typed_on_the_other_keyboard;
-use super::rows::{Row, Section, more_row, spoken_row};
+use super::rows::{Kind, Row, Section, more_row, spoken_row};
 use crate::cockpit::Talked;
 use crate::tokens::motion;
 
@@ -35,6 +35,7 @@ pub(super) struct Talks {
 impl Talks {
     pub(super) fn section(&self) -> Option<Section> {
         (!self.rows.is_empty()).then(|| Section {
+            kind: Kind::Talks,
             title: say::commands::in_conversations(),
             rows: self.rows.clone(),
         })

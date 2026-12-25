@@ -44,7 +44,12 @@ impl CodePage {
     fn recalls(&mut self, recall: Recall, window: &mut Window, cx: &mut Context<Self>) {
         let torn: Vec<PathBuf> = recall.torn.iter().map(|torn| torn.path.clone()).collect();
         if self.desk.tabs().is_empty() {
-            let Memory { tabs, front, .. } = recall.memory.clone();
+            let Memory {
+                tabs,
+                front,
+                recent,
+                ..
+            } = recall.memory.clone();
             let known = |path: &PathBuf| tabs.iter().any(|tab| tab.path == *path);
             let more = torn.iter().filter(|path| !known(path)).map(|path| Tab {
                 path: path.clone(),
@@ -52,6 +57,7 @@ impl CodePage {
             });
             let more: Vec<Tab> = more.collect();
             self.desk = Desk::again([tabs, more].concat(), front);
+            self.desk.recalls(recent);
         }
         self.recalled = Some(recall);
         if let [first, ..] = torn.as_slice() {
@@ -78,6 +84,7 @@ impl CodePage {
         Memory {
             tabs,
             front,
+            recent: self.desk.recent().to_vec(),
             is_over,
         }
     }

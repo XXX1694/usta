@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, Project};
-use ade_ui::ids;
+use ade_ui::{command_palette, ids};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, point, px};
 
@@ -12,6 +12,7 @@ use crate::support::{feed, frame, open, open_session, session, wait_until};
 
 const FILES: usize = 50_000;
 const FRAME: Duration = Duration::from_millis(8);
+const FOUND: Duration = Duration::from_millis(50);
 const STEPS: usize = 200;
 
 #[gpui_kit::test]
@@ -71,6 +72,20 @@ fn fifty_thousand_files_scroll_and_filter_within_a_frame(cx: &mut TestAppContext
         });
     }
     frames.report();
+    cx.update(|window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        command_palette::open(&cockpit, window, cx);
+    });
+    frame(cx);
+    let mut frames = Frames::new("palette_letters");
+    for letter in "file_49999 part_1 dart 12345".chars() {
+        frames.frame(cx, |cx| cx.simulate_input(&letter.to_string()));
+    }
+    let found = frames.report();
+    assert!(
+        cfg!(debug_assertions) || found < FOUND,
+        "the rows must be there within {FOUND:?} of a letter, took {found:?}"
+    );
     assert!(
         cfg!(debug_assertions) || scrolled < FRAME,
         "95% of frames must be built within {FRAME:?}, took {scrolled:?}"

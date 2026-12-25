@@ -97,6 +97,22 @@ impl Ranker {
         Some(whole + of_the_name.unwrap_or(0) + exact)
     }
 
+    fn letters(&mut self, typed: &Typed, path: &str, letters: &mut Vec<u32>) {
+        let (mut room, mut of_the_name) = (Vec::new(), Vec::new());
+        let whole = Utf32Str::new(path, &mut room);
+        let name = Utf32Str::new(name_of(path), &mut of_the_name);
+        let before = u32::try_from(whole.len() - name.len()).unwrap_or(0);
+        let pattern = &typed.pattern;
+        if pattern.indices(name, &mut self.matcher, letters).is_some() {
+            letters.iter_mut().for_each(|letter| *letter += before);
+        } else {
+            letters.clear();
+            pattern.indices(whole, &mut self.matcher, letters);
+        }
+        letters.sort_unstable();
+        letters.dedup();
+    }
+
     pub fn rank(
         &mut self,
         files: &Files,
@@ -136,10 +152,7 @@ impl Ranker {
             .map(|(Reverse(score), _, path, is_as_typed)| {
                 let mut letters = Vec::new();
                 if let Some(way) = first.filter(|_| is_as_typed) {
-                    let path = Utf32Str::new(path, &mut room);
-                    way.pattern.indices(path, &mut self.matcher, &mut letters);
-                    letters.sort_unstable();
-                    letters.dedup();
+                    self.letters(way, path, &mut letters);
                 }
                 Ranked {
                     path: path.to_owned(),

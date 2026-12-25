@@ -432,3 +432,75 @@ ru = "Старые разговоры ещё не прочитаны"
 [show_more]
 en = "Show more"
 ru = "Показать ещё"
+
+[files_sessions_commands]
+en = "Files, sessions, commands"
+ru = "Файлы, сессии, команды"
+
+[recent_files]
+en = "Recent files"
+ru = "Недавние файлы"
+
+[so_many_more]
+with = ["n"]
+en = "{n} more"
+ru = "Ещё {n}"
+
+[search_the_text]
+with = ["words"]
+en = "Search the text of the project for “{words}”"
+ru = "Искать «{words}» в тексте проекта"
+
+[new_file_named]
+with = ["name"]
+en = "New file {name}"
+ru = "Новый файл {name}"
+
+[new_file_named_in]
+with = ["name", "folder"]
+en = "New file {name} in {folder}"
+ru = "Новый файл {name} в {folder}"
+
+[sign_commands]
+en = "commands"
+ru = "команды"
+
+[sign_text]
+en = "text"
+ru = "текст"
+
+[sign_line]
+en = "line"
+ru = "строка"
+
+[line_there]
+with = ["n"]
+en = "Line {n}"
+ru = "Строка {n}"
+
+[line_beyond]
+with = ["n", "all"]
+en = "Line {n} of {all}: goes to the last"
+ru = "Строки {n} нет, всего {all}: встану на последнюю"
+
+[which_line]
+with = ["all"]
+en = "Type a line, from 1 to {all}"
+ru = "Введите строку, от 1 до {all}"
+
+[open_a_file_first]
+en = "Open a file first"
+ru = "Сначала откройте файл"
+
+[first_are_shown]
+with = ["n"]
+en = "These are the first {n}. Type more to narrow it down."
+ru = "Это первые {n}. Допишите слово, чтобы сузить."
+
+[go_to_line]
+en = "Go to line…"
+ru = "Перейти к строке…"
+
+[go_to_line_also]
+en = "number jump code"
+ru = "номер прыжок код"

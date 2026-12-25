@@ -163,7 +163,8 @@ fn a_long_line_is_shown_around_the_word() {
     let hit = &found[0].hits[0];
     assert!(hit.shown.len() <= 400, "{}", hit.shown.len());
     assert_eq!(&hit.shown[hit.lit[0].clone()], "total");
-    assert_eq!(hit.places, [5_004..5_009], "the place is that of the line");
+    let place = hit.places[0].clone();
+    assert_eq!((place.start, place.end), (5_004, 5_009), "that of the line");
 }
 
 #[test]

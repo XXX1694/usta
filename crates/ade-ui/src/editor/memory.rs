@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,8 @@ pub struct Memory {
     pub tabs: Vec<Tab>,
     #[serde(default)]
     pub front: usize,
+    #[serde(default)]
+    pub recent: Vec<PathBuf>,
     #[serde(default)]
     pub is_over: bool,
 }
@@ -47,6 +49,7 @@ mod tests {
                 is_preview: true,
             }],
             front: 0,
+            recent: vec!["/work/shop/total.dart".into()],
             is_over: true,
         };
         memory.write(home.path()).unwrap();

@@ -37,7 +37,7 @@ pub(super) fn name_of(path: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 
-pub(super) fn about(error: &NotMade) -> SharedString {
+pub(crate) fn about(error: &NotMade) -> SharedString {
     match error {
         NotMade::Taken => say::code::one_is_here_already().into(),
         NotMade::BadName(why) => about_a_name(*why).unwrap_or_default().into(),

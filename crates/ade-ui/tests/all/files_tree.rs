@@ -16,16 +16,16 @@ use tempfile::TempDir;
 
 use crate::support::{feed, frame, open, open_session, session, trace, wait_until};
 
-struct Yard<'a> {
-    room: TempDir,
-    shell: Entity<Shell>,
-    files: Entity<Files>,
-    page: Entity<CodePage>,
-    session: TaskSession,
-    cx: &'a mut VisualTestContext,
+pub struct Yard<'a> {
+    pub room: TempDir,
+    pub shell: Entity<Shell>,
+    pub files: Entity<Files>,
+    pub page: Entity<CodePage>,
+    pub session: TaskSession,
+    pub cx: &'a mut VisualTestContext,
 }
 
-fn yard<'a>(cx: &'a mut TestAppContext, paths: &[&str]) -> Yard<'a> {
+pub fn yard<'a>(cx: &'a mut TestAppContext, paths: &[&str]) -> Yard<'a> {
     let room = tempfile::tempdir().unwrap();
     let root = room.path().canonicalize().unwrap().join("shop");
     for path in paths {
@@ -70,7 +70,7 @@ fn yard<'a>(cx: &'a mut TestAppContext, paths: &[&str]) -> Yard<'a> {
 }
 
 impl Yard<'_> {
-    fn path(&self, name: &str) -> PathBuf {
+    pub fn path(&self, name: &str) -> PathBuf {
         let root = self.room.path().canonicalize().unwrap();
         root.join("shop").join(name)
     }
@@ -98,7 +98,7 @@ impl Yard<'_> {
         })
     }
 
-    fn presses(&mut self, keys: &str) {
+    pub fn presses(&mut self, keys: &str) {
         for key in keys.split(' ') {
             self.cx.update(|window, cx| window.press(key, cx));
             frame(self.cx);
@@ -106,7 +106,7 @@ impl Yard<'_> {
         frame(self.cx);
     }
 
-    fn types(&mut self, letters: &str) {
+    pub fn types(&mut self, letters: &str) {
         self.cx.simulate_input(letters);
         frame(self.cx);
         frame(self.cx);
@@ -119,7 +119,7 @@ impl Yard<'_> {
         })
     }
 
-    fn tabs(&self) -> Vec<(String, bool)> {
+    pub fn tabs(&self) -> Vec<(String, bool)> {
         self.page.read_with(self.cx, |page, _| {
             let tabs = page.desk().tabs().iter().map(|tab| {
                 let name = tab.path.file_name().unwrap().to_string_lossy();

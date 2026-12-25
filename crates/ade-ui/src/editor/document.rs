@@ -1,6 +1,7 @@
 mod after_a_crash;
 mod bringing;
 mod contest;
+mod going;
 mod keeping;
 mod looking;
 mod places;
@@ -22,6 +23,7 @@ use gpui_kit::{
 use self::after_a_crash::AfterACrash;
 use self::contest::Contest;
 pub use self::contest::Kind;
+use self::going::Going;
 use self::keeping::Keeping;
 pub use self::looking::Lit;
 use self::looking::{Looking, News};
@@ -60,6 +62,7 @@ pub struct Document {
     contest: Contest,
     rooms: Rc<Rooms>,
     after_a_crash: AfterACrash,
+    going: Going,
 }
 
 impl Document {
@@ -79,6 +82,7 @@ impl Document {
             contest: Contest::default(),
             rooms: Rc::default(),
             after_a_crash: AfterACrash::default(),
+            going: Going::default(),
         }
     }
 
@@ -195,6 +199,7 @@ impl Document {
         if self.page().and_then(|page| page.trouble) == changed_there {
             self.looks(window, cx);
         }
+        self.goes_on(cx);
         cx.notify();
     }
 

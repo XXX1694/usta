@@ -1,5 +1,6 @@
 mod again;
 mod closing;
+pub(crate) mod known;
 pub(crate) mod leaving;
 mod moving;
 mod places;
@@ -63,6 +64,9 @@ impl CodePage {
                     false => How::ToStay,
                 };
                 page.open(&file.path, how, window, cx);
+                if let (Some(spot), Some(front)) = (file.spot.clone(), page.front().cloned()) {
+                    front.update(cx, |document, cx| document.goes_to(spot, cx));
+                }
             }),
             cx.subscribe_in(
                 &cockpit,
@@ -331,6 +335,11 @@ impl Render for CodePage {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.has_in_front(in_front.as_deref(), cx);
         });
+        if let Some(front) = &front {
+            front.update(cx, |document, cx| {
+                document.shows_where_it_goes(window, cx);
+            });
+        }
         let blocks = front
             .as_ref()
             .map(|front| self.places_in(front, window, cx));

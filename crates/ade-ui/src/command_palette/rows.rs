@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -9,6 +10,7 @@ use gpui_kit::{Action, App, SharedString};
 use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
 use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
+use crate::editor::spot::Spot;
 use crate::format::{age, home_path};
 use crate::shortcuts;
 use crate::signal;
@@ -24,6 +26,23 @@ pub enum Target {
     Project(ProjectId),
     Place(SpokenPlace),
     More,
+    File { path: PathBuf, spot: Option<Spot> },
+    Rest(Kind),
+    InText(String),
+    NewFile { folder: PathBuf, name: String },
+    Nowhere,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kind {
+    Best,
+    Files,
+    Sessions,
+    Commands,
+    Projects,
+    Earlier,
+    Talks,
+    Further,
 }
 
 pub struct Row {
@@ -32,11 +51,11 @@ pub struct Row {
     pub target: Target,
     pub(super) face: Face,
     other_names: Vec<SharedString>,
-    at_rest: AtRest,
+    pub(super) at_rest: AtRest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AtRest {
+pub(super) enum AtRest {
     Always,
     IfThereIsRoom,
     Never,
@@ -44,6 +63,7 @@ enum AtRest {
 
 #[derive(Clone)]
 pub struct Section {
+    pub kind: Kind,
     pub title: &'static str,
     pub rows: Vec<Rc<Row>>,
 }
@@ -107,7 +127,7 @@ pub(super) fn earlier_rows(cockpit: &Cockpit, titles: Vec<EarlierTitle>) -> Vec<
     titles.into_iter().map(row).collect()
 }
 
-fn found_in_a_talk(label: String, target: Target, face: Face) -> Row {
+pub(super) fn found_row(label: String, target: Target, face: Face) -> Row {
     Row {
         label: label.into(),
         keywords: Vec::new(),
@@ -142,12 +162,12 @@ pub(super) fn spoken_row(cockpit: &Cockpit, spoken: Spoken) -> Row {
         archived,
         excerpt: Rc::new(spoken.excerpt),
     };
-    found_in_a_talk(label, Target::Place(place), face)
+    found_row(label, Target::Place(place), face)
 }
 
 pub(super) fn more_row() -> Row {
     let label = say::commands::show_more().to_owned();
-    found_in_a_talk(label, Target::More, Face::More)
+    found_row(label, Target::More, Face::More)
 }
 
 fn project_row(project: &Project, has_a_namesake: bool) -> Row {
@@ -198,23 +218,56 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let commands = shortcuts::commands().into_iter();
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
     [
-        (say::commands::sessions(), session_rows(cockpit)),
         (
+            Kind::Sessions,
+            say::commands::sessions(),
+            session_rows(cockpit),
+        ),
+        (
+            Kind::Projects,
             say::commands::projects(),
             projects
                 .iter()
                 .map(|project| Rc::new(project_row(project, has_a_namesake(project))))
                 .collect(),
         ),
-        (say::commands::commands(), commands.map(Rc::new).collect()),
+        (
+            Kind::Commands,
+            say::commands::commands(),
+            commands.map(Rc::new).collect(),
+        ),
     ]
     .into_iter()
-    .filter(|(_, rows)| !rows.is_empty())
-    .map(|(title, rows)| Section { title, rows })
+    .filter(|(_, _, rows)| !rows.is_empty())
+    .map(|(kind, title, rows)| Section { kind, title, rows })
     .collect()
 }
 
 impl Row {
+    pub fn path(&self) -> Option<&Path> {
+        match &self.target {
+            Target::File { path, .. } => Some(path),
+            _ => None,
+        }
+    }
+
+    pub(super) fn spoken(&self) -> SharedString {
+        match &self.face {
+            Face::File(face) => format!("{}, {}", face.name, face.folder).into(),
+            _ => self.label.clone(),
+        }
+    }
+
+    pub(super) fn lit(&self, sought: &Sought) -> Vec<Range<usize>> {
+        match &self.face {
+            Face::Session { .. }
+            | Face::Earlier { .. }
+            | Face::Project { .. }
+            | Face::Command { .. } => sought.lit(&self.label),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn aside(&self) -> Option<&SharedString> {
         match &self.face {
             Face::Project { folder, .. } => folder.as_ref(),
@@ -222,11 +275,17 @@ impl Row {
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
             | Face::Spoken { project, .. } => project.as_ref(),
-            Face::More => None,
+            Face::More
+            | Face::Quiet
+            | Face::Nothing
+            | Face::Plain
+            | Face::Sign(_)
+            | Face::File(_)
+            | Face::Line(_) => None,
         }
     }
 
-    fn hit(&self, sought: &Sought) -> Option<Hit> {
+    pub(super) fn hit(&self, sought: &Sought) -> Option<Hit> {
         let names = std::iter::once(&self.label).chain(&self.other_names);
         sought.hit(names, &self.keywords)
     }
@@ -245,6 +304,7 @@ fn at_rest(sections: &[Section]) -> Vec<Section> {
             }
         });
         Section {
+            kind: section.kind,
             title: section.title,
             rows: rows.cloned().collect(),
         }
@@ -280,20 +340,20 @@ fn found_as_typed(
     earlier: (&[Rc<Row>], Earlier),
     sought: &Sought,
 ) -> Vec<Section> {
-    let among = |rows: &[Rc<Row>], title| {
+    let among = |rows: &[Rc<Row>], kind, title| {
         let (best, rows) = ranked(rows, |row| row.hit(sought));
         let rows = rows.into_iter().cloned().collect();
-        best.map(|best| (best, Section { title, rows }))
+        best.map(|best| (best, Section { kind, title, rows }))
     };
     let (earlier, stands) = earlier;
-    let earlier = among(earlier, say::commands::earlier());
+    let earlier = among(earlier, Kind::Earlier, say::commands::earlier());
     let (inside, last) = match stands {
         Earlier::Ranked => (earlier, None),
         Earlier::Last => (None, earlier),
     };
     let mut found: Vec<(Hit, Section)> = sections
         .iter()
-        .filter_map(|section| among(&section.rows, section.title))
+        .filter_map(|section| among(&section.rows, section.kind, section.title))
         .chain(inside)
         .collect();
     found.sort_by_key(|(best, _)| *best);

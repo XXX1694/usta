@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -5,8 +6,11 @@ use ade_core::{AgentKind, Excerpt, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Action, App, Div, HighlightStyle, SharedString, StyledText, Window, div};
+use gpui_kit::{Action, App, Div, Empty, HighlightStyle, SharedString, StyledText, Window, div};
 
+use super::found::{FileFace, LineFace};
+use super::found_face::nothing_line;
+use crate::files::bold;
 use crate::key_caps::key_caps;
 use crate::names::Script;
 use crate::sidebar::quiet_logo;
@@ -45,6 +49,12 @@ pub(super) enum Face {
         archived: Option<&'static str>,
         excerpt: Rc<Excerpt>,
     },
+    File(Rc<FileFace>),
+    Line(Rc<LineFace>),
+    Sign(&'static str),
+    Plain,
+    Quiet,
+    Nothing,
     More,
 }
 
@@ -116,7 +126,13 @@ fn has_room_beside(
 }
 
 impl Face {
-    pub(super) fn row(&self, label: &SharedString, window: &Window, cx: &App) -> Div {
+    pub(super) fn row(
+        &self,
+        label: &SharedString,
+        letters: &[Range<usize>],
+        window: &Window,
+        cx: &App,
+    ) -> Div {
         let quiet = cx.theme().muted_foreground;
         let aside = |text: SharedString| {
             div()
@@ -187,11 +203,20 @@ impl Face {
                     .children(*archived)
                     .child(age.clone()),
             ),
+            Face::File(face) => return face.row(cx),
+            Face::Line(face) => return face.row(cx),
+            Face::Nothing => return nothing_line(label, cx),
+            Face::Sign(sign) => (
+                Empty.into_any_element(),
+                h_flex().text_color(quiet).child(*sign),
+            ),
+            Face::Quiet | Face::Plain => (Empty.into_any_element(), h_flex()),
             Face::More => (
                 div().flex_none().size(size::ICON).into_any_element(),
                 h_flex(),
             ),
         };
+        let has_a_mark = !matches!(self, Face::Quiet | Face::Plain | Face::Sign(_));
         let label = match self {
             Face::Spoken { title, .. } => title,
             _ => label,
@@ -201,15 +226,20 @@ impl Face {
             .min_w_0()
             .h(size::TITLE_LINE)
             .gap(space::S3)
-            .child(mark)
+            .children(has_a_mark.then_some(mark))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
                     .type_body()
-                    .when(matches!(self, Face::More), |label| label.text_color(quiet))
-                    .child(label.clone()),
+                    .when(matches!(self, Face::Quiet | Face::More), |label| {
+                        label.text_color(quiet)
+                    })
+                    .map(|name| match letters.is_empty() {
+                        true => name.child(label.clone()),
+                        false => name.child(bold(label, letters.iter().cloned())),
+                    }),
             )
             .child(end.flex_none().type_meta());
         match self {

@@ -1,0 +1,286 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+
+use ade_files::index::Files;
+use ade_files::rank::{Ranked, Ranker, Warm};
+use ade_words as say;
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity, Global, Task};
+
+use super::Palette;
+use super::arranged::{Sources, arranged, only_commands, resting, section};
+use super::asked::{Asked, Sign};
+use super::found::{Look, in_text_row, new_file_row, nothing_row, nowhere_row, spot_row};
+use super::in_text::InText;
+use super::rows::{Kind, Row, Section};
+use super::stop::Stop;
+use crate::closed::Part;
+use crate::cockpit::{CenterView, Cockpit};
+use crate::editor::page::known;
+use crate::files::marks::Marks;
+use crate::motion::now;
+
+const MOST_FILES: usize = 100;
+
+struct LastIndex(Arc<Files>);
+
+impl Global for LastIndex {}
+
+pub(super) struct Finder {
+    pub(super) look: Look,
+    pub(super) asked: Asked,
+    pub(super) in_text: InText,
+    pub(super) open: HashSet<Kind>,
+    pub(super) goes_when_told: bool,
+    in_front: Option<PathBuf>,
+    index: Option<Arc<Files>>,
+    warm: Arc<Warm>,
+    recent: Vec<Rc<Row>>,
+    found: Vec<Rc<Row>>,
+    best: Option<(Asked, Rc<Row>)>,
+    is_ranking: bool,
+    stop: Stop,
+    _reading: Option<Task<()>>,
+    _ranking: Option<Task<()>>,
+}
+
+fn inside(root: &Path, paths: impl IntoIterator<Item = PathBuf>) -> Vec<String> {
+    let inside = paths.into_iter().filter_map(|path| {
+        let path = path.strip_prefix(root).ok()?.to_str()?;
+        Some(path.to_owned())
+    });
+    inside.collect()
+}
+
+impl Finder {
+    pub(super) fn at_hand(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Self> {
+        if !Part::Code.is_open() {
+            return None;
+        }
+        let cockpit = cockpit.read(cx);
+        let root = cockpit.root_at_hand()?;
+        let view = cockpit
+            .selected_session()
+            .filter(|session| session.project_root == root)
+            .and_then(|session| cockpit.git_of(session));
+        let changed = view.map_or(&[][..], |view| view.snapshot.files.as_slice());
+        let hands = cockpit.hands_now(now(cx));
+        let in_front = cockpit.file_in_front().map(Path::to_owned);
+        let recent = known::recent_files(cx).into_iter();
+        let is_seen =
+            |path: &PathBuf| cockpit.view() == CenterView::Code && in_front.as_ref() == Some(path);
+        let recent = recent.filter(|path| !is_seen(path));
+        let recent = inside(&root, recent);
+        let warm = Warm {
+            recent: recent.iter().cloned().zip(0..).collect(),
+            touched: inside(&root, hands.keys().cloned()).into_iter().collect(),
+            changed: changed.iter().map(|file| file.path.clone()).collect(),
+        };
+        let look = Look {
+            marks: Marks::of(changed),
+            hands,
+            root,
+        };
+        let known = cx.try_global::<LastIndex>().map(|last| Arc::clone(&last.0));
+        let recent = recent
+            .iter()
+            .map(|path| Rc::new(look.file_row(path, &[], None)));
+        Some(Self {
+            index: known.filter(|index| index.root == look.root),
+            recent: recent.collect(),
+            warm: Arc::new(warm),
+            look,
+            in_front,
+            asked: Asked::default(),
+            in_text: InText::default(),
+            open: HashSet::new(),
+            goes_when_told: false,
+            found: Vec::new(),
+            best: None,
+            is_ranking: false,
+            stop: Stop::default(),
+            _reading: None,
+            _ranking: None,
+        })
+    }
+
+    pub(super) fn is_behind(&self) -> bool {
+        self.is_ranking || self.in_text.is_behind()
+    }
+
+    fn sources<'a>(&'a self, of: &'a Palette) -> Sources<'a> {
+        let is_for_a_file = self.asked.spot.is_some();
+        Sources {
+            sections: if is_for_a_file { &[] } else { &of.sections },
+            earlier: if is_for_a_file { &[] } else { &of.earlier },
+            files: &self.found,
+            recent: &self.recent,
+        }
+    }
+
+    fn at_a_line(&self, cx: &App) -> Row {
+        match (&self.in_front, known::lines_in_front(cx)) {
+            (Some(path), Some(lines)) => match &self.asked.spot {
+                Some(spot) => spot_row(path, spot, lines),
+                None => nowhere_row(say::commands::which_line(lines)),
+            },
+            _ => nowhere_row(say::commands::open_a_file_first().to_owned()),
+        }
+    }
+
+    fn further(&self, is_nothing: bool) -> Vec<Rc<Row>> {
+        let words = self.asked.words.trim();
+        let rows = match (is_nothing, self.asked.spot.is_some()) {
+            _ if words.is_empty() => Vec::new(),
+            (true, true) => vec![nothing_row(words)],
+            (false, true) => Vec::new(),
+            (true, false) => vec![
+                nothing_row(words),
+                in_text_row(words),
+                new_file_row(&self.look.root, self.in_front.as_deref(), words),
+            ],
+            (false, false) => vec![in_text_row(words)],
+        };
+        rows.into_iter().map(Rc::new).collect()
+    }
+}
+
+impl Palette {
+    pub(super) fn reads_the_files(&mut self, cx: &mut Context<Self>) {
+        let Some(finder) = &mut self.finder else {
+            return;
+        };
+        let root = finder.look.root.clone();
+        let recent: Vec<Rc<Row>> = Vec::clone(&finder.recent);
+        let paths = recent
+            .iter()
+            .filter_map(|row| row.path().map(Path::to_owned));
+        let paths: Vec<PathBuf> = paths.collect();
+        let read = cx.background_spawn(async move {
+            let is_there: Vec<bool> = paths.iter().map(|path| path.is_file()).collect();
+            (Files::under(&root), is_there)
+        });
+        finder._reading = Some(cx.spawn(async move |this, cx| {
+            let (files, is_there) = read.await;
+            this.update(cx, |this, cx| {
+                let recent = recent.into_iter().zip(is_there);
+                let recent = recent.filter(|(_, is_there)| *is_there);
+                let recent = recent.map(|(row, _)| row).collect();
+                this.has_read_the_files(files, recent, cx);
+            })
+            .ok();
+        }));
+    }
+
+    fn has_read_the_files(&mut self, files: Files, recent: Vec<Rc<Row>>, cx: &mut Context<Self>) {
+        let files = Arc::new(files);
+        cx.set_global(LastIndex(Arc::clone(&files)));
+        if let Some(finder) = &mut self.finder {
+            finder.index = Some(files);
+            finder.recent = recent;
+            match finder.asked.sign == Sign::Everything && !finder.asked.is_nothing() {
+                true => self.ranks(cx),
+                false => self.seek(cx),
+            }
+        }
+    }
+
+    pub(super) fn finds(&mut self, asked: Asked, cx: &mut Context<Self>) {
+        let Some(finder) = &mut self.finder else {
+            return;
+        };
+        finder.open.clear();
+        finder.goes_when_told = false;
+        finder.asked = asked;
+        finder.stop.now();
+        finder.is_ranking = false;
+        finder._ranking = None;
+        match finder.asked.sign {
+            Sign::Text => self.seeks_in_the_text(cx),
+            Sign::Everything if !finder.asked.is_nothing() && finder.index.is_some() => {
+                finder.in_text = InText::default();
+                self.ranks(cx);
+            }
+            _ => {
+                finder.in_text = InText::default();
+                finder.found.clear();
+                self.seek(cx);
+            }
+        }
+    }
+
+    fn ranks(&mut self, cx: &mut Context<Self>) {
+        let Some(finder) = &mut self.finder else {
+            return;
+        };
+        let Some(index) = finder.index.clone() else {
+            return;
+        };
+        finder.stop = Stop::default();
+        finder.is_ranking = true;
+        let (stop, warm) = (finder.stop.flag(), Arc::clone(&finder.warm));
+        let words = finder.asked.words.clone();
+        let ranked = cx.background_spawn(async move {
+            Ranker::default().rank(&index, &words, &warm, MOST_FILES, &stop)
+        });
+        finder._ranking = Some(cx.spawn(async move |this, cx| {
+            let ranked = ranked.await;
+            this.update(cx, |this, cx| this.has_ranked(&ranked, cx))
+                .ok();
+        }));
+    }
+
+    fn has_ranked(&mut self, ranked: &[Ranked], cx: &mut Context<Self>) {
+        if let Some(finder) = &mut self.finder {
+            let (look, spot) = (&finder.look, &finder.asked.spot);
+            let rows = ranked
+                .iter()
+                .map(|file| look.file_row(&file.path, &file.letters, spot.clone()));
+            finder.found = rows.map(Rc::new).collect();
+            finder.is_ranking = false;
+        }
+        self.seek(cx);
+        self.goes_if_it_was_told(cx);
+    }
+
+    pub(super) fn arranges(&mut self, cx: &App) {
+        let Some(finder) = &self.finder else {
+            return;
+        };
+        let from = finder.sources(self);
+        let (mut best, mut meant) = (None, self.sought.clone());
+        let shown: Vec<Section> = match finder.asked.sign {
+            Sign::Text => vec![section(Kind::Best, finder.in_text.rows())],
+            Sign::Line => vec![section(Kind::Best, vec![Rc::new(finder.at_a_line(cx))])],
+            Sign::Commands => {
+                let mut rows = only_commands(&from, &self.sought);
+                if rows.is_empty() {
+                    rows.push(Rc::new(nothing_row(&finder.asked.words)));
+                }
+                vec![section(Kind::Commands, rows)]
+            }
+            Sign::Everything if finder.asked.is_nothing() => resting(&from),
+            Sign::Everything => {
+                let stood = finder.best.as_ref();
+                let stood = stood.filter(|(asked, _)| *asked == finder.asked);
+                let stood = stood.map(|(_, row)| row);
+                let arranged = arranged(&from, &self.sought, stood, &finder.open);
+                best = arranged.best.map(|row| (finder.asked.clone(), row));
+                meant = arranged.sought;
+                let talks = self.talks.section();
+                let is_told = !self.talks.is_asked() && finder.index.is_some();
+                let is_nothing = best.is_none() && talks.is_none() && is_told;
+                let further = finder.further(is_nothing);
+                let talks = talks.unwrap_or_else(|| section(Kind::Talks, Vec::new()));
+                let last = [talks, section(Kind::Further, further)];
+                arranged.sections.into_iter().chain(last).collect()
+            }
+        };
+        (self.shown, self.meant) = (shown, meant);
+        if let Some(finder) = &mut self.finder {
+            finder.best = best;
+        }
+    }
+}
