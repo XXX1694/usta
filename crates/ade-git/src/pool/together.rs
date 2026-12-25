@@ -89,6 +89,10 @@ impl Pool {
         }
         let mut taken = Vec::with_capacity(wanted.len());
         for one in wanted {
+            if let Some(index) = self.held_by(&one.holder)? {
+                taken.push(self.describe(index, Some(&base))?);
+                continue;
+            }
             let ground = Ground {
                 branch: &one.branch,
                 start: &start,

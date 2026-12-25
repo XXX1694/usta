@@ -175,9 +175,12 @@ fn all<T>(
 impl Store {
     pub fn variant_groups(&self) -> Result<Vec<VariantGroup>, StoreError> {
         let connection = self.lock()?;
-        let sql = "SELECT * FROM variant_groups ORDER BY made_at, id";
+        let sql = "SELECT id, project_id, text, base, base_name, check_kind, check_line, begins, \
+             state, has_copies, held, is_judged, chosen, chosen_at, keep_until, made_at, expects, \
+             came_to FROM variant_groups ORDER BY made_at, id";
         let mut groups = all(&connection, sql, &[], group_of)?;
-        let sql = "SELECT * FROM variants WHERE group_id = ?1 ORDER BY no";
+        let sql = "SELECT no, task_id, session_id, model, effort, hint, course, proof, kept, folder \
+             FROM variants WHERE group_id = ?1 ORDER BY no";
         for group in &mut groups {
             group.variants = all(&connection, sql, &[&group.id.to_string()], variant_of)?;
         }
