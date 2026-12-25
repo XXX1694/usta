@@ -1,12 +1,27 @@
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Pixels, StyleRefinement, Window};
+use gpui_kit::{AnyElement, App, Entity, IntoElement, Pixels, StyleRefinement, Window, div};
 
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::panel::Panel;
 
+#[derive(IntoElement)]
+struct Kept<V: Render> {
+    view: Entity<V>,
+}
+
+impl<V: Render> RenderOnce for Kept<V> {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        if window.is_a11y_active() {
+            return div().size_full().child(self.view).into_any_element();
+        }
+        let whole = StyleRefinement::default().size_full();
+        self.view.cached(whole).into_any_element()
+    }
+}
+
 pub(crate) fn kept<V: Render>(view: &Entity<V>) -> AnyElement {
-    let whole = StyleRefinement::default().size_full();
-    view.clone().cached(whole).into_any_element()
+    let view = view.clone();
+    Kept { view }.into_any_element()
 }
 
 pub(crate) fn still<V: Render>(
