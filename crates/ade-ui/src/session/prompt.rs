@@ -5,34 +5,35 @@ use std::rc::Rc;
 use ade_core::{EventId, TraceEvent, enclosed};
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::{ElementExt as _, SelectableText};
 use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, FontWeight, ListAlignment, ListState, Pixels, Role,
-    SharedString, TestSupportExt, TextRun, Window, div, list,
+    AnyElement, App, Context, Div, ListAlignment, ListState, Pixels, Role, SharedString,
+    TestSupportExt, Window, div, list,
 };
 
 use super::SessionView;
+use super::chapter::{measure_of, opens_a_chapter};
 use super::items::{body_of, hour};
+use super::message_acts::{self, beside_the_hour};
 use super::reader::to_the_end;
 use super::sheet::rule;
 use super::shelf::enclosed_files;
 use crate::fill;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, face, inner_ring, radius, sheet, size, space};
-use crate::widgets::inline_icon;
+use crate::tokens::{Type, face, inner_ring, radius, size, space};
+use crate::widgets::{ROW_GROUP, inline_icon};
 
 const ROW_CHARS: usize = 72;
 const FOLDS_OVER: usize = 14;
 const FOLDED_ROWS: usize = 11;
 const PAGED_OVER: usize = 60;
 const PAGE_SHARE: f32 = 0.5;
-const CHAPTER_CHARS: usize = 180;
-const MOST_LINES: f32 = 4.;
-const LEAST_OF_THE_LAST: f32 = 0.4;
 
 pub(super) struct Paste {
     lines: Rc<[SharedString]>,
@@ -53,7 +54,7 @@ impl Paste {
     }
 }
 
-fn written(text: &str) -> impl Iterator<Item = &str> {
+pub(super) fn written(text: &str) -> impl Iterator<Item = &str> {
     text.lines().filter(|line| !line.trim().is_empty())
 }
 
@@ -108,11 +109,21 @@ fn all_of(text: &str) -> String {
     }
 }
 
-fn paragraphs(lines: impl IntoIterator<Item = SharedString>) -> Div {
+fn selectable(key: EventId, at: usize, line: SharedString, cx: &App) -> SelectableText {
+    SelectableText::new(ids::prompt_line(key, at), line)
+        .document_order(at as u64)
+        .selection_color(cx.theme().selection)
+}
+
+fn paragraphs(key: EventId, lines: impl IntoIterator<Item = SharedString>, cx: &App) -> AnyElement {
+    let lines = lines.into_iter().enumerate();
     v_flex()
         .w_full()
         .gap(space::S1)
-        .children(lines.into_iter().map(|line| div().w_full().child(line)))
+        .cursor_text()
+        .children(lines.map(|(at, line)| div().w_full().child(selectable(key, at, line, cx))))
+        .contain_text_selection(ids::prompt_words(key))
+        .into_any_element()
 }
 
 impl SessionView {
@@ -157,14 +168,21 @@ fn page(key: EventId, paste: &Paste, window: &Window) -> AnyElement {
             }
         })
         .child(
-            list(list_state.clone(), move |at, _, _| {
-                div()
-                    .w_full()
-                    .pb(space::S1)
-                    .children(lines.get(at).cloned())
-                    .into_any_element()
-            })
-            .size_full(),
+            div()
+                .size_full()
+                .child(
+                    list(list_state.clone(), move |at, _, cx| {
+                        let line = lines.get(at).cloned();
+                        div()
+                            .w_full()
+                            .pb(space::S1)
+                            .cursor_text()
+                            .children(line.map(|line| selectable(key, at, line, cx)))
+                            .into_any_element()
+                    })
+                    .size_full(),
+                )
+                .contain_text_selection(ids::prompt_words(key)),
         )
         .test_support()
         .vertical_scrollbar(&list_state)
@@ -242,13 +260,18 @@ pub(super) fn prompt(
     let said = match paste {
         Some(paste) => page(key, paste, window),
         None if long && !open => {
-            paragraphs(beginning(text).into_iter().map(SharedString::from)).into_any_element()
+            let lines = beginning(text).into_iter().map(SharedString::from);
+            paragraphs(key, lines, cx)
         }
-        None => paragraphs(written(text).map(|line| SharedString::from(line.to_owned())))
-            .into_any_element(),
+        None => {
+            let lines = written(text).map(|line| SharedString::from(line.to_owned()));
+            paragraphs(key, lines, cx)
+        }
     };
     let chapter = opens_a_chapter(text);
     let at = hour(event, size::CHAPTER_LINE.px(), face::CHAPTER.px(), cx);
+    let at = beside_the_hour(view, event, at, window, cx);
+    let menu = message_acts::menu(cx.entity(), event);
     let column = view.sheet().measure(view.room.get());
     let narrower = chapter
         .then(|| written(text).next())
@@ -277,6 +300,7 @@ pub(super) fn prompt(
                     let keys = (view.rings(key, window), view.sighted(key));
                     said.child(more(key, ix, open, text, paste, keys, cx))
                 })
+                .when(!long, |said| said.children(view.sighted(key)))
                 .when(!files.is_empty(), |row| {
                     let files = enclosed_files(view, key, &files, window, cx);
                     row.child(
@@ -286,61 +310,16 @@ pub(super) fn prompt(
                             .child(files),
                     )
                 })
-                .test_support(),
+                .test_support()
+                .context_menu(menu),
         )
+        .group(ROW_GROUP)
         .into_any_element()
-}
-
-fn balanced(whole: Pixels, column: Pixels) -> Option<Pixels> {
-    let lines = (whole / column).ceil();
-    let last = whole / column - (lines - 1.);
-    if !(2. ..=MOST_LINES).contains(&lines) || last > LEAST_OF_THE_LAST {
-        return None;
-    }
-    Some(((whole + sheet::LONG_WORD * (lines - 1.)) / lines).min(column))
-}
-
-fn measure_of(text: &str, column: Pixels, window: &Window) -> Option<Pixels> {
-    let mut face = window.text_style().font();
-    face.weight = FontWeight::MEDIUM;
-    let run = TextRun {
-        len: text.len(),
-        font: face,
-        color: window.text_style().color,
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    };
-    let text = SharedString::from(text.to_owned());
-    let line = window
-        .text_system()
-        .shape_line(text, face::CHAPTER.px(), &[run], None);
-    balanced(line.width, column)
-}
-
-pub(super) fn opens_a_chapter(text: &str) -> bool {
-    written(text).count() == 1 && text.chars().take(CHAPTER_CHARS + 1).count() <= CHAPTER_CHARS
 }
 
 #[cfg(test)]
 mod tests {
-    use gpui_kit::px;
-
     use super::*;
-
-    #[test]
-    fn a_last_line_of_one_word_is_shared_out() {
-        let column = px(580.);
-        assert_eq!(balanced(px(400.), column), None, "one line stays as it is");
-        assert_eq!(balanced(px(1_000.), column), None, "the last line is long");
-        let two = balanced(px(660.), column).unwrap();
-        assert!(two < px(400.) && two * 2. > px(660.), "{two:?}");
-        assert_eq!(
-            balanced(px(8_000.), column),
-            None,
-            "a long text is no chapter"
-        );
-    }
 
     #[test]
     fn a_prompt_folds_by_what_it_takes_on_the_screen() {
@@ -348,13 +327,6 @@ mod tests {
         assert!(folds(&"a line\n".repeat(FOLDS_OVER + 1)));
         assert!(!folds(&"\n\n".repeat(100)), "empty lines are not drawn");
         assert!(folds(&"word ".repeat(400)), "one line can be long");
-    }
-
-    #[test]
-    fn a_short_prompt_is_set_as_a_heading_and_a_long_one_as_text() {
-        assert!(opens_a_chapter("Add Face ID to the sign-in screen"));
-        assert!(!opens_a_chapter("one\ntwo"));
-        assert!(!opens_a_chapter(&"слово ".repeat(60)));
     }
 
     #[test]

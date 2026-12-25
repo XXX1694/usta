@@ -9,6 +9,7 @@ use crate::support::agent::{permission, ready, settle, status, write};
 use crate::support::{agent_screen, frame, open, use_fake_agent, wait_until};
 
 const ESC: &str = "^[";
+const DELETES_A_LINE: &str = "^U";
 
 fn drain(cx: &mut VisualTestContext) {
     for _ in 0..15 {
@@ -100,6 +101,37 @@ fn nothing_is_stopped_while_a_card_waits_for_an_answer(cx: &mut TestAppContext) 
     cx.update(|window, _| assert!(window.try_find(ids::COMPOSER_STOP).is_none()));
     write(cx, "", "escape");
     escapes_are(0, &shell, id, cx);
+}
+
+#[gpui_kit::test]
+fn a_message_after_a_stop_clears_what_claude_gave_back(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    write(cx, "", "escape");
+    escapes_are(1, &shell, id, cx);
+
+    status(&shell, id, AgentStatus::Idle, cx);
+    write(cx, "right words", "enter");
+    settle(cx);
+    wait_until(cx, "the new message to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("right words")
+    });
+    let screen = agent_screen(&shell, id, cx);
+    let (before, _) = screen.split_once("right words").unwrap();
+    assert!(before.ends_with(DELETES_A_LINE), "{screen}");
+    let cleared = screen.matches(DELETES_A_LINE).count();
+
+    settle(cx);
+    write(cx, "and more", "enter");
+    settle(cx);
+    wait_until(cx, "the next message to reach the agent", |cx| {
+        agent_screen(&shell, id, cx).contains("and more")
+    });
+    let screen = agent_screen(&shell, id, cx);
+    assert_eq!(screen.matches(DELETES_A_LINE).count(), cleared, "{screen}");
 }
 
 #[gpui_kit::test]

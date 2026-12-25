@@ -1,4 +1,4 @@
-use ade_core::{Store, TaskSession, Unsent};
+use ade_core::{Changing, EventId, Store, TaskSession, Unsent, time};
 
 #[test]
 fn unsent_words_are_kept_until_they_are_gone_or_the_session_is() {
@@ -9,6 +9,12 @@ fn unsent_words_are_kept_until_they_are_gone_or_the_session_is() {
         text: "половина мысли".to_owned(),
         is_goal: false,
         queued: vec!["then add tests".to_owned(), "then push".to_owned()],
+        changing: Some(Changing {
+            message: EventId::new(),
+            said_at: time::now(),
+            before: "another thought".to_owned(),
+            was_a_goal: false,
+        }),
     };
     {
         let store = Store::open(&path).unwrap();
@@ -30,4 +36,12 @@ fn unsent_words_are_kept_until_they_are_gone_or_the_session_is() {
         store.unsent().unwrap().is_empty(),
         "a late write brings nothing back"
     );
+}
+
+#[test]
+fn words_kept_by_an_earlier_usta_are_read() {
+    let kept = r#"{"text":"half a thought","is_goal":false,"queued":[]}"#;
+    let unsent: Unsent = serde_json::from_str(kept).unwrap();
+    assert_eq!(unsent.text, "half a thought");
+    assert_eq!(unsent.changing, None);
 }
