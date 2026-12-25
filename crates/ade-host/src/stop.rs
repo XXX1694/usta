@@ -10,7 +10,7 @@ use tokio::time::{Instant, sleep, timeout};
 
 use crate::frame::Frame;
 use crate::greeting::{greets, is_the_host_behind};
-use crate::lock::{holder, is_held};
+use crate::lock::{holder, is_held, raiser};
 use crate::place::Place;
 use crate::processes::{
     children_of, groups_in, is_anybody_in, is_named_as_a_host, number, raiser_of,
@@ -83,8 +83,12 @@ async fn are_gone(sessions: &BTreeSet<u32>, within: Duration) -> bool {
 }
 
 pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
+    let was_raising = !is_held(place)? && keeps_from_raising(place).await?;
     if !is_held(place)? {
-        return Ok(Stopped::NobodyWasThere);
+        return Ok(match was_raising {
+            true => Stopped::Agents(0),
+            false => Stopped::NobodyWasThere,
+        });
     }
     match timeout(ANSWERS, asks(place)).await {
         Ok(Ok(Some(count))) if is_free(place, DIES).await? => return Ok(Stopped::Agents(count)),
@@ -96,6 +100,28 @@ pub async fn stop(place: &Place) -> Result<Stopped, StopError> {
         return Ok(Stopped::Agents(0));
     }
     forces(place).await
+}
+
+async fn keeps_from_raising(place: &Place) -> Result<bool, StopError> {
+    let Some(raiser_there) = raiser(place)? else {
+        return Ok(false);
+    };
+    if !is_named_as_a_host(raiser_there) {
+        return Err(StopError::Stranger(raiser_there));
+    }
+    for signal in [libc::SIGTERM, libc::SIGKILL] {
+        if let Some(process) = number(raiser_there) {
+            unsafe { libc::kill(process, signal) };
+        }
+        let begun = Instant::now();
+        while begun.elapsed() < GOES_BY_ITSELF {
+            if raiser(place)?.is_none() {
+                return Ok(true);
+            }
+            sleep(LOOKS_EVERY).await;
+        }
+    }
+    Err(StopError::Stays)
 }
 
 async fn asks(place: &Place) -> Result<Option<usize>, StopError> {

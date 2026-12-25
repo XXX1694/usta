@@ -1,7 +1,7 @@
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use ade_host::{Stopped, holder, stop};
+use ade_host::{Stopped, holder, is_held, stop};
 
 use crate::window::{PATIENCE, Room, Window};
 
@@ -57,6 +57,18 @@ async fn a_host_that_was_killed_stands_again_without_a_window() {
     );
     assert!(matches!(stop(&room.place).await, Ok(Stopped::Agents(0))));
     until("nothing to be left", || left_of(&room).is_empty()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_fell_and_was_told_to_stop_is_not_raised() {
+    let room = Room::keeping();
+    let host = host_of(&room).await;
+    sends(libc::SIGKILL, host);
+    until("the host to be gone", || !is_held(&room.place).unwrap()).await;
+    assert!(matches!(stop(&room.place).await, Ok(Stopped::Agents(0))));
+    until("nothing to be left", || left_of(&room).is_empty()).await;
+    let again = stop(&room.place).await;
+    assert!(matches!(again, Ok(Stopped::NobodyWasThere)));
 }
 
 #[tokio::test(flavor = "multi_thread")]

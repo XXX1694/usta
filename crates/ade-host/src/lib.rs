@@ -32,7 +32,7 @@ pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST, LONGEST_TYPED};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};
 pub use link::{FarPorts, Link};
-pub use lock::{Lock, claim, claim_or_find, holder, is_held};
+pub use lock::{Lock, Raises, claim, claim_or_find, holder, is_held, raises};
 pub use place::Place;
 pub use processes::program_of_the_host;
 pub use serve::{BUILD, run};
