@@ -34,6 +34,7 @@ const FROM_FAR: [&str; 2] = [
     "COMPOSE_EXPERIMENTAL_OCI_REMOTE",
 ];
 const OFF: &str = "0";
+const WARNS: &str = "level=warning";
 
 #[derive(Clone, Debug)]
 pub struct Docker {
@@ -109,7 +110,7 @@ impl Docker {
         let here = self.program.clone().in_folder(root);
         let usual = match here.asked(&["compose", "config", "--services"], QUICK) {
             Ok(answer) => names_in(&answer.text()),
-            Err(Lack::Said(why)) => return Ok(Err(first_line(&why))),
+            Err(Lack::Said(why)) => return Ok(Err(first_complaint(&why))),
             Err(lack) => return Err(lack),
         };
         let every = ["compose", "--profile", "*", "config", "--services"];
@@ -178,6 +179,11 @@ fn names_in(printed: &str) -> Vec<String> {
         .collect()
 }
 
-fn first_line(why: &str) -> String {
-    why.lines().next().unwrap_or_default().to_owned()
+pub(crate) fn first_complaint(why: &str) -> String {
+    let mut lines = why.lines().filter(|line| !line.contains(WARNS));
+    let first = lines.find(|line| !line.trim().is_empty());
+    first
+        .or_else(|| why.lines().next())
+        .unwrap_or_default()
+        .to_owned()
 }

@@ -250,7 +250,10 @@ fn a_file_that_is_wrong_says_why_and_nothing_goes() {
     let shop = Shop::open();
     let docker = at(shop.docker().on(&["ps"], Says::silent()).on(
         &["compose"],
-        Says::failed(1, "yaml: line 3: mapping values"),
+        Says::failed(
+            1,
+            "time=now level=warning msg=\"LEAK is not set\"\nyaml: line 3: mapping values",
+        ),
     ));
     let told = started(&shop, &docker, "db");
     assert_eq!(

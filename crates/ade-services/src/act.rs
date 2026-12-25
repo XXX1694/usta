@@ -4,7 +4,7 @@ use std::time::Duration;
 use ade_core::Lack;
 
 use crate::blueprint::{Blueprint, Plan};
-use crate::docker::Docker;
+use crate::docker::{Docker, first_complaint};
 use crate::holder::{Holder, Lsof};
 use crate::place::Place;
 use crate::seen::{Seen, Service};
@@ -77,12 +77,12 @@ impl Docker {
         let prints = [&every[..], &["--hash", "*"]].concat();
         let whole = match here.asked(&whole, PATIENCE) {
             Ok(answer) => answer.printed,
-            Err(Lack::Said(why)) => return Ok(Err(Unread::Said(why))),
+            Err(Lack::Said(why)) => return Ok(Err(Unread::Said(first_complaint(&why)))),
             Err(lack) => return Err(lack),
         };
         let prints = match here.asked(&prints, PATIENCE) {
             Ok(answer) => answer.text(),
-            Err(Lack::Said(why)) => return Ok(Err(Unread::Said(why))),
+            Err(Lack::Said(why)) => return Ok(Err(Unread::Said(first_complaint(&why)))),
             Err(lack) => return Err(lack),
         };
         let unresolved = here.asked(&unresolved, PATIENCE).ok();
