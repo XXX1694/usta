@@ -23,7 +23,9 @@ const WRITTEN_FROM: [&str; 8] = [
     "tool = %call.tool",
     "why = %shut",
 ];
-const BESIDE_GIT: [&str; 13] = [
+const BESIDE_GIT: [&str; 15] = [
+    "the host cannot leave a sign of its life",
+    "the queue is not written down",
     "the text of an issue nobody took stays",
     "the issues of sessions could not be read",
     "a text for an agent was not written",

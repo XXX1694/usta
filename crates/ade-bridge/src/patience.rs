@@ -54,7 +54,7 @@ mod tests {
             usual() - MINUTE
         );
         assert_eq!(
-            patience.left_at(awake + MINUTE, wall + MINUTE * 480),
+            patience.left_at(awake + MINUTE, wall + usual() + MINUTE),
             Duration::ZERO
         );
     }
