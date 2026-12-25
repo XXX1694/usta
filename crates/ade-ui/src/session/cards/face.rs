@@ -1,7 +1,6 @@
 use ade_core::asked::revealed;
 use ade_core::guard::Kind;
 use ade_core::strangers::Strangers;
-use ade_core::wish::Consequence;
 use ade_core::{Asked, EventId, PermissionDecision, Wish};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -11,12 +10,12 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, FontWeight, HighlightStyle, Role, SharedString,
-    Stateful, StyledText, TestSupportExt, div,
+    AnyElement, App, Div, ElementId, Entity, Role, SharedString, Stateful, TestSupportExt, div,
 };
 
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
+use super::stated::{consequence, stated};
 use super::worded::{is_about_every_edit, lasting, note};
 use super::{Held, moved, quiet, slip, title_line, waits};
 use crate::ids;
@@ -61,6 +60,7 @@ pub(crate) struct Asks<'a> {
     pub tool: &'a str,
     pub asked: Option<&'a Asked>,
     pub is_final: bool,
+    pub leads: bool,
     pub sent: bool,
     pub says: bool,
     pub writes: bool,
@@ -72,6 +72,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         tool,
         asked,
         is_final,
+        leads,
         sent,
         says,
         writes,
@@ -87,7 +88,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         })
         .track_focus(&held.deny);
     let deny = match goes_back {
-        true => deny.commit(sent, cx),
+        true => deny.first(leads, sent, cx),
         false => deny.word(ink, cx).idle(cx, sent),
     };
     let wider = match plan {
@@ -118,7 +119,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
     });
     let once = match is_final && !sent {
         true => once.offered(ink, cx),
-        false => once.commit(sent || goes_back, cx),
+        false => once.first(leads, sent || goes_back, cx),
     };
     let once = once.ml(press::TIGHT).px(space::S4).min_w(press::ANSWER);
     let once = (PermissionDecision::AllowOnce, once);
@@ -181,25 +182,6 @@ fn warning(text: String, cx: &App) -> Div {
                 .child(sign),
         )
         .child(div().flex_1().min_w_0().child(SharedString::from(text)))
-}
-
-fn consequence(what: Consequence, cx: &App) -> Div {
-    let told = what.said();
-    if what.is_quiet() {
-        return beneath(told, cx);
-    }
-    stated(told)
-}
-
-fn stated(told: impl Into<SharedString>) -> Div {
-    let told: SharedString = told.into();
-    let first = told.find(". ").map_or(told.len(), |at| at + 1);
-    let strong = HighlightStyle {
-        font_weight: Some(FontWeight::MEDIUM),
-        ..HighlightStyle::default()
-    };
-    let text = StyledText::new(told).with_highlights([(0..first, strong)]);
-    div().w_full().type_body().child(text)
 }
 
 pub(super) fn written(

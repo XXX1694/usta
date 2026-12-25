@@ -6,7 +6,7 @@ Everything Usta puts around Claude Code: what the orchestrator is told, the agen
 
 | Part | Where | What it does |
 | - | - | - |
-| Instructions for the main agent | `crates/ade-ui/src/terminals/orchestrator.txt` | Added to the system prompt of a session that orchestrates |
+| Instructions for the main agent | `crates/ade-host/src/launch/orchestrator.txt` | Added to the system prompt of a session that orchestrates |
 | Agents of the library | `crates/ade-project/library/agents` | Suggested for a project, copied only when the person accepts |
 | Hooks | `crates/ade-bridge/src/install.rs`, `forwarder.rs` | `notify` watches and never blocks, `guard` is asked before a command or an edit, `ask` waits for a person or for the checks |
 | Checks | `crates/ade-project/src/gates.rs`, `gates/`, `crates/ade-bridge/src/engine/gates.rs` | Run when the main agent stops |
@@ -60,7 +60,7 @@ Taken on the owner's Mac (14 cores, 48 GB) on 2026-12-23.
 | At the start of a session | 39 | 43 |
 | At the start of a subagent | 15 | 16 |
 
-**A frozen Usta.** Before, every command and edit waited 10 s for it, and a permission or the checks up to an hour. Now a guard gives up after 3 s and then rests for 30 s. A long question looks every 10 s whether Usta is alive and goes back to the terminal after three looks without an answer; a person may still take an hour to answer (`crates/ade-bridge/tests/all/stalled.rs`).
+**A frozen Usta.** Before, every command and edit waited 10 s for it, and a permission or the checks up to an hour. Now a guard gives up after 3 s and refuses the call, so what the person forbids holds. Only after a minute without a word from Usta it lets calls pass, 30 s at a time, and the window says so afterwards; an agent of the host is refused for as long as the host is silent. Whatever only tells Usta something waits once and then not for 30 s. A long question looks every 10 s whether Usta is alive and goes back to the terminal after three looks without an answer; a person may still take an hour to answer (`crates/ade-bridge/tests/all/stalled.rs`).
 
 **A bridge that fell.** The parts of the bridge are raised again on the same port with what they knew. The two bans (code by the orchestrator, device windows) are decided where the hook arrives, so they hold while there is no engine. They hold while Usta runs: when it was quit or killed, a guard lets everything pass after 2 s at most. They are a discipline for the agent, no wall against a program of the same person. A hook that lost its Usta brings its question again: a permission or the checks for up to a minute, a guard for 2 s, a note for 1 s. Every question has a number of its own, so the one that comes again is the same card (`crates/ade-bridge/src/falls_tests.rs`, `tests/all/again.rs`, `tests/all/killed.rs`).
 
@@ -164,7 +164,7 @@ The first round changed several things at once, to stay within 90 live runs. So 
 | A screen is tried once | Web page | 1.48 · 1.24 | 1.25 · 0.86 |
 | A failed check is told in its first real errors | `cargo test` with 2 errors under 150 warnings, 39,339 bytes | 12,288 bytes | 1,706 bytes |
 | Checks that passed are not run again | A second stop without a changed file. Ignored files count too, except folders a build makes or fetches | the whole check | one look by git, about 20 ms |
-| A guard that gives up | Usta frozen, per command | 10 s each time | 3 s once |
+| A guard that gives up | Usta frozen, per command | 10 s each time | 3 s each time for a minute, then nothing |
 | Facts at resume and after compaction | Seen in a live session at start, resume and `/compact`: once each | nothing | 40 to 200 tokens, 21 to 83 ms |
 | Files kept before a message | 400 files | nothing | 146 ms |
 | Circles, proofs, the stand-in model | Tests only: they cost no tokens until something happens | | |

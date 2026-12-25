@@ -307,8 +307,12 @@ fn the_text_of_others_is_named_and_can_be_trusted(cx: &mut TestAppContext) {
     };
     tell(&mut desk, &mut own, devon.clone());
     let said = desk.label(ids::permission_card(desk.card));
-    let wants = "wants to install a package. This session has text by devon";
-    assert!(said.contains(wants), "{said}");
+    for told in [
+        "wants to install a package",
+        "This session has text by devon",
+    ] {
+        assert!(said.contains(told), "{said}");
+    }
     assert!(!is_there(&mut desk, &always));
     let button = trust.clone();
     desk.cx.update(|window, cx| window.click(button, cx));

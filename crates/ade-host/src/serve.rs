@@ -3,6 +3,7 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_bridge::Bridge;
 use ade_core::EventBus;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
@@ -11,7 +12,9 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
+use crate::clerk::{Clerk, Errand};
 use crate::door::Door;
+use crate::falls::Fell;
 use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
 use crate::greeting::is_met;
 use crate::lock::Lock;
@@ -19,8 +22,9 @@ use crate::outbox::{Next, Outbox};
 use crate::place::Place;
 use crate::seats::Seats;
 use crate::stop::{end_all, end_one};
+use crate::tools::FarTools;
 use crate::windows::Windows;
-use crate::wire::{Hello, Leaves, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
+use crate::wire::{Hello, Leaves, LedgerIs, PROTOCOL, Refusal, ToHost, ToWindow, Welcome, When};
 
 pub const BUILD: &str = env!("CARGO_PKG_VERSION");
 const LAST_WORDS: Duration = Duration::from_secs(1);
@@ -30,10 +34,13 @@ const OTHER_PROTOCOL: &str = "this host speaks another protocol";
 
 struct Host {
     seats: Seats,
-    known: Windows,
+    clerk: Clerk,
+    tools: Arc<FarTools>,
+    known: Arc<Windows>,
     windows: watch::Sender<usize>,
     wants_to_stop: watch::Sender<Option<When>>,
     everyone: watch::Sender<Option<(Leaves, usize)>>,
+    fell: Option<Fell>,
 }
 
 pub async fn run(
@@ -43,13 +50,25 @@ pub async fn run(
     idle: Duration,
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
+    let tools = Arc::<FarTools>::default();
+    let bridge = match &place.store {
+        Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
+        None => None,
+    };
     let mut door = Door::opens(place, lock)?;
+    let windows = watch::Sender::new(0);
+    let fell = bridge
+        .as_ref()
+        .map(|it| Fell::with(it.falls(), windows.subscribe()));
     let host = Arc::new(Host {
         seats: Seats::default(),
-        known: Windows::on(bus),
-        windows: watch::Sender::new(0),
+        clerk: Clerk::sits_down(bus.clone(), place.store.clone()),
+        tools,
+        known: Arc::new(Windows::on(bus)),
+        windows,
         wants_to_stop: watch::Sender::new(None),
         everyone: watch::Sender::new(None),
+        fell,
     });
     let mut told = [
         signal(SignalKind::terminate())?,
@@ -80,11 +99,27 @@ pub async fn run(
     };
     let lock = door.closes();
     let stopped = end_all(&host.seats).await;
+    if let Some(bridge) = bridge {
+        bridge.ending().settles().await;
+    }
+    host.clerk.finishes().await;
     host.everyone.send_replace(Some((why, stopped)));
     let mut windows = host.windows.subscribe();
     let _ = timeout(LAST_WORDS, windows.wait_for(|count| *count == 0)).await;
     drop(lock);
     Ok(())
+}
+
+async fn stands_at_its_socket(
+    place: &Place,
+    bus: &EventBus,
+    tools: Arc<FarTools>,
+) -> io::Result<Bridge> {
+    let bridge = Bridge::start_at_a_socket(&place.bridge(), &place.data, bus.clone(), tools)
+        .await
+        .map_err(io::Error::other)?;
+    bridge.address().announce()?;
+    Ok(bridge)
 }
 
 fn refusal(why: impl ToString) -> ToWindow {
@@ -155,7 +190,7 @@ impl Host {
         }
     }
 
-    fn welcome(&self, heard: u64, refused: Vec<u64>) -> ToWindow {
+    fn welcome(&self, heard: u64, refused: Vec<u64>, ledger: LedgerIs) -> ToWindow {
         ToWindow::Welcome(Welcome {
             protocol: PROTOCOL,
             build: BUILD.to_owned(),
@@ -163,6 +198,7 @@ impl Host {
             terminals: self.seats.seen(),
             heard,
             refused,
+            ledger,
         })
     }
 
@@ -180,11 +216,23 @@ impl Host {
         match said {
             ToHost::Hello(_) => refuses(None, None, "hello was said".to_owned()),
             ToHost::Publish(number, event) => {
-                match self.known.says(Some(who.window), number, &event) {
+                let window = Some(who.window);
+                match self.known.says(window, number, &event, &self.clerk) {
                     Ok(heard) => outbox.say(ToWindow::Heard(heard)),
                     Err(why) => refuses(None, Some(number), why.to_owned()),
                 }
             }
+            ToHost::Write(number, ask) => {
+                let errand = Errand::Writes(number, ask, Arc::clone(outbox));
+                self.clerk.takes(errand);
+            }
+            ToHost::TellTheLiving => {
+                let errand = Errand::Living(Arc::clone(outbox), Arc::clone(&self.known));
+                self.clerk.takes(errand);
+            }
+            ToHost::LendTools => self.tools.are_lent_by(outbox),
+            ToHost::ToolAnswer(call, answer) => self.tools.hear(call, answer, outbox),
+            ToHost::Reopen => self.clerk.takes(Errand::Reopens),
             ToHost::Spawn(spawn) => {
                 if let Err(why) = self.seats.begins(&spawn, outbox) {
                     refuses(Some(spawn.terminal), None, why);
@@ -276,15 +324,25 @@ async fn serve(host: &Host, who: Hello, stream: UnixStream) {
         outbox.closes();
         std::future::pending::<()>().await;
     };
-    host.known.welcomes(who.window, &outbox, |heard, refused| {
-        host.welcome(heard, refused)
-    });
+    let falls = async {
+        if let Some(fell) = &host.fell {
+            fell.is_told_to(&outbox).await;
+        }
+        std::future::pending::<()>().await;
+    };
+    let ledger = host.clerk.ledger();
+    host.known
+        .welcomes(who.window, &outbox, ledger, |heard, refused, ledger| {
+            host.welcome(heard, refused, ledger)
+        });
     tokio::select! {
         () = hears(host, &who, reads, &outbox) => {}
         _ = says(host, writes, &outbox) => {}
         () = leaves => {}
+        () = falls => {}
         () = outbox.lets_go() => {}
     }
     host.known.goes(who.window, &outbox);
+    host.tools.are_taken_back_by(&outbox);
     host.seats.is_left_by(&outbox);
 }

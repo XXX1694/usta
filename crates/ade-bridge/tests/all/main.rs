@@ -25,6 +25,7 @@ mod gate_memory;
 mod gates;
 mod git;
 mod guarded;
+mod hushed;
 mod in_terminal;
 mod install;
 mod killed;

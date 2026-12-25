@@ -109,6 +109,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         tool: sample.tool,
         asked: Some(&asked),
         is_final: !plan && wish.weight() == Weight::Final,
+        leads: true,
         sent: false,
         says: false,
         writes: false,

@@ -204,6 +204,7 @@ pub(in super::super) fn permission(
         tool,
         asked: asked.as_ref(),
         is_final: held.is_final,
+        leads: view.card_leads(id, cx),
         sent,
         says: held.says,
         writes: held.words(cx).is_some(),

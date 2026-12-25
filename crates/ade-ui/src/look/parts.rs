@@ -21,6 +21,17 @@ macro_rules! parts {
                     })
                 }
 
+                pub(super) fn write(&self) -> String {
+                    use super::file::Written as _;
+                    let mut lines = vec![format!("[{}]", $group)];
+                    $(lines.push(format!(
+                        "{} = {}",
+                        parts!(@key $role $($key)?),
+                        self.$role.write(),
+                    ));)*
+                    lines.join("\n")
+                }
+
                 #[cfg(test)]
                 pub(super) fn colours(&self) -> Vec<(String, Hsla)> {
                     use super::file::Written as _;

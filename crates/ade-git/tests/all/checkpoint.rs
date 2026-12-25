@@ -236,7 +236,7 @@ fn links_and_permissions_come_back_and_nothing_is_written_through_a_link() {
 #[test]
 fn old_points_go_by_themselves_and_a_deleted_session_leaves_none() {
     let repo = a_shop();
-    let kept = kept(&repo.root);
+    let kept = kept(&repo.root).keeping(50);
     for number in 0..53 {
         repo.write("src/cart.rs", &format!("{number}\n"));
         kept.take(&format!("message {number}")).unwrap();

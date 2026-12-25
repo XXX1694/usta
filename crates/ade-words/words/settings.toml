@@ -106,6 +106,91 @@ ru = "Киіз"
 en = "Dala"
 ru = "Дала"
 
+[accent]
+en = "Accent"
+ru = "Акцент"
+
+[colour_of_the_agent]
+en = "The colour of the agent and of the main button"
+ru = "Цвет агента и главной кнопки"
+
+[as_in_the_theme]
+en = "As in the theme"
+ru = "Как в теме"
+
+[as_in_the_theme_with]
+with = ["font"]
+en = "As in the theme, {font}"
+ru = "Как в теме, {font}"
+
+[font]
+en = "Font"
+ru = "Шрифт"
+
+[words_of_the_window]
+en = "The words of the window. Code and the terminal keep their own"
+ru = "Слова в окне. У кода и терминала свой шрифт"
+
+[the_system_one]
+en = "System"
+ru = "Системный"
+
+[monospaced]
+en = "Monospaced"
+ru = "Моноширинный"
+
+[your_own]
+en = "Your own"
+ru = "Свой"
+
+[sky]
+en = "Sky"
+ru = "Небо"
+
+[blue]
+en = "Blue"
+ru = "Синий"
+
+[indigo]
+en = "Indigo"
+ru = "Индиго"
+
+[violet]
+en = "Violet"
+ru = "Фиолетовый"
+
+[orchid]
+en = "Orchid"
+ru = "Орхидея"
+
+[moss]
+en = "Moss"
+ru = "Мох"
+
+[silver]
+en = "Silver"
+ru = "Серебро"
+
+[density]
+en = "Density"
+ru = "Плотность"
+
+[rows_and_the_air]
+en = "How high the rows are and how much air is between them"
+ru = "Высота строк и воздух между ними"
+
+[tight]
+en = "Tight"
+ru = "Плотно"
+
+[usual]
+en = "Usual"
+ru = "Обычно"
+
+[roomy]
+en = "Roomy"
+ru = "Просторно"
+
 [language]
 en = "Language"
 ru = "Язык"

@@ -14,6 +14,7 @@ use super::super::SessionView;
 use super::super::subagent::inside;
 use super::super::walk::Spot;
 use super::disc::{closed_width, disc, flown, icon_of, origin, placed, stand};
+use super::order::{Launched, under_their_leads};
 use super::row::{Shown, line};
 use super::told::{self, Form, Head};
 use crate::fill;
@@ -87,8 +88,7 @@ fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + 
 
 impl SessionView {
     fn is_of_the_latest_team(&self, member: EventId, cx: &App) -> bool {
-        let picture = self.cockpit.read(cx).picture_of_the_team();
-        picture.is_some_and(|picture| picture.member(member).is_some())
+        self.cockpit.read(cx).is_of_the_latest_team(member)
     }
 
     fn came(&self, member: EventId, cx: &App) -> Edge {
@@ -178,7 +178,14 @@ pub(in super::super) fn block(
         .test_support();
     let is_whole = edge == Edge::WHOLE;
     let rows = (edge != Edge::NOTHING).then(|| {
-        let rows = members.iter().zip(&shown).map(|(member, shown)| {
+        let launched = members.iter().map(|member| {
+            let key = member.key();
+            (key, view.cockpit.read(cx).launched_by(key))
+        });
+        let launched: Vec<Launched> = launched.collect();
+        let order = under_their_leads(&launched).into_iter();
+        let rows = order.map(|at| {
+            let (member, shown) = (&members[at], &shown[at]);
             let key = member.key();
             let slot = div()
                 .relative()

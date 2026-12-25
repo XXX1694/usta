@@ -238,9 +238,9 @@ mod tests {
                 "Push",
             ),
             (
-                Deed::PUSH_SOMEWHERE.word(Stage::Rests),
-                Deed::PUSH.word(Stage::Does),
-                "Push",
+                Deed::GET.word(Stage::Rests),
+                Deed::GET.word(Stage::Does),
+                "Get",
             ),
             (
                 Deed::MERGE.word(Stage::Rests),

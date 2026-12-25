@@ -1,14 +1,19 @@
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, UserReply, Way, WindowId, wire};
+use ade_core::{
+    Arrives, BusEvent, BusRecv, Crossing, EventBus, TraceEvent, TraceKind, TracePayload, UserReply,
+    Way, WindowId, wire,
+};
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
 use crate::cards::{Cards, number_of};
+use crate::clerk::{Clerk, Errand};
 use crate::frame::LONGEST;
 use crate::letters::LONGEST_EVENT;
 use crate::outbox::Outbox;
-use crate::wire::ToWindow;
+use crate::wire::{LedgerIs, ToWindow};
 
 const MOST_REMEMBERED: usize = 64;
 const MOST_REFUSED: usize = 64;
@@ -57,7 +62,7 @@ fn held<T>(what: &Mutex<T>) -> MutexGuard<'_, T> {
     what.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn told(event: &BusEvent) -> ToWindow {
+pub(crate) fn told(event: &BusEvent) -> ToWindow {
     let longest = match event {
         BusEvent::Trace(row) if row.is_a_card() => LONGEST,
         _ => LONGEST_EVENT,
@@ -83,18 +88,41 @@ fn notes(shown: &Shown, event: &BusEvent) {
     };
 }
 
-async fn carries(mut crossing: Crossing, outbox: Arc<Outbox>, shown: Shown) {
+async fn carries(
+    mut crossing: Crossing,
+    mut ledger: watch::Receiver<LedgerIs>,
+    outbox: Arc<Outbox>,
+    shown: Shown,
+) {
+    let mut may_change = true;
     loop {
-        let said = match crossing.leaves().await {
-            BusRecv::Event(event) => {
-                notes(&shown, &event);
-                told(&event)
+        let said = tokio::select! {
+            biased;
+            changed = ledger.changed(), if may_change => {
+                may_change = changed.is_ok();
+                ToWindow::Ledger(ledger.borrow_and_update().clone())
             }
-            BusRecv::Lagged(count) => ToWindow::Lagged(count),
-            BusRecv::Closed => return,
+            left = crossing.leaves() => match left {
+                BusRecv::Event(event) => {
+                    notes(&shown, &event);
+                    told(&event)
+                }
+                BusRecv::Lagged(count) => ToWindow::Lagged(count),
+                BusRecv::Closed => return,
+            },
         };
         outbox.has_room().await;
         outbox.say(said);
+    }
+}
+
+fn is_of_a_lent_tool(row: &TraceEvent) -> bool {
+    match &row.payload {
+        TracePayload::Device { .. }
+        | TracePayload::Drawing { .. }
+        | TracePayload::Redrawn { .. } => true,
+        TracePayload::None => row.kind == TraceKind::Message,
+        _ => false,
     }
 }
 
@@ -111,11 +139,13 @@ fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
             | UserReply::AsksInTerminal { .. }
             | UserReply::AnsweredInTerminal { .. } => Ok(()),
         },
+        BusEvent::Trace(row) if is_of_a_lent_tool(row) => Ok(()),
         BusEvent::Session(_)
         | BusEvent::SessionDeleted(_)
         | BusEvent::Project(_)
         | BusEvent::ProjectRemoved(_)
-        | BusEvent::GoBack(_) => Ok(()),
+        | BusEvent::GoBack(_)
+        | BusEvent::Change(..) => Ok(()),
         _ => Err(NOT_ITS_WORD),
     }
 }
@@ -133,7 +163,8 @@ impl Windows {
         &self,
         window: WindowId,
         outbox: &Arc<Outbox>,
-        welcome: impl FnOnce(u64, Vec<u64>) -> ToWindow,
+        mut ledger: watch::Receiver<LedgerIs>,
+        welcome: impl FnOnce(u64, Vec<u64>, LedgerIs) -> ToWindow,
     ) {
         let mut all = held(&self.all);
         all.clock += 1;
@@ -142,21 +173,29 @@ impl Windows {
         known.seen = now;
         known.bridge = None;
         let crossing = self.bus.crossing(Way::ToAWindow);
+        let arrives = crossing.arrives();
+        let now = ledger.borrow_and_update().clone();
         let refused = known.refused.iter().copied().collect();
-        outbox.say(welcome(known.heard, refused));
+        outbox.say(welcome(known.heard, refused, now));
         let shown = Shown::default();
-        for card in self.cards.waiting() {
+        self.cards.are_told(|card| {
             let card = BusEvent::Trace(card);
             notes(&shown, &card);
             outbox.say(told(&card));
-        }
+        });
+        let carries = carries(crossing, ledger, Arc::clone(outbox), Arc::clone(&shown));
         known.bridge = Some(Bridge {
-            arrives: crossing.arrives(),
+            arrives,
             outbox: Arc::clone(outbox),
-            shown: Arc::clone(&shown),
-            carries: tokio::spawn(carries(crossing, Arc::clone(outbox), shown)),
+            shown,
+            carries: tokio::spawn(carries),
         });
         all.forgets_the_oldest();
+    }
+
+    pub(crate) fn tells_what_waits(&self, outbox: &Outbox) {
+        let tells = |card| outbox.say(told(&BusEvent::Trace(card)));
+        self.cards.are_told(tells);
     }
 
     pub(crate) fn says(
@@ -164,6 +203,7 @@ impl Windows {
         window: Option<WindowId>,
         number: u64,
         written: &[u8],
+        clerk: &Clerk,
     ) -> Result<u64, &'static str> {
         let mut all = held(&self.all);
         let known = window.and_then(|window| all.known.get_mut(&window));
@@ -181,8 +221,7 @@ impl Windows {
         known.heard = number;
         match taken {
             Ok(event) => {
-                drop(all);
-                arrives.publish(event);
+                clerk.takes(Errand::Tells(arrives, event));
                 Ok(number)
             }
             Err(why) => {

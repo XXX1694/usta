@@ -17,6 +17,7 @@ mod receipts_crew;
 mod receipts_long;
 mod receipts_steps;
 mod receipts_talk;
+mod rested;
 mod sign_in;
 mod splits;
 mod splits_crew;
@@ -42,6 +43,8 @@ pub enum Scene {
     Chat,
     ChatStart,
     Home,
+    HomeAway,
+    Win,
     Permission,
     PermissionEdit,
     PermissionDelete,
@@ -70,14 +73,17 @@ pub struct Staged {
     pub shown: Option<SessionId>,
     pub phone: Option<SessionId>,
     pub turns: Vec<(SessionId, Duration)>,
+    pub left_at: Option<DateTime<Utc>>,
     pub player: Player,
 }
 
 impl Scene {
-    pub const ALL: [Scene; 24] = [
+    pub const ALL: [Scene; 26] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
+        Scene::HomeAway,
+        Scene::Win,
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
@@ -106,6 +112,8 @@ impl Scene {
             Scene::Chat => "chat",
             Scene::ChatStart => "chat-start",
             Scene::Home => "home",
+            Scene::HomeAway => "home-away",
+            Scene::Win => "win",
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
@@ -134,6 +142,10 @@ impl Scene {
         Scene::ALL.into_iter().find(|scene| scene.name() == name)
     }
 
+    pub fn is_home(self) -> bool {
+        matches!(self, Scene::Home | Scene::HomeAway)
+    }
+
     pub fn has_a_phone(self) -> bool {
         matches!(self, Scene::Preview | Scene::PreviewPair | Scene::Phones)
     }
@@ -157,7 +169,8 @@ impl Scene {
         match self {
             Scene::Chat => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
-            Scene::Home => &others::PAYMENTS,
+            Scene::Home | Scene::HomeAway => &others::PAYMENTS,
+            Scene::Win => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
             Scene::PermissionDelete => &offline::DELETING,
@@ -189,8 +202,16 @@ impl Scene {
         let mut events = cast::projects(now);
         let mut tellers = Vec::new();
         let mut turns = Vec::new();
-        for role in cast::company(star) {
+        let is_away = self == Scene::HomeAway;
+        let company = match is_away {
+            true => cast::who_rested(star),
+            false => cast::company(star),
+        };
+        for role in company {
             let mut teller = Teller::telling(role, now);
+            if is_away {
+                teller.rested();
+            }
             events.extend(teller.take_events());
             if role.turn > 0 {
                 let turn = Duration::from_secs(u64::from(role.turn));
@@ -198,12 +219,14 @@ impl Scene {
             }
             tellers.push(teller);
         }
-        let shown = (self != Scene::Home).then_some(lead);
+        let shown = (!self.is_home()).then_some(lead);
+        let left = TimeDelta::seconds(i64::from(rested::LEFT));
         Staged {
             events,
             shown,
             phone: shown.filter(|_| self.has_a_phone()),
             turns,
+            left_at: is_away.then(|| now - left),
             player: Player::new(tellers, lead, star.cues),
         }
     }
