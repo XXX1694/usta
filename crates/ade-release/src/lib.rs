@@ -15,7 +15,7 @@ mod version;
 pub use bundle::{IDENTITY, Info, plist_value};
 pub use fault::{Elsewhere, Fault};
 pub use fetch::{Going, Web, fetch, forget};
-pub use finish::{Came, FLAG, Opens, Patience, Plan, arrive, finish, finish_within};
+pub use finish::{Came, FLAG, Opens, Patience, Plan, arrive, finish, finish_within, is_arriving};
 pub use offer::Offer;
 pub use place::Place;
 pub use proof::Signer;

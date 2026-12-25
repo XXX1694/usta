@@ -207,6 +207,9 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         demo::open_through(demo::another_usta, cx);
     }
     learn_the_version(release::hands_for(&launch), cx);
+    if let Some(room) = launch.update_room() {
+        release::unfolds(&room, cx);
+    }
     open_main_window(launch, feeds, cx);
 }
 

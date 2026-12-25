@@ -5,10 +5,12 @@ use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Entity, Window};
 
+use super::known::is_put_off;
 use super::update::{Stage, update};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Proposal, Weight, propose};
 use crate::quit::{self, Holding};
+use crate::tokens::motion::FOLDED;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(1);
 const CALM_LOOKS: usize = 3;
@@ -23,7 +25,7 @@ fn staged(cx: &mut App) -> Option<Staged> {
 pub(super) fn restart(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     let holding = Holding::by(cockpit, cx);
     match holding {
-        _ if holding.is_nothing() => go(cx),
+        _ if holding.is_nothing() => go(cockpit, cx),
         _ if holding.is_only_git() => wait_for(Holding::is_nothing, cockpit, window, cx),
         _ => ask_about(cockpit, window, cx),
     }
@@ -32,7 +34,7 @@ pub(super) fn restart(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut A
 pub(super) fn ask_about(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     let holding = Holding::by(cockpit, cx);
     if holding.is_nothing() {
-        go(cx);
+        go(cockpit, cx);
         return;
     }
     let (title, note) = question(&holding);
@@ -51,7 +53,7 @@ pub(super) fn ask_about(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut
         move |window, cx| wait_for(Holding::is_nothing, &patient, window, cx),
         move |window, cx| match Holding::by(&hasty, cx).git {
             true => wait_for(|holding| !holding.git, &hasty, window, cx),
-            false => go(cx),
+            false => go(&hasty, cx),
         },
     );
 }
@@ -105,18 +107,33 @@ fn wait_for(
                 Err(_) => return,
             };
         }
-        cx.update(|_, cx| cx.defer(go)).ok();
+        cx.update(|_, cx| cx.defer(move |cx| go(&cockpit, cx))).ok();
     });
     update(cx).update(cx, |update, cx| {
-        update.turns(Stage::Waiting(staged), cx);
+        update.stands(Stage::Waiting(staged), cx);
         update.waits = Some(waits);
     });
 }
 
-fn go(cx: &mut App) {
+fn go(cockpit: &Entity<Cockpit>, cx: &mut App) {
     let Some(staged) = staged(cx) else { return };
-    let has_begun = update(cx).update(cx, |update, cx| update.starts_the_new_one(staged, cx));
-    if has_begun {
-        quit::leave(cx);
+    let is_seen = cockpit.read(cx).sidebar_shown() && !is_put_off(cx);
+    let has_begun = update(cx).update(cx, |update, cx| {
+        if !is_seen {
+            update.slot.set(None);
+        }
+        update.starts_the_new_one(staged, cx)
+    });
+    if !has_begun {
+        return;
     }
+    if cx.reduce_motion() {
+        quit::leave(cx);
+        return;
+    }
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(FOLDED).await;
+        cx.update(quit::leave);
+    })
+    .detach();
 }

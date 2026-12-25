@@ -12,6 +12,10 @@ pub(super) fn known(cx: &App) -> Option<&Update> {
     Some(cx.try_global::<Shared>()?.0.read(cx))
 }
 
+pub(crate) fn turns(cx: &App) -> bool {
+    known(cx).is_some_and(Update::turns)
+}
+
 pub(super) fn is_due(cx: &App) -> bool {
     let asked = layout_memory::current(cx).release_asked_at;
     let now = time::now().timestamp();

@@ -127,7 +127,8 @@ impl Shell {
             }),
             cx.observe(&columns, |this, _, cx| this.columns_changed(cx)),
             cx.observe(&updating, |this, _, cx| {
-                if this.cockpit.read(cx).view() == CenterView::Settings {
+                let is_open = this.cockpit.read(cx).view() == CenterView::Settings;
+                if is_open || release::turns(cx) {
                     cx.notify();
                 }
             }),
@@ -366,5 +367,6 @@ impl Render for Shell {
             )
             .children(fault::strip(&self.cockpit, cx))
             .children(demo::strip(cx))
+            .children(release::frame(window, cx))
     }
 }

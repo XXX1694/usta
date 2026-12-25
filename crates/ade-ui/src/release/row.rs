@@ -9,6 +9,7 @@ use gpui_kit::{
 };
 
 use super::flight::{Flight, keeps_its_place, over_the_sidebar};
+use super::frame::Frame;
 use super::known::{is_put_off, is_shown, known, shown_release};
 use super::told::{Act, Told, told};
 use super::{perform, update, window};
@@ -79,14 +80,16 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &App) -> O
     if flight.is_some() {
         window.request_animation_frame();
     }
-    let worded = flight.map_or(1.0, Flight::words);
-    let has_landed = flight.is_none_or(Flight::has_landed);
+    let folds = own.frame(cx).filter(|frame| frame.is_folding());
+    let goes = folds.map_or(1.0, Frame::words);
+    let worded = flight.map_or(1.0, Flight::words) * goes;
+    let is_here = flight.is_none_or(Flight::has_landed) && folds.is_none();
     let sign = div()
         .relative()
         .flex_none()
         .size(size::LOGO)
         .child(keeps_its_place(&own.slot))
-        .when(has_landed, |slot| slot.children(sign(size::LOGO.px(), cx)));
+        .when(is_here, |slot| slot.children(sign(size::LOGO.px(), cx)));
     let head = h_flex()
         .w_full()
         .gap(space::S2)
@@ -116,7 +119,8 @@ pub(crate) fn row(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &App) -> O
         .left_0()
         .w(relative(flight.map_or(1.0, Flight::plate)))
         .rounded(radius::LG)
-        .bg(fill::hover(cx));
+        .bg(fill::hover(cx))
+        .opacity(goes);
     let row = div()
         .relative()
         .child(plate)

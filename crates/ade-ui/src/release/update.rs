@@ -1,11 +1,13 @@
-use std::path::PathBuf;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_release::{Came, Fault, Going, Offer, Place, Release, Staged};
-use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task};
+use gpui_kit::{App, AppContext as _, Context, Entity, Global, Pixels, Point, Task, Window, point};
 
 use super::flight::{Flight, Slot};
+use super::frame::{self, Frame};
 use super::hands::{Brought, Hands, Way};
 use super::known::{is_due, is_put_off, is_shown, newer, note};
 use super::{Door, Heard};
@@ -65,6 +67,8 @@ pub(crate) struct Update {
     pub(super) waits: Option<Task<()>>,
     pub(super) slot: Slot,
     flies_since: Option<Instant>,
+    turns: Option<(frame::Way, Cell<Option<Instant>>)>,
+    folds_at: Option<(f32, f32)>,
     work: Option<Task<()>>,
     _looks: Option<Task<()>>,
     _tells: Option<Task<()>>,
@@ -154,7 +158,25 @@ impl Update {
         Flight::after(now(cx).saturating_duration_since(since))
     }
 
-    pub(super) fn turns(&mut self, stage: Stage, cx: &mut Context<Self>) {
+    pub(super) fn turns(&self) -> bool {
+        self.turns.is_some()
+    }
+
+    pub(super) fn frame(&self, cx: &App) -> Option<Frame> {
+        let (way, since) = self.turns.as_ref().filter(|_| !cx.reduce_motion())?;
+        let now = now(cx);
+        let begun = since.get().unwrap_or(now);
+        since.set(Some(begun));
+        Frame::new(*way, now.saturating_duration_since(begun))
+    }
+
+    pub(super) fn stands_at(&self, window: &Window) -> Point<Pixels> {
+        let at = self.folds_at.map(|(x, y)| point(x.into(), y.into()));
+        let size = window.viewport_size();
+        at.unwrap_or_else(|| point(size.width / 2.0, size.height / 2.0))
+    }
+
+    pub(super) fn stands(&mut self, stage: Stage, cx: &mut Context<Self>) {
         self.stage = stage;
         self.waits = None;
         cx.notify();
@@ -168,13 +190,13 @@ impl Update {
 
     pub(super) fn cancel(&mut self, cx: &mut Context<Self>) {
         self.call_off();
-        self.turns(Stage::Out, cx);
+        self.stands(Stage::Out, cx);
     }
 
     pub(super) fn put_off(&mut self, cx: &mut Context<Self>) {
         layout_memory::change(cx, |kept| kept.release_later.clone_from(&kept.release));
         match &self.stage {
-            Stage::Waiting(staged) => self.turns(Stage::Ready(staged.clone()), cx),
+            Stage::Waiting(staged) => self.stands(Stage::Ready(staged.clone()), cx),
             Stage::Coming(_) => self.cancel(cx),
             _ => cx.notify(),
         }
@@ -183,7 +205,7 @@ impl Update {
     fn came(&mut self, came: Came, cx: &mut Context<Self>) {
         if came.did_not_start {
             tracing::warn!("the new version did not start, the old one is back");
-            self.turns(Stage::Failed(Trouble::DidNotStart), cx);
+            self.stands(Stage::Failed(Trouble::DidNotStart), cx);
         }
         if came.is_new {
             tracing::info!("the new version stands in its place");
@@ -241,7 +263,7 @@ impl Update {
         }
         layout_memory::change(cx, |kept| kept.release_later = None);
         let going = Arc::new(Going::default());
-        self.turns(Stage::Coming(Arc::clone(&going)), cx);
+        self.stands(Stage::Coming(Arc::clone(&going)), cx);
         self.tell_how_far(&going, cx);
         let before = self.work.take();
         let own = Arc::clone(&going);
@@ -282,7 +304,7 @@ impl Update {
                 Stage::Failed(Trouble::Fault(fault))
             }
         };
-        self.turns(stage, cx);
+        self.stands(stage, cx);
     }
 
     fn tell_how_far(&mut self, going: &Arc<Going>, cx: &mut Context<Self>) {
@@ -313,15 +335,35 @@ impl Update {
         let begun = (hands.begins)(&staged);
         let has_begun = begun.is_ok();
         let stage = match begun {
-            Ok(()) => Stage::Leaving(staged),
+            Ok(()) => {
+                self.folds_at = self.slot.get().map(|at| (at.x.into(), at.y.into()));
+                self.turns = Some((frame::Way::Folds, Cell::default()));
+                layout_memory::change(cx, |kept| kept.release_folds_at = self.folds_at);
+                Stage::Leaving(staged)
+            }
             Err(_) => {
                 tracing::warn!(kind = "start", "the update did not come");
                 Stage::Failed(Trouble::Fault(Fault::Tool { tool: "start" }))
             }
         };
-        self.turns(stage, cx);
+        self.stands(stage, cx);
         has_begun
     }
+}
+
+pub(crate) fn unfolds(room: &Path, cx: &mut App) {
+    let folds_at = layout_memory::current(cx).release_folds_at;
+    if folds_at.is_none() {
+        return;
+    }
+    layout_memory::change(cx, |kept| kept.release_folds_at = None);
+    if !ade_release::is_arriving(room) {
+        return;
+    }
+    update(cx).update(cx, |update, _| {
+        update.folds_at = folds_at;
+        update.turns = Some((frame::Way::Unfolds, Cell::default()));
+    });
 }
 
 fn flies_once(cx: &mut App) {

@@ -7,6 +7,7 @@ pub const REFUSAL_MARK: &str = "refusal-mark";
 pub const SIDEBAR_RELEASE: &str = "sidebar-release";
 pub const SIDEBAR_RELEASE_ACT: &str = "sidebar-release-act";
 pub const SIDEBAR_RELEASE_LINE: &str = "sidebar-release-line";
+pub const RELEASE_FRAME: &str = "release-frame";
 pub const RELEASE_NEWS: &str = "release-news";
 pub const QUESTION_TOLD: &str = "question-told";
 pub const QUESTION_ANSWER: &str = "question-answer";

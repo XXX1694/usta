@@ -193,6 +193,10 @@ fn waits_while_it_runs(plan: &Plan, arrived: &Path) -> bool {
     arrived.exists()
 }
 
+pub fn is_arriving(room: &Path) -> bool {
+    room.join(REPLACED).exists()
+}
+
 pub fn arrive(room: &Path, place: Option<&Place>) -> Came {
     let took = |name: &str| fs::remove_file(room.join(name)).is_ok();
     let came = Came {
