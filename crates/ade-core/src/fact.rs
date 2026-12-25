@@ -103,10 +103,8 @@ impl Fact {
 
     pub(crate) fn is_told_by(&self, text: &str) -> bool {
         let tells = |own: &str| {
-            own == text
-                || text
-                    .strip_suffix(CUT)
-                    .is_some_and(|text| own.starts_with(text))
+            let begins = |text: &str| own.starts_with(text);
+            own == text || text.strip_suffix(CUT).is_some_and(begins)
         };
         match self {
             Fact::Told(told) => {
