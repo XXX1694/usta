@@ -151,6 +151,29 @@ mod tests {
     }
 
     #[test]
+    fn macos_asks_in_every_tongue_a_person_can_choose() {
+        let info = told_by("info-plist.sh", &["1.2.3", "4"]).unwrap();
+        let asked = info.split("<key>").filter_map(|key| {
+            let (key, rest) = key.split_once("</key>")?;
+            let (said, _) = rest.strip_prefix("<string>")?.split_once("</string>")?;
+            key.ends_with("UsageDescription").then_some((key, said))
+        });
+        let asked: Vec<(&str, &str)> = asked.collect();
+        assert!(asked.len() > 5, "{asked:?}");
+        let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/tongues");
+        for tongue in Tongue::ALL.into_iter().filter(|tongue| tongue.is_whole()) {
+            let folder = home.join(format!("{}.lproj", tongue.code()));
+            let told = std::fs::read_to_string(folder.join("InfoPlist.strings")).unwrap();
+            assert_eq!(told.lines().count(), asked.len());
+            for (key, said) in &asked {
+                assert!(told.contains(&format!("\"{key}\" = \"")), "{key}");
+                let is_english = told.contains(&format!("= \"{said}\";"));
+                assert_eq!(is_english, tongue == Tongue::English, "{key}");
+            }
+        }
+    }
+
+    #[test]
     fn an_installed_version_is_never_offered_its_own_release() {
         let version = env!("CARGO_PKG_VERSION");
         for number in [1_u64, 28, 4_000_000_000] {

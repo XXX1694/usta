@@ -61,7 +61,7 @@ impl Told {
         };
         let place = state.project_of(session);
         Self {
-            title: SharedString::from(session.title.clone()),
+            title: SharedString::from(session.shown_title().to_owned()),
             line: line.said().map(SharedString::from),
             note: note.map(SharedString::from),
             place: place.map(|project| SharedString::from(project.name.clone())),

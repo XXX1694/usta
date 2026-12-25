@@ -383,7 +383,7 @@ dependencies = [
 
 [[package]]
 name = "ade-release"
-version = "0.5.2"
+version = "0.6.0"
 dependencies = [
  "ade-core",
  "libc",
