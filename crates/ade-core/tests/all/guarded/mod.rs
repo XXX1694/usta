@@ -1,3 +1,4 @@
+mod scenes;
 mod strangers;
 
 use std::time::{Duration, Instant};
