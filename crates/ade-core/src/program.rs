@@ -1,4 +1,5 @@
 mod answer;
+mod flow;
 mod leash;
 mod quiet;
 
@@ -12,6 +13,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 pub use answer::{Answer, ProgramError, SILENT};
+pub use flow::{Flow, Piece};
 pub use leash::Leash;
 
 use crate::child_output::ChildOutput;
@@ -208,9 +210,7 @@ impl Program {
     }
 
     fn start(&self, command: &mut Command, input: Stdio) -> io::Result<Child> {
-        if self.folder.as_ref().is_some_and(|folder| !folder.is_dir()) {
-            return Err(ErrorKind::NotADirectory.into());
-        }
+        self.has_its_folder()?;
         if self.is_unattended {
             quiet::leads_a_session(command);
         } else {
@@ -221,6 +221,13 @@ impl Program {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
+    }
+
+    fn has_its_folder(&self) -> io::Result<()> {
+        match &self.folder {
+            Some(folder) if !folder.is_dir() => Err(ErrorKind::NotADirectory.into()),
+            _ => Ok(()),
+        }
     }
 
     fn heard(

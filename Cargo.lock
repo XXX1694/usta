@@ -392,6 +392,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ade-services"
+version = "0.6.1"
+dependencies = [
+ "ade-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "ade-terminal"
 version = "0.6.1"
 dependencies = [
