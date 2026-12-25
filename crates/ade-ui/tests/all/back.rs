@@ -274,3 +274,36 @@ fn the_sign_of_a_message_is_reached_by_keys(cx: &mut TestAppContext) {
     press(cx, "enter");
     wait_until(cx, "the files to be compared", |cx| sees(ids::BACK_YES, cx));
 }
+
+#[gpui_kit::test]
+fn an_undo_that_cannot_be_compared_touches_nothing(cx: &mut TestAppContext) {
+    let (mut desk, cx) = desk(cx);
+    asks_to_go_back(&desk, cx);
+    click(ids::BACK_YES, cx);
+    let wanted = desk.wants(cx);
+    desk.goes_back(&wanted, cx);
+    desk.repo
+        .write("cart.rs", "one\nwritten after the return\n");
+    let (git, away) = (desk.repo.root.join(".git"), desk.repo.root.join("away"));
+    std::fs::rename(&git, &away).unwrap();
+    click(ids::SESSION_BACK_UNDO, cx);
+    let (known, session) = (cockpit(&desk.shell, cx), desk.session.id);
+    wait_until(cx, "the undo to be refused", |cx| {
+        known.read_with(cx, |cockpit, _| {
+            let stands = cockpit.how_the_return_stands(session);
+            matches!(
+                stands,
+                Some(BackStands::Went {
+                    was_not_compared: true,
+                    ..
+                })
+            )
+        })
+    });
+    assert!(desk.wanted.try_recv().is_none(), "nothing went back");
+    std::fs::rename(&away, &git).unwrap();
+    click(ids::SESSION_BACK_UNDO, cx);
+    let undo = desk.wants(cx);
+    assert!(undo.seen.is_some(), "it is compared again");
+    assert!(undo.leave.contains(&"cart.rs".to_owned()));
+}

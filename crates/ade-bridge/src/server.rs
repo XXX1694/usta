@@ -3,6 +3,7 @@ mod body;
 mod gate;
 mod looks;
 mod moving;
+mod noting;
 
 use std::io;
 use std::sync::Arc;
@@ -28,6 +29,7 @@ use crate::event::{HookEvent, HookKind};
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
 use crate::key::Key;
+use crate::loaded::LoadedRules;
 use crate::overwrite::{LONGEST_LOOK, within};
 use crate::private::OUR_TOOLS;
 use crate::status::StatusLine;
@@ -116,6 +118,7 @@ pub(crate) struct Shared {
     visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
+    loaded: Option<LoadedRules>,
 }
 
 impl Shared {
@@ -133,6 +136,7 @@ impl Shared {
             visits: Arc::default(),
             tools,
             patience,
+            loaded: None,
         }
     }
 
@@ -263,6 +267,7 @@ async fn notify(
         return StatusCode::NO_CONTENT;
     };
     match event(&name, &body) {
+        Ok(event) if shared.has_noted(session, &event).await => StatusCode::NO_CONTENT,
         Ok(mut event) => {
             tell_who_calls(&shared, session, &event);
             name_what_it_is_about(&shared, session, &mut event).await;

@@ -1,0 +1,76 @@
+[search]
+en = "Search by name or keys"
+ru = "Поиск по названию или клавишам"
+
+[press_new]
+en = "Press new keys. Esc cancels, ⌫ removes."
+ru = "Нажмите новое. Esc отменит, ⌫ уберёт."
+
+[add_a_held_key]
+en = "Add ⌘."
+ru = "Добавьте ⌘."
+
+[macos_keeps]
+with = ["keys"]
+en = "macOS keeps {keys}. Pick another."
+ru = "{keys} оставляет себе macOS. Выберите другое."
+
+[terminal_needs]
+with = ["keys"]
+en = "The terminal needs {keys}. Pick another."
+ru = "{keys} нужно терминалу. Выберите другое."
+
+[fields_need]
+with = ["keys"]
+en = "Text fields need {keys}. Pick another."
+ru = "{keys} нужно полям ввода. Выберите другое."
+
+[usta_keeps]
+with = ["keys"]
+en = "Usta keeps {keys}. Pick another."
+ru = "{keys} Usta оставляет себе. Выберите другое."
+
+[belongs_to]
+with = ["keys", "name"]
+en = "{keys} belongs to {name}."
+ru = "{keys} занято: «{name}»."
+
+[move_here]
+en = "Move it here"
+ru = "Забрать"
+
+[none]
+en = "No key"
+ru = "Нет клавиш"
+
+[named]
+with = ["name", "keys"]
+en = "{name}, {keys}"
+ru = "{name}, {keys}"
+
+[usual]
+en = "Usual"
+ru = "Как было"
+
+[usual_of]
+with = ["name"]
+en = "Usual keys of {name}"
+ru = "Как было: {name}"
+
+[restore_all]
+with = ["n"]
+en = "Restore all {n}"
+ru = "Вернуть все ({n})"
+
+[are_back]
+en = "The usual keys are back"
+ru = "Обычные клавиши вернулись"
+
+[undo]
+en = "Undo"
+ru = "Отменить"
+
+[unread]
+with = ["n: count"]
+en = { one = "{n} shortcut could not be read", other = "{n} shortcuts could not be read" }
+ru = { one = "{n} сочетание не прочиталось", few = "{n} сочетания не прочитались", many = "{n} сочетаний не прочиталось" }

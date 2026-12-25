@@ -13,6 +13,7 @@ struct Yard {
     copies: HashMap<ProjectId, usize>,
     free_space: Option<u64>,
     battery_is_low: bool,
+    is_offline: bool,
     plan_is_told: bool,
     now: DateTime<Utc>,
 }
@@ -38,6 +39,7 @@ impl Yard {
             copies: HashMap::new(),
             free_space: Some(LEAST_SPACE),
             battery_is_low: false,
+            is_offline: false,
             plan_is_told: true,
             now,
         }
@@ -67,6 +69,7 @@ impl Yard {
             copies: &self.copies,
             free_space: self.free_space,
             battery_is_low: self.battery_is_low,
+            is_offline: self.is_offline,
             now: self.now,
         };
         ground.looks_at(&task)
@@ -210,4 +213,13 @@ fn a_low_battery_lets_nothing_new_begin_and_leaves_who_works() {
     assert_eq!(yard.looks(plain), Look::Waits(QueueReason::Battery));
     yard.rules.paused = true;
     assert_eq!(yard.looks(plain), Look::Waits(QueueReason::Paused));
+}
+
+#[test]
+fn without_a_network_nothing_new_begins() {
+    let mut yard = Yard::quiet();
+    assert_eq!(yard.looks(|_| {}), Look::Goes);
+    yard.is_offline = true;
+    let offline = QueueReason::Fault(Cause::Offline);
+    assert_eq!(yard.looks(|_| {}), Look::Waits(offline));
 }

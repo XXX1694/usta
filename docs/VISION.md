@@ -14,7 +14,7 @@ At a glance the user always sees:
 ## Principles
 
 - **Claude Code is the brain.** It runs as the user's own interactive session in an embedded terminal, signed in with the user's subscription. Its subagents, skills, `/goal`, auto mode and rewind are used as they are.
-- **Usta observes and equips, it never puppeteers.** Text reaches the agent through an explicit user action (typing in the terminal, sending the message box, answering a card). On its own Usta sends three things and no other: the next task of the queue, as the person wrote it; "continue", once after a crash of such a task and once after every limit that was used up; and what a failed check of a pull request printed, where the person switched that on. A test holds this list (`ade-host/tests/all/ways.rs`).
+- **Usta observes and equips, it never puppeteers.** Text reaches the agent through an explicit user action (typing in the terminal, sending the message box, answering a card). On its own Usta sends three things and no other: the next task of the queue, as the person wrote it; "continue", once, after a crash or a used-up limit of such a task; and what a failed check printed, so the agent mends it. A message the person put in the queue of a chat goes out when its turn comes, as it was written, also after the window was closed. The type `OwnWords` can be made in no other way, and a test holds this list (`ade-host/tests/all/ways.rs`).
 - **Structured data, not screen scraping.** Usta learns what the agent does from Claude Code hooks (HTTP hooks to a local Usta endpoint), the status line JSON, the session transcript file and git, never by parsing terminal output.
 - **Nobody's hands are taken.** Agents work on devices and pages of their own, never with the person's mouse, keyboard or screen. The person can take a device over at any moment, and then the agent waits.
 - **Free and open.** Usta is open source and needs no paid service of its own. No key, no account and no text of a screen goes to anybody but the agent the person already uses. What a model is not needed for, such as repeating a test, runs without one.
@@ -68,8 +68,7 @@ The chat is a view, not a different agent. Two backends feed the same timeline:
 6. **See it run:** the agent opens the app on a simulator, an emulator or a page, and the person follows its cursor in Preview or takes over. A way through the app that passed is kept as a scenario and goes to the device board.
 7. **Done:** when the agent stops, the project's checks run by themselves. A failure goes back to the agent, success makes the session Ready for review.
 8. **Review:** the diff, comments on lines that go into the message box, Commit, Open PR, Merge.
-9. **Evening:** the person puts the tasks of the night in the queue and closes the window. The agents work on without it.
-10. **Morning:** Home says what is done, what proves it, what nobody checked and what waits for an answer.
+9. **Evening:** quitting Usta keeps the sessions, and everything can be resumed the next day.
 
 ## Built-in capabilities
 

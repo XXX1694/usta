@@ -308,6 +308,11 @@ ru = "Вы остановили."
 en = "Stopped: Claude Code closed twice."
 ru = "Остановлена: Claude Code закрылся дважды."
 
+[happened_twice]
+with = ["what"]
+en = "Stopped, it happened twice: {what}"
+ru = "Остановлена, это случилось дважды: {what}"
+
 [circles]
 with = ["what"]
 en = "Stopped, it went in circles: {what}"
@@ -475,6 +480,10 @@ ru = "Оставьте крышку открытой, а питание вклю
 en = "This looks like a key. The agent gets it as written. Usta forgets it when the task is over."
 ru = "Похоже на ключ. Агент получит его как есть. Usta забудет его, когда задача закончится."
 
+[key_was_forgotten]
+en = "Usta forgot the key that stood at <key>. Write it in again."
+ru = "На месте <key> был ключ, Usta его забыла. Впишите его снова."
+
 [stops_with_a_plan]
 en = "It will stop with a plan and wait for you."
 ru = "Остановится на плане и будет ждать вас."
@@ -534,6 +543,10 @@ ru = "{lasted}, около ${dollars}"
 with = ["file"]
 en = "A commit holds {file}."
 ru = "В коммите лежит {file}."
+
+[left_a_command]
+en = "A command of it still ran when it ended."
+ru = "Когда она закончилась, её команда ещё работала."
 
 [went_on_after_the_limit]
 with = ["n: count"]

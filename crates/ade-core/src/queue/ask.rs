@@ -36,6 +36,7 @@ pub enum QueueDo {
     StopAll,
     Again(QueueTaskId),
     Pause,
+    WaitForThePerson,
     Resume,
     SpendReserve,
     KeepReserve,

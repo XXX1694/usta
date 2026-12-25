@@ -141,7 +141,7 @@ pub fn buttons(cx: &App) -> AnyElement {
     .into_any_element()
 }
 
-const SIGNS: [(&str, Sign); 15] = [
+const SIGNS: [(&str, Sign); 16] = [
     ("thinks", Sign::Works(Toil::Thinks)),
     ("reads", Sign::Works(Toil::Reads)),
     ("writes", Sign::Works(Toil::Writes)),
@@ -149,6 +149,7 @@ const SIGNS: [(&str, Sign); 15] = [
     ("waits for agents", Sign::WaitsForAgents),
     ("silent", Sign::Silent),
     ("starts", Sign::Starts),
+    ("goes on the server", Sign::GoesThere),
     ("needs you", Sign::NeedsYou),
     ("failed", Sign::Failed),
     ("paused", Sign::Paused),

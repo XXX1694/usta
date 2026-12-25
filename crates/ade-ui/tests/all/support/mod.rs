@@ -1,8 +1,10 @@
 pub mod agent;
+pub mod answers;
 pub mod board;
 pub mod closing;
 pub mod device;
 pub mod failing;
+pub mod forge;
 pub mod heard;
 pub mod history;
 pub mod kept;
@@ -15,11 +17,14 @@ pub mod repo;
 pub mod review;
 pub mod scripted;
 pub mod server;
+pub mod services;
 pub mod settings;
 pub mod shelf;
 pub mod stand;
 pub mod stored;
+pub mod tour;
 pub mod wakeups;
+pub mod wheel;
 pub mod yard;
 
 use std::cell::RefCell;

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use ade_core::guard;
 use ade_core::wish::Place;
 use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
 use ade_words::{Told, Tongue, said_in};
@@ -17,6 +18,7 @@ impl Live {
         Place {
             folder: Some(real.unwrap_or(&self.session.project_root)),
             at,
+            own_branch: guard::own_branch(&self.session),
         }
     }
 
@@ -115,7 +117,10 @@ impl Live {
             merged.agent_status = ours.agent_status;
             merged.does_and_asks_as(ours);
         }
-        merged.trouble = known_to_both(heard, ours);
+        merged.trouble = match is_put_to_rest {
+            true => heard.trouble.clone(),
+            false => known_to_both(heard, ours),
+        };
         merged.agent_mode = ours.agent_mode;
         merged.heard_at = ours.heard_at;
         merged.rested_at = ours.rested_at.max(heard.rested_at);
@@ -124,6 +129,7 @@ impl Live {
         merged.waits_for_subagents = ours.waits_for_subagents;
         merged.commands_left_running = ours.commands_left_running;
         merged.gate_status = ours.gate_status;
+        merged.strangers = ours.strangers.clone().or(merged.strangers);
         merged.tasks.clone_from(&ours.tasks);
         if heard.branch.is_none() {
             merged.diff = ours.diff;

@@ -21,6 +21,7 @@ pub enum BackStands {
     Went {
         to: DateTime<Utc>,
         went: Arc<WentBack>,
+        was_not_compared: bool,
     },
 }
 
@@ -172,7 +173,11 @@ impl Cockpit {
                 let to = points.find(|point| point.id == went.to);
                 let to = to.map_or(went.saved.taken_at, |point| point.taken_at);
                 let went = Arc::new(went.clone());
-                let stands = BackStands::Went { to, went };
+                let stands = BackStands::Went {
+                    to,
+                    went,
+                    was_not_compared: false,
+                };
                 self.backs.stands.insert(session, stands);
                 self.learn_the_points(session, cx);
                 self.follow_git(&[], cx);
@@ -226,25 +231,36 @@ impl Cockpit {
         let foreseen = self.foresees(session, &saved, cx);
         cx.spawn(async move |this, cx| {
             let foreseen = foreseen.await;
-            this.update(cx, |this, cx| {
-                let (seen, leave) = match foreseen {
-                    Ok(foreseen) => {
-                        let mine = foreseen.mine.into_iter().map(|mine| mine.path);
-                        (Some(foreseen.seen), mine.collect())
-                    }
-                    Err(_) => (None, Vec::new()),
-                };
-                let wanted = GoBack {
-                    session_id: session,
-                    checkpoint: saved,
-                    seen,
-                    leave,
-                };
-                this.goes_back(wanted, cx);
+            this.update(cx, |this, cx| match foreseen {
+                Ok(foreseen) => {
+                    let mine = foreseen.mine.into_iter().map(|mine| mine.path);
+                    let wanted = GoBack {
+                        session_id: session,
+                        checkpoint: saved,
+                        seen: Some(foreseen.seen),
+                        leave: mine.collect(),
+                    };
+                    this.goes_back(wanted, cx);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "a return is not undone, its files were not compared");
+                    this.undo_was_not_compared(session, cx);
+                }
             })
             .ok();
         })
         .detach();
+    }
+
+    fn undo_was_not_compared(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        let stands = self.backs.stands.get_mut(&session);
+        if let Some(BackStands::Went {
+            was_not_compared, ..
+        }) = stands
+        {
+            *was_not_compared = true;
+            cx.notify();
+        }
     }
 
     pub fn deeds_since(&self, session: SessionId, since: DateTime<Utc>) -> Vec<&'static str> {

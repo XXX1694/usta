@@ -163,7 +163,9 @@ fn a_history_that_cannot_be_copied_is_not_updated(cx: &mut TestAppContext) {
          ALTER TABLE sessions DROP COLUMN activity_fact; \
          ALTER TABLE sessions DROP COLUMN attention_fact; \
          ALTER TABLE sessions DROP COLUMN rested_at; ALTER TABLE sessions DROP COLUMN seen_at; \
-         DROP TABLE copy_ports; \
+         DROP TABLE copy_ports; DROP TABLE forge_prs; DROP TABLE forge_watch; \
+         DROP TABLE forge_repairs; DROP TABLE issue_links; \
+         ALTER TABLE sessions DROP COLUMN strangers; \
          CREATE INDEX trace_events_git ON trace_events (session_id); PRAGMA user_version = 9",
     );
     let copies = stand.folder.path().join("copies");

@@ -160,7 +160,11 @@ async fn an_agent_that_falls_twice_is_left_and_its_session_says_why() {
 async fn a_finished_task_forgets_the_key() {
     let mut yard = Yard::opens().await;
     let key = format!("ghp_{}", "a1B2".repeat(9));
-    let id = yard.adds(yard.draft(&format!("sign in with {key}"))).await;
+    let draft = QueueDraft {
+        check: TaskCheck::Own(format!("test -n {key}")),
+        ..yard.draft(&format!("sign in with {key}"))
+    };
+    let id = yard.adds(draft).await;
     let done = yard.is_in(id, QueueStep::Done).await;
     assert!(yard.read("heard").contains(&key), "the agent got it whole");
     assert!(!done.text.contains(&key), "{}", done.text);
@@ -168,6 +172,25 @@ async fn a_finished_task_forgets_the_key() {
     let kept = store.queue().unwrap().pop().unwrap();
     assert!(kept.text.starts_with("sign in with"), "{}", kept.text);
     assert!(!kept.text.contains(&key), "{}", kept.text);
+    let check = format!("{:?}", kept.check);
+    assert!(
+        !check.contains(&key) && check.contains("test -n"),
+        "{check}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_that_never_began_forgets_what_the_env_holds() {
+    let (folder, shop) = a_folder_with_a_shop();
+    fs::write(shop.root.join(".env"), "PASSWORD=quiet-harbour-7341\n").unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    yard.asks(QueueDo::Pause).await;
+    let id = yard
+        .adds(yard.draft("sign in with quiet-harbour-7341"))
+        .await;
+    yard.asks(QueueDo::Stop(id)).await;
+    let stopped = yard.is_in(id, QueueStep::Stopped).await;
+    assert!(!stopped.text.contains("quiet-harbour"), "{}", stopped.text);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -322,6 +345,32 @@ async fn a_host_that_left_goes_on_with_what_waited() {
     let heard = yard.read("heard");
     let heard: Vec<&str> = heard.lines().collect();
     assert_eq!(heard, ["one holds", "continue", "two"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn who_was_stopped_by_the_person_goes_on_when_the_person_says_so() {
+    let mut yard = Yard::opens().await;
+    fs::write(yard.at("holds-on"), "").unwrap();
+    let id = yard.adds(yard.draft("this will crash")).await;
+    let went_on = |task: &QueuedTask| task.mended && task.step == QueueStep::Working;
+    yard.until("it to go on after its fall", went_on).await;
+    let shop = yard.shop.clone();
+    yard.asks(QueueDo::WaitForThePerson).await;
+    drop(yard.window);
+    let folder = yard.house.stops().await;
+    let kept = Store::open(&folder.path().join("usta.db")).unwrap();
+    assert!(kept.queue_rules().unwrap().paused);
+    fs::remove_file(folder.path().join("holds-on")).unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(
+        yard.read("heard"),
+        "this will crash\ncontinue\n",
+        "nobody asked"
+    );
+    yard.asks(QueueDo::Resume).await;
+    yard.is_in(id, QueueStep::Done).await;
+    assert_eq!(yard.read("heard"), "this will crash\ncontinue\ncontinue\n");
 }
 
 #[tokio::test(flavor = "multi_thread")]

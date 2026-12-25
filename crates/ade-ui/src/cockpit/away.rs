@@ -52,11 +52,13 @@ impl Cockpit {
         self.away.absence
     }
 
-    pub fn leaves(&mut self) -> DateTime<Utc> {
+    pub fn leaves(&mut self, cx: &Context<Self>) -> DateTime<Utc> {
+        self.nobody_looks_at_the_prs(cx);
         *self.away.left_at.get_or_insert_with(time::now)
     }
 
     pub fn comes_back(&mut self, cx: &mut Context<Self>) {
+        self.somebody_looks_at_the_prs();
         let absence = self.away.left_at.take().and_then(Absence::since);
         if absence.is_some() {
             self.away.absence = absence;

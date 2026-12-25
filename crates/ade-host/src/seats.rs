@@ -7,11 +7,15 @@ use ade_terminal::{Asks, Emulator, GridSize, Hears, Line, Palette, TerminalError
 use serde_json::Value;
 use tokio::sync::Notify;
 
+use crate::launch::is_an_agent;
 use crate::outbox::Outbox;
+use crate::own_words::OwnWords;
 use crate::processes::inhabited;
 use crate::stop::end_one;
 use crate::wire::{End, Seen, Shown, Size, Spawn, ToWindow};
 
+const ENTER: &[u8] = b"\r";
+const ESCAPE: &[u8] = b"\x1b";
 const LONGEST_SNAPSHOT: usize = 32 * 1024 * 1024;
 const LAST_WORDS: usize = 256 * 1024;
 const MOST_ENDED: usize = 32;
@@ -110,8 +114,21 @@ impl Seat {
         self.line.process()
     }
 
-    pub(crate) fn writes(&self, bytes: Vec<u8>, why: Why) -> bool {
-        self.line.write(bytes, why)
+    pub(crate) fn types_for_the_person(&self, bytes: Vec<u8>) -> bool {
+        self.line.write(bytes, Why::Person)
+    }
+
+    pub(crate) fn hears(&self, words: &OwnWords) -> bool {
+        let pasted = self.page().emulator.pasted(&words.typed());
+        self.line.write(pasted, words.why())
+    }
+
+    pub(crate) fn takes_what_it_heard(&self, words: &OwnWords) {
+        self.line.write(ENTER.to_vec(), words.why());
+    }
+
+    pub(crate) fn leaves_its_menu(&self) {
+        self.line.write(ESCAPE.to_vec(), Why::Reset);
     }
 
     pub(crate) fn is_free_for_a_message(&self) -> bool {
@@ -119,9 +136,8 @@ impl Seat {
         page.ended.is_none() && page.emulator.is_free_for_a_message()
     }
 
-    pub(crate) fn pastes(&self, text: &str, why: Why) -> bool {
-        let pasted = self.page().emulator.pasted(text);
-        self.writes(pasted, why)
+    pub(crate) fn shows_a_menu(&self) -> bool {
+        self.is_live() && !self.is_free_for_a_message()
     }
 
     pub(crate) fn resizes(&self, size: GridSize, who: &Arc<Outbox>) {
@@ -322,6 +338,13 @@ impl Seats {
 
     pub(crate) fn seen(&self) -> Vec<Seen> {
         self.everyone().iter().map(|seat| seat.seen()).collect()
+    }
+
+    pub(crate) fn has_lost_its_agent(&self, session: SessionId) -> bool {
+        let seen = self.seen().into_iter();
+        let agents = seen.filter(|it| it.session == Some(session) && is_an_agent(&it.about));
+        let ends: Vec<bool> = agents.map(|it| it.ended.is_some()).collect();
+        !ends.is_empty() && !ends.contains(&false)
     }
 
     pub(crate) fn leaves(&self, terminal: TerminalId, who: &Arc<Outbox>) {

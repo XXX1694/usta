@@ -50,6 +50,7 @@ fn every_news(at: DateTime<Utc>) -> Vec<(&'static str, QueueNews)> {
         ("spend", limit(Limit::Spend)),
         ("reserve", QueueNews::ReserveReached { continue_at: None }),
         ("until", QueueNews::WaitsUntil(at)),
+        ("put aside", QueueNews::IsPutAside),
         ("goes on alive", QueueNews::GoesOn { agent_lives: true }),
         ("goes on anew", QueueNews::GoesOn { agent_lives: false }),
         ("ended", ended(false)),
@@ -105,7 +106,7 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
                 ("not heard", Failed),
                 ("asks", Asked),
                 ("crashed", Starting),
-                ("offline", Starting),
+                ("offline", Limited),
                 ("signed out", Asked),
                 ("too long", Failed),
                 ("stopped", Stopped),
@@ -119,10 +120,11 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
                 ("limit", Limited),
                 ("spend", Failed),
                 ("reserve", Limited),
+                ("put aside", Limited),
                 ("ended", Done),
                 ("ended to check", Checking),
                 ("crashed", Starting),
-                ("offline", Working),
+                ("offline", Limited),
                 ("signed out", Asked),
                 ("too long", Failed),
                 ("stopped", Stopped),
@@ -136,10 +138,11 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
                 ("answered", Working),
                 ("limit", Limited),
                 ("spend", Failed),
+                ("put aside", Limited),
                 ("ended", Done),
                 ("ended to check", Checking),
                 ("crashed", Starting),
-                ("offline", Working),
+                ("offline", Limited),
                 ("signed out", Asked),
                 ("too long", Failed),
                 ("stopped", Stopped),
@@ -160,6 +163,7 @@ const MOVES: [(QueueStep, &[(&str, QueueStep)]); 11] = {
             Checking,
             &[
                 ("heard", Working),
+                ("put aside", Limited),
                 ("sent back", Working),
                 ("passed", Done),
                 ("did not pass", Failed),
@@ -323,4 +327,53 @@ fn the_seventh_limit_ends_the_task() {
     let ended = task.meets(reserve, at).unwrap().task;
     assert_eq!(ended.step, QueueStep::Stopped);
     assert_eq!(ended.reason, Some(QueueReason::LimitAgain));
+}
+
+#[test]
+fn a_network_and_a_server_are_waited_for_and_cost_the_one_continuation() {
+    let at = time::now();
+    for (cause, minutes) in [
+        (Cause::Offline, 0),
+        (Cause::ServerFault, 5),
+        (Cause::Overloaded, 5),
+    ] {
+        let fell = |task: &QueuedTask| task.meets(QueueNews::Fell(cause.clone()), at).unwrap();
+        let waits = fell(&in_step(QueueStep::Working));
+        assert_eq!((waits.task.step, waits.sends), (QueueStep::Limited, None));
+        assert!(waits.task.mended);
+        let rests = waits.task.continue_at.unwrap() - at;
+        assert_eq!(rests.num_minutes(), minutes, "{cause:?}");
+        for agent_lives in [true, false] {
+            let goes_on = QueueNews::GoesOn { agent_lives };
+            let went_on = waits.task.meets(goes_on, at).unwrap();
+            assert_eq!(went_on.sends, Some(SendWhy::Mend));
+            assert_eq!(went_on.task.resets, 0, "it was no limit");
+            let again = fell(&went_on.task).task;
+            assert_eq!(again.step, QueueStep::Stopped);
+            assert_eq!(again.reason, Some(QueueReason::CrashAgain(cause.clone())));
+        }
+    }
+}
+
+#[test]
+fn who_was_put_aside_by_the_person_did_not_fall() {
+    let at = time::now();
+    let mut task = in_step(QueueStep::Working);
+    task.mended = true;
+    let aside = task.meets(QueueNews::IsPutAside, at).unwrap().task;
+    assert_eq!(aside.reason, Some(QueueReason::Paused));
+    let goes_on = QueueNews::GoesOn { agent_lives: false };
+    let went_on = aside.meets(goes_on, at).unwrap();
+    assert_eq!(went_on.sends, Some(SendWhy::Reset));
+    assert_eq!((went_on.task.resets, went_on.task.stops), (0, 1));
+    assert_ne!(
+        aside.send_key(SendWhy::Reset),
+        task.send_key(SendWhy::Reset),
+        "each time it is told anew"
+    );
+    let not_begun = QueuedTask {
+        started_at: None,
+        ..in_step(QueueStep::Starting)
+    };
+    assert!(not_begun.meets(QueueNews::IsPutAside, at).is_err());
 }

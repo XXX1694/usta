@@ -7,6 +7,7 @@ mod learn;
 mod line;
 mod morning;
 mod need;
+mod network;
 mod places;
 mod rise;
 mod round;
@@ -37,6 +38,8 @@ use said::Carried;
 
 pub(crate) use said::picks_up_the_messages;
 
+pub type Probe = Arc<dyn Fn() -> bool + Send + Sync>;
+
 #[derive(Clone)]
 pub(crate) struct Grounds {
     pub(crate) seats: Arc<Seats>,
@@ -48,17 +51,20 @@ pub(crate) struct Grounds {
     pub(crate) windows: watch::Receiver<usize>,
     pub(crate) stands: watch::Receiver<Stands>,
     pub(crate) need: watch::Sender<Need>,
+    pub(crate) feels: Probe,
 }
 
 pub(crate) enum Word {
     Asked(QueueAsk, oneshot::Sender<Result<(), DraftRefused>>),
     Outfit(Outfit),
+    Rests(oneshot::Sender<()>),
     Tells(Arc<Outbox>),
     Ready(QueueTaskId, Result<Ready, QueueReason>),
     SetUp(QueueTaskId, Option<String>),
     News(QueueTaskId, QueueNews),
     Delivered(QueueTaskId, TerminalId, SendWhy, Delivered),
     Ended(QueueTaskId, TerminalId, Option<Cause>),
+    Feels(bool),
     Carried(SessionId, Result<Carried, String>),
     Variants(variants::News),
 }
@@ -98,6 +104,12 @@ impl Queue {
         let (tell, told) = oneshot::channel();
         let _ = self.words.send(Word::Asked(ask, tell));
         told.await.unwrap_or(Ok(()))
+    }
+
+    pub(crate) async fn rests(&self) {
+        let (tell, told) = oneshot::channel();
+        let _ = self.words.send(Word::Rests(tell));
+        let _ = told.await;
     }
 
     pub(crate) fn wears(&self, outfit: Outfit) {

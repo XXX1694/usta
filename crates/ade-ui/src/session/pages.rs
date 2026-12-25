@@ -65,11 +65,13 @@ impl SessionView {
         let (rows, trimmed) = self.timeline_extent(cx);
         let known = self.list.item_count();
         self.trimmed = trimmed;
-        match rows.checked_sub(known) {
-            Some(added) => self.list.splice(0..0, added),
-            None => self.list.splice(0..known - rows, 0),
-        }
-        self.list.remeasure();
+        self.steady.shifts(&self.list, |list| {
+            match rows.checked_sub(known) {
+                Some(added) => list.splice(0..0, added),
+                None => list.splice(0..known - rows, 0),
+            }
+            list.remeasure_items(0..rows);
+        });
         let Some(sought) = self.sought.take() else {
             return;
         };

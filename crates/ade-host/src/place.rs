@@ -6,6 +6,7 @@ use crate::files::own_folder;
 const FOLDER: &str = "host";
 const SOCKET: &str = "host.sock";
 const LOCK: &str = "host.lock";
+const RAISER: &str = "raiser.lock";
 const BRIDGE: &str = "hook.sock";
 const LOG: &str = "host.log";
 const OUTFIT: &str = "queue.json";
@@ -65,6 +66,10 @@ impl Place {
 
     pub(crate) fn lock(&self) -> PathBuf {
         self.folder.join(LOCK)
+    }
+
+    pub(crate) fn raiser(&self) -> PathBuf {
+        self.folder.join(RAISER)
     }
 
     pub(crate) fn outfit(&self) -> PathBuf {

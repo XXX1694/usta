@@ -10,7 +10,8 @@ use chrono::{DateTime, Utc};
 use super::Word;
 use super::deliver::{Delivered, Desk};
 use super::drive::{Drive, said};
-use crate::launch::{About, From};
+use crate::launch::is_an_agent;
+use crate::own_words::OwnWords;
 
 pub(crate) enum Carried {
     Nothing,
@@ -72,8 +73,9 @@ impl Desk {
         let Some(going) = sets_off.await? else {
             return Ok(Carried::Nothing);
         };
+        let words = OwnWords::put_ahead_by_the_person(&going);
         let how = self
-            .delivers(send_of(&going), &going.text, terminal, session)
+            .delivers(send_of(&going), &words, terminal, session)
             .await;
         match how {
             Delivered::Heard(at) | Delivered::Before(at) => {
@@ -99,13 +101,9 @@ impl Drive {
     }
 
     fn agent_of(&self, session: SessionId) -> Option<TerminalId> {
-        let is_an_agent = |about: About| matches!(about.from, From::Agent(..));
         let all = self.desk.seats.seen().into_iter();
         let mut own = all.filter(|seen| seen.session == Some(session) && seen.ended.is_none());
-        let agent = own.find(|seen| {
-            let about = serde_json::from_value(seen.about.clone());
-            about.is_ok_and(is_an_agent)
-        });
+        let agent = own.find(|seen| is_an_agent(&seen.about));
         agent.map(|seen| seen.terminal)
     }
 

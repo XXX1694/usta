@@ -6,7 +6,6 @@ use std::time::Duration;
 use ade_bridge::Bridge;
 use ade_core::EventBus;
 use ade_project::Approvals;
-use ade_terminal::Why;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -23,7 +22,7 @@ use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
-use crate::queue::Grounds;
+use crate::queue::{Grounds, Probe};
 use crate::seats::Seats;
 use crate::stop::end_all;
 use crate::tools::FarTools;
@@ -54,16 +53,30 @@ pub async fn run(
     idle: Duration,
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
+    let feels = Arc::new(ade_bridge::reaches_claude);
+    run_feeling(place, lock, bus, idle, is_ready, feels).await
+}
+
+pub async fn run_feeling(
+    place: &Place,
+    lock: Option<Lock>,
+    bus: EventBus,
+    idle: Duration,
+    is_ready: impl FnOnce(),
+    feels: Probe,
+) -> io::Result<()> {
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
         None => None,
     };
+    let seats = Arc::<Seats>::default();
     let need = watch::Sender::new(Need::default());
-    let needs = who_needs_more(who_works(&bus), need.subscribe());
+    let there = Arc::clone(&seats);
+    let works = who_works(&bus, move |session| there.has_lost_its_agent(session));
+    let needs = who_needs_more(works, need.subscribe());
     let awake = keeps_awake(needs, MacDoor::default());
     let mut door = Door::opens(place, lock)?;
-    let seats = Arc::<Seats>::default();
     let windows = watch::Sender::new(0);
     let grounds = bridge.as_ref().map(|bridge| Grounds {
         seats: Arc::clone(&seats),
@@ -75,6 +88,7 @@ pub async fn run(
         windows: windows.subscribe(),
         stands: awake.stands.clone(),
         need: need.clone(),
+        feels,
     });
     let fell = bridge
         .as_ref()
@@ -269,7 +283,7 @@ impl Host {
             ToHost::Input(terminal, bytes) => {
                 let count = bytes.len() as u64;
                 if let Some(seat) = self.seats.seat(terminal)
-                    && !seat.writes(bytes, Why::Person)
+                    && !seat.types_for_the_person(bytes)
                     && seat.is_live()
                 {
                     outbox.say(ToWindow::NotTyped(terminal, count));

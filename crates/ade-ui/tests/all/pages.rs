@@ -20,7 +20,7 @@ const IN_A_TURN: usize = 12;
 
 pub struct Chat {
     pub session: TaskSession,
-    events: Vec<TraceEvent>,
+    pub events: Vec<TraceEvent>,
     pub store: Arc<Store>,
     pub shell: Entity<Shell>,
     pub cockpit: Entity<Cockpit>,
@@ -34,7 +34,7 @@ pub fn spoken(of: &TaskSession, kind: TraceKind, words: String) -> TraceEvent {
     trace(of, kind, &words).with_payload(TracePayload::Text { text: words })
 }
 
-fn in_time(mut events: Vec<TraceEvent>) -> Vec<TraceEvent> {
+pub fn in_time(mut events: Vec<TraceEvent>) -> Vec<TraceEvent> {
     for (second, event) in events.iter_mut().enumerate() {
         let at = began() + TimeDelta::seconds(i64::try_from(second).unwrap());
         let is_left = event.awaits_user() || event.kind == TraceKind::Command && event.is_running();
@@ -75,10 +75,21 @@ pub fn chat_that(
     first: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
     cx: &mut TestAppContext,
 ) -> (Chat, &mut VisualTestContext) {
+    let told = |of: &TaskSession| {
+        let turns = (0..TURNS).flat_map(|number| turn(of, number));
+        first(of).into_iter().chain(turns).collect()
+    };
+    chat_of(is, told, cx)
+}
+
+pub fn chat_of(
+    is: AgentStatus,
+    told: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
+    cx: &mut TestAppContext,
+) -> (Chat, &mut VisualTestContext) {
     let harbor = project("harbor_app");
     let ended = session(&harbor, "Biometric unlock", is);
-    let turns = (0..TURNS).flat_map(|number| turn(&ended, number));
-    let events = in_time(first(&ended).into_iter().chain(turns).collect());
+    let events = in_time(told(&ended));
     let known = vec![
         BusEvent::Project(Arc::new(harbor)),
         BusEvent::Session(Arc::new(ended.clone())),

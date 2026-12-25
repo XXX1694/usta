@@ -194,7 +194,10 @@ impl Sidebar {
                 floor
                     .flex_grow(TREE_COMES_FIRST)
                     .flex_shrink_0()
-                    .flex_basis(token::LEAST),
+                    .flex_basis(match self.commits.chronicle.read(cx).has_a_fault() {
+                        true => token::WITH_A_FAULT.px(),
+                        false => token::LEAST,
+                    }),
             ),
         };
         middle

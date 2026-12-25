@@ -77,6 +77,15 @@ pub(super) fn perform(
             Brought::Conflicts(files) => Err(Box::new(stands_in_the_way((&files, ""), doing))),
             _ => Ok(Done::told(say::git::newer_are_here())),
         },
+        GitAction::GetTheBase(base) => {
+            match ade_git::bring_in_the_base(root, &base).map_err(stopped)? {
+                Brought::Conflicts(files) => {
+                    let theirs = format!("origin/{base}");
+                    Err(Box::new(about_conflict(&files, &theirs, doing)))
+                }
+                _ => Ok(Done::told(say::git::newer_are_here())),
+            }
+        }
         GitAction::BringIn(then) => go_on(
             ade_git::bring_in(root).map_err(stopped)?,
             "",

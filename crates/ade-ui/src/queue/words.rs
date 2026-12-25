@@ -65,6 +65,10 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
         QueueReason::Checks(name) => say::queue::checks_failed(name),
         QueueReason::ChecksNotRun(name) => say::queue::checks_not_run(name),
         QueueReason::Circles(what) => say::queue::circles(what),
+        QueueReason::CrashAgain(cause) if !cause.ended_the_agent() => {
+            let what = told(&Trouble::new(cause.clone()), now).headline;
+            say::queue::happened_twice(what)
+        }
         QueueReason::Fault(cause) => told(&Trouble::new(cause.clone()), now).headline,
         other => plain(other).to_owned(),
     }
@@ -200,6 +204,8 @@ mod tests {
             Why::Fault(Cause::Crashed { code: 1 }),
             Why::Person,
             Why::CrashAgain(Cause::Crashed { code: 1 }),
+            Why::CrashAgain(Cause::Offline),
+            Why::Fault(Cause::Offline),
             Why::Circles(text()),
             Why::Silent,
             Why::LimitAgain,
