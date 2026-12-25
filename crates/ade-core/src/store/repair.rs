@@ -40,12 +40,12 @@ impl Store {
                 millis(at),
             ],
         )?;
-        for (number, made) in repair.made.iter().enumerate() {
+        for (number, (key, made)) in repair.keys().enumerate() {
             writing.execute(
                 "INSERT OR IGNORE INTO forge_repairs (key, session_id, checks, try, sent_at) \
                  VALUES (?1, ?2, ?3, ?4, ?5)",
                 params![
-                    repair.key(&made.head),
+                    key,
                     id,
                     serde_json::to_string(made)?,
                     count(number as u64),
@@ -91,7 +91,7 @@ impl Store {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             for (key, checks) in kept {
                 let made: Try = serde_json::from_str(&checks)?;
-                if repair.key(&made.head) == key {
+                if repair.is_a_key_of(&key, &made) {
                     repair.made.push(made);
                 }
             }
