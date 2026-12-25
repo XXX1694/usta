@@ -121,8 +121,9 @@ pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
 pub use variants::{
-    Begins, Course, Folder, GroupHeld, GroupState, Judging, Kept, NoPicture, Size, Touched,
-    Variant, VariantCheck, VariantChecks, VariantDraft, VariantGroup, VariantPicture, VariantProof,
-    VariantsDo, VariantsDraft, WhatIsJudged, WhyStays,
+    Begins, COMES_BACK_FOR, Course, FEWEST_VARIANTS, Folder, GroupHeld, GroupState, Judging, Kept,
+    LIES_FOR, LONGEST_HINT, MOST_VARIANTS, NoPicture, Size, Touched, Variant, VariantCheck,
+    VariantChecks, VariantDraft, VariantGroup, VariantPicture, VariantProof, VariantsDo,
+    VariantsDraft, WhatIsJudged, WhyStays,
 };
 pub use wish::Wish;
