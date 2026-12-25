@@ -11,6 +11,7 @@ const ON: &str = "1";
 
 thread_local! {
     static IS_RELEASED: Cell<bool> = const { Cell::new(!cfg!(debug_assertions)) };
+    static IS_LENT: Cell<bool> = const { Cell::new(false) };
     static ALSO_SHUT: Cell<&'static [&'static str]> = const { Cell::new(&[]) };
 }
 
@@ -19,6 +20,7 @@ pub enum Part {
     Code,
     Links,
     Host,
+    Acp,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -45,13 +47,16 @@ const OF_THE_LINKS: &[&str] = &[
     ids::TASK_LINK,
 ];
 
+const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
+
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Host];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Host, Part::Acp];
 
     pub fn is_open(self) -> bool {
         match self {
             Part::Code | Part::Links => !IS_RELEASED.get(),
             Part::Host => is_asked_for(),
+            Part::Acp => !IS_RELEASED.get() && (is_asked_for() || cfg!(test) || IS_LENT.get()),
         }
     }
 
@@ -62,6 +67,11 @@ impl Part {
                 ..NOTHING
             },
             Part::Code => NOTHING,
+            Part::Acp => Behind {
+                marks: OF_THE_GUESTS,
+                scenes: &["guest", "guest-poor", "guest-stopped"],
+                ..NOTHING
+            },
             Part::Host => Behind {
                 actions: &["usta::NewTask"],
                 scenes: &["queue", "morning"],
@@ -74,6 +84,10 @@ impl Part {
 fn is_asked_for() -> bool {
     static ASKED: OnceLock<bool> = OnceLock::new();
     *ASKED.get_or_init(|| std::env::var_os(HOST).is_some_and(|value| value == ON))
+}
+
+pub fn lends_the_guests() {
+    IS_LENT.set(true);
 }
 
 pub fn as_in_a_release<R>(look: impl FnOnce() -> R) -> R {

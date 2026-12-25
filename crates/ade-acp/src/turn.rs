@@ -4,13 +4,12 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::calls::{Told, is_long, terminal_in};
+use crate::enclosures;
 use crate::life::{Life, context};
-use crate::pictures;
 use crate::requests::Errand;
 use crate::said::{Call, Chunk, Update, Usage, seen, seen_line, update, word};
 use crate::speech::{Answer, Refusal, WANTS_A_SIGN_IN};
 use crate::tale::{Piece, Voice};
-use crate::talk::Said;
 
 const DOLLARS: &str = "USD";
 const PLAN: &str = "TodoWrite";
@@ -66,12 +65,11 @@ fn written(text: String) -> Value {
 }
 
 impl Life {
-    pub(crate) async fn is_told(&mut self, said: Said) {
+    pub(crate) async fn is_told(&mut self, text: String) {
         if self.turn.is_some() {
-            self.waiting.push_back(said);
+            self.waiting.push_back(text);
             return;
         }
-        let Said { text, pictures } = said;
         self.checks.abort_all();
         self.is_history = false;
         self.watch.is_alarmed = false;
@@ -81,13 +79,10 @@ impl Life {
         self.tells(asks()).await;
         let told = self.speaker.asks(self.common(), asks()).await;
         let facts = [self.brief.take(), told.as_ref().and_then(context)];
-        let texts = facts.into_iter().flatten().chain([text]);
-        let mut blocks = match self.can.takes_pictures {
-            true => pictures::blocks(&pictures).await,
-            false => Vec::new(),
-        };
-        blocks.extend(texts.map(written));
-        self.prompts(blocks);
+        let facts = facts.into_iter().flatten().map(written);
+        let sees = self.can.takes_pictures;
+        let said = enclosures::blocks(&text, &self.folder, sees).await;
+        self.prompts(facts.chain(said).collect());
     }
 
     fn prompts(&mut self, prompt: Vec<Value>) {

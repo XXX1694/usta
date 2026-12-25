@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use ade_bridge::readiness::{
     Account, ClaudeCode, Method, Places, Programs, Readiness, Step, Untold, account_question,
-    programs_question, read_account, read_programs,
+    asking_for_others, programs_question, read_account, read_programs,
 };
 use ade_core::time;
 use ade_terminal::Answer;
@@ -261,7 +261,12 @@ impl Cockpit {
             .background_executor()
             .spawn(async move {
                 let aside = places.find();
+                let others: Vec<&str> = ade_host::known_guests()
+                    .iter()
+                    .map(|agent| agent.command.as_str())
+                    .collect();
                 let question = programs_question(aside.as_deref());
+                let question = asking_for_others(question, &others);
                 (ask(asked, question, patience).await, aside)
             })
             .await;
@@ -317,6 +322,7 @@ impl Cockpit {
 
     fn learn_programs(&mut self, found: Programs, cx: &mut Context<Self>) -> Option<String> {
         let codex = found.codex.map_or(self.codex, Availability::from);
+        let others = found.others.or_else(|| self.guests.clone());
         if let Some(config) = found.config {
             self.read_greetings_from(Some(config));
         }
@@ -336,9 +342,10 @@ impl Cockpit {
         if known.claude.installed().is_some() && question.is_none() {
             known.account = Account::Unknown(Untold::NotAsked);
         }
-        if known != self.watch.known || codex != self.codex {
+        if known != self.watch.known || codex != self.codex || others != self.guests {
             self.watch.known = known;
             self.codex = codex;
+            self.guests = others;
             cx.notify();
         }
         question

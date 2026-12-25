@@ -23,7 +23,7 @@ use crate::shell::Shells;
 use crate::speech::{Answer, Heard};
 use crate::start::{NoStart, Opened, opens};
 use crate::tale::Tale;
-use crate::talk::{Begins, Order, Over, Said, Stage};
+use crate::talk::{Begins, Order, Over, Stage};
 use crate::turn::Turn;
 use crate::watch::Watch;
 
@@ -49,7 +49,7 @@ pub(crate) struct Life {
     pub(crate) made: u64,
     pub(crate) can: Can,
     pub(crate) chosen: HashMap<u64, Choice>,
-    pub(crate) waiting: VecDeque<Said>,
+    pub(crate) waiting: VecDeque<String>,
     pub(crate) brief: Option<String>,
     pub(crate) is_history: bool,
 }
@@ -258,12 +258,12 @@ impl Life {
 
 async fn is_told_to_close(
     orders: &mut mpsc::UnboundedReceiver<Order>,
-    said_early: &mut VecDeque<Said>,
+    said_early: &mut VecDeque<String>,
 ) {
     loop {
         match orders.recv().await {
             None | Some(Order::Closes) => return,
-            Some(Order::Says(said)) => said_early.push_back(said),
+            Some(Order::Says(text)) => said_early.push_back(text),
             Some(Order::Chooses(..)) => {}
             Some(Order::Stops) => said_early.clear(),
         }

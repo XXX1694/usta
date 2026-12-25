@@ -62,26 +62,13 @@ pub struct GuestStart {
 #[serde(tag = "does", content = "with", rename_all = "snake_case")]
 pub enum GuestWish {
     Begin(Box<GuestStart>),
-    Say {
-        text: String,
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        pictures: Vec<PathBuf>,
-    },
+    Say(String),
     Stop,
     Close,
     Choose {
         setting: Option<String>,
         value: String,
     },
-}
-
-impl GuestWish {
-    pub fn say(text: impl Into<String>) -> Self {
-        Self::Say {
-            text: text.into(),
-            pictures: Vec::new(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

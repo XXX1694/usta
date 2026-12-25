@@ -26,6 +26,7 @@ mod git;
 mod given;
 mod ground;
 mod groups;
+mod guests;
 mod history;
 mod keeping;
 mod kit;
@@ -148,6 +149,7 @@ pub struct Cockpit {
     watch: readiness::Watch,
     arrival: arrival::Arrival,
     codex: Availability,
+    guests: Option<Vec<String>>,
     hooks: Option<Installer>,
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
@@ -222,6 +224,7 @@ impl Cockpit {
             watch: readiness::Watch::default(),
             arrival: arrival::Arrival::default(),
             codex: Availability::Unknown,
+            guests: None,
             hooks: None,
             health: HashMap::new(),
             reviewed: HashSet::new(),

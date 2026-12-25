@@ -1,4 +1,4 @@
-use ade_core::{Ability, GuestCommand, SettingKind, TaskSession};
+use ade_core::{Ability, GuestCommand, SettingKind, TaskSession, enclosed};
 
 use crate::support::Rig;
 
@@ -92,7 +92,7 @@ async fn a_picture_goes_along_only_to_who_takes_pictures() {
         let picture = rig.folder.join("shot.png");
         std::fs::write(&picture, [1, 2, 3]).unwrap();
         let talk = rig.talks(manner);
-        talk.says_with("say Look", vec![picture]);
+        talk.says(enclosed::enclose("say Look", [picture.to_string_lossy()]));
         rig.until_the_agent_hears("session/prompt").await;
         let prompt = rig.heard_by_the_agent("session/prompt")[0]["params"]["prompt"].clone();
         let blocks = prompt.as_array().unwrap().iter();

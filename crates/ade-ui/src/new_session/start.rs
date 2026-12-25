@@ -33,7 +33,7 @@ impl NewSessionForm {
         let Some(project) = self.project.filter(|_| self.can_start(cx)) else {
             return;
         };
-        let choices = self.choices;
+        let choices = self.choices.clone();
         if self.place == Place::Worktree && self.is_looking(cx) {
             self.hurried = Some(self.written_branch(cx));
             return;
@@ -86,7 +86,8 @@ impl NewSessionForm {
     }
 
     pub(super) fn agent_missing(&self, cx: &App) -> bool {
-        self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
+        self.missing_guest(cx).is_some()
+            || self.cockpit.read(cx).availability(self.choices.agent) == Availability::Missing
     }
 
     pub(super) fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {

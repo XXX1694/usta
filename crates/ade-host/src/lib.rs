@@ -29,6 +29,7 @@ mod tools;
 mod windows;
 pub mod wire;
 
+pub use ade_acp::{Described, known as known_guests, named as known_guest};
 pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST, LONGEST_TYPED};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};

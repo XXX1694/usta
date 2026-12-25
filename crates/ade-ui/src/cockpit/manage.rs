@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, SessionId, StoreAsk, TaskSession};
+use ade_core::{AgentStatus, BusEvent, GuestWish, SessionId, StoreAsk, TaskSession};
 use ade_words::{self as say, Told};
 use gpui_kit::{App, AppContext as _, Context};
 
@@ -69,6 +69,7 @@ impl Cockpit {
         }
         self.terminals
             .update(cx, |terminals, cx| terminals.forget(id, cx));
+        self.wishes(id, GuestWish::Close);
         self.links.forget(id);
         self.release_device(id, cx);
         self.settle_with(id, AgentStatus::Done, Told::EndedInUsta, None, cx);

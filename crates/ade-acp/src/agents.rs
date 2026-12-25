@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::LazyLock;
 
-use ade_core::{Environment, Program, SessionId};
+use ade_core::{Environment, Guest, Program, SessionId};
 use serde::Deserialize;
 
 use crate::lacks::Lacks;
@@ -65,6 +65,11 @@ pub fn named(id: &str) -> Option<&'static Described> {
 }
 
 impl Described {
+    pub fn own_guest(name: &str, line: &str) -> Option<Guest> {
+        let own = Self::own(name, line)?;
+        Some(own.guest().run_by(line.trim()))
+    }
+
     pub fn own(name: &str, line: &str) -> Option<Self> {
         let (name, line) = (name.trim(), line.trim());
         let id: String = name
@@ -85,6 +90,10 @@ impl Described {
             settings: None,
             keys: Vec::new(),
         })
+    }
+
+    pub fn guest(&self) -> Guest {
+        Guest::named(&self.id, &self.name).always_asking(self.always_asks)
     }
 
     fn is_own(&self) -> bool {

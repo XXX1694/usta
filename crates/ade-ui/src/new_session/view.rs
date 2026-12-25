@@ -8,6 +8,7 @@ use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt
 
 use super::place::usual_place;
 use super::{NewSessionForm, Place};
+use crate::closed::Part;
 use crate::cockpit::Choices;
 use crate::fault::Notice;
 use crate::folio::{blank, labelled, lines, measure, parted};
@@ -30,13 +31,17 @@ impl NewSessionForm {
     }
 
     fn remark(&self, cx: &App) -> Option<String> {
-        let name = agent_name(self.choices.agent);
+        let name = self.chosen_name();
+        if self.choices.agent == AgentKind::Acp {
+            let told = say::new_session::this_agent_may_not_ask();
+            return self.may_not_ask().then(|| told.to_owned());
+        }
         let other = self.choices.agent != AgentKind::Claude;
         if other && self.agent_missing(cx) {
-            return Some(say::new_session::not_on_this_mac(name));
+            return Some(say::new_session::not_on_this_mac(&name));
         }
         self.leaves_the_task(cx)
-            .then(|| say::new_session::starts_without_the_task(name))
+            .then(|| say::new_session::starts_without_the_task(&name))
     }
 
     fn summary(&self) -> String {
@@ -46,7 +51,7 @@ impl NewSessionForm {
             model,
             effort,
             ..
-        } = self.choices;
+        } = self.choices.clone();
         match agent {
             AgentKind::Claude => [
                 agent_name(agent),
@@ -55,7 +60,7 @@ impl NewSessionForm {
                 mode.label(),
             ]
             .join(" · "),
-            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => agent_name(agent).to_owned(),
+            AgentKind::Codex | AgentKind::Shell | AgentKind::Acp => self.chosen_name(),
         }
     }
 
@@ -91,6 +96,7 @@ impl NewSessionForm {
             .on_click(cx.listener(|form, _, _, cx| form.show_every_choice(false, cx)));
         [self.agent_row(cx)]
             .into_iter()
+            .chain(self.own_rows(cx))
             .chain(self.claude_rows(cx))
             .chain([labelled("", h_flex().child(fewer), cx)])
             .collect()
@@ -197,7 +203,11 @@ impl NewSessionForm {
     }
 
     fn agent_row(&self, cx: &Context<Self>) -> Div {
-        let tabs = h_flex().w_full().child(self.agent_field(cx));
+        let agents = match Part::Acp.is_open() {
+            true => self.agents_menu(cx).into_any_element(),
+            false => self.agent_field(cx).into_any_element(),
+        };
+        let tabs = h_flex().w_full().child(agents);
         let remark = self.remark(cx).map(|remark| hint(remark, cx));
         labelled(
             say::new_session::agent(),
@@ -268,7 +278,10 @@ impl NewSessionForm {
 
     fn task_row(&self, cx: &App) -> Option<Div> {
         self.takes_a_task().then(|| {
-            let name = say::new_session::what_should_claude_do();
+            let name = match self.choices.agent {
+                AgentKind::Acp => say::new_session::what_should_the_agent_do(),
+                _ => say::new_session::what_should_claude_do(),
+            };
             let field = lines(ids::NEW_SESSION_TASK, &self.task, name);
             labelled(say::new_session::task(), field, cx).pb(space::S2)
         })
@@ -287,7 +300,7 @@ impl Render for NewSessionForm {
         let place = self.place(cx);
         let in_the_way = match self.fault_row(cx) {
             Some(row) => Some(row.into_any_element()),
-            None => self.in_the_way_row(cx),
+            None => self.guest_row(cx).or_else(|| self.in_the_way_row(cx)),
         };
         let project = h_flex()
             .w_full()

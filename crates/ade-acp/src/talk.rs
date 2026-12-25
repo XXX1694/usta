@@ -36,14 +36,8 @@ pub enum Stage {
     Over(Over),
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Said {
-    pub(crate) text: String,
-    pub(crate) pictures: Vec<PathBuf>,
-}
-
 pub(crate) enum Order {
-    Says(Said),
+    Says(String),
     Chooses(Option<String>, String),
     Stops,
     Closes,
@@ -69,12 +63,7 @@ impl Talk {
     }
 
     pub fn says(&self, text: impl Into<String>) {
-        self.says_with(text, Vec::new());
-    }
-
-    pub fn says_with(&self, text: impl Into<String>, pictures: Vec<PathBuf>) {
-        let text = text.into();
-        let _ = self.orders.send(Order::Says(Said { text, pictures }));
+        let _ = self.orders.send(Order::Says(text.into()));
     }
 
     pub fn chooses(&self, setting: Option<String>, value: impl Into<String>) {

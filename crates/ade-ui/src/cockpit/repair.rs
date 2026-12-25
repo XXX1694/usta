@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use ade_bridge::readiness::{Account, ClaudeCode, Method, Step};
 use ade_core::{
-    AgentKind, Cause, ModelChoice, SessionChange, SessionId, TaskSession, Trouble, time,
+    Ability, AgentKind, Cause, ModelChoice, SessionChange, SessionId, TaskSession, Trouble, time,
 };
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
@@ -89,7 +89,7 @@ impl Cockpit {
 
     pub fn returns(&self, id: SessionId) -> bool {
         self.state.session(id).is_some_and(|session| {
-            session.agent == AgentKind::Claude
+            session.can(Ability::GoesOnAfterItsEnd)
                 && session.agent_session.is_some()
                 && !nothing_was_said(session)
                 && !is_gone(session)
@@ -113,7 +113,7 @@ impl Cockpit {
     }
 
     pub fn go_on(&mut self, id: SessionId, window: &mut Window, cx: &mut Context<Self>) -> Going {
-        let runs = self.terminals.read(cx).running_agent(id, cx).is_some();
+        let runs = self.has_agent(id, cx);
         let has_an_old_sign_in = self
             .state
             .session(id)
@@ -140,6 +140,9 @@ impl Cockpit {
         let Some(session) = self.state.session(id).cloned() else {
             return false;
         };
+        if self.is_a_guest(id) {
+            return self.guest_goes_on(id, cx);
+        }
         let runs = self.terminals.read(cx).running_agent(id, cx).is_some();
         if session.slot.is_some() && !runs {
             return self.resume_in_slot(id, window, cx);

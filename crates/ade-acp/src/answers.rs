@@ -10,7 +10,6 @@ use crate::life::{Life, STOPS_WITHIN};
 use crate::may::Decision;
 use crate::requests::Errand;
 use crate::speech::Answer;
-use crate::talk::Said;
 use crate::watch::Seen;
 
 const MAY_STILL_ASK: Duration = Duration::from_millis(500);
@@ -117,10 +116,7 @@ impl Life {
     fn hears_why(&mut self, decision: Decision) {
         match decision {
             Decision::No(Some(reason)) if self.turn.is_some() && reason != DENIED => {
-                self.waiting.push_back(Said {
-                    text: reason,
-                    pictures: Vec::new(),
-                });
+                self.waiting.push_back(reason);
             }
             Decision::Refused(reason) => {
                 let known = self.brief.take().into_iter();

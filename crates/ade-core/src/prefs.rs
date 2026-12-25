@@ -15,6 +15,7 @@ use thiserror::Error;
 
 pub use self::appearance::{Density, LookChoice, TEXT_SIZES, TextSize};
 pub use self::written::NotUnderstood;
+use crate::guest::Guest;
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
 
@@ -72,6 +73,11 @@ pub struct Prefs {
     pub density: Density,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
+    #[serde(
+        deserialize_with = "known_or_usual",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub own_agents: Vec<Guest>,
     #[serde(skip)]
     pub not_understood: NotUnderstood,
 }
@@ -97,6 +103,7 @@ impl Default for Prefs {
             text_size: TextSize::default(),
             density: Density::default(),
             tongue: None,
+            own_agents: Vec::new(),
             not_understood: NotUnderstood::default(),
         }
     }

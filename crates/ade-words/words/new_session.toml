@@ -113,3 +113,31 @@ ru = "Подготовка не удалась"
 [setup_failed_told]
 en = "The agent begins without it. The Setup tab of the terminal says why."
 ru = "Агент начнёт без неё. Причина на вкладке Setup в терминале."
+
+[another_agent]
+en = "Another agent…"
+ru = "Другой агент…"
+
+[name_of_the_agent]
+en = "Name"
+ru = "Имя"
+
+[command_of_the_agent]
+en = "Command"
+ru = "Команда"
+
+[usta_speaks_acp_with_it]
+en = "Usta speaks ACP with it"
+ru = "Usta говорит с ним по ACP"
+
+[add_the_agent]
+en = "Add"
+ru = "Добавить"
+
+[this_agent_may_not_ask]
+en = "This agent may act without asking"
+ru = "Этот агент может действовать без вопроса"
+
+[what_should_the_agent_do]
+en = "What should the agent do?"
+ru = "Что сделать агенту?"

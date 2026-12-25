@@ -1,4 +1,5 @@
 mod fields;
+mod guests;
 mod place;
 mod start;
 mod task_link;
@@ -13,6 +14,7 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Focusable as _, Global, Subscription, Window};
 
+use self::guests::OwnAgent;
 use self::place::usual_place;
 use self::start::Coming;
 use crate::cockpit::{CenterView, Choices, Cockpit, Watching};
@@ -50,6 +52,7 @@ pub struct NewSessionForm {
     waiting: Option<Coming>,
     hurried: Option<String>,
     every_choice: bool,
+    own: Option<OwnAgent>,
     mend_focus: FocusHandle,
     start_focus: FocusHandle,
     cancel_focus: FocusHandle,
@@ -176,6 +179,7 @@ impl NewSessionForm {
             waiting: None,
             hurried: None,
             every_choice: layout_memory::current(cx).every_choice,
+            own: None,
             mend_focus: cx.focus_handle(),
             start_focus: cx.focus_handle(),
             cancel_focus: cx.focus_handle(),
@@ -196,7 +200,7 @@ impl NewSessionForm {
     }
 
     pub fn choices(&self) -> Choices {
-        self.choices
+        self.choices.clone()
     }
 
     pub fn place(&self, cx: &App) -> Place {
@@ -289,7 +293,7 @@ impl NewSessionForm {
     }
 
     fn takes_a_task(&self) -> bool {
-        self.choices.agent == AgentKind::Claude
+        matches!(self.choices.agent, AgentKind::Claude | AgentKind::Acp)
     }
 
     fn written_task(&self, cx: &App) -> Option<String> {

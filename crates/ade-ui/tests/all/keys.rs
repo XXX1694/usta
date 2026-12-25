@@ -387,6 +387,7 @@ fn a_new_session_starts_with_what_was_chosen_in_settings(cx: &mut TestAppContext
         form.read_with(cx, |form, _| form.choices()),
         Choices {
             agent: AgentKind::Claude,
+            guest: None,
             mode: PermissionMode::Plan,
             model: ModelChoice::Sonnet,
             effort: Effort::Max,

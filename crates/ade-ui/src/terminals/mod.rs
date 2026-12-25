@@ -1,5 +1,6 @@
 mod about;
 mod agents;
+mod guests;
 mod host;
 mod preset;
 mod relay;
