@@ -88,7 +88,7 @@ async fn a_program_that_asks_and_never_reads_the_answers_costs_a_megabyte() {
     answers(&mut window).await;
     let before = weighs(host);
     let asks = "stty raw -echo; yes \"$(printf '\\033[6n\\033[c\\033[6n\\033[c')\" | \
-                head -c 12000000; stty sane; echo THE-END; sleep 600";
+                head -c 40000000; stty sane; echo THE-END; sleep 600";
     let mut screen = window.runs(asks).await;
     window.until(&mut screen, "THE-END").await;
     let after = weighs(host);
@@ -157,11 +157,11 @@ async fn a_window_that_asks_for_nonsense_and_does_not_read_is_let_go() {
     let host = window.welcome.pid;
     let before = weighs(host);
     let mut rude = Window::opens(&room).await;
+    let mut is_let_in = true;
     for _ in 0..200_000 {
-        if !rude.tries(ToHost::Attach(TerminalId::new())).await {
-            break;
-        }
+        is_let_in = is_let_in && rude.tries(ToHost::Attach(TerminalId::new())).await;
     }
+    assert!(!is_let_in, "it never reads what it is told");
     answers(&mut window).await;
     let after = weighs(host);
     assert!(after < before + MOST_MORE, "{before} -> {after} KB");
