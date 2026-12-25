@@ -81,7 +81,8 @@ fn what_somebody_wrote_in_the_last_moment_wins() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "new\n");
     theirs.write_all(b"theirs\n").unwrap();
     theirs.sync_all().unwrap();
-    assert_eq!(many.gives_way_to_the_late(&room.kept()), [path.clone()]);
+    let given = many.gives_way_to_the_late(&room.kept());
+    assert_eq!(given, std::slice::from_ref(&path));
     assert!(many.written.is_empty());
     assert_eq!(fs::read_to_string(&path).unwrap(), "old\ntheirs\n");
 }
