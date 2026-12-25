@@ -37,7 +37,7 @@ ru = "Картинки и файлы над сообщением"
 
 [plain_words]
 en = "Plain words for what a command does"
-ru = "Простые слова о том, что делает команда"
+ru = "Команды агента простыми словами"
 
 [text_size]
 en = "The size of the text is yours"
