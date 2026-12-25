@@ -110,7 +110,7 @@ async fn opens_and_follows(
     };
     let ledger = opens(file.clone(), bus, tells).await;
     if let Err(shut) = &ledger {
-        tracing::error!(trouble = ?shut.trouble, "the host writes nothing down");
+        tracing::error!(kind = ?shut.trouble, "the host writes nothing down");
     }
     let outage = ledger.as_ref().ok().map(Ledger::outage);
     let follows = outage.map(|outage| AbortOnDrop(tokio::spawn(follows(outage, tells.clone()))));
