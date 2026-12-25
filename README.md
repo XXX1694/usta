@@ -132,7 +132,6 @@ The rules every change follows are in [`CLAUDE.md`](CLAUDE.md). The product and 
 - Codex runs in the terminal tab; its chat is not built.
 - Live devices were proven with one iPhone simulator (iOS 26.4, Xcode 26.4.1) and one Android emulator (API 35). iPads, other versions and several simulators or emulators at once have not been tried. Physical phones are not supported.
 - The live picture of a simulator uses private parts of Xcode, which a new version can change. Usta then says so and falls back to a slower picture.
-- The app is not notarized, so macOS asks about it on the first start, and may ask for access to folders again after an update.
 - macOS notifications appear only when Usta runs from the app bundle.
 - A database from before live devices may hold text that an agent typed on a device, passwords too. Delete those sessions if that matters to you.
 
