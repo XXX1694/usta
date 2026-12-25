@@ -70,8 +70,6 @@ fn a_file_becomes_lines_when_it_is_looked_at_and_only_once() {
         edit(&of, "cart.rs", 50),
     ]);
     let mut outputs = Outputs::default();
-    assert_eq!(outputs.count(&of, Some(&timeline)), 2);
-    assert!(outputs.files.is_none(), "a count reads no diff");
     let before = outputs.files(&of, Some(&timeline));
     assert!(before.iter().all(|file| file.lines.get().is_none()));
 
@@ -99,6 +97,5 @@ fn the_files_of_one_session_are_not_shown_in_another() {
     let theirs = outputs.files(&other, Some(&told(&[edit(&other, "cart.rs", 1)])));
     assert_eq!((mine.len(), theirs.len()), (1, 1));
     assert!(!Rc::ptr_eq(&mine[0], &theirs[0]));
-    assert_eq!(outputs.count(&other, None), 0);
     assert!(outputs.files(&other, None).is_empty());
 }

@@ -110,7 +110,7 @@ pub(super) fn file_section(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let listed = listed(session, at, file, content);
-    let body = (!listed.viewed(panel))
-        .then(|| sunk(cx).children(code_rows(file.lines(), Lang::of_path(&file.path), cx)));
+    let body = || sunk(cx).children(code_rows(file.lines(), Lang::of_path(&file.path), cx));
+    let body = panel.folded(session, &file.path, listed.viewed(panel), body, cx);
     section(&listed, None, body, panel, cx)
 }

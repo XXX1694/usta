@@ -4,6 +4,7 @@ use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
 use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
+use ade_bridge::HOOKS_STAY;
 use ade_bridge::readiness::{CliVersion, Installed};
 use ade_host::launch::{Kit, pinned_models};
 use ade_host::wire::Outfit;
@@ -148,7 +149,10 @@ impl Terminals {
         Host {
             shell: &self.shell,
             claude: &self.claude_program,
-            settings: self.status_line.as_deref().filter(|_| !is_its_own),
+            settings: self.status_line.as_deref().map(|line| match is_its_own {
+                true => HOOKS_STAY,
+                false => line,
+            }),
         }
     }
 

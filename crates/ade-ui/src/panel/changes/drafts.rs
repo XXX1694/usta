@@ -116,6 +116,9 @@ impl Panel {
     ) {
         let view = self.cockpit.read(cx);
         let session = view.panel_session_in_sight();
+        if session.is_some_and(|session| self.is_committing(session, cx)) {
+            return;
+        }
         let proposed = session
             .filter(|id| view.has_edits(*id))
             .and_then(|id| view.state().session(id))
@@ -155,11 +158,13 @@ impl Panel {
             return;
         };
         let told = (Act::Commit, Deed::COMMIT, self.ground_of_commit(cx));
+        let named = message.clone();
         let does = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
             cockpit.git_act(session, GitAction::Commit(message), cx)
         };
         let started = self.act_and_answer(session, told, does, cx);
         if started {
+            self.commits_as(session, named);
             self.review.committing.insert(session, written);
         }
     }

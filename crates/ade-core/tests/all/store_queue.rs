@@ -1,13 +1,14 @@
-use ade_core::ids::QueueTaskId;
+use ade_core::ids::{QueueTaskId, RoutineId};
 use ade_core::queue::{
     AfterRule, PlanSeen, PlanWindow, QueueNews, QueueRun, RunWhy, SendState, SendWhy, TaskAfter,
     TaskCheck, TaskPlace,
 };
 use ade_core::{
     Cause, Effort, Facts, Limit, ModelChoice, Morning, PermissionMode, Project, ProjectId,
-    QueueDraft, QueueReason, QueueRules, QueueStep, QueuedTask, SessionId, Store, TaskSession,
-    time,
+    QueueDraft, QueueReason, QueueRules, QueueStep, QueuedTask, Routine, RoutineDays, RoutineDraft,
+    SessionId, Store, TaskSession, time,
 };
+use chrono::NaiveTime;
 use uuid::Uuid;
 
 fn put(store: &Store, draft: QueueDraft) -> QueuedTask {
@@ -170,6 +171,32 @@ fn a_deleted_session_takes_its_finished_task_and_a_project_all_of_them() {
 }
 
 #[test]
+fn a_schedule_is_kept_with_what_it_called_and_goes_with_its_project() {
+    let store = Store::open_in_memory().unwrap();
+    let project = Project::new("harbor", "/work/harbor");
+    store.upsert_project(&project).unwrap();
+    let draft = RoutineDraft {
+        task: QueueDraft::new(project.id, "Check the dependencies"),
+        days: RoutineDays::On(chrono::Weekday::Fri),
+        clock: NaiveTime::from_hms_opt(9, 30, 0).unwrap(),
+    };
+    let now = time::now();
+    let routine = Routine::new(RoutineId::new(), draft, now);
+    let run = routine.puts(routine.draft.task.clone(), now, 0, now);
+    let skipped = routine.skips(QueueReason::Missed(3), now, 1, now);
+    let called = [run, skipped];
+    store.keep_routine(&routine, &called).unwrap();
+    assert_eq!(store.routines().unwrap(), std::slice::from_ref(&routine));
+    assert_eq!(store.queue().unwrap(), called);
+    let off = routine.turned(false, time::now());
+    store.keep_routine(&off, &[]).unwrap();
+    assert_eq!(store.routines().unwrap(), [off]);
+    store.remove_project(project.id).unwrap();
+    assert_eq!(store.routines().unwrap(), []);
+    assert_eq!(names(&store), [""; 0]);
+}
+
+#[test]
 fn the_rules_and_the_plan_outlive_the_host() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("usta.db");
@@ -231,6 +258,8 @@ fn a_morning_is_kept_with_its_task_and_the_last_one_counts() {
             private_files: Vec::new(),
             was_alone,
             left_a_command: was_alone,
+            changed_nothing: was_alone,
+            said: None,
         };
         let morning = Morning::of(&task, facts, time::now());
         store.keep_morning(&morning).unwrap();

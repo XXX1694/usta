@@ -1,0 +1,180 @@
+use std::sync::Arc;
+
+use ade_core::{
+    AgentStatus, BusEvent, Cost, Morning, Outcome, QueueDraft, QueueStep, QueuedTask, Stretch,
+    TaskSession, time,
+};
+use chrono::{DateTime, TimeDelta, Utc};
+use gpui_kit::TestAppContext;
+use gpui_kit::base::test_support::texts;
+
+use super::{Desk, RESTED, desk, told};
+use crate::cockpit::HomeKey;
+use crate::ids;
+
+struct Slept {
+    began: DateTime<Utc>,
+    tasks: Vec<QueuedTask>,
+}
+
+impl Slept {
+    fn after(hours: i64) -> Self {
+        Self {
+            began: time::now() - TimeDelta::hours(hours),
+            tasks: Vec::new(),
+        }
+    }
+
+    fn at(&self, minutes: i64) -> DateTime<Utc> {
+        self.began + TimeDelta::minutes(minutes)
+    }
+
+    fn task(&mut self, desk: &Desk<'_>, text: &str, step: QueueStep) -> &mut QueuedTask {
+        let position = u32::try_from(self.tasks.len()).unwrap();
+        let draft = QueueDraft::new(desk.project.id, text);
+        let mut task = QueuedTask::new(draft, position, self.began);
+        task.step = step;
+        self.tasks.push(task);
+        self.tasks.last_mut().unwrap()
+    }
+
+    fn ended(
+        &mut self,
+        desk: &Desk<'_>,
+        text: &str,
+        (step, outcome): (QueueStep, Outcome),
+        runs: &[(i64, i64)],
+    ) -> BusEvent {
+        let stretches = runs.iter().enumerate().map(|(at, (from, to))| Stretch {
+            began_at: self.at(*from),
+            ended_at: self.at(*to),
+            is_after_a_limit: at > 0,
+        });
+        let stretches: Vec<Stretch> = stretches.collect();
+        let ended = stretches.last().map_or(self.at(200), |run| run.ended_at);
+        let task = self.task(desk, text, step);
+        task.started_at = stretches.first().map(|run| run.began_at);
+        (task.ended_at, task.changed_at) = (Some(ended), ended);
+        BusEvent::QueueMorning(Arc::new(Morning {
+            task: task.id,
+            outcome,
+            reason: None,
+            proof: None,
+            notices: Vec::new(),
+            cost: Cost {
+                seconds: 54 * 60,
+                dollars: Some(2.8),
+                ..Cost::default()
+            },
+            stretches,
+            made_at: ended,
+        }))
+    }
+
+    fn tasks(&self) -> Vec<BusEvent> {
+        let tasks = self.tasks.iter().cloned();
+        tasks.map(|it| BusEvent::QueueTask(Arc::new(it))).collect()
+    }
+}
+
+impl Desk<'_> {
+    fn sleeps_and_returns(&mut self, from: DateTime<Utc>, events: Vec<BusEvent>) {
+        let now = time::now();
+        let shell = &self.shell;
+        let cockpit = shell.read_with(self.cx, |shell, _| shell.cockpit().clone());
+        time::hold(from);
+        cockpit.update(self.cx, |cockpit, cx| {
+            cockpit.leaves(cx);
+        });
+        time::hold(now);
+        self.hears(events);
+        cockpit.update(self.cx, |cockpit, cx| cockpit.comes_back(cx));
+        self.pass(RESTED);
+    }
+
+    fn words_of(&mut self, task: &QueuedTask) -> String {
+        let row = ids::queue_over(task.id);
+        self.cx.update(|window, _| {
+            let drawn = texts(window);
+            let own = drawn.iter().filter(|text| text.path().contains(&row));
+            let own: Vec<&str> = own.map(|text| text.text()).collect();
+            own.join("|")
+        })
+    }
+}
+
+fn a_night(cx: &mut TestAppContext) -> (Desk<'_>, Slept, [TaskSession; 2]) {
+    time::hold(time::now());
+    let mut desk = desk(cx);
+    let mut night = Slept::after(9);
+    let works = desk.session("Uneven splits", AgentStatus::Working);
+    let asks = desk.session("Biometric unlock", AgentStatus::NeedsYou);
+    let done = (QueueStep::Done, Outcome::NotProven);
+    let failed = (QueueStep::Failed, Outcome::Failed);
+    let mut events = vec![told(&works), told(&asks)];
+    events.push(night.ended(&desk, "Second", done, &[(80, 100), (150, 200)]));
+    events.push(night.ended(&desk, "First", failed, &[(5, 70)]));
+    let (began, asked) = (night.at(210), night.at(240));
+    let task = night.task(&desk, "Uneven splits", QueueStep::Working);
+    (task.session_id, task.started_at) = (Some(works.id), Some(began));
+    let task = night.task(&desk, "Biometric unlock", QueueStep::Asked);
+    (task.session_id, task.started_at) = (Some(asks.id), Some(began));
+    task.changed_at = asked;
+    events.extend(night.tasks());
+    let from = night.began;
+    desk.sleeps_and_returns(from, events);
+    (desk, night, [works, asks])
+}
+
+#[gpui_kit::test]
+fn the_night_is_a_ladder_in_the_order_of_time(cx: &mut TestAppContext) {
+    let (mut desk, night, [works, asks]) = a_night(cx);
+    let order = [1, 0, 2, 3].map(|at| ids::queue_over(night.tasks[at].id));
+    let tops = order.map(|row| desk.top_of(row));
+    assert!(tops.is_sorted_by(|one, next| one < next), "{tops:?}");
+    let question = desk.top_of(ids::session_menu("home", asks.id));
+    assert!(tops[3] < question, "the question stands right under it");
+    assert!(
+        !desk.sees(ids::home_card(works.id)),
+        "who works is told in the ladder"
+    );
+    let working = ids::home_section(HomeKey::Working.name());
+    assert!(!desk.sees(working), "and has no section of its own");
+    let words = desk.words_of(&night.tasks[3]);
+    assert!(words.contains("Waiting since "), "{words}");
+}
+
+#[gpui_kit::test]
+fn a_task_of_the_night_unfolds_in_its_place(cx: &mut TestAppContext) {
+    let (mut desk, night, _) = a_night(cx);
+    let first = night.tasks[1].clone();
+    let next = ids::queue_over(night.tasks[0].id);
+    assert!(!desk.words_of(&first).contains("$2.80"));
+    let was = desk.top_of(next.clone());
+    desk.click(ids::queue_over(first.id));
+    desk.pass(RESTED);
+    let words = desk.words_of(&first);
+    assert!(words.contains("$2.80"), "{words}");
+    assert!(desk.top_of(next.clone()) > was);
+    desk.click(ids::queue_over(first.id));
+    desk.pass(RESTED);
+    assert_eq!(desk.top_of(next), was);
+}
+
+#[gpui_kit::test]
+fn one_task_alone_needs_no_scale(cx: &mut TestAppContext) {
+    time::hold(time::now());
+    let mut desk = desk(cx);
+    let mut night = Slept::after(9);
+    let done = (QueueStep::Done, Outcome::NotProven);
+    let mut events = vec![night.ended(&desk, "Alone", done, &[(5, 70)])];
+    events.extend(night.tasks());
+    let from = night.began;
+    desk.sleeps_and_returns(from, events);
+    let alone = &night.tasks[0];
+    assert!(
+        desk.sees(ids::queue_over_spent(alone.id)),
+        "a row as before"
+    );
+    assert!(desk.sees(ids::home_section(HomeKey::Away.name())));
+}

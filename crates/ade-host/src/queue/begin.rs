@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -23,6 +24,12 @@ pub(crate) struct Ready {
     branch: Option<String>,
     setup: Option<String>,
     port: Option<u16>,
+    head: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct Copies {
+    pub(super) heads: HashMap<QueueTaskId, String>,
 }
 
 #[derive(Clone)]
@@ -64,6 +71,7 @@ impl Ground {
             return Err(QueueReason::Hooks(error));
         }
         Ok(Ready {
+            head: ade_git::stands_at(&equipped.slot.path),
             root: equipped.slot.path,
             slot: Some(equipped.slot.index),
             branch: equipped.slot.branch,
@@ -94,6 +102,7 @@ impl Ground {
             branch: None,
             setup: None,
             port: None,
+            head: None,
         })
     }
 
@@ -104,6 +113,7 @@ impl Ground {
             branch: before.branch.clone(),
             setup: None,
             port: None,
+            head: None,
         })
     }
 }
@@ -190,6 +200,9 @@ impl Drive {
         };
         if let Some(port) = ready.port {
             self.ports.insert(ready.root.clone(), port);
+        }
+        if let Some(head) = ready.head.clone() {
+            self.copies.heads.insert(id, head);
         }
         let session = Arc::new(Self::session_of(&task, session, &ready));
         self.desk
