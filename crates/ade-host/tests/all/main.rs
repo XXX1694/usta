@@ -19,6 +19,7 @@ mod night;
 mod pauses;
 mod queue;
 mod raised;
+mod routines;
 mod safe;
 mod said;
 mod survives;

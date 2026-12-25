@@ -1,4 +1,6 @@
-use ade_core::QueueTaskId;
+use std::fmt::Display;
+
+use ade_core::{QueueTaskId, RoutineId};
 use gpui_kit::ElementId;
 
 pub const QUEUE_HEAD: &str = "queue-head";
@@ -14,6 +16,8 @@ pub const NEW_TASK_TEXT: &str = "new-task-text";
 pub const NEW_TASK_PROJECT: &str = "new-task-project";
 pub const NEW_TASK_START: &str = "new-task-start";
 pub const NEW_TASK_CLOCK: &str = "new-task-clock";
+pub const NEW_TASK_DAYS: &str = "new-task-days";
+pub const NEW_TASK_HOUR: &str = "new-task-hour";
 pub const NEW_TASK_PLACE: &str = "new-task-place";
 pub const NEW_TASK_CHECK: &str = "new-task-check";
 pub const NEW_TASK_COMMAND: &str = "new-task-command";
@@ -25,7 +29,7 @@ pub const NEW_TASK_ADD: &str = "new-task-add";
 pub const NEW_TASK_CLOSE: &str = "new-task-close";
 pub const NEW_TASK_UNDO: &str = "new-task-undo";
 
-fn of(what: &'static str, id: QueueTaskId) -> ElementId {
+fn of(what: &'static str, id: impl Display) -> ElementId {
     ElementId::Name(format!("{what}-{id}").into())
 }
 
@@ -71,4 +75,32 @@ pub fn queue_start(id: QueueTaskId) -> ElementId {
 
 pub fn new_task_added(id: QueueTaskId) -> ElementId {
     of("new-task-added", id)
+}
+
+pub fn routine(id: RoutineId) -> ElementId {
+    of("routine", id)
+}
+
+pub fn routine_line(id: RoutineId) -> ElementId {
+    of("routine-line", id)
+}
+
+pub fn routine_switch(id: RoutineId) -> ElementId {
+    of("routine-switch", id)
+}
+
+pub fn routine_turns(id: RoutineId) -> ElementId {
+    of("routine-turns", id)
+}
+
+pub fn routine_menu(id: RoutineId) -> ElementId {
+    of("routine-menu", id)
+}
+
+pub fn routine_undo(id: RoutineId) -> ElementId {
+    of("routine-undo", id)
+}
+
+pub fn new_task_scheduled(id: RoutineId) -> ElementId {
+    of("new-task-scheduled", id)
 }

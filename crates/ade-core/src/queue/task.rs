@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::{QueueDraft, QueueReason, QueueStep};
+use super::{Call, QueueDraft, QueueReason, QueueStep};
 use crate::ids::{ProjectId, QueueTaskId, SessionId};
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
@@ -72,6 +72,8 @@ pub struct QueuedTask {
     #[serde(default)]
     pub again_of: Option<QueueTaskId>,
     #[serde(default)]
+    pub call: Option<Call>,
+    #[serde(default)]
     pub continue_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub stops: u32,
@@ -107,6 +109,7 @@ impl QueuedTask {
             reason: None,
             session_id: None,
             again_of: None,
+            call: None,
             continue_at: None,
             stops: 0,
             mended: false,
@@ -139,6 +142,7 @@ impl QueuedTask {
         Self {
             id: self.id,
             again_of: self.again_of,
+            call: self.call,
             created_at: self.created_at,
             ..fresh
         }
@@ -151,6 +155,7 @@ impl QueuedTask {
         );
         may.then(|| Self {
             again_of: Some(self.id),
+            call: self.call,
             ..Self::new(self.draft(), position, at)
         })
     }

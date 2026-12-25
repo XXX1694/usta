@@ -5,11 +5,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    BusEvent, Cause, Limit, QueueDo, QueueDraft, QueueReason, QueueStep, SendState, Store,
-    TaskCheck, Trouble, Unsent, time,
+    BusEvent, Cause, Limit, QueueAsk, QueueDo, QueueDraft, QueueReason, QueueStep, RoutineDo,
+    SendState, Store, TaskCheck, Trouble, Unsent, time,
 };
+use ade_host::wire::ToHost;
 use chrono::TimeDelta;
 
+use crate::own_process::ran_in_its_own_process;
 use crate::window::PATIENCE;
 use crate::yard::Yard;
 
@@ -157,6 +159,40 @@ async fn the_agent_hears_only_what_was_put_ahead() {
         assert!(begun.elapsed() < PATIENCE, "{sends:#?}");
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+#[test]
+fn the_papers_name_what_usta_starts_by_itself() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/VISION.md");
+    let vision = fs::read_to_string(docs).unwrap();
+    let rule = "the next task of the queue, as the person wrote it, also at the hours of a \
+schedule the person set";
+    assert!(vision.contains(rule), "docs/VISION.md lost the rule");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_schedule_says_only_what_the_person_wrote_and_nothing_once_it_is_off() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let mut yard = Yard::opens().await;
+    let id = yard.schedules("check the dependencies").await;
+    time::goes_ahead_for_all(TimeDelta::minutes(12));
+    yard.run_of(id, QueueStep::Done, &[]).await;
+    let raw = || fs::read_to_string(yard.at("raw")).unwrap_or_default();
+    let once = format!("{}\n", pasted("check the dependencies"));
+    assert_eq!(raw(), once, "not a byte more");
+    let off = QueueDo::Routine(RoutineDo::Turn(id, false));
+    yard.window.says(ToHost::Queue(QueueAsk::new(off))).await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let begun = Instant::now();
+    while store.routines().unwrap()[0].is_on {
+        assert!(begun.elapsed() < PATIENCE, "it is still on");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    time::goes_ahead_for_all(TimeDelta::days(2));
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert_eq!(raw(), once, "and nothing once it is off");
 }
 
 #[tokio::test(flavor = "multi_thread")]

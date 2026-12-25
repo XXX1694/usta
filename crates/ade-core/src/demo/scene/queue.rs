@@ -1,15 +1,15 @@
-use chrono::{DateTime, TimeDelta, Timelike, Utc};
+use chrono::{DateTime, NaiveTime, TimeDelta, Timelike, Utc, Weekday};
 use uuid::Uuid;
 
 use super::beat::{Role, project_id, session_id};
 use super::cast::{ATLAS, HARBOR, LEDGER, PULSE, TIDE_CLI};
 use super::{others, rested, sign_in, splits};
 use crate::bus::BusEvent;
-use crate::ids::QueueTaskId;
+use crate::ids::{QueueTaskId, RoutineId};
 use crate::proof::{Proof, ProvenChange, ProvenCheck};
 use crate::queue::{
     AfterRule, Cost, Morning, Notice, Outcome, QueueDraft, QueueReason, QueueRules, QueueStep,
-    QueuedTask, TaskAfter,
+    QueuedTask, Routine, RoutineDays, RoutineDraft, TaskAfter,
 };
 
 const TASKS: u32 = 700;
@@ -79,6 +79,47 @@ const MORNING: [Task; 8] = [
     Task::of(&sign_in::ASKING, QueueStep::Asked),
 ];
 
+const SCHEDULES: u32 = 740;
+const SCHEDULE: [(usize, &str, RoutineDays, (u32, u32), bool); 3] = [
+    (
+        HARBOR,
+        "Check the dependencies for known holes",
+        RoutineDays::Weekdays,
+        (9, 0),
+        true,
+    ),
+    (
+        ATLAS,
+        "Read the errors of the night and propose fixes",
+        RoutineDays::Every,
+        (7, 30),
+        true,
+    ),
+    (
+        LEDGER,
+        "Compare the licences with the list",
+        RoutineDays::On(Weekday::Mon),
+        (18, 0),
+        false,
+    ),
+];
+
+fn schedule(now: DateTime<Utc>) -> impl Iterator<Item = BusEvent> {
+    let all = (0u32..).zip(SCHEDULE);
+    all.filter_map(move |(at, (project, text, days, (hour, minute), is_on))| {
+        let project = u32::try_from(project).unwrap_or(0);
+        let draft = RoutineDraft {
+            task: QueueDraft::new(project_id(project), text),
+            days,
+            clock: NaiveTime::from_hms_opt(hour, minute, 0)?,
+        };
+        let id = RoutineId::from_u128(u128::from(SCHEDULES + at));
+        let routine = Routine::new(id, draft, now + TimeDelta::milliseconds(i64::from(at)));
+        let routine = routine.turned(is_on, now);
+        Some(BusEvent::QueueRoutine(routine.into()))
+    })
+}
+
 fn id(position: usize) -> QueueTaskId {
     let number = u128::from(TASKS) + position as u128;
     QueueTaskId::from_uuid(Uuid::from_u128(number))
@@ -123,7 +164,7 @@ pub(super) fn evening(now: DateTime<Utc>) -> Vec<BusEvent> {
     ] {
         (tasks[place].after, tasks[place].reason) = (waits, Some(why));
     }
-    told(tasks).collect()
+    told(tasks).chain(schedule(now)).collect()
 }
 
 struct Over {

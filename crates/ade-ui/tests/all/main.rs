@@ -173,6 +173,7 @@ mod roles;
 mod run;
 mod said;
 mod scenes;
+mod schedule;
 mod second_chances;
 mod server_logs;
 mod servers;

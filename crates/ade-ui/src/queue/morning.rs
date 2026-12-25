@@ -29,6 +29,22 @@ fn in_two(told: String) -> Ended {
     }
 }
 
+fn changed_nothing(morning: &Morning) -> bool {
+    let proof = morning.proof.as_ref();
+    proof.is_some_and(|proof| proof.changes.is_empty())
+}
+
+fn finding(morning: &Morning) -> Option<String> {
+    let said = morning.proof.as_ref()?.said.as_deref()?;
+    let bare = |line: &str| {
+        let line = line.trim().trim_start_matches(['#', '>', '-', '*', ' ']);
+        line.replace("**", "").replace('`', "")
+    };
+    let mut lines = said.lines().map(bare);
+    let first = lines.find(|line| line.chars().any(char::is_alphanumeric))?;
+    Some(say::queue::agent_says(first))
+}
+
 pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
     let is_done = task.step == QueueStep::Done && task.reason.is_none();
     let known = queued.morning(task.id).filter(|_| is_done);
@@ -38,6 +54,10 @@ pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
         (None, Some(Outcome::Proven)) => Ended {
             result: say::queue::checked().to_owned(),
             more: None,
+        },
+        (None, Some(Outcome::NotProven)) if known.is_some_and(changed_nothing) => Ended {
+            result: say::queue::changed_nothing().to_owned(),
+            more: known.and_then(finding),
         },
         (None, _) => Ended {
             result: reason(task, queued),
