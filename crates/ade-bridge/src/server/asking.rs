@@ -12,6 +12,7 @@ use super::{Incoming, Looked, Shared, event, looks, session_in};
 use crate::denial::{both, denied};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
+use crate::guards::Verdict;
 use crate::patience::Patience;
 use crate::visit::Visit;
 
@@ -133,11 +134,7 @@ pub(super) async fn ask(
         Err(status) => return status.into_response(),
     };
     let name = headers.get(ASK_HEADER).and_then(|name| name.to_str().ok());
-    let refusal = shared.guards.refusal(session, &asked).await;
-    let question = match &refusal {
-        Some(_) => None,
-        None => shared.guards.question(session, &asked).await,
-    };
+    let Verdict { refusal, question } = shared.guards.verdict(session, &asked).await;
     let mut looked = looks::look(&shared, session, &asked).await;
     looked.is_refused = refusal.is_some();
     let mut waiting = Waiting {

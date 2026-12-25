@@ -77,6 +77,26 @@ fn a_project_without_settings_gets_every_hook_and_no_status_line() {
         edits["hooks"][0]["command"],
         forwarder.command("guard", "PreToolUse")
     );
+    let rest = &written["hooks"]["PreToolUse"][3];
+    assert_eq!(rest["hooks"], json!([rest["hooks"][0]]));
+    assert_eq!(rest["hooks"][0]["async"], Value::Null);
+    assert_eq!(
+        rest["hooks"][0]["command"],
+        forwarder.command("guard", "PreToolUse")
+    );
+    let matcher = rest["matcher"].as_str().unwrap();
+    let passed = matcher.strip_prefix("^(?!(").unwrap();
+    let passed = passed.strip_suffix(")$)").unwrap();
+    let passed: Vec<&str> = passed.split('|').collect();
+    for tool in ["Bash", "Write", "Read", "AskUserQuestion", "ExitPlanMode"] {
+        assert!(
+            passed.contains(&tool),
+            "{tool} is held twice or for nothing"
+        );
+    }
+    for tool in ["WebFetch", "Artifact", "mcp__github__merge_pull_request"] {
+        assert!(!passed.contains(&tool), "{tool} never reaches the guard");
+    }
     assert_eq!(
         written["hooks"]["SessionStart"][0]["hooks"][0]["async"],
         true

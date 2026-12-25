@@ -32,7 +32,7 @@ const PEOPLE_WRITE_THERE: [&str; 24] = [
     "youtrack",
     "zendesk",
 ];
-const QUIET_TOOLS: [&str; 28] = [
+pub const QUIET_TOOLS: [&str; 28] = [
     "Agent",
     "AskUserQuestion",
     "BashOutput",

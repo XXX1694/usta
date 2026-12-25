@@ -15,7 +15,7 @@ use tokio::sync::Notify;
 use crate::agent::Agent;
 use crate::denial::asked;
 use crate::describe::guard_of;
-use crate::event::{HookEvent, HookKind};
+use crate::event::{HookEvent, HookKind, ToolCall};
 use crate::foreign::does_more_than_read;
 use crate::{orchestrator_guard, window_guard};
 
@@ -70,39 +70,47 @@ impl Guards {
         told.ok()
     }
 
-    pub(crate) async fn refusal(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
+    pub(crate) async fn verdict(&self, session: SessionId, event: &HookEvent) -> Verdict {
         let HookKind::PreToolUse(call) = &event.kind else {
-            return None;
+            return Verdict::default();
         };
-        let window = window_guard::verdict(&call.tool_input);
-        if window.is_some() || !Agent::of(&event.common).is_main() {
-            return window;
+        if let Some(ban) = window_guard::verdict(&call.tool_input) {
+            return Verdict::refuses(ban);
         }
-        let ban = orchestrator_guard::verdict(&call.tool_name, &call.tool_input)?;
         let duty = self.duty(session).await;
-        duty.is_some_and(|duty| duty.hands_over).then_some(ban)
+        let hands_over = duty.as_ref().is_some_and(|duty| duty.hands_over);
+        if hands_over && Agent::of(&event.common).is_main() {
+            let ban = orchestrator_guard::verdict(&call.tool_name, &call.tool_input);
+            if let Some(ban) = ban {
+                return Verdict::refuses(ban);
+            }
+        }
+        let reason = match &duty {
+            Some(duty) => duty.asks(event, call).await,
+            None => {
+                let guard = guard_of(&call.tool_name, &call.tool_input, Place::default());
+                reason(guard, None)
+            }
+        };
+        Verdict {
+            refusal: None,
+            question: reason.map(|reason| asked(&reason)),
+        }
     }
+}
 
-    pub(crate) async fn question(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
-        let HookKind::PreToolUse(call) = &event.kind else {
-            return None;
-        };
-        let (tool, input) = (&call.tool_name, &call.tool_input);
-        let Some(duty) = self.duty(session).await else {
-            let guard = guard_of(tool, input, Place::default());
-            return reason(guard, None).map(|reason| asked(&reason));
-        };
-        let at = event.common.cwd.as_deref();
-        let real = duty.real_folder(at).await;
-        let place = Place {
-            folder: Some(real.as_deref().unwrap_or(&duty.folder)),
-            at,
-            own_branch: duty.own_branch.as_deref(),
-        };
-        let strangers = duty.strangers.as_ref();
-        let strangers = strangers.filter(|_| does_more_than_read(tool, input, place));
-        let reason = reason(guard_of(tool, input, place), strangers);
-        reason.map(|reason| asked(&reason))
+#[derive(Default)]
+pub(crate) struct Verdict {
+    pub(crate) refusal: Option<Value>,
+    pub(crate) question: Option<Value>,
+}
+
+impl Verdict {
+    fn refuses(ban: Value) -> Self {
+        Self {
+            refusal: Some(ban),
+            question: None,
+        }
     }
 }
 
@@ -117,6 +125,20 @@ fn reason(guard: Option<Guard>, strangers: Option<&Strangers>) -> Option<String>
 }
 
 impl Duty {
+    async fn asks(&self, event: &HookEvent, call: &ToolCall) -> Option<String> {
+        let (tool, input) = (&call.tool_name, &call.tool_input);
+        let at = event.common.cwd.as_deref();
+        let real = self.real_folder(at).await;
+        let place = Place {
+            folder: Some(real.as_deref().unwrap_or(&self.folder)),
+            at,
+            own_branch: self.own_branch.as_deref(),
+        };
+        let strangers = self.strangers.as_ref();
+        let strangers = strangers.filter(|_| does_more_than_read(tool, input, place));
+        reason(guard_of(tool, input, place), strangers)
+    }
+
     async fn real_folder(&self, at: Option<&Path>) -> Option<PathBuf> {
         let at = at.filter(|at| !at.starts_with(&self.folder))?;
         let real = tokio::fs::canonicalize(&self.folder).await.ok()?;
