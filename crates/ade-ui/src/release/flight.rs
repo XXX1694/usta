@@ -71,6 +71,8 @@ pub(super) fn keeps_its_place(slot: &Slot) -> impl IntoElement + use<> {
         |_, (), _, _| {},
     )
     .absolute()
+    .top_0()
+    .left_0()
     .size_full()
 }
 
@@ -96,6 +98,8 @@ pub(super) fn over_the_sidebar(
         },
     )
     .absolute()
+    .top_0()
+    .left_0()
     .size_full()
 }
 
