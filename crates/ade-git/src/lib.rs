@@ -79,6 +79,7 @@ pub use remote::{
     compare_url, has_met_origin, has_origin, home_page, origin_address, push, restore_origin,
     set_origin,
 };
+pub use repo::root_of;
 pub use revert::{Reverted, restore, revert_hunk};
 pub use run::isolate;
 pub use seed::cache_env;
