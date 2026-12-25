@@ -78,8 +78,8 @@ impl Drive {
         let proofs = proofs.cloned().unwrap_or_default();
         let private_files = private_files_of(&proofs);
         let left_a_command = self.left_a_command.contains(&id);
-        let answer = task.session_id.and_then(|it| self.said.get(&it));
-        let answer = answer.filter(|answer| **answer != task.text).cloned();
+        let last = task.session_id.and_then(|it| self.said.get(&it));
+        let last = last.filter(|last| **last != task.text).cloned();
         let root = session.map(|session| session.project_root.clone());
         let begun = self.copies.heads.get(&id).cloned().zip(root);
         let made = self.desk.asks(move |store| {
@@ -92,7 +92,7 @@ impl Drive {
                 was_alone,
                 left_a_command,
                 changed_nothing,
-                said: answer,
+                said: last,
             };
             let morning = Morning::of(&task, facts, time::now());
             store.keep_morning(&morning)?;
