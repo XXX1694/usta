@@ -14,6 +14,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
 use super::agent::SCRIPT_NAME;
+use crate::demo_ground::DemoGround;
 use crate::prefs;
 use crate::trash::Trash;
 
@@ -51,9 +52,31 @@ struct Asked {
     person: Person,
     lead: Option<&'static str>,
     last: Option<Last>,
+    demo: Option<DemoGround>,
 }
 
 impl Asked {
+    fn in_the_demo(mut self) -> Self {
+        let Some(ground) = self.demo.take() else {
+            return self;
+        };
+        if let Err(error) = ground.lay() {
+            tracing::warn!(%error, "the files of the demo could not be written");
+        }
+        self.person = Person {
+            home: ground.person,
+            config: None,
+        };
+        self.last = Some(Last {
+            id: SessionId::new(),
+            is_in_the_project: false,
+            transcript: Some(ground.talk),
+            begun: ade_core::time::now(),
+        });
+        self.root = ground.root;
+        self
+    }
+
     fn look(self) -> Looked {
         let config = self.person.config.as_deref();
         let places = Places::around(&self.root, &self.person.home, config);
@@ -145,8 +168,9 @@ impl Cockpit {
                 .then(|| told_to_the_lead(prefs.team_by_size)),
             last: self.last_session_of(project, &root),
             root,
+            demo: self.demo_ground.clone(),
         };
-        Some(cx.background_spawn(async move { asked.look() }))
+        Some(cx.background_spawn(async move { asked.in_the_demo().look() }))
     }
 
     pub fn keep_clash_quiet(

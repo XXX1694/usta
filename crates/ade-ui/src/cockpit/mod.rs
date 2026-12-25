@@ -111,6 +111,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
 use crate::signal::Turns;
 use crate::terminals::Terminals;
@@ -175,6 +176,7 @@ pub struct Cockpit {
     devices: devices::Devices,
     desk: Entity<Desk>,
     person: Option<Person>,
+    demo_ground: Option<DemoGround>,
     decided: decisions::Decisions,
     small: small::Small,
     stand_ins: stand_in::StandIns,
@@ -247,6 +249,7 @@ impl Cockpit {
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
             person: None,
+            demo_ground: None,
             decided: decisions::Decisions::default(),
             small: small::Small::default(),
             stand_ins: stand_in::StandIns::default(),
@@ -257,6 +260,10 @@ impl Cockpit {
                 setups,
             ],
         }
+    }
+
+    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
+        self.demo_ground = ground;
     }
 
     pub fn use_person(&mut self, person: Option<Person>) {

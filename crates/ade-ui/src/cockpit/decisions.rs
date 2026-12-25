@@ -75,7 +75,16 @@ impl Cockpit {
                 }
             }
         }
-        let read = cx.background_spawn(async move { all_in(places) });
+        let demo = self.demo_ground.clone().zip(places.first().cloned());
+        let read = cx.background_spawn(async move {
+            let Some((ground, (project, _))) = demo else {
+                return all_in(places);
+            };
+            if let Err(error) = ground.lay() {
+                tracing::warn!(%error, "the files of the demo could not be written");
+            }
+            all_in(vec![(project, ground.root)])
+        });
         self.decided.looking = Some(cx.spawn(async move |this, cx| {
             let known = read.await;
             this.update(cx, |this, cx| {
