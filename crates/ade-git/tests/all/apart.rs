@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use ade_core::Moment;
-use ade_git::{Apart, Checkpoints, Stand};
+use ade_git::{Apart, ChangeKind, Checkpoints, Stand};
 
 use crate::support::{Repo, git};
 
@@ -77,6 +77,20 @@ fn equal_states_are_one_and_the_last_is_what_lies_there_now() {
     let counted = kept(&repo.root);
     let counted = counted.counted_between(&stands[0].tree, &stands[1].tree);
     assert_eq!(counted.unwrap().len(), 3);
+    let edits = kept(&repo.root);
+    let edits = edits.edits_between(&stands[0].tree, &stands[1].tree);
+    let told: Vec<(String, ChangeKind, u32, u32)> = edits
+        .unwrap()
+        .into_iter()
+        .map(|file| (file.path, file.kind, file.added, file.removed))
+        .collect();
+    let file = |name: &str| format!("app/src/{name}");
+    let wanted = [
+        (file("cart.rs"), ChangeKind::Modified, 1, 1),
+        (file("new.rs"), ChangeKind::Added, 1, 0),
+        (file("old.rs"), ChangeKind::Deleted, 0, 1),
+    ];
+    assert_eq!(told, wanted);
 }
 
 #[test]
