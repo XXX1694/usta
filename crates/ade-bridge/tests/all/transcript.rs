@@ -208,8 +208,8 @@ async fn a_last_message_that_was_read_before_a_late_hook_is_told_once() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("session.jsonl");
     let send = async |rig: &support::Rig, name: &str, extra: Value| {
-        let sent = rig.send(&format!("/notify/{name}"), &hook(name, &path, extra));
-        assert_eq!(sent.await.0, 204);
+        let (door, body) = (format!("/notify/{name}"), hook(name, &path, extra));
+        assert_eq!(rig.send(&door, &body).await.0, 204);
     };
     send(&rig, "SessionStart", json!({ "source": "startup" })).await;
     for asked in ["List the files", "Once more"] {
