@@ -5,7 +5,7 @@ use gpui_kit::component::{ActiveTheme, Disableable, Icon, StyledExt, h_flex, v_f
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Hsla, Pixels, SharedString, Svg, div, svg};
 
-use crate::berkut::{self, Ink, Mood, berkut};
+use crate::berkut::{self, Ink, Mood, Shown, berkut};
 use crate::fill;
 use crate::look::ActiveLook as _;
 use crate::marks::SHELL_ICON;
@@ -79,17 +79,25 @@ pub fn toiling_mark(
     id: impl Into<ElementId>,
     cx: &App,
 ) -> AnyElement {
+    living_mark(agent, Shown::of(toil), side, id, cx)
+}
+
+pub fn living_mark(
+    agent: AgentKind,
+    shown: Shown,
+    side: Pixels,
+    id: impl Into<ElementId>,
+    cx: &App,
+) -> AnyElement {
     if agent == AgentKind::Shell {
         return glyph(SHELL_ICON, size::ICON.px(), true, cx).into_any_element();
     }
     let id = id.into();
     let phase = berkut::phase(&id);
     let ink = ink(cx.theme().ring, cx);
-    if cx.reduce_motion() {
-        return berkut(side, ink, Mood::Still).into_any_element();
-    }
+    let Shown { toil, seen, done } = shown;
     let ink = match toil {
-        Toil::Thinks | Toil::Waits | Toil::Checks if !cx.look().is_dark => Ink {
+        Toil::Thinks | Toil::Waits if !cx.look().is_dark => Ink {
             body: fill::idle(cx),
             spark: cx.look().accent.mark,
             is_dense: true,
@@ -97,18 +105,22 @@ pub fn toiling_mark(
         },
         _ => ink,
     };
+    if cx.reduce_motion() {
+        return berkut(side, ink, Mood::at_rest(toil, done)).into_any_element();
+    }
     in_time(motion::MARK, move |at| {
-        let mood = Mood::At(toil, (at + phase).fract());
-        berkut(side, ink, mood).into_any_element()
+        let mood = Mood::at_work(toil, done, (at + phase).fract());
+        let mark = div().flex_none().opacity(seen);
+        mark.child(berkut(side, ink, mood)).into_any_element()
     })
     .into_any_element()
 }
 
-pub fn waiting_mark(agent: AgentKind, side: Pixels, cx: &App) -> AnyElement {
+pub fn waiting_mark(agent: AgentKind, side: Pixels, lid: f32, cx: &App) -> AnyElement {
     if agent == AgentKind::Shell {
         return glyph(SHELL_ICON, side, true, cx).into_any_element();
     }
-    berkut(side, ink(fill::waiting(cx), cx), Mood::Still).into_any_element()
+    berkut(side, ink(fill::waiting(cx), cx), Mood::Asks { lid }).into_any_element()
 }
 
 pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -> AnyElement {
@@ -118,7 +130,7 @@ pub fn still_mark(agent: AgentKind, status: AgentStatus, proud: f32, cx: &App) -
     let theme = cx.theme();
     let (color, mood) = match status {
         AgentStatus::Working => (theme.ring, Mood::Still),
-        AgentStatus::NeedsYou => (fill::waiting(cx), Mood::Still),
+        AgentStatus::NeedsYou => (fill::waiting(cx), Mood::Asks { lid: 0.0 }),
         AgentStatus::ReadyForReview => (theme.ring, Mood::Proud(proud)),
         _ => (theme.muted_foreground, Mood::Still),
     };

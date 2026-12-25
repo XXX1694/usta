@@ -28,6 +28,7 @@ mod items;
 mod jump;
 mod keys;
 mod leaving;
+mod life;
 pub(crate) mod notice;
 mod pages;
 mod prompt;
@@ -136,6 +137,7 @@ pub struct SessionView {
     notice: notice::NoticeState,
     blank: blank::Blank,
     keeping: unsent::Keeping,
+    life: life::Life,
     _subscriptions: [Subscription; 9],
 }
 
@@ -249,6 +251,7 @@ impl SessionView {
             notice: notice::NoticeState::default(),
             blank: blank::Blank::default(),
             keeping: unsent::Keeping::default(),
+            life: life::Life::default(),
             _subscriptions: subscriptions,
         }
     }

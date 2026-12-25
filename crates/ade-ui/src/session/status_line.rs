@@ -41,7 +41,8 @@ impl SessionView {
         let elapsed = self.turn_took(session.id, cx).or(since).unwrap_or_default();
         let awaited = self.cockpit.read(cx).awaited();
         let counted = awaited.map(|awaited| awaited.of_claude());
-        let at_work = thinking::thinking_bar(session, elapsed, counted, sheet, cx);
+        let shown = self.sign_now(session, cx);
+        let at_work = thinking::thinking_bar(session, elapsed, counted, shown, sheet, cx);
         let notice = self.notice(session, sheet, cx);
         let quiet = match (&at_work, &notice) {
             (None, None) => line(self.cockpit.read(cx), session, cx),
@@ -54,17 +55,23 @@ impl SessionView {
             self.wait_for_news(session, cx);
         }
         let waits = match (&at_work, &notice) {
-            (None, None) => self.waiting(session, sheet, cx),
+            (None, None) => self.waiting(session, sheet, window, cx),
             _ => None,
         };
+        if waits.is_none() {
+            self.eye_rests(session.id);
+        }
         let done = match (&at_work, &notice, &quiet) {
             (None, None, None) if waits.is_none() => self.finished(session),
             _ => None,
         };
         let done = done.map(|done| thinking::done_line(session, done, sheet, window, cx));
+        let starts = matches!(quiet, Some(Line::Starting | Line::StillStarting(_)));
+        if at_work.is_none() && !starts {
+            self.sign_rests(session.id);
+        }
         let quiet = quiet.map(|line| {
-            let starts = matches!(line, Line::Starting | Line::StillStarting(_));
-            let alive = starts.then(|| thinking::sign_of_life(session, cx));
+            let alive = starts.then(|| thinking::sign_of_life(session, shown, cx));
             sheet.row(alive, self.quiet_line(session, &line, cx))
         });
         h_flex()
@@ -88,6 +95,7 @@ impl SessionView {
         &mut self,
         session: &TaskSession,
         sheet: Sheet,
+        window: &Window,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let timeline = self.cockpit.read(cx).state().timeline(session.id)?;
@@ -99,7 +107,8 @@ impl SessionView {
         if !cx.reduce_motion() {
             self.keep_the_clock(cx);
         }
-        Some(thinking::waiting_line(session, waited, sheet, cx))
+        let lid = self.lid_now(session.id, window, cx);
+        Some(thinking::waiting_line(session, (waited, lid), sheet, cx))
     }
 
     fn quiet_line(&self, session: &TaskSession, line: &Line, cx: &Context<Self>) -> AnyElement {

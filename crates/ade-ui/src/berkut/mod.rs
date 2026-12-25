@@ -1,4 +1,9 @@
+mod asks;
+mod checks;
+mod reads;
 mod shape;
+mod small;
+mod turn;
 
 use std::f32::consts::TAU;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -7,12 +12,14 @@ use std::sync::LazyLock;
 use ade_core::Toil;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Bounds, Canvas, ContentMask, ElementId, Hsla, Pixels, Point, Window, canvas, fill,
-    linear_color_stop, linear_gradient, point, px, size,
+    Bounds, Canvas, ContentMask, ElementId, Hsla, Pixels, Point, Window, canvas, fill, point, px,
+    size,
 };
 
 use crate::tokens::mix;
 use shape::{FEATHERS, Frame, HIGH, PUPIL, Spot, Stance, inside, span};
+pub use small::small_sign;
+pub use turn::{Blink, Shown, Turn};
 
 const FEW_ROWS: usize = 6;
 const ROWS: usize = 10;
@@ -40,21 +47,14 @@ const RESTING: f32 = 0.5;
 const WARM: f32 = 0.6;
 const SWAY: f32 = 10.0;
 const LOOSE: [f32; FEATHERS] = [0.7, 1.0, 1.05, 0.8, 0.4];
-const LINES: usize = 4;
-const HIGHEST: f32 = -12.0;
-const LINE: f32 = 14.0;
-const LEVEL: f32 = 9.0;
-const JUMPS: f32 = 0.8;
-const FOLLOWS: f32 = 0.22;
-const SPREAD: f32 = 10.0;
-const REACH: f32 = 370.0;
-const NEAR: f32 = 0.7;
-const BEAM: f32 = 0.9;
 const PHASE_BITS: u64 = 0xffff;
 const PHASE_SCALE: f32 = 65_536.0;
 const DIMMED: f32 = 0.52;
 const HALOS: [(f32, f32); 3] = [(150.0, 0.14), (104.0, 0.2), (66.0, 0.3)];
 const FLASH: f32 = 0.9;
+const ALL_READ: f32 = 0.9;
+const HALF_WRITTEN: f32 = 0.3;
+const MID_THOUGHT: f32 = 0.45;
 
 struct Grid {
     pitch: f32,
@@ -105,7 +105,30 @@ impl Grid {
 pub enum Mood {
     Still,
     At(Toil, f32),
+    Checked { light: Option<f32>, done: f32 },
+    Asks { lid: f32 },
     Proud(f32),
+}
+
+impl Mood {
+    pub fn at_work(toil: Toil, done: f32, at: f32) -> Self {
+        match toil {
+            Toil::Checks => Self::Checked {
+                light: Some(at),
+                done,
+            },
+            toil => Self::At(toil, at),
+        }
+    }
+
+    pub fn at_rest(toil: Toil, done: f32) -> Self {
+        match toil {
+            Toil::Checks => Self::Checked { light: None, done },
+            Toil::Reads => Self::At(toil, ALL_READ),
+            Toil::Writes => Self::At(toil, HALF_WRITTEN),
+            Toil::Thinks | Toil::Waits => Self::At(toil, MID_THOUGHT),
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -134,11 +157,14 @@ pub fn berkut(extent: Pixels, ink: Ink, mood: Mood) -> Canvas<()> {
 fn paint(origin: Point<Pixels>, side: Pixels, ink: Ink, mood: Mood, window: &mut Window) {
     match mood {
         Mood::Still => body(&frame(origin, side, Stance::default()), ink.body, window),
-        Mood::At(Toil::Thinks | Toil::Waits | Toil::Checks, at) => {
-            thinks(origin, side, ink, at, window)
-        }
-        Mood::At(Toil::Reads, at) => reads(origin, side, ink, at, window),
+        Mood::At(Toil::Thinks | Toil::Waits, at) => thinks(origin, side, ink, at, window),
+        Mood::At(Toil::Reads, at) => reads::reads(origin, side, ink, at, window),
         Mood::At(Toil::Writes, at) => writes(origin, side, ink, at, window),
+        Mood::At(Toil::Checks, at) => checks::checks(origin, side, ink, (Some(at), 0.0), window),
+        Mood::Checked { light, done } => {
+            checks::checks(origin, side, ink, (light, done), window);
+        }
+        Mood::Asks { lid } => asks::asks(origin, side, ink, lid, window),
         Mood::Proud(at) => proud(origin, side, ink, at, window),
     }
 }
@@ -267,45 +293,6 @@ fn thinks(origin: Point<Pixels>, side: Pixels, ink: Ink, at: f32, window: &mut W
     eye(&frame, ink.spark.opacity(lift(0.0, at)), window);
 }
 
-struct Glance {
-    aim: f32,
-    reach: f32,
-}
-
-fn glance(at: f32) -> Glance {
-    let now = at.rem_euclid(1.0) * LINES as f32;
-    let line = (now as usize).min(LINES - 1);
-    let part = now - line as f32;
-    let jump = smooth((part - JUMPS) / (1.0 - JUMPS));
-    let height = |line: usize| HIGHEST + LINE * (line % LINES) as f32;
-    let along = smooth(part / JUMPS) * (1.0 - jump);
-    Glance {
-        aim: height(line) + (height(line + 1) - height(line)) * jump,
-        reach: REACH * (NEAR + (1.0 - NEAR) * along),
-    }
-}
-
-fn reads(origin: Point<Pixels>, side: Pixels, ink: Ink, at: f32, window: &mut Window) {
-    let Glance { aim, reach } = glance(at);
-    let stance = Stance {
-        tilt: (aim - LEVEL) * FOLLOWS,
-        ..Stance::default()
-    };
-    let frame = frame(origin, side, stance);
-    if let Some(beam) = frame.beam(aim, SPREAD, reach) {
-        window.paint_path(
-            beam,
-            linear_gradient(
-                90.0,
-                linear_color_stop(ink.spark.opacity(BEAM), 0.0),
-                linear_color_stop(ink.body.opacity(0.0), 1.0),
-            ),
-        );
-    }
-    body(&frame, ink.body, window);
-    eye(&frame, ink.spark, window);
-}
-
 fn proud(origin: Point<Pixels>, side: Pixels, ink: Ink, at: f32, window: &mut Window) {
     let frame = frame(origin, side, Stance::default());
     let lit = smooth((at - 0.12) / 0.2);
@@ -378,8 +365,6 @@ mod tests {
         for away in [0.0, 0.5, 1.0] {
             assert!(lift(away, 0.0) < 0.01 && lift(away, 1.0) < 0.01);
         }
-        assert!((glance(0.0).aim - glance(1.0).aim).abs() < f32::EPSILON);
-        assert!((glance(0.0).reach - glance(0.9999).reach).abs() < 1.0);
     }
 
     #[test]
