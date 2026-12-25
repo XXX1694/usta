@@ -210,10 +210,15 @@ impl Usta {
     }
 
     fn does(&self, order: &str) {
-        until(order, || {
-            let told = self.tries(order)?;
-            (told["ok"] == json!(true)).then_some(())
-        });
+        let begun = Instant::now();
+        loop {
+            let told = self.tries(order);
+            if told.as_ref().is_some_and(|told| told["ok"] == json!(true)) {
+                return;
+            }
+            assert!(begun.elapsed() < PATIENCE, "{order}: {told:?}");
+            sleep(A_LOOK);
+        }
     }
 
     fn opens_the_form(&self) {
