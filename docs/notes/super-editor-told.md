@@ -1,0 +1,5 @@
+## Progress
+
+- 2026-12-25. **Every saved line that is gone is told (C-05).** The race failed once on a slow Mac of GitHub: "nobody told of theirs 0". Its seed gives the whole story: the agent wrote a line at the end of the file that the save was just exchanging, it came to the person a moment later (`Taken::late`) and was saved with the next save; then the agent wrote over it what it had read before that save. In that run the answer did name both places, only the race did not listen. But when the agent's line stands in the same place, the answer was silent for every file but a private one.
+- `Basis::meets` names every place now whose saved lines are gone (`Overwritten::places`), and says of each whether it is what it was before the save (`is_as_before`): then the agent surely wrote from an old copy. Otherwise he may as well have rewritten the lines on purpose; that deserves a quieter word on the screen, not silence.
+- The race asks for it: in the lanes with an open tab every line that left the screen, of the person or of the agent, has to be named.
