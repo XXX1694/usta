@@ -117,7 +117,7 @@ pub fn stand_at_a_host(cx: &mut TestAppContext) -> (Stand, &mut VisualTestContex
     let bus = EventBus::default();
     stand
         .runtime
-        .spawn(async move { ade_host::run(&own, bus, NEVER, || {}).await });
+        .spawn(async move { ade_host::run(&own, None, bus, NEVER, || {}).await });
     stand.links();
     (stand, cx)
 }

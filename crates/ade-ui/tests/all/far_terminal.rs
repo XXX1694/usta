@@ -29,7 +29,9 @@ impl Far {
         let place = Place::of(folder.path());
         std::fs::create_dir_all(&place.folder).unwrap();
         let own = place.clone();
-        runtime.spawn(async move { ade_host::run(&own, EventBus::default(), NEVER, || {}).await });
+        runtime.spawn(
+            async move { ade_host::run(&own, None, EventBus::default(), NEVER, || {}).await },
+        );
         while !place.socket.exists() {
             std::thread::sleep(Duration::from_millis(5));
         }
