@@ -1,3 +1,4 @@
+use std::any::type_name;
 use std::fmt::{self, Debug, Formatter};
 
 use serde_json::json;
@@ -30,8 +31,6 @@ impl Drop for Applying {
 
 impl Debug for Applying {
     fn fmt(&self, to: &mut Formatter<'_>) -> fmt::Result {
-        to.debug_struct("Applying")
-            .field("waits", &self.0.is_some())
-            .finish()
+        to.write_str(type_name::<Self>())
     }
 }
