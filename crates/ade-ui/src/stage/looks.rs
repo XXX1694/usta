@@ -4,7 +4,7 @@ use std::sync::Arc;
 use ade_board::{
     LaneIs, LaneState, Look, Pair, Rect, RunIs, RunState, Stands, StepIs, StepState, changed,
 };
-use ade_core::SessionId;
+use ade_core::{Scene, SessionId};
 use ade_devices::{DemoPhone, Device};
 use gpui_kit::{App, AppContext as _, Entity};
 use image::{Rgb, RgbImage};
@@ -128,7 +128,10 @@ fn comparison() -> Option<Comparison> {
     Some(Comparison::new(Arc::new(run), pairs))
 }
 
-pub(super) fn set(session: SessionId, cockpit: &Entity<Cockpit>, cx: &mut App) {
+pub(super) fn set(scene: Scene, shown: Option<SessionId>, cockpit: &Entity<Cockpit>, cx: &mut App) {
+    let Some(session) = shown.filter(|_| scene == Scene::Looks) else {
+        return;
+    };
     let made = cx.background_spawn(async move { comparison() });
     let cockpit = cockpit.downgrade();
     cx.spawn(async move |cx| {

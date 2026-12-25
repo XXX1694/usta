@@ -1,5 +1,8 @@
+mod painted;
+mod traits;
+
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Barrier, Mutex};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ade_board::{
@@ -9,26 +12,9 @@ use ade_board::{
 use ade_devices::live::{Area, Feed, Grip, Live, Memory, Picture, Source};
 use ade_devices::{Before, Bounds, Frame, Node, Setting, Target};
 
-pub const PASSWORD: &str = "hunter2-никому";
+pub use self::traits::Traits;
 
-#[derive(Clone, Default)]
-pub struct Traits {
-    pub sign_in: Option<&'static str>,
-    pub total: Option<&'static str>,
-    pub lacks: Option<&'static str>,
-    pub slow: Duration,
-    pub refuses: Option<&'static str>,
-    pub keeps: Option<&'static str>,
-    pub breaks: bool,
-    pub crashes: bool,
-    pub will_not_start: bool,
-    pub meets: Option<Arc<Barrier>>,
-    pub paints: Option<[u8; 3]>,
-    pub ticks: bool,
-    pub wide: u32,
-    pub mood: &'static str,
-    pub hides_the_button: bool,
-}
+pub const PASSWORD: &str = "hunter2-никому";
 
 pub type Log = Arc<Mutex<Vec<String>>>;
 
@@ -188,18 +174,7 @@ impl Seat for Phone {
 
     fn still(&mut self) -> Result<Frame, String> {
         self.taken += 1;
-        let (clock, wide) = (
-            self.traits.ticks && self.taken.is_multiple_of(2),
-            self.traits.wide,
-        );
-        let button = self.traits.paints.unwrap_or([9, 90, 200]);
-        let picture = image::RgbImage::from_fn(200 + wide, 400, |x, y| {
-            image::Rgb(match (x, y) {
-                (10..60, 4..16) if clock => [20, 20, 20],
-                (20..180, 200..240) => button,
-                _ => [250, 250, 250],
-            })
-        });
+        let picture = painted::screen(&self.traits, self.taken);
         let mut bytes = std::io::Cursor::new(Vec::new());
         picture
             .write_to(&mut bytes, image::ImageFormat::Png)
@@ -208,14 +183,7 @@ impl Seat for Phone {
     }
 
     fn private(&mut self) -> Result<Vec<Area>, String> {
-        let button = Area {
-            left: 0.1,
-            top: 0.5,
-            width: 0.8,
-            height: 0.1,
-        };
-        let hides = self.traits.hides_the_button;
-        Ok(hides.then_some(button).into_iter().collect())
+        Ok(painted::hidden(&self.traits))
     }
 
     fn mood(&mut self) -> String {
