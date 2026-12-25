@@ -114,10 +114,13 @@ ade-host/src/windows.rs
 ade-host/src/wire/
 ade-mcp/
 ade-project/src/concern.rs
+ade-project/src/decisions.rs
 ade-project/src/detect.rs
 ade-project/src/ended.rs
 ade-project/src/frontmatter.rs
 ade-project/src/ground.rs
+ade-project/src/knowledge/clash/
+ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
 ade-project/src/suggest.rs
 ade-release/src
@@ -131,6 +134,8 @@ ade-services/src/mcp.rs
 ade-services/src/mcp/
 ade-services/src/pipe.rs
 ade-services/src/ssh.rs
+ade-small/src/job.rs
+ade-small/src/battery.rs
 ade-terminal/
 ade-ui/src/about/details.rs
 ade-ui/src/app.rs
@@ -140,6 +145,8 @@ ade-ui/src/carried/native.rs
 ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
+ade-ui/src/demo_ground.rs
+ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/fault/git/asks.rs
 ade-ui/src/stage/forge.rs
 ade-ui/src/fault/report.rs
