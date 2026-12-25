@@ -200,6 +200,7 @@ impl Scene {
             if is_away {
                 teller.rested();
             }
+            teller.proves();
             events.extend(teller.take_events());
             if role.turn > 0 {
                 let turn = Duration::from_secs(u64::from(role.turn));

@@ -1,9 +1,12 @@
 use super::beat::{Beat, Cue, Move, Role, Who};
 use super::others::{CURRENCY, WIDGET};
 use super::teller::Teller;
+use crate::bus::BusEvent;
 use crate::demo::harbor_fixes::CURRENCY_PICKER;
 use crate::demo::script::Step;
+use crate::proof::Proof;
 use crate::session::{AgentStatus, GateStatus};
+use crate::trace::TraceKind;
 
 const MINUTE: u32 = 60;
 pub(super) const LEFT: u32 = 200 * MINUTE;
@@ -78,13 +81,39 @@ pub(super) const WINNING: Role = Role {
 };
 
 impl Teller {
-    pub(super) fn rested(&mut self) {
+    fn is_at_rest(&self) -> bool {
         let status = self.session.agent_status;
-        if matches!(
+        matches!(
             status,
             AgentStatus::ReadyForReview | AgentStatus::GateFailed
-        ) {
+        )
+    }
+
+    pub(super) fn rested(&mut self) {
+        if self.is_at_rest() {
             self.session.rested_at = Some(self.session.updated_at);
         }
+    }
+
+    pub(super) fn proves(&mut self) {
+        let proof = self.proof().filter(|_| self.is_at_rest());
+        self.traces.extend(proof);
+    }
+
+    fn proof(&self) -> Option<BusEvent> {
+        let told = self.traces.iter().filter_map(|event| match event {
+            BusEvent::Trace(trace) => Some(trace),
+            _ => None,
+        });
+        let told: Vec<_> = told.collect();
+        let asked = told
+            .iter()
+            .rposition(|trace| trace.kind == TraceKind::Prompt)?;
+        let (asked, since) = (told[asked], &told[asked + 1..]);
+        let mut proof = Proof::begins(self.session.id, &asked.summary, asked.started_at);
+        since.iter().for_each(|trace| proof.hear(trace));
+        proof
+            .says_something()
+            .then(|| BusEvent::Proof(proof.into()))
     }
 }
