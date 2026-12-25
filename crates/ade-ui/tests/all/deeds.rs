@@ -12,7 +12,7 @@ use crate::support::wakeups::live_for;
 use crate::support::{frame, open, wait_until};
 use crate::tongues::CRATE;
 
-const KEYS_IN_ZED: [usize; 15] = [2, 3, 5, 2, 3, 2, 1, 3, 3, 5, 2, 1, 4, 3, 1];
+const KEYS_IN_ZED: [usize; 15] = [2, 3, 5, 2, 3, 2, 1, 3, 3, 5, 2, 2, 4, 3, 1];
 const SHOP: [&str; 3] = ["lib/basket.dart", "lib/total.dart", "README.md"];
 const TEXT: &str = "one\ntwo\none\ntwo\none\nsix\n";
 const SETTLES: Duration = Duration::from_millis(600);
