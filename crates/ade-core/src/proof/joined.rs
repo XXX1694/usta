@@ -33,14 +33,8 @@ impl Proof {
             self.seen.retain(|known| known.what != seen.what);
             self.seen.push(seen);
         }
-        let changed_at = self.changed_at;
-        let is_before = |at| changed_at.is_some_and(|changed| at < changed);
-        let checks = self.checks.iter_mut().chain(&mut self.ran);
-        for check in checks {
-            check.is_outdated |= is_before(check.started_at);
-        }
-        for seen in &mut self.seen {
-            seen.is_outdated |= is_before(seen.at);
+        if let Some(changed) = self.changed_at {
+            self.may_have_changed(changed);
         }
     }
 }
@@ -63,6 +57,8 @@ mod tests {
             started_at: at,
             is_outdated: false,
             is_from_earlier: false,
+            suites: Vec::new(),
+            is_part: false,
         }
     }
 

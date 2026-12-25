@@ -56,7 +56,7 @@ ru = "Добавить"
 
 [use_all]
 en = "Use all"
-ru = "Взять все"
+ru = "Добавить все"
 
 [suggested]
 en = "Suggested"
@@ -72,7 +72,7 @@ ru = "Ещё идут"
 
 [limits]
 en = "Limits"
-ru = "Пределы"
+ru = "Ограничения"
 
 [name_takes_lowercase_letters]
 en = "The name takes lowercase letters, digits and dashes only."
@@ -300,7 +300,7 @@ ru = "Запуск"
 
 [to_use]
 en = "Use"
-ru = "Взять"
+ru = "Выбрать"
 
 [preview_address]
 en = "Preview address"
@@ -368,7 +368,7 @@ ru = "Обновить"
 
 [limit]
 en = "Limit"
-ru = "Предел"
+ru = "Ограничение"
 
 [cannot_be_a_skill_name]
 with = ["name"]
@@ -459,7 +459,7 @@ ru = "{minutes} мин {seconds} с"
 [use_this]
 with = ["command"]
 en = "Use {command}"
-ru = "Взять {command}"
+ru = "Выбрать {command}"
 
 [writes_the_file]
 with = ["file"]

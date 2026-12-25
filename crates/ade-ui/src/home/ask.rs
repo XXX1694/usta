@@ -172,8 +172,12 @@ impl Ask {
         let grant = wants.grant.as_ref().filter(|_| is_whole);
         let grant = grant.map(|grant| asker.granted(grant, window, cx));
         let answer = (options.is_none() && grant.is_none()).then(|| {
+            let label = match wants.command {
+                Some(_) => say::team::read_in_the_chat(),
+                None => entry.way(),
+            };
             let way = to_the_chat(ids::home_answer(id), cockpit, id)
-                .label(entry.way())
+                .label(label)
                 .offered(cx.theme().foreground, cx)
                 .min_w(leaf::ACTION);
             h_flex().pt(space::S3).child(way)

@@ -34,6 +34,17 @@ fn the_first_session_that_is_opened_can_be_written_to_at_once(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn a_session_opened_from_home_can_be_written_to_at_once(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let (_, running, _, events) = world();
+    feed(&shell, cx, events);
+    frame(cx);
+    click(ids::home_card(running.id), cx);
+    write("ship it", cx);
+    assert_eq!(written(&shell, cx), "ship it");
+}
+
+#[gpui_kit::test]
 fn a_session_opened_over_a_text_leaves_the_keyboard_there(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = review::desk(&shell, cx);

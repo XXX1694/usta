@@ -8,11 +8,11 @@ ru = "Показать боковую панель"
 
 [next_that_needs_you]
 en = "Next that needs you"
-ru = "Где ждут вас"
+ru = "Следующая, где ждут вас"
 
 [checks_failed]
 en = "Checks failed"
-ru = "Проверки упали"
+ru = "Проверки не прошли"
 
 [shell]
 en = "Shell"
@@ -81,11 +81,11 @@ ru = "Проверки прошли"
 
 [checks_did_not_pass]
 en = "Checks failed"
-ru = "Проверки упали"
+ru = "Проверки не прошли"
 
 [not_run]
 en = "not run"
-ru = "не запускалась"
+ru = "не запускалось"
 
 [running]
 en = "running"
@@ -93,11 +93,11 @@ ru = "идёт"
 
 [passed]
 en = "passed"
-ru = "прошла"
+ru = "прошло"
 
 [failed]
 en = "failed"
-ru = "упала"
+ru = "не прошло"
 
 [exit_code]
 with = ["code"]

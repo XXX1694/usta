@@ -1,4 +1,3 @@
-use std::fs;
 use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
@@ -8,22 +7,22 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+use crate::arrival::{self, has_arrived, is_put_in_place, is_taken_back};
+use crate::back::{self, Back};
 use crate::bundle::{Info, program_in};
 use crate::fault::Fault;
-use crate::fetch::forget;
+use crate::hold::{Hold, alone_with};
 use crate::place::Place;
 use crate::proof::Signer;
 use crate::running::is_running;
-use crate::stage::{Staged, clear};
+use crate::stage::Staged;
 use crate::swap::exchange;
 use crate::tool;
 
 pub const FLAG: &str = "--finish-update";
 const OPEN: &str = "/usr/bin/open";
-const ARRIVED: &str = "arrived";
-const REPLACED: &str = "replaced";
-const CAME_BACK: &str = "came-back";
 const LOOKS_EVERY: Duration = Duration::from_millis(50);
+const WATCHES_EVERY: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opens {
@@ -38,18 +37,14 @@ pub struct Plan {
     pub place: PathBuf,
     pub code_hash: String,
     pub room: PathBuf,
+    pub lock: PathBuf,
     pub arguments: Vec<String>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Came {
-    pub is_new: bool,
-    pub did_not_start: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Patience {
     pub quits: Duration,
+    pub lets_go: Duration,
     pub starts: Duration,
 }
 
@@ -57,19 +52,21 @@ impl Default for Patience {
     fn default() -> Self {
         Self {
             quits: Duration::from_secs(120),
+            lets_go: Duration::from_secs(10),
             starts: Duration::from_secs(60),
         }
     }
 }
 
 impl Plan {
-    pub fn of(staged: &Staged, room: &Path, arguments: Vec<String>) -> Self {
+    pub fn of(staged: &Staged, room: &Path, lock: &Path, arguments: Vec<String>) -> Self {
         Self {
             pid: i32::try_from(std::process::id()).unwrap_or_default(),
             staged: staged.bundle.clone(),
             place: staged.place.clone(),
             code_hash: staged.code_hash.clone(),
             room: room.to_owned(),
+            lock: lock.to_owned(),
             arguments,
         }
     }
@@ -79,13 +76,16 @@ impl Plan {
     }
 
     pub fn begin(&self, program: &Path) -> io::Result<()> {
-        for left in [ARRIVED, REPLACED, CAME_BACK] {
-            fs::remove_file(self.room.join(left)).ok();
-        }
+        arrival::forget_the_last(&self.room);
+        back::forget_the_last(&self.room);
         let words = serde_json::to_string(self)?;
         let mut command = Command::new(program);
         command.args([FLAG, &words]).process_group(0);
         goes_alone(&mut command)
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.place.parent().unwrap_or(&self.place).to_owned()
     }
 }
 
@@ -109,38 +109,56 @@ pub fn finish_within(
     opens: Opens,
     patience: Patience,
 ) -> Result<bool, Fault> {
+    let _held = Hold::on(&[&plan.staged, &plan.place]);
     if !waits(patience.quits, || has_ended(plan.pid)) {
         return Err(Fault::Tool { tool: "quit" });
     }
+    let Some(alone) = alone_with(&plan.lock, patience.lets_go) else {
+        return Err(Fault::Taken {
+            folder: plan.folder(),
+        });
+    };
     let replaced = replace(plan, signer);
-    if replaced.is_err() {
-        fs::write(plan.room.join(CAME_BACK), "").ok();
+    if let Err(fault) = &replaced {
+        Back::Refused(fault.clone()).tells(&plan.room);
     }
+    drop(alone);
     let is_open = open(plan, opens);
-    replaced?;
-    if is_open && has_arrived(plan, patience.starts) {
+    let old = replaced?;
+    if is_open && lives(plan, patience.starts) {
         return Ok(true);
     }
-    let folder = plan.place.parent().unwrap_or(&plan.place).to_owned();
-    exchange(&plan.staged, &plan.place).map_err(|_| Fault::NoRights { folder })?;
-    fs::remove_file(plan.room.join(REPLACED)).ok();
-    fs::write(plan.room.join(CAME_BACK), "").ok();
+    let Some(alone) = alone_with(&plan.lock, patience.lets_go) else {
+        return Ok(true);
+    };
+    signer.proves_again(&plan.staged, &old)?;
+    exchanged(plan)?;
+    is_taken_back(&plan.room);
+    Back::DidNotStart.tells(&plan.room);
+    drop(alone);
     open(plan, opens);
     Ok(false)
 }
 
-fn replace(plan: &Plan, signer: &Signer) -> Result<(), Fault> {
+fn replace(plan: &Plan, signer: &Signer) -> Result<String, Fault> {
     let place = Place::at(&plan.place)?;
     signer.proves_again(&plan.staged, &plan.code_hash)?;
     let (new, old) = (Info::of(&plan.staged)?, Info::of(place.bundle())?);
     if plan.staged != place.beside() || !new.release.is_newer_than(&old.release) {
         return Err(Fault::AnotherVersion);
     }
-    exchange(&plan.staged, place.bundle()).map_err(|_| Fault::NoRights {
-        folder: place.folder().to_owned(),
-    })?;
-    fs::write(plan.room.join(REPLACED), "").ok();
-    Ok(())
+    let old = signer.knows(place.bundle())?;
+    exchanged(plan)?;
+    is_put_in_place(&plan.room, &new.release);
+    Ok(old)
+}
+
+fn exchanged(plan: &Plan) -> Result<(), Fault> {
+    let folder = plan.folder();
+    exchange(&plan.staged, &plan.place).map_err(|error| match error.kind() {
+        io::ErrorKind::PermissionDenied => Fault::Forbidden { folder },
+        _ => Fault::Tool { tool: "exchange" },
+    })
 }
 
 fn has_ended(pid: i32) -> bool {
@@ -177,36 +195,20 @@ fn open(plan: &Plan, opens: Opens) -> bool {
     }
 }
 
-fn has_arrived(plan: &Plan, patience: Duration) -> bool {
-    let arrived = plan.room.join(ARRIVED);
-    waits(patience, || arrived.exists()) || waits_while_it_runs(plan, &arrived)
-}
-
-fn waits_while_it_runs(plan: &Plan, arrived: &Path) -> bool {
+fn lives(plan: &Plan, patience: Duration) -> bool {
     let program = program_in(&plan.place);
-    while is_running(&program) {
-        if arrived.exists() {
+    let until = Instant::now() + patience;
+    let mut was_seen = false;
+    loop {
+        if has_arrived(&plan.room) {
             return true;
         }
-        thread::sleep(LOOKS_EVERY);
+        let runs = is_running(&program);
+        was_seen |= runs;
+        if !runs && (was_seen || Instant::now() >= until) {
+            thread::sleep(WATCHES_EVERY);
+            return has_arrived(&plan.room);
+        }
+        thread::sleep(WATCHES_EVERY);
     }
-    arrived.exists()
-}
-
-pub fn arrive(room: &Path, place: Option<&Place>) -> Came {
-    let took = |name: &str| fs::remove_file(room.join(name)).is_ok();
-    let came = Came {
-        is_new: took(REPLACED),
-        did_not_start: took(CAME_BACK),
-    };
-    if came.is_new {
-        fs::write(room.join(ARRIVED), "").ok();
-    }
-    if let Some(place) = place {
-        clear(&place.beside());
-    }
-    if came.is_new {
-        forget(room);
-    }
-    came
 }
