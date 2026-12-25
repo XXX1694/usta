@@ -111,7 +111,15 @@ impl TeamView {
                         now.map_or(1.0, |now| around.eye.came(now).line),
                     )
                 }
-                Row::Done { under, .. } => (Some(Place::Member(*under)), whole.clone(), 1.0),
+                Row::Done { under, .. } => {
+                    let begun = around.picture.launched_by(*under);
+                    let begun = begun.filter(|now| {
+                        let then = around.whole.who(now.key());
+                        then.is_some_and(|then| then.standing() == Standing::Done)
+                    });
+                    let begun = Bar::of_many(begun, scale, at);
+                    (Some(Place::Member(*under)), Some(begun), 1.0)
+                }
                 Row::More { .. } => (None, None, 1.0),
             };
             Strip {
