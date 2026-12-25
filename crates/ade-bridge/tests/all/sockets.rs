@@ -178,6 +178,7 @@ async fn a_bridge_that_leaves_does_not_take_the_place_of_the_next_one_away() {
     drop(std::mem::replace(&mut rig.bridge, next));
     assert!(rig.bridge.forwarder().endpoint.exists());
     assert!(socket_in(rig.home.path()).exists());
+    rig.bus.publish_session(rig.session.clone());
     let asked = rig.hears(["ask", "PermissionRequest"], bash("toolu_1", "make"));
     rig.allows_the_next_card().await;
     assert!(asked.await.unwrap().contains("\"allow\""));
