@@ -1,0 +1,1198 @@
+[details_copied_without_paths]
+en = "Details copied, without paths and names"
+ru = "Подробности скопированы, без путей и имён"
+
+[open_system_settings]
+en = "Open System Settings"
+ru = "Открыть Системные настройки"
+
+[open_storage_settings]
+en = "Open Storage settings"
+ru = "Открыть настройки хранилища"
+
+[find_folder_dots]
+en = "Find the folder…"
+ru = "Найти папку…"
+
+[remove_project_dots]
+en = "Remove project…"
+ru = "Убрать проект…"
+
+[open_project]
+en = "Open the project"
+ru = "Открыть проект"
+
+[open_file]
+en = "Open the file"
+ru = "Открыть файл"
+
+[open_its_page]
+en = "Open its page"
+ru = "Открыть страницу"
+
+[get_them_and_push]
+en = "Get them and push"
+ru = "Забрать и запушить"
+
+[join_them_and_push]
+en = "Join them and push"
+ru = "Соединить и запушить"
+
+[push_in_terminal]
+en = "Push in the terminal"
+ru = "Запушить в терминале"
+
+[get_them_in_terminal]
+en = "Get them in the terminal"
+ru = "Забрать в терминале"
+
+[say_who_you_are_dots]
+en = "Say who you are…"
+ru = "Назвать себя…"
+
+[add_address_dots]
+en = "Add the address…"
+ru = "Добавить адрес…"
+
+[change_address_dots]
+en = "Change the address…"
+ru = "Изменить адрес…"
+
+[ask_agent]
+en = "Ask the agent"
+ru = "Спросить агента"
+
+[open_other_session]
+en = "Open the other session"
+ru = "Открыть другую сессию"
+
+[reset_settings]
+en = "Reset settings"
+ru = "Сбросить настройки"
+
+[run_it]
+en = "Run"
+ru = "Запустить"
+
+[install_them]
+en = "Install them"
+ru = "Установить"
+
+[start_new_history]
+en = "Start a new history"
+ru = "Начать новую историю"
+
+[use_copy_dots]
+en = "Use the copy…"
+ru = "Взять копию…"
+
+[dismiss]
+en = "Dismiss"
+ru = "Скрыть"
+
+[install_git_dots]
+en = "Install git…"
+ru = "Установить git…"
+
+[read_and_accept_dots]
+en = "Read and accept…"
+ru = "Прочесть и принять…"
+
+[trust_folder_dots]
+en = "Trust the folder…"
+ru = "Доверять папке…"
+
+[use_xcode_dots]
+en = "Use Xcode…"
+ru = "Взять Xcode…"
+
+[download_it_dots]
+en = "Download it…"
+ru = "Скачать…"
+
+[install_axe_dots]
+en = "Install AXe…"
+ru = "Установить AXe…"
+
+[install_git]
+en = "Install git"
+ru = "Установить git"
+
+[accept_apples_licence]
+en = "Accept Apple's licence"
+ru = "Принять лицензию Apple"
+
+[trust_this_folder]
+en = "Trust this folder"
+ru = "Доверять этой папке"
+
+[use_xcode]
+en = "Use Xcode"
+ru = "Взять Xcode"
+
+[download_iphone_simulator]
+en = "Download the iPhone simulator"
+ru = "Скачать симулятор iPhone"
+
+[install_axe]
+en = "Install AXe"
+ru = "Установить AXe"
+
+[go_on_in_apples]
+en = "Go on in Apple's window. This closes by itself when git is there"
+ru = "Продолжите в окне Apple. Это закроется само, когда git появится"
+
+[space_turns_pages_then]
+en = "Space turns the pages, then type agree. This closes by itself"
+ru = "Пробел листает страницы, потом напечатайте agree. Это закроется само"
+
+[working_dots]
+en = "Working…"
+ru = "Работает…"
+
+[type_password_of_this]
+en = "Type the password of this Mac, it is not shown as you type"
+ru = "Введите пароль этого Mac. Пока вы печатаете, его не видно"
+
+[it_closes_by_itself]
+en = "It closes by itself when the simulator is there"
+ru = "Закроется само, когда симулятор появится"
+
+[it_closes_by_itself_when]
+en = "It closes by itself when AXe is there"
+ru = "Закроется само, когда AXe появится"
+
+[xcode_is_not_on]
+en = "Xcode is not on this Mac"
+ru = "На этом Mac нет Xcode"
+
+[iphone_simulator_comes_with]
+en = "The iPhone simulator comes with it. It is free in the App Store, and large."
+ru = "В нём есть симулятор iPhone. Он бесплатный, лежит в App Store и большой."
+
+[xcode_is_here_but]
+en = "Xcode is here, but this Mac uses other tools"
+ru = "Xcode есть, но Mac берёт другие инструменты"
+
+[point_it_at_xcode]
+en = "Point it at Xcode once, it asks for the password of this Mac."
+ru = "Укажите ему на Xcode один раз. Понадобится пароль этого Mac."
+
+[xcode_waits_for_consent]
+en = "Xcode waits for a consent"
+ru = "Xcode ждёт согласия"
+
+[read_its_licence_and]
+en = "Read its licence and agree once, it asks for the password of this Mac."
+ru = "Прочтите лицензию и согласитесь один раз. Понадобится пароль этого Mac."
+
+[there_is_no_iphone]
+en = "There is no iPhone simulator yet"
+ru = "Симулятора iPhone ещё нет"
+
+[xcode_downloads_one_for]
+en = "Xcode downloads one for the current iOS. It is large and takes a while."
+ru = "Xcode скачает его для текущей iOS. Он большой, это надолго."
+
+[iphone_simulator_does_not]
+en = "The iPhone simulator does not answer"
+ru = "Симулятор iPhone не отвечает"
+
+[open_xcode_once_it]
+en = "Open Xcode once, it may want to finish its setup. Usta looks again by itself."
+ru = "Откройте Xcode, возможно, он не закончил настройку. Usta проверит сама."
+
+[open_xcode]
+en = "Open Xcode"
+ru = "Открыть Xcode"
+
+[agents_cannot_see_simulator]
+en = "Agents cannot see the simulator yet"
+ru = "Агенты ещё не видят симулятор"
+
+[they_read_and_tap]
+en = "They read and tap its screen with AXe, a small free tool."
+ru = "Экран они читают и нажимают через AXe, маленькую бесплатную программу."
+
+[android_tools_are_not]
+en = "The Android tools are not on this Mac"
+ru = "На этом Mac нет инструментов Android"
+
+[android_studio_brings_them]
+en = "Android Studio brings them and an emulator. It is free. Open it once after."
+ru = "Их и эмулятор ставит Android Studio, бесплатно. Потом откройте её один раз."
+
+[there_is_no_android]
+en = "There is no Android device yet"
+ru = "Устройства Android ещё нет"
+
+[make_virtual_one_in]
+en = "Make a virtual one in Android Studio: More Actions, Virtual Device Manager."
+ru = "Создайте виртуальное в Android Studio: More Actions, Virtual Device Manager."
+
+[open_android_studio]
+en = "Open Android Studio"
+ru = "Открыть Android Studio"
+
+[agents_cannot_look_at]
+en = "Agents cannot look at the page yet"
+ru = "Агенты ещё не видят страницу"
+
+[they_do_it_in]
+en = "They do it in Chrome, and it is not on this Mac. It is free."
+ru = "Они смотрят её в Chrome, а его на этом Mac нет. Он бесплатный."
+
+[get_xcode]
+en = "Get Xcode"
+ru = "Скачать Xcode"
+
+[get_android_studio]
+en = "Get Android Studio"
+ru = "Скачать Android Studio"
+
+[get_chrome]
+en = "Get Chrome"
+ru = "Скачать Chrome"
+
+[get_axe]
+en = "Get AXe"
+ru = "Скачать AXe"
+
+[get_node_js]
+en = "Get Node.js"
+ru = "Скачать Node.js"
+
+[get_newest_usta]
+en = "Get the newest Usta"
+ru = "Скачать новую Usta"
+
+[project_folder_is_not]
+en = "The project folder is not there"
+ru = "Папки проекта нет на месте"
+
+[it_was_moved_renamed]
+en = "It was moved, renamed or deleted. Show Usta where it is now."
+ru = "Её перенесли, переименовали или удалили. Покажите Usta, где она теперь."
+
+[project_is_on_it]
+en = "The project is on it. Connect it, and Usta goes on by itself."
+ru = "Проект лежит на нём. Подключите диск, и Usta продолжит сама."
+
+[macos_does_not_let]
+en = "macOS does not let Usta into this folder"
+ru = "macOS не пускает Usta в эту папку"
+
+[turn_it_on_for]
+en = "Turn it on for Usta in Privacy & Security, Files and Folders."
+ru = "Включите доступ для Usta: «Конфиденциальность и безопасность», «Файлы и папки»."
+
+[this_folder_does_not]
+en = "This folder does not let you in"
+ru = "В эту папку вам нельзя войти"
+
+[in_finder_choose_get]
+en = "In Finder choose Get Info and allow yourself Read & Write."
+ru = "В Finder откройте «Свойства» и разрешите себе чтение и запись."
+
+[this_folder_does_not_answer]
+en = "This folder does not answer"
+ru = "Папка не отвечает"
+
+[disk_or_network_behind]
+en = "The disk or the network behind it may have a problem. Usta looks again by itself."
+ru = "Возможно, дело в диске или сети. Usta проверит сама."
+
+[usta_cannot_write_in]
+en = "Usta cannot write in this folder"
+ru = "Usta не может писать в эту папку"
+
+[without_it_chat_stays]
+en = "Without it the chat stays empty. In Finder choose Get Info, Read & Write."
+ru = "Без этого чат останется пустым. В Finder: «Свойства», чтение и запись."
+
+[disk_with_this_project]
+en = "The disk with this project is read-only"
+ru = "Диск с проектом открыт только для чтения"
+
+[copy_folder_to_this]
+en = "Copy the folder to this Mac, then show Usta the copy."
+ru = "Скопируйте папку на этот Mac и покажите Usta копию."
+
+[claude_folder_is_link]
+en = "The .claude folder is a link to another place"
+ru = "Папка .claude ведёт в другое место"
+
+[usta_writes_only_inside]
+en = "Usta writes only inside the project. Put a folder there instead of the link."
+ru = "Usta пишет только внутри проекта. Поставьте вместо ссылки обычную папку."
+
+[this_projects_claude_settings]
+en = "This project's Claude settings have a mistake"
+ru = "В настройках Claude этого проекта ошибка"
+
+[some_files_of_this]
+en = "Some files of this project are only in iCloud"
+ru = "Часть файлов проекта только в iCloud"
+
+[agents_wait_while_they]
+en = "Agents wait while they download. In Finder choose Keep Downloaded."
+ru = "Агенты ждут, пока они скачаются. В Finder выберите «Не удалять загрузку»."
+
+[ustas_file_in_this]
+en = "Usta's file in this project has a mistake"
+ru = "В файле Usta этого проекта ошибка"
+
+[run_and_checks_wait]
+en = "Run and Checks wait until .ade/config.toml is correct. Details say where."
+ru = "Запуск и проверки ждут, пока .ade/config.toml не исправят. Место названо в «Подробнее»."
+
+[this_is_whole_mac]
+en = "This is the whole Mac, not a project"
+ru = "Это весь Mac, а не проект"
+
+[agents_read_and_change]
+en = "Agents read and change what is in a project. Choose the folder of one."
+ru = "Агенты читают и меняют всё, что лежит в проекте. Выберите папку проекта."
+
+[this_is_your_home]
+en = "This is your home folder"
+ru = "Это ваша домашняя папка"
+
+[agents_would_read_and]
+en = "Agents would read and change everything in it. Choose the folder of one project."
+ru = "Агенты читали бы и меняли в ней всё. Выберите папку одного проекта."
+
+[this_folder_holds_more]
+en = "This folder holds more than one project"
+ru = "В этой папке несколько проектов"
+
+[agents_there_see_it]
+en = "Agents there see it already. As a project of its own it keeps its own sessions."
+ru = "Агенты там её уже видят. Отдельным проектом у неё будут свои сессии."
+
+[there_is_no_way]
+en = "There is no way to this address"
+ru = "До этого адреса не дойти"
+
+[look_for_typing_mistake]
+en = "Look for a typing mistake, or this Mac is offline. It was not kept."
+ru = "Проверьте опечатку и интернет. Адрес не сохранён."
+
+[there_is_no_repository]
+en = "There is no repository at this address"
+ru = "По этому адресу нет репозитория"
+
+[look_for_typing_mistake_or]
+en = "Look for a typing mistake, or your account does not see it. It was not kept."
+ru = "Проверьте опечатку, или ваш аккаунт его не видит. Адрес не сохранён."
+
+[git_is_not_on]
+en = "Git is not on this Mac yet"
+ru = "На этом Mac ещё нет git"
+
+[it_keeps_history_of]
+en = "It keeps the history of your files. Apple's installer brings it, for free."
+ru = "Он хранит историю файлов. Его бесплатно поставит установщик Apple."
+
+[apples_developer_tools_wait]
+en = "Apple's developer tools wait for a consent"
+ru = "Инструменты Apple ждут согласия"
+
+[read_their_licence_and]
+en = "Read their licence and agree once, it asks for the password of this Mac."
+ru = "Прочтите их лицензию и согласитесь один раз. Понадобится пароль этого Mac."
+
+[server_has_commits_you]
+en = "The server has commits you do not have"
+ru = "На сервере есть коммиты, которых у вас нет"
+
+[somebody_pushed_to_this]
+en = "Somebody pushed to this branch before you. Get their commits, then yours go up."
+ru = "Кто-то запушил в эту ветку раньше. Заберите чужие коммиты, потом уйдут ваши."
+
+[server_does_not_know]
+en = "The server does not know who you are"
+ru = "Сервер вас не узнал"
+
+[push_once_in_terminal]
+en = "Push once in the terminal and answer it there. This Mac remembers the answer."
+ru = "Запушьте один раз в терминале и ответьте там. Mac запомнит ответ."
+
+[you_may_not_push]
+en = "You may not push to this repository"
+ru = "Вам нельзя пушить в этот репозиторий"
+
+[ask_its_owner_for]
+en = "Ask its owner for access, or sign in with another account in the terminal."
+ru = "Попросите доступ у владельца или войдите под другим аккаунтом в терминале."
+
+[server_has_no_such]
+en = "The server has no such repository"
+ru = "На сервере нет такого репозитория"
+
+[it_was_moved_or]
+en = "It was moved or deleted, or your account does not see it. Look at its page."
+ru = "Его перенесли, удалили, или ваш аккаунт его не видит. Посмотрите его страницу."
+
+[no_connection_to_server]
+en = "No connection to the server of this project"
+ru = "Нет связи с сервером проекта"
+
+[check_internet_or_vpn]
+en = "Check the internet or the VPN. Your commits are safe on this Mac."
+ru = "Проверьте интернет или VPN. Ваши коммиты целы на этом Mac."
+
+[push_took_longer_than]
+en = "The push took longer than two minutes"
+ru = "Пуш шёл дольше двух минут"
+
+[large_upload_or_check]
+en = "A large upload or a check of this project can. In the terminal it has no limit."
+ru = "Так бывает из-за больших файлов или проверки проекта. В терминале предела нет."
+
+[commits_did_not_come]
+en = "The commits did not come in two minutes"
+ru = "Коммиты не пришли за две минуты"
+
+[they_may_be_many]
+en = "They may be many, or the server is slow. In the terminal it has no limit."
+ru = "Их много, или сервер медленный. В терминале предела нет."
+
+[this_mac_meets_server]
+en = "This Mac meets the server for the first time"
+ru = "Mac видит этот сервер впервые"
+
+[push_once_in_terminal_and]
+en = "Push once in the terminal and answer yes, if the address is the one you know."
+ru = "Запушьте один раз в терминале и ответьте yes, если адрес вам знаком."
+
+[server_protects_this_branch]
+en = "The server protects this branch"
+ru = "Сервер защищает эту ветку"
+
+[its_rules_want_another]
+en = "Its rules want another branch and a pull request. The agent can move the commits."
+ru = "По правилам нужны другая ветка и PR. Агент может перенести коммиты."
+
+[server_did_not_take]
+en = "The server did not take the commits"
+ru = "Сервер не принял коммиты"
+
+[it_has_rules_of]
+en = "It has rules of its own, Details have its words. The agent can follow them."
+ru = "У него свои правила, его слова в «Подробнее». Агент может их выполнить."
+
+[file_is_too_large]
+en = "A file is too large for the server"
+ru = "Файл слишком большой для сервера"
+
+[github_takes_files_up]
+en = "GitHub takes files up to 100 MB. The agent can take it out of the commits."
+ru = "GitHub берёт файлы до 100 МБ. Агент может убрать его из коммитов."
+
+[commits_hold_password_or]
+en = "The commits hold a password or a key"
+ru = "В коммитах есть пароль или ключ"
+
+[server_stopped_them_take]
+en = "The server stopped them. Take it out, and make a new key if this one is in use."
+ru = "Сервер их остановил. Уберите ключ и смените его, если он рабочий."
+
+[check_of_this_project]
+en = "A check of this project stopped the commit"
+ru = "Проверка проекта остановила коммит"
+
+[nothing_was_committed_your]
+en = "Nothing was committed, your message is kept. The agent can repair what it found."
+ru = "Коммита нет, сообщение сохранено. Агент может исправить найденное."
+
+[check_of_this_project_stopped]
+en = "A check of this project stopped the push"
+ru = "Проверка проекта остановила пуш"
+
+[nothing_was_sent_your]
+en = "Nothing was sent, your commits are safe. The agent can repair what it found."
+ru = "Ничего не ушло, коммиты целы. Агент может исправить найденное."
+
+[check_before_commit_never]
+en = "A check before the commit never ended"
+ru = "Проверка перед коммитом зависла"
+
+[usta_stopped_it_after]
+en = "Usta stopped it after ten minutes. Nothing was committed, your message is kept."
+ru = "Usta остановила её через десять минут. Коммита нет, сообщение сохранено."
+
+[joining_two_sides_never]
+en = "Joining the two sides never ended"
+ru = "Слияние двух сторон зависло"
+
+[usta_stopped_it_after_ten]
+en = "Usta stopped it after ten minutes and took it back. The agent can find what hangs."
+ru = "Usta остановила его через десять минут и откатила. Агент может найти причину."
+
+[merge_stands_but_it]
+en = "The merge stands, but it is not finished"
+ru = "Слияние начато, но не закончено"
+
+[check_stopped_it_while]
+en = "A check stopped it while somebody worked here. Nothing was thrown away."
+ru = "Проверка остановила его, пока здесь кто-то работал. Ничего не потеряно."
+
+[somebody_else_worked_here]
+en = "Somebody else worked here meanwhile"
+ru = "Здесь тем временем работал кто-то ещё"
+
+[usta_stepped_back_and]
+en = "Usta stepped back and left everything as they made it. Try again when they are done."
+ru = "Usta отступила и ничего не тронула. Повторите, когда там закончат."
+
+[merge_is_made_and]
+en = "The merge is made, and somebody went on here"
+ru = "Всё слито, но здесь кто-то продолжил работу"
+
+[nothing_was_pushed_look]
+en = "Nothing was pushed. Look at Changes first, files of the merge may be missing there."
+ru = "Ничего не запушено. Сначала посмотрите «Правки»: там может не хватать файлов слияния."
+
+[part_of_stopped_merge]
+en = "A part of a stopped merge is still here"
+ru = "Здесь осталась часть остановленного слияния"
+
+[nothing_was_thrown_away]
+en = "Nothing was thrown away. Look at Changes, the next commit would take that part in."
+ru = "Ничего не потеряно. Посмотрите «Правки»: следующий коммит захватит эту часть."
+
+[server_brings_file_you]
+en = "The server brings a file you keep to yourself"
+ru = "С сервера идёт файл, который есть только у вас"
+
+[yours_is_only_on]
+en = "Yours is only on this Mac and stays as it is. Rename it, then try again."
+ru = "Ваш лежит только на этом Mac и не изменится. Переименуйте его и повторите."
+
+[you_or_agent_began]
+en = "You or an agent began it, and Usta touched nothing. Finish it, then try again."
+ru = "Это начали вы или агент, Usta ничего не трогала. Закончите и повторите."
+
+[git_does_not_know]
+en = "Git does not know your name yet"
+ru = "Git ещё не знает вашего имени"
+
+[every_commit_says_who]
+en = "Every commit says who made it. Tell it for this project, others stay as they are."
+ru = "В каждом коммите указан автор. Назовите себя для этого проекта, другие не изменятся."
+
+[every_commit_says_who_made]
+en = "Every commit says who made it. Tell it once, for all projects of this Mac."
+ru = "В каждом коммите указан автор. Назовите себя один раз для всех проектов на этом Mac."
+
+[commit_could_not_be]
+en = "The commit could not be signed"
+ru = "Не вышло подписать коммит"
+
+[this_project_signs_with]
+en = "This project signs with your key, and the key did not answer. Unlock it first."
+ru = "Проект подписывает вашим ключом, а ключ не ответил. Сначала разблокируйте его."
+
+[there_is_no_room]
+en = "There is no room left on the disk"
+ru = "На диске не осталось места"
+
+[free_some_space_your]
+en = "Free some space. Your files are as they were."
+ru = "Освободите место. Ваши файлы не изменились."
+
+[something_else_works_with]
+en = "Something else works with git here"
+ru = "Здесь с git работает другая программа"
+
+[wait_until_it_is]
+en = "Wait until it is done. If nothing runs, Details name the file that was left behind."
+ru = "Подождите, пока она закончит. Если никто не работает, файл-остаток назван в «Подробнее»."
+
+[git_may_not_write]
+en = "Git may not write in this folder"
+ru = "Git нельзя писать в эту папку"
+
+[this_folder_belongs_to]
+en = "This folder belongs to somebody else"
+ru = "Эта папка принадлежит другому"
+
+[git_leaves_such_folders]
+en = "Git leaves such folders alone until you say that you trust this one."
+ru = "Git не трогает такие папки, пока вы не скажете, что доверяете этой."
+
+[your_uncommitted_changes_are]
+en = "Your uncommitted changes are in the way"
+ru = "Мешают незакоммиченные правки"
+
+[new_commits_touch_same]
+en = "The new commits touch the same files. Commit yours, then get them again."
+ru = "Новые коммиты меняют те же файлы. Закоммитьте свои правки и заберите коммиты снова."
+
+[server_holds_different_project]
+en = "The server holds a different project"
+ru = "На сервере другой проект"
+
+[two_histories_have_nothing]
+en = "The two histories have nothing in common. Check the address of the repository."
+ru = "У двух историй нет ничего общего. Проверьте адрес репозитория."
+
+[server_has_first_commit]
+en = "The server has a first commit of its own"
+ru = "На сервере уже есть свой первый коммит"
+
+[only_starting_files_like]
+en = "Only starting files like a README. Usta can join them with yours, nothing is lost."
+ru = "Там только начальные файлы вроде README. Usta соединит их с вашими, ничего не пропадёт."
+
+[file_changed_in_meantime]
+en = "The file changed in the meantime"
+ru = "Файл тем временем изменился"
+
+[nothing_was_touched_list]
+en = "Nothing was touched. The list is fresh now, look again."
+ru = "Ничего не тронуто. Список обновлён, посмотрите ещё раз."
+
+[this_file_holds_two]
+en = "This file holds two versions at once"
+ru = "В этом файле сразу две версии"
+
+[merge_left_both_in]
+en = "A merge left both in it. Choose what stays, or let the agent bring them together."
+ru = "Их оставило слияние. Выберите нужную или отдайте агенту, он соединит."
+
+[this_project_has_no]
+en = "This project has no server yet"
+ru = "У проекта ещё нет сервера"
+
+[make_empty_repository_on]
+en = "Make an empty repository on GitHub and give Usta its address."
+ru = "Создайте пустой репозиторий на GitHub и дайте Usta его адрес."
+
+[you_are_looking_at]
+en = "You are looking at an old commit"
+ru = "Вы стоите на старом коммите"
+
+[new_commits_need_branch]
+en = "New commits need a branch. The agent can make one from here."
+ru = "Новым коммитам нужна ветка. Агент может создать её отсюда."
+
+[there_is_nothing_to]
+en = "There is nothing to commit"
+ru = "Коммитить нечего"
+
+[every_change_is_committed]
+en = "Every change is committed already."
+ru = "Все правки уже закоммичены."
+
+[commit_needs_message]
+en = "The commit needs a message"
+ru = "Коммиту нужно сообщение"
+
+[say_in_one_line]
+en = "Say in one line what changed."
+ru = "Скажите одной строкой, что изменилось."
+
+[git_does_not_find]
+en = "Git does not find this project any more"
+ru = "Git больше не находит проект"
+
+[its_folder_or_hidden]
+en = "Its folder or the hidden .git folder in it is gone."
+ru = "Пропала его папка или скрытая папка .git в ней."
+
+[git_stopped_and_usta]
+en = "Git stopped, and Usta does not know why"
+ru = "Git остановился, причина неизвестна"
+
+[details_have_its_own]
+en = "Details have its own words. The agent may understand them."
+ru = "Его слова в «Подробнее». Агент может их понять."
+
+[another_agent_edits_same]
+en = "Another agent edits the same files"
+ru = "Другой агент правит те же файлы"
+
+[both_sides_changed_same]
+en = "Both sides changed the same lines"
+ru = "Обе стороны изменили одни строки"
+
+[project_folder_is_not_on]
+en = "The project folder is not on a branch"
+ru = "Папка проекта стоит не на ветке"
+
+[switch_it_to_its]
+en = "Switch it to its main branch, then merge again."
+ru = "Переключите её на главную ветку и слейте снова."
+
+[project_folder_is_on]
+en = "The project folder is on another branch"
+ru = "Папка проекта стоит на другой ветке"
+
+[finish_it_there_first]
+en = "Finish it there first, then merge again."
+ru = "Сначала закончите это там, потом слейте снова."
+
+[project_folder_has_uncommitted]
+en = "The project folder has uncommitted changes"
+ru = "В папке проекта незакоммиченные правки"
+
+[commit_them_there_first]
+en = "Commit them there first, so that nothing gets mixed. Then merge again."
+ru = "Сначала закоммитьте их там, чтобы ничего не смешалось. Потом слейте снова."
+
+[this_worktree_changed_while]
+en = "This worktree changed while you looked"
+ru = "Рабочая копия изменилась, пока вы смотрели"
+
+[nothing_was_removed_list]
+en = "Nothing was removed. The list shows what is there now."
+ru = "Ничего не удалено. В списке то, что есть сейчас."
+
+[every_worktree_of_this]
+en = "Every worktree of this project is in use"
+ru = "Все рабочие копии проекта заняты"
+
+[merge_or_end_one]
+en = "Merge or end one of their sessions, or allow more of them in the project."
+ru = "Слейте или завершите одну из сессий либо разрешите в проекте больше копий."
+
+[no_worktree_is_free]
+en = "No worktree is free, one holds files of yours"
+ru = "Свободных копий нет, в одной лежат ваши файлы"
+
+[look_at_them_under]
+en = "Look at them under Worktrees in the project, or allow more worktrees there."
+ru = "Посмотрите их в проекте, раздел «Рабочие копии», или разрешите там больше копий."
+
+[worktree_of_this_session]
+en = "The worktree of this session holds other files"
+ru = "В рабочей копии сессии лежат другие файлы"
+
+[only_it_has_them]
+en = "Only it has them. Look at them under Worktrees in the project, then resume."
+ru = "Они есть только там. Посмотрите их в разделе «Рабочие копии», потом возобновите."
+
+[this_name_does_not]
+en = "This name does not fit a branch"
+ru = "Такое имя не подходит для ветки"
+
+[this_branch_exists_already]
+en = "This branch exists already"
+ru = "Такая ветка уже есть"
+
+[another_session_works_in]
+en = "Another session works in this worktree now"
+ru = "В этой копии сейчас работает другая сессия"
+
+[merge_or_end_that]
+en = "Merge or end that one first, then resume this session."
+ru = "Сначала слейте или завершите ту, потом возобновите эту."
+
+[worktree_of_this_session_was]
+en = "The worktree of this session was removed"
+ru = "Рабочую копию этой сессии удалили"
+
+[its_commits_are_still]
+en = "Its commits are still on its branch. Start a new session to go on."
+ru = "Её коммиты остались на ветке. Чтобы продолжить, начните новую сессию."
+
+[this_worktree_has_uncommitted]
+en = "This worktree has uncommitted changes"
+ru = "В этой копии незакоммиченные правки"
+
+[commit_them_then_merge]
+en = "Commit them, then merge."
+ru = "Закоммитьте их, потом слейте."
+
+[usta_can_start_this]
+en = "Usta can start this project"
+ru = "Usta может запустить этот проект"
+
+[usta_keeps_this_command]
+en = "Usta keeps this command and runs it again whenever you press Run."
+ru = "Usta запомнит команду и повторит её по кнопке «Запустить»."
+
+[app_is_not_running]
+en = "The app is not running"
+ru = "Приложение не запущено"
+
+[start_it_and_its]
+en = "Start it, and its page shows here."
+ru = "Запустите его, и страница появится здесь."
+
+[often_it_is_older]
+en = "Often it is an older run of the same app. The agent can find out what it is."
+ru = "Часто это прежний запуск того же приложения. Агент может выяснить."
+
+[packages_of_this_project]
+en = "The packages of this project are missing"
+ru = "Не хватает пакетов проекта"
+
+[they_are_downloaded_once]
+en = "They are downloaded once, before the first start. Then run the app again."
+ru = "Их скачивают один раз, до первого запуска. Потом запустите приложение снова."
+
+[node_js_is_not]
+en = "Node.js is not on this Mac"
+ru = "На этом Mac нет Node.js"
+
+[this_project_runs_on]
+en = "This project runs on it. It is free, and brings npm along."
+ru = "Проект работает на нём. Он бесплатный, npm идёт вместе с ним."
+
+[this_project_runs_on_it]
+en = "This project runs on it. The agent knows how to get it, and asks you first."
+ru = "Проект работает на этом. Агент знает, как поставить, и сначала спросит вас."
+
+[it_may_come_with]
+en = "It may come with the packages of this project. The agent can find out."
+ru = "Возможно, это часть пакетов проекта. Агент может выяснить."
+
+[app_of_this_project]
+en = "The app of this project has stopped"
+ru = "Приложение проекта остановилось"
+
+[details_have_its_last]
+en = "Details have its last words. The agent can read them and repair it."
+ru = "Его последние слова в «Подробнее». Агент может прочесть их и починить."
+
+[this_one_cannot_read]
+en = "This one cannot read it. Get the newest Usta, and everything is there again."
+ru = "Эта версия её не прочтёт. Скачайте новую Usta, и всё вернётся."
+
+[update_copies_it_first]
+en = "An update copies it first. Free some space, and Usta goes on by itself."
+ru = "Перед обновлением её копируют. Освободите место, и Usta продолжит сама."
+
+[your_session_history_is]
+en = "Your session history is damaged"
+ru = "История сессий повреждена"
+
+[usta_keeps_old_file]
+en = "Usta keeps the old file and starts a new one. Your code is not touched."
+ru = "Usta оставит старый файл и начнёт новый. Код не тронут."
+
+[usta_needs_little_to]
+en = "Usta needs a little to open. Free some space, and it goes on by itself."
+ru = "Чтобы открыться, Usta нужно немного места. Освободите его, и она продолжит сама."
+
+[usta_may_not_write]
+en = "Usta may not write in its own folder"
+ru = "Usta не может писать в свою папку"
+
+[in_finder_choose_get_info]
+en = "In Finder choose Get Info, Read & Write. Usta goes on by itself."
+ru = "В Finder: «Свойства», чтение и запись. Usta продолжит сама."
+
+[another_program_holds_your]
+en = "Another program holds your session history"
+ru = "Историю сессий держит другая программа"
+
+[close_what_has_file]
+en = "Close what has the file open, and Usta goes on by itself."
+ru = "Закройте то, что открыло файл, и Usta продолжит сама."
+
+[there_is_no_room_to]
+en = "There is no room to copy your session history"
+ru = "Нет места для копии истории сессий"
+
+[usta_could_not_copy]
+en = "Usta could not copy your session history"
+ru = "Не вышло скопировать историю сессий"
+
+[update_copies_it_first_so]
+en = "An update copies it first, so nothing was changed. Details say why."
+ru = "Обновление сначала делает копию, поэтому ничего не изменилось. Причина в «Подробнее»."
+
+[your_session_history_does]
+en = "Your session history does not open"
+ru = "История сессий не открывается"
+
+[usta_does_not_know]
+en = "Usta does not know why, Details have the exact words. The file is kept."
+ru = "Причина неизвестна, точные слова в «Подробнее». Файл сохранён."
+
+[newer_usta_wrote_your]
+en = "A newer Usta wrote your session history"
+ru = "Историю сессий писала новая Usta"
+
+[new_messages_are_not]
+en = "New messages are not saved. They will be, once some space is free."
+ru = "Новые сообщения не сохраняются. Начнут, когда появится место."
+
+[your_session_history_was]
+en = "Your session history was damaged"
+ru = "История сессий повредилась"
+
+[new_messages_are_not_saved]
+en = "New messages are not saved. A new one takes over what is open, the old file stays."
+ru = "Новые сообщения не сохраняются. Новая история возьмёт открытое, старый файл останется."
+
+[your_session_history_is_not]
+en = "Your session history is not being saved"
+ru = "История сессий не сохраняется"
+
+[agents_go_on_usta]
+en = "The agents go on. Usta keeps trying and says when it works again."
+ru = "Агенты работают дальше. Usta пробует снова и скажет, когда получится."
+
+[part_of_your_session]
+en = "A part of your session history is damaged"
+ru = "Часть истории сессий повреждена"
+
+[new_messages_are_saved]
+en = "New messages are saved. A new one takes over what is open, the old file stays."
+ru = "Новые сообщения сохраняются. Новая история возьмёт открытое, старый файл останется."
+
+[usta_does_not_hear]
+en = "Usta does not hear the agents yet"
+ru = "Usta ещё не слышит агентов"
+
+[they_work_in_their]
+en = "They work in their terminals, the chats stay empty. Usta keeps trying."
+ru = "Они работают в своих терминалах, чаты пустые. Usta пробует снова."
+
+[usta_lost_agents_for]
+en = "Usta lost the agents for a moment"
+ru = "Usta ненадолго потеряла агентов"
+
+[it_hears_them_again]
+en = "It hears them again. If a chat misses a line, the terminal has it."
+ru = "Теперь она их слышит. Если в чате не хватает строки, она есть в терминале."
+
+[usta_does_not_hear_one]
+en = "Usta does not hear one of the agents"
+ru = "Usta не слышит одного из агентов"
+
+[it_works_on_in]
+en = "It works on in its terminal, its chat says where it stopped. Usta keeps trying."
+ru = "Он работает в своём терминале, в чате видно, где оборвалось. Usta пробует снова."
+
+[something_changed_how_agents]
+en = "Something changed how agents reach Usta"
+ru = "Что-то изменило связь агентов с Usta"
+
+[cards_may_not_come]
+en = "Cards may not come, and what Usta forbids may pass. Restart Usta to set it right."
+ru = "Карточки могут не прийти, а запрещённое пройти. Перезапустите Usta, и всё исправится."
+
+[what_usta_forbids_could]
+en = "What Usta forbids could pass for a while"
+ru = "Запреты Usta какое-то время не действовали"
+
+[usta_runs_from_its]
+en = "Usta runs from its disk image"
+ru = "Usta запущена из образа диска"
+
+[drag_it_to_applications]
+en = "Drag it to Applications and open it there. Without the image its tools are gone."
+ru = "Перетащите её в «Программы» и откройте там. Без образа её инструменты пропадут."
+
+[macos_runs_temporary_copy]
+en = "macOS runs a temporary copy of Usta"
+ru = "macOS запустила временную копию Usta"
+
+[drag_usta_to_applications]
+en = "Drag Usta to Applications in Finder and open it there. Then it stays."
+ru = "Перетащите Usta в «Программы» в Finder и откройте там. Тогда она останется."
+
+[your_usta_settings_have]
+en = "Your Usta settings have a mistake"
+ru = "В настройках Usta ошибка"
+
+[usta_may_not_read]
+en = "Usta may not read its settings"
+ru = "Usta не может прочесть свои настройки"
+
+[it_uses_its_usual]
+en = "It uses its usual ones. In Finder choose Get Info, Read & Write."
+ru = "Она берёт обычные. В Finder: «Свойства», чтение и запись."
+
+[your_settings_are_not]
+en = "Your settings are not being saved"
+ru = "Настройки не сохраняются"
+
+[they_hold_until_usta]
+en = "They hold until Usta closes. Details say what stands in the way."
+ru = "Они действуют, пока Usta открыта. Что мешает, сказано в «Подробнее»."
+
+[go_back]
+en = "Go back"
+ru = "Вернуться"
+
+[newer_history_stays_beside]
+en = "The newer history stays beside it as a file."
+ru = "Новая история останется рядом файлом."
+
+[it_lacks_what_was]
+en = "It lacks what was written later."
+ru = "В ней нет того, что записано позже."
+
+[nothing_was_written_after]
+en = "Nothing was written after it."
+ru = "После неё ничего не записано."
+
+[line_of_claude_settings]
+with = ["line"]
+en = "Line {line} of .claude/settings.local.json. Correct it, Usta notices."
+ru = "Строка {line} в .claude/settings.local.json. Исправьте её, Usta заметит."
+
+[disk_not_connected]
+with = ["disk"]
+en = "The disk {disk} is not connected"
+ru = "Диск {disk} не подключён"
+
+[folder_is_a_part_of]
+with = ["outer"]
+en = "This folder is a part of {outer}"
+ru = "Эта папка входит в {outer}"
+
+[port_taken]
+with = ["port"]
+en = "Port {port} is taken by another program"
+ru = "Порт {port} занят другой программой"
+
+[tool_not_on_this_mac]
+with = ["tool"]
+en = "{tool} is not on this Mac"
+ru = "На этом Mac нет {tool}"
+
+[tool_not_found]
+with = ["tool"]
+en = "{tool} was not found"
+ru = "Программа {tool} не найдена"
+
+[copy_needs]
+with = ["size"]
+en = "An update copies it first and needs {size} for that. Then Usta goes on by itself."
+ru = "Перед обновлением её копируют, нужно {size}. Потом Usta продолжит сама."
+
+[nobody_reached_usta]
+with = ["when"]
+en = "No agent reached Usta {when}. Check what they did."
+ru = "Агентов не было слышно {when}. Проверьте их работу."
+
+[line_of_settings]
+with = ["line"]
+en = "Line {line} of settings.json. Usta uses its usual ones until it is correct."
+ru = "Строка {line} в settings.json. Пока её не исправят, Usta берёт обычные настройки."
+
+[both_change_it]
+with = ["title", "file"]
+en = "“{title}” changes {file} too, so both are mixed here."
+ru = "«{title}» тоже меняет {file}, правки смешаны."
+
+[file_and_more]
+with = ["file", "n"]
+en = "{file} and {n} more"
+ru = "{file} и ещё {n}"
+
+[conflict_in]
+with = ["place"]
+en = "In {place}. Nothing was changed, the agent can bring both together."
+ru = "В {place}. Ничего не изменено, агент может соединить обе."
+
+[switch_it_to]
+with = ["branch"]
+en = "Switch it to {branch} first, then merge again."
+ru = "Сначала переключите её на {branch}, потом слейте снова."
+
+[waits_in_the_folder]
+with = ["begun"]
+en = "A {begun} waits in the project folder"
+ru = "В папке проекта не закончено: {begun}"
+
+[not_finished_here]
+with = ["begun"]
+en = "A {begun} is not finished here"
+ru = "Здесь не закончено: {begun}"
+
+[merge]
+en = "merge"
+ru = "слияние"
+
+[rebase]
+en = "rebase"
+ru = "rebase"
+
+[cherry_pick]
+en = "cherry-pick"
+ru = "cherry-pick"
+
+[revert]
+en = "revert"
+ru = "revert"
+
+[bisect]
+en = "bisect"
+ru = "bisect"
+
+[patches]
+en = "row of patches"
+ru = "ряд патчей"
+
+[signs_git_does_not_take]
+with = ["name"]
+en = "“{name}” has signs git does not take. Letters, numbers, - and / do."
+ru = "В «{name}» есть знаки не для git. Подходят буквы, цифры, - и /."
+
+[another_name_than]
+with = ["name"]
+en = "Give the new one another name than “{name}”."
+ru = "Дайте новой другое имя, не «{name}»."
+
+[or_the_copy_of]
+with = ["day"]
+en = "The newest Usta reads it. Or go on with the copy of {day}, nothing is deleted."
+ru = "Новая Usta её прочтёт. Или возьмите копию за {day}, ничего не удалится."
+
+[copy_needs_room]
+with = ["size"]
+en = "The copy needs {size} of free disk. Make room and use it, or get the newest Usta."
+ru = "Копии нужно {size} на диске. Освободите место для неё или скачайте новую Usta."
+
+[go_back_to]
+with = ["moment"]
+en = "Go back to {moment}?"
+ru = "Вернуться к {moment}?"
+
+[copy_has]
+with = ["sessions", "projects", "lost", "stays"]
+en = "The copy has {sessions} in {projects}. {lost} {stays}"
+ru = "В копии {sessions} и {projects}. {lost} {stays}"
+
+[lacks_begun]
+with = ["n: count"]
+en = { one = "It lacks {n} session begun later.", other = "It lacks {n} sessions begun later." }
+ru = { one = "В ней нет {n} сессии, начатой позже.", few = "В ней нет {n} сессий, начатых позже.", many = "В ней нет {n} сессий, начатых позже." }
+
+[lacks_latest]
+with = ["n: count"]
+en = { one = "It lacks the latest messages of {n} session.", other = "It lacks the latest messages of {n} sessions." }
+ru = { one = "В ней нет последних сообщений {n} сессии.", few = "В ней нет последних сообщений {n} сессий.", many = "В ней нет последних сообщений {n} сессий." }
+
+[lacks_both]
+with = ["n: count", "others"]
+en = { one = "It lacks {n} session begun later and the latest messages of {others} more.", other = "It lacks {n} sessions begun later and the latest messages of {others} more." }
+ru = { one = "В ней нет {n} сессии, начатой позже, и последних сообщений ещё {others}.", few = "В ней нет {n} сессий, начатых позже, и последних сообщений ещё {others}.", many = "В ней нет {n} сессий, начатых позже, и последних сообщений ещё {others}." }
+
+[from_until]
+with = ["from", "until"]
+en = "from {from} to {until}"
+ru = "с {from} до {until}"
+
+[and_before]
+with = ["when", "n: count"]
+en = { one = "{when} and once before", other = "{when} and {n} times before" }
+ru = { one = "{when} и ещё {n} раз до этого", few = "{when} и ещё {n} раза до этого", many = "{when} и ещё {n} раз до этого" }
+
+[its_port_is_taken]
+en = "Its port is taken by another program"
+ru = "Порт приложения занят другой программой"
+
+[day_and_hour]
+with = ["day", "hour"]
+en = "{day}, {hour}"
+ru = "{day}, {hour}"

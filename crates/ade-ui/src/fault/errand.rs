@@ -1,3 +1,4 @@
+use ade_words as say;
 use std::path::PathBuf;
 use std::process::{Command as Process, Stdio};
 use std::time::Duration;
@@ -38,23 +39,23 @@ pub(crate) enum Errand {
 impl Errand {
     pub(crate) fn label(&self) -> &'static str {
         match self {
-            Errand::InstallGit => "Install git…",
-            Errand::AcceptLicence => "Read and accept…",
-            Errand::TrustFolder(_) => "Trust the folder…",
-            Errand::ChooseXcode => "Use Xcode…",
-            Errand::DownloadSimulator => "Download it…",
-            Errand::InstallAxe => "Install AXe…",
+            Errand::InstallGit => say::fault::install_git_dots(),
+            Errand::AcceptLicence => say::fault::read_and_accept_dots(),
+            Errand::TrustFolder(_) => say::fault::trust_folder_dots(),
+            Errand::ChooseXcode => say::fault::use_xcode_dots(),
+            Errand::DownloadSimulator => say::fault::download_it_dots(),
+            Errand::InstallAxe => say::fault::install_axe_dots(),
         }
     }
 
     fn title(&self) -> &'static str {
         match self {
-            Errand::InstallGit => "Install git",
-            Errand::AcceptLicence => "Accept Apple's licence",
-            Errand::TrustFolder(_) => "Trust this folder",
-            Errand::ChooseXcode => "Use Xcode",
-            Errand::DownloadSimulator => "Download the iPhone simulator",
-            Errand::InstallAxe => "Install AXe",
+            Errand::InstallGit => say::fault::install_git(),
+            Errand::AcceptLicence => say::fault::accept_apples_licence(),
+            Errand::TrustFolder(_) => say::fault::trust_this_folder(),
+            Errand::ChooseXcode => say::fault::use_xcode(),
+            Errand::DownloadSimulator => say::fault::download_iphone_simulator(),
+            Errand::InstallAxe => say::fault::install_axe(),
         }
     }
 
@@ -74,16 +75,12 @@ impl Errand {
 
     fn under_way(&self) -> &'static str {
         match self {
-            Errand::InstallGit => {
-                "Go on in Apple's window. This closes by itself when git is there"
-            }
-            Errand::AcceptLicence => {
-                "Space turns the pages, then type agree. This closes by itself"
-            }
-            Errand::TrustFolder(_) => "Working…",
-            Errand::ChooseXcode => "Type the password of this Mac, it is not shown as you type",
-            Errand::DownloadSimulator => "It closes by itself when the simulator is there",
-            Errand::InstallAxe => "It closes by itself when AXe is there",
+            Errand::InstallGit => say::fault::go_on_in_apples(),
+            Errand::AcceptLicence => say::fault::space_turns_pages_then(),
+            Errand::TrustFolder(_) => say::fault::working_dots(),
+            Errand::ChooseXcode => say::fault::type_password_of_this(),
+            Errand::DownloadSimulator => say::fault::it_closes_by_itself(),
+            Errand::InstallAxe => say::fault::it_closes_by_itself_when(),
         }
     }
 
@@ -204,7 +201,7 @@ impl Render for ErrandView {
         let quiet = cx.theme().muted_foreground;
         let line = SharedString::from(self.errand.line());
         let close = Button::new(ids::ERRAND_CLOSE)
-            .label("Close")
+            .label(say::common::close())
             .word(cx.theme().foreground, cx)
             .mr(-press::PAD)
             .on_click(cx.listener(|this, _, window, cx| this.close(window, cx)));

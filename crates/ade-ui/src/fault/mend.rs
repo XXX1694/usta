@@ -1,3 +1,4 @@
+use ade_words as say;
 use std::path::{Path, PathBuf};
 
 use ade_core::{ProjectId, SessionId, WayBack};
@@ -36,8 +37,8 @@ impl Pane {
 
     fn label(self) -> &'static str {
         match self {
-            Pane::Folders | Pane::Notifications => "Open System Settings",
-            Pane::Storage => "Open Storage settings",
+            Pane::Folders | Pane::Notifications => say::fault::open_system_settings(),
+            Pane::Storage => say::fault::open_storage_settings(),
         }
     }
 }
@@ -74,32 +75,32 @@ pub(crate) enum Mend {
 impl Mend {
     pub(crate) fn label(&self) -> &'static str {
         match self {
-            Mend::FindFolder(_) => "Find the folder…",
-            Mend::RemoveProject(_) => "Remove project…",
-            Mend::OpenProjectAt(_) => "Open the project",
-            Mend::OpenFile(_) => "Open the file",
-            Mend::Reveal(_) => "Show in Finder",
+            Mend::FindFolder(_) => say::fault::find_folder_dots(),
+            Mend::RemoveProject(_) => say::fault::remove_project_dots(),
+            Mend::OpenProjectAt(_) => say::fault::open_project(),
+            Mend::OpenFile(_) => say::fault::open_file(),
+            Mend::Reveal(_) => say::common::show_in_finder(),
             Mend::OpenPane(pane) => pane.label(),
-            Mend::OpenPage(page) => page_label(page).unwrap_or("Open its page"),
-            Mend::Again(_, _) => "Try again",
-            Mend::GetThem(_, _) => "Get them and push",
-            Mend::JoinThem(_, _) => "Join them and push",
-            Mend::PushInTerminal(_) => "Push in the terminal",
-            Mend::FetchInTerminal(_) => "Get them in the terminal",
-            Mend::Introduce(_, _) => "Say who you are…",
-            Mend::AddServer(_, None) => "Add the address…",
-            Mend::AddServer(_, Some(_)) => "Change the address…",
-            Mend::Ask(_, _) => "Ask the agent",
-            Mend::OpenSession(_) => "Open the other session",
-            Mend::ResetSettings => "Reset settings",
-            Mend::KeepAndRun(_, _) | Mend::RunApp(_) => "Run",
-            Mend::InstallPackages(_, _) => "Install them",
+            Mend::OpenPage(page) => page_label(page).unwrap_or(say::fault::open_its_page()),
+            Mend::Again(_, _) => say::common::try_again(),
+            Mend::GetThem(_, _) => say::fault::get_them_and_push(),
+            Mend::JoinThem(_, _) => say::fault::join_them_and_push(),
+            Mend::PushInTerminal(_) => say::fault::push_in_terminal(),
+            Mend::FetchInTerminal(_) => say::fault::get_them_in_terminal(),
+            Mend::Introduce(_, _) => say::fault::say_who_you_are_dots(),
+            Mend::AddServer(_, None) => say::fault::add_address_dots(),
+            Mend::AddServer(_, Some(_)) => say::fault::change_address_dots(),
+            Mend::Ask(_, _) => say::fault::ask_agent(),
+            Mend::OpenSession(_) => say::fault::open_other_session(),
+            Mend::ResetSettings => say::fault::reset_settings(),
+            Mend::KeepAndRun(_, _) | Mend::RunApp(_) => say::fault::run_it(),
+            Mend::InstallPackages(_, _) => say::fault::install_them(),
             Mend::OpenApp(_, label) => label,
-            Mend::ShowTheApp(_) => "Show in Finder",
-            Mend::OpenHistory(Opening::Again) => "Try again",
-            Mend::OpenHistory(Opening::Anew) => "Start a new history",
-            Mend::OpenHistory(Opening::Back(_)) => way_back::GO_BACK,
-            Mend::GoBack(_) => "Use the copy…",
+            Mend::ShowTheApp(_) => say::common::show_in_finder(),
+            Mend::OpenHistory(Opening::Again) => say::common::try_again(),
+            Mend::OpenHistory(Opening::Anew) => say::fault::start_new_history(),
+            Mend::OpenHistory(Opening::Back(_)) => say::fault::go_back(),
+            Mend::GoBack(_) => say::fault::use_copy_dots(),
             Mend::Run(errand) => errand.label(),
         }
     }

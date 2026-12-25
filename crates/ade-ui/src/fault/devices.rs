@@ -1,3 +1,4 @@
+use ade_words as say;
 use std::path::PathBuf;
 
 use ade_devices::Lack;
@@ -23,43 +24,43 @@ pub(crate) fn about_lack(lack: Lack, around: &Around) -> Fault {
         Lack::Xcode => Fault::new(
             "xcode-missing",
             IconName::Smartphone,
-            "Xcode is not on this Mac",
-            "The iPhone simulator comes with it. It is free in the App Store, and large.",
+            say::fault::xcode_is_not_on,
+            say::fault::iphone_simulator_comes_with,
         )
         .mended_by(page(XCODE)),
         Lack::XcodeNotChosen => Fault::new(
             "xcode-not-chosen",
             IconName::Smartphone,
-            "Xcode is here, but this Mac uses other tools",
-            "Point it at Xcode once, it asks for the password of this Mac.",
+            say::fault::xcode_is_here_but,
+            say::fault::point_it_at_xcode,
         )
         .mended_by(Mend::Run(Errand::ChooseXcode)),
         Lack::XcodeLicence => Fault::new(
             "xcode-licence",
             IconName::FileText,
-            "Xcode waits for a consent",
-            "Read its licence and agree once, it asks for the password of this Mac.",
+            say::fault::xcode_waits_for_consent,
+            say::fault::read_its_licence_and,
         )
         .mended_by(Mend::Run(Errand::AcceptLicence)),
         Lack::Simulator => Fault::new(
             "simulator-missing",
             IconName::Smartphone,
-            "There is no iPhone simulator yet",
-            "Xcode downloads one for the current iOS. It is large and takes a while.",
+            say::fault::there_is_no_iphone,
+            say::fault::xcode_downloads_one_for,
         )
         .mended_by(Mend::Run(Errand::DownloadSimulator)),
         Lack::SimulatorSilent => Fault::new(
             "simulator-silent",
             IconName::Smartphone,
-            "The iPhone simulator does not answer",
-            "Open Xcode once, it may want to finish its setup. Usta looks again by itself.",
+            say::fault::iphone_simulator_does_not,
+            say::fault::open_xcode_once_it,
         )
-        .mended_by(Mend::OpenApp(XCODE_APP.into(), "Open Xcode")),
+        .mended_by(Mend::OpenApp(XCODE_APP.into(), say::fault::open_xcode())),
         Lack::Axe => Fault::new(
             "axe-missing",
             IconName::ScanText,
-            "Agents cannot see the simulator yet",
-            "They read and tap its screen with AXe, a small free tool.",
+            say::fault::agents_cannot_see_simulator,
+            say::fault::they_read_and_tap,
         )
         .mended_by(match around.has_homebrew {
             true => Mend::Run(Errand::InstallAxe),
@@ -68,25 +69,25 @@ pub(crate) fn about_lack(lack: Lack, around: &Around) -> Fault {
         Lack::AndroidTools => Fault::new(
             "android-tools-missing",
             IconName::Smartphone,
-            "The Android tools are not on this Mac",
-            "Android Studio brings them and an emulator. It is free. Open it once after.",
+            say::fault::android_tools_are_not,
+            say::fault::android_studio_brings_them,
         )
         .mended_by(page(STUDIO)),
         Lack::AndroidDevice => Fault::new(
             "android-device-missing",
             IconName::Smartphone,
-            "There is no Android device yet",
-            "Make a virtual one in Android Studio: More Actions, Virtual Device Manager.",
+            say::fault::there_is_no_android,
+            say::fault::make_virtual_one_in,
         )
         .mended_by(match &around.android_studio {
-            Some(studio) => Mend::OpenApp(studio.clone(), "Open Android Studio"),
+            Some(studio) => Mend::OpenApp(studio.clone(), say::fault::open_android_studio()),
             None => page(STUDIO),
         }),
         Lack::Chrome => Fault::new(
             "chrome-missing",
             IconName::Globe,
-            "Agents cannot look at the page yet",
-            "They do it in Chrome, and it is not on this Mac. It is free.",
+            say::fault::agents_cannot_look_at,
+            say::fault::they_do_it_in,
         )
         .mended_by(page(CHROME)),
     }
@@ -95,12 +96,12 @@ pub(crate) fn about_lack(lack: Lack, around: &Around) -> Fault {
 
 pub(crate) fn page_label(address: &str) -> Option<&'static str> {
     match address {
-        XCODE => Some("Get Xcode"),
-        STUDIO => Some("Get Android Studio"),
-        CHROME => Some("Get Chrome"),
-        AXE => Some("Get AXe"),
-        super::server::NODE => Some("Get Node.js"),
-        super::storage::NEWEST => Some("Get the newest Usta"),
+        XCODE => Some(say::fault::get_xcode()),
+        STUDIO => Some(say::fault::get_android_studio()),
+        CHROME => Some(say::fault::get_chrome()),
+        AXE => Some(say::fault::get_axe()),
+        super::server::NODE => Some(say::fault::get_node_js()),
+        super::storage::NEWEST => Some(say::fault::get_newest_usta()),
         _ => None,
     }
 }
