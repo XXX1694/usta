@@ -3,7 +3,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, Icon, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, Pixels, SharedString, Stateful, TestSupportExt, div, linear_color_stop,
+    App, Div, Hsla, Pixels, SharedString, Stateful, TestSupportExt, div, linear_color_stop,
     linear_gradient,
 };
 
