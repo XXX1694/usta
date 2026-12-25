@@ -1,0 +1,290 @@
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use ade_core::{
+    AgentStatus, BusEvent, Project, SessionId, TaskSession, TraceEvent, TraceKind, TracePayload,
+};
+use ade_git::Met;
+use ade_ui::cockpit::{Between, Cockpit, Collides, Collision};
+use ade_ui::{Shell, ids};
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+
+use crate::support::repo::{Repo, git, write};
+use crate::support::{cockpit, feed, frame, open, session, trace, wait_until};
+
+const THEME: &str = "lib/theme.dart";
+const SOON: Duration = Duration::from_secs(5);
+
+fn lines(marked: &[(usize, &str)]) -> String {
+    let line = |at: usize| {
+        let mark = marked.iter().find(|(known, _)| *known == at);
+        mark.map_or(format!("line {at}\n"), |(_, words)| format!("{words}\n"))
+    };
+    (1..=60).map(line).collect()
+}
+
+struct Desk<'a> {
+    shell: Entity<Shell>,
+    cockpit: Entity<Cockpit>,
+    _repo: Repo,
+    project: Project,
+    sessions: Vec<TaskSession>,
+    cx: &'a mut VisualTestContext,
+}
+
+fn copy(repo: &Repo, name: &str) -> PathBuf {
+    let path = repo.base.join(name);
+    let place = path.to_str().unwrap();
+    repo.git(&["worktree", "add", "--quiet", "-b", name, place]);
+    path.canonicalize().unwrap()
+}
+
+fn desk<'a>(names: &[&str], cx: &'a mut TestAppContext) -> Desk<'a> {
+    let repo = Repo::new();
+    repo.write(THEME, &lines(&[]));
+    repo.commit_all("theme");
+    let (shell, cx) = open(cx, None);
+    let cockpit = cockpit(&shell, cx);
+    let project = Project::new("harbor", &repo.root);
+    let sessions: Vec<TaskSession> = names
+        .iter()
+        .map(|name| {
+            let mut known = session(&project, name, AgentStatus::Working);
+            known.project_root = copy(&repo, &format!("copy-{name}"));
+            known
+        })
+        .collect();
+    let told = sessions
+        .iter()
+        .map(|it| BusEvent::Session(Arc::new(it.clone())));
+    let project_told = BusEvent::Project(Arc::new(project.clone()));
+    let events = std::iter::once(project_told).chain(told).collect();
+    feed(&shell, cx, events);
+    let desk = Desk {
+        shell,
+        cockpit,
+        _repo: repo,
+        project,
+        sessions,
+        cx,
+    };
+    let known = desk.sessions.clone();
+    wait_until(desk.cx, "every copy to be read", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            known
+                .iter()
+                .all(|session| cockpit.git_of(session).is_some())
+        })
+    });
+    desk
+}
+
+fn found(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<Collision> {
+    cockpit.read_with(cx, |cockpit, _| cockpit.collisions())
+}
+
+fn places(collisions: &[Collision]) -> Vec<(String, u32)> {
+    let files = collisions.iter().flat_map(|it| &it.files);
+    files.map(|met| (met.path.clone(), met.places)).collect()
+}
+
+impl Desk<'_> {
+    fn root(&self, at: usize) -> &Path {
+        &self.sessions[at].project_root
+    }
+
+    fn id(&self, at: usize) -> SessionId {
+        self.sessions[at].id
+    }
+
+    fn waits(&mut self, what: &str, done: impl Fn(&[Collision]) -> bool) -> Duration {
+        let (begun, cockpit) = (Instant::now(), self.cockpit.clone());
+        wait_until(self.cx, what, |cx| done(&found(&cockpit, cx)));
+        begun.elapsed()
+    }
+
+    fn sees(&mut self, id: impl Into<gpui_kit::ElementId>) -> bool {
+        let id = id.into();
+        frame(self.cx);
+        self.cx.update(|window, _| window.try_find(id).is_some())
+    }
+
+    fn told(&mut self) -> usize {
+        found(&self.cockpit, self.cx).len()
+    }
+
+    fn shows(&mut self, files: &[(&str, u32)]) -> usize {
+        let files = files.iter().map(|(path, places)| Met {
+            path: (*path).to_owned(),
+            places: *places,
+        });
+        let between = Between {
+            roots: [self.root(0).to_owned(), self.root(1).to_owned()],
+            files: files.collect(),
+        };
+        self.cockpit.update(self.cx, |cockpit, cx| {
+            cockpit.show_collisions(vec![between], cx);
+        });
+        self.told()
+    }
+
+    fn hears(&mut self, events: Vec<BusEvent>) {
+        feed(&self.shell, self.cx, events);
+    }
+}
+
+fn edit(session: &TaskSession, path: &Path) -> BusEvent {
+    let path = path.to_str().unwrap().to_owned();
+    let event: TraceEvent = trace(session, TraceKind::FileEdit, &path)
+        .with_payload(TracePayload::FileEdit {
+            path,
+            added: 1,
+            removed: 0,
+            diff: String::new(),
+        })
+        .finished();
+    BusEvent::Trace(Arc::new(event))
+}
+
+#[gpui_kit::test]
+fn a_collision_is_seen_soon_after_the_second_edit_and_goes_when_it_is_taken_back(
+    cx: &mut TestAppContext,
+) {
+    let mut desk = desk(&["Pay", "Profile"], cx);
+    let mine = lines(&[(5, "pay"), (40, "pay")]);
+    write(desk.root(0), THEME, &mine);
+    write(
+        desk.root(1),
+        THEME,
+        &lines(&[(5, "profile"), (40, "profile")]),
+    );
+    let took = desk.waits("the collision", |all| !all.is_empty());
+    assert!(took < SOON, "no tool told of these edits: {took:?}");
+    let all = found(&desk.cockpit, desk.cx);
+    assert_eq!(places(&all), [(THEME.to_owned(), 2)]);
+    let both = all[0].both;
+    assert_eq!(both, [desk.id(0), desk.id(1)]);
+    assert!(desk.sees(ids::collision(both)));
+
+    git(desk.root(1), &["checkout", "--quiet", "--", THEME]);
+    let gone = desk.waits("the line to go", <[Collision]>::is_empty);
+    assert!(gone < SOON, "{gone:?}");
+}
+
+#[gpui_kit::test]
+fn other_places_of_one_file_stay_off_home_and_are_told_beside_the_file(cx: &mut TestAppContext) {
+    let mut desk = desk(&["Pay", "Profile"], cx);
+    write(desk.root(0), THEME, &lines(&[(5, "pay")]));
+    write(desk.root(1), THEME, &lines(&[(50, "profile")]));
+    let (cockpit, id) = (desk.cockpit.clone(), desk.id(0));
+    wait_until(desk.cx, "the other to be known", |cx| {
+        cockpit.read_with(cx, |cockpit, _| cockpit.also_changes(id, THEME).is_some())
+    });
+    let (who, places) = desk.cockpit.read_with(desk.cx, |cockpit, _| {
+        let (who, places) = cockpit.also_changes(id, THEME).unwrap();
+        (who.id, places)
+    });
+    assert_eq!((who, places), (desk.id(1), 0));
+    assert_eq!(found(&desk.cockpit, desk.cx), []);
+    assert!(!desk.sees(ids::collision([desk.id(0), desk.id(1)])));
+    desk.cockpit
+        .update(desk.cx, |cockpit, cx| cockpit.review_session(id, cx));
+    assert!(desk.sees(ids::also_changes(THEME)));
+    let fault = desk
+        .cockpit
+        .read_with(desk.cx, |cockpit, _| cockpit.fault_of_sharing(id).is_some());
+    assert!(!fault, "nothing stands in the way");
+}
+
+#[gpui_kit::test]
+fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
+    let mut desk = desk(&["Pay", "Profile"], cx);
+    write(desk.root(0), THEME, &lines(&[(5, "pay")]));
+    write(desk.root(1), THEME, &lines(&[(5, "profile")]));
+    desk.waits("the collision", |all| !all.is_empty());
+    let both = found(&desk.cockpit, desk.cx)[0].both;
+    frame(desk.cx);
+    assert!(!desk.sees(ids::collision_warn(both)), "folded at first");
+    desk.cx
+        .update(|window, cx| window.click(ids::collision(both), cx));
+    crate::support::later(desk.cx);
+    assert!(desk.sees(ids::collision_file(both, THEME)));
+    desk.cx
+        .update(|window, cx| window.click(ids::collision_warn(both), cx));
+    frame(desk.cx);
+    let (front, beside) = desk
+        .cockpit
+        .read_with(desk.cx, |cockpit, _| (cockpit.selected(), cockpit.beside()));
+    assert_eq!((front, beside), (Some(both[0]), Some(both[1])));
+    let session = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.session().clone());
+    let written = session.read_with(desk.cx, |view, cx| view.draft_of(both[0], cx));
+    let written = written.unwrap_or_default();
+    assert!(written.contains("“Profile”"), "{written}");
+    assert!(written.contains("`lib/theme.dart` (1 place)"), "{written}");
+}
+
+#[gpui_kit::test]
+fn what_was_put_away_comes_back_only_with_another_file(cx: &mut TestAppContext) {
+    let mut desk = desk(&["Pay", "Profile"], cx);
+    assert_eq!(desk.shows(&[(THEME, 1)]), 1);
+    let id = desk.id(0);
+    let told = desk.cockpit.read_with(desk.cx, |cockpit, _| {
+        let fault = cockpit.fault_of_sharing(id);
+        fault.map(|fault| fault.advice().to_owned())
+    });
+    let told = told.unwrap();
+    assert!(
+        told.contains("Profile") && told.contains("theme.dart"),
+        "{told}"
+    );
+    desk.cockpit
+        .update(desk.cx, |cockpit, cx| cockpit.dismiss_sharing(id, cx));
+    assert_eq!(desk.told(), 0);
+    assert_eq!(desk.shows(&[(THEME, 3)]), 0, "the same file");
+    assert_eq!(desk.shows(&[(THEME, 3), ("lib/cart.dart", 1)]), 1);
+}
+
+#[gpui_kit::test]
+fn two_at_work_in_one_folder_are_told_at_once(cx: &mut TestAppContext) {
+    let mut desk = desk(&["Pay"], cx);
+    let mut beside = session(&desk.project, "Profile", AgentStatus::Working);
+    beside.project_root = desk.root(0).to_owned();
+    desk.hears(vec![BusEvent::Session(Arc::new(beside.clone()))]);
+    assert_eq!(found(&desk.cockpit, desk.cx), [], "nobody changed a thing");
+    let pay = desk.sessions[0].clone();
+    let theme = desk.root(0).join(THEME);
+    write(desk.root(0), THEME, &lines(&[(5, "pay")]));
+    desk.hears(vec![edit(&pay, &theme)]);
+    let all = found(&desk.cockpit, desk.cx);
+    assert_eq!(all.len(), 1);
+    assert_eq!(
+        (all[0].ground, all[0].files.len()),
+        (Collides::OneFolder, 0)
+    );
+    desk.hears(vec![edit(&beside, &theme)]);
+    desk.waits("the shared file", |all| {
+        all.first().is_some_and(|it| it.files.len() == 1)
+    });
+    beside.agent_status = AgentStatus::Done;
+    desk.hears(vec![BusEvent::Session(Arc::new(beside))]);
+    assert_eq!(found(&desk.cockpit, desk.cx), []);
+}
+
+#[gpui_kit::test]
+fn six_sessions_in_one_file_do_not_fill_home(cx: &mut TestAppContext) {
+    let names = ["Pay", "Profile", "Trips", "Search", "Sync", "Look"];
+    let mut desk = desk(&names, cx);
+    for (at, name) in names.iter().enumerate() {
+        write(desk.root(at), THEME, &lines(&[(5, name)]));
+    }
+    let took = desk.waits("fifteen pairs", |all| all.len() == 15);
+    assert!(took < SOON * 2, "{took:?}");
+    let all = found(&desk.cockpit, desk.cx);
+    let shown = all.iter().filter(|it| desk.sees(ids::collision(it.both)));
+    assert_eq!(shown.count(), 2);
+    assert!(desk.sees(ids::home_more("collisions")));
+}

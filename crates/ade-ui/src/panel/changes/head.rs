@@ -10,6 +10,7 @@ use gpui_kit::{
     relative,
 };
 
+use super::also::also;
 use super::walk::Stop;
 use crate::code::text_color;
 use crate::figures::stat;
@@ -137,6 +138,12 @@ fn head(
         .pr(edge)
         .gap(space::S3)
         .child(place(file, viewed, cx))
+        .children(also(
+            panel.cockpit.read(cx),
+            file.session,
+            (file.id(ids::also_changes(file.path)), file.path),
+            cx,
+        ))
         .child(stat(&figures, file.added, file.removed, cx))
         .child(
             div()

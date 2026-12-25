@@ -6,6 +6,7 @@ use gpui_kit::{
 };
 
 use super::sections::Fold;
+use crate::cockpit::Both;
 use crate::focus::{Keyboard as _, Walk};
 use crate::ids;
 use crate::theme::layout;
@@ -14,6 +15,7 @@ use crate::tokens::radius;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Spot {
     Session(SessionId),
+    Collision(Both),
     Task(QueueTaskId),
     AddTask,
     Over(QueueTaskId),

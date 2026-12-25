@@ -86,7 +86,7 @@ fn began_at(
     if let Some(trunk) = &trunk {
         let ours = format!("refs/heads/{trunk}");
         let theirs = format!("refs/remotes/origin/{trunk}");
-        for name in [Some(ours).filter(|_| !is_on_it), Some(theirs)] {
+        for name in [(!is_on_it).then_some(ours), Some(theirs)] {
             let there = |name: &String| repo.try_find_reference(name.as_str());
             if let Some(name) = name
                 && there(&name)?.is_some()

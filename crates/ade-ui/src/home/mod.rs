@@ -2,6 +2,7 @@ mod answering;
 mod ask;
 mod away;
 mod choice;
+mod collide;
 mod cut;
 mod entry;
 mod flow;

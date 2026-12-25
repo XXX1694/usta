@@ -51,6 +51,7 @@ pub enum Scene {
     ChatStart,
     Home,
     HomeAway,
+    Collide,
     Queue,
     Morning,
     Win,
@@ -95,11 +96,12 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 35] = [
+    pub const ALL: [Scene; 36] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
         Scene::HomeAway,
+        Scene::Collide,
         Scene::Queue,
         Scene::Morning,
         Scene::Win,
@@ -139,6 +141,7 @@ impl Scene {
             Scene::ChatStart => "chat-start",
             Scene::Home => "home",
             Scene::HomeAway => "home-away",
+            Scene::Collide => "collide",
             Scene::Queue => "queue",
             Scene::Morning => "morning",
             Scene::Win => "win",
@@ -180,8 +183,12 @@ impl Scene {
     pub fn is_home(self) -> bool {
         matches!(
             self,
-            Scene::Home | Scene::HomeAway | Scene::Queue | Scene::Morning
+            Scene::Home | Scene::HomeAway | Scene::Collide | Scene::Queue | Scene::Morning
         )
+    }
+
+    pub fn has_a_collision(self) -> bool {
+        self == Scene::Collide
     }
 
     pub fn has_a_phone(self) -> bool {
@@ -222,7 +229,7 @@ impl Scene {
         match self {
             Scene::Chat => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
-            Scene::Home | Scene::HomeAway => &others::PAYMENTS,
+            Scene::Home | Scene::HomeAway | Scene::Collide => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
             Scene::Win => &rested::WINNING,
             Scene::Permission => &invoices::ROLE,

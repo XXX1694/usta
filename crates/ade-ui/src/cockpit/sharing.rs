@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{AgentKind, BusEvent, BusRecv, SessionId, TaskSession, TracePayload};
@@ -26,12 +27,29 @@ impl Sharing {
         self.changed.insert(id);
     }
 
+    pub(super) fn has_edited(&self, id: SessionId, path: &Path) -> bool {
+        let edits = self.edits.get(&id);
+        edits.is_some_and(|edits| path.to_str().is_some_and(|path| edits.contains(path)))
+    }
+
+    pub(super) fn edited_by_both(
+        &self,
+        one: SessionId,
+        other: SessionId,
+    ) -> impl Iterator<Item = &str> {
+        let both = self.edits.get(&one).zip(self.edits.get(&other));
+        let shared = both
+            .into_iter()
+            .flat_map(|(one, other)| one.intersection(other));
+        shared.map(String::as_str)
+    }
+
     pub(super) fn has_changed_files(&self, id: SessionId) -> bool {
         self.changed.contains(&id)
     }
 }
 
-fn works_there(session: &TaskSession) -> bool {
+pub(super) fn works_there(session: &TaskSession) -> bool {
     session.is_active() && session.agent != AgentKind::Shell
 }
 
@@ -77,12 +95,19 @@ impl Cockpit {
     }
 
     pub fn fault_of_sharing(&self, id: SessionId) -> Option<Fault> {
-        let (other, path) = self.neighbour_in_the_same_files(id)?;
+        let Some((other, path)) = self.neighbour_in_the_same_files(id) else {
+            return self.fault_of_collision(id);
+        };
         let title = &self.state.session(other)?.title;
         Some(about_neighbour(title, path, other))
     }
 
     pub fn dismiss_sharing(&mut self, id: SessionId, cx: &mut Context<Self>) {
+        if self.neighbour_in_the_same_files(id).is_none()
+            && let Some(collision) = self.clash_of(id)
+        {
+            self.put_away(&collision, cx);
+        }
         while let Some((other, _)) = self.neighbour_in_the_same_files(id) {
             self.sharing.dismissed.insert((id, other));
         }

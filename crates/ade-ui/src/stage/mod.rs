@@ -1,5 +1,6 @@
 mod agents;
 mod board;
+mod collide;
 mod forge;
 mod git;
 mod memory;
@@ -146,6 +147,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     cockpit.update(cx, |cockpit, cx| {
         if let Some(sent) = shown.filter(|_| scene.has_a_pr()) {
             show_what_was_sent(cockpit, sent, cx);
+        }
+        if scene.has_a_collision() {
+            collide::set(cockpit, cx);
         }
         if let Some(shown) = shown {
             cockpit.stages_the_points(shown, &returns.points);

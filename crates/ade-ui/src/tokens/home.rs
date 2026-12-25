@@ -31,3 +31,5 @@ pub const OVER_THE_LINES: Pixels = px(28.);
 pub const WAITS_PAD: Pixels = px(8.);
 pub const WAITS_LINES: usize = 2;
 pub const COMMAND_LINES: usize = 8;
+pub const FILE_SHARE: f32 = 0.6;
+pub const COLLISIONS_AT_ONCE: usize = 2;

@@ -14,11 +14,15 @@ use super::{Fault, Mend};
 const NAMED: usize = 26;
 const TITLED: usize = 20;
 
-pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Fault {
-    let title: String = match title.chars().count() > TITLED {
+fn titled(title: &str) -> String {
+    match title.chars().count() > TITLED {
         true => title.chars().take(TITLED - 1).chain(['…']).collect(),
         false => title.to_owned(),
-    };
+    }
+}
+
+pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Fault {
+    let title = titled(title);
     Fault::new(
         "same-files",
         IconName::UsersRound,
@@ -26,6 +30,20 @@ pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Faul
         {
             let file = short(path);
             move || say::fault::both_change_it(&title, &file)
+        },
+    )
+    .mended_by(Mend::OpenSession(other))
+    .quiet()
+}
+
+pub(crate) fn about_a_collision(title: &str, path: &str, other: SessionId) -> Fault {
+    Fault::new(
+        "will-collide",
+        IconName::GitMerge,
+        say::collide::will_collide,
+        {
+            let (title, file) = (titled(title), short(path));
+            move || say::collide::changes_the_same_lines(&title, &file)
         },
     )
     .mended_by(Mend::OpenSession(other))
@@ -204,6 +222,7 @@ mod tests {
         let mut faults = vec![
             about_conflict(&files, "main", &doing()),
             about_neighbour(&long, &files[0], SessionId::new()),
+            about_a_collision(&long, &files[0], SessionId::new()),
             about_a_changed_worktree(),
         ];
         for error in [

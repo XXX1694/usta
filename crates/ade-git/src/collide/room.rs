@@ -145,25 +145,22 @@ impl<'a> Room<'a> {
         let check = ["cat-file", "--batch-check=%(objectname)"];
         let told = self.git(self.root)?.picks(&check, asked.into_bytes())?;
         let told = String::from_utf8_lossy(&told).into_owned();
-        let lines: Vec<&str> = told.lines().collect();
-        let of_a_file = lines.chunks_exact(commits.len()).map(|told| {
-            let object = |at: usize| match told[at].ends_with(" missing") {
-                true => String::new(),
-                false => told[at].to_owned(),
-            };
-            [object(0), object(1), object(2)]
-        });
-        Ok(of_a_file.collect())
+        let object = |line: &str| match line.ends_with(" missing") {
+            true => String::new(),
+            false => line.to_owned(),
+        };
+        let objects: Vec<String> = told.lines().map(object).collect();
+        Ok(objects.as_chunks::<3>().0.to_vec())
     }
 
     pub(super) fn said_to_be_generated(&self, files: &[String]) -> Result<Vec<String>, GitError> {
         let asks = ["check-attr", "-z", "--stdin", "linguist-generated"];
         let told = self.git(self.root)?.picks(&asks, fed(files))?;
         let told = names_in(&told);
-        let marked = told.chunks_exact(3).filter(|told| {
-            let value = told[2].as_str();
-            value == "set" || value == "true"
-        });
-        Ok(marked.map(|told| told[0].clone()).collect())
+        let (told, _) = told.as_chunks::<3>();
+        let marked = told
+            .iter()
+            .filter(|[_, _, value]| value == "set" || value == "true");
+        Ok(marked.map(|[path, ..]| path.clone()).collect())
     }
 }

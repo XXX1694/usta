@@ -3,12 +3,13 @@ use gpui_kit::{App, Entity, Pixels, SharedString, Window};
 
 use super::Entry;
 use super::away::Away;
+use super::collide::{self, Part, Piece};
 use super::keys::Spot;
 use super::leaf::{Columns, Leaf};
 use super::queue::{self, Over, QueueLine, QueueTop};
 use super::row::height;
 use super::waiting::Waiting;
-use crate::cockpit::{Cockpit, HomeKey};
+use crate::cockpit::{Both, Cockpit, HomeKey};
 use crate::ids;
 use crate::names::{Names, Script};
 use crate::sidebar::Placed;
@@ -24,11 +25,13 @@ const SECTIONS: [HomeKey; 4] = [
 ];
 
 const QUEUE: &str = "queue";
+const COLLISIONS: &str = "collisions";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Fold {
     Section(HomeKey),
     Queue,
+    Collisions,
 }
 
 impl Fold {
@@ -36,6 +39,7 @@ impl Fold {
         match self {
             Self::Section(key) => key.name(),
             Self::Queue => QUEUE,
+            Self::Collisions => COLLISIONS,
         }
     }
 }
@@ -43,6 +47,7 @@ impl Fold {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
     Session(SessionId, HomeKey),
+    Collision(Both, Part),
     Heading(HomeKey),
     More(Fold),
     QueueTop,
@@ -54,6 +59,7 @@ pub(super) enum Place {
 #[derive(Clone)]
 pub(super) enum Item {
     Waiting(Waiting),
+    Collision(Piece),
     Row(Entry, SharedString, Leaf),
     Heading(HomeKey),
     More(Fold, Option<usize>),
@@ -87,6 +93,7 @@ impl Item {
             Self::Waiting(waiting) => Some(&waiting.entry),
             Self::Row(entry, ..) => Some(entry),
             Self::Heading(_)
+            | Self::Collision(_)
             | Self::More(..)
             | Self::QueueTop(_)
             | Self::Task(_)
@@ -102,6 +109,7 @@ impl Item {
     pub(super) fn spot(&self) -> Option<Spot> {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
+            Self::Collision(piece) => piece.spot(),
             Self::Task(line) => Some(Spot::Task(line.id)),
             Self::AddTask => Some(Spot::AddTask),
             Self::Over(over, _) => Some(Spot::Over(over.id)),
@@ -118,6 +126,7 @@ impl Placed for Item {
             Self::Waiting(Waiting { entry, .. }) | Self::Row(entry, ..) => {
                 Place::Session(entry.session.id, entry.section)
             }
+            Self::Collision(piece) => Place::Collision(piece.both(), piece.part()),
             Self::Heading(key) => Place::Heading(*key),
             Self::More(key, _) => Place::More(*key),
             Self::QueueTop(_) => Place::QueueTop,
@@ -130,6 +139,7 @@ impl Placed for Item {
     fn room(&self) -> Pixels {
         match self {
             Self::Waiting(waiting) => waiting.height(),
+            Self::Collision(piece) => piece.room(),
             Self::Row(_, _, leaf) => height(*leaf),
             Self::Heading(_) => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
@@ -172,6 +182,26 @@ fn named(
     entries.into_iter().zip(named).collect()
 }
 
+fn collisions(
+    cockpit: &Entity<Cockpit>,
+    columns: Columns,
+    unfolded: &[Fold],
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<Item> {
+    let all = collide::pieces(cockpit, columns, window, cx);
+    let rest = all.len().saturating_sub(home::COLLISIONS_AT_ONCE);
+    let is_open = unfolded.contains(&Fold::Collisions);
+    let shown = match is_open {
+        true => all.len(),
+        false => home::COLLISIONS_AT_ONCE,
+    };
+    let pieces = all.into_iter().take(shown).flatten();
+    let more = || Item::More(Fold::Collisions, (!is_open).then_some(rest));
+    let more = (rest > 0).then(more);
+    pieces.map(Item::Collision).chain(more).collect()
+}
+
 pub(super) fn items(
     cockpit: &Entity<Cockpit>,
     entries: Vec<Entry>,
@@ -198,6 +228,7 @@ pub(super) fn items(
             false => row((entry, name)),
         });
     }
+    items.extend(collisions(cockpit, columns, &unfolded, window, cx));
     for key in SECTIONS {
         let these = taken(key);
         if key == HomeKey::Review {

@@ -10,6 +10,7 @@ mod back;
 mod begin;
 mod board;
 mod choices;
+mod collisions;
 mod commands;
 mod commits;
 mod decisions;
@@ -88,6 +89,7 @@ pub use at_work::GitWork;
 pub use away::Absence;
 pub use back::{BackStands, NoPoint, hour};
 pub use choices::Choices;
+pub use collisions::{Between, Both, Collision, Ground as Collides};
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use decisions::Kept as KeptDecision;
@@ -188,6 +190,7 @@ pub struct Cockpit {
     reviews: review::Reviews,
     slots: slots::Slots,
     sharing: sharing::Sharing,
+    collisions: collisions::Collisions,
     servers: server::Servers,
     ssh: ssh::Ssh,
     ports: ports::Ports,
@@ -268,6 +271,7 @@ impl Cockpit {
             reviews: review::Reviews::default(),
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
+            collisions: collisions::Collisions::default(),
             servers: server::Servers::default(),
             ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),

@@ -105,6 +105,9 @@ impl Cockpit {
             .filter(|root| !wanted.contains(*root))
             .cloned()
             .collect();
+        if !dropped.is_empty() {
+            self.look_for_collisions(cx);
+        }
         for root in dropped {
             let watch = self
                 .gits
@@ -289,6 +292,7 @@ impl Cockpit {
             }
         }
         self.publish_git(root, cx);
+        self.look_for_collisions(cx);
         if again {
             self.refresh_git(root, cx);
         }
