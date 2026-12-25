@@ -17,10 +17,10 @@ use super::super::rows::fold_words;
 use super::super::who::mark;
 use super::super::words;
 use super::bars::Bar;
-use super::words_at::words_at;
+use super::words_at::{Now, words_at};
 use crate::fill;
 use crate::ids;
-use crate::tokens::{Type, face, score, size, space};
+use crate::tokens::{Type, face, score, size, space, team};
 use crate::widgets::{dot, inline_icon};
 
 fn is_bright(member: &Member) -> bool {
@@ -71,9 +71,13 @@ impl TeamView {
         let piece = bar.last_work()?;
         let told = Self::task_of(whole, around);
         let long = width_of(&told, face::META.px(), FontWeight::NORMAL, window, cx) + 1.0;
-        let is_at_work = matches!(whole.standing(), Standing::Starts | Standing::Works);
+        let stands = match now {
+            None => Now::ToCome,
+            Some(_) if matches!(whole.standing(), Standing::Starts | Standing::Works) => Now::Works,
+            Some(_) => Now::Rests,
+        };
         let ends = (lanes.at(piece.from), lanes.at(piece.to));
-        let at = words_at(long, ends, lanes, is_at_work)?;
+        let at = words_at(long, ends, lanes, stands)?;
         let theme = cx.theme();
         let ink = match now {
             None => fill::off(cx),
@@ -86,13 +90,20 @@ impl TeamView {
             .truncate()
             .type_meta()
             .text_color(ink)
-            .when(!at.is_in_the_bar, |words| words.bg(theme.background))
             .child(told);
+        let air = match at.is_in_the_bar {
+            true => 0.0,
+            false => team::AIR,
+        };
+        let words = div()
+            .px(px(air))
+            .when(air > 0.0, |words| words.bg(theme.background))
+            .child(words);
         let words = h_flex()
             .absolute()
             .top_0()
             .bottom_0()
-            .left(px(at.left))
+            .left(px(at.left - air))
             .child(words);
         Some(words)
     }

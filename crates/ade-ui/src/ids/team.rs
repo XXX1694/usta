@@ -18,6 +18,7 @@ pub(crate) const TEAM_HEADLINE: &str = "team-headline";
 pub const TEAM_REST: &str = "team-rest";
 pub const TEAM_BESIDE_THE_FIGURE: &str = "team-beside-the-figure";
 pub const TEAM_FILM_TRACK: &str = "team-film-track";
+pub(crate) const TEAM_SCORE: &str = "team-score";
 pub const TEAM_WHOLE: &str = "team-whole";
 pub const TEAM_BACK_TO_THE_CHAT: &str = "team-back-to-the-chat";
 pub(crate) const TEAM_HAND: &str = "team-hand";

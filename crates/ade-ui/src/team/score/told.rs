@@ -105,7 +105,12 @@ impl TeamView {
         live: &Picture,
         cx: &Context<Self>,
     ) -> Div {
-        let line = h_flex().flex_none().w_full().h(score::TOLD);
+        let line = h_flex()
+            .flex_none()
+            .w_full()
+            .h(score::TOLD)
+            .items_start()
+            .pt(score::OVER_THE_TOLD);
         let Some((key, words, is_bright)) = self.wants_a_word(around, live) else {
             return line;
         };

@@ -284,7 +284,7 @@ fn each_cell_opens_its_own_place(cx: &mut TestAppContext) {
         let of = |id| window.find(id).bounds();
         (of(ids::SETTINGS_SCROLL), of(ids::SETTINGS_USTA_CHAPTER))
     });
-    assert!(chapter.top() < page.bottom() && chapter.bottom() > page.top());
+    assert!(chapter.top() < page.center().y && chapter.bottom() > page.top());
 }
 
 #[gpui_kit::test]

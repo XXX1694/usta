@@ -5,7 +5,7 @@ use gpui_kit::px;
 use super::*;
 use crate::bar::facts::{
     Agents, Branch, Chat, Checked, Checks, Context, Facts, Fares, Goes, InTheWay, Limit, Limits,
-    Port, Pr, Queue, Reading, Server, Services,
+    Port, Pr, Queue, Reading, Server, Services, Spot,
 };
 use crate::bar::told;
 use crate::release::Offered;
@@ -82,8 +82,10 @@ fn busy() -> Facts {
             server: Some("rust-analyzer".to_owned()),
             errors: 2,
             first_error: None,
-            line: 42,
-            column: 7,
+            place: Some(Spot {
+                line: 42,
+                column: 7,
+            }),
         }),
         services: Some(Services {
             up: 3,
