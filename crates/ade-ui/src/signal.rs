@@ -1,6 +1,7 @@
-use ade_core::Fact;
-use ade_core::{AgentKind, AgentStatus, GateStatus, TaskSession, TimelineItem, TracePayload, time};
-use ade_words::Told as Asked;
+use ade_core::{
+    AgentKind, AgentStatus, Fact, GateStatus, TaskSession, TimelineItem, TracePayload, time,
+};
+use ade_words::{self as say, Told as Asked, Tongue};
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -163,7 +164,7 @@ fn does_now(session: &TaskSession, state: &CockpitState) -> Option<String> {
     if let Some(crew) = state.counted_crew(session) {
         return Some(crew);
     }
-    let word = status_label(session.agent_status);
+    let word = say::said_in(Tongue::English, || status_label(session.agent_status));
     let activity = session.activity.as_deref()?;
     let is_news = !activity.trim().is_empty() && !activity.eq_ignore_ascii_case(word);
     session.activity_said().filter(|_| is_news)
@@ -316,6 +317,17 @@ mod tests {
         assert_eq!(told(AgentStatus::Working, Some("Working"), None), None);
         let ready = AgentStatus::ReadyForReview;
         assert_eq!(told(ready, Some("Ready for review"), None), None);
+    }
+    #[test]
+    fn the_state_is_not_repeated_in_any_tongue() {
+        let state = CockpitState::default();
+        let mut session = TaskSession::new("Sticky header", "Make it stick", "/work/atlas");
+        session.agent_status = AgentStatus::Working;
+        session.does(Asked::Working);
+        for tongue in Tongue::ALL {
+            let _here = say::here(tongue);
+            assert_eq!(line(&session, &state, time::now()), None);
+        }
     }
     #[test]
     fn the_figures_count_steps_and_changed_lines() {

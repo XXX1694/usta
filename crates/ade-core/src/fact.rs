@@ -48,12 +48,25 @@ impl Fact {
         matches!(self, Fact::Told(own) if own == told)
     }
 
-    fn is_told_by(&self, text: &str) -> bool {
-        let own = self.in_english();
-        own == text
-            || text
-                .strip_suffix(CUT)
-                .is_some_and(|text| own.starts_with(text))
+    pub(crate) fn is_told_by(&self, text: &str) -> bool {
+        let tells = |own: &str| {
+            own == text
+                || text
+                    .strip_suffix(CUT)
+                    .is_some_and(|text| own.starts_with(text))
+        };
+        match self {
+            Fact::Told(told) => {
+                tells(&told.in_english()) || Told::once_said(text).as_ref() == Some(told)
+            }
+            Fact::Deed { tool, named } => {
+                let say = |tense| deeds::say(tool, tense, named.as_deref());
+                let said = |tense| said_in(Tongue::English, || say(tense));
+                [Tense::Running, Tense::Done, Tense::Asked]
+                    .into_iter()
+                    .any(|tense| tells(&said(tense)))
+            }
+        }
     }
 
     pub fn toil(&self) -> Toil {
@@ -65,13 +78,14 @@ impl Fact {
             Told::Reading { .. }
             | Told::SearchingTheProject
             | Told::SearchingTheWeb
-            | Told::WalkingThrough { .. } => Toil::Reads,
+            | Told::CheckRuns { .. } => Toil::Reads,
             Told::Editing { .. }
             | Told::Writing { .. }
             | Told::WritingTo { .. }
             | Told::UpdatingTasks
+            | Told::Working
             | Told::FixingChecks => Toil::Writes,
-            Told::Checking { .. } | Told::CheckRuns { .. } => Toil::Checks,
+            Told::Checking { .. } => Toil::Checks,
             Told::SubagentsWorking { .. } | Told::WorkflowWorking => Toil::Waits,
             _ => Toil::Thinks,
         }

@@ -113,3 +113,31 @@ fn a_tool_of_an_announced_turn_may_take_as_long_as_it_likes() {
     let long = LONGEST_COMMAND * 4;
     assert_eq!(after(&mut live, long, &bus).0, AgentStatus::Working);
 }
+
+#[test]
+fn an_edit_from_the_window_leaves_the_fact_with_its_sentence() {
+    let (mut live, bus) = with_a_subagent_at_work();
+    let mut heard = live.session.clone();
+    live.busy(&Agent::Main, Told::Working);
+    live.needs_you(Told::HasAQuestion);
+    heard.title = "A better title".to_owned();
+    heard.does(Told::Resuming);
+    heard.updated_at = live.session.updated_at + chrono::TimeDelta::seconds(1);
+    live.learn(&heard, &bus);
+    assert_eq!(live.session.title, "A better title");
+    for (text, fact, told) in [
+        (
+            &live.session.activity,
+            &live.session.activity_fact,
+            Told::Working,
+        ),
+        (
+            &live.session.attention,
+            &live.session.attention_fact,
+            Told::HasAQuestion,
+        ),
+    ] {
+        assert_eq!(text.as_deref(), Some(told.in_english().as_str()));
+        assert_eq!(fact, &Some(Fact::Told(told)));
+    }
+}

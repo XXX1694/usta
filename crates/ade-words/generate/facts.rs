@@ -113,6 +113,16 @@ pub fn told(out: &mut String, words: &[&Word]) -> fmt::Result {
     for (_, key, text) in known.iter().filter(|(letters, _, _)| *letters > 0) {
         writeln!(out, "        ({key:?}, {text:?}),")?;
     }
+    writeln!(out, "    ];")?;
+    writeln!(
+        out,
+        "    pub const WAS: &'static [(&'static str, &'static str)] = &["
+    )?;
+    for word in words {
+        for text in word.was.iter().map(|pieces| shown(pieces)) {
+            writeln!(out, "        ({:?}, {text:?}),", word.key)?;
+        }
+    }
     writeln!(out, "    ];\n}}")
 }
 

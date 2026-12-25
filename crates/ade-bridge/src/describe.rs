@@ -176,10 +176,22 @@ pub fn tool_label(tool: &str) -> String {
     }
 }
 
-pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> String {
+fn doing(tool: &str, input: &Value, named: Option<&str>) -> Option<Line> {
+    deeds::of(tool)?;
+    let own = named.is_none().then(|| deeds::named(tool, input)).flatten();
+    let named = named.map(str::to_owned).or(own).map(|named| shown(&named));
+    let tool = tool.to_owned();
+    Some(Fact::Deed { tool, named }.into())
+}
+
+fn cut(line: Line) -> Line {
+    line.map(|text| shorten(&revealed(text), SUMMARY_LIMIT))
+}
+
+pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> Line {
     let input = &*kept(tool, input);
-    if let Some(said) = deed(tool, Tense::Running, input, named) {
-        return shorten(&revealed(&said), SUMMARY_LIMIT);
+    if let Some(line) = doing(tool, input, named) {
+        return cut(line);
     }
     let words = deeds::label(tool);
     let line = match tool {
@@ -208,7 +220,7 @@ pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> String {
         .find_map(|key| text(input, key))
         .map(|value| format!("{words} {}", first_line(value, SUMMARY_LIMIT))),
     };
-    shorten(&revealed(&line.unwrap_or(words)), SUMMARY_LIMIT)
+    cut(line.unwrap_or(words).into())
 }
 
 fn shown(text: &str) -> String {
@@ -239,21 +251,13 @@ pub fn activity(tool: &str, input: &Value, named: Option<&str>) -> Line {
         PLAN_TOOL => told(Told::PlanReady),
         "TodoWrite" | "TaskCreate" | "TaskUpdate" => told(Told::UpdatingTasks),
         "ToolSearch" => told(Told::GettingTools),
-        _ => deeds::of(tool).map(|_| {
-            let own = named.is_none().then(|| deeds::named(tool, input)).flatten();
-            let named = named.map(str::to_owned).or(own).map(|named| shown(&named));
-            Line::from(Fact::Deed {
-                tool: tool.to_owned(),
-                named,
-            })
-        }),
+        _ => doing(tool, &kept(tool, input), named),
     };
     let unknown = || Fact::Deed {
         tool: tool.to_owned(),
         named: None,
     };
-    line.unwrap_or_else(|| unknown().into())
-        .map(|text| shorten(&revealed(text), SUMMARY_LIMIT))
+    cut(line.unwrap_or_else(|| unknown().into()))
 }
 
 pub fn detail(tool: &str, input: &Value) -> String {

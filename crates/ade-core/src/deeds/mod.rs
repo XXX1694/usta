@@ -86,6 +86,13 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
     format!("{verb} {}", act_of("", tool))
 }
 
+#[cfg(test)]
+pub(crate) fn tools() -> Vec<String> {
+    let ours = OURS.iter().map(|deed| format!("{SERVER}: {}", deed.tool));
+    let theirs = CLAUDES.iter().map(|deed| deed.tool.to_owned());
+    ours.chain(theirs).collect()
+}
+
 pub fn recalled(running: &str) -> Option<(String, Option<String>)> {
     let ours = OURS
         .iter()

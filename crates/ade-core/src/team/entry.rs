@@ -11,6 +11,7 @@ use crate::toll::Toll;
 use crate::trace::{
     PermissionDecision, QuestionAnswer, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
+use crate::trouble::Cause;
 
 const APART: &str = "async_launched";
 const ANY_KIND: &str = "general-purpose";
@@ -35,8 +36,14 @@ pub enum What {
     Letter(Letter),
     Report(Report),
     Ask(Ask),
-    Fault(String),
+    Fault(Fault),
     Said(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fault {
+    pub why: String,
+    pub stops: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,7 +185,10 @@ fn what_of(event: &TraceEvent) -> Option<What> {
                 Some(QuestionAnswer::Skipped) => Answer::Dropped,
             },
         })),
-        (TraceKind::Error, _) => Some(What::Fault(event.summary.clone())),
+        (TraceKind::Error, _) => Some(What::Fault(Fault {
+            why: event.said(),
+            stops: Cause::told_by(&event.summary).is_some(),
+        })),
         (TraceKind::Message, _) if event.parent_id.is_none() => Some(What::Said(words_of(event))),
         (TraceKind::GateCheck, TracePayload::Gate { check, status, .. }) => {
             Some(What::Step(checked(check, *status)))

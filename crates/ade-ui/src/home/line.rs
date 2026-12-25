@@ -15,7 +15,7 @@ use super::leaf::{Columns, Leaf};
 use super::{Entry, PLACE};
 use crate::cockpit::{Cockpit, CockpitState, HomeKey};
 use crate::fill;
-use crate::format::age;
+use crate::format::{age, is_now};
 use crate::lazy::{Lazy, lazy};
 use crate::motion::hover_fill;
 use crate::session_menu;
@@ -25,7 +25,6 @@ use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 use crate::{ids, sidebar::quiet_logo};
 
-const JUST_NOW: &str = "now";
 const REVIEW: &str = "Review";
 
 pub(super) fn line_frame(
@@ -130,8 +129,8 @@ fn first_of(prompt: &str) -> Option<SharedString> {
 fn when(session: &TaskSession, now: DateTime<Utc>) -> Option<SharedString> {
     let works = HomeKey::of(session) == HomeKey::Working;
     let since = session.turn_started_at.filter(|_| works);
-    let said = age(since.unwrap_or(session.updated_at), now);
-    (!works || said != JUST_NOW).then(|| SharedString::from(said))
+    let since = since.unwrap_or(session.updated_at);
+    (!works || !is_now(since, now)).then(|| SharedString::from(age(since, now)))
 }
 
 pub(super) fn clock(session: &TaskSession, now: DateTime<Utc>, cx: &App) -> Option<AnyElement> {

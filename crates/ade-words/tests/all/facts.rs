@@ -74,3 +74,25 @@ fn no_two_facts_are_said_the_same_way() {
     known.dedup();
     assert_eq!(known.len(), all);
 }
+
+#[test]
+fn a_sentence_that_was_written_is_not_changed_in_silence() {
+    let written = include_str!("../../words/facts-written.txt");
+    let written: Vec<(&str, &str)> = written
+        .lines()
+        .filter_map(|line| line.split_once(" = "))
+        .collect();
+    let known = |line: &(&str, &str)| Told::ENGLISH.contains(line) || Told::WAS.contains(line);
+    let lost: Vec<_> = written.iter().filter(|line| !known(line)).collect();
+    assert!(
+        lost.is_empty(),
+        "stores of people hold these sentences, name them in “was” of their fact: {lost:#?}"
+    );
+    let new = Told::ENGLISH.iter().filter(|line| !written.contains(line));
+    let new: Vec<String> = new.map(|(key, text)| format!("{key} = {text}")).collect();
+    assert!(
+        new.is_empty(),
+        "add to words/facts-written.txt:\n{}",
+        new.join("\n")
+    );
+}

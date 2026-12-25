@@ -323,6 +323,13 @@ impl TaskSession {
         self.attention_fact = fact;
     }
 
+    pub fn does_and_asks_as(&mut self, other: &Self) {
+        self.activity.clone_from(&other.activity);
+        self.activity_fact.clone_from(&other.activity_fact);
+        self.attention.clone_from(&other.attention);
+        self.attention_fact.clone_from(&other.attention_fact);
+    }
+
     pub fn asks_for_nothing(&mut self) {
         self.attention = None;
         self.attention_fact = None;
@@ -339,7 +346,10 @@ impl TaskSession {
     }
 
     pub fn toil(&self) -> Toil {
-        self.doing().map(|fact| fact.toil()).unwrap_or_default()
+        let text = self.activity.as_deref();
+        let fact = self.activity_fact.as_ref();
+        let fact = fact.filter(|fact| text.is_some_and(|text| fact.is_told_by(text)));
+        fact.map_or_else(|| Toil::of(text), Fact::toil)
     }
 
     pub fn activity_said(&self) -> Option<String> {
@@ -351,7 +361,7 @@ impl TaskSession {
     pub fn attention_said(&self) -> Option<String> {
         let text = self.attention.as_deref()?;
         let fact = self.attention_fact.as_ref();
-        Some(fact::said(text, fact, Memory::AnySentence))
+        Some(fact::said(text, fact, Memory::WholeSentences))
     }
 
     pub fn waits_for_time(&self, now: DateTime<Utc>) -> bool {

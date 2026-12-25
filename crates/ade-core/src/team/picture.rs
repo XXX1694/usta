@@ -9,7 +9,6 @@ use super::moment::{Moment, Part};
 use super::word::{Party, Word, WordKind};
 use crate::ids::EventId;
 use crate::letter::{Delivery, Letter};
-use crate::trouble::Cause;
 
 const MAIN: &str = "claude";
 
@@ -315,13 +314,13 @@ impl Picture {
                 }
                 self.say(WordKind::Report, (Party::of(by), to), moment);
             }
-            What::Fault(why) => {
+            What::Fault(fault) => {
                 let to = self.launcher(by);
                 let member = self.whoever(by, entry);
-                if member.is_main() && Cause::told_by(why).is_none() {
+                if member.is_main() && !fault.stops {
                     member.hear(at);
                 } else {
-                    member.fails(why, at);
+                    member.fails(&fault.why, at);
                 }
                 self.say(WordKind::Fault, (Party::of(by), to), moment);
             }

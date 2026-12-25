@@ -73,8 +73,7 @@ impl Live {
         let ours = &self.session;
         if !heard.agent_status.is_ended() && !ours.agent_status.is_ended() {
             merged.agent_status = ours.agent_status;
-            merged.activity.clone_from(&ours.activity);
-            merged.attention.clone_from(&ours.attention);
+            merged.does_and_asks_as(ours);
         }
         merged.trouble = known_to_both(heard, ours);
         merged.agent_mode = ours.agent_mode;
