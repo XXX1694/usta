@@ -61,6 +61,7 @@ impl Document {
     pub fn replaces(&mut self, edits: &Spans, window: &mut Window, cx: &mut Context<Self>) {
         if !edits.is_empty() && !self.is_only_read() {
             self.brings(edits, window, cx);
+            self.changed(cx);
         }
     }
 

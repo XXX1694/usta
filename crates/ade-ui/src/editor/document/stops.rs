@@ -58,7 +58,10 @@ impl Document {
             [only] => self.chooses(only.clone(), cx),
             [first, ..] => {
                 self.chooses(first.clone(), cx);
-                self.stops.all = stops;
+                let document = cx.entity();
+                cx.defer(move |cx| {
+                    document.update(cx, |document, _| document.stops.all = stops);
+                });
             }
         }
     }
