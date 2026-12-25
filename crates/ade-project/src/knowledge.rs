@@ -4,6 +4,7 @@ mod imports;
 mod lines;
 mod listed;
 mod memory;
+mod notes;
 mod page;
 mod places;
 mod plugins;
@@ -18,6 +19,7 @@ mod weight;
 
 pub use clash::{About, Clash, Ground, Manager, Measure, Spot, clashes};
 pub use imports::{Import, imports, leads_to};
+pub use notes::{Lost, Memory, Note, NoteKind, forget, memory};
 pub use places::Places;
 pub use seen::{Seen, SeenAs};
 pub use shares::Shares;
