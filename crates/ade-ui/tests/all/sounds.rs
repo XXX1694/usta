@@ -60,11 +60,11 @@ fn a_batch_of_news_is_one_sound_and_the_one_that_matters_most(cx: &mut TestAppCo
     turns(&shell, one, AgentStatus::ReadyForReview, cx);
     turns(&shell, two, AgentStatus::NeedsYou, cx);
     turns(&shell, three, AgentStatus::GateFailed, cx);
-    assert_eq!(sounded(&heard), [], "they gather first");
+    assert!(sounded(&heard).is_empty(), "they gather first");
     gathers(cx);
     assert_eq!(sounded(&heard), [Sound::Waiting]);
     gathers(cx);
-    assert_eq!(sounded(&heard), [], "and then it is still");
+    assert!(sounded(&heard).is_empty(), "and then it is still");
 
     turns(&shell, two, AgentStatus::Working, cx);
     turns(&shell, two, AgentStatus::ReadyForReview, cx);
@@ -81,7 +81,7 @@ fn a_session_somebody_looks_at_makes_no_sound(cx: &mut TestAppContext) {
     frame(cx);
     turns(&shell, one, AgentStatus::NeedsYou, cx);
     gathers(cx);
-    assert_eq!(sounded(&heard), []);
+    assert!(sounded(&heard).is_empty());
     turns(&shell, two, AgentStatus::NeedsYou, cx);
     gathers(cx);
     assert_eq!(sounded(&heard), [Sound::Waiting]);
@@ -96,7 +96,7 @@ fn one_switch_makes_it_quiet(cx: &mut TestAppContext) {
     gathers(cx);
     turns(&shell, two, AgentStatus::GateFailed, cx);
     gathers(cx);
-    assert_eq!(sounded(&heard), [], "also what was on its way");
+    assert!(sounded(&heard).is_empty(), "also what was on its way");
 }
 
 #[test]
