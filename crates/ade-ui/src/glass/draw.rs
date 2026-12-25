@@ -63,6 +63,27 @@ impl Laid {
         })
     }
 
+    pub(super) fn within(self, room: Bounds<Pixels>) -> Self {
+        let (whole, body) = (room.size, self.body.size);
+        let is_inside = self.body.top() >= room.top() && self.body.bottom() <= room.bottom();
+        if is_inside || body.height <= Pixels::ZERO {
+            return self;
+        }
+        let share = (whole.height / body.height).min(whole.width / body.width);
+        let share = share.min(1.);
+        let (from, to) = (self.body.center(), room.center());
+        let placed = |one: Bounds<Pixels>| {
+            let corner = |at: Point<Pixels>| to + (at - from) * share;
+            Bounds::from_corners(corner(one.origin), corner(one.bottom_right()))
+        };
+        Self {
+            body: placed(self.body),
+            picture: placed(self.picture),
+            unit: self.unit * share,
+            corner: self.corner * share,
+        }
+    }
+
     pub(super) fn share_at(&self, position: Point<Pixels>) -> Option<Place> {
         let (width, height) = (self.picture.size.width, self.picture.size.height);
         if width <= Pixels::ZERO || height <= Pixels::ZERO {
