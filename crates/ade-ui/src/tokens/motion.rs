@@ -46,6 +46,7 @@ pub const ENDING_GOES: Duration = Duration::from_millis(80);
 pub const ENDING_BARE: Duration = Duration::from_millis(50);
 pub const ENDING_COMES: Duration = Duration::from_millis(120);
 pub const ANSWER_STANDS: Duration = Duration::from_millis(1_600);
+pub const DONE_STANDS: Duration = Duration::from_millis(600);
 pub const DIGIT_TURNS: Duration = Duration::from_millis(200);
 pub const DIGIT_STEP: Duration = Duration::from_millis(30);
 pub const SPRING: f32 = 20.9;

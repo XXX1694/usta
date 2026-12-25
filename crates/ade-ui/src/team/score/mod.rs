@@ -14,6 +14,7 @@ use super::TeamView;
 use super::around::Around;
 use super::plan::Room;
 use super::scale::Lanes;
+use crate::commits::fade_below;
 use crate::ids;
 use crate::tokens::{home, score, size, space};
 
@@ -80,11 +81,17 @@ impl TeamView {
             .overflow_y_scroll()
             .track_scroll(&self.rows)
             .child(list);
+        let below = self.rows.max_offset().y.abs() - self.rows.offset().y.abs();
+        let goes_on = below > px(1.);
         let foot = v_flex()
+            .relative()
             .flex_none()
             .w_full()
             .pt(space::S3)
-            .children(self.shared_files(around, cx));
+            .when(goes_on, |foot| {
+                foot.child(fade_below(cx).bottom_auto().bottom_full())
+            })
+            .child(div().mx(-space::S2).children(self.shared_files(around, cx)));
         v_flex()
             .relative()
             .size_full()

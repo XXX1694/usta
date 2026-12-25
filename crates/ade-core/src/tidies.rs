@@ -25,6 +25,7 @@ impl Tidies {
         Self(tokio::spawn(async move {
             sleep(pause).await;
             while store.strong_count() > 0 {
+                forget_old_copies(&store).await;
                 match pack(&store).await {
                     Ok(Packing { events: 0, .. }) => {}
                     Ok(packing) => {
@@ -42,6 +43,15 @@ impl Tidies {
 impl Drop for Tidies {
     fn drop(&mut self) {
         self.0.abort();
+    }
+}
+
+async fn forget_old_copies(store: &Weak<Store>) {
+    let Some(store) = store.upgrade() else {
+        return;
+    };
+    if let Ok(Err(error)) = spawn_blocking(move || store.forget_old_copies()).await {
+        tracing::warn!(%error, "old copies of the history stay");
     }
 }
 

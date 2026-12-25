@@ -7,6 +7,7 @@ use crate::setting::{Before, Setting, TextSize, Theme};
 const NIGHT: &str = "Night mode:";
 const UNSET: &str = "null";
 const SCALE: [&str; 3] = ["settings", "system", "font_scale"];
+const SCALE_READ: [&str; 4] = ["settings", "get", "system", "font_scale"];
 const NO_APP: &str = "the language is set per app: name a package in [apps], not an address";
 
 pub(super) fn set(link: &Link, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
@@ -73,6 +74,17 @@ pub(super) fn put_back(link: &Link, before: &Before) -> Result<(), DeviceError> 
         "language" => speak(link, &before.app, was),
         other => Err(DeviceError::Unsupported(other)),
     }
+}
+
+pub(super) fn mood(link: &Link) -> String {
+    let asked: [&[&str]; 3] = [
+        &["cmd", "uimode", "night"],
+        &SCALE_READ,
+        &["getprop", "persist.sys.locale"],
+    ];
+    let said = asked.map(|words| link.shell(words, QUICK).unwrap_or_default());
+    let said = said.map(|said| said.split_whitespace().collect::<String>());
+    said.join(" ")
 }
 
 fn speak(link: &Link, package: &str, locales: &str) -> Result<(), DeviceError> {

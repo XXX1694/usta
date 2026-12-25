@@ -15,6 +15,7 @@ use gpui_kit::{
 use super::SessionView;
 use super::chapter::opens_a_chapter;
 use super::items::{Shape, body_of, first_word};
+use super::paths::linked;
 use super::said::dressed;
 use super::setting::arriving;
 use super::sheet::Sheet;
@@ -25,6 +26,7 @@ const MOST_KEPT: usize = 48;
 
 struct Kept {
     state: Entity<TextViewState>,
+    linked: Option<(usize, String)>,
     drawn_at: u64,
     _watched: Subscription,
 }
@@ -106,9 +108,16 @@ impl SessionView {
         };
         let (id, whole) = (event.id, body_of(event));
         let turn = self.texts.turn;
+        let is_whole = !self.speaks(id);
         if let Some(kept) = self.texts.kept.get_mut(&id) {
             kept.drawn_at = turn;
-            kept.state.update(cx, |text, cx| text.set_text(whole, cx));
+            let is_known = kept.linked.as_ref().map(|(length, _)| *length) == Some(whole.len());
+            if is_whole && !is_known {
+                kept.linked = Some((whole.len(), linked(whole).into_owned()));
+            }
+            let shown = kept.linked.as_ref().filter(|_| is_whole);
+            let shown = shown.map_or(whole, |(_, linked)| linked.as_str());
+            kept.state.update(cx, |text, cx| text.set_text(shown, cx));
             return;
         }
         let pours = self.pours(id, cx);
@@ -119,6 +128,7 @@ impl SessionView {
         let kept = Kept {
             _watched: cx.observe(&state, |_, _, cx| cx.notify()),
             state,
+            linked: None,
             drawn_at: turn,
         };
         self.texts.kept.insert(id, kept);
@@ -136,15 +146,6 @@ impl SessionView {
     }
 
     fn cut_line(&self, cx: &App) -> Option<(EventId, i32, Pixels)> {
-        let end = self.end_of_the_cut_line(cx)?;
-        let ix = self.list.logical_scroll_top().item_ix;
-        let row = self.list.bounds_for_item(ix)?;
-        let (item, _) = self.item_at(ix, cx)?;
-        let within = f32::from(end - row.top()).round() as i32;
-        Some((item.key(), within, end))
-    }
-
-    fn end_of_the_cut_line(&self, cx: &App) -> Option<Pixels> {
         if !self.follows_the_end() {
             return None;
         }
@@ -173,7 +174,8 @@ impl SessionView {
             _ if row.size.height <= lead + sheet::ONE_OR_TWO_LINES => row.bottom(),
             _ => return None,
         };
-        (end <= row.bottom()).then_some(end)
+        let within = f32::from(end - row.top()).round() as i32;
+        (end <= row.bottom()).then_some((item.key(), within, end))
     }
 
     fn line_at(&self, id: EventId, at: Point<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {

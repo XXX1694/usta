@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use ade_devices::live::Live;
+use ade_devices::live::{Area, Live};
 use ade_devices::{Before, Frame, Key, Node, Setting, Target};
 
 use crate::variant::Place;
@@ -44,6 +44,14 @@ pub trait Seat: Send {
     fn checked(&mut self, words: &str, passed: bool);
 
     fn still(&mut self) -> Result<Frame, String>;
+
+    fn private(&mut self) -> Result<Vec<Area>, String> {
+        Ok(Vec::new())
+    }
+
+    fn mood(&mut self) -> String {
+        String::new()
+    }
 
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, String>;
 

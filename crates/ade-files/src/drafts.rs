@@ -17,6 +17,7 @@ use crate::place::name_for_the_shelf;
 use crate::stamp::{hex, sum};
 
 mod held;
+mod moving;
 mod page;
 
 use held::Held;

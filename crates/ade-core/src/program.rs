@@ -232,6 +232,10 @@ impl Program {
         }
     }
 
+    pub fn talked_to(&self, args: &[&str]) -> io::Result<Child> {
+        self.start(&mut self.command(args), Stdio::piped())
+    }
+
     fn start(&self, command: &mut Command, input: Stdio) -> io::Result<Child> {
         self.has_its_folder()?;
         if self.is_unattended {

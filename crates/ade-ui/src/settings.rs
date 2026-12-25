@@ -5,13 +5,14 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, ScrollAnchor, ScrollHandle, TestSupportExt, Window,
-    div,
+    AnyElement, App, Div, ElementId, Entity, ScrollHandle, TestSupportExt, Window, div,
 };
 
+use self::leads::Anchors;
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
-use crate::cockpit::{Chapter, Cockpit};
+use crate::closed::Part;
+use crate::cockpit::Cockpit;
 use crate::connections::connections;
 use crate::fault::{Notice, Pane};
 use crate::ids;
@@ -24,6 +25,7 @@ use crate::words::Words as _;
 mod fonts;
 mod history;
 mod keys;
+mod leads;
 mod looks;
 mod projects;
 mod small;
@@ -213,6 +215,17 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     )
 }
 
+fn editor(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+    let keys = switch(
+        ids::SETTINGS_VIM,
+        say::vim::keys(),
+        chosen.vim_keys,
+        |prefs, on| prefs.vim_keys = on,
+    );
+    let keys = page::setting(say::vim::keys, Aside::told(say::vim::keys_told()), keys, cx);
+    page::section(leaf, say::vim::editor(), [keys], cx)
+}
+
 fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
@@ -273,27 +286,13 @@ fn allowed_by_macos(cx: &App) -> Button {
         .on_click(|_, _, cx| cx.open_url(Pane::Notifications.address()))
 }
 
-fn comes_into_sight(chapter: &ScrollAnchor, window: &mut Window, cx: &mut App) {
-    let page = window.current_view();
-    chapter.scroll_to(window, cx);
-    window.on_next_frame(move |_, cx| cx.notify(page));
-}
-
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
     let scroll = window
         .use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new())
         .read(cx)
         .clone();
-    let [usage, version] = [ids::SETTINGS_USAGE_CHAPTER, ids::SETTINGS_USTA_CHAPTER].map(|id| {
-        let anchor =
-            window.use_keyed_state(id, cx, |_, _| ScrollAnchor::for_handle(scroll.clone()));
-        anchor.read(cx).clone()
-    });
-    match cockpit.update(cx, |cockpit, _| cockpit.leads_to()) {
-        Some(Chapter::Usage) => comes_into_sight(&usage, window, cx),
-        Some(Chapter::Usta) => comes_into_sight(&version, window, cx),
-        None => {}
-    }
+    let anchors = Anchors::of(&scroll, window, cx);
+    anchors.follow(cockpit, &scroll, window, cx);
     let leaf = page::leaf(cockpit, cx);
     let chosen = prefs::current(cx);
     let title = Opening {
@@ -314,19 +313,20 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(connections(leaf, cockpit, cx))
         .child(small::small(leaf, &chosen, window, cx))
         .child(looks::look(leaf, &chosen, cx))
+        .children(Part::Code.is_open().then(|| editor(leaf, &chosen, cx)))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))
         .child(
             usage::usage(leaf, cockpit, window, cx)
                 .id(ids::SETTINGS_USAGE_CHAPTER)
-                .anchor_scroll(Some(usage))
+                .anchor_scroll(Some(anchors.usage))
                 .test_support(),
         )
         .child(
             usta::usta(leaf, cockpit, &chosen, window, cx)
                 .id(ids::SETTINGS_USTA_CHAPTER)
-                .anchor_scroll(Some(version))
+                .anchor_scroll(Some(anchors.usta))
                 .test_support(),
         )
         .child(page::chapter(

@@ -1,6 +1,7 @@
 mod canvas;
 mod kind;
 mod phone;
+mod sketched;
 mod world;
 
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use crate::error::DeviceError;
 use crate::frame::Frame;
 use crate::live::{Area, Live};
 use crate::setting::{Before, Orientation, Setting, TextSize, Theme};
+use crate::sketch::Sketch;
 use crate::tree::{Bounds, Node};
 use phone::Phone;
 use world::Scene;
@@ -226,6 +228,10 @@ impl Device for DemoPhone {
         Ok(self.page())
     }
 
+    fn sketch(&mut self) -> Result<Sketch, DeviceError> {
+        Ok(sketched::sketch(&self.page(), self.phone.scene()))
+    }
+
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
         let screen = self.screen();
         let pressed = match target {
@@ -288,6 +294,10 @@ impl Device for DemoPhone {
 
     fn place_of(&self, target: &Target) -> Option<Area> {
         self.page().place_of(target)
+    }
+
+    fn mood(&mut self) -> String {
+        format!("{:?}", self.phone.scene().look)
     }
 
     fn set(&mut self, setting: &Setting, _: &str) -> Result<Before, DeviceError> {

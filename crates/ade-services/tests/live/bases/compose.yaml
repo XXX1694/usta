@@ -1,0 +1,20 @@
+name: usta-test-bases
+services:
+  db:
+    image: postgres:16-alpine
+    labels: { usta-test: "1" }
+    environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: usta-test, POSTGRES_DB: harbor_dev }
+    ports: ["127.0.0.1:48020:5432"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U app -d harbor_dev"], interval: 2s, retries: 30 }
+  mysql:
+    image: mysql:8.4
+    labels: { usta-test: "1" }
+    environment: { MYSQL_ROOT_PASSWORD: usta-test-root, MYSQL_USER: app, MYSQL_PASSWORD: usta-test, MYSQL_DATABASE: harbor_dev }
+    ports: ["127.0.0.1:48021:3306"]
+  maria:
+    image: mariadb:11
+    labels: { usta-test: "1" }
+    environment: { MARIADB_ROOT_PASSWORD: usta-test-root, MARIADB_USER: app, MARIADB_PASSWORD: usta-test, MARIADB_DATABASE: harbor_dev }
+    ports: ["127.0.0.1:48022:3306"]
+networks:
+  default: { labels: { usta-test: "1" } }

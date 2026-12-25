@@ -380,3 +380,25 @@ fn the_patches_kept_for_an_undo_outlive_the_worktree() {
     assert_eq!(patches.len(), 1);
     assert!(patches[0].contains("+forgotten by a session"));
 }
+
+#[test]
+fn a_base_that_was_given_does_not_keep_its_worktree_however_it_changed() {
+    let repo = project();
+    let pool = pool(&repo);
+    let slot = left(&pool, &[]);
+    for file in ["dev.sqlite", "dev.sqlite-wal.log", "own.sqlite"] {
+        support::write(&slot.path, file, b"rows of ships\n");
+    }
+    let given = ["dev.sqlite".to_owned()];
+    ade_git::bases_are_given(&slot.path, &given).unwrap();
+    assert_eq!(
+        rows(&found(&pool)),
+        [("dev.sqlite-wal.log", 1), ("own.sqlite", 1)],
+        "only what was given"
+    );
+    for file in ["dev.sqlite-wal.log", "own.sqlite"] {
+        fs::remove_file(slot.path.join(file)).unwrap();
+    }
+    support::write(&slot.path, "dev.sqlite", b"and what the agent wrote\n");
+    assert_eq!(pool.collect(&nobody(), NOW).unwrap(), removed());
+}

@@ -126,6 +126,34 @@ ru = "Принять лицензию Apple"
 en = "Trust this folder"
 ru = "Доверять этой папке"
 
+[trust_this_folder_question]
+en = "Trust this folder?"
+ru = "Доверять этой папке?"
+
+[its_git_settings_run]
+en = "Its git settings run commands of their own when git works here:"
+ru = "Настройки git в этой папке запускают свои команды, когда git здесь работает:"
+
+[a_clone_brings_none]
+en = "Until you trust it, Usta does not call git here. An archive or a shared disk can bring such lines, a clone cannot."
+ru = "Пока вы не доверяете папке, Usta не вызывает здесь git. Такие строки приходят с архивом или с общего диска, клон их не приносит."
+
+[trust_the_folder]
+en = "Trust the folder"
+ru = "Доверять папке"
+
+[open_without_git]
+en = "Open without git"
+ru = "Открыть без git"
+
+[folder_brings_commands]
+en = "This folder brings its own commands"
+ru = "Эта папка приносит свои команды"
+
+[git_is_off_until]
+en = "Git is off here until you look at them and trust the folder."
+ru = "Git здесь выключен, пока вы не посмотрите их и не скажете, что доверяете."
+
 [use_xcode]
 en = "Use Xcode"
 ru = "Выбрать Xcode"
@@ -1246,3 +1274,7 @@ ru = "Агенты работают в прежней версии Usta"
 [history_opens_after_them]
 en = "Your history opens once they finish. A restart now stops them, their chats stay."
 ru = "История откроется, когда они закончат. Перезапуск остановит их, чаты останутся."
+
+[settle_it_here]
+en = "Settle it here"
+ru = "Решить здесь"

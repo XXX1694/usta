@@ -1,13 +1,18 @@
 mod agents;
 mod bar;
 mod board;
+mod broke;
+mod collide;
 mod forge;
 mod git;
+mod looks;
 mod memory;
 mod minute;
 mod phones;
 mod road;
+mod rule;
 mod services;
+mod side_talk;
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -158,6 +163,12 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if let Some(sent) = shown.filter(|_| scene.has_a_pr() && walks.is_none()) {
             show_what_was_sent(cockpit, sent, cx);
         }
+        if scene.has_a_collision() {
+            collide::set(cockpit, cx);
+        }
+        if let Some(shown) = shown.filter(|_| scene == Scene::Rule) {
+            rule::offer(cockpit, shown, cx);
+        }
         if let Some(shown) = shown {
             cockpit.stages_the_points(shown, &returns.points);
             cockpit.open_session(shown, cx);
@@ -172,6 +183,13 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if scene.has_a_pr() {
             forge::follow((scene, way), cockpit, cx);
         }
+        if let Some(shown) = shown.filter(|_| scene.seeks_when_it_broke()) {
+            broke::set(scene, shown, cockpit, cx);
+        }
+        if scene == Scene::Why {
+            cockpit.tells_reasons_without_git();
+            cockpit.show_panel(PanelTab::Changes, cx);
+        }
     });
     if let Some((session, task)) = shown.zip(task) {
         cockpit.update(cx, |cockpit, cx| cockpit.stand_in_starts(session, cx));
@@ -185,6 +203,7 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
     if let Some(project) = of {
         services::set(project, &cockpit, &panel, cx);
     }
+    looks::set(scene, shown, &cockpit, cx);
     bar::set(shell, cx);
     let page = shell.read(cx).board().clone();
     let shown = shown.filter(|_| scene.has_a_board());
@@ -262,6 +281,7 @@ fn hear(mut prompts: UnboundedReceiver<ForTheStage>, cx: &mut Context<Stage>) ->
                 }
                 ForTheStage::Commit(session, message) => stage.commits(session, &message, cx),
                 ForTheStage::Push(session) => stage.goes_to(road::Place::Pushed, session, cx),
+                ForTheStage::Prompt(id, text) if side_talk::asks(&text) => Stage::whispers(id, cx),
                 ForTheStage::Prompt(_, text) if text.starts_with(COMMAND) => {}
                 ForTheStage::Prompt(session, text) => {
                     let events = stage.player.prompt(session, &text);

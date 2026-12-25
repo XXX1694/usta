@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use gpui_kit::SharedString;
 
 const LATIN: &str = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
@@ -10,6 +12,7 @@ pub enum Hit {
     Word,
     Inside,
     Also,
+    Letters,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -54,7 +57,36 @@ fn in_a_name(name: &str, sought: &str) -> Option<Hit> {
     found
 }
 
+fn follows_a_letter(text: &str, at: usize) -> bool {
+    let before = text[..at].chars().next_back();
+    before.is_some_and(char::is_alphanumeric)
+}
+
 impl Sought {
+    pub fn lit(&self, name: &str) -> Vec<Range<usize>> {
+        let (mut read, mut from) = (String::new(), Vec::new());
+        for (at, letter) in name.char_indices() {
+            read.push_str(&plain(&letter.to_string()));
+            from.resize(read.len(), at..at + letter.len_utf8());
+        }
+        let mut lit: Vec<Range<usize>> = Vec::new();
+        for word in &self.words {
+            let places = || read.match_indices(word.as_str()).map(|(at, _)| at);
+            let begins = places().find(|at| !follows_a_letter(&read, *at));
+            let Some(at) = begins.or_else(|| places().next()) else {
+                continue;
+            };
+            let place = from[at].start..from[at + word.len() - 1].end;
+            let is_free =
+                |known: &Range<usize>| place.end <= known.start || known.end <= place.start;
+            if lit.iter().all(is_free) {
+                lit.push(place);
+            }
+        }
+        lit.sort_by_key(|place| place.start);
+        lit
+    }
+
     pub fn new(typed: &str) -> Self {
         let words: Vec<String> = plain(typed).split_whitespace().map(str::to_owned).collect();
         Self {
@@ -149,6 +181,23 @@ mod tests {
         let of_a_folder = "Мо\u{438}\u{306} отче\u{308}т";
         assert_eq!(hit("мой отчёт", of_a_folder, &[]), Some(Hit::Whole));
         assert_eq!(hit("", "Anything", &[]), Some(Hit::Start));
+    }
+
+    #[test]
+    fn the_letters_that_were_met_are_lit() {
+        let lit = |typed: &str, name: &str| {
+            let places = Sought::new(typed).lit(name).into_iter();
+            places
+                .map(|place| name[place].to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(lit("spl", "Uneven splits"), ["spl"]);
+        assert_eq!(lit("com", "Telecom commits"), ["com"]);
+        assert_eq!(Sought::new("com").lit("Telecom commits")[0].start, 8);
+        assert_eq!(lit("session new", "New Session"), ["New", "Session"]);
+        assert_eq!(lit("отчет", "Недельный Отчёт"), ["Отчёт"]);
+        assert_eq!(lit("ab abc", "abc"), ["ab"]);
+        assert!(lit("x", "abc").is_empty() && lit("", "abc").is_empty());
     }
 
     #[test]

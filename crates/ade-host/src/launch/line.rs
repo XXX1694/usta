@@ -2,6 +2,7 @@ use ade_core::{AgentKind, ModelChoice, PermissionMode, TaskSession};
 
 const ORCHESTRATOR: &str = include_str!("orchestrator.txt");
 const BY_SIZE: &str = include_str!("by-size.txt");
+const LEAVES_THE_GOAL: &str = "/goal clear";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Conversation<'a> {
@@ -46,6 +47,18 @@ pub(super) fn launch_line(
         line.push_str(stand_in.alias());
     }
     line.push_str(&conversation.flags());
+    line
+}
+
+pub(super) fn copy_line(claude: &str, from: &str, to: &str, until: Option<&str>) -> String {
+    let mut line = format!(
+        "exec {claude} -p '{LEAVES_THE_GOAL}' --resume {from} --fork-session --session-id {to}"
+    );
+    if let Some(until) = until {
+        line.push_str(" --resume-session-at ");
+        line.push_str(until);
+    }
+    line.push_str(" --output-format json");
     line
 }
 

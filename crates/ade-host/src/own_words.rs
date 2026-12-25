@@ -40,6 +40,13 @@ impl OwnWords {
         }
     }
 
+    pub(crate) fn of_a_repair(text: String) -> Self {
+        Self {
+            text,
+            why: Why::Repair,
+        }
+    }
+
     pub(crate) fn text(&self) -> &str {
         &self.text
     }

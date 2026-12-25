@@ -45,3 +45,7 @@ harness = false
 [[test]]
 name = "reading_live"
 harness = false
+
+[[test]]
+name = "pointing_live"
+harness = false

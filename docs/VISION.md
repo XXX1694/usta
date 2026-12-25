@@ -77,7 +77,7 @@ The chat is a view, not a different agent. Two backends feed the same timeline:
 
 - A local HTTP endpoint in Usta receives Claude Code hook events. Usta writes the hook configuration into each project's `.claude/settings.local.json` (never committed) with a per-install token, and removes it cleanly on request.
 - Events used: SessionStart / SessionEnd, UserPromptSubmit, PreToolUse / PostToolUse / PostToolUseFailure, PermissionRequest, Notification, SubagentStart / SubagentStop, TaskCreated / TaskCompleted, Stop / StopFailure, PreCompact / PostCompact, CwdChanged.
-- A Usta status line command receives Claude Code's status JSON (model, context, rate limits) for the context beside the message box and the plan's limits at the foot of the sidebar, while still printing a normal status line in the terminal.
+- A Usta status line command receives Claude Code's status JSON (model, context, rate limits) for the context beside the message box and the plan's limits in the bar at the bottom of the window, while still printing a normal status line in the terminal.
 - The transcript file (`transcript_path`) is tailed read-only for assistant text used in activity summaries.
 - Human-language activity is derived without extra LLM calls: the agent's own task list (TaskCreated / TaskCompleted), subagent start/stop with the subagent type as the role, edits grouped by file and component, gate results, and an optional `report_progress` MCP tool the agent calls with one line.
 - Codex sessions run in their terminal tab. A feed for them is planned; fewer details are acceptable there.

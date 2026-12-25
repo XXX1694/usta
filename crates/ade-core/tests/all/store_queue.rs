@@ -258,6 +258,7 @@ fn a_morning_is_kept_with_its_task_and_the_last_one_counts() {
             private_files: Vec::new(),
             was_alone,
             left_a_command: was_alone,
+            without_a_base: false,
             changed_nothing: was_alone,
             said: None,
         };

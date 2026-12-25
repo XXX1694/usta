@@ -145,6 +145,8 @@ fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
         | BusEvent::Project(_)
         | BusEvent::ProjectRemoved(_)
         | BusEvent::GoBack(_)
+        | BusEvent::Forge(..)
+        | BusEvent::Mends(..)
         | BusEvent::Guest(_)
         | BusEvent::Change(..) => Ok(()),
         _ => Err(NOT_ITS_WORD),

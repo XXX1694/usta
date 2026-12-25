@@ -12,6 +12,7 @@ members = [
     "crates/ade-forge",
     "crates/ade-git",
     "crates/ade-host",
+    "crates/ade-lsp",
     "crates/ade-mcp",
     "crates/ade-project",
     "crates/ade-release",
@@ -19,6 +20,7 @@ members = [
     "crates/ade-small",
     "crates/ade-terminal",
     "crates/ade-ui",
+    "crates/ade-vim",
     "crates/ade-words",
 ]
 
@@ -37,16 +39,18 @@ ade-bridge = { path = "crates/ade-bridge" }
 ade-core = { path = "crates/ade-core" }
 ade-devices = { path = "crates/ade-devices" }
 ade-draw = { path = "crates/ade-draw" }
-ade-forge = { path = "crates/ade-forge" }
 ade-files = { path = "crates/ade-files" }
+ade-forge = { path = "crates/ade-forge" }
 ade-git = { path = "crates/ade-git" }
 ade-host = { path = "crates/ade-host" }
+ade-lsp = { path = "crates/ade-lsp" }
 ade-mcp = { path = "crates/ade-mcp" }
 ade-project = { path = "crates/ade-project" }
 ade-release = { path = "crates/ade-release" }
 ade-services = { path = "crates/ade-services" }
 ade-small = { path = "crates/ade-small" }
 ade-terminal = { path = "crates/ade-terminal" }
+ade-vim = { path = "crates/ade-vim" }
 ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
 anyhow = "1.0.105"
@@ -63,18 +67,24 @@ futures-channel = "0.3.34"
 gix = { version = "0.91.0", default-features = false, features = ["status", "revision", "sha1", "parallel"] }
 globset = { version = "0.4.22", default-features = false }
 gpui-kit = "1.0.0"
+grep-matcher = "0.1.10"
+grep-regex = "0.1.15"
+grep-searcher = "0.1.18"
 h2 = "0.4.21"
 http = "1.6.0"
 http-body-util = "0.1.5"
 hyper = { version = "1.13.1", default-features = false }
 hyper-util = { version = "0.1.22", default-features = false }
+ignore = "0.4.35"
 image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
 libc = "0.2.191"
+lsp-types = "0.97.0"
 mach2 = "0.8.1"
 miniz_oxide = "0.9.1"
 notify = { version = "9.0.1", default-features = false, features = ["macos_fsevent"] }
+nucleo-matcher = "0.3.1"
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSApplication", "NSFilePromiseReceiver", "NSPasteboard", "NSResponder", "NSSound", "NSWindow", "block2"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAppearance", "NSApplication", "NSFilePromiseReceiver", "NSPasteboard", "NSResponder", "NSSound", "NSWindow", "NSWorkspace", "block2"] }
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings", "objc2-core-media", "objc2-core-video"] }
 objc2-core-foundation = "0.3.2"
 objc2-core-media = { version = "0.3.2", default-features = false, features = ["std", "CMSampleBuffer", "CMTime", "objc2-core-video"] }
@@ -85,6 +95,7 @@ objc2-metal = { version = "0.3.2", features = ["objc2-io-surface"] }
 objc2-user-notifications = "0.3.2"
 polling = "3.12.0"
 raw-window-handle = "0.6.2"
+regex = "1.13.2"
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "transport-io"] }
 roxmltree = "0.21.3"
 rusqlite = { version = "0.44.0", features = ["backup", "bundled"] }
@@ -99,6 +110,7 @@ tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "sync", "
 toml = "1.2.3"
 tracing = "0.1.45"
 tracing-subscriber = "0.3.24"
+tree-sitter-dart = "0.3.0"
 uuid = { version = "1.29.3", features = ["serde", "v7"] }
 
 [workspace.lints.clippy]

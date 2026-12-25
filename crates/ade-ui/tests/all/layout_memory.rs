@@ -1,9 +1,10 @@
 use std::sync::Arc;
 
-use crate::support::{cockpit, feed, frame, open_on, project, session};
+use crate::support::{cockpit, feed, frame, open_on, open_session, project, session};
 use ade_core::{AgentStatus, BusEvent, EventBus, LAYOUT_FILE, Layout};
-use ade_ui::{Launch, layout_memory, prefs};
+use ade_ui::{Launch, ids, layout_memory, prefs};
 use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt as _;
 
 fn launch(arguments: &[&str]) -> Launch {
     Launch::from_args(arguments.iter().map(|argument| (*argument).to_owned())).unwrap()
@@ -96,4 +97,38 @@ fn a_new_window_takes_up_what_the_last_one_left(cx: &mut TestAppContext) {
         ["working"],
         "the one group of before is the working one now"
     );
+}
+
+#[gpui_kit::test]
+fn a_project_that_shows_its_files_shows_them_after_a_restart(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join(LAYOUT_FILE);
+    let harbor = project("harbor_app");
+    let running = session(&harbor, "Biometric unlock", AgentStatus::Working);
+    let kept = Layout {
+        with_files: vec![harbor.id],
+        ..Layout::default()
+    };
+    let kept_file = file.clone();
+    cx.update(|cx| layout_memory::install(Some(kept_file), kept, cx));
+    let bus = EventBus::new(64);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.executor().allow_parking();
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor.clone())),
+        BusEvent::Session(Arc::new(running.clone())),
+    ];
+    feed(&shell, cx, events);
+    open_session(&shell, cx, running.id);
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::FILES).is_some()));
+    for (floor, wanted) in [
+        (ids::FLOOR_COMMITS, vec![]),
+        (ids::FLOOR_FILES, vec![harbor.id]),
+    ] {
+        cx.update(|window, cx| window.click(floor, cx));
+        cx.executor().advance_clock(prefs::SAVE_DELAY * 2);
+        cx.run_until_parked();
+        assert_eq!(Layout::load(&file).with_files, wanted, "{floor}");
+    }
 }

@@ -34,6 +34,11 @@ impl Asking {
 }
 
 impl Cockpit {
+    pub(super) fn finds_docker(&self) -> FindsDocker {
+        let finds = self.services.asking.finds.clone();
+        finds.unwrap_or_else(|| Arc::new(|| None))
+    }
+
     pub fn may_ask_docker(&mut self, cx: &mut Context<Self>) {
         self.services.asking.finds = Some(Arc::new(Docker::locate));
         self.services.asking.is_real = true;

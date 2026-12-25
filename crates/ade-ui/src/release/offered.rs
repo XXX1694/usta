@@ -2,7 +2,7 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Entity, Pixels, SharedString, Window, deferred, div};
+use gpui_kit::{AnyElement, App, Entity, Pixels, Point, SharedString, Window, deferred, div};
 
 use super::flight::{Flight, down_to_the_bar, keeps_its_place};
 use super::frame::Frame;
@@ -45,8 +45,7 @@ fn is_done_at_once(act: &Act) -> bool {
 
 pub(crate) fn offered(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Offered> {
     let own = known(cx).filter(|_| !is_put_off(cx))?;
-    let is_on_its_way = own.flight(cx).is_some_and(|flight| !flight.has_room());
-    let (name, told) = said(cockpit, cx).filter(|_| !is_on_its_way)?;
+    let (name, told) = said(cockpit, cx)?;
     let there = shown_release(cx)?.name_over(own.here()?);
     let whole = match told.act {
         Some(Act::Update) => Some(say::bar::update_to(there)),
@@ -83,6 +82,20 @@ fn folding(cx: &App) -> Option<Frame> {
 
 pub(crate) fn is_on_its_way(cx: &App) -> bool {
     flight(cx).is_some() || folding(cx).is_some()
+}
+
+pub(crate) fn has_room(cx: &App) -> bool {
+    flight(cx).is_none_or(Flight::has_room)
+}
+
+pub(crate) fn is_falling(cx: &App) -> bool {
+    flight(cx).is_some_and(|flight| !flight.has_landed())
+}
+
+pub(crate) fn lands_at(place: Point<Pixels>, cx: &App) {
+    if let Some(own) = known(cx) {
+        own.slot.set(Some(place));
+    }
 }
 
 pub(crate) fn has_its_sign(cx: &App) -> bool {

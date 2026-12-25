@@ -5,6 +5,7 @@ use super::scoped;
 
 pub const ERRAND: &str = "errand";
 pub const ERRAND_CLOSE: &str = "errand-close";
+pub const TRUST_COMMANDS: &str = "trust-commands";
 pub const GROUND: &str = "ground";
 pub const GIT: &str = "git";
 pub const HISTORY: &str = "history";

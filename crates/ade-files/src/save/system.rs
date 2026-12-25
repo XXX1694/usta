@@ -184,6 +184,9 @@ mod elsewhere {
     }
 
     pub(crate) fn settle(from: &Path, to: &Path) -> io::Result<()> {
+        if from.is_dir() {
+            return Err(ErrorKind::Unsupported.into());
+        }
         fs::hard_link(from, to)?;
         fs::remove_file(from)
     }

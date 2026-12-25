@@ -37,6 +37,12 @@ impl Glance {
             .count();
         changed as f32 >= count as f32 * STRONGLY
     }
+
+    pub(super) fn share_changed(&self, later: &Self) -> f32 {
+        let both = self.tones.iter().zip(&later.tones);
+        let changed = both.filter(|(one, other)| one.abs_diff(**other) > ANOTHER_TONE);
+        changed.count() as f32 / self.tones.len() as f32
+    }
 }
 
 #[cfg(test)]
@@ -67,6 +73,18 @@ mod tests {
             !before.is_another(&below, FIELD),
             "only what lies there counts"
         );
+    }
+
+    #[test]
+    fn a_clock_that_ticks_is_no_change_and_a_list_that_scrolls_is_one() {
+        let list = |by: usize| picture(move |_, y| [240, 90][(y + by) / 40 % 2]);
+        let ticks = picture(|x, y| match (x, y) {
+            (20..60, 0..10) => 90,
+            (_, y) => [240, 90][y / 40 % 2],
+        });
+        assert!(list(0).share_changed(&ticks) < 0.02);
+        assert!(list(0).share_changed(&list(30)) > 0.4);
+        assert!(list(0).share_changed(&list(0)) < f32::EPSILON);
     }
 
     #[test]

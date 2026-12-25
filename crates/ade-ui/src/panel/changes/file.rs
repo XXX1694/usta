@@ -3,17 +3,19 @@ use ade_git::{ChangeKind, FileDiff, Hunk};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, Div, Pixels, Svg, svg};
+use gpui_kit::{Anchor, AnyElement, App, Context, Div, Entity, Pixels, Svg, svg};
 
 use super::comment::{left_behind, targeted};
 use super::head::{Listed, pinned_head, section, sunk};
 use super::lines::{Shown, split_rows};
+use super::pictures::pictures;
 use super::shelf::Drawn;
 use crate::choice::menu_of;
-use crate::cockpit::GitAction;
+use crate::closed::Part;
+use crate::cockpit::{Cockpit, GitAction};
 use crate::code::{HunkPlace, Numbering, code_column, gutter, quiet_line};
 use crate::fill;
 use crate::ids;
@@ -69,7 +71,7 @@ pub(super) fn file_section(
     let listed = listed(session, drawn, file, content);
     let body = || hunks(panel, session, drawn, file, busy, cx);
     let body = panel.folded(session, &file.path, listed.viewed(panel), body, cx);
-    let menu = file_menu(&listed, drawn, busy, panel, cx).into_any_element();
+    let menu = file_menu(&listed, file.kind, drawn, busy, panel, cx).into_any_element();
     section(&listed, Some(menu), body, panel, cx)
 }
 
@@ -87,12 +89,13 @@ pub(super) fn pinned(
         ..listed(session, drawn, file, content)
     };
     let busy = panel.cockpit.read(cx).git_busy(session);
-    let menu = file_menu(&listed, drawn, busy, panel, cx).into_any_element();
+    let menu = file_menu(&listed, file.kind, drawn, busy, panel, cx).into_any_element();
     pinned_head(&listed, Some(menu), shift, panel, cx)
 }
 
 fn file_menu(
     file: &Listed<'_>,
+    kind: ChangeKind,
     drawn: &Drawn,
     busy: bool,
     shown_in: &Panel,
@@ -101,17 +104,27 @@ fn file_menu(
     let panel = cx.weak_entity();
     let (session, staged) = (file.session, file.staged);
     let (path, drawn) = (file.path.to_owned(), drawn.clone());
+    let can_be_edited = Part::Code.is_open() && kind != ChangeKind::Deleted;
+    let cockpit = shown_in.cockpit.clone();
+    let about = match can_be_edited {
+        true => say::common::more(),
+        false => say::panel::stage_or_discard(),
+    };
     let id = file.id(ids::changed_file_menu(file.path));
     let button = Button::new(id.clone())
         .ghost()
         .flex_none()
         .child(tool(IconName::Ellipsis, cx))
-        .tooltip(say::panel::stage_or_discard())
+        .tooltip(about)
         .tab_stop(shown_in.walks_in(file.place))
         .idle(cx, busy);
     menu_of(id, button, Anchor::TopRight, move |menu, _, _| {
         let (staging, dropping) = (panel.clone(), panel.clone());
         let (path, drawn) = (path.clone(), drawn.clone());
+        let menu = match can_be_edited {
+            true => edited_here(menu, session, path.clone(), cockpit.clone()),
+            false => menu,
+        };
         menu.item(
             PopupMenuItem::new(if staged {
                 say::panel::unstage()
@@ -146,6 +159,18 @@ fn file_menu(
     })
 }
 
+fn edited_here(
+    menu: PopupMenu,
+    session: SessionId,
+    path: String,
+    cockpit: Entity<Cockpit>,
+) -> PopupMenu {
+    let edit = PopupMenuItem::new(say::code::edit_here()).on_click(move |_, _, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.edit_file(session, &path, cx));
+    });
+    menu.item(edit).separator()
+}
+
 fn hunks(
     panel: &Panel,
     session: SessionId,
@@ -162,7 +187,13 @@ fn hunks(
     let numbers = || file.hunks.iter().flat_map(|hunk| &hunk.lines);
     let gutter = gutter(numbers().flat_map(|line| [line.old_line, line.new_line]));
     let numbering = Numbering::of(numbers().map(|line| line.new_line));
-    let mut body = sunk(cx).children(story(file).map(|story| quiet_line(story, space::S3, cx)));
+    let shown = panel.review.shelf.shown();
+    let root = shown.and_then(|(_, shown)| shown.root());
+    let picture = pictures(panel, file, root, cx);
+    let story = story(file).filter(|_| picture.is_none());
+    let mut body = sunk(cx)
+        .children(picture)
+        .children(story.map(|story| quiet_line(story, space::S3, cx)));
     for (index, hunk) in file.hunks.iter().enumerate() {
         if left == 0 {
             hidden += hunk.lines.len();
@@ -208,7 +239,7 @@ fn hunks(
         body = add_rows(body, panel.shows_split(), &rows, shown, cx);
     }
     body.when(hidden > 0, |body| {
-        body.child(hidden_lines(hidden, gutter, cx))
+        body.child(rest_of(panel, session, file, (hidden, gutter), cx))
     })
     .when(!commented, |body| {
         body.children(left_behind(panel, session, &file.path, cx))
@@ -229,6 +260,36 @@ fn add_rows(body: Div, split: bool, rows: &Shown<'_>, shown: usize, cx: &Context
 pub(crate) fn hidden_lines(hidden: usize, gutter: Pixels, cx: &App) -> Div {
     let text = say::panel::lines_not_shown(hidden);
     quiet_line(text, code_column(Some(gutter)), cx).pr(space::S3)
+}
+
+fn first_hidden(hunks: &[Hunk], shown: usize) -> Option<u32> {
+    let lines = hunks.iter().flat_map(|hunk| &hunk.lines);
+    lines.skip(shown).find_map(|line| line.new_line)
+}
+
+fn rest_of(
+    panel: &Panel,
+    session: SessionId,
+    file: &FileDiff,
+    (hidden, gutter): (usize, Pixels),
+    cx: &App,
+) -> Div {
+    let row = hidden_lines(hidden, gutter, cx);
+    let can_be_read = Part::Code.is_open() && file.kind != ChangeKind::Deleted;
+    let line = first_hidden(&file.hunks, layout::REVIEW_LINES).filter(|_| can_be_read);
+    let (cockpit, path) = (panel.cockpit.clone(), file.path.clone());
+    row.children(line.map(|line| {
+        Button::new(ids::changed_rest(&file.path))
+            .ghost()
+            .xsmall()
+            .flex_none()
+            .label(say::code::edit_here())
+            .on_click(move |_, _, cx| {
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.edit_file_at(session, &path, line, cx);
+                });
+            })
+    }))
 }
 
 fn tool(icon: IconName, cx: &App) -> Svg {
@@ -275,4 +336,38 @@ fn undo(
                 this.act(session, action, cx);
             }
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_git::{DiffLine, LineKind};
+
+    use super::*;
+
+    #[test]
+    fn what_is_not_shown_begins_at_a_line_of_the_new_text() {
+        let line = |kind, old_line, new_line| DiffLine {
+            kind,
+            old_line,
+            new_line,
+            text: String::new(),
+            missing_newline: false,
+        };
+        let lines = vec![
+            line(LineKind::Context, Some(4), Some(4)),
+            line(LineKind::Removed, Some(5), None),
+            line(LineKind::Added, None, Some(5)),
+        ];
+        let hunks = [Hunk {
+            old_start: 4,
+            old_len: 2,
+            new_start: 4,
+            new_len: 2,
+            section: None,
+            lines,
+        }];
+        assert_eq!(first_hidden(&hunks, 0), Some(4));
+        assert_eq!(first_hidden(&hunks, 1), Some(5));
+        assert_eq!(first_hidden(&hunks, 3), None);
+    }
 }

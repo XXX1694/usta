@@ -4,19 +4,27 @@ use gpui_kit::{BoxShadow, FontFeatures, FontWeight, Hsla, Pixels, Rgba, Styled, 
 
 pub mod answer;
 pub mod bar;
+pub mod before;
 pub mod beside;
+pub mod broke;
 pub mod commits;
 pub mod crew;
 pub mod cursor;
 pub mod drawing;
 pub mod feather;
 pub mod folio;
+pub mod gutter;
 pub mod home;
+pub mod hunt;
 pub mod kit;
+pub mod leaf;
 pub mod motion;
 pub mod news;
 pub mod night;
+pub mod offers;
+pub mod radius;
 pub mod reading;
+pub mod review;
 pub mod road;
 pub mod scale;
 pub mod score;
@@ -25,6 +33,7 @@ pub mod share;
 pub mod shelf;
 pub mod team;
 pub mod toc;
+pub mod tree;
 pub mod usage;
 pub mod waits;
 pub mod welcome;
@@ -108,14 +117,6 @@ pub mod device {
     pub const NOTCH: (f32, f32, f32) = (0.42, 0.082, 0.051);
     pub const HOLE: (f32, f32) = (0.073, 0.079);
     pub const HOME: f32 = 0.176;
-}
-
-pub mod radius {
-    use gpui_kit::{Pixels, px};
-
-    pub const MD: Pixels = px(5.);
-    pub const LG: Pixels = px(7.);
-    pub const XL: Pixels = px(12.);
 }
 
 use self::scale::{Size, at};
@@ -295,21 +296,6 @@ pub mod sheet {
     }
 }
 
-pub mod leaf {
-    use gpui_kit::{Pixels, px};
-
-    use super::scale::{Size, at};
-
-    pub const PAGE: Size = at(912.);
-    pub const LINE: Size = at(720.);
-    pub const TOP: Pixels = px(28.);
-    pub const SECTION: Pixels = px(36.);
-    pub const REACH: Pixels = px(24.);
-    pub const ANNOTATED: Size = at(760.);
-    pub const HEIGHT: Size = at(77.);
-    pub const ACTION: Size = at(76.);
-}
-
 pub mod board {
     use std::ops::Range;
 
@@ -351,6 +337,7 @@ pub mod press {
     pub const NOT_YET: f32 = 0.35;
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);
+    pub const DOTS: Size = at(34.);
     pub const ANSWER: Size = at(68.);
     pub const LASTING: Size = at(150.);
 }
@@ -374,6 +361,7 @@ pub mod width {
     pub const CARD_SAMPLE: Size = at(760.);
     pub const POPOVER: Size = at(288.);
     pub const TOAST: Size = at(360.);
+    pub const SIDE_TALK: Size = at(380.);
     pub const CHOICES: Size = at(464.);
     pub const EFFORT: Size = at(104.);
     pub const FOLDER: Size = at(88.);

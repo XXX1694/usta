@@ -30,7 +30,9 @@ pub fn secrets_of(folder: &Path) -> Values {
     };
     let places = [Some(root), project].into_iter().flatten();
     let learned: Vec<Values> = places
-        .map(|place| secrets_in(private_files(&place).unwrap_or_else(|_| beside(&place))))
+        .map(|place| {
+            secrets_in(private_files(&place).unwrap_or_else(|error| no_git(&place, &error)))
+        })
         .collect();
     Values::together(&learned)
 }
@@ -56,7 +58,7 @@ pub fn secrets_in(files: impl IntoIterator<Item = PathBuf>) -> Values {
 }
 
 fn houses(folder: &Path) -> Result<(PathBuf, Option<PathBuf>), GitError> {
-    let repo = repo::open(folder)?;
+    let repo = repo::found(folder)?;
     let common = repo::common_dir(&repo)?;
     let is_a_copy = repo::git_dir(&repo)? != common && common.ends_with(".git");
     let project = common.parent().filter(|_| is_a_copy);
@@ -72,7 +74,11 @@ pub struct Unkept {
 
 pub fn secrets_unkept(folder: &Path) -> Result<Unkept, GitError> {
     let mut found = Unkept::default();
-    for file in snapshot::statuses(&repo::open(folder)?)? {
+    let repo = match repo::open(folder) {
+        Err(GitError::Untrusted(_)) => return by_sight(folder),
+        opened => opened?,
+    };
+    for file in snapshot::statuses(&repo)? {
         if !is_private(&file.path) {
             continue;
         }
@@ -87,6 +93,19 @@ pub fn secrets_unkept(folder: &Path) -> Result<Unkept, GitError> {
         }
     }
     Ok(found)
+}
+
+fn by_sight(folder: &Path) -> Result<Unkept, GitError> {
+    let root = repo::root(&repo::found(folder)?)?;
+    let names = within::private_below(&root).into_iter();
+    let names: Vec<String> = names
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect();
+    Ok(Unkept {
+        changed: names.clone(),
+        new: names,
+        ..Unkept::default()
+    })
 }
 
 pub fn secrets_ignored(folder: &Path) -> Result<Vec<String>, GitError> {
@@ -111,6 +130,16 @@ fn private_files(folder: &Path) -> Result<Vec<PathBuf>, GitError> {
     paths.dedup();
     paths.extend(within::private_within(folder, &folders));
     Ok(paths.into_iter().map(|path| folder.join(path)).collect())
+}
+
+fn no_git(folder: &Path, error: &GitError) -> Vec<PathBuf> {
+    match error {
+        GitError::Untrusted(_) => {
+            let found = within::private_below(folder).into_iter();
+            found.map(|path| folder.join(path)).collect()
+        }
+        _ => beside(folder),
+    }
 }
 
 fn beside(folder: &Path) -> Vec<PathBuf> {

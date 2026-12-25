@@ -333,6 +333,18 @@ with = ["n"]
 en = "{n} failed"
 ru = "Не прошло {n}"
 
+[picture_before]
+en = "Before"
+ru = "Было"
+
+[picture_now]
+en = "Now"
+ru = "Стало"
+
+[picture_new]
+en = "New"
+ru = "Новая"
+
 [tab_failed]
 en = "failed"
 ru = "не вышло"

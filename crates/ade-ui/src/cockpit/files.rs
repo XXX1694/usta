@@ -1,11 +1,15 @@
 use std::path::{Component, Path, PathBuf};
 
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId};
+use ade_files::link::Place;
 use ade_words as say;
-use gpui_kit::{AppContext as _, Context, EventEmitter};
+use gpui_kit::{AppContext as _, Context, Entity, EventEmitter, Subscription};
 
-use super::{Cockpit, PanelTab, Trouble};
+use super::{CenterView, Cockpit, PanelTab, Trouble};
+use crate::closed::Part;
+use crate::editor::spot::{At, Spot};
 use crate::syntax::Lang;
+use crate::terminals::{PlaceTold, Terminals};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShowFile {
@@ -14,6 +18,28 @@ pub struct ShowFile {
 }
 
 impl EventEmitter<ShowFile> for Cockpit {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EditFile {
+    pub path: PathBuf,
+    pub is_look: bool,
+    pub spot: Option<Spot>,
+}
+
+impl EventEmitter<EditFile> for Cockpit {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ToTheChat(pub Option<PathBuf>);
+
+impl EventEmitter<ToTheChat> for Cockpit {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileMoved {
+    pub from: PathBuf,
+    pub to: PathBuf,
+}
+
+impl EventEmitter<FileMoved> for Cockpit {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Found {
@@ -61,6 +87,10 @@ fn up_to_the_repository(root: &Path) -> Vec<&Path> {
     vec![root]
 }
 
+pub(crate) fn is_a_file_near(root: &Path, path: &str) -> bool {
+    find_near(root, path).is_some()
+}
+
 fn find_near(root: &Path, path: &str) -> Option<Found> {
     up_to_the_repository(root)
         .into_iter()
@@ -79,6 +109,126 @@ fn runs(_: &std::fs::Metadata) -> bool {
 }
 
 impl Cockpit {
+    pub(super) fn hears_the_terminals(
+        terminals: &Entity<Terminals>,
+        cx: &mut Context<Self>,
+    ) -> Subscription {
+        let events = cx.subscribe(terminals, Self::on_terminal_event);
+        let places = cx.subscribe(terminals, |cockpit, _, told: &PlaceTold, cx| {
+            cockpit.open_told_place(told.session, &told.place, cx);
+        });
+        Subscription::join(events, places)
+    }
+
+    pub fn edit_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {
+        if let Some(session) = self.state.session(session) {
+            let path = session.project_root.join(path);
+            self.open_in_code(path, false, cx);
+        }
+    }
+
+    pub fn edit_file_at(
+        &mut self,
+        session: SessionId,
+        path: &str,
+        line: u32,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(session) = self.state.session(session) {
+            let path = session.project_root.join(path);
+            let line = usize::try_from(line).unwrap_or(usize::MAX);
+            self.open_at(path, Some(Spot::line(line)), cx);
+        }
+    }
+
+    pub fn open_in_code(&mut self, path: PathBuf, is_look: bool, cx: &mut Context<Self>) {
+        cx.emit(EditFile {
+            path,
+            is_look,
+            spot: None,
+        });
+    }
+
+    pub fn open_at(&mut self, path: PathBuf, spot: Option<Spot>, cx: &mut Context<Self>) {
+        cx.emit(EditFile {
+            path,
+            is_look: false,
+            spot,
+        });
+    }
+
+    pub fn gives_to_the_chat(&self, path: Option<PathBuf>, cx: &mut Context<Self>) {
+        cx.emit(ToTheChat(path));
+    }
+
+    pub fn file_in_front(&self) -> Option<&Path> {
+        self.file_in_front.as_deref()
+    }
+
+    pub fn has_in_front(&mut self, path: Option<&Path>, cx: &mut Context<Self>) {
+        if self.file_in_front.as_deref() != path {
+            self.file_in_front = path.map(Path::to_owned);
+            cx.notify();
+        }
+    }
+
+    pub fn root_of_the_files(&self, project: Option<ProjectId>) -> Option<PathBuf> {
+        let session = self.selected_session().map(|it| it.project_root.clone());
+        session.or_else(|| Some(self.state.project(project?)?.root.clone()))
+    }
+
+    pub fn root_at_hand(&self) -> Option<PathBuf> {
+        let root = |id: ProjectId| Some(self.state.project(id)?.root.clone());
+        let shown = match self.view {
+            CenterView::Project(id) => root(id),
+            _ => None,
+        };
+        let in_front = self.file_in_front();
+        let projects = self.state.projects().iter().map(|project| &project.root);
+        let of_the_file = projects
+            .clone()
+            .find(|root| in_front.is_some_and(|path| path.starts_with(root)));
+        let session = self.root_of_the_files(None);
+        let has_the_file = |root: &PathBuf| in_front.is_none_or(|path| path.starts_with(root));
+        shown
+            .or_else(|| session.clone().filter(has_the_file))
+            .or_else(|| of_the_file.cloned())
+            .or(session)
+            .or_else(|| projects.clone().next().cloned())
+    }
+
+    pub fn open_told_place(&mut self, session: SessionId, place: &Place, cx: &mut Context<Self>) {
+        let Some(root) = self
+            .state
+            .session(session)
+            .map(|it| it.project_root.clone())
+        else {
+            return;
+        };
+        let number = |number: u32| usize::try_from(number).unwrap_or(usize::MAX);
+        let spot = place.line.map(|line| Spot {
+            line: number(line),
+            at: place
+                .column
+                .map_or(At::Start, |column| At::Column(number(column))),
+        });
+        let (path, wanted) = (place.path.clone(), place.path.clone());
+        let found = cx.background_spawn(async move { find_near(&root, &wanted) });
+        cx.spawn(async move |this, cx| {
+            let found = found.await;
+            this.update(cx, |cockpit, cx| match found {
+                Some(Found::Text(file)) => cockpit.open_at(file, spot, cx),
+                Some(Found::Other(file)) => cx.reveal_path(&file),
+                None => cockpit.report(
+                    Trouble::new("told-place", say::cockpit::file_is_not_in(), path),
+                    cx,
+                ),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     pub fn open_drawn_file(&mut self, session: SessionId, path: &str, cx: &mut Context<Self>) {
         let Some(session) = self.state.session(session).cloned() else {
             return;
@@ -101,6 +251,9 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             let found = found.await;
             let _ = this.update(cx, |cockpit, cx| match found {
+                Some(Found::Text(path)) if Part::Code.is_open() => {
+                    cockpit.open_in_code(path, false, cx)
+                }
                 Some(Found::Text(file)) => cx.open_with_system(&file),
                 Some(Found::Other(file)) => cx.reveal_path(&file),
                 None => cockpit.report(

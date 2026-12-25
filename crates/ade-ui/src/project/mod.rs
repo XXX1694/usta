@@ -1,3 +1,4 @@
+mod bases;
 mod checks;
 mod checks_tab;
 mod editor;
@@ -155,6 +156,7 @@ impl ProjectView {
             if let (ProjectTab::Worktrees, Some(project)) = (tab, self.shown(cx)) {
                 self.cockpit.update(cx, |cockpit, cx| {
                     cockpit.review_worktrees(project, true, cx);
+                    cockpit.looks_for_bases(project, cx);
                 });
             }
             self.look_for_scenarios(cx);
@@ -227,6 +229,7 @@ impl Render for ProjectView {
         let setup = view.setup(id).cloned().unwrap_or_default();
         self.follow(id, window, cx);
         self.follow_the_decision(cx);
+        self.follow_the_rule(window, cx);
         self.forms.run.sync(&setup.config.run, window, cx);
         self.lay_knowledge(window, cx);
         let leaf = page::leaf(&self.cockpit, cx);

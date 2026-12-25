@@ -6,9 +6,9 @@ use gpui_kit::base::{MarkdownExtensions, TextView};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{App, ImageCacheError, ImageSource, SharedUri, Window};
 
+use super::paths::{drawn_link, opens, told};
 use super::setting::{arriving, setting};
 use crate::drawing::{Drawn, drawn};
-use crate::format::is_web_address;
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::tokens::drawing::ROOMS;
@@ -27,8 +27,9 @@ pub fn dressed(text: TextView, look: Drawn, cx: &App) -> TextView {
     text.style(setting(cx))
         .motion(arriving(cx.reduce_motion()))
         .markdown_extensions(drawn(MarkdownExtensions::default().raw_html(false), look))
-        .link(|link, _| is_web_address(&link.url).then(|| link.clone()))
-        .link_tooltip(|address, window, cx| Tooltip::new(address.clone()).build(window, cx))
+        .link(drawn_link)
+        .on_link_click(|address, _, _, cx| opens(address, cx))
+        .link_tooltip(|address, window, cx| Tooltip::new(told(address)).build(window, cx))
         .image_source(|_: &SharedUri| never_loaded())
         .shared_code_block_highlighter(Arc::clone(&cx.look().highlighter))
 }

@@ -2,7 +2,7 @@ use super::super::rules;
 use super::*;
 use ade_git::Halfway;
 
-const EVERY: [Snag; 42] = [
+const EVERY: [Snag; 43] = [
     Snag::NoGit,
     Snag::LicenceWaits,
     Snag::Behind,
@@ -34,6 +34,7 @@ const EVERY: [Snag; 42] = [
     Snag::Busy,
     Snag::MayNotWrite,
     Snag::ForeignOwner,
+    Snag::Untrusted,
     Snag::EditsInTheWay,
     Snag::Unrelated,
     Snag::FirstCommit,

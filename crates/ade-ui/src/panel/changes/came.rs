@@ -25,6 +25,12 @@ impl Came {
         self.0.clear();
     }
 
+    pub(super) fn passed(&self, name: u64, now: Instant) -> u128 {
+        let came = self.0.iter().find(|(known, _)| *known == name);
+        let passed = came.map(|(_, at)| now.saturating_duration_since(*at));
+        passed.map_or(0, |passed| 1 + passed.min(OPENS).as_millis())
+    }
+
     pub(super) fn opens(
         &self,
         name: Option<&u64>,
@@ -58,11 +64,11 @@ mod tests {
         assert_eq!(came.0.len(), 2);
         came.sees(&[1, 2, 3], &[1, 2, 3, 4, 5, 6, 7], begun);
         assert_eq!(came.0.len(), 2, "four at once do not queue");
-        came.sees(
-            &[1, 2, 3],
-            &[1, 2, 3],
-            begun + OPENS + Duration::from_millis(1),
-        );
+        let half = begun + OPENS / 2;
+        assert_ne!(came.passed(2, begun), came.passed(2, half));
+        let over = begun + OPENS + Duration::from_millis(1);
+        came.sees(&[1, 2, 3], &[1, 2, 3], over);
         assert!(came.0.is_empty());
+        assert_eq!(came.passed(2, half), 0, "it is measured once more");
     }
 }

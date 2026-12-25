@@ -17,7 +17,7 @@ use super::{Change, Cockpit};
 use crate::motion;
 
 const SHIFT_TAB: &str = "\u{1b}[Z";
-const ESCAPE: &str = "\u{1b}";
+pub(super) const ESCAPE: &str = "\u{1b}";
 const STOP_PAUSE: Duration = Duration::from_secs(1);
 const DELETES_A_LINE: &str = "\u{15}";
 const LEAST_WIDTH: usize = 40;
@@ -178,7 +178,7 @@ impl Cockpit {
         if self.has_open_card(session.id) {
             return Some(SendBlock::CardOpen);
         }
-        if self.agent_link(session) != Link::Heard {
+        if self.agent_link(session) != Link::Heard || self.is_asked_beside(id) {
             return Some(SendBlock::NotHeard);
         }
         if self.is_a_guest(id) {
@@ -222,7 +222,9 @@ impl Cockpit {
             .is_some_and(|sent| now.saturating_duration_since(*sent) < STOP_PAUSE);
         let view = self.terminals.read(cx).running_agent(id, cx);
         if let (false, Some(view)) = (just_sent, view) {
-            view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
+            if !self.stops_behind_the_side_talk(id, &view, cx) {
+                view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
+            }
             self.links.stopped.insert(id, now);
             self.links.given_back.insert(id);
         }

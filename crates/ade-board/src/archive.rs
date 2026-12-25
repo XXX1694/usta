@@ -66,6 +66,13 @@ fn at_home(mut run: RunState, folder: &Path, id: &str, page: Option<PathBuf>) ->
     for lane in &mut run.lanes {
         here(&mut lane.still);
         here(&mut lane.film);
+        for step in &mut lane.steps {
+            if let Some(look) = &mut step.look {
+                let mut file = Some(std::mem::take(&mut look.file));
+                here(&mut file);
+                look.file = file.unwrap_or_default();
+            }
+        }
     }
     let (steps, lanes) = (run.steps.len(), run.lanes.len());
     run.differences

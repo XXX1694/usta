@@ -79,3 +79,6 @@ only_a_private_one = "{file} жеке файлға ұқсайды. Коммит�
 without_a_private_one = "{files}. {private} жеке файлға ұқсайды, коммитке кірмейді"
 tab_failed = "сәтсіз"
 tab_ended = "аяқталды"
+picture_before = "Бұрын"
+picture_now = "Қазір"
+picture_new = "Жаңа"

@@ -1,3 +1,4 @@
+mod also;
 mod answers;
 mod came;
 mod columns;
@@ -16,9 +17,11 @@ mod merging;
 mod more;
 mod moves;
 mod next;
+mod one_line;
 mod opening;
 mod parting;
 mod passing;
+mod pictures;
 mod pr;
 mod road;
 mod sheet;
@@ -28,6 +31,7 @@ mod takes;
 mod timeline;
 mod top;
 mod walk;
+mod why;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -63,6 +67,7 @@ use self::road::Road;
 use self::sheet::Sheet;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
+use self::why::Reasons;
 use super::Panel;
 use crate::cockpit::{Cockpit, GitAction, GitView, ShowFile};
 use crate::dialogs::{Question, Weight, ask};
@@ -85,6 +90,8 @@ pub(super) struct Target {
 pub(super) struct ReviewState {
     columns: Columns,
     pub(super) target: Option<Target>,
+    pictures: pictures::Pictures,
+    line: Option<one_line::LineEdit>,
     pub(super) comment: Entity<InputState>,
     pub(super) message: Entity<InputState>,
     proposed: Option<String>,
@@ -102,11 +109,13 @@ pub(super) struct ReviewState {
     sheet: Sheet,
     asks: Option<Asks>,
     forms: HashMap<SessionId, Form>,
+    reasons: Reasons,
     opening: Option<Opening>,
     road: Passing<Road>,
     unfolds: Fold,
     presses: Fold,
     words: Fold,
+    dots: Fold,
     stood: Option<(SessionId, Arc<GitView>)>,
     parting: Option<Parting>,
     glides: Glides,
@@ -148,6 +157,8 @@ impl ReviewState {
         Self {
             columns: Columns::default(),
             target: None,
+            pictures: pictures::Pictures::default(),
+            line: None,
             comment,
             message,
             proposed: None,
@@ -170,10 +181,12 @@ impl ReviewState {
             unfolds: Fold::default(),
             presses: Fold::default(),
             words: Fold::default(),
+            dots: Fold::default(),
             stood: None,
             parting: None,
             glides: Glides::default(),
             page: ScrollHandle::new(),
+            reasons: Reasons::default(),
         }
     }
 
@@ -189,6 +202,7 @@ impl ReviewState {
         self.forms.remove(&session);
         self.shelf.forget(session);
         self.index.forget(session);
+        self.reasons.forget(session);
         if self
             .target
             .as_ref()
@@ -208,8 +222,10 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
             let listed = panel.what_is_listed(&view, cx);
             panel.follow_files(session.id, Shown::Review(listed), cx);
             panel.lead_to_the_wanted(session.id);
+            panel.looks_at_pictures(&view, cx);
             panel.glides_on(cx);
             panel.drop_a_stale_question(session.id, cx);
+            panel.keeps_the_groups(session.id, &view, cx);
             let tip = tips::line(Tip::AskAboutALine, &panel.cockpit, cx);
             let review = git::review(panel, session, &view, &stands, cx);
             let Some(tip) = tip else {
