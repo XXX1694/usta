@@ -243,7 +243,7 @@ ru = { one = "Последняя {n} строка MEMORY.md не читаетс�
 [many_skills]
 with = ["n", "most"]
 en = "Skills take {n} tokens, Claude Code reads {most}"
-ru = "Скилы занимают {n} токенов, Claude Code читает {most}"
+ru = "Навыки занимают {n} токенов, Claude Code читает {most}"
 
 [many_agents]
 with = ["n", "most"]

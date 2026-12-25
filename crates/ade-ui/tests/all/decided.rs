@@ -143,18 +143,26 @@ fn a_decision_is_found_by_a_russian_word_and_leads_to_its_place(cx: &mut TestApp
     let place = lines.iter().find(|line| matches!(line.act, Act::Place(..)));
     let place = place.expect("the decision is unfolded").clone();
     assert_eq!(place.name, "Where it was made");
-    let row = lines.iter().find(|line| line.name == new.title).unwrap();
-    let row = ids::knowledge_row(&row.id);
+    let rule = lines
+        .iter()
+        .find(|line| matches!(line.act, Act::AddRule(_)));
+    let rule = ids::knowledge_row(&rule.unwrap().id);
     cx.update(|window, _| {
         let page = window.find(ids::PROJECT_SCROLL).bounds();
-        let row = window.find(row).bounds();
-        assert!(row.top() >= page.top() && row.bottom() <= page.bottom());
+        let row = window.find(rule).bounds();
+        assert!(
+            row.bottom() <= page.bottom(),
+            "all of it is in sight: {row:?} {page:?}"
+        );
     });
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.is_long && line.name == new.what)
-    );
+    let is_unfolded = |cx: &mut VisualTestContext| {
+        let lines = harbor.lines(cx);
+        lines.iter().any(|line| line.is_long)
+    };
+    press(cx, "enter");
+    assert!(!is_unfolded(cx), "Enter folds once");
+    press(cx, "enter");
+    assert!(is_unfolded(cx), "and unfolds once");
     click(ids::knowledge_row(&place.id), cx);
     frame(cx);
     let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());

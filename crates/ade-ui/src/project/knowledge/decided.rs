@@ -5,12 +5,19 @@ use ade_project::knowledge::Owner;
 use ade_words as say;
 use ade_words::figures::grouped;
 
-use super::line::{Act, Fold, Line, Opens, Section};
+use super::line::{Act, Fold, Line, Opens, Section, key_of};
 use super::lines::Unfolded;
 use crate::cockpit::KeptDecision;
 use crate::decisions::day_of;
 
-pub(super) fn id_of(file: &Path) -> String {
+const LAST: &str = "rule";
+
+pub(super) fn whole_of(file: &Path) -> [u64; 2] {
+    let id = id_of(file);
+    [key_of(&id), key_of(&format!("{id}-{LAST}"))]
+}
+
+fn id_of(file: &Path) -> String {
     format!("decision-{}", file.display())
 }
 
@@ -106,7 +113,7 @@ fn unfolded_one(kept: &KeptDecision, has_place: bool, id: &str, section: Section
         }),
     ));
     told.push(line(
-        "rule",
+        LAST,
         say::knowledge::add_to_claude_md().to_owned(),
         Act::AddRule(decision.as_a_rule()),
     ));

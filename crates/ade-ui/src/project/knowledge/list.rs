@@ -189,6 +189,7 @@ fn row(
         })
         .min_h(size::ROW_XL)
         .py(space::S2)
+        .pr(space::S2)
         .gap(space::S3)
         .role(Role::ListItem)
         .aria_label(SharedString::from(spoken))

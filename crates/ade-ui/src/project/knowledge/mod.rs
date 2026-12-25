@@ -15,9 +15,8 @@ use std::sync::Arc;
 use ade_core::{ProjectId, SessionId};
 use ade_project::knowledge::Owner;
 use ade_words as say;
-use gpui_kit::{AnyElement, Context, KeyDownEvent, Task, Window};
+use gpui_kit::{AnyElement, Context, KeyDownEvent, Point, Task, Window};
 
-use line::key_of;
 pub use line::{Act, Fold, Line, Opens, Removal, Section};
 pub use lines::{Unfolded, lines};
 
@@ -42,7 +41,7 @@ pub(super) struct Fields {
     looking: Option<Task<()>>,
     lines: Vec<Line>,
     walk: Walk<u64>,
-    seeks: Option<u64>,
+    seeks: Vec<u64>,
     file: Option<FilePage>,
     problem: Option<String>,
     from: Option<From>,
@@ -77,7 +76,7 @@ impl Fields {
             looking: None,
             lines: Vec::new(),
             walk: Walk::new(cx),
-            seeks: None,
+            seeks: Vec::new(),
             file: None,
             problem: None,
             from: None,
@@ -183,8 +182,8 @@ impl ProjectView {
             .update(cx, |cockpit, _| cockpit.take_the_decision());
         let forms = &mut self.forms;
         forms.knowledge.folds.insert(Fold::Decisions);
-        let sought = asked.as_deref().map(|file| key_of(&decided::id_of(file)));
-        forms.knowledge.seeks = sought;
+        let sought = asked.as_deref().map(decided::whole_of);
+        forms.knowledge.seeks = sought.map_or_else(Vec::new, Vec::from);
         forms.knowledge.decision = asked;
         forms.knowledge.file = None;
         forms.kit.show(Mode::List);
@@ -212,11 +211,14 @@ impl ProjectView {
         let order = fields.lines.iter().map(Line::key).collect();
         let held = fields.walk.is_focused(window);
         fields.walk.lay(order, None, held);
-        let sought = fields.seeks.filter(|key| fields.line(*key).is_some());
-        if let Some(key) = sought {
-            fields.seeks = None;
+        let Some(key) = fields.seeks.last().copied() else {
+            return;
+        };
+        if fields.line(key).is_some() {
+            fields.seeks.pop();
             fields.walk.go(key);
             window.focus(fields.walk.focus(), cx);
+            window.defer(cx, |window, _| window.refresh());
         }
     }
 
@@ -329,13 +331,18 @@ impl ProjectView {
             .line(here)
             .and_then(|line| line.is_open);
         match (event.keystroke.key.as_str(), is_open) {
-            ("enter" | "space", _) | ("right", Some(false)) | ("left", Some(true)) => {
+            ("right", Some(false)) | ("left", Some(true)) => {
                 self.act_on(here, window, cx);
             }
             ("backspace" | "delete", _) => self.remove_at(here, window, cx),
             (key, _) => {
                 if !self.forms.knowledge.walk.step(key) {
                     return;
+                }
+                let fields = &self.forms.knowledge;
+                let is_first = fields.lines.first().map(Line::key) == fields.walk.here();
+                if is_first {
+                    self.scroll.set_offset(Point::default());
                 }
             }
         }
