@@ -2,8 +2,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::forge::{
-    Author, Check, Gate, Issue, JobId, Joins, Kind, Merging, Note, Outcome, Pr, PrId, PrState,
-    Repo, Review, Rules, Standing, Thread,
+    Author, Check, Gate, Issue, JobId, Joins, Kind, MendStand, Mending, Merging, Note, Outcome, Pr,
+    PrId, PrState, Repo, Review, Rules, Standing, Thread, WhyOff,
 };
 use ade_core::{Lack, Scene};
 use ade_forge::{Body, Door, Doors, Draft, Marks, Read, Sought};
@@ -63,7 +63,7 @@ fn check(name: &str, job: u64, outcome: Outcome, seconds: i64) -> Check {
 impl Pretend {
     fn pr(&self, id: &PrId) -> Pr {
         let test = match self.0 {
-            Scene::PrFailed => Outcome::Failed,
+            Scene::PrFailed | Scene::PrMends | Scene::PrStopped => Outcome::Failed,
             Scene::Road if self.1.stands_at() < Place::Proven => Outcome::Runs,
             _ => Outcome::Passed,
         };
@@ -108,9 +108,9 @@ impl Pretend {
             merged_as: None,
             commits: Vec::new(),
             commit_count: if is_on_the_road { 1 } else { 3 },
-            files: 4,
-            added: 61,
-            removed: 9,
+            files: if is_on_the_road { 3 } else { 4 },
+            added: if is_on_the_road { 49 } else { 61 },
+            removed: if is_on_the_road { 2 } else { 9 },
             changed_at: ago(1),
         }
     }
@@ -234,7 +234,25 @@ pub(super) fn sent(view: &mut GitView) {
     has_an_address(view);
 }
 
+fn mend_of(scene: Scene) -> Option<MendStand> {
+    match scene {
+        Scene::PrMends => Some(MendStand::Fixes {
+            nth: 2,
+            checks: vec!["test".to_owned()],
+        }),
+        Scene::PrStopped => Some(MendStand::Stopped(WhyOff::ThreeTries)),
+        _ => None,
+    }
+}
+
 pub(super) fn follow((scene, way): (Scene, Way), cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
     cockpit.follow_prs(Arc::new(Pretend(scene, way)), cx);
+    let pr = Repo::at(ADDRESS).map(|repo| repo.pr(NUMBER));
+    let mending = pr.zip(mend_of(scene));
+    cockpit.stages_a_mend(mending.map(|(pr, stand)| Mending {
+        pr,
+        head: Some(HEAD.to_owned()),
+        stand,
+    }));
     cockpit.show_panel(PanelTab::Changes, cx);
 }

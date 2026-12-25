@@ -14,6 +14,7 @@ use super::cursor::{Cursors, SomebodyElse};
 use super::draw::{Laid, Paints, Shared, room_in};
 use super::input::Wheels;
 use super::passing::{Face, Passing};
+use super::pointing::Pointing;
 use super::touches::Touches;
 use super::typing::Typed;
 use super::{Glass, Pane, Shown};
@@ -30,6 +31,7 @@ pub struct Screen {
     pub(super) laid: Shared,
     pub(super) touches: Entity<Touches>,
     pub(super) cursors: Entity<Cursors>,
+    pub(super) pointing: Entity<Pointing>,
     pub(super) focus: FocusHandle,
     pub(super) pressed: Option<Touch>,
     pub(super) middle: Place,
@@ -97,8 +99,10 @@ impl Screen {
                 })
             },
         ];
+        let (key, drawn) = (key.into(), pane.shown());
         Self {
-            key: key.into(),
+            pointing: cx.new(|cx| Pointing::over(&key, &live, laid.clone(), drawn, window, cx)),
+            key,
             place: 0,
             narrow: false,
             bare: false,
@@ -136,6 +140,7 @@ impl Screen {
         self.keep_pace(window);
         if !watched {
             self.let_go(cx);
+            self.pointing.update(cx, Pointing::ends);
         }
         cx.notify();
     }
@@ -172,6 +177,7 @@ impl Screen {
             self.cursors
                 .update(cx, |cursors, cx| cursors.look_again(cx));
         }
+        self.pointing.update(cx, Pointing::look_again);
         if self.settling.is_none() {
             self.settling = Some(cx.spawn(async move |this, cx| {
                 let mut left = device::STILL_AFTER;
@@ -379,10 +385,11 @@ impl Render for Screen {
                     .test_support(),
             )
             .children(self.notice(cx))
+            .child(self.pointing.clone())
             .test_support();
         v_flex()
             .size_full()
             .child(glass)
-            .when(!self.bare, |body| body.child(self.bar(focused, cx)))
+            .when(!self.bare, |body| body.child(self.line_under(focused, cx)))
     }
 }

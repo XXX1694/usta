@@ -2,6 +2,8 @@ mod abilities;
 pub mod activity;
 pub mod alone;
 pub mod asked;
+pub mod base;
+pub mod broke;
 pub mod bus;
 pub mod change;
 pub mod checkpoint;
@@ -13,6 +15,7 @@ pub mod enclosed;
 pub mod error;
 pub mod fact;
 pub mod forge;
+pub mod gist;
 pub mod given;
 pub mod guard;
 mod guest;
@@ -27,6 +30,7 @@ pub mod made;
 pub mod model;
 pub mod open_files;
 mod plain;
+pub mod pointed;
 pub mod prefs;
 mod private;
 pub mod program;
@@ -41,6 +45,7 @@ mod shell;
 pub mod shell_steps;
 pub mod spending;
 pub mod spent;
+mod still_git;
 pub mod store;
 pub mod strangers;
 pub mod team;
@@ -55,6 +60,8 @@ pub mod trouble;
 pub mod unsent;
 mod untitled;
 pub mod veil;
+mod whisper;
+pub mod why;
 pub mod wire;
 pub mod wish;
 
@@ -62,6 +69,7 @@ pub use abilities::{Abilities, Ability};
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
 pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
+pub use base::{Base, Engine};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
@@ -118,6 +126,7 @@ pub use session::{
 };
 pub use spending::Spending;
 pub use spent::{AgentSpent, Spent};
+pub use still_git::{git_is_told, git_starts_nothing};
 pub use store::{
     EarlierCount, EarlierTitle, Excerpt, Hearing, Held, LastPage, Packing, Page, PageMark, Since,
     Spoken, Store, StoreAsk, StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare,
@@ -139,4 +148,5 @@ pub use trace::{
 pub use trouble::{Cause, Limit, Trouble};
 pub use unsent::{Changing, Going, Unsent};
 pub use untitled::UNTITLED;
+pub use whisper::Whisper;
 pub use wish::Wish;

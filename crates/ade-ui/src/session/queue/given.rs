@@ -188,7 +188,7 @@ impl SessionView {
         let caption = self.caption(session, given, window, cx);
         let caption = caption.map(|caption| self.sheet().row(None, caption));
         let told = v_flex()
-            .id(match given.message {
+            .id(match given.message.filter(|_| given.went.is_none()) {
                 Some(message) => ids::queued(session, message),
                 None => ids::prompt(given.event.id),
             })

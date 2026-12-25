@@ -4,6 +4,8 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use ade_core::enclosed;
+use ade_core::pointed::{self, Recalled};
 use ade_words as say;
 use gpui_kit::RenderImage;
 use gpui_kit::assets::IconName;
@@ -48,9 +50,18 @@ pub(crate) struct Seen {
     pub bytes: u64,
     pub size: Option<(u32, u32)>,
     pub still: Option<Arc<RenderImage>>,
+    pub element: Option<Recalled>,
+}
+
+pub(crate) fn without_lines(path: &Path) -> PathBuf {
+    match path.to_str().map(enclosed::parted) {
+        Some((file, Some(_))) => file.into(),
+        _ => path.to_owned(),
+    }
 }
 
 fn extension(path: &Path) -> String {
+    let path = without_lines(path);
     let known = path.extension().unwrap_or_default();
     known.to_string_lossy().to_lowercase()
 }
@@ -113,6 +124,7 @@ pub(crate) fn is_a_picture(path: &Path) -> bool {
 }
 
 pub(crate) fn look(path: &Path, longest: u32) -> Option<Seen> {
+    let path = &without_lines(path);
     let known = std::fs::metadata(path).ok()?;
     let kind = match known.is_dir() {
         true => Kind::Folder,
@@ -131,7 +143,17 @@ pub(crate) fn look(path: &Path, longest: u32) -> Option<Seen> {
         bytes,
         size,
         still,
+        element: element_on(path),
     })
+}
+
+fn element_on(path: &Path) -> Option<Recalled> {
+    let words = pointed::words_of(&path.to_string_lossy())?;
+    pointed::read(&std::fs::read_to_string(words).ok()?)
+}
+
+pub(crate) fn is_an_element(path: &Path) -> bool {
+    pointed::is_a_picture_of_one(&path.to_string_lossy())
 }
 
 type Found = (Arc<RenderImage>, Option<(u32, u32)>);
@@ -145,8 +167,23 @@ fn picture(path: &Path, longest: u32) -> Option<Found> {
     Some((drawn(picture, longest), Some(size)))
 }
 
+pub(crate) fn look_at(bytes: Vec<u8>, longest: u32) -> Option<Seen> {
+    let length = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    let picture = decoded(bytes)?;
+    Some(Seen {
+        kind: Kind::Picture,
+        bytes: length,
+        size: Some((picture.width(), picture.height())),
+        still: Some(drawn(picture, longest)),
+        element: None,
+    })
+}
+
 fn read(path: &Path) -> Option<DynamicImage> {
-    let bytes = std::fs::read(path).ok()?;
+    decoded(std::fs::read(path).ok()?)
+}
+
+fn decoded(bytes: Vec<u8>) -> Option<DynamicImage> {
     let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .ok()?;

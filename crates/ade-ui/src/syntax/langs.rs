@@ -212,6 +212,20 @@ const RUBY: Spec = Spec {
 };
 
 impl Lang {
+    pub fn line_comment(self) -> Option<&'static str> {
+        match self {
+            Lang::Json | Lang::Diff => None,
+            lang => lang.spec().line_comments.first().copied(),
+        }
+    }
+
+    pub fn block_comment(self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Lang::Json | Lang::Diff => None,
+            lang => lang.spec().block_comment,
+        }
+    }
+
     pub fn has_sections(self) -> bool {
         !matches!(
             self,

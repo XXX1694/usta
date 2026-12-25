@@ -10,6 +10,7 @@ fn work(working: usize, running: usize, queued: usize) -> Work<'static> {
         is_kept: true,
         runs: &[],
         git: &[],
+        files: &[],
     }
 }
 
@@ -187,5 +188,47 @@ fn lines_the_disk_has_not_taken_are_named_even_when_nobody_works() {
     assert!(
         note.contains("40 lines of your chats are not saved yet and may be lost."),
         "{note}"
+    );
+}
+
+#[test]
+fn a_text_that_nothing_keeps_is_named() {
+    let files = [".env".to_owned(), "total.dart".to_owned()];
+    let typed = |count: usize, running: usize| Work {
+        files: &files[..count],
+        ..work(running, running, 0)
+    };
+    let (title, note, _) = asked(Why::LogOut, &typed(1, 0));
+    assert_eq!(title, "Unsaved changes in .env are lost when you log out");
+    assert_eq!(note, "Cancel lets you save them.");
+    let (title, note, _) = asked(Why::Restart, &typed(2, 0));
+    assert_eq!(
+        title,
+        "Unsaved changes in 2 files are lost when the Mac restarts"
+    );
+    assert_eq!(note, "Cancel lets you save them.");
+    let (title, note, _) = asked(Why::ShutDown, &typed(1, 1));
+    assert_eq!(title, "1 session stops when the Mac shuts down");
+    assert!(
+        note.ends_with("Unsaved changes in .env will be lost."),
+        "{note}"
+    );
+    let with_lines = Work {
+        unsaved: 3,
+        queued: 1,
+        ..typed(1, 0)
+    };
+    let (_, note, _) = asked(Why::LogOut, &with_lines);
+    assert_eq!(
+        note,
+        "Cancel lets you save them. 3 lines of your chats are not saved yet and may be lost. \
+         One queued message will be lost."
+    );
+    assert_eq!(
+        warning(&typed(2, 1)).as_deref(),
+        Some(
+            "One session is still working. One terminal is still running and will be stopped. \
+             Unsaved changes in 2 files will be lost."
+        )
     );
 }

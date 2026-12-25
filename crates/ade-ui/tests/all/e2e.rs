@@ -296,7 +296,7 @@ fn a_task_goes_from_a_prompt_to_a_commit_and_is_there_after_a_restart(
         changed(&cockpit, session, cx) == [(FILE.to_owned(), false)]
     });
     frame(cx);
-    choose(ids::changed_file_menu(FILE), 1, cx);
+    choose(ids::changed_file_menu(FILE), 2, cx);
     wait_until(cx, "the file to be staged", |cx| {
         changed(&cockpit, session, cx) == [(FILE.to_owned(), true)]
     });

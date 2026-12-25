@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::halfway::Halfway;
+use crate::trust::FolderCommand;
 
 #[derive(Debug, thiserror::Error)]
 pub enum GitError {
@@ -9,6 +10,8 @@ pub enum GitError {
     NotARepository(PathBuf),
     #[error("there is no folder at {0}")]
     NoFolder(PathBuf),
+    #[error("the settings of git in this folder run commands nobody agreed to:\n{}", listed(.0))]
+    Untrusted(Vec<FolderCommand>),
     #[error("the repository at {0} cannot be read")]
     Unreadable(PathBuf),
     #[error("git {} failed{}", args.join(" "), reason(stderr))]
@@ -141,6 +144,11 @@ fn reason(stderr: &str) -> String {
     } else {
         format!(": {stderr}")
     }
+}
+
+fn listed(commands: &[FolderCommand]) -> String {
+    let lines: Vec<String> = commands.iter().map(FolderCommand::to_string).collect();
+    lines.join("\n")
 }
 
 fn minutes(limit: Duration) -> String {

@@ -10,7 +10,7 @@ pub(crate) use stands::{greeted, sign};
 
 use ade_core::{Cause, EventId, SessionId, TimelineItem, TraceKind};
 use chrono::{DateTime, Utc};
-use gpui_kit::{AnyElement, Context, Window};
+use gpui_kit::{AnyElement, App, Context, FocusHandle, Window};
 
 use super::SessionView;
 use super::hold::Foot;
@@ -23,6 +23,14 @@ pub(super) struct NoticeState {
     hidden: Option<EventId>,
     types_there: bool,
     in_view: Option<SessionId>,
+    first: Option<FocusHandle>,
+}
+
+impl NoticeState {
+    pub(super) fn first_answer(&mut self, cx: &App) -> FocusHandle {
+        let handle = || cx.focus_handle().tab_stop(true);
+        self.first.get_or_insert_with(handle).clone()
+    }
 }
 
 impl SessionView {

@@ -1,0 +1,13 @@
+# only 1440x900-ru 880x640-en
+# scene team-crowd
+wait 300
+click id:team-whole
+wait 900
+key left
+wait 200
+key left
+wait 200
+key left
+wait 200
+key left
+wait 600

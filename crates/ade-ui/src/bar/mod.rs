@@ -6,6 +6,7 @@ pub mod fit;
 mod keys;
 mod pop;
 mod proven;
+mod reading;
 mod rooms;
 pub mod told;
 
@@ -15,8 +16,8 @@ use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Role, Subscription, Task,
-    TestSupportExt, WeakFocusHandle, Window, div,
+    AnyElement, App, Context, Entity, EntityId, FocusHandle, Role, Size, Subscription, Task,
+    TestSupportExt, WeakFocusHandle, Window, div, point,
 };
 
 use self::cell::{Row, What};
@@ -24,6 +25,7 @@ use self::facts::{Facts, Reading};
 use self::fit::Side;
 use self::rooms::{Drawn, Ground, Rooms};
 use crate::cockpit::Cockpit;
+use crate::editor::page::CodePage;
 use crate::focus::Walk;
 use crate::kept::still;
 use crate::motion::now;
@@ -31,23 +33,16 @@ use crate::panel::ServicesView;
 use crate::prefs::AppPrefs;
 use crate::session::SessionView;
 use crate::sidebar::Sidebar;
-use crate::tokens::bar::{EDGE, HEIGHT, MIDDLE};
+use crate::tokens::bar::{EDGE, HEIGHT, MIDDLE, PAD};
 use crate::tokens::motion::{AGES, SECOND};
-use crate::tokens::{Type, face as letters};
+use crate::tokens::{Type, face as letters, size};
 use crate::{ids, prefs, release};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Asks {
-    NextError,
-    GoToLine,
-}
-
-impl EventEmitter<Asks> for Bar {}
 
 pub struct Around {
     pub sidebar: Entity<Sidebar>,
     pub session: Entity<SessionView>,
     pub services: Entity<ServicesView>,
+    pub code: Entity<CodePage>,
 }
 
 pub struct Bar {
@@ -55,6 +50,8 @@ pub struct Bar {
     sidebar: Entity<Sidebar>,
     session: Entity<SessionView>,
     services: Entity<ServicesView>,
+    code: Entity<CodePage>,
+    hears: Option<(EntityId, Subscription)>,
     reading: Option<Reading>,
     open: Option<What>,
     opened_from: Option<WeakFocusHandle>,
@@ -65,10 +62,11 @@ pub struct Bar {
     walk: Walk<What>,
     came_from: Option<WeakFocusHandle>,
     counted: Option<Instant>,
+    was_flying: bool,
     _counts_later: Option<Task<()>>,
     _fades: Option<Task<()>>,
     _minutes: Task<()>,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
 }
 
 pub(crate) fn is_shown(cockpit: &Cockpit, cx: &App) -> bool {
@@ -94,12 +92,14 @@ impl Bar {
             sidebar,
             session,
             services,
+            code,
         } = around;
         let updating = release::update(cx);
         let subscriptions = [
             cx.observe(&cockpit, |bar, _, cx| bar.looks(cx)),
             cx.observe(&updating, |bar, _, cx| bar.looks(cx)),
             cx.observe(&services, |bar, _, cx| bar.looks(cx)),
+            cx.observe(&code, |bar, _, cx| bar.hears_the_code(cx)),
             cx.observe_global::<AppPrefs>(Self::looks),
         ];
         let minutes = cx.spawn(async move |bar, cx| {
@@ -118,6 +118,8 @@ impl Bar {
             sidebar,
             session,
             services,
+            code,
+            hears: None,
             reading: None,
             open: None,
             opened_from: None,
@@ -126,6 +128,7 @@ impl Bar {
             walk: Walk::new(cx),
             came_from: None,
             counted: None,
+            was_flying: false,
             _counts_later: None,
             _fades: None,
             _minutes: minutes,
@@ -166,7 +169,8 @@ impl Bar {
 
     fn looks(&mut self, cx: &mut Context<Self>) {
         let mut facts = Facts::of(&self.cockpit, &self.services, cx);
-        facts.reading.clone_from(&self.reading);
+        let reading = self.reading.clone();
+        facts.reading = reading.or_else(|| Reading::of_the_code(cx));
         self.counts_once_a_second(&mut facts, cx);
         let row = told::row(&facts, prefs::read(cx).status_bar);
         let chat = |facts: &Facts| facts.chat.as_ref().map(|chat| chat.id);
@@ -185,10 +189,29 @@ impl Bar {
         }
     }
 
+    fn shows_the_feather_its_place(&self, window: &Window, cx: &App) {
+        let Size { width, height } = window.viewport_size();
+        let facts = Facts {
+            offered: release::offered(&self.cockpit, cx),
+            ..self.facts.clone()
+        };
+        let row = told::row(&facts, true);
+        let placed = fit::fit(row, width, |cell| face::wide(cell, window, cx));
+        let cell = placed.iter().find(|it| it.cell.what == What::Version);
+        if let Some(cell) = cell {
+            let from_the_right = EDGE + cell.width - PAD - size::ICON_SM.px() / 2.;
+            let place = point(width - from_the_right, height - HEIGHT.px() / 2.);
+            release::lands_at(place, cx);
+        }
+    }
+
     fn lays_out(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Drawn> {
         let is_flying = release::is_on_its_way(cx);
-        if is_flying {
+        if std::mem::replace(&mut self.was_flying, is_flying) || is_flying {
             self.looks(cx);
+        }
+        if release::is_falling(cx) {
+            self.shows_the_feather_its_place(window, cx);
         }
         let ground = Ground {
             room: window.viewport_size().width,

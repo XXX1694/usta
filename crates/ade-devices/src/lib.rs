@@ -10,7 +10,9 @@ mod lack;
 pub mod live;
 mod loans;
 mod parting;
+mod private;
 mod setting;
+mod sketch;
 mod steady;
 mod tree;
 pub mod web;
@@ -24,5 +26,7 @@ pub use lack::{
     Lack, android_studio, has_homebrew, lacks_for_android, lacks_for_ios, lacks_for_web,
 };
 pub use loans::{Loan, Loans};
+pub use private::names_a_password;
 pub use setting::{Before, Orientation, Setting, TextSize, Theme, turn_back, turn_to};
+pub use sketch::{Part, Sketch, Spot};
 pub use tree::{Bounds, Node};

@@ -122,6 +122,7 @@ fn the_road_opens_over_the_files_when_the_agent_is_done(cx: &mut TestAppContext)
         frame(cx);
         bounds(cx, ids::changed_file_name(FILE)).unwrap().top()
     };
+    live_for(Duration::from_millis(500), cx);
     let working = top(cx);
     status(&shell, session, AgentStatus::ReadyForReview, cx);
     live_for(HALF_WAY, cx);

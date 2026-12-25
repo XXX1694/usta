@@ -166,6 +166,10 @@ impl SessionView {
                 _ => ids::SESSION_NOTICE_MAIN,
             };
             let button = Button::new(id).label(act.label());
+            let button = match &self.notice.first {
+                Some(focus) => button.track_focus(focus),
+                None => button,
+            };
             let button = match (acts.rests || busy, is_first) {
                 _ if is_there => button.commit(true, cx),
                 (true, _) => button.at_rest(cx).px(press::PAD),

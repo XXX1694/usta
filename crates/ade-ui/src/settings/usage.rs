@@ -289,15 +289,23 @@ fn told(all: &[Spending], days: u32, cockpit: &Cockpit, cx: &App) -> Div {
         .children(silent)
 }
 
+fn kept(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Entity<Usage> {
+    window.use_keyed_state(ids::SETTINGS_USAGE, cx, |_, cx| {
+        Usage::of(cockpit, WEEK, cx)
+    })
+}
+
+pub(super) fn is_counted(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
+    !matches!(kept(cockpit, window, cx).read(cx).read, Read::Counting)
+}
+
 pub(super) fn usage(
     leaf: Leaf,
     cockpit: &Entity<Cockpit>,
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
-    let state = window.use_keyed_state(ids::SETTINGS_USAGE, cx, |_, cx| {
-        Usage::of(cockpit, WEEK, cx)
-    });
+    let state = kept(cockpit, window, cx);
     let (days, read) = {
         let usage = state.read(cx);
         (usage.days, usage.read.clone())

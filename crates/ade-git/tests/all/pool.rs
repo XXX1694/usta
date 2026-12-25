@@ -349,11 +349,7 @@ fn an_edit_made_while_a_free_slot_is_recycled_is_backed_up() {
             edited.display()
         ),
     );
-    repo.git(&[
-        "config",
-        "remote.origin.uploadpack",
-        upload.to_str().unwrap(),
-    ]);
+    repo.runs("remote.origin.uploadpack", upload.to_str().unwrap());
 
     pool.acquire("session-b", "usta/b", "main", &[]).unwrap();
 

@@ -57,6 +57,7 @@ pub struct Snapshot {
     pub columns: usize,
     pub rows: usize,
     pub lines: Vec<Vec<Span>>,
+    pub wrapped: Vec<bool>,
     pub cursor: Option<Cursor>,
     pub selection: Vec<RowRange>,
     pub display_offset: usize,
@@ -116,11 +117,15 @@ pub(crate) fn capture<L: EventListener>(term: &Term<L>, palette: &Palette) -> Sn
         readable: Readable::at_least(palette.least_contrast, background),
     };
     let mut lines: Vec<Vec<Span>> = vec![Vec::new(); rows];
+    let mut wrapped = vec![false; rows];
     for indexed in content.display_iter {
         let row = i64::from(indexed.point.line.0) + i64::try_from(offset).unwrap_or(i64::MAX);
-        let Some(line) = usize::try_from(row).ok().and_then(|row| lines.get_mut(row)) else {
+        let row = usize::try_from(row).ok().filter(|row| *row < rows);
+        let Some(row) = row else {
             continue;
         };
+        let line = &mut lines[row];
+        wrapped[row] |= indexed.cell.flags.contains(Flags::WRAPLINE);
         push_cell(line, indexed.point.column.0, indexed.cell, &mut look);
     }
     for line in &mut lines {
@@ -130,6 +135,7 @@ pub(crate) fn capture<L: EventListener>(term: &Term<L>, palette: &Palette) -> Sn
         columns,
         rows,
         lines,
+        wrapped,
         cursor: cursor(term, content.cursor, offset),
         selection: selection_rows(content.selection, offset, rows, columns),
         display_offset: offset,

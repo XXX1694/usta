@@ -11,6 +11,11 @@ pub const PREVIEW_SETUP: &str = "preview-setup";
 pub const PREVIEW_FRAME: &str = "preview-frame";
 pub const PREVIEW_PICTURE: &str = "preview-picture";
 pub const PREVIEW_TOUCH_LOST: &str = "preview-touch-lost";
+pub const PREVIEW_POINT: &str = "preview-point";
+pub const POINTED_LABEL: &str = "pointed-label";
+pub fn pointing(key: &str) -> ElementId {
+    scoped("pointing", key.to_owned())
+}
 pub fn preview_screen(index: usize) -> ElementId {
     if index == 0 {
         ElementId::from(PREVIEW_PICTURE)

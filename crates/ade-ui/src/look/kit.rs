@@ -4,7 +4,7 @@ use gpui_kit::base::Spring;
 use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 use gpui_kit::{App, Hsla, Rgba, SharedString};
 
-use super::{Look, font};
+use super::{Look, code, font};
 use crate::theme::{MONO_FONT, UI_FONT};
 use crate::tokens::scale::scale;
 use crate::tokens::{kit, motion, radius};
@@ -29,7 +29,7 @@ pub(super) fn dress(look: &Look, bundled_fonts: bool, cx: &mut App) {
     });
 }
 
-pub(super) fn written(color: Hsla) -> SharedString {
+pub(crate) fn written(color: Hsla) -> SharedString {
     let Rgba { r, g, b, a } = color.into();
     let part = |share: f32| (share.clamp(0.0, 1.0) * 255.0).round() as u8;
     match part(a) {
@@ -108,5 +108,6 @@ fn config(look: &Look, bundled_fonts: bool) -> ThemeConfig {
         scroll.thumb_hover => scrollbar_thumb_hover;
     });
     config.colors.scrollbar = Some(CLEAR.into());
+    config.highlight = code::painted(look);
     config
 }

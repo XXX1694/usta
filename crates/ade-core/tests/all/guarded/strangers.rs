@@ -103,6 +103,12 @@ fn text_of_others_comes_with_a_tracker_and_with_a_talk_on_github() {
         "gh pr list --author @me --json reviews",
         "gh api repos/acme/shop/issues/12/comments",
         "body=$(gh issue view 12 --json body)",
+        "gh run view 7 --log",
+        "gh run view 7 --log-failed",
+        "gh run view --job 4 --log-failed | tail -50",
+        "gh pr diff 5",
+        "gh release view v1.2.0",
+        "gh api repos/acme/shop/actions/jobs/4/logs",
     ] {
         let told = from("Bash", Some(command));
         assert_eq!(told, Some(Strangers::place("GitHub")), "{command}");
@@ -115,6 +121,10 @@ fn text_of_others_comes_with_a_tracker_and_with_a_talk_on_github() {
         "gh search prs --author @me --json title,commentsCount",
         "ls issues",
         "gh run list",
+        "gh run view 7",
+        "gh run view 7 --json status,conclusion",
+        "gh run watch 7",
+        "gh release list",
         "gh issue list",
         "gh issue list --assignee @me --state open",
         "gh issue list --author @me --json title,body",

@@ -97,6 +97,7 @@ fn ink(ink: Ink, cx: &App) -> Hsla {
         Ink::Raised => grounds::hover(cx),
         Ink::Page => cx.theme().background,
         Ink::Waiting => grounds::waiting(cx),
+        Ink::Agent => cx.theme().ring,
     }
 }
 

@@ -1,5 +1,6 @@
 use std::mem::replace;
 use std::ops::Range;
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
@@ -33,6 +34,13 @@ impl Shown {
             (Shown::Review(known), Shown::Review(now)) => Arc::ptr_eq(known, now),
             (Shown::Edits(known), Shown::Edits(now)) => Rc::ptr_eq(known, now),
             _ => false,
+        }
+    }
+
+    pub(super) fn root(&self) -> Option<&Path> {
+        match self {
+            Shown::Review(view) => Some(&view.snapshot.root),
+            Shown::Edits(_) => None,
         }
     }
 
@@ -204,6 +212,9 @@ impl Shelf {
             true => self.came.sees(&self.names, &names, now),
             false => self.came.forget(),
         }
+        let opens =
+            |(shape, name): (u64, &u64)| content_mark((shape, self.came.passed(*name, now)));
+        let shapes: Vec<u64> = shapes.into_iter().zip(&names).map(opens).collect();
         if continues {
             let (was, now) = (self.names.len(), names.len());
             let (ahead, behind) = kept_ends(&self.names, &names);
@@ -267,6 +278,7 @@ impl Panel {
         let index = self.index_rows(session, &shown);
         let opening = f32::from(self.height_of_the_opening()).to_bits();
         let first = shown.path(0).map(ToOwned::to_owned);
+        let at = now(cx);
         let shape = |path: &str, content: u64| {
             let over = (first.as_deref() == Some(path)).then_some((index, opening));
             let seen = viewed.get(&(session, path.to_owned())) == Some(&content);
@@ -274,9 +286,10 @@ impl Panel {
                 .as_ref()
                 .filter(|target| target.session == session && target.path == path)
                 .map(|Target { line, removed, .. }| (*line, *removed));
-            content_mark((content, seen, split, commented, over))
+            let folds = self.review.glides.fold_mark(session, path, at);
+            content_mark((content, seen, split, commented, over, folds))
         };
-        self.review.shelf.follow((session, now(cx)), shown, shape);
+        self.review.shelf.follow((session, at), shown, shape);
         let over = self.height_over_the_files();
         self.review.shelf.wears(over);
     }

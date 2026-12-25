@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use similar::{Algorithm, DiffOp};
 
 const CONTEXT: usize = 3;
-const TIME_LIMIT: Duration = Duration::from_millis(1500);
+pub(crate) const TIME_LIMIT: Duration = Duration::from_millis(1500);
 const SECTION_CHARS: usize = 160;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

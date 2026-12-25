@@ -255,7 +255,7 @@ impl Reader {
     }
 }
 
-fn changed(file: &FileDiff, cx: &App) -> AnyElement {
+pub(crate) fn changed(file: &FileDiff, cx: &App) -> AnyElement {
     let line = cx.theme().border;
     let id = ids::commit_file_name(&file.path);
     v_flex()

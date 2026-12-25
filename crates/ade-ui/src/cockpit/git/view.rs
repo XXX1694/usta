@@ -1,8 +1,11 @@
 use std::path::Path;
+use std::sync::Arc;
 
 use ade_core::DiffStat;
 use ade_core::forge::Repo;
-use ade_git::{FileDiff, FileStatus, GitError, Halfway, Made, Seen, Since, Snapshot, commits_made};
+use ade_git::{
+    FileDiff, FileStatus, GitError, Halfway, Made, Merging, Seen, Since, Snapshot, commits_made,
+};
 use ade_words as say;
 
 use crate::commits::Server;
@@ -40,6 +43,7 @@ pub struct GitView {
     pub server: Option<&'static str>,
     pub repo: Option<Repo>,
     pub under_way: Option<Halfway>,
+    pub merging: Option<Arc<Merging>>,
     pub made: Vec<Made>,
 }
 
@@ -88,6 +92,7 @@ impl GitView {
             server: address.as_deref().and_then(|at| Server::at(at).name()),
             repo: address.as_deref().and_then(Repo::at),
             under_way: ade_git::under_way(root),
+            merging: ade_git::merging(root).unwrap_or_default().map(Arc::new),
             made,
         })
     }

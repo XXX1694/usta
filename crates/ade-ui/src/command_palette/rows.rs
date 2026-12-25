@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -5,28 +6,21 @@ use std::sync::Arc;
 use ade_core::{
     Checkpoint, EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time,
 };
-use ade_services::Server;
-use ade_words::{self as say, Tongue};
-use gpui_kit::assets::IconName;
+use ade_words as say;
 use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
+use super::here::{back_rows, page_rows, server_rows};
 use super::rank::{Hit, Sought, ranked};
-use crate::closed::Part;
-use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, hour, sidebar_groups};
-use crate::decisions;
+use crate::cockpit::{CenterView, Cockpit, HomeKey, SpokenPlace, sidebar_groups};
+use crate::editor::spot::Spot;
 use crate::format::{age, home_path};
-use crate::marks::SHELL_ICON;
-use crate::panel::new_tab::told_of;
 use crate::shortcuts;
 use crate::signal;
 
 const AT_REST: usize = 3;
-const SSH: &str = "ssh";
-const MOST_DECISIONS: usize = 5;
 
 type Act = fn() -> Box<dyn Action>;
-type Said = fn() -> &'static str;
 
 pub enum Target {
     Run(Act),
@@ -40,6 +34,26 @@ pub enum Target {
     Decision(ProjectId, PathBuf),
     More,
     Back(SessionId, Rc<Checkpoint>),
+    File { path: PathBuf, spot: Option<Spot> },
+    Rest(Kind),
+    InText(String),
+    NewFile { folder: PathBuf, name: String },
+    Past(PathBuf, Arc<str>),
+    Nowhere,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kind {
+    Best,
+    Files,
+    Sessions,
+    Commands,
+    Projects,
+    Servers,
+    Decisions,
+    Earlier,
+    Talks,
+    Further,
 }
 
 pub struct Row {
@@ -47,12 +61,12 @@ pub struct Row {
     pub keywords: Vec<SharedString>,
     pub target: Target,
     pub(super) face: Face,
-    other_names: Vec<SharedString>,
-    at_rest: AtRest,
+    pub(super) other_names: Vec<SharedString>,
+    pub(super) at_rest: AtRest,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AtRest {
+pub(super) enum AtRest {
     Always,
     IfThereIsRoom,
     Never,
@@ -60,11 +74,13 @@ enum AtRest {
 
 #[derive(Clone)]
 pub struct Section {
+    pub kind: Kind,
     pub title: &'static str,
+    pub told: Option<SharedString>,
     pub rows: Vec<Rc<Row>>,
 }
 
-fn project_of(cockpit: &Cockpit, project: Option<ProjectId>) -> Option<SharedString> {
+pub(super) fn project_of(cockpit: &Cockpit, project: Option<ProjectId>) -> Option<SharedString> {
     let project = cockpit.state().project(project?)?;
     Some(SharedString::from(project.name.clone()))
 }
@@ -124,7 +140,7 @@ pub(super) fn earlier_rows(cockpit: &Cockpit, titles: Vec<EarlierTitle>) -> Vec<
     titles.into_iter().map(row).collect()
 }
 
-fn found_in_a_talk(label: String, target: Target, face: Face) -> Row {
+pub(super) fn found_row(label: String, target: Target, face: Face) -> Row {
     Row {
         label: label.into(),
         keywords: Vec::new(),
@@ -159,34 +175,12 @@ pub(super) fn spoken_row(cockpit: &Cockpit, spoken: Spoken) -> Row {
         archived,
         excerpt: Rc::new(spoken.excerpt),
     };
-    found_in_a_talk(label, Target::Place(place), face)
+    found_row(label, Target::Place(place), face)
 }
 
 pub(super) fn more_row() -> Row {
     let label = say::commands::show_more().to_owned();
-    found_in_a_talk(label, Target::More, Face::More)
-}
-
-pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
-    let found = cockpit
-        .decisions()
-        .iter()
-        .filter(|kept| kept.decision.is_about(typed))
-        .take(MOST_DECISIONS)
-        .map(|kept| {
-            let label = kept.decision.title.clone();
-            let target = Target::Decision(kept.project, kept.decision.file.clone());
-            let face = Face::Decision {
-                project: project_of(cockpit, Some(kept.project)),
-                date: decisions::day_of(&kept.decision.date).into(),
-            };
-            Rc::new(found_in_a_talk(label, target, face))
-        });
-    let rows: Vec<Rc<Row>> = found.collect();
-    (!rows.is_empty()).then(|| Section {
-        title: say::knowledge::decisions(),
-        rows,
-    })
+    found_row(label, Target::More, Face::More)
 }
 
 fn project_row(project: &Project, has_a_namesake: bool) -> Row {
@@ -203,62 +197,6 @@ fn project_row(project: &Project, has_a_namesake: bool) -> Row {
         other_names: Vec::new(),
         at_rest: AtRest::IfThereIsRoom,
     }
-}
-
-fn server_row(server: &Server) -> Row {
-    let place = SharedString::from(told_of(server));
-    Row {
-        label: say::servers::terminal_on(&server.name).into(),
-        keywords: vec![SSH.into(), place.clone()],
-        target: Target::Server(server.name.clone()),
-        face: Face::Here {
-            icon: SHELL_ICON,
-            place: Some(place),
-        },
-        other_names: vec![server.name.clone().into()],
-        at_rest: AtRest::Never,
-    }
-}
-
-fn page_row(name: Said, icon: IconName, also: &[&'static str], target: Target) -> Row {
-    let names = Tongue::ALL.map(|tongue| SharedString::from(say::said_in(tongue, name)));
-    Row {
-        label: name().into(),
-        keywords: also.iter().map(|word| SharedString::from(*word)).collect(),
-        target,
-        face: Face::Here { icon, place: None },
-        other_names: names.into_iter().collect(),
-        at_rest: AtRest::Never,
-    }
-}
-
-fn page_rows(cockpit: &Cockpit) -> Vec<Row> {
-    if !Part::Links.is_open() {
-        return Vec::new();
-    }
-    let shown = cockpit
-        .shown_session()
-        .and_then(|_| cockpit.selected_session());
-    let services = shown.filter(|session| cockpit.has_services(session));
-    let services = services.map(|_| {
-        let also = ["docker", "compose", "containers"];
-        let name = say::services::services;
-        page_row(name, IconName::Database, &also, Target::Services)
-    });
-    let also = [
-        "mcp", "linear", "jira", "sentry", "figma", "github", "gitlab",
-    ];
-    let name = say::connections::connections;
-    let connections = page_row(name, IconName::Plug, &also, Target::Connections);
-    services.into_iter().chain([connections]).collect()
-}
-
-fn server_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
-    if cockpit.shown_session().is_none() {
-        return Vec::new();
-    }
-    let servers = cockpit.servers_known().servers.iter();
-    servers.map(|server| Rc::new(server_row(server))).collect()
 }
 
 fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
@@ -281,25 +219,6 @@ fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
     }
 }
 
-fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
-    let Some(session) = cockpit.shown_session() else {
-        return Vec::new();
-    };
-    let messages = cockpit.messages_to_go_back_to(session).into_iter();
-    let rows = messages.map(|(point, said)| {
-        let also = say::back::command_also().split(' ');
-        Row {
-            label: say::back::command_label(hour(point.taken_at)).into(),
-            keywords: also.map(SharedString::from).collect(),
-            target: Target::Back(session, Rc::new(point)),
-            face: Face::Message { said: said.into() },
-            other_names: Vec::new(),
-            at_rest: AtRest::Never,
-        }
-    });
-    rows.collect()
-}
-
 pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let projects = cockpit.state().projects();
     let has_a_namesake = |project: &Project| {
@@ -309,30 +228,70 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let shown = cockpit.shown_session();
     let steps = shortcuts::steps(cockpit, cx).into_iter();
     let steps = steps.map(|step| command_row(step, shown));
+    let has_a_file = cockpit.view() == CenterView::Code && cockpit.file_in_front().is_some();
     let session = shown.and_then(|id| cockpit.state().session(id));
     let commands = shortcuts::commands_for(session.map(|it| &**it)).into_iter();
+    let commands = commands.filter(|command| has_a_file || !command.needs_a_file());
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
     let commands = commands.chain(page_rows(cockpit));
     let commands = commands.chain(back_rows(cockpit));
     [
-        (say::commands::sessions(), session_rows(cockpit)),
         (
+            Kind::Sessions,
+            say::commands::sessions(),
+            session_rows(cockpit),
+        ),
+        (
+            Kind::Projects,
             say::commands::projects(),
             projects
                 .iter()
                 .map(|project| Rc::new(project_row(project, has_a_namesake(project))))
                 .collect(),
         ),
-        (say::servers::servers(), server_rows(cockpit)),
-        (say::commands::commands(), commands.map(Rc::new).collect()),
+        (Kind::Servers, say::servers::servers(), server_rows(cockpit)),
+        (
+            Kind::Commands,
+            say::commands::commands(),
+            commands.map(Rc::new).collect(),
+        ),
     ]
     .into_iter()
-    .filter(|(_, rows)| !rows.is_empty())
-    .map(|(title, rows)| Section { title, rows })
+    .filter(|(_, _, rows)| !rows.is_empty())
+    .map(|(kind, title, rows)| Section {
+        kind,
+        title,
+        told: None,
+        rows,
+    })
     .collect()
 }
 
 impl Row {
+    pub fn path(&self) -> Option<&Path> {
+        match &self.target {
+            Target::File { path, .. } => Some(path),
+            _ => None,
+        }
+    }
+
+    pub(super) fn spoken(&self) -> SharedString {
+        match &self.face {
+            Face::File(face) => format!("{}, {}", face.name, face.folder).into(),
+            _ => self.label.clone(),
+        }
+    }
+
+    pub(super) fn lit(&self, sought: &Sought) -> Vec<Range<usize>> {
+        match &self.face {
+            Face::Session { .. }
+            | Face::Earlier { .. }
+            | Face::Project { .. }
+            | Face::Command { .. } => sought.lit(&self.label),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn aside(&self) -> Option<&SharedString> {
         match &self.face {
             Face::Project { folder, .. } => folder.as_ref(),
@@ -343,11 +302,18 @@ impl Row {
             | Face::Spoken { project, .. }
             | Face::Decision { project, .. } => project.as_ref(),
             Face::Here { place, .. } => place.as_ref(),
-            Face::More => None,
+            Face::More
+            | Face::Quiet
+            | Face::Nothing
+            | Face::Instead(_)
+            | Face::Plain
+            | Face::Sign(_)
+            | Face::File(_)
+            | Face::Line(_) => None,
         }
     }
 
-    fn hit(&self, sought: &Sought) -> Option<Hit> {
+    pub(super) fn hit(&self, sought: &Sought) -> Option<Hit> {
         let names = std::iter::once(&self.label).chain(&self.other_names);
         sought.hit(names, &self.keywords)
     }
@@ -366,7 +332,9 @@ fn at_rest(sections: &[Section]) -> Vec<Section> {
             }
         });
         Section {
+            kind: section.kind,
             title: section.title,
+            told: None,
             rows: rows.cloned().collect(),
         }
     });
@@ -401,20 +369,28 @@ fn found_as_typed(
     earlier: (&[Rc<Row>], Earlier),
     sought: &Sought,
 ) -> Vec<Section> {
-    let among = |rows: &[Rc<Row>], title| {
+    let among = |rows: &[Rc<Row>], kind, title| {
         let (best, rows) = ranked(rows, |row| row.hit(sought));
         let rows = rows.into_iter().cloned().collect();
-        best.map(|best| (best, Section { title, rows }))
+        best.map(|best| {
+            let section = Section {
+                kind,
+                title,
+                told: None,
+                rows,
+            };
+            (best, section)
+        })
     };
     let (earlier, stands) = earlier;
-    let earlier = among(earlier, say::commands::earlier());
+    let earlier = among(earlier, Kind::Earlier, say::commands::earlier());
     let (inside, last) = match stands {
         Earlier::Ranked => (earlier, None),
         Earlier::Last => (None, earlier),
     };
     let mut found: Vec<(Hit, Section)> = sections
         .iter()
-        .filter_map(|section| among(&section.rows, section.title))
+        .filter_map(|section| among(&section.rows, section.kind, section.title))
         .chain(inside)
         .collect();
     found.sort_by_key(|(best, _)| *best);

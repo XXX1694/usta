@@ -134,7 +134,7 @@ impl Store {
         let transaction = connection.transaction()?;
         remove(&transaction, id)?;
         transaction.commit()?;
-        self.deletions.notify_one();
+        self.has_forgotten(&connection);
         Ok(())
     }
 

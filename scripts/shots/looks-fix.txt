@@ -1,0 +1,7 @@
+# scene looks
+# only 1440x900-ru
+wait 2200
+click id:looks-line-00000008-0000-4000-8000-000000000000
+wait 1200
+click id:look-fix
+wait 1500

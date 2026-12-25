@@ -192,10 +192,12 @@ impl<F: Fn(Vec<PathBuf>)> Watcher<F> {
 
 fn around(path: &Path) -> impl Iterator<Item = PathBuf> {
     let target = fs::canonicalize(path).ok();
+    let itself = target.clone().filter(|target| target.is_dir());
     [Some(path.to_owned()), target]
         .into_iter()
         .flatten()
         .filter_map(|path| nearest_folder(&path))
+        .chain(itself)
 }
 
 fn nearest_folder(path: &Path) -> Option<PathBuf> {

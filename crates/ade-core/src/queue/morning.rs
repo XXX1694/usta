@@ -28,6 +28,7 @@ pub enum Notice {
     WentOnAfterAFall,
     SharedItsFolder,
     LeftACommand,
+    NoOwnBase,
     ChangedNothing(Option<String>),
 }
 
@@ -67,6 +68,7 @@ pub struct Facts<'a> {
     pub private_files: Vec<String>,
     pub was_alone: bool,
     pub left_a_command: bool,
+    pub without_a_base: bool,
     pub changed_nothing: bool,
     pub said: Option<String>,
 }
@@ -144,6 +146,9 @@ impl Morning {
         }
         if facts.left_a_command {
             notices.push(Notice::LeftACommand);
+        }
+        if facts.without_a_base {
+            notices.push(Notice::NoOwnBase);
         }
         if facts.changed_nothing && task.step == QueueStep::Done {
             let said = facts.said.as_deref().and_then(first_words);
@@ -224,6 +229,7 @@ mod tests {
             private_files: Vec::new(),
             was_alone: true,
             left_a_command: false,
+            without_a_base: false,
             changed_nothing: false,
             said: None,
         }

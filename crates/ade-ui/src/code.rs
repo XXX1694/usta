@@ -15,7 +15,8 @@ use gpui_kit::base::text::CodeBlock;
 use gpui_kit::{App, HighlightStyle, Hsla, SharedString};
 
 pub use self::rows::{
-    HunkPlace, Numbering, Side, code_block, code_column, code_rows, diff_cell, gutter, quiet_line,
+    HunkPlace, Lead, Numbering, Side, code_block, code_column, code_rows, diff_cell, gutter,
+    output_block, quiet_line,
 };
 pub use self::text::CodeText;
 use self::text::Highlights;
