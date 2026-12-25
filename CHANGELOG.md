@@ -4,6 +4,11 @@
 
 ### Added
 
+- A row says what its session does, how many steps are left and whether it waits for you: "Running tests, 6 min 2/4", "Ready, tests passed".
+- Usta says in plain words what a command will do: "Wants to install a package", "Running tests". The card still shows the whole command.
+- New session begins with the question "What should Claude do?": Enter starts with what you wrote, an empty field starts an empty session. The session is called by the first words of the task at once, and in a new worktree the task waits until the setup is done.
+- The size of the text is yours: 90 to 130 %, with `⌘+`, `⌘−` and `⌘0`, in the View menu, the command palette and Settings, Look.
+- The command palette offers Commit, Push, Open PR, Merge and End session, only while they are possible.
 - Before an update changes your session history, Usta keeps a copy of it, the three last ones. When you go back to an older Usta that cannot read the newer history, it offers the copy and says what is in it and what is missing; this works from 0.5.1 on. Nothing is deleted.
 - A question of the agent is on its card, in the terminal and, with Remote Control, on the phone at the same moment. Answer where you are: the others close by themselves.
 - Usta keeps a log in `~/Library/Logs/Usta`: what went wrong inside it, also a crash, down to its last lines. Settings, Usta, Show log opens the folder. No messages, keys or folder names are in it.
@@ -11,6 +16,11 @@
 
 ### Changed
 
+- The list of sessions has "Needs you" and "Working" instead of one group. A session that needs you goes up, and nothing changes its place while the pointer moves over the list or `⌘` is held.
+- One number of agents on the whole screen, how many are at work, on the Team tab, in the panel, in the chat and in the list. The chat names them: "Builder 1, Builder 2, Reviewer at work", and whoever waits for you comes first. Claude is never counted, it is named.
+- Deny always stands right beside Allow and never moves.
+- Search in the sidebar opens the command palette, the one place where everything is found; `⌘⇧F` opens it too. What you type is found by the start of a name first: "comm" gives Commit, not Changes.
+- Long names are cut where their meaning ends; the whole name is in the tooltip and in the chat.
 - A worktree that holds files git ignores is no longer removed silently, neither after 14 days nor by Remove unused. Usta shows the files and asks: move them out, delete them, or leave everything as it is.
 - Quit in the Dock asks what `⌘Q` asks while agents work.
 - Logging out, restarting and shutting down the Mac wait for your answer while an agent works: Usta says who stops and what is saved. When nothing is at work, nobody asks.
@@ -40,6 +50,8 @@
 - `git add` or a commit of yours could be refused while Usta was looking, in the very moment you took a merge back. Not any more.
 - A merge somebody begins while Usta waits for a check of the project keeps its own commit.
 - A commit while git is busy in the same project says so at once, also when the files of the project are old.
+- A finished lane of the device board keeps its own last screen. The screen of the next lane could stand in its place.
+- The question before a session ends says that it can be resumed only when it can.
 - A picture you paste or drop from another app no longer holds the window when that app hangs. After two seconds Usta says "The other app didn't answer".
 - Now and then an agent, a terminal or a check failed to start. A program that ends before its first word is now started once more by itself; if that fails too, Usta says that it did not start.
 
