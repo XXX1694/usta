@@ -8,7 +8,7 @@ use super::Shell;
 use crate::cockpit::Cockpit;
 use crate::column_head;
 use crate::layout_memory;
-use crate::panel::{Left, Panel};
+use crate::panel::Panel;
 use crate::session::SessionView;
 use crate::shortcuts::{CloseWindow, PanelApart};
 use crate::theme::layout;
@@ -24,9 +24,20 @@ pub(super) struct PanelWindow {
     _subscriptions: [Subscription; 2],
 }
 
-pub(super) struct Apart {
-    window: AnyWindowHandle,
-    view: Entity<PanelWindow>,
+pub(super) type Stand = (AnyWindowHandle, Entity<Panel>);
+
+fn hands_over((here, from): &Stand, (there, to): &Stand, cx: &mut App) {
+    let left = here.update(cx, |_, window, cx| {
+        from.update(cx, |panel, cx| panel.hands_over(window, cx))
+    });
+    let taken = left.and_then(|left| {
+        there.update(cx, |_, window, cx| {
+            to.update(cx, |panel, cx| panel.takes_over(left, window, cx));
+        })
+    });
+    if let Err(error) = taken {
+        tracing::warn!(%error, "the panel moved without what was written in it");
+    }
 }
 
 fn remembers(window: &Window, cx: &mut App) {
@@ -39,15 +50,10 @@ impl PanelWindow {
         cockpit: Entity<Cockpit>,
         session: Entity<SessionView>,
         shell: WeakEntity<Shell>,
-        left: Left,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let panel = cx.new(|cx| {
-            let mut panel = Panel::new(cockpit.clone(), session, window, cx);
-            panel.takes_over(left, window, cx);
-            panel
-        });
+        let panel = cx.new(|cx| Panel::new(cockpit.clone(), session, window, cx));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let closing = cx.weak_entity();
@@ -109,10 +115,10 @@ impl Render for PanelWindow {
 
 impl Shell {
     pub fn panel_window(&self) -> Option<AnyWindowHandle> {
-        self.apart.as_ref().map(|apart| apart.window)
+        self.apart.as_ref().map(|(window, _)| *window)
     }
 
-    pub fn turn_the_panel_apart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn turn_the_panel_apart(&mut self, cx: &mut Context<Self>) {
         if self.cockpit.read(cx).panel_is_apart() {
             return self.takes_the_panel_back(cx);
         }
@@ -122,42 +128,37 @@ impl Shell {
         let kept = layout_memory::restored_at_least(kept, least, cx);
         let place = kept.map(|(display, bounds)| (Some(display), bounds));
         let place = place.unwrap_or_else(|| (None, Bounds::centered(None, usual, cx)));
-        self.puts_the_panel_apart(place, window, cx);
+        self.puts_the_panel_apart(place, cx);
     }
 
-    pub fn restores_the_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn restores_the_panel(&mut self, cx: &mut Context<Self>) {
         if layout_memory::current(cx).panel_window.is_some() {
-            self.turn_the_panel_apart(window, cx);
+            self.turn_the_panel_apart(cx);
         }
     }
 
-    fn puts_the_panel_apart(
-        &mut self,
-        (display_id, bounds): Place,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn puts_the_panel_apart(&mut self, (display_id, bounds): Place, cx: &mut Context<Self>) {
         let options = WindowOptions {
             display_id,
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(layout::PANEL_WINDOW_LEAST, layout::PANEL_WINDOW_LEAST)),
             ..column_head::window_options()
         };
-        let left = self
-            .panel
-            .update(cx, |panel, cx| panel.hands_over(window, cx));
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.panel_stands_apart(true, cx));
         let (cockpit, session) = (self.cockpit.clone(), self.session.clone());
         let shell = cx.weak_entity();
         let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-            cx.new(|cx| PanelWindow::new(cockpit, session, shell, left, window, cx))
+            cx.new(|cx| PanelWindow::new(cockpit, session, shell, window, cx))
         });
         self._opening = cx.spawn(async move |this, cx| {
             let opened = opened.await;
             this.update(cx, |this, cx| match opened {
                 Ok((window, view)) => {
-                    this.apart = Some(Apart { window, view });
+                    let here = (this.window, this.panel.clone());
+                    let there = (window, view.read(cx).panel.clone());
+                    this.apart = Some(there.clone());
+                    cx.defer(move |cx| hands_over(&here, &there, cx));
                     cx.notify();
                 }
                 Err(error) => {
@@ -171,35 +172,27 @@ impl Shell {
     }
 
     fn takes_the_panel_back(&mut self, cx: &mut Context<Self>) {
-        let Some(Apart { window, view }) = self.apart.take() else {
+        let Some(there) = self.apart.take() else {
             return;
         };
-        let left = window.update(cx, |_, window, cx| {
-            let panel = view.read(cx).panel.clone();
-            let left = panel.update(cx, |panel, cx| panel.hands_over(window, cx));
-            window.remove_window();
-            left
-        });
+        let here = (self.window, self.panel.clone());
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.panel_stands_apart(false, cx));
         layout_memory::change(cx, |kept| kept.panel_window = None);
-        let (panel, main) = (self.panel.clone(), self.window);
         cx.defer(move |cx| {
-            let taken = left.and_then(|left| {
-                main.update(cx, |_, window, cx| {
-                    panel.update(cx, |panel, cx| panel.takes_over(left, window, cx));
-                    window.activate_window();
-                })
-            });
-            if let Err(error) = taken {
-                tracing::warn!(%error, "the panel came back without what was written in it");
-            }
+            hands_over(&there, &here, cx);
+            there
+                .0
+                .update(cx, |_, window, _| window.remove_window())
+                .ok();
+            here.0
+                .update(cx, |_, window, _| window.activate_window())
+                .ok();
         });
     }
 
     pub(super) fn shows_the_panel_window(&self, cx: &mut App) {
-        if let Some(apart) = &self.apart {
-            let window = apart.window;
+        if let Some(window) = self.panel_window() {
             cx.defer(move |cx| {
                 window
                     .update(cx, |_, window, _| window.activate_window())

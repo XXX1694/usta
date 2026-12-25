@@ -69,8 +69,8 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     in_cockpit::<CloseColumn>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.close_this_column(cx);
     });
-    on::<PanelApart>(shell, handle, cx, |shell, window, cx| {
-        shell.update(cx, |shell, cx| shell.turn_the_panel_apart(window, cx));
+    on::<PanelApart>(shell, handle, cx, |shell, _, cx| {
+        shell.update(cx, |shell, cx| shell.turn_the_panel_apart(cx));
     });
     on::<ToTheLeft>(shell, handle, cx, |shell, window, cx| {
         shell.update(cx, |shell, cx| shell.turn_to(Half::Left, window, cx));

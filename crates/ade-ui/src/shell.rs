@@ -42,7 +42,7 @@ mod remembers;
 mod slide;
 mod way_back;
 
-use apart::Apart;
+use apart::Stand;
 use slide::{Halves, Slides};
 
 pub struct Shell {
@@ -53,7 +53,7 @@ pub struct Shell {
     beside_focus: FocusHandle,
     halves: Halves,
     panel: Entity<Panel>,
-    apart: Option<Apart>,
+    apart: Option<Stand>,
     window: AnyWindowHandle,
     _opening: Task<()>,
     project: Entity<ProjectView>,
