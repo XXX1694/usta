@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 use tokio::task::spawn_blocking;
 use tokio::time::{MissedTickBehavior, interval};
 
+use super::begin::Copies;
 use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
 use super::network::Network;
@@ -77,8 +78,7 @@ pub(crate) struct Drive {
     pub(super) carried: HashMap<SessionId, Option<DateTime<Utc>>>,
     pub(super) roots: HashMap<ProjectId, PathBuf>,
     pub(super) ports: HashMap<PathBuf, u16>,
-    pub(super) base_env: HashMap<PathBuf, Vec<(String, String)>>,
-    pub(super) without_a_base: HashSet<QueueTaskId>,
+    pub(super) copies: Copies,
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
@@ -147,8 +147,7 @@ impl Drive {
                 .into_iter()
                 .map(|(first, copy)| (copy, first))
                 .collect(),
-            base_env: HashMap::new(),
-            without_a_base: HashSet::new(),
+            copies: Copies::default(),
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),

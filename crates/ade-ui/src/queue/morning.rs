@@ -29,20 +29,12 @@ fn in_two(told: String) -> Ended {
     }
 }
 
-fn changed_nothing(morning: &Morning) -> bool {
-    let proof = morning.proof.as_ref();
-    proof.is_some_and(|proof| proof.changes.is_empty())
-}
-
-fn finding(morning: &Morning) -> Option<String> {
-    let said = morning.proof.as_ref()?.said.as_deref()?;
-    let bare = |line: &str| {
-        let line = line.trim().trim_start_matches(['#', '>', '-', '*', ' ']);
-        line.replace("**", "").replace('`', "")
-    };
-    let mut lines = said.lines().map(bare);
-    let first = lines.find(|line| line.chars().any(char::is_alphanumeric))?;
-    Some(say::queue::agent_says(first))
+fn finding(morning: &Morning) -> Option<Option<String>> {
+    let mut found = morning.notices.iter().filter_map(|notice| match notice {
+        Notice::ChangedNothing(said) => Some(said.as_deref().map(say::queue::agent_says)),
+        _ => None,
+    });
+    found.next()
 }
 
 pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
@@ -56,9 +48,9 @@ pub fn ended(task: &QueuedTask, queued: &Queued) -> Ended {
             result: say::queue::checked().to_owned(),
             more: None,
         },
-        (None, Some(Outcome::NotProven)) if known.is_some_and(changed_nothing) => Ended {
+        (None, Some(Outcome::NotProven)) if known.and_then(finding).is_some() => Ended {
             result: say::queue::changed_nothing().to_owned(),
-            more: known.and_then(finding),
+            more: known.and_then(finding).flatten(),
         },
         (None, _) => Ended {
             result: reason(task, queued),
@@ -75,7 +67,10 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         Notice::PrivateFiles(files) => {
             Some((0, say::queue::holds_a_secret(files.first()?.as_str())))
         }
-        Notice::ChecksDidNotRun | Notice::NoChecksChosen | Notice::AsksAtTheEnd => None,
+        Notice::ChecksDidNotRun
+        | Notice::NoChecksChosen
+        | Notice::AsksAtTheEnd
+        | Notice::ChangedNothing(_) => None,
         Notice::LeftACommand => Some((1, say::queue::left_a_command().to_owned())),
         Notice::NoOwnBase => Some((1, say::queue::no_own_base().to_owned())),
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),

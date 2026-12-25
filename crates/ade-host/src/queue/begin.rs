@@ -1,3 +1,4 @@
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -26,6 +27,14 @@ pub(crate) struct Ready {
     setup: Option<String>,
     port: Option<u16>,
     base: Given,
+    head: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct Copies {
+    pub(super) heads: HashMap<QueueTaskId, String>,
+    pub(super) env: HashMap<PathBuf, Vec<(String, String)>>,
+    pub(super) without_a_base: HashSet<QueueTaskId>,
 }
 
 #[derive(Clone)]
@@ -67,6 +76,7 @@ impl Ground {
             return Err(QueueReason::Hooks(error));
         }
         Ok(Ready {
+            head: ade_git::stands_at(&equipped.slot.path),
             root: equipped.slot.path,
             slot: Some(equipped.slot.index),
             branch: equipped.slot.branch,
@@ -95,6 +105,7 @@ impl Ground {
             setup: None,
             port: None,
             base: Given::default(),
+            head: None,
         })
     }
 
@@ -106,6 +117,7 @@ impl Ground {
             setup: None,
             port: None,
             base: Given::default(),
+            head: None,
         })
     }
 }
@@ -138,7 +150,7 @@ impl Drive {
             });
             known.filter(|(_, env)| !env.is_empty()).collect()
         });
-        self.base_env = read.await.unwrap_or_default();
+        self.copies.env = read.await.unwrap_or_default();
     }
 
     fn in_use(&self) -> Vec<String> {
@@ -219,10 +231,14 @@ impl Drive {
         }
         if !ready.base.troubles.is_empty() {
             tracing::warn!(troubles = ?ready.base.troubles, "a worktree has no base of its own");
-            self.without_a_base.insert(id);
+            self.copies.without_a_base.insert(id);
         }
-        self.base_env
+        self.copies
+            .env
             .insert(ready.root.clone(), ready.base.env.clone());
+        if let Some(head) = ready.head.clone() {
+            self.copies.heads.insert(id, head);
+        }
         let session = Arc::new(Self::session_of(&task, session, &ready));
         self.desk
             .bus

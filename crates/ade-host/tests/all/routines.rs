@@ -2,8 +2,8 @@ use std::fs;
 use std::time::{Duration, Instant};
 
 use ade_core::{
-    DraftRefused, Outcome, QueueAsk, QueueDo, QueueReason, QueueStep, QueuedTask, RoutineDays,
-    RoutineDo, RoutineDraft, RoutineId, SessionId, Store, time,
+    DraftRefused, Notice, Outcome, QueueAsk, QueueDo, QueueReason, QueueStep, QueuedTask,
+    RoutineDays, RoutineDo, RoutineDraft, RoutineId, SessionId, Store, time,
 };
 use ade_host::wire::{ToHost, ToWindow};
 use chrono::{Local, NaiveTime, TimeDelta, Timelike};
@@ -59,10 +59,17 @@ impl Yard {
         self.until(&format!("a run to be in {step:?}"), is_it).await
     }
 
-    fn folder_of(&self, task: &QueuedTask) -> std::path::PathBuf {
+    async fn folder_of(&self, task: &QueuedTask) -> std::path::PathBuf {
         let store = Store::open(&self.at("usta.db")).unwrap();
         let session: SessionId = task.session_id.unwrap();
-        store.session(session).unwrap().unwrap().project_root
+        let begun = Instant::now();
+        loop {
+            if let Some(known) = store.session(session).unwrap() {
+                return known.project_root;
+            }
+            assert!(begun.elapsed() < PATIENCE, "its session is not written");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 }
 
@@ -77,10 +84,10 @@ async fn a_schedule_puts_its_task_in_the_queue_every_time_in_a_new_worktree() {
     assert_eq!(yard.read("started"), "", "it is not its time");
     time::goes_ahead_for_all(PAST_ITS_TIME);
     let first = yard.run_of(id, QueueStep::Done, &[]).await;
-    let first_folder = yard.folder_of(&first);
+    let first_folder = yard.folder_of(&first).await;
     time::goes_ahead_for_all(A_DAY);
     let second = yard.run_of(id, QueueStep::Done, &[&first]).await;
-    assert_ne!(yard.folder_of(&second), first_folder);
+    assert_ne!(yard.folder_of(&second).await, first_folder);
     assert!(!yard.shop.root.join("result.txt").exists());
     let text = "check the dependencies\n";
     assert_eq!(yard.read("heard"), text.repeat(2));
@@ -178,6 +185,10 @@ async fn a_newer_finding_takes_the_place_of_the_older_one_when_nothing_was_chang
     yard.until("the older finding to go", is_past).await;
     let store = Store::open(&yard.at("usta.db")).unwrap();
     assert!(store.queued(second.id).unwrap().unwrap().seen_at.is_none());
+    let said = Notice::ChangedNothing(Some("Two packages are old. The rest is fresh.".to_owned()));
+    let mornings = store.mornings().unwrap();
+    let own = mornings.iter().find(|morning| morning.task == second.id);
+    assert!(own.unwrap().notices.contains(&said), "{own:#?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

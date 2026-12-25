@@ -52,7 +52,7 @@ impl Drive {
     }
 
     fn base_of(&self, session: &TaskSession) -> &[(String, String)] {
-        let own = self.base_env.get(&session.project_root);
+        let own = self.copies.env.get(&session.project_root);
         own.map(Vec::as_slice).unwrap_or_default()
     }
 
