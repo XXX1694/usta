@@ -1,15 +1,14 @@
-use ade_core::{Effort, ModelChoice, PermissionMode, Prefs, TextSize};
+use ade_core::{Effort, ModelChoice, PermissionMode, Prefs};
 use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, ScrollHandle, SharedString, TestSupportExt, Window,
-    div,
+    AnyElement, App, Div, ElementId, Entity, ScrollHandle, TestSupportExt, Window, div,
 };
 
+use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
 use crate::fault::{Notice, Pane};
@@ -19,15 +18,14 @@ use crate::key_caps::key_caps;
 use crate::page::{self, Aside, Leaf, Opening};
 use crate::prefs;
 use crate::shortcuts::{self, Command};
-use crate::tokens::{Type, size, space, width};
-use crate::widgets::{Idle as _, inline_icon, mono};
+use crate::tokens::{Type, size, space};
 use crate::words::Words as _;
 
 mod history;
+mod looks;
 mod projects;
+mod stepper;
 mod usta;
-
-const FONT_STEP: f32 = 1.;
 
 fn switch(
     id: &'static str,
@@ -77,106 +75,6 @@ fn motion_aside(chosen: Option<bool>) -> Aside {
         None => Aside::told(say::settings::follows_macos()),
         Some(_) => Aside::default(),
     }
-}
-
-type Change = fn(&mut Prefs);
-
-struct Stepper {
-    ids: [&'static str; 3],
-    shown: String,
-    smaller: Option<Change>,
-    larger: Option<Change>,
-}
-
-impl Stepper {
-    fn of_the_terminal(chosen: &Prefs) -> Self {
-        let has_room = |by: f32| {
-            let wanted = chosen.terminal_font_size + by;
-            let mut asked = chosen.clone();
-            asked.terminal_font_size = wanted;
-            asked.within_limits().terminal_font_size == wanted
-        };
-        Self {
-            ids: [
-                ids::SETTINGS_FONT_SMALLER,
-                ids::SETTINGS_FONT_SIZE,
-                ids::SETTINGS_FONT_LARGER,
-            ],
-            shown: format!("{:.0} px", chosen.terminal_font_size),
-            smaller: has_room(-FONT_STEP)
-                .then_some(|prefs: &mut Prefs| prefs.terminal_font_size -= FONT_STEP),
-            larger: has_room(FONT_STEP)
-                .then_some(|prefs: &mut Prefs| prefs.terminal_font_size += FONT_STEP),
-        }
-    }
-
-    fn of_the_text(chosen: TextSize) -> Self {
-        Self {
-            ids: [
-                ids::SETTINGS_TEXT_SMALLER,
-                ids::SETTINGS_TEXT_SIZE,
-                ids::SETTINGS_TEXT_LARGER,
-            ],
-            shown: format!("{}%", chosen.percent()),
-            smaller: chosen.smaller().map(|_| -> Change {
-                |prefs| prefs.text_size = prefs.text_size.smaller().unwrap_or_default()
-            }),
-            larger: chosen.larger().map(|_| -> Change {
-                |prefs| prefs.text_size = prefs.text_size.larger().unwrap_or_default()
-            }),
-        }
-    }
-
-    fn drawn(self, cx: &App) -> impl IntoElement + use<> {
-        let step = |id: &'static str, icon: IconName, name: &'static str, by: Option<Change>| {
-            Button::new(id)
-                .ghost()
-                .icon(inline_icon(icon))
-                .text_color(cx.theme().muted_foreground)
-                .tooltip(name)
-                .idle(cx, by.is_none())
-                .when_some(by, |button, by| {
-                    button.on_click(move |_, _, cx| prefs::change(cx, by))
-                })
-        };
-        let [smaller, shown, larger] = self.ids;
-        h_flex()
-            .mr(-space::ICON_EDGE)
-            .gap(space::S1)
-            .child(step(
-                smaller,
-                IconName::Minus,
-                say::settings::smaller(),
-                self.smaller,
-            ))
-            .child(
-                mono(SharedString::from(self.shown), cx)
-                    .id(shown)
-                    .w(width::FIGURE)
-                    .text_center()
-                    .test_support(),
-            )
-            .child(step(
-                larger,
-                IconName::Plus,
-                say::settings::larger(),
-                self.larger,
-            ))
-    }
-}
-
-fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    page::section(
-        leaf,
-        say::settings::look(),
-        [page::setting(
-            say::settings::text_size,
-            Aside::told(say::settings::text_grows()),
-            Stepper::of_the_text(chosen.text_size).drawn(cx),
-            cx,
-        )],
-        cx,
-    )
 }
 
 fn shortcut(command: &Command, window: &Window, cx: &App) -> Option<Div> {
@@ -399,7 +297,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(problem)
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
-        .child(look(leaf, &chosen, cx))
+        .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))
         .child(projects::projects(leaf, cockpit, cx))
