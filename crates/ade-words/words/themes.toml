@@ -91,6 +91,11 @@ with = ["font"]
 en = "This Mac has no font “{font}”"
 ru = "На этом Mac нет шрифта «{font}»"
 
+[system_font_stands_in]
+with = ["font"]
+en = "This Mac has no font “{font}”, the system one stands in"
+ru = "На этом Mac нет шрифта «{font}», стоит системный"
+
 [not_known_there]
 with = ["keys"]
 en = "Usta does not know {keys}"

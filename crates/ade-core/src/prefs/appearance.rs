@@ -21,6 +21,8 @@ pub struct LookChoice {
     pub follows_system: bool,
     #[serde(deserialize_with = "known_or_usual")]
     pub accent: Option<String>,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub font: Option<String>,
     #[serde(flatten)]
     pub from_later: BTreeMap<String, Value>,
 }

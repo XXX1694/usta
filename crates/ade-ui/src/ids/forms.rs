@@ -82,6 +82,7 @@ pub const SETTINGS_FOLLOWS_MACOS: &str = "settings-follows-macos";
 pub const SETTINGS_TEXT_SIZE: &str = "settings-text-size";
 pub const SETTINGS_TONGUE: &str = "settings-tongue";
 pub const SETTINGS_ACCENT: &str = "settings-accent";
+pub const SETTINGS_FONT: &str = "settings-font";
 pub const SETTINGS_ADD_THEME: &str = "settings-add-theme";
 pub const SETTINGS_SAVE_THEME: &str = "settings-save-theme";
 pub const SETTINGS_DENSITY: &str = "settings-density";

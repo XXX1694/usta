@@ -6,7 +6,7 @@ use gpui_kit::{App, WindowAppearance};
 
 use super::own::file_of;
 use super::shelf::Shelf;
-use super::{ActiveLook as _, Look, accent, native, usual, wear_as};
+use super::{ActiveLook as _, Look, accent, font, native, usual, wear_as};
 use crate::offscreen;
 
 const BLACK: &str = "black";
@@ -62,7 +62,7 @@ pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
 pub fn follow(choice: &LookChoice, cx: &mut App) {
     if let Some(pretended) = offscreen::pretended_look() {
         let look = named(&pretended).unwrap_or_else(usual);
-        return put_on(&accent::with(look, choice.accent.as_deref()), cx);
+        return put_on(&with_what_was_chosen(look, choice, cx), cx);
     }
     if choice.follows_system {
         dress_the_app(None, cx);
@@ -81,7 +81,12 @@ pub fn follow(choice: &LookChoice, cx: &mut App) {
     if !choice.follows_system {
         dress_the_app(Some(look.is_dark), cx);
     }
-    put_on(&accent::with(look, choice.accent.as_deref()), cx);
+    put_on(&with_what_was_chosen(look, choice, cx), cx);
+}
+
+fn with_what_was_chosen(look: &Look, choice: &LookChoice, cx: &App) -> Look {
+    let dyed = accent::with(look, choice.accent.as_deref());
+    font::with(dyed, choice.font.as_deref(), cx)
 }
 
 fn dress_the_app(is_dark: Option<bool>, cx: &App) {

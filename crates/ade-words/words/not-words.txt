@@ -226,3 +226,12 @@ Report: {}
  passed on 
  was stopped, 
 '
+New York
+Helvetica Neue
+PT Sans
+Georgia
+Charter
+Helvetica
+Arial
+IBM Plex Sans
+Lilex

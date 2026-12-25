@@ -2,7 +2,7 @@ use ade_core::Density;
 use ade_core::asked::revealed;
 
 use super::file::{Mistake, Source};
-use super::{Look, accent, named, pairs, usual};
+use super::{Fonts, Look, accent, named, pairs, usual};
 
 pub const MOST_BYTES: usize = 64 * 1024;
 const MOST_LETTERS: usize = 40;
@@ -80,6 +80,10 @@ impl Own {
         }
         let moved = pairs::mended(&mut look).ok_or(Refused::NothingReads)?;
         look.highlighter = crate::code::highlighter(look.code);
+        look.fonts = Fonts {
+            words: look.fonts.words.as_deref().map(plain_name),
+            code: look.fonts.code.as_deref().map(plain_name),
+        };
         Ok(Self {
             density: density(from)?,
             not_known: from.nobody_asked_for(),

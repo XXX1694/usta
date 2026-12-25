@@ -1,4 +1,4 @@
-use ade_core::LookChoice;
+use ade_core::{Density, LookChoice};
 use ade_ui::look::{self, ActiveLook as _, Look, shelf};
 use ade_ui::prefs::{self, Loaded};
 use ade_ui::{ids, shortcuts};
@@ -126,6 +126,48 @@ fn a_chosen_accent_dyes_the_look_that_is_worn(cx: &mut TestAppContext) {
         });
     });
     assert_eq!(accent(cx), own);
+}
+
+#[gpui_kit::test]
+fn a_font_that_this_mac_lacks_gives_way_to_the_system_one(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let themes = home.path().join("themes");
+    std::fs::create_dir(&themes).unwrap();
+    let kesh = "name = \"Кеш\"\n[font]\nui = \"Kesh Sans\"\n";
+    std::fs::write(themes.join("kesh.toml"), kesh).unwrap();
+    let (shell, cx) = open(cx, None);
+    let settings = home.path().join("settings.json");
+    cx.update(|_, cx| {
+        look::wear(look::usual(), false, cx);
+        prefs::install(Loaded::read(Some(settings)), cx);
+        prefs::change(cx, |prefs| prefs.look.theme = Some("own:kesh".to_owned()));
+    });
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    let choose = |font: Option<&str>, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            prefs::change(cx, |prefs| prefs.look.font = font.map(str::to_owned));
+        });
+        frame(cx);
+        cx.update(|window, cx| {
+            let shown = window.find(ids::SETTINGS_FONT).label().unwrap_or_default();
+            (shown.to_owned(), cx.theme().font_family.to_string())
+        })
+    };
+    let system = ".SystemUIFont".to_owned();
+    let of_the_theme = choose(None, cx);
+    assert_eq!(
+        of_the_theme,
+        ("As in the theme, Kesh Sans".to_owned(), system.clone())
+    );
+    let foreign = choose(Some("Somebody Sans"), cx);
+    assert_eq!(foreign, ("Somebody Sans".to_owned(), system.clone()));
+    let (shown, serif) = choose(Some("New York"), cx);
+    assert_eq!(shown, "New York");
+    assert_ne!(serif, system);
+    let file = cx.update(|_, cx| cx.look().written("Кеш", Density::Usual));
+    assert!(file.contains("ui = \"New York\""), "{file}");
+    assert_eq!(choose(Some("system"), cx).1, system);
 }
 
 #[gpui_kit::test]

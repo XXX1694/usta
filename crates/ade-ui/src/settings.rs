@@ -22,6 +22,7 @@ use crate::sounds;
 use crate::tokens::{Type, size, space};
 use crate::words::Words as _;
 
+mod fonts;
 mod history;
 mod looks;
 mod projects;

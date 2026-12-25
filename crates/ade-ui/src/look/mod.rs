@@ -1,4 +1,5 @@
 pub mod accent;
+pub mod font;
 mod file;
 mod kit;
 pub mod logo;

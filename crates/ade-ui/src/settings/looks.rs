@@ -3,7 +3,7 @@ use ade_words as say;
 use gpui_kit::{App, Div, IntoElement};
 
 use super::stepper::Stepper;
-use super::{switch, themes};
+use super::{fonts, switch, themes};
 use crate::choice::{Hang, Options, choice};
 use crate::look::accent;
 use crate::page::{self, Aside, Leaf};
@@ -54,6 +54,7 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         accents(chosen.look.accent.as_deref(), cx),
         cx,
     ));
+    rows.push(fonts::row(wished, cx));
     rows.push(page::setting(
         say::settings::text_size,
         Aside::told(say::settings::text_grows()),

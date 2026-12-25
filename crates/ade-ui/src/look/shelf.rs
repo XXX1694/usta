@@ -92,6 +92,14 @@ impl Shelf {
         self.fonts.as_deref()
     }
 
+    #[cfg(test)]
+    pub(super) fn where_there_is(font: &str) -> Self {
+        Self {
+            fonts: Some(Arc::new(HashSet::from([font.to_owned()]))),
+            ..Self::default()
+        }
+    }
+
     fn asks_for_fonts(&self) -> bool {
         self.owns()
             .any(|own| own.look.fonts.asked().next().is_some())
@@ -104,9 +112,15 @@ impl Shelf {
 
 pub fn put_up(mut shelf: Shelf, cx: &mut App) {
     shelf.fonts = cx.default_global::<Shelf>().fonts.take();
-    let is_curious = shelf.fonts.is_none() && shelf.asks_for_fonts();
+    let is_curious = shelf.asks_for_fonts();
     cx.set_global(shelf);
-    if !is_curious {
+    if is_curious {
+        learn_the_fonts(cx);
+    }
+}
+
+pub fn learn_the_fonts(cx: &mut App) {
+    if cx.default_global::<Shelf>().fonts.is_some() {
         return;
     }
     let system = cx.text_system().clone();
@@ -114,7 +128,13 @@ pub fn put_up(mut shelf: Shelf, cx: &mut App) {
     cx.spawn(async move |cx| {
         let names: HashSet<String> = listing.await.into_iter().collect();
         cx.update(|cx| {
-            cx.default_global::<Shelf>().fonts = Some(Arc::new(names));
+            let shelf = cx.default_global::<Shelf>();
+            shelf.fonts = Some(Arc::new(names));
+            let is_asked = shelf.asks_for_fonts();
+            let choice = prefs::read(cx).look.clone();
+            if is_asked || choice.font.is_some() {
+                follow(&choice, cx);
+            }
             cx.refresh_windows();
         });
     })

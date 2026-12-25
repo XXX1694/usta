@@ -62,11 +62,10 @@ fn list(
     )
 }
 
-fn lacks_a_font(own: &Own, shelf: &Shelf) -> Option<String> {
-    let there = shelf.fonts()?;
-    let mut asked = own.look.fonts.asked();
-    let lost = asked.find(|font| !there.contains(*font));
-    lost.map(say::themes::no_such_font)
+fn lacks_a_font_of_code(own: &Own, cx: &App) -> Option<String> {
+    let wanted = own.look.fonts.code.as_ref()?;
+    let is_lost = cx.look().id == own.look.id && cx.look().fonts.code.is_none();
+    is_lost.then(|| say::themes::no_such_font(wanted))
 }
 
 fn note_of(id: Option<&str>, cx: &App) -> Option<String> {
@@ -81,7 +80,7 @@ fn note_of(id: Option<&str>, cx: &App) -> Option<String> {
         Ok(own) if !own.not_known.is_empty() => {
             Some(say::themes::not_known_there(own.not_known.join(", ")))
         }
-        Ok(own) => lacks_a_font(own, shelf),
+        Ok(own) => lacks_a_font_of_code(own, cx),
     }
 }
 
