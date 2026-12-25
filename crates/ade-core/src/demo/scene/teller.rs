@@ -263,7 +263,7 @@ impl Teller {
         asked.lasting = quoted(request.always);
         if request.tool == "Bash" {
             let wish = wish::of(request.text);
-            if author.is_none() && self.session.attention.is_some() {
+            if self.session.attention.is_some() {
                 self.session.asks_for(Fact::Wants(wish.clone()));
             }
             asked.wish = Some(wish);
