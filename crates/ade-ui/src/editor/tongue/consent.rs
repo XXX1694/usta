@@ -35,12 +35,12 @@ impl Consent {
     }
 
     pub(super) fn is_quiet(&self, home: &Home) -> bool {
-        let known = (home.within.clone(), home.program.to_owned());
+        let known = (home.project.clone(), home.program.to_owned());
         self.quiet.contains(&known)
     }
 
     pub(super) fn keeps_quiet(&mut self, home: &Home) {
-        let known = (home.within.clone(), home.program.to_owned());
+        let known = (home.project.clone(), home.program.to_owned());
         self.quiet.insert(known);
     }
 }

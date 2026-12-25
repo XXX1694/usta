@@ -38,6 +38,7 @@ pub type Finds = Arc<dyn Fn(&'static str) -> Option<Program> + Send + Sync>;
 pub(super) struct Home {
     pub(super) key: Key,
     pub(super) within: PathBuf,
+    pub(super) project: PathBuf,
     pub(super) program: &'static str,
 }
 
@@ -54,13 +55,14 @@ pub struct Tongues {
     asked_of: Option<Arc<rename::Known>>,
 }
 
-pub(super) fn home_of(path: &Path, within: &Path) -> Option<Home> {
+pub(super) fn home_of(path: &Path, within: &Path, project: &Path) -> Option<Home> {
     let tongue = Tongue::of_path(path)?;
     let root = root::of(path, tongue, within)?;
     Some(Home {
         program: tongue.recipe(&root).program,
         key: Key { root, tongue },
         within: within.to_owned(),
+        project: project.to_owned(),
     })
 }
 
@@ -124,7 +126,7 @@ impl Tongues {
     pub(super) fn reason(&self, path: &Path, may_serve: bool) -> Option<Reason> {
         let home = self.home(path)?;
         if !may_serve {
-            let is_refused = self.consent.is_refused(&home.within);
+            let is_refused = self.consent.is_refused(&home.project);
             return (!is_refused).then_some(Reason::MayServe(home.program));
         }
         match self.standing(path)? {

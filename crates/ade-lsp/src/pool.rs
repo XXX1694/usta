@@ -120,7 +120,7 @@ impl<T> Answer<T> {
             Waits::ToHear(asked, text) => (asked, text),
         };
         let reads = self.reads.take().ok_or(LspError::Odd)?;
-        Ok(reads(asked.wait()?, &text))
+        reads(asked.wait()?, &text)
     }
 }
 

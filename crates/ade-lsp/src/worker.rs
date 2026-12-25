@@ -19,7 +19,7 @@ use crate::error::LspError;
 use crate::life::{Does, Happened, Life};
 use crate::offer::Rewritten;
 use crate::pool::{Event, Key, Standing, Ways};
-use crate::recipe::Tongue;
+use crate::recipe::{Recipe, Tongue};
 use crate::{root, uri};
 use server::Server;
 
@@ -61,7 +61,7 @@ pub(crate) enum Job {
         gives: oneshot::Sender<()>,
     },
     LeavesTheGone,
-    Found(Key, Option<Program>),
+    Found(Key, Recipe, Option<Program>),
     Begun(Key, u64, Result<Value, LspError>),
     Heard(Key, u64, Heard),
     Learned(Key, u64, String, Value),
@@ -153,7 +153,7 @@ impl Worker {
                 let (gives, _) = oneshot::channel();
                 self.leaves(|key| !key.root.exists(), Duration::ZERO, gives);
             }
-            Job::Found(key, program) => self.is_found(&key, program),
+            Job::Found(key, recipe, program) => self.is_found(&key, recipe, program),
             Job::Begun(key, turn, answer) => self.has_begun(&key, turn, answer),
             Job::Heard(key, turn, heard) => self.hears(&key, turn, heard),
             Job::Learned(key, turn, method, params) => self.learns(&key, turn, &method, &params),
@@ -307,7 +307,8 @@ impl Worker {
         }
         let standing = match standing {
             Standing::Missing { .. } => {
-                let recipe = key.tongue.recipe(&key.root);
+                let recipe = server.recipe;
+                let recipe = recipe.unwrap_or_else(|| key.tongue.recipe(&key.root));
                 Standing::Missing {
                     program: recipe.program,
                     install: recipe.install,
@@ -323,17 +324,23 @@ impl Worker {
         thread::spawn(move || {
             let recipe = key.tongue.recipe(&key.root);
             let program = (ways.finds)(&key, &recipe);
-            jobs.send(Job::Found(key, program)).ok();
+            let fits = recipe.that_fits(program.as_ref());
+            let program = match fits == recipe {
+                true => program,
+                false => (ways.finds)(&key, &fits),
+            };
+            jobs.send(Job::Found(key, fits, program)).ok();
         });
     }
 
-    fn is_found(&mut self, key: &Key, program: Option<Program>) {
+    fn is_found(&mut self, key: &Key, recipe: Recipe, program: Option<Program>) {
         let found = match program {
             Some(_) => Happened::Found,
             None => Happened::NotFound,
         };
         if let Some(server) = self.servers.get_mut(key) {
             server.program = program;
+            server.recipe = Some(recipe);
         }
         self.happens(key, found);
     }

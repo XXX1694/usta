@@ -151,7 +151,8 @@ impl Worker {
                 jobs.send(Job::Heard(key.clone(), turn, heard)).ok();
             }
         };
-        let recipe = key.tongue.recipe(&key.root);
+        let recipe = server.recipe;
+        let recipe = recipe.unwrap_or_else(|| key.tongue.recipe(&key.root));
         let program = server.program.clone();
         let started =
             program.map(|program| Process::start(&program, &key.root, recipe.args, answers, hears));

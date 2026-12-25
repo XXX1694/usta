@@ -182,3 +182,36 @@ fn an_edit_that_was_broken_off_does_not_hold_the_page(cx: &mut TestAppContext) {
     yard.edits("lib/b.dart", 5);
     assert_eq!(yard.shown().as_deref(), Some("b.dart"));
 }
+
+#[gpui_kit::test]
+fn a_new_turn_right_after_the_last_one_is_followed_too(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.reads_a_file("README.md");
+    yard.edits("lib/a.dart", 5);
+    yard.presses("cmd-alt-f");
+    let session = yard.session.id;
+    for (now, pace) in [
+        (AgentStatus::Done, Pace::Done),
+        (AgentStatus::Working, Pace::Goes),
+    ] {
+        feed(&yard.shell, yard.cx, vec![status(session, now)]);
+        frame(yard.cx);
+        assert_eq!(yard.pace(), Some(pace));
+    }
+    yard.waits(11_000);
+    yard.edits("lib/b.dart", 5);
+    assert_eq!(yard.shown().as_deref(), Some("b.dart"));
+}
+
+#[gpui_kit::test]
+fn a_paste_lets_the_agent_go(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.reads_a_file("lib/a.dart");
+    yard.edits("lib/a.dart", 5);
+    yard.presses("cmd-alt-f");
+    assert_eq!(yard.pace(), Some(Pace::Goes));
+    yard.presses("cmd-c");
+    assert_eq!(yard.pace(), Some(Pace::Goes), "a look changes nothing");
+    yard.presses("cmd-z");
+    assert_eq!(yard.pace(), Some(Pace::LetGo));
+}

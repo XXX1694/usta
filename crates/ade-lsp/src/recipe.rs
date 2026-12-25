@@ -1,5 +1,7 @@
 use std::path::Path;
+use std::time::Duration;
 
+use ade_core::Program;
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -19,6 +21,7 @@ pub struct Recipe {
     pub install: &'static str,
 }
 
+const ASKS_FOR: Duration = Duration::from_secs(5);
 const TYPESCRIPT: Recipe = Recipe {
     program: "tsc",
     args: &["--lsp", "--stdio"],
@@ -31,15 +34,32 @@ const TYPESCRIPT_BEFORE_7: Recipe = Recipe {
 };
 
 fn major_typescript(root: &Path) -> Option<u32> {
-    let known = root.join("node_modules/typescript/package.json");
-    let known: Value = serde_json::from_slice(&std::fs::read(known).ok()?).ok()?;
-    known
-        .get("version")?
-        .as_str()?
-        .split('.')
-        .next()?
-        .parse()
-        .ok()
+    let mut known = root
+        .ancestors()
+        .map(|folder| folder.join("node_modules/typescript/package.json"));
+    let known = known.find_map(|known| std::fs::read(known).ok())?;
+    let known: Value = serde_json::from_slice(&known).ok()?;
+    major(known.get("version")?.as_str()?)
+}
+
+fn major(version: &str) -> Option<u32> {
+    version.split('.').next()?.trim().parse().ok()
+}
+
+fn is_before_7(tsc: &Program) -> bool {
+    let told = tsc.text(&["--version"], ASKS_FOR);
+    let told = told.unwrap_or_default();
+    let version = told.split_whitespace().last().and_then(major);
+    version.is_some_and(|major| major < 7)
+}
+
+impl Recipe {
+    pub(crate) fn that_fits(self, found: Option<&Program>) -> Self {
+        match found {
+            Some(tsc) if self == TYPESCRIPT && is_before_7(tsc) => TYPESCRIPT_BEFORE_7,
+            _ => self,
+        }
+    }
 }
 
 impl Tongue {
@@ -164,6 +184,23 @@ mod tests {
         assert_eq!(Tongue::TypeScript.recipe(root.path()).program, "tsc");
         assert_eq!(of_the_project("5.9.2"), "typescript-language-server");
         assert_eq!(of_the_project("7.0.2"), "tsc");
+        assert_eq!(of_the_project("5.9.2"), "typescript-language-server");
+        let inside = root.path().join("packages/shop");
+        std::fs::create_dir_all(&inside).unwrap();
+        let shared = Tongue::TypeScript.recipe(&inside).program;
+        assert_eq!(shared, "typescript-language-server");
+    }
+
+    #[test]
+    fn an_older_compiler_on_the_path_is_not_asked_to_serve() {
+        let says = |version: &str| {
+            let words = format!("echo Version {version}");
+            Program::at("/bin/sh").with(&["-c", &words, "tsc"])
+        };
+        let fits = |version: &str| TYPESCRIPT.that_fits(Some(&says(version)));
+        assert_eq!(fits("5.9.2"), TYPESCRIPT_BEFORE_7);
+        assert_eq!(fits("7.0.1"), TYPESCRIPT);
+        assert_eq!(TYPESCRIPT.that_fits(None), TYPESCRIPT);
     }
 
     #[test]

@@ -30,6 +30,7 @@ pub enum Pace {
 pub struct Following {
     session: SessionId,
     pace: Pace,
+    before_the_end: Pace,
     name: Option<String>,
     seen: Option<(PathBuf, Instant)>,
     jumped: Option<Instant>,
@@ -72,6 +73,7 @@ impl CodePage {
         self.following = Some(Following {
             session,
             pace: Pace::Goes,
+            before_the_end: Pace::Goes,
             name: None,
             seen: None,
             jumped: None,
@@ -101,6 +103,10 @@ impl CodePage {
         }
         if !is_working {
             return self.is_done_with_following(cx);
+        }
+        if following.pace == Pace::Done {
+            following.pace = following.before_the_end;
+            following.waits = None;
         }
         let Some(edited) = edited.filter(|_| following.pace == Pace::Goes && is_here) else {
             return;
@@ -177,6 +183,7 @@ impl CodePage {
             self.following = None;
             return cx.notify();
         }
+        following.before_the_end = following.pace;
         following.pace = Pace::Done;
         following.waits = Some(cx.spawn(async move |page, cx| {
             cx.background_executor().timer(SAYS_IT_IS_DONE).await;
@@ -195,7 +202,10 @@ impl CodePage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.following.is_none() || event.keystroke.modifiers.platform {
+        const CHANGE_THE_TEXT: [&str; 3] = ["v", "x", "z"];
+        let key = &event.keystroke;
+        let is_a_command = key.modifiers.platform && !CHANGE_THE_TEXT.contains(&key.key.as_str());
+        if self.following.is_none() || is_a_command {
             return;
         }
         let followed = self.page_of_the_agent(cx);

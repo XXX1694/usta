@@ -29,6 +29,18 @@ impl CodePage {
         roots.max_by_key(|root| root.as_os_str().len()).cloned()
     }
 
+    fn is_a_copy_of(&self, within: &Path, cx: &Context<Self>) -> PathBuf {
+        let state = self.cockpit.read(cx).state();
+        let mut projects = state.projects().iter();
+        if projects.any(|project| within.starts_with(&project.root)) {
+            return within.to_owned();
+        }
+        let mut sessions = state.sessions().iter();
+        let of = sessions.find(|session| session.project_root == within);
+        let project = of.and_then(|session| state.project(session.project_id?));
+        project.map_or_else(|| within.to_owned(), |project| project.root.clone())
+    }
+
     fn may_serve(&self, within: &Path, cx: &Context<Self>) -> bool {
         let cockpit = self.cockpit.read(cx);
         let projects = cockpit.state().projects().iter();
@@ -53,8 +65,8 @@ impl CodePage {
         };
         self.tongues.homes.insert(path.clone(), None);
         let found = cx.background_spawn({
-            let path = path.clone();
-            async move { home_of(&path, &within) }
+            let (path, project) = (path.clone(), self.is_a_copy_of(&within, cx));
+            async move { home_of(&path, &within, &project) }
         });
         let document = document.downgrade();
         cx.spawn(async move |page, cx| {
@@ -74,7 +86,7 @@ impl CodePage {
     }
 
     fn is_at_home(&mut self, document: &Entity<Document>, home: &Home, cx: &mut Context<Self>) {
-        if !self.may_serve(&home.within, cx) {
+        if !self.may_serve(&home.project, cx) {
             return;
         }
         self.listens_to_the_servers(cx);
@@ -109,7 +121,7 @@ impl CodePage {
     fn hears_a_server(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Standing(key, standing) => {
-                if matches!(standing, Standing::Fallen { .. } | Standing::Resting) {
+                if matches!(standing, Standing::Fallen { .. }) {
                     self.forgets_the_mistakes_of(&key.root, cx);
                 }
                 self.tongues.stands(key, standing);
@@ -186,7 +198,7 @@ impl CodePage {
 
     pub fn reason_of_the_server(&self, path: &Path, cx: &Context<Self>) -> Option<Reason> {
         let home = self.tongues.home(path)?;
-        let may_serve = self.may_serve(&home.within, cx);
+        let may_serve = self.may_serve(&home.project, cx);
         self.tongues.reason(path, may_serve)
     }
 
@@ -201,14 +213,14 @@ impl CodePage {
         };
         match act {
             Act::StartServer => {
-                self.tongues.consent.allows(&home.within);
+                self.tongues.consent.allows(&home.project);
                 for (path, home) in self.tongues.homes.clone() {
                     if let (Some(home), Some(document)) = (home, self.document(&path).cloned()) {
                         self.is_at_home(&document, &home, cx);
                     }
                 }
             }
-            Act::NotHere => self.tongues.consent.refuses(&home.within),
+            Act::NotHere => self.tongues.consent.refuses(&home.project),
             Act::StartAgain => {
                 if let Some(servers) = self.tongues.servers() {
                     servers.asks_again(home.key);

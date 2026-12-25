@@ -15,6 +15,7 @@ use crate::error::LspError;
 use crate::life::{Keeper, Life};
 use crate::pool::Standing;
 use crate::process::Process;
+use crate::recipe::Recipe;
 
 #[derive(Default)]
 pub(super) struct Server {
@@ -24,6 +25,7 @@ pub(super) struct Server {
     pub(super) process: Option<Process>,
     pub(super) watch: Option<RootWatch>,
     pub(super) program: Option<Program>,
+    pub(super) recipe: Option<Recipe>,
     pub(super) said: Vec<String>,
     pub(super) turn: u64,
     pub(super) questions: Vec<Question>,
