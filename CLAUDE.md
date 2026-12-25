@@ -36,6 +36,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 
 - One test binary per crate: a new file goes into `crates/<crate>/tests/all/` and gets its `mod` line in `main.rs` there. Helpers live in `support/` (`common/` in `ade-core`) and are compiled once. Binaries of their own are only `perf` and what drives a real device (`live`, `*_live`). The test `whole` fails when a file is forgotten or makes one more binary.
 - All tests of a crate share one process and run at the same time. `time::hold` holds the clock of its own thread only. A test that changes the whole process or needs it for itself (`gates::stop_all`, `time::hold_for_all`, a pipe or a file lock that children inherit) begins with `ran_in_its_own_process()`. A window opened without `support::open` calls `closes_with_the_test`: GPUI keeps the windows of its tests for ever, with their terminals, watchers and databases.
+- A program of others (`gh`, `docker`, `claude`, `ssh`) is started through `ade_core::Program` and stands in a test as `shared/pretend.rs`: it answers as told, hangs, floods and writes down every call. A call that would show a key fails the test by itself.
 - A test that holds a speed is named `sharp_…` and `#[ignore]`d: beside hundreds of neighbours it would measure them. `scripts/check.sh` runs these at the end, one at a time.
 - A test waits for the thing itself, never for a time that was long enough here. A test that failed once is repaired, not repeated.
 

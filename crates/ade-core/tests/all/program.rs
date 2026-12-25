@@ -84,6 +84,16 @@ fn a_program_that_hangs_ends_with_everything_it_started() {
 }
 
 #[test]
+fn who_took_the_pipe_along_ends_when_nobody_waits_for_them() {
+    let room = TempDir::new().unwrap();
+    let file = room.path().join("processes");
+    let script = format!("sleep 600 & echo $! > '{}'; printf said", file.display());
+    let said = sh().unattended().text(&[&script], LONG).unwrap();
+    assert_eq!(said, "said");
+    assert!(ends(&written(&file)));
+}
+
+#[test]
 fn a_cut_leash_ends_the_whole_group_and_starts_nothing_more() {
     let room = TempDir::new().unwrap();
     let (script, file) = leaves_two_behind(&room);
