@@ -54,7 +54,7 @@ const MAY_BE_ABSENT: [&str; 40] = [
 ];
 
 pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
-    let there: HashSet<String> = ground.tree.iter().map(|file| file.to_lowercase()).collect();
+    let there = There::of(ground.tree);
     let folders: HashSet<&str> = ground
         .tree
         .iter()
@@ -62,7 +62,7 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
         .collect();
     let mut found = Vec::new();
     for text in texts {
-        found.extend(not_brought(text, ground));
+        found.extend(not_brought(text, &there, ground));
         if !text.is_of_the_project() || ground.tree.is_empty() {
             continue;
         }
@@ -78,7 +78,7 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
                 continue;
             }
             for path in said.code().into_iter().filter_map(a_path) {
-                let is_there = there.contains(&path.to_lowercase())
+                let is_there = there.has(path)
                     || ground.places.root.join(path).exists()
                     || beside.join(path).exists();
                 let first = path.split('/').next().unwrap_or_default();
@@ -95,6 +95,30 @@ pub fn missing(texts: &[Text], ground: &Ground) -> Vec<Clash> {
     let ignored = (ground.ignored)(&asked);
     found.retain(|clash| path_of(clash).is_none_or(|path| !ignored.contains(&path)));
     found
+}
+
+struct There {
+    files: Vec<String>,
+    names: HashSet<String>,
+}
+
+impl There {
+    fn of(tree: &[String]) -> Self {
+        let files: Vec<String> = tree.iter().map(|file| file.to_lowercase()).collect();
+        let name = |file: &String| file.rsplit('/').next().unwrap_or(file).to_owned();
+        let names = files.iter().map(name).collect();
+        Self { files, names }
+    }
+
+    fn has(&self, path: &str) -> bool {
+        let path = path.trim_start_matches("./").to_lowercase();
+        let name = path.rsplit('/').next().unwrap_or(&path);
+        self.names.contains(name)
+            && self.files.iter().any(|file| {
+                let before = file.strip_suffix(path.as_str());
+                before.is_some_and(|before| before.is_empty() || before.ends_with('/'))
+            })
+    }
 }
 
 fn may_be_absent(said: &Said) -> bool {
@@ -148,7 +172,7 @@ fn a_path(code: &str) -> Option<&str> {
     (is_plain && is_a_file).then_some(path)
 }
 
-fn not_brought(text: &Text, ground: &Ground) -> Vec<Clash> {
+fn not_brought(text: &Text, there: &There, ground: &Ground) -> Vec<Clash> {
     let Some(file) = text.source.file.as_deref() else {
         return Vec::new();
     };
@@ -161,7 +185,10 @@ fn not_brought(text: &Text, ground: &Ground) -> Vec<Clash> {
                 .trim_end_matches(['.', ',', ';', ':', ')', '!', '?']);
             let (_, kind) = path.rsplit('/').next()?.rsplit_once('.')?;
             let is_a_text = KINDS_BROUGHT.contains(&kind.to_lowercase().as_str());
-            let is_there = leads_to(path, file, &ground.places.home).exists();
+            let target = leads_to(path, file, &ground.places.home);
+            let inside = target.strip_prefix(&ground.places.root).ok();
+            let is_there = target.exists()
+                || inside.is_some_and(|inside| there.has(&inside.to_string_lossy()));
             let said = lines.get(import.line - 1).copied().unwrap_or_default();
             (is_a_text && !is_there && !has(said, &MAY_BE_ABSENT))
                 .then(|| gone(text, import.line, said, path))

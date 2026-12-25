@@ -116,6 +116,21 @@ fn a_path_that_is_not_there_is_told_and_a_likely_one_is_not() {
 }
 
 #[test]
+fn a_path_told_from_a_folder_further_down_is_there() {
+    let mut home = Home::new();
+    let rules = "Read `docs/plan.md` and `docs/none.md`, see @README.md\n";
+    home.write("harbor/packages/web/CLAUDE.md", rules);
+    home.has(&[
+        "docs/index.md",
+        "packages/web/CLAUDE.md",
+        "packages/web/README.md",
+        "packages/web/docs/plan.md",
+    ]);
+    let path = "docs/none.md".to_owned();
+    assert_eq!(abouts(&home.clashes(&[])), [&About::NoFile { path }]);
+}
+
+#[test]
 fn a_command_that_nobody_wrote_is_told() {
     let mut home = with_rules(
         "Run `npm run lint` and `npm run test`.\nThen `make ship`, `make fmt` and `just go`.\n\
