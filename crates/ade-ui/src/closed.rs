@@ -46,7 +46,14 @@ const OF_THE_LINKS: &[&str] = &[
     ids::TASK_LINK,
 ];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
-const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
+const OF_THE_PRS: &[&str] = &[
+    "pr-failed",
+    "pr-green",
+    "pr-talk",
+    "pr-merged",
+    "pr-form",
+    "road",
+];
 
 impl Part {
     pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Schedule, Part::Kazakh];

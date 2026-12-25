@@ -2,7 +2,7 @@ use gpui_kit::{Context, KeyDownEvent, Window};
 
 use super::TeamView;
 use super::plan::Place;
-use crate::motion::now;
+use crate::shortcuts::FocusComposer;
 
 impl TeamView {
     pub(super) fn key(
@@ -24,7 +24,7 @@ impl TeamView {
             return true;
         }
         let holds = self.walk.is_focused(window);
-        if self.film.is_some() && self.film_key(key, holds, cx) {
+        if self.is_a_score(cx) && self.time_key(key, holds, window, cx) {
             return true;
         }
         match key {
@@ -49,15 +49,19 @@ impl TeamView {
         true
     }
 
-    fn film_key(&mut self, key: &str, holds: bool, cx: &mut Context<Self>) -> bool {
-        let at = now(cx);
-        match (key, &mut self.film) {
-            ("space", _) if holds => self.toggle_film(cx),
-            ("left" | "right", Some(film)) => {
-                film.step(key == "right", at);
-                self.stepping = None;
-            }
-            ("escape", _) => self.close_film(cx),
+    fn time_key(
+        &mut self,
+        key: &str,
+        holds: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let is_live = self.film.is_none();
+        match key {
+            "left" | "right" => self.steps_in_time(key == "right", cx),
+            "space" if !is_live || !holds => self.toggle_film(cx),
+            "escape" if is_live => window.dispatch_action(Box::new(FocusComposer), cx),
+            "escape" => self.close_film(cx),
             _ => return false,
         }
         true

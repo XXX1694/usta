@@ -21,7 +21,7 @@ use crate::words::Words as _;
 
 const ANSWERS: [PermissionDecision; 2] = [PermissionDecision::AllowOnce, PermissionDecision::Deny];
 
-fn told(index: usize, cx: &App) -> Div {
+pub(super) fn told(index: usize, cx: &App) -> Div {
     let (icon, told) = match index {
         0 => (IconName::Check, say::cards::allowed()),
         _ => (IconName::X, say::cards::denied()),

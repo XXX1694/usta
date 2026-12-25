@@ -71,14 +71,17 @@ fn escape_closes_what_is_open_before_it_stops_the_agent(cx: &mut TestAppContext)
     cx.update(|window, _| assert!(window.try_find(ids::SLASH_LIST).is_none()));
     escapes_are(0, &shell, id, cx);
 
-    cx.update(|window, cx| window.click(ids::COMPOSER_GOAL, cx));
+    write(cx, "/goal", "");
     frame(cx);
+    cx.update(|window, cx| window.press("enter", cx));
+    frame(cx);
+    cx.update(|window, _| assert!(window.try_find(ids::COMPOSER_GOAL_CANCEL).is_some()));
     cx.update(|window, cx| window.press("escape", cx));
     frame(cx);
     cx.update(|window, _| assert!(window.try_find(ids::COMPOSER_GOAL_CANCEL).is_none()));
     escapes_are(0, &shell, id, cx);
 
-    cx.update(|window, cx| window.click(ids::COMPOSER_EFFORT, cx));
+    cx.update(|window, cx| window.click(ids::COMPOSER_CHOICES, cx));
     frame(cx);
     cx.update(|window, cx| {
         assert!(window.try_find(ids::EFFORT_PANEL).is_some());

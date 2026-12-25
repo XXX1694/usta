@@ -65,6 +65,7 @@ fn damage_met_while_reading_is_told_once_in_plain_words(cx: &mut TestAppContext)
     let toasts = cx.update(|_, cx| toasts::shown(cx));
     assert!(toasts.is_empty(), "said twice");
     frame(cx);
+    click(ids::BAR_FAULT, cx);
     click(ids::STRIP_CLOSE, cx);
     assert_eq!(told(cx), None, "it may be put away");
 }
@@ -186,6 +187,7 @@ fn has_a_way_out(stand: &Stand, cx: &mut VisualTestContext) {
     );
     frame(cx);
 
+    click(ids::BAR_FAULT, cx);
     click(ids::fault_main(ids::STRIP), cx);
 
     wait_until(cx, "the damage to be over", |cx| {

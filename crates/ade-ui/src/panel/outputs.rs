@@ -63,7 +63,6 @@ pub(super) struct Told {
 #[derive(Default)]
 pub(super) struct Outputs {
     told: Option<(Key, Told)>,
-    count: Option<(Key, usize)>,
     files: Option<(Key, Files)>,
 }
 
@@ -86,14 +85,6 @@ impl Outputs {
         });
         self.told = Some((key, told.clone()));
         told
-    }
-
-    pub fn count(&mut self, session: &TaskSession, timeline: Option<&Timeline>) -> usize {
-        let key = key(session, timeline);
-        let count = known(&self.count, key)
-            .unwrap_or_else(|| timeline.map_or(0, |timeline| timeline.edited_count()));
-        self.count = Some((key, count));
-        count
     }
 
     pub fn files(&mut self, session: &TaskSession, timeline: Option<&Timeline>) -> Files {

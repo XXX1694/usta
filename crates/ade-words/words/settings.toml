@@ -191,6 +191,14 @@ ru = "Обычно"
 en = "Roomy"
 ru = "Просторно"
 
+[status_bar]
+en = "Status bar"
+ru = "Полоса внизу"
+
+[what_the_bar_says]
+en = "The branch, the agents, the limits and the version"
+ru = "Ветка, агенты, лимиты и версия"
+
 [language]
 en = "Language"
 ru = "Язык"

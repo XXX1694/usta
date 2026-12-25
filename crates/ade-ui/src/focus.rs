@@ -13,7 +13,7 @@ use crate::tokens::inner_ring;
 pub trait Keyboard: InteractiveElement {
     fn keyboard_ring(self, cx: &App) -> Self {
         let ring = inner_ring(cx.theme().ring);
-        self.focus(move |style| style.shadow(ring))
+        self.focus_visible(move |style| style.shadow(ring))
     }
 
     fn kept_by_keyboard(self) -> Self {
