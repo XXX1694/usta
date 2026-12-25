@@ -68,6 +68,10 @@ pub fn board_earlier(run: &str) -> ElementId {
     scoped("board-earlier", run.to_owned())
 }
 
+pub fn board_earlier_entry(run: &str) -> ElementId {
+    scoped("board-earlier-entry", run.to_owned())
+}
+
 pub fn board_device(device: &str) -> ElementId {
     scoped("board-device", device.to_owned())
 }

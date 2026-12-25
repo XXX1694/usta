@@ -18,7 +18,6 @@ thread_local! {
 pub enum Part {
     Code,
     Links,
-    Knowledge,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -47,11 +46,11 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Knowledge];
+    pub const ALL: [Part; 2] = [Part::Code, Part::Links];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Knowledge => !IS_RELEASED.get(),
+            Part::Code => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -61,10 +60,6 @@ impl Part {
             Part::Links => Behind {
                 marks: OF_THE_LINKS,
                 scenes: OF_THE_PRS,
-                ..NOTHING
-            },
-            Part::Knowledge => Behind {
-                actions: &["usta::SaveDecision"],
                 ..NOTHING
             },
             Part::Code => NOTHING,

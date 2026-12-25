@@ -12,11 +12,16 @@ pub const KNOWLEDGE_TEXT: &str = "knowledge-text";
 pub const KNOWLEDGE_SAVE: &str = "knowledge-save";
 pub const KNOWLEDGE_THEIRS: &str = "knowledge-theirs";
 pub const KNOWLEDGE_MINE: &str = "knowledge-mine";
+pub const KNOWLEDGE_DROP: &str = "knowledge-drop";
 pub const KNOWLEDGE_NOTE: &str = "knowledge-note";
 pub const KNOWLEDGE_TOOLS: &str = "knowledge-tools";
 
 pub fn knowledge_row(name: &str) -> ElementId {
     scoped("knowledge-row", name.to_owned())
+}
+
+pub fn knowledge_entry(name: &str) -> ElementId {
+    scoped("knowledge-entry", name.to_owned())
 }
 
 pub fn knowledge_remove(name: &str) -> ElementId {
