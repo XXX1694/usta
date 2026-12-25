@@ -2,7 +2,6 @@ use std::panic::Location;
 use std::rc::Rc;
 
 use gpui_kit::component::input::EditorState;
-use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, Element, ElementId, Entity,
     GlobalElementId, InspectorElementId, LayoutId, Pixels, Position, Style, Window, point,

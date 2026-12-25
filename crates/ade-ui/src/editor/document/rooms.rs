@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
-use gpui_kit::component::input::{EditorState, RopeExt as _, Spacer, SpacerProvider};
+use gpui_kit::component::input::{EditorState, Spacer, SpacerProvider};
 use gpui_kit::{App, Context};
 
 use super::Document;

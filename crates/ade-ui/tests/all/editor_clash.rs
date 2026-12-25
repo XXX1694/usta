@@ -210,7 +210,7 @@ fn text_in(bench: &Bench<'_>) -> String {
 
 #[gpui_kit::test]
 fn the_other_version_stands_under_mine_and_its_buttons_answer(cx: &mut TestAppContext) {
-    let mut bench = bench_in_dispute(cx);
+    let bench = bench_in_dispute(cx);
     let path = bench.front().unwrap();
     let part = |part: &str| ade_ui::ids::code_site(&format!("{}#0", path.display()), part);
     let (place, line) = bench.cx.update(|window, cx| {
