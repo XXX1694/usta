@@ -1,5 +1,5 @@
 use ade_core::asked::revealed;
-use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload};
+use ade_core::{EventId, TimelineItem, TraceEvent, TracePayload, Wish};
 use ade_words as say;
 
 use super::Entry;
@@ -65,7 +65,10 @@ impl Wants {
                     .map_or(detail.as_str(), |asked| asked.shown());
                 let text = revealed(text.trim()).into_owned();
                 Some(Self {
-                    title: wish.to_owned(),
+                    title: asked
+                        .as_ref()
+                        .and_then(|asked| asked.wish.as_ref())
+                        .map_or_else(|| wish.to_owned(), Wish::wants),
                     command: (!text.is_empty()).then_some(text),
                     choice: None,
                 })
@@ -92,7 +95,7 @@ impl Wants {
 
 #[cfg(test)]
 mod tests {
-    use ade_core::{SessionId, Stage, TraceKind};
+    use ade_core::{Asked, AskedKind, SessionId, Stage, TraceKind};
 
     use super::*;
 
@@ -124,6 +127,24 @@ mod tests {
         assert_eq!(question(vec!["long ".repeat(200)]).choice, None);
         assert_eq!(question(Vec::new()).choice, None, "it is in the terminal");
         assert_eq!(question(vec!["one".to_owned(); 9]).choice, None);
+    }
+
+    #[test]
+    fn a_request_says_all_that_its_command_does() {
+        let text = "npm install left-pad\nfrobnicate --all";
+        let mut card = Asked::new(AskedKind::Command, text);
+        card.wish = Some(ade_core::wish::of(text));
+        let wants = asked(TracePayload::Permission {
+            request_id: "r1".to_owned(),
+            tool: "Bash".to_owned(),
+            detail: "npm install left-pad".to_owned(),
+            asked: Some(card),
+            decision: None,
+        });
+        assert_eq!(
+            wants.title,
+            "Wants to install a package and run other commands"
+        );
     }
 
     #[test]
