@@ -55,7 +55,9 @@ impl Player {
 
     pub fn begins(&mut self, task: &str) -> Option<(SessionId, Vec<BusEvent>)> {
         let star = self.waiting.take()?;
-        let mut teller = Teller::telling(star, time::now());
+        let now = time::now();
+        let mut teller = Teller::telling(star, now);
+        teller.wake(now);
         teller.prompt(task);
         let begun = (teller.session_id(), teller.take_events());
         self.tellers.push(teller);

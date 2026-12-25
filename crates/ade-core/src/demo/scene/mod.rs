@@ -10,6 +10,7 @@ mod minute;
 mod minute_steps;
 mod moves;
 mod offline;
+mod opening;
 mod others;
 mod pair;
 mod phones;

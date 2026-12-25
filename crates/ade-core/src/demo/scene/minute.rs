@@ -145,16 +145,16 @@ const CUES: &[Cue] = &[
             ),
             Move::Does(MAIN, &Step::TaskStart(2)),
             Move::Hires(MAIN, &HIRED[2]),
+            Move::Turns {
+                status: AgentStatus::Working,
+                activity: "Walking through sign-in on the phone",
+            },
         ],
     },
     Cue {
         after: 1_500,
         moves: &[
             Move::Tells(Telling::Checks),
-            Move::Turns {
-                status: AgentStatus::Working,
-                activity: "Walking through sign-in on the phone",
-            },
             Move::Shows(Shows::Phone),
             Move::Begins(QA, &TYPES_THE_EMAIL),
         ],

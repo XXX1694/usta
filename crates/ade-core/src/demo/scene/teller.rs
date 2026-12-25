@@ -1,21 +1,22 @@
 use chrono::{DateTime, TimeDelta, Utc};
 
-use super::beat::{Beat, Request, Role, event_id, project_id, session_id};
-use super::cast;
+use super::beat::{Beat, Request, Role, event_id};
 use super::moves::{Shown, seconds_of, shown};
+use super::opening::opened;
 use crate::asked::Asked;
 use crate::bus::BusEvent;
-use crate::demo::script::{CONTEXT_WINDOW, Step};
+use crate::demo::script::Step;
 use crate::fact::{Fact, Line};
 use crate::ids::{EventId, SessionId};
 use crate::session::{DiffStat, GateStatus, Stage, TaskSession};
-use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskState};
+use crate::telemetry::TaskState;
 use crate::trace::{PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload};
 use crate::wish;
 
 const PERSON: &str = "You";
 pub(super) const BETWEEN: i64 = 2;
 const A_BREATH: TimeDelta = TimeDelta::milliseconds(1);
+const A_MOMENT: TimeDelta = TimeDelta::milliseconds(100);
 
 #[derive(Clone)]
 pub(super) struct Member {
@@ -87,7 +88,11 @@ impl Teller {
     }
 
     pub(super) fn wake(&mut self, now: DateTime<Utc>) {
-        self.at = if self.is_live { self.at.max(now) } else { now };
+        let told = match self.is_live {
+            true => self.at,
+            false => self.at.min(now),
+        };
+        self.at = told.max(now - A_MOMENT);
         self.is_live = true;
         self.now = now;
         self.session.updated_at = now;
@@ -346,50 +351,6 @@ impl Teller {
         let whole = TimeDelta::seconds(seconds);
         self.at += if self.is_live { A_BREATH } else { whole };
     }
-}
-
-fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
-    let project = cast::PROJECTS[role.project].0;
-    let folder = match role.slot {
-        Some(slot) => format!("~/demo/.worktrees/{}/{slot}-{}", project.name, role.key),
-        None => format!("~/demo/{}", project.name),
-    };
-    let index = u32::try_from(role.project).unwrap_or(0);
-    let began = now - TimeDelta::seconds(i64::from(role.began));
-    let mut session = TaskSession::new(role.title, role.prompt, folder)
-        .with_id(session_id(role.key))
-        .with_project(project_id(index))
-        .with_agent(role.agent)
-        .with_model(role.model)
-        .with_branch(role.branch)
-        .with_agent_status(role.status)
-        .with_permission_mode(role.mode)
-        .with_diff(role.diff)
-        .orchestrating(role.orchestrates)
-        .with_tasks(role.tasks.iter().copied().map(SessionTask::new).collect())
-        .with_timestamps(began, now);
-    session.slot = role.slot;
-    session.effort = role.effort;
-    if let Some(activity) = role.activity {
-        let turned = now - TimeDelta::seconds(i64::from(role.turn));
-        session.goes_back_to(Line::recalled(activity), turned);
-        session.turn_started_at = Some(turned);
-    }
-    if let Some(attention) = role.attention {
-        session.asks_for(Line::recalled(attention));
-    }
-    session.agent_mode = Some(role.mode);
-    session.heard_at = Some(now - TimeDelta::seconds(i64::from(role.heard)));
-    session.context = (role.context > 0).then_some(ContextUsage {
-        used_tokens: role.context,
-        window_tokens: CONTEXT_WINDOW,
-    });
-    session.plan = role.plan.map(|(five_hour, weekly)| PlanUsage {
-        five_hour_percent: Some(five_hour),
-        weekly_percent: Some(weekly),
-        ..PlanUsage::default()
-    });
-    session
 }
 
 fn quoted(rule: &str) -> Option<String> {

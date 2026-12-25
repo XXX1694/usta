@@ -16,15 +16,15 @@
 
 <p align="center">A Mac app around your own Claude Code. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Download it</a>, open it and press <i>See a demo</i>: one minute, without an account.</p>
 
-![Home: the question that waits, then who works, then what is ready](docs/screens/home.png)
+![Two sessions ask, a key answers the first and a click the second, then nothing needs you](docs/screens/answer.gif)
 
 **They call you.** The first question stands large on Home. Answer it with a key, and the next one moves up.
 
-![A team at work: who called whom, who works, who waits, who is done](docs/screens/team.png)
+![Two helpers work side by side, hand in one after the other, and a tester goes on](docs/screens/team.gif)
 
 **A team at work.** An agent takes helpers, and you see who does what and who waits for whom.
 
-![A session at work, with a live phone in Preview](docs/screens/session.png)
+![An agent signs in on a live phone, then the diff is read and committed](docs/screens/phone.gif)
 
 **Checked on a phone, then committed.** The agent walks through your app on a simulator, you read the diff and press Commit.
 

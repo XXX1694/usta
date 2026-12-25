@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, GateStatus, MINUTE_TASK, Player, QuestionAnswer, SessionId, Shows,
-    Standing, SubagentState, Teams, Telling, Timeline, TimelineItem, ToolStatus, TracePayload,
-    UserReply, minute, time,
+    Standing, SubagentState, Teams, Telling, Timeline, TimelineItem, ToolStatus, TraceKind,
+    TracePayload, UserReply, minute, time,
 };
 use chrono::TimeDelta;
 
@@ -203,4 +203,26 @@ fn nobody_goes_back_to_work_after_a_report() {
         .map(|member| member.standing())
         .collect();
     assert_eq!(everyone, [Standing::Done; 4]);
+}
+
+#[test]
+fn whoever_is_hired_is_known_at_once() {
+    let mut staged = minute(time::now());
+    let (star, mut events) = staged.player.begins(MINUTE_TASK).unwrap();
+    let hired = |events: &[BusEvent]| {
+        let mut told = traces(events);
+        told.retain(|event| event.session_id == star && event.kind == TraceKind::Subagent);
+        told.len()
+    };
+    while hired(&events) == 0 {
+        events.extend(staged.player.play().unwrap().events);
+    }
+    let told = traces(&events);
+    let teams = Teams::from_events(told.iter().map(|event| &**event));
+    let now = teams.latest().unwrap().picture(time::now());
+    assert_eq!(
+        now.members.len(),
+        2,
+        "both stand in the team in this very frame"
+    );
 }
