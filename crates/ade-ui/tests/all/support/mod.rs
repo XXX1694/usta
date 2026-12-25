@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod answers;
 pub mod board;
 pub mod closing;
 pub mod device;
@@ -21,6 +22,7 @@ pub mod stand;
 pub mod stored;
 pub mod tour;
 pub mod wakeups;
+pub mod wheel;
 pub mod yard;
 
 use std::cell::RefCell;

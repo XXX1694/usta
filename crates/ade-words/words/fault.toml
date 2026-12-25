@@ -546,6 +546,10 @@ ru = "Здесь тем временем работал кто-то ещё"
 en = "Usta stepped back and left everything as they made it. Try again when they are done."
 ru = "Usta отступила и ничего не тронула. Повторите, когда там закончат."
 
+[edits_wait_in_the_stash]
+en = "Usta stepped back. A check had put your unfinished edits aside, they are in git stash. “git stash pop” brings them back."
+ru = "Usta отступила. Ваши незаконченные правки отложила проверка, они в git stash. Вернуть: «git stash pop»."
+
 [merge_is_made_and]
 en = "The merge is made, and somebody went on here"
 ru = "Всё слито, но здесь кто-то продолжил работу"
