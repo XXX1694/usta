@@ -15,7 +15,6 @@ use ade_core::{
     BusEvent, BusRecv, BusSubscription, EventBus, GoBack, Played, Player, Returns, Scene,
     SessionId, Staged,
 };
-use ade_git::Made;
 use ade_mcp::Toolbox;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Task};
@@ -29,6 +28,7 @@ use crate::panel::Panel;
 use crate::quit;
 use crate::shell::Shell;
 use agents::{Agents, Errand};
+use git::Made;
 
 pub use memory::remembers;
 pub use minute::begin;

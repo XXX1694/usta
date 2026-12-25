@@ -1,16 +1,13 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
 use ade_core::SessionId;
-use ade_git::Made;
 use gpui_kit::{Context, Task};
 
-use super::git::{made_of, on_the_road};
+use super::git::{Made, made_of, on_the_road};
 use super::{Stage, forge};
 use crate::cockpit::Cockpit;
-
-const CHECKS_TAKE: Duration = Duration::from_millis(2_600);
+use crate::tokens::waits;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Place {
@@ -77,7 +74,7 @@ impl Stage {
         let (way, cockpit) = (self.walk.way.clone(), self.cockpit.clone());
         self.walk.checks = Some(cx.spawn(async move |_, cx| {
             while way.stands_at() < Place::Proven {
-                cx.background_executor().timer(CHECKS_TAKE).await;
+                cx.background_executor().timer(waits::CHECKS_OF_THE_DEMO).await;
                 if way.stands_at() == Place::Checked {
                     way.comes_to(Place::Proven);
                     cockpit.update(cx, |cockpit, _| cockpit.look_at_the_pr_again(session));

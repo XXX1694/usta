@@ -7,7 +7,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px};
 
 use crate::support::agent::status;
-use crate::support::forge::stands_on_a_sent_branch;
+use crate::support::forge::{a_chat_in, stands_on_a_sent_branch};
 use crate::support::pointer::bounds;
 use crate::support::repo::lines;
 use crate::support::review::{Desk, FILE, desk};
@@ -115,14 +115,15 @@ fn with_reduce_motion_the_commit_is_simply_there(cx: &mut TestAppContext) {
 fn the_road_opens_over_the_files_when_the_agent_is_done(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
-    status(&shell, desk.session, AgentStatus::Working, cx);
+    let session = a_chat_in(&desk, cx);
+    status(&shell, session, AgentStatus::Working, cx);
     desk.edit(cx);
     let top = |cx: &mut VisualTestContext| {
         frame(cx);
         bounds(cx, ids::changed_file_name(FILE)).unwrap().top()
     };
     let working = top(cx);
-    status(&shell, desk.session, AgentStatus::ReadyForReview, cx);
+    status(&shell, session, AgentStatus::ReadyForReview, cx);
     live_for(HALF_WAY, cx);
     let half = top(cx);
     live_for(Duration::from_millis(500), cx);

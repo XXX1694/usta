@@ -197,7 +197,7 @@ impl Steps<'_> {
         let columns = self.panel.columns_on_offer(self.view, cx);
         match (foot.next, foot.others.as_slice(), columns) {
             (_, [], None) => None,
-            (None, [only], None) => Some(self.word(*only, doer, cx)),
+            (None, [only], _) => Some(self.word(*only, doer, cx)),
             (_, others, columns) => Some(self.dots(others.to_vec(), columns, doer, cx)),
         }
     }
@@ -229,7 +229,7 @@ impl Steps<'_> {
             .child(sign.text_color(cx.theme().muted_foreground))
             .tooltip(say::next::more())
             .accessibility_label(say::next::more())
-            .idle(cx, self.busy);
+            .idle(cx, self.busy || self.panel.is_answering(self.session.id, cx));
         let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
             let menu = others.iter().fold(menu, |menu, other| {
                 let (other, doer) = (*other, doer.clone());

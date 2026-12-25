@@ -1,9 +1,8 @@
 use ade_core::{BusEvent, BusRecv, EventBus, MINUTE_TASK, SessionId, Shows, Staged, minute, time};
-use ade_git::Made;
 use ade_mcp::Toolbox;
 use gpui_kit::{App, Context, Entity, Window};
 
-use super::git::made_of;
+use super::git::{Made, made_of};
 use super::{Cast, Stage, current, phones, show_git};
 use crate::cockpit::{CenterView, Cockpit, PanelTab};
 use crate::demo;

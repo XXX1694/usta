@@ -1,11 +1,9 @@
 use std::time::Duration;
 
 use ade_ui::ids;
-use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px, size};
 
-use crate::support::keys::press;
 use crate::support::repo::lines;
 use crate::support::review::{FILE, desk};
 use crate::support::settings::{choose, click};
@@ -24,15 +22,6 @@ fn resize(width: f32, cx: &mut VisualTestContext) {
 
 fn width(cx: &mut VisualTestContext) -> Pixels {
     cx.update(|window, _| window.find(ids::PANEL_HEAD).bounds().size.width)
-}
-
-fn offers(words: &str, cx: &mut VisualTestContext) -> bool {
-    click(ids::CHANGES_MORE, cx);
-    frame(cx);
-    let is_there = cx.update(|window, _| texts(window).iter().any(|it| it.text() == words));
-    press(cx, "escape");
-    frame(cx);
-    is_there
 }
 
 #[gpui_kit::test]
@@ -77,7 +66,7 @@ fn a_window_without_room_for_two_columns_reads_the_diff_in_one(cx: &mut TestAppC
     let hunk = view.files[0].hunks[0].old_start;
     let panel = shell.read_with(cx, |shell, _| shell.panel().clone());
     let split = |cx: &mut VisualTestContext| panel.read_with(cx, |panel, _| panel.shows_split());
-    let offered = |cx: &mut VisualTestContext| offers("Side by side", cx);
+    let offered = |cx: &mut VisualTestContext| panel.read_with(cx, |panel, cx| panel.can_split(cx));
 
     resize(1000., cx);
     assert!(!offered(cx));

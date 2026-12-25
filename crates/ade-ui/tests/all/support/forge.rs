@@ -203,7 +203,7 @@ pub fn stands_on_a_sent_branch(desk: &Desk) {
         .git(&["config", &format!("branch.{BRANCH}.merge"), &merges]);
 }
 
-fn a_chat_in(desk: &Desk, cx: &mut VisualTestContext) -> SessionId {
+pub fn a_chat_in(desk: &Desk, cx: &mut VisualTestContext) -> SessionId {
     let mut chat = TaskSession::new("Uneven splits", "Split by percent", &desk.repo.root);
     chat.project_id = Some(desk.project);
     let id = chat.id;

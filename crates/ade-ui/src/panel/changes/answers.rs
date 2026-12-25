@@ -97,7 +97,6 @@ impl Panel {
         if own.act == Act::MergePr {
             return Foot {
                 next: Some(Next::Pr(PrStep::Merge { rests: false })),
-                others: Vec::new(),
                 ..foot
             };
         }
@@ -110,7 +109,6 @@ impl Panel {
         };
         Foot {
             next: Some(next),
-            others: Vec::new(),
             pr: None,
             ..foot
         }
@@ -120,6 +118,11 @@ impl Panel {
         if let Some(own) = self.review.answers.acting.get_mut(&session) {
             own.message = Some(message);
         }
+    }
+
+    pub(super) fn is_answering(&self, session: SessionId, cx: &App) -> bool {
+        let own = self.review.answers.acting.get(&session);
+        own.is_some_and(|own| own.answer.turn(now(cx)).to != Stage::Rests)
     }
 
     pub(super) fn is_committing(&self, session: SessionId, cx: &App) -> bool {

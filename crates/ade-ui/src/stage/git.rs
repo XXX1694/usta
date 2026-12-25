@@ -1,6 +1,8 @@
 use ade_core::timeline::FileChange;
 use ade_core::{DiffStat, TaskSession, Timeline};
-use ade_git::{ChangeKind, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Made, Snapshot};
+use ade_git::{ChangeKind, DiffLine, FileDiff, FileStatus, Hunk, LineKind, Snapshot};
+
+pub(super) use ade_git::Made;
 
 use crate::cockpit::{GitView, pretended};
 

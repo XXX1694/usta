@@ -22,7 +22,7 @@ impl Panel {
         (has_files && self.can_split(cx)).then(|| self.shows_split())
     }
 
-    fn can_split(&self, cx: &App) -> bool {
+    pub fn can_split(&self, cx: &App) -> bool {
         let view = self.cockpit.read(cx);
         match view.panel_is_apart() {
             true => self.review.columns.roomy,

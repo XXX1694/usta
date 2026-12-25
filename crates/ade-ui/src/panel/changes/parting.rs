@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use ade_core::SessionId;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Pixels, div};
+use gpui_kit::{AnyElement, App, Context, Pixels, TestSupportExt, div};
 
 use super::head::file_place;
 use super::shelf::Shown;
@@ -203,12 +203,9 @@ impl Panel {
                 .px(space::S5)
                 .gap(space::S3)
                 .opacity(ink)
-                .child(file_place(
-                    ids::leaving_file(&file.path),
-                    &file.path,
-                    false,
-                    cx,
-                ))
+                .child(
+                    file_place(ids::leaving_file(&file.path), &file.path, false, cx).test_support(),
+                )
                 .child(figures::stat(&figures, file.added, file.removed, cx))
                 .into_any_element()
         }));
