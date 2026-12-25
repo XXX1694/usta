@@ -1,9 +1,12 @@
+use std::path::PathBuf;
+
 use ade_core::{AgentKind, ProjectId, SessionId, TaskSession};
 use ade_terminal::{Command, SpawnOptions};
 use gpui_kit::{App, Context, Entity, Window};
 
 use ade_bridge::readiness::{CliVersion, Installed};
-use ade_host::launch::pinned_models;
+use ade_host::launch::{Kit, pinned_models};
+use ade_host::wire::Outfit;
 
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
 use super::run::PUSH_TAB;
@@ -90,6 +93,26 @@ impl Terminals {
 
     pub fn use_claude_version(&mut self, version: Option<CliVersion>) {
         self.claude = version;
+    }
+
+    pub fn outfit(&self, worktrees: PathBuf, cx: &App) -> Outfit {
+        let host = Host {
+            shell: &self.shell,
+            claude: &self.claude_program,
+            settings: self.status_line.as_deref(),
+        };
+        let runs = Origin::Preset(Preset::Claude);
+        let pins = self.pins(&runs);
+        let pins = pins.map(|(name, model)| ((*name).to_owned(), (*model).to_owned()));
+        let kit = Kit {
+            pins: pins.collect(),
+            ..host.kit(self.offer(cx))
+        };
+        Outfit {
+            kit,
+            worktrees,
+            with_their_own_line: self.with_its_own_line.iter().copied().collect(),
+        }
     }
 
     pub fn claude_version(&self) -> Option<CliVersion> {

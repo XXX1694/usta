@@ -57,6 +57,7 @@ impl Cockpit {
         self.hooks = Some(installer);
         self.review_hooks(cx);
         self.look_at_the_ground(cx);
+        self.gives_the_outfit(cx);
     }
 
     pub fn hook_health(&self, project: ProjectId) -> Option<Health> {
@@ -132,6 +133,7 @@ impl Cockpit {
         self.terminals.update(cx, |terminals, _| {
             terminals.note_the_status_line(project, hooks.has_its_own_line);
         });
+        self.gives_the_outfit(cx);
         self.owe_hooks(project, hooks.health);
         if let Some(said) = hooks.failed {
             self.hooks_failed(project);

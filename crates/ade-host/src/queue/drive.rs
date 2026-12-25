@@ -232,7 +232,13 @@ impl Drive {
             }
             BusEvent::ProjectRemoved(id) => {
                 self.roots.remove(&id);
-                self.tasks.retain(|task| task.project_id != id);
+                let (gone, left): (Vec<_>, Vec<_>) = std::mem::take(&mut self.tasks)
+                    .into_iter()
+                    .partition(|task| task.project_id == id);
+                self.tasks = left;
+                for task in gone {
+                    self.desk.bus.publish(BusEvent::QueueTaskRemoved(task.id));
+                }
             }
             BusEvent::Trace(row) => match number_of(&row) {
                 Some((_, true)) => {

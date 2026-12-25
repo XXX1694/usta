@@ -22,7 +22,7 @@ impl<'a> From<&'a str> for Host<'a> {
 }
 
 impl Host<'_> {
-    fn kit(self, tools: Option<Offer<'_>>) -> Kit {
+    pub(super) fn kit(self, tools: Option<Offer<'_>>) -> Kit {
         Kit {
             shell: self.shell.to_owned(),
             claude: self.claude.to_owned(),

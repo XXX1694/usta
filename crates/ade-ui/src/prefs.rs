@@ -90,7 +90,7 @@ impl Loaded {
 }
 
 #[derive(Default)]
-struct AppPrefs {
+pub(crate) struct AppPrefs {
     current: Prefs,
     file: Option<PathBuf>,
     problem: Option<Problem>,

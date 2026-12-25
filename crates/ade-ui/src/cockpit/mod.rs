@@ -30,6 +30,7 @@ mod navigation;
 mod outlived;
 mod pages;
 mod questions;
+mod queued;
 mod readiness;
 mod rehouse;
 mod repair;
@@ -78,6 +79,7 @@ pub use link::SendBlock;
 pub use manage::{Ending, given_name};
 pub use navigation::PanelTab;
 pub use pages::Back;
+pub use queued::Queued;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
@@ -149,6 +151,7 @@ pub struct Cockpit {
     devices: devices::Devices,
     desk: Entity<Desk>,
     stand_ins: stand_in::StandIns,
+    at_the_host: queued::AtTheHost,
     _pump: Option<Task<()>>,
     _events: [Subscription; 3],
 }
@@ -209,6 +212,7 @@ impl Cockpit {
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),
             stand_ins: stand_in::StandIns::default(),
+            at_the_host: queued::AtTheHost::default(),
             _pump: subscription.map(|subscription| bridge::pump(subscription, cx, Self::receive)),
             _events: [
                 terminal_events,
