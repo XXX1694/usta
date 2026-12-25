@@ -1,19 +1,24 @@
 #![cfg(unix)]
 
-use std::io::Write;
+use std::io::{BufRead as _, BufReader, Lines, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{ChildStdout, Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::{Answering, Asked, Bridge, Doorstep, Forwarder, Tools, call};
-use ade_core::{BusEvent, EventBus, TaskSession, TraceKind};
+use ade_core::{BusEvent, EventBus, SessionId, TaskSession, TraceKind};
 use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 
 use crate::support::{PATIENCE, Rig, bash, hook, macos_has_looked_at, rig_on, waiting_card};
+
+const HOST_AT: &str = "USTA_TEST_HOSTS_A_SOCKET_AT";
+const HOST_FOR: &str = "USTA_TEST_HOSTS_A_SOCKET_FOR";
+const READY: &str = "the bridge is ready";
+const ASKED: &str = "a card waits";
 
 struct Echo;
 
@@ -105,23 +110,77 @@ async fn an_agent_reaches_a_host_through_a_socket_and_no_port_is_open() {
     assert!(!endpoint.exists() && !socket.exists());
 }
 
+async fn hosts(home: &Path, session: TaskSession) -> ! {
+    let bus = EventBus::new(4096);
+    let mut heard = bus.queue(|event| waiting_card(event).is_some());
+    let _bridge = stands(home, &bus).await;
+    bus.publish_session(session);
+    println!("{READY}");
+    while heard.recv().await.is_some() {
+        println!("{ASKED}");
+    }
+    panic!("the bus closed");
+}
+
+fn session_of(id: SessionId) -> TaskSession {
+    let mut session = TaskSession::new("Night", "", "/Users/dev/work/harbor");
+    session.id = id;
+    session
+}
+
+fn says(lines: &mut Lines<BufReader<ChildStdout>>, wanted: &str) {
+    while !lines.next().unwrap().unwrap().ends_with(wanted) {}
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_question_that_waits_is_brought_to_the_next_host_at_the_same_socket() {
+async fn a_question_of_a_killed_host_is_brought_to_the_next_one_at_the_same_socket() {
+    let told = |name: &str| std::env::var(name).ok();
+    if let Some((home, session)) = told(HOST_AT).zip(told(HOST_FOR)) {
+        hosts(Path::new(&home), session_of(session.parse().unwrap())).await;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let id = SessionId::new();
+    let mut host = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "--nocapture"])
+        .arg("sockets::a_question_of_a_killed_host_is_brought_to_the_next_one_at_the_same_socket")
+        .env(HOST_AT, home.path())
+        .env(HOST_FOR, id.to_string())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(host.stdout.take().unwrap()).lines();
+    says(&mut lines, READY);
+    let script = Forwarder::at(home.path()).script;
+    macos_has_looked_at(&script);
+    let body = hook("PermissionRequest", bash("toolu_1", "make"));
+    let asked = runs(&script, &id.to_string(), ["ask", "PermissionRequest"], body);
+    says(&mut lines, ASKED);
+    host.kill().unwrap();
+    host.wait().unwrap();
+    assert!(
+        socket_in(home.path()).exists(),
+        "a killed host leaves its socket"
+    );
+
+    let bus = EventBus::new(4096);
+    let bridge = stands(home.path(), &bus).await;
+    let mut rig = rig_on(home, bus, bridge);
+    rig.session = session_of(id);
+    rig.bus.publish_session(rig.session.clone());
+    rig.allows_the_next_card().await;
+    assert!(asked.await.unwrap().contains("\"allow\""));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bridge_that_leaves_does_not_take_the_place_of_the_next_one_away() {
     let mut rig = rig_at_a_socket().await;
-    let asked = rig.hears(["ask", "PermissionRequest"], bash("toolu_1", "make"));
-    let first = rig.until("the card", waiting_card).await;
     let next = stands(rig.home.path(), &rig.bus).await;
     drop(std::mem::replace(&mut rig.bridge, next));
-    rig.bus.publish_session(TaskSession::clone(&rig.session));
-    let again = rig.until("the card once more", waiting_card).await;
-    assert_eq!(again.id, first.id, "one question, one row");
-    rig.allows(&again);
+    assert!(rig.bridge.forwarder().endpoint.exists());
+    assert!(socket_in(rig.home.path()).exists());
+    let asked = rig.hears(["ask", "PermissionRequest"], bash("toolu_1", "make"));
+    rig.allows_the_next_card().await;
     assert!(asked.await.unwrap().contains("\"allow\""));
-    let endpoint = &rig.bridge.forwarder().endpoint;
-    assert!(
-        endpoint.exists(),
-        "the old one did not take the new one's place away"
-    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
