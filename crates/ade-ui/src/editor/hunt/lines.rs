@@ -21,7 +21,7 @@ use crate::{fill, ids};
 fn lit(words: String, places: Vec<Range<usize>>, ground: Hsla, is_struck: bool) -> StyledText {
     let style = HighlightStyle {
         background_color: Some(ground),
-        strikethrough: is_struck.then(|| StrikethroughStyle {
+        strikethrough: is_struck.then_some(StrikethroughStyle {
             thickness: layout::HAIRLINE,
             color: None,
         }),
