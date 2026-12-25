@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
-use ade_git::{History, Log, NameKind, Part, View, log_after, read_log};
+use ade_git::{History, Log, MOST_LANES, NameKind, Part, View, log_after, read_log};
 
 use super::git;
 
@@ -81,12 +81,11 @@ pub fn drawn(history: &History) -> Edges {
 
 fn arrives(history: &History, from: usize, lane: u16) -> Option<usize> {
     for at in from + 1..history.len() {
-        let mut here = history.lines(at).iter().filter(|line| line.lane == lane);
-        if here.clone().any(|line| line.part == Part::Above) {
+        if holds(history, at, lane, Part::Above) {
             return Some(at);
         }
         assert!(
-            here.any(|line| line.part == Part::Through),
+            holds(history, at, lane.min(MOST_LANES), Part::Through),
             "the line of {} in lane {lane} breaks at row {at}",
             id(history, from)
         );
@@ -150,6 +149,15 @@ pub fn assert_no_dot_under_a_line(history: &History) {
             .iter()
             .any(|line| line.lane == dot && line.part == Part::Through);
         assert!(!covered, "a line runs over the dot of row {at}");
+    }
+}
+
+pub fn assert_no_row_costs_more_than_the_lanes(history: &History) {
+    assert!(history.width() <= MOST_LANES + 1);
+    for at in 0..history.len() {
+        let lines = history.lines(at).iter();
+        let passing = lines.filter(|line| line.part == Part::Through).count();
+        assert!(passing <= usize::from(MOST_LANES) + 1, "row {at}");
     }
 }
 

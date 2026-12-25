@@ -75,6 +75,16 @@ fn reason_at(task: &QueuedTask, queued: &Queued, now: DateTime<Utc>) -> String {
                 say::queue::skipped_after,
             )
         }
+        QueueReason::Missed(times) | QueueReason::StillGoes(times) => {
+            let at = task.call.map(|call| reset_time(call.due, now));
+            let at = at.unwrap_or_default();
+            match (why, *times) {
+                (QueueReason::Missed(_), ..=1) => say::queue::missed(at),
+                (QueueReason::Missed(_), times) => say::queue::missed_times(times as usize),
+                (_, ..=1) => say::queue::still_went(at),
+                (_, times) => say::queue::still_went_times(times as usize),
+            }
+        }
         QueueReason::Checks(told) => checks_failed(told),
         QueueReason::ChecksNotRun(name) => say::queue::checks_not_run(name),
         QueueReason::Circles(what) => say::queue::circles(what),
@@ -123,6 +133,8 @@ fn plain(why: &QueueReason) -> &'static str {
         | Why::Checks(_)
         | Why::ChecksNotRun(_)
         | Why::Fault(_)
+        | Why::Missed(_)
+        | Why::StillGoes(_)
         | Why::Circles(_) => "",
     }
 }
@@ -222,6 +234,10 @@ mod tests {
             Why::Circles(text()),
             Why::Silent,
             Why::LimitAgain,
+            Why::Missed(1),
+            Why::Missed(4),
+            Why::StillGoes(1),
+            Why::StillGoes(2),
         ]
     }
 

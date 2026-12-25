@@ -8,6 +8,7 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::knowledge::{Reader, reader, rewrite, write};
 use crate::support::frame;
+use crate::support::keys::ALL_OF_IT;
 use crate::support::settings::click;
 
 const TEA: &str = "---\ntitle: Tea at four\ndate: 2026-12-25\nstatus: accepted\n---\nAt four.\n";
@@ -138,7 +139,7 @@ fn a_file_left_while_it_is_written_leaves_no_words_behind(cx: &mut TestAppContex
     cx.update(|window, cx| {
         window.click(ids::KNOWLEDGE_SAVE, cx);
         window.click(ids::KNOWLEDGE_TEXT, cx);
-        window.press("cmd-a", cx);
+        window.press(ALL_OF_IT, cx);
         window.input("Four.\n", cx);
         window.click(ids::KNOWLEDGE_BACK, cx);
     });
