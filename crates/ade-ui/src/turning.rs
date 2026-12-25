@@ -42,19 +42,6 @@ impl Deed {
             Stage::Did => self.did,
         }
     }
-
-    pub fn says_it_all(self, told: &str) -> bool {
-        let Some(rest) = told.strip_prefix(self.did) else {
-            return false;
-        };
-        let mut words = rest.trim_end_matches('.').split(' ').skip(1);
-        while let Some(link) = words.next() {
-            if !["as", "into"].contains(&link) || words.next().is_none() {
-                return false;
-            }
-        }
-        true
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,33 +193,5 @@ mod tests {
         }
         assert_eq!(woken, [Stage::Did, Stage::Rests, Stage::Rests]);
         assert!(answer.is_over(now));
-    }
-
-    #[test]
-    fn a_note_is_left_out_only_when_the_word_says_it() {
-        for (deed, told) in [
-            (Deed::COMMIT, "Committed as 1a2b3c4"),
-            (Deed::PUSH, "Pushed"),
-            (Deed::MERGE, "Merged into main as 1a2b3c4."),
-        ] {
-            assert!(deed.says_it_all(told), "{told}");
-        }
-        for (deed, told) in [
-            (
-                Deed::COMMIT,
-                "Committed as 1a2b3c4 without .env, it changed since you looked",
-            ),
-            (
-                Deed::OPEN_PR,
-                "Pushed. Open the pull request on your git host.",
-            ),
-            (
-                Deed::MERGE,
-                "main already has everything from this worktree.",
-            ),
-            (Deed::PUSH, "Changes discarded"),
-        ] {
-            assert!(!deed.says_it_all(told), "{told}");
-        }
     }
 }

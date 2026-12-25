@@ -220,6 +220,7 @@ dependencies = [
  "ade-git",
  "ade-project",
  "ade-terminal",
+ "ade-words",
  "axum",
  "chrono",
  "serde",

@@ -1,9 +1,10 @@
+use ade_words::Told;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::deeds;
 use crate::ids::EventId;
-use crate::trace::{SUBAGENT_WROTE, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use crate::trace::{ToolStatus, TraceEvent, TraceKind, TracePayload};
 
 pub const SEND_MESSAGE: &str = "SendMessage";
 const MAIN: [&str; 2] = ["main", "team-lead"];
@@ -128,7 +129,8 @@ impl Letter {
                 status,
             } if tool == SEND_MESSAGE => Some(Self::of_a_tool(input, output.as_deref(), *status)),
             TracePayload::Text { text }
-                if event.kind == TraceKind::Subagent && event.summary == SUBAGENT_WROTE =>
+                if event.kind == TraceKind::Subagent
+                    && event.is_about(&Told::MessageFromASubagent) =>
             {
                 Some(Self {
                     to: MAIN[0].to_owned(),

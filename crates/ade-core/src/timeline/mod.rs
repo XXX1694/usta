@@ -11,6 +11,7 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 
 pub use item::TimelineItem;
+pub(crate) use label::tense_of;
 pub use label::{event_label, file_name, target_of};
 pub(crate) use outputs::MOST_EDITS;
 pub use outputs::{EditedFile, FileChange, diff_of};

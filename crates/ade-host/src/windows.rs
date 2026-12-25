@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{
@@ -16,6 +16,7 @@ use crate::outbox::Outbox;
 use crate::wire::{LedgerIs, ToWindow};
 
 const MOST_REMEMBERED: usize = 64;
+const MOST_REFUSED: usize = 64;
 const NOT_READ: &str = "the host cannot read this";
 const NOT_ITS_WORD: &str = "a window does not say this";
 const NOT_SHOWN: &str = "this card was not shown here";
@@ -26,6 +27,7 @@ type Shown = Arc<Mutex<BTreeSet<String>>>;
 #[derive(Default)]
 struct Known {
     heard: u64,
+    refused: VecDeque<u64>,
     bridge: Option<Bridge>,
     seen: u64,
 }
@@ -160,7 +162,7 @@ impl Windows {
         window: WindowId,
         outbox: &Arc<Outbox>,
         mut ledger: watch::Receiver<LedgerIs>,
-        welcome: impl FnOnce(u64, LedgerIs) -> ToWindow,
+        welcome: impl FnOnce(u64, Vec<u64>, LedgerIs) -> ToWindow,
     ) {
         let mut all = held(&self.all);
         all.clock += 1;
@@ -171,7 +173,8 @@ impl Windows {
         let crossing = self.bus.crossing(Way::ToAWindow);
         let arrives = crossing.arrives();
         let now = ledger.borrow_and_update().clone();
-        outbox.say(welcome(known.heard, now));
+        let refused = known.refused.iter().copied().collect();
+        outbox.say(welcome(known.heard, refused, now));
         let shown = Shown::default();
         for card in self.cards.waiting() {
             let card = BusEvent::Trace(card);
@@ -202,16 +205,25 @@ impl Windows {
             return Ok(known.heard);
         }
         let bridge = known.bridge.as_ref().ok_or(NO_HELLO)?;
-        let (arrives, shown) = (bridge.arrives.clone(), Arc::clone(&bridge.shown));
-        known.heard = number;
-        drop(all);
-        let event = wire::read(written).map_err(|error| {
+        let read = wire::read(written).map_err(|error| {
             tracing::warn!(%error, "a window said what the host cannot read");
             NOT_READ
-        })?;
-        may_come(&event, &shown)?;
-        clerk.takes(Errand::Tells(arrives, event));
-        Ok(number)
+        });
+        let taken = read.and_then(|event| may_come(&event, &bridge.shown).map(|()| event));
+        let arrives = bridge.arrives.clone();
+        known.heard = number;
+        match taken {
+            Ok(event) => {
+                clerk.takes(Errand::Tells(arrives, event));
+                Ok(number)
+            }
+            Err(why) => {
+                known.refused.push_back(number);
+                let too_many = known.refused.len().saturating_sub(MOST_REFUSED);
+                known.refused.drain(..too_many);
+                Err(why)
+            }
+        }
     }
 
     pub(crate) fn goes(&self, window: WindowId, outbox: &Arc<Outbox>) {

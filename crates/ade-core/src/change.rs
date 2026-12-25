@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::fact::Line;
 use crate::model::Effort;
 use crate::session::{AgentStatus, DiffStat, GateStatus, PermissionMode, TaskSession};
 use crate::trouble::Trouble;
@@ -11,10 +12,10 @@ use crate::trouble::Trouble;
 pub enum SessionChange {
     Settled {
         status: AgentStatus,
-        note: String,
+        note: Line,
         trouble: Option<Trouble>,
     },
-    Noted(String),
+    Noted(Line),
     Eased,
     Mode(PermissionMode),
     Effort(Effort),
@@ -36,20 +37,21 @@ impl SessionChange {
                 trouble,
             } => {
                 let is_so = known.agent_status == *status
-                    && known.activity.as_ref() == Some(note)
+                    && known.activity.as_deref() == Some(note.text())
                     && known.trouble == *trouble;
                 if is_so {
                     return None;
                 }
                 session.agent_status = *status;
+                session.may_have_come_to_rest(known.agent_status);
                 if status.is_ended() && known.gate_status == GateStatus::Running {
                     session.gate_status = GateStatus::NotRun;
                 }
-                session.activity = Some(note.clone());
-                session.attention = None;
+                session.does(note.clone());
+                session.asks_for_nothing();
                 session.trouble.clone_from(trouble);
             }
-            SessionChange::Noted(note) => session.activity = Some(note.clone()),
+            SessionChange::Noted(note) => session.does(note.clone()),
             SessionChange::Eased => {
                 let trouble = session.trouble.as_mut()?;
                 if trouble.is_over {
@@ -87,6 +89,8 @@ impl SessionChange {
 
 #[cfg(test)]
 mod tests {
+    use ade_words::Told;
+
     use super::*;
     use crate::trouble::Cause;
 
@@ -101,7 +105,7 @@ mod tests {
     fn a_change_touches_what_it_names_and_leaves_the_rest_to_others() {
         let known = known();
         let changes = [
-            SessionChange::Noted("Resuming".to_owned()),
+            SessionChange::Noted(Told::Resuming.into()),
             SessionChange::Mode(PermissionMode::Plan),
             SessionChange::Effort(Effort::Max),
             SessionChange::Model("Opus".to_owned()),
@@ -137,7 +141,7 @@ mod tests {
         let trouble = Trouble::new(Cause::Cut);
         let settled = SessionChange::Settled {
             status: AgentStatus::Failed,
-            note: "Usta closed".to_owned(),
+            note: Told::EndedWhenUstaQuit.into(),
             trouble: Some(trouble),
         };
         let once = settled.on(&known()).unwrap();

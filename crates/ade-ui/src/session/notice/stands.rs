@@ -31,7 +31,7 @@ pub(in crate::session) enum Line {
 }
 
 impl Stands {
-    fn asks(headline: &str, advice: impl Into<String>, acts: Acts) -> Self {
+    fn asks(headline: impl Into<String>, advice: impl Into<String>, acts: Acts) -> Self {
         Self {
             told: Told::new(headline, advice),
             acts,
@@ -135,8 +135,7 @@ fn not_taken(was_seen: bool) -> Stands {
 
 fn question(session: &TaskSession) -> Stands {
     let asks = session
-        .attention
-        .clone()
+        .attention_said()
         .filter(|_| session.asks_in_its_terminal())
         .unwrap_or_else(|| WAITS_THERE.to_owned());
     Stands::asks(

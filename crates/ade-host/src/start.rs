@@ -11,10 +11,11 @@ use tokio::net::UnixStream;
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use crate::caller::is_the_same_user;
 use crate::files::own_file;
+use crate::greeting::{greets, is_the_host_behind};
 use crate::lock::WAITS_FOR_ANOTHER;
 use crate::place::Place;
+use crate::wire::{Hello, Welcome};
 
 const READY_WITHIN: Duration = WAITS_FOR_ANOTHER.saturating_add(Duration::from_secs(2));
 const HANDED_OVER: [&str; 11] = [
@@ -30,6 +31,7 @@ const HANDED_OVER: [&str; 11] = [
     "__CF_USER_TEXT_ENCODING",
     "RUST_BACKTRACE",
 ];
+const TRIES: usize = 3;
 const LONGEST_LOG: u64 = 1024 * 1024;
 pub const READY: u8 = b'+';
 
@@ -41,23 +43,32 @@ pub enum StartError {
     Silent,
     #[error("the host ended before it was ready")]
     Ended,
-    #[error("somebody else on this Mac stands behind the door of the host")]
-    AnotherUser,
+    #[error("another program stands behind the door of the host")]
+    Stranger,
+    #[error("the host does not let this window in: {0}")]
+    Refused(String),
 }
 
 pub async fn reach(place: &Place, program: &Path) -> Result<UnixStream, StartError> {
-    if let Ok(stream) = UnixStream::connect(&place.socket).await {
-        return ours(stream);
+    for _ in 0..TRIES {
+        if let Ok(stream) = UnixStream::connect(&place.socket).await
+            && is_the_host_behind(&stream, Some(program)).await
+        {
+            return Ok(stream);
+        }
+        starts(place, program).await?;
     }
-    starts(place, program).await?;
-    ours(UnixStream::connect(&place.socket).await?)
+    Err(StartError::Stranger)
 }
 
-fn ours(stream: UnixStream) -> Result<UnixStream, StartError> {
-    match is_the_same_user(&stream) {
-        true => Ok(stream),
-        false => Err(StartError::AnotherUser),
-    }
+pub async fn enter(
+    place: &Place,
+    program: &Path,
+    hello: Hello,
+) -> Result<(UnixStream, Welcome), StartError> {
+    let mut stream = reach(place, program).await?;
+    let welcome = greets(&mut stream, Some(program), hello).await?;
+    Ok((stream, welcome))
 }
 
 fn store_of(place: &Place) -> Vec<&OsStr> {

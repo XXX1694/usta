@@ -102,7 +102,7 @@ mod tests {
     use std::process::Command;
 
     use super::*;
-    use crate::caller::token_of;
+    use crate::caller::Peer;
 
     #[test]
     fn a_program_is_known_by_its_signature_and_a_build_without_a_team_asks_for_none() {
@@ -115,7 +115,7 @@ mod tests {
             .spawn()
             .unwrap();
         let (stream, _) = door.accept().unwrap();
-        let token = token_of(&stream).unwrap();
+        let token = Peer::of(&stream).unwrap().token().unwrap();
         assert!(asked::meets(token, "anchor apple"));
         assert!(asked::meets(token, "identifier \"com.apple.nc\""));
         assert!(!asked::meets(token, "identifier \"com.apple.ls\""));
