@@ -182,7 +182,10 @@ impl Over {
             .type_body()
             .child(self.result.clone())
             .test_text(self.result.clone());
-        let notice = self.notice.clone().map(|notice| Self::quiet(notice, self.is_grave, cx));
+        let notice = self
+            .notice
+            .clone()
+            .map(|notice| Self::quiet(notice, self.is_grave, cx));
         match self.leaf {
             Leaf::Annotated => h_flex()
                 .flex_1()
@@ -197,7 +200,8 @@ impl Over {
                     self.diff.clone(),
                 ];
                 let spent: Vec<SharedString> = spent.into_iter().flatten().collect();
-                let last = notice.unwrap_or_else(|| Self::quiet(spent.join(" · ").into(), false, cx));
+                let last =
+                    notice.unwrap_or_else(|| Self::quiet(spent.join(" · ").into(), false, cx));
                 let result = result.type_meta();
                 v_flex()
                     .flex_1()
@@ -215,7 +219,11 @@ impl Over {
             .w(home::SPENT)
             .items_end()
             .child(Self::quiet(self.lasted.clone(), false, cx))
-            .children(self.price.clone().map(|price| Self::quiet(price, false, cx)))
+            .children(
+                self.price
+                    .clone()
+                    .map(|price| Self::quiet(price, false, cx)),
+            )
     }
 
     fn lines(&self, cx: &App) -> Div {

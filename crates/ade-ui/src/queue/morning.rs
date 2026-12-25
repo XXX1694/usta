@@ -28,7 +28,8 @@ pub fn notice(morning: Option<&Morning>, went_on: u32) -> Option<String> {
         Notice::WentOnAfterAFall => Some((2, say::queue::went_on_after_a_fall().to_owned())),
         Notice::SharedItsFolder => Some((3, say::queue::shared_its_folder().to_owned())),
     };
-    let after_a_limit = (went_on > 0).then(|| (1, say::queue::went_on_after_the_limit(went_on as usize)));
+    let after_a_limit =
+        (went_on > 0).then(|| (1, say::queue::went_on_after_the_limit(went_on as usize)));
     let changes = matches!(morning.outcome, Outcome::Failed | Outcome::Stopped);
     let kept = morning.proof.as_ref().filter(|_| changes);
     let kept = kept.is_some_and(|proof| !proof.changes.is_empty());
