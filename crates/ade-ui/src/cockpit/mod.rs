@@ -252,7 +252,7 @@ impl Cockpit {
         let timeline = self.state.timeline(session.id)?;
         let asked = self.turns.last_request(session.id, timeline)?;
         let is_the_name = title_of(&asked).as_deref() == Some(&*session.title);
-        Some(asked).filter(|_| !is_the_name)
+        (!is_the_name).then_some(asked)
     }
 
     pub(crate) fn turns(&self) -> &Turns {
