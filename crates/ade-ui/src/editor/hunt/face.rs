@@ -14,7 +14,7 @@ use super::super::page::CodePage;
 use super::lines::row;
 use super::{Hunt, MOST_PLACES, Switch};
 use crate::theme::layout;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, hunt as token, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -26,11 +26,15 @@ fn line() -> Div {
         .gap(space::S2)
 }
 
+fn under_the_fold() -> Div {
+    div().flex_none().size(size::MARK)
+}
+
 fn field(
     id: &'static str,
     state: &Entity<InputState>,
     hint: &'static str,
-    edge: Hsla,
+    (edge, quiet): (Hsla, Hsla),
 ) -> AnyElement {
     h_flex()
         .id(id)
@@ -39,7 +43,14 @@ fn field(
         .gap(space::S2)
         .border_b(layout::HAIRLINE)
         .border_color(edge)
-        .child(div().flex_none().type_note().child(hint))
+        .child(
+            div()
+                .flex_none()
+                .min_w(token::LABEL)
+                .type_note()
+                .text_color(quiet)
+                .child(hint),
+        )
         .child(Input::new(state).appearance(false).small().aria_label(hint))
         .test_support()
         .into_any_element()
@@ -77,7 +88,7 @@ fn told(hunt: &Hunt, cx: &App) -> (String, Hsla) {
 }
 
 fn head(hunt: &Hunt, cx: &Context<CodePage>) -> Div {
-    let edge = cx.theme().border;
+    let edge = (cx.theme().border, fill::idle(cx));
     let is_replacing = hunt.model.is_replacing();
     let fold = match is_replacing {
         true => IconName::ChevronDown,
@@ -130,7 +141,7 @@ fn head(hunt: &Hunt, cx: &Context<CodePage>) -> Div {
                 })),
         );
     let second = is_replacing.then(|| {
-        line().child(field(
+        line().child(under_the_fold()).child(field(
             ids::HUNT_INSTEAD,
             &hunt.instead,
             say::code::put_instead(),
@@ -139,6 +150,7 @@ fn head(hunt: &Hunt, cx: &Context<CodePage>) -> Div {
     });
     let third = hunt.is_narrowed.then(|| {
         line()
+            .child(under_the_fold())
             .child(field(
                 ids::HUNT_ONLY,
                 &hunt.only_in,
@@ -172,7 +184,7 @@ fn count(hunt: &Hunt, cx: &Context<CodePage>) -> Div {
         };
         Button::new(ids::HUNT_SWAP)
             .label(label)
-            .offered(cx.theme().foreground, cx)
+            .first(true, false, cx)
             .on_click(cx.listener(|page, _, window, cx| page.goes_on_to_swap(window, cx)))
     });
     line()
