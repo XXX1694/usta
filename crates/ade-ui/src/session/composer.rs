@@ -150,7 +150,7 @@ pub(super) fn composer(
             false => controls.plus(picks_mode, cx),
         }))
         .children((is_a_guest && guests::wants_a_word(session)).then(|| guests::may_not_ask(cx)))
-        .children(controls.settings_of_the_guest(cx).into_iter().map(whole))
+        .children(controls.settings_of_the_guest(cx))
         .when(picks_mode, |row| {
             let mode = controls.mode(modes, mode_locked, view.cockpit.clone(), cx);
             row.child(div().flex_shrink_1().min_w_0().child(mode))

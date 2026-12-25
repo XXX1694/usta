@@ -11,7 +11,7 @@ use gpui_kit::{Anchor, AnyElement, App, Context, SharedString, TestSupportExt, d
 use super::SessionView;
 use super::controls::Controls;
 use crate::ids;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, space, width};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
@@ -24,11 +24,19 @@ fn mark_of(kind: SettingKind) -> Option<&'static str> {
     }
 }
 
+fn word_of(kind: SettingKind) -> &'static str {
+    match kind {
+        SettingKind::Mode => say::session::permissions(),
+        SettingKind::Model => say::session::model(),
+        SettingKind::Effort | SettingKind::Other => say::session::effort(),
+    }
+}
+
 fn chosen_name(setting: &Setting) -> SharedString {
-    let chosen = setting
-        .chosen()
-        .map_or(&setting.name, |choice| &choice.name);
-    chosen.clone().into()
+    match setting.chosen() {
+        Some(choice) => choice.name.clone().into(),
+        None => word_of(setting.kind).into(),
+    }
 }
 
 fn can_of(session: &TaskSession) -> Option<&Can> {
@@ -62,12 +70,19 @@ impl Controls<'_> {
             setting.now.clone(),
             setting.choices.clone(),
         );
-        Button::new(mark)
+        let button = Button::new(mark)
             .map(|button| self.set(button, cx))
             .label(chosen_name(setting))
             .opens(cx)
+            .max_w(width::NAME)
+            .flex_shrink_1()
+            .min_w_0()
             .idle(cx, !self.enabled)
-            .tooltip(SharedString::from(setting.name.clone()))
+            .tooltip(SharedString::from(format!(
+                "{}: {}",
+                word_of(setting.kind),
+                chosen_name(setting)
+            )))
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
                 choices.iter().fold(menu, |menu, choice| {
                     let (view, id) = (view.clone(), id.clone());
@@ -82,7 +97,11 @@ impl Controls<'_> {
                         });
                     }))
                 })
-            })
+            });
+        div()
+            .flex_shrink_1()
+            .min_w_0()
+            .child(button)
             .into_any_element()
     }
 
@@ -186,6 +205,8 @@ mod tests {
         assert_eq!(next_choice(&setting).as_deref(), Some("plan"));
         setting.now = "plan".to_owned();
         assert_eq!(next_choice(&setting).as_deref(), Some("ask"));
+        setting.now = "yolo".to_owned();
+        assert_eq!(chosen_name(&setting), say::session::effort());
         setting.choices.clear();
         assert_eq!(next_choice(&setting), None);
     }
