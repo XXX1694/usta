@@ -3,7 +3,7 @@
 use std::fs;
 
 use ade_core::{EventId, Moment};
-use ade_git::why::{Edited, Source, Story, is_the_file, told};
+use ade_git::why::{Edited, Reason, Source, Story, grouped, is_the_file, told};
 use ade_git::{Checkpoints, FileDiff, LineKind, changes};
 use chrono::Utc;
 
@@ -276,6 +276,46 @@ fn every_line_of_the_diff_has_an_answer() {
         };
         assert!(matches!(source, Some(Source::Edit { .. })), "{line:?}");
     }
+}
+
+#[test]
+fn a_diff_is_told_by_messages_and_no_line_is_lost_or_told_twice() {
+    let mut talk = Talk::about(&lines(60));
+    talk.asks("Add coupons");
+    talk.edits(|text| after(text, "line 10", "a coupon"));
+    talk.rests();
+    talk.asks("Show the total");
+    talk.edits(|text| after(text, "a coupon", "a total"));
+    talk.edits(|text| text.replacen("line 50\n", "line fifty\n", 1));
+    talk.rests();
+    talk.runs(|text| after(text, "line 30", "typed by the person"));
+    let files = changes(&talk.repo.root).unwrap();
+    let told = vec![told(&talk.kept(), FILE, None, &talk.edits).unwrap()];
+    let groups = grouped(&files, &told);
+    let named: Vec<(String, u32, u32)> = groups
+        .iter()
+        .map(|group| {
+            let name = match &group.reason {
+                Reason::Message(message) => message.note.clone(),
+                Reason::Person(message) => {
+                    format!("after {}", message.as_ref().unwrap().note)
+                }
+                other => format!("{other:?}"),
+            };
+            (name, group.files[0].added, group.files[0].removed)
+        })
+        .collect();
+    let said = |name: &str, added, removed| (name.to_owned(), added, removed);
+    let wanted = [
+        said("Add coupons", 1, 0),
+        said("Show the total", 2, 1),
+        said("after Show the total", 1, 0),
+    ];
+    assert_eq!(named, wanted);
+    let total = &groups[1].files[0].hunks;
+    assert_eq!(total.len(), 2);
+    let coupon = total[0].lines.iter().find(|line| line.text == "a coupon");
+    assert_eq!(coupon.unwrap().kind, LineKind::Context);
 }
 
 #[test]

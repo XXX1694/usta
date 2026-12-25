@@ -31,6 +31,7 @@ mod shelf;
 mod subagent;
 mod team;
 mod usage;
+mod why;
 mod win;
 mod worktrees;
 
@@ -62,6 +63,7 @@ pub use shelf::*;
 pub use subagent::*;
 pub use team::*;
 pub use usage::*;
+pub use why::*;
 pub use win::*;
 pub use worktrees::*;
 

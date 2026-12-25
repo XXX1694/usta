@@ -101,6 +101,7 @@ pub(super) fn comment_box(
                 .truncate()
                 .text_color(theme.muted_foreground)
         }))
+        .children(super::why::facts(panel, cx))
         .child(
             div()
                 .w_full()
@@ -144,6 +145,7 @@ impl Panel {
             }
             comment.focus(window, cx);
         });
+        self.asks_why(cx);
         cx.notify();
     }
 

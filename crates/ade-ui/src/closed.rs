@@ -19,6 +19,7 @@ pub enum Part {
     Broke,
     Code,
     Links,
+    Why,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -46,14 +47,15 @@ const OF_THE_LINKS: &[&str] = &[
 ];
 const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
 const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
+const OF_WHY: &[&str] = &[ids::WHY, ids::WHY_SWITCH];
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Broke, Part::Code, Part::Links];
+    pub const ALL: [Part; 4] = [Part::Broke, Part::Code, Part::Links, Part::Why];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Broke | Part::Code => !IS_RELEASED.get(),
+            Part::Broke | Part::Code | Part::Why => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -63,6 +65,10 @@ impl Part {
             Part::Broke => Behind {
                 marks: OF_WHEN_IT_BROKE,
                 scenes: SCENES_OF_WHEN_IT_BROKE,
+                ..NOTHING
+            },
+            Part::Why => Behind {
+                marks: OF_WHY,
                 ..NOTHING
             },
             Part::Links => Behind {
@@ -201,6 +207,7 @@ mod tests {
         assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
             assert!(!Part::Broke.is_open(), "the search is not ready");
+            assert!(!Part::Why.is_open(), "the reasons are not ready");
             assert!(!Part::Code.is_open(), "the editor is not ready");
             assert!(Part::Links.is_open(), "this one is ready");
         });

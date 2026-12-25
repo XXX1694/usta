@@ -40,7 +40,7 @@ pub(super) fn review(
     } else if view.files.is_empty() {
         clean(view, cx).into_any_element()
     } else {
-        super::file_rows(panel, cx)
+        super::why::changes(panel, session.id, cx)
     };
     let known = cockpit.pr_of(session.id);
     let known = known.and_then(|known| known.seen.as_ref());

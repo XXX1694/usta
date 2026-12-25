@@ -1,3 +1,4 @@
+mod grouped;
 mod moved;
 mod patch;
 mod sheet;
@@ -6,6 +7,7 @@ mod told;
 use ade_core::EventId;
 use ade_core::broke::Hand;
 
+pub use grouped::{Group, Reason, grouped};
 pub use patch::Patch;
 use sheet::Sheet;
 pub use told::{Edited, Told, is_the_file, told};

@@ -71,6 +71,7 @@ mod trouble;
 mod undo;
 mod unsent;
 mod whereabouts;
+mod why;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -126,6 +127,7 @@ pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub use why::{Asked, Why};
 
 use crate::board::Desk;
 use crate::bridge;
