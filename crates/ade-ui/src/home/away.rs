@@ -11,7 +11,7 @@ use gpui_kit::{Anchor, App, Entity, Window};
 use super::Entry;
 use crate::cockpit::{Absence, Cockpit, HomeKey};
 use crate::ids;
-use crate::queue::morning::When;
+use crate::queue::morning::{self, When};
 use crate::signal::Sign;
 use crate::tokens::{Type, space};
 
@@ -82,8 +82,9 @@ impl Away {
         cockpit: &Entity<Cockpit>,
         cx: &App,
     ) -> Option<impl IntoElement + use<>> {
-        let lasted = figures::left(self.absence?.seconds());
         let state = cockpit.read(cx).state();
+        let lasted = figures::left(self.absence?.seconds());
+        let lasted = morning::spent_meanwhile(lasted, state.queue());
         let is_unseen = |id: &SessionId| state.session(*id).is_some_and(|it| it.has_news());
         let mut unseen = self.sessions.clone();
         unseen.retain(is_unseen);

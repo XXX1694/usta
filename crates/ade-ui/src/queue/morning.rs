@@ -1,18 +1,23 @@
-use ade_core::{Cost, Morning, Notice, Outcome, QueuedTask};
+use ade_core::{Cost, Morning, Notice, Outcome, QueueStep, QueuedTask};
 use ade_words::{self as say, figures};
 
 use super::words::reason;
 use crate::cockpit::Queued;
+
+const LEAST_TOLD: f64 = 0.01;
 
 pub fn outcome(task: &QueuedTask, queued: &Queued) -> Option<Outcome> {
     queued.morning(task.id).map(|morning| morning.outcome)
 }
 
 pub fn result(task: &QueuedTask, queued: &Queued) -> String {
-    let is_proven = outcome(task, queued) == Some(Outcome::Proven);
-    match is_proven && task.reason.is_none() {
-        true => say::queue::checked().to_owned(),
-        false => reason(task, queued),
+    let is_done = task.step == QueueStep::Done && task.reason.is_none();
+    let known = queued.morning(task.id).filter(|_| is_done);
+    let evidence = known.and_then(|morning| morning.proof.as_ref()?.evidence());
+    match (evidence, known.map(|morning| morning.outcome)) {
+        (Some(evidence), _) => evidence.line,
+        (None, Some(Outcome::Proven)) => say::queue::checked().to_owned(),
+        (None, _) => reason(task, queued),
     }
 }
 
@@ -44,10 +49,26 @@ pub fn holds_a_secret(morning: Option<&Morning>) -> bool {
     notices.any(|notice| matches!(notice, Notice::PrivateFiles(files) if !files.is_empty()))
 }
 
+fn dollars(cost: &Cost) -> Option<f64> {
+    cost.dollars.filter(|dollars| *dollars >= LEAST_TOLD)
+}
+
+fn written(dollars: f64) -> String {
+    format!("{dollars:.2}").replace('.', say::units::decimal_point())
+}
+
 pub fn spent(cost: &Cost) -> (String, Option<String>) {
-    let dollars = cost.dollars.filter(|dollars| *dollars >= 0.01);
-    let dollars = dollars.map(|dollars| say::team::price(format!("{dollars:.2}")));
+    let dollars = dollars(cost).map(|dollars| say::queue::about_dollars(written(dollars)));
     (figures::left(cost.seconds), dollars)
+}
+
+pub fn spent_meanwhile(lasted: String, queued: &Queued) -> String {
+    let mornings = queued.unseen().filter_map(|task| queued.morning(task.id));
+    let spent: f64 = mornings.filter_map(|morning| dollars(&morning.cost)).sum();
+    match spent >= LEAST_TOLD {
+        true => say::queue::away_and_spent(lasted, written(spent)),
+        false => lasted,
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,16 +93,16 @@ impl Night {
         let mut night = Self::default();
         for task in queued.unseen() {
             match (task.step, outcome(task, queued)) {
-                (ade_core::QueueStep::Failed, _) => night.failed += 1,
-                (ade_core::QueueStep::Stopped, _) => night.stopped += 1,
-                (ade_core::QueueStep::Skipped, _) => night.skipped += 1,
+                (QueueStep::Failed, _) => night.failed += 1,
+                (QueueStep::Stopped, _) => night.stopped += 1,
+                (QueueStep::Skipped, _) => night.skipped += 1,
                 (_, told) => {
                     night.done += 1;
                     night.checked += usize::from(told == Some(Outcome::Proven));
                 }
             }
         }
-        let is_begun = |step: ade_core::QueueStep| step.holds_its_folder();
+        let is_begun = |step: QueueStep| step.holds_its_folder();
         night.works = queued.not_over().filter(|task| is_begun(task.step)).count();
         (night.over() > 0).then_some(night)
     }
@@ -156,5 +177,17 @@ mod tests {
             told(good, Tongue::Russian),
             "За ночь закончены и проверены все 8."
         );
+    }
+    #[test]
+    fn a_price_is_short_and_says_that_it_is_about() {
+        let cost = Cost {
+            seconds: 54 * 60,
+            dollars: Some(2.8),
+            ..Cost::default()
+        };
+        let told = |tongue| said_in(tongue, || spent(&cost).1.unwrap());
+        assert_eq!(told(Tongue::English), "≈ $2.80");
+        assert_eq!(told(Tongue::Russian), "≈ $2,80");
+        assert_eq!(spent(&Cost::default()).1, None);
     }
 }

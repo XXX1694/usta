@@ -500,6 +500,16 @@ ru = "Закончена, проверки прошли."
 en = "Putting it together…"
 ru = "Собирает итог…"
 
+[about_dollars]
+with = ["dollars"]
+en = "≈ ${dollars}"
+ru = "≈ ${dollars}"
+
+[away_and_spent]
+with = ["lasted", "dollars"]
+en = "{lasted}, about ${dollars}"
+ru = "{lasted}, около ${dollars}"
+
 [holds_a_secret]
 with = ["file"]
 en = "A commit holds {file}."
