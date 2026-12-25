@@ -42,6 +42,11 @@ pub(super) const ASKING: Role = Role {
                 "Show the button and explain how to set it up",
                 "Ask for the passcode of the phone instead",
             ],
+            about: &[
+                "Nobody sees what does not work yet",
+                "One tap leads to the settings of the phone",
+                "Works on every phone, less private",
+            ],
         },
     ],
     cues: &[

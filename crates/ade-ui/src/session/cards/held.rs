@@ -3,17 +3,18 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Instant;
 
+use ade_core::wish::Weight;
 use ade_core::{
-    Asked, AskedKind, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent,
-    TracePayload, UserReply,
+    AskedKind, EventId, PermissionDecision, SessionId, TimelineItem, TraceEvent, TracePayload,
+    UserReply, Wish,
 };
+use ade_words as say;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
 
 use super::super::SessionView;
-use super::body::markdown;
 use super::rest::Rest;
 use crate::motion::{now, turned_at};
 use crate::session::reader::Reading;
@@ -26,6 +27,8 @@ pub(crate) struct Held {
     pub reading: Reading,
     pub card: FocusHandle,
     pub field: FocusHandle,
+    pub deny: FocusHandle,
+    pub is_final: bool,
     pub room: Pixels,
     pub plan: Option<Entity<TextViewState>>,
     pub whole: bool,
@@ -43,13 +46,17 @@ pub(crate) struct Measured {
 
 impl Held {
     pub(crate) fn new(plan: bool, window: &mut Window, cx: &mut App) -> Self {
-        let refusal = if plan { "Keep planning" } else { "Deny" };
-        let placeholder = format!("{refusal}, and say what to do instead");
+        let placeholder = match plan {
+            true => say::cards::keep_planning_and_say(),
+            false => say::cards::deny_and_say(),
+        };
         Self {
             reason: cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
             field: cx.focus_handle(),
+            deny: cx.focus_handle(),
+            is_final: false,
             room: size::ASKED.px(),
             plan: None,
             whole: false,
@@ -61,22 +68,6 @@ impl Held {
 
     pub(crate) fn is_cut(&self) -> bool {
         self.measured.get().content > self.room
-    }
-
-    pub(super) fn is_drawn(&self, cx: &App) -> bool {
-        let plan = self.plan.as_ref();
-        plan.is_none_or(|plan| !plan.read(cx).is_parsing())
-    }
-
-    pub(crate) fn read_as_a_plan(&mut self, asked: &Asked, cx: &mut App) {
-        let text = markdown(asked);
-        let plan = self
-            .plan
-            .get_or_insert_with(|| {
-                cx.new(|cx| TextViewState::markdown(&text, cx).hit_testable(true))
-            })
-            .clone();
-        plan.update(cx, |plan, cx| plan.set_text(&text, cx));
     }
 
     pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
@@ -120,7 +111,7 @@ impl Options {
 
 enum Hands {
     Permission {
-        held: Held,
+        held: Box<Held>,
         _subscriptions: Vec<Subscription>,
     },
     Question(Options),
@@ -292,7 +283,11 @@ impl SessionView {
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
         let id = event.id;
         let TracePayload::Permission {
-            request_id, asked, ..
+            request_id,
+            tool,
+            detail,
+            asked,
+            ..
         } = &event.payload
         else {
             return;
@@ -306,10 +301,16 @@ impl SessionView {
             return;
         }
         let session_id = event.session_id;
+        let known = self.cockpit.read(cx).state().session(session_id);
+        let title = known
+            .map(|session| session.title.clone())
+            .unwrap_or_default();
         let mut held = Held::new(plan.is_some(), window, cx);
         held.fit_beside(feed);
+        let wish = Wish::asked(tool, detail, asked.as_ref());
+        held.is_final = plan.is_none() && wish.weight() == Weight::Final;
         if let Some(plan) = plan {
-            held.read_as_a_plan(plan, cx);
+            held.read_as_a_plan(plan, &title, cx);
         }
         let request_id = request_id.clone();
         let subscription = cx.subscribe_in(
@@ -340,39 +341,12 @@ impl SessionView {
             Waiting {
                 session: session_id,
                 hands: Hands::Permission {
-                    held,
+                    held: Box::new(held),
                     _subscriptions: subscriptions.collect(),
                 },
                 rest: Rc::default(),
                 seen: Cell::default(),
             },
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use gpui_kit::TestAppContext;
-
-    use super::*;
-
-    #[gpui_kit::test]
-    fn a_long_plan_is_not_ready_before_it_is_read(cx: &mut TestAppContext) {
-        cx.update(gpui_kit::init);
-        let cx = cx.add_empty_window();
-        let step = "Move one more screen to the new tokens.\n\n";
-        let plan = Asked::new(AskedKind::Plan, &step.repeat(200));
-        let mut held = cx.update(|window, cx| {
-            let mut held = Held::new(true, window, cx);
-            held.read_as_a_plan(&plan, cx);
-            held
-        });
-        cx.update(|_, cx| assert!(!held.is_drawn(cx), "nothing of it can be read yet"));
-        cx.run_until_parked();
-        cx.update(|_, cx| {
-            assert!(held.is_drawn(cx));
-            held.read_as_a_plan(&plan, cx);
-            assert!(held.is_drawn(cx), "the same plan is not read again");
-        });
     }
 }

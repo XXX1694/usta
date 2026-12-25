@@ -675,3 +675,166 @@ ru = "изменить данные в базе"
 [now_change_data]
 en = "Changing data in a database"
 ru = "Меняет данные в базе"
+
+[outside_the_project]
+with = ["deed"]
+en = "{deed} outside this project"
+ru = "{deed} вне проекта"
+
+[runs_by_itself]
+en = "What is in this file can run by itself."
+ru = "То, что в этом файле, может запускаться само."
+
+[to_delete_file]
+en = "delete a file"
+ru = "удалить файл"
+
+[now_delete_file]
+en = "Deleting a file"
+ru = "Удаляет файл"
+
+[to_delete_so_many_files]
+with = ["n: count"]
+en = { one = "delete {n} file", other = "delete {n} files" }
+ru = { one = "удалить {n} файл", few = "удалить {n} файла", many = "удалить {n} файлов" }
+
+[to_delete_so_many_folders]
+with = ["n: count"]
+en = { one = "delete {n} folder with everything in it", other = "delete {n} folders with everything in them" }
+ru = { one = "удалить {n} папку со всем содержимым", few = "удалить {n} папки со всем содержимым", many = "удалить {n} папок со всем содержимым" }
+
+[to_delete_folders]
+en = "delete folders with everything in them"
+ru = "удалить папки со всем содержимым"
+
+[now_delete_folders]
+en = "Deleting folders"
+ru = "Удаляет папки"
+
+[to_delete_files_and_folders]
+en = "delete files and folders"
+ru = "удалить файлы и папки"
+
+[now_delete_files_and_folders]
+en = "Deleting files and folders"
+ru = "Удаляет файлы и папки"
+
+[to_delete_so_many_files_and_folders]
+with = ["n: count"]
+en = { one = "delete {n} file or folder", other = "delete {n} files and folders" }
+ru = { one = "удалить файлы и папки ({n})", few = "удалить файлы и папки ({n})", many = "удалить файлы и папки ({n})" }
+
+[to_delete_so_many_containers]
+with = ["n: count"]
+en = { one = "delete {n} container", other = "delete {n} containers" }
+ru = { one = "удалить {n} контейнер", few = "удалить {n} контейнера", many = "удалить {n} контейнеров" }
+
+[to_delete_so_many_branches]
+with = ["n: count"]
+en = { one = "delete {n} branch", other = "delete {n} branches" }
+ru = { one = "удалить {n} ветку", few = "удалить {n} ветки", many = "удалить {n} веток" }
+
+[to_delete_branches]
+en = "delete branches"
+ru = "удалить ветки"
+
+[now_delete_branches]
+en = "Deleting branches"
+ru = "Удаляет ветки"
+
+[to_create_branch]
+en = "create a branch"
+ru = "создать ветку"
+
+[now_create_branch]
+en = "Creating a branch"
+ru = "Создаёт ветку"
+
+[to_create_so_many_folders]
+with = ["n: count"]
+en = { one = "create {n} folder", other = "create {n} folders" }
+ru = { one = "создать {n} папку", few = "создать {n} папки", many = "создать {n} папок" }
+
+[to_create_folders]
+en = "create folders"
+ru = "создать папки"
+
+[now_create_folders]
+en = "Creating folders"
+ru = "Создаёт папки"
+
+[to_add_some_packages]
+en = "install packages"
+ru = "поставить пакеты"
+
+[now_add_some_packages]
+en = "Installing packages"
+ru = "Ставит пакеты"
+
+[to_remove_so_many_packages]
+with = ["n: count"]
+en = { one = "remove {n} package", other = "remove {n} packages" }
+ru = { one = "убрать {n} пакет", few = "убрать {n} пакета", many = "убрать {n} пакетов" }
+
+[to_remove_packages]
+en = "remove packages"
+ru = "убрать пакеты"
+
+[now_remove_packages]
+en = "Removing packages"
+ru = "Убирает пакеты"
+
+[to_install_so_many_programs]
+with = ["n: count"]
+en = { one = "install {n} program on this Mac", other = "install {n} programs on this Mac" }
+ru = { one = "поставить {n} программу на этот Mac", few = "поставить {n} программы на этот Mac", many = "поставить {n} программ на этот Mac" }
+
+[to_install_programs]
+en = "install programs on this Mac"
+ru = "поставить программы на этот Mac"
+
+[now_install_programs]
+en = "Installing programs"
+ru = "Ставит программы"
+
+[to_remove_so_many_programs]
+with = ["n: count"]
+en = { one = "remove {n} program from this Mac", other = "remove {n} programs from this Mac" }
+ru = { one = "удалить {n} программу с этого Mac", few = "удалить {n} программы с этого Mac", many = "удалить {n} программ с этого Mac" }
+
+[to_remove_programs]
+en = "remove programs from this Mac"
+ru = "удалить программы с этого Mac"
+
+[now_remove_programs]
+en = "Removing programs"
+ru = "Удаляет программы"
+
+[to_delete_tag]
+en = "delete a tag"
+ru = "удалить метку"
+
+[now_delete_tag]
+en = "Deleting a tag"
+ru = "Удаляет метку"
+
+[to_delete_so_many_tags]
+with = ["n: count"]
+en = { one = "delete {n} tag", other = "delete {n} tags" }
+ru = { one = "удалить {n} метку", few = "удалить {n} метки", many = "удалить {n} меток" }
+
+[to_delete_tags]
+en = "delete tags"
+ru = "удалить метки"
+
+[now_delete_tags]
+en = "Deleting tags"
+ru = "Удаляет метки"
+
+[to_delete_container]
+en = "delete a container"
+ru = "удалить контейнер"
+
+[brings_scripts]
+en = "A package may run its own scripts."
+ru = "Пакет может запускать свои скрипты."

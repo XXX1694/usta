@@ -97,6 +97,7 @@ pub(super) enum Beat {
     Question {
         question: &'static str,
         options: &'static [&'static str],
+        about: &'static [&'static str],
     },
     Doing(&'static Step),
     Retold(&'static Role),

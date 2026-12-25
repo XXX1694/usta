@@ -45,6 +45,7 @@ fn cards_wait_for_the_user_until_they_are_answered() {
         question: "How should it be triggered?".to_owned(),
         options: vec!["Gesture".to_owned(), "Keyboard shortcut".to_owned()],
         answer,
+        about: Vec::new(),
     };
     let posed = TraceEvent::new(
         session,

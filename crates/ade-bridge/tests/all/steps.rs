@@ -97,14 +97,26 @@ async fn a_request_carries_what_will_happen() {
     assert_eq!(asked.as_ref().unwrap().wish.as_ref(), Some(&wish));
     request.abort();
 
-    let edit = json!({
-        "tool_name": "Edit",
-        "tool_input": { "file_path": "/w/lib/split.dart", "old_string": "a", "new_string": "b" },
-    });
-    let (request, _) = rig.asks(edit).await;
-    let attention = rig.latest_session().attention;
-    assert_eq!(attention.as_deref(), Some("Wants to edit split.dart"));
-    request.abort();
+    let folder = rig.session.project_root.display().to_string();
+    for (file, told) in [
+        (
+            format!("{folder}/lib/split.dart"),
+            "Wants to edit split.dart",
+        ),
+        (
+            "/w/lib/split.dart".to_owned(),
+            "Wants to edit split.dart outside this project",
+        ),
+    ] {
+        let edit = json!({
+            "tool_name": "Edit",
+            "tool_input": { "file_path": file, "old_string": "a", "new_string": "b" },
+        });
+        let (request, _) = rig.asks(edit).await;
+        let attention = rig.latest_session().attention;
+        assert_eq!(attention.as_deref(), Some(told));
+        request.abort();
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
