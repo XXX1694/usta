@@ -72,7 +72,21 @@ fn open_rooted(
         .borrow_mut()
         .take()
         .expect("the window built its shell");
+    starts_no_real_agent(&shell, cx);
     (shell, cx)
+}
+
+const SHELL_WITHOUT_AGENTS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/shell-without-agents"
+);
+
+fn starts_no_real_agent(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    cockpit(shell, cx).update(cx, |cockpit, cx| {
+        cockpit
+            .terminals()
+            .update(cx, |terminals, _| terminals.set_shell(SHELL_WITHOUT_AGENTS));
+    });
 }
 
 pub fn feed(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<BusEvent>) {
@@ -162,12 +176,7 @@ pub fn quitting_warns(cockpit: &Entity<ade_ui::cockpit::Cockpit>, cx: &App) -> O
 pub fn use_plain_shell(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|_, cx| ade_ui::terminal::bind_keys(cx));
-    let cockpit = cockpit(shell, cx);
-    cockpit.update(cx, |cockpit, cx| {
-        cockpit
-            .terminals()
-            .update(cx, |terminals, _| terminals.set_shell("/bin/sh"));
-    });
+    starts_no_real_agent(shell, cx);
 }
 
 const ONLY_A_HANG_TAKES: std::time::Duration = std::time::Duration::from_secs(120);
