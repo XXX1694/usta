@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use ade_core::EventId;
 use ade_files::link::{Place, places};
 use gpui_kit::base::text::Link;
 use gpui_kit::{App, AppContext as _, Global, WeakEntity};
@@ -11,7 +12,9 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, is_a_file_near};
+use crate::code::Lead;
 use crate::format::is_web_address;
+use crate::ids;
 
 const SCHEME: &str = "usta-file:";
 const FENCES: [&str; 2] = ["```", "~~~"];
@@ -185,8 +188,8 @@ fn root_of(paths: &Paths, cx: &App) -> Option<PathBuf> {
     Some(session.project_root.clone())
 }
 
-fn is_there(address: &str, cx: &App) -> bool {
-    let (Some(paths), Some(place)) = (cx.try_global::<Paths>(), place_of(address)) else {
+fn is_there(place: Place, cx: &App) -> bool {
+    let Some(paths) = cx.try_global::<Paths>() else {
         return false;
     };
     let Some(root) = root_of(paths, cx) else {
@@ -211,7 +214,8 @@ fn is_there(address: &str, cx: &App) -> bool {
 }
 
 pub(super) fn drawn_link(link: &Link, cx: &App) -> Option<Link> {
-    (is_web_address(&link.url) || is_there(&link.url, cx)).then(|| link.clone())
+    let is_a_file = || place_of(&link.url).is_some_and(|place| is_there(place, cx));
+    (is_web_address(&link.url) || is_a_file()).then(|| link.clone())
 }
 
 pub(super) fn told(address: &str) -> String {
@@ -223,15 +227,31 @@ pub(super) fn opens(address: &str, cx: &mut App) {
     if is_web_address(address) {
         return cx.open_url(address);
     }
+    if let Some(place) = place_of(address) {
+        opens_a_place(&place, cx);
+    }
+}
+
+fn opens_a_place(place: &Place, cx: &mut App) {
     let cockpit = cx.try_global::<Paths>().map(|paths| paths.cockpit.clone());
-    let cockpit = cockpit.and_then(|cockpit| cockpit.upgrade());
-    if let (Some(cockpit), Some(place)) = (cockpit, place_of(address)) {
+    if let Some(cockpit) = cockpit.and_then(|cockpit| cockpit.upgrade()) {
         cockpit.update(cx, |cockpit, cx| {
             if let Some(session) = cockpit.selected_session().map(|it| it.id) {
-                cockpit.open_told_place(session, &place, cx);
+                cockpit.open_told_place(session, place, cx);
             }
         });
     }
+}
+
+pub(super) fn lead(event: EventId, at: usize, line: &str, cx: &App) -> Option<Lead> {
+    cx.try_global::<Paths>()?;
+    let mut told = places(line).into_iter();
+    let place = told.find(|place| is_there(place.clone(), cx))?;
+    Some(Lead {
+        id: ids::told_place(event, at),
+        text: place.text.clone(),
+        opens: Box::new(move |cx| opens_a_place(&place, cx)),
+    })
 }
 
 #[cfg(test)]

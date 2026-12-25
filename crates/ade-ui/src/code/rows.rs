@@ -1,13 +1,19 @@
+use std::ops::Range;
+
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Pixels, SharedString, div, transparent_black};
+use gpui_kit::{
+    App, Div, ElementId, Pixels, SharedString, TestSupportExt, UnderlineStyle, div,
+    transparent_black,
+};
 
 use super::text::Margin;
 use super::{CodeText, quiet_text, source_text};
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
 use crate::syntax::Lang;
+use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
 
 const GUTTER_DIGITS: u32 = 2;
@@ -209,7 +215,7 @@ fn plain_row(text: CodeText) -> Div {
     div().w_full().px(space::S3).child(text)
 }
 
-pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
+fn sheet(cx: &App) -> Div {
     let theme = cx.theme();
     v_flex()
         .w_full()
@@ -221,7 +227,47 @@ pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
         .font_family(theme.mono_font_family.clone())
         .type_code()
         .text_color(super::text_color(cx))
-        .children(code_rows(lines, lang, cx))
+}
+
+pub fn code_block(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Div {
+    sheet(cx).children(code_rows(lines, lang, cx))
+}
+
+pub struct Lead {
+    pub id: ElementId,
+    pub text: Range<usize>,
+    pub opens: Box<dyn Fn(&mut App)>,
+}
+
+pub fn output_block(
+    lines: &[DetailLine],
+    lead: impl Fn(usize, &str) -> Option<Lead>,
+    cx: &App,
+) -> Div {
+    let quiet = cx.theme().muted_foreground;
+    let line = UnderlineStyle {
+        thickness: layout::HAIRLINE,
+        color: Some(quiet),
+        wavy: false,
+    };
+    let rows = lines.iter().enumerate().map(|(at, told)| {
+        if told.tone == LineTone::Quiet {
+            let row = plain_row(quiet_text(&told.text, cx));
+            return row.text_color(quiet).into_any_element();
+        }
+        let text = source_text(&told.text, None, cx);
+        let Some(lead) = lead(at, &told.text) else {
+            return plain_row(text).into_any_element();
+        };
+        let opens = lead.opens;
+        plain_row(text.with_a_link(lead.text, line))
+            .id(lead.id)
+            .cursor_pointer()
+            .on_click(move |_, _, cx| opens(cx))
+            .test_support()
+            .into_any_element()
+    });
+    sheet(cx).children(rows.collect::<Vec<_>>())
 }
 
 #[cfg(test)]

@@ -194,6 +194,10 @@ pub fn timeline_detail(id: EventId) -> ElementId {
     scoped("timeline-detail", id.to_string())
 }
 
+pub fn told_place(id: EventId, line: usize) -> ElementId {
+    scoped("told-place", format!("{id}-{line}"))
+}
+
 pub fn emblem(id: EventId) -> ElementId {
     scoped("emblem", id.to_string())
 }

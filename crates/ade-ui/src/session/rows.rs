@@ -12,10 +12,11 @@ use super::SessionView;
 use super::board_line;
 use super::entry::{Line, Toggle, line};
 use super::figure;
+use super::paths::lead;
 use super::sheet::Sheet;
 use super::walk::opens;
 use crate::cockpit::Cockpit;
-use crate::code::{code_block, lang_of};
+use crate::code::{code_block, lang_of, output_block};
 use crate::detail::{event_detail, last_line};
 use crate::emblem::deed_icon;
 use crate::ids;
@@ -188,7 +189,12 @@ fn detail(
                     )
                 })
                 .when(!lines.is_empty(), |block| {
-                    block.child(code_block(&lines, lang_of(event), cx))
+                    block.child(match &event.payload {
+                        TracePayload::Command { .. } | TracePayload::Gate { .. } => {
+                            output_block(&lines, |at, line| lead(event.id, at, line, cx), cx)
+                        }
+                        _ => code_block(&lines, lang_of(event), cx),
+                    })
                 })
         }))
         .test_support()
