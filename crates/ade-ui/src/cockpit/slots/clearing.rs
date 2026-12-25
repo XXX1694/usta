@@ -2,10 +2,11 @@ use std::time::Duration;
 
 use ade_core::ProjectId;
 use ade_git::{Fate, GitError, Holders, OnlyHere};
+use ade_host::copies::Yard;
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::SlotRow;
-use super::work::{self, Yard, explain};
+use super::work::{self, explain};
 use crate::cockpit::Cockpit;
 use crate::fault::{Fault, about_a_changed_worktree};
 

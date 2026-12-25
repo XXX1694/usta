@@ -58,6 +58,12 @@ mod drop;
 mod e2e;
 mod earlier;
 mod failures;
+mod far_history;
+#[cfg(feature = "driver")]
+mod far_kill;
+mod far_leaving;
+mod far_lost;
+mod far_reopen;
 mod far_terminal;
 mod feed_keys;
 mod field;

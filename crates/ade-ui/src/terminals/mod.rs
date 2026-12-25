@@ -1,10 +1,9 @@
+mod about;
 mod agents;
-mod claude;
 mod host;
 mod preset;
 mod relay;
 mod run;
-mod version;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -22,7 +21,6 @@ pub use self::preset::{
     Host, Offer, Preset, ToolServer, agent_command, agent_program, resume_command,
 };
 pub use self::run::{PUSH_TAB, RUN_TAB, SETUP_TAB};
-pub use self::version::pinned_models;
 use crate::terminal::palette::palette;
 use crate::terminal::{TerminalView, TerminalViewEvent};
 pub use ade_bridge::readiness::CliVersion;
@@ -107,6 +105,7 @@ impl Dock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalsEvent {
     AgentStarted(SessionId),
+    AgentFound(SessionId),
     AgentPrinted(SessionId),
     AgentMoved(SessionId),
     AgentTypedTo(SessionId),
@@ -116,7 +115,7 @@ pub enum TerminalsEvent {
     },
     AgentFailed(SessionId),
     AgentClosed(SessionId),
-    NotTyped(SessionId),
+    NotTyped(SessionId, u64),
 }
 
 pub struct Terminals {
@@ -149,7 +148,7 @@ impl Terminals {
             shell: shell.into(),
             tools: None,
             claude: None,
-            claude_program: self::preset::CLAUDE.to_owned(),
+            claude_program: ade_host::launch::CLAUDE.to_owned(),
             status_line: None,
             with_its_own_line: HashSet::new(),
             host: None,
@@ -226,7 +225,8 @@ impl Terminals {
         };
         let launch = known.launch.clone();
         self.ends(session, tab, cx);
-        let (view, events) = self.start(session, tab, &launch, window, cx);
+        let seat = self.seat(session, &launch);
+        let (view, events) = self.start(seat, session, tab, &launch, window, cx);
         if let Some(known) = self
             .docks
             .get_mut(&session)
@@ -286,11 +286,24 @@ impl Terminals {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> TabId {
+        let seat = self.seat(session, &launch);
+        self.open_at(seat, session, launch, front, window, cx)
+    }
+
+    fn open_at(
+        &mut self,
+        seat: Seat,
+        session: SessionId,
+        launch: Launch,
+        front: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> TabId {
         let base = launch.origin.tab_name();
         let in_the_chat = launch.origin.is_told_in_the_chat();
         let id = TabId(self.next);
         self.next += 1;
-        let (view, events) = self.start(session, id, &launch, window, cx);
+        let (view, events) = self.start(seat, session, id, &launch, window, cx);
         if front && !in_the_chat {
             view.focus_handle(cx).focus(window, cx);
         }
@@ -314,6 +327,7 @@ impl Terminals {
 
     fn start(
         &self,
+        seat: Seat,
         session: SessionId,
         tab: TabId,
         launch: &Launch,
@@ -321,7 +335,6 @@ impl Terminals {
         cx: &mut Context<Self>,
     ) -> (Entity<TerminalView>, Subscription) {
         let options = self.options(session, launch).with_palette(palette(cx));
-        let seat = self.seat(session, &launch.origin);
         let view = cx.new(|cx| TerminalView::at(seat, tab.0, options, window, cx));
         let events = cx.subscribe(&view, move |this, _, event: &TerminalViewEvent, cx| {
             this.relay(session, tab, *event, cx);

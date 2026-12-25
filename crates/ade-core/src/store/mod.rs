@@ -1,5 +1,6 @@
 mod activity;
 mod aside;
+mod asks;
 mod codec;
 mod copies;
 mod details;
@@ -30,13 +31,14 @@ use crate::time;
 
 pub use aside::set_aside;
 use aside::{BESIDE, with};
+pub use asks::StoreAsk;
 pub use copies::{Since, StoreCopy, WayBack, way_back};
 pub use details::{Packing, StoreSize};
 use hurry::Hurry;
 pub use manage::{EarlierCount, EarlierTitle};
 pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
-pub use renew::{Held, go_back, left_aside, renew};
+pub use renew::{Held, go_back, left_aside, prepare, renew};
 pub use spoken::{Excerpt, Hearing, Spoken};
 
 #[derive(Debug)]
@@ -155,7 +157,8 @@ impl Store {
                 | BusEvent::Checkpoint(..)
                 | BusEvent::GoBack(_)
                 | BusEvent::Proof(_)
-                | BusEvent::AgentSpent(..) => {}
+                | BusEvent::AgentSpent(..)
+                | BusEvent::Change(..) => {}
             }
         }
         transaction.commit()?;

@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ade_core::{AgentKind, BusEvent, Effort, PermissionMode, SessionId, TaskSession, UserReply};
+use ade_core::{
+    AgentKind, Effort, PermissionMode, SessionChange, SessionId, TaskSession, UserReply, time,
+};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
 
@@ -216,10 +217,6 @@ impl Cockpit {
             .read(cx)
             .running_agent(id, cx)
             .filter(|_| current.agent == AgentKind::Claude);
-        let mut session = TaskSession::clone(current);
-        session.permission_mode = mode;
-        session.agent_mode = None;
-        session.touch();
         if let Some(view) = claude {
             let Some(presses) = mode_steps(self.mode_cycle(), current.permission_mode, mode) else {
                 return;
@@ -233,7 +230,7 @@ impl Cockpit {
                     from: current.permission_mode,
                     to: mode,
                     presses,
-                    at: session.updated_at,
+                    at: time::now(),
                     retried,
                 },
             );
@@ -245,21 +242,11 @@ impl Cockpit {
         if self.terminals.read(cx).tabs(id).is_empty() {
             return;
         }
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        self.change(id, &SessionChange::Mode(mode), cx);
     }
 
     pub fn keep_effort(&mut self, id: SessionId, effort: Effort, cx: &mut Context<Self>) {
-        let Some(current) = self
-            .state
-            .session(id)
-            .filter(|session| session.effort != Some(effort))
-        else {
-            return;
-        };
-        let mut session = TaskSession::clone(current);
-        session.effort = Some(effort);
-        session.touch();
-        self.dispatch(BusEvent::Session(Arc::new(session)), cx);
+        self.change(id, &SessionChange::Effort(effort), cx);
     }
 
     pub(super) fn confirm_modes(&mut self, changes: &[Change], cx: &mut Context<Self>) {

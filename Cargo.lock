@@ -327,9 +327,13 @@ dependencies = [
 name = "ade-host"
 version = "0.6.0"
 dependencies = [
+ "ade-bridge",
  "ade-core",
+ "ade-git",
  "ade-terminal",
+ "ade-words",
  "anyhow",
+ "chrono",
  "core-foundation",
  "libc",
  "security-framework",
@@ -435,6 +439,7 @@ dependencies = [
  "objc2-io-surface",
  "objc2-metal 0.3.2",
  "raw-window-handle",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",

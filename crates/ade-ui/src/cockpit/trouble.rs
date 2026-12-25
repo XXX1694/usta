@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_host::LONGEST_TYPED;
 use ade_words as say;
 use gpui_kit::{Context, EventEmitter, SharedString};
 
@@ -32,12 +33,13 @@ impl Cockpit {
         cx.emit(trouble);
     }
 
-    pub(super) fn was_not_typed(&mut self, session: SessionId, cx: &mut Context<Self>) {
+    pub(super) fn was_not_typed(&mut self, session: SessionId, bytes: u64, cx: &mut Context<Self>) {
         let key = format!("not-typed-{session}");
+        let why = match usize::try_from(bytes).is_ok_and(|bytes| bytes < LONGEST_TYPED) {
+            true => say::cockpit::not_reading_now(),
+            false => say::host::too_long(),
+        };
         let title = say::cockpit::program_did_not_take();
-        self.report(
-            Trouble::new(key, title, say::cockpit::not_reading_now()),
-            cx,
-        );
+        self.report(Trouble::new(key, title, why), cx);
     }
 }

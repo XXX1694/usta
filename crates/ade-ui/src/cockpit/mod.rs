@@ -98,6 +98,7 @@ pub use trouble::Trouble;
 
 use crate::board::Desk;
 use crate::bridge;
+use crate::pen::Pen;
 use crate::signal::Turns;
 use crate::terminals::Terminals;
 
@@ -131,6 +132,7 @@ pub struct Cockpit {
     health: HashMap<ProjectId, Health>,
     reviewed: HashSet<ProjectId>,
     store: Option<Arc<Store>>,
+    pen: Option<Pen>,
     loaded: HashSet<SessionId>,
     earlier: earlier::Earlier,
     steady: steady::Steady,
@@ -195,6 +197,7 @@ impl Cockpit {
             health: HashMap::new(),
             reviewed: HashSet::new(),
             store: None,
+            pen: None,
             loaded: HashSet::new(),
             earlier: earlier::Earlier::default(),
             steady: steady::Steady::default(),

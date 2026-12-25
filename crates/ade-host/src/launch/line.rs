@@ -1,12 +1,10 @@
 use ade_core::{AgentKind, ModelChoice, PermissionMode, TaskSession};
 
-use super::preset::Offer;
-
 const ORCHESTRATOR: &str = include_str!("orchestrator.txt");
 const BY_SIZE: &str = include_str!("by-size.txt");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Conversation<'a> {
+pub enum Conversation<'a> {
     New,
     Last,
     Known(&'a str),
@@ -26,7 +24,6 @@ pub(super) fn launch_line(
     claude: &str,
     session: &TaskSession,
     conversation: Conversation<'_>,
-    tools: Option<Offer<'_>>,
 ) -> String {
     let mut line = format!(
         "exec {claude} --permission-mode {}",
@@ -49,7 +46,6 @@ pub(super) fn launch_line(
         line.push_str(stand_in.alias());
     }
     line.push_str(&conversation.flags());
-    line.extend(tools.map(|tools| tools.flags(session.id)));
     line
 }
 
@@ -65,13 +61,9 @@ fn instructions(session: &TaskSession) -> &'static str {
     }
 }
 
-pub(super) fn tab_line(
-    claude: &str,
-    session: &TaskSession,
-    conversation: Conversation<'_>,
-) -> String {
+pub fn tab_line(claude: &str, session: &TaskSession, conversation: Conversation<'_>) -> String {
     match session.agent {
-        AgentKind::Claude => launch_line(claude, session, conversation, None),
+        AgentKind::Claude => launch_line(claude, session, conversation),
         AgentKind::Codex | AgentKind::Shell => format!("exec {claude}{}", conversation.flags()),
     }
 }
@@ -101,7 +93,7 @@ mod tests {
     }
 
     fn line(session: &TaskSession, conversation: Conversation<'_>) -> String {
-        launch_line("claude", session, conversation, None)
+        launch_line("claude", session, conversation)
     }
 
     fn words(line: &str) -> Vec<String> {

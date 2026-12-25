@@ -1,10 +1,10 @@
 use ade_core::enclosed::{self, Opened};
-use ade_core::{SessionId, Store, Unsent};
+use ade_core::{SessionId, StoreAsk, Unsent};
 use gpui_kit::{AppContext as _, Context, Task, Window};
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 
 use super::SessionView;
+use crate::pen::Pen;
 
 use crate::tokens::waits;
 
@@ -15,9 +15,10 @@ pub(super) struct Keeping {
     _writer: Option<Task<()>>,
 }
 
-fn write(store: &Store, unsent: &HashMap<SessionId, Unsent>) {
+async fn write(pen: Pen, unsent: HashMap<SessionId, Unsent>) {
     for (session, words) in unsent {
-        if let Err(error) = store.keep_unsent(*session, words) {
+        let ask = StoreAsk::Unsent { session, words };
+        if let Err(error) = pen.clone().writes(ask).await {
             tracing::warn!(%error, "words nobody sent yet were not stored");
         }
     }
@@ -36,17 +37,14 @@ impl SessionView {
         }
     }
 
-    fn taken_down(
-        &mut self,
-        cx: &Context<Self>,
-    ) -> Option<(Arc<Store>, HashMap<SessionId, Unsent>)> {
-        let store = self.cockpit.read(cx).store()?;
+    fn taken_down(&mut self, cx: &Context<Self>) -> Option<(Pen, HashMap<SessionId, Unsent>)> {
+        let pen = self.cockpit.read(cx).pen()?;
         let changed = std::mem::take(&mut self.keeping.changed);
         let words: HashMap<SessionId, Unsent> = changed
             .into_iter()
             .map(|session| (session, self.unsent_in(session, cx)))
             .collect();
-        (!words.is_empty()).then_some((store, words))
+        (!words.is_empty()).then_some((pen, words))
     }
 
     pub(super) fn keep_unsent(&mut self, session: SessionId, cx: &mut Context<Self>) {
@@ -66,11 +64,10 @@ impl SessionView {
                     view.keeping.writes = taken.is_some();
                     taken
                 });
-                let Ok(Some((store, words))) = taken else {
+                let Ok(Some((pen, words))) = taken else {
                     return;
                 };
-                cx.background_spawn(async move { write(&store, &words) })
-                    .await;
+                cx.background_spawn(write(pen, words)).await;
             }
         }));
     }
@@ -88,8 +85,7 @@ impl SessionView {
         cx: &mut Context<Self>,
     ) -> impl Future<Output = ()> + 'static + use<> {
         let taken = self.taken_down(cx);
-        let written =
-            taken.map(|(store, words)| cx.background_spawn(async move { write(&store, &words) }));
+        let written = taken.map(|(pen, words)| cx.background_spawn(write(pen, words)));
         async move {
             if let Some(written) = written {
                 written.await;

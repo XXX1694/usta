@@ -2,20 +2,21 @@ use std::mem;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use ade_core::{Hearing, Store, StoreError};
-use anyhow::Result;
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::sleep;
+
+use crate::error::StoreError;
+use crate::store::{Hearing, Store};
 
 const AFTER_THE_START: Duration = Duration::from_secs(5);
 const A_BREATH: Duration = Duration::from_millis(50);
 const AFTER_A_FAILURE: Duration = Duration::from_secs(60 * 60);
 const AT_ONCE: usize = 100;
 
-pub(super) struct Listens(JoinHandle<()>);
+pub struct Listens(JoinHandle<()>);
 
 impl Listens {
-    pub(super) fn to(store: &Arc<Store>) -> Self {
+    pub fn to(store: &Arc<Store>) -> Self {
         Self::after(AFTER_THE_START, store)
     }
 
@@ -44,7 +45,7 @@ impl Drop for Listens {
     }
 }
 
-async fn hear(store: &Weak<Store>) -> Result<u64> {
+async fn hear(store: &Weak<Store>) -> Result<u64, StoreError> {
     let mut hearing = Hearing::default();
     while let Some(store) = store.upgrade() {
         let mut heard = mem::take(&mut hearing);
@@ -52,7 +53,10 @@ async fn hear(store: &Weak<Store>) -> Result<u64> {
             let goes_on = store.hear_older(&mut heard, AT_ONCE)?;
             Ok::<_, StoreError>((goes_on, heard))
         });
-        let (goes_on, heard) = page.await??;
+        let Ok(page) = page.await else {
+            break;
+        };
+        let (goes_on, heard) = page?;
         hearing = heard;
         if !goes_on {
             break;
@@ -67,9 +71,9 @@ mod tests {
     use std::path::Path;
     use std::process::Command;
 
-    use ade_core::{Stage, TaskSession, TraceEvent, TraceKind, TracePayload};
-
     use super::*;
+    use crate::session::{Stage, TaskSession};
+    use crate::trace::{TraceEvent, TraceKind, TracePayload};
 
     fn a_talk_before_the_index(file: &Path, events: usize) {
         let store = Store::open(file).unwrap();

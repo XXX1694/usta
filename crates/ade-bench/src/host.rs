@@ -17,8 +17,8 @@ use crate::claude::Launch;
 use crate::files::git;
 use crate::task::Task;
 
-const ORCHESTRATOR: &str = include_str!("../../ade-ui/src/terminals/orchestrator.txt");
-const BY_SIZE: &str = include_str!("../../ade-ui/src/terminals/by-size.txt");
+const ORCHESTRATOR: &str = include_str!("../../ade-host/src/launch/orchestrator.txt");
+const BY_SIZE: &str = include_str!("../../ade-host/src/launch/by-size.txt");
 const TRIAL_BY_SIZE: &str = "size";
 const TRIAL_TEAMS: &str = "teams";
 const TRIAL_MAP: &str = "map";
