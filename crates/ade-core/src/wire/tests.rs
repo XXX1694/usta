@@ -46,6 +46,7 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::GoBack(_) => "go_back",
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
+        BusEvent::Forge(..) => "forge",
     }
 }
 
@@ -105,6 +106,7 @@ fn one_of_each() -> Vec<BusEvent> {
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::SessionDeleted(id),
     ]
 }

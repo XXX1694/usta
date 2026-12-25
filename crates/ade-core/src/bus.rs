@@ -9,6 +9,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::activity::ActivityItem;
 use crate::checkpoint::{CheckpointNews, GoBack};
+use crate::forge::Followed;
 use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, SessionId};
 use crate::project::Project;
@@ -36,6 +37,7 @@ pub enum BusEvent {
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    Forge(SessionId, Option<Arc<Followed>>),
 }
 
 impl BusEvent {
@@ -52,7 +54,8 @@ impl BusEvent {
             | BusEvent::Checkpoint(..)
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
-            | BusEvent::AgentSpent(..) => false,
+            | BusEvent::AgentSpent(..)
+            | BusEvent::Forge(..) => false,
         }
     }
 }

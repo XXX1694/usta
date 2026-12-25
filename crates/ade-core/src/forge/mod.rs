@@ -1,4 +1,5 @@
 mod check;
+mod followed;
 mod issue;
 mod plain;
 mod pr;
@@ -8,6 +9,7 @@ mod stands;
 mod talk;
 
 pub use check::{Check, JobId, Outcome, Tally};
+pub use followed::{Followed, PrStage};
 pub use issue::Issue;
 pub use plain::{LONGEST_NAME, Uncovered, named, plain, uncovered};
 pub use pr::{Commit, Gate, Joins, Pr, PrState, Review};
