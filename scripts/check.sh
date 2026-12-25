@@ -42,7 +42,7 @@ step() {
   { echo "== $title: $*"; cat "$part"; } >> "$log"
   say "$(printf '%-14s %-6s %5s s' "$title" "$verdict" "$(($(date +%s) - since))")"
   if [ "$verdict" = FAILED ]; then
-    grep -E '^error|\.\.\. FAILED$|panicked at|^Diff in' "$part" | head -n 40 | sed 's/^/    /'
+    awk '/^error|\.\.\. FAILED$|^Diff in/ {print; next} /panicked at/ {print; left = 3; next} left > 0 && !/^(note:|stack|$)/ {print "  " $0; left--; next} {left = 0}' "$part" | head -n 60 | sed 's/^/    /'
   fi
   rm -f "$part"
 }
