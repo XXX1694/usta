@@ -4,3 +4,4 @@
 - What the person held back with Stop stays held after a restart too (`Unsent::is_held`).
 - A message Claude Code did not take is put into the chat with its text, the ones after it wait for the person.
 - Decided: the sender changes with the presence of a window, the queue itself did not move into the driver. One sender at a time either way, and the screen stays as it is. To take it back: remove `says_what_waits` from the driver's round.
+- Three tests hold what Usta may say to an agent (N-13), in `ade-host/tests/all/ways.rs`: every place of the host that writes into a terminal is counted by its reason; a stand-in that keeps every byte hears the texts of the tasks, one "continue" after a fall and one after a limit, a message of the chat, and nothing else; with an empty queue, a limit that is over and a fault of the server not a byte comes. The last one watches for 10 s, it has no clock of its own to turn.

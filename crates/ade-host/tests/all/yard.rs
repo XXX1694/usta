@@ -31,6 +31,7 @@ echo "$PWD $*" >> '@ROOT@/started'
 hook notify SessionStart ',"source":"startup"'
 echo ready
 while IFS= read -r line; do
+  printf '%s\n' "$line" >> '@ROOT@/raw'
   text="$(printf '%s' "$line" | sed 's/.*200~//; s/.\[201~.*//')"
   echo "$text" >> '@ROOT@/heard'
   hook notify UserPromptSubmit ",\"prompt\":\"$text\""

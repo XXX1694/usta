@@ -15,5 +15,6 @@ mod safe;
 mod said;
 mod survives;
 mod tools;
+mod ways;
 mod window;
 mod yard;
