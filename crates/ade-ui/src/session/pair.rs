@@ -9,7 +9,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Hsla, SharedString, TestSupportExt, Window, div, list,
+    AnyElement, App, Context, Div, Entity, Hsla, SharedString, TestSupportExt, Window, div,
 };
 
 use super::header::place;
@@ -84,6 +84,7 @@ impl SessionView {
         }
         swap(&mut self.shown, &mut other.shown);
         swap(&mut self.list, &mut other.list);
+        swap(&mut self.steady, &mut other.steady);
         swap(&mut self.trimmed, &mut other.trimmed);
         swap(&mut self.reads_on, &mut other.reads_on);
         swap(&mut self.sought, &mut other.sought);
@@ -236,7 +237,7 @@ impl SessionView {
             })
             .children(keys)
             .child(self.measured_feed())
-            .child(list(self.list.clone(), cx.processor(Self::render_item)).size_full())
+            .child(self.rows_that_stand(cx))
             .child(sheet::measured(
                 self.feed.clone(),
                 |at| at.size.height,
