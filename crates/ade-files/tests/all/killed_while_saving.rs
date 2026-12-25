@@ -179,6 +179,18 @@ fn desk_during_a_save(
     }
 }
 
+fn left_by_nobody(writing: &Path, desk: &Desk) {
+    let own = format!("{}-", std::process::id());
+    let nobody = |text: &str| text.replace(&own, "999999-");
+    for (name, bytes) in desk {
+        let bytes = match name.ends_with(".json") {
+            true => nobody(str::from_utf8(bytes).unwrap()).into_bytes(),
+            false => bytes.clone(),
+        };
+        fs::write(writing.join(nobody(name)), bytes).unwrap();
+    }
+}
+
 fn entry_in(desk: &Desk) -> Option<&Vec<u8>> {
     let mut entries = desk.iter().filter(|(name, _)| name.ends_with(".json"));
     entries.find_map(|(_, told)| told.ends_with(b"}").then_some(told))
@@ -206,14 +218,7 @@ fn a_private_file_written_by_half_gets_its_text_back_and_the_copy_is_erased() {
     let half = [&long('b')[..40_000], &long('a')[40_000..]].concat();
     for answer in ["put back", "left"] {
         fs::write(&path, &half).unwrap();
-        for (name, bytes) in &left {
-            let nobody = |text: &str| text.replace(&format!("{}-", std::process::id()), "999999-");
-            let bytes = match name.ends_with(".json") {
-                true => nobody(str::from_utf8(bytes).unwrap()).into_bytes(),
-                false => bytes.clone(),
-            };
-            fs::write(writing.join(nobody(name)), bytes).unwrap();
-        }
+        left_by_nobody(&writing, &left);
         let kept = room.kept();
         let torn = kept.after_a_crash();
         assert_eq!(torn.len(), 1);
@@ -362,15 +367,7 @@ fn a_private_link_stays_private_after_a_crash() {
         |all: &Desk| entry_in(all).is_some() && all.iter().any(|(_, bytes)| is_whole(bytes));
     let seen = desk_during_a_save(&room, &path, false, has_a_text);
     let writing = room.data().join("kept").join("writing");
-    let own = format!("{}-", std::process::id());
-    let nobody = |text: &str| text.replace(&own, "999999-");
-    for (name, bytes) in &seen {
-        let bytes = match name.ends_with(".json") {
-            true => nobody(str::from_utf8(bytes).unwrap()).into_bytes(),
-            false => bytes.clone(),
-        };
-        fs::write(writing.join(nobody(name)), bytes).unwrap();
-    }
+    left_by_nobody(&writing, &seen);
     let kept = room.kept();
     assert!(kept.after_a_crash().is_empty());
     assert!(desk(&room).is_empty());
