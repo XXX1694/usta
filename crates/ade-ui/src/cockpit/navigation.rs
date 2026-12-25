@@ -17,6 +17,12 @@ pub enum PanelTab {
     Chat,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Chapter {
+    Usage,
+    Usta,
+}
+
 impl PanelTab {
     pub const ALL: [PanelTab; 4] = [
         PanelTab::Changes,
@@ -111,13 +117,21 @@ impl Cockpit {
     }
 
     pub fn show_usage(&mut self, cx: &mut Context<Self>) {
-        self.leads_to_usage = true;
+        self.show_a_chapter(Chapter::Usage, cx);
+    }
+
+    pub fn show_the_version(&mut self, cx: &mut Context<Self>) {
+        self.show_a_chapter(Chapter::Usta, cx);
+    }
+
+    fn show_a_chapter(&mut self, chapter: Chapter, cx: &mut Context<Self>) {
+        self.leads_to = Some(chapter);
         self.show_settings(cx);
         cx.notify();
     }
 
-    pub(crate) fn leads_to_usage(&mut self) -> bool {
-        std::mem::take(&mut self.leads_to_usage)
+    pub(crate) fn leads_to(&mut self) -> Option<Chapter> {
+        self.leads_to.take()
     }
 
     pub fn listed_sessions(&self) -> Vec<SessionId> {

@@ -11,17 +11,17 @@ use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Win
 use super::SessionView;
 use super::back;
 use super::board_line;
-use super::entry::{Line, Toggle, line};
+use super::entry::{Line, Said, Toggle, line};
 use super::figure;
 use super::paths::lead;
 use super::sheet::Sheet;
 use super::walk::opens;
 use crate::cockpit::Cockpit;
 use crate::code::{code_block, lang_of, output_block};
-use crate::detail::{event_detail, last_line};
+use crate::detail::{event_detail, first_trouble};
 use crate::emblem::deed_icon;
 use crate::ids;
-use crate::status::{Tone, gate_sign, gate_word};
+use crate::status::{gate_sign, gate_told, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::widgets::{diff_stat, mono};
@@ -77,9 +77,7 @@ fn failed(count: usize, danger: Hsla) -> AnyElement {
 fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
     let named = match kind {
         RowKind::Read | RowKind::Edit | RowKind::Command | RowKind::Search | RowKind::Git => {
-            let (verb, rest) = label.text.split_once(' ').unwrap_or((&label.text, ""));
-            let (verb, text) = (verb.to_owned(), rest.to_owned());
-            return (verb, RowLabel { text, ..label });
+            return without_its_verb(label);
         }
         RowKind::Subagent => say::session::subagent(),
         RowKind::Device => say::session::device(),
@@ -91,6 +89,21 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
         RowKind::Work => say::session::work(),
     };
     (named.to_owned(), label)
+}
+
+fn without_its_verb(label: RowLabel) -> (String, RowLabel) {
+    let whole = label.text.as_str();
+    let counts = whole.starts_with(|first: char| first.is_ascii_digit());
+    let (verb, rest) = match label.code {
+        Some(_) => (whole, ""),
+        None if !say::tongue().says_the_verb_last() => whole.split_once(' ').unwrap_or((whole, "")),
+        None if counts => whole
+            .rsplit_once(' ')
+            .map_or((whole, ""), |(rest, verb)| (verb, rest)),
+        None => (whole, ""),
+    };
+    let (verb, text) = (say::capital(&verb), rest.to_owned());
+    (verb, RowLabel { text, ..label })
 }
 
 fn to_whom(label: RowLabel, events: &[Arc<TraceEvent>], cockpit: &Cockpit) -> RowLabel {
@@ -204,6 +217,32 @@ fn detail(
         .into_any_element()
 }
 
+type Told = (Option<Said>, Option<AnyElement>, RowLabel);
+
+fn told_of_a_check(check: &str, status: GateStatus, output: &str, cx: &App) -> Told {
+    let Some(told) = gate_told(check, status) else {
+        let word = div()
+            .flex_none()
+            .child(gate_word(status))
+            .into_any_element();
+        let label = RowLabel {
+            code: Some(check.to_owned()),
+            ..RowLabel::default()
+        };
+        return (None, Some(word), label);
+    };
+    let failed = status == GateStatus::Failed;
+    let ink = match failed {
+        true => cx.theme().foreground,
+        false => cx.theme().muted_foreground,
+    };
+    let label = RowLabel {
+        note: failed.then(|| first_trouble(output)).flatten(),
+        ..RowLabel::default()
+    };
+    (Some(Said { words: told, ink }), None, label)
+}
+
 pub(super) fn check(
     view: &SessionView,
     ix: usize,
@@ -216,36 +255,21 @@ pub(super) fn check(
         TracePayload::Gate { status, .. } => gate_sign(*status, cx),
         _ => (IconName::CircleDashed, None),
     };
-    let (extra, label) = match &event.payload {
+    let (said, extra, label) = match &event.payload {
         TracePayload::Gate {
             check,
             status,
             output,
             ..
-        } => {
-            let tone = match status {
-                GateStatus::Passed | GateStatus::Failed => Tone::from(*status).color(cx),
-                GateStatus::NotRun | GateStatus::Running => cx.theme().muted_foreground,
-            };
-            let word = div()
-                .flex_none()
-                .text_color(tone)
-                .child(gate_word(*status))
-                .into_any_element();
+        } => told_of_a_check(check, *status, output, cx),
+        _ => {
+            let text = event.said();
             let label = RowLabel {
-                text: String::new(),
-                code: Some(check.clone()),
-                note: last_line(output),
-            };
-            (Some(word), label)
-        }
-        _ => (
-            None,
-            RowLabel {
-                text: event.said(),
+                text,
                 ..RowLabel::default()
-            },
-        ),
+            };
+            (None, None, label)
+        }
     };
     let line = Line {
         id: ids::timeline_row(event.id),
@@ -256,7 +280,7 @@ pub(super) fn check(
         tint,
         label,
         extra,
-        said: None,
+        said,
         toggle: None,
     };
     let events = std::slice::from_ref(event);
@@ -288,7 +312,10 @@ pub(super) fn error(
         tint: Some(cx.theme().danger),
         label: RowLabel::default(),
         extra: None,
-        said: Some(event.said()),
+        said: Some(Said {
+            words: event.said(),
+            ink: cx.theme().foreground,
+        }),
         toggle: None,
     };
     let events = std::slice::from_ref(event);
@@ -317,5 +344,23 @@ mod tests {
             told(RowKind::Work, "Edited 2 files, ran 1 command"),
             pair("Work", "Edited 2 files, ran 1 command")
         );
+    }
+
+    #[test]
+    fn a_verb_of_two_words_goes_whole_and_one_at_the_end_too() {
+        let _here = say::here(say::Tongue::Kazakh);
+        let reads = RowLabel {
+            text: say::labels::reading().to_owned(),
+            code: Some("split.rs".to_owned()),
+            note: None,
+        };
+        let (named, label) = said_by_the_sign(RowKind::Read, reads);
+        assert_eq!((named.as_str(), label.text.as_str()), ("Оқып жатыр", ""));
+        let read = RowLabel {
+            text: say::labels::read_files(3),
+            ..RowLabel::default()
+        };
+        let (named, label) = said_by_the_sign(RowKind::Read, read);
+        assert_eq!((named.as_str(), label.text.as_str()), ("Оқыды", "3 файл"));
     }
 }

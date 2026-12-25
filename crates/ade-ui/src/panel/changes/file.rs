@@ -69,7 +69,8 @@ pub(super) fn file_section(
     cx: &Context<Panel>,
 ) -> AnyElement {
     let listed = listed(session, drawn, file, content);
-    let body = (!listed.viewed(panel)).then(|| hunks(panel, session, drawn, file, busy, cx));
+    let body = || hunks(panel, session, drawn, file, busy, cx);
+    let body = panel.folded(session, &file.path, listed.viewed(panel), body, cx);
     let menu = file_menu(&listed, file.kind, drawn, busy, panel, cx).into_any_element();
     section(&listed, Some(menu), body, panel, cx)
 }
@@ -219,7 +220,7 @@ fn hunks(
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
                 .when(is_bare, |line| line.h(size::CODE_LINE))
-                .pr(space::ICON_EDGE)
+                .pr(space::S5 - space::GLYPH)
                 .child(
                     undo(session, drawn, file, index, hunk, busy, cx)
                         .tab_stop(panel.walks_in(drawn.place())),

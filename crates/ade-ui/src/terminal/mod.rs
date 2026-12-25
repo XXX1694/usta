@@ -46,6 +46,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("enter", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("tab", NoAction, Some(KEY_CONTEXT)),
         KeyBinding::new("shift-tab", NoAction, Some(KEY_CONTEXT)),
+        KeyBinding::new("f6", NoAction, Some(KEY_CONTEXT)),
         #[cfg(target_os = "macos")]
         KeyBinding::new("cmd-c", Copy, Some(KEY_CONTEXT)),
         #[cfg(target_os = "macos")]

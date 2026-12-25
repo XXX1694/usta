@@ -1,9 +1,11 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::support::pointer::bounds;
 use crate::support::repo::lines;
 use crate::support::review::desk;
 use crate::support::settings::click;
+use crate::support::wakeups::live_for;
 use crate::support::{feed, frame, open, open_session, project, session, trace};
 use ade_core::{AgentStatus, BusEvent, TaskSession, TraceEvent, TraceKind, TracePayload};
 use ade_ui::ids;
@@ -11,6 +13,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
 
 const FILES: usize = 120;
+const IT_OPENS: Duration = Duration::from_millis(450);
 const DIFF: &str =
     "@@ -1,3 +1,4 @@\n fn total() -> Money {\n-    one()\n+    one()\n+        + two()\n }\n";
 
@@ -94,6 +97,7 @@ fn only_the_changed_files_in_view_are_built_and_the_rest_come_with_scrolling(
         cx,
         vec![BusEvent::Trace(Arc::new(edit(&busy, FILES)))],
     );
+    live_for(IT_OPENS, cx);
     wheel(cx, -2_000.);
     assert!(
         built(cx, FILES),

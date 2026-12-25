@@ -3,6 +3,7 @@ use std::path::Path;
 use gpui_kit::{Context, Entity, Window};
 
 use super::Shell;
+use crate::bar::Bar;
 use crate::board::BoardPage;
 use crate::closed::Part;
 use crate::cockpit::Cockpit;
@@ -25,6 +26,10 @@ impl Shell {
 
     pub fn sidebar(&self) -> &Entity<Sidebar> {
         &self.sidebar
+    }
+
+    pub fn bar(&self) -> &Entity<Bar> {
+        &self.bar
     }
 
     pub fn session(&self) -> &Entity<SessionView> {

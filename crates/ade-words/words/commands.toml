@@ -130,6 +130,22 @@ ru = "Боковая панель"
 en = "show hide toggle collapse navigation"
 ru = "показать скрыть свернуть список"
 
+[status_bar]
+en = "Status bar"
+ru = "Полоса внизу"
+
+[status_bar_also]
+en = "bottom line footer branch checks limit version keyboard"
+ru = "низ подвал строка состояние ветка проверки лимит версия"
+
+[hide_or_show_the_bar]
+en = "Hide or show the status bar"
+ru = "Скрыть или показать полосу внизу"
+
+[hide_or_show_the_bar_also]
+en = "toggle bottom line footer"
+ru = "убрать вернуть низ подвал строка состояние"
+
 [commits]
 en = "Commits"
 ru = "Коммиты"

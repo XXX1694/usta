@@ -87,6 +87,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task};
 
 pub use answers::Wait;
+pub(crate) use answers::is_announced;
 pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
@@ -110,7 +111,7 @@ pub use keeping::Door;
 pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
-pub use navigation::PanelTab;
+pub use navigation::{Chapter, PanelTab};
 pub use pages::Back;
 pub use pair::Half;
 pub(crate) use queue_acts::why_refused;
@@ -126,6 +127,7 @@ pub use sharing::{Does, Edited, Hand, Where};
 pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
+pub(crate) use stand_in::pretended;
 pub use start::Link;
 pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
@@ -157,7 +159,7 @@ pub struct Cockpit {
     view: CenterView,
     before_code: CenterView,
     file_in_front: Option<PathBuf>,
-    leads_to_usage: bool,
+    leads_to: Option<navigation::Chapter>,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,
@@ -240,7 +242,7 @@ impl Cockpit {
             view: CenterView::Home,
             before_code: CenterView::Home,
             file_in_front: None,
-            leads_to_usage: false,
+            leads_to: None,
             pinned: Vec::new(),
             panel_tab: PanelTab::Changes,
             panel_collapsed: false,

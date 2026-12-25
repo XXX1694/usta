@@ -26,6 +26,7 @@ fn view() -> GitView {
         repo: None,
         under_way: None,
         merging: None,
+        made: Vec::new(),
     }
 }
 
