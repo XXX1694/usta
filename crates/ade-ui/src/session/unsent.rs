@@ -34,6 +34,8 @@ impl SessionView {
             text: self.with_its_files(session, &text, cx),
             is_goal,
             queued: self.queued(session),
+            is_held: self.queue_is_held(session),
+            going: None,
         }
     }
 
@@ -97,6 +99,9 @@ impl SessionView {
         let kept = self.cockpit.update(cx, |cockpit, _| cockpit.take_unsent());
         for (session, unsent) in kept {
             self.queue_again(session, &unsent.queued, cx);
+            if unsent.is_held {
+                self.hold_queue(session, cx);
+            }
             let is_shown = self.shown == Some(session);
             if !is_shown {
                 let Opened { words, files } = enclosed::opened(&unsent.text);

@@ -171,6 +171,14 @@ impl Speech {
         }
     }
 
+    pub(super) fn is_shut(&self, trouble: StoreTrouble, said: &str) {
+        self.learns(LedgerIs::Shut(NotWritten {
+            trouble,
+            is_damage: false,
+            said: said.to_owned(),
+        }));
+    }
+
     fn learns(&self, ledger: LedgerIs) {
         self.tells.outage.send_replace(match ledger {
             LedgerIs::Failing(trouble) => Some(trouble),

@@ -1,0 +1,315 @@
+use std::sync::Arc;
+
+use ade_core::{
+    AgentKind, AgentStatus, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy,
+    SessionChange, SessionId, TaskCheck, TaskSession, TerminalId, Trouble, time,
+};
+use ade_project::{Check, Gates};
+use ade_terminal::{Command, SpawnOptions};
+use ade_words::Told;
+
+use super::Word;
+use super::drive::{Drive, Live};
+use crate::exit::Exit;
+use crate::launch::{From, Kit, SETUP_TAB};
+use crate::seats::Seat;
+use crate::wire::Spawn;
+
+const GO_ON: &str = "continue";
+const LAST_LINES: usize = 12;
+
+fn of_its_copy(
+    mut options: SpawnOptions,
+    session: &TaskSession,
+    port: Option<u16>,
+) -> SpawnOptions {
+    for (name, value) in port.map(ade_git::port_env).into_iter().flatten() {
+        options = options.with_env(name, value);
+    }
+    if let Some(home) = std::env::home_dir().filter(|_| session.slot.is_some()) {
+        for (name, value) in ade_git::cache_env(&home) {
+            options = options.with_env(name, value);
+        }
+    }
+    options
+}
+
+pub(super) fn own_checks(asked: &TaskCheck) -> Option<Gates> {
+    match asked {
+        TaskCheck::Project => None,
+        TaskCheck::Own(line) => Some(Gates::of([Check::new(line, line)])),
+        TaskCheck::None => Some(Gates::default()),
+    }
+}
+
+impl Drive {
+    fn port_of(&self, session: &TaskSession) -> Option<u16> {
+        self.ports.get(&session.project_root).copied()
+    }
+
+    fn options(
+        &self,
+        kit: &Kit,
+        session: &TaskSession,
+        conversation: Option<&str>,
+    ) -> Option<SpawnOptions> {
+        let command = match conversation {
+            Some(conversation) => kit.resumes(session, conversation)?,
+            None => kit.starts(session),
+        };
+        let options = SpawnOptions::new(command)
+            .in_directory(&session.project_root)
+            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
+        let mut options = of_its_copy(options, session, self.port_of(session));
+        for (name, value) in &kit.pins {
+            options = options.with_env(name, value);
+        }
+        Some(options)
+    }
+
+    fn is_checked_as_asked(&self, id: QueueTaskId, session: SessionId) {
+        let checks = &self.grounds.checks;
+        match self.task(id).map(|task| own_checks(&task.check)) {
+            Some(Some(own)) => checks.are(session, own),
+            Some(None) | None => checks.are_the_projects(session),
+        }
+    }
+
+    pub(super) fn starts(
+        &mut self,
+        id: QueueTaskId,
+        session: &TaskSession,
+        conversation: Option<&str>,
+        owes: Option<SendWhy>,
+    ) {
+        let Some(outfit) = &self.outfit else {
+            return;
+        };
+        let kit = outfit.kit.for_the_queue();
+        let Some(options) = self.options(&kit, session, conversation) else {
+            return;
+        };
+        self.is_checked_as_asked(id, session.id);
+        let terminal = TerminalId::new();
+        let from = From::Agent(AgentKind::Claude, conversation.map(str::to_owned));
+        let spawn = Spawn::of(terminal, Some(session.id), &options).about(from.about(&options));
+        let tries = self.live.get(&id).map_or(0, |live| live.tries);
+        let live = Live {
+            owes,
+            tries,
+            is_fresh: conversation.is_none(),
+            ..Live::at(terminal, session.id)
+        };
+        self.live.insert(id, live);
+        let own = self.own.clone();
+        self.watches(&spawn, move |cause, _| {
+            let _ = own.send(Word::Ended(id, terminal, cause));
+        });
+    }
+
+    fn watches(&self, spawn: &Spawn, tell: impl FnOnce(Option<Cause>, String) + Send + 'static) {
+        let seats = Arc::clone(&self.desk.seats);
+        if let Err(error) = seats.begins(spawn, None) {
+            return tell(Some(crate::exit::not_opened(&error)), error);
+        }
+        let Some(seat) = seats.seat(spawn.terminal) else {
+            return;
+        };
+        tokio::spawn(async move {
+            let cause = seat.has_ended(&seats.changes).await;
+            tell(cause, seat.last_lines(LAST_LINES));
+        });
+    }
+
+    pub(super) fn sets_up(&mut self, id: QueueTaskId, session: &TaskSession, line: &str) {
+        let Some(outfit) = &self.outfit else {
+            return;
+        };
+        let command = Command::in_login_shell(outfit.kit.shell.as_str(), line);
+        let options = SpawnOptions::new(command).in_directory(&session.project_root);
+        let options = of_its_copy(options, session, self.port_of(session));
+        let about = From::Line(SETUP_TAB.to_owned()).about(&options);
+        let terminal = TerminalId::new();
+        let spawn = Spawn::of(terminal, Some(session.id), &options).about(about);
+        self.live.insert(id, Live::at(terminal, session.id));
+        let own = self.own.clone();
+        self.watches(&spawn, move |cause, last| {
+            let _ = own.send(Word::SetUp(id, cause.map(|_| last)));
+        });
+    }
+
+    pub(super) fn types_for(&mut self, id: QueueTaskId) {
+        let Some(task) = self.task(id).cloned() else {
+            return;
+        };
+        let Some(live) = self.live.get_mut(&id).filter(|live| !live.is_typing) else {
+            return;
+        };
+        let Some(session) = self.sessions.get(&live.session).cloned() else {
+            return;
+        };
+        let has_come = session.heard_at.is_some_and(|heard| heard >= live.since);
+        let Some(why) = live.owes.filter(|_| has_come && !task.step.is_over()) else {
+            return;
+        };
+        if matches!(task.step, QueueStep::Asked | QueueStep::Limited) {
+            return;
+        }
+        let knows_the_task = !live.is_fresh || live.heard.is_some();
+        let words = match knows_the_task && why != SendWhy::Task {
+            true => GO_ON.to_owned(),
+            false => task.text.clone(),
+        };
+        let Some(send) = task.send(why, u32::from(live.tries) + 1, time::now()) else {
+            return;
+        };
+        live.is_typing = true;
+        let (desk, own, terminal) = (self.desk.clone(), self.own.clone(), live.terminal);
+        tokio::spawn(async move {
+            let how = desk.delivers(send, &words, terminal, &session).await;
+            let _ = own.send(Word::Delivered(id, why, how));
+        });
+    }
+
+    fn ends_the_agent(&mut self, id: QueueTaskId) {
+        let Some(live) = self.live.get_mut(&id) else {
+            return;
+        };
+        live.is_let_go = true;
+        self.desk.seats.ends(live.terminal);
+    }
+
+    pub(super) async fn starts_the_agent_anew(&mut self, id: QueueTaskId, owes: SendWhy) {
+        self.ends_the_agent(id);
+        let session = self.live.get(&id).map(|live| live.session);
+        let Some(session) = session.and_then(|id| self.sessions.get(&id).cloned()) else {
+            return;
+        };
+        let has_begun = self.task(id).is_some_and(|task| task.started_at.is_some());
+        let conversation = session.agent_session.clone().filter(|_| has_begun);
+        self.starts(id, &session, conversation.as_deref(), Some(owes));
+    }
+
+    pub(super) async fn gives_up_on_the_start(&mut self, id: QueueTaskId) {
+        self.ends_the_agent(id);
+        self.falls(id, Cause::NotStarted).await;
+    }
+
+    pub(super) async fn has_ended(
+        &mut self,
+        id: QueueTaskId,
+        terminal: TerminalId,
+        cause: Option<Cause>,
+    ) {
+        let is_this = |live: &&Live| live.terminal == terminal;
+        let Some(live) = self.live.get(&id).filter(is_this) else {
+            return;
+        };
+        let (session, is_let_go) = (live.session, live.is_let_go);
+        if self.is_over(id) {
+            self.live.remove(&id);
+            if self.sessions.get(&session).is_some_and(|it| it.is_active()) {
+                self.settles(session, None);
+            }
+            return;
+        }
+        if is_let_go {
+            return;
+        }
+        if self.task(id).map(|task| task.step) == Some(QueueStep::Limited) {
+            self.live.remove(&id);
+            return;
+        }
+        self.falls(id, cause.unwrap_or(Cause::Crashed { code: 0 }))
+            .await;
+        if self.is_over(id) {
+            self.live.remove(&id);
+        }
+    }
+
+    fn is_over(&self, id: QueueTaskId) -> bool {
+        self.task(id).is_none_or(|task| task.step.is_over())
+    }
+
+    async fn falls(&mut self, id: QueueTaskId, cause: Cause) {
+        let (is_gone, why) = (cause == Cause::ConversationGone, cause.clone());
+        let session = self.live.get(&id).map(|live| live.session);
+        let session = session.and_then(|id| self.sessions.get(&id).cloned());
+        let moved = self
+            .moves_with(id, QueueNews::Fell(cause), Some(RunWhy::Mend))
+            .await;
+        let (Some(moved), Some(session)) = (moved, session) else {
+            return;
+        };
+        if moved.task.step == QueueStep::Starting {
+            let owes = moved
+                .sends
+                .or(self.live.get(&id).and_then(|live| live.owes));
+            let conversation = session.agent_session.clone().filter(|_| !is_gone);
+            let has_begun = moved.task.started_at.is_some();
+            let conversation = conversation.filter(|_| has_begun);
+            self.starts(id, &session, conversation.as_deref(), owes);
+        } else if moved.task.step.is_over() {
+            self.settles(session.id, Some(why));
+        }
+    }
+
+    pub(super) fn settles(&mut self, session: SessionId, fell: Option<Cause>) {
+        let Some(known) = self.sessions.get(&session).cloned() else {
+            return;
+        };
+        let (status, note) = match &fell {
+            Some(cause) => (AgentStatus::Failed, cause.told()),
+            None => (AgentStatus::Done, Told::EndedInUsta),
+        };
+        let was_active = known.is_active();
+        let change = SessionChange::Settled {
+            status,
+            note: note.into(),
+            trouble: fell.map(|cause| Trouble::new(cause).cutting_short(was_active)),
+        };
+        self.changes(session, &change);
+    }
+
+    pub(super) async fn goes_on_after_a_limit(&mut self, id: QueueTaskId) {
+        let live = self.live.get(&id);
+        let seat = live.and_then(|live| self.desk.seats.seat(live.terminal));
+        let agent_lives = seat.is_some_and(|seat| seat.is_live());
+        if let Some(session) = self.task(id).and_then(|task| task.session_id) {
+            self.grounds.halts.lets_go_on(session);
+        }
+        let news = QueueNews::GoesOn { agent_lives };
+        let run = (!agent_lives).then_some(RunWhy::Reset);
+        let Some(moved) = self.moves_with(id, news, run).await else {
+            return;
+        };
+        if agent_lives {
+            return;
+        }
+        let session = moved.task.session_id;
+        if let Some(session) = session.and_then(|id| self.sessions.get(&id).cloned()) {
+            let conversation = session.agent_session.clone();
+            self.starts(id, &session, conversation.as_deref(), moved.sends);
+        }
+    }
+}
+
+impl Seat {
+    pub(crate) async fn has_ended(&self, changes: &tokio::sync::Notify) -> Option<Cause> {
+        loop {
+            let changed = changes.notified();
+            if let Some(end) = self.end() {
+                let exit = Exit {
+                    code: end.code,
+                    signal: end.signal,
+                    was_heard: true,
+                    is_young: false,
+                    greeting: None,
+                    said: self.last_lines(LAST_LINES),
+                };
+                return exit.cause();
+            }
+            changed.await;
+        }
+    }
+}

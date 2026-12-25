@@ -116,7 +116,7 @@ impl Cockpit {
                 })
                 .min(ade_git::MOST_FOR_A_PERSON),
             hooks: self.hooks.clone(),
-            store: self.store.clone(),
+            ports: self.lender(),
         })
     }
 
@@ -130,6 +130,7 @@ impl Cockpit {
             .map(|session| session.id)
             .chain(busy)
             .chain(self.slots.arriving.iter().copied())
+            .chain(self.state.queue().keep_their_copies())
             .map(|id| id.to_string())
             .collect();
         Holders::now(in_use)

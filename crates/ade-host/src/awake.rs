@@ -22,14 +22,10 @@ pub(crate) struct Power {
     pub(crate) percent: Option<u8>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Need {
     #[default]
     Nothing,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the queue will wait for a limit with it")
-    )]
     OnlyWhenPlugged,
     Works,
 }
@@ -134,10 +130,6 @@ fn is_low(power: Power, was_low: bool) -> bool {
 }
 
 pub(crate) struct Awake {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the queue will ask whether the battery is low")
-    )]
     pub(crate) stands: watch::Receiver<Stands>,
     keeps: JoinHandle<()>,
 }
@@ -201,6 +193,29 @@ pub(crate) fn who_works(bus: &EventBus) -> watch::Receiver<Need> {
             };
             tell.send_if_modified(|before| std::mem::replace(before, now) != now);
             if tell.is_closed() {
+                break;
+            }
+        }
+    });
+    need
+}
+
+pub(crate) fn who_needs_more(
+    mut one: watch::Receiver<Need>,
+    mut other: watch::Receiver<Need>,
+) -> watch::Receiver<Need> {
+    let (tell, need) = watch::channel(Need::Nothing);
+    tokio::spawn(async move {
+        loop {
+            let (first, second) = (*one.borrow_and_update(), *other.borrow_and_update());
+            let now = first.max(second);
+            tell.send_if_modified(|before| std::mem::replace(before, now) != now);
+            let is_over = tokio::select! {
+                changed = one.changed() => changed.is_err(),
+                changed = other.changed() => changed.is_err(),
+                () = tell.closed() => true,
+            };
+            if is_over {
                 break;
             }
         }

@@ -1214,3 +1214,23 @@ ru = "Порт приложения занят другой программой
 with = ["day", "hour"]
 en = "{day}, {hour}"
 ru = "{day}, {hour}"
+
+[restart_the_host]
+en = "Restart it"
+ru = "Перезапустить"
+
+[host_is_silent]
+en = "The part that runs your agents is silent"
+ru = "Часть Usta с вашими агентами молчит"
+
+[restart_stops_agents]
+en = "A restart stops agents that still run there. Their chats stay and can go on."
+ru = "Перезапуск остановит работающих там агентов. Чаты останутся, их можно продолжить."
+
+[host_is_earlier]
+en = "Your agents run in an earlier Usta"
+ru = "Агенты работают в прежней версии Usta"
+
+[history_opens_after_them]
+en = "Your history opens once they finish. A restart now stops them, their chats stay."
+ru = "История откроется, когда они закончат. Перезапуск остановит их, чаты останутся."

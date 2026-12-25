@@ -1,16 +1,20 @@
 use std::env;
+use std::ffi::OsString;
 use std::io::Write as _;
+use std::iter;
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
 
 use ade_core::{EventBus, journal};
+use ade_host::parent::{RAISED, Watched, watches_over};
 use ade_host::{Place, READY, Stopped, claim_or_find, run, stop};
 use ade_words::{self as say, Tongue};
 use anyhow::{Context as _, bail};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
+const WORKS: &str = "work";
 const IDLE: Duration = Duration::from_secs(60);
 const HELP: &str = "usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version";
 
@@ -37,6 +41,13 @@ fn does(words: &[String]) -> anyhow::Result<()> {
     match words.as_slice() {
         ["--version"] => println!("usta-host {}", env!("CARGO_PKG_VERSION")),
         ["run", "--data", folder, more @ ..] => {
+            let place = with(Place::of(Path::new(folder)), more).context(HELP)?;
+            match place.store {
+                Some(_) => return watches(&words[1..]),
+                None => holds(&place)?,
+            }
+        }
+        [WORKS, "--data", folder, more @ ..] => {
             holds(&with(Place::of(Path::new(folder)), more).context(HELP)?)?;
         }
         ["stop", "--data", folder] => ends(&Place::of(Path::new(folder)))?,
@@ -82,6 +93,30 @@ fn notes_down(folder: Option<&Path>) {
     }
 }
 
+fn watches(words: &[&str]) -> anyhow::Result<()> {
+    let program = env::current_exe()?;
+    let words = iter::once(WORKS).chain(words.iter().copied());
+    let words: Vec<OsString> = words.map(OsString::from).collect();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .context(say::host::no_threads())?;
+    match runtime.block_on(watches_over(&program, &words, is_ready))? {
+        Watched::LeftInOrder => Ok(()),
+        Watched::NeverStood => bail!(say::host::never_stood()),
+        Watched::FellTooOften => bail!(say::host::fell_too_often()),
+    }
+}
+
+fn says_it_was_raised() {
+    if let Some(count) = env::var(RAISED)
+        .ok()
+        .and_then(|falls| falls.parse::<u8>().ok())
+    {
+        tracing::error!(count, "the host fell and is raised again");
+    }
+}
+
 fn holds(place: &Place) -> anyhow::Result<()> {
     let found = claim_or_find(place).context(say::host::no_lock())?;
     let Some(lock) = found else {
@@ -89,6 +124,7 @@ fn holds(place: &Place) -> anyhow::Result<()> {
         return Ok(());
     };
     notes_down(place.journal.as_deref());
+    says_it_was_raised();
     ade_core::ready_to_fork();
     let bus = EventBus::default();
     runtime()?

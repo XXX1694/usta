@@ -36,6 +36,13 @@ pub enum StoreAsk {
     ChangeOver {
         file: PathBuf,
     },
+    LendPort {
+        copy: PathBuf,
+        first: u16,
+    },
+    FreePort {
+        copy: PathBuf,
+    },
     Flush,
 }
 
@@ -52,6 +59,8 @@ impl Store {
                 new,
                 stay,
             } => self.rehouse_sessions(*project, old, new, stay).map(drop),
+            StoreAsk::LendPort { copy, first } => self.lend_port(copy, *first).map(drop),
+            StoreAsk::FreePort { copy } => self.free_port_of(copy),
             StoreAsk::Flush => Ok(()),
             StoreAsk::ChangeOver { file } => self.change_over(file, time::now()).map(drop),
         }

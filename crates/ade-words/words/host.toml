@@ -46,3 +46,11 @@ ru = "Ваш ответ не дошёл до агента"
 [answer_again]
 en = "It still waits. Answer the card again."
 ru = "Он всё ещё ждёт. Ответьте на карточку ещё раз."
+
+[never_stood]
+en = "The host did not start, see the lines above"
+ru = "Хозяин не запустился, причина строкой выше"
+
+[fell_too_often]
+en = "The host fell four times in a row and is left alone"
+ru = "Хозяин упал четыре раза подряд, больше его не поднимаем"

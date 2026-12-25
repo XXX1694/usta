@@ -67,6 +67,7 @@ impl Cockpit {
         if let Some(server) = server {
             self.terminals
                 .update(cx, |terminals, _| terminals.offer_tools(server));
+            self.gives_the_outfit(cx);
         }
     }
 

@@ -20,6 +20,7 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
     let show = || Mend::Reveal(shut.file.clone());
     let again = || Mend::OpenHistory(Opening::Again);
     let anew = || Mend::OpenHistory(Opening::Anew);
+    let with_a_new_host = || Mend::OpenHistory(Opening::WithANewHost);
     let fault = match shut.trouble {
         StoreTrouble::Damaged => Fault::new(
             "history-damaged",
@@ -76,6 +77,22 @@ pub(crate) fn about_history(shut: &Shut) -> Fault {
         )
         .mended_by(again())
         .or_by(show()),
+        StoreTrouble::HostIsSilent => Fault::new(
+            "history-host-silent",
+            IconName::Hourglass,
+            say::fault::host_is_silent,
+            say::fault::restart_stops_agents,
+        )
+        .mended_by(with_a_new_host())
+        .or_by(again()),
+        StoreTrouble::HostIsEarlier => Fault::new(
+            "history-host-earlier",
+            IconName::CircleArrowUp,
+            say::fault::host_is_earlier,
+            say::fault::history_opens_after_them,
+        )
+        .mended_by(again())
+        .or_by(with_a_new_host()),
         StoreTrouble::Unknown => Fault::new(
             "history-unknown",
             IconName::TriangleAlert,
@@ -257,7 +274,7 @@ mod tests {
     use super::super::rules;
     use super::*;
 
-    const EVERY: [StoreTrouble; 8] = [
+    const EVERY: [StoreTrouble; 10] = [
         StoreTrouble::Damaged,
         StoreTrouble::Newer,
         StoreTrouble::Full,
@@ -265,6 +282,8 @@ mod tests {
         StoreTrouble::Busy,
         StoreTrouble::NoRoomForACopy,
         StoreTrouble::NotCopied,
+        StoreTrouble::HostIsSilent,
+        StoreTrouble::HostIsEarlier,
         StoreTrouble::Unknown,
     ];
 

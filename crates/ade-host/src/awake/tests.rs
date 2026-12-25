@@ -162,3 +162,23 @@ async fn who_works_is_heard_from_the_sessions() {
     passes(1).await;
     assert_eq!(*need.borrow(), Need::Nothing);
 }
+
+#[tokio::test(start_paused = true)]
+async fn the_agents_and_the_queue_keep_the_mac_awake_together() {
+    let (agents, queue) = (
+        watch::Sender::new(Need::Nothing),
+        watch::Sender::new(Need::OnlyWhenPlugged),
+    );
+    let need = who_needs_more(agents.subscribe(), queue.subscribe());
+    passes(1).await;
+    assert_eq!(*need.borrow(), Need::OnlyWhenPlugged);
+    agents.send_replace(Need::Works);
+    passes(1).await;
+    assert_eq!(*need.borrow(), Need::Works);
+    queue.send_replace(Need::Nothing);
+    passes(1).await;
+    assert_eq!(*need.borrow(), Need::Works, "an agent is still at work");
+    agents.send_replace(Need::Nothing);
+    passes(1).await;
+    assert_eq!(*need.borrow(), Need::Nothing);
+}

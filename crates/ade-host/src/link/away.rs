@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use ade_core::StoreTrouble;
 use tokio::time::{Instant, sleep_until};
 
 use super::ends::{end_those, held};
@@ -34,6 +35,8 @@ impl Holder {
             Order::Write(ask, answer) => drop(self.speech.asks(ask, answer)),
             Order::Lend(tools) => drop(self.lent.are(tools)),
             Order::StopAll(answer) => drop(answer),
+            Order::Wear(outfit) => drop(self.queue.wears(outfit)),
+            Order::Queue(ask, tell) => drop(self.queue.asks(ask, tell)),
         }
     }
 
@@ -56,6 +59,9 @@ impl Holder {
     pub(super) fn was_tried(&mut self, in_vain: usize, why: &str) {
         if in_vain < TRIES_BEFORE_IT_IS_GONE {
             return;
+        }
+        if !self.is_back {
+            self.speech.is_shut(StoreTrouble::HostIsSilent, why);
         }
         for order in self.unsaid.gives_up_typing() {
             self.is_not_typed(&order);

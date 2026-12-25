@@ -1,4 +1,4 @@
-use ade_core::{Store, TaskSession, Unsent};
+use ade_core::{Store, TaskSession, Unsent, time};
 
 #[test]
 fn unsent_words_are_kept_until_they_are_gone_or_the_session_is() {
@@ -9,6 +9,7 @@ fn unsent_words_are_kept_until_they_are_gone_or_the_session_is() {
         text: "половина мысли".to_owned(),
         is_goal: false,
         queued: vec!["then add tests".to_owned(), "then push".to_owned()],
+        ..Unsent::default()
     };
     {
         let store = Store::open(&path).unwrap();
@@ -30,4 +31,58 @@ fn unsent_words_are_kept_until_they_are_gone_or_the_session_is() {
         store.unsent().unwrap().is_empty(),
         "a late write brings nothing back"
     );
+}
+
+#[test]
+fn a_message_on_its_way_is_not_offered_again_and_not_lost() {
+    let store = Store::open_in_memory().unwrap();
+    let session = TaskSession::new("Totals", "prompt", "/work");
+    store.upsert_session(&session).unwrap();
+    let words = |queued: &[&str]| Unsent {
+        queued: queued.iter().map(|text| (*text).to_owned()).collect(),
+        ..Unsent::default()
+    };
+    let kept = || store.unsent().unwrap().remove(&session.id);
+    assert_eq!(
+        store.message_sets_off(session.id, time::now()).unwrap(),
+        None
+    );
+    store
+        .keep_unsent(session.id, &words(&["one", "two"]))
+        .unwrap();
+    let going = store.message_sets_off(session.id, time::now()).unwrap();
+    let going = going.unwrap();
+    assert_eq!(going.text, "one");
+    assert_eq!(kept().unwrap().queued, ["two"]);
+    let second = store.message_sets_off(session.id, time::now()).unwrap();
+    assert_eq!(second, None, "one at a time");
+
+    store
+        .keep_unsent(session.id, &words(&["two", "three"]))
+        .unwrap();
+    assert_eq!(
+        kept().unwrap().going,
+        Some(going),
+        "a window cannot drop it"
+    );
+    store.message_turns_back(session.id).unwrap();
+    assert_eq!(kept().unwrap(), words(&["one", "two", "three"]));
+
+    store.message_sets_off(session.id, time::now()).unwrap();
+    store.messages_turn_back().unwrap();
+    assert_eq!(kept().unwrap(), words(&["one", "two", "three"]));
+
+    store.message_sets_off(session.id, time::now()).unwrap();
+    store.message_arrived(session.id).unwrap();
+    assert_eq!(kept().unwrap(), words(&["two", "three"]));
+
+    store.message_sets_off(session.id, time::now()).unwrap();
+    store.messages_wait_for_the_person(session.id).unwrap();
+    let held = Unsent {
+        is_held: true,
+        ..words(&["three"])
+    };
+    assert_eq!(kept().unwrap(), held);
+    let next = store.message_sets_off(session.id, time::now()).unwrap();
+    assert_eq!(next, None, "the rest waits for the person");
 }

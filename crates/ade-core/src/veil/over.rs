@@ -8,6 +8,7 @@ use super::values::Values;
 use crate::bus::BusEvent;
 use crate::change::SessionChange;
 use crate::private::is_private;
+use crate::queue::{QueueReason, QueuedTask};
 use crate::trace::{TraceEvent, TracePayload};
 
 pub const HIDDEN: &str = "<hidden, a file with secrets>";
@@ -39,11 +40,25 @@ impl Values {
             BusEvent::Handoff(packet) => BusEvent::Handoff(self.told(packet)),
             BusEvent::Proof(proof) => BusEvent::Proof(self.told(proof)),
             BusEvent::Checkpoint(session, news) => BusEvent::Checkpoint(session, self.told(news)),
+            BusEvent::QueueTask(task) => BusEvent::QueueTask(self.queued(task)),
+            BusEvent::QueueMorning(morning) => BusEvent::QueueMorning(self.told(morning)),
             BusEvent::Change(session, change) if !matches!(*change, SessionChange::Root(_)) => {
                 BusEvent::Change(session, self.told(change))
             }
             other => other,
         }
+    }
+
+    pub fn queued(&self, task: Arc<QueuedTask>) -> Arc<QueuedTask> {
+        let reason = self.told(Arc::new(task.reason.clone()));
+        if *reason == task.reason {
+            return task;
+        }
+        let reason = Option::<QueueReason>::clone(&reason);
+        Arc::new(QueuedTask {
+            reason,
+            ..QueuedTask::clone(&task)
+        })
     }
 
     fn trace(&self, event: Arc<TraceEvent>) -> Arc<TraceEvent> {

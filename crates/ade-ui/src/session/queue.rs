@@ -202,10 +202,15 @@ impl SessionView {
             .update(cx, |cockpit, _| cockpit.note_queued(session, count));
     }
 
-    pub(super) fn hold_queue(&mut self, session: SessionId) {
+    pub(super) fn hold_queue(&mut self, session: SessionId, cx: &mut Context<Self>) {
         if self.queue.pending.contains_key(&session) {
             self.queue.held.insert(session);
+            self.keep_unsent(session, cx);
         }
+    }
+
+    pub(super) fn queue_is_held(&self, session: SessionId) -> bool {
+        self.queue.held.contains(&session)
     }
 
     fn send_queued_now(&mut self, session: SessionId, cx: &mut Context<Self>) {

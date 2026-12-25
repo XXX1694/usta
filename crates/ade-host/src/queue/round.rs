@@ -1,0 +1,248 @@
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+
+use ade_core::{
+    AgentStatus, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, SendWhy,
+    SessionId, TaskSession, time,
+};
+use chrono::{DateTime, TimeDelta, Utc};
+use tokio::task::spawn_blocking;
+
+use super::deliver::Delivered;
+use super::drive::Drive;
+use super::need::need_of;
+use super::places::{Ground, Look};
+use super::sight::Sight;
+use crate::awake::Need;
+
+const STARTS_WITHIN: TimeDelta = TimeDelta::seconds(60);
+const STAYS_FOR: TimeDelta = TimeDelta::seconds(60);
+const MOST_TRIES: u8 = 2;
+
+impl Drive {
+    fn sight<'a>(&'a self, session: &'a TaskSession, now: DateTime<Utc>) -> Sight<'a> {
+        let live = self.live.values().find(|live| live.session == session.id);
+        let seat = live.and_then(|live| self.desk.seats.seat(live.terminal));
+        let has_begun = session.agent_session.is_some();
+        let greeting = (!has_begun)
+            .then(ade_bridge::config_file)
+            .flatten()
+            .and_then(|config| ade_bridge::greeting(&config, &session.project_root));
+        Sight {
+            session,
+            card: self.cards.get(&session.id).map(AsRef::as_ref),
+            last_said: self.said.get(&session.id).map(String::as_str),
+            shows_a_menu: seat.is_some_and(|seat| seat.is_live() && !seat.is_free_for_a_message()),
+            greeting,
+            plan: &self.plan,
+            heard: live.and_then(|live| live.heard),
+            now,
+        }
+    }
+
+    pub(super) async fn goes_round(&mut self) {
+        if !self.rules.paused && self.outfit.is_some() {
+            for (id, rise) in std::mem::take(&mut self.rising) {
+                self.goes_on(id, rise).await;
+            }
+        }
+        let now = time::now();
+        for id in self.tasks.iter().map(|task| task.id).collect::<Vec<_>>() {
+            self.holds_the_line(id, now).await;
+            self.looks_at(id, now).await;
+        }
+        self.types_what_it_owes();
+        self.lets_go_of_who_ended(now);
+        self.lets_the_next_begin(now).await;
+        let is_at_work = |task: &QueuedTask| match task.step {
+            QueueStep::Waiting => !self.rules.paused,
+            step => !step.is_over(),
+        };
+        let has_work = self.tasks.iter().any(is_at_work);
+        self.desk.seats.serve_a_queue(has_work);
+        let need = need_of(&self.tasks, &self.rules, now);
+        let is_news = |known: &mut Need| std::mem::replace(known, need) != need;
+        self.grounds.need.send_if_modified(is_news);
+    }
+
+    async fn looks_at(&mut self, id: QueueTaskId, now: DateTime<Utc>) {
+        let Some(task) = self.task(id) else {
+            return;
+        };
+        let session = task
+            .session_id
+            .and_then(|id| self.sessions.get(&id).cloned());
+        let (Some(session), Some(live)) = (session, self.live.get(&id)) else {
+            return;
+        };
+        if self.has_been_halted(id) {
+            return;
+        }
+        let is_silent = session.heard_at.is_none_or(|heard| heard < live.since);
+        let is_late = task.step == QueueStep::Starting && now - live.since > STARTS_WITHIN;
+        let news = self.sight(&session, now).news(task);
+        if let Some(news) = news {
+            self.moves(id, news).await;
+        } else if is_silent && is_late {
+            self.gives_up_on_the_start(id).await;
+        }
+    }
+
+    pub(super) fn ground<'a>(
+        &'a self,
+        busy: &'a HashSet<PathBuf>,
+        copies: &'a HashMap<ProjectId, usize>,
+        free_space: Option<u64>,
+        now: DateTime<Utc>,
+    ) -> Ground<'a> {
+        Ground {
+            tasks: &self.tasks,
+            rules: &self.rules,
+            plan: &self.plan,
+            plan_is_told: self.is_the_plan_told(),
+            busy,
+            roots: &self.roots,
+            copies,
+            free_space,
+            battery_is_low: self.grounds.stands.borrow().is_low,
+            now,
+        }
+    }
+
+    fn is_the_plan_told(&self) -> bool {
+        let of_the_queue = self.tasks.iter().filter(|task| task.started_at.is_some());
+        let sessions = of_the_queue.filter_map(|task| self.sessions.get(&task.session_id?));
+        let mut had_a_turn = sessions.filter(|session| session.rested_at.is_some());
+        !self.plan.is_empty() || had_a_turn.next().is_none()
+    }
+
+    fn busy(&self) -> HashSet<PathBuf> {
+        let of_the_queue: HashSet<SessionId> = self
+            .tasks
+            .iter()
+            .filter_map(|task| task.session_id)
+            .collect();
+        let others = self.sessions.values().filter(|session| {
+            let is_at_work = matches!(
+                session.agent_status,
+                AgentStatus::Working | AgentStatus::NeedsYou
+            );
+            is_at_work && !of_the_queue.contains(&session.id)
+        });
+        others.map(|session| session.project_root.clone()).collect()
+    }
+
+    fn copies(&self) -> HashMap<ProjectId, usize> {
+        let mut copies = HashMap::new();
+        for task in &self.tasks {
+            let session = task.session_id.and_then(|id| self.sessions.get(&id));
+            let holds = session.is_some_and(|session| session.slot.is_some());
+            if holds && task.holds_its_copy() {
+                *copies.entry(task.project_id).or_default() += 1;
+            }
+        }
+        copies
+    }
+
+    async fn lets_the_next_begin(&mut self, now: DateTime<Utc>) {
+        let Some(outfit) = &self.outfit else {
+            return;
+        };
+        let waiting = self.limited_first();
+        if waiting.is_empty() {
+            return;
+        }
+        let worktrees = outfit.worktrees.clone();
+        let (busy, copies) = (self.busy(), self.copies());
+        let free = spawn_blocking(move || ade_core::disk::free_space(&worktrees)).await;
+        let free = free.ok().flatten();
+        for id in waiting {
+            let Some(task) = self.task(id).cloned() else {
+                continue;
+            };
+            let ground = self.ground(&busy, &copies, free, now);
+            if task.step == QueueStep::Limited {
+                let waits_for_the_plan = task.reason == Some(QueueReason::Reserve);
+                let is_due = waits_for_the_plan || task.continue_at.is_none_or(|at| at <= now);
+                if is_due && !self.rules.paused && ground.may_go_on(&task) {
+                    self.goes_on_after_a_limit(id).await;
+                }
+                continue;
+            }
+            match ground.looks_at(&task) {
+                Look::Goes => self.begins(id).await,
+                Look::Never => drop(self.moves(id, QueueNews::WillNeverBegin).await),
+                Look::Waits(why) if task.reason.as_ref() != Some(&why) => {
+                    self.moves(id, QueueNews::MustWait(why)).await;
+                }
+                Look::Waits(_) => {}
+            }
+        }
+    }
+
+    fn limited_first(&self) -> Vec<QueueTaskId> {
+        let mut order: Vec<&QueuedTask> = self
+            .tasks
+            .iter()
+            .filter(|task| matches!(task.step, QueueStep::Limited | QueueStep::Waiting))
+            .collect();
+        order.sort_by_key(|task| {
+            (
+                task.step == QueueStep::Waiting,
+                task.position,
+                task.created_at,
+            )
+        });
+        order.into_iter().map(|task| task.id).collect()
+    }
+
+    fn types_what_it_owes(&mut self) {
+        let ids: Vec<QueueTaskId> = self.live.keys().copied().collect();
+        for id in ids {
+            self.types_for(id);
+        }
+    }
+
+    pub(super) async fn was_delivered(&mut self, id: QueueTaskId, why: SendWhy, how: Delivered) {
+        let Some(live) = self.live.get_mut(&id) else {
+            return;
+        };
+        live.is_typing = false;
+        match how {
+            Delivered::Heard(at) | Delivered::Before(at) => {
+                live.owes = live.owes.filter(|owed| *owed != why);
+                live.heard = Some(at);
+                self.moves(id, QueueNews::Heard).await;
+            }
+            Delivered::NotFree => {}
+            Delivered::NotHeard => {
+                live.tries += 1;
+                if live.tries < MOST_TRIES {
+                    self.starts_the_agent_anew(id, why).await;
+                } else {
+                    self.moves(id, QueueNews::NotHeard).await;
+                }
+            }
+            Delivered::NotKept(error) => {
+                tracing::error!(%error, "the queue cannot be written, nothing is sent");
+            }
+        }
+    }
+
+    fn lets_go_of_who_ended(&mut self, now: DateTime<Utc>) {
+        let mut ended = Vec::new();
+        for (id, live) in &mut self.live {
+            let task = self.tasks.iter().find(|task| task.id == *id);
+            let since = task.and_then(|task| task.ended_at);
+            let is_stopped = task.is_none_or(|task| task.step == QueueStep::Stopped);
+            let is_past = since.is_some_and(|since| is_stopped || now - since > STAYS_FOR);
+            if (is_past || task.is_none()) && !live.is_let_go {
+                live.is_let_go = true;
+                ended.push(live.terminal);
+            }
+        }
+        for terminal in ended {
+            self.desk.seats.ends(terminal);
+        }
+    }
+}

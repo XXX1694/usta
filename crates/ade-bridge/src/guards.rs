@@ -10,6 +10,7 @@ use tokio::sync::Notify;
 
 use crate::agent::Agent;
 use crate::event::{HookEvent, HookKind};
+use crate::halts::Halts;
 use crate::{orchestrator_guard, secret_guard, window_guard};
 
 const MEETS_IT_WITHIN: Duration = Duration::from_secs(1);
@@ -28,6 +29,7 @@ struct Duties {
 
 pub(crate) struct Guards {
     duties: Arc<Duties>,
+    halts: Halts,
     _listening: Listening,
 }
 
@@ -37,8 +39,13 @@ impl Guards {
         let known = Arc::clone(&duties);
         Self {
             duties,
+            halts: Halts::default(),
             _listening: bus.listen(move |event| learn(&known, event)),
         }
+    }
+
+    pub(crate) fn heeding(self, halts: Halts) -> Self {
+        Self { halts, ..self }
     }
 
     async fn hands_over(&self, session: SessionId) -> bool {
@@ -61,9 +68,15 @@ impl Guards {
     }
 
     pub(crate) async fn refusal(&self, session: SessionId, event: &HookEvent) -> Option<Value> {
+        if matches!(event.kind, HookKind::UserPromptSubmit { .. }) {
+            self.halts.begins_a_turn(session);
+        }
         let HookKind::PreToolUse(call) = &event.kind else {
             return None;
         };
+        if let Some(halt) = self.halts.verdict(session) {
+            return Some(halt);
+        }
         let window = window_guard::verdict(&call.tool_name, &call.tool_input);
         if window.is_some() || !Agent::of(&event.common).is_main() {
             return window;

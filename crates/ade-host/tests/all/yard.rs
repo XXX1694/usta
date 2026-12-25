@@ -1,0 +1,236 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Instant;
+
+use ade_bridge::Forwarder;
+use ade_core::{
+    AgentKind, BusEvent, Project, QueueAsk, QueueDo, QueueDraft, QueueStep, QueueTaskId,
+    QueuedTask, SessionId, Store, StoreAsk, TaskSession, TerminalId, TraceEvent, TracePayload,
+    Unsent, WindowId,
+};
+use ade_host::Letters;
+use ade_host::launch::{From, Kit};
+use ade_host::wire::{LedgerIs, Outfit, Spawn, ToHost, ToWindow};
+use ade_terminal::SpawnOptions;
+
+use crate::house::House;
+use crate::window::{PATIENCE, Window};
+
+const SHELL: &str = "#!/bin/sh\nexec /bin/sh -c \"$4\"\n";
+const AGENT: &str = r#"#!/bin/sh
+hook() {
+  printf '{"hook_event_name":"%s","session_id":"talk-%s","cwd":"%s","permission_mode":"default"%s}' "$2" "$USTA_SESSION" "$PWD" "$3" |
+    '@HOOK@' "$1" "$2"
+}
+stty -echo
+printf '\033[?2004h'
+echo "$PWD $*" >> '@ROOT@/started'
+hook notify SessionStart ',"source":"startup"'
+echo ready
+while IFS= read -r line; do
+  printf '%s\n' "$line" >> '@ROOT@/raw'
+  text="$(printf '%s' "$line" | sed 's/.*200~//; s/.\[201~.*//')"
+  echo "$text" >> '@ROOT@/heard'
+  hook notify UserPromptSubmit ",\"prompt\":\"$text\""
+  case "$text" in
+  *crash*) exit 3 ;;
+  continue) [ ! -e '@ROOT@/falls-again' ] || exit 3 ;;
+  *uses*)
+    printf '{"session_id":"talk","rate_limits":{"five_hour":{"used_percentage":85,"resets_at":%s}}}' "$(($(date +%s) + 7200))" | '@HOOK@' status > /dev/null
+    until hook guard PreToolUse ',"tool_name":"Bash","tool_use_id":"t1","tool_input":{"command":"ls"}' | grep -q '"continue":false'; do sleep 0.2; done
+    continue
+    ;;
+  *leaves*)
+    echo "$text" >> result.txt
+    hook ask Stop ',"last_assistant_message":"It is done"' > /dev/null &
+    until [ -e checking ]; do sleep 0.05; done
+    exit 3
+    ;;
+  *commits*)
+    echo "$text" > kept.txt
+    git add kept.txt
+    git commit -qm "$text"
+    hook ask Stop ',"last_assistant_message":"It is done"' > /dev/null
+    until [ -e '@ROOT@/leave' ]; do sleep 0.05; done
+    exit 0
+    ;;
+  *holds*) while [ ! -e '@ROOT@/let-go' ]; do sleep 0.05; done ;;
+  *asks*) hook ask PermissionRequest ',"tool_name":"Bash","tool_input":{"command":"make harbour"}' >> '@ROOT@/answers' ;;
+  esac
+  echo "$text" >> result.txt
+  while hook ask Stop ',"last_assistant_message":"It is done"' | grep -q '"block"'; do sleep 0.1; done
+done
+"#;
+
+pub struct Yard {
+    pub house: House,
+    pub window: Window,
+    pub shop: Project,
+    seen: Vec<QueuedTask>,
+}
+
+fn executable(file: &Path, text: &str) {
+    fs::write(file, text).unwrap();
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn git(folder: &Path, args: &[&str]) {
+    let done = Command::new("git").current_dir(folder).args(args).output();
+    let done = done.unwrap();
+    assert!(done.status.success(), "{args:?}: {done:?}");
+}
+
+pub fn a_folder_with_a_shop() -> (tempfile::TempDir, Project) {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().canonicalize().unwrap();
+    let shop = root.join("shop");
+    fs::create_dir(&shop).unwrap();
+    git(&shop, &["init", "-q", "-b", "main"]);
+    git(&shop, &["config", "user.name", "Somebody"]);
+    git(&shop, &["config", "user.email", "somebody@example.com"]);
+    fs::write(shop.join("total.txt"), "12\n").unwrap();
+    git(&shop, &["add", "."]);
+    git(&shop, &["commit", "-qm", "first"]);
+    let hook = Forwarder::at(folder.path()).script.display().to_string();
+    let agent = AGENT.replace("@HOOK@", &hook);
+    let agent = agent.replace("@ROOT@", &root.display().to_string());
+    executable(&root.join("claude"), &agent);
+    executable(&root.join("shell"), SHELL);
+    let shop = Project::new("shop", &shop);
+    let store = Store::open(&folder.path().join("usta.db")).unwrap();
+    store.upsert_project(&shop).unwrap();
+    (folder, shop)
+}
+
+fn outfit(folder: &Path) -> Outfit {
+    let root = folder.canonicalize().unwrap();
+    let mut kit = Kit::plain(root.join("shell").display().to_string());
+    kit.claude = root.join("claude").display().to_string();
+    Outfit {
+        kit,
+        worktrees: root.join("worktrees"),
+    }
+}
+
+impl Yard {
+    pub async fn opens() -> Self {
+        let (folder, shop) = a_folder_with_a_shop();
+        Self::over(folder, shop).await
+    }
+
+    pub async fn over(folder: tempfile::TempDir, shop: Project) -> Self {
+        let house = House::keeping(folder).await;
+        let mut window = house.lets_in(WindowId::new()).await;
+        let mut ledger = window.welcome.ledger.clone();
+        while ledger != LedgerIs::Open {
+            if let ToWindow::Ledger(told) = window.hears().await {
+                ledger = told;
+            }
+        }
+        window
+            .says(ToHost::Outfit(outfit(house.folder.path())))
+            .await;
+        window.says(ToHost::TellTheLiving).await;
+        Self {
+            house,
+            window,
+            shop,
+            seen: Vec::new(),
+        }
+    }
+
+    pub async fn begins_a_chat(&mut self) -> TaskSession {
+        let session = TaskSession::new("Totals", "", &self.shop.root).with_project(self.shop.id);
+        let told = BusEvent::Session(Arc::new(session.clone()));
+        let told = Letters::default().writes(&told).unwrap();
+        self.window.says(told).await;
+        let kit = outfit(self.house.folder.path()).kit;
+        let options = SpawnOptions::new(kit.starts(&session))
+            .in_directory(&session.project_root)
+            .with_env(ade_bridge::SESSION_VARIABLE, session.id.to_string());
+        let about = From::Agent(AgentKind::Claude, None).about(&options);
+        let spawn = Spawn::of(TerminalId::new(), Some(session.id), &options).about(about);
+        self.window.says(ToHost::Spawn(spawn)).await;
+        session
+    }
+
+    pub async fn keeps(&mut self, number: u64, session: SessionId, words: Unsent) {
+        let ask = StoreAsk::Unsent { session, words };
+        self.window.says(ToHost::Write(number, ask)).await;
+        while self.window.hears().await != ToWindow::Written(number, None) {}
+    }
+
+    pub fn at(&self, name: &str) -> PathBuf {
+        self.house.folder.path().join(name)
+    }
+
+    pub fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.at(name)).unwrap_or_default()
+    }
+
+    pub fn draft(&self, text: &str) -> QueueDraft {
+        QueueDraft::new(self.shop.id, text)
+    }
+
+    pub async fn asks(&mut self, wants: QueueDo) {
+        self.window.says(ToHost::Queue(QueueAsk::new(wants))).await;
+    }
+
+    pub async fn adds(&mut self, draft: QueueDraft) -> QueueTaskId {
+        let text = draft.text.clone();
+        self.asks(QueueDo::Add(draft)).await;
+        let named = |task: &QueuedTask| task.text == text;
+        self.until("the task to be in the queue", named).await.id
+    }
+
+    async fn hears(&mut self) -> Option<TraceEvent> {
+        let ToWindow::Event(written) = self.window.hears().await else {
+            return None;
+        };
+        match ade_core::wire::read(&written).unwrap() {
+            BusEvent::QueueTask(task) => {
+                self.seen.push(QueuedTask::clone(&task));
+                None
+            }
+            BusEvent::Trace(row) => Some(TraceEvent::clone(&row)),
+            _ => None,
+        }
+    }
+
+    pub async fn until(&mut self, what: &str, is_so: impl Fn(&QueuedTask) -> bool) -> QueuedTask {
+        let begun = Instant::now();
+        loop {
+            if let Some(found) = self.seen.iter().rev().find(|task| is_so(task)) {
+                return found.clone();
+            }
+            assert!(begun.elapsed() < PATIENCE, "{what}: {:#?}", self.seen);
+            self.hears().await;
+        }
+    }
+
+    pub async fn is_in(&mut self, id: QueueTaskId, step: QueueStep) -> QueuedTask {
+        let what = format!("the task to be in {step:?}");
+        self.until(&what, |task| task.id == id && task.step == step)
+            .await
+    }
+
+    pub fn steps_of(&self, id: QueueTaskId) -> Vec<QueueStep> {
+        let own = self.seen.iter().filter(|task| task.id == id);
+        let mut steps: Vec<QueueStep> = own.map(|task| task.step).collect();
+        steps.dedup();
+        steps
+    }
+
+    pub async fn shows_a_card(&mut self) -> TraceEvent {
+        loop {
+            if let Some(row) = self.hears().await
+                && matches!(row.payload, TracePayload::Permission { decision: None, .. })
+            {
+                return row;
+            }
+        }
+    }
+}
