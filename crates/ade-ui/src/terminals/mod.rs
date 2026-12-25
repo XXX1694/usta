@@ -5,7 +5,7 @@ mod run;
 mod version;
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ade_core::{ProjectId, SessionId};
 use ade_terminal::{Command, default_shell};
@@ -116,6 +116,7 @@ pub enum TerminalsEvent {
 pub struct Terminals {
     docks: HashMap<SessionId, Dock>,
     shared_caches: HashSet<SessionId>,
+    ports: HashMap<PathBuf, u16>,
     next: u64,
     shell: String,
     tools: Option<ToolServer>,
@@ -138,6 +139,7 @@ impl Terminals {
         Self {
             docks: HashMap::new(),
             shared_caches: HashSet::new(),
+            ports: HashMap::new(),
             next: 1,
             shell: shell.into(),
             tools: None,
@@ -258,6 +260,10 @@ impl Terminals {
             dock.active = dock.neighbour_of(at);
         }
         cx.notify();
+    }
+
+    pub(crate) fn lend_port(&mut self, copy: &Path, first: u16) {
+        self.ports.insert(copy.to_owned(), first);
     }
 
     pub fn forget(&mut self, session: SessionId, cx: &mut Context<Self>) {

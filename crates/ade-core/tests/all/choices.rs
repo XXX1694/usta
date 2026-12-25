@@ -147,7 +147,8 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  DROP TRIGGER deleted_session_event;
                  DROP TRIGGER deleted_session_activity;
                  DROP TRIGGER deleted_session_handoff;
-                 DROP TABLE deleted_sessions;",
+                 DROP TABLE deleted_sessions;
+                 DROP TABLE copy_ports;",
             )
             .unwrap();
         connection.pragma_update(None, "user_version", 5).unwrap();
@@ -155,7 +156,7 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 12);
+    assert_eq!(store.schema_version().unwrap(), 13);
     let kept = store.session(session.id).unwrap().unwrap();
     assert_eq!(kept, session);
     assert_eq!(kept.effort, None);

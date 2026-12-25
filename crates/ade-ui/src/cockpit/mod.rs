@@ -9,6 +9,7 @@ mod choices;
 mod commands;
 mod commits;
 mod devices;
+mod door;
 mod earlier;
 mod exits;
 mod farewell;
@@ -29,6 +30,7 @@ mod manage;
 mod navigation;
 mod outlived;
 mod pages;
+mod ports;
 mod questions;
 mod readiness;
 mod rehouse;
@@ -145,6 +147,7 @@ pub struct Cockpit {
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ports: ports::Ports,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
@@ -204,6 +207,7 @@ impl Cockpit {
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ports: ports::Ports::default(),
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),

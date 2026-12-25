@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_bridge::Installer;
-use ade_core::{SessionId, time};
-use ade_git::{CommitId, GitError, Holders, MergeOutcome, OnlyHere, Pool, Slot};
+use ade_core::{SessionId, Store, StoreError, time};
+use ade_git::{CommitId, GitError, Holders, Lent, MergeOutcome, OnlyHere, Pool, Slot};
 use chrono::Local;
 use gpui_kit::Context;
 
@@ -24,6 +25,7 @@ pub(super) struct Yard {
     pub(super) home: PathBuf,
     pub(super) limit: u8,
     pub(super) hooks: Option<Installer>,
+    pub(super) store: Option<Arc<Store>>,
 }
 
 impl Yard {
@@ -39,6 +41,23 @@ impl Yard {
     }
 }
 
+impl Yard {
+    fn port_of(&self, worktree: &Path) -> Option<Lent> {
+        let lent = ade_git::port_of(self.store.as_ref()?, worktree);
+        lent.unwrap_or_else(|error| {
+            tracing::warn!(%error, "the worktree got no port");
+            None
+        })
+    }
+
+    pub(super) fn frees_the_ports(&self) {
+        let freed = self.store.as_deref().map(ade_git::free_ports_of_the_gone);
+        if let Some(Err::<(), StoreError>(error)) = freed {
+            tracing::warn!(%error, "the ports of removed worktrees were not freed");
+        }
+    }
+}
+
 impl Cockpit {
     pub(super) fn settle_slot(
         &mut self,
@@ -48,6 +67,9 @@ impl Cockpit {
         equipped.map(|equipped| {
             if let Some(trouble) = equipped.without_hooks {
                 self.report(trouble, cx);
+            }
+            if let Some(port) = equipped.port {
+                self.lends(&equipped.slot.path, port, cx);
             }
             equipped.slot
         })
@@ -72,6 +94,7 @@ fn base_of(root: &Path) -> Result<String, GitError> {
 
 pub(super) struct Equipped {
     slot: Slot,
+    port: Option<Lent>,
     without_hooks: Option<Trouble>,
 }
 
@@ -93,6 +116,7 @@ fn equip(slot: Slot, yard: &Yard) -> Equipped {
         failed
     });
     Equipped {
+        port: yard.port_of(&slot.path),
         slot,
         without_hooks,
     }
