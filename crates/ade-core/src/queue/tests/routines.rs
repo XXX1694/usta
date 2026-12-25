@@ -5,7 +5,7 @@ use chrono::{
 
 use crate::ids::{ProjectId, RoutineId};
 use crate::queue::{
-    Called, DraftRefused, QueueDraft, QueueReason, QueueStep, Routine, RoutineDays, RoutineDraft,
+    DraftRefused, Due, QueueDraft, QueueReason, QueueStep, Routine, RoutineDays, RoutineDraft,
     TaskAfter, TaskPlace,
 };
 
@@ -109,7 +109,7 @@ fn what_the_mac_slept_through_is_told_once_and_not_caught_up_with() {
     let every = routine(RoutineDays::Every, (9, 0), "2027-01-04T09:00:00Z");
     let called = |now: &str| every.called(utc(now), &Harbour, false);
     assert_eq!(called("2027-01-05T07:59:00Z"), None, "not yet");
-    let in_time = Called {
+    let in_time = Due {
         runs: Some(utc("2027-01-05T08:00:00Z")),
         skipped: Vec::new(),
     };
@@ -117,12 +117,12 @@ fn what_the_mac_slept_through_is_told_once_and_not_caught_up_with() {
         assert_eq!(called(now), Some(in_time.clone()), "{now}");
     }
     let last = utc("2027-01-11T08:00:00Z");
-    let slept = Called {
+    let slept = Due {
         runs: None,
         skipped: vec![(last, QueueReason::Missed(7))],
     };
     assert_eq!(called("2027-01-11T12:00:00Z"), Some(slept));
-    let woke_in_time = Called {
+    let woke_in_time = Due {
         runs: Some(last),
         skipped: vec![(utc("2027-01-10T08:00:00Z"), QueueReason::Missed(6))],
     };

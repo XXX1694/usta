@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::{Call, QueueDraft, QueueReason, QueueStep};
+use super::{OnSchedule, QueueDraft, QueueReason, QueueStep};
 use crate::ids::{ProjectId, QueueTaskId, SessionId};
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
@@ -72,7 +72,7 @@ pub struct QueuedTask {
     #[serde(default)]
     pub again_of: Option<QueueTaskId>,
     #[serde(default)]
-    pub call: Option<Call>,
+    pub call: Option<OnSchedule>,
     #[serde(default)]
     pub continue_at: Option<DateTime<Utc>>,
     #[serde(default)]

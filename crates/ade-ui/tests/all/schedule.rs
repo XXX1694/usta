@@ -233,8 +233,8 @@ fn a_finding_is_read_in_the_morning(cx: &mut TestAppContext) {
     ] {
         let row = ids::queue_over(task.id);
         cx.update(|window, _| {
-            let row = window.try_find(row).expect("its row");
-            let said = format!("{row:?}");
+            let row = window.find(row);
+            let said = row.label().unwrap_or_default();
             assert!(said.contains(words), "{said}");
         });
     }

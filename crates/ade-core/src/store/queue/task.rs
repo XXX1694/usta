@@ -2,7 +2,7 @@ use rusqlite::{Connection, Row, named_params};
 
 use crate::error::StoreError;
 use crate::ids::QueueTaskId;
-use crate::queue::{AfterRule, Call, QueuedTask, TaskAfter, TaskCheck, TaskPlace};
+use crate::queue::{AfterRule, OnSchedule, QueuedTask, TaskAfter, TaskCheck, TaskPlace};
 use crate::store::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
 
 const COLUMNS: &str = "id, position, project_id, text, place, place_of, check_kind, own_check, \
@@ -186,13 +186,13 @@ fn after(row: &Row<'_>) -> Result<TaskAfter, StoreError> {
     }
 }
 
-fn call(row: &Row<'_>) -> Result<Option<Call>, StoreError> {
+fn call(row: &Row<'_>) -> Result<Option<OnSchedule>, StoreError> {
     let routine = optional_id(
         "queue_tasks.routine_id",
         text(row, "routine_id")?.as_deref(),
     )?;
     let called = routine.zip(at(row, "due_at")?);
-    Ok(called.map(|(routine, due)| Call { routine, due }))
+    Ok(called.map(|(routine, due)| OnSchedule { routine, due }))
 }
 
 fn read(row: &Row<'_>) -> Result<QueuedTask, StoreError> {

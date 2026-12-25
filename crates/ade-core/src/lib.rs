@@ -95,8 +95,8 @@ pub use program::{
 pub use project::{Project, Surface, reordered};
 pub use proof::{Ended, Evidence, Proof, ProvenChange, ProvenCheck, SeenOnDevice, Tone};
 pub use queue::{
-    AfterRule, Call, Called, Cost, DraftRefused, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move,
-    NotNow, Notice, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft,
+    AfterRule, Cost, DraftRefused, Due, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow,
+    Notice, OnSchedule, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft,
     QueueNews, QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES,
     Routine, RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, TaskAfter,
     TaskCheck, TaskPlace, may_be_removed,

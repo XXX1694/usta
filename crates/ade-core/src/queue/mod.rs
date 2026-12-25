@@ -18,7 +18,7 @@ pub use draft::{DraftRefused, QueueDraft, may_be_removed};
 pub use morning::{Cost, Facts, Morning, Notice, Outcome};
 pub use moves::{MOST_RESETS, Move, NotNow, QueueNews};
 pub use reason::QueueReason;
-pub use routine::{Call, Called, Routine, RoutineDays, RoutineDraft};
+pub use routine::{Due, OnSchedule, Routine, RoutineDays, RoutineDraft};
 pub use rules::{MOST_AT_ONCE, PlanSeen, PlanWindow, QueueRules, RESERVES};
 pub use runs::{PlanSpent, QueueRun, RunWhy};
 pub use sends::{QueueSend, SendState, SendWhy};

@@ -81,7 +81,7 @@ impl RoutineDraft {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Call {
+pub struct OnSchedule {
     pub routine: RoutineId,
     pub due: DateTime<Utc>,
 }
@@ -96,7 +96,7 @@ pub struct Routine {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Called {
+pub struct Due {
     pub runs: Option<DateTime<Utc>>,
     pub skipped: Vec<(DateTime<Utc>, QueueReason)>,
 }
@@ -170,13 +170,13 @@ impl Routine {
         now: DateTime<Utc>,
         zone: &Z,
         still_goes: bool,
-    ) -> Option<Called> {
+    ) -> Option<Due> {
         if !self.is_on || self.since >= now {
             return None;
         }
         let mut all = self.missed_until(now, zone);
         let last = all.pop()?;
-        let mut called = Called::default();
+        let mut called = Due::default();
         if now - last > STILL_IN_TIME {
             all.push(last);
         } else if still_goes {
@@ -201,7 +201,7 @@ impl Routine {
     ) -> QueuedTask {
         let routine = self.id;
         QueuedTask {
-            call: Some(Call { routine, due }),
+            call: Some(OnSchedule { routine, due }),
             ..QueuedTask::new(draft, position, at)
         }
     }
@@ -238,7 +238,7 @@ impl QueuedTask {
             }
             _ => return None,
         };
-        let call = self.call.map(|call| Call { due, ..call })?;
+        let call = self.call.map(|call| OnSchedule { due, ..call })?;
         Some(Self {
             reason: Some(reason),
             call: Some(call),
