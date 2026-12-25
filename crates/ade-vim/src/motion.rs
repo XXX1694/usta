@@ -43,6 +43,7 @@ pub(crate) enum Motion {
     LineStart,
     FirstLetter,
     LineEnd,
+    LastLetter,
     FirstOfLinesBelow,
     FirstOfLinesAbove,
     ToTheTop,
@@ -132,6 +133,14 @@ impl Motion {
                     times => below(text, at, times - 1)?,
                 };
                 onto(asked.at_the_end(text, line))
+            }
+            Motion::LastLetter => {
+                let line = match times {
+                    1 => text.line_start(at),
+                    times => below(text, at, times - 1)?,
+                };
+                let written = text.0[line..text.line_end(line)].trim_end();
+                onto(text.stays(line + written.len()))
             }
             Motion::ToTheTop => lines(text.first_letter(text.line_numbered(times))),
             Motion::ToTheBottom => lines(text.first_letter(match asked.count {

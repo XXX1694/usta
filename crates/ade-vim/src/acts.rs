@@ -41,6 +41,17 @@ impl Operator {
     }
 }
 
+impl Operator {
+    pub(crate) fn is_doubled_by(self, key: Key) -> bool {
+        match self {
+            Operator::Lower => key == Key::Letter('u'),
+            Operator::Upper => key == Key::Letter('U'),
+            Operator::Swap => key == Key::Letter('~'),
+            _ => Self::of(key) == Some(self),
+        }
+    }
+}
+
 fn swapped(letter: char) -> String {
     match letter.is_uppercase() {
         true => letter.to_lowercase().collect(),

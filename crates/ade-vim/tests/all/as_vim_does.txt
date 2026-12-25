@@ -459,3 +459,17 @@ one t|wo\n	ylP	one t|wwo\n
   |one\n	ccx<CR>y<Esc>	  x\n  |y\n
 |one\n	otwo<CR>three<Esc>	one\ntwo\nthre|e\n
 |one\n	2otwo<CR>three<Esc>	one\ntwo\nthree\ntwo\nthre|e\n
+o|ne two  \nx\n	g_	one tw|o  \nx\n
+|one two  \nx\n	dg_	|  \nx\n
+|one  \ntwo  \n	2g_	one  \ntw|o  \n
+ONE T|WO\n	guu	|one two\n
+one T|wo\n	g~~	|ONE tWO\n
+|one\ntwo\nthree\n	2gUU	|ONE\nTWO\nthree\n
+one T|wo\n	gUgU	|ONE TWO\n
+|one\ntwo\n	gUUj.	ONE\n|TWO\n
+f(a, (b|b))\n	vi(i(d	f(|)\n
+f(a, (b|b))\n	vi(a(d	f(a, |)\n
+f(a, {b, (c|)})\n	va(a{a(d	|f\n
+f(a, (b|))\n	va(oy	f(a, |(b))\n
+|one two  \n	$x	one two| \n
+|one \n	v$d	|\n

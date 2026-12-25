@@ -43,7 +43,7 @@ impl Vim {
         let is_known = found
             .as_ref()
             .is_some_and(|found| Some(&found.place) == chosen.as_ref());
-        let found = match is_known && self.is_visual() {
+        let found = match is_known && self.is_visual() && self.anchor != hand.at {
             true => around(times + 1),
             false => found,
         };

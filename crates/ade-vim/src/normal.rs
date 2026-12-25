@@ -205,7 +205,11 @@ impl Vim {
         if let Some(operator) = Operator::of(key) {
             return self.takes_an_operator(operator, hand);
         }
-        if self.pending.operator.is_some() {
+        if let Some(operator) = self.pending.operator {
+            if operator.is_doubled_by(key) {
+                self.takes_the_same_operator(operator, hand);
+                return false;
+            }
             return match key {
                 Key::Letter(kind @ ('i' | 'a')) => self.waits_for(Waits::Object {
                     is_whole: kind == 'a',
@@ -244,7 +248,7 @@ impl Vim {
             Key::Letter('E') => Motion::WordEndBack { is_big: true },
             Key::Letter('j') => Motion::Down,
             Key::Letter('k') => Motion::Up,
-            Key::Letter('_') => Motion::LineEnd,
+            Key::Letter('_') => Motion::LastLetter,
             Key::Letter('d') => {
                 hand.asks.push(Ask::Definition);
                 return false;
