@@ -341,5 +341,6 @@ pub fn minute(now: DateTime<Utc>) -> Staged {
         turns,
         left_at: None,
         player: Player::new(tellers, lead, STAR.cues).waiting_for(&STAR),
+        returns: super::Returns::default(),
     }
 }
