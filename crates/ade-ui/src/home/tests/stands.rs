@@ -274,6 +274,8 @@ fn a_change_with_a_step_left_is_ready_and_says_what_is_left(cx: &mut TestAppCont
     );
     assert_eq!(desk.sentence(), "Nothing needs you. One ready.");
     assert_eq!(desk.row_words(left.id), "Count the total|1 step left");
+    let answered = "What is a trip|Answered, 1 step left";
+    assert_eq!(desk.row_words(asked.id), answered, "it changed nothing");
     assert!(desk.sees(ids::home_review(left.id)));
 }
 
@@ -315,7 +317,7 @@ fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
     works.diff.removed = 10;
     works.diff.files = 2;
     let asks = desk.session("Rename it", AgentStatus::Working);
-    desk.hears(vec![told(&works), told(&asks)]);
+    desk.hears(vec![told(&works), edited(&works), told(&asks)]);
     desk.pass(RESTED);
     let said = desk.cx.update(|window, _| {
         let drawn = texts(window);
