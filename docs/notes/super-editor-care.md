@@ -8,3 +8,4 @@
 
 - The line at the foot of the tree also says where a carried file is now: «README.md is in lib now · Take back».
 - ⌘⌫ clears the filter while there is one.
+- 2026-12-26. The tree used to stand one file behind: the page told what is in front while it was being drawn, and GPUI calls nobody then. It is told after the drawing now.
