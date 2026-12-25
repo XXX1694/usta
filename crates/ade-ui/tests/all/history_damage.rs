@@ -9,6 +9,7 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::settings::click;
 use crate::support::stored::{Stand, files, stand, stand_at_a_host};
+use crate::support::wakeups::let_cards_rest;
 use crate::support::{self, frame, wait_until};
 
 pub fn hurt(file: &Path) {
@@ -64,7 +65,7 @@ fn damage_met_while_reading_is_told_once_in_plain_words(cx: &mut TestAppContext)
     );
     let toasts = cx.update(|_, cx| toasts::shown(cx));
     assert!(toasts.is_empty(), "said twice");
-    frame(cx);
+    let_cards_rest(cx);
     click(ids::BAR_FAULT, cx);
     click(ids::STRIP_CLOSE, cx);
     assert_eq!(told(cx), None, "it may be put away");
