@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use ade_files::{Basis, Choice, Clash, Meeting, Piece, SavedText, meet};
+use ade_files::{Basis, Choice, Clash, Meeting, Met, Piece, Span, Spans, meet};
 
 use crate::support::{Dice, Room, opened, put};
 
@@ -323,20 +323,57 @@ fn settled_place_by_place_it_ends_and_keeps_what_was_chosen() {
     println!("{clashes} clashes, {as_told_at_once} gave the same text in steps and at once");
 }
 
+fn mine_back(met: &Met, now: &str) -> Option<(String, usize, bool)> {
+    let over = met.overwritten.as_ref()?;
+    let spans = over.places.iter().map(|place| Span {
+        old: place.now.clone(),
+        new: place.mine.clone(),
+    });
+    let back = Spans::new(spans.collect(), now).unwrap();
+    Some((back.apply(now).unwrap(), over.places.len(), over.is_kept))
+}
+
 #[test]
-fn the_answer_says_what_became_of_the_text_one_has_saved() {
-    let first = "one\ntwo\nthree\n";
-    let mine = "one\nmy hour\nthree\n";
+fn a_saved_text_that_was_written_over_is_told_and_can_be_put_back() {
+    let first = "one\ntwo\nthree\nfour\nfive\n";
+    let mine = "one\nmy hour\nthree\nfour\nfive\nmy end\n";
     for (name, theirs, wanted) in [
-        ("total.txt", "one\ntwo\nthree\ntheirs\n", SavedText::Kept),
-        (".env", "one\ntwo\nthree\ntheirs\n", SavedText::OnlyHere),
         (
             "total.txt",
-            "one\nmy hour\nthree\ntheirs\n",
-            SavedText::Stands,
+            "one\ntwo\nthree\nFOUR\nfive\n",
+            Some((mine.replace("four", "FOUR"), 2)),
         ),
-        (".env", "zero\none\nmy hour\nthree\n", SavedText::Stands),
-        ("total.txt", mine, SavedText::Stands),
+        (
+            ".env",
+            "one\ntwo\nthree\nFOUR\nfive\n",
+            Some((mine.replace("four", "FOUR"), 2)),
+        ),
+        (
+            "total.txt",
+            "one\nhis\nthree\nfour\nfive\n",
+            Some((mine.to_owned(), 2)),
+        ),
+        (
+            "total.txt",
+            "one\nmy hour\nthree\nfour\nfive\n",
+            Some((mine.to_owned(), 1)),
+        ),
+        (
+            "total.txt",
+            "one\nmy hour, longer\nthree\nfour\nfive\nmy end\n",
+            None,
+        ),
+        (
+            "total.txt",
+            "zero\none\nmy hour\nthree\nFOUR\nfive\nmy end\n",
+            None,
+        ),
+        (
+            ".env",
+            "one\nmy hour\nthree\nfour\nfive\nmy end\nhis end\n",
+            None,
+        ),
+        ("total.txt", mine, None),
     ] {
         let room = Room::new();
         let kept = room.kept();
@@ -346,11 +383,43 @@ fn the_answer_says_what_became_of_the_text_one_has_saved() {
         let basis = before.saved(mine.into(), saved.stamp);
         fs::write(&path, theirs).unwrap();
         let met = basis.meets(&path, mine, &opened(&path), &kept);
-        assert_eq!(met.saved_text, wanted, "{name}: {theirs:?}");
-        let is_same = matches!(met.meeting, Meeting::Same);
-        assert_eq!(is_same, theirs == mine);
+        let wanted = wanted.map(|(text, places)| (text, places, name != ".env"));
+        assert_eq!(mine_back(&met, theirs), wanted, "{name}: {theirs:?}");
         let found = Basis::found(&opened(&path));
         let met = found.meets(&path, "x", &opened(&path), &kept);
-        assert_eq!(met.saved_text, SavedText::Stands);
+        assert!(met.overwritten.is_none(), "it was not saved here");
     }
+}
+
+#[test]
+fn after_two_saves_in_a_row_a_text_from_before_either_is_told() {
+    let texts = ["a\nb\nc\n", "a\nfirst\nc\n", "a\nsecond\nc\n"];
+    for (stale, wanted) in [(texts[0], true), (texts[1], true), (texts[2], false)] {
+        let room = Room::new();
+        let kept = room.kept();
+        let path = room.file("total.txt", texts[0]);
+        let mut basis = Basis::found(&opened(&path));
+        for text in &texts[1..] {
+            let saved = put(&path, &opened(&path), text, &kept).unwrap();
+            basis = basis.saved((*text).into(), saved.stamp);
+        }
+        fs::write(&path, format!("{stale}his\n")).unwrap();
+        let met = basis.meets(&path, texts[2], &opened(&path), &kept);
+        assert_eq!(met.overwritten.is_some(), wanted, "{stale:?}");
+    }
+}
+
+#[test]
+fn a_large_file_that_became_what_it_was_is_told_whole() {
+    let first = "the same line of a large file\n".repeat(80_000);
+    let mine = format!("my hour\n{first}");
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file("total.txt", &first);
+    let before = Basis::found(&opened(&path));
+    let saved = put(&path, &opened(&path), &mine, &kept).unwrap();
+    let basis = before.saved(mine.as_str().into(), saved.stamp);
+    fs::write(&path, &first).unwrap();
+    let met = basis.meets(&path, &mine, &opened(&path), &kept);
+    assert_eq!(mine_back(&met, &first), Some((mine, 1, true)));
 }

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::form::{Encoding, Ends, Form};
 use crate::kept::Kept;
-use crate::meet::{Meeting, meet};
+use crate::meet::{Meeting, given_back, meet};
 use crate::open::Opened;
 use crate::stamp::Stamp;
 
@@ -17,6 +17,7 @@ pub struct Basis {
     pub stamp: Stamp,
     is_ours: bool,
     before: Option<Arc<str>>,
+    by_others: Option<Arc<str>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -30,14 +31,19 @@ pub(crate) struct Told {
 #[derive(Debug)]
 pub struct Met {
     pub meeting: Meeting,
-    pub saved_text: SavedText,
+    pub overwritten: Option<Overwritten>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SavedText {
-    Stands,
-    Kept,
-    OnlyHere,
+#[derive(Debug)]
+pub struct Overwritten {
+    pub places: Vec<WrittenOver>,
+    pub is_kept: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WrittenOver {
+    pub now: Range<usize>,
+    pub mine: String,
 }
 
 impl Basis {
@@ -48,6 +54,7 @@ impl Basis {
             stamp: opened.stamp.clone(),
             is_ours: false,
             before: None,
+            by_others: Some(opened.text.clone()),
         }
     }
 
@@ -58,6 +65,7 @@ impl Basis {
             stamp,
             is_ours: true,
             before: Some(self.text.clone()),
+            by_others: self.by_others.clone(),
         }
     }
 
@@ -68,7 +76,7 @@ impl Basis {
     pub fn meets(&self, path: &Path, ours: &str, now: &Opened, kept: &Kept) -> Met {
         Met {
             meeting: meet(&self.text, ours, &now.text),
-            saved_text: self.what_became_of_it(path, now, kept),
+            overwritten: self.overwritten(path, now, kept),
         }
     }
 
@@ -76,17 +84,21 @@ impl Basis {
         Some(meet(self.before.as_ref()?, ours, &late.text))
     }
 
-    fn what_became_of_it(&self, path: &Path, now: &Opened, kept: &Kept) -> SavedText {
-        let before = self.before.as_deref().filter(|_| self.is_ours);
-        let is_taken = before.is_some_and(|before| takes_back(before, &self.text, &now.text));
-        if !is_taken {
-            return SavedText::Stands;
-        }
+    fn overwritten(&self, path: &Path, now: &Opened, kept: &Kept) -> Option<Overwritten> {
+        let earlier = [&self.by_others, &self.before].into_iter().flatten();
+        let mut places = earlier
+            .filter(|_| self.is_ours)
+            .map(|earlier| given_back(earlier, &self.text, &now.text));
+        let places = places.find(|places| !places.is_empty())?;
+        let places = places.into_iter().map(|place| WrittenOver {
+            now: place.theirs,
+            mine: self.text[place.ours].to_owned(),
+        });
         let bytes = self.form.written(&self.text, &[]);
-        match bytes.is_ok_and(|bytes| kept.keep(path, &bytes).unwrap_or(false)) {
-            true => SavedText::Kept,
-            false => SavedText::OnlyHere,
-        }
+        Some(Overwritten {
+            places: places.collect(),
+            is_kept: bytes.is_ok_and(|bytes| kept.keep(path, &bytes).unwrap_or(false)),
+        })
     }
 
     pub(crate) fn told(&self) -> Told {
@@ -109,22 +121,7 @@ impl Basis {
             stamp: told.stamp,
             is_ours: told.is_ours,
             before: None,
+            by_others: None,
         }
     }
-}
-
-fn takes_back(before: &str, saved: &str, now: &str) -> bool {
-    let mut lines: HashMap<&str, [usize; 3]> = HashMap::new();
-    for (at, text) in [before, saved, now].into_iter().enumerate() {
-        for line in text
-            .lines()
-            .filter(|line| line.contains(char::is_alphanumeric))
-        {
-            lines.entry(line).or_default()[at] += 1;
-        }
-    }
-    let is_undone = |[before, saved, now]: &[usize; 3]| {
-        (saved > before && now < saved) || (saved < before && now > saved)
-    };
-    lines.values().any(is_undone)
 }

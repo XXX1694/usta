@@ -16,7 +16,7 @@ mod start;
 mod taken;
 mod watch;
 
-pub use basis::{Basis, Met, SavedText};
+pub use basis::{Basis, Met, Overwritten, WrittenOver};
 pub use drafts::{Draft, Drafts, Left, Now, Turn};
 pub use ends::plain;
 pub use error::FileError;

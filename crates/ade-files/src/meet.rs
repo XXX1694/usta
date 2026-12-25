@@ -56,6 +56,7 @@ struct Part {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {
     Ours,
+    OnlyOurs,
     Theirs,
     Nobody,
 }
@@ -101,6 +102,20 @@ pub fn meet(base: &str, ours: &str, theirs: &str) -> Meeting {
     }
 }
 
+pub(crate) fn given_back(earlier: &str, saved: &str, now: &str) -> Vec<Place> {
+    let all = parts(earlier, saved, now);
+    if now == earlier && saved.len().max(now.len()) > MOST_BYTES {
+        return all.into_iter().map(|part| part.place).collect();
+    }
+    if !all.iter().any(|part| part.from == Side::OnlyOurs) {
+        return Vec::new();
+    }
+    all.into_iter()
+        .filter(|part| matches!(part.from, Side::OnlyOurs | Side::Nobody))
+        .map(|part| part.place)
+        .collect()
+}
+
 fn parts(base: &str, ours: &str, theirs: &str) -> Vec<Part> {
     if [base, ours, theirs]
         .iter()
@@ -122,9 +137,8 @@ fn parts(base: &str, ours: &str, theirs: &str) -> Vec<Part> {
                 theirs: theirs.bytes(region.theirs_range()),
             },
             from: match region.resolution() {
-                MergeResolution::Unchanged | MergeResolution::Ours | MergeResolution::Both => {
-                    Side::Ours
-                }
+                MergeResolution::Unchanged | MergeResolution::Both => Side::Ours,
+                MergeResolution::Ours => Side::OnlyOurs,
                 MergeResolution::Theirs => Side::Theirs,
                 _ => Side::Nobody,
             },
@@ -176,7 +190,7 @@ impl Clash {
             let ours = &self.ours[place.ours.clone()];
             let theirs = &self.theirs[place.theirs.clone()];
             let agreed = match from {
-                Side::Ours => ours,
+                Side::Ours | Side::OnlyOurs => ours,
                 Side::Theirs => theirs,
                 Side::Nobody => {
                     pieces.push(Piece::Parted {
