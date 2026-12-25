@@ -222,14 +222,18 @@ impl Usta {
     }
 
     fn opens_the_form(&self) {
-        until("the form of a new session", || {
+        until("the form of a new session with its project", || {
             let found = self.tries("find id:new-session-start")?;
-            let is_open = found["count"].as_u64().is_some_and(|count| count > 0);
-            if !is_open {
-                self.tries("key cmd-n");
-                sleep(Duration::from_secs(1));
+            let button = found["elements"].get(0);
+            if button.is_some_and(|button| button["disabled"] != json!(true)) {
+                return Some(());
             }
-            is_open.then_some(())
+            self.tries(match button {
+                Some(_) => "key escape",
+                None => "key cmd-n",
+            });
+            sleep(Duration::from_secs(1));
+            None
         });
     }
 
@@ -288,8 +292,11 @@ fn sharp_a_killed_window_costs_the_agent_nothing_and_the_next_one_answers_its_ca
 
     let second = house.opens();
     second.does("click label:Answer");
-    second.does("click label:Allow");
-    let answer = until("the answer", || fs::read_to_string(house.at("answer")).ok());
+    let answer = until("the answer", || {
+        second.tries("click label:Allow");
+        sleep(Duration::from_secs(1));
+        fs::read_to_string(house.at("answer")).ok()
+    });
     assert!(answer.contains("\"allow\""), "{answer}");
     until("the turn to end", || {
         let is_over = house.status(session) != AgentStatus::Working;

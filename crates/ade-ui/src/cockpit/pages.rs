@@ -167,10 +167,6 @@ impl Cockpit {
     }
 }
 
-pub(super) fn settled(events: Vec<TraceEvent>) -> impl Iterator<Item = Arc<TraceEvent>> {
-    events.into_iter().map(|event| Arc::new(event.settled()))
-}
-
 impl CockpitState {
     pub(super) fn retell(&mut self, id: SessionId, stored: LastPage) -> Option<bool> {
         let status = self.session(id).map(|session| session.agent_status)?;
@@ -212,15 +208,20 @@ impl CockpitState {
         outputs: Vec<TraceEvent>,
     ) {
         let rested = self.session(id).is_some_and(|it| rests(it.agent_status));
+        let as_it_stands = self.as_it_stands(id);
         let Some(timeline) = self.timelines.get_mut(&id) else {
             return;
         };
-        timeline.remember_steps(settled(steps).collect());
-        timeline.remember_outputs(settled(outputs).collect());
+        let kept = |events: Vec<TraceEvent>| {
+            let events = events.into_iter().map(&as_it_stands);
+            events.map(Arc::new).collect()
+        };
+        timeline.remember_steps(kept(steps));
+        timeline.remember_outputs(kept(outputs));
         if crew.is_empty() {
             return;
         }
-        let crew: Vec<TraceEvent> = crew.into_iter().map(TraceEvent::settled).collect();
+        let crew: Vec<TraceEvent> = crew.into_iter().map(&as_it_stands).collect();
         self.teams.retell(id, &crew, timeline);
         if rested {
             self.teams.rests(id);

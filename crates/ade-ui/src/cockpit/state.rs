@@ -66,6 +66,10 @@ impl CockpitState {
         }
     }
 
+    pub(super) fn goes_on_since_the_host_began(&mut self) {
+        self.runs_since = DateTime::<Utc>::MIN_UTC;
+    }
+
     pub(super) fn as_it_stands(&self, id: SessionId) -> impl Fn(TraceEvent) -> TraceEvent + use<> {
         let is_active = self.session(id).is_some_and(|it| it.is_active());
         let runs_since = self.runs_since;

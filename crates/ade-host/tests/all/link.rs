@@ -147,6 +147,36 @@ async fn what_cannot_be_started_is_told_with_its_reason() {
     assert!(error.contains("does not exist"), "{error}");
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_cannot_stand_up_is_told_and_nothing_starts_behind_the_back() {
+    let room = Room::new();
+    let later = room.folder.path().join("usta-host");
+    let place = room.place.clone();
+    let link = Link::begins(
+        &Handle::current(),
+        place,
+        later.clone(),
+        WindowId::new(),
+        None,
+    );
+    let mark = room.folder.path().join("mark");
+    let script = format!("echo ran > '{}'; sleep 60", mark.display());
+    let refused = tokio::time::timeout(PATIENCE, link.opens(None, shell(&script))).await;
+    let why = refused.unwrap().err().unwrap();
+    assert!(why.contains("did not start"), "{why}");
+    assert!(link.trouble().borrow().is_some());
+    std::fs::copy(program(), &later).unwrap();
+    let mut trouble = link.trouble();
+    let is_back = trouble.wait_for(Option::is_none);
+    tokio::time::timeout(PATIENCE, is_back)
+        .await
+        .unwrap()
+        .unwrap();
+    let (terminal, _events) = link.opens(None, shell("echo now")).await.unwrap();
+    shows(&terminal, "now").await;
+    assert!(!mark.exists(), "the refused one is not started later");
+}
+
 fn with_a_bus(room: &Room) -> (Link, EventBus) {
     let bus = EventBus::new(256);
     let program = program().to_owned();
