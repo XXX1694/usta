@@ -50,7 +50,7 @@ fn a_new_history_that_several_open_at_once_opens_for_each() {
                 scope.spawn(|| {
                     together.wait();
                     let store = Store::open(&path).unwrap();
-                    assert_eq!(store.schema_version().unwrap(), 14);
+                    assert_eq!(store.schema_version().unwrap(), 15);
                 });
             }
         });
@@ -71,7 +71,7 @@ fn newer_schema_is_rejected() {
         error,
         StoreError::SchemaTooNew {
             found: 99,
-            supported: 14
+            supported: 15
         }
     ));
 }
