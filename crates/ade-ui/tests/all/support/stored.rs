@@ -32,6 +32,10 @@ impl Stand {
     }
 
     pub fn opens(&self, cx: &mut VisualTestContext) {
+        if let Some(host) = self.host.clone() {
+            let terminals = self.cockpit.read_with(cx, |it, _| it.terminals().clone());
+            terminals.update(cx, |terminals, _| terminals.live_at(host));
+        }
         let keeper = Keeper::new(self.runtime.handle(), self.bus.clone(), self.file())
             .at_the_host(self.host.clone());
         let opened = self.runtime.block_on(keeper.open());
