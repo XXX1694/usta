@@ -6,7 +6,6 @@ use ade_ui::cockpit::GitAction;
 use ade_ui::editor::document::Stage;
 use ade_ui::editor::page::CodePage;
 use ade_ui::{Shell, ids, shortcuts};
-use gpui_kit::component::input::RopeExt as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, VisualTestContext};
 
