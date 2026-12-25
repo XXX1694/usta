@@ -5,10 +5,12 @@ use ade_ui::Shell;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use super::{FRAMES, Frames, within_budget};
+use crate::support::wakeups::pass;
 use crate::support::{feed, open, project, session, trace};
 
 const PROJECTS: usize = 12;
 const EVENTS: usize = 2_000;
+const UNTIL_HOME_HAS_ENTERED: usize = 90;
 const STATUSES: [AgentStatus; 4] = [
     AgentStatus::Working,
     AgentStatus::NeedsYou,
@@ -30,6 +32,7 @@ fn overview(cx: &mut TestAppContext) -> (Entity<Shell>, Vec<TaskSession>, &mut V
     let told = sessions.iter().cloned();
     events.extend(told.map(|session| BusEvent::Session(Arc::new(session))));
     feed(&shell, cx, events);
+    pass(UNTIL_HOME_HAS_ENTERED, cx);
     (shell, sessions, cx)
 }
 
