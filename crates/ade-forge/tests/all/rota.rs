@@ -385,11 +385,11 @@ fn another_branch_lets_the_pr_go_and_a_late_answer_changes_nothing() {
     assert_eq!(day.rota.read(&pr_42(), new(pr(&[])), day.now), []);
     let late = day
         .rota
-        .found(session, &place("feature/splits"), Ok(vec![pr_42()]));
+        .found(session, &place("feature/splits"), Ok(vec![pr_42()]), noon());
     assert_eq!(late, []);
     let ours = day
         .rota
-        .found(session, &place("feature/next"), Ok(vec![pr_42()]));
+        .found(session, &place("feature/next"), Ok(vec![pr_42()]), noon());
     assert_eq!(ours.len(), 1);
 }
 
