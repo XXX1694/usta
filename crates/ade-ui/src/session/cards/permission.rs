@@ -199,6 +199,7 @@ pub(in super::super) fn permission(
         is_final: held.is_final,
         sent,
         says: held.says,
+        writes: held.words(cx).is_some(),
     };
     let answers = actions(&asks, held, cx)
         .into_iter()

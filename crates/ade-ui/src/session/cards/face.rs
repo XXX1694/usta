@@ -60,6 +60,7 @@ pub(crate) struct Asks<'a> {
     pub is_final: bool,
     pub sent: bool,
     pub says: bool,
+    pub writes: bool,
 }
 
 pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(PermissionDecision, Button)> {
@@ -70,8 +71,10 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         is_final,
         sent,
         says,
+        writes,
     } = *asks;
     let plan = is_plan(tool);
+    let goes_back = plan && writes;
     let button = |action| Button::new(ids::permission_action(id, action)).px(press::TIGHT);
     let ink = cx.theme().foreground;
     let deny = button("deny")
@@ -79,9 +82,11 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
             true => say::cards::keep_planning(),
             false => say::cards::deny(),
         })
-        .track_focus(&held.deny)
-        .word(ink, cx)
-        .idle(cx, sent);
+        .track_focus(&held.deny);
+    let deny = match goes_back {
+        true => deny.commit(sent, cx),
+        false => deny.word(ink, cx).idle(cx, sent),
+    };
     let (wider, wider_button) = if plan {
         (
             PermissionDecision::AllowAcceptingEdits,
@@ -106,7 +111,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
     });
     let once = match is_final && !sent {
         true => once.offered(ink, cx),
-        false => once.commit(sent, cx),
+        false => once.commit(sent || goes_back, cx),
     };
     let once = once.ml(press::TIGHT).px(space::S4).min_w(press::ANSWER);
     let once = (PermissionDecision::AllowOnce, once);
@@ -116,7 +121,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         wider,
         wider_button
             .word(wider_ink, cx)
-            .idle(cx, sent || (says && !plan)),
+            .idle(cx, sent || goes_back || (says && !plan)),
     );
     let deny = (PermissionDecision::Deny, deny);
     match plan {
@@ -182,6 +187,31 @@ fn consequence(told: &'static str) -> Div {
     div().w_full().type_body().child(text)
 }
 
+pub(super) fn written(
+    id: ElementId,
+    words: &Entity<InputState>,
+    label: impl Into<SharedString>,
+    sent: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = cx.theme();
+    let ring = theme.ring;
+    let input = Input::new(words)
+        .aria_label(label)
+        .appearance(false)
+        .type_body()
+        .disabled(sent);
+    h_flex()
+        .id(id)
+        .w_full()
+        .pb(space::S1)
+        .gap(space::S2)
+        .border_b_1()
+        .border_color(theme.input)
+        .in_focus(move |line| line.border_color(ring))
+        .child(div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(input))
+}
+
 pub(crate) fn face(
     face: Face<'_>,
     buttons: Vec<Button>,
@@ -227,7 +257,6 @@ pub(crate) fn face(
         .chain(whose)
         .collect();
     let named = SharedString::from(spoken.join(". "));
-    let ring = theme.ring;
     let card_focus = held.card.clone();
     let path = asked.and_then(|asked| asked.path.as_deref());
     let notes = asked.map(|asked| asked.notes.clone()).unwrap_or_default();
@@ -244,25 +273,10 @@ pub(crate) fn face(
             quiet(ids::permission_action(id, "lasting"), text, cx)
         });
     let field = (!in_terminal && words.shown()).then(|| {
-        let field = h_flex()
-            .id(ids::permission_reason(id))
-            .w_full()
-            .pb(space::S1)
-            .gap(space::S2)
-            .border_b_1()
-            .border_color(theme.input)
+        let reason = ids::permission_reason(id);
+        let field = written(reason, &held.reason, say::cards::instead(), sent, cx)
             .track_focus(&held.field)
-            .in_focus(move |line| line.border_color(ring))
             .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
-            .child(
-                div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(
-                    Input::new(&held.reason)
-                        .aria_label(say::cards::instead())
-                        .appearance(false)
-                        .type_body()
-                        .disabled(sent),
-                ),
-            )
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
@@ -309,7 +323,7 @@ pub(crate) fn face(
                     .children(terminal),
             )
         })
-        .child(body(id, tool, asked, detail, held, open, cx))
+        .child(body(id, tool, asked, detail, held, open, sent, cx))
         .when(in_terminal, |card| {
             card.child(moved(ids::permission_action(id, "moved"), cx))
         })

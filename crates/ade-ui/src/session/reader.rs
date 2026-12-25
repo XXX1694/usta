@@ -5,8 +5,8 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, ElementId, FocusHandle, Hsla, KeyDownEvent, Pixels, ScrollHandle, TestSupportExt,
-    div, point, px,
+    App, Bounds, Div, ElementId, FocusHandle, Hsla, KeyDownEvent, Pixels, ScrollHandle,
+    TestSupportExt, div, point, px,
 };
 
 use crate::tokens::{radius, size};
@@ -25,6 +25,18 @@ impl Reading {
             scroll: ScrollHandle::new(),
             wheeled: Rc::default(),
         }
+    }
+
+    pub(crate) fn shows(&self, place: Bounds<Pixels>) -> bool {
+        let under = place.bottom() - self.scroll.bounds().bottom();
+        if under <= px(0.) {
+            return false;
+        }
+        let at = self.scroll.offset();
+        let lowest = -self.scroll.max_offset().y;
+        self.scroll
+            .set_offset(point(at.x, (at.y - under).max(lowest)));
+        true
     }
 }
 

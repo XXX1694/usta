@@ -13,6 +13,7 @@ use gpui_kit::{
 
 use super::Held;
 use super::held::Measured;
+use super::notes::{noted_steps, with_notes};
 use crate::code::code_block;
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
@@ -149,6 +150,7 @@ pub(super) fn body(
     detail: &str,
     held: &Held,
     open: Button,
+    sent: bool,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
@@ -168,9 +170,17 @@ pub(super) fn body(
     let cut = !held.whole && held.is_cut();
     let ground = fill::card(cx);
     let content = match held.plan.as_ref().filter(|_| plan) {
-        Some(state) => div()
-            .type_prose()
-            .child(dressed(TextView::new(state), AS_IT_IS, cx)),
+        Some(state) => {
+            let text = dressed(TextView::new(state), AS_IT_IS, cx);
+            let prose = div().type_prose();
+            match &held.notes {
+                Some(notes) => {
+                    let text = with_notes(text, notes, sent, cx);
+                    prose.child(noted_steps(text, notes, ground, cx))
+                }
+                None => prose.child(text),
+            }
+        }
         None if plan => div().type_prose().child(said(id, &markdown(asked), cx)),
         None => {
             let lang = match asked.kind {
