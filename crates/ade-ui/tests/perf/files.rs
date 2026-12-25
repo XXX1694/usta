@@ -5,7 +5,7 @@ use std::time::Duration;
 use ade_core::{AgentStatus, BusEvent, Project};
 use ade_ui::{command_palette, ids};
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, point, px};
+use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px};
 
 use super::{Frames, memory};
 use crate::support::{feed, frame, open, open_session, session, wait_until};
@@ -44,14 +44,16 @@ fn fifty_thousand_files_scroll_and_filter_within_a_frame(cx: &mut TestAppContext
     });
     frame(cx);
     let files = sidebar.read_with(cx, |sidebar, _| sidebar.files().clone());
-    files.update(cx, |files, cx| {
-        for folder in ["lib", "lib/part_0", "lib/part_1"] {
-            files.toggles(&root.join(folder), cx);
-        }
-    });
-    wait_until(cx, "both folders to be read", |cx| {
-        files.read_with(cx, |files, _| files.rows().len() > FILES)
-    });
+    let has_rows = |least: usize, cx: &mut VisualTestContext| {
+        wait_until(cx, "the folder to be read", |cx| {
+            files.read_with(cx, |files, _| files.rows().len() > least)
+        });
+    };
+    has_rows(0, cx);
+    for (folder, least) in [("lib", 1), ("lib/part_0", FILES / 2), ("lib/part_1", FILES)] {
+        files.update(cx, |files, cx| files.toggles(&root.join(folder), cx));
+        has_rows(least, cx);
+    }
     memory("fifty_thousand_files");
     let mut unfolded = Frames::new("files_a_folder_is_shut_and_opened");
     for _ in 0..FOLDS {
