@@ -181,6 +181,7 @@ mod still_text;
 mod storage;
 mod subagent_answers;
 mod support;
+mod task_links;
 mod team_view;
 mod terminals;
 mod text_size;
