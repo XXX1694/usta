@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use ade_core::{AgentKind, AgentStatus, SessionId, TaskSession, TimelineItem, time};
 use ade_words as say;
+use chrono::{DateTime, Utc};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, Window, div};
@@ -55,13 +56,17 @@ impl SessionView {
         }
     }
 
-    pub(super) fn turn_took(&self, session: SessionId, cx: &App) -> Option<Duration> {
+    pub(super) fn asked_at(&self, session: SessionId, cx: &App) -> Option<DateTime<Utc>> {
         let state = self.cockpit.read(cx).state();
         let mut items = state.timeline(session)?.items().iter().rev();
-        let asked = items.find_map(|item| match item {
+        items.find_map(|item| match item {
             TimelineItem::Prompt(event) => Some(event.started_at),
             _ => None,
-        })?;
+        })
+    }
+
+    pub(super) fn turn_took(&self, session: SessionId, cx: &App) -> Option<Duration> {
+        let asked = self.asked_at(session, cx)?;
         let took = (time::now() - asked).to_std().ok()?;
         Some(Duration::from_secs(took.as_secs()))
     }

@@ -31,6 +31,10 @@ impl SessionView {
     ) -> Option<Win> {
         let timeline = self.cockpit.read(cx).state().timeline(session.id)?;
         let green = timeline.recovered()?;
+        let asked = self.asked_at(session.id, cx);
+        if asked.is_some_and(|asked| green.started_at < asked) {
+            return None;
+        }
         let known = self.life.wins.get(&session.id);
         if let Some(known) = known.filter(|known| known.id == green.id) {
             return Some(*known);

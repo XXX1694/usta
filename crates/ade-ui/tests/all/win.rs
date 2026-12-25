@@ -63,6 +63,16 @@ fn a_red_check_that_turns_green_is_told_once_and_moves_nothing(cx: &mut TestAppC
     pass(UNTIL_IT_STANDS, cx);
     let_the_toolkit_rest(cx);
     assert_eq!(pass(30, cx), 0, "the wing is folded and asks for nothing");
+
+    let text = "Now the receipts".to_owned();
+    let asked = trace(&ready, TraceKind::Prompt, &text).with_payload(TracePayload::Text { text });
+    feed(
+        &shell,
+        cx,
+        vec![BusEvent::Trace(Arc::new(asked.finished()))],
+    );
+    frame(cx);
+    assert_eq!(won(cx), None, "the next turn has its own words");
 }
 
 #[gpui_kit::test]
