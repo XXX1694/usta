@@ -15,6 +15,7 @@ use super::carried::CarriedSession;
 use super::keys::Spot;
 use super::lines::Row;
 use super::moves::Plated;
+use crate::figures::figures;
 use crate::format::age;
 use crate::lazy::lazy;
 use crate::names::Script;
@@ -70,7 +71,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
             .type_caption()
             .tabular()
             .text_color(theme.muted_foreground)
-            .child(steps.clone())
+            .child(figures(ids::steps_of(PLACE, row.session.id), steps.clone()))
             .test_text(steps)
     });
     let line = h_flex()

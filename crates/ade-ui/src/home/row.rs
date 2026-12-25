@@ -16,6 +16,7 @@ use super::line::{clock, last_place, line_frame, sign};
 use super::turn::{turned, words as comes};
 use super::{Entry, PLACE};
 use crate::cockpit::{Cockpit, HomeKey};
+use crate::figures::figures;
 use crate::fill;
 use crate::lazy::{Lazy, lazy};
 use crate::signal::{self, Sign, Told, changed, mark};
@@ -109,13 +110,16 @@ fn steps_of(entry: &Entry, columns: Columns, cx: &App) -> Option<Div> {
     let told = SharedString::from(format!("{}/{}", steps.done, steps.total));
     Some(
         h_flex().flex_none().gap(space::S2).children(drawn).child(
-            div()
+            h_flex()
                 .min_w(home::STEPS)
-                .text_right()
+                .justify_end()
                 .type_meta()
                 .tabular()
                 .text_color(fill::idle(cx))
-                .child(told.clone())
+                .child(figures(
+                    ids::steps_of(PLACE, entry.session.id),
+                    told.clone(),
+                ))
                 .test_text(told),
         ),
     )
@@ -123,14 +127,15 @@ fn steps_of(entry: &Entry, columns: Columns, cx: &App) -> Option<Div> {
 
 fn lines_of(entry: &Entry, cx: &App) -> Div {
     let told = changed(entry.session.diff).filter(|_| entry.has_its_change);
-    div()
+    let id = ids::lines_of(PLACE, entry.session.id);
+    h_flex()
         .flex_none()
         .w(home::LINES)
-        .text_right()
+        .justify_end()
         .type_meta()
         .tabular()
         .text_color(fill::idle(cx))
-        .children(told.map(SharedString::from))
+        .children(told.map(|told| figures(id, told)))
 }
 
 fn way_on(cockpit: &Entity<Cockpit>, entry: &Entry, keys: &Keys, cx: &App) -> Option<Button> {

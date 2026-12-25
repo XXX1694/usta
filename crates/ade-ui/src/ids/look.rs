@@ -66,6 +66,14 @@ pub fn home_grant(id: SessionId, answer: &str) -> ElementId {
     scoped("home-grant", format!("{id}-{answer}"))
 }
 
+pub fn steps_of(place: &'static str, id: SessionId) -> ElementId {
+    scoped("steps-of", format!("{place}-{id}"))
+}
+
+pub fn lines_of(place: &'static str, id: SessionId) -> ElementId {
+    scoped("lines-of", format!("{place}-{id}"))
+}
+
 pub fn home_seen(id: SessionId) -> ElementId {
     scoped("home-seen", id.to_string())
 }
