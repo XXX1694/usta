@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::deeds::{self, Tense};
 use crate::toil::Toil;
-use crate::wish::{self, Wish};
+use crate::wish::Wish;
 
 const IS: &str = "is";
 const DEED: &str = "deed";
@@ -53,13 +53,9 @@ impl Fact {
     }
 
     fn of_old(told: Told) -> Self {
-        let read = |command: &str| match command.ends_with(CUT) {
-            true => Wish::default(),
-            false => wish::of(command),
-        };
         match told {
-            Told::Running { command } => Self::Runs(read(&command)),
-            Told::AllowTool { tool, what } if tool == deeds::SHELL_TOOL => Self::Wants(read(&what)),
+            Told::Running { command } => Self::Runs(Wish::of_request(deeds::SHELL_TOOL, &command)),
+            Told::AllowTool { tool, what } => Self::Wants(Wish::of_request(&tool, &what)),
             told => Self::Told(told),
         }
     }
@@ -68,12 +64,26 @@ impl Fact {
         matches!(self, Fact::Told(own) if own == told)
     }
 
-    fn is_told_by(&self, text: &str) -> bool {
-        let own = self.in_english();
-        own == text
-            || text
-                .strip_suffix(CUT)
-                .is_some_and(|text| own.starts_with(text))
+    pub(crate) fn is_told_by(&self, text: &str) -> bool {
+        let tells = |own: &str| {
+            own == text
+                || text
+                    .strip_suffix(CUT)
+                    .is_some_and(|text| own.starts_with(text))
+        };
+        match self {
+            Fact::Told(told) => {
+                tells(&told.in_english()) || Told::once_said(text).as_ref() == Some(told)
+            }
+            Fact::Runs(_) | Fact::Wants(_) => tells(&self.in_english()),
+            Fact::Deed { tool, named } => {
+                let say = |tense| deeds::say(tool, tense, named.as_deref());
+                let said = |tense| said_in(Tongue::English, || say(tense));
+                [Tense::Running, Tense::Done, Tense::Asked]
+                    .into_iter()
+                    .any(|tense| tells(&said(tense)))
+            }
+        }
     }
 
     pub fn toil(&self) -> Toil {
@@ -86,13 +96,14 @@ impl Fact {
             Told::Reading { .. }
             | Told::SearchingTheProject
             | Told::SearchingTheWeb
-            | Told::WalkingThrough { .. } => Toil::Reads,
+            | Told::CheckRuns { .. } => Toil::Reads,
             Told::Editing { .. }
             | Told::Writing { .. }
             | Told::WritingTo { .. }
             | Told::UpdatingTasks
+            | Told::Working
             | Told::FixingChecks => Toil::Writes,
-            Told::Checking { .. } | Told::CheckRuns { .. } => Toil::Checks,
+            Told::Checking { .. } => Toil::Checks,
             Told::SubagentsWorking { .. } | Told::WorkflowWorking | Told::SentASubagent { .. } => {
                 Toil::Waits
             }
@@ -271,6 +282,7 @@ mod tests {
     use ade_words::here;
 
     use super::*;
+    use crate::wish;
 
     fn reading() -> Fact {
         Told::Reading {
@@ -318,7 +330,7 @@ mod tests {
         assert_eq!(told("Running npm test"), "Running tests");
         assert_eq!(told("Running npm test && cu…"), "Running a command");
         assert_eq!(told("Allow Bash: npm test"), "Wants to run the tests");
-        assert_eq!(told("Allow Edit: lib/a.dart"), "Allow Edit: lib/a.dart");
+        assert_eq!(told("Allow Edit: lib/a.dart"), "Wants to edit a.dart");
         assert_eq!(told("Running in the terminal"), "Running in the terminal");
     }
 }

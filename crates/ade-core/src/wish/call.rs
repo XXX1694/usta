@@ -1,62 +1,42 @@
-use std::path::{Component, Path};
-
-const PASSWORDS: [&str; 4] = [".pem", ".p8", ".p12", ".netrc"];
-const KEYS: [&str; 2] = ["id_rsa", "id_ed25519"];
+const KEYS: [&str; 3] = ["id_rsa", "id_ed25519", "credentials"];
+const ENDINGS: [&str; 9] = [
+    ".pem",
+    ".p8",
+    ".p12",
+    ".key",
+    ".jks",
+    ".keystore",
+    ".netrc",
+    ".npmrc",
+    "_history",
+];
+const FOLDERS: [&str; 6] = [".ssh", ".aws", ".kube", ".gnupg", ".docker", "Keychains"];
+const PLACES: [&str; 3] = [".config/gh", ".config/gcloud", "~/Library"];
+const FILES: [&str; 2] = [".pgpass", ".envrc"];
 const EXAMPLES: [&str; 4] = [".example", ".sample", ".template", ".dist"];
-const FOR_A_WHILE: [&str; 2] = ["/tmp/", "/private/tmp/"];
-const NOWHERE: &str = "/dev/null";
-const HOME: [&str; 3] = ["~", "$HOME", "${HOME"];
+const ENV: &str = ".env";
+const GLOBS: [char; 3] = ['*', '?', '['];
 
-#[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Ground<'a> {
-    pub(super) folder: Option<&'a Path>,
-    pub(super) is_left: bool,
-}
-
-impl Ground<'_> {
-    fn holds(&self, path: &str) -> bool {
-        let path = Path::new(path);
-        let climbs = path.components().any(|part| part == Component::ParentDir);
-        let holds = |folder: &Path| folder.parent().is_some() && path.starts_with(folder);
-        !climbs && self.folder.is_some_and(holds)
+fn may_mean_the_environment(name: &str) -> bool {
+    if let Some(at) = name.find(GLOBS) {
+        let start = &name[..at];
+        return start.starts_with('.') && (ENV.starts_with(start) || start.starts_with(ENV));
     }
-
-    pub(super) fn is_outside(&self, path: &str) -> bool {
-        if path == NOWHERE || FOR_A_WHILE.iter().any(|tmp| path.starts_with(tmp)) {
-            return path.contains("/../") || path.ends_with("/..");
-        }
-        if path.starts_with('/') {
-            return !self.holds(path);
-        }
-        HOME.iter().any(|home| path.starts_with(home))
-            || path.split('/').any(|part| part == "..")
-            || self.is_left
-    }
-
-    pub(super) fn goes_to(&mut self, to: Option<&str>) {
-        self.is_left = match to {
-            None => true,
-            Some(to) if to.starts_with('/') => !self.holds(to),
-            Some(to) => {
-                let climbs = to.split('/').any(|part| part == "..");
-                self.is_left || climbs || to.starts_with(['~', '$', '-'])
-            }
-        };
-    }
+    name.strip_prefix(ENV).is_some_and(|rest| {
+        let is_an_example = EXAMPLES.iter().any(|end| rest.starts_with(end));
+        (rest.is_empty() || rest.starts_with('.')) && !is_an_example
+    })
 }
 
 pub(super) fn may_hold_a_password(word: &str) -> bool {
-    word.split(['=', ':', '@']).any(|path| {
+    word.split(['=', ':', '@', ',', '{', '}']).any(|path| {
         let name = path.rsplit('/').next().unwrap_or(path);
-        let is_env = name.strip_prefix(".env").is_some_and(|rest| {
-            let is_an_example = EXAMPLES.iter().any(|end| rest.starts_with(end));
-            (rest.is_empty() || rest.starts_with(['.', '*'])) && !is_an_example
-        });
-        is_env
-            || name.ends_with(".npmrc")
-            || PASSWORDS.iter().any(|end| name.ends_with(end))
+        may_mean_the_environment(name)
+            || FILES.contains(&name)
+            || ENDINGS.iter().any(|end| name.ends_with(end))
             || KEYS.iter().any(|key| name.contains(key))
-            || path.split('/').any(|part| matches!(part, ".ssh" | ".aws"))
+            || PLACES.iter().any(|place| path.contains(place))
+            || path.split('/').any(|part| FOLDERS.contains(&part))
     })
 }
 
@@ -76,14 +56,16 @@ impl<'a> Call<'a> {
         })
     }
 
-    pub(super) fn flags(&self) -> impl Iterator<Item = &'a str> {
-        let all = self.all.iter().map(String::as_str);
-        all.filter(|word| word.starts_with('-'))
+    pub(super) fn words(self) -> impl Iterator<Item = &'a str> {
+        self.all.iter().map(String::as_str)
     }
 
-    pub(super) fn rest(&self) -> Vec<&'a str> {
-        let all = self.all.iter().map(String::as_str);
-        all.filter(|word| !word.starts_with('-')).collect()
+    pub(super) fn flags(self) -> impl Iterator<Item = &'a str> {
+        self.words().filter(|word| word.starts_with('-'))
+    }
+
+    pub(super) fn rest(self) -> Vec<&'a str> {
+        self.words().filter(|word| !word.starts_with('-')).collect()
     }
 
     pub(super) fn has_letter(&self, letter: char) -> bool {
@@ -94,7 +76,7 @@ impl<'a> Call<'a> {
 
     pub(super) fn without_values_of(&self, flags: &[&str]) -> Vec<&'a str> {
         let mut rest = Vec::new();
-        let mut words = self.all.iter().map(String::as_str);
+        let mut words = self.words();
         while let Some(word) = words.next() {
             if flags.contains(&word) {
                 words.next();
@@ -103,6 +85,31 @@ impl<'a> Call<'a> {
             }
         }
         rest
+    }
+
+    pub(super) fn value_of(&self, letter: Option<char>, long: &[&str]) -> Option<&'a str> {
+        let mut words = self.words();
+        while let Some(word) = words.next() {
+            if let Some((name, value)) = word.split_once('=')
+                && long.contains(&name)
+            {
+                return Some(value);
+            }
+            if long.contains(&word) {
+                return words.next();
+            }
+            let short = word
+                .strip_prefix('-')
+                .filter(|short| !short.starts_with('-'));
+            let own = short.zip(letter);
+            if let Some((_, value)) = own.and_then(|(short, letter)| short.split_once(letter)) {
+                return match value.is_empty() {
+                    true => words.next(),
+                    false => Some(value),
+                };
+            }
+        }
+        None
     }
 
     pub(super) fn after(&self, count: usize) -> Call<'a> {
@@ -118,74 +125,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_project_is_not_outside_of_itself() {
-        let folder = Path::new("/work/atlas");
-        let ground = Ground {
-            folder: Some(folder),
-            is_left: false,
-        };
-        for path in ["build", "/work/atlas/build", "/tmp/x", "/dev/null", "a..b"] {
-            assert!(!ground.is_outside(path), "{path}");
-        }
-        for path in [
-            "/",
-            "/work/atlas-web",
-            "/work/atlas/../harbor",
-            "~/x",
-            "${HOME}/x",
-            "../x",
-            "/tmp",
-            "/tmp/../etc",
-        ] {
-            assert!(ground.is_outside(path), "{path}");
-        }
-        let nowhere = Ground::default();
-        assert!(nowhere.is_outside("/work/atlas/build"));
-    }
-
-    #[test]
-    fn a_step_out_of_the_project_and_back_is_followed() {
-        let mut ground = Ground {
-            folder: Some(Path::new("/work/atlas")),
-            is_left: false,
-        };
-        for (to, is_left) in [
-            (Some("/work/atlas/app"), false),
-            (Some("lib"), false),
-            (Some(".."), true),
-            (Some("lib"), true),
-            (Some("/work/atlas"), false),
-            (Some("$DIR"), true),
-            (Some("/work/atlas"), false),
-            (None, true),
-        ] {
-            ground.goes_to(to);
-            assert_eq!(ground.is_left, is_left, "{to:?}");
-        }
-    }
-
-    #[test]
     fn a_file_with_passwords_is_known_by_its_name() {
         for word in [
             ".env",
             "HEAD:.env",
             "app/.env.local",
             ".env*",
+            ".e*",
+            ".en?",
+            ".*",
             "a.pem",
             "~/.ssh/config",
             "~/.aws/credentials",
             "--file=.env",
             "id_ed25519.pub",
             ".npmrc",
+            "~/.kube/config",
+            "~/.config/gh/hosts.yml",
+            "~/.docker/config.json",
+            "~/.zsh_history",
+            "~/Library",
+            "credentials.json",
+            ".git-credentials",
+            "{README.md,.env}",
         ] {
             assert!(may_hold_a_password(word), "{word}");
         }
         for word in [
             ".env.example",
             "environment.rs",
-            ".envrc.md",
+            ".eslintrc.json",
+            ".github/*",
+            "*.md",
             "README.md",
             "ssh.md",
+            "src/keys.rs",
         ] {
             assert!(!may_hold_a_password(word), "{word}");
         }

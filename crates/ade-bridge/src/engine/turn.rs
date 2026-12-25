@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use ade_core::{AgentStatus, EventBus, Fact, Line, PermissionDecision, TaskSession};
 use ade_words::Told;
+use chrono::{DateTime, Utc};
 use tokio::time::Instant;
 
 use super::Live;
@@ -14,6 +15,7 @@ use crate::event::BackgroundTask;
 
 const ON_COMMAND: &str = "manual";
 const LONGEST_COMMAND: Duration = Duration::from_secs(15 * 60);
+const STEP_STANDS: Duration = Duration::from_secs(2);
 const REPORT_DUE: Duration = Duration::from_secs(2 * 60);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,6 +40,12 @@ impl Rest {
             attention: (session.attention.clone(), session.attention_fact.clone()),
         }
     }
+}
+
+pub(super) struct StepOver {
+    began: Option<DateTime<Utc>>,
+    at: DateTime<Utc>,
+    turns: Instant,
 }
 
 pub(super) struct Compaction {
@@ -88,15 +96,42 @@ impl Live {
         if !by.is_main() || self.turn == Turn::Over {
             return;
         }
-        match self.tools.goes_on(by) {
-            Some((tool, input, since)) => {
-                let folder = &self.session.project_root;
-                let (step, note) = (activity(tool, input, None, folder), note(tool, input));
-                self.session.goes_back_to(step, since);
-                self.session.activity_note = note;
-            }
-            None => self.session.step_is_over(),
+        if !self.goes_on_with_a_step() {
+            self.step_over = Some(StepOver {
+                began: self.session.activity_since,
+                at: ade_core::time::now(),
+                turns: Instant::now() + STEP_STANDS,
+            });
         }
+    }
+
+    pub(super) fn turns_to_thinking_at(&self) -> Option<Instant> {
+        self.step_over.as_ref().map(|over| over.turns)
+    }
+
+    pub(super) fn thinks_again(&mut self, bus: &EventBus) {
+        let Some(over) = self.step_over.take() else {
+            return;
+        };
+        let is_the_same = self.session.activity_since == over.began;
+        let works = self.session.agent_status == AgentStatus::Working;
+        if !is_the_same || !works || self.turn == Turn::Over {
+            return;
+        }
+        let before = self.session.clone();
+        self.session.goes_back_to(Told::Thinking, over.at);
+        self.settle(&before, bus);
+    }
+
+    fn goes_on_with_a_step(&mut self) -> bool {
+        let Some((tool, input, since)) = self.tools.goes_on(&Agent::Main) else {
+            return false;
+        };
+        let step = activity(tool, input, None, self.place());
+        let note = note(tool, input);
+        self.session.goes_back_to(step, since);
+        self.session.activity_note = note;
+        true
     }
 
     pub(super) fn show_crew(&mut self) {
@@ -154,7 +189,10 @@ impl Live {
         match (self.turn, self.crew.line()) {
             (Turn::Over, Some(line)) => self.working(line),
             (Turn::Over, None) => self.settle_down(),
-            _ => self.working(Told::Working),
+            _ => {
+                self.working(Told::Working);
+                self.goes_on_with_a_step();
+            }
         }
     }
 

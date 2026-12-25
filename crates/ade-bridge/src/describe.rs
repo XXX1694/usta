@@ -1,8 +1,6 @@
-use std::path::Path;
-
-use ade_core::asked::{ASKED_BYTES, revealed};
+use ade_core::asked::revealed;
 use ade_core::deeds::{self, Tense};
-use ade_core::wish::{self, Act, Wish};
+use ade_core::wish::{Place, Request, Wish};
 use ade_core::{Fact, Line};
 use ade_words::Told;
 use serde_json::Value;
@@ -12,7 +10,6 @@ use crate::private::kept;
 
 const SUMMARY_LIMIT: usize = 96;
 const DETAIL_LIMIT: usize = 400;
-const HOST_LIMIT: usize = 48;
 const LINE_BREAK: &str = " ↵ ";
 
 pub fn file_name(path: &str) -> &str {
@@ -180,10 +177,22 @@ pub fn tool_label(tool: &str) -> String {
     }
 }
 
-pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> String {
+fn doing(tool: &str, input: &Value, named: Option<&str>) -> Option<Line> {
+    deeds::of(tool)?;
+    let own = named.is_none().then(|| deeds::named(tool, input)).flatten();
+    let named = named.map(str::to_owned).or(own).map(|named| shown(&named));
+    let tool = tool.to_owned();
+    Some(Fact::Deed { tool, named }.into())
+}
+
+fn cut(line: Line) -> Line {
+    line.map(|text| shorten(&revealed(text), SUMMARY_LIMIT))
+}
+
+pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> Line {
     let input = &*kept(tool, input);
-    if let Some(said) = deed(tool, Tense::Running, input, named) {
-        return shorten(&revealed(&said), SUMMARY_LIMIT);
+    if let Some(line) = doing(tool, input, named) {
+        return cut(line);
     }
     let words = deeds::label(tool);
     let line = match tool {
@@ -212,7 +221,7 @@ pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> String {
         .find_map(|key| text(input, key))
         .map(|value| format!("{words} {}", first_line(value, SUMMARY_LIMIT))),
     };
-    shorten(&revealed(&line.unwrap_or(words)), SUMMARY_LIMIT)
+    cut(line.unwrap_or(words).into())
 }
 
 fn shown(text: &str) -> String {
@@ -224,32 +233,24 @@ pub fn note(tool: &str, input: &Value) -> Option<String> {
     Some(shown(&first_line(said, SUMMARY_LIMIT)))
 }
 
-pub fn wants(tool: &str, input: &Value, replaces: bool, folder: &Path) -> Wish {
-    let file = || path_name(input).map(shown);
-    let act = match tool {
-        "Bash" => {
-            let command = text(input, "command").filter(|command| command.len() <= ASKED_BYTES);
-            return command.map_or_else(Wish::default, |command| wish::inside(command, folder));
-        }
-        "Edit" | "MultiEdit" | "NotebookEdit" => file().map(Act::EditFile),
-        "Write" if replaces => file().map(Act::ReplaceFile),
-        "Write" => file().map(Act::CreateFile),
-        "WebFetch" => text(input, "url").map(host_of).map(Act::OpenPage),
-        "WebSearch" => Some(Act::SearchWeb),
-        _ => None,
+pub fn wants(tool: &str, input: &Value, replaces: bool, place: Place<'_>) -> Wish {
+    let what = match tool {
+        deeds::SHELL_TOOL => text(input, "command"),
+        "WebFetch" => text(input, "url"),
+        _ => ["file_path", "notebook_path", "path"]
+            .into_iter()
+            .find_map(|key| text(input, key)),
     };
-    act.unwrap_or_else(|| Act::UseTool(shown(&deeds::label(tool))))
-        .into()
+    let request = Request {
+        tool,
+        what: what.unwrap_or_default(),
+        replaces,
+        place,
+    };
+    request.wish()
 }
 
-fn host_of(url: &str) -> String {
-    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
-    let host = host.rsplit('@').next().unwrap_or(host);
-    shown(&shorten(host, HOST_LIMIT))
-}
-
-pub fn activity(tool: &str, input: &Value, named: Option<&str>, folder: &Path) -> Line {
+pub fn activity(tool: &str, input: &Value, named: Option<&str>, place: Place<'_>) -> Line {
     let file = || path_name(input).map(shown);
     let told = |told: Told| Some(Line::from(told));
     let line = match tool {
@@ -259,7 +260,7 @@ pub fn activity(tool: &str, input: &Value, named: Option<&str>, folder: &Path) -
         }
         "Write" => file().and_then(|file| told(Told::Writing { file })),
         "Glob" | "Grep" => told(Told::SearchingTheProject),
-        "Bash" => Some(Fact::Runs(wants(tool, input, false, folder)).into()),
+        "Bash" => Some(Fact::Runs(wants(tool, input, false, place)).into()),
         "WebFetch" | "WebSearch" => told(Told::SearchingTheWeb),
         "Agent" | "Task" => text(input, "description")
             .map(shown)
@@ -268,21 +269,13 @@ pub fn activity(tool: &str, input: &Value, named: Option<&str>, folder: &Path) -
         PLAN_TOOL => told(Told::PlanReady),
         "TodoWrite" | "TaskCreate" | "TaskUpdate" => told(Told::UpdatingTasks),
         "ToolSearch" => told(Told::GettingTools),
-        _ => deeds::of(tool).map(|_| {
-            let own = named.is_none().then(|| deeds::named(tool, input)).flatten();
-            let named = named.map(str::to_owned).or(own).map(|named| shown(&named));
-            Line::from(Fact::Deed {
-                tool: tool.to_owned(),
-                named,
-            })
-        }),
+        _ => doing(tool, &kept(tool, input), named),
     };
     let unknown = || Fact::Deed {
         tool: tool.to_owned(),
         named: None,
     };
-    line.unwrap_or_else(|| unknown().into())
-        .map(|text| shorten(&revealed(text), SUMMARY_LIMIT))
+    cut(line.unwrap_or_else(|| unknown().into()))
 }
 
 pub fn detail(tool: &str, input: &Value) -> String {

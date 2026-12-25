@@ -340,8 +340,3 @@ ru = "Завершена в Usta"
 [part_not_saved]
 en = "A part of this chat is not saved"
 ru = "Часть этого чата не сохранена"
-
-[walking_through]
-with = ["what"]
-en = "Walking through {what}"
-ru = "Проходит {what}"

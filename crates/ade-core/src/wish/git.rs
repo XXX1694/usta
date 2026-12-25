@@ -19,11 +19,12 @@ const READS: [&str; 15] = [
     "merge-base",
     "cat-file",
 ];
-const RUNS_ANOTHER: [&str; 4] = [
+const RUNS_ANOTHER: [&str; 5] = [
     "--output",
     "--ext-diff",
     "--open-files-in-pager",
     "--textconv",
+    "--filters",
 ];
 const LOOKS: [&str; 7] = [
     "view", "list", "checks", "diff", "status", "watch", "search",
@@ -31,10 +32,19 @@ const LOOKS: [&str; 7] = [
 
 pub(super) fn act(call: Call<'_>) -> Option<Found> {
     match call.program {
-        "git" => Some(git(call).into()),
+        "git" => Some(match git(call) {
+            Some(act) if runs_a_program(call) => Found::Doubts(act),
+            act => act.into(),
+        }),
         "gh" | "glab" => Some(github(call).into()),
         _ => None,
     }
+}
+
+fn runs_a_program(call: Call<'_>) -> bool {
+    let is = |name: &str| call.words().any(|word| word == name);
+    is("rebase") && call.has_letter('x')
+        || is("clone") && (call.has_letter('u') || call.has_letter('c'))
 }
 
 fn git(call: Call<'_>) -> Option<Act> {
@@ -60,6 +70,11 @@ fn git(call: Call<'_>) -> Option<Act> {
         "add" => Act::PickForCommit,
         "rm" if call.has(&["--cached"]) => Act::PickForCommit,
         "rm" => Act::DeleteFiles,
+        "merge" | "rebase" | "cherry-pick" | "revert" | "am"
+            if call.has(&["--abort", "--quit"]) =>
+        {
+            Act::ThrowChangesAway
+        }
         "commit" if call.has(&["--amend"]) => Act::RewriteCommits,
         "commit" => Act::Commit,
         "push" => push(call, &rest),
@@ -82,15 +97,9 @@ fn git(call: Call<'_>) -> Option<Act> {
         "switch" if call.has(&["--discard-changes", "--force"]) || call.has_letter('f') => {
             Act::ThrowChangesAway
         }
+        "switch" if call.has(&["--force-create"]) || call.has_letter('C') => Act::ReplaceBranch,
         "switch" => Act::SwitchBranch,
-        "branch" => {
-            let deletes = call.has(&["--delete"]) || call.has_letter('d') || call.has_letter('D');
-            match (deletes, rest.is_empty()) {
-                (true, _) => Act::DeleteBranch,
-                (_, true) => Act::ReadGit,
-                _ => Act::SwitchBranch,
-            }
-        }
+        "branch" => return branch(call, &rest),
         "worktree" => match first {
             "add" => Act::SwitchBranch,
             "list" => Act::ReadGit,
@@ -104,8 +113,10 @@ fn git(call: Call<'_>) -> Option<Act> {
         },
         "tag" => {
             let lists = call.has(&["--list"]) || call.has_letter('l') || rest.is_empty();
+            let moves = call.has(&["--force"]) || call.has_letter('f');
             match call.has(&["--delete"]) || call.has_letter('d') {
                 true => Act::DeleteBranch,
+                false if moves => return None,
                 false if lists => Act::ReadGit,
                 false => Act::Tag,
             }
@@ -128,11 +139,24 @@ fn push(call: Call<'_>, rest: &[&str]) -> Act {
     }
 }
 
+fn branch(call: Call<'_>, rest: &[&str]) -> Option<Act> {
+    let has = |letter| call.has_letter(letter);
+    let forces = has('f') || call.has(&["--force"]);
+    Some(match rest.is_empty() {
+        _ if has('d') || has('D') || call.has(&["--delete"]) => Act::DeleteBranch,
+        _ if forces || has('M') || has('C') => Act::ReplaceBranch,
+        _ if has('m') || has('c') || call.has(&["--move", "--copy"]) => return None,
+        true => Act::ReadGit,
+        false => Act::SwitchBranch,
+    })
+}
+
 fn checkout(call: Call<'_>) -> Option<Act> {
     let drops = call.has(&["--", "--force", "--ours", "--theirs", "."]) || call.has_letter('f');
-    let is_new = call.has_letter('b') || call.has_letter('B') || call.has(&["--orphan"]);
+    let is_new = call.has_letter('b') || call.has(&["--orphan"]);
     match (drops, is_new) {
         (true, _) => Some(Act::ThrowChangesAway),
+        _ if call.has_letter('B') => Some(Act::ReplaceBranch),
         (_, true) => Some(Act::SwitchBranch),
         _ => None,
     }
@@ -147,6 +171,8 @@ fn github(call: Call<'_>) -> Option<Act> {
         ("pr" | "mr", "merge") => Act::MergePullRequest,
         ("pr" | "mr", "checkout") => Act::SwitchBranch,
         ("auth", "token") => Act::ReadSecrets,
+        ("auth", "status") => Act::ReadGithub,
+        ("auth" | "alias" | "config" | "extension", _) => return None,
         ("repo", "clone") => Act::FetchCommits,
         ("api", _) => {
             let writes = [

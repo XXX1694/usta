@@ -47,6 +47,7 @@ pub struct GitNote {
     pub undo: Option<Reverted>,
     pub fault: Option<Fault>,
     pub is_done: bool,
+    pub says_more: bool,
     pub(super) mark: Option<Mark>,
 }
 
@@ -89,6 +90,7 @@ struct Done {
     undo: Option<Reverted>,
     committed: bool,
     is_whole: bool,
+    says_more: bool,
     made: Option<CommitId>,
 }
 
@@ -176,6 +178,7 @@ fn perform(doing: &Doing, action: GitAction, seen: &GitView) -> Result<Done, Box
             let url = ade_git::compare_url(root, seen.base.as_deref().unwrap_or(FALLBACK_BASE))
                 .map_err(stopped)?;
             Ok(Done {
+                says_more: url.is_none(),
                 open: url.clone(),
                 ..Done::told(url.map_or(PUSHED_ELSEWHERE, |_| PUSHED))
             })
@@ -351,6 +354,7 @@ impl Cockpit {
                 done.note.map(|text| GitNote {
                     undo: done.undo,
                     is_done: done.is_whole,
+                    says_more: done.says_more,
                     ..GitNote::said(text)
                 })
             }

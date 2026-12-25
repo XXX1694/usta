@@ -1,11 +1,13 @@
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use ade_core::Toil;
-use ade_core::wish::{self, Act, Weight, Wish};
+use ade_core::wish::{self, Act, Place, Weight, Wish};
 use ade_words::{Tongue, here};
 use serde::Deserialize;
 
 const CASES: &str = include_str!("commands.json");
+const DOUBTS: &str = include_str!("doubts.tsv");
 
 #[derive(Deserialize)]
 struct Case {
@@ -66,6 +68,91 @@ fn every_command_of_the_table_is_told_in_both_languages() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_known_program_with_strange_arguments_is_not_told_as_harmless() {
+    let folder = Path::new("/work/atlas");
+    let mut wrong = Vec::new();
+    let mut count = 0;
+    for row in DOUBTS.lines() {
+        let mut parts = row.splitn(3, '\t');
+        let mut part = || parts.next().unwrap();
+        let (heavy, deed, command) = (part(), part(), part());
+        let wish = wish::inside(command, folder);
+        let told = (
+            format!("{:?}", wish.weight()),
+            wants(&wish, Tongue::English),
+        );
+        if told != (heavy.to_owned(), format!("wants to {deed}")) {
+            wrong.push(format!("{command}\n  {told:?}\n  wanted {heavy}, {deed}"));
+        }
+        count += 1;
+    }
+    assert_eq!(count, 109);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn everyday_arguments_do_not_make_a_command_strange() {
+    for (command, deed) in [
+        ("cargo test --workspace --no-fail-fast", "run the tests"),
+        ("npm test -- --watch=false", "run the tests"),
+        ("tsc -p tsconfig.json --noEmit", "check the code"),
+        ("eslint --config eslint.config.js src", "check the code"),
+        ("npx tsc --noEmit", "check the code"),
+        ("npm exec eslint .", "check the code"),
+        ("docker run -v ./data:/data app", "start containers"),
+        ("docker run -v \"$PWD:/app\" node", "start containers"),
+        ("make build V=1", "run the project's “build” script"),
+        ("vite --port 3000 --host", "start a local server"),
+        (
+            "psql -c \"select deleted_at from users\"",
+            "run a query on a database",
+        ),
+        ("git log --format=\"%h %s\"", "look at the git history"),
+        ("grep \"foo$\" src", "search the files"),
+        ("grep '$HOME_X' src", "search the files"),
+        ("cat $HOME/notes.txt", "read files"),
+        (
+            "cargo build --release --target aarch64-apple-darwin",
+            "build the project",
+        ),
+        (
+            "cargo test --manifest-path /work/atlas/a/Cargo.toml",
+            "run the tests",
+        ),
+        ("git fetch --all --prune", "get commits from the server"),
+        ("(cd web && npm ci)", "install the project's packages"),
+    ] {
+        let told = wants(
+            &wish::inside(command, Path::new("/work/atlas")),
+            Tongue::English,
+        );
+        assert_eq!(told, format!("wants to {deed}"), "{command}");
+    }
+}
+
+#[test]
+fn the_longest_command_is_read_at_once() {
+    let part = |piece: &str| piece.repeat(65_536 / piece.len());
+    let scripts: String = (0..5_000).map(|n| format!("npm run a{n};")).collect();
+    for (name, command) in [
+        ("fed", format!("a{}", part("|sh"))),
+        ("steps", part("a;")),
+        ("deletes", part("rm x;")),
+        ("quotes", part("'x' ")),
+        ("flags", format!("find {}", part("-x "))),
+        ("variables", part("$x")),
+        ("braces", format!("rm {}", part("{a,b}"))),
+        ("downloads", part("curl -O a/b;")),
+        ("scripts", scripts),
+    ] {
+        let begun = Instant::now();
+        let _ = wish::of(&command);
+        let took = begun.elapsed();
+        assert!(took < Duration::from_secs(5), "{name}: {took:?}");
+    }
 }
 
 #[test]
@@ -197,12 +284,22 @@ fn the_folder_of_the_project_is_not_outside_of_it() {
     for command in [
         "rm -rf /work/atlas-web",
         "rm -rf /work/atlas/../harbor",
-        "cd /work && rm -rf atlas",
+        "cd /work && rm -rf harbor",
         "cd /work/atlas && cd .. && rm -rf *",
     ] {
         assert_eq!(told(command), outside, "{command}");
     }
     assert_eq!(english("rm -rf /work/atlas/build"), outside);
+    let stands = |at: &'static str, command: &str| {
+        let place = Place {
+            folder: Some(folder),
+            at: Some(Path::new(at)),
+        };
+        wants(&wish::from(command, place), Tongue::English)
+    };
+    assert_eq!(stands("/work/atlas/app", "rm -rf ../build"), whole);
+    assert_eq!(stands("/work/atlas/app", "rm -rf ../../build"), outside);
+    assert_eq!(stands("/work/harbor", "rm -rf build"), outside);
 }
 
 #[test]

@@ -1,7 +1,11 @@
 mod act;
 mod call;
+mod databases;
+mod doubts;
 mod files;
 mod git;
+mod ground;
+mod request;
 mod servers;
 mod step;
 mod tools;
@@ -12,15 +16,19 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 pub use act::{Act, Consequence, Weight};
+pub use ground::Place;
+pub use request::Request;
 
-use call::{Call, Ground};
-use step::{Reading, known_place};
+use call::Call;
+use ground::Ground;
+use step::{Reading, begins, known_place};
 
 use crate::asked::revealed;
 use crate::shell::{self, Step};
 use crate::toil::Toil;
 
 const MOST_ACTS: usize = 8;
+const MOST_KINDS: usize = 64;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Wish {
@@ -44,69 +52,103 @@ impl From<Act> for Wish {
 }
 
 pub fn of(command: &str) -> Wish {
-    read(command, None)
+    read(command, Place::default())
 }
 
 pub fn inside(command: &str, folder: &Path) -> Wish {
-    read(command, Some(folder))
+    let folder = Some(folder);
+    read(command, Place { folder, at: None })
+}
+
+pub fn from(command: &str, place: Place<'_>) -> Wish {
+    read(command, place)
 }
 
 fn goes_somewhere(step: &Step) -> Option<Option<&str>> {
-    let mut words = step.words.iter().map(String::as_str);
-    let program =
-        words.find(|word| !matches!(*word, "do" | "then" | "else") && !word.contains('='))?;
-    matches!(program, "cd" | "pushd")
-        .then(|| words.find(|word| *word == "-" || !word.starts_with('-')))
+    let begun = begins(&step.words, &mut Reading::default());
+    let mut words = step.words[begun..].iter().map(String::as_str);
+    let program = words.next()?;
+    let is_a_place = |word: &&str| *word == "-" || !word.starts_with('-');
+    matches!(program, "cd" | "pushd").then(|| words.find(is_a_place))
 }
 
-fn feeds_a_script(step: &Step, earlier: &[&Step]) -> Option<Reading> {
-    let words = step.words.iter().position(|word| word != "sudo")?;
-    let call = Call {
-        program: known_place(&step.words[words]),
-        all: &step.words[words + 1..],
-    };
-    if !step.is_fed || !tools::is_fed_a_script(call) {
-        return None;
+#[derive(Default)]
+struct FromTheInternet {
+    is_met: bool,
+    files: Vec<String>,
+}
+
+impl FromTheInternet {
+    fn call(step: &Step) -> Option<(Call<'_>, Reading)> {
+        let mut reading = Reading::default();
+        let begun = begins(&step.words, &mut reading);
+        let program = known_place(step.words.get(begun)?);
+        let all = &step.words[begun + 1..];
+        Some((Call { program, all }, reading))
     }
-    let downloads = earlier.iter().any(|step| {
-        let mut words = step.words.iter();
-        words.any(|word| matches!(known_place(word), "curl" | "wget"))
-    });
-    Some(Reading {
-        acts: downloads
-            .then_some(Act::RunFromInternet)
-            .into_iter()
-            .collect(),
-        is_unknown: !downloads,
-        as_admin: words > 0,
-        ..Reading::default()
-    })
+
+    fn meets(&mut self, step: &Step) {
+        let Some((call, _)) = Self::call(step) else {
+            return;
+        };
+        if !matches!(call.program, "curl" | "wget") {
+            return;
+        }
+        self.is_met = true;
+        let saved = files::names_what_it_saves(call).into_iter();
+        let into = step.into.iter().map(String::as_str);
+        let named = saved.chain(into).map(last_part).take(MOST_ACTS);
+        self.files.extend(named.map(str::to_owned));
+    }
+
+    fn feeds(&self, step: &Step) -> Option<Reading> {
+        let (call, mut reading) = Self::call(step)?;
+        if !step.is_fed || !tools::is_fed_a_script(call) {
+            return None;
+        }
+        reading
+            .acts
+            .extend(self.is_met.then_some(Act::RunFromInternet));
+        reading.is_unknown |= !self.is_met || step.is_open;
+        Some(reading)
+    }
+
+    fn is_run_by(&self, act: &Act) -> bool {
+        matches!(act, Act::ScriptFile(name) if self.files.contains(name))
+    }
 }
 
-fn read(command: &str, folder: Option<&Path>) -> Wish {
+fn last_part(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+fn read(command: &str, place: Place<'_>) -> Wish {
     let Some(script) = shell::with_groups(command) else {
         return Wish::default();
     };
-    let steps: Vec<&Step> = script.iter().flat_map(|part| &part.steps).collect();
-    let mut ground = Ground {
-        folder,
-        is_left: false,
-    };
+    let mut ground = Ground::of(place);
+    let mut internet = FromTheInternet::default();
     let mut wish = Wish::default();
     let mut is_unknown = revealed(command) != command;
     let mut is_steered = false;
-    for (at, step) in steps.iter().enumerate() {
+    for step in script.iter().flat_map(|part| &part.steps) {
         if let Some(to) = goes_somewhere(step) {
             ground.goes_to(to);
         }
-        let reading =
-            feeds_a_script(step, &steps[..at]).unwrap_or_else(|| step::read(step, ground));
+        let fed = internet.feeds(step);
+        let reading = fed.unwrap_or_else(|| step::read(step, &ground));
+        internet.meets(step);
         is_steered |= reading.steers;
         is_unknown |= reading.is_unknown;
         wish.as_admin |= reading.as_admin;
         wish.is_vague |= reading.is_vague;
         for act in reading.acts {
-            let is_sure = !is_steered || act.weight() == Weight::Final;
+            let act = match internet.is_run_by(&act) {
+                true => Act::RunFromInternet,
+                false => act,
+            };
+            let has_room = wish.acts.len() < MOST_KINDS || act.weight() == Weight::Final;
+            let is_sure = has_room && (!is_steered || act.weight() == Weight::Final);
             is_unknown |= !is_sure;
             if is_sure && !wish.acts.contains(&act) {
                 wish.acts.push(act);

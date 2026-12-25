@@ -25,6 +25,7 @@ mod trouble;
 mod turn;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use ade_core::{
@@ -42,7 +43,7 @@ use loops::Loops;
 use messages::Streaming;
 use roster::Roster;
 use running::Tools;
-use turn::{Compaction, Turn};
+use turn::{Compaction, StepOver, Turn};
 
 pub(crate) use gates::{Checks, Step};
 pub(crate) use keeper::Told;
@@ -82,6 +83,9 @@ pub(crate) struct Live {
     brought_back: Option<String>,
     not_kept: Option<String>,
     at_hand: Option<TaskSession>,
+    stands_at: Option<PathBuf>,
+    real_root: Option<(PathBuf, PathBuf)>,
+    step_over: Option<StepOver>,
 }
 
 impl Live {
@@ -116,6 +120,9 @@ impl Live {
             brought_back: None,
             not_kept: None,
             at_hand: None,
+            stands_at: None,
+            real_root: None,
+            step_over: None,
         }
     }
 

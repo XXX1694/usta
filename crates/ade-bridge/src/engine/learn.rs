@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+
+use ade_core::wish::Place;
 use ade_core::{AgentStatus, EventBus, ModelChoice, PermissionMode, TaskSession};
 use ade_words::Told;
 
@@ -7,7 +10,29 @@ use crate::agent::Agent;
 use crate::event::Common;
 
 impl Live {
+    pub(super) fn place(&self) -> Place<'_> {
+        let at = self.stands_at.as_deref();
+        let real = self.real_root.as_ref().map(|(_, real)| real.as_path());
+        let real = real.filter(|real| at.is_some_and(|at| at.starts_with(real)));
+        Place {
+            folder: Some(real.unwrap_or(&self.session.project_root)),
+            at,
+        }
+    }
+
+    fn stands(&mut self, at: Option<&PathBuf>) {
+        self.stands_at = at.cloned();
+        let root = &self.session.project_root;
+        let is_elsewhere = at.is_some_and(|at| !at.starts_with(root));
+        let is_known = self.real_root.as_ref().is_some_and(|(of, _)| of == root);
+        if is_elsewhere && !is_known {
+            let real = root.canonicalize().unwrap_or_else(|_| root.clone());
+            self.real_root = Some((root.clone(), real));
+        }
+    }
+
     pub(super) fn absorb(&mut self, common: &Common) -> Option<Told> {
+        self.stands(common.cwd.as_ref());
         if let Agent::Sub(id) = Agent::of(common) {
             self.crew.meet(&id, common.agent_type.as_deref());
             return None;
@@ -73,13 +98,7 @@ impl Live {
         let ours = &self.session;
         if !heard.agent_status.is_ended() && !ours.agent_status.is_ended() {
             merged.agent_status = ours.agent_status;
-            merged.activity.clone_from(&ours.activity);
-            merged.activity_fact.clone_from(&ours.activity_fact);
-            merged.activity_since = ours.activity_since;
-            merged.activity_until = ours.activity_until;
-            merged.activity_note.clone_from(&ours.activity_note);
-            merged.attention.clone_from(&ours.attention);
-            merged.attention_fact.clone_from(&ours.attention_fact);
+            merged.does_and_asks_as(ours);
         }
         merged.trouble = known_to_both(heard, ours);
         merged.agent_mode = ours.agent_mode;

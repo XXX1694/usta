@@ -15,29 +15,17 @@ fn reading(file: &str) -> Told {
 }
 
 #[test]
-fn a_step_has_a_beginning_and_an_end_and_then_the_agent_thinks() {
+fn a_step_lasts_from_its_beginning() {
     let start = time::now();
     time::hold(start);
     let mut session = session();
     session.begins(reading("a.rs"));
-    let doing = session.doing_at(start).unwrap();
-    assert_eq!((doing.toil(), doing.is_open()), (Toil::Reads, true));
-
+    let doing = session.doing().unwrap();
+    assert_eq!((doing.toil(), doing.since), (Toil::Reads, Some(start)));
     let later = start + TimeDelta::seconds(70);
     assert_eq!(doing.lasts(later), TimeDelta::seconds(70));
-
-    time::hold(later);
-    session.step_is_over();
-    let still = session.doing_at(later + TimeDelta::seconds(1)).unwrap();
-    assert!(still.act.is(&reading("a.rs")), "one can read what it was");
-    assert_eq!(
-        still.lasts(later + TimeDelta::seconds(1)),
-        TimeDelta::seconds(70)
-    );
-    let turns = still.turns_at().unwrap();
-    let then = session.doing_at(turns).unwrap();
-    assert!(then.act.is(&Told::Thinking));
-    assert_eq!(then.since, Some(later));
+    session.goes_back_to(Told::Thinking, later);
+    assert_eq!(session.doing().unwrap().since, Some(later));
 }
 
 #[test]

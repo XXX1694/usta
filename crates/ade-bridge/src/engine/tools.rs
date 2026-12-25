@@ -37,10 +37,7 @@ impl Live {
         let tool = call.tool_name.as_str();
         let named = call.named.as_deref();
         let doing = self.writing(tool, &call.tool_input);
-        let doing = doing.unwrap_or_else(|| {
-            let folder = &self.session.project_root;
-            activity(tool, &call.tool_input, named, folder)
-        });
+        let doing = doing.unwrap_or_else(|| activity(tool, &call.tool_input, named, self.place()));
         self.uses_a_tool(by, doing, note(tool, &call.tool_input));
         match tool {
             "TodoWrite" if by.is_main() => self.todos(&call.tool_input),

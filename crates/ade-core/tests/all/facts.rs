@@ -96,6 +96,12 @@ fn old_rows_are_recalled() {
         (TraceKind::GateCheck, "Checking tests", "Проверка tests"),
         (TraceKind::Message, "Interrupted", "Interrupted"),
         (TraceKind::Error, "The tests are red", "The tests are red"),
+        (TraceKind::Error, "npm install failed", "npm install failed"),
+        (
+            TraceKind::Error,
+            "Running out of memory",
+            "Running out of memory",
+        ),
     ] {
         let row = event(&session, kind, english);
         assert_eq!(row.said(), russian, "{english}");
@@ -218,4 +224,35 @@ fn no_sentence_decides() {
     assert!(sees(".attention.starts_with(\"Allow \")"));
     assert!(!sees(".summary == text"));
     assert!(told(&source::tokens("a b"), &["a", "b"]));
+}
+
+#[test]
+fn a_deed_keeps_its_name_through_every_tense() {
+    let session = session();
+    let input = serde_json::json!({ "target": "Harbor" });
+    let deed = Fact::Deed {
+        tool: "usta: open_app".to_owned(),
+        named: Some("Harbor".to_owned()),
+    };
+    let row = event(&session, TraceKind::ToolCall, deed);
+    let running = row.clone().with_payload(TracePayload::Tool {
+        tool: "usta: open_app".to_owned(),
+        input,
+        output: None,
+        status: ade_core::ToolStatus::Running,
+    });
+    assert_eq!(running.said(), "Opening Harbor");
+    let mut done = running.finished();
+    done.summary = done.deed_in(ade_core::deeds::Tense::Done).unwrap();
+    assert_eq!(done.summary, "Opened Harbor");
+    assert_eq!(
+        done.deed_in(ade_core::deeds::Tense::Asked).as_deref(),
+        Some("Open Harbor")
+    );
+    done.summary = "Tapped Sign in".to_owned();
+    assert_eq!(
+        done.deed_in(ade_core::deeds::Tense::Done),
+        None,
+        "another sentence"
+    );
 }

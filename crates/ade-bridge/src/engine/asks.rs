@@ -202,8 +202,7 @@ impl Live {
                 if looked.replaces {
                     asked = asked.noting(REPLACES);
                 }
-                let folder = &self.session.project_root;
-                let wish = wants(&tool_name, &tool_input, looked.replaces, folder);
+                let wish = wants(&tool_name, &tool_input, looked.replaces, self.place());
                 if tool_name != PLAN_TOOL {
                     asked = asked.wishing(wish.clone());
                 }
@@ -255,6 +254,7 @@ impl Live {
             HookKind::PreToolUse(call) => {
                 if looked.is_refused {
                     self.refused(&by, &call, bus);
+                    self.a_step_is_over(&by);
                 }
                 if !answer.is_closed() {
                     let _ = answer.send(self.fact_for(&by));

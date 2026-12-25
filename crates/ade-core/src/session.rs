@@ -201,8 +201,6 @@ pub struct TaskSession {
     #[serde(default)]
     pub activity_since: Option<DateTime<Utc>>,
     #[serde(default)]
-    pub activity_until: Option<DateTime<Utc>>,
-    #[serde(default)]
     pub activity_note: Option<String>,
     #[serde(default)]
     pub attention: Option<String>,
@@ -278,7 +276,6 @@ impl TaskSession {
             activity: None,
             activity_fact: None,
             activity_since: None,
-            activity_until: None,
             activity_note: None,
             attention: None,
             attention_fact: None,

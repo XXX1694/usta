@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 
 use ade_core::deeds::{self, Tense};
 use ade_core::{Delivery, EventId, ToolStatus, TraceEvent, TracePayload};
+use ade_words::{Tongue, said_in};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
@@ -183,7 +184,10 @@ pub(super) fn settled(row: TraceEvent, outcome: Outcome) -> TraceEvent {
             ToolStatus::Failed => Tense::Asked,
             _ => Tense::Done,
         };
-        row.summary = deeds::retold(tool, &row.summary, input, tense);
+        row.summary = said_in(Tongue::English, || {
+            let known = row.deed_in(tense);
+            known.unwrap_or_else(|| deeds::retold(tool, &row.summary, input, tense))
+        });
     }
     row.with_payload(payload).finished()
 }

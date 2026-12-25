@@ -6,14 +6,12 @@ use crate::fact::{self, Fact, Line, Memory};
 use crate::time;
 use crate::toil::Toil;
 
-const STEP_STANDS: TimeDelta = TimeDelta::seconds(2);
 const SILENCE: TimeDelta = TimeDelta::minutes(3);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Doing {
     pub act: Fact,
     pub since: Option<DateTime<Utc>>,
-    pub until: Option<DateTime<Utc>>,
 }
 
 impl Doing {
@@ -21,33 +19,31 @@ impl Doing {
         self.act.toil()
     }
 
-    pub fn is_open(&self) -> bool {
-        self.until.is_none()
-    }
-
     pub fn lasts(&self, now: DateTime<Utc>) -> TimeDelta {
         let since = self.since.unwrap_or(now);
-        (self.until.unwrap_or(now) - since).max(TimeDelta::zero())
-    }
-
-    pub fn turns_at(&self) -> Option<DateTime<Utc>> {
-        self.until.map(|until| until + STEP_STANDS)
+        (now - since).max(TimeDelta::zero())
     }
 }
 
 impl TaskSession {
     pub fn does(&mut self, activity: impl Into<Line>) {
         let Line { text, fact } = activity.into();
-        let goes_on = self.activity_until.is_none()
-            && self.activity.as_ref() == Some(&text)
-            && self.activity_fact == fact;
+        let goes_on = self.activity.as_ref() == Some(&text) && self.activity_fact == fact;
         if !goes_on {
             self.activity_since = Some(time::now());
         }
         self.activity = Some(text);
         self.activity_fact = fact;
-        self.activity_until = None;
         self.activity_note = None;
+    }
+
+    pub fn does_and_asks_as(&mut self, other: &Self) {
+        self.activity.clone_from(&other.activity);
+        self.activity_fact.clone_from(&other.activity_fact);
+        self.activity_since = other.activity_since;
+        self.activity_note.clone_from(&other.activity_note);
+        self.attention.clone_from(&other.attention);
+        self.attention_fact.clone_from(&other.attention_fact);
     }
 
     pub fn begins(&mut self, step: impl Into<Line>) {
@@ -57,12 +53,6 @@ impl TaskSession {
     pub fn goes_back_to(&mut self, step: impl Into<Line>, since: DateTime<Utc>) {
         self.does(step);
         self.activity_since = Some(since);
-    }
-
-    pub fn step_is_over(&mut self) {
-        if self.activity.is_some() && self.activity_until.is_none() {
-            self.activity_until = Some(time::now());
-        }
     }
 
     pub fn asks_for(&mut self, attention: impl Into<Line>) {
@@ -82,30 +72,16 @@ impl TaskSession {
         Some(Doing {
             act: fact::fact_of(text, known, Memory::AnySentence)?,
             since: self.activity_since,
-            until: self.activity_until,
         })
-    }
-
-    pub fn doing_at(&self, now: DateTime<Utc>) -> Option<Doing> {
-        let doing = self.doing()?;
-        let works = self.agent_status == AgentStatus::Working;
-        match doing.turns_at().filter(|turns| works && *turns <= now) {
-            Some(_) => Some(Doing {
-                act: Told::Thinking.into(),
-                since: doing.until,
-                until: None,
-            }),
-            None => Some(doing),
-        }
     }
 
     pub fn silent_for(&self, now: DateTime<Utc>) -> Option<TimeDelta> {
         if !self.main_agent_works() {
             return None;
         }
-        let is_between = self.doing_at(now).is_none_or(|doing| {
-            !doing.is_open() || doing.act.is(&Told::Thinking) || doing.act.is(&Told::Working)
-        });
+        let is_between = self
+            .doing()
+            .is_none_or(|doing| doing.act.is(&Told::Thinking) || doing.act.is(&Told::Working));
         let silence = now - self.heard_at?;
         (is_between && silence >= SILENCE).then_some(silence)
     }
@@ -116,8 +92,10 @@ impl TaskSession {
     }
 
     pub fn toil(&self) -> Toil {
-        let doing = self.doing_at(time::now());
-        doing.map(|doing| doing.toil()).unwrap_or_default()
+        let text = self.activity.as_deref();
+        let fact = self.activity_fact.as_ref();
+        let fact = fact.filter(|fact| text.is_some_and(|text| fact.is_told_by(text)));
+        fact.map_or_else(|| Toil::of(text), Fact::toil)
     }
 
     pub fn activity_said(&self) -> Option<String> {
@@ -129,7 +107,7 @@ impl TaskSession {
     pub fn attention_said(&self) -> Option<String> {
         let text = self.attention.as_deref()?;
         let fact = self.attention_fact.as_ref();
-        Some(fact::said(text, fact, Memory::AnySentence))
+        Some(fact::said(text, fact, Memory::WholeSentences))
     }
 
     pub fn may_have_come_to_rest(&mut self, before: AgentStatus) {

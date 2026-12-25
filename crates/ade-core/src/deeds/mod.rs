@@ -12,7 +12,7 @@ use table::{CLAUDES, FAILED_CHECK};
 use crate::toil::Toil;
 
 const SERVER: &str = "usta";
-pub(crate) const SHELL_TOOL: &str = "Bash";
+pub const SHELL_TOOL: &str = "Bash";
 const SILENT: [&str; 5] = [
     "ToolSearch",
     "report_progress",
@@ -85,6 +85,13 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
         Tense::Done => "Used",
     };
     format!("{verb} {}", act_of("", tool))
+}
+
+#[cfg(test)]
+pub(crate) fn tools() -> Vec<String> {
+    let ours = OURS.iter().map(|deed| format!("{SERVER}: {}", deed.tool));
+    let theirs = CLAUDES.iter().map(|deed| deed.tool.to_owned());
+    ours.chain(theirs).collect()
 }
 
 pub fn recalled(running: &str) -> Option<(String, Option<String>)> {

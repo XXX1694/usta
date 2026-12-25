@@ -42,6 +42,7 @@ pub struct Word {
     pub with: Vec<Param>,
     pub said: [Option<Said>; 3],
     pub room: Option<Room>,
+    pub was: Vec<Vec<Piece>>,
 }
 
 #[derive(Clone, Debug)]

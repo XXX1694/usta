@@ -1,6 +1,7 @@
 use std::iter::Peekable;
 use std::str::Chars;
 
+const WIDEST_HOME: usize = 7;
 const NOWHERE: [&str; 4] = ["/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty"];
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -10,6 +11,9 @@ pub(crate) struct Step {
     pub(crate) writes: bool,
     pub(crate) into: Vec<String>,
     pub(crate) is_fed: bool,
+    pub(crate) is_open: bool,
+    pub(crate) empties: bool,
+    pub(crate) reads_a_file: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -23,12 +27,14 @@ pub(crate) struct Statement {
 struct Word {
     text: String,
     value: String,
+    is_open: bool,
 }
 
 #[derive(Clone, Copy)]
 enum Target {
     Read,
     Written,
+    Added,
     Copied,
 }
 
@@ -36,7 +42,7 @@ impl Target {
     fn writes(self, name: &str) -> bool {
         match self {
             Target::Read => false,
-            Target::Written => !NOWHERE.contains(&name),
+            Target::Written | Target::Added => !NOWHERE.contains(&name),
             Target::Copied => {
                 let number = name.strip_suffix('-').unwrap_or(name);
                 !number.chars().all(|sign| sign.is_ascii_digit())
@@ -94,6 +100,10 @@ impl Scanner<'_> {
             }
             '`' | '(' | ')' => None,
             '$' if self.signs.peek() == Some(&'\'') => None,
+            '$' => {
+                self.expands();
+                Some(())
+            }
             '\'' => self.single_quoted(),
             '"' => self.double_quoted(),
             '\\' => {
@@ -123,8 +133,8 @@ impl Scanner<'_> {
             '&' if self.signs.next_if_eq(&'&').is_some() => self.step_ends(),
             '&' if self.signs.next_if_eq(&'>').is_some() => {
                 self.word_ends();
-                let _ = self.signs.next_if_eq(&'>');
-                self.expects(Target::Written)
+                let adds = self.signs.next_if_eq(&'>').is_some();
+                self.expects(if adds { Target::Added } else { Target::Written })
             }
             '&' => self.statement_ends(true),
             '<' | '>' => self.redirected(sign),
@@ -163,6 +173,21 @@ impl Scanner<'_> {
         Some(())
     }
 
+    fn expands(&mut self) {
+        let rest = self.signs.clone().take(WIDEST_HOME).collect::<String>();
+        let starts_a_name = |sign: char| sign.is_alphanumeric() || "_{@*#?!-$".contains(sign);
+        let after_a_place = ["HOME", "{HOME}", "PWD", "{PWD}"]
+            .iter()
+            .find_map(|home| rest.strip_prefix(home));
+        let is_known = after_a_place.is_some_and(|after| {
+            let next = after.chars().next();
+            next.is_none_or(|next| !(next.is_alphanumeric() || next == '_'))
+        });
+        let is_open = rest.starts_with(starts_a_name) && !is_known;
+        self.adds(&['$'], Some('$'));
+        self.word.get_or_insert_default().is_open |= is_open;
+    }
+
     fn adds(&mut self, text: &[char], value: Option<char>) {
         let word = self.word.get_or_insert_default();
         word.text.extend(text);
@@ -195,6 +220,7 @@ impl Scanner<'_> {
                     }
                     self.adds(&['\\', next], Some(next).filter(|sign| *sign != '\n'));
                 }
+                '$' => self.expands(),
                 sign => self.adds(&[sign], Some(sign)),
             }
         }
@@ -221,6 +247,7 @@ impl Scanner<'_> {
             ('<', Some('<')) => return None,
             ('<', None | Some('&')) => Target::Read,
             ('>', Some('&')) => Target::Copied,
+            ('>', Some('>')) => Target::Added,
             _ => Target::Written,
         })
     }
@@ -233,8 +260,11 @@ impl Scanner<'_> {
         let Some(word) = self.word.take() else {
             return;
         };
+        self.step.is_open |= word.is_open;
         if let Some(target) = self.target.take() {
+            self.step.reads_a_file |= matches!(target, Target::Read);
             if target.writes(&word.value) {
+                self.step.empties |= matches!(target, Target::Written);
                 self.step.writes = true;
                 self.step.into.push(word.value);
             }

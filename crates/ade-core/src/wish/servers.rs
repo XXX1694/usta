@@ -3,7 +3,6 @@ use super::call::Call;
 use super::step::Found;
 
 const REMOVES: [&str; 5] = ["rm", "rmi", "prune", "kill", "down"];
-const LOOKS: [&str; 7] = ["ps", "images", "logs", "inspect", "ls", "stats", "version"];
 const STARTS: [&str; 6] = ["run", "up", "start", "restart", "pull", "create"];
 const DOCKER_VALUES: [&str; 8] = [
     "-f",
@@ -15,6 +14,7 @@ const DOCKER_VALUES: [&str; 8] = [
     "--context",
     "-H",
 ];
+const UNDOES: [&str; 4] = ["reset", "down", "down-to", "redo"];
 const DESTROYS: [&str; 4] = ["destroy", "rm", "remove", "delete"];
 
 pub(super) fn act(call: Call<'_>) -> Option<Found> {
@@ -26,11 +26,12 @@ pub(super) fn act(call: Call<'_>) -> Option<Found> {
             "apply" if call.has(&["-destroy", "--destroy"]) => Some(Act::DeleteOnAServer),
             "apply" => Some(Act::Deploy),
             "destroy" => Some(Act::DeleteOnAServer),
-            "plan" | "show" | "validate" => Some(Act::LookThroughFolders),
             _ => None,
         },
         "kubectl" => match sub {
-            "get" | "describe" | "logs" => Some(Act::LookThroughFolders),
+            "get" | "describe" if rest.iter().any(|word| word.contains("secret")) => {
+                Some(Act::ReadSecrets)
+            }
             "apply" | "rollout" => Some(Act::Deploy),
             "delete" => Some(Act::DeleteOnAServer),
             _ => None,
@@ -51,21 +52,23 @@ pub(super) fn act(call: Call<'_>) -> Option<Found> {
             ("migrate" | "db", _) => Some(Act::ChangeDatabase),
             _ => None,
         },
-        "alembic" => {
-            matches!(sub, "upgrade" | "downgrade" | "stamp").then_some(Act::ChangeDatabase)
-        }
-        "goose" => Some(match rest.contains(&"reset") {
+        "alembic" => match sub {
+            "upgrade" | "stamp" => Some(Act::ChangeDatabase),
+            "downgrade" => Some(Act::DeleteData),
+            _ => None,
+        },
+        "goose" => Some(match rest.iter().any(|word| UNDOES.contains(word)) {
             true => Act::DeleteData,
             false => Act::ChangeDatabase,
         }),
         "rails" | "rake" => match sub {
-            "db:migrate" | "db:rollback" => Some(Act::ChangeDatabase),
-            "db:drop" | "db:reset" | "db:purge" => Some(Act::DeleteData),
+            "db:migrate" => Some(Act::ChangeDatabase),
+            "db:drop" | "db:reset" | "db:purge" | "db:rollback" => Some(Act::DeleteData),
             "s" | "server" if call.program == "rails" => Some(Act::Serve),
             "test" => Some(Act::Test),
             _ => None,
         },
-        "vite" | "next" | "flask" => match sub {
+        "vite" | "next" | "flask" => match served(call) {
             "build" => Some(Act::Build),
             "lint" => Some(Act::CheckCode),
             "" | "dev" | "start" | "preview" | "serve" | "run" => Some(Act::Serve),
@@ -79,6 +82,32 @@ pub(super) fn act(call: Call<'_>) -> Option<Found> {
         _ => return None,
     };
     Some(known.into())
+}
+
+pub(super) fn mounts<'a>(call: Call<'a>) -> impl Iterator<Item = &'a str> {
+    let is_docker = matches!(call.program, "docker" | "podman");
+    let words = call.all.windows(2).filter(move |_| is_docker);
+    let apart = words.filter_map(|pair| {
+        matches!(pair[0].as_str(), "-v" | "--volume").then_some(pair[1].as_str())
+    });
+    let joined = call.words().filter(move |_| is_docker);
+    let joined = joined.filter_map(|word| {
+        let bind = word.strip_prefix("--volume=").or(word.strip_prefix("-v"));
+        let mount = word.split(',').find_map(|part| {
+            let part = part.strip_prefix("--mount=").unwrap_or(part);
+            part.strip_prefix("source=").or(part.strip_prefix("src="))
+        });
+        bind.or(mount).filter(|path| !path.is_empty())
+    });
+    apart
+        .chain(joined)
+        .map(|bind| bind.split_once(':').map_or(bind, |(host, _)| host))
+        .filter(|host| host.contains('/') || host.starts_with(['~', '$', '.']))
+}
+
+fn served(call: Call<'_>) -> &str {
+    let rest = call.without_values_of(&["--port", "-p", "--mode", "--app", "--hostname", "-H"]);
+    rest.first().copied().unwrap_or_default()
 }
 
 fn docker(call: Call<'_>) -> Option<Act> {
@@ -98,7 +127,6 @@ fn docker(call: Call<'_>) -> Option<Act> {
         "stop" => Act::StopPrograms,
         "push" => Act::Deploy,
         "build" => Act::Build,
-        looks if LOOKS.contains(&looks) => Act::LookThroughFolders,
         starts if STARTS.contains(&starts) => Act::StartContainers,
         _ => return None,
     })

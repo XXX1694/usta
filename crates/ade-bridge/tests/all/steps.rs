@@ -1,4 +1,7 @@
-use ade_core::{AgentStatus, Doing, Fact, TaskSession, Toil, TracePayload, time};
+use ade_core::{
+    AgentStatus, BusEvent, Doing, Fact, PermissionDecision, TaskSession, Toil, TracePayload,
+    UserReply, time,
+};
 use ade_words::Told;
 use serde_json::{Value, json};
 
@@ -11,6 +14,16 @@ fn doing(session: &TaskSession) -> Doing {
 fn done(mut call: Value) -> Value {
     call["tool_response"] = json!({ "stdout": "ok" });
     call
+}
+
+async fn thinks(rig: &mut Rig) -> TaskSession {
+    let thinks = |event: &BusEvent| match event {
+        BusEvent::Session(session) if doing(session).act.is(&Told::Thinking) => {
+            Some(TaskSession::clone(session))
+        }
+        _ => None,
+    };
+    rig.until("the agent to think", thinks).await
 }
 
 async fn begun() -> Rig {
@@ -32,14 +45,13 @@ async fn a_command_is_told_by_what_it_does_and_its_own_words_stay_a_note() {
         session.activity_note.as_deref(),
         Some("Make sure nothing broke")
     );
-    let step = doing(&session);
-    assert!(step.is_open() && step.since.is_some());
+    assert!(doing(&session).since.is_some());
 
     let over = rig.told("PostToolUse", done(call)).await;
-    let step = doing(&over);
-    assert!(!step.is_open());
-    let later = over.doing_at(step.turns_at().unwrap()).unwrap();
-    assert!(later.act.is(&Told::Thinking));
+    assert_eq!(doing(&over), doing(&session), "one can read what it was");
+    let later = thinks(&mut rig).await;
+    assert!(doing(&later).since > doing(&session).since);
+    assert_eq!(later.activity_note, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -55,7 +67,6 @@ async fn the_long_step_is_told_again_when_a_short_one_beside_it_is_over() {
         .await;
     let step = doing(&after);
     assert_eq!(step.act.in_english(), "Running the “build” script");
-    assert!(step.is_open());
     let began = step.since.unwrap();
     assert!((began - since).num_milliseconds().abs() < 1_000);
 }
@@ -119,4 +130,84 @@ async fn a_turn_that_ends_is_a_rest_and_only_then_news() {
         .told("UserPromptSubmit", json!({ "prompt": "More" }))
         .await;
     assert!(!again.has_news());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_step_that_was_not_allowed_is_over() {
+    let mut rig = begun().await;
+    let call = bash("toolu_1", "rm -rf build");
+    rig.told("PreToolUse", call.clone()).await;
+    rig.told("PermissionDenied", call).await;
+    thinks(&mut rig).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_was_allowed_is_what_goes_on() {
+    let mut rig = begun().await;
+    let call = bash("toolu_1", "npm install left-pad");
+    rig.told("PreToolUse", call.clone()).await;
+    let (request, card) = rig.asks(call).await;
+    let TracePayload::Permission { request_id, .. } = &card.payload else {
+        panic!("{card:?}");
+    };
+    rig.bus.publish_reply(UserReply::Permission {
+        session_id: rig.session.id,
+        request_id: request_id.clone(),
+        decision: PermissionDecision::AllowOnce,
+        reason: None,
+    });
+    request.await.unwrap();
+    rig.quiet().await;
+    let session = rig.latest_session();
+    assert_eq!(session.agent_status, AgentStatus::Working);
+    assert_eq!(session.activity.as_deref(), Some("Installing a package"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_is_read_from_where_the_agent_stands() {
+    let mut rig = begun().await;
+    let root = rig.session.project_root.clone();
+    let elsewhere = root.with_file_name("elsewhere");
+    let outside = "Deleting files outside the project";
+    for (at, command, told) in [
+        (root.join("app"), "rm -rf ../build", "Deleting a folder"),
+        (elsewhere, "rm -rf build", outside),
+    ] {
+        let mut call = bash("toolu_1", command);
+        call["cwd"] = json!(at);
+        let session = rig.told("PreToolUse", call).await;
+        assert_eq!(session.activity.as_deref(), Some(told), "{at:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_step_soon_after_the_last_one_leaves_no_word_between_them() {
+    let mut rig = begun().await;
+    for id in ["toolu_1", "toolu_2", "toolu_3"] {
+        let call = bash(id, "cargo test");
+        rig.told("PreToolUse", call.clone()).await;
+        rig.told("PostToolUse", done(call)).await;
+    }
+    let thinking = rig.seen.iter().filter(|event| match event {
+        BusEvent::Session(session) => session.activity.as_deref() == Some("Thinking"),
+        _ => false,
+    });
+    assert_eq!(thinking.count(), 1, "only before the first step");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_behind_a_link_is_not_outside_of_itself() {
+    let mut rig = begun().await;
+    let real = tempfile::tempdir().unwrap();
+    let link = rig.home.path().join("linked");
+    std::os::unix::fs::symlink(real.path(), &link).unwrap();
+    let mut session = rig.latest_session();
+    session.project_root = link;
+    session.touch();
+    rig.bus.publish_session(session);
+    rig.quiet().await;
+    let mut call = bash("toolu_1", "rm -rf build");
+    call["cwd"] = json!(real.path().canonicalize().unwrap());
+    let session = rig.told("PreToolUse", call).await;
+    assert_eq!(session.activity.as_deref(), Some("Deleting a folder"));
 }

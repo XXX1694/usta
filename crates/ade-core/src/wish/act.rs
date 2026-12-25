@@ -71,6 +71,7 @@ pub enum Act {
     MoveFiles,
     ChangeFiles,
     ChangeFilesOutside,
+    EmptyFiles,
     LinkFile,
     ChangeRights,
     DeleteFiles,
@@ -87,6 +88,7 @@ pub enum Act {
     ThrowChangesAway,
     SwitchBranch,
     DeleteBranch,
+    ReplaceBranch,
     PutAside,
     Tag,
     OpenPullRequest,
@@ -101,6 +103,7 @@ pub enum Act {
     DeleteContainers,
     AskDatabase,
     DeleteData,
+    ChangeData,
     ChangeDatabase,
     StopPrograms,
     Publish,
@@ -127,6 +130,9 @@ impl Act {
             | Act::DeleteOnServer
             | Act::ThrowChangesAway
             | Act::DeleteBranch
+            | Act::ReplaceBranch
+            | Act::EmptyFiles
+            | Act::ChangeData
             | Act::MergePullRequest
             | Act::RunFromInternet
             | Act::DeleteContainers
@@ -162,6 +168,9 @@ impl Act {
             | Act::DeleteOnServer
             | Act::ThrowChangesAway
             | Act::DeleteBranch
+            | Act::ReplaceBranch
+            | Act::EmptyFiles
+            | Act::ChangeData
             | Act::MergePullRequest
             | Act::DeleteContainers
             | Act::DeleteData
@@ -208,6 +217,7 @@ impl Act {
             | Act::MoveFiles
             | Act::ChangeFiles
             | Act::ChangeFilesOutside
+            | Act::EmptyFiles
             | Act::LinkFile
             | Act::EditFile(_)
             | Act::CreateFile(_)

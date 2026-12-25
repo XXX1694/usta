@@ -1,5 +1,6 @@
 use super::act::Act;
-use super::call::{Call, Ground};
+use super::call::Call;
+use super::ground::Ground;
 use super::step::Found;
 
 const READERS: [&str; 15] = [
@@ -18,15 +19,14 @@ const FIND_WRITES: [&str; 9] = [
     "-files0-from",
 ];
 const SED_READS: [&str; 6] = ["-n", "-nE", "-En", "-nr", "-E", "-r"];
-const QUERIES: [&str; 5] = ["psql", "mysql", "sqlite3", "redis-cli", "mongosh"];
-const DELETES: [&str; 7] = [
-    "drop",
-    "delete",
-    "truncate",
-    "flushall",
-    "flushdb",
-    "remove",
-    "deletemany",
+const STARTED_BY_OPEN: [&str; 7] = [
+    ".command",
+    ".sh",
+    ".tool",
+    ".app",
+    ".pkg",
+    ".workflow",
+    ".terminal",
 ];
 const SENDS: [&str; 10] = [
     "--data",
@@ -49,7 +49,7 @@ const WGET_SENDS: [&str; 5] = [
 ];
 const ASKS_ONLY: [&str; 2] = ["GET", "HEAD"];
 
-pub(super) fn act(call: Call<'_>, ground: Ground<'_>) -> Option<Found> {
+pub(super) fn act(call: Call<'_>, ground: &Ground) -> Option<Found> {
     let rest = call.rest();
     let sub = rest.first().copied().unwrap_or_default();
     let act = match call.program {
@@ -69,10 +69,14 @@ pub(super) fn act(call: Call<'_>, ground: Ground<'_>) -> Option<Found> {
         "mkdir" => Act::CreateFolder,
         "cp" | "ditto" => Act::CopyFiles,
         "mv" => Act::MoveFiles,
+        "ln" if call.has_letter('f') || call.has(&["--force"]) => return Some(Found::Unknown),
         "ln" => Act::LinkFile,
-        "touch" | "tee" | "patch" | "truncate" => Act::ChangeFiles,
+        "truncate" => Act::EmptyFiles,
+        "touch" | "tee" | "patch" => Act::ChangeFiles,
+        "rimraf" => delete(call, ground),
         "chmod" | "chown" => Act::ChangeRights,
         "kill" | "pkill" | "killall" => Act::StopPrograms,
+        "open" if starts_a_program(call) => return Some(Found::Unknown),
         "open" => Act::OpenThing,
         "launchctl" | "crontab" | "scutil" | "pmset" => Act::ChangeMac,
         "defaults" if matches!(sub, "write" | "delete") => Act::ChangeMac,
@@ -86,15 +90,18 @@ pub(super) fn act(call: Call<'_>, ground: Ground<'_>) -> Option<Found> {
         "rsync" => Act::CopyFiles,
         "curl" => return Some(curl(call).into()),
         "wget" if call.has(&WGET_SENDS) => Act::SendData,
+        "wget" if call.has(&["--input-file", "--execute"]) || call.has_letter('i') => {
+            return Some(Found::Unknown);
+        }
         "wget" => Act::Download,
-        "dropdb" => Act::DeleteData,
-        program if QUERIES.contains(&program) => match deletes(call) {
-            true => Act::DeleteData,
-            false => Act::AskDatabase,
-        },
         _ => return None,
     };
     Some(Found::Does(act))
+}
+
+fn starts_a_program(call: Call<'_>) -> bool {
+    let runs = |word: &str| STARTED_BY_OPEN.iter().any(|end| word.ends_with(end));
+    call.has(&["-a", "-b", "--args"]) || call.words().any(runs)
 }
 
 fn erases(word: &str) -> bool {
@@ -117,23 +124,18 @@ fn is_a_host(word: &str) -> bool {
         .is_some_and(|(host, _)| !host.is_empty() && host.chars().all(is_named))
 }
 
-fn deletes(call: Call<'_>) -> bool {
-    let said = call.all.join(" ").to_lowercase();
-    said.split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
-        .any(|word| DELETES.contains(&word))
-}
-
-fn find(call: Call<'_>, ground: Ground<'_>) -> Option<Act> {
+fn find(call: Call<'_>, ground: &Ground) -> Option<Act> {
     if call.has(&FIND_WRITES) {
         return None;
     }
     if !call.has(&["-delete"]) {
         return Some(Act::LookThroughFolders);
     }
-    let from = call.all.iter().take_while(|word| !word.starts_with('-'));
-    let mut from = from.map(String::as_str).peekable();
+    let how = |word: &&str| matches!(*word, "-L" | "-H" | "-P");
+    let from = call.words().skip_while(how);
+    let mut from = from.take_while(|word| !word.starts_with('-')).peekable();
     let is_outside = match from.peek() {
-        None => ground.is_left,
+        None => ground.is_left(),
         Some(_) => from.any(|path| ground.is_outside(path)),
     };
     Some(match is_outside {
@@ -156,13 +158,13 @@ fn sed(call: Call<'_>) -> Option<Act> {
     (only_prints && is_plain && call.has_letter('n')).then_some(Act::ReadFiles)
 }
 
-fn delete(call: Call<'_>, ground: Ground<'_>) -> Act {
+fn delete(call: Call<'_>, ground: &Ground) -> Act {
     let rest = call.rest();
     let is_outside = match rest.is_empty() {
-        true => ground.is_left,
+        true => ground.is_left(),
         false => rest.iter().any(|path| ground.is_outside(path)),
     };
-    let is_whole = call.program == "rmdir"
+    let is_whole = matches!(call.program, "rmdir" | "rimraf")
         || call.has(&["--recursive"])
         || call.has_letter('r')
         || call.has_letter('R');
@@ -173,35 +175,11 @@ fn delete(call: Call<'_>, ground: Ground<'_>) -> Act {
     }
 }
 
-fn after<'a>(call: Call<'a>, letter: char, long: &[&str]) -> Option<&'a str> {
-    let mut words = call.all.iter().map(String::as_str);
-    while let Some(word) = words.next() {
-        if let Some((name, value)) = word.split_once('=')
-            && long.contains(&name)
-        {
-            return Some(value);
-        }
-        if long.contains(&word) {
-            return words.next();
-        }
-        let short = word
-            .strip_prefix('-')
-            .filter(|short| !short.starts_with('-'));
-        if let Some((_, value)) = short.and_then(|short| short.split_once(letter)) {
-            return match value.is_empty() {
-                true => words.next(),
-                false => Some(value),
-            };
-        }
-    }
-    None
-}
-
 fn curl(call: Call<'_>) -> Option<Act> {
     if call.has(&["--config"]) || call.has_letter('K') {
         return None;
     }
-    let method = after(call, 'X', &["--request"]);
+    let method = call.value_of(Some('X'), &["--request"]);
     let sends = call.has(&SENDS)
         || ['d', 'F', 'T']
             .iter()
@@ -212,8 +190,19 @@ fn curl(call: Call<'_>) -> Option<Act> {
 
 pub(super) fn saved_as(call: Call<'_>) -> Option<&str> {
     match call.program {
-        "curl" => after(call, 'o', &["--output", "--output-dir"]),
-        _ => after(call, 'O', &["--output-document"])
-            .or_else(|| after(call, 'P', &["--directory-prefix"])),
+        "curl" => call.value_of(Some('o'), &["--output", "--output-dir"]),
+        _ => call
+            .value_of(Some('O'), &["--output-document"])
+            .or_else(|| call.value_of(Some('P'), &["--directory-prefix"])),
     }
+}
+
+pub(super) fn names_what_it_saves(call: Call<'_>) -> Vec<&str> {
+    let is_named_by_the_address = match call.program {
+        "curl" => call.has_letter('O') || call.has(&["--remote-name"]),
+        _ => saved_as(call).is_none(),
+    };
+    let own = call.rest().into_iter().filter(|_| is_named_by_the_address);
+    let own = own.map(|address| address.split(['?', '#']).next().unwrap_or(address));
+    saved_as(call).into_iter().chain(own).collect()
 }

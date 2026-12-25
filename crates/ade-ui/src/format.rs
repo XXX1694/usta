@@ -9,6 +9,10 @@ pub fn age(since: DateTime<Utc>, now: DateTime<Utc>) -> String {
     figures::age(seconds)
 }
 
+pub fn is_now(since: DateTime<Utc>, now: DateTime<Utc>) -> bool {
+    (now - since).num_minutes() < 1
+}
+
 pub fn counted(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("1 {noun}")

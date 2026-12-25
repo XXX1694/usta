@@ -103,8 +103,7 @@ pub(super) const CLAUDES: [Deed; 9] = [
 impl Deed {
     pub(super) fn toil(&self) -> Toil {
         match [self.asked, self.running, self.done] {
-            READ | LOOK_AT | LOOK_FOR | OPEN => Toil::Reads,
-            CHECK => Toil::Checks,
+            READ | LOOK_AT | LOOK_FOR | OPEN | CHECK => Toil::Reads,
             WRITE_TO => Toil::Writes,
             _ => Toil::Thinks,
         }

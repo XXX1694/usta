@@ -1,9 +1,11 @@
 use super::act::Act;
 use super::call::Call;
+use super::doubts::sets_a_program;
 use super::step::{Found, name_of};
 
 const SHELLS: [&str; 5] = ["sh", "bash", "zsh", "dash", "fish"];
 const SPEAKERS: [&str; 6] = ["python", "python3", "node", "ruby", "perl", "deno"];
+const STDIN: [&str; 3] = ["/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"];
 const RUNS_WORDS: [&str; 12] = [
     "-c",
     "-e",
@@ -21,15 +23,15 @@ const RUNS_WORDS: [&str; 12] = [
 const TESTS: [&str; 7] = [
     "vitest", "jest", "pytest", "rspec", "phpunit", "mocha", "ctest",
 ];
-const KNOWN_TO_NPX: [&str; 9] = [
-    "vitest", "jest", "mocha", "tsc", "eslint", "prettier", "prisma", "vite", "next",
+const KNOWN_TO_NPX: [&str; 10] = [
+    "vitest", "jest", "mocha", "tsc", "eslint", "prettier", "prisma", "vite", "next", "rimraf",
 ];
 const REPLACES: [&str; 3] = ["--fix", "--write", "-w"];
 
 pub(super) fn is_fed_a_script(call: Call<'_>) -> bool {
     let speaks = SHELLS.contains(&call.program) || SPEAKERS.contains(&call.program);
-    let mut rest = call.rest().into_iter();
-    speaks && (rest.next().is_none() || call.has(&["-s"]))
+    let first = call.rest().first().copied();
+    speaks && (first.is_none_or(|first| STDIN.contains(&first)) || call.has(&["-s"]))
 }
 
 pub(super) fn act(call: Call<'_>) -> Option<Found> {
@@ -37,13 +39,17 @@ pub(super) fn act(call: Call<'_>) -> Option<Found> {
     let sub = rest.first().copied().unwrap_or_default();
     let known = match call.program {
         "npm" | "pnpm" | "yarn" | "bun" => npm(call),
-        "npx" | "bunx" | "uvx" if KNOWN_TO_NPX.contains(&sub) => return by_npx(call, sub),
+        "npx" | "bunx" | "uvx" if call.has(&["--call"]) || call.has_letter('c') => {
+            return Some(Found::Doubts(Act::DownloadAndRun));
+        }
+        "npx" | "bunx" | "uvx" if takes_another_package(call) => Some(Act::DownloadAndRun),
         "npx" | "bunx" | "uvx" => match (sub, rest.get(1)) {
             ("playwright", Some(&"test")) => Some(Act::Test),
             _ => Some(Act::DownloadAndRun),
         },
         "pipx" if sub == "install" => Some(Act::InstallProgram),
         "pipx" => Some(Act::DownloadAndRun),
+        "pytest" if call.has_letter('p') || call.has_letter('c') => None,
         program if TESTS.contains(&program) => Some(Act::Test),
         "tsc" | "mypy" => Some(Act::CheckCode),
         "black" if !call.has(&["--check", "--diff"]) => Some(Act::Format),
@@ -73,15 +79,12 @@ pub(super) fn act(call: Call<'_>) -> Option<Found> {
             _ => None,
         },
         "xcodebuild" if rest.contains(&"test") => Some(Act::Test),
-        "xcodebuild" if call.has(&["-list", "-version", "-showsdks"]) => {
-            Some(Act::LookThroughFolders)
-        }
+        "xcodebuild" if call.has(&["-list", "-version", "-showsdks"]) => None,
         "xcodebuild" => Some(Act::Build),
         "pip" | "pip3" => pip(call),
         "brew" => match sub {
             "install" | "upgrade" => Some(Act::InstallProgram),
             "uninstall" | "remove" | "rm" => Some(Act::RemoveProgram),
-            "list" | "info" | "search" => Some(Act::LookThroughFolders),
             _ => None,
         },
         "bundle" | "pod" => match (sub, rest.get(1).copied()) {
@@ -99,10 +102,32 @@ pub(super) fn act(call: Call<'_>) -> Option<Found> {
     Some(known.into())
 }
 
-fn by_npx(call: Call<'_>, named: &str) -> Option<Found> {
-    let at = call.all.iter().position(|word| word == named)?;
-    let inner = call.after(at + 1);
-    act(inner).or_else(|| super::servers::act(inner))
+fn takes_another_package(call: Call<'_>) -> bool {
+    call.has(&["--package", "--call"]) || call.has_letter('p') || call.has_letter('c')
+}
+
+pub(super) enum Inner<'a> {
+    Known(Call<'a>),
+    Any(Call<'a>),
+}
+
+pub(super) fn runs_inside(call: Call<'_>) -> Option<Inner<'_>> {
+    match call.program {
+        "npx" | "bunx" | "uvx" => {
+            let named = call.rest().first().copied()?;
+            let at = call.words().position(|word| word == named)?;
+            let is_known = KNOWN_TO_NPX.contains(&named) && !takes_another_package(call);
+            is_known.then(|| Inner::Known(call.after(at + 1)))
+        }
+        "npm" | "pnpm" | "yarn" => {
+            let at = call.words().position(|word| word == "exec")?;
+            let led = call.words().take(at).all(|word| word.starts_with('-'));
+            let skipped = call.words().skip(at + 1);
+            let skipped = skipped.take_while(|word| word.starts_with('-')).count();
+            led.then(|| Inner::Any(call.after(at + skipped + 2)))
+        }
+        _ => None,
+    }
 }
 
 fn npm(call: Call<'_>) -> Option<Act> {
@@ -122,6 +147,7 @@ fn npm(call: Call<'_>) -> Option<Act> {
         "update" | "up" | "upgrade" if for_the_mac => Act::InstallProgram,
         "update" | "up" | "upgrade" => Act::UpdatePackages,
         "test" | "t" => Act::Test,
+        "publish" if call.has(&["--dry-run"]) => return None,
         "publish" => Act::Publish,
         "start" => Act::ProjectScript(sub.to_owned()),
         "run" | "run-script" => Act::ProjectScript(name_of(rest.get(1)?)?),
@@ -173,7 +199,7 @@ fn flutter(call: Call<'_>) -> Option<Act> {
 }
 
 fn pip(call: Call<'_>) -> Option<Act> {
-    let rest = call.rest();
+    let rest = call.without_values_of(&["-t", "--target", "-i", "--index-url", "--prefix"]);
     let named = rest.get(1..).unwrap_or_default();
     Some(match rest.first().copied()? {
         "install" if call.has(&["-r", "--requirement", "-e", "--editable"]) => {
@@ -186,25 +212,20 @@ fn pip(call: Call<'_>) -> Option<Act> {
             many => Act::AddPackages(many.len()),
         },
         "uninstall" => Act::RemovePackage,
-        "list" | "show" | "freeze" => Act::LookThroughFolders,
         _ => return None,
     })
 }
 
 fn make(call: Call<'_>) -> Option<Act> {
     let leads_away = [
-        "-C",
-        "-f",
         "--directory",
         "--file",
         "--makefile",
         "--justfile",
+        "--eval",
     ];
-    if call.has(&leads_away)
-        || call
-            .flags()
-            .any(|flag| flag.starts_with("-C") || flag.starts_with("-f"))
-    {
+    let is_led_away = ['C', 'f', 'I', 'E'].iter().any(|it| call.has_letter(*it));
+    if call.has(&leads_away) || is_led_away || call.words().any(sets_a_program) {
         return None;
     }
     let is_a_goal =
@@ -258,6 +279,12 @@ fn script(call: Call<'_>) -> Option<Act> {
     }
     if call.has(&["--test"]) {
         return Some(Act::Test);
+    }
+    if let Some(name) = call
+        .value_of(None, &["--run"])
+        .filter(|_| call.program == "node")
+    {
+        return name_of(name).map(Act::ProjectScript);
     }
     let rest = call.rest();
     let file = rest.first().filter(|file| !file.contains('$'))?;

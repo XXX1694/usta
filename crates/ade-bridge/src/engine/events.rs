@@ -85,7 +85,10 @@ impl Live {
                 self.a_step_is_over(&by);
                 self.a_tool_failed(&by, &tool_name, &tool_input, &error, bus);
             }
-            HookKind::PermissionDenied(call) => self.denied_by_claude(&by, &call, bus),
+            HookKind::PermissionDenied(call) => {
+                self.denied_by_claude(&by, &call, bus);
+                self.a_step_is_over(&by);
+            }
             HookKind::Notification {
                 message,
                 notification_type,

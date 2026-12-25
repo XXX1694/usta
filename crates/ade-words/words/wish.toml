@@ -651,3 +651,27 @@ ru = "использовать {tool}"
 with = ["tool"]
 en = "Using {tool}"
 ru = "Использует {tool}"
+
+[to_empty_files]
+en = "empty files"
+ru = "очистить файлы"
+
+[now_empty_files]
+en = "Emptying files"
+ru = "Очищает файлы"
+
+[to_replace_branch]
+en = "overwrite a branch on this Mac"
+ru = "перезаписать ветку на этом Mac"
+
+[now_replace_branch]
+en = "Overwriting a branch"
+ru = "Перезаписывает ветку"
+
+[to_change_data]
+en = "change data in a database"
+ru = "изменить данные в базе"
+
+[now_change_data]
+en = "Changing data"
+ru = "Меняет данные в базе"
