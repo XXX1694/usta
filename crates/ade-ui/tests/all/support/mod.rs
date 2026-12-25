@@ -3,6 +3,7 @@ pub mod board;
 pub mod closing;
 pub mod device;
 pub mod failing;
+pub mod forge;
 pub mod heard;
 pub mod history;
 pub mod kept;

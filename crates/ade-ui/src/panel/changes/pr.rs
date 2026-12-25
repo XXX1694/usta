@@ -2,7 +2,7 @@ use ade_core::SessionId;
 use ade_core::forge::PrId;
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, FontWeight, Window};
 
