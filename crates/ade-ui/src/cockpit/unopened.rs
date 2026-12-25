@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use ade_bridge::greeting;
 use ade_core::{AgentKind, ProjectId, QueueDraft, QueueStep};
-use gpui_kit::{Context, Task, Window};
+use gpui_kit::{AppContext as _, Context, Task, Window};
 
 use super::state::Change;
 use super::{Choices, Cockpit};
