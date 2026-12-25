@@ -1,5 +1,6 @@
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use ade_core::{
     AgentStatus, BusEvent, Cause, Guest, GuestStart, GuestTrouble, GuestWish, TaskSession,
@@ -46,11 +47,25 @@ struct Yard {
     window: Window,
 }
 
+fn is_a_repository(folder: &Path) {
+    let steps: [&[&str]; 4] = [
+        &["init", "-q", "-b", "main"],
+        &["config", "user.name", "Somebody"],
+        &["config", "user.email", "somebody@example.com"],
+        &["commit", "-q", "--allow-empty", "-m", "first"],
+    ];
+    for step in steps {
+        let done = Command::new("git").current_dir(folder).args(step).output();
+        assert!(done.unwrap().status.success(), "{step:?}");
+    }
+}
+
 impl Yard {
     async fn opens() -> Self {
         let room = Room::keeping();
         let folder = room.folder.path().canonicalize().unwrap().join("harbor");
         std::fs::create_dir(&folder).unwrap();
+        is_a_repository(&folder);
         let agent = folder.join("agent");
         std::fs::write(&agent, AGENT).unwrap();
         std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -133,7 +148,7 @@ impl Yard {
 }
 
 fn is_alive(process: &str) -> bool {
-    let looked = std::process::Command::new("/bin/ps")
+    let looked = Command::new("/bin/ps")
         .args(["-o", "stat=", "-p", process])
         .output();
     let stat = String::from_utf8(looked.unwrap().stdout).unwrap();
