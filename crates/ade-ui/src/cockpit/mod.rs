@@ -12,6 +12,7 @@ mod choices;
 mod commands;
 mod commits;
 mod devices;
+mod docker;
 mod door;
 mod earlier;
 mod exits;
@@ -22,6 +23,7 @@ mod forge;
 mod frame;
 mod gateways;
 mod git;
+mod given;
 mod ground;
 mod groups;
 mod history;
@@ -44,11 +46,13 @@ mod repair;
 mod review;
 mod run;
 mod server;
+mod services;
 mod setup;
 mod sharing;
 mod side;
 mod slots;
 mod spoken;
+mod ssh;
 mod stand_in;
 mod start;
 mod state;
@@ -79,11 +83,13 @@ pub use choices::Choices;
 pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use devices::surface_of;
+pub use docker::{AsksDocker, FindsDocker};
 pub use files::ShowFile;
 pub use forge::{CheckLog, Drafted, Heard, PrDeed, Refusal, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{GitView, Review};
+pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
 pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
 pub use keeping::Door;
@@ -168,7 +174,9 @@ pub struct Cockpit {
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ssh: ssh::Ssh,
     ports: ports::Ports,
+    services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
@@ -192,6 +200,7 @@ impl Cockpit {
         cx.observe_global::<crate::tongue::Spoken>(Self::says_it_anew)
             .detach();
         let setups = cx.observe(&terminals, |this, _, cx| this.follow_the_setups(cx));
+        let services = services::Services::beside(&terminals, cx);
         Self {
             state: CockpitState::since(time::now()),
             bus,
@@ -238,7 +247,9 @@ impl Cockpit {
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
+            services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),

@@ -189,12 +189,20 @@ impl NewSessionForm {
     }
 
     pub(super) fn whole_task(&self, cx: &App) -> Option<String> {
-        let words = self.written_task(cx)?;
+        let words = self.asked_task(cx)?;
         let taken = self.issue.as_ref().and_then(Sighted::taken);
         Some(match taken {
             Some(taken) => enclose(&words, [taken.file.to_string_lossy()]),
             None => words,
         })
+    }
+
+    pub(super) fn tell_whose_text_it_is(&self, project: ProjectId, cx: &mut Context<Self>) {
+        let taken = self.issue.as_ref().and_then(Sighted::taken);
+        if let Some(taken) = taken.filter(|_| self.takes_a_task()) {
+            let cockpit = self.cockpit.clone();
+            cockpit.update(cx, |cockpit, _| cockpit.will_read(project, taken));
+        }
     }
 
     pub(super) fn link_the_issue(&self, session: SessionId, cx: &mut Context<Self>) {

@@ -1,12 +1,27 @@
+mod heredoc;
+
 use std::mem;
 
+use heredoc::Heredoc;
+
 const DEEPEST: usize = 48;
-const SUBSTITUTED: &str = "$()";
+pub(crate) const SUBSTITUTED: &str = "$()";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Step {
     pub words: Vec<String>,
     pub writes: Vec<String>,
+    pub given: Vec<String>,
+    awaits: Vec<usize>,
+}
+
+impl Step {
+    pub(crate) fn of(words: &[String]) -> Self {
+        Self {
+            words: words.to_vec(),
+            ..Self::default()
+        }
+    }
 }
 
 pub fn steps(command: &str) -> Option<Vec<Step>> {
@@ -15,6 +30,7 @@ pub fn steps(command: &str) -> Option<Vec<Step>> {
         at: 0,
         depth: 0,
         heredocs: Vec::new(),
+        met: 0,
         steps: Vec::new(),
     };
     scanner.list(None)?;
@@ -27,11 +43,7 @@ enum Role {
     Word,
     Skipped,
     Written,
-}
-
-struct Heredoc {
-    mark: String,
-    indented: bool,
+    Given,
 }
 
 #[derive(Default)]
@@ -62,6 +74,7 @@ impl Line {
             }
             Role::Skipped => {}
             Role::Written => self.step.writes.push(word),
+            Role::Given => self.step.given.push(word),
         }
     }
 
@@ -88,6 +101,7 @@ struct Scanner {
     at: usize,
     depth: usize,
     heredocs: Vec<Heredoc>,
+    met: usize,
     steps: Vec<Step>,
 }
 
@@ -196,7 +210,11 @@ impl Scanner {
         loop {
             match self.take()? {
                 '\'' => return Some(text),
-                '\\' => text.push(self.take()?),
+                '\\' => text.push(match self.take()? {
+                    'n' => '\n',
+                    't' => '\t',
+                    letter => letter,
+                }),
                 letter => text.push(letter),
             }
         }
@@ -259,10 +277,21 @@ impl Scanner {
             return Some(());
         }
         line.close_before_redirect();
-        if self.eat('<') && !self.eat('<') {
+        if self.eat('<') {
+            if self.eat('<') {
+                line.role = Role::Given;
+                return Some(());
+            }
             let indented = self.eat('-');
             let mark = self.mark()?;
-            self.heredocs.push(Heredoc { mark, indented });
+            let number = self.met;
+            self.met += 1;
+            line.step.awaits.push(number);
+            self.heredocs.push(Heredoc {
+                number,
+                mark,
+                indented,
+            });
             return Some(());
         }
         if !self.eat('&') {
@@ -299,46 +328,6 @@ impl Scanner {
             Role::Written
         };
         Some(())
-    }
-
-    fn mark(&mut self) -> Option<String> {
-        while self.peek().is_some_and(|next| matches!(next, ' ' | '\t')) {
-            self.at += 1;
-        }
-        let mut mark = String::new();
-        while let Some(next) = self.peek() {
-            if next.is_whitespace() || matches!(next, ';' | '|' | '&' | '<' | '>' | '(' | ')') {
-                break;
-            }
-            self.at += 1;
-            match next {
-                '\'' => mark.push_str(&self.quoted()?),
-                '"' => self.double_quoted(&mut mark)?,
-                '\\' => mark.push(self.take()?),
-                letter => mark.push(letter),
-            }
-        }
-        (!mark.is_empty()).then_some(mark)
-    }
-
-    fn skip_heredocs(&mut self) {
-        for heredoc in mem::take(&mut self.heredocs) {
-            while self.at < self.text.len() {
-                let line: String = self.text[self.at..]
-                    .iter()
-                    .take_while(|letter| **letter != '\n')
-                    .collect();
-                self.at = (self.at + line.chars().count() + 1).min(self.text.len());
-                let line = if heredoc.indented {
-                    line.trim_start_matches('\t')
-                } else {
-                    line.as_str()
-                };
-                if line == heredoc.mark {
-                    break;
-                }
-            }
-        }
     }
 
     fn skip_comment(&mut self) {

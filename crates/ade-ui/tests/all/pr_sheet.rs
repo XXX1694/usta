@@ -2,13 +2,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::forge::{Author, Note, Outcome, Pr, Standing, Thread};
-use ade_core::time;
+use ade_core::strangers::Strangers;
+use ade_core::{BusEvent, BusRecv, EventBus, UserReply, time};
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
-use crate::support::forge::{Server, followed, pr_42};
+use crate::support::forge::{Server, followed, followed_on, pr_42};
 use crate::support::review::{Desk, FILE};
 use crate::support::settings::click;
 use crate::support::{frame, wait_until};
@@ -191,7 +192,9 @@ fn comments_name_who_is_outside_and_go_to_the_agent_as_quotes(cx: &mut TestAppCo
             note("maria", Standing::Insider, "Done already.", false),
         ),
     ];
-    let (desk, shell, cx) = followed(cx, &server);
+    let bus = EventBus::default();
+    let mut replies = bus.subscribe();
+    let (desk, shell, cx) = followed_on(cx, &server, &bus);
     let _home = lives_somewhere(&desk, cx);
     wait_for(cx, "Name it Share.");
     let told = sheet(cx);
@@ -215,6 +218,16 @@ fn comments_name_who_is_outside_and_go_to_the_agent_as_quotes(cx: &mut TestAppCo
     });
     let (words, files) = composer(&shell, &desk, cx);
     assert_eq!(words, "Look at the review comments on PR 42.");
+    let marked = std::iter::from_fn(|| replies.try_recv()).find_map(|event| match event {
+        BusRecv::Event(BusEvent::Reply(reply)) => match &*reply {
+            UserReply::HasTextOf { strangers, .. } => Some(strangers.clone()),
+            _ => None,
+        },
+        _ => None,
+    });
+    let mut both = Strangers::person("maria");
+    both.meet(&Strangers::person("devon"));
+    assert_eq!(marked, Some(both), "the agent is watched before it reads");
     let given = std::fs::read_to_string(&files[0]).unwrap();
     assert!(given.contains("(review by @devon, outside)\n> The field jumps."));
 }

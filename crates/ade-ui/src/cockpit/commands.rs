@@ -143,6 +143,9 @@ impl Cockpit {
     ) -> SessionId {
         session.does(Told::RunningInTheTerminal);
         let id = session.id;
+        if let Some(others) = self.strangers_it_begins_with(id) {
+            session.strangers.get_or_insert_default().meet(&others);
+        }
         self.loaded.insert(id);
         self.terminals.update(cx, |terminals, cx| {
             if session.slot.is_some() {

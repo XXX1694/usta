@@ -33,7 +33,7 @@ pub fn demo_toolbox(bus: &EventBus) -> Toolbox {
     Toolbox::on(bus.clone(), &home, machine)
 }
 
-fn named_in(variable: &str) -> Option<String> {
+pub(super) fn named_in(variable: &str) -> Option<String> {
     let value = std::env::var(variable).ok()?;
     (offscreen::is_driven() && !value.is_empty()).then_some(value)
 }

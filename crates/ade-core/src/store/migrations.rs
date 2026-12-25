@@ -185,6 +185,7 @@ const MIGRATIONS: &[&str] = &[
         cleared_at INTEGER
     );
     INSERT OR IGNORE INTO spending_totals (session_id, total) SELECT id, -1 FROM sessions;",
+    "ALTER TABLE sessions ADD COLUMN strangers TEXT;",
     "CREATE TABLE forge_prs (
         session_id TEXT PRIMARY KEY NOT NULL,
         kind TEXT NOT NULL,

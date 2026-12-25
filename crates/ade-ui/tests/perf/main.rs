@@ -7,6 +7,7 @@ mod script;
 #[path = "../all/support/mod.rs"]
 mod support;
 
+mod answers;
 mod beside;
 mod commits;
 #[cfg(target_os = "macos")]
@@ -17,6 +18,7 @@ mod overview;
 mod pair;
 mod review;
 mod rows;
+mod services;
 #[cfg(target_os = "macos")]
 mod simulator;
 mod team;

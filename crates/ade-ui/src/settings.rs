@@ -12,6 +12,7 @@ use gpui_kit::{
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::Cockpit;
+use crate::connections::connections;
 use crate::fault::{Notice, Pane};
 use crate::folio::measure;
 use crate::ids;
@@ -191,22 +192,37 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
     page::section(
         leaf,
         say::settings::claude_code(),
-        [page::setting(
-            say::settings::device_tools,
-            Aside {
-                regret: Some(say::settings::device_tools_reach().into()),
-                told: Some(say::settings::device_tools_told().into()),
-            },
-            switch(
-                ids::SETTINGS_DEVICE_TOOLS,
-                say::settings::device_tools_spoken(),
-                chosen.allow_device_tools,
-                |prefs, on| {
-                    prefs.allow_device_tools = on;
+        [
+            page::setting(
+                say::settings::device_tools,
+                Aside {
+                    regret: Some(say::settings::device_tools_reach().into()),
+                    told: Some(say::settings::device_tools_told().into()),
                 },
+                switch(
+                    ids::SETTINGS_DEVICE_TOOLS,
+                    say::settings::device_tools_spoken(),
+                    chosen.allow_device_tools,
+                    |prefs, on| {
+                        prefs.allow_device_tools = on;
+                    },
+                ),
+                cx,
             ),
-            cx,
-        )],
+            page::setting(
+                say::settings::asks_before_final,
+                Aside::told(say::settings::a_script_gets_around()),
+                switch(
+                    ids::SETTINGS_ASKS_BEFORE_FINAL,
+                    say::settings::asks_before_final(),
+                    chosen.asks_before_final,
+                    |prefs, on| {
+                        prefs.asks_before_final = on;
+                    },
+                ),
+                cx,
+            ),
+        ],
         cx,
     )
 }
@@ -337,6 +353,7 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .children(problem)
         .child(new_sessions(leaf, &chosen, cx))
         .child(claude_code(leaf, &chosen, cx))
+        .children(connections(leaf, cockpit, cx))
         .child(looks::look(leaf, &chosen, cx))
         .child(terminal(leaf, &chosen, cx))
         .child(attention(leaf, &chosen, cx))

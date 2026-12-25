@@ -43,6 +43,7 @@ impl NewSessionForm {
             remember_the_place(project, place, cx);
         }
         let task = self.whole_task(cx);
+        self.tell_whose_text_it_is(project, cx);
         let takes_the_task = task.is_some();
         if place == Place::Folder {
             window.close_dialog(cx);

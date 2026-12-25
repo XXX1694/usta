@@ -15,6 +15,7 @@ mod code;
 mod column_head;
 pub mod command_palette;
 pub mod commits;
+pub mod connections;
 #[cfg(test)]
 mod contrast;
 pub mod craft;
@@ -81,8 +82,10 @@ pub mod sight;
 mod signal;
 mod smoke;
 pub mod sounds;
+pub mod sources;
 pub mod stage;
 mod status;
+mod steady;
 mod steps;
 pub mod storage;
 pub(crate) mod surface;
@@ -103,7 +106,7 @@ mod words;
 
 pub use app::run;
 pub use launch::Launch;
-pub use panel::Panel;
+pub use panel::{Panel, ServicesView};
 pub use project::ProjectView;
 pub use session::SessionView;
 pub use shell::Shell;

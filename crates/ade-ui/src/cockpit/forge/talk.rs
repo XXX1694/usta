@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::enclosed::enclose;
-use ade_core::forge::{Check, JobId, Outcome, Pr, PrId, Thread};
+use ade_core::forge::{Check, JobId, Outcome, Pr, PrId, Standing, Thread};
 use ade_core::given::{self, Cleaned, Given};
+use ade_core::strangers::Strangers;
 use ade_core::{Lack, SessionId};
 use ade_forge::cut;
 use chrono::{DateTime, Utc};
@@ -63,7 +64,16 @@ fn first_to_read(pr: &Pr) -> Option<JobId> {
 
 enum Told {
     Cleaned(Cleaned),
-    AsWritten(String),
+    AsWritten(String, Option<Strangers>),
+}
+
+fn others_in(threads: &[Thread]) -> Option<Strangers> {
+    let notes = threads.iter().flat_map(|thread| &thread.notes);
+    let others = notes.filter(|note| note.author.standing != Standing::Me);
+    let mut people = others.map(|note| Strangers::person(&note.author.login));
+    let mut all = people.next()?;
+    people.for_each(|other| all.meet(&other));
+    Some(all)
 }
 
 pub(crate) fn is_open(thread: &Thread) -> bool {
@@ -233,7 +243,8 @@ impl Cockpit {
         let one = threads.first().filter(|_| only.is_some());
         let text = quoted(&threads);
         let label = Label::of_comments(&pr.id, one, &text);
-        self.give(session, label, Told::AsWritten(text), cx);
+        let others = others_in(&threads);
+        self.give(session, label, Told::AsWritten(text, others), cx);
         true
     }
 
@@ -248,13 +259,17 @@ impl Cockpit {
         let Label { name, from, words } = label;
         let key = (session, name.clone());
         let known = self.forge.talk.given.get(&key).cloned();
+        let strangers = match &told {
+            Told::AsWritten(_, strangers) => strangers.clone(),
+            Told::Cleaned(_) => None,
+        };
         let written = cx.background_spawn(async move {
             if let Some(path) = known.filter(|path| path.exists()) {
                 return Ok(path);
             }
             let what = match told {
                 Told::Cleaned(what) => what,
-                Told::AsWritten(text) => given::letter(&text, &ade_git::secrets_of(&root)),
+                Told::AsWritten(text, _) => given::letter(&text, &ade_git::secrets_of(&root)),
             };
             let given = Given {
                 name: &name,
@@ -269,6 +284,9 @@ impl Cockpit {
                 Ok(path) => {
                     let draft = enclose(&words, [path.to_string_lossy()]);
                     this.forge.talk.given.insert(key, path);
+                    if let Some(strangers) = strangers {
+                        this.tell_of_strangers(session, strangers);
+                    }
                     this.offer_draft(session, draft, cx);
                 }
                 Err(error) => tracing::warn!(%error, "a text for an agent was not written"),

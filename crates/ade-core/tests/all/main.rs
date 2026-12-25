@@ -28,6 +28,7 @@ mod facts;
 mod forge_repo;
 mod forge_stands;
 mod given;
+mod guarded;
 mod held_time;
 mod journal;
 mod journal_calls;

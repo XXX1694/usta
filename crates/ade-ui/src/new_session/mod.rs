@@ -5,10 +5,12 @@ mod picks;
 mod picks_view;
 mod place;
 mod start;
+mod task_link;
 mod view;
 
 use ade_core::{AgentKind, ProjectId};
 use ade_git::CommitId;
+use ade_services::TaskLink;
 use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
@@ -47,6 +49,7 @@ pub struct NewSessionForm {
     cockpit: Entity<Cockpit>,
     task: Entity<TextareaState>,
     project: Option<ProjectId>,
+    link: Option<TaskLink>,
     choices: Choices,
     place: Place,
     branch: Entity<InputState>,
@@ -136,7 +139,7 @@ impl NewSessionForm {
                 .auto_grow(1, TASK_LINES)
                 .submit_on_enter(true)
                 .placeholder(say::new_session::what_should_claude_do())
-                .default_value(kept)
+                .default_value(kept.clone())
         });
         let subscriptions = [
             cx.subscribe_in(
@@ -145,8 +148,10 @@ impl NewSessionForm {
                 |this, task, event: &InputEvent, window, cx| {
                     if matches!(event, InputEvent::Change) {
                         let written = task.read(cx).value().to_string();
+                        this.link = task_link::found_in(&written);
                         cx.default_global::<Written>().words = written;
                         this.look_for_an_issue(window, cx);
+                        cx.notify();
                     }
                 },
             ),
@@ -176,6 +181,7 @@ impl NewSessionForm {
             cockpit,
             task,
             project,
+            link: task_link::found_in(&kept),
             choices: prefs::current(cx).into(),
             place: usual_place(project, cx),
             branch,

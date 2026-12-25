@@ -1,3 +1,5 @@
+use std::mem::replace;
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -48,6 +50,16 @@ impl Shown {
         }
     }
 
+    fn names(&self) -> Vec<u64> {
+        match self {
+            Shown::Review(view) => {
+                let files = view.files.iter();
+                files.map(|file| content_mark(&file.path)).collect()
+            }
+            Shown::Edits(files) => files.iter().map(|file| content_mark(&file.path)).collect(),
+        }
+    }
+
     pub(super) fn path(&self, at: usize) -> Option<&str> {
         match self {
             Shown::Review(view) => view.files.get(at).map(|file| file.path.as_str()),
@@ -76,10 +88,19 @@ impl Drawn {
     }
 }
 
+fn kept_ends(was: &[u64], now: &[u64]) -> (usize, usize) {
+    let same = |(was, now): &(&u64, &u64)| was == now;
+    let ahead = was.iter().zip(now).take_while(same).count();
+    let room = was.len().min(now.len()) - ahead;
+    let ends = was.iter().rev().zip(now.iter().rev());
+    (ahead, ends.take(room).take_while(same).count())
+}
+
 pub(in crate::panel) struct Shelf {
     rows: ListState,
     shown: Option<(SessionId, Shown)>,
     over_the_first: Pixels,
+    names: Vec<u64>,
     contents: Vec<u64>,
     shapes: Vec<u64>,
 }
@@ -90,6 +111,7 @@ impl Shelf {
             rows: ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW),
             shown: None,
             over_the_first: Pixels::ZERO,
+            names: Vec::new(),
             contents: Vec::new(),
             shapes: Vec::new(),
         }
@@ -114,6 +136,7 @@ impl Shelf {
             .is_some_and(|(known, _)| *known == session)
         {
             self.shown = None;
+            self.names.clear();
             self.contents.clear();
             self.shapes.clear();
             self.rows.reset(0);
@@ -156,6 +179,10 @@ impl Shelf {
         if !unchanged {
             self.contents = shown.contents();
         }
+        let names = match unchanged {
+            true => self.names.clone(),
+            false => shown.names(),
+        };
         let shapes: Vec<u64> = self
             .contents
             .iter()
@@ -163,21 +190,57 @@ impl Shelf {
             .map(|(at, content)| shape(shown.path(at).unwrap_or_default(), *content))
             .collect();
         if continues {
-            let kept = self.shapes.len().min(shapes.len());
-            for at in 0..kept {
-                if self.shapes[at] != shapes[at] {
+            let (was, now) = (self.names.len(), names.len());
+            let (ahead, behind) = kept_ends(&self.names, &names);
+            if ahead + behind < was.max(now) {
+                self.gives_room(ahead..was - behind, now - ahead - behind);
+            }
+            for (at, shape) in shapes.iter().enumerate() {
+                let before = match at < ahead {
+                    true => Some(at),
+                    false => (at + behind >= now).then(|| at + was - now),
+                };
+                if before.is_some_and(|before| self.shapes.get(before) != Some(shape)) {
                     self.rows.remeasure_items(at..at + 1);
                 }
-            }
-            if self.shapes.len() != shapes.len() {
-                self.rows
-                    .splice(kept..self.shapes.len(), shapes.len() - kept);
             }
         } else {
             self.rows.reset(shapes.len());
         }
+        self.names = names;
         self.shapes = shapes;
         self.shown = Some((session, shown));
+    }
+
+    fn gives_room(&self, gone: Range<usize>, came: usize) {
+        let top = self.rows.logical_scroll_top();
+        let begins = gone.start == 0 && top.item_ix == 0;
+        self.rows.splice(gone, came);
+        if !begins {
+            return;
+        }
+        if top.offset_in_item <= self.over_the_first {
+            self.rows.scroll_to(top);
+            return;
+        }
+        let item_ix = self.rows.logical_scroll_top().item_ix;
+        if item_ix > 0 {
+            self.rows.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item: top.offset_in_item - self.over_the_first,
+            });
+        }
+    }
+
+    fn wears(&mut self, over: Pixels) {
+        let was = replace(&mut self.over_the_first, over);
+        let top = self.rows.logical_scroll_top();
+        if over != was && top.item_ix == 0 && top.offset_in_item > was {
+            self.rows.scroll_to(ListOffset {
+                offset_in_item: top.offset_in_item + over - was,
+                ..top
+            });
+        }
     }
 }
 
@@ -198,7 +261,8 @@ impl Panel {
             content_mark((content, seen, split, commented, over))
         };
         self.review.shelf.follow(session, shown, shape);
-        self.review.shelf.over_the_first = self.height_of_the_index();
+        let over = self.height_of_the_index();
+        self.review.shelf.wears(over);
     }
 
     pub(super) fn viewed_files(&self) -> usize {
@@ -286,5 +350,21 @@ impl Panel {
             },
             (_, None) => div().into_any_element(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::kept_ends;
+
+    #[test]
+    fn files_that_stay_are_found_from_both_ends() {
+        assert_eq!(kept_ends(&[], &[1, 2]), (0, 0));
+        assert_eq!(kept_ends(&[1, 2], &[1, 2]), (2, 0));
+        assert_eq!(kept_ends(&[1, 2], &[1, 2, 3]), (2, 0));
+        assert_eq!(kept_ends(&[1, 3], &[1, 2, 3]), (1, 1));
+        assert_eq!(kept_ends(&[2, 3], &[1, 2, 3]), (0, 2));
+        assert_eq!(kept_ends(&[1, 2, 3], &[1, 3]), (1, 1));
+        assert_eq!(kept_ends(&[1, 1], &[1, 1, 1]), (2, 0));
     }
 }

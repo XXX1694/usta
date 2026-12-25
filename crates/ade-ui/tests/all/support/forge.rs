@@ -221,8 +221,15 @@ pub fn followed<'a>(
     cx: &'a mut TestAppContext,
     server: &Arc<Server>,
 ) -> (Desk, Entity<Shell>, &'a mut VisualTestContext) {
-    let bus = EventBus::default();
-    let (shell, cx) = open_on(cx, &bus);
+    followed_on(cx, server, &EventBus::default())
+}
+
+pub fn followed_on<'a>(
+    cx: &'a mut TestAppContext,
+    server: &Arc<Server>,
+    bus: &EventBus,
+) -> (Desk, Entity<Shell>, &'a mut VisualTestContext) {
+    let (shell, cx) = open_on(cx, bus);
     let desk = desk(&shell, cx);
     stands_on_a_sent_branch(&desk);
     let session = a_chat_in(&desk, cx);

@@ -4,6 +4,9 @@
 mod many_files;
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
+#[allow(dead_code)]
+#[path = "../../../ade-core/tests/shared/pretend.rs"]
+mod pretend;
 #[path = "../../../ade-core/tests/shared/script.rs"]
 mod script;
 #[path = "../../../ade-core/tests/shared/source.rs"]
@@ -55,6 +58,7 @@ mod composer_recall;
 mod composer_room;
 mod composer_stop;
 mod composer_targets;
+mod connections;
 mod devices;
 mod drawings;
 mod drop;
@@ -78,6 +82,7 @@ mod frame;
 mod git_follows;
 mod git_servers;
 mod git_troubles;
+mod given;
 mod ground;
 mod grouping;
 mod hints;
@@ -155,6 +160,11 @@ mod run;
 mod said;
 mod scenes;
 mod second_chances;
+mod server_logs;
+mod servers;
+mod services;
+mod services_acts;
+mod services_log;
 mod session_clock;
 mod session_look;
 mod session_memory;
@@ -175,10 +185,12 @@ mod sounds;
 mod spoken_search;
 mod starts;
 mod status_line;
+mod steady;
 mod still_text;
 mod storage;
 mod subagent_answers;
 mod support;
+mod task_links;
 mod team_view;
 mod terminals;
 mod text_size;

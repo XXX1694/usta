@@ -102,6 +102,7 @@ fn a_number_becomes_a_phrase_with_the_text_beside_it(cx: &mut TestAppContext) {
         "Percent field accepts 120",
         "goes over the sum",
         "Hidden text",
+        "Claude will ask before every command here",
     ] {
         assert!(block.contains(words), "{words} in {block}");
     }
@@ -124,6 +125,9 @@ fn a_number_becomes_a_phrase_with_the_text_beside_it(cx: &mut TestAppContext) {
     assert!(given.contains("goes over the sum"));
     desk.cockpit.read_with(cx, |cockpit, _| {
         assert_eq!(cockpit.issue_of(session).unwrap().id.number, 12);
+        let known = cockpit.state().session(session).unwrap();
+        let strangers = known.strangers.as_ref().unwrap();
+        assert!(strangers.are_watched(), "it asks before every command");
     });
 }
 
@@ -145,6 +149,10 @@ fn the_text_can_be_taken_away_and_the_phrase_stays(cx: &mut TestAppContext) {
         .cockpit
         .read_with(cx, |cockpit, _| cockpit.issue_of(session).cloned());
     assert_eq!(linked, None);
+    desk.cockpit.read_with(cx, |cockpit, _| {
+        let known = cockpit.state().session(session).unwrap();
+        assert_eq!(known.strangers, None, "nobody else wrote anything here");
+    });
 }
 
 #[gpui_kit::test]

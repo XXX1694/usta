@@ -1,4 +1,5 @@
 use ade_core::Lack;
+use ade_core::forge::Standing;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -159,6 +160,8 @@ impl NewSessionForm {
             .body
             .hid_something
             .then(|| line(say::pr::hidden_text_removed().to_owned(), cx));
+        let is_mine = taken.issue.author.standing == Standing::Me;
+        let asks = (!is_mine).then(|| line(say::issue::asks_before_commands().to_owned(), cx));
         let has_text = !taken.body.text.trim().is_empty();
         v_flex()
             .id(ids::NEW_SESSION_ISSUE)
@@ -179,6 +182,7 @@ impl NewSessionForm {
             .children(has_text.then(|| text_of(taken, shows_whole)))
             .children(turns)
             .children(hidden)
+            .children(asks)
             .test_support()
             .into_any_element()
     }

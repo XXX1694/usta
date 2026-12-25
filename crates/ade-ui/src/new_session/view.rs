@@ -304,6 +304,7 @@ impl Render for NewSessionForm {
             .children(self.task_row(cx))
             .children(self.issue_row(cx))
             .children(self.offer_of_issues(cx))
+            .children(self.link_row(cx))
             .child(labelled(say::new_session::project(), project, cx))
             .children(self.place_rows(place, cx))
             .children(self.choice_rows(cx))

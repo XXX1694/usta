@@ -2,8 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::forge::{Issue, IssueId, IssueLink, PrState, Repo};
+use ade_core::forge::{Issue, IssueId, IssueLink, PrState, Repo, Standing};
 use ade_core::given::{self, Given};
+use ade_core::strangers::Strangers;
 use ade_core::{Lack, ProjectId, SessionId, Store, StoreAsk, time};
 use ade_forge::{Body, Door, Sought};
 use gpui_kit::{AppContext as _, Context, Task};
@@ -26,6 +27,7 @@ pub(super) struct Issues {
     linked: HashMap<SessionId, IssueLink>,
     watched: HashSet<SessionId>,
     still_open: HashSet<SessionId>,
+    others: HashMap<SessionId, Strangers>,
 }
 
 impl Issues {
@@ -117,6 +119,25 @@ impl Cockpit {
             return Task::ready(Err(Lack::NoProgram));
         };
         cx.background_spawn(async move { doors.door(repo.kind)?.issues(&repo, &sought) })
+    }
+
+    pub fn will_read(&mut self, project: ProjectId, taken: &TakenIssue) {
+        let session = self.session_to_come(project);
+        let author = &taken.issue.author;
+        match author.standing {
+            Standing::Me => self.forge.issues.others.remove(&session),
+            _ => {
+                let other = Strangers::person(&author.login);
+                self.forge.issues.others.insert(session, other)
+            }
+        };
+    }
+
+    pub(in crate::cockpit) fn strangers_it_begins_with(
+        &mut self,
+        session: SessionId,
+    ) -> Option<Strangers> {
+        self.forge.issues.others.remove(&session)
     }
 
     pub fn forgets_the_text_of(&self, taken: &TakenIssue, cx: &Context<Self>) {

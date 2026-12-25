@@ -174,7 +174,7 @@ fn is_unseen(mark: char) -> bool {
     )
 }
 
-pub(crate) fn is_plain(mark: char) -> bool {
+pub fn is_plain(mark: char) -> bool {
     matches!(mark, '\n' | '\t') || !(mark.is_control() || is_unseen(mark))
 }
 
