@@ -12,6 +12,8 @@ use gpui_kit::{
 };
 
 use super::footer::quiet;
+use super::road::Road;
+use super::top::{Heading, heading, over_the_heading};
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{Cockpit, Drafted, GitAction, PrDeed, holds_a_key, issue_closed_by};
 use crate::folio::{blank, lines};
@@ -159,10 +161,18 @@ fn why_not(panel: &Panel, session: SessionId, server: &str, cx: &App) -> Option<
 pub(super) fn form(
     panel: &Panel,
     session: SessionId,
-    form: &Form,
+    (form, road): (&Form, Option<&Road>),
     cx: &Context<Panel>,
 ) -> AnyElement {
     let theme = cx.theme();
+    let passage = panel.review.road.passage(cx);
+    let words = Heading {
+        id: ids::PR_HEADING.into(),
+        words: say::pr::new().to_owned(),
+        told: say::pr::new().to_owned(),
+        is_the_end: false,
+        figures: None,
+    };
     let server = form.drafted.repo.kind.name();
     let base = form.drafted.draft.base.clone();
     let bases = form.drafted.bases.clone();
@@ -213,15 +223,13 @@ pub(super) fn form(
     let refused = why_not(panel, session, server, cx);
     let body = v_flex()
         .w_full()
-        .px(space::S5)
         .pb(space::S5)
         .gap(space::S3)
         .child(
             h_flex()
                 .w_full()
-                .h(size::SUBBAR)
-                .justify_between()
-                .child(div().type_running_head().child(say::pr::new()))
+                .gap(space::S3)
+                .child(heading(words, &passage, cx))
                 .child(
                     Button::new(ids::PR_FORM_CLOSE)
                         .label(say::common::cancel())
@@ -253,6 +261,12 @@ pub(super) fn form(
         .children(only_from.map(|told| quiet(told, cx)))
         .children(has_a_key.then(|| quiet(say::pr::looks_like_a_key(), cx)))
         .children(refused.map(|refused| quiet(refused, cx)));
+    let body = v_flex()
+        .w_full()
+        .px(space::S5)
+        .pt(road::TOP)
+        .children(over_the_heading(road, &passage, cx))
+        .child(body);
     page::scrolled(ids::PR_FORM, &form.scroll, body, cx).into_any_element()
 }
 

@@ -65,10 +65,11 @@ impl Road {
         let pr = foot.pr.as_ref();
         let is_merged = pr.is_some_and(|pr| pr.is_merged());
         let is_closed = pr.is_some_and(|pr| pr.is_over && !pr.is_merged());
+        let needs_you = pr.is_some_and(|pr| pr.sign == Some(PrSign::NeedsYou) && !pr.is_dim());
         let stop = match foot.next {
             _ if !view.files.is_empty() => Some(Stop::Commit),
             _ if is_merged => None,
-            _ if is_closed => Some(Stop::Pr),
+            _ if is_closed || needs_you => Some(Stop::Pr),
             _ if pr.is_some() => Some(Stop::Merged),
             Some(Next::Get | Next::Push) => Some(Stop::Push),
             Some(Next::OpenPr) => Some(Stop::Pr),
@@ -82,7 +83,7 @@ impl Road {
         Some(Self {
             at,
             has_a_pr: !is_closed && (pr.is_some() || foot.over.is_some()),
-            needs_you: pr.is_some_and(|pr| pr.sign == Some(PrSign::NeedsYou) && !pr.is_dim()),
+            needs_you,
             kind: view.repo.as_ref().map_or(Kind::GitHub, |repo| repo.kind),
             stops,
         })
