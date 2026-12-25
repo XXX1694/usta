@@ -74,6 +74,7 @@ fn title(kind: Kind) -> &'static str {
         Kind::Commands => say::commands::commands(),
         Kind::Projects => say::commands::projects(),
         Kind::Servers => say::servers::servers(),
+        Kind::Decisions => say::knowledge::decisions(),
         Kind::Talks => say::commands::in_conversations(),
     }
 }
