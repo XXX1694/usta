@@ -8,7 +8,7 @@ use crate::activity::ActivityItem;
 use crate::asked::AskedKind;
 use crate::change::SessionChange;
 use crate::checkpoint::{Checkpoint, CheckpointNews, GoBack, Moment};
-use crate::forge::{Followed, Repo};
+use crate::forge::{Followed, MendAsk, MendStand, Mending, Repo, Wait};
 use crate::handoff::HandoffPacket;
 use crate::ids::SessionId;
 use crate::lack::Lack;
@@ -21,7 +21,7 @@ use crate::spent::AgentSpent;
 use crate::time;
 use crate::trace::{PermissionDecision, ToolStatus, TraceEvent, TraceKind, TracePayload};
 
-const KINDS: [&str; 18] = [
+const KINDS: [&str; 20] = [
     "activity",
     "agent_spent",
     "change",
@@ -29,6 +29,8 @@ const KINDS: [&str; 18] = [
     "forge",
     "go_back",
     "handoff",
+    "mending",
+    "mends",
     "project",
     "project_removed",
     "proof",
@@ -57,6 +59,8 @@ fn name(event: &BusEvent) -> &'static str {
         BusEvent::Proof(_) => "proof",
         BusEvent::AgentSpent(..) => "agent_spent",
         BusEvent::Forge(..) => "forge",
+        BusEvent::Mends(..) => "mends",
+        BusEvent::Mending(..) => "mending",
         BusEvent::Change(..) => "change",
         BusEvent::QueueTask(_) => "queue_task",
         BusEvent::QueueTaskRemoved(_) => "queue_task_removed",
@@ -116,6 +120,10 @@ fn one_of_each() -> Vec<BusEvent> {
     let shop = Repo::at("git@github.com:harbor/app.git").unwrap();
     let mut followed = Followed::found(&shop.pr(42), "feature/splits");
     followed.lack = Some(Lack::Limited { until: Some(now) });
+    let mending = Mending {
+        pr: shop.pr(42),
+        stand: MendStand::Waits(Wait::Plan(now)),
+    };
     vec![
         BusEvent::QueueMorning(Arc::new(morning)),
         BusEvent::QueueTaskRemoved(queued.id),
@@ -142,6 +150,8 @@ fn one_of_each() -> Vec<BusEvent> {
         })),
         BusEvent::Proof(Arc::new(proof)),
         BusEvent::AgentSpent(id, Arc::new(AgentSpent::default())),
+        BusEvent::Mends(id, Arc::new(MendAsk::On(mending.pr.clone()))),
+        BusEvent::Mending(id, Some(Arc::new(mending))),
         BusEvent::Forge(id, Some(Arc::new(followed))),
         BusEvent::Change(id, Arc::new(SessionChange::Model("Opus".to_owned()))),
         BusEvent::SessionDeleted(id),

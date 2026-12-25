@@ -92,8 +92,8 @@ pub use seen::{Committed, Seen, commit_seen, is_a_secret};
 pub use since::{is_in_the_history, newer_there, paths_since, stands_at, subjects_since};
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
-    ChangeKind, FileStatus, Snapshot, ahead_of, default_branch, free_branch, has_commits,
-    is_repository, snapshot,
+    ChangeKind, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch, has_commits,
+    is_repository, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
 pub use taken_out::TakenOut;

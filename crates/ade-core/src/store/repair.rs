@@ -57,6 +57,14 @@ impl Store {
         Ok(())
     }
 
+    pub fn forget_repair(&self, session: SessionId) -> Result<(), StoreError> {
+        self.lock()?.execute(
+            "DELETE FROM forge_watch WHERE session_id = ?1",
+            params![session.to_string()],
+        )?;
+        Ok(())
+    }
+
     pub fn repairs(&self) -> Result<HashMap<SessionId, Repair>, StoreError> {
         let connection = self.lock()?;
         let mut watched =

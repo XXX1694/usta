@@ -5,6 +5,7 @@ mod deliver;
 mod drive;
 mod learn;
 mod line;
+mod mends;
 mod morning;
 mod need;
 mod network;
@@ -22,6 +23,7 @@ use ade_core::{
     Cause, DraftRefused, EventBus, QueueAsk, QueueNews, QueueReason, QueueTaskId, SendWhy,
     SessionId, Store, StoreError, TerminalId,
 };
+use ade_forge::Doors;
 use ade_project::Approvals;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -33,6 +35,7 @@ use crate::wire::Outfit;
 use begin::Ready;
 use deliver::{Delivered, Desk, HEARD_WITHIN};
 use drive::Drive;
+use mends::MendWord;
 use said::Carried;
 
 pub(crate) use said::picks_up_the_messages;
@@ -51,6 +54,8 @@ pub(crate) struct Grounds {
     pub(crate) stands: watch::Receiver<Stands>,
     pub(crate) need: watch::Sender<Need>,
     pub(crate) feels: Probe,
+    pub(crate) data: PathBuf,
+    pub(crate) doors: Arc<dyn Doors>,
 }
 
 pub(crate) enum Word {
@@ -65,6 +70,7 @@ pub(crate) enum Word {
     Ended(QueueTaskId, TerminalId, Option<Cause>),
     Feels(bool),
     Carried(SessionId, Result<Carried, String>),
+    Mend(MendWord),
 }
 
 pub(crate) struct Queue {

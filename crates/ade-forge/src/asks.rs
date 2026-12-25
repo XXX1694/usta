@@ -12,7 +12,7 @@ fn called(pr: &PrId) -> String {
     }
 }
 
-pub(crate) fn about_conflicts(pr: &PrId, base: &str) -> String {
+pub fn about_conflicts(pr: &PrId, base: &str) -> String {
     format!(
         "{} conflicts with {base}. Fetch origin, merge origin/{base} into this branch, \
          resolve the conflicts, then commit and push.",
@@ -20,11 +20,27 @@ pub(crate) fn about_conflicts(pr: &PrId, base: &str) -> String {
     )
 }
 
-pub(crate) fn work_on(issue: &IssueLink) -> String {
+pub fn to_mend(pr: &PrId, head: &str, checks: &[&str]) -> String {
+    let named: Vec<String> = checks
+        .iter()
+        .map(|check| format!("\"{}\"", harmless(check)))
+        .collect();
+    let what = match named.as_slice() {
+        [one] => format!("The check {one} failed"),
+        many => format!("The checks {} failed", many.join(", ")),
+    };
+    format!(
+        "{what} on {} at {}. Find the cause and fix it. Commit and push when it is fixed.",
+        called(pr),
+        short(head)
+    )
+}
+
+pub fn work_on(issue: &IssueLink) -> String {
     format!("Work on issue {}", issue.id.number)
 }
 
-pub(crate) fn closes(issue: &IssueLink) -> String {
+pub fn closes(issue: &IssueLink) -> String {
     format!("Closes #{}", issue.id.number)
 }
 
@@ -35,14 +51,14 @@ fn outside(standing: Standing) -> &'static str {
     }
 }
 
-pub(crate) fn name_of_the_file(id: &IssueId, author: &Author) -> (String, String) {
+pub fn name_of_the_file(id: &IssueId, author: &Author) -> (String, String) {
     let (server, number) = (id.repo.kind.name(), id.number);
     let who = format!("by @{}{}", author.login, outside(author.standing));
     let name = format!("issue-{number}");
     (name, format!("{server}, issue {number} {who}"))
 }
 
-pub(crate) fn text_of_an_issue(title: &str, text: &str) -> String {
+pub fn text_of_an_issue(title: &str, text: &str) -> String {
     format!("Title: {title}\n\n{text}")
 }
 
@@ -65,14 +81,15 @@ fn short(sha: &str) -> &str {
     sha.get(..SHORT_SHA).unwrap_or(sha)
 }
 
-pub(crate) struct Label {
-    pub(crate) name: String,
-    pub(crate) from: String,
-    pub(crate) words: String,
+#[derive(Clone, Debug)]
+pub struct Label {
+    pub name: String,
+    pub from: String,
+    pub words: String,
 }
 
 impl Label {
-    pub(crate) fn of_a_check(pr: &PrId, head: &str, check: &str, log: &str) -> Self {
+    pub fn of_a_check(pr: &PrId, head: &str, check: &str, log: &str) -> Self {
         let (sha, check) = (short(head), harmless(check));
         Self {
             name: format!("check-{check}-{}", mark_of(log)),
@@ -84,7 +101,7 @@ impl Label {
         }
     }
 
-    pub(crate) fn of_comments(pr: &PrId, only: Option<&Thread>, text: &str) -> Self {
+    pub fn of_comments(pr: &PrId, only: Option<&Thread>, text: &str) -> Self {
         let mark = mark_of(text);
         let from = format!("{}, the review of {}", pr.repo.kind.name(), called(pr));
         match only {
@@ -117,7 +134,7 @@ fn told(thread: &Thread, note: &Note) -> String {
     )
 }
 
-pub(crate) fn quoted(threads: &[Thread]) -> String {
+pub fn quoted(threads: &[Thread]) -> String {
     let notes = threads.iter().flat_map(|thread| {
         let notes = thread.notes.iter();
         notes.map(|note| told(thread, note)).collect::<Vec<_>>()

@@ -5,7 +5,9 @@ use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::EventBus;
+use ade_forge::{Doors, OnThisMac};
 use ade_project::Approvals;
+use ade_terminal::default_shell;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -54,7 +56,8 @@ pub async fn run(
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
     let feels = Arc::new(ade_bridge::reaches_claude);
-    run_feeling(place, lock, bus, idle, is_ready, feels).await
+    let doors = OnThisMac::new(default_shell(), ade_git::is_in_the_history);
+    run_feeling(place, lock, bus, idle, is_ready, feels, Arc::new(doors)).await
 }
 
 pub async fn run_feeling(
@@ -64,6 +67,7 @@ pub async fn run_feeling(
     idle: Duration,
     is_ready: impl FnOnce(),
     feels: Probe,
+    doors: Arc<dyn Doors>,
 ) -> io::Result<()> {
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
@@ -89,6 +93,8 @@ pub async fn run_feeling(
         stands: awake.stands.clone(),
         need: need.clone(),
         feels,
+        data: place.data.clone(),
+        doors: Arc::clone(&doors),
     });
     let fell = bridge
         .as_ref()

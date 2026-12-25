@@ -66,6 +66,7 @@ fn fell(log: &str) -> Vec<Fell> {
 fn at(head: &str) -> Here<'_> {
     Here {
         head,
+        is_agent_there: true,
         is_agent_free: true,
         does_a_person_work: false,
         plan_rests_until: None,
@@ -148,6 +149,12 @@ fn it_waits_for_the_person_and_for_the_plan() {
         ..by_a_person
     };
     assert_eq!(step(&limited), Step::Waits(Wait::Plan(until)));
+    let alone = Here {
+        is_agent_there: false,
+        is_agent_free: false,
+        ..at("a")
+    };
+    assert_eq!(step(&alone), Step::Waits(Wait::NoAgent));
 }
 
 #[test]

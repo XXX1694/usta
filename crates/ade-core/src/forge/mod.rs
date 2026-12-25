@@ -1,6 +1,7 @@
 mod check;
 mod followed;
 mod issue;
+mod mending;
 mod plain;
 mod pr;
 mod repair;
@@ -12,6 +13,7 @@ mod talk;
 pub use check::{Check, JobId, Outcome, Tally};
 pub use followed::{Followed, PrStage};
 pub use issue::{Issue, IssueId, IssueLink};
+pub use mending::{MendAsk, MendStand, Mending};
 pub use plain::{LONGEST_NAME, Uncovered, named, plain, uncovered};
 pub use pr::{Commit, Gate, Joins, Pr, PrState, Review};
 pub use repair::{Fell, Here, MOST_TRIES, Repair, Step, Try, Wait, WhyOff};

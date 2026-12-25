@@ -38,13 +38,16 @@ pub struct Try {
 pub enum WhyOff {
     ThreeTries,
     SameError,
+    NotHeard,
     Person,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Wait {
     NotPushed,
     PersonWorks,
+    NoAgent,
     Plan(DateTime<Utc>),
 }
 
@@ -60,6 +63,7 @@ pub enum Step {
 #[derive(Clone, Copy, Debug)]
 pub struct Here<'a> {
     pub head: &'a str,
+    pub is_agent_there: bool,
     pub is_agent_free: bool,
     pub does_a_person_work: bool,
     pub plan_rests_until: Option<DateTime<Utc>>,
@@ -139,6 +143,9 @@ impl Repair {
         }
         if here.does_a_person_work {
             return Step::Waits(Wait::PersonWorks);
+        }
+        if !here.is_agent_there {
+            return Step::Waits(Wait::NoAgent);
         }
         if let Some(until) = here.plan_rests_until {
             return Step::Waits(Wait::Plan(until));
