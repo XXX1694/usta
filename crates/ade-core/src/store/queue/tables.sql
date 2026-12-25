@@ -75,20 +75,3 @@ CREATE TABLE plan_seen (
     resets_at INTEGER,
     seen_at INTEGER NOT NULL
 );
-CREATE TABLE copy_ports (
-    first INTEGER PRIMARY KEY NOT NULL,
-    copy TEXT UNIQUE NOT NULL,
-    since INTEGER NOT NULL
-);
-CREATE TABLE message_points (
-    event_id TEXT PRIMARY KEY NOT NULL,
-    session_id TEXT NOT NULL,
-    before TEXT,
-    after TEXT,
-    late INTEGER NOT NULL DEFAULT 0,
-    left_out TEXT NOT NULL DEFAULT '[]'
-);
-CREATE INDEX message_points_by_session ON message_points (session_id);
-CREATE TRIGGER deleted_session_point BEFORE INSERT ON message_points
-    WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
-    BEGIN SELECT RAISE(IGNORE); END;
