@@ -1,0 +1,9 @@
+"NSAppleEventsUsageDescription" = "Usta ішінде сіз іске қосқан бағдарлама басқа қолданбаны басқарғысы келеді.";
+"NSMicrophoneUsageDescription" = "Usta ішінде сіз іске қосқан бағдарлама микрофонды қолданғысы келеді.";
+"NSCameraUsageDescription" = "Usta ішінде сіз іске қосқан бағдарлама камераны қолданғысы келеді.";
+"NSDesktopFolderUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға Desktop қалтасындағы файлдар керек.";
+"NSDocumentsFolderUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға Documents қалтасындағы файлдар керек.";
+"NSDownloadsFolderUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға Downloads қалтасындағы файлдар керек.";
+"NSRemovableVolumesUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға осы дискідегі файлдар керек.";
+"NSNetworkVolumesUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға осы сервердегі файлдар керек.";
+"NSLocalNetworkUsageDescription" = "Алдын ала қарау және Usta ішінде сіз іске қосқан бағдарламалар желіңіздегі құрылғылармен байланысады.";

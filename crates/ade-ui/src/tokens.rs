@@ -353,6 +353,7 @@ pub mod press {
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);
     pub const ANSWER: Size = at(68.);
+    pub const LASTING: Size = at(150.);
 }
 
 pub mod width {

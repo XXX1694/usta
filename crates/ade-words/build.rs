@@ -5,13 +5,15 @@ use std::process::ExitCode;
 use std::{env, fs, io};
 
 const WORDS: &str = "words";
+const KAZAKH: &str = "words/kk";
 const WRITTEN: &str = "words.rs";
 
 fn main() -> ExitCode {
     println!("cargo::rerun-if-changed={WORDS}");
     println!("cargo::rerun-if-changed=generate");
-    let written = match read(Path::new(WORDS)) {
-        Ok(files) => generate::generated(&files),
+    let files = read(Path::new(WORDS)).and_then(|all| Ok((all, read(Path::new(KAZAKH))?)));
+    let written = match files {
+        Ok((files, kazakh)) => generate::generated(&files, &kazakh),
         Err(error) => Err(vec![format!("{WORDS}: {error}")]),
     };
     let saved = written.and_then(|text| save(&text).map_err(|error| vec![error.to_string()]));

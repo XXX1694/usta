@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn a_service_without_a_check_is_never_called_healthy() {
-        for tongue in [Tongue::English, Tongue::Russian] {
+        for tongue in Tongue::ALL {
             ade_words::said_in(tongue, || {
                 let told = condition(&Condition::Running);
                 assert_ne!(told, condition(&Condition::Healthy));
