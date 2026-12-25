@@ -19,12 +19,17 @@ pub(super) struct Saving {
 impl Document {
     pub fn saves(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Task<bool> {
         self.save(window, cx);
+        let saved = self.is_being_saved(cx);
+        saved.unwrap_or_else(|| Task::ready(!self.is_edited))
+    }
+
+    pub(super) fn is_being_saved(&mut self, cx: &mut Context<Self>) -> Option<Task<bool>> {
         if !self.saving.is_under_way {
-            return Task::ready(!self.is_edited);
+            return None;
         }
         let (tell, told) = oneshot::channel();
         self.saving.waiting.push(tell);
-        cx.background_spawn(async move { told.await.unwrap_or(false) })
+        Some(cx.background_spawn(async move { told.await.unwrap_or(false) }))
     }
 
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {

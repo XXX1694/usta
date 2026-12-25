@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use ade_files::{Draft, Drafts};
-use gpui_kit::{Context, Task};
+use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Document;
 
@@ -75,6 +75,17 @@ impl Document {
             this.update(cx, |this, _| this.was_kept(edits, is_kept))
                 .ok();
             is_kept
+        })
+    }
+
+    pub fn settles(&mut self, cx: &mut Context<Self>) -> Task<bool> {
+        let kept = self.keeps(cx);
+        let Some(saved) = self.is_being_saved(cx) else {
+            return kept;
+        };
+        cx.background_spawn(async move {
+            let is_kept = kept.await;
+            saved.await || is_kept
         })
     }
 

@@ -11,14 +11,14 @@ use tempfile::TempDir;
 
 use crate::support::{cockpit, feed, frame, open, open_session, world};
 
-struct Bench<'a> {
-    room: TempDir,
-    cockpit: Entity<Cockpit>,
-    page: Entity<CodePage>,
-    cx: &'a mut VisualTestContext,
+pub struct Bench<'a> {
+    pub room: TempDir,
+    pub cockpit: Entity<Cockpit>,
+    pub page: Entity<CodePage>,
+    pub cx: &'a mut VisualTestContext,
 }
 
-fn bench(cx: &mut TestAppContext) -> (Entity<Shell>, Bench<'_>) {
+pub fn bench(cx: &mut TestAppContext) -> (Entity<Shell>, Bench<'_>) {
     let (shell, cx) = open(cx, None);
     let (_, running, _, events) = world();
     feed(&shell, cx, events);
@@ -43,13 +43,13 @@ fn bench(cx: &mut TestAppContext) -> (Entity<Shell>, Bench<'_>) {
 }
 
 impl Bench<'_> {
-    fn file(&self, name: &str, text: &str) -> PathBuf {
+    pub fn file(&self, name: &str, text: &str) -> PathBuf {
         let path = self.room.path().join(name);
         fs::write(&path, text).unwrap();
         path
     }
 
-    fn opens(&mut self, path: &Path) {
+    pub fn opens(&mut self, path: &Path) {
         self.cx.update(|window, cx| {
             self.page
                 .update(cx, |page, cx| page.open(path, How::ToStay, window, cx));
@@ -58,23 +58,23 @@ impl Bench<'_> {
         frame(self.cx);
     }
 
-    fn presses(&mut self, keys: &str) {
+    pub fn presses(&mut self, keys: &str) {
         self.cx.update(|window, cx| window.press(keys, cx));
         frame(self.cx);
         frame(self.cx);
     }
 
-    fn view(&self) -> CenterView {
+    pub fn view(&self) -> CenterView {
         self.cockpit.read_with(self.cx, |cockpit, _| cockpit.view())
     }
 
-    fn front(&self) -> Option<PathBuf> {
+    pub fn front(&self) -> Option<PathBuf> {
         self.page.read_with(self.cx, |page, _| {
             page.desk().front().map(|front| front.to_owned())
         })
     }
 
-    fn sees(&mut self, id: &'static str) -> bool {
+    pub fn sees(&mut self, id: &'static str) -> bool {
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
 }

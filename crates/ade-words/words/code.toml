@@ -19,6 +19,15 @@ with = ["name"]
 en = "Save the changes in {name}?"
 ru = "Сохранить правки в {name}?"
 
+[save_files_question]
+with = ["n: count"]
+en = { one = "Save the changes in {n} file?", other = "Save the changes in {n} files?" }
+ru = { one = "Сохранить правки в {n} файле?", few = "Сохранить правки в {n} файлах?", many = "Сохранить правки в {n} файлах?" }
+
+[lost_unless_saved]
+en = "Otherwise this text is lost."
+ru = "Иначе этот текст пропадёт."
+
 [save]
 en = "Save"
 ru = "Сохранить"

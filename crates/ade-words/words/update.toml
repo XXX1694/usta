@@ -59,6 +59,11 @@ room = { px = 130, face = "note" }
 en = "After git"
 ru = "После git"
 
+[after_your_changes]
+room = { px = 130, face = "note" }
+en = "After you save"
+ru = "После сохранения"
+
 [after_the_disk]
 room = { px = 130, face = "note" }
 en = "After the disk"
