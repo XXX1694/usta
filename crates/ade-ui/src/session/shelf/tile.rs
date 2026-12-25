@@ -13,6 +13,7 @@ use gpui_kit::{
 
 use crate::carried::{Kind, Seen};
 use crate::fill;
+use crate::forge::told_by_its_file;
 use crate::format::disk;
 use crate::motion;
 use crate::theme::layout;
@@ -32,7 +33,8 @@ pub(super) fn short(name: &str) -> String {
 }
 
 pub(super) fn name_of(path: &Path) -> String {
-    enclosed::file_name(&path.to_string_lossy()).to_owned()
+    let named = || enclosed::file_name(&path.to_string_lossy()).to_owned();
+    told_by_its_file(path).unwrap_or_else(named)
 }
 
 pub(super) fn note_of(path: &Path, seen: &Seen) -> String {

@@ -1,0 +1,4 @@
+# scene pr-green
+wait 700
+click id:changes-pr
+wait 900

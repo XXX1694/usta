@@ -60,6 +60,7 @@ mod tests {
             unmerged: 0,
             remote: false,
             server: None,
+            repo: None,
             under_way: None,
         }
     }

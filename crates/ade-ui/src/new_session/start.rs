@@ -5,6 +5,7 @@ use gpui_kit::{App, Context, Window};
 use super::place::remember_the_place;
 use super::{NewSessionForm, Place, Written};
 use crate::cockpit::{Availability, SlotStart};
+use crate::demo;
 
 #[derive(Clone, Copy)]
 pub(super) struct Coming {
@@ -30,6 +31,9 @@ impl NewSessionForm {
     }
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if demo::is_waiting(cx) {
+            return self.start_the_demo(window, cx);
+        }
         let Some(project) = self.project.filter(|_| self.can_start(cx)) else {
             return;
         };
@@ -42,15 +46,19 @@ impl NewSessionForm {
         if self.from.is_none() {
             remember_the_place(project, place, cx);
         }
-        let task = self.written_task(cx);
+        let task = self.whole_task(cx);
+        self.tell_whose_text_it_is(project, cx);
         let takes_the_task = task.is_some();
         if place == Place::Folder {
             window.close_dialog(cx);
             let started = self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.start_with(project, choices, task, window, cx)
             });
+            if let Some(session) = started {
+                self.link_the_issue(session, cx);
+            }
             if takes_the_task && started.is_some() {
-                cx.default_global::<Written>().0.clear();
+                *cx.default_global::<Written>() = Written::default();
             }
             return;
         }
@@ -75,7 +83,19 @@ impl NewSessionForm {
         cx.notify();
     }
 
+    fn start_the_demo(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(task) = self.written_task(cx) else {
+            return;
+        };
+        *cx.default_global::<Written>() = Written::default();
+        window.close_dialog(cx);
+        window.defer(cx, move |_, cx| demo::begin(&task, cx));
+    }
+
     pub(super) fn can_start(&self, cx: &App) -> bool {
+        if demo::is_waiting(cx) {
+            return self.written_task(cx).is_some();
+        }
         let view = self.cockpit.read(cx);
         let known = self
             .project
@@ -91,6 +111,7 @@ impl NewSessionForm {
 
     pub(super) fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.name_the_branch(window, cx);
+        self.look_for_an_issue(window, cx);
         let is_ready = self.hurried.is_some() && !self.is_looking(cx);
         let hurried = self.hurried.take_if(|_| is_ready);
         if hurried.is_some_and(|branch| branch == self.written_branch(cx)) {
@@ -101,8 +122,11 @@ impl NewSessionForm {
             let has_begun = view.state().session(coming.session).is_some();
             let failed = view.slot_fault(coming.project).is_some();
             self.waits(None, cx);
+            if has_begun {
+                self.link_the_issue(coming.session, cx);
+            }
             if has_begun && coming.takes_the_task {
-                cx.default_global::<Written>().0.clear();
+                *cx.default_global::<Written>() = Written::default();
             }
             if !failed {
                 window.close_dialog(cx);

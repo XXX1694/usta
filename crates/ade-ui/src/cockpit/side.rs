@@ -50,6 +50,9 @@ impl Cockpit {
     }
 
     pub fn active_surface(&self) -> Option<Surface> {
+        if self.services_shown().is_some() {
+            return None;
+        }
         let session = self.session_of_the_panel()?;
         let project = self.state.project_of(session)?;
         let devices = self.device_surfaces(session.id);
@@ -86,6 +89,7 @@ impl Cockpit {
 
     pub fn show_surface(&mut self, surface: Surface, cx: &mut Context<Self>) {
         self.surface = Some(surface);
+        self.services.is_left();
         self.stay_on(surface);
         cx.notify();
     }
