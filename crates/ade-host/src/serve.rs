@@ -6,7 +6,6 @@ use std::time::Duration;
 use ade_bridge::Bridge;
 use ade_core::EventBus;
 use ade_project::Approvals;
-use ade_terminal::Why;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
