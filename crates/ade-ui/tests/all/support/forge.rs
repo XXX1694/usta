@@ -13,7 +13,7 @@ use super::review::{Desk, desk};
 use super::{frame, open_on};
 
 pub const BRANCH: &str = "feature/splits";
-const ADDRESS: &str = "git@github.com:harbor/app.git";
+pub const ADDRESS: &str = "git@github.com:harbor/app.git";
 
 pub fn check(name: &str, outcome: &Outcome) -> Check {
     serde_json::from_value(json!({
@@ -45,6 +45,7 @@ pub struct Server {
     pub rules: Mutex<Rules>,
     pub does: Mutex<Result<(), Lack>>,
     pub finds: Mutex<bool>,
+    pub issues: Mutex<Vec<(Issue, Body)>>,
 }
 
 impl Server {
@@ -63,6 +64,7 @@ impl Server {
             }),
             does: Mutex::new(Ok(())),
             finds: Mutex::new(true),
+            issues: Mutex::default(),
         })
     }
 
@@ -134,12 +136,17 @@ impl Door for Server {
         self.does.lock().unwrap().clone()
     }
 
-    fn issues(&self, _repo: &Repo, _sought: &Sought) -> Result<Vec<Issue>, Lack> {
-        Err(Lack::NoProgram)
+    fn issues(&self, _repo: &Repo, sought: &Sought) -> Result<Vec<Issue>, Lack> {
+        self.hears(&format!("issues {sought:?}"));
+        let known = self.issues.lock().unwrap();
+        Ok(known.iter().map(|(issue, _)| issue.clone()).collect())
     }
 
-    fn issue(&self, _repo: &Repo, _number: u64) -> Result<(Issue, Body), Lack> {
-        Err(Lack::NoProgram)
+    fn issue(&self, _repo: &Repo, number: u64) -> Result<(Issue, Body), Lack> {
+        self.hears(&format!("issue {number}"));
+        let known = self.issues.lock().unwrap();
+        let found = known.iter().find(|(issue, _)| issue.number == number);
+        found.cloned().ok_or(Lack::NotSeen { account: None })
     }
 
     fn close_issue(&self, _repo: &Repo, _number: u64) -> Result<(), Lack> {

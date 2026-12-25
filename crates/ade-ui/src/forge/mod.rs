@@ -7,7 +7,7 @@ mod line;
 mod mood;
 mod sign;
 
-pub(crate) use asks::{Label, about_conflicts, quoted};
+pub(crate) use asks::{Label, about_conflicts, closes, name_of_the_file, quoted, work_on};
 pub(crate) use line::{PrLine, PrOther, PrStep, name_of};
 pub use mood::PrMood;
 pub(crate) use sign::sign;

@@ -1,0 +1,70 @@
+[named]
+with = ["number"]
+en = "Issue {number},"
+ru = "Issue {number},"
+
+[reading]
+with = ["number"]
+en = "Reading issue {number}…"
+ru = "Чтение issue {number}…"
+
+[elsewhere]
+with = ["place"]
+en = "The issue is from {place}, not from this project"
+ru = "Issue из {place}, а не из этого проекта"
+
+[not_signed_in]
+with = ["server"]
+en = "Not signed in to {server}, the issue stays a link"
+ru = "Вход в {server} не выполнен, issue останется ссылкой"
+
+[no_connection]
+en = "No connection, the issue stays a link"
+ru = "Нет связи, issue останется ссылкой"
+
+[not_there]
+with = ["number"]
+en = "There is no issue {number} here"
+ru = "Issue {number} здесь нет"
+
+[no_answer]
+with = ["server"]
+en = "{server} did not answer, the issue stays a link"
+ru = "{server} не ответил, issue останется ссылкой"
+
+[closed_already]
+with = ["number"]
+en = "Issue {number} is already closed"
+ru = "Issue {number} уже закрыт"
+
+[show_whole]
+en = "Show it whole"
+ru = "Показать целиком"
+
+[show_less]
+en = "Show less"
+ru = "Свернуть"
+
+[take_away]
+en = "Take the text away"
+ru = "Убрать текст"
+
+[is_closed]
+with = ["number"]
+en = "Issue {number} is closed"
+ru = "Issue {number} закрыт"
+
+[is_still_open]
+with = ["number"]
+en = "Issue {number} is still open"
+ru = "Issue {number} ещё открыт"
+
+[will_close]
+with = ["number"]
+en = "Closes issue {number}"
+ru = "Закроет issue {number}"
+
+[only_from]
+with = ["server", "base"]
+en = "{server} closes it only from {base}"
+ru = "{server} закроет issue только из {base}"

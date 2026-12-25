@@ -40,6 +40,12 @@ pub const NEW_SESSION_BRANCH: &str = "new-session-branch";
 pub const NEW_SESSION_SETUP: &str = "new-session-setup";
 pub const NEW_SESSION_FAULT: &str = "new-session";
 pub const NEW_SESSION_CANCEL: &str = "new-session-cancel";
+pub const NEW_SESSION_ISSUE: &str = "new-session-issue";
+pub const NEW_SESSION_ISSUE_TEXT: &str = "new-session-issue-text";
+pub const NEW_SESSION_ISSUE_TOLD: &str = "new-session-issue-told";
+pub const NEW_SESSION_ISSUE_WHOLE: &str = "new-session-issue-whole";
+pub const NEW_SESSION_ISSUE_AWAY: &str = "new-session-issue-away";
+pub const NEW_SESSION_ISSUE_MEND: &str = "new-session-issue-mend";
 
 pub const SETTINGS: &str = "settings";
 

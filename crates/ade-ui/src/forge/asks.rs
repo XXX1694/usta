@@ -1,4 +1,4 @@
-use ade_core::forge::{Kind, Note, PrId, Thread};
+use ade_core::forge::{IssueId, IssueLink, Kind, Note, PrId, Thread};
 
 const SHORT_SHA: usize = 7;
 
@@ -15,6 +15,20 @@ pub(crate) fn about_conflicts(pr: &PrId, base: &str) -> String {
          resolve the conflicts, then commit and push.",
         called(pr)
     )
+}
+
+pub(crate) fn work_on(issue: &IssueLink) -> String {
+    format!("Work on issue {}: {}", issue.id.number, issue.title)
+}
+
+pub(crate) fn closes(issue: &IssueLink) -> String {
+    format!("Closes #{}", issue.id.number)
+}
+
+pub(crate) fn name_of_the_file(issue: &IssueId) -> (String, String) {
+    let server = issue.repo.kind.name();
+    let name = format!("issue-{}", issue.number);
+    (name, format!("{server}, issue {}", issue.number))
 }
 
 fn short(sha: &str) -> &str {

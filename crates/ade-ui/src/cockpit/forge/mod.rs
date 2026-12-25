@@ -1,5 +1,6 @@
 mod deeds;
 mod drafts;
+mod issues;
 mod talk;
 
 use std::collections::HashMap;
@@ -13,7 +14,8 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 pub use self::deeds::{PrDeed, Refusal};
 pub use self::drafts::Drafted;
-pub(crate) use self::drafts::holds_a_key;
+pub(crate) use self::drafts::{holds_a_key, issue_closed_by};
+pub use self::issues::TakenIssue;
 pub(crate) use self::talk::order_of;
 pub use self::talk::{CheckLog, Heard};
 use super::{Change, Cockpit, GitView, HomeKey, PanelTab};
@@ -39,6 +41,7 @@ pub(super) struct Forge {
     announced: HashMap<SessionId, String>,
     talk: talk::Talk,
     deeds: deeds::Deeds,
+    issues: issues::Issues,
 }
 
 fn place_in(git: &GitView, session: &TaskSession) -> Option<Place> {
@@ -56,6 +59,7 @@ impl Forge {
     pub(super) fn forget(&mut self, session: SessionId) {
         self.talk.forget(session);
         self.deeds.forget(session);
+        self.issues.forget(session);
     }
 
     fn knows(&self, session: SessionId, place: &Place) -> bool {
@@ -115,6 +119,7 @@ impl Cockpit {
     }
 
     pub(super) fn read_the_prs(&mut self, store: Arc<Store>, cx: &mut Context<Self>) {
+        self.read_the_issues(Arc::clone(&store), cx);
         let read = cx.background_spawn(async move { store.prs() });
         cx.spawn(async move |this, cx| match read.await {
             Ok(prs) => {
@@ -167,6 +172,7 @@ impl Cockpit {
             self.write_the_prs(asks, cx);
         }
         self.weigh_the_prs(cx);
+        self.look_after_the_issues(cx);
     }
 
     pub(super) fn write_the_prs(&mut self, asks: Vec<StoreAsk>, cx: &Context<Self>) {

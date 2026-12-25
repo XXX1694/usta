@@ -8,9 +8,13 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::PrDeed;
 use crate::cockpit::Cockpit;
+use crate::forge::closes;
 
 const MOST_COMMITS: usize = 50;
 const MOST_TEMPLATE: usize = 16 * 1024;
+const CLOSING: [&str; 9] = [
+    "close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved",
+];
 const TEMPLATES: [&str; 5] = [
     ".github/pull_request_template.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
@@ -33,7 +37,11 @@ fn template_in(root: &Path) -> Option<String> {
     texts.find(|text| !text.trim().is_empty() && text.len() <= MOST_TEMPLATE)
 }
 
-pub(crate) fn body_of(subjects: &[String], template: Option<String>) -> String {
+pub(crate) fn body_of(
+    subjects: &[String],
+    template: Option<String>,
+    closes: Option<String>,
+) -> String {
     let listed = match subjects {
         [] | [_] => String::new(),
         many => {
@@ -41,7 +49,8 @@ pub(crate) fn body_of(subjects: &[String], template: Option<String>) -> String {
             lines.collect::<Vec<_>>().join("\n")
         }
     };
-    let parts = [listed, template.unwrap_or_default().trim().to_owned()];
+    let template = template.unwrap_or_default().trim().to_owned();
+    let parts = [listed, template, closes.unwrap_or_default()];
     let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
     parts.join("\n\n")
 }
@@ -52,6 +61,23 @@ pub(crate) fn holds_a_key(draft: &Draft) -> bool {
         without_keys(text) != shown.join("\n")
     };
     holds(&draft.title) || holds(&draft.body)
+}
+
+fn is_a_word_that_closes(word: &str) -> bool {
+    let word = word.trim_end_matches(':').to_ascii_lowercase();
+    CLOSING.contains(&word.as_str())
+}
+
+pub(crate) fn issue_closed_by(body: &str) -> Option<u64> {
+    let words: Vec<&str> = body.split_whitespace().collect();
+    words.windows(2).find_map(|pair| {
+        let number = pair[1].strip_prefix('#')?;
+        let number = number.trim_end_matches(['.', ',', ';']);
+        number
+            .parse()
+            .ok()
+            .filter(|_| is_a_word_that_closes(pair[0]))
+    })
 }
 
 impl Cockpit {
@@ -68,6 +94,8 @@ impl Cockpit {
         let usual = self.rules_of(&repo).map(|rules| rules.base.clone());
         let title = known.shown_title().to_owned();
         let root = known.project_root.clone();
+        let issue = self.issue_of(session).filter(|link| link.id.repo == repo);
+        let closing = issue.map(closes);
         cx.background_spawn(async move {
             doors.door(repo.kind).ok()?;
             let subjects = ade_git::subjects_since(&root, &base, MOST_COMMITS).unwrap_or_default();
@@ -82,7 +110,7 @@ impl Cockpit {
                 branch,
                 base: bases.first().cloned().unwrap_or_default(),
                 title,
-                body: body_of(&subjects, template_in(&root)),
+                body: body_of(&subjects, template_in(&root), closing),
                 is_draft: false,
             };
             Some(Drafted { repo, draft, bases })
@@ -147,17 +175,37 @@ mod tests {
     #[test]
     fn the_body_lists_commits_only_when_there_are_several() {
         let subjects = |all: &[&str]| all.iter().map(|it| (*it).to_owned()).collect::<Vec<_>>();
-        assert_eq!(body_of(&subjects(&["Split by percent"]), None), "");
+        assert_eq!(body_of(&subjects(&["Split by percent"]), None, None), "");
         assert_eq!(
-            body_of(&subjects(&["Split by percent", "Round the last"]), None),
+            body_of(
+                &subjects(&["Split by percent", "Round the last"]),
+                None,
+                None
+            ),
             "- Split by percent\n- Round the last"
         );
         let template = Some("## Why\n".to_owned());
-        assert_eq!(body_of(&subjects(&["One"]), template.clone()), "## Why");
         assert_eq!(
-            body_of(&subjects(&["One", "Two"]), template),
+            body_of(&subjects(&["One"]), template.clone(), None),
+            "## Why"
+        );
+        let closes = Some("Closes #12".to_owned());
+        assert_eq!(
+            body_of(&subjects(&["One"]), template.clone(), closes),
+            "## Why\n\nCloses #12"
+        );
+        assert_eq!(
+            body_of(&subjects(&["One", "Two"]), template, None),
             "- One\n- Two\n\n## Why"
         );
+    }
+
+    #[test]
+    fn an_issue_is_closed_by_a_word_and_a_number_after_it() {
+        assert_eq!(issue_closed_by("- One\n\nCloses #12"), Some(12));
+        assert_eq!(issue_closed_by("This fixes: #7."), Some(7));
+        assert_eq!(issue_closed_by("See #12, it closes the topic"), None);
+        assert_eq!(issue_closed_by("Closes #twelve"), None);
     }
 
     #[test]

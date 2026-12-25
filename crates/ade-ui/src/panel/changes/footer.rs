@@ -1,3 +1,4 @@
+use ade_core::forge::PrState;
 use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -218,9 +219,25 @@ fn over(foot: &Foot, session: SessionId, cx: &Context<Panel>) -> Option<impl Int
     Some(row.test_support())
 }
 
-fn under(foot: &Foot, refused: Option<String>, cx: &App) -> Option<impl IntoElement + use<>> {
+fn told_of_the_issue(panel: &Panel, session: SessionId, cx: &App) -> Option<String> {
+    let cockpit = panel.cockpit.read(cx);
+    let link = cockpit.issue_of(session)?;
+    let seen = cockpit.pr_of(session)?.seen.as_ref()?;
+    let is_merged = seen.state == PrState::Merged;
+    match (link.closed_at, cockpit.issue_is_still_open(session)) {
+        (Some(_), _) if is_merged => Some(say::issue::is_closed(link.id.number)),
+        (None, true) if is_merged => Some(say::issue::is_still_open(link.id.number)),
+        _ => None,
+    }
+}
+
+fn under(
+    foot: &Foot,
+    (refused, issue): (Option<String>, Option<String>),
+    cx: &App,
+) -> Option<impl IntoElement + use<>> {
     let missing = foot.pr.as_ref().and_then(|pr| pr.under.clone());
-    let line = SharedString::from(refused.or(missing)?);
+    let line = SharedString::from(refused.or(missing).or(issue)?);
     let said = line.clone();
     let line = quiet(line, cx).id(ids::CHANGES_PR_UNDER).aria_label(said);
     Some(line.pb(space::S1).test_support())
@@ -277,6 +294,7 @@ pub(super) fn footer(
     let evidence = cockpit.evidence_of(session);
     let is_short = !shown && foot.next.is_none() && foot.others.is_empty();
     let refused = panel.why_it_was_refused(session.id, cx);
+    let issue = told_of_the_issue(panel, session.id, cx);
     let steps = Steps {
         panel,
         session,
@@ -297,7 +315,7 @@ pub(super) fn footer(
                         .child(layout_button(panel.shows_split(), cx))
                 }),
         )
-        .children(under(&foot, refused, cx))
+        .children(under(&foot, (refused, issue), cx))
         .children(evidence.map(|evidence| {
             div()
                 .id(ids::CHANGES_PROOF)

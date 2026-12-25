@@ -13,7 +13,7 @@ use gpui_kit::{
 
 use super::footer::quiet;
 use crate::choice::{Hang, Options, choice};
-use crate::cockpit::{Cockpit, Drafted, GitAction, PrDeed, holds_a_key};
+use crate::cockpit::{Cockpit, Drafted, GitAction, PrDeed, holds_a_key, issue_closed_by};
 use crate::folio::{blank, lines};
 use crate::panel::Panel;
 use crate::theme::layout;
@@ -199,7 +199,16 @@ pub(super) fn form(
                 cx.notify();
             }
         }));
-    let has_a_key = holds_a_key(&form.written(cx).draft);
+    let draft = form.written(cx).draft;
+    let has_a_key = holds_a_key(&draft);
+    let closes = issue_closed_by(&draft.body);
+    let usual = form
+        .drafted
+        .bases
+        .first()
+        .filter(|usual| **usual != draft.base);
+    let only_from = usual.filter(|_| closes.is_some());
+    let only_from = only_from.map(|usual| say::issue::only_from(server, usual));
     let refused = why_not(panel, session, server, cx);
     let body = v_flex()
         .w_full()
@@ -237,6 +246,8 @@ pub(super) fn form(
                 .child(div().id(id).child(switch).test_support())
                 .child(say::pr::as_a_draft()),
         )
+        .children(closes.map(|number| quiet(say::issue::will_close(number), cx)))
+        .children(only_from.map(|told| quiet(told, cx)))
         .children(has_a_key.then(|| quiet(say::pr::looks_like_a_key(), cx)))
         .children(refused.map(|refused| quiet(refused, cx)));
     page::scrolled(ids::PR_FORM, &form.scroll, body, cx).into_any_element()
