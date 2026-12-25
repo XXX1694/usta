@@ -205,3 +205,52 @@ fn what_the_agent_typed_as_a_secret_is_covered_in_every_name() {
     let page = page.without(&["4242".to_owned()]);
     assert_eq!(page.parts()[1].name, "Your code is ••••!");
 }
+
+fn field(name: &str, value: &str, reference: &str) -> Node {
+    Node {
+        value: value.to_owned(),
+        ..node("textbox", name, reference, vec![])
+    }
+}
+
+#[test]
+fn a_shown_password_without_a_name_is_known_by_the_words_before_it() {
+    let tree = node(
+        "view",
+        "Ferry",
+        "page",
+        vec![
+            node("text", "Email", "e1", vec![]),
+            field("", "anya@harbor.example", "email"),
+            node("text", "Password again", "e2", vec![]),
+            node("text", "At least 8 letters", "e3", vec![]),
+            field("", "hunter2", "again"),
+            node("text", "hunter2 is short", "e4", vec![]),
+            field("", "Lisbon", "town"),
+            node("text", "Пароль", "e5", vec![]),
+            field("swordfish", "swordfish", "shown"),
+            node("button", "Forgot password", "forgot", vec![]),
+            field("Search", "ferry", "search"),
+        ],
+    );
+    let tall = |at: u8| spot(0.1, f32::from(at) * 0.1, 0.8, 0.05);
+    let sketch = sketched(
+        &tree,
+        &[
+            ("email", tall(0)),
+            ("again", tall(1)),
+            ("e4", tall(2)),
+            ("town", tall(3)),
+            ("shown", tall(4)),
+            ("search", tall(5)),
+        ],
+    );
+    let private = sketch.parts().iter().filter(|part| part.is_private);
+    let private: Vec<&str> = private.map(|part| part.reference.as_str()).collect();
+    assert_eq!(private, ["again", "shown"]);
+    let said = format!("{sketch:?}");
+    assert!(
+        !said.contains("hunter2") && !said.contains("swordfish"),
+        "{said}"
+    );
+}
