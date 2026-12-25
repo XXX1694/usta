@@ -1,7 +1,7 @@
 use ade_terminal::{Command, Rgb};
 
 use super::*;
-use crate::wire::{End, Seen};
+use crate::wire::{End, LedgerIs, Seen};
 
 struct Broken {
     holder: Holder,
@@ -58,6 +58,7 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
         }],
         heard: 0,
         refused: Vec::new(),
+        ledger: LedgerIs::Nowhere,
     }
 }
 
