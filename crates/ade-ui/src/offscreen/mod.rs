@@ -162,6 +162,10 @@ pub fn is_scripted() -> bool {
     is_driven() && std::env::var_os(SCRIPT).is_some_and(|script| !script.is_empty())
 }
 
+pub fn is_looked_at(window: &Window) -> bool {
+    window.is_window_active() || is_scripted()
+}
+
 pub fn bring_forward(window: &Window, cx: &App) {
     cx.activate(true);
     if !is_driven() {

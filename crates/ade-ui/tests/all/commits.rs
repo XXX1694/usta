@@ -238,9 +238,11 @@ fn a_project_whose_folder_is_gone_offers_to_find_it(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1000.), px(700.)));
     frame(cx);
     cx.update(|window, _| {
-        let find = window.find(ids::fault_main(ids::COMMITS)).bounds();
         let floor = window.find(ids::COMMITS_FLOOR).bounds();
-        assert!(find.bottom() <= floor.bottom(), "{find:?} in {floor:?}");
+        for button in [ids::fault_main(ids::COMMITS), ids::fault_also(ids::COMMITS)] {
+            let place = window.find(button).bounds();
+            assert!(place.bottom() <= floor.bottom(), "{place:?} in {floor:?}");
+        }
     });
 }
 

@@ -81,16 +81,23 @@ pub(super) const WINNING: Role = Role {
 };
 
 impl Teller {
-    pub(super) fn rested(&mut self) {
+    fn is_at_rest(&self) -> bool {
         let status = self.session.agent_status;
-        if matches!(
+        matches!(
             status,
             AgentStatus::ReadyForReview | AgentStatus::GateFailed
-        ) {
+        )
+    }
+
+    pub(super) fn rested(&mut self) {
+        if self.is_at_rest() {
             self.session.rested_at = Some(self.session.updated_at);
-            let proof = self.proof();
-            self.traces.extend(proof);
         }
+    }
+
+    pub(super) fn proves(&mut self) {
+        let proof = self.proof().filter(|_| self.is_at_rest());
+        self.traces.extend(proof);
     }
 
     fn proof(&self) -> Option<BusEvent> {
