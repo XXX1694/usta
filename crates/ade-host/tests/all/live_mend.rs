@@ -23,7 +23,7 @@ async fn stands(told: &mut BusQueue, wanted: impl Fn(&MendStand) -> bool) -> Men
         let left = PATIENCE.saturating_sub(begun.elapsed());
         let event = tokio::time::timeout(left, told.recv()).await;
         let event = event.expect("it was waited for in vain").unwrap();
-        if let Some(BusEvent::Mending(_, Some(mending))) = event {
+        if let BusEvent::Mending(_, Some(mending)) = event {
             println!("{} s: {:?}", begun.elapsed().as_secs(), mending.stand);
             if wanted(&mending.stand) {
                 return mending.stand.clone();
