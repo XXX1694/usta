@@ -18,8 +18,9 @@ use config::Found;
 
 const LONGEST: usize = 4_000;
 const WIDEST_GAP: usize = 4;
+const NEW_LINE: char = '\n';
 
-static READ: LazyLock<Mutex<HashMap<PathBuf, Found>>> = LazyLock::new(Mutex::default);
+static READ: LazyLock<Mutex<HashMap<[PathBuf; 2], Found>>> = LazyLock::new(Mutex::default);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FolderCommand {
@@ -41,12 +42,15 @@ fn in_sight(told: &str) -> String {
     let (mut shown, mut blanks) = (String::new(), 0);
     let mut letters = told.chars();
     for letter in letters.by_ref().take(LONGEST) {
-        if letter.is_whitespace() {
+        if letter.is_whitespace() && letter != NEW_LINE {
             blanks += 1;
             continue;
         }
         shown.push_str(&gap(std::mem::take(&mut blanks)));
-        shown.push(letter);
+        match letter {
+            NEW_LINE => shown.push('⏎'),
+            letter => shown.push(letter),
+        }
     }
     shown.push_str(&gap(blanks));
     match letters.count() {
@@ -96,14 +100,15 @@ pub(crate) fn allows(place: &Place) -> Result<(), GitError> {
 
 fn commands_of(place: &Place) -> Result<Vec<FolderCommand>, GitError> {
     let read = || READ.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(known) = read().get(&place.git_dir)
-        && known.still_stands(place)
+    let name = [place.git_dir.clone(), place.common.clone()];
+    if let Some(known) = read().get(&name)
+        && known.still_stands()
     {
         return Ok(known.commands.clone());
     }
     let found = config::read(place)?;
     let commands = found.commands.clone();
-    read().insert(place.git_dir.clone(), found);
+    read().insert(name, found);
     Ok(commands)
 }
 

@@ -36,7 +36,6 @@ impl Stamp {
 #[derive(Debug, Default)]
 pub(super) struct Found {
     pub(super) commands: Vec<FolderCommand>,
-    common: PathBuf,
     seen: Vec<(PathBuf, Option<Stamp>)>,
 }
 
@@ -46,10 +45,7 @@ struct Module {
 }
 
 pub(super) fn read(place: &Place) -> Result<Found, GitError> {
-    let mut found = Found {
-        common: place.common.clone(),
-        ..Found::default()
-    };
+    let mut found = Found::default();
     let own = Module {
         name: String::new(),
         place: place.clone(),
@@ -73,12 +69,9 @@ pub(super) fn read(place: &Place) -> Result<Found, GitError> {
 }
 
 impl Found {
-    pub(super) fn still_stands(&self, place: &Place) -> bool {
-        self.common == place.common
-            && self
-                .seen
-                .iter()
-                .all(|(path, stamp)| Stamp::of(path) == *stamp)
+    pub(super) fn still_stands(&self) -> bool {
+        let mut seen = self.seen.iter();
+        seen.all(|(path, stamp)| Stamp::of(path) == *stamp)
     }
 
     fn looks_at(&mut self, path: &Path) {

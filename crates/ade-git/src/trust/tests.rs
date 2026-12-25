@@ -1,3 +1,4 @@
+use super::FolderCommand;
 use super::place::Place;
 use super::usual::{Setting, brings_a_command};
 
@@ -141,4 +142,25 @@ fn a_command_of_a_stranger_is_asked_about() {
     ] {
         assert!(asks(name, value), "{name} = {value}");
     }
+}
+
+#[test]
+fn what_hides_in_a_command_is_shown() {
+    let shown = |module: &str, runs: String| {
+        let (module, name) = (module.to_owned(), "filter.x.clean".to_owned());
+        FolderCommand { module, name, runs }.to_string()
+    };
+    let far = format!("git-lfs clean{}; ./run", " ".repeat(500));
+    assert_eq!(
+        shown("", far),
+        "filter.x.clean = git-lfs clean ⟨␣×500⟩ ; ./run"
+    );
+    assert_eq!(
+        shown("lib", "cat\n./run".to_owned()),
+        "lib: filter.x.clean = cat⏎./run"
+    );
+    let turned = shown("", "cat \u{202E}nur/.".to_owned());
+    assert_eq!(turned, "filter.x.clean = cat ⟨U+202E⟩nur/.");
+    let endless = shown("", "x".repeat(5_000));
+    assert!(endless.ends_with("x⟨+1000⟩"), "{endless}");
 }
