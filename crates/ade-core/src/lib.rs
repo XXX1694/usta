@@ -44,7 +44,7 @@ pub mod wire;
 pub mod wish;
 
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
-pub use alone::{ready_to_fork, starts_alone, takes_nothing_along};
+pub use alone::{HELD_BY, ready_to_fork, starts_alone, takes_nothing_along};
 pub use asked::{Asked, AskedKind};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
