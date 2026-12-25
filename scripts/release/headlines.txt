@@ -1,0 +1,4 @@
+0.6.1|en|It speaks Russian
+0.6.1|ru|Говорит по-русски
+0.6.2|en|Two chats side by side
+0.6.2|ru|Два чата рядом

@@ -23,7 +23,7 @@ USTA_BUILD="$build" "$root/scripts/bundle-macos.sh"
 image="$root/target/bundle/Usta.dmg"
 mv "$root/target/bundle/Usta-$version.dmg" "$image"
 "$root/scripts/release/image.sh" "$image" "$version" "$build"
-"$root/scripts/release/notes.sh" "$image" > "$root/target/bundle/notes.md"
+"$root/scripts/release/notes.sh" "$image" "$version" > "$root/target/bundle/notes.md"
 if [ "$(git rev-parse HEAD)" != "$commit" ] || [ -n "$(git status --porcelain)" ]; then
   refuse "the tree changed while the image was made"
 fi

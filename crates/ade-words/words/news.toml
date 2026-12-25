@@ -4,28 +4,28 @@ ru = "Что нового"
 
 [done]
 en = "Done"
-ru = "Ясно"
+ru = "Понятно"
 
 [feather]
 en = "Update is a feather"
-ru = "Обновление пером"
+ru = "Перо обновления"
 
 [feather_line]
 en = "It fills as it downloads"
-ru = "Заполняется, пока качается"
+ru = "Заполняется, пока идёт загрузка"
 
 [first]
 en = "Who waits comes first"
-ru = "Кто ждёт, тот первый"
+ru = "Сначала те, кто ждёт"
 
 [first_line]
 en = "Home says it in one sentence"
-ru = "Главная говорит одной фразой"
+ru = "На Главной всё одной фразой"
 
 [looks]
 en = "Six looks"
-ru = "Шесть обликов"
+ru = "Шесть тем"
 
 [looks_line]
 en = "Settings, Look. Day and night too"
-ru = "Настройки, Вид. И днём, и ночью"
+ru = "Настройки, «Вид». Для дня и для ночи"
