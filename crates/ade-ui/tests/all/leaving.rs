@@ -224,3 +224,28 @@ fn no_long_tidying_begins_while_usta_leaves(cx: &mut TestAppContext) {
     assert!(next.give_space_back().unwrap(), "the next start does it");
     stage.runtime.shutdown_background();
 }
+
+#[gpui_kit::test]
+fn what_comes_after_the_first_write_is_written_by_the_last(cx: &mut TestAppContext) {
+    let stage = with_a_store();
+    let told = leave(&stage, cx);
+    wait(cx, 60, &told);
+    assert_eq!(told.get(), Some(true));
+
+    let rename = |from: &str, to: &str| {
+        let words = format!("ALTER TABLE {from} RENAME TO {to}");
+        in_the_file(stage.folder.path(), &words);
+    };
+    rename("trace_events", "away");
+    stage.bus.publish_trace(stage.said.clone());
+    let last = || {
+        let stored = Arc::clone(&stage.stored);
+        stage.runtime.block_on(storage::put_away(stored))
+    };
+    assert!(!last(), "it is not written, and the last step knows it");
+    rename("away", "trace_events");
+    assert!(last());
+    let kept = stage.stored.store.trace_events(stage.said.session_id);
+    assert_eq!(kept.unwrap(), std::slice::from_ref(&stage.said));
+    stage.runtime.shutdown_background();
+}

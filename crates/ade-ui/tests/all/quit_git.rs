@@ -1,4 +1,7 @@
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
 
 use ade_core::SessionId;
 use ade_ui::Shell;
@@ -48,6 +51,8 @@ impl Stage {
         cx: &mut VisualTestContext,
     ) {
         let cockpit = &self.desk.cockpit;
+        let answer = Rc::new(Cell::new(None));
+        let heard = Rc::clone(&answer);
         cx.update(|window, cx| {
             assert!(cockpit.update(cx, begins));
             assert_eq!(quit::parting_of(cockpit, Why::Asked, cx), None);
@@ -61,14 +66,18 @@ impl Stage {
                     assert_eq!(parting.title, title);
                 }
             }
-            let answer = quit::may_go(cockpit, Why::LogOut, window, cx);
-            assert!(window.has_active_dialog(cx));
-            answer.detach();
-            window.close_dialog(cx);
+            let goes = quit::may_go(cockpit, Why::LogOut, window, cx);
+            assert!(!window.has_active_dialog(cx), "it may end in a moment");
+            cx.spawn(async move |_| heard.set(Some(goes.await)))
+                .detach();
         });
         wait_until(cx, "git to finish", |cx| {
             !cockpit.read_with(cx, |cockpit, _| cockpit.git_busy(self.session))
         });
+        cx.executor().advance_clock(Duration::from_millis(200));
+        wait_until(cx, "the Mac to go on", |_| answer.get().is_some());
+        assert_eq!(answer.get(), Some(true));
+        assert!(!asks(cx));
     }
 }
 

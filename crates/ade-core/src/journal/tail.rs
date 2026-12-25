@@ -12,6 +12,7 @@ const DIGITS: usize = 20;
 
 struct Slot {
     state: AtomicU64,
+    is_cut: AtomicBool,
     length: AtomicUsize,
     words: [AtomicU8; LONGEST],
 }
@@ -37,6 +38,7 @@ impl Slot {
     const fn empty() -> Self {
         Self {
             state: AtomicU64::new(DONE),
+            is_cut: AtomicBool::new(false),
             length: AtomicUsize::new(0),
             words: [const { AtomicU8::new(0) }; LONGEST],
         }
@@ -73,13 +75,15 @@ impl Tail {
         let ticket = Ticket(self.next.fetch_add(1, Ordering::SeqCst));
         if let Some(slot) = self.slot(ticket) {
             slot.state.store(ticket.is(BUSY), Ordering::SeqCst);
-            let body = line.trim_end_matches('\n').bytes().take(LONGEST - 1);
+            let line = line.trim_end_matches('\n');
+            let body = line.bytes().take(LONGEST - 1);
             let mut length = 0;
             for (place, byte) in slot.words.iter().zip(body.chain(*b"\n")) {
                 place.store(byte, Ordering::Relaxed);
                 length += 1;
             }
             slot.length.store(length, Ordering::Relaxed);
+            slot.is_cut.store(line.len() >= LONGEST, Ordering::Relaxed);
             slot.state.store(ticket.is(PENDING), Ordering::SeqCst);
         }
         ticket
@@ -95,37 +99,43 @@ impl Tail {
         self.is_closed.store(true, Ordering::SeqCst);
     }
 
+    pub(super) fn is_closed(&self) -> bool {
+        self.is_closed.load(Ordering::SeqCst)
+    }
+
     pub(super) fn was_told(&self, ticket: Ticket) -> bool {
         let told = ticket.is(DONE);
         let slot = self.slot(ticket);
-        self.is_closed.load(Ordering::SeqCst)
-            || slot.is_some_and(|slot| slot.state.load(Ordering::SeqCst) == told)
+        self.is_closed() || slot.is_some_and(|slot| slot.state.load(Ordering::SeqCst) == told)
     }
 
     pub(super) fn tell(&self, place: c_int, waiting: u64) {
+        let end = self.next.load(Ordering::SeqCst);
         let here = self.slots.iter().filter(|slot| slot.pending().is_some());
         let here = here.fold(0, |count, _| count + 1);
         if waiting > here {
             tell_of_the_missing(place, waiting - here);
         }
         let mut last = 0;
-        while let Some((ticket, slot)) = self.oldest_after(last) {
+        while let Some((ticket, slot)) = self.oldest_between(last, end) {
             let mut words = [0; LONGEST];
             let length = slot.length.load(Ordering::Relaxed).min(LONGEST);
             for (word, kept) in words.iter_mut().zip(&slot.words) {
                 *word = kept.load(Ordering::Relaxed);
             }
             put(place, words.get(..length).unwrap_or_default());
-            slot.is_done(ticket);
+            if !slot.is_cut.load(Ordering::Relaxed) {
+                slot.is_done(ticket);
+            }
             last = ticket.0;
         }
     }
 
-    fn oldest_after(&self, last: u64) -> Option<(Ticket, &Slot)> {
+    fn oldest_between(&self, last: u64, end: u64) -> Option<(Ticket, &Slot)> {
         let mut oldest: Option<(Ticket, &Slot)> = None;
         for slot in &self.slots {
             if let Some(ticket) = slot.pending()
-                && ticket.0 > last
+                && (last + 1..end).contains(&ticket.0)
                 && oldest.is_none_or(|(known, _)| ticket.0 < known.0)
             {
                 oldest = Some((ticket, slot));
@@ -216,6 +226,36 @@ mod tests {
         tail.keep("short");
         let told = told(&tail, 2);
         assert_eq!((told[0].len(), told[1].as_str()), (LONGEST - 1, "short"));
+    }
+
+    #[test]
+    fn who_goes_on_writing_does_not_keep_the_telling_going() {
+        let tail = Tail::empty();
+        for number in 0..LINES {
+            tail.keep(&format!("before {number}\n"));
+        }
+        let told = thread::scope(|scope| {
+            let tail = &tail;
+            for _ in 0..4 {
+                scope.spawn(move || {
+                    for _ in 0..200_000 {
+                        tail.keep("after\n");
+                    }
+                });
+            }
+            told(tail, 0)
+        });
+        assert!(told.len() <= LINES, "{} lines", told.len());
+    }
+
+    #[test]
+    fn a_line_that_was_cut_is_left_to_the_writer() {
+        let tail = Tail::empty();
+        let long = tail.keep(&"x".repeat(9_000));
+        let short = tail.keep("short");
+        assert_eq!(told(&tail, 2).len(), 2);
+        assert!(tail.was_told(short));
+        assert!(!tail.was_told(long), "the whole of it is still to come");
     }
 
     #[test]

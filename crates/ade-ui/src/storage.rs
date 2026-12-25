@@ -60,7 +60,7 @@ pub struct Stored {
     pub store: Arc<Store>,
     pub recorder: Recorder,
     pub aside: Option<PathBuf>,
-    is_put_away: AtomicBool,
+    are_requests_closed: AtomicBool,
     _tidies: Tidies,
 }
 
@@ -93,7 +93,7 @@ fn start_telling(
             store,
             recorder,
             aside,
-            is_put_away: AtomicBool::new(false),
+            are_requests_closed: AtomicBool::new(false),
             _tidies: tidies,
         })
     })
@@ -256,12 +256,13 @@ impl Keeper {
 
 pub async fn put_away(stored: Arc<Stored>) -> bool {
     stored.store.tidies_no_more();
-    if stored.is_put_away.load(Ordering::SeqCst) {
-        return true;
-    }
-    let is_away = stored.recorder.flush().await && close_requests(&stored.store);
-    stored.is_put_away.store(is_away, Ordering::SeqCst);
-    is_away
+    let is_written = stored.recorder.flush().await;
+    let are_closed =
+        stored.are_requests_closed.load(Ordering::SeqCst) || close_requests(&stored.store);
+    stored
+        .are_requests_closed
+        .store(are_closed, Ordering::SeqCst);
+    is_written && are_closed
 }
 
 fn close_requests(store: &Store) -> bool {

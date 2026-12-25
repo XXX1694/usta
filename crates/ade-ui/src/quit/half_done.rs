@@ -34,16 +34,18 @@ fn headline(why: Why, git: &[GitWork]) -> String {
 
 fn alone(git: &[GitWork]) -> &'static str {
     match git {
+        [GitWork::Push] => "It won't arrive. Cancel lets it finish.",
         [_] => "It can stay half done. Cancel lets it finish.",
-        _ => "They can stay half done. Cancel lets them finish.",
+        _ => "They won't be finished. Cancel lets them finish.",
     }
 }
 
 fn beside_others(git: &[GitWork]) -> String {
     match git {
+        [GitWork::Push] => "A push is under way and won't arrive.".to_owned(),
         [only] => format!("A {} is under way and can stay half done.", name(*only)),
         many => format!(
-            "{} git actions are under way and can stay half done.",
+            "{} git actions are under way and won't be finished.",
             many.len()
         ),
     }
@@ -73,14 +75,18 @@ mod tests {
         let two = [GitWork::Commit, GitWork::Push];
         let (title, note, _) = asked(Why::Restart, &two, 0).unwrap();
         assert_eq!(title, "2 git actions stop when the Mac restarts");
-        assert_eq!(note, "They can stay half done. Cancel lets them finish.");
+        assert_eq!(note, "They won't be finished. Cancel lets them finish.");
+
+        let (title, note, _) = asked(Why::LogOut, &[GitWork::Push], 0).unwrap();
+        assert_eq!(title, "A push stops when you log out");
+        assert_eq!(note, "It won't arrive. Cancel lets it finish.");
 
         let (title, note, _) = asked(Why::ShutDown, &[GitWork::Push], 1).unwrap();
         assert_eq!(title, "1 agent stops when the Mac shuts down");
         assert_eq!(
             note,
             "Its conversation and changes are saved. Open Usta again to go on. A push is under \
-             way and can stay half done."
+             way and won't arrive."
         );
         assert_eq!(asked(Why::LogOut, &[], 0), None);
     }

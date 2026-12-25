@@ -42,7 +42,7 @@ impl Reviews {
 }
 
 impl Cockpit {
-    pub(super) fn begin_review(&mut self, root: &Path, work: Option<GitWork>) -> bool {
+    pub(crate) fn begin_review(&mut self, root: &Path, work: Option<GitWork>) -> bool {
         self.reviews.begin(root, work)
     }
 
