@@ -43,7 +43,7 @@ impl Night {
             .small()
             .label(told)
             .word(quiet, cx)
-            .ml(-press::PAD)
+            .ml(-press::PAD_SM)
             .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
             .on_click(move |_, window, cx| {
                 cockpit.update(cx, |cockpit, cx| {

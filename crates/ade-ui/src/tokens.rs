@@ -343,6 +343,7 @@ pub mod press {
     use super::scale::{Size, at};
 
     pub const PAD: Size = at(9.4);
+    pub const PAD_SM: Size = at(7.5);
     pub const NEARER: Pixels = px(3.);
     pub const SLACK: Pixels = px(4.);
     pub const NOT_YET: f32 = 0.35;

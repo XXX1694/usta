@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_bridge::readiness::Account;
+use ade_bridge::readiness::{Account, Method};
 use ade_core::{
     BusEvent, Cost, Morning, Notice, Outcome, PhoneAsks, PhoneLack, Project, QueueDraft, QueueStep,
     QueuedTask, time,
@@ -11,7 +11,7 @@ use ade_ui::{Shell, ids, prefs};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
-use crate::support::mac::{Mac, SIGNED_OUT, until};
+use crate::support::mac::{API_KEY, Mac, until};
 use crate::support::{cockpit, feed, frame, open, project};
 
 const VERSION: &str = "2.1.358 (Claude Code)";
@@ -35,16 +35,21 @@ fn queue(shell: &Entity<Shell>, project: &Project, task: &QueuedTask, cx: &mut V
     frame(cx);
 }
 
-fn signed_out(mac: &Mac, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Cockpit> {
+fn signed_in_with_a_key(
+    mac: &Mac,
+    shell: &Entity<Shell>,
+    cx: &mut VisualTestContext,
+) -> Entity<Cockpit> {
     mac.install("bin", VERSION);
-    mac.account("bin", SIGNED_OUT);
+    mac.account("bin", API_KEY);
     let cockpit = mac.move_in(shell, cx);
     cockpit.update(cx, |cockpit, cx| {
         cockpit.offer_the_phone();
         cockpit.check_readiness(cx);
     });
     until(cx, "the account to be known", |cx| {
-        let known = |cockpit: &Cockpit| cockpit.readiness().account == Account::SignedOut;
+        let known =
+            |cockpit: &Cockpit| cockpit.readiness().account == Account::SignedIn(Method::ApiKey);
         cockpit.read_with(cx, |cockpit, _| known(cockpit))
     });
     cockpit
@@ -55,16 +60,17 @@ fn the_queue_says_that_the_night_goes_without_the_phone_and_why(cx: &mut TestApp
     let (mac, harbor) = (Mac::new(), project("harbor_app"));
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(1440.), px(900.)));
-    let cockpit = signed_out(&mac, &shell, cx);
+    let cockpit = signed_in_with_a_key(&mac, &shell, cx);
     let mut receipts = task(&harbor, "Receipts", None);
     queue(&shell, &harbor, &receipts, cx);
+    assert!(shows(cx, ids::QUEUE_STANDS));
     assert!(!shows(cx, ids::PHONE_NIGHT), "nobody asked for the phone");
     cx.update(|_, cx| prefs::change(cx, |prefs| prefs.queue_phone = true));
     frame(cx);
     assert!(shows(cx, ids::PHONE_NIGHT));
     cockpit.read_with(cx, |cockpit, cx| {
         let lack = cockpit.night_without_the_phone(cx);
-        assert_eq!(lack, Some(PhoneLack::SignedOut));
+        assert_eq!(lack, Some(PhoneLack::Key(None)));
     });
     receipts.phone = Some(false);
     queue(&shell, &harbor, &receipts, cx);

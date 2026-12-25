@@ -56,17 +56,18 @@ fn answered(
     };
     let body = h_flex()
         .gap(space::S2)
+        .when(is_against_me, |body| body.flex_wrap().gap_y_0())
         .child(said.min_w_0().truncate().when(!is_of_a_subagent, |said| {
             said.text_color(cx.theme().foreground)
         }))
         .child(
             div()
                 .id(ids::decided(event.id))
-                .flex_none()
                 .role(Aria::Label)
                 .aria_label(word.clone())
-                .when(is_against_me, |word| {
-                    word.font_semibold().text_color(bright)
+                .map(|word| match is_against_me {
+                    true => word.min_w_0().font_semibold().text_color(bright),
+                    false => word.flex_none(),
                 })
                 .child(word.clone())
                 .test_support(),

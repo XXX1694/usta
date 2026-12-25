@@ -141,7 +141,7 @@ pub(crate) fn face(
         let is_after_a_limit = does == Do::This(Act::Send);
         let button = Button::new(ids::PHONE_ACT).small().label(label);
         let button = match does {
-            Do::TakeBack => button.word(ink, cx).ml(-press::PAD),
+            Do::TakeBack => button.word(ink, cx).ml(-press::PAD_SM),
             Do::This(_) | Do::Disconnect => button.offered(ink, cx),
         };
         let button = act(does, button);
@@ -156,7 +156,7 @@ pub(crate) fn face(
             .small()
             .label(say::phone::copy_link())
             .word(ink, cx)
-            .ml(-press::PAD);
+            .ml(-press::PAD_SM);
         copy(button)
     });
     let picture = code.map(|code| {

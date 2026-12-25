@@ -112,8 +112,12 @@ pub(in super::super) fn question(
             }
         })
     };
+    let ink = match is_shown {
+        true => theme.foreground,
+        false => theme.muted_foreground,
+    };
     let skip = Button::new(ids::question_action(id, "skip"))
-        .word(theme.muted_foreground, cx)
+        .word(ink, cx)
         .label(if in_terminal {
             say::cards::answer_in_terminal()
         } else {

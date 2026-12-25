@@ -30,6 +30,7 @@ pub(super) struct Wants {
     pub(super) follows: Vec<Consequence>,
     pub(super) choice: Option<Choice>,
     pub(super) grant: Option<Grant>,
+    pub(super) is_shown: bool,
 }
 
 fn may_be_granted_here(asked: &Asked) -> bool {
@@ -102,6 +103,7 @@ impl Wants {
                         card: event.id,
                         request: request_id.clone(),
                     }),
+                    is_shown: false,
                 })
             }
             _ => None,
@@ -116,7 +118,10 @@ impl Wants {
         let wish = wish.unwrap_or_else(|| say::signal::wait_for_you().to_owned());
         let asked = open.and_then(|item| match item {
             TimelineItem::Permission(event) | TimelineItem::Question(event) => {
-                Self::of_event(event)
+                Self::of_event(event).map(|wants| Self {
+                    is_shown: event.is_shown_elsewhere(),
+                    ..wants
+                })
             }
             _ => None,
         });
