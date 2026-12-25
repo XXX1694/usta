@@ -107,3 +107,39 @@ fn an_answer_the_host_does_not_take_brings_the_card_back(cx: &mut TestAppContext
         );
     });
 }
+
+#[gpui_kit::test]
+fn a_host_that_stays_away_is_told_once(cx: &mut TestAppContext) {
+    let runtime = Runtime::new().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let place = Place::of(folder.path());
+    let bus = EventBus::new(64);
+    let nowhere = "/nowhere/usta-host".into();
+    let link = Link::begins(
+        runtime.handle(),
+        place,
+        nowhere,
+        WindowId::new(),
+        Some(&bus),
+    );
+    let trouble = link.trouble();
+    let (shell, cx) = open(cx, Some(bus));
+    cx.executor().allow_parking();
+    cockpit(&shell, cx).update(cx, |it, cx| it.write_at_the_host(Arc::new(link), cx));
+    wait_until(cx, "the host to be missed", |_| trouble.borrow().is_some());
+    let told = |cx: &mut gpui_kit::VisualTestContext| {
+        cx.update(|_, cx| {
+            let all = toasts::shown(cx).into_iter();
+            all.filter_map(|toast| toast.heading().map(ToString::to_string))
+                .filter(|title| title == "Usta cannot reach its agents")
+                .count()
+        })
+    };
+    assert_eq!(told(cx), 0, "it may come back in a moment");
+    wait_until(cx, "the absence to be told", |cx| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        told(cx) > 0
+    });
+    cx.executor().advance_clock(Duration::from_secs(3));
+    assert_eq!(told(cx), 1);
+}
