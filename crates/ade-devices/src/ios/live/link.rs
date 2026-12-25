@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use ade_core::takes_nothing_along;
+use ade_core::{Program, takes_nothing_along};
 use objc2_core_foundation::CFRetained;
 use objc2_io_surface::IOSurfaceRef;
 
@@ -18,7 +18,6 @@ use crate::error::DeviceError;
 use crate::ios::clipboard::Clipboard;
 use crate::live::{Act, Pace, Picture, Surface};
 use crate::parting::joined;
-use crate::program::Program;
 
 const THREAD: &str = "usta-simulator-screen";
 const SURFACE_PATIENCE_MS: u32 = 2000;
