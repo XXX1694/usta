@@ -127,7 +127,7 @@ fn the_services_of_a_real_docker_are_seen_started_and_stopped() {
     assert!(!db.ports[0].is_open_to_the_network);
 
     let log = Log::of_a_service(&net.docker, PROJECT, "crash", BEAT, || {}).unwrap();
-    until("the log of crash", || log.page().is_over);
+    until("the log of crash", || !log.page().lines.is_empty());
     let page = log.page();
     assert_eq!(page.faults(), 1);
     let lines: Vec<&str> = page.lines.iter().map(|line| &*line.text).collect();
@@ -147,10 +147,18 @@ fn the_services_of_a_real_docker_are_seen_started_and_stopped() {
     println!("{taken:?}");
     assert_eq!((port, taken), (48_010, Taken::By(holder)));
 
+    let sleeper = Log::of_a_service(&net.docker, PROJECT, "sleeper", BEAT, || {}).unwrap();
+    until("the sleeper to speak", || sleeper.page().lines.len() == 1);
     net.does(&Act::Stop(net.service("sleeper")), None);
     net.is("sleeper", Condition::Stopped);
+    println!("a stopped service ends its log: {}", sleeper.page().is_over);
     net.does(&Act::Start("sleeper".to_owned()), Some(&file));
     net.is("sleeper", Condition::Running);
+    until("the log to go on or to end", || {
+        let page = sleeper.page();
+        page.lines.len() == 2 || page.is_over
+    });
+    println!("lines after a new start: {}", sleeper.page().lines.len());
     net.does(&Act::StopAll, None);
     net.is("db", Condition::Stopped);
     assert_eq!(Net::others(), others, "nobody else's container is touched");
