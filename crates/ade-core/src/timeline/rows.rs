@@ -14,6 +14,7 @@ pub(super) struct Rows {
     items: Vec<TimelineItem>,
     positions: HashMap<EventId, usize>,
     trimmed: u64,
+    kept: usize,
 }
 
 impl Rows {
@@ -106,6 +107,30 @@ impl Rows {
                 TimelineItem::Row(row) => Some((at, row)),
                 _ => None,
             })
+    }
+
+    pub(super) fn held(&self) -> usize {
+        self.positions.len()
+    }
+
+    pub(super) fn holds_more_than(&self, events: usize) -> bool {
+        let held = self.held();
+        held > events && held > self.kept + events / 4
+    }
+
+    pub(super) fn keep_events(&mut self, limit: usize) -> bool {
+        let mut held = 0;
+        let fits = |item: &&TimelineItem| {
+            held += item.event_ids().len();
+            held <= limit
+        };
+        let rows = self.items.iter().rev().take_while(fits).count();
+        let is_cut = self.keep_last(rows.max(1));
+        if !is_cut {
+            self.positions = self.found();
+        }
+        self.kept = self.held();
+        is_cut
     }
 
     pub(super) fn keep_last(&mut self, limit: usize) -> bool {

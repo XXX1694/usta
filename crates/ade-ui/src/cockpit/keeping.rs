@@ -135,6 +135,10 @@ impl Cockpit {
         }
     }
 
+    pub(super) fn has_an_outage(&self) -> bool {
+        self.keeping.outage.is_some()
+    }
+
     fn told_here(&self) -> impl Iterator<Item = BusEvent> + '_ {
         let sessions = self.state.sessions().iter();
         sessions

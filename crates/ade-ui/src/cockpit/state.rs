@@ -8,12 +8,12 @@ use ade_core::{
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
+use super::aside::{Aside, Extent};
 use super::groups::HomeKey;
 use super::left_open::LeftOpen;
 use super::teams::TeamsOf;
 
 const ENDED_LIMIT: usize = 8;
-pub(super) const TIMELINE_LIMIT: usize = 1_500;
 const CUT_NEEDS_YOU_FOR: TimeDelta = TimeDelta::days(3);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +39,8 @@ pub struct CockpitState {
     projects: Vec<Arc<Project>>,
     sessions: Vec<Arc<TaskSession>>,
     pub(super) timelines: HashMap<SessionId, Timeline>,
-    pub(super) read_back: HashMap<SessionId, usize>,
+    pub(super) read_back: HashMap<SessionId, Extent>,
+    pub(super) aside: Aside,
     pub(super) teams: TeamsOf,
     protected: HashSet<SessionId>,
     deleted: HashSet<SessionId>,
@@ -254,9 +255,7 @@ impl CockpitState {
             .partition(|session| session.project_id == Some(id));
         self.sessions = kept;
         for session in gone {
-            self.timelines.remove(&session.id);
-            self.read_back.remove(&session.id);
-            self.teams.forget(session.id);
+            self.forget_the_chat(session.id);
             changes.push(Change::SessionRemoved(session.id));
         }
         if self.projects.len() != before {
@@ -272,9 +271,7 @@ impl CockpitState {
 
     fn delete_session(&mut self, id: SessionId, changes: &mut Vec<Change>) {
         self.deleted.insert(id);
-        self.timelines.remove(&id);
-        self.read_back.remove(&id);
-        self.teams.forget(id);
+        self.forget_the_chat(id);
         let before = self.sessions.len();
         self.sessions.retain(|session| session.id != id);
         if self.sessions.len() != before {
@@ -320,9 +317,7 @@ impl CockpitState {
                 break;
             };
             let removed = self.sessions.remove(oldest);
-            self.timelines.remove(&removed.id);
-            self.read_back.remove(&removed.id);
-            self.teams.forget(removed.id);
+            self.forget_the_chat(removed.id);
             changes.push(Change::SessionRemoved(removed.id));
         }
     }

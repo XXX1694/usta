@@ -103,6 +103,7 @@ mod one_tick;
 mod other_agents;
 mod own_terminal;
 mod pages;
+mod pages_aside;
 mod pages_beside;
 #[cfg(target_os = "macos")]
 mod pasteboard;

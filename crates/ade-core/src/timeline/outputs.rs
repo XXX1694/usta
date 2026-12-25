@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::rows::Rows;
 use super::{RowKind, Timeline, TimelineItem};
 use crate::ids::EventId;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
@@ -103,12 +104,33 @@ impl Timeline {
         earlier.filter(move |event| event.kind == kind && !self.is_told(event.id))
     }
 
-    pub fn keep_last(&mut self, limit: usize) -> bool {
+    pub fn held(&self) -> usize {
+        self.rows.held()
+    }
+
+    pub fn holds_more_than(&self, events: usize) -> bool {
+        self.rows.holds_more_than(events)
+    }
+
+    pub fn keep_last(&mut self, rows: usize) -> bool {
+        self.cut(|told| told.keep_last(rows))
+    }
+
+    pub fn keep_events(&mut self, events: usize) -> bool {
+        self.cut(|told| told.keep_events(events))
+    }
+
+    pub fn forget_what_was_before(&mut self) {
+        self.earlier = Earlier::default();
+        self.outputs_revision += 1;
+    }
+
+    fn cut(&mut self, cuts: impl FnOnce(&mut Rows) -> bool) -> bool {
         let told = self.events().filter(|event| is_output(event));
         let earlier = self.earlier.outputs.iter();
         let earlier = earlier.filter(|event| !self.is_told(event.id));
         let outputs: Vec<_> = earlier.chain(told).cloned().collect();
-        let trimmed = self.rows.keep_last(limit);
+        let trimmed = cuts(&mut self.rows);
         if trimmed {
             self.remember_outputs(outputs);
         }

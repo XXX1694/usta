@@ -6,12 +6,12 @@ use ade_core::{
 };
 use gpui_kit::{AppContext as _, Context};
 
-use super::state::TIMELINE_LIMIT;
+use super::aside::Extent;
 use super::{Change, Cockpit, CockpitState, Trouble, rests};
 
 const PAGE: usize = 300;
-const UNREAD: &str = "Earlier messages could not be read";
-const OPEN_AGAIN: &str = "Open the session again to retry.";
+pub(super) const UNREAD: &str = "Earlier messages could not be read";
+pub(super) const OPEN_AGAIN: &str = "Open the session again to retry.";
 
 #[derive(Default)]
 pub(super) struct Pages {
@@ -62,6 +62,13 @@ impl Pages {
 
     pub(super) fn begins_at(&self, id: SessionId) -> Option<PageMark> {
         self.open.get(&id)?.begins_at
+    }
+
+    pub(super) fn learn_the_prompts(&mut self, id: SessionId, mark: PageMark, before: &LastPage) {
+        let open = self.open.get_mut(&id);
+        if let Some(open) = open.filter(|open| open.begins_at == Some(mark)) {
+            open.prompts = before.prompts.iter().filter_map(words_of).collect();
+        }
     }
 
     pub(super) fn opens(&mut self, id: SessionId, last: &LastPage) {
@@ -191,19 +198,6 @@ impl CockpitState {
         Some(self.cut_the_beginning(id))
     }
 
-    pub(super) fn cut_the_beginning(&mut self, id: SessionId) -> bool {
-        let read_back = self.read_back.get(&id).copied().unwrap_or_default();
-        let Some(timeline) = self.timelines.get_mut(&id) else {
-            return false;
-        };
-        if timeline.len() <= TIMELINE_LIMIT + read_back {
-            return false;
-        }
-        timeline.keep_last(TIMELINE_LIMIT * 3 / 4);
-        self.read_back.remove(&id);
-        true
-    }
-
     pub(super) fn know_what_was_before(
         &mut self,
         id: SessionId,
@@ -233,11 +227,11 @@ impl CockpitState {
         let Some(timeline) = self.timelines.get_mut(&id) else {
             return;
         };
-        let before = timeline.len();
+        let before = Extent::of(timeline);
         timeline.retell(events.into_iter().map(as_it_stands));
         if rested {
             timeline.subagents_left();
         }
-        *self.read_back.entry(id).or_default() += timeline.len().saturating_sub(before);
+        self.more_was_read(id, before);
     }
 }
