@@ -1,0 +1,71 @@
+name: compile
+
+on:
+  push:
+    branches: [beta, "super/**"]
+    paths-ignore: ["*.md", "docs/**", "promo/**", "assets/social/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Rust
+        id: rust
+        env:
+          AS_ON_THE_MAC: 1.100.1
+        run: |
+          rustup toolchain install "$AS_ON_THE_MAC" --profile minimal --component rustfmt --component clippy --target aarch64-apple-darwin --no-self-update
+          rustup default "$AS_ON_THE_MAC"
+          echo "version=$AS_ON_THE_MAC" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        id: cache
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: compile-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'scripts/for-the-mac.sh') }}
+          restore-keys: compile-${{ steps.rust.outputs.version }}-
+
+      - name: What does not compile for the Mac
+        run: ./scripts/for-the-mac.sh ./scripts/check.sh compile
+
+      - name: Report
+        if: always()
+        run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: check-compile
+          path: target/check
+          if-no-files-found: ignore
+
+      - name: Leave only what others wrote
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/super/ci-linux')
+        run: |
+          cargo clean --workspace --target aarch64-apple-darwin
+          rm -rf target/check
+
+      - uses: actions/cache/save@v6
+        if: always() && steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/super/ci-linux')
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
