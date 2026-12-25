@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusQueue, CheckpointNews, EventBus, GoBack, Moment, Project,
+    AgentStatus, BusEvent, BusQueue, CheckpointNews, EventBus, EventId, GoBack, Moment, Project,
     TaskSession, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::Checkpoints;
@@ -10,6 +10,7 @@ use ade_ui::{Shell, command_palette, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
+use crate::support::keys::{bind, has_focus, press};
 use crate::support::repo::Repo;
 use crate::support::{cockpit, command, feed, frame, open_on, trace, wait_until};
 
@@ -38,15 +39,26 @@ impl Desk {
         found.unwrap()
     }
 
-    fn goes_back(&self, wanted: &GoBack, cx: &mut VisualTestContext) {
+    fn goes_back(&self, wanted: &GoBack, cx: &mut VisualTestContext) -> EventId {
         let seen = wanted.seen.as_deref();
         let went = self
             .kept()
             .go_back_as_seen(&wanted.checkpoint, seen, &wanted.leave)
             .unwrap();
+        let row = trace(&self.session, TraceKind::ToolCall, "Return")
+            .with_payload(TracePayload::WentBack {
+                to: self.message.started_at,
+                before: went.saved.clone(),
+            })
+            .finished();
+        let id = row.id;
         let news = Arc::new(CheckpointNews::WentBack(went));
-        let event = BusEvent::Checkpoint(self.session.id, news);
-        feed(&self.shell, cx, vec![event]);
+        let told = vec![
+            BusEvent::Trace(Arc::new(row)),
+            BusEvent::Checkpoint(self.session.id, news),
+        ];
+        feed(&self.shell, cx, told);
+        id
     }
 }
 
@@ -210,4 +222,51 @@ fn a_message_without_a_point_says_why(cx: &mut TestAppContext) {
         cockpit.deeds_since(desk.session.id, desk.message.started_at)
     });
     assert_eq!(deeds, ["sent commits to the server"]);
+}
+
+#[gpui_kit::test]
+fn the_row_of_a_return_leads_to_what_was_before_it(cx: &mut TestAppContext) {
+    let (mut desk, cx) = desk(cx);
+    asks_to_go_back(&desk, cx);
+    click(ids::BACK_YES, cx);
+    let wanted = desk.wants(cx);
+    let row = desk.goes_back(&wanted, cx);
+    let (known, session) = (cockpit(&desk.shell, cx), desk.session.id);
+    wait_until(cx, "the point before the return to be known", |cx| {
+        known.read_with(cx, |cockpit, _| {
+            let stands = cockpit.how_the_return_stands(session);
+            let Some(BackStands::Went { went, .. }) = stands else {
+                return false;
+            };
+            cockpit.point_kept(session, &went.saved.id).is_some()
+        })
+    });
+    frame(cx);
+    click(ids::timeline_row(row), cx);
+    wait_until(cx, "the files to be compared", |cx| sees(ids::BACK_YES, cx));
+    assert!(sees(ids::back_file("change", "cart.rs"), cx));
+    assert!(sees(ids::back_file("come-again", "coupon.rs"), cx));
+}
+
+#[gpui_kit::test]
+fn the_sign_of_a_message_is_reached_by_keys(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(cx);
+    bind(&desk.shell, cx);
+    press(cx, "cmd-l");
+    for _ in 0..12 {
+        if has_focus(cx, ids::FEED_KEYS) {
+            break;
+        }
+        press(cx, "shift-tab");
+    }
+    press(cx, "home");
+    frame(cx);
+    let here = desk
+        .shell
+        .read_with(cx, |shell, cx| shell.session().read(cx).feed_stop());
+    assert_eq!(here, Some(desk.message.id));
+    press(cx, "tab");
+    assert!(has_focus(cx, ids::back_sign(desk.message.id)));
+    press(cx, "enter");
+    wait_until(cx, "the files to be compared", |cx| sees(ids::BACK_YES, cx));
 }

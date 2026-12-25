@@ -1,5 +1,9 @@
 use ade_core::timeline::event_label;
-use ade_core::{EventId, RowKind, TimelineItem, ToolStatus, TraceEvent, TraceKind, TracePayload};
+use ade_core::{
+    Checkpoint, EventId, Moment, RowKind, TimelineItem, ToolStatus, TraceEvent, TraceKind,
+    TracePayload,
+};
+use chrono::{Local, TimeZone as _};
 use serde_json::json;
 
 use crate::common::turn::{Turn, by};
@@ -53,4 +57,32 @@ fn a_refused_edit_never_reads_as_a_done_one() {
     let read = turn.read("calc.py");
     turn.push(read);
     assert_eq!(label(&turn).text, "Tried to edit 1 file, read 1 file");
+}
+
+#[test]
+fn a_return_of_the_files_is_a_row_of_its_own() {
+    let mut turn = Turn::new();
+    let read = turn.read("lib/a.dart");
+    turn.push(read);
+    let to = Local.with_ymd_and_hms(2026, 12, 25, 14, 41, 0).unwrap();
+    let before = Checkpoint {
+        id: "6f1d".to_owned(),
+        note: String::new(),
+        taken_at: to.to_utc(),
+        left_out: Vec::new(),
+        late: false,
+        moment: Moment::Saved,
+    };
+    let to = to.to_utc();
+    let back = turn
+        .event(TraceKind::ToolCall, "Return")
+        .with_payload(TracePayload::WentBack { to, before })
+        .finished();
+    turn.push(back);
+    let rows: Vec<_> = turn.timeline.items().iter().collect();
+    let [TimelineItem::Row(_), TimelineItem::Row(row)] = rows[..] else {
+        panic!("expected two rows, got {rows:?}");
+    };
+    assert_eq!(row.kind(), RowKind::Return);
+    assert_eq!(row.label().text, "Went back to 14:41");
 }

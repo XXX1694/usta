@@ -250,7 +250,7 @@ pub(super) fn prompt(
     };
     let chapter = opens_a_chapter(text);
     let at = hour(event, size::CHAPTER_LINE.px(), face::CHAPTER.px(), cx);
-    let at = back::sign(view, event, at, cx);
+    let at = back::sign(view, event, at, window, cx);
     let column = view.sheet().measure(view.room.get());
     let narrower = chapter
         .then(|| written(text).next())
@@ -279,6 +279,7 @@ pub(super) fn prompt(
                     let keys = (view.rings(key, window), view.sighted(key));
                     said.child(more(key, ix, open, text, paste, keys, cx))
                 })
+                .when(!long, |said| said.children(view.sighted(key)))
                 .when(!files.is_empty(), |row| {
                     let files = enclosed_files(view, key, &files, window, cx);
                     row.child(

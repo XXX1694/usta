@@ -17,6 +17,7 @@ pub enum RowKind {
     Board,
     Redrawn,
     Letter,
+    Return,
     Tool,
     Work,
 }
@@ -39,6 +40,7 @@ impl RowKind {
             TraceKind::ToolCall => match &event.payload {
                 TracePayload::Tool { tool, .. } if deeds::is_silent(tool) => None,
                 TracePayload::Tool { tool, .. } => Some(Self::of_tool(tool)),
+                TracePayload::WentBack { .. } => Some(RowKind::Return),
                 _ => Some(RowKind::Tool),
             },
             _ => None,
@@ -61,7 +63,11 @@ impl RowKind {
         let stands_alone = |kind| {
             matches!(
                 kind,
-                RowKind::Subagent | RowKind::Board | RowKind::Redrawn | RowKind::Letter
+                RowKind::Subagent
+                    | RowKind::Board
+                    | RowKind::Redrawn
+                    | RowKind::Letter
+                    | RowKind::Return
             )
         };
         !stands_alone(self) && !stands_alone(next)

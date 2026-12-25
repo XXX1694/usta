@@ -67,7 +67,8 @@ fn own_words(payload: &TracePayload) -> Vec<&str> {
         | TracePayload::Device { .. }
         | TracePayload::Json { .. }
         | TracePayload::Drawing { .. }
-        | TracePayload::Redrawn { .. } => Vec::new(),
+        | TracePayload::Redrawn { .. }
+        | TracePayload::WentBack { .. } => Vec::new(),
     }
 }
 

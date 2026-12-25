@@ -25,7 +25,8 @@ pub(super) fn opens(events: &[Arc<TraceEvent>]) -> bool {
 fn is_stop(item: &TimelineItem) -> bool {
     match item {
         TimelineItem::Row(row) => {
-            matches!(row.kind(), RowKind::Board | RowKind::Redrawn) || opens(row.events())
+            let leads = [RowKind::Board, RowKind::Redrawn, RowKind::Return];
+            leads.contains(&row.kind()) || opens(row.events())
         }
         TimelineItem::Gate(event) | TimelineItem::Error(event) => {
             opens(std::slice::from_ref(event))
@@ -74,9 +75,14 @@ impl SessionView {
         else {
             return Vec::new();
         };
+        let cockpit = self.cockpit.read(cx);
+        let leads_back = |item: &TimelineItem| match item {
+            TimelineItem::Prompt(event) => cockpit.point_before(event).is_ok(),
+            _ => false,
+        };
         let mut stops = Vec::new();
         for (ix, item) in timeline.items().iter().enumerate() {
-            if !is_stop(item) {
+            if !is_stop(item) && !leads_back(item) {
                 continue;
             }
             let TimelineItem::Subagent(_) = item else {
@@ -234,7 +240,10 @@ impl SessionView {
                 self.walk.go(spot);
                 return;
             };
-            if self.open_the_board(key, cx) || self.open_the_drawing(key, window, cx) {
+            if self.open_the_board(key, cx)
+                || self.open_the_drawing(key, window, cx)
+                || self.opens_the_return(key, window, cx)
+            {
                 return;
             }
             self.toggle(key, ix, cx);

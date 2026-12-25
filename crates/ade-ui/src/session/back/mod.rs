@@ -1,12 +1,14 @@
 mod after;
 mod groups;
+mod row;
 mod sign;
 
+pub(super) use row::row;
 pub(super) use sign::sign;
 
 use std::time::Instant;
 
-use ade_core::{Checkpoint, Foreseen, GoBack, SessionId};
+use ade_core::{Checkpoint, Foreseen, GoBack, Moment, SessionId};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogEntrance;
@@ -173,7 +175,10 @@ impl Back {
 
     fn head(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let at = hour(self.point.taken_at);
-        let note = &self.point.note;
+        let note = match self.point.moment {
+            Moment::Saved => say::back::before_the_return(),
+            _ => self.point.note.as_str(),
+        };
         let mut said: String = note.chars().take(MOST_OF_A_NOTE).collect();
         if said.len() < note.len() {
             said.push('…');

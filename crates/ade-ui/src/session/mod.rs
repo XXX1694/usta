@@ -76,7 +76,7 @@ use gpui_kit::component::slider::SliderEvent;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FollowMode, ListAlignment, ListState, Pixels, Subscription,
+    App, Context, Entity, FocusHandle, FollowMode, ListAlignment, ListState, Pixels, Subscription,
     TestSupportExt, Window, div, list,
 };
 
@@ -86,7 +86,7 @@ use crate::column_head;
 use crate::focus::Walk;
 use crate::ids;
 use crate::look::Look;
-use crate::motion::{Edge, Reveal, Toggles};
+use crate::motion::{Edge, Toggles};
 use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{answer, sheet as paper, size, space};
@@ -128,6 +128,7 @@ pub struct SessionView {
     spent: Option<cards::Spent>,
     walk: Walk<walk::Spot>,
     walking: bool,
+    way_back: FocusHandle,
     drafts: drafts::Drafts,
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
@@ -243,6 +244,7 @@ impl SessionView {
             spent: None,
             walk: Walk::new(cx),
             walking: false,
+            way_back: cx.focus_handle(),
             drafts: drafts::Drafts::default(),
             shelf: shelf::Shelf::default(),
             recall: None,
@@ -294,16 +296,6 @@ impl SessionView {
         self.shown
             .and_then(|id| self.cockpit.read(cx).state().session(id))
             .map_or(AgentStatus::Idle, |session| session.agent_status)
-    }
-
-    fn reveal(&self, key: EventId, window: &Window, cx: &App) -> Reveal {
-        Reveal::new(
-            &ids::timeline_detail(key),
-            self.is_expanded(key),
-            self.folds.since(key),
-            window,
-            cx,
-        )
     }
 }
 

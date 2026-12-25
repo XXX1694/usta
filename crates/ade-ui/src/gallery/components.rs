@@ -65,6 +65,7 @@ const TOOLS: [RowKind; 12] = [
     RowKind::Board,
     RowKind::Redrawn,
     RowKind::Letter,
+    RowKind::Return,
     RowKind::Tool,
     RowKind::Work,
 ];

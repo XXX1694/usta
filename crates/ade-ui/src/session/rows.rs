@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
+use super::back;
 use super::board_line;
 use super::entry::{Line, Toggle, line};
 use super::figure;
@@ -19,6 +20,7 @@ use crate::code::{code_block, lang_of};
 use crate::detail::{event_detail, last_line};
 use crate::emblem::deed_icon;
 use crate::ids;
+use crate::motion::Reveal;
 use crate::status::{Tone, gate_sign, gate_word};
 use crate::theme::layout;
 use crate::tokens::{Type, space};
@@ -64,6 +66,18 @@ fn folded(
         .into_any_element()
 }
 
+impl SessionView {
+    pub(super) fn reveal(&self, key: EventId, window: &Window, cx: &App) -> Reveal {
+        Reveal::new(
+            &ids::timeline_detail(key),
+            self.is_expanded(key),
+            self.folds.since(key),
+            window,
+            cx,
+        )
+    }
+}
+
 fn failed(count: usize, danger: Hsla) -> AnyElement {
     div()
         .flex_none()
@@ -84,6 +98,7 @@ fn said_by_the_sign(kind: RowKind, label: RowLabel) -> (String, RowLabel) {
         RowKind::Board => say::session::device_board(),
         RowKind::Redrawn => say::session::drawing(),
         RowKind::Letter => say::session::message(),
+        RowKind::Return => say::back::returned(),
         RowKind::Tool => say::session::tool(),
         RowKind::Work => say::session::work(),
     };
@@ -121,6 +136,7 @@ pub(super) fn tools(
     match row.kind() {
         RowKind::Board => return board_line::board(view, row, sheet, window, cx),
         RowKind::Redrawn => return figure::changed(view, row, sheet, window, cx),
+        RowKind::Return => return back::row(view, row, sheet, window, cx),
         _ => {}
     }
     let (added, removed) = row.diff_stat();

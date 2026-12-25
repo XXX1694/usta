@@ -68,6 +68,11 @@ impl Cockpit {
         }
     }
 
+    pub fn point_kept(&self, session: SessionId, id: &str) -> Option<&Checkpoint> {
+        let points = &self.backs.known.get(&session)?.points;
+        points.iter().find(|point| point.id == id)
+    }
+
     pub fn how_the_return_stands(&self, session: SessionId) -> Option<&BackStands> {
         self.backs.stands.get(&session)
     }

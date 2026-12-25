@@ -146,6 +146,14 @@ with = ["n"]
 en = "{n} of yours were left alone."
 ru = "Ваши {n} не тронуты."
 
+[before_the_return]
+en = "Before the files went back"
+ru = "Перед возвратом файлов"
+
+[returned]
+en = "Return"
+ru = "Возврат"
+
 [undo]
 en = "Undo"
 ru = "Отменить возврат"
