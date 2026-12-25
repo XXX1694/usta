@@ -165,9 +165,6 @@ pub(super) fn more_row() -> Row {
 }
 
 pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
-    if !decisions::can_be_kept() {
-        return None;
-    }
     let found = cockpit
         .decisions()
         .iter()
