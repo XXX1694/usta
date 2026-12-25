@@ -17,7 +17,8 @@ ade-draw/src/mermaid
 ade-draw/src/picture.rs
 ade-host/src/files.rs
 ade-host/src/frame.rs
-ade-host/src/link.rs
+ade-host/src/ledger.rs
+ade-host/src/link/
 ade-host/src/seats.rs
 ade-host/src/serve.rs
 ade-host/src/signature.rs
@@ -38,6 +39,7 @@ ade-ui/src/main.rs
 ade-ui/src/offscreen
 ade-ui/src/smoke.rs
 ade-ui/src/stage
+ade-ui/src/storage/far.rs
 ade-ui/src/syntax
 ade-ui/src/terminals
 ade-ui/src/theme.rs
