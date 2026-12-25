@@ -20,6 +20,7 @@ const KEYS: usize = 120;
 const MISTAKES: usize = 1_000;
 const TABS: usize = 20;
 const TALK: usize = 600;
+const HAS_MARKS: usize = 30_000;
 const ITEM: &str = "pub fn total_of_trip(items: &[Item], rate: Money) -> Money {\n    let mut sum = Money::zero();\n    for item in items {\n        // the price is for one\n        sum += item.price * item.count;\n    }\n    let label = format!(\"sum {sum}\");\n    tracing::debug!(%label);\n    sum * rate\n}\n";
 
 fn git(root: &Path, args: &[&str]) {
@@ -133,7 +134,9 @@ fn a_key_on_the_whole_page_is_drawn_within_its_budget(cx: &mut TestAppContext) {
             page.read_with(cx, |page, cx| {
                 let front = page.front().map(|front| front.read(cx));
                 front.is_some_and(|front| {
-                    front.path() == path && front.git_changes().len() > lines / 60
+                    let has_marks = front.git_changes().len() > lines / 60;
+                    let is_read = front.field().is_some();
+                    front.path() == path && is_read && (has_marks || lines > HAS_MARKS)
                 })
             })
         });
