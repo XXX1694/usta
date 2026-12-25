@@ -1,6 +1,6 @@
 use gpui_kit::component::input::{
-    Copy, Cut, DeleteToBeginningOfLine, DeleteToEndOfLine, DeleteToPreviousWordStart, MoveEnd,
-    MoveHome, MoveToEnd, MoveToStart, Paste, Redo, SelectAll, SelectToEndOfLine,
+    Copy, Cut, DeleteToBeginningOfLine, DeleteToEndOfLine, DeleteToPreviousWordStart, Enter,
+    MoveEnd, MoveHome, MoveToEnd, MoveToStart, Paste, Redo, SelectAll, SelectToEndOfLine,
     SelectToStartOfLine, Undo,
 };
 use gpui_kit::{App, KeyBinding};
@@ -23,7 +23,12 @@ pub fn have_the_keys_of_a_mac(cx: &mut App) {
         ]);
     }
     let field = Some(FIELD);
+    let confirms = Enter {
+        secondary: true,
+        shift: false,
+    };
     cx.bind_keys([
+        KeyBinding::new("cmd-enter", confirms, field),
         KeyBinding::new("cmd-up", MoveToStart, field),
         KeyBinding::new("cmd-down", MoveToEnd, field),
         KeyBinding::new("cmd-left", MoveHome, field),

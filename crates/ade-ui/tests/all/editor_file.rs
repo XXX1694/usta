@@ -17,6 +17,7 @@ use gpui_kit::{
 };
 use tempfile::TempDir;
 
+use crate::support::fields::have_the_keys_of_a_mac;
 use crate::support::frame;
 
 pub const FIRST: &str = "one\ntwo\nthree\nfour\nfive\n";
@@ -42,6 +43,7 @@ pub struct Desk<'a> {
 impl<'a> Desk<'a> {
     pub fn new(cx: &'a mut TestAppContext) -> Self {
         cx.update(gpui_kit::init);
+        cx.update(have_the_keys_of_a_mac);
         cx.update(editor::prepare);
         let room = tempfile::tempdir().unwrap();
         fs::create_dir(room.path().join("project")).unwrap();
