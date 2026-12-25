@@ -6,6 +6,7 @@ use std::task::{Context, Poll};
 use std::thread::{self, JoinHandle};
 
 use ade_core::Program;
+use ade_files::{Span, Spans};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
@@ -13,6 +14,7 @@ use crate::ask::{Lead, Mistake, Symbol, Target, Told, symbols, targets, told};
 use crate::book::Page;
 use crate::client::Asked;
 use crate::error::LspError;
+use crate::offer::{Offer, Offers, Rewritten, formed, offers, rewritten, spans};
 use crate::place::Lines;
 use crate::recipe::{Recipe, Tongue};
 use crate::uri;
@@ -240,6 +242,55 @@ impl Servers {
             move |_| json!({ "query": typed }),
             move |answer, _| symbols(&answer, &read),
         )
+    }
+
+    pub fn offers(&self, path: &Path, offset: usize) -> Answer<Offers> {
+        const INVOKED: u8 = 1;
+        let of = path.to_owned();
+        let params = move |page: &Page| {
+            let mut params = at(page, &of, offset);
+            params["context"] = json!({ "triggerKind": INVOKED });
+            params
+        };
+        self.asks(
+            path,
+            ("completionProvider", "textDocument/completion"),
+            params,
+            |answer, text| offers(&answer, text),
+        )
+    }
+
+    pub fn brings_along(&self, path: &Path, offer: &Offer) -> Answer<Vec<Span>> {
+        let raw = offer.raw.clone();
+        self.asks(
+            path,
+            ("completionProvider", "completionItem/resolve"),
+            move |_| raw,
+            |answer, text| spans(answer.get("additionalTextEdits"), &Lines::of(text)),
+        )
+    }
+
+    pub fn renames(&self, path: &Path, offset: usize, name: &str) -> Answer<Vec<Rewritten>> {
+        let (of, name) = (path.to_owned(), name.to_owned());
+        let params = move |page: &Page| {
+            let mut params = at(page, &of, offset);
+            params["newName"] = json!(name);
+            params
+        };
+        let asked = ("renameProvider", "textDocument/rename");
+        self.asks(path, asked, params, |answer, _| rewritten(&answer))
+    }
+
+    pub fn forms(&self, path: &Path, tab: usize, by_spaces: bool) -> Answer<Spans> {
+        let of = path.to_owned();
+        let params = move |_: &Page| {
+            json!({
+                "textDocument": { "uri": uri::of(&of) },
+                "options": { "tabSize": tab, "insertSpaces": by_spaces },
+            })
+        };
+        let asked = ("documentFormattingProvider", "textDocument/formatting");
+        self.asks(path, asked, params, |answer, text| formed(&answer, text))
     }
 
     pub fn ends(mut self) {

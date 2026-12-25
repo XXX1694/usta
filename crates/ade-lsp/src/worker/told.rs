@@ -26,6 +26,7 @@ fn capabilities() -> Value {
             "workspaceFolders": true,
             "didChangeWatchedFiles": { "dynamicRegistration": true },
             "symbol": {},
+            "workspaceEdit": { "documentChanges": true },
         },
         "textDocument": {
             "synchronization": { "didSave": true },
@@ -35,6 +36,18 @@ fn capabilities() -> Value {
             "references": {},
             "hover": { "contentFormat": ["markdown", "plaintext"] },
             "documentSymbol": { "hierarchicalDocumentSymbolSupport": true },
+            "completion": {
+                "contextSupport": true,
+                "completionList": { "itemDefaults": ["editRange", "insertTextFormat"] },
+                "completionItem": {
+                    "snippetSupport": true,
+                    "insertReplaceSupport": true,
+                    "labelDetailsSupport": true,
+                    "resolveSupport": { "properties": ["additionalTextEdits"] },
+                },
+            },
+            "rename": {},
+            "formatting": {},
         },
         "experimental": { "serverStatusNotification": true },
     })

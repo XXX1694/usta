@@ -16,6 +16,9 @@ fn method_of(ability: &str) -> &'static str {
         "documentSymbolProvider" => "textDocument/documentSymbol",
         "workspaceSymbolProvider" => "workspace/symbol",
         "diagnosticProvider" => "textDocument/diagnostic",
+        "completionProvider" => "textDocument/completion",
+        "renameProvider" => "textDocument/rename",
+        "documentFormattingProvider" => "textDocument/formatting",
         _ => "",
     }
 }

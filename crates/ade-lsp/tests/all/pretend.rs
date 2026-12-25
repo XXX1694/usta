@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 pub const MODE: &str = "USTA_TEST_SERVER_MODE";
 pub const LOG: &str = "USTA_TEST_SERVER_LOG";
+const OTHER: &str = "USTA_TEST_SERVER_OTHER";
 const LATE: Duration = Duration::from_millis(400);
 
 fn hears(from: &mut impl io::BufRead) -> Option<Value> {
@@ -161,6 +162,9 @@ fn serves() {
                     "textDocumentSync": 2,
                 });
                 if is("knows-all") {
+                    able["completionProvider"] = json!({ "resolveProvider": true });
+                    able["renameProvider"] = json!(true);
+                    able["documentFormattingProvider"] = json!(true);
                     able["referencesProvider"] = json!(true);
                     able["documentSymbolProvider"] = json!(true);
                     able["workspaceSymbolProvider"] = json!(true);
@@ -195,6 +199,43 @@ fn serves() {
                     }
                     says.answers(&id, &answer);
                 });
+            }
+            "textDocument/completion" => {
+                let import =
+                    json!([{ "range": range(&Lines::of(""), 0, 0), "newText": "use map;\n" }]);
+                let items = json!([
+                    { "label": "HashSet", "sortText": "2" },
+                    { "label": "HashMap", "sortText": "1", "detail": "map", "data": import },
+                    { "label": "has_all", "sortText": "0", "insertTextFormat": 2,
+                      "insertText": "has_all(${1:list}, ${2:of})$0" },
+                ]);
+                says.answers(&id, &json!({ "isIncomplete": false, "items": items }));
+            }
+            "completionItem/resolve" => {
+                let mut item = params.clone();
+                item["additionalTextEdits"] = item["data"].take();
+                says.answers(&id, &item);
+            }
+            "textDocument/rename" => {
+                let new = &params["newName"];
+                let places = references(&text, &address, &params["position"]);
+                let edits = places.as_array().unwrap().iter();
+                let edits = edits.map(|it| json!({ "range": it["range"], "newText": new }));
+                let edits: Value = edits.collect();
+                let mut changes = json!({ address.as_str().unwrap(): edits });
+                if let Some(other) = env::var_os(OTHER) {
+                    let other = other.to_string_lossy().into_owned();
+                    changes[other] =
+                        json!([{ "range": range(&Lines::of("total"), 0, 5), "newText": new }]);
+                }
+                says.answers(&id, &json!({ "changes": changes }));
+            }
+            "textDocument/formatting" => {
+                let lines = Lines::of(&text);
+                let doubled = text.match_indices("  ");
+                let edits = doubled
+                    .map(|(at, _)| json!({ "range": range(&lines, at, at + 2), "newText": " " }));
+                says.answers(&id, &edits.collect());
             }
             "textDocument/references" => {
                 says.answers(&id, &references(&text, &address, &params["position"]));

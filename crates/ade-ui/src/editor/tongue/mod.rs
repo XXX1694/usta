@@ -1,6 +1,7 @@
 mod ask;
 mod consent;
 mod leads;
+pub mod snippet;
 mod speaks;
 mod ways;
 

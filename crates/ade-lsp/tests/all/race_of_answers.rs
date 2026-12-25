@@ -72,3 +72,21 @@ fn mistakes_are_told_by_the_server_and_asked_for() {
     desk.changes("fine\n");
     assert!(desk.mistakes(0).is_empty());
 }
+
+#[test]
+fn offers_renames_and_a_form_are_told_in_the_places_of_the_text() {
+    let desk = Desk::new("knows-all");
+    let text = "\u{1f389}  total  total Has";
+    desk.opens(text);
+    let offers = desk.servers.offers(&desk.path, text.len()).wait().unwrap();
+    let labels: Vec<&str> = offers.all.iter().map(|it| it.label.as_str()).collect();
+    assert_eq!(labels, ["HashSet", "HashMap", "has_all"]);
+    let import = desk.servers.brings_along(&desk.path, &offers.all[1]).wait();
+    assert_eq!(import.unwrap()[0].new, "use map;\n");
+    let formed = desk.servers.forms(&desk.path, 4, true).wait().unwrap();
+    assert_eq!(formed.apply(text).unwrap(), "\u{1f389} total total Has");
+    let at = text.find("total").unwrap();
+    let renamed = desk.servers.renames(&desk.path, at, "sum").wait().unwrap();
+    let spans = renamed[0].spans(text).unwrap();
+    assert_eq!(spans.apply(text).unwrap(), "\u{1f389}  sum  sum Has");
+}
