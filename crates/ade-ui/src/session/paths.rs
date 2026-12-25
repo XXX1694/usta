@@ -279,5 +279,8 @@ mod tests {
         let far = "\u{43c}\u{43e}\u{439}/a.rs:3";
         assert_eq!(told(&encoded(far)), far);
         assert_eq!(told("https://example.com"), "https://example.com");
+        for broken in ["usta-file:a%2", "usta-file:a%zz.rs", "usta-file:%ff.rs"] {
+            assert_eq!(place(broken), None, "{broken}");
+        }
     }
 }
