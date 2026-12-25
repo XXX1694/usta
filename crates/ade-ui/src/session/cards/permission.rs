@@ -120,10 +120,10 @@ pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Aske
     let cockpit = view.cockpit.read(cx);
     let state = cockpit.state();
     let session_id = event.session_id;
-    let main = state
-        .session(session_id)
-        .map(|session| name_of(session))
-        .unwrap_or_else(say::cards::the_agent);
+    let main = match state.session(session_id) {
+        Some(session) => name_of(session),
+        None => say::cards::the_agent(),
+    };
     let launch = event
         .parent_id
         .and_then(|launch| state.timeline(session_id)?.event(launch));
