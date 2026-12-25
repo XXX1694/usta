@@ -1,4 +1,5 @@
 use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
+use serde_json::Value;
 
 use super::*;
 use crate::link::speech::Tells;
@@ -32,6 +33,7 @@ fn broken() -> Broken {
         given: mpsc::unbounded_channel().1,
         flushed: mpsc::unbounded_channel().1,
         tells: watch::Sender::new(None),
+        tells_there: watch::Sender::default(),
         speech: Speech::over(None, Tells::default()),
         lent: Lent::default(),
         is_back: false,
@@ -60,6 +62,7 @@ fn welcome(terminal: TerminalId, ended: Option<End>) -> Welcome {
             title: None,
             size,
             ended,
+            about: Value::Null,
         }],
         heard: 0,
         refused: Vec::new(),
