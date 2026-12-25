@@ -928,7 +928,7 @@ ru = "История сессий повредилась"
 
 [new_messages_are_not_saved]
 en = "New messages are not saved. A new one takes over what is open, the old file stays."
-ru = "Новые сообщения не сохраняются. Открытые сессии перейдут в новую, старый файл останется."
+ru = "Новые сообщения не сохраняются. Открытое перейдёт в новую историю, старый файл останется."
 
 [your_session_history_is_not]
 en = "Your session history is not being saved"
@@ -944,7 +944,7 @@ ru = "Часть истории сессий повреждена"
 
 [new_messages_are_saved]
 en = "New messages are saved. A new one takes over what is open, the old file stays."
-ru = "Новые сообщения сохраняются. Открытые сессии перейдут в новую, старый файл останется."
+ru = "Новые сообщения сохраняются. Открытое перейдёт в новую историю, старый файл останется."
 
 [usta_does_not_hear]
 en = "Usta does not hear the agents yet"

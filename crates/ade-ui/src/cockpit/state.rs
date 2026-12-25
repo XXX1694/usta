@@ -296,7 +296,7 @@ impl CockpitState {
             Some(known) => {
                 rested |= rests(known.agent_status);
                 let mut heard = Arc::clone(session);
-                if known.given_title.is_some() || known.archived || heard.archived {
+                if known.has_marks() || heard.has_marks() {
                     Arc::make_mut(&mut heard).keep_marks(known);
                 }
                 *known = heard;

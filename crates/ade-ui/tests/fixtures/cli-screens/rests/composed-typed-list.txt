@@ -1,0 +1,9 @@
+⏺ What shall I do?
+
+──────────────────────────────────────────────────────────────────────────────
+❯ 1. Keep the old name
+  2. Write the note
+  3. esc to cancel everything else
+──────────────────────────────────────────────────────────────────────────────
+  Opus 5.6 · 40% context
+  ⏵⏵ auto mode on (shift+tab to cycle)

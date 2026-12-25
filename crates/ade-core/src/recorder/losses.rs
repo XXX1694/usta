@@ -15,7 +15,9 @@ struct Lost {
     row: EventId,
     since: DateTime<Utc>,
     lines: HashSet<EventId>,
+    is_itself: bool,
     is_news: bool,
+    was_told: bool,
 }
 
 impl Lost {
@@ -24,23 +26,37 @@ impl Lost {
             row: EventId::new(),
             since: time::now(),
             lines: HashSet::new(),
+            is_itself: false,
             is_news: false,
+            was_told: false,
         }
     }
 
+    fn is_nothing(&self) -> bool {
+        self.lines.is_empty() && !self.is_itself
+    }
+
+    fn words(&self) -> (Told, String) {
+        if self.is_nothing() {
+            return (Told::SavedAgain, say::losses::came_again().to_owned());
+        }
+        let text = match self.is_itself {
+            true => say::losses::session_not_saved().to_owned(),
+            false => say::losses::lines_not_saved(self.lines.len()),
+        };
+        (Told::PartNotSaved, text)
+    }
+
     fn told(&self, session: SessionId) -> TraceEvent {
-        let lines = self.lines.len();
-        let text = say::said_in(Tongue::English, || say::losses::lines_not_saved(lines));
-        TraceEvent::new(
-            session,
-            Stage::Direct,
-            USTA,
-            TraceKind::Error,
-            Told::PartNotSaved,
-        )
-        .with_id(self.row)
-        .with_payload(TracePayload::Text { text })
-        .with_timestamps(self.since, Some(self.since))
+        let (headline, text) = say::said_in(Tongue::English, || self.words());
+        let kind = match self.is_nothing() {
+            true => TraceKind::Message,
+            false => TraceKind::Error,
+        };
+        TraceEvent::new(session, Stage::Direct, USTA, kind, headline)
+            .with_id(self.row)
+            .with_payload(TracePayload::Text { text })
+            .with_timestamps(self.since, Some(self.since))
     }
 }
 
@@ -54,16 +70,25 @@ impl Losses {
         self.sessions.is_empty()
     }
 
+    fn of(&mut self, session: SessionId) -> &mut Lost {
+        self.sessions
+            .entry(session)
+            .or_insert_with(Lost::begins_now)
+    }
+
     pub(super) fn add(&mut self, event: &BusEvent) {
-        let BusEvent::Trace(row) = event else {
-            return;
-        };
-        let lost = self
-            .sessions
-            .entry(row.session_id)
-            .or_insert_with(Lost::begins_now);
-        if lost.row != row.id {
-            lost.is_news |= lost.lines.insert(row.id);
+        match event {
+            BusEvent::Trace(row) => {
+                let lost = self.of(row.session_id);
+                if lost.row != row.id {
+                    lost.is_news |= lost.lines.insert(row.id);
+                }
+            }
+            BusEvent::Session(session) => {
+                let lost = self.of(session.id);
+                lost.is_news |= !std::mem::replace(&mut lost.is_itself, true);
+            }
+            _ => {}
         }
     }
 
@@ -72,6 +97,11 @@ impl Losses {
             BusEvent::Trace(row) => {
                 if let Some(lost) = self.sessions.get_mut(&row.session_id) {
                     lost.is_news |= lost.lines.remove(&row.id);
+                }
+            }
+            BusEvent::Session(session) => {
+                if let Some(lost) = self.sessions.get_mut(&session.id) {
+                    lost.is_news |= std::mem::take(&mut lost.is_itself);
                 }
             }
             BusEvent::SessionDeleted(gone) => {
@@ -84,9 +114,9 @@ impl Losses {
     pub(super) fn news(&mut self) -> Vec<TraceEvent> {
         self.sessions
             .iter_mut()
-            .filter(|(_, lost)| lost.is_news && !lost.lines.is_empty())
+            .filter(|(_, lost)| lost.is_news && (lost.was_told || !lost.is_nothing()))
             .map(|(session, lost)| {
-                lost.is_news = false;
+                (lost.is_news, lost.was_told) = (false, true);
                 lost.told(*session)
             })
             .collect()

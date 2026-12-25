@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use ade_core::deeds::{self, Tense};
 use ade_core::{Delivery, EventId, ToolStatus, TraceEvent, TracePayload};
 use ade_words::{Tongue, said_in};
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 use crate::agent::{Agent, Whose};
@@ -65,6 +66,11 @@ impl Tools {
 
     pub(super) fn is_busy(&self, by: &Agent) -> bool {
         self.running.iter().any(|known| known.by == *by)
+    }
+
+    pub(super) fn goes_on(&self, by: &Agent) -> Option<(&str, &Value, DateTime<Utc>)> {
+        let known = self.running.iter().rev().find(|known| known.by == *by)?;
+        Some((&known.tool, &known.input, known.row.started_at))
     }
 
     pub(super) fn has_ended(&self, id: Option<&str>) -> bool {

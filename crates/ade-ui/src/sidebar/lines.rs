@@ -183,22 +183,18 @@ impl Sidebar {
             .collect()
     }
 
-    pub(super) fn lines(&self, query: &str, cx: &App) -> Vec<Line> {
+    pub(super) fn lines(&self, cx: &App) -> Vec<Line> {
         let view = self.cockpit.read(cx);
         let (mut above, mut projects, mut other) = (Vec::new(), Vec::new(), Vec::new());
-        for group in sidebar_groups(view.state(), view.pinned(), query) {
+        for group in sidebar_groups(view.state(), view.pinned()) {
             let sessions: Vec<Arc<TaskSession>> = group.sessions.into_iter().cloned().collect();
             match group.key {
                 GroupKey::Project(id) => {
                     let Some(project) = view.state().project(id).cloned() else {
                         continue;
                     };
-                    let (holds, inside) = if query.is_empty() {
-                        let holds = self.holds(id, !sessions.is_empty(), cx);
-                        (holds, self.inside(&project, &sessions, cx))
-                    } else {
-                        (FOUND, self.found(&sessions, cx))
-                    };
+                    let holds = self.holds(id, !sessions.is_empty(), cx);
+                    let inside = self.inside(&project, &sessions, cx);
                     projects.push(Line::Project { project, holds });
                     projects.extend(inside);
                 }
@@ -206,33 +202,17 @@ impl Sidebar {
                 key => above.extend(self.labelled(key, group.title, &sessions, cx)),
             }
         }
-        if query.is_empty() || !projects.is_empty() || !other.is_empty() {
-            above.push(Line::Projects);
-        }
+        above.push(Line::Projects);
         above.extend(projects);
         above.extend(other);
         above
     }
 
-    fn found(&self, sessions: &[Arc<TaskSession>], cx: &App) -> Vec<Line> {
-        sessions
-            .iter()
-            .map(|session| self.session_line(session, cx))
-            .collect()
-    }
-
     pub(super) fn has_live(&self, project: ProjectId, cx: &App) -> bool {
         let view = self.cockpit.read(cx);
-        let groups = sidebar_groups(view.state(), view.pinned(), &self.query(cx));
+        let groups = sidebar_groups(view.state(), view.pinned());
         groups
             .iter()
             .any(|group| group.key == GroupKey::Project(project) && !group.sessions.is_empty())
     }
 }
-
-const FOUND: Holds = Holds {
-    live: true,
-    earlier: 0,
-    open: true,
-    all: false,
-};

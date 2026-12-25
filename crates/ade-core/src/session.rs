@@ -1,17 +1,19 @@
 mod building;
+mod doing;
+
+pub use doing::Doing;
 
 use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::fact::{self, Fact, Line, Memory};
+use crate::fact::{self, Fact};
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
 use crate::spent::Spent;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 use crate::time;
-use crate::toil::Toil;
 use crate::trouble::Trouble;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -197,6 +199,10 @@ pub struct TaskSession {
     )]
     pub activity_fact: Option<Fact>,
     #[serde(default)]
+    pub activity_since: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub activity_note: Option<String>,
+    #[serde(default)]
     pub attention: Option<String>,
     #[serde(
         default,
@@ -226,6 +232,10 @@ pub struct TaskSession {
     pub cleared_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub turn_started_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub rested_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub seen_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub waits_for_subagents: bool,
     #[serde(default)]
@@ -265,6 +275,8 @@ impl TaskSession {
             team_by_size: false,
             activity: None,
             activity_fact: None,
+            activity_since: None,
+            activity_note: None,
             attention: None,
             attention_fact: None,
             trouble: None,
@@ -278,6 +290,8 @@ impl TaskSession {
             heard_at: None,
             cleared_at: None,
             turn_started_at: None,
+            rested_at: None,
+            seen_at: None,
             waits_for_subagents: false,
             commands_left_running: 0,
             given_title: None,
@@ -311,59 +325,6 @@ impl TaskSession {
             && !told.is_some_and(|told| asks.is_some_and(|asks| asks.is(&told)))
     }
 
-    pub fn does(&mut self, activity: impl Into<Line>) {
-        let Line { text, fact } = activity.into();
-        self.activity = Some(text);
-        self.activity_fact = fact;
-    }
-
-    pub fn asks_for(&mut self, attention: impl Into<Line>) {
-        let Line { text, fact } = attention.into();
-        self.attention = Some(text);
-        self.attention_fact = fact;
-    }
-
-    pub fn does_and_asks_as(&mut self, other: &Self) {
-        self.activity.clone_from(&other.activity);
-        self.activity_fact.clone_from(&other.activity_fact);
-        self.attention.clone_from(&other.attention);
-        self.attention_fact.clone_from(&other.attention_fact);
-    }
-
-    pub fn asks_for_nothing(&mut self) {
-        self.attention = None;
-        self.attention_fact = None;
-    }
-
-    pub fn doing(&self) -> Option<Fact> {
-        let text = self.activity.as_deref()?;
-        fact::fact_of(text, self.activity_fact.as_ref(), Memory::AnySentence)
-    }
-
-    pub fn asking(&self) -> Option<Fact> {
-        let text = self.attention.as_deref()?;
-        fact::fact_of(text, self.attention_fact.as_ref(), Memory::AnySentence)
-    }
-
-    pub fn toil(&self) -> Toil {
-        let text = self.activity.as_deref();
-        let fact = self.activity_fact.as_ref();
-        let fact = fact.filter(|fact| text.is_some_and(|text| fact.is_told_by(text)));
-        fact.map_or_else(|| Toil::of(text), Fact::toil)
-    }
-
-    pub fn activity_said(&self) -> Option<String> {
-        let text = self.activity.as_deref()?;
-        let fact = self.activity_fact.as_ref();
-        Some(fact::said(text, fact, Memory::WholeSentences))
-    }
-
-    pub fn attention_said(&self) -> Option<String> {
-        let text = self.attention.as_deref()?;
-        let fact = self.attention_fact.as_ref();
-        Some(fact::said(text, fact, Memory::WholeSentences))
-    }
-
     pub fn waits_for_time(&self, now: DateTime<Utc>) -> bool {
         self.agent_status == AgentStatus::NeedsYou
             && self
@@ -387,6 +348,11 @@ impl TaskSession {
             self.rename(given.clone());
         }
         self.archived = known.archived && !self.is_active();
+        self.seen_at = self.seen_at.max(known.seen_at);
+    }
+
+    pub fn has_marks(&self) -> bool {
+        self.given_title.is_some() || self.archived || self.seen_at.is_some()
     }
 
     pub fn touch(&mut self) {

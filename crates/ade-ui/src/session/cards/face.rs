@@ -89,11 +89,13 @@ pub(crate) fn actions(
         .label(if plan { "Approve" } else { "Allow" })
         .commit(sent, cx)
         .min_w(press::ANSWER);
-    vec![
-        (PermissionDecision::AllowOnce, once),
-        (wider, wider_button.word(ink, cx).idle(cx, sent)),
-        (PermissionDecision::Deny, deny),
-    ]
+    let once = (PermissionDecision::AllowOnce, once);
+    let wider = (wider, wider_button.word(ink, cx).idle(cx, sent));
+    let deny = (PermissionDecision::Deny, deny);
+    match plan {
+        true => vec![once, wider, deny],
+        false => vec![once, deny, wider],
+    }
 }
 
 fn sentence(text: &str) -> String {
@@ -268,9 +270,17 @@ pub(crate) fn face(
         .when(in_terminal, |card| {
             card.child(moved(ids::permission_action(id, "moved"), cx))
         })
-        .child(v_flex().w_full().gap(space::S1).child(decide).children(
-            lasting.map(|lasting| div().w_full().pl(press::ANSWER + space::S1).child(lasting)),
-        ))
+        .child(
+            v_flex()
+                .w_full()
+                .gap(space::S1)
+                .child(decide)
+                .children(lasting.map(|lasting| {
+                    let under_the_second = is_plan(tool).then(|| press::ANSWER + space::S1);
+                    let left = under_the_second.unwrap_or_default();
+                    div().w_full().pl(left).child(lasting)
+                })),
+        )
         .children(field)
 }
 

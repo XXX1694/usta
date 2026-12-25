@@ -129,12 +129,12 @@ async fn nothing_raw_reaches_the_thinking_line() {
         (
             "Bash",
             json!({ "command": "sleep 9", "description": "Wait for the emulator's load to drop" }),
-            "Wait for the emulator's load to drop",
+            "Running a command",
         ),
         (
             "Bash",
             json!({ "command": "flutter test" }),
-            "Running flutter test",
+            "Running tests",
         ),
         ("Skill", json!({ "skill": "graphify" }), "Using a skill"),
     ] {

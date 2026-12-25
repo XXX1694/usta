@@ -1,6 +1,7 @@
 use ade_core::team::Member;
 use ade_core::timeline::file_name;
 use ade_core::{EventId, Picture, Standing};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::MotionReveal;
 use gpui_kit::component::button::Button;
@@ -14,7 +15,7 @@ use super::measure::{as_many_as_fit, at_its_widest, width_of};
 use super::plan::{Place, Plan};
 use super::telling::telling;
 use super::who::{Cast, mark};
-use super::words::{EVERYONE, FOUND, PLAY_AGAIN, REPLAY, headline, price, span, who_asks};
+use super::words::{headline, price, somebody_asks, span};
 use super::{Only, TeamView};
 use crate::choice::{Hang, Options, choice};
 use crate::crew::role_of;
@@ -26,10 +27,6 @@ use crate::session::{first_sentences, first_words};
 use crate::tokens::{Type, face, radius, size, space, team};
 use crate::widgets::{dot, inline_icon};
 use crate::words::Words as _;
-
-const TALK: &str = "Messages";
-const CHANGED_BY: &str = "changed by";
-const SO_FAR: &str = "so far";
 
 fn is_a_check(member: &Member) -> bool {
     matches!(
@@ -81,7 +78,7 @@ impl TeamView {
         let took = span(picture.took());
         let took = match picture.is_over() {
             true => took,
-            false => format!("{took} {SO_FAR}"),
+            false => say::team::so_far(took),
         };
         let session = self.cockpit.read(cx).selected_session();
         let spent = session.and_then(|session| session.spent.as_ref());
@@ -106,8 +103,10 @@ impl TeamView {
         };
         let is_a_film = around.eye.is_a_film();
         let told = headline(picture);
+        let spoken = std::iter::once(&told.first).chain(&told.rest);
+        let spoken = spoken.cloned().collect::<Vec<_>>().join(", ");
         let is_out_of_sight =
-            !is_a_film && who_asks(picture) > 0 && !self.is_seen_elsewhere(around);
+            !is_a_film && somebody_asks(picture) && !self.is_seen_elsewhere(around);
         let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
         let first = width_of(
             &at_its_widest(&told.first),
@@ -122,12 +121,12 @@ impl TeamView {
         let has_a_story = picture.words.len() > 1;
         let replay = (!is_a_film && has_a_story).then(|| {
             Button::new(ids::TEAM_REPLAY)
-                .label(REPLAY)
+                .label(say::team::replay())
                 .control(cx)
                 .text_color(theme.muted_foreground)
                 .px(space::S2)
                 .mr(-space::S1)
-                .tooltip(PLAY_AGAIN)
+                .tooltip(say::team::play_again())
                 .on_click(cx.listener(|this, _, window, cx| this.open_film(window, cx)))
         });
         let headline = h_flex()
@@ -153,6 +152,9 @@ impl TeamView {
                     .text_color(theme.muted_foreground)
                     .child(telling(ids::TEAM_REST, rest)),
             )
+            .role(Aria::Heading)
+            .aria_label(spoken)
+            .test_support()
             .when(!is_a_film, |headline| {
                 headline.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
             });
@@ -191,11 +193,11 @@ impl TeamView {
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
                 .child(mark(member, size::META_LINE.px(), cx))
-                .child(FOUND)
+                .child(say::team::found())
         });
         let (label, lines) = match key {
             None => (told.clone(), team::RESULT_LINES),
-            Some(_) => (SharedString::from(FOUND), team::FOUND_LINES),
+            Some(_) => (SharedString::from(say::team::found()), team::FOUND_LINES),
         };
         let block = v_flex()
             .id(ids::TEAM_FOUND)
@@ -235,7 +237,7 @@ impl TeamView {
             )
             .collect();
         let named = |only: Only| match only {
-            Only::Everyone => EVERYONE.to_owned(),
+            Only::Everyone => say::roles::everyone().to_owned(),
             Only::One(key) => cast.name(key),
         };
         let view = cx.entity().downgrade();
@@ -258,7 +260,7 @@ impl TeamView {
             .font_medium()
             .text_color(cx.theme().muted_foreground)
             .cursor_pointer()
-            .child(TALK)
+            .child(say::team::messages())
             .child(inline_icon(IconName::ChevronDown).text_color(fill::idle(cx)))
             .on_click(cx.listener(|this, _, _, cx| this.turn_the_talk(cx)));
         let title = match self.walked {
@@ -285,7 +287,7 @@ impl TeamView {
             .shared_files()
             .map(|file| {
                 let name = file_name(&file.path).to_owned();
-                let whose = around.cast.together(&file.by);
+                let whose = say::team::changed_by(around.cast.together(&file.by));
                 let path = file.path.clone();
                 let hover = fill::hover(cx);
                 h_flex()
@@ -300,7 +302,7 @@ impl TeamView {
                     .cursor_pointer()
                     .hover(move |row| row.bg(hover))
                     .role(Aria::Button)
-                    .aria_label(format!("{name}, {CHANGED_BY} {whose}"))
+                    .aria_label(format!("{name}, {whose}"))
                     .keyboard_stop(cx)
                     .child(
                         h_flex()
@@ -320,7 +322,7 @@ impl TeamView {
                             .min_w_0()
                             .truncate()
                             .ml(space::S1)
-                            .child(SharedString::from(format!("{CHANGED_BY} {whose}"))),
+                            .child(SharedString::from(whose)),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))
                     .test_support()

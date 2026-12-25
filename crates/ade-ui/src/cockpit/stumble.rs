@@ -7,8 +7,8 @@ use tokio::sync::watch;
 use super::Cockpit;
 use super::keeping::LASTS;
 use crate::fault::{
-    Fault, MISLED, STUMBLE, UNGUARDED, about_a_changed_address, about_a_stumble, about_one_unheard,
-    about_unguarded_time,
+    Fault, MISLED, ONE_UNHEARD, STUMBLE, UNGUARDED, about_a_changed_address, about_a_stumble,
+    about_one_unheard, about_unguarded_time,
 };
 
 pub(super) struct Stumble {
@@ -128,6 +128,7 @@ impl Cockpit {
             self.keeping.stumble.series = told.series();
             self.keeping.stumble.said = Some(told.said().to_owned());
             self.keeping.put_away.remove(STUMBLE);
+            self.keeping.put_away.remove(ONE_UNHEARD);
         }
         cx.notify();
     }

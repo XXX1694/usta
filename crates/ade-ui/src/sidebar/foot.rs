@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use ade_core::{PlanUsage, time};
+use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
@@ -12,17 +13,20 @@ use super::Sidebar;
 use super::nav::nav_row;
 use crate::cockpit::CenterView;
 use crate::fill;
-use crate::format::counted;
 use crate::tokens::{Type, space};
 use crate::trouble::reset_time;
 use crate::{ids, release};
 
-const NEW_VERSION: &str = "New version";
 const NEARLY_SPENT: Range<u8> = 80..100;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Limit {
+    FiveHours,
+    Week,
+}
+
 struct Spent {
-    label: &'static str,
-    name: &'static str,
+    of: Limit,
     percent: u8,
     resets: Option<String>,
 }
@@ -33,32 +37,39 @@ impl Spent {
     }
 
     fn told(&self) -> String {
-        let used = format!("{}% of the {} limit", self.percent, self.name);
-        match &self.resets {
-            Some(at) => format!("{used}, resets {at}"),
-            None => used,
+        let percent = self.percent;
+        match (self.of, &self.resets) {
+            (Limit::FiveHours, None) => say::sidebar::five_hours_used(percent),
+            (Limit::FiveHours, Some(at)) => say::sidebar::five_hours_used_until(percent, at),
+            (Limit::Week, None) => say::sidebar::week_used(percent),
+            (Limit::Week, Some(at)) => say::sidebar::week_used_until(percent, at),
+        }
+    }
+
+    fn label(&self) -> &'static str {
+        match self.of {
+            Limit::FiveHours => say::sidebar::five_hours(),
+            Limit::Week => say::sidebar::week(),
         }
     }
 }
 
 fn spent(plan: PlanUsage, now: DateTime<Utc>) -> Vec<Spent> {
-    let of = |label, name, percent: Option<u8>, resets: Option<DateTime<Utc>>| {
+    let of = |of, percent: Option<u8>, resets: Option<DateTime<Utc>>| {
         let is_past = resets.is_some_and(|at| at <= now);
         Some(Spent {
-            label,
-            name,
+            of,
             percent: percent.map(|percent| if is_past { 0 } else { percent })?,
             resets: resets.filter(|at| *at > now).map(|at| reset_time(at, now)),
         })
     };
     let told = [
         of(
-            "5h",
-            "5-hour",
+            Limit::FiveHours,
             plan.five_hour_percent,
             plan.five_hour_resets_at,
         ),
-        of("Week", "weekly", plan.weekly_percent, plan.weekly_resets_at),
+        of(Limit::Week, plan.weekly_percent, plan.weekly_resets_at),
     ];
     told.into_iter().flatten().collect()
 }
@@ -83,7 +94,7 @@ fn usage(limits: &[Spent], cx: &App) -> impl IntoElement + use<> {
         .tabular()
         .text_color(ink)
         .children(
-            shown.map(|limit| SharedString::from(format!("{} {}%", limit.label, limit.percent))),
+            shown.map(|limit| SharedString::from(format!("{} {}%", limit.label(), limit.percent))),
         )
         .tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
         .test_support()
@@ -95,10 +106,8 @@ fn nearly_spent(limits: &[Spent], cx: &App) -> Option<impl IntoElement> {
         .filter(|limit| limit.is_near())
         .map(|limit| {
             let resets = limit.resets.as_deref().unwrap_or_default();
-            SharedString::from(format!(
-                "{} {}%, resets {resets}",
-                limit.label, limit.percent
-            ))
+            let told = say::sidebar::nearly_spent(limit.label(), limit.percent, resets);
+            SharedString::from(told)
         })
         .collect();
     (!near.is_empty()).then(|| {
@@ -122,18 +131,17 @@ impl Sidebar {
         let settings = nav_row(
             ids::SIDEBAR_SETTINGS,
             IconName::Settings,
-            "Settings",
+            say::settings::settings(),
             open,
             window,
             cx,
         );
         let newer = release::unread(cx).map(|there| {
-            let told =
-                SharedString::from(format!("Usta {}. Opens the download page", there.name()));
+            let told = SharedString::from(say::sidebar::opens_the_download_page(there.name()));
             nav_row(
                 ids::SIDEBAR_RELEASE,
                 IconName::Download,
-                NEW_VERSION,
+                say::sidebar::new_version(),
                 false,
                 window,
                 cx,
@@ -156,10 +164,7 @@ impl Sidebar {
                         .px(space::S3)
                         .type_caption()
                         .text_color(theme.muted_foreground)
-                        .child(SharedString::from(format!(
-                            "{} missed",
-                            counted(missed, "update")
-                        )))
+                        .child(SharedString::from(say::sidebar::missed(missed)))
                         .test_support(),
                 )
             })
@@ -215,7 +220,7 @@ mod tests {
                 weekly_percent: weekly,
                 ..PlanUsage::default()
             };
-            fullest(&spent(plan, Utc::now())).map(|limit| limit.label)
+            fullest(&spent(plan, Utc::now())).map(Spent::label)
         };
         assert_eq!(shown(Some(41), Some(18)), Some("5h"));
         assert_eq!(shown(Some(12), Some(18)), Some("Week"));
@@ -230,7 +235,7 @@ mod tests {
             ..PlanUsage::default()
         };
         let told = spent(plan, Utc::now());
-        let told: Vec<_> = told.iter().map(|it| (it.label, it.percent)).collect();
+        let told: Vec<_> = told.iter().map(|it| (it.label(), it.percent)).collect();
         assert_eq!(told, [("Week", 49)]);
     }
 }

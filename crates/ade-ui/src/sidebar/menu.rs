@@ -1,5 +1,6 @@
 use ade_bridge::Health;
 use ade_core::ProjectId;
+use ade_words as say;
 use gpui_kit::Context;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -8,8 +9,6 @@ use gpui_kit::prelude::*;
 
 use super::Sidebar;
 use crate::{fill, ids, new_session, projects};
-
-const MORE: &str = "Project actions";
 
 impl Sidebar {
     pub(super) fn project_menu(
@@ -30,7 +29,7 @@ impl Sidebar {
             .ghost()
             .icon(IconName::Ellipsis)
             .text_color(fill::idle(cx))
-            .tooltip(MORE)
+            .tooltip(say::sidebar::project_actions())
             .tab_stop(stop)
             .dropdown_menu(move |menu, _, _| {
                 let (start, up, down, remove, hooks, settings, mover) = (
@@ -42,24 +41,26 @@ impl Sidebar {
                     cockpit.clone(),
                     cockpit.clone(),
                 );
-                menu.item(
-                    PopupMenuItem::new("New session").on_click(move |_, window, cx| {
+                menu.item(PopupMenuItem::new(say::commands::new_session()).on_click(
+                    move |_, window, cx| {
                         new_session::open(&start, Some(project), window, cx);
-                    }),
-                )
+                    },
+                ))
                 .item(
-                    PopupMenuItem::new("Project settings").on_click(move |_, _, cx| {
-                        settings.update(cx, |cockpit, cx| cockpit.open_project(project, cx));
-                    }),
+                    PopupMenuItem::new(say::sidebar::project_settings()).on_click(
+                        move |_, _, cx| {
+                            settings.update(cx, |cockpit, cx| cockpit.open_project(project, cx));
+                        },
+                    ),
                 )
-                .item(
-                    PopupMenuItem::new("Change folder…").on_click(move |_, window, cx| {
+                .item(PopupMenuItem::new(say::sidebar::change_folder()).on_click(
+                    move |_, window, cx| {
                         projects::find_again(&mover, project, window, cx);
-                    }),
-                )
+                    },
+                ))
                 .separator()
                 .item(
-                    PopupMenuItem::new("Move up")
+                    PopupMenuItem::new(say::sidebar::move_up())
                         .disabled(at == 0)
                         .on_click(move |_, _, cx| {
                             up.update(cx, |cockpit, cx| {
@@ -68,7 +69,7 @@ impl Sidebar {
                         }),
                 )
                 .item(
-                    PopupMenuItem::new("Move down")
+                    PopupMenuItem::new(say::sidebar::move_down())
                         .disabled(last)
                         .on_click(move |_, _, cx| {
                             down.update(cx, |cockpit, cx| {
@@ -86,20 +87,22 @@ impl Sidebar {
                         }),
                 )
                 .separator()
-                .item(PopupMenuItem::new("Remove from Usta…").danger().on_click(
-                    move |_, window, cx| {
-                        projects::confirm_removal(&remove, project, window, cx);
-                    },
-                ))
+                .item(
+                    PopupMenuItem::new(say::sidebar::remove_from_usta())
+                        .danger()
+                        .on_click(move |_, window, cx| {
+                            projects::confirm_removal(&remove, project, window, cx);
+                        }),
+                )
             })
     }
 }
 
 fn hooks_label(health: Option<Health>) -> &'static str {
     match health {
-        Some(Health::Installed) => "Claude Code hooks installed",
-        Some(Health::Missing | Health::Outdated) => "Install Claude Code hooks",
-        Some(Health::Unreadable) => "Claude Code settings cannot be read",
-        None => "Claude Code hooks are off",
+        Some(Health::Installed) => say::sidebar::hooks_installed(),
+        Some(Health::Missing | Health::Outdated) => say::sidebar::install_hooks(),
+        Some(Health::Unreadable) => say::sidebar::hooks_unreadable(),
+        None => say::sidebar::hooks_off(),
     }
 }

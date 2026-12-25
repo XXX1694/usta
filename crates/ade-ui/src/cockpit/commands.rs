@@ -233,6 +233,7 @@ impl Cockpit {
                 self.settle_with(session, AgentStatus::Idle, note, cut, cx);
             }
             TerminalsEvent::AgentPrinted(session) => self.agent_printed(session, cx),
+            TerminalsEvent::AgentMoved(session) => self.look_for_a_question(session, cx),
             TerminalsEvent::AgentTypedTo(session) => self.look_after_a_key(session, cx),
             TerminalsEvent::AgentExited { session, .. } if self.starts_again(session, cx) => {}
             TerminalsEvent::AgentExited { session, code } => {
@@ -285,6 +286,7 @@ impl Cockpit {
         }
         let mut session = TaskSession::clone(current);
         session.agent_status = status;
+        session.may_have_come_to_rest(current.agent_status);
         if status.is_ended() && session.gate_status == GateStatus::Running {
             session.gate_status = GateStatus::NotRun;
         }

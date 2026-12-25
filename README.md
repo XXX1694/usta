@@ -53,7 +53,7 @@ Usta is open source and needs no paid service of its own. What a model is not ne
 2. Open Usta. The first time macOS says that it cannot check the app, because Usta has no paid Apple certificate.
 3. Open System Settings → Privacy & Security, find Usta at the bottom and press Open Anyway.
 
-**To remove Usta**, open Settings → Projects in it and press Remove: its lines leave the Claude settings of all your projects. Then drag the app to the Trash. What stays until you delete it yourself: the history in `~/Library/Application Support/Usta` and the worktrees of agents in `~/.ade/worktrees`, which may hold work nobody merged. Lines that were not removed do nothing without Usta.
+**To remove Usta**, open Settings → Projects in it and press Remove: its lines leave the Claude settings of all your projects. Then drag the app to the Trash. What stays until you delete it yourself: the history and its copies in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta`, the worktrees of agents in `~/.ade/worktrees`, which may hold work nobody merged, and in each project the folder `.git/usta`, where Usta keeps what it can bring back. Lines that were not removed do nothing without Usta.
 
 The file is built from the code of `beta` by `scripts/bundle-macos.sh`, as a rule on GitHub when a version is released; all of them are in [Releases](https://github.com/XXX1694/usta/releases), with what changed in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -78,7 +78,7 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app   # another store, with a p
 ./scripts/bundle-macos.sh                     # Usta.app and a disk image in target/bundle
 ```
 
-Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a project writes Claude Code hooks into that project's `.claude/settings.local.json`; they report to a local endpoint on `127.0.0.1` that checks a token.
+Sessions are kept in `~/Library/Application Support/Usta/usta.db`; before an update changes it, Usta puts a copy in `copies/` beside it and keeps the three last ones. What went wrong inside Usta is in `~/Library/Logs/Usta`. Adding a project writes Claude Code hooks into that project's `.claude/settings.local.json`; they report to a local endpoint on `127.0.0.1` that checks a token.
 
 | Keys | Does |
 | - | - |
@@ -111,6 +111,7 @@ Sessions are kept in `~/Library/Application Support/Usta/usta.db`. Adding a proj
 | `ade-mcp` | Built-in MCP server and screenshot gatekeeper |
 | `ade-devices` | iOS Simulator, Android emulator, web page: live picture, touch, reading the screen |
 | `ade-board` | Scenarios, the runner of the device board, reports |
+| `ade-words` | Every word a person reads, in all languages side by side, and numbers, dates and sizes in words |
 | `ade-bench` | Tasks that compare bare Claude Code with Usta; not part of the app |
 | `ade-draw` | Drawings in the chat without GPUI: the model, Mermaid, SVG cleaning, the layout, charts |
 

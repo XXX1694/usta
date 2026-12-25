@@ -4,6 +4,7 @@ mod codec;
 mod copies;
 mod details;
 mod handoff;
+mod hurry;
 mod made;
 mod manage;
 mod migrations;
@@ -30,6 +31,7 @@ pub use aside::set_aside;
 use aside::{BESIDE, with};
 pub use copies::{Since, StoreCopy, WayBack, way_back};
 pub use details::{Packing, StoreSize};
+use hurry::Hurry;
 pub use manage::{EarlierCount, EarlierTitle};
 pub use pages::{LastPage, Page, PageMark};
 pub use project::projects_left_in;
@@ -39,6 +41,7 @@ pub use renew::{Held, go_back, left_aside, renew};
 pub struct Store {
     connection: Mutex<Connection>,
     not_open: Mutex<Option<PathBuf>>,
+    hurry: Hurry,
 }
 
 fn keep_project(connection: &Connection, project: &Project) -> Result<(), StoreError> {
@@ -115,6 +118,7 @@ impl Store {
         Self {
             connection: Mutex::new(connection),
             not_open: Mutex::new(None),
+            hurry: Hurry::default(),
         }
     }
 
@@ -122,6 +126,10 @@ impl Store {
         let mut connection = dressed(Connection::open_in_memory()?)?;
         migrations::migrate(&mut connection)?;
         Ok(Self::on(connection))
+    }
+
+    pub fn tidies_no_more(&self) {
+        self.hurry.leave();
     }
 
     pub fn schema_version(&self) -> Result<u32, StoreError> {

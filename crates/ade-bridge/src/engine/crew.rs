@@ -308,7 +308,7 @@ mod tests {
         assert_eq!(vanished, [Agent::Sub("b".to_owned())]);
         assert_eq!(
             crew.line().as_ref().map(Line::text),
-            Some("2 subagents working")
+            Some("2 agents at work")
         );
         assert!(!crew.knows("sh"));
         crew.listed(&[task("w", WORKFLOW)], &[]);
@@ -327,21 +327,21 @@ mod tests {
         crew.listed(&team, &[]);
         assert_eq!(
             crew.line().as_ref().map(Line::text),
-            Some("2 subagents working")
+            Some("2 agents at work")
         );
 
         let later = Instant::now() + TEAMMATE_AWAY;
         crew.listed_at(later, &team, &[]);
         assert_eq!(
             crew.line().as_ref().map(Line::text),
-            Some("1 subagent working")
+            Some("1 agent at work")
         );
 
         crew.member("t").heard = later;
         crew.listed_at(later, &team, &[]);
         assert_eq!(
             crew.line().as_ref().map(Line::text),
-            Some("2 subagents working")
+            Some("2 agents at work")
         );
     }
 
@@ -368,7 +368,7 @@ mod tests {
         assert_eq!(crew.turn_interrupted(), [Agent::Sub("waited".to_owned())]);
         assert_eq!(
             crew.line().as_ref().map(Line::text),
-            Some("1 subagent working")
+            Some("1 agent at work")
         );
     }
 
