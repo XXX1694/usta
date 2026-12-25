@@ -79,12 +79,15 @@ pub(super) fn queue(queue: &Queue) -> Cell {
 
 pub(super) fn server(reading: &Reading) -> Option<Cell> {
     let server = reading.server.as_ref()?;
-    let run = match reading.errors {
-        0 => Run::quiet(server),
-        errors => Run::bright(say::bar::errors_of_the_code(errors, server)),
+    let cell = match reading.errors {
+        0 => Cell::new(What::Server, vec![Run::quiet(server)], server).goes(Turn::Server),
+        errors => {
+            let whole = say::bar::errors_of_the_code(errors, server);
+            let short = Run::bright(say::bar::so_many_errors(errors));
+            Cell::new(What::Server, vec![Run::bright(&whole)], &*whole)
+                .shorter(Turn::Server, vec![short])
+        }
     };
-    let spoken = run.text.clone();
-    let cell = Cell::new(What::Server, vec![run], spoken).goes(Turn::Server);
     Some(cell.tells(reading.first_error.clone()))
 }
 

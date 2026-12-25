@@ -38,11 +38,11 @@ impl Measured {
 
     fn at_ease(&self) -> Pixels {
         match self.cell.what {
-            What::Branch => {
+            What::Branch if self.cell.shorter.is_none() => {
                 let least = self.wide.least.max(BRANCH_AT_EASE.px());
                 self.whole().min(least)
             }
-            _ => self.wide.whole,
+            _ => self.whole(),
         }
     }
 
@@ -57,6 +57,15 @@ fn taken(cells: &[Measured]) -> Pixels {
     cells.fold(EDGE * 2. + MIDDLE, |taken, width| taken + width)
 }
 
+fn is_shortened(cell: &mut Measured, wide: &impl Fn(&Cell) -> Wide) -> bool {
+    let Some((_, runs)) = cell.cell.shorter.take() else {
+        return false;
+    };
+    cell.cell.runs = runs;
+    cell.wide = wide(&cell.cell);
+    true
+}
+
 fn gives_way(cells: &mut Vec<Measured>, wide: &impl Fn(&Cell) -> Wide) -> bool {
     let first = cells
         .iter()
@@ -65,15 +74,8 @@ fn gives_way(cells: &mut Vec<Measured>, wide: &impl Fn(&Cell) -> Wide) -> bool {
     let Some((_, at)) = first.min() else {
         return false;
     };
-    let cell = &mut cells[at];
-    match cell.cell.shorter.take() {
-        Some((_, runs)) => {
-            cell.cell.runs = runs;
-            cell.wide = wide(&cell.cell);
-        }
-        None => {
-            cells.remove(at);
-        }
+    if !is_shortened(&mut cells[at], wide) {
+        cells.remove(at);
     }
     true
 }
@@ -90,6 +92,11 @@ pub fn fit(row: Row, room: Pixels, wide: impl Fn(&Cell) -> Wide) -> Vec<Placed> 
     let left = row.left.into_iter().map(measured(Side::Left));
     let right = row.right.into_iter().map(measured(Side::Right));
     let mut cells: Vec<Measured> = left.chain(right).collect();
+    for cell in &mut cells {
+        if cell.whole() < cell.wide.whole {
+            is_shortened(cell, &wide);
+        }
+    }
     while taken(&cells) > room && gives_way(&mut cells, &wide) {}
     let left_over = room - taken(&cells);
     let placed = cells.into_iter().map(|cell| Placed {

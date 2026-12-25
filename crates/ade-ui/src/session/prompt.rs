@@ -283,7 +283,10 @@ pub(super) fn prompt(
         Some(_) => (coming.ink, 1.0),
         None => (1.0, coming.ink),
     };
-    let at = div().opacity(beside).child(at).into_any_element();
+    let at = match beside < 1.0 {
+        true => div().opacity(beside).child(at).into_any_element(),
+        false => at,
+    };
     let said = match coming.air {
         Some(air) => flying(said, air).into_any_element(),
         None => said,
@@ -310,7 +313,7 @@ pub(super) fn prompt(
                         said.type_living()
                     }
                 })
-                .child(rule(cx.theme().input).opacity(beside))
+                .child(rule(cx.theme().input).when(beside < 1.0, |rule| rule.opacity(beside)))
                 .when(!text.is_empty(), |row| {
                     row.child(div().w_full().when_some(narrower, Div::max_w).child(said))
                 })
@@ -336,7 +339,10 @@ pub(super) fn prompt(
                 }),
         )
         .group(ROW_GROUP);
-    risen(row, whole).into_any_element()
+    match whole < 1.0 {
+        true => risen(row, whole).into_any_element(),
+        false => row.into_any_element(),
+    }
 }
 
 #[cfg(test)]
