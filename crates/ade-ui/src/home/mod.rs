@@ -10,6 +10,7 @@ mod keys;
 pub(crate) mod leaf;
 mod line;
 mod opening;
+mod queue;
 mod quiet;
 mod row;
 mod sections;
@@ -148,9 +149,10 @@ pub fn home(
     let leaf = columns.leaf;
     let away = Away::of(cockpit, window, cx);
     let entries = entries(cockpit, &away, cx);
-    let is_empty = entries.is_empty();
+    let in_the_queue = queue::listed(cockpit.read(cx)).len();
+    let is_empty = entries.is_empty() && in_the_queue == 0;
     let quiet = Quiet::of(cockpit, columns, is_empty, window, cx);
-    let stand = Stand::of(&entries);
+    let stand = Stand::of(&entries, in_the_queue);
     let waits = |entry: &&Entry| entry.section == HomeKey::NeedsYou;
     let waiting: Vec<Entry> = entries.iter().filter(waits).cloned().collect();
     let ask = Ask::of(cockpit, &waiting, opening::grows(leaf), window, cx);
@@ -228,6 +230,7 @@ fn entries(cockpit: &Entity<Cockpit>, away: &Away, cx: &App) -> Vec<Entry> {
     let is_alone = |session: &TaskSession| folders.get(&*session.project_root) == Some(&1);
     let mut entries: Vec<Entry> = shown
         .iter()
+        .filter(|session| !queue::tells_of(session.id, cockpit))
         .map(|session| away.places(Entry::of(session, is_alone(session), cockpit, now)))
         .collect();
     entries.sort_by_key(|entry| {

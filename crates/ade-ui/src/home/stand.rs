@@ -12,6 +12,7 @@ const NAME_IN_A_SENTENCE: usize = 24;
 pub(super) struct Stand {
     pub(super) waiting: usize,
     pub(super) working: usize,
+    pub(super) queued: usize,
     pub(super) ready: usize,
     pub(super) the_ready_one: Option<String>,
     pub(super) away: News,
@@ -63,7 +64,7 @@ fn name_in_a_sentence(session: &TaskSession) -> String {
 }
 
 impl Stand {
-    pub(super) fn of(entries: &[Entry]) -> Self {
+    pub(super) fn of(entries: &[Entry], queued: usize) -> Self {
         let count = |key: HomeKey| entries.iter().filter(|entry| entry.section == key).count();
         let mut ready = entries
             .iter()
@@ -72,10 +73,11 @@ impl Stand {
         Self {
             waiting: count(HomeKey::NeedsYou) + away.failed,
             working: count(HomeKey::Working),
+            queued,
             ready: count(HomeKey::Review),
             the_ready_one: ready.next().map(|entry| name_in_a_sentence(&entry.session)),
             away,
-            is_empty: entries.is_empty(),
+            is_empty: entries.is_empty() && queued == 0,
         }
     }
 
@@ -102,7 +104,8 @@ impl Stand {
         };
         let away = self.away.told(is_named);
         let ready = ready.filter(|_| away.is_none());
-        let rest = away.into_iter().chain(working).chain(ready);
+        let queued = (self.queued > 0).then(|| say::queue::so_many_in_the_queue(self.queued));
+        let rest = away.into_iter().chain(working).chain(queued).chain(ready);
         (first, rest.map(|part| format!(" {part}")).collect())
     }
 }
@@ -118,6 +121,7 @@ mod tests {
         let stand = Stand {
             waiting,
             working,
+            queued: 0,
             ready,
             the_ready_one: Some("Rate limit headers".to_owned()),
             is_empty: waiting + working + ready == 0,
@@ -184,6 +188,7 @@ mod tests {
             let stand = Stand {
                 waiting,
                 working: 3,
+                queued: 0,
                 ready: 1,
                 the_ready_one: Some("Seen before".to_owned()),
                 away,

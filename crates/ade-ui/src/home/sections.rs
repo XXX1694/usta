@@ -1,9 +1,10 @@
-use ade_core::SessionId;
+use ade_core::{QueueTaskId, SessionId};
 use gpui_kit::{App, Entity, Pixels, SharedString, Window};
 
 use super::Entry;
 use super::keys::Spot;
 use super::leaf::{Columns, Leaf};
+use super::queue::{self, QueueLine, QueueTop};
 use super::row::height;
 use super::waiting::Waiting;
 use crate::cockpit::{Cockpit, HomeKey};
@@ -21,11 +22,30 @@ const SECTIONS: [HomeKey; 4] = [
     HomeKey::Idle,
 ];
 
+const QUEUE: &str = "queue";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Fold {
+    Section(HomeKey),
+    Queue,
+}
+
+impl Fold {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Section(key) => key.name(),
+            Self::Queue => QUEUE,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
     Session(SessionId, HomeKey),
     Heading(HomeKey),
-    More(HomeKey),
+    More(Fold),
+    QueueTop,
+    Task(QueueTaskId),
 }
 
 #[derive(Clone)]
@@ -33,18 +53,20 @@ pub(super) enum Item {
     Waiting(Waiting),
     Row(Entry, SharedString, Leaf),
     Heading(HomeKey),
-    More(HomeKey, Option<usize>),
+    More(Fold, Option<usize>),
+    QueueTop(QueueTop),
+    Task(QueueLine),
 }
 
 #[derive(Default)]
-pub(super) struct Unfolded(Vec<HomeKey>);
+pub(super) struct Unfolded(Vec<Fold>);
 
 impl Unfolded {
     pub(super) fn kept(window: &mut Window, cx: &mut App) -> Entity<Self> {
         window.use_keyed_state(ids::HOME_UNFOLDED, cx, |_, _| Self::default())
     }
 
-    pub(super) fn turn(&mut self, key: HomeKey) {
+    pub(super) fn turn(&mut self, key: Fold) {
         match self.0.iter().position(|known| *known == key) {
             Some(at) => {
                 self.0.remove(at);
@@ -59,7 +81,7 @@ impl Item {
         match self {
             Self::Waiting(waiting) => Some(&waiting.entry),
             Self::Row(entry, ..) => Some(entry),
-            Self::Heading(_) | Self::More(..) => None,
+            Self::Heading(_) | Self::More(..) | Self::QueueTop(_) | Self::Task(_) => None,
         }
     }
 
@@ -70,6 +92,7 @@ impl Item {
     pub(super) fn spot(&self) -> Option<Spot> {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
+            Self::Task(line) => Some(Spot::Task(line.id)),
             _ => self.session().map(Spot::Session),
         }
     }
@@ -85,6 +108,8 @@ impl Placed for Item {
             }
             Self::Heading(key) => Place::Heading(*key),
             Self::More(key, _) => Place::More(*key),
+            Self::QueueTop(_) => Place::QueueTop,
+            Self::Task(line) => Place::Task(line.id),
         }
     }
 
@@ -96,6 +121,8 @@ impl Placed for Item {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
             }
             Self::More(..) => size::ROW_LG.px(),
+            Self::QueueTop(top) => top.height(),
+            Self::Task(line) => line.height(),
         }
     }
 }
@@ -158,18 +185,23 @@ pub(super) fn items(
     }
     for key in SECTIONS {
         let these = taken(key);
+        if key == HomeKey::Review {
+            let is_open = unfolded.contains(&Fold::Queue);
+            items.extend(queue::items(cockpit, columns.leaf, is_open, cx));
+        }
         if these.is_empty() {
             continue;
         }
+        let fold = Fold::Section(key);
         let rest = these.len().saturating_sub(home::ROWS_AT_ONCE);
-        let is_open = unfolded.contains(&key);
+        let is_open = unfolded.contains(&fold);
         let shown = match is_open {
             true => these.len(),
             false => home::ROWS_AT_ONCE,
         };
         items.push(Item::Heading(key));
         items.extend(these.into_iter().take(shown).map(row));
-        items.extend((rest > 0).then(|| Item::More(key, (!is_open).then_some(rest))));
+        items.extend((rest > 0).then(|| Item::More(fold, (!is_open).then_some(rest))));
     }
     items
 }

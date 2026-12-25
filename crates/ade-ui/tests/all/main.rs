@@ -132,6 +132,7 @@ mod projects;
 mod prompt;
 mod proof_line;
 mod questions;
+mod queue;
 mod quit_git;
 mod quit_question;
 mod quit_system;
