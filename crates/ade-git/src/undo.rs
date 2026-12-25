@@ -3,7 +3,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write as _};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use std::{process, thread};
 
 use crate::error::GitError;
@@ -11,6 +11,7 @@ use crate::foresight::{as_lines, changed, names_in};
 use crate::halfway::{Halfway, halfway};
 use crate::join::Joined;
 use crate::join::back::takes_back;
+use crate::leftover;
 use crate::repo;
 use crate::run::Git;
 
@@ -103,6 +104,10 @@ impl Before {
     fn is_kept_whole(&self, git: &Git<'_>) -> Result<bool, GitError> {
         let differs = differs_from(git, &self.head)?;
         Ok(self.brought.iter().all(|path| differs.contains(path)))
+    }
+
+    pub(crate) fn clears_locks(&self, root: &Path, since: SystemTime) -> Result<(), GitError> {
+        leftover::clears_locks(root, self.branch.as_deref(), since)
     }
 
     pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
@@ -294,6 +299,8 @@ fn conflicts_of(git: &Git<'_>) -> Result<Vec<String>, GitError> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicBool;
+
     use super::*;
     use crate::run::isolate;
 
@@ -314,5 +321,31 @@ mod tests {
         assert!(lock.exists(), "it is somebody else's");
         let own = fs::read_dir(folder.path().join(".git/usta")).unwrap();
         assert_eq!(own.count(), 0, "the copy is gone");
+    }
+
+    #[test]
+    fn a_person_can_stage_while_usta_looks() {
+        isolate();
+        let folder = tempfile::tempdir().unwrap();
+        let git = Git::at(folder.path());
+        git.run(&["init", "--quiet"]).unwrap();
+        for number in 0..400 {
+            fs::write(folder.path().join(format!("{number}.txt")), "one\n").unwrap();
+        }
+        git.run(&["add", "-A"]).unwrap();
+        let is_over = AtomicBool::new(false);
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                while !is_over.load(Ordering::Relaxed) {
+                    staged(&Git::at(folder.path())).unwrap();
+                }
+            });
+            let refused = (0..60).find_map(|number| {
+                fs::write(folder.path().join("work.txt"), number.to_string()).unwrap();
+                git.run(&["add", "-A"]).err()
+            });
+            is_over.store(true, Ordering::Relaxed);
+            assert!(refused.is_none(), "{refused:?}");
+        });
     }
 }

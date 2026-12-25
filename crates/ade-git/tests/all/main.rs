@@ -19,6 +19,7 @@ mod history_names;
 mod history_seen;
 mod include;
 mod include_again;
+mod left_locks;
 mod meanwhile;
 mod merge_tries;
 mod merged_like_git;

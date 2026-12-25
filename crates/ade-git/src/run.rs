@@ -7,7 +7,7 @@ use std::thread;
 use ade_core::output_of;
 
 use crate::error::GitError;
-use crate::limit::{Ended, Limit, output_while, output_within};
+use crate::limit::{Ended, Limit, Watch, output_while, output_within};
 
 static ISOLATED: AtomicBool = AtomicBool::new(false);
 
@@ -201,9 +201,9 @@ impl<'a> Git<'a> {
         &self,
         args: &[&str],
         limit: &Limit,
-        is_alone: impl FnMut() -> bool,
+        watch: &mut impl Watch,
     ) -> Result<Ended, GitError> {
-        Ok(output_while(&mut self.command(args), limit, is_alone)?)
+        Ok(output_while(&mut self.command(args), limit, watch)?)
     }
 
     fn command(&self, args: &[&str]) -> Command {

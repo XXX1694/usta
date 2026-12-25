@@ -1,0 +1,11 @@
+❯ go on
+  ⎿  You've hit your session limit · resets 3:40pm
+
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+  What do you want to do?
+
+  ❯ 1. Stop and wait for limit to reset
+    2. Add funds to continue with extra usage
+    3. Upgrade your plan
+
+  Enter to confirm · Esc to cancel

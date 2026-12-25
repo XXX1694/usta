@@ -54,7 +54,7 @@ fn spots(leads: &mut Leads, laid: &Laid<'_>, window: &Window, cx: &App) -> HashM
             continue;
         };
         let name = laid.cast.name(member.key());
-        let wide = width_of(&name, face::BODY, FontWeight::MEDIUM, window, cx);
+        let wide = width_of(&name, face::BODY.px(), FontWeight::MEDIUM, window, cx);
         let room = laid.plan.width - text_left(*depth) - f32::from(space::S2);
         let named = Named {
             key: member.key(),

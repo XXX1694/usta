@@ -179,7 +179,7 @@ pub fn sign(cx: &App) -> AnyElement {
         ids::GOAL_SIGN.into(),
         IconName::Target,
         TITLE,
-        sheet::ENTRY,
+        sheet::ENTRY.px(),
         ink,
     )
     .into_any_element()

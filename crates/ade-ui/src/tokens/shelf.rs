@@ -2,14 +2,16 @@ use std::time::Duration;
 
 use gpui_kit::{Pixels, px};
 
+use super::scale::{Size, at};
+
 pub const TILE: Pixels = px(56.);
 pub const SMALL: Pixels = px(40.);
 pub const PICTURE: Pixels = px(132.);
 pub const WIDEST: Pixels = px(320.);
 pub const NARROWEST: Pixels = px(72.);
-pub const NAME: Pixels = px(168.);
+pub const NAME: Size = at(168.);
 pub const ROWS: f32 = 2.6;
-pub const LANDING: Pixels = px(252.);
+pub const LANDING: Size = at(252.);
 pub const CLOSE_REACH: Pixels = px(24.);
 pub const CLOSE: Pixels = px(18.);
 pub const CLOSE_SIGN: Pixels = px(12.);

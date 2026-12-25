@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use super::desk::Count;
+use super::tail::{TAIL, put};
 
 const DEADLY: [c_int; 6] = [
     libc::SIGSEGV,
@@ -79,13 +80,23 @@ extern "C" fn heard(signal: c_int) {
         unsafe { libc::nanosleep(&raw const A_MILLISECOND, ptr::null_mut()) };
     }
     if is_first {
+        TAIL.close();
         tell(signal);
     }
     answer(signal, libc::SIG_DFL);
     unsafe { libc::raise(signal) };
 }
 
+pub(super) fn tell_what_waits() {
+    let place = PLACE.load(Ordering::SeqCst);
+    let waiting = COUNT.get().map_or(0, |count| count.waiting());
+    if place != NOWHERE && waiting > 0 {
+        TAIL.tell(place, waiting);
+    }
+}
+
 fn tell(signal: c_int) {
+    tell_what_waits();
     let place = PLACE.load(Ordering::SeqCst);
     if place == NOWHERE {
         return;
@@ -94,6 +105,6 @@ fn tell(signal: c_int) {
     let number = [digit(signal / 10), digit(signal), b'\n'];
     let number = &number[usize::from(signal < 10)..];
     for words in [WORDS, number] {
-        unsafe { libc::write(place, words.as_ptr().cast(), words.len()) };
+        put(place, words);
     }
 }

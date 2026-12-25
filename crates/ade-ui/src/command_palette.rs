@@ -4,6 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{AgentKind, Project, ProjectId, SessionId, TaskSession, time};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::IndexPath;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
@@ -23,7 +24,6 @@ use crate::tokens::{Type, radius, size, space, width};
 use crate::widgets::row_icon;
 
 const PLACE: &str = "palette";
-const EARLIER: &str = "Earlier";
 
 pub enum Target {
     Run(fn() -> Box<dyn Action>),
@@ -93,9 +93,10 @@ fn project_row(project: &Project) -> Row {
     let folder = project.root.parent().unwrap_or(Path::new("/"));
     Row {
         label: SharedString::from(project.name.clone()),
-        keywords: ["project", "run", "checks", "worktrees"]
+        keywords: say::commands::project_also()
+            .split(' ')
             .map(SharedString::from)
-            .to_vec(),
+            .collect(),
         target: Target::Project(project.id),
         face: Face::Project {
             stack: project.stack.clone(),
@@ -108,9 +109,9 @@ fn command_row(command: shortcuts::Command) -> Row {
     Row {
         label: command.label.into(),
         keywords: command
-            .keywords
-            .iter()
-            .map(|word| SharedString::from(*word))
+            .keywords()
+            .into_iter()
+            .map(SharedString::from)
             .collect(),
         target: Target::Run(command.action),
         face: Face::Command {
@@ -124,12 +125,15 @@ pub fn sections(cockpit: &Cockpit) -> Vec<Section> {
     let projects = cockpit.state().projects().iter();
     let commands = shortcuts::commands().into_iter();
     [
-        ("Sessions", session_rows(cockpit)),
+        (say::commands::sessions(), session_rows(cockpit)),
         (
-            "Projects",
+            say::commands::projects(),
             projects.map(|project| project_row(project)).collect(),
         ),
-        ("Commands", commands.map(command_row).collect()),
+        (
+            say::commands::commands(),
+            commands.map(command_row).collect(),
+        ),
     ]
     .into_iter()
     .filter(|(_, rows)| !rows.is_empty())
@@ -155,7 +159,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
         let cockpit = cockpit.clone();
         let (past, typed) = (earlier.clone(), searching.clone());
         let list = Command::new(&state)
-            .placeholder("Go to")
+            .placeholder(say::commands::go_to())
             .bordered(false)
             .large()
             .rounded(radius::LG - layout::HAIRLINE)
@@ -186,7 +190,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
         let list = if searching.get() && !past.is_empty() {
             list.group(
                 CommandGroup::new()
-                    .label(EARLIER)
+                    .label(say::commands::earlier())
                     .items(past.iter().map(item)),
             )
         } else {

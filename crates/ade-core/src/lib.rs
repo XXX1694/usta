@@ -51,10 +51,10 @@ pub use letter::{Delivery, Letter};
 pub use made::{Claim, GitCommand};
 pub use model::{Effort, ModelChoice};
 pub use open_files::allow_many_files;
-pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize, Tongue};
+pub use prefs::{Density, LookChoice, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES, TextSize};
 pub use project::{Project, Surface, reordered};
 pub use proof::{Proof, ProvenChange, ProvenCheck, SeenOnDevice};
-pub use recorder::{Recorder, spawn_recorder};
+pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use session::{
     AgentKind, AgentStatus, DiffStat, GateStatus, PermissionMode, Stage, TaskSession,

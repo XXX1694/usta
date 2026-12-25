@@ -89,7 +89,7 @@ pub(super) fn board(
         ids::emblem(key),
         tool_icon(row.kind()),
         BOARD,
-        sheet::ENTRY,
+        sheet::ENTRY.px(),
         ink,
     );
     let (beside, inline) = sheet.placed(sign.into_any_element());

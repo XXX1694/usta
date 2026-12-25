@@ -1,3 +1,4 @@
+use ade_words::{self as say, Tongue};
 use gpui_kit::base::{InteractiveElementExt as _, ScrollBounce};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::tooltip::Tooltip;
@@ -93,7 +94,7 @@ pub fn chapter(
 ) -> Div {
     let (title, quiet) = (title.into(), cx.theme().muted_foreground);
     let (beside, over) = if leaf.annotated() {
-        let label = aside(title, face::BODY, size::TITLE_LINE, quiet);
+        let label = aside(title, face::BODY.px(), size::TITLE_LINE.px(), quiet);
         (Some(div().w_full().pt(measure::ROW).child(label)), None)
     } else {
         (None, Some(above(title, quiet)))
@@ -157,26 +158,27 @@ impl Aside {
 }
 
 pub fn setting(
-    title: &'static str,
+    title: fn() -> &'static str,
     aside: Aside,
     control: impl IntoElement,
     cx: &App,
 ) -> Stateful<Div> {
     let Aside { regret, told } = aside;
+    let named = say::said_in(Tongue::English, title);
     let room = match regret {
         Some(_) => measure::ROW,
         None => space::S2,
     };
     let name = v_flex()
-        .id(ids::setting_name(title))
+        .id(ids::setting_name(named))
         .flex_1()
         .min_w_0()
-        .child(div().type_body().child(title))
+        .child(div().type_body().child(title()))
         .children(regret.map(|regret| hint(regret, cx)))
         .when_some(told, |name, told| {
             name.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
         });
-    entry(ids::setting(title))
+    entry(ids::setting(named))
         .py(room)
         .min_h(size::ROW_TWO)
         .child(name)
@@ -192,7 +194,7 @@ pub fn field(
 ) -> Stateful<Div> {
     let quiet = cx.theme().muted_foreground;
     let (beside, over) = if leaf.annotated() {
-        let label = aside(label, face::BODY, measure::FIELD, quiet);
+        let label = aside(label, face::BODY.px(), measure::FIELD.px(), quiet);
         (Some(div().w_full().child(label)), None)
     } else {
         (None, Some(above(label, quiet)))

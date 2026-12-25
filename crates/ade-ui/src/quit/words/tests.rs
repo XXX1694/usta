@@ -6,8 +6,10 @@ fn work(working: usize, running: usize, queued: usize) -> Work<'static> {
         left_running: 0,
         running,
         queued,
+        unsaved: 0,
         is_kept: true,
         runs: &[],
+        git: &[],
     }
 }
 
@@ -161,4 +163,29 @@ fn nothing_is_promised_while_nothing_is_kept() {
     };
     let (_, note, _) = asked(Why::LogOut, &lost);
     assert!(!note.contains("saved. Open Usta"), "{note}");
+}
+
+#[test]
+fn lines_the_disk_has_not_taken_are_named_even_when_nobody_works() {
+    let unsaved = |unsaved: usize, running: usize| Work {
+        unsaved,
+        ..work(running, running, 0)
+    };
+    assert_eq!(
+        warning(&unsaved(1, 0)).as_deref(),
+        Some("One line of your chats is not saved yet and may be lost.")
+    );
+    let (title, note, _) = asked(Why::LogOut, &unsaved(40, 0));
+    assert_eq!(title, "40 lines of your chats are not saved yet");
+    assert_eq!(
+        note,
+        "They may be lost when you log out. Cancel leaves the disk time."
+    );
+    let (title, note, _) = asked(Why::Restart, &unsaved(40, 1));
+    assert_eq!(title, "1 agent stops when the Mac restarts");
+    assert!(!note.contains("changes are saved"), "{note}");
+    assert!(
+        note.contains("40 lines of your chats are not saved yet and may be lost."),
+        "{note}"
+    );
 }

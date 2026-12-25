@@ -1,0 +1,143 @@
+[about]
+en = "About Usta"
+ru = "О программе Usta"
+
+[settings]
+en = "Settings…"
+ru = "Настройки…"
+
+[command_palette]
+en = "Command Palette…"
+ru = "Команды…"
+
+[services]
+en = "Services"
+ru = "Службы"
+
+[hide]
+en = "Hide Usta"
+ru = "Скрыть Usta"
+
+[hide_others]
+en = "Hide Others"
+ru = "Скрыть остальные"
+
+[show_all]
+en = "Show All"
+ru = "Показать все"
+
+[quit]
+en = "Quit Usta"
+ru = "Завершить Usta"
+
+[edit]
+en = "Edit"
+ru = "Правка"
+
+[undo]
+en = "Undo"
+ru = "Отменить"
+
+[redo]
+en = "Redo"
+ru = "Повторить"
+
+[cut]
+en = "Cut"
+ru = "Вырезать"
+
+[copy]
+en = "Copy"
+ru = "Скопировать"
+
+[paste]
+en = "Paste"
+ru = "Вставить"
+
+[select_all]
+en = "Select All"
+ru = "Выбрать все"
+
+[view]
+en = "View"
+ru = "Вид"
+
+[home]
+en = "Home"
+ru = "Главная"
+
+[sidebar]
+en = "Sidebar"
+ru = "Боковая панель"
+
+[commits]
+en = "Commits"
+ru = "Коммиты"
+
+[side_panel]
+en = "Side Panel"
+ru = "Правая панель"
+
+[terminal]
+en = "Terminal"
+ru = "Терминал"
+
+[changes]
+en = "Changes"
+ru = "Правки"
+
+[preview]
+en = "Preview"
+ru = "Превью"
+
+[device_board]
+en = "Device Board"
+ru = "Доска устройств"
+
+[team]
+en = "Team"
+ru = "Команда"
+
+[session]
+en = "Session"
+ru = "Сессия"
+
+[new_session]
+en = "New Session…"
+ru = "Новая сессия…"
+
+[next_needs_you]
+en = "Next That Needs You"
+ru = "Где ждут вас"
+
+[stop_agent]
+en = "Stop Agent"
+ru = "Остановить агента"
+
+[window]
+en = "Window"
+ru = "Окно"
+
+[minimize]
+en = "Minimize"
+ru = "Убрать в Dock"
+
+[zoom]
+en = "Zoom"
+ru = "Изменить масштаб"
+
+[close_window]
+en = "Close Window"
+ru = "Закрыть окно"
+
+[help]
+en = "Help"
+ru = "Справка"
+
+[report_a_problem]
+en = "Report a Problem…"
+ru = "Сообщить о проблеме…"
+
+[on_github]
+en = "Usta on GitHub"
+ru = "Usta на GitHub"

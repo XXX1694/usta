@@ -99,7 +99,7 @@ impl SessionView {
                 (view.top() - line.top() > sheet::AIR_OVER_LETTERS).then(|| line.bottom())?
             }
             TimelineItem::Prompt(event) if opens_a_chapter(body_of(event)) => {
-                let line = size::CHAPTER_LINE;
+                let line = size::CHAPTER_LINE.px();
                 let cut = (into / line).fract();
                 (line * cut > sheet::AIR_OVER_LETTERS)
                     .then(|| row.top() + lead + line * (into / line).ceil())?

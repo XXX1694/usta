@@ -244,8 +244,8 @@ impl Reader {
                     cockpit.leave_commit(cx);
                 });
             }
-            "down" => self.rows.scroll_by(token::ROW * 2.),
-            "up" => self.rows.scroll_by(-token::ROW * 2.),
+            "down" => self.rows.scroll_by((token::ROW * 2.).px()),
+            "up" => self.rows.scroll_by((-token::ROW * 2.).px()),
             "pagedown" | "space" => self.rows.scroll_by(page),
             "pageup" => self.rows.scroll_by(-page),
             _ => return,

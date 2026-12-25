@@ -41,7 +41,7 @@ fn row(member: &Member, cast: &Cast, cx: &App) -> AnyElement {
         .w(width::SAMPLE)
         .h(size::ROW)
         .gap(space::S2)
-        .child(mark(member, size::TITLE_LINE, cx))
+        .child(mark(member, size::TITLE_LINE.px(), cx))
         .child(
             div()
                 .flex_none()
@@ -73,7 +73,7 @@ fn bar(member: &Member, cast: &Cast, picture: &Picture, cx: &App) -> AnyElement 
     let name = div()
         .absolute()
         .left(relative(starts))
-        .pl(px(team::BAR_PAD))
+        .pl(px(team::BAR_PAD.points()))
         .type_body()
         .font_medium()
         .child(SharedString::from(cast.name(member.key())));
@@ -84,7 +84,7 @@ fn bar(member: &Member, cast: &Cast, picture: &Picture, cx: &App) -> AnyElement 
                 right: f32::from(bounds.size.width),
             },
             middle: f32::from(bounds.size.height) / 2.0,
-            height: team::BAR,
+            height: team::BAR.points(),
             radius: team::BAR_CORNER,
         };
         bar.marks(lane, 1.0, red)
@@ -92,7 +92,7 @@ fn bar(member: &Member, cast: &Cast, picture: &Picture, cx: &App) -> AnyElement 
     h_flex()
         .relative()
         .w(width::SAMPLE)
-        .h(px(team::ROW))
+        .h(px(team::ROW.points()))
         .child(drawn)
         .child(name)
         .into_any_element()

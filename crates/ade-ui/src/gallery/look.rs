@@ -8,6 +8,7 @@ use crate::column_head::{Rule, column_head};
 use crate::figures;
 use crate::fill;
 use crate::segmented::{Segment, segmented, segmented_lane};
+use crate::tokens::scale::at;
 use crate::tokens::{leaf, size, space, width};
 use crate::turning::{Deed, Inks, Stage, Turn, Word};
 use crate::widgets::mono;
@@ -109,7 +110,7 @@ pub fn heights(cx: &App) -> AnyElement {
         ("ROW_XL", size::ROW_XL),
         ("SUBBAR", size::SUBBAR),
         ("ROW_TWO", size::ROW_TWO),
-        ("HEAD", size::HEAD),
+        ("HEAD", at(f32::from(size::HEAD))),
         ("leaf::HEIGHT", leaf::HEIGHT),
     ];
     let theme = cx.theme();

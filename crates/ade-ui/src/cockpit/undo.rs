@@ -29,7 +29,7 @@ impl Cockpit {
         let Some(reverted) = self.git_note(session).and_then(|note| note.undo.clone()) else {
             return;
         };
-        if !self.begin_review(&root) {
+        if !self.begin_review(&root, None) {
             return;
         }
         let (folder, taken) = (root.clone(), reverted.clone());

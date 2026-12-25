@@ -1,0 +1,6 @@
+* 3f2a1c9 (HEAD -> beta) Add the price to the cart
+* 91b0d3e Cart keeps its order
+| * 77aa120 Try another parser
+|/
+* 0c1d2e3 First commit
+(END)

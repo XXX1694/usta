@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use ade_core::{AgentKind, Effort, ModelChoice, PermissionMode, Project, ProjectId};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::switch::Switch;
@@ -16,7 +17,7 @@ use crate::format::home_path;
 use crate::ids;
 use crate::projects;
 use crate::segmented::{Segment, segmented};
-use crate::settings::ORCHESTRATES;
+
 use crate::status::agent_name;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
@@ -51,7 +52,7 @@ impl Listed {
         h_flex()
             .flex_none()
             .gap(space::S2)
-            .child(stack_mark(self.stack.as_deref(), size::ICON, cx))
+            .child(stack_mark(self.stack.as_deref(), size::ICON.px(), cx))
             .child(
                 div()
                     .flex_none()
@@ -235,7 +236,7 @@ impl NewSessionForm {
             .accessibility_label("Orchestrator")
             .checked(self.choices.orchestrates)
             .small()
-            .tooltip(ORCHESTRATES)
+            .tooltip(say::settings::orchestrates())
             .on_click(cx.listener(|form, wanted: &bool, _, cx| {
                 let wanted = *wanted;
                 form.choose(|choices| choices.orchestrates = wanted, cx);

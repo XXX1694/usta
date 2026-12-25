@@ -1,15 +1,11 @@
 use std::collections::HashMap;
 
 use ade_core::{AgentStatus, Cause, SessionId, TaskSession, time};
+use ade_words as say;
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::trouble;
 
-const NEEDS_YOU: &str = "Needs you";
-const GATE_FAILED: &str = "Checks failed";
-const READY: &str = "Ready for review";
-const FINISHED: &str = "Finished";
-const FAILED: &str = "The agent stopped";
 const SHARED_FOR: TimeDelta = TimeDelta::minutes(5);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,15 +60,17 @@ impl Notifier {
             AgentStatus::NeedsYou => (
                 trouble::line(session, at)
                     .or_else(|| session.attention.clone())
-                    .unwrap_or_else(|| NEEDS_YOU.to_owned()),
+                    .unwrap_or_else(|| say::notes::needs_you().to_owned()),
                 !rests,
             ),
-            AgentStatus::GateFailed => (said(GATE_FAILED), true),
-            AgentStatus::ReadyForReview if was_busy(before) => (READY.to_owned(), false),
-            AgentStatus::Idle | AgentStatus::Done if before == AgentStatus::Working => {
-                (said(FINISHED), false)
+            AgentStatus::GateFailed => (said(say::notes::checks_failed()), true),
+            AgentStatus::ReadyForReview if was_busy(before) => {
+                (say::notes::ready().to_owned(), false)
             }
-            AgentStatus::Failed if !before.is_ended() => (said(FAILED), true),
+            AgentStatus::Idle | AgentStatus::Done if before == AgentStatus::Working => {
+                (said(say::notes::finished()), false)
+            }
+            AgentStatus::Failed if !before.is_ended() => (said(say::notes::agent_stopped()), true),
             _ => return None,
         };
         Some(Note {
