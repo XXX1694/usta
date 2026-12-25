@@ -233,7 +233,13 @@ fn message(titled: bool, cx: &App) -> Div {
     }
 }
 
-struct Layer(Vec<Item>);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Top,
+    Bottom,
+}
+
+struct Layer(Vec<Item>, Side);
 
 impl IntoElement for Layer {
     type Element = ViewElement<Self>;
@@ -243,9 +249,9 @@ impl IntoElement for Layer {
     }
 }
 
-pub fn layer(cx: &App) -> Option<AnyElement> {
+pub fn layer(side: Side, cx: &App) -> Option<AnyElement> {
     let drawn = cx.try_global::<Stack>()?.drawn();
-    (!drawn.is_empty()).then(|| Layer(drawn).into_any_element())
+    (!drawn.is_empty()).then(|| Layer(drawn, side).into_any_element())
 }
 
 fn standing(id: u64, toast: &Toast, cx: &App) -> impl IntoElement + use<> {
@@ -290,7 +296,10 @@ impl RenderOnce for Layer {
             .test_support();
         h_flex()
             .absolute()
-            .top(size::HEAD + space::S2)
+            .map(|layer| match self.1 {
+                Side::Top => layer.top(size::HEAD + space::S2),
+                Side::Bottom => layer.bottom(space::S2),
+            })
             .left(space::S3)
             .right(space::S3)
             .items_start()

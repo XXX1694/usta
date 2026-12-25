@@ -1,5 +1,6 @@
 use ade_core::asked::ASKED_BYTES;
-use ade_core::{Asked, AskedKind, EventId};
+use ade_core::wish::Weight;
+use ade_core::{Asked, AskedKind, EventId, Wish};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
@@ -7,7 +8,7 @@ use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, ViewElement, 
 
 use crate::ids;
 use crate::motion::Reveal;
-use crate::session::cards::{Face, Held, actions, face};
+use crate::session::cards::{Asks, Face, Held, actions, face};
 use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
 
@@ -102,7 +103,16 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
     held.update(cx, |held, _| held.fit(plan, window));
     let held = held.read(cx);
     let id = sample_id(sample.key);
-    let footer = actions(id, sample.tool, Some(&asked), false, false, cx)
+    let wish = Wish::asked(sample.tool, &asked.text, Some(&asked));
+    let asks = Asks {
+        id,
+        tool: sample.tool,
+        asked: Some(&asked),
+        is_final: !plan && wish.weight() == Weight::Final,
+        sent: false,
+        says: false,
+    };
+    let footer = actions(&asks, held, cx)
         .into_iter()
         .map(|(_, button)| button)
         .collect();
@@ -123,6 +133,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             tool: sample.tool,
             asked: Some(&asked),
             detail: "",
+            wish: &wish,
             held,
             sent: false,
             ready: 1.0,

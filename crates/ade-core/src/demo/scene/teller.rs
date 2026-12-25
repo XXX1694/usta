@@ -6,11 +6,12 @@ use super::moves::{Shown, seconds_of, shown};
 use crate::asked::Asked;
 use crate::bus::BusEvent;
 use crate::demo::script::{CONTEXT_WINDOW, Step};
-use crate::fact::Line;
+use crate::fact::{Fact, Line};
 use crate::ids::{EventId, SessionId};
 use crate::session::{DiffStat, GateStatus, Stage, TaskSession};
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask, TaskState};
 use crate::trace::{PermissionDecision, QuestionAnswer, TraceEvent, TraceKind, TracePayload};
+use crate::wish;
 
 const PERSON: &str = "You";
 pub(super) const BETWEEN: i64 = 2;
@@ -103,7 +104,11 @@ impl Teller {
                 let author = self.duty.clone();
                 self.request(request, author.as_ref());
             }
-            Beat::Question { question, options } => self.question(question, options, None),
+            Beat::Question {
+                question,
+                options,
+                about,
+            } => self.question(question, (options, about), None),
             Beat::Retold(role) => {
                 for beat in role.beats.iter().filter(|beat| beat.is_over()) {
                     self.tell(beat);
@@ -171,7 +176,7 @@ impl Teller {
                 question, options, ..
             } => {
                 let first = QuestionAnswer::Chosen { index: 0 };
-                self.question(question, options, Some(first));
+                self.question(question, (options, &[]), Some(first));
             }
             step => {
                 let author = self.duty.clone();
@@ -260,6 +265,13 @@ impl Teller {
         asked.path = request.path.map(str::to_owned);
         asked.always = vec![request.always.to_owned()];
         asked.lasting = quoted(request.always);
+        if request.tool == "Bash" {
+            let wish = wish::of(request.text);
+            if self.session.attention.is_some() {
+                self.session.asks_for(Fact::Wants(wish.clone()));
+            }
+            asked.wish = Some(wish);
+        }
         let event = self
             .asked_by(author, TraceKind::Permission, request.detail)
             .with_payload(TracePayload::Permission {
@@ -273,12 +285,18 @@ impl Teller {
         self.show(event);
     }
 
-    fn question(&mut self, question: &str, options: &[&str], answer: Option<QuestionAnswer>) {
+    fn question(
+        &mut self,
+        question: &str,
+        (options, about): (&[&str], &[&str]),
+        answer: Option<QuestionAnswer>,
+    ) {
         let payload = TracePayload::Question {
             request_id: format!("question:{question}"),
             question: question.to_owned(),
             options: options.iter().map(|option| (*option).to_owned()).collect(),
             answer,
+            about: about.iter().map(|about| (*about).to_owned()).collect(),
         };
         let event = self
             .event(self.main, TraceKind::Question, question)
@@ -350,6 +368,7 @@ fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
     if let Some(activity) = role.activity {
         let turned = now - TimeDelta::seconds(i64::from(role.turn));
         session.goes_back_to(Line::recalled(activity), turned);
+        session.turn_started_at = Some(turned);
     }
     if let Some(attention) = role.attention {
         session.asks_for(Line::recalled(attention));

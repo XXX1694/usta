@@ -189,7 +189,7 @@ mod tests {
 
     #[test]
     fn no_agent_wears_the_colour_of_a_question_or_of_a_failure() {
-        let look = look::black();
+        let look = look::usual();
         let hue = |color: Hsla| color.h * 360.;
         for color in look.agents.signs.into_iter().chain([look.accent.mark]) {
             for taken in [look.state.waits, look.state.failed] {

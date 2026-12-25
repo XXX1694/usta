@@ -7,7 +7,7 @@ use ade_core::{
     AgentStatus, BusEvent, Cause, Limit, PlanUsage, Project, TaskSession, TraceKind, TracePayload,
     Trouble, time,
 };
-use ade_ui::cockpit::{HomeKey, home_sections};
+use ade_ui::cockpit::HomeKey;
 use ade_ui::storage::rested;
 use ade_ui::{Shell, ids};
 use chrono::TimeDelta;
@@ -129,10 +129,10 @@ fn a_turn_that_was_cut_needs_the_person_until_it_goes_on_or_is_archived(cx: &mut
     let needs = |cx: &mut VisualTestContext| {
         cockpit.read_with(cx, |cockpit, _| {
             let state = cockpit.state();
-            let listed: Vec<String> = home_sections(state)
-                .iter()
-                .filter(|section| section.key == HomeKey::NeedsYou)
-                .flat_map(|section| &section.sessions)
+            let listed: Vec<String> = state
+                .on_home()
+                .into_iter()
+                .filter(|session| HomeKey::of(session) == HomeKey::NeedsYou)
                 .map(|session| session.title.clone())
                 .collect();
             (state.needs_you_count(), listed)

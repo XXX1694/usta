@@ -4,7 +4,8 @@ use ade_core::{
 use ade_words::{self as say, Told, figures};
 use chrono::{DateTime, TimeDelta, Utc};
 
-use super::{Around, Files};
+use super::{Around, Files, Turn};
+use crate::cockpit::Awaited;
 use crate::trouble::{self, reset_time};
 
 const LONG: TimeDelta = TimeDelta::seconds(60);
@@ -31,10 +32,21 @@ pub struct Line {
     pub sign: Sign,
     pub text: Option<String>,
     pub lasts: Option<String>,
+    pub shorter: Option<String>,
+    pub proof: Option<String>,
     pub steps: Option<TaskProgress>,
 }
 
 impl Line {
+    pub fn fitted(&self, fits: impl Fn(&str) -> bool) -> Option<String> {
+        let ways = [self.said(), self.shorter.clone()];
+        let mut ways = ways.into_iter().flatten();
+        ways.find(|way| fits(way)).or_else(|| {
+            let whole = self.shorter.as_ref().or(self.text.as_ref());
+            whole.cloned()
+        })
+    }
+
     pub fn said(&self) -> Option<String> {
         let text = self.text.as_deref()?;
         Some(match &self.lasts {
@@ -80,11 +92,11 @@ fn held_up(session: &TaskSession, now: DateTime<Utc>) -> Option<(Sign, String)> 
         (Cause::Limit(limit), Some(at)) => {
             let at = reset_time(at, now);
             let words = match limit {
-                Limit::Model(model) => say::signal::limit_of_a_model_until(model, at),
-                _ => say::signal::limit_until(at),
+                Limit::Model(model) => say::signal::limit_of_a_model_until(model, &at),
+                _ => say::signal::limit_until(&at),
             };
             match session.waits_for_time(now) {
-                true => told(Sign::Paused, words),
+                true => told(Sign::Paused, say::signal::waits_for_the_limit(at)),
                 false => told(Sign::NeedsYou, words),
             }
         }
@@ -93,6 +105,22 @@ fn held_up(session: &TaskSession, now: DateTime<Utc>) -> Option<(Sign, String)> 
             trouble::line(session, now).unwrap_or_default(),
         ),
     })
+}
+
+fn shorter(
+    session: &TaskSession,
+    (sign, around): (Sign, &Around),
+    now: DateTime<Utc>,
+) -> Option<String> {
+    match sign {
+        Sign::WaitsForAgents => around.awaited.as_ref().map(Awaited::in_a_number),
+        Sign::Paused => {
+            let trouble = session.trouble.as_ref()?;
+            let at = reset_time(trouble.resets_at?, now);
+            Some(say::signal::limit_until(at))
+        }
+        _ => None,
+    }
 }
 
 fn is_tests(name: &str) -> bool {
@@ -113,6 +141,22 @@ fn passed(names: &[String]) -> String {
         [one] => say::signal::ready_check_passed(one),
         _ => say::signal::ready_checks_passed().to_owned(),
     }
+}
+
+fn proof(session: &TaskSession, turn: &Turn) -> Option<String> {
+    let steps = session.steps_now().unwrap_or_default();
+    let left = steps.total.saturating_sub(steps.done);
+    if left > 0 {
+        return Some(say::home::steps_left(left));
+    }
+    if session.gate_status == GateStatus::Passed {
+        return Some(match turn.passed.as_slice() {
+            [one] if is_tests(one) => say::home::tests_passed().to_owned(),
+            [one] => say::home::check_passed(one),
+            _ => say::home::checks_passed().to_owned(),
+        });
+    }
+    (turn.files == Files::Edited).then(|| say::home::not_checked().to_owned())
 }
 
 fn asks(session: &TaskSession, around: &Around) -> String {
@@ -189,15 +233,23 @@ fn rests(session: &TaskSession, around: &Around) -> (Sign, String) {
     if was_stopped {
         return told(Sign::Stopped, say::signal::you_stopped_it());
     }
-    if session.prompt.is_empty() && session.turn_started_at.is_none() {
+    let was_asked = !session.prompt.is_empty() || session.turn_started_at.is_some();
+    if !was_asked && session.agent_status != AgentStatus::ReadyForReview {
         return told(Sign::NotStarted, say::signal::not_started());
     }
     let steps = session.steps_now().unwrap_or_default();
     let left = steps.total.saturating_sub(steps.done);
-    if left > 0 {
-        return told(Sign::Answered, say::signal::answered_steps_left(left));
-    }
     let turn = &around.turn;
+    let has_changed = match turn.files {
+        Files::Edited => true,
+        Files::Untouched => false,
+        Files::Unknown => session.agent_status == AgentStatus::ReadyForReview,
+    };
+    match left {
+        0 => {}
+        left if has_changed => return told(Sign::Ready, say::home::steps_left(left)),
+        left => return told(Sign::Answered, say::signal::answered_steps_left(left)),
+    }
     let touched_nothing = turn.files == Files::Untouched;
     let is_sure = around.is_clean || !turn.has_run_something;
     let was_checked_before = touched_nothing && turn.passed.is_empty();
@@ -218,6 +270,8 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         sign,
         text: None,
         lasts: None,
+        shorter: None,
+        proof: None,
         steps: None,
     };
     let status = session.agent_status;
@@ -252,10 +306,13 @@ pub fn line(session: &TaskSession, around: &Around, now: DateTime<Utc>) -> Line 
         Sign::Stopped => true,
         sign => sign.works(),
     };
+    let has_rested = matches!(sign, Sign::Ready | Sign::Answered);
     Line {
         sign,
         text: Some(text),
         lasts,
+        shorter: shorter(session, (sign, around), now),
+        proof: proof(session, &around.turn).filter(|_| has_rested),
         steps: steps.filter(|_| tells_steps),
     }
 }

@@ -99,7 +99,7 @@ impl SessionView {
             .fresh
             .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
         if item.awaits_user() {
-            self.makes_room_for_a_card();
+            self.makes_room_for_a_card(item.key(), cx);
         }
         let is_plain = !item.awaits_user() && !item.is_subagent();
         if is_plain && !self.arrivals.has_room_for(item.key(), now) {

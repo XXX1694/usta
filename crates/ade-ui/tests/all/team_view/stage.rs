@@ -273,7 +273,9 @@ impl Set<'_> {
             panic!("not a permission");
         };
         command.clone_into(detail);
-        command.clone_into(&mut asked.as_mut().unwrap().text);
+        let asked = asked.as_mut().unwrap();
+        command.clone_into(&mut asked.text);
+        asked.wish = Some(ade_core::wish::of(command));
         feed(&self.shell, self.cx, vec![BusEvent::Trace(Arc::new(event))]);
     }
 

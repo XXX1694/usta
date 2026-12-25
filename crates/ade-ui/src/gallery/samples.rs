@@ -54,9 +54,12 @@ fn runs(session: &mut TaskSession, command: &str, since: DateTime<Utc>) {
     session.goes_back_to(Fact::Runs(wish::of(command)), since);
 }
 
-fn two() -> String {
+fn two() -> Awaited {
     let names = ["Builder 2", "Tester"].map(str::to_owned);
-    together(&names, names.len())
+    Awaited::Named {
+        names: together(&names, names.len()),
+        at_work: names.len(),
+    }
 }
 
 impl Sample {
@@ -145,7 +148,7 @@ pub(crate) const SAMPLES: [Sample; 30] = [
     },
     Sample {
         title: "Receipts from the camera",
-        make: |_, around, _| around.awaited = Some(Awaited::Named(two())),
+        make: |_, around, _| around.awaited = Some(two()),
     },
     Sample {
         title: "Shared trips",

@@ -1,11 +1,11 @@
 name: check
 
 on:
+  push:
+    branches: [beta, "super/**"]
+    paths-ignore: ["*.md", "docs/**", "promo/**", "assets/social/**"]
   pull_request:
     branches: [beta]
-  push:
-    branches: [beta]
-    paths-ignore: ["*.md", "docs/**", "promo/**", "assets/social/**"]
   workflow_call:
   workflow_dispatch:
 
@@ -13,13 +13,54 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/beta' && github.ref_type != 'tag' }}
 
 jobs:
-  all:
+  quick:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.touched.outputs.parts }}
+      crates: ${{ steps.touched.outputs.crates }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: What this branch touches
+        id: touched
+        run: ./scripts/touched.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: quick-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: quick-${{ runner.os }}-
+
+      - name: The form of the code
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --no-self-update
+          rustup default stable
+          cargo fmt --all -- --check
+
+      - name: The words and the drawings
+        run: cargo test -p ade-words -p ade-draw
+
+  part:
+    name: ${{ matrix.of.part }}
+    needs: quick
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        of: ${{ fromJSON(needs.quick.outputs.parts) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -37,8 +78,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
-          restore-keys: check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+          key: check-${{ matrix.of.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            check-${{ matrix.of.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
 
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -49,18 +92,25 @@ jobs:
       - name: A sleep of 15 ms takes 15 ms
         run: sudo sysctl -w kern.timer.coalescing_enabled=0
 
-      - name: The whole check
-        run: ./scripts/check.sh
+      - name: The check
+        env:
+          USTA_CRATES: ${{ needs.quick.outputs.crates }}
+          RUN: ${{ matrix.of.run }}
+        run: |
+          failed=0
+          for part in $RUN; do ./scripts/check.sh "$part" || failed=1; done
+          exit "$failed"
 
       - name: Report
         if: always()
         run: cat target/check/*.txt >> "$GITHUB_STEP_SUMMARY" || true
 
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
-          name: check
+          name: check-${{ matrix.of.part }}
           path: target/check
+          if-no-files-found: ignore
 
       - name: Leave only what others wrote
         if: github.ref == 'refs/heads/beta' && steps.cache.outputs.cache-hit != 'true'

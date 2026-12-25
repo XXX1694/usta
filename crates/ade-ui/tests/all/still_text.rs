@@ -76,6 +76,7 @@ fn question(of: &TaskSession) -> TraceEvent {
         question: "Which store should keep the receipts?".to_owned(),
         options: vec!["SQLite".to_owned(), "Files".to_owned()],
         answer: None,
+        about: Vec::new(),
     })
 }
 
@@ -497,5 +498,33 @@ fn a_card_that_comes_after_an_answer_does_not_slide_from_under_the_hand(cx: &mut
     for frame in 0..UNTIL_THE_ROW_LEFT {
         pass(1, desk.cx);
         assert_eq!(top(&mut desk), stands, "frame {frame}");
+    }
+}
+
+#[gpui_kit::test]
+fn words_between_an_answer_and_the_next_card_stand_still(cx: &mut TestAppContext) {
+    let mut both = Vec::new();
+    let mut desk = desk(cx, SIZES[0], Scene::Chat, |of| {
+        let sent = launch(of, "Create the slug module");
+        both.extend([(); 2].map(|()| asks(of, Some(sent.id), None)));
+        vec![sent, both[0].clone()]
+    });
+    let first = with_an_answer(&both[0], PermissionDecision::AllowOnce);
+    desk.tell(vec![first], AgentStatus::Working);
+    pass(FRAMES, desk.cx);
+    let said = note(&desk.session);
+    let words = ids::timeline_event(said.id);
+    desk.tell(vec![said], AgentStatus::Working);
+    pass(FRAMES / 2, desk.cx);
+    let row = ids::allowed_command(both[0].id);
+    let gap = |desk: &mut Desk<'_>| {
+        let row = bounds(desk.cx, row.clone()).expect("the row stays");
+        bounds(desk.cx, words.clone()).unwrap().top() - row.bottom()
+    };
+    let stands = gap(&mut desk);
+    desk.tell(vec![both[1].clone()], AgentStatus::NeedsYou);
+    for frame in 0..2 * UNTIL_THE_ROW_LEFT {
+        assert_eq!(gap(&mut desk), stands, "frame {frame}");
+        pass(1, desk.cx);
     }
 }

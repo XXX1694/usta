@@ -690,6 +690,9 @@ Stage 1 of the new plan, version 0.5.1 (criteria F-01 to F-17 of `.ade/runtime/s
 - The entitlements are what a terminal needs for the programs inside it: Apple events, the microphone, the camera. No library validation is turned off and nothing may write code at run time.
 - `Info.plist` had no word on why a program asks for the microphone, the camera or a folder: macOS refuses the microphone and the camera without a word then.
 - 2026-12-25. Two tests of New session started the real `claude` of this Mac on every run, because they gave their window no agent of their own; on GitHub, where there is none, they failed. Every window of a test now has a shell that knows no agents (`tests/fixtures/shell-without-agents`), `new_session_task::a_test_never_starts_the_agent_of_this_mac` holds it.
+- 2026-12-25. **GitHub checks and builds, a Mac with the key only signs.** `check.sh` takes a part (`lint`, `crates`, `window`), and GitHub runs the three at once for every branch `super/**`; a quick look on Linux (form, words, drawings) stands before them. `again.yml` asks again for a job that GitHub gave no Mac within 15 minutes, up to five times. A tag builds the image on GitHub and is not checked a second time when its commit has a green check already.
+- `bundle-macos.sh` builds the app and hands it to `release/wrap.sh`, which signs it and makes the disk image. `release/finish.sh` takes the image GitHub made for the tag, wraps the app anew with the signature, has Apple check it and publishes it; it refuses without a green check of that commit.
+- The secrets for signing live in the environment `release`, open to tags `v*` only: a job of a branch cannot read them.
 
 ### Parts that are not ready
 
@@ -937,7 +940,7 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
 
 ### The device board
 
-- 2026-12-25. **The last screen of a lane is its own.** The board took the newest picture of the phone when the window heard that the lane was over. By then the phone could be with the next lane: in the test 1.26 s later. The runner now lets a `Curtain` fall in the moment before it puts the settings back, and the painter hands that lane no picture taken after it. If the painter was late as well, the picture is a little older, but never somebody else's.
+- 2026-12-25. **The last screen of a lane is its own.** The board took the newest picture of the phone when the window heard that the lane was over. By then the phone could be with the next lane: in the test 1.26 s later. The runner now lets a `Curtain` fall in the moment before it puts the settings back, and the painter hands that lane no picture taken after it. If the painter was late as well, the picture is a little older, but never somebody else's. Its test failed now and then: on a quick machine the second lane reached the end of the scenario before the window looked, the run was over and the board had put its pictures away, as it should. The test moves the clock of the phones itself now, so the second lane stands still while the window looks.
 - 2026-12-25. `board_start::a_lane_is_taken_over_and_given_back` clicked on a lane that could be over already: the demo phone needs a second or two for all its steps, a busy Mac longer for one frame. A click after the end gives the same failure. The phone keeps time by hand there now and stands still while the test holds it.
 - 2026-12-25. `glass::tests::the_newest_of_many_pictures…` wanted the newest picture within a second and got it later on a busy Mac. That no picture waits in a line is counted now: after the last one the painter shows at most what it had begun and the newest.
 - 2026-12-25. **A scene is ready when the window shows it.** `board_scenes::the_report_of_the_scene…` fell once at load 150: "Earlier runs" was missing. The scene asked the runner whether the run was over, and the runner knew it a moment before the board had drawn it. In that moment the headline is right already and the page still belongs to a run that goes on. `is_ready` and `is_settled` wait until the desk of the window says the same as the runner. Only tests, pictures and films of scenes ask this, no person sees it.
@@ -1001,6 +1004,22 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
 - An ended program is kept for the next window with its last 256 KiB and no open file, the last 32 of them.
 - The host gets a short environment (`HOME`, `PATH`, `SHELL`, `TMPDIR`, the user, the language); everything else comes with each program from the window that starts it. It writes into the journal of F-09 (`--journal`); `host.log` has only what the system prints.
 - `ade-terminal`: `hold()` runs a program in a terminal and gives its bytes to whoever `Hears`; `Terminal` for the window stays as it was. `polling` was in the tree through `alacritty_terminal` and is named now.
+- 2026-12-25. **Hooks can reach the bridge through a Unix socket (decision 16).** `Bridge::start_at_a_socket` stands at a socket file (0600, in a folder 0700) instead of a port, for the host. The first line of `bridge/endpoint` is then the path of the socket, the hook script calls `curl --unix-socket`, and so does the tool proxy. The window's own bridge stays at its port. Another user of the Mac cannot stand in that folder. A program of the same user can: every 2 s the bridge looks whether the socket is its own (device and inode); a missing or foreign one is replaced, the key changes with it, and `Falls::is_misled` tells the person. Up to 2 s of that stay open.
+- Retries, the number of a question, the silence that is counted and the frozen host work the same behind both; `sockets.rs` checks each through the real script. A bridge that leaves removes `endpoint` only if the key beside it is its own, since the next host stands at the same path.
+- A bridge that leaves removes the socket only if it is still its own. A folder that is a link is not stood in.
+- At a socket a hook that finds nobody (a full queue of connections) knocks up to eight more times within a second, with the whole call.
+- **A host that is gone lets no call of its own agent pass.** Agents of a host work without a window, so nobody would see that what Usta forbids is not checked. `hold` puts `USTA_HELD_BY` (the process id of the host) into everything it runs. `guard PreToolUse` refuses by itself only if all of this is so: `USTA_SESSION` is set, the first line of `endpoint` is a socket, its owner is dead and is the one in `USTA_HELD_BY`. Everybody else passes: a `claude` the person started in a terminal has no `USTA_SESSION` and leaves the script at its first line, without looking for Usta. A host that leaves in order removes `endpoint`, and a window at a port behaves as before.
+- The mark that a host is frozen (`endpoint.stalled`) counts only while its owner lives, and at a socket "nobody listens" after all tries is a refusal, not a silence: only the silence of a living host lets calls pass for a while. A hook does not go through a folder that became a link.
+- What stays open: if `endpoint` is deleted while the host is dead, its agent passes, because that looks like a host that left in order; and an agent that outlived two hosts passes, because the second one did not hold it.
+- 2026-12-25. **A shell of the window at the host (step 6 of N-01).** With `USTA_HOST=1` a session of the kind Shell and every extra terminal open at `usta-host`, which has to lie beside the program of Usta; agents still open in the window. Without it nothing changes.
+- `Terminal` has a second way: `Terminal::far` draws and scrolls like an own one, what is typed goes out as `FarOrder`, and `FarEnd` takes in the snapshot and the bytes. It answers no question of the program, the host does.
+- `ade_host::Link` is the window's side: one connection for all terminals. It starts the host if there is none, attaches again after a break and is shown everything anew, and says of a terminal whose host died that it ended. A host that cannot start is tried again after 0.1 to 5 s, the reason is in `Link::trouble()`; the window does not show it yet.
+- Closing a tab or ending a session ends the program (`End`, SIGHUP, after 3 s SIGKILL). Quitting Usta leaves it running, and until step 8 no window finds it again: another reason why the door stays shut.
+- What a program does not take (more than 1 MiB is waiting, or one paste is over 8 MiB) is not lost in silence: the window says "The program did not take what you typed".
+- A tab that is closed ends its program also when the terminal was not open yet, and a tab that starts anew (Setup, Push) ends the one before. The host ends only a program it still remembers: the number of one that is long gone may belong to somebody else.
+- If the connection breaks, what could not be sent is told back ("The program did not take what you typed"), a terminal that was asked for and an end that was asked for are said again to the next host. What was sent and not read by the host is lost in silence; on a socket of the same Mac this happens only when the host dies, and its programs with it.
+- A new theme reaches the host (`FarOrder::Palette`), so a program that asks for the colours is told those of today.
+- 2026-12-25. **A test of the host left it stopped.** `who_becomes_another_program_while_the_host_reads_is_not_let_in` stops the host, writes a hello and a terminal to it, and lets it go on. A socket of macOS holds 8192 bytes. The terminal carried the whole environment of the machine, so where that is larger the write to a stopped host never ended and nobody let it go on. The terminal has no environment now, a write that does not fit fails with its size, and every step waits for what happened: the host is stopped, the program became another, the host noted down the refusal. The host goes on after the test in every case.
 
 ### Files a new worktree needs
 
@@ -1013,6 +1032,48 @@ The owner's word on 2026-12-25: what is ready goes out as it lands, without wait
   - `ade_git::stays_in_the_project` names the private files that stay behind when there is no list yet.
 - Build folders (`node_modules`, `target`) are cloned again into a worktree that is used again when they are gone there. Before, only a new worktree got them.
 - The pool holds up to 16 worktrees of a project; a person's own setting still ends at 4 (`MOST_FOR_A_PERSON`), the rest is for the queue of the night.
+
+## Seen at a glance (2026-12-25)
+
+Stage 2 of the new plan, version 0.6.0 (criteria L, S and U): what happens is seen in one look, and the window comes alive. Released piece by piece, as the owner asked; the update inside Usta, the proof after a turn, the search in all talks and the languages follow.
+
+### Home (S-03)
+
+- `home/stand.rs`: the one sentence of Home, counted from the same rows that stand below it. `home/sections.rs`: which rows and headings stand, `home/row.rs`: a row, `home/flow.rs`: their motion.
+- A section of Home follows the sign of the row (`HomeKey::told_by`), not the size of what is not committed: `Ready` is "Ready", `Answered`, `Stopped`, `NotStarted` and `Paused` are "At rest". Work that Claude committed itself is ready too; of three talks in one folder only the one that edited is.
+- "Review" and the size of a change stand only where there are files to look at and the change is the session's own: it has a worktree, or it has edited a file, or nobody else works in the folder. The size is still that of the folder.
+- A session that waits for the limit to reset does not work: "Waiting for the limit, until 14:00", at rest on Home and under its project in the sidebar.
+- Who works without a plan is told by the last request (`Turns::last_request`), never by the first one; when it repeats the name, the row says what is being done.
+- `Line::proof` is what Home says of a finished session ("Tests passed", "Not checked", "2 steps left"); the proof of S-08 takes its place when it reaches the window. `Line::shorter` is said when a line does not fit: "2 agents at work" instead of two names.
+- A new prompt drops the finished steps of the last plan (`leave_the_plan_behind`), so the count begins anew.
+- `names::Script` measures a text in a size and a weight; `plural::spelled` speaks of tasks in Russian: одна, две, три.
+- The folder `home/` is struck from `not-words.txt`.
+- `signal/line.rs`: a turn that edited files is `Ready` even when steps are left ("2 steps left"); a turn that changed nothing stays `Answered` ("Answered, 1 step left").
+- `Cockpit::has_edited` answers `None` until the talk of a session is read. The size of a change of a folder that several sessions share stands only beside who is known to have made it, so after a restart it is not shown until the talk is read.
+
+### What a request says (S-06)
+
+- `Wish::asked(tool, detail, asked)` is the one way from a request to its words; the four places that had their own are gone.
+- `TracePayload::Question` carries `about`, the explanations of the options; an old row without them reads as before.
+- The words of the cards are in the catalogue (`cards.toml`). What the bridge wrote in English (notes, lasting rules) is recalled by the English template and said in the tongue of the window (`cards/worded.rs`); a sentence it does not know stays as it is.
+- `Wish` keeps the count of each act (`Count::{Unsaid, Many, Known}`), different names in one command are counted once; an old row without counts reads as before. `Act::FINAL` is the list of what cannot be undone.
+- Without a wish from the bridge a card reads the text it shows (`asked.text`), not the short line.
+- The demo has the scene `permission-delete`.
+
+### Looks (L-02, L-03)
+
+- Six looks: Black (as before), Graphite, High contrast, Light, Kiiz, Dala. Each is one file in `crates/ade-ui/src/look/ready/`; `look::ready()` gives them, `look::follow(&prefs.look, cx)` puts on the one that is chosen. Settings, Look: Theme, or As in macOS with By day and By night.
+- A look reaches what is open: `Look` is a global, lists forget their heights, terminals take the new palette (`Terminal::set_palette`).
+- A terminal of a light look has a least contrast (`[terminal] least_contrast`): a colour that a program chose for a black ground is moved towards black until it reads. Black has none, so nothing is moved there. Lines and blocks that fill their cell keep their colour.
+- Contrast is held for every ready look by the tests in `contrast.rs`: words, code on the page and on both bands of a diff, the signs of a diff, the terminal, words on an unlit phone. Amber is 3:1 on light grounds and 4.5:1 on dark ones: on light it is a dot and a line; a word in amber is `fill::waiting_word`.
+- A word that a program puts on a filled row of the terminal, where it would be lost, is brought to 7:1.
+- `USTA_LOOK=light` puts a look on in a driven debug build. `USTA_MEASURED_LOOK=light` does the same for the windows of the tests, for frame times: `USTA_MEASURED_LOOK=light cargo test -p ade-ui --release --test perf -- --ignored`.
+- Dim text of a terminal steps back towards a light ground; on a dark one it is two thirds, as before.
+- A picture that an agent drew wears the look: greys follow the ladder of its roles, turquoise, amber, red, green and the colours of charts become its own (`look/picture.rs`, `Picture::tinted`). A picture with any other colour stays as it was drawn, in a light look on a black plate. The same holds for the large view and for the saved file. Black repaints nothing.
+- `[drawn] note` is the ink of words in such a picture; High contrast has white there. `[ink] at_rest` can be set by hand, the light looks do.
+- Words on an unlit phone are light in every look (`fill::on_bezel`). Logos are repainted for light grounds in `look/logo.rs`.
+- What gives way in a narrow panel: the folder of a file goes, the branch and the buttons under a phone take a second row.
+- An unknown field inside `look` in settings.json is written back.
 
 ## Known issues
 

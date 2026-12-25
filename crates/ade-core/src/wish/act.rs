@@ -23,9 +23,15 @@ pub enum Consequence {
     ReplacesAFile,
     LosesWork,
     SomewhereUnsaid,
+    RunsByItself,
+    BringsScripts,
 }
 
 impl Consequence {
+    pub fn is_quiet(self) -> bool {
+        self == Consequence::BringsScripts
+    }
+
     pub fn said(self) -> &'static str {
         match self {
             Consequence::Undone => say::wish::undone(),
@@ -38,6 +44,8 @@ impl Consequence {
             Consequence::ReplacesAFile => say::wish::replaces_a_file(),
             Consequence::LosesWork => say::wish::loses_work(),
             Consequence::SomewhereUnsaid => say::wish::somewhere_unsaid(),
+            Consequence::RunsByItself => say::wish::runs_by_itself(),
+            Consequence::BringsScripts => say::wish::brings_scripts(),
         }
     }
 }
@@ -71,11 +79,13 @@ pub enum Act {
     MoveFiles,
     ChangeFiles,
     ChangeFilesOutside,
+    AddToFilesOutside,
     EmptyFiles,
     LinkFile,
     ChangeRights,
     DeleteFiles,
     DeleteFolder,
+    DeleteFilesAndFolders,
     DeleteOutside,
     PickForCommit,
     Commit,
@@ -87,7 +97,9 @@ pub enum Act {
     RewriteCommits,
     ThrowChangesAway,
     SwitchBranch,
+    CreateBranch,
     DeleteBranch,
+    DeleteTag,
     ReplaceBranch,
     PutAside,
     Tag,
@@ -121,30 +133,37 @@ pub enum Act {
 }
 
 impl Act {
+    pub const FINAL: [Act; 19] = [
+        Act::DeleteFiles,
+        Act::DeleteFolder,
+        Act::DeleteFilesAndFolders,
+        Act::DeleteOutside,
+        Act::OverwriteBranch,
+        Act::DeleteOnServer,
+        Act::ThrowChangesAway,
+        Act::DeleteBranch,
+        Act::DeleteTag,
+        Act::ReplaceBranch,
+        Act::EmptyFiles,
+        Act::ChangeData,
+        Act::MergePullRequest,
+        Act::RunFromInternet,
+        Act::DeleteContainers,
+        Act::DeleteData,
+        Act::Publish,
+        Act::DeleteOnAServer,
+        Act::EraseDisk,
+    ];
+
     pub fn weight(&self) -> Weight {
         match self {
-            Act::DeleteFiles
-            | Act::DeleteFolder
-            | Act::DeleteOutside
-            | Act::OverwriteBranch
-            | Act::DeleteOnServer
-            | Act::ThrowChangesAway
-            | Act::DeleteBranch
-            | Act::ReplaceBranch
-            | Act::EmptyFiles
-            | Act::ChangeData
-            | Act::MergePullRequest
-            | Act::RunFromInternet
-            | Act::DeleteContainers
-            | Act::DeleteData
-            | Act::Publish
-            | Act::DeleteOnAServer
-            | Act::EraseDisk => Weight::Final,
+            act if Act::FINAL.contains(act) => Weight::Final,
             Act::ReadSecrets
             | Act::InstallProgram
             | Act::RemoveProgram
             | Act::DownloadAndRun
             | Act::ChangeFilesOutside
+            | Act::AddToFilesOutside
             | Act::ChangeRights
             | Act::Push
             | Act::RewriteCommits
@@ -163,11 +182,15 @@ impl Act {
 
     pub fn consequence(&self) -> Option<Consequence> {
         Some(match self {
-            Act::DeleteFiles | Act::DeleteFolder | Act::DeleteOutside => Consequence::PastTheTrash,
+            Act::DeleteFiles
+            | Act::DeleteFolder
+            | Act::DeleteFilesAndFolders
+            | Act::DeleteOutside => Consequence::PastTheTrash,
             Act::OverwriteBranch
             | Act::DeleteOnServer
             | Act::ThrowChangesAway
             | Act::DeleteBranch
+            | Act::DeleteTag
             | Act::ReplaceBranch
             | Act::EmptyFiles
             | Act::ChangeData
@@ -217,6 +240,7 @@ impl Act {
             | Act::MoveFiles
             | Act::ChangeFiles
             | Act::ChangeFilesOutside
+            | Act::AddToFilesOutside
             | Act::EmptyFiles
             | Act::LinkFile
             | Act::EditFile(_)

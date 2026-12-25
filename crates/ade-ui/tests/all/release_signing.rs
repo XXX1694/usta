@@ -1,6 +1,8 @@
 use std::fs;
+use std::path::Path;
 use std::process::{Command, Output};
 
+use crate::script::script;
 use crate::support::release_yard::{Yard, a_yard_with_a_tag, checked};
 
 const KEYS: &str = r#"  1) 11AA "Apple Development: Somebody (AAAAAAAAAA)"
@@ -35,6 +37,7 @@ fn signs(yard: &Yard, what: &str, identity: &str, notary: &str) -> (Output, Stri
     let path = format!("{}:/usr/bin:/bin", yard.path("bin").display());
     let sh = sh.arg(yard.path(what)).env("PATH", path);
     let sh = sh.env("USTA_SIGN", identity).env("USTA_NOTARY", notary);
+    let sh = sh.env("USTA_STAPLE_PAUSE", "0");
     let told = sh.output().unwrap();
     let asked = fs::read_to_string(yard.path("bin/codesign.asked")).unwrap_or_default();
     (told, asked)
@@ -91,6 +94,26 @@ fn what_apple_refuses_stops_the_image_and_says_why() {
 }
 
 #[test]
+fn a_ticket_that_does_not_come_at_once_is_asked_for_again() {
+    let yard = Yard::with(&[]);
+    fs::create_dir_all(yard.path("Usta.app")).unwrap();
+    fs::write(yard.path("bin/xcrun.verdict"), "status: Accepted\n").unwrap();
+    let staples = |busy: &str| {
+        fs::write(yard.path("bin/xcrun.busy"), busy).unwrap();
+        let (told, asked) = signs(&yard, "Usta.app", "22BB", "usta-notary");
+        (told, asked.matches("stapler staple").count())
+    };
+    let (told, asked) = staples("2");
+    assert!(told.status.success(), "{told:?}");
+    assert_eq!(asked, 3);
+    let (told, asked) = staples("99");
+    assert!(!told.status.success());
+    assert_eq!(asked, 6);
+    let said = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(said.contains("the ticket of Apple for Usta.app did not come"));
+}
+
+#[test]
 fn the_page_of_a_release_says_what_macos_will_say() {
     let yard = Yard::with(&[]);
     fs::write(yard.path("Usta.dmg"), "an image").unwrap();
@@ -112,4 +135,72 @@ fn the_page_of_a_release_says_what_macos_will_say() {
     fs::write(yard.path("bin/xcrun.ticket"), "").unwrap();
     let checked = says(&yard);
     assert!(checked.contains("checked by Apple") && !checked.contains("Open Anyway"));
+}
+
+#[test]
+fn what_github_built_and_checked_is_signed_here_and_goes_out() {
+    let yard = a_yard_with_a_tag();
+    let refuses = |why: &str| {
+        let told = yard.run("release/finish.sh", &["v0.5.0-beta.28"]);
+        assert!(!told.status.success(), "{told:?}");
+        let refused = String::from_utf8_lossy(&told.stderr).into_owned();
+        assert!(refused.contains(why), "{refused}");
+        assert!(!yard.asked_of_github().contains("release create"));
+    };
+    let github = |name: &str, says: &str| {
+        fs::write(yard.path(&format!("bin/gh.{name}")), says).unwrap();
+    };
+    refuses("GitHub has not built an image for it");
+    github("made", "22\n");
+    refuses("GitHub has no green check of ");
+    github("parts", "success\nfailure\nsuccess\n");
+    refuses("GitHub has no green check of ");
+    github("parts", "success\nsuccess\nsuccess\n");
+    refuses("the image of GitHub is not there yet (it is being built)");
+    github("parts", "");
+    github("green", "11\n");
+    refuses("the image of GitHub is not there yet (it is being built)");
+    github("ended", "failure\n");
+    refuses("the image of GitHub is not there yet (failure)");
+    github("ended", "success\n");
+    refuses("this Mac has no Developer ID");
+    fs::write(yard.path("bin/security.keys"), KEYS).unwrap();
+
+    let told = yard.run("release/finish.sh", &["v0.5.0-beta.28"]);
+    assert!(told.status.success(), "{told:?}");
+    let image = fs::read_to_string(yard.path("target/bundle/Usta.dmg")).unwrap();
+    assert_eq!(
+        image,
+        "wrapped what GitHub built, signed 22BB\n0.5.0 (28)\n"
+    );
+    let asked = yard.asked_of_github();
+    assert!(asked.contains("run download 22 --name Usta"), "{asked}");
+    let made = asked.lines().last().unwrap();
+    assert!(made.starts_with("release create v0.5.0-beta.28 "), "{made}");
+}
+
+#[test]
+fn a_part_of_the_check_has_a_report_of_its_own() {
+    let yard = Yard::with(&[]);
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/check.sh");
+    fs::copy(from, yard.path("scripts/check.sh")).unwrap();
+    yard.git(&["add", "-A"]);
+    yard.commit("the real check");
+    let cargo = r#"echo "$*" >> "$0.asked"
+echo "test a::sharp_one ... ok"
+echo "test result: ok. 3 passed; 0 failed; 0 ignored""#;
+    script(&yard.path("bin/cargo"), cargo);
+    let mut ran = Vec::new();
+    for part in ["lint", "crates"] {
+        fs::remove_file(yard.path("bin/cargo.asked")).ok();
+        let told = yard.run("check.sh", &[part]);
+        assert!(told.status.success(), "{told:?}");
+        ran.push(fs::read_to_string(yard.path("bin/cargo.asked")).unwrap());
+        let reports = fs::read_dir(yard.path("target/check")).unwrap();
+        let mut names = reports.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+        assert!(names.any(|name| name.ends_with(&format!("-{part}.txt"))));
+    }
+    assert!(ran[0].contains("fmt --all") && !ran[0].contains("test "));
+    assert!(ran[1].contains("test --workspace --exclude ade-ui") && !ran[1].contains("clippy"));
+    assert!(!yard.run("check.sh", &["everything"]).status.success());
 }

@@ -1,0 +1,255 @@
+[plan_ready]
+en = "Plan ready for review"
+ru = "Прочтите план"
+
+[approve]
+en = "Approve"
+ru = "Принять план"
+
+[approve_with_edits]
+en = "Approve and edit without asking"
+ru = "Принять и править без вопросов"
+
+[keep_planning]
+en = "Keep planning"
+ru = "Планировать дальше"
+
+[allow]
+en = "Allow"
+ru = "Разрешить"
+
+[deny]
+en = "Deny"
+ru = "Отказать"
+
+[allow_always]
+en = "Allow always"
+ru = "Разрешать всегда"
+
+[always_allow]
+with = ["what"]
+en = "Always allow {what}"
+ru = "Всегда разрешать {what}"
+
+[allow_edits]
+en = "Allow edits for this session"
+ru = "Разрешить правки до конца сессии"
+
+[in_this_project]
+with = ["what"]
+en = "{what} in this project"
+ru = "{what} в этом проекте"
+
+[for_this_session]
+with = ["what"]
+en = "{what} for this session"
+ru = "{what} в этой сессии"
+
+[reply]
+en = "Reply"
+ru = "Ответить"
+
+[instead]
+en = "What to do instead"
+ru = "Что сделать вместо этого"
+
+[deny_and_say]
+en = "Deny, and say what to do instead"
+ru = "Отказать и сказать, что сделать вместо этого"
+
+[keep_planning_and_say]
+en = "Keep planning, and say what to do instead"
+ru = "Планировать дальше и сказать, что изменить"
+
+[approved]
+en = "Approved"
+ru = "План принят"
+
+[approved_with_edits]
+en = "Approved, edits accepted"
+ru = "План принят, правки разрешены"
+
+[kept_planning]
+en = "Kept planning"
+ru = "Планирует дальше"
+
+[allowed]
+en = "Allowed"
+ru = "Разрешено"
+
+[always_allowed]
+en = "Always allowed"
+ru = "Разрешено всегда"
+
+[edits_allowed]
+en = "Edits allowed for this session"
+ru = "Правки разрешены до конца сессии"
+
+[allowed_with_edits]
+en = "Allowed, edits accepted"
+ru = "Разрешено, правки тоже"
+
+[denied]
+en = "Denied"
+ru = "Отказано"
+
+[cancelled]
+en = "Cancelled"
+ru = "Отменено"
+
+[the_agent]
+en = "The agent"
+ru = "Агент"
+
+[a_subagent]
+en = "A subagent"
+ru = "Один из агентов"
+
+[answer_in_terminal]
+en = "Answer in terminal"
+ru = "Ответить в терминале"
+
+[show_in_terminal]
+en = "Show in terminal"
+ru = "Показать в терминале"
+
+[moved_to_the_terminal]
+en = "Moved to the terminal"
+ru = "Перешло в терминал"
+
+[skip]
+en = "Skip"
+ru = "Пропустить"
+
+[skipped]
+en = "Skipped"
+ru = "Пропущено"
+
+[asked]
+en = "Asked"
+ru = "Вопрос"
+
+[option]
+with = ["n"]
+en = "option {n}"
+ru = "вариант {n}"
+
+[label_and_about]
+with = ["label", "about"]
+en = "{label}. {about}"
+ru = "{label}. {about}"
+
+[show_less]
+en = "Show less"
+ru = "Свернуть"
+
+[show_all_characters]
+with = ["n: count"]
+en = { one = "Show {n} character", other = "Show all {n} characters" }
+ru = { one = "Показать {n} знак", few = "Показать все {n} знака", many = "Показать все {n} знаков" }
+
+[show_all_lines]
+with = ["n: count"]
+en = { one = "Show {n} line", other = "Show all {n} lines" }
+ru = { one = "Показать {n} строку", few = "Показать все {n} строки", many = "Показать все {n} строк" }
+
+[hidden_here]
+with = ["n: count"]
+en = { one = "⋯ {n} character hidden here ⋯", other = "⋯ {n} characters hidden here ⋯" }
+ru = { one = "⋯ здесь скрыт {n} знак ⋯", few = "⋯ здесь скрыто {n} знака ⋯", many = "⋯ здесь скрыто {n} знаков ⋯" }
+
+[not_shown]
+with = ["n: count"]
+en = { one = "{n} character is not shown here. Read the whole request in the terminal before you allow it.", other = "{n} characters are not shown here. Read the whole request in the terminal before you allow it." }
+ru = { one = "Здесь не видно {n} знака. Прочтите просьбу в терминале целиком, прежде чем разрешать.", few = "Здесь не видно {n} знаков. Прочтите просьбу в терминале целиком, прежде чем разрешать.", many = "Здесь не видно {n} знаков. Прочтите просьбу в терминале целиком, прежде чем разрешать." }
+
+[outside_the_sandbox]
+en = "Runs outside the sandbox"
+ru = "Работает вне песочницы"
+
+[in_the_background]
+en = "Runs in the background"
+ru = "Работает в фоне"
+
+[every_occurrence]
+en = "Replaces every occurrence"
+ru = "Заменит во всех местах файла"
+
+[empty_file]
+en = "The file would be empty"
+ru = "Файл станет пустым"
+
+[no_text_of_the_plan]
+en = "The request did not include the text of the plan"
+ru = "Текста плана в просьбе нет"
+
+[replaces_the_file]
+en = "Replaces the existing file"
+ru = "Заменит существующий файл"
+
+[what_it_does]
+with = ["name", "does"]
+en = "{name} {does}"
+ru = "{name}: {does}"
+
+[to_the_end_of_the_session]
+with = ["does"]
+en = "{does} for the rest of the session"
+ru = "{does} до конца сессии"
+
+[for_everyone_in_this_project]
+with = ["does"]
+en = "{does} in this project for everyone who works on it"
+ru = "{does} в этом проекте для всех, кто над ним работает"
+
+[in_every_project]
+with = ["does"]
+en = "{does} in every project"
+ru = "{does} во всех проектах"
+
+[accepts_every_edit]
+en = "accepts every edit without asking"
+ru = "правки принимаются без вопроса"
+
+[allows_everything]
+en = "allows everything without asking"
+ru = "всё разрешено без вопроса"
+
+[refuses_the_rest]
+en = "refuses whatever is not allowed yet, without asking"
+ru = "всё, что ещё не разрешено, получает отказ без вопроса"
+
+[allows]
+with = ["uses"]
+en = "allows {uses} without asking"
+ru = "без вопроса разрешены {uses}"
+
+[refuses]
+with = ["uses"]
+en = "refuses {uses}"
+ru = "отказ получают {uses}"
+
+[asks_each_time]
+with = ["uses"]
+en = "asks each time about {uses}"
+ru = "каждый раз спрашивает про {uses}"
+
+[every_use_of]
+with = ["tool"]
+en = "every use of {tool}"
+ru = "любые обращения к {tool}"
+
+[commands_that_start]
+with = ["what"]
+en = "commands that start with {what}"
+ru = "команды, которые начинаются с {what}"
+
+[the_command]
+with = ["what"]
+en = "the command {what}"
+ru = "команды {what}"
+
+[quoted]
+with = ["what"]
+en = "“{what}”"
+ru = "«{what}»"

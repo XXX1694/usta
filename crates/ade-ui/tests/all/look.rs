@@ -3,8 +3,10 @@ use std::sync::Arc;
 use crate::support::keys::bind;
 use crate::support::mac::{Mac, SIGNED_IN, until};
 use crate::support::wakeups::pass;
-use crate::support::{cockpit, feed, frame, open, open_session, project, session};
-use ade_core::{AgentStatus, BusEvent, DiffStat, PlanUsage, Project, TaskSession};
+use crate::support::{cockpit, feed, frame, open, open_session, project, session, trace};
+use ade_core::{
+    AgentStatus, BusEvent, DiffStat, PlanUsage, Project, TaskSession, TraceKind, TracePayload,
+};
 use ade_ui::cockpit::{CenterView, GroupKey};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
@@ -43,6 +45,13 @@ fn crowd(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Crowd {
     events.extend(
         [&asking, &ready, &idle].map(|session| BusEvent::Session(Arc::new(session.clone()))),
     );
+    let edit = trace(&ready, TraceKind::FileEdit, "Edit").with_payload(TracePayload::FileEdit {
+        path: "lib/total.dart".to_owned(),
+        diff: String::new(),
+        added: 12,
+        removed: 3,
+    });
+    events.push(BusEvent::Trace(Arc::new(edit.finished())));
     feed(shell, cx, events);
     Crowd {
         asking,

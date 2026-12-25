@@ -277,8 +277,8 @@ pub fn soak(seconds: u64, agents: usize) -> Result<()> {
     for number in 0..agents {
         let repo = yard.repository(&format!("repo-{number}"))?;
         let agent = Agent {
-            port: bridge.port(),
-            token: bridge.token().to_owned(),
+            port: bridge.port().context("the bridge has no port")?,
+            token: bridge.token(),
             session: seat(&bus, &yard.home, &repo)?.id,
             repo,
             sent: Arc::clone(&sent),
