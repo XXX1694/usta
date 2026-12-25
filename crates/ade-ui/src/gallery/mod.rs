@@ -51,7 +51,6 @@ const SECTIONS: [(&str, Sample); 45] = [
     ("Segmented", look::segments),
     ("Column heads", look::heads),
     ("Effort", composer::effort),
-    ("Context", composer::context),
     ("Commands", composer::commands),
     ("Queue", composer::queue),
     ("Goal", composer::goal),

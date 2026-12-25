@@ -61,7 +61,6 @@ pub(crate) mod subagent;
 mod tasks;
 mod thinking;
 mod unsent;
-pub(crate) mod usage;
 mod walk;
 mod win;
 
@@ -145,7 +144,6 @@ pub struct SessionView {
     tells_the_way_up: Option<SessionId>,
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
-    composer_width: Rc<Cell<Pixels>>,
     room: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
@@ -273,7 +271,6 @@ impl SessionView {
             tells_the_way_up: None,
             shelf: shelf::Shelf::default(),
             recall: None,
-            composer_width: Rc::new(Cell::new(crate::tokens::width::COMPOSER_ROOMY.px())),
             room: Rc::new(Cell::new(paper::ANNOTATED.px())),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
@@ -364,7 +361,7 @@ impl Render for SessionView {
                     .w_full()
                     .flex_none()
                     .gap(space::S1)
-                    .pb(space::S4)
+                    .pb(space::S2)
                     .bg(cx.theme().background)
                     .child(self.measured_foot())
                     .children(

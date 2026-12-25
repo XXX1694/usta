@@ -466,14 +466,6 @@ ru = "Шагов не видно"
 en = "All done"
 ru = "Всё сделано"
 
-[compact]
-en = "Compact"
-ru = "Сжать"
-
-[context_is_filling_up]
-en = "Context is filling up: /compact"
-ru = "Контекст заполняется: /compact"
-
 [conversation]
 en = "Conversation"
 ru = "Разговор"
@@ -525,16 +517,6 @@ ru = { one = "{n} прежняя строка не сохранена", few = "{
 with = ["time"]
 en = "Nothing for {time}. It may still think, or ask something in its terminal."
 ru = "Тишина уже {time}. Возможно, он ещё думает или спрашивает о чём-то в терминале."
-
-[tokens_of]
-with = ["used", "all"]
-en = "{used} of {all} tokens"
-ru = "{used} из {all} токенов"
-
-[context_share]
-with = ["n"]
-en = "Context {n}%"
-ru = "Контекст {n}%"
 
 [run_a_command]
 with = ["command"]

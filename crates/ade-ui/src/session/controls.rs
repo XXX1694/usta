@@ -22,7 +22,6 @@ use crate::words::Words as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Room {
-    Least,
     Tight,
     Snug,
     Roomy,
@@ -33,7 +32,6 @@ pub(super) struct Controls<'a> {
     pub session: &'a TaskSession,
     pub enabled: bool,
     pub blocked: &'static str,
-    pub room: Room,
 }
 
 impl Controls<'_> {
@@ -45,7 +43,6 @@ impl Controls<'_> {
         button
             .word(cx.theme().muted_foreground, cx)
             .font_weight(FontWeight::NORMAL)
-            .when(self.room <= Room::Tight, |button| button.px(press::TIGHT))
     }
 
     pub fn plus(&self, commands: bool, cx: &App) -> AnyElement {

@@ -147,7 +147,7 @@ fn a_task_given_at_once_stands_where_it_will_be_told(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_proof_of_a_turn_is_told_once(cx: &mut TestAppContext) {
+fn the_proof_of_a_turn_stands_at_the_button_of_the_commit(cx: &mut TestAppContext) {
     let mut set = set(Scene::Chat, cx);
     let ready = set.cockpit.read_with(set.cx, |cockpit, _| {
         let mut known = cockpit.state().sessions().iter();
@@ -160,14 +160,6 @@ fn the_proof_of_a_turn_is_told_once(cx: &mut TestAppContext) {
     });
     frame(set.cx);
     assert!(set.sees(ids::CHANGES_PROOF));
-    assert!(
-        !set.sees(ids::proof_line(ready)),
-        "the button of the commit says it"
-    );
-    set.cockpit
-        .update(set.cx, |cockpit, cx| cockpit.toggle_panel(cx));
-    set.later(600);
-    assert!(set.sees(ids::proof_line(ready)));
 }
 
 #[gpui_kit::test]

@@ -1,6 +1,3 @@
-use std::cell::Cell;
-use std::rc::Rc;
-
 use ade_core::{AgentKind, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -16,7 +13,7 @@ use gpui_kit::{
 use super::SessionView;
 use super::choices::Modes;
 use super::controls::{Controls, Room};
-use super::{choices, composer_keys, goal, message_acts, notice, shelf, slash_list, usage};
+use super::{choices, composer_keys, goal, message_acts, notice, shelf, slash_list};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::motion::entering;
@@ -34,41 +31,6 @@ pub fn room(width: Pixels) -> Room {
     } else {
         Room::Tight
     }
-}
-
-fn wider_than_send(stops_first: bool, window: &Window, cx: &App) -> Pixels {
-    let width = |words: &str| width_of(words, face::BODY.px(), FontWeight::SEMIBOLD, window, cx);
-    let longer = width(say::editing::stop_and_send()) - width(say::session::send());
-    match stops_first {
-        true => px(longer.max(0.)),
-        false => Pixels::ZERO,
-    }
-}
-
-fn room_for(session: &TaskSession, wide: Pixels, window: &Window, cx: &App) -> Room {
-    let said = choices::said(session);
-    let said = width_of(&said, face::BODY.px(), FontWeight::NORMAL, window, cx);
-    let left = wide - px(said) - press::SIGNS.px() - width::BESIDE_CHOICES.px();
-    if left >= width::COMPACT + width::CONTEXT {
-        Room::Roomy
-    } else if left >= width::CONTEXT {
-        Room::Tight
-    } else {
-        Room::Least
-    }
-}
-
-fn measured(cell: Rc<Cell<Pixels>>, view: Entity<SessionView>) -> impl IntoElement {
-    canvas(
-        move |bounds, window, cx| {
-            if cell.replace(bounds.size.width) != bounds.size.width {
-                window.defer(cx, move |_, cx| view.update(cx, |_, cx| cx.notify()));
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .inset_0()
 }
 
 pub(super) fn composer(
@@ -106,7 +68,6 @@ pub(super) fn composer(
     let too_long = goal_mode && view.message(cx).chars().count() > goal::LIMIT;
     let is_waiting = view.waits_for_a_file();
     let stops_first = view.stops_before_it_sends(cx);
-    let wide = view.composer_width.get() - wider_than_send(stops_first, window, cx);
     let is_promised = view.shelf.is_promised(session.id);
     let shelf = shelf::shelf(view, session.id, window, cx);
     let is_landed_on = view.shelf.is_landed_on();
@@ -116,7 +77,6 @@ pub(super) fn composer(
         session,
         enabled: can_send,
         blocked: hint(""),
-        room: room_for(session, wide, window, cx),
     };
     let tools = h_flex()
         .flex_shrink_1()
@@ -188,7 +148,6 @@ pub(super) fn composer(
                 .update(cx, |composer, cx| composer.focus(window, cx));
         }),
     )
-    .child(measured(view.composer_width.clone(), cx.entity()))
     .when(goal_mode, |frame| {
         frame.child(goal_strip(
             goal_cancel().on_click(cx.listener(|view, _, _, cx| view.leave_goal_mode(cx))),
@@ -230,7 +189,6 @@ pub(super) fn composer(
                         ))),
                 )
             })
-            .children(usage::context(session, can_send, controls.room, cx))
             .child(div().flex_none().pl(space::S1).child(send))
     }))
     .test_support();

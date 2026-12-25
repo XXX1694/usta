@@ -318,7 +318,7 @@ impl SessionView {
             .w_full()
             .flex_none()
             .gap(space::S1)
-            .pb(space::S4)
+            .pb(space::S2)
             .child(self.measured_foot())
             .child(sheet.row(note, told))
             .child(sheet.row(None, field))

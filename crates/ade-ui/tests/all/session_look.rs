@@ -143,20 +143,6 @@ fn the_composer_does_not_move_when_the_agent_starts_or_stops(cx: &mut TestAppCon
 }
 
 #[gpui_kit::test]
-fn the_context_sits_in_the_composer_at_every_width(cx: &mut TestAppContext) {
-    let desk = desk(cx, "Biometric unlock", AgentStatus::Idle);
-    for width in [1440., 1000., 880.] {
-        resize(desk.cx, width, 700.);
-        let composer = bounds(desk.cx, ids::COMPOSER);
-        let figure = bounds(desk.cx, ids::USAGE_CONTEXT);
-        let send = bounds(desk.cx, ids::COMPOSER_SEND);
-        assert!(composer.contains(&figure.center()), "at {width}");
-        assert!(figure.right() <= send.left(), "at {width}");
-        assert!(send.right() <= composer.right(), "at {width}");
-    }
-}
-
-#[gpui_kit::test]
 fn the_field_says_why_it_waits_while_a_card_is_open(cx: &mut TestAppContext) {
     let mut desk = desk(cx, "Biometric unlock", AgentStatus::NeedsYou);
     let said = |desk: &mut Desk<'_>| {

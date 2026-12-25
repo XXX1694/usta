@@ -6,7 +6,7 @@ use ade_core::{
 };
 use gpui_kit::{AppContext as _, Context};
 
-use super::{Cockpit, PanelTab};
+use super::Cockpit;
 
 #[derive(Default)]
 pub(super) struct Proofs(HashMap<SessionId, Arc<Proof>>);
@@ -32,11 +32,6 @@ impl Cockpit {
 
     pub fn evidence_of(&self, session: &TaskSession) -> Option<Evidence> {
         self.proof_of(session)?.evidence()
-    }
-
-    pub(crate) fn tells_the_proof_beside(&self, session: &TaskSession) -> bool {
-        let reads_changes = self.panel_shown() && self.panel_tab() == PanelTab::Changes;
-        reads_changes && self.git_of(session).is_some()
     }
 
     pub(super) fn hear_proofs(&mut self, batch: &[BusRecv]) {

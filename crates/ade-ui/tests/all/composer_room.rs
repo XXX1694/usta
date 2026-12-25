@@ -11,12 +11,7 @@ use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px, size};
 const HANGING_PLUS: f32 = 9.4;
 const THREE_WORDS_AND_A_SIGN: f32 = 120.;
 const LEFT: [&str; 2] = [ids::COMPOSER_PLUS, ids::COMPOSER_CHOICES];
-const RIGHT: [&str; 4] = [
-    ids::USAGE_COMPACT,
-    ids::USAGE_CONTEXT,
-    ids::COMPOSER_STOP,
-    ids::COMPOSER_SEND,
-];
+const RIGHT: [&str; 2] = [ids::COMPOSER_STOP, ids::COMPOSER_SEND];
 const ALWAYS: [&str; 3] = [
     ids::COMPOSER_PLUS,
     ids::COMPOSER_CHOICES,

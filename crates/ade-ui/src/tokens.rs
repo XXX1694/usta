@@ -346,7 +346,6 @@ pub mod press {
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);
     pub const ANSWER: Size = at(68.);
-    pub const SIGNS: Size = at(42.);
 }
 
 pub mod width {
@@ -370,9 +369,6 @@ pub mod width {
     pub const TOAST: Size = at(360.);
     pub const CHOICES: Size = at(464.);
     pub const EFFORT: Size = at(104.);
-    pub const BESIDE_CHOICES: Size = at(118.);
-    pub const CONTEXT: Size = at(104.);
-    pub const COMPACT: Size = at(80.);
     pub const BRANCH: Size = at(72.);
     pub const FOLDER: Size = at(88.);
     pub const LETTER: Size = at(7.);
