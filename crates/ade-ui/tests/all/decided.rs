@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, Project, TaskSession, TraceEvent, TraceKind, TracePayload};
+use ade_core::{
+    AgentStatus, BusEvent, Project, Store, TaskSession, TraceEvent, TraceKind, TracePayload,
+};
 use ade_project::{MadeIn, NewDecision, decide, decisions};
 use ade_ui::Shell;
 use ade_ui::ids;
@@ -167,6 +170,24 @@ fn a_decision_is_found_by_a_russian_word_and_leads_to_its_place(cx: &mut TestApp
     frame(cx);
     let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
     assert_eq!(shown, Some(harbor.session.id), "the chat it came from");
+}
+
+#[gpui_kit::test]
+fn a_talk_that_only_the_store_remembers_is_still_a_place(cx: &mut TestAppContext) {
+    let (harbor, cx) = harbor(cx);
+    let old = session(&harbor.project, "Long ago", AgentStatus::Done);
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    store.upsert_session(&old).unwrap();
+    let new = harbor.decided(&old.id.to_string());
+    decide(harbor.root(), &new).unwrap();
+    let cockpit = cockpit(&harbor.shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.use_store(Arc::clone(&store), cx));
+    harbor.opens_knowledge(cx);
+    let row = harbor.lines(cx);
+    let row = row.iter().find(|line| line.name == new.title).unwrap();
+    click(ids::knowledge_row(&row.id), cx);
+    let lines = harbor.lines(cx);
+    assert!(lines.iter().any(|line| matches!(line.act, Act::Place(..))));
 }
 
 #[gpui_kit::test]

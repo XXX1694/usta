@@ -77,6 +77,68 @@ impl Reader {
     }
 }
 
+fn rewrite(text: &str, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        window.click(ids::KNOWLEDGE_TEXT, cx);
+        window.press("cmd-a", cx);
+        window.input(text, cx);
+    });
+    frame(cx);
+}
+
+#[gpui_kit::test]
+fn an_agent_with_the_name_of_another_is_removed_alone(cx: &mut TestAppContext) {
+    let (reader, cx) = reader(
+        |project, _| {
+            let text = "---\nname: reviewer\ndescription: Looks\n---\nbody\n";
+            for file in ["qa-engineer", "reviewer", "deep/one"] {
+                write(project, &format!(".claude/agents/{file}.md"), text);
+            }
+        },
+        cx,
+    );
+    reader.unfold(Fold::Agents, cx);
+    let agents: Vec<Line> = reader
+        .lines(cx)
+        .into_iter()
+        .filter(|line| line.is_inside)
+        .collect();
+    assert_eq!(agents.len(), 3);
+    let removable = agents.iter().filter(|line| line.removal.is_some());
+    assert_eq!(
+        removable.count(),
+        2,
+        "one in a folder of its own is only opened"
+    );
+    click(ids::kit_remove("agent", "qa-engineer"), cx);
+    click(ids::QUESTION_ANSWER, cx);
+    frame(cx);
+    let agents = reader.desk.folder.path().join(".claude/agents");
+    assert!(!agents.join("qa-engineer.md").exists());
+    assert!(agents.join("reviewer.md").exists() && agents.join("deep/one.md").exists());
+}
+
+#[gpui_kit::test]
+fn words_not_saved_come_back_and_never_go_over_a_change_from_outside(cx: &mut TestAppContext) {
+    let (reader, cx) = reader(|project, _| drop(write(project, "CLAUDE.md", "One.\n")), cx);
+    let file = reader.desk.folder.path().join("CLAUDE.md");
+    reader.press("CLAUDE.md", cx);
+    rewrite("Mine.\n", cx);
+    click(ids::KNOWLEDGE_BACK, cx);
+    frame(cx);
+    fs::write(&file, "Theirs.\n").unwrap();
+    reader.press("CLAUDE.md", cx);
+    cx.update(|window, _| assert!(window.try_find(ids::KNOWLEDGE_NOTE).is_some()));
+    click(ids::KNOWLEDGE_SAVE, cx);
+    frame(cx);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "Theirs.\n");
+
+    fs::remove_file(&file).unwrap();
+    click(ids::KNOWLEDGE_MINE, cx);
+    frame(cx);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "Mine.\n");
+}
+
 #[gpui_kit::test]
 fn everything_a_session_knows_stands_in_one_place_with_its_weight(cx: &mut TestAppContext) {
     let (reader, cx) = reader(
@@ -199,6 +261,13 @@ fn a_word_of_a_note_is_kept_nowhere_in_the_data_of_usta(cx: &mut TestAppContext)
     frame(cx);
     reader.unfold(Fold::Memory, cx);
     reader.press("tea", cx);
+    rewrite("zanzibar-lighthouse, twice", cx);
+    click(ids::KNOWLEDGE_SAVE, cx);
+    frame(cx);
+    assert_eq!(
+        fs::read_to_string(&note).unwrap(),
+        "zanzibar-lighthouse, twice"
+    );
     let mut folders = vec![reader.desk.home.path().to_path_buf()];
     while let Some(folder) = folders.pop() {
         for entry in fs::read_dir(folder).unwrap().flatten() {
