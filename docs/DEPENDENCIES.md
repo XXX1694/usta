@@ -15,10 +15,8 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | - | - | - | - | - | - |
 | `gpui-kit` | 1.0.0 | 1.100 (docs) | 2026-12-14 | 1 | The only UI dependency. Default features: `gpui-pre`, `component`, `assets`, `x11`, `web-threads`. Pulls `gpui =0.3.0`. Optional features of interest: `tree-sitter` and per-language `tree-sitter-*`, `test-support`, `driver`, `inspector`, `profiler`, `gpui-fast`. |
 | `gpui-webview` | not used | — | 2026-12-14 | — | Considered for the Phase 6 web preview and left out: WKWebView has no CDP (no accessibility snapshot, console or network streams for the agent) and its native child view covers GPUI overlays. The agent's web surface is headless Chrome over a debugging pipe instead (see `docs/PROGRESS.md`, Decisions). |
-| `agent-client-protocol` | 5.9.0 | 1.88 | 2026-12-11 | 3 | Optional: only for the Codex chat view, and for Claude as an explicit opt-in. The default Claude path is the interactive CLI in a PTY plus hooks. Features: `process`, `stdio`. |
+| `agent-client-protocol` | not used | — | 5.10.0 read 2026-12-25 | X | Other agents speak ACP 1 with Usta through `ade-acp`, which reads JSON-RPC itself over `serde_json`. The crate (Apache-2.0) brings `async-process`, `serde_with` and `strum` 0.28 and frames lines without a limit; Usta needs its own limit of 16 MB for a line, the group of processes and the environment of the agent. The names of fields were checked against `agent-client-protocol-schema` 1.26.1, `src/v1`. |
 | `agent-client-protocol-tokio` | not used | — | 2026-04-21 | — | See Deviations. |
-| `agent-client-protocol-rmcp` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Features: `rmcp_3`, `unstable_mcp_over_acp`. Requires `rmcp ^3.4.0`. |
-| `agent-client-protocol-polyfill` | 5.9.0 | 1.88 | 2026-12-11 | 6 | Only if the Claude adapter does not advertise MCP-over-ACP. |
 | `security-framework`, `core-foundation` | 3.7.0, 0.10.1 | 1.85, 1.65 | checked 2026-12-25 with `cargo info` | N | macOS only, `ade-host`: whose signature a caller carries (`SecCode` by its audit token). `SecCodeCopySigningInformation` is missing there and declared in `signature.rs`. Both were in the lock file through other crates. MIT OR Apache-2.0. |
 | `polling` | 3.12.0 | 1.85 | version `alacritty_terminal` locks, checked 2026-12-25 with `cargo info` | N | In use in `ade-terminal`: the host waits for the bytes and the end of a program it holds. Apache-2.0 OR MIT. |
 | `rmcp` | =3.16.0 | 1.88 | 2026-12-17 | 6 | In use in `ade-mcp`: a hand-written `ServerHandler` over stdio. `default-features = false`, features `server`, `transport-io` (`client` in dev-dependencies for the in-process tests); the `macros` feature is not needed. Licence Apache-2.0. Pulls `tokio-stream`, `serde_path_to_error`. |
@@ -68,7 +66,7 @@ No source of another project was copied, so there is no new notice. The client f
 
 ## Deviations from the roadmap
 
-- **`agent-client-protocol-tokio` is obsolete.** Its latest release is 0.11.1 (2026-04-21) and it requires `agent-client-protocol ^0.11.1`, so it cannot be combined with 5.9.0. Since then the main crate gained its own `process` and `stdio` features (verified in the 5.9.0 source: `Cargo.toml` `[features]`, `src/lib.rs:254-277`). Phase 3 uses `agent-client-protocol = { version = "5.9.0", features = ["process", "stdio"] }` instead.
+- **No crate for ACP.** The roadmap names `agent-client-protocol`; `ade-acp` speaks the protocol itself, see the table.
 - **Guide URLs.** The guides live under `/docs/` on gpui-kit.com (`/docs/coding-guides.md`, `/docs/design-guides.md`, `/docs/getting-started.md`), not at the site root.
 
 ## Non-crate dependencies
