@@ -123,6 +123,7 @@ impl Pool {
         base: Option<&str>,
         leave: impl Fn(&Path),
     ) -> Result<Verdict, GitError> {
+        self.takes_its_own_away(index, path)?;
         if self.has_work(path, base)? {
             return Ok(Verdict::HasWork);
         }
