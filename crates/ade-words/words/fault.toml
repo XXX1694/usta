@@ -547,8 +547,12 @@ en = "Usta stepped back and left everything as they made it. Try again when they
 ru = "Usta отступила и ничего не тронула. Повторите, когда там закончат."
 
 [edits_wait_in_the_stash]
-en = "Usta stepped back. A check had put your unfinished edits aside, they are in git stash. “git stash pop” brings them back."
-ru = "Usta отступила. Ваши незаконченные правки отложила проверка, они в git stash. Вернуть: «git stash pop»."
+en = "Your unfinished edits wait in git stash"
+ru = "Ваши незаконченные правки ждут в git stash"
+
+[a_check_put_them_aside]
+en = "A check hid them, somebody else worked here. “git stash pop” brings them back."
+ru = "Их спрятала проверка, а здесь работали. Вернуть: «git stash pop»."
 
 [merge_is_made_and]
 en = "The merge is made, and somebody went on here"
