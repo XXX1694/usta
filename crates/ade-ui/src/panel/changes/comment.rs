@@ -13,6 +13,7 @@ use crate::fill;
 use crate::folio::{blank, parted};
 use crate::ids;
 use crate::panel::Panel;
+use crate::tips::{self, Tip};
 use crate::tokens::{press, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
@@ -166,6 +167,7 @@ impl Panel {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.offer_draft(target.session, draft, cx);
         });
+        tips::did(Tip::AskAboutALine, cx);
         cx.notify();
     }
 }

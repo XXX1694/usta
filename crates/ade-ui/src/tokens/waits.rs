@@ -1,5 +1,14 @@
 use std::time::Duration;
 
+pub const GIVEN: Duration = Duration::from_millis(600);
+pub const A_SERVER_ANSWERS: Duration = Duration::from_secs(60);
+pub const NOBODY_LOOKS: Duration = Duration::from_secs(600);
+pub const AN_ISSUE_CLOSES: [Duration; 3] = [
+    Duration::from_secs(10),
+    Duration::from_secs(60),
+    Duration::from_secs(300),
+];
+pub const AFTER_A_REFUSAL: Duration = Duration::from_secs(1);
 pub const STILL_LAST: Duration = Duration::from_millis(400);
 pub const COUNTED_AT_ONCE: Duration = Duration::from_millis(50);
 pub const SERVER_AGAIN: Duration = Duration::from_secs(30);
@@ -15,4 +24,5 @@ pub const LIST_HOLDS: Duration = Duration::from_secs(5);
 pub const LIST_LETS_GO: Duration = Duration::from_millis(300);
 pub const HANDS_REST: Duration = Duration::from_millis(400);
 pub const TOAST_PASSES: Duration = Duration::from_secs(6);
+pub const TO_THINK_BETTER: Duration = Duration::from_secs(8);
 pub const SESSION_NOTE: Duration = Duration::from_secs(10);
