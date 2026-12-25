@@ -101,7 +101,10 @@ pub fn queue_note(run: &RunState, limit: Limit) -> String {
         LaneIs::Waiting { why } => Some(format!("{}: {}.", lane.name, why_it_waits(why))),
         _ => None,
     });
-    let lines: Vec<String> = [limit.words()].into_iter().chain(waiting).collect();
+    let lines: Vec<String> = [say::again(&limit.words()).into_owned()]
+        .into_iter()
+        .chain(waiting)
+        .collect();
     lines.join("\n")
 }
 

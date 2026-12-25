@@ -193,6 +193,7 @@ name = "ade-board"
 version = "0.6.0"
 dependencies = [
  "ade-devices",
+ "ade-words",
  "chrono",
  "image",
  "libc",

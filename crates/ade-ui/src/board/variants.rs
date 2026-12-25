@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Role, Stateful};
 
 use super::form::{MOST_VARIANTS, StartForm};
+use super::heard;
 use crate::choice::{Hang, Options, choice};
 use crate::ids;
 use crate::page::{self, Leaf};
@@ -83,7 +84,7 @@ fn variant_row(
             at,
             ("theme", say::board::theme()),
             (variant.theme, &Theme::ALL),
-            |theme| say::board::a_theme(capital(theme.word())),
+            |theme| say::board::a_theme(capital(&say::again(theme.word()))),
             |variant, theme| variant.theme = theme,
             cx,
         ))
@@ -91,7 +92,7 @@ fn variant_row(
             at,
             ("text-size", say::board::text_size()),
             (variant.text_size, &TextSize::ALL),
-            |size| say::board::a_text(capital(size.word())),
+            |size| say::board::a_text(capital(&say::again(size.word()))),
             |variant, size| variant.text_size = size,
             cx,
         ))
@@ -107,7 +108,7 @@ fn variant_row(
             at,
             ("orientation", say::board::orientation()),
             (variant.orientation, &Orientation::ALL),
-            |way| capital(way.word()),
+            |way| capital(&say::again(way.word())),
             |variant, way| variant.orientation = way,
             cx,
         ));
@@ -115,7 +116,7 @@ fn variant_row(
     let name = if words.is_empty() {
         say::board::as_it_is().to_owned()
     } else {
-        capital(&words)
+        capital(&heard::variant(&words))
     };
     let remove = (form.variants.len() > 1).then(|| {
         Button::new(ids::board_variant(at, "remove"))

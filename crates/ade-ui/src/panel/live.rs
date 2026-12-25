@@ -236,7 +236,7 @@ pub(super) fn waiting(
         .cockpit
         .read(cx)
         .missing_device(surface)
-        .map(str::to_owned);
+        .map(|missing| say::again(missing).into_owned());
     let runs_here = !run.is_running() && missing.is_none();
     let help = match missing {
         Some(missing) => Some(

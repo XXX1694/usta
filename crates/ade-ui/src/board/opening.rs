@@ -27,7 +27,11 @@ fn session_of(run: &RunState, cockpit: &Cockpit) -> Option<SessionId> {
 
 fn give(page: &BoardPage, run: &RunState, cx: &App) -> Button {
     let to = session_of(run, page.cockpit.read(cx));
-    let (cockpit, text) = (page.cockpit.clone(), for_the_agent(run));
+    let written = page.desk.read(cx).run(&run.id);
+    let text = written
+        .as_deref()
+        .map_or_else(|| for_the_agent(run), for_the_agent);
+    let cockpit = page.cockpit.clone();
     let button = Button::new(ids::BOARD_GIVE).label(say::board::add_to_message());
     let button = if run.is == RunIs::Failed {
         button.commit(to.is_none(), cx)

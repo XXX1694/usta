@@ -13,6 +13,7 @@ use gpui_kit::{
 use super::desk::{Desk, Place};
 use super::film::{Evidence, Film, Played};
 use super::form::StartForm;
+use super::heard::Heard;
 use super::measure::Grid;
 use super::words::{Cell, cell};
 use super::{evidence, lanes, opening, past, table};
@@ -44,6 +45,7 @@ pub struct BoardPage {
     pub(super) all_earlier: bool,
     form: Entity<StartForm>,
     run: Option<String>,
+    heard: Heard,
     _subscriptions: [Subscription; 2],
 }
 
@@ -73,6 +75,7 @@ impl BoardPage {
             all_earlier: false,
             form,
             run: None,
+            heard: Heard::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -265,6 +268,7 @@ impl Render for BoardPage {
             Place::Start => return self.form.clone().into_any_element(),
             Place::Run(id) => desk.run(id),
         };
+        let run = run.map(|run| self.heard.of(&run));
         let Some(run) = run else {
             return div()
                 .size_full()

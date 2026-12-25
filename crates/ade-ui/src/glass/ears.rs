@@ -75,7 +75,7 @@ impl Screen {
                     continue;
                 };
                 let told = this.update_in(cx, |_, window, cx| {
-                    let message = say::glass::restart_the_device(why);
+                    let message = say::glass::restart_the_device(say::again(&why));
                     let toast = Toast::error(message)
                         .title(say::glass::touch_did_not_reach())
                         .key(ids::PREVIEW_TOUCH_LOST);

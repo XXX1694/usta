@@ -101,7 +101,7 @@ pub(super) fn row(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(SharedString::from(why.clone())),
+                    .child(SharedString::from(say::again(why).into_owned())),
             )
             .child(time(stamped(&past.id))),
     }

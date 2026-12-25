@@ -86,14 +86,15 @@ impl Screen {
         let said = self.said(focused, cx);
         let muted = cx.theme().muted_foreground;
         let source = &self.status().source;
-        let named = source.not_the_best.clone().filter(|_| !self.is_narrow());
+        let named = source.not_the_best.as_deref().filter(|_| !self.is_narrow());
+        let named = named.map(|why| SharedString::from(say::again(why).into_owned()));
         let second = named.map(|why| {
             div()
                 .id(ids::live_source(&self.key))
                 .min_w_0()
                 .truncate()
                 .text_color(fill::idle(cx))
-                .child(SharedString::from(source.name.clone()))
+                .child(SharedString::from(say::again(&source.name).into_owned()))
                 .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
                 .test_support()
         });
@@ -248,7 +249,7 @@ impl Screen {
                 div()
                     .type_meta()
                     .text_color(cx.theme().muted_foreground)
-                    .child(SharedString::from(note.clone())),
+                    .child(SharedString::from(say::again(note).into_owned())),
             )
             .children(restart);
         Some(centred(card))
@@ -262,7 +263,7 @@ impl Screen {
                 .text_center()
                 .type_meta()
                 .text_color(fill::on_bezel(cx))
-                .child(SharedString::from(step.to_owned())),
+                .child(SharedString::from(say::again(step).into_owned())),
         )
     }
 }

@@ -44,7 +44,7 @@ fn note_of(device: &Listed, form: &StartForm, cx: &App) -> String {
     let kind = platform_of(device).map(|kind| platform(kind.word()));
     let kind = kind.unwrap_or_default();
     if !device.ready {
-        return device.about.clone();
+        return say::again(&device.about).into_owned();
     }
     if !form.plays_on(device, cx) {
         return say::board::no_app_for(kind);
@@ -182,7 +182,7 @@ impl StartForm {
             (None, count) if count <= together => say::board::at_once(count),
             (None, _) => say::board::the_rest_waits(together),
         };
-        let note = self.desk.read(cx).limit().words();
+        let note = say::again(&self.desk.read(cx).limit().words()).into_owned();
         let is_starting = self.desk.read(cx).is_starting();
         let label = match count {
             0 => say::board::run_it().to_owned(),
