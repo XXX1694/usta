@@ -51,13 +51,20 @@ pub(crate) fn all() -> Option<Vec<i32>> {
 }
 
 pub(crate) fn is_git(process: i32) -> bool {
-    let mut name = [0_u8; LONGEST_NAME];
+    let name = name_of(process);
+    name == GIT || name.starts_with(HELPER)
+}
+
+fn lives(process: i32) -> bool {
+    !name_of(process).is_empty()
+}
+
+fn name_of(process: i32) -> Vec<u8> {
+    let mut name = vec![0_u8; LONGEST_NAME];
     let room = u32::try_from(LONGEST_NAME).unwrap_or_default();
     let length = unsafe { libc::proc_name(process, name.as_mut_ptr().cast(), room) };
-    let name = &name[..usize::try_from(length)
-        .unwrap_or_default()
-        .min(LONGEST_NAME)];
-    name == GIT || name.starts_with(HELPER)
+    name.truncate(usize::try_from(length).unwrap_or_default());
+    name
 }
 
 pub(crate) fn folder_of(process: i32) -> Option<PathBuf> {
@@ -89,6 +96,6 @@ pub(crate) fn of_group(leader: u32) -> Vec<i32> {
     let room = i32::try_from(MOST_IN_A_GROUP * size_of::<i32>()).unwrap_or_default();
     let count = unsafe { libc::proc_listpgrppids(leader, found.as_mut_ptr().cast(), room) };
     found.truncate(usize::try_from(count).unwrap_or_default());
-    found.retain(|process| *process != 0 && *process != leader);
+    found.retain(|process| *process != 0 && *process != leader && lives(*process));
     found
 }
