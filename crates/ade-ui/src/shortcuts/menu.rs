@@ -8,7 +8,7 @@ use super::text::{LargerText, SmallerText, UsualText};
 use super::{
     GoHome, LookForUpdate, NewSession, NewTask, NextNeedsYou, OpenPalette, OpenSettings,
     PointAtElement, Quit, ShowAbout, ShowBoard, ShowChanges, ShowPreview, ShowTeam, ShowVersions,
-    StopAgent, ToggleCommits, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
+    StopAgent, ToggleBar, ToggleCommits, TogglePanel, ToggleSidebar, ToggleTerminal, anywhere,
 };
 use crate::closed;
 use crate::offscreen;
@@ -113,6 +113,7 @@ pub fn menus() -> Vec<Menu> {
                 MenuItem::action(say::menu::commits(), ToggleCommits),
                 MenuItem::action(say::menu::side_panel(), TogglePanel),
                 MenuItem::action(say::menu::terminal(), ToggleTerminal),
+                MenuItem::action(say::commands::hide_or_show_the_bar(), ToggleBar),
                 MenuItem::separator(),
                 MenuItem::action(say::menu::changes(), ShowChanges),
                 MenuItem::action(say::menu::preview(), ShowPreview),

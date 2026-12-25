@@ -2,11 +2,7 @@ use gpui_kit::{Pixels, px};
 
 use super::scale::{Size, at};
 
-pub const ROW: Size = at(52.);
-pub const ROW_TWO: Size = at(84.);
 pub const BUTTON: Size = at(26.);
-pub const NARROW: Pixels = px(240.);
-pub const REASON: Size = at(300.);
 pub const OUTLINE: Pixels = px(2.5);
 pub const WING: Size = at(720.);
 pub const WING_ROOM: Pixels = px(200.);

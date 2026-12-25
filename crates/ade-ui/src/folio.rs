@@ -12,10 +12,9 @@ use crate::tokens::{Type, drop_to_baseline, face, sheet, size, space};
 
 pub use crate::tokens::folio as measure;
 
-pub fn aside(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
+fn aside(text: impl Into<SharedString>, beside: Pixels, line: Pixels, ink: Hsla) -> Div {
     div()
         .w_full()
-        .text_right()
         .type_note()
         .top((line - size::META_LINE) / 2. + drop_to_baseline(face::NOTE, beside))
         .text_color(ink)
@@ -158,9 +157,10 @@ pub fn slip(cx: &App) -> Div {
 pub fn parted(yes: impl IntoElement, no: Option<AnyElement>) -> Div {
     h_flex()
         .w_full()
-        .gap(space::S3)
+        .flex_wrap()
+        .gap_x(space::S1)
+        .gap_y(space::S2)
         .child(yes)
-        .child(div().flex_1())
         .children(no)
 }
 

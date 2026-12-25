@@ -223,7 +223,7 @@ impl StartForm {
                     .child(SharedString::from(trouble))
                     .test_support()
             }));
-        leaf.row(None, body).pt(paper::SECTION)
+        leaf.row(body).pt(paper::SECTION)
     }
 
     fn earlier(&self, leaf: Leaf, cx: &Context<Self>) -> Option<Div> {

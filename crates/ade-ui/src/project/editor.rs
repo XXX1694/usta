@@ -239,10 +239,7 @@ pub(super) fn editor(
     };
     v_flex()
         .w_full()
-        .child(
-            leaf.row(None, div().type_title().child(title))
-                .pt(paper::SECTION),
-        )
+        .child(leaf.row(div().type_title().child(title)).pt(paper::SECTION))
         .child(page::field(
             leaf,
             say::project::name(),
@@ -265,7 +262,7 @@ pub(super) fn editor(
             None,
             cx,
         ))
-        .child(leaf.row(None, end).pt(space::S6))
+        .child(leaf.row(end).pt(space::S6))
         .into_any_element()
 }
 

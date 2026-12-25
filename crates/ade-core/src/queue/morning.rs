@@ -1,9 +1,11 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::{PlanSpent, QueueReason, QueueRun, QueueStep, QueuedTask, TaskCheck};
+use super::{PlanSpent, QueueReason, QueueRun, QueueStep, QueuedTask, Stretch, TaskCheck};
 use crate::ids::QueueTaskId;
 use crate::proof::{Proof, Tone};
+
+const LONGEST_FINDING: usize = 400;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -26,6 +28,7 @@ pub enum Notice {
     WentOnAfterAFall,
     SharedItsFolder,
     LeftACommand,
+    ChangedNothing(Option<String>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -53,6 +56,8 @@ pub struct Morning {
     pub notices: Vec<Notice>,
     #[serde(default)]
     pub cost: Cost,
+    #[serde(default)]
+    pub stretches: Vec<Stretch>,
     pub made_at: DateTime<Utc>,
 }
 
@@ -62,6 +67,8 @@ pub struct Facts<'a> {
     pub private_files: Vec<String>,
     pub was_alone: bool,
     pub left_a_command: bool,
+    pub changed_nothing: bool,
+    pub said: Option<String>,
 }
 
 fn cost_of(runs: &[QueueRun], was_alone: bool, now: DateTime<Utc>) -> Cost {
@@ -83,6 +90,16 @@ fn cost_of(runs: &[QueueRun], was_alone: bool, now: DateTime<Utc>) -> Cost {
         weekly: whole(|run| run.weekly),
         was_alone,
     }
+}
+
+fn first_words(said: &str) -> Option<String> {
+    let bare = |line: &str| {
+        let line = line.trim().trim_start_matches(['#', '>', '-', '*', ' ']);
+        line.replace("**", "").replace('`', "")
+    };
+    let mut lines = said.lines().map(bare);
+    let first = lines.find(|line| line.chars().any(char::is_alphanumeric))?;
+    Some(first.chars().take(LONGEST_FINDING).collect())
 }
 
 fn outcome_of(task: &QueuedTask, proof: Option<&Proof>) -> Outcome {
@@ -128,6 +145,10 @@ impl Morning {
         if facts.left_a_command {
             notices.push(Notice::LeftACommand);
         }
+        if facts.changed_nothing && task.step == QueueStep::Done {
+            let said = facts.said.as_deref().and_then(first_words);
+            notices.push(Notice::ChangedNothing(said));
+        }
         if proof.as_ref().is_some_and(|proof| proof.shared) {
             notices.push(Notice::SharedItsFolder);
         }
@@ -137,14 +158,15 @@ impl Morning {
             reason: task.reason.clone(),
             notices,
             cost: cost_of(facts.runs, facts.was_alone, now),
+            stretches: facts.runs.iter().map(|run| run.stretch(now)).collect(),
             proof,
             made_at: now,
         }
     }
 
     pub fn left_only_words(&self) -> bool {
-        let changed_nothing = |proof: &Proof| proof.changes.is_empty();
-        let has_no_changes = self.proof.as_ref().is_some_and(changed_nothing);
+        let changed_nothing = |notice: &Notice| matches!(notice, Notice::ChangedNothing(_));
+        let has_no_changes = self.notices.iter().any(changed_nothing);
         let is_worth_a_look = |notice: &Notice| {
             matches!(
                 notice,
@@ -202,6 +224,8 @@ mod tests {
             private_files: Vec::new(),
             was_alone: true,
             left_a_command: false,
+            changed_nothing: false,
+            said: None,
         }
     }
 
@@ -254,6 +278,9 @@ mod tests {
             ]
         );
         assert_eq!(morning.cost.seconds, 600);
+        let lasted = morning.stretches.iter();
+        let lasted: Vec<_> = lasted.map(|it| it.ended_at - it.began_at).collect();
+        assert_eq!(lasted, [TimeDelta::minutes(5); 2]);
         assert_eq!(morning.cost.dollars, Some(0.75));
         assert_eq!(
             morning.cost.five_hour,
@@ -262,6 +289,28 @@ mod tests {
                 to: Some(20)
             }
         );
+    }
+
+    #[test]
+    fn who_changed_nothing_leaves_what_it_said() {
+        let now = time::now();
+        let facts = || Facts {
+            changed_nothing: true,
+            said: Some("\n## **Two packages** have `known` holes.\nThe rest is fresh.".to_owned()),
+            ..with(Vec::new())
+        };
+        let morning = Morning::of(&done(), facts(), now);
+        let said = Some("Two packages have known holes.".to_owned());
+        assert!(morning.notices.contains(&Notice::ChangedNothing(said)));
+        assert!(morning.left_only_words());
+        let mut asks = done();
+        asks.reason = Some(QueueReason::AsksInWords);
+        assert!(
+            !Morning::of(&asks, facts(), now).left_only_words(),
+            "it asks"
+        );
+        let changed = Morning::of(&done(), with(vec![proof(true, false)]), now);
+        assert!(!changed.left_only_words());
     }
 
     #[test]

@@ -77,8 +77,8 @@ signs = ["#7eb2ff", "#c0a0ff", "#fd8bd0", "#a6ba54"]
 
 [team]
 works_share = 0.35
-held = "#5a5a5a"
-done = "#3d3d3d"
+held = "#474747"
+done = "#333333"
 waited = "#2a2a2a"
 future = "#1c1c1c"
 wire = "#8a8a8a"

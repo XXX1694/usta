@@ -121,6 +121,7 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
                  DROP TABLE queue_sends;
                  DROP TABLE queue_runs;
                  DROP TABLE queue_tasks;
+                 DROP TABLE queue_routines;
                  DROP TABLE queue_state;
                  DROP TABLE plan_seen;
                  ALTER TABLE trace_events DROP COLUMN fact;
@@ -163,7 +164,7 @@ fn an_older_store_with_duplicate_folders_keeps_the_oldest_project_and_its_sessio
 
     let store = Store::open(&path).unwrap();
 
-    assert_eq!(store.schema_version().unwrap(), 18);
+    assert_eq!(store.schema_version().unwrap(), 19);
     assert_eq!(names(&store), ["ledger", "atlas"]);
     let moved = store.session(on_copy.id).unwrap().unwrap();
     assert_eq!(moved.project_id, Some(oldest.id));

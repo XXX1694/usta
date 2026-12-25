@@ -15,7 +15,6 @@ pub(super) struct Life {
     turns: HashMap<SessionId, Turn>,
     blinks: HashMap<SessionId, Blink>,
     pub(super) wins: HashMap<SessionId, Win>,
-    pub(super) proof_open: Option<SessionId>,
     pub(super) looks_open: Option<Entity<Judging>>,
 }
 

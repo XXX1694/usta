@@ -34,6 +34,7 @@ pub(super) struct Plate {
 enum Side {
     OverTheChat,
     Under(Bounds<Pixels>),
+    AtTheBar(Bounds<Pixels>, Pixels),
 }
 
 impl Plate {
@@ -154,9 +155,7 @@ fn body(member: &Member, around: &Around<'_>, cx: &App) -> AnyElement {
     let (soft, quiet) = (fill::soft(cx), theme.muted_foreground);
     let key = member.key();
     let urgent = around.urgent(member);
-    let is_told_in_the_row = urgent
-        .as_ref()
-        .is_some_and(|urgent| urgent.is_asked || around.turn.share < 1.0);
+    let is_told_in_the_row = urgent.is_some() && !around.is_a_score;
     let act = urgent.as_ref().map(words::Urgent::whole);
     let act = act.unwrap_or_else(|| words::now(member, around.cast));
     let act = (!is_told_in_the_row).then(|| line(now_icon(member), act, soft, cx));
@@ -266,6 +265,9 @@ impl TeamView {
         window: &Window,
         cx: &App,
     ) -> Option<Side> {
+        if around.is_a_score {
+            return Some(Side::AtTheBar(row, px(around.lanes.left)));
+        }
         if !self.is_a_card_in_the_chat(around.picture, cx) {
             return Some(Side::OverTheChat);
         }
@@ -308,6 +310,10 @@ impl TeamView {
                 .attach(rows, Anchor::BottomLeft)
                 .anchor(Anchor::TopLeft)
                 .offset(point(px(text_left(0)), space::S1)),
+            Side::AtTheBar(row, left) => anchored()
+                .attach(row, Anchor::BottomLeft)
+                .anchor(Anchor::TopLeft)
+                .offset(point(left, space::S1)),
         };
         let plate = plate.child(div().opacity(share).child(body(member, around, cx)));
         Some(deferred(plate).into_any_element())

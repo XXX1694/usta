@@ -49,6 +49,7 @@ const HELD_AT: i64 = 1_797_935_076;
 pub enum Scene {
     Chat,
     ChatStart,
+    ChatSent,
     Home,
     HomeAway,
     Queue,
@@ -82,6 +83,7 @@ pub enum Scene {
     PrTalk,
     PrMerged,
     PrForm,
+    Road,
     Looks,
 }
 
@@ -93,12 +95,14 @@ pub struct Staged {
     pub left_at: Option<DateTime<Utc>>,
     pub player: Player,
     pub returns: Returns,
+    pub task: Option<&'static str>,
 }
 
 impl Scene {
-    pub const ALL: [Scene; 36] = [
+    pub const ALL: [Scene; 38] = [
         Scene::Chat,
         Scene::ChatStart,
+        Scene::ChatSent,
         Scene::Home,
         Scene::HomeAway,
         Scene::Queue,
@@ -132,6 +136,7 @@ impl Scene {
         Scene::PrTalk,
         Scene::PrMerged,
         Scene::PrForm,
+        Scene::Road,
         Scene::Looks,
     ];
 
@@ -139,6 +144,7 @@ impl Scene {
         match self {
             Scene::Chat => "chat",
             Scene::ChatStart => "chat-start",
+            Scene::ChatSent => "chat-sent",
             Scene::Home => "home",
             Scene::HomeAway => "home-away",
             Scene::Queue => "queue",
@@ -172,6 +178,7 @@ impl Scene {
             Scene::PrTalk => "pr-talk",
             Scene::PrMerged => "pr-merged",
             Scene::PrForm => "pr-form",
+            Scene::Road => "road",
             Scene::Looks => "looks",
         }
     }
@@ -213,7 +220,12 @@ impl Scene {
     pub fn has_a_pr(self) -> bool {
         matches!(
             self,
-            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm
+            Scene::PrFailed
+                | Scene::PrGreen
+                | Scene::PrTalk
+                | Scene::PrMerged
+                | Scene::PrForm
+                | Scene::Road
         )
     }
 
@@ -225,6 +237,7 @@ impl Scene {
         match self {
             Scene::Chat => &splits::ROLE,
             Scene::ChatStart => &others::JUST_STARTED,
+            Scene::ChatSent => &others::GIVEN_AT_ONCE,
             Scene::Home | Scene::HomeAway => &others::PAYMENTS,
             Scene::Queue | Scene::Morning => &splits::ROLE,
             Scene::Win => &rested::WINNING,
@@ -251,6 +264,10 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
+                &rested::SENT
+            }
+            Scene::Road => &rested::ON_THE_ROAD,
             Scene::PrFailed
             | Scene::PrGreen
             | Scene::PrTalk
@@ -310,6 +327,7 @@ impl Scene {
             left_at: is_away.then(|| now - left),
             player: Player::new(tellers, lead, star.cues),
             returns,
+            task: (self == Scene::ChatSent).then_some(star.prompt),
         }
     }
 }

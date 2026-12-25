@@ -5,6 +5,7 @@
 - In the morning Home says what is done, what was checked and what was not, with the time, the price and the diff.
 - After a used up limit, a lost network and a crash the queue goes on by itself. Without a network nothing new begins.
 - A question waits in its card for twelve hours.
+- A project Claude was never opened in says so in the task form and over the queue, with a button that opens it: its question about trust would stop the whole night.
 - A restart for an update stops the agents it says it stops, also those that only stand.
 - "Undo" of a return touches nothing when the files could not be compared, and Enter goes back.
 
@@ -24,6 +25,8 @@
 - What Usta may type by itself is a type, `OwnWords`: a task, `continue`, a message the person put ahead. `ways.rs` holds the list.
 - A resumed conversation counts its price from nothing, so `spending.rs` is told when a run began (`TaskSession::counts_from`).
 - Whether Claude Code honours a hook timeout of twelve hours was not seen live. If it does not, the menu stays in the terminal without an end.
+- Trust follows the git root, and only a person gives it. `cockpit/unopened.rs` reads it in the background (`ade_bridge::greeting`) when the form opens, a task comes, the window is back or an agent stops greeting. The text of the form waits in `Unopened::draft` while Claude is opened.
+- `tests/all/live_night.rs` sleeps: it runs the real Claude Code over a folder a person trusts (`USTA_LIVE_GROUND`, `USTA_LIVE_HOST`) and stops at the question of trust.
 
 ## Design
 

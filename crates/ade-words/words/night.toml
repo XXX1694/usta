@@ -1,0 +1,45 @@
+[night]
+en = "Night"
+ru = "Ночь"
+
+[limit_until]
+with = ["at"]
+en = "limit until {at}"
+ru = "лимит до {at}"
+
+[now]
+en = "now"
+ru = "сейчас"
+
+[waits_since]
+with = ["at"]
+en = "Waiting since {at}"
+ru = "Ждёт ответа с {at}"
+
+[waits]
+en = "Needs you"
+ru = "Ждёт вас"
+
+[works]
+en = "Working"
+ru = "Работает"
+
+[proven]
+en = "Checked"
+ru = "Проверена"
+
+[not_proven]
+en = "Not checked"
+ru = "Не проверена"
+
+[failed]
+en = "Failed"
+ru = "Не вышла"
+
+[stopped]
+en = "Stopped"
+ru = "Остановлена"
+
+[skipped]
+en = "Skipped"
+ru = "Пропущена"

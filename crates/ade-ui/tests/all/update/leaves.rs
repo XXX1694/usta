@@ -12,8 +12,8 @@ fn a_restart_leaves_no_agent_to_the_old_host(cx: &mut TestAppContext) {
     let (_, process) = an_agent(&there, false, cx);
     cx.update(|_, cx| quit::agents_live_at(there.host.clone().unwrap(), cx));
     let stand = Stand::with(Way::Itself, cx);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
+    click(ids::BAR_VERSION, cx);
     assert!(!asks(cx), "it only stands there");
     assert_eq!(stand.begun(), 1);
     passes(1, cx);
@@ -27,8 +27,8 @@ fn a_restart_stops_who_works_as_it_says(cx: &mut TestAppContext) {
     let (_, process) = an_agent(&there, true, cx);
     cx.update(|_, cx| quit::agents_live_at(there.host.clone().unwrap(), cx));
     let stand = Stand::with(Way::Itself, cx);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
-    click(ids::SIDEBAR_RELEASE_ACT, cx);
+    click(ids::BAR_VERSION, cx);
+    click(ids::BAR_VERSION, cx);
     assert!(asks(cx));
     assert!(lives(&process), "nothing stops before the answer");
     click(ids::QUESTION_OTHER, cx);

@@ -98,10 +98,6 @@ ru = "Файлы и команды"
 en = "Add files…"
 ru = "Добавить файлы…"
 
-[work_until_it_is]
-en = "Work until it is done: /goal"
-ru = "Работать, пока не будет готово: /goal"
-
 [permissions]
 en = "Permissions"
 ru = "Разрешения"
@@ -109,6 +105,10 @@ ru = "Разрешения"
 [effort]
 en = "Effort"
 ru = "Глубина"
+
+[model_effort_permissions]
+en = "Model, effort, permissions"
+ru = "Модель, глубина, разрешения"
 
 [enter_applies]
 en = "Enter applies"
@@ -466,14 +466,6 @@ ru = "Шагов не видно"
 en = "All done"
 ru = "Всё сделано"
 
-[compact]
-en = "Compact"
-ru = "Сжать"
-
-[context_is_filling_up]
-en = "Context is filling up: /compact"
-ru = "Контекст заполняется: /compact"
-
 [conversation]
 en = "Conversation"
 ru = "Разговор"
@@ -526,16 +518,6 @@ with = ["time"]
 en = "Nothing for {time}. It may still think, or ask something in its terminal."
 ru = "Тишина уже {time}. Возможно, он ещё думает или спрашивает о чём-то в терминале."
 
-[tokens_of]
-with = ["used", "all"]
-en = "{used} of {all} tokens"
-ru = "{used} из {all} токенов"
-
-[context_share]
-with = ["n"]
-en = "Context {n}%"
-ru = "Контекст {n}%"
-
 [run_a_command]
 with = ["command"]
 en = "Run {command}"
@@ -574,10 +556,3 @@ ru = "Цель, в работе"
 en = "Over 4,000 characters"
 ru = "Больше 4000 знаков"
 
-[model_command]
-en = "Model: /model"
-ru = "Модель: /model"
-
-[effort_command]
-en = "Effort: /effort"
-ru = "Глубина: /effort"

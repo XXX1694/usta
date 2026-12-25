@@ -14,7 +14,7 @@ pub(crate) use asks::{
 pub(crate) use files::told_by_its_file;
 pub(crate) use line::{PrLine, PrOther, PrStep, name_of};
 pub use mood::PrMood;
-pub(crate) use sign::sign;
+pub(crate) use sign::{PrSign, sign};
 
 pub(crate) fn doors_of_this_mac(shell: impl Into<PathBuf>) -> OnThisMac {
     OnThisMac::new(shell, ade_git::is_in_the_history)
