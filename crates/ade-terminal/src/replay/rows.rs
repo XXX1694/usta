@@ -65,8 +65,9 @@ fn end_of(row: &Row<Cell>) -> usize {
     last.map_or(0, |last| last + 1)
 }
 
-pub(super) fn write(pen: &mut Pen, grid: &Grid<Cell>) {
-    let (first, last) = (grid.topmost_line(), grid.bottommost_line());
+pub(super) fn write(pen: &mut Pen, grid: &Grid<Cell>, history: usize) {
+    let kept = i32::try_from(history.min(grid.history_size())).unwrap_or(i32::MAX);
+    let (first, last) = (Line(-kept), grid.bottommost_line());
     let mut goes_on = false;
     let mut line = first;
     while line <= last {

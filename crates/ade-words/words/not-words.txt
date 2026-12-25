@@ -1,7 +1,9 @@
 # english on purpose
 ade-bench/
+ade-bridge/src/doorstep.rs
 ade-bridge/src/falls_tests.rs
 ade-core/src/demo
+ade-core/src/disk.rs
 ade-core/src/journal
 ade-core/src/proof/
 ade-core/src/store
@@ -13,6 +15,12 @@ ade-devices/src/demo
 ade-draw/src/ask
 ade-draw/src/mermaid
 ade-draw/src/picture.rs
+ade-host/src/files.rs
+ade-host/src/frame.rs
+ade-host/src/seats.rs
+ade-host/src/serve.rs
+ade-host/src/signature.rs
+ade-host/src/windows.rs
 ade-mcp/
 ade-terminal/
 ade-ui/src/about/details.rs
@@ -111,6 +119,7 @@ ade-git/src/error.rs
 ade-git/src/foresight.rs
 ade-git/src/halfway.rs
 ade-git/src/history/
+ade-git/src/join/
 ade-git/src/only_here/
 ade-git/src/patch.rs
 ade-git/src/pull.rs
@@ -119,6 +128,7 @@ ade-git/src/remote.rs
 ade-git/src/snag.rs
 ade-git/src/snapshot.rs
 ade-git/src/undo.rs
+ade-host/src/main.rs
 ade-project/src/concern.rs
 ade-project/src/config.rs
 ade-project/src/detect.rs
@@ -145,7 +155,6 @@ ade-ui/src/field/
 ade-ui/src/first_tasks.rs
 ade-ui/src/glass/
 ade-ui/src/history.rs
-ade-ui/src/home/
 ade-ui/src/marks.rs
 ade-ui/src/panel/
 ade-ui/src/prefs.rs
@@ -156,11 +165,12 @@ ade-ui/src/terminal/
 ade-ui/src/toasts.rs
 ade-ui/src/turning.rs
 ade-ui/src/widgets.rs
-ade-git/src/join/
 # single texts
 Usta
 Claude Code
 Codex
+Claude Code 2.1.357
+Claude Pro
 {:.0} px
 sudo xcodebuild -license
 sudo xcode-select --switch /Applications/Xcode.app
@@ -189,3 +199,4 @@ keeping the old history
 going back to the copy
 Library/Logs/Usta
 Library/Application Support/Usta
+--exclude-from={LIST}

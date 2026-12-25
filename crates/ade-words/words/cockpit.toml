@@ -58,22 +58,6 @@ ru = "Сливать нечего"
 en = "It did not answer in four seconds."
 ru = "Не ответила за четыре секунды."
 
-[needs_you]
-en = "Needs you"
-ru = "Ждёт вас"
-
-[working]
-en = "Working"
-ru = "Работает"
-
-[ready_for_review]
-en = "Ready for review"
-ru = "Можно смотреть"
-
-[idle]
-en = "Idle"
-ru = "Простаивает"
-
 [session_history_could_not]
 en = "The session history could not be read"
 ru = "История сессий не прочиталась"

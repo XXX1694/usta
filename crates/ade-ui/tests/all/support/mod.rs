@@ -10,6 +10,7 @@ pub mod keys;
 pub mod mac;
 pub mod newcomer;
 pub mod pointer;
+pub mod release_yard;
 pub mod repo;
 pub mod review;
 pub mod scripted;
@@ -26,8 +27,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, Project, SessionId, SessionTask,
-    Stage, Surface, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
+    AgentStatus, BusEvent, BusRecv, BusSubscription, DiffStat, EventBus, Project, SessionId,
+    SessionTask, Stage, Surface, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload,
+    UserReply,
 };
 use ade_ui::terminal::TerminalView;
 use ade_ui::{Shell, look, quit};
@@ -81,7 +83,21 @@ fn open_rooted(
         .borrow_mut()
         .take()
         .expect("the window built its shell");
+    starts_no_real_agent(&shell, cx);
     (shell, cx)
+}
+
+const SHELL_WITHOUT_AGENTS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/shell-without-agents"
+);
+
+fn starts_no_real_agent(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    cockpit(shell, cx).update(cx, |cockpit, cx| {
+        cockpit
+            .terminals()
+            .update(cx, |terminals, _| terminals.set_shell(SHELL_WITHOUT_AGENTS));
+    });
 }
 
 pub fn feed(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<BusEvent>) {
@@ -108,10 +124,21 @@ pub fn project(name: &str) -> Project {
 }
 
 pub fn session(project: &Project, title: &str, status: AgentStatus) -> TaskSession {
+    let mut step = SessionTask::new("First step");
+    let mut diff = DiffStat::default();
+    if status == AgentStatus::ReadyForReview {
+        step.state = TaskState::Done;
+        diff = DiffStat {
+            added: 12,
+            removed: 3,
+            files: 1,
+        };
+    }
     TaskSession::new(title, "Do the thing", project.root.clone())
         .with_project(project.id)
         .with_agent_status(status)
-        .with_tasks(vec![SessionTask::new("First step")])
+        .with_tasks(vec![step])
+        .with_diff(diff)
 }
 
 pub fn trace(session: &TaskSession, kind: TraceKind, summary: &str) -> TraceEvent {
@@ -171,12 +198,7 @@ pub fn quitting_warns(cockpit: &Entity<ade_ui::cockpit::Cockpit>, cx: &App) -> O
 pub fn use_plain_shell(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     cx.executor().allow_parking();
     cx.update(|_, cx| ade_ui::terminal::bind_keys(cx));
-    let cockpit = cockpit(shell, cx);
-    cockpit.update(cx, |cockpit, cx| {
-        cockpit
-            .terminals()
-            .update(cx, |terminals, _| terminals.set_shell("/bin/sh"));
-    });
+    starts_no_real_agent(shell, cx);
 }
 
 const ONLY_A_HANG_TAKES: std::time::Duration = std::time::Duration::from_secs(120);

@@ -1,7 +1,6 @@
 use ade_core::TraceEvent;
 use ade_core::asked::revealed;
-
-const SUBAGENT: &str = "A subagent";
+use ade_words as say;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Asker {
@@ -22,7 +21,7 @@ impl Asker {
                 name: short
                     .map(|short| revealed(&short).into_owned())
                     .filter(|short| !short.eq_ignore_ascii_case(main))
-                    .unwrap_or_else(|| SUBAGENT.to_owned()),
+                    .unwrap_or_else(|| say::cards::a_subagent().to_owned()),
                 kind: Some(kind.to_owned()),
                 task: launch.map(|launch| launch.summary.clone()),
             },

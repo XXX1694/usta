@@ -135,6 +135,18 @@ pub fn pulse(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("pulse", id.to_string()), place))
 }
 
+pub fn home_section(name: &'static str) -> ElementId {
+    scoped("home-section", name.to_owned())
+}
+
+pub fn home_more(name: &'static str) -> ElementId {
+    scoped("home-more", name.to_owned())
+}
+
+pub fn home_more_line(name: &'static str) -> ElementId {
+    scoped("home-more-line", name.to_owned())
+}
+
 pub fn home_card(id: SessionId) -> ElementId {
     scoped("home-card", id.to_string())
 }

@@ -135,6 +135,7 @@ fn one_click_on_an_option_answers_a_question_and_only_once(cx: &mut TestAppConte
                 "Explain how to enrol".to_owned(),
             ],
             answer: None,
+            about: Vec::new(),
         },
     );
     let card = question.id;
@@ -186,6 +187,7 @@ fn skipping_a_question_sends_a_skip(cx: &mut TestAppContext) {
             question: "Which store should hold the token?".to_owned(),
             options: vec!["Keychain".to_owned(), "Encrypted file".to_owned()],
             answer: None,
+            about: Vec::new(),
         });
     let card = question.id;
     events.push(BusEvent::Trace(Arc::new(question)));

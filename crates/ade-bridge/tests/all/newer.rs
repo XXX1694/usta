@@ -41,7 +41,7 @@ async fn played(name: &str, change: impl Fn(&mut Value)) -> Vec<Shown> {
     let mut rig = rig().await;
     for mut step in fixture(name) {
         change(&mut step.body);
-        let (port, token) = (rig.bridge.port(), rig.bridge.token().to_owned());
+        let (port, token) = (rig.bridge.port().unwrap(), rig.bridge.token());
         let session = rig.session.id.to_string();
         let (path, body) = (rig.path(&step), step.body.to_string());
         let mut request = tokio::spawn(async move {

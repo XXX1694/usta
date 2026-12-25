@@ -31,6 +31,7 @@ fn ink(body: Hsla, cx: &App) -> Ink {
         body,
         spark: mix(theme.foreground, theme.ring, share::SPARK),
         glow: theme.success,
+        is_dense: false,
     }
 }
 
@@ -91,6 +92,7 @@ pub fn toiling_mark(
         Toil::Thinks | Toil::Waits | Toil::Checks if !cx.look().is_dark => Ink {
             body: fill::idle(cx),
             spark: cx.look().accent.mark,
+            is_dense: true,
             ..ink
         },
         _ => ink,

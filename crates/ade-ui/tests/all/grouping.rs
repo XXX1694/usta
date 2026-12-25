@@ -5,7 +5,7 @@ use ade_core::{
     AgentStatus, BusEvent, Cause, GateStatus, Limit, PlanUsage, Project, SessionId, TaskSession,
     ToolStatus, TraceKind, TracePayload, Trouble, time,
 };
-use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, home_sections, is_moving, sidebar_groups};
+use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, is_moving, sidebar_groups};
 use ade_ui::ids;
 use chrono::TimeDelta;
 use gpui_kit::test::TestWindowExt;
@@ -41,37 +41,6 @@ fn state_of(harbor: &Project, sessions: &[TaskSession]) -> CockpitState {
         state.apply(&BusEvent::Session(Arc::new(session.clone())), &mut changes);
     }
     state
-}
-
-#[test]
-fn home_puts_what_needs_you_first() {
-    let harbor = project("harbor_app");
-    let sessions = every_status(&harbor);
-    let state = state_of(&harbor, &sessions);
-
-    let layout: Vec<(HomeKey, Vec<String>)> = home_sections(&state)
-        .into_iter()
-        .map(|section| {
-            let titles = section
-                .sessions
-                .iter()
-                .map(|session| session.title.clone())
-                .collect();
-            (section.key, titles)
-        })
-        .collect();
-    assert_eq!(
-        layout,
-        [
-            (
-                HomeKey::NeedsYou,
-                vec!["Failed checks".to_owned(), "Asking header".to_owned()]
-            ),
-            (HomeKey::Working, vec!["Busy picker".to_owned()]),
-            (HomeKey::Review, vec!["Ready unlock".to_owned()]),
-            (HomeKey::Idle, vec!["Idle tidy-up".to_owned()]),
-        ]
-    );
 }
 
 #[test]
@@ -114,7 +83,7 @@ fn a_session_goes_up_when_it_asks_and_the_others_keep_their_order() {
 }
 
 #[test]
-fn a_session_at_its_limit_stands_among_those_that_work() {
+fn a_session_at_its_limit_rests_in_its_project_until_the_limit_is_over() {
     let harbor = project("harbor_app");
     let mut limited = session(&harbor, "Image cache", AgentStatus::NeedsYou);
     let limit = Trouble::new(Cause::Limit(Limit::FiveHour));
@@ -124,7 +93,8 @@ fn a_session_at_its_limit_stands_among_those_that_work() {
         let state = state_of(&harbor, std::slice::from_ref(session));
         sidebar_groups(&state, &[])[0].key
     };
-    assert_eq!(key(&limited), GroupKey::Working);
+    assert_eq!(key(&limited), GroupKey::Project(harbor.id));
+    assert_eq!(HomeKey::of(&limited), HomeKey::Idle);
     limited.trouble = limited.trouble.map(|limit| limit.resetting(at(-1)));
     assert_eq!(key(&limited), GroupKey::NeedsYou);
 }
@@ -289,11 +259,9 @@ fn failed_checks_are_told_the_same_way_everywhere() {
         sessions.into_iter().map(|session| session.id).collect()
     };
 
-    let home = home_sections(&state).remove(0);
-    assert_eq!(
-        (home.key, ids(home.sessions)),
-        (HomeKey::NeedsYou, failing.to_vec())
-    );
+    let mut on_home = state.on_home();
+    on_home.retain(|session| HomeKey::of(session) == HomeKey::NeedsYou);
+    assert_eq!(ids(on_home), failing);
     assert_eq!(state.needs_you_count(), 2);
     assert_eq!(ids(state.pending()), failing);
     let mut groups = sidebar_groups(&state, &[]).into_iter();

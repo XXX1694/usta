@@ -1,3 +1,5 @@
+mod stands;
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -5,16 +7,17 @@ use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, BusRecv, BusSubscription, EventBus, Project, QuestionAnswer, SessionId,
-    Stage, TaskSession, TraceEvent, TraceKind, TracePayload, UserReply,
+    SessionTask, Stage, TaskSession, TaskState, TraceEvent, TraceKind, TracePayload, UserReply,
 };
 use gpui_kit::base::Root;
+use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, px, size as sized,
 };
 
-use crate::cockpit::CenterView;
-use crate::tokens::size;
+use crate::cockpit::{CenterView, HomeKey};
+use crate::tokens::home;
 use crate::{Shell, ids};
 
 const TICK: Duration = Duration::from_millis(17);
@@ -136,6 +139,7 @@ fn question(session: &TaskSession) -> BusEvent {
         question: "Which port?".to_owned(),
         options: vec!["3000".to_owned(), "8080".to_owned()],
         answer: None,
+        about: Vec::new(),
     };
     asks(session, TraceKind::Question, payload)
 }
@@ -302,12 +306,102 @@ fn who_does_not_ask_is_one_line_and_what_waits_stands_first(cx: &mut TestAppCont
         desk.cx
             .update(|window, _| window.find(line).bounds().size.height)
     };
-    assert_eq!(height(&mut desk), size::ROW_LG);
+    assert_eq!(height(&mut desk), home::LINE);
     desk.cx.simulate_resize(sized(px(880.), px(640.)));
     desk.pass(1);
-    assert_eq!(height(&mut desk), size::ROW_TWO, "its words go below it");
+    assert_eq!(height(&mut desk), home::LINE_TWO, "its words go below it");
     desk.click(ids::home_card(works.id));
     desk.shell.read_with(desk.cx, |shell, cx| {
         assert_eq!(shell.cockpit().read(cx).shown_session(), Some(works.id));
     });
+}
+
+#[gpui_kit::test]
+fn a_section_stands_only_with_somebody_in_it_and_folds_after_six(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let section = |key: HomeKey| ids::home_section(key.name());
+    let working: Vec<TaskSession> = (0..9)
+        .map(|at| desk.session(&format!("Task {at}"), AgentStatus::Working))
+        .collect();
+    desk.hears(working.iter().map(told).collect());
+    desk.pass(RESTED);
+    assert!(desk.sees(section(HomeKey::Working)));
+    assert!(!desk.sees(section(HomeKey::Review)));
+    assert!(!desk.sees(section(HomeKey::Idle)));
+    let shown = |desk: &mut Desk<'_>| {
+        let cards = working.iter().map(|session| ids::home_card(session.id));
+        cards.filter(|card| desk.sees(card.clone())).count()
+    };
+    assert_eq!(shown(&mut desk), 6);
+    let more = ids::home_more(HomeKey::Working.name());
+    desk.click(more.clone());
+    desk.pass(RESTED);
+    assert_eq!(shown(&mut desk), 9);
+    desk.click(more);
+    desk.pass(RESTED);
+    assert_eq!(shown(&mut desk), 6);
+
+    let mut ready = working[0].clone();
+    ready.agent_status = AgentStatus::ReadyForReview;
+    ready.diff.files = 1;
+    desk.hears(vec![told(&ready)]);
+    desk.pass(RESTED);
+    assert!(desk.sees(section(HomeKey::Review)));
+    assert!(desk.sees(ids::home_review(ready.id)), "without a pointer");
+}
+
+#[gpui_kit::test]
+fn a_request_is_told_whole_only_while_few_wait(cx: &mut TestAppContext) {
+    let (mut desk, _, install) = two_who_wait(cx);
+    desk.pass(RESTED);
+    let height = |desk: &mut Desk<'_>| {
+        let card = ids::home_card(install.id);
+        desk.cx
+            .update(|window, _| window.find(card).bounds().size.height)
+    };
+    assert!(height(&mut desk) > home::LINE_TWO, "its command is shown");
+    assert!(desk.sees(ids::home_answer(install.id)));
+    let third = desk.session("Rename it", AgentStatus::NeedsYou);
+    desk.hears(vec![told(&third)]);
+    desk.pass(RESTED);
+    assert_eq!(height(&mut desk), home::LINE);
+    assert!(
+        desk.sees(ids::home_answer(install.id)),
+        "still one step away"
+    );
+}
+
+#[gpui_kit::test]
+fn a_row_of_who_works_tells_the_step_and_what_is_left(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let mut works = desk.session("Uneven splits", AgentStatus::Working);
+    works.tasks = ["Weights", "The form", "Tests"]
+        .map(SessionTask::new)
+        .to_vec();
+    works.tasks[0].state = TaskState::Done;
+    works.tasks[1].state = TaskState::InProgress;
+    works.diff.added = 99;
+    works.diff.removed = 10;
+    works.diff.files = 2;
+    let asks = desk.session("Rename it", AgentStatus::Working);
+    desk.hears(vec![told(&works), told(&asks)]);
+    desk.pass(RESTED);
+    let said = desk.cx.update(|window, _| {
+        let drawn = texts(window);
+        let on_home = drawn
+            .iter()
+            .filter(|text| text.path().contains(&ids::HOME_SCROLL.into()));
+        let said: Vec<String> = on_home.map(|text| text.text().to_owned()).collect();
+        said.join("|")
+    });
+    assert!(said.contains("1/3"), "{said}");
+    let row = ids::session_menu("home", works.id);
+    let name = desk.cx.update(|window, _| {
+        let row = window.find(row);
+        row.label().map(str::to_owned)
+    });
+    assert_eq!(
+        name.as_deref(),
+        Some("Uneven splits, working, step 2 of 3, The form, 99 added, 10 removed")
+    );
 }

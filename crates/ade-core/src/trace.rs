@@ -177,6 +177,8 @@ pub enum TracePayload {
         request_id: String,
         question: String,
         options: Vec<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        about: Vec<String>,
         answer: Option<QuestionAnswer>,
     },
     Drawing {
@@ -328,6 +330,13 @@ impl TraceEvent {
 
     pub fn subagent(&self) -> Option<&str> {
         self.parent_id.map(|_| self.agent.as_str())
+    }
+
+    pub fn is_a_card(&self) -> bool {
+        matches!(
+            self.payload,
+            TracePayload::Permission { .. } | TracePayload::Question { .. }
+        )
     }
 
     pub fn awaits_user(&self) -> bool {
