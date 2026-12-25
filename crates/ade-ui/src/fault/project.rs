@@ -1,3 +1,4 @@
+use ade_words as say;
 use std::path::Path;
 
 use ade_core::ProjectId;
@@ -22,55 +23,58 @@ pub(crate) fn about_place(ground: &Ground, root: &Path) -> Fault {
         Ground::Gone => Fault::new(
             "folder-gone",
             IconName::FolderX,
-            "The project folder is not there",
-            "It was moved, renamed or deleted. Show Usta where it is now.",
+            say::fault::project_folder_is_not,
+            say::fault::it_was_moved_renamed,
         ),
         Ground::DiskAway(disk) => Fault::new(
             "disk-away",
             IconName::Unplug,
-            named("The disk", disk, "is not connected"),
-            "The project is on it. Connect it, and Usta goes on by itself.",
+            {
+                let disk = short(disk);
+                move || say::fault::disk_not_connected(&disk)
+            },
+            say::fault::project_is_on_it,
         ),
         Ground::NotAllowed => Fault::new(
             "folder-not-allowed",
             IconName::ShieldAlert,
-            "macOS does not let Usta into this folder",
-            "Turn it on for Usta in Privacy & Security, Files and Folders.",
+            say::fault::macos_does_not_let,
+            say::fault::turn_it_on_for,
         )
         .mended_by(Mend::OpenPane(Pane::Folders)),
         Ground::Closed => Fault::new(
             "folder-closed",
             IconName::FolderLock,
-            "This folder does not let you in",
-            "In Finder choose Get Info and allow yourself Read & Write.",
+            say::fault::this_folder_does_not,
+            say::fault::in_finder_choose_get,
         )
         .mended_by(in_finder()),
         Ground::Silent(said) => Fault::new(
             "folder-silent",
             IconName::HardDrive,
-            "This folder does not answer",
-            "The disk or the network behind it may have a problem. Usta looks again by itself.",
+            say::fault::this_folder_does_not_answer,
+            say::fault::disk_or_network_behind,
         )
         .mended_by(in_finder())
         .said(said.clone()),
         Ground::ReadOnly => Fault::new(
             "folder-read-only",
             IconName::FolderLock,
-            "Usta cannot write in this folder",
-            "Without it the chat stays empty. In Finder choose Get Info, Read & Write.",
+            say::fault::usta_cannot_write_in,
+            say::fault::without_it_chat_stays,
         )
         .mended_by(in_finder()),
         Ground::ReadOnlyDisk => Fault::new(
             "disk-read-only",
             IconName::HardDrive,
-            "The disk with this project is read-only",
-            "Copy the folder to this Mac, then show Usta the copy.",
+            say::fault::disk_with_this_project,
+            say::fault::copy_folder_to_this,
         ),
         Ground::LinkedAway => Fault::new(
             "settings-linked-away",
             IconName::Link,
-            "The .claude folder is a link to another place",
-            "Usta writes only inside the project. Put a folder there instead of the link.",
+            say::fault::claude_folder_is_link,
+            say::fault::usta_writes_only_inside,
         )
         .mended_by(in_finder()),
         Ground::BrokenSettings { line, said } => {
@@ -78,8 +82,11 @@ pub(crate) fn about_place(ground: &Ground, root: &Path) -> Fault {
             Fault::new(
                 "settings-broken",
                 IconName::FileExclamationPoint,
-                "This project's Claude settings have a mistake",
-                format!("Line {line} of .claude/settings.local.json. Correct it, Usta notices."),
+                say::fault::this_projects_claude_settings,
+                {
+                    let line = *line;
+                    move || say::fault::line_of_claude_settings(line)
+                },
             )
             .mended_by(Mend::OpenFile(file.clone()))
             .or_by(Mend::Reveal(file))
@@ -88,8 +95,8 @@ pub(crate) fn about_place(ground: &Ground, root: &Path) -> Fault {
         Ground::InTheCloud => Fault::new(
             "folder-in-icloud",
             IconName::CloudDownload,
-            "Some files of this project are only in iCloud",
-            "Agents wait while they download. In Finder choose Keep Downloaded.",
+            say::fault::some_files_of_this,
+            say::fault::agents_wait_while_they,
         )
         .mended_by(in_finder())
         .quiet(),
@@ -100,21 +107,21 @@ pub(crate) fn about_usta_file(file: &Path, said: &str) -> Fault {
     Fault::new(
         "project-config",
         IconName::FileExclamationPoint,
-        "Usta's file in this project has a mistake",
-        "Run and Checks wait until .ade/config.toml is correct. Details say where.",
+        say::fault::ustas_file_in_this,
+        say::fault::run_and_checks_wait,
     )
     .mended_by(Mend::OpenFile(file.to_owned()))
     .said(said)
     .shows_the_work()
 }
 
-fn named(before: &str, name: &str, after: &str) -> String {
+fn short(name: &str) -> String {
     const ROOM: usize = 20;
     if name.chars().count() <= ROOM {
-        return format!("{before} {name} {after}");
+        return name.to_owned();
     }
     let kept: String = name.chars().take(ROOM - 1).collect();
-    format!("{before} {}… {after}", kept.trim_end())
+    format!("{}…", kept.trim_end())
 }
 
 pub(crate) fn about_concern(concern: &Concern, outer: &str) -> Fault {
@@ -122,26 +129,29 @@ pub(crate) fn about_concern(concern: &Concern, outer: &str) -> Fault {
         Concern::WholeMac => Fault::new(
             "folder-whole-mac",
             IconName::HardDrive,
-            "This is the whole Mac, not a project",
-            "Agents read and change what is in a project. Choose the folder of one.",
+            say::fault::this_is_whole_mac,
+            say::fault::agents_read_and_change,
         ),
         Concern::Home => Fault::new(
             "folder-home",
             IconName::House,
-            "This is your home folder",
-            "Agents would read and change everything in it. Choose the folder of one project.",
+            say::fault::this_is_your_home,
+            say::fault::agents_would_read_and,
         ),
         Concern::Shelf => Fault::new(
             "folder-shelf",
             IconName::Folders,
-            "This folder holds more than one project",
-            "Agents would read and change everything in it. Choose the folder of one project.",
+            say::fault::this_folder_holds_more,
+            say::fault::agents_would_read_and,
         ),
         Concern::Inside(_) => Fault::new(
             "folder-inside",
             IconName::FolderTree,
-            named("This folder is a part of", outer, "").trim_end(),
-            "Agents there see it already. As a project of its own it keeps its own sessions.",
+            {
+                let outer = short(outer);
+                move || say::fault::folder_is_a_part_of(&outer)
+            },
+            say::fault::agents_there_see_it,
         ),
     }
 }

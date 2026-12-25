@@ -20,6 +20,7 @@ use crate::fault::Notice;
 use crate::format::counted;
 use crate::panel::changes::{file_place, hidden_lines, side_of, story, sunk};
 use crate::syntax::Lang;
+use crate::text_size;
 use crate::theme::layout;
 use crate::tokens::{Type, commits as token, size, space};
 use crate::widgets::{diff_stat, empty_state};
@@ -48,9 +49,11 @@ fn lines_of_all(files: &[FileDiff], left_out: usize) -> Option<(u32, u32)> {
 impl Reader {
     pub fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Self>) -> Self {
         let follows = cx.observe(&chronicle, |_, _, cx| cx.notify());
+        let rows = ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW);
+        text_size::keeps_its_rows_whole(&rows, cx);
         Self {
             chronicle,
-            rows: ListState::new(0, ListAlignment::Top, layout::LIST_OVERDRAW),
+            rows,
             shown: None,
             files: 0,
             focus: cx.focus_handle(),

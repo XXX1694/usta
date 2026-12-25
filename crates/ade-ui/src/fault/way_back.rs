@@ -1,33 +1,32 @@
 use ade_core::{Since, StoreCopy, WayBack};
-use chrono::Local;
+use ade_words::{self as say, figures};
+use chrono::{Datelike as _, Local};
 use gpui_kit::{App, Entity, Window};
 
+use super::{Phrase, Phrased as _};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{self, Question, Weight};
-use crate::format::{counted, disk};
+use crate::format::disk;
 use crate::storage::Opening;
 
-pub(super) const GO_BACK: &str = "Go back";
-const DAY: &str = "%-d %B";
-const MOMENT: &str = "%-d %B, %H:%M";
-const STAYS: &str = "The newer history stays beside it as a file.";
+const DAY: bool = false;
+const MOMENT: bool = true;
 
-pub(super) fn advice(way: &WayBack) -> String {
-    let day = told(&way.copy, DAY);
-    format!("The newest Usta reads it. Or go on with the copy of {day}, nothing is deleted.")
+pub(super) fn advice(way: &WayBack) -> Phrase {
+    let copy = way.copy.clone();
+    (move || say::fault::or_the_copy_of(told(&copy, DAY))).phrase()
 }
 
-pub(super) fn no_room(needs: u64) -> String {
-    let needs = disk(needs);
-    format!("The copy needs {needs} of free disk. Make room and use it, or get the newest Usta.")
+pub(super) fn no_room(needs: u64) -> Phrase {
+    (move || say::fault::copy_needs_room(disk(needs))).phrase()
 }
 
 pub(super) fn ask(cockpit: &Entity<Cockpit>, way: &WayBack, window: &mut Window, cx: &mut App) {
     let (cockpit, copy) = (cockpit.clone(), way.copy.file.clone());
     let question = Question {
-        title: format!("Go back to {}?", told(&way.copy, MOMENT)).into(),
+        title: say::fault::go_back_to(told(&way.copy, MOMENT)).into(),
         note: note(way).into(),
-        answer: GO_BACK,
+        answer: say::fault::go_back(),
         weight: Weight::Usual,
     };
     dialogs::ask(question, window, cx, move |_, cx| {
@@ -36,40 +35,39 @@ pub(super) fn ask(cockpit: &Entity<Cockpit>, way: &WayBack, window: &mut Window,
     });
 }
 
-fn told(copy: &StoreCopy, format: &str) -> String {
+fn told(copy: &StoreCopy, with_the_hour: bool) -> String {
     let taken_at = copy.taken_at.with_timezone(&Local);
-    taken_at.format(format).to_string()
+    let month = usize::try_from(taken_at.month0()).unwrap_or_default();
+    let day = figures::day_in_full(month, taken_at.day());
+    match with_the_hour {
+        true => say::fault::day_and_hour(day, taken_at.format("%H:%M")),
+        false => day,
+    }
 }
 
 fn note(way: &WayBack) -> String {
-    let (sessions, projects) = (
-        many(way.copy.sessions, "session"),
-        many(way.copy.projects, "project"),
-    );
-    let lost = lost(way.since);
-    format!("The copy has {sessions} in {projects}. {lost} {STAYS}")
+    say::fault::copy_has(
+        say::count::sessions(whole(way.copy.sessions)),
+        say::count::projects(whole(way.copy.projects)),
+        lost(way.since),
+        say::fault::newer_history_stays_beside(),
+    )
 }
 
 fn lost(since: Option<Since>) -> String {
     let Some(Since { begun, went_on }) = since else {
-        return "It lacks what was written later.".to_owned();
+        return say::fault::it_lacks_what_was().to_owned();
     };
-    match (begun, went_on) {
-        (0, 0) => "Nothing was written after it.".to_owned(),
-        (begun, 0) => format!("It lacks {} begun later.", many(begun, "session")),
-        (0, went_on) => format!(
-            "It lacks the latest messages of {}.",
-            many(went_on, "session")
-        ),
-        (begun, went_on) => format!(
-            "It lacks {} begun later and the latest messages of {went_on} more.",
-            many(begun, "session")
-        ),
+    match (whole(begun), whole(went_on)) {
+        (0, 0) => say::fault::nothing_was_written_after().to_owned(),
+        (begun, 0) => say::fault::lacks_begun(begun),
+        (0, went_on) => say::fault::lacks_latest(went_on),
+        (begun, went_on) => say::fault::lacks_both(begun, went_on),
     }
 }
 
-fn many(count: u64, noun: &str) -> String {
-    counted(usize::try_from(count).unwrap_or(usize::MAX), noun)
+fn whole(count: u64) -> usize {
+    usize::try_from(count).unwrap_or(usize::MAX)
 }
 
 #[cfg(test)]
@@ -81,6 +79,8 @@ mod tests {
 
     use super::super::{about_history, rules};
     use super::*;
+
+    const STAYS: &str = "The newer history stays beside it as a file.";
     use crate::storage::Shut;
 
     fn way(since: Option<Since>) -> WayBack {
