@@ -3,7 +3,7 @@ use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::{Escape, Input};
+use gpui_kit::component::input::{Escape, Input, MoveDown};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -243,7 +243,7 @@ fn under(
     Some(line.pb(space::S1).test_support())
 }
 
-fn message(panel: &Panel, cx: &App) -> impl IntoElement {
+fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + use<> {
     let line = match panel.review.writes {
         true => cx.theme().ring,
         false => cx.theme().input,
@@ -260,6 +260,11 @@ fn message(panel: &Panel, cx: &App) -> impl IntoElement {
         .on_action(|_: &Escape, window, cx| {
             window.dispatch_action(Box::new(FocusComposer), cx);
         })
+        .capture_action(cx.listener(|panel, _: &MoveDown, window, cx| {
+            window.focus(panel.review.walk.focus(), cx);
+            cx.stop_propagation();
+            cx.notify();
+        }))
         .child(div().ml(-size::FIELD_INSET).child(field))
         .test_support()
 }
