@@ -1,12 +1,13 @@
 mod face;
 mod keys;
+mod lights;
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use ade_files::{Span, Spans};
 use ade_lsp::Lead;
-use ade_vim::{Ask, Did, Mode, News, Scroll, View, Vim};
+use ade_vim::{Ask, Did, Key, Mode, News, Scroll, View, Vim};
 use ade_words as say;
 use gpui_kit::component::input::{EditorState, Redo, RopeExt as _, Undo};
 use gpui_kit::{
@@ -14,7 +15,8 @@ use gpui_kit::{
 };
 
 pub(super) use self::face::{block, told_mode};
-use self::keys::key_of;
+use self::keys::{is_for_the_window, key_of};
+use self::lights::Lit;
 use super::document::Document;
 use super::page::CodePage;
 use crate::cockpit::CenterView;
@@ -23,9 +25,10 @@ use crate::toasts::{self, Toast};
 
 const A_TAB: &str = "\t";
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(in crate::editor) struct Pilot {
     vim: Vim,
+    lit: Option<Lit>,
     left: Option<Left>,
 }
 
@@ -104,7 +107,10 @@ impl CodePage {
     pub(in crate::editor) fn follows_the_choice_of_vim(&mut self, cx: &mut Context<Self>) {
         let is_wanted = prefs::current(cx).vim_keys;
         if is_wanted != self.pilot.is_some() {
-            self.pilot = is_wanted.then(Pilot::default);
+            let before = std::mem::replace(&mut self.pilot, is_wanted.then(Pilot::default));
+            if let Some(lit) = before.and_then(|pilot| pilot.lit) {
+                lit.goes_out(cx);
+            }
             cx.notify();
         }
     }
@@ -121,7 +127,10 @@ impl CodePage {
         cx: &mut Context<Self>,
     ) {
         self.follows_the_choice_of_vim(cx);
-        if self.pilot.is_none() || self.cockpit.read(cx).view() != CenterView::Code {
+        if self.pilot.is_none()
+            || self.cockpit.read(cx).view() != CenterView::Code
+            || is_for_the_window(&event.keystroke, cx)
+        {
             return;
         }
         let Some(front) = self.front().cloned() else {
@@ -147,6 +156,9 @@ impl CodePage {
         let Some(key) = key_of(&event.keystroke, pilot.vim.wants_a_letter()) else {
             return;
         };
+        if key == Key::Esc && pilot.vim.is_at_rest() {
+            return;
+        }
         let clipboard = pilot
             .vim
             .wants_the_clipboard()
@@ -168,6 +180,7 @@ impl CodePage {
         self.lets_the_agent_go(cx);
         self.offers_no_more(cx);
         self.lands(&front, &field, (did, &text), window, cx);
+        self.lights_what_vim_found(&field, cx);
         let left = stands(field.read(cx), &path);
         if let Some(pilot) = &mut self.pilot {
             pilot.left = Some(left);
@@ -267,7 +280,6 @@ impl CodePage {
             Ask::Definition => self.leads(Lead::Definition, window, cx),
             Ask::GoBack => self.walks_the_trail(true, window, cx),
             Ask::GoAhead => self.walks_the_trail(false, window, cx),
-            Ask::HideTheFound => {}
             Ask::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             Ask::Tell(news) => toasts::push(Toast::info(told(&news)), window, cx),
         }

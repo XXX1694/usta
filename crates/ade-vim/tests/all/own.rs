@@ -82,7 +82,7 @@ fn commands_after_a_colon_ask_the_window() {
         ("zb", vec![Ask::Scroll(Scroll::Bottom)]),
         ("gd", vec![Ask::Definition]),
         ("<C-o><C-i>", vec![Ask::GoBack, Ask::GoAhead]),
-        (":noh<CR>", vec![Ask::HideTheFound]),
+        ("/o<CR>:noh<CR>", vec![]),
         (
             ":what<CR>",
             vec![Ask::Tell(News::NotACommand("what".to_owned()))],

@@ -197,7 +197,7 @@ impl Vim {
             "wq" | "x" | "xit" | "exit" => Ask::SaveAndClose,
             "noh" | "nohlsearch" => {
                 self.pattern = None;
-                Ask::HideTheFound
+                return Ok(());
             }
             "u" | "undo" => Ask::Undo(1),
             "red" | "redo" => Ask::Redo(1),

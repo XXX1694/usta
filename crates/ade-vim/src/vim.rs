@@ -80,6 +80,10 @@ impl Vim {
         self.head
     }
 
+    pub fn is_at_rest(&self) -> bool {
+        self.mode == Mode::Normal && self.typed().is_empty()
+    }
+
     pub fn wants_a_letter(&self) -> bool {
         self.mode == Mode::Insert || self.prompt.is_some() || self.pending.wants_a_letter()
     }

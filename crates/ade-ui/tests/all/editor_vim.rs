@@ -128,3 +128,15 @@ fn the_shortcuts_of_the_mac_stay(cx: &mut TestAppContext) {
         fs::read_to_string(&path).unwrap() == "four five\n"
     });
 }
+
+#[gpui_kit::test]
+fn the_keys_of_the_window_with_option_and_shift_stay_too(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &SHOP);
+    yard.stands_with_vim(TEXT);
+    yard.presses("shift-right shift-right");
+    assert_eq!(yard.stands_on(), 0..2);
+    yard.commands("d");
+    assert_eq!(yard.text(), "e two three\nfour five\n");
+    yard.presses("alt-down");
+    assert_eq!(yard.text(), "four five\ne two three\n");
+}

@@ -1,7 +1,20 @@
 use ade_vim::Key;
-use gpui_kit::Keystroke;
+use gpui_kit::{App, Keystroke};
 
 const OF_VIM: [char; 12] = ['[', 'b', 'c', 'd', 'f', 'i', 'j', 'n', 'o', 'p', 'r', 'u'];
+
+const OF_A_CHOICE: [&str; 6] = ["left", "right", "up", "down", "home", "end"];
+
+pub(super) fn is_for_the_window(stroke: &Keystroke, cx: &App) -> bool {
+    let held = &stroke.modifiers;
+    if held.shift && OF_A_CHOICE.contains(&stroke.key.as_str()) {
+        return true;
+    }
+    let keymap = cx.key_bindings();
+    let keymap = keymap.borrow();
+    let mut bindings = keymap.bindings();
+    held.alt && bindings.any(|binding| binding.match_keystrokes(&[stroke]).is_some())
+}
 
 pub(super) fn key_of(stroke: &Keystroke, wants_a_letter: bool) -> Option<Key> {
     let held = &stroke.modifiers;

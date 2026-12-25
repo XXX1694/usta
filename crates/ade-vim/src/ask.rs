@@ -18,7 +18,6 @@ pub enum Ask {
     Definition,
     GoBack,
     GoAhead,
-    HideTheFound,
     Copy(String),
     Tell(News),
 }
