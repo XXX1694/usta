@@ -120,7 +120,7 @@ impl Drive {
         all.map(|id| id.to_string()).collect()
     }
 
-    fn prepares(&mut self, id: QueueTaskId) {
+    pub(super) fn prepares(&mut self, id: QueueTaskId) {
         let Some(task) = self.task(id) else {
             return;
         };

@@ -96,7 +96,7 @@ async fn stands(
     match Queue::stands(ledger.store(), bus.clone(), grounds.clone()).await {
         Ok(queue) => Some(queue),
         Err(error) => {
-            tracing::error!(kind = %error.in_short(), "the queue cannot be read");
+            tracing::error!(%error, "the queue cannot be read");
             None
         }
     }

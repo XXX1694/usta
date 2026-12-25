@@ -110,8 +110,9 @@ impl Drive {
             let (rules, plan) = (store.queue_rules()?, store.plan_seen()?);
             Ok::<_, StoreError>((tasks, sends, sessions, projects, ports, rules, plan, outfit))
         });
-        let (tasks, sends, sessions, projects, ports, rules, plan, outfit) =
-            read.await.map_err(|error| StoreError::Io(error.into()))??;
+        let (tasks, sends, sessions, projects, ports, rules, plan, outfit) = read
+            .await
+            .map_err(|error| StoreError::Files(error.into()))??;
         let mut drive = Self {
             desk,
             grounds,

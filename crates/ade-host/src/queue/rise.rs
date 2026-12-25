@@ -4,7 +4,8 @@ use ade_core::{
     Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
     TaskSession, time,
 };
-use ade_project::gates;
+use ade_project::gates::{self, Report};
+use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
 
@@ -48,6 +49,23 @@ pub(crate) fn rises(task: &QueuedTask, send: Option<&QueueSend>) -> Rise {
     }
 }
 
+fn told_by(report: &Report) -> QueueNews {
+    if report.passed() {
+        return QueueNews::Passed {
+            asks_in_words: false,
+        };
+    }
+    let fell = report.failures();
+    if report.for_agent().is_some() {
+        let names: Vec<&str> = fell.map(|it| it.check.name.as_str()).collect();
+        let names = names.join(", ");
+        return QueueNews::DidNotPass(Told::ChecksFailed { names }.in_english());
+    }
+    let reasons = fell.map(|it| format!("{} {}", it.check.name, it.outcome.label()));
+    let reasons = reasons.collect::<Vec<_>>().join("; ");
+    QueueNews::ChecksDidNotRun(Told::ChecksCouldNotRun { reasons }.in_english())
+}
+
 impl Drive {
     pub(super) async fn goes_on(&mut self, id: QueueTaskId, rise: Rise) {
         let Some(task) = self.task(id).cloned() else {
@@ -84,13 +102,7 @@ impl Drive {
             let plan = known.await.ok().flatten();
             let news = match plan.filter(|plan| !plan.checks.is_empty()) {
                 Some(plan) => {
-                    let report = gates::run(&shell, &session.project_root, &plan, |_| {}).await;
-                    match report.passed() {
-                        true => QueueNews::Passed {
-                            asks_in_words: false,
-                        },
-                        false => QueueNews::DidNotPass(report.for_agent()),
-                    }
+                    told_by(&gates::run(&shell, &session.project_root, &plan, |_| {}).await)
                 }
                 None => QueueNews::ChecksDidNotRun(String::new()),
             };
