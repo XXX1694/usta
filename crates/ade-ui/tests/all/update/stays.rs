@@ -80,10 +80,11 @@ fn a_new_version_has_stayed_when_it_has_lived_with_its_history(cx: &mut TestAppC
 
 #[gpui_kit::test]
 fn a_new_version_that_is_closed_like_any_other_has_stayed_too(cx: &mut TestAppContext) {
-    let (_shell, cx) = open(cx, None);
     let usta = installed(41);
     usta.is_put_in_place("0.3.0-beta.41");
-    usta.opens(cx);
+    let (program, room) = (usta.program.clone(), usta.room.clone());
+    cx.update(|cx| release::begins(program, room, cx)).detach();
+    cx.run_until_parked();
     assert!(!usta.has_stayed());
     cx.quit();
     assert!(usta.has_stayed(), "nobody brings the old one back then");

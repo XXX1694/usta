@@ -137,6 +137,12 @@ impl Live {
                 Some(whole) => last.starts_with(whole.trim()),
                 None => message.is_part_of(last),
             });
+        let is_told = self.said_since_the_prompt
+            && self.said.as_deref().is_some_and(|said| said.trim() == last);
+        if !continues && is_told {
+            self.close_message(&Agent::Main, bus);
+            return;
+        }
         if !continues {
             self.close_message(&Agent::Main, bus);
             self.message = Some(Streaming::new(None, self.trace(TraceKind::Message, "")));
@@ -161,6 +167,7 @@ impl Live {
         message.publish(true, bus);
         self.message = Some(message);
         self.said = Some(text.to_owned());
+        self.said_since_the_prompt = true;
         self.tell(said_line(text, SUMMARY).into());
     }
 }
