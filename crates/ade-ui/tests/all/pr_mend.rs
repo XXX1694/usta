@@ -216,3 +216,18 @@ fn a_reason_stands_until_the_next_commit(cx: &mut TestAppContext) {
         .update(cx, |cockpit, cx| cockpit.receive(vec![told], cx));
     assert!(!all(cx).contains(reason), "a new commit is a new story");
 }
+
+#[gpui_kit::test]
+fn green_checks_are_ready_to_merge_before_the_host_has_heard_of_them(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Passed)]));
+    let (desk, _shell, cx) = followed_on(cx, &server, &EventBus::default());
+    let fixes = MendStand::Fixes {
+        nth: 1,
+        checks: vec!["test".to_owned()],
+    };
+    stands(&desk, Some(fixes), cx);
+    wait_until(cx, "the way to merge", |cx| {
+        step(cx).as_deref() == Some("Merge")
+    });
+    assert!(!all(cx).contains("Claude fixes"));
+}
