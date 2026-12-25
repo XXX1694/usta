@@ -79,14 +79,14 @@ impl NewSessionForm {
             Found::Missing(Lack::NoSignIn | Lack::SignInExpired)
         );
         let signs_in = has_no_sign_in.then(|| {
-            let cockpit = self.cockpit.clone();
+            let (cockpit, repo) = (self.cockpit.clone(), sighted.id.repo.clone());
             Button::new(ids::NEW_SESSION_ISSUE_MEND)
                 .label(say::pr::sign_in())
                 .word(cx.theme().foreground, cx)
                 .on_click(move |_, window, cx| {
-                    let cockpit = cockpit.clone();
+                    let (cockpit, repo) = (cockpit.clone(), repo.clone());
                     window.defer(cx, move |window, cx| {
-                        Mend::Run(Errand::SignInToGitHub).run(&cockpit, window, cx);
+                        Mend::Run(Errand::SignIn(repo)).run(&cockpit, window, cx);
                     });
                 })
         });

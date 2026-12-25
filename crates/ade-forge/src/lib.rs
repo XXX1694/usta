@@ -1,6 +1,7 @@
 mod cut;
 mod door;
 mod hub;
+mod lab;
 mod mac;
 mod watch;
 
@@ -12,5 +13,6 @@ pub use ade_core::lack::Lack;
 pub use cut::{Cut, cut};
 pub use door::{Body, Door, Draft, Marks, Read, Sought};
 pub use hub::Hub;
-pub use mac::{OnThisMac, is_signed_in_to_github};
+pub use lab::Lab;
+pub use mac::{OnThisMac, is_signed_in, program_of};
 pub use watch::{Ask, Doors, Keeper, News, Place, Rota};

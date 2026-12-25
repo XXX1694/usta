@@ -130,8 +130,9 @@ fn joins(whole: &Whole) -> Joins {
 fn gate(word: &str) -> Gate {
     match word {
         "mergeable" => Gate::Open,
-        "" | "ci_still_running" | "checking" | "unchecked" | "preparing"
-        | "approvals_syncing" => Gate::Unknown,
+        "" | "ci_still_running" | "checking" | "unchecked" | "preparing" | "approvals_syncing" => {
+            Gate::Unknown
+        }
         "need_rebase" => Gate::Behind,
         _ => Gate::Blocked,
     }

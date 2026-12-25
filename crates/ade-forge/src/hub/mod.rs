@@ -25,7 +25,7 @@ use crate::door::Marks;
 use jobs::{Job, Jobs};
 use reply::Reply;
 use talk::Talk;
-use told::not_understood;
+pub(crate) use told::not_understood;
 use wrong::lack_of;
 
 const SOON: Duration = Duration::from_secs(20);

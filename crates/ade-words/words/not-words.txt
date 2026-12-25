@@ -160,7 +160,7 @@ ade-project/src/gates.rs
 ade-project/src/gates/
 ade-project/src/kit.rs
 # single texts
-gh auth login --hostname github.com
+{program} auth login --hostname {domain}
 Usta
 Claude Code
 Codex

@@ -167,9 +167,9 @@ impl Panel {
                 });
             }
             PrStep::SignIn | PrStep::SignInAgain => {
-                let cockpit = self.cockpit.clone();
+                let (cockpit, repo) = (self.cockpit.clone(), pr.repo.clone());
                 window.defer(cx, move |window, cx| {
-                    Mend::Run(Errand::SignInToGitHub).run(&cockpit, window, cx);
+                    Mend::Run(Errand::SignIn(repo)).run(&cockpit, window, cx);
                 });
             }
         }

@@ -126,7 +126,7 @@ fn review(decision: &str, asked_by: &[String]) -> Review {
     }
 }
 
-pub(super) fn not_understood(error: &serde_json::Error) -> Lack {
+pub(crate) fn not_understood(error: &serde_json::Error) -> Lack {
     Lack::TooOld(format!("the answer is not understood: {error}"))
 }
 

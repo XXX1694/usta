@@ -58,7 +58,10 @@ impl Lab {
         let place = format!("issues?state=opened&{which}&per_page=50");
         let listed: Vec<RawIssue> = read(&self.told(repo, &place)?)?;
         let me = self.me(repo);
-        Ok(listed.into_iter().map(|raw| raw.parts(repo, me).0).collect())
+        Ok(listed
+            .into_iter()
+            .map(|raw| raw.parts(repo, me).0)
+            .collect())
     }
 
     pub(super) fn reads_an_issue(&self, repo: &Repo, number: u64) -> Result<(Issue, Body), Lack> {

@@ -2,23 +2,40 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use ade_core::forge::Kind;
+use ade_core::forge::{Kind, Repo};
 use ade_core::lack::Lack;
 use ade_core::program::{Program, find_program};
 
 use crate::door::Door;
 use crate::hub::Hub;
+use crate::lab::Lab;
 use crate::watch::Doors;
 
 const GH: &str = "gh";
+const GLAB: &str = "glab";
 const SOON: Duration = Duration::from_secs(20);
 
 type History = Box<dyn Fn(&Path, &str) -> bool + Send + Sync>;
+type Known<T> = Mutex<Option<(PathBuf, Arc<T>)>>;
 
 pub struct OnThisMac {
     shell: PathBuf,
     history: History,
-    hub: Mutex<Option<(PathBuf, Arc<Hub>)>>,
+    hub: Known<Hub>,
+    lab: Known<Lab>,
+}
+
+fn kept<T>(known: &Known<T>, name: &str, make: impl FnOnce(Program) -> T) -> Result<Arc<T>, Lack> {
+    let path = find_program(name, &[]).ok_or(Lack::NoProgram)?;
+    let mut known = known.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((at, door)) = &*known
+        && *at == path
+    {
+        return Ok(Arc::clone(door));
+    }
+    let door = Arc::new(make(Program::at(&path)));
+    *known = Some((path, Arc::clone(&door)));
+    Ok(door)
 }
 
 impl OnThisMac {
@@ -30,35 +47,34 @@ impl OnThisMac {
             shell: login_shell.into(),
             history: Box::new(is_in_the_history),
             hub: Mutex::new(None),
+            lab: Mutex::new(None),
         }
-    }
-
-    fn hub(&self) -> Result<Arc<Hub>, Lack> {
-        let path = find_program(GH, &[]).ok_or(Lack::NoProgram)?;
-        let mut known = self.hub.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some((at, hub)) = &*known
-            && *at == path
-        {
-            return Ok(Arc::clone(hub));
-        }
-        let hub = Hub::new(Program::at(&path)).or_as_in_the_terminal(&self.shell);
-        let hub = Arc::new(hub);
-        *known = Some((path, Arc::clone(&hub)));
-        Ok(hub)
     }
 }
 
-pub fn is_signed_in_to_github() -> bool {
-    let asks = ["auth", "status", "--hostname", "github.com"];
-    let gh = find_program(GH, &[]).map(|path| Program::at(path).unattended());
-    gh.is_some_and(|gh| gh.ask(&asks, SOON).is_ok_and(|answer| answer.is_good()))
+pub fn program_of(kind: Kind) -> &'static str {
+    match kind {
+        Kind::GitHub => GH,
+        Kind::GitLab => GLAB,
+    }
+}
+
+pub fn is_signed_in(repo: &Repo) -> bool {
+    let asks = ["auth", "status", "--hostname", &repo.domain];
+    let program = find_program(program_of(repo.kind), &[]);
+    let program = program.map(|path| Program::at(path).unattended());
+    program.is_some_and(|it| it.ask(&asks, SOON).is_ok_and(|answer| answer.is_good()))
 }
 
 impl Doors for OnThisMac {
     fn door(&self, kind: Kind) -> Result<Arc<dyn Door>, Lack> {
         match kind {
-            Kind::GitHub => Ok(self.hub()?),
-            Kind::GitLab => Err(Lack::NoProgram),
+            Kind::GitHub => Ok(kept(&self.hub, GH, |gh| {
+                Hub::new(gh).or_as_in_the_terminal(&self.shell)
+            })?),
+            Kind::GitLab => Ok(kept(&self.lab, GLAB, |glab| {
+                Lab::new(glab).or_as_in_the_terminal(&self.shell)
+            })?),
         }
     }
 

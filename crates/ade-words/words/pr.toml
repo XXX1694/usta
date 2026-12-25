@@ -195,6 +195,10 @@ ru = "Открыть на {server}"
 en = "Sign in to GitHub"
 ru = "Вход в GitHub"
 
+[sign_in_to_gitlab]
+en = "Sign in to GitLab"
+ru = "Вход в GitLab"
+
 [answer_in_the_terminal]
 en = "Answer here. It closes by itself when you are signed in."
 ru = "Отвечайте здесь. Окно закроется само, когда вход выполнен."

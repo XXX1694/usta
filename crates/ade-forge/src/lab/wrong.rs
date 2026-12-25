@@ -16,7 +16,10 @@ const NOT_ALLOWED: [&str; 4] = ["HTTP 403", "HTTP 405", "HTTP 422", "Method Not 
 pub(super) fn lack_of(answer: &Answer) -> Lack {
     let said = String::from_utf8_lossy(&answer.complained);
     let body = String::from_utf8_lossy(&answer.printed);
-    let has = |any: &[&str]| any.iter().any(|words| said.contains(words) || body.contains(words));
+    let has = |any: &[&str]| {
+        any.iter()
+            .any(|words| said.contains(words) || body.contains(words))
+    };
     let first = || in_short(said.lines().next().unwrap_or_default());
     if has(&LIMITED) {
         Lack::Limited { until: None }

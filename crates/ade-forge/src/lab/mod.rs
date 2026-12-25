@@ -17,6 +17,7 @@ use ade_core::program::{Answer, Program};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
+use crate::hub::not_understood;
 use wrong::lack_of;
 
 const SOON: Duration = Duration::from_secs(20);
@@ -44,10 +45,6 @@ fn escaped(text: &str) -> String {
         }
     }
     told
-}
-
-fn not_understood(error: &serde_json::Error) -> Lack {
-    crate::hub::not_understood(error)
 }
 
 fn read<T: DeserializeOwned>(said: &[u8]) -> Result<T, Lack> {
