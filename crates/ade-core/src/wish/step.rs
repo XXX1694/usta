@@ -6,6 +6,7 @@ use super::files;
 use super::git;
 use super::ground::Ground;
 use super::servers;
+use super::things::Things;
 use super::tools::{self, Inner};
 use crate::shell::Step;
 
@@ -92,6 +93,8 @@ pub(super) struct Reading {
     pub(super) as_admin: bool,
     pub(super) is_vague: bool,
     pub(super) steers: bool,
+    pub(super) things: Things,
+    pub(super) brings_scripts: bool,
 }
 
 pub(super) fn steers(setting: &str) -> bool {
@@ -180,7 +183,12 @@ fn does(call: Call<'_>, step: &Step, ground: &Ground, reading: &mut Reading) -> 
         .or_else(|| databases::act(call, step.reads_a_file))
         .or_else(|| tools::act(call))
         .or_else(|| servers::act(call));
-    known.unwrap_or(Found::Unknown)
+    let known = known.unwrap_or(Found::Unknown);
+    if let Found::Does(act) | Found::Doubts(act) = &known {
+        reading.things = Things::of(act, call);
+        reading.brings_scripts = tools::brings_scripts(act, call);
+    }
+    known
 }
 
 fn into_a_folder<'a>(call: Call<'a>) -> Option<&'a str> {
@@ -279,6 +287,10 @@ fn named(found: Found, call: Call<'_>, step: &Step, ground: &Ground) -> Found {
     }
 }
 
+fn is_about_the_outside(act: &Act) -> bool {
+    matches!(act, Act::ChangeFilesOutside | Act::AddToFilesOutside)
+}
+
 fn is_emptied(program: &str, call: Call<'_>, step: &Step) -> bool {
     let from_nowhere = program == "cat" && call.all.iter().all(|word| word == NOWHERE);
     step.empties && (matches!(program, ":" | "true") || from_nowhere)
@@ -288,9 +300,10 @@ pub(super) fn read(step: &Step, ground: &Ground) -> Reading {
     let mut reading = Reading::default();
     let begun = begins(&step.words, &mut reading);
     let into_the_outside = step.into.iter().any(|path| ground.is_outside(path));
-    let written = match into_the_outside {
-        true => Act::ChangeFilesOutside,
-        false => Act::ChangeFiles,
+    let written = match (into_the_outside, step.adds && !step.empties) {
+        (true, true) => Act::AddToFilesOutside,
+        (true, false) => Act::ChangeFilesOutside,
+        _ => Act::ChangeFiles,
     };
     let Some(program) = step.words.get(begun) else {
         if step.writes {
@@ -355,8 +368,11 @@ pub(super) fn read(step: &Step, ground: &Ground) -> Reading {
         act => act,
     });
     reading.acts.extend(act);
-    if reaches_out && !reading.acts.contains(&Act::ChangeFilesOutside) {
-        reading.acts.push(Act::ChangeFilesOutside);
+    if reaches_out && !reading.acts.iter().any(is_about_the_outside) {
+        reading.acts.push(match into_the_outside {
+            true => written,
+            false => Act::ChangeFilesOutside,
+        });
     }
     reading
 }

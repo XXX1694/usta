@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use ade_bridge::{Asked, Caller};
 use ade_core::{SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
 use ade_terminal::{
-    Command, DEFAULT_SCROLLBACK, GridSize, Palette, Rgb, SpawnOptions, environment,
+    Command, Contrast, DEFAULT_SCROLLBACK, GridSize, Palette, Rgb, SpawnOptions, environment,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -86,7 +86,7 @@ impl From<Shades> for Palette {
             foreground: color(shades.foreground),
             background: color(shades.background),
             cursor: color(shades.cursor),
-            ..Self::default()
+            least_contrast: Contrast::default(),
         }
     }
 }

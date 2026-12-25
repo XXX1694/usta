@@ -14,6 +14,7 @@ const FOLDERS: [&str; 5] = [".ssh", ".aws", ".kube", ".gnupg", ".docker"];
 const PLACES: [&str; 3] = [".config/gh", ".config/gcloud", "~/Library"];
 const FILES: [&str; 2] = [".pgpass", ".envrc"];
 const SECRETS: [&str; 4] = ["secret", "secrets", "password", "passwords"];
+const LIVE: [&str; 2] = ["production", "prod"];
 const DATA: [&str; 7] = ["", "yml", "yaml", "json", "toml", "txt", "ini"];
 const EXAMPLES: [&str; 4] = [".example", ".sample", ".template", ".dist"];
 const ENV: &str = ".env";
@@ -32,7 +33,8 @@ fn may_mean_the_environment(name: &str) -> bool {
 
 fn is_named_a_secret(name: &str) -> bool {
     let (stem, ending) = name.split_once('.').unwrap_or((name, ""));
-    SECRETS.contains(&stem) && DATA.contains(&ending)
+    let is_settings = LIVE.contains(&stem) && !ending.is_empty();
+    (is_settings || SECRETS.contains(&stem)) && DATA.contains(&ending)
 }
 
 pub(super) fn may_hold_a_password(word: &str) -> bool {
@@ -156,6 +158,8 @@ mod tests {
             "credentials.json",
             ".git-credentials",
             "{README.md,.env}",
+            "config/production.json",
+            "config/prod.yml",
         ] {
             assert!(may_hold_a_password(word), "{word}");
         }
@@ -168,6 +172,8 @@ mod tests {
             "README.md",
             "ssh.md",
             "src/keys.rs",
+            "--env=production",
+            "docs/production.md",
         ] {
             assert!(!may_hold_a_password(word), "{word}");
         }

@@ -170,6 +170,7 @@ fn the_field_says_why_it_waits_while_a_card_is_open(cx: &mut TestAppContext) {
         question: "Which store?".to_owned(),
         options: vec!["Keychain".to_owned()],
         answer,
+        about: Vec::new(),
     };
     let card = trace(&desk.session, TraceKind::Question, "Which store?");
     desk.tell([card.clone().with_payload(asked(None))]);

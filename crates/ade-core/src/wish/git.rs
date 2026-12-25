@@ -30,6 +30,18 @@ const LOOKS: [&str; 7] = [
     "view", "list", "checks", "diff", "status", "watch", "search",
 ];
 
+const LISTS_BRANCHES: [&str; 8] = [
+    "--list",
+    "--contains",
+    "--no-contains",
+    "--merged",
+    "--no-merged",
+    "--points-at",
+    "--sort",
+    "--format",
+];
+const MAKES_A_BRANCH: [&str; 5] = ["-t", "--track", "--no-track", "-q", "--quiet"];
+
 pub(super) fn act(call: Call<'_>) -> Option<Found> {
     match call.program {
         "git" => Some(match git(call) {
@@ -115,7 +127,7 @@ fn git(call: Call<'_>) -> Option<Act> {
             let lists = call.has(&["--list"]) || call.has_letter('l') || rest.is_empty();
             let moves = call.has(&["--force"]) || call.has_letter('f');
             match call.has(&["--delete"]) || call.has_letter('d') {
-                true => Act::DeleteBranch,
+                true => Act::DeleteTag,
                 false if moves => return None,
                 false if lists => Act::ReadGit,
                 false => Act::Tag,
@@ -142,12 +154,15 @@ fn push(call: Call<'_>, rest: &[&str]) -> Act {
 fn branch(call: Call<'_>, rest: &[&str]) -> Option<Act> {
     let has = |letter| call.has_letter(letter);
     let forces = has('f') || call.has(&["--force"]);
+    let lists = has('l') || call.has(&LISTS_BRANCHES);
     Some(match rest.is_empty() {
         _ if has('d') || has('D') || call.has(&["--delete"]) => Act::DeleteBranch,
         _ if forces || has('M') || has('C') => Act::ReplaceBranch,
         _ if has('m') || has('c') || call.has(&["--move", "--copy"]) => return None,
         true => Act::ReadGit,
-        false => Act::SwitchBranch,
+        false if lists => Act::ReadGit,
+        false if call.flags().all(|flag| MAKES_A_BRANCH.contains(&flag)) => Act::CreateBranch,
+        false => return None,
     })
 }
 

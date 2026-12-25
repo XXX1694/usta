@@ -128,7 +128,16 @@ impl SessionView {
         cx.notify();
     }
 
-    pub(super) fn makes_room_for_a_card(&mut self) {
+    pub(super) fn makes_room_for_a_card(&mut self, card: EventId, cx: &App) {
+        let told = self.told_items(cx).iter().map(TimelineItem::key);
+        let told: Vec<EventId> = told.take_while(|key| *key != card).collect();
+        let last = told.last().copied();
+        for leaving in &mut self.leaving {
+            let has_words_under_it = last.is_some_and(|last| last != leaving.after);
+            if leaving.fate == Fate::Stands && has_words_under_it {
+                leaving.fate = Fate::Remains;
+            }
+        }
         self.leaving.retain(|leaving| leaving.fate != Fate::Stands);
     }
 
@@ -139,9 +148,13 @@ impl SessionView {
 
     pub(super) fn decision_on(&self, card: EventId, cx: &App) -> Option<(IconName, &'static str)> {
         match &self.event_of(card, cx)?.payload {
-            TracePayload::Permission { tool, decision, .. } => {
-                decision.map(|decision| (icon_of(decision), decided(decision, tool)))
-            }
+            TracePayload::Permission {
+                tool,
+                decision,
+                asked,
+                ..
+            } => decision
+                .map(|decision| (icon_of(decision), decided(decision, tool, asked.as_ref()))),
             _ => None,
         }
     }
