@@ -2,6 +2,7 @@ pub mod activity;
 pub mod alone;
 pub mod asked;
 pub mod bus;
+pub mod change;
 pub mod checkpoint;
 pub mod child_output;
 pub mod deeds;
@@ -43,6 +44,7 @@ pub use asked::{Asked, AskedKind};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
+pub use change::SessionChange;
 pub use checkpoint::{Checkpoint, CheckpointNews, GoBack, WentBack};
 pub use child_output::{ChildOutput, output_of};
 pub use demo::{Call, Called, DemoConfig, DemoFeed, Played, Player, Scene, Staged};

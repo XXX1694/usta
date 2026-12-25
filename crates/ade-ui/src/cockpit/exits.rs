@@ -1,7 +1,9 @@
 use std::ops::Range;
 
 use ade_bridge::Greeting;
-use ade_core::{AgentKind, AgentStatus, BusEvent, Cause, SessionId, TaskSession, Trouble, time};
+use ade_core::{
+    AgentKind, AgentStatus, Cause, SessionChange, SessionId, TaskSession, Trouble, time,
+};
 use chrono::TimeDelta;
 use gpui_kit::{App, Context};
 
@@ -201,16 +203,7 @@ impl Cockpit {
     }
 
     pub fn ease(&mut self, id: SessionId, cx: &mut Context<Self>) {
-        let Some(current) = self.state.session(id) else {
-            return;
-        };
-        let mut session = TaskSession::clone(current);
-        match &mut session.trouble {
-            Some(trouble) if !trouble.is_over => trouble.is_over = true,
-            _ => return,
-        }
-        session.touch();
-        self.dispatch(BusEvent::Session(session.into()), cx);
+        self.change(id, &SessionChange::Eased, cx);
     }
 }
 
