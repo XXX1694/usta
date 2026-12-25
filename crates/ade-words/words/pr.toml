@@ -427,3 +427,12 @@ ru = "Открыть всё равно"
 [opening]
 en = "Opening"
 ru = "Открываю"
+
+[log_of]
+with = ["check"]
+en = "Log of {check}"
+ru = "Лог проверки {check}"
+
+[review_comments]
+en = "Review comments"
+ru = "Замечания ревью"

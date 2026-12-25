@@ -3,11 +3,13 @@ use std::path::PathBuf;
 use ade_forge::OnThisMac;
 
 mod asks;
+mod files;
 mod line;
 mod mood;
 mod sign;
 
 pub(crate) use asks::{Label, about_conflicts, closes, name_of_the_file, quoted, work_on};
+pub(crate) use files::told_by_its_file;
 pub(crate) use line::{PrLine, PrOther, PrStep, name_of};
 pub use mood::PrMood;
 pub(crate) use sign::sign;

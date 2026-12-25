@@ -108,3 +108,8 @@ ru = "Искать на {server} среди всех"
 with = ["server"]
 en = "{server} did not answer"
 ru = "{server} не ответил"
+
+[text_of]
+with = ["number"]
+en = "Text of issue {number}"
+ru = "Текст issue {number}"
