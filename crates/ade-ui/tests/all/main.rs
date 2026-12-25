@@ -220,6 +220,7 @@ mod two_sessions_hands;
 mod unsent;
 mod update;
 mod usage;
+mod why;
 mod wide_words;
 mod win;
 mod window;
