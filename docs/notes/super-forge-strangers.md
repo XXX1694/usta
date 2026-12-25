@@ -1,1 +1,0 @@
-- A commit and a push in one command are a push: the look at the PR hurries when the head has moved and nothing is ahead (`cockpit/forge/told.rs`). Found by the live way on GitHub, where the green checks came after 298 s.

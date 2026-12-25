@@ -28,7 +28,8 @@ pub use self::hands::{Brought, Hands, Way};
 pub(crate) use self::known::{here, turns};
 pub use self::offered::Offered;
 pub(crate) use self::offered::{
-    flying, has_its_sign, is_on_its_way, offered, place_of_the_sign, setting, sign, takes, words,
+    flying, has_its_sign, has_room, is_falling, is_on_its_way, lands_at, offered,
+    place_of_the_sign, setting, sign, takes, words,
 };
 pub(crate) use self::stays::begins_here;
 pub use self::stays::{PROVES_ITSELF, begins, has_its_history};
