@@ -11,7 +11,12 @@ const NOT_SEEN: [&str; 3] = [
 ];
 const TOO_OLD: [&str; 3] = ["Unknown JSON field", "unknown flag", "unknown command"];
 const MOVED: [&str; 2] = ["Head branch was modified", "HTTP 409"];
-const NOT_ALLOWED: [&str; 2] = ["HTTP 403", "HTTP 405"];
+const NOT_ALLOWED: [&str; 4] = [
+    "is not mergeable",
+    "correct permissions",
+    "HTTP 403",
+    "HTTP 405",
+];
 
 fn without_hints(said: &str) -> String {
     let mut in_a_hint = false;
@@ -36,7 +41,7 @@ pub(super) fn lack_of(answer: &Answer, account: Option<&str>) -> Lack {
     } else if has(&MOVED) {
         Lack::Moved
     } else if has(&NOT_ALLOWED) {
-        Lack::NotAllowed(in_short(&said))
+        Lack::NotAllowed(in_short(said.lines().next().unwrap_or_default()))
     } else {
         let without_advice = Answer {
             complained: said.clone().into_bytes(),
@@ -68,6 +73,8 @@ mod tests {
         };
         let old = "Unknown JSON field: \"closingIssuesReferences\"";
         let with_fields = format!("{old}\nAvailable fields:\n  title");
+        let policy = "X Pull request harbor/app#42 is not mergeable: the base branch policy";
+        let refused = format!("{policy}\nTo use administrator privileges, add the flag");
         for (code, said, lack) in [
             (
                 4,
@@ -92,6 +99,7 @@ mod tests {
                 "GraphQL: API rate limit already exceeded for user ID 1.",
                 Lack::Limited { until: None },
             ),
+            (1, refused.as_str(), Lack::NotAllowed(policy.to_owned())),
             (1, with_fields.as_str(), Lack::TooOld(old.to_owned())),
             (
                 1,

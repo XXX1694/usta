@@ -10,6 +10,7 @@ mod cut;
 mod hub_find;
 mod hub_read;
 mod hub_talk;
+mod hub_write;
 mod keeper;
 mod rota;
 mod said;

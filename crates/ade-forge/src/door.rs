@@ -1,4 +1,4 @@
-use ade_core::forge::{JobId, Pr, PrId, Repo, Rules, Thread};
+use ade_core::forge::{JobId, Merging, Pr, PrId, Repo, Rules, Thread};
 
 use ade_core::lack::Lack;
 
@@ -16,6 +16,15 @@ pub enum Read<T> {
     New(T, Marks),
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Draft {
+    pub branch: String,
+    pub base: String,
+    pub title: String,
+    pub body: String,
+    pub is_draft: bool,
+}
+
 pub trait Door: Send + Sync {
     fn find(
         &self,
@@ -31,4 +40,12 @@ pub trait Door: Send + Sync {
     fn log(&self, pr: &PrId, job: JobId) -> Result<Vec<u8>, Lack>;
 
     fn rules(&self, repo: &Repo) -> Result<Rules, Lack>;
+
+    fn create(&self, repo: &Repo, draft: &Draft) -> Result<PrId, Lack>;
+
+    fn merge(&self, pr: &PrId, way: Merging, seen: &str) -> Result<(), Lack>;
+
+    fn run_again(&self, pr: &PrId, job: JobId) -> Result<(), Lack>;
+
+    fn delete_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack>;
 }

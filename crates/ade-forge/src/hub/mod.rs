@@ -4,6 +4,7 @@ mod reply;
 mod rules;
 mod talk;
 mod told;
+mod write;
 mod wrong;
 
 use std::collections::HashMap;
@@ -12,13 +13,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
-use ade_core::forge::{JobId, Pr, PrId, PrState, Repo, Rules, Thread, named};
+use ade_core::forge::{JobId, Merging, Pr, PrId, PrState, Repo, Rules, Thread, named};
 use ade_core::lack::Lack;
 use ade_core::program::{Answer, Program};
 use ade_core::time;
 use serde::Deserialize;
 
-use crate::door::{Door, Marks, Read};
+use crate::door::{Door, Draft, Marks, Read};
 use jobs::{Job, Jobs};
 use reply::Reply;
 use talk::Talk;
@@ -194,6 +195,31 @@ impl Hub {
         Ok(is_new.then_some(marks))
     }
 
+    fn found(
+        &self,
+        repo: &Repo,
+        branch: &str,
+        is_known_here: &dyn Fn(&str) -> bool,
+    ) -> Result<Vec<PrId>, Lack> {
+        let place = repo.to_string();
+        let head = format!("--head={branch}");
+        let fields = "number,state,headRefOid,isCrossRepository,updatedAt";
+        let asks = [
+            "pr", "list", "-R", &place, &head, "--state", "all", "--limit", "10", "--json", fields,
+        ];
+        let said = self.told(&asks)?;
+        let mut found: Vec<Found> =
+            serde_json::from_slice(&said).map_err(|error| not_understood(&error))?;
+        found.retain(|pr| !pr.is_cross_repository);
+        found.sort_by(|one, other| other.updated_at.cmp(&one.updated_at));
+        let (open, over): (Vec<_>, Vec<_>) = found.into_iter().partition(|pr| pr.state == "OPEN");
+        if !open.is_empty() {
+            return Ok(open.iter().map(|pr| repo.pr(pr.number)).collect());
+        }
+        let ours = over.iter().find(|pr| is_known_here(&pr.head_ref_oid));
+        Ok(ours.map(|pr| repo.pr(pr.number)).into_iter().collect())
+    }
+
     fn talk(&self, pr: &PrId, query: &str) -> Result<Option<Talk>, Lack> {
         let Some((owner, name)) = pr.repo.path.split_once('/') else {
             return Ok(None);
@@ -298,23 +324,7 @@ impl Door for Hub {
         branch: &str,
         is_known_here: &dyn Fn(&str) -> bool,
     ) -> Result<Vec<PrId>, Lack> {
-        let place = repo.to_string();
-        let head = format!("--head={branch}");
-        let fields = "number,state,headRefOid,isCrossRepository,updatedAt";
-        let asks = [
-            "pr", "list", "-R", &place, &head, "--state", "all", "--limit", "10", "--json", fields,
-        ];
-        let said = self.told(&asks)?;
-        let mut found: Vec<Found> =
-            serde_json::from_slice(&said).map_err(|error| not_understood(&error))?;
-        found.retain(|pr| !pr.is_cross_repository);
-        found.sort_by(|one, other| other.updated_at.cmp(&one.updated_at));
-        let (open, over): (Vec<_>, Vec<_>) = found.into_iter().partition(|pr| pr.state == "OPEN");
-        if !open.is_empty() {
-            return Ok(open.iter().map(|pr| repo.pr(pr.number)).collect());
-        }
-        let ours = over.iter().find(|pr| is_known_here(&pr.head_ref_oid));
-        Ok(ours.map(|pr| repo.pr(pr.number)).into_iter().collect())
+        self.found(repo, branch, is_known_here)
     }
 
     fn read(&self, pr: &PrId, known: Option<&Marks>) -> Result<Read<Pr>, Lack> {
@@ -360,5 +370,21 @@ impl Door for Hub {
     fn rules(&self, repo: &Repo) -> Result<Rules, Lack> {
         let place = repo.to_string();
         rules::rules(&self.told(&["repo", "view", &place, "--json", rules::FIELDS])?)
+    }
+
+    fn create(&self, repo: &Repo, draft: &Draft) -> Result<PrId, Lack> {
+        self.makes(repo, draft)
+    }
+
+    fn merge(&self, pr: &PrId, way: Merging, seen: &str) -> Result<(), Lack> {
+        self.merges(pr, way, seen)
+    }
+
+    fn run_again(&self, pr: &PrId, job: JobId) -> Result<(), Lack> {
+        self.runs_again(pr, job)
+    }
+
+    fn delete_branch(&self, repo: &Repo, branch: &str, seen: &str) -> Result<(), Lack> {
+        self.drops_a_branch(repo, branch, seen)
     }
 }
