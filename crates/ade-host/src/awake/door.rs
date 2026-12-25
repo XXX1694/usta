@@ -112,7 +112,7 @@ mod mac {
         }
         let from = unsafe { CFString::wrap_under_get_rule(from) };
         Power {
-            is_plugged: from.to_string() == FROM_THE_WALL,
+            is_plugged: from == FROM_THE_WALL,
             percent: percent(&info),
         }
     }
@@ -131,7 +131,7 @@ mod mac {
         let told: CFDictionary<CFString, CFType> =
             unsafe { CFDictionary::wrap_under_get_rule(told) };
         let number = |name: &str| {
-            let found = told.find(&CFString::new(name))?;
+            let found = told.find(CFString::new(name))?;
             found.downcast::<CFNumber>()?.to_i32()
         };
         let (left, whole) = (number(LEFT)?, number(WHOLE)?);
@@ -158,7 +158,8 @@ mod mac {
     }
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
+#[cfg(target_os = "macos")]
 mod tests {
     use std::process::Command;
 
