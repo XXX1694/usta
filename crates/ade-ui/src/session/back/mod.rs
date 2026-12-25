@@ -15,7 +15,7 @@ use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, Pixels, ScrollHandle, SharedString, Task,
+    AnyElement, App, Context, Div, Entity, FocusHandle, Pixels, ScrollHandle, SharedString, Task,
     TestSupportExt, Window, div,
 };
 
@@ -305,7 +305,7 @@ impl Back {
         groups: impl Iterator<Item = impl IntoElement>,
         window: &Window,
         cx: &Context<Self>,
-    ) -> impl IntoElement + use<> {
+    ) -> Div {
         let room = window.viewport_size().height - layout::BACK_AROUND_THE_LIST;
         let most = room
             .min(layout::BACK_LIST_HEIGHT.px())
