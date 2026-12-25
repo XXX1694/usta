@@ -46,3 +46,7 @@ ru = "Размер текста выбираете вы"
 [signed]
 en = "Opens without a warning of macOS"
 ru = "Открывается без предупреждения macOS"
+
+[russian]
+en = "Usta speaks Russian"
+ru = "Usta говорит по-русски"
