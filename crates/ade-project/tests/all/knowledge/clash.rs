@@ -135,7 +135,8 @@ fn a_path_in_the_repository_of_somebody_else_is_not_ours_to_find() {
     let ours = "# Ours\nThe cart is `src/cart.ts`.\n";
     let theirs = "# Theirs\nThe site is another repo.\nIts cart is `src/their.ts`.\n";
     let named = "# Names\nLike Prettier's `src/main/core.js` it cuts.\n";
-    let mut home = with_rules(&format!("{ours}{theirs}{named}"));
+    let told = "# Copy\nThe copy lives in `Harbor/site`.\n\n| here | `src/copy.ts` |\n";
+    let mut home = with_rules(&format!("{ours}{theirs}{named}{told}"));
     home.has(&["src/price.ts"]);
     let path = "src/cart.ts".to_owned();
     assert_eq!(abouts(&home.clashes(&[])), [&About::NoFile { path }]);
