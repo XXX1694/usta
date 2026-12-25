@@ -15,6 +15,13 @@ pub(crate) struct Lines<R> {
     longest: usize,
 }
 
+fn room_for(held: usize, needed: usize, longest: usize) -> usize {
+    match held >= needed {
+        true => held,
+        false => needed.max(held * 2).min(longest),
+    }
+}
+
 impl<R: AsyncRead + Unpin> Lines<R> {
     pub(crate) fn of(reads: R) -> Self {
         Self::up_to(LONGEST, reads)
@@ -39,6 +46,8 @@ impl<R: AsyncRead + Unpin> Lines<R> {
             if is_too_long {
                 line = Vec::new();
             } else {
+                let room = room_for(line.capacity(), line.len() + taken, self.longest);
+                line.reserve_exact(room - line.len());
                 line.extend_from_slice(&part[..taken]);
             }
             self.reads.consume(taken + usize::from(end.is_some()));
@@ -70,6 +79,30 @@ mod tests {
 
     fn whole(line: &str) -> Line {
         Line::Whole(line.as_bytes().to_vec())
+    }
+
+    #[test]
+    fn a_line_never_takes_more_room_than_the_longest_one() {
+        let (mut held, mut most) = (0, 0);
+        for needed in (1..=LONGEST).step_by(8 * 1024) {
+            let room = room_for(held, needed, LONGEST);
+            assert!(room >= needed);
+            if room != held {
+                most = most.max(held + room);
+            }
+            held = room;
+        }
+        assert_eq!(held, LONGEST);
+        assert!(most <= 32 * 1024 * 1024, "{most} while a line moves");
+    }
+
+    #[tokio::test]
+    async fn a_flood_without_an_end_is_not_kept() {
+        use tokio::io::AsyncReadExt as _;
+        let flood = tokio::io::repeat(b'x').take(4 * LONGEST as u64);
+        let mut lines = Lines::of(flood.chain(&b"\nafter\n"[..]));
+        assert_eq!(lines.next().await.unwrap(), Some(Line::TooLong));
+        assert_eq!(lines.next().await.unwrap(), Some(whole("after")));
     }
 
     #[tokio::test]
