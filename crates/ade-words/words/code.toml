@@ -1,0 +1,70 @@
+[disk_full]
+en = "Not saved: the disk is full. Your text is here."
+ru = "Не сохранено: на диске нет места. Ваш текст здесь."
+
+[write_failed]
+en = "Not saved: the file could not be written. Your text is here."
+ru = "Не сохранено: файл не записался. Ваш текст здесь."
+
+[changed_there]
+en = "Not saved: the same lines changed on disk. Your text is here."
+ru = "Не сохранено: те же строки изменились на диске. Ваш текст здесь."
+
+[locked_since]
+en = "Not saved: the file is locked. Your text is here."
+ru = "Не сохранено: файл защищён. Ваш текст здесь."
+
+[no_access_since]
+en = "Not saved: no access to the file. Your text is here."
+ru = "Не сохранено: нет доступа к файлу. Ваш текст здесь."
+
+[gone]
+en = "The file is no longer on disk. Your text is still here."
+ru = "Файла больше нет на диске. Ваш текст ещё здесь."
+
+[create_again]
+en = "Create it again"
+ru = "Создать заново"
+
+[left_unsaved]
+en = "Not saved yet."
+ru = "Ещё не сохранено."
+
+[discard]
+en = "Discard"
+ru = "Выбросить"
+
+[not_utf8]
+with = ["name"]
+en = "{name}, read only. Usta writes UTF-8 only."
+ru = "{name}, только чтение. Usta пишет только в UTF-8."
+
+[no_access]
+en = "You may not write to this file."
+ru = "В этот файл нельзя писать: нет доступа."
+
+[locked]
+en = "This file is locked, read only."
+ru = "Файл защищён, только чтение."
+
+[too_large]
+with = ["size"]
+en = "{size}, too large to edit here."
+ru = "{size}, править здесь нельзя."
+
+[not_text]
+en = "This is not text."
+ru = "Это не текст."
+
+[private_file]
+en = "A private file. Unsaved text lives only until you close it."
+ru = "Секретный файл. Несохранённое живёт, пока он открыт."
+
+[open_in_dots]
+en = "Open in…"
+ru = "Открыть в…"
+
+[more_reasons]
+with = ["n"]
+en = "{n} more"
+ru = "ещё {n}"

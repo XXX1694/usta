@@ -20,10 +20,12 @@ const WIDE: usize = 4;
 const NARROW: usize = 2;
 const OPENS_A_BLOCK: &str = r"[\{\(\[:]\s*$";
 const CLOSES_A_BLOCK: &str = r"^\s*[\}\)\]]";
-const BRACKETS: [(&str, &str); 3] = [("(", ")"), ("[", "]"), ("{", "}")];
-const DOUBLE: (&str, &str) = ("\"", "\"");
-const SINGLE: (&str, &str) = ("'", "'");
-const BACKTICK: (&str, &str) = ("`", "`");
+const BRACKETS: [Pair; 3] = [('(', ')'), ('[', ']'), ('{', '}')];
+const DOUBLE: Pair = ('"', '"');
+const SINGLE: Pair = ('\'', '\'');
+const BACKTICK: Pair = ('`', '`');
+
+type Pair = (char, char);
 
 pub(super) fn install(cx: &mut App) {
     set_language_provider(Rc::new(Languages::new()), cx);
@@ -70,16 +72,18 @@ impl LanguageProvider for Languages {
     }
 }
 
-fn closes(pairs: &[(&'static str, &'static str)]) -> LanguageConfig {
-    let pair = |(open, close): &(&'static str, &'static str)| {
-        AutoClosingPair::new(*open, *close).not_in([SyntaxContext::String, SyntaxContext::Comment])
+fn closes(pairs: &[Pair]) -> LanguageConfig {
+    let pair = |(open, close): &Pair| {
+        AutoClosingPair::new(open.to_string(), close.to_string())
+            .not_in([SyntaxContext::String, SyntaxContext::Comment])
     };
     LanguageConfig::default().auto_closing_pairs(pairs.iter().map(pair))
 }
 
 fn json() -> LanguageConfig {
     let [_, square, curly] = BRACKETS;
-    let brackets = [square, curly].map(|(open, close)| BracketPair::new(open, close));
+    let brackets =
+        [square, curly].map(|(open, close)| BracketPair::new(open.to_string(), close.to_string()));
     closes(&[square, curly, DOUBLE]).brackets(brackets)
 }
 
