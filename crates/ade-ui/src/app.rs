@@ -23,6 +23,7 @@ use crate::hearing::{Ear, Heard};
 use crate::instance;
 use crate::launch::Launch;
 use crate::look;
+use crate::news;
 use crate::offscreen;
 use crate::shell::Shell;
 use crate::stage;
@@ -358,6 +359,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             connect(&cockpit, hearing, stored.zip(keeper), home, window, cx);
             if let Some(updates) = updates.filter(|_| is_whole) {
                 release::arrive(updates, cx);
+                news::soon(window, cx);
             }
             for folder in folders {
                 let folder = std::path::absolute(&folder).unwrap_or(folder);

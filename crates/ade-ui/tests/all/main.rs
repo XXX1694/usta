@@ -101,6 +101,7 @@ mod names;
 mod never_ran;
 mod new_session;
 mod new_session_task;
+mod news;
 mod no_news;
 mod notice_above_a_feed;
 mod one_tick;

@@ -12,6 +12,10 @@ pub(super) fn known(cx: &App) -> Option<&Update> {
     Some(cx.try_global::<Shared>()?.0.read(cx))
 }
 
+pub(crate) fn here(cx: &App) -> Option<Release> {
+    known(cx)?.here().cloned()
+}
+
 pub(crate) fn turns(cx: &App) -> bool {
     known(cx).is_some_and(Update::turns)
 }

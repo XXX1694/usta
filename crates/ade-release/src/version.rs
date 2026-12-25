@@ -68,6 +68,10 @@ impl Release {
         }
     }
 
+    pub fn is_after(&self, other: &Self) -> bool {
+        self.number > other.number
+    }
+
     pub fn tag(&self) -> String {
         let (major, minor, patch) = self.number;
         match self.step {

@@ -7,6 +7,8 @@ pub const REFUSAL_MARK: &str = "refusal-mark";
 pub const SIDEBAR_RELEASE: &str = "sidebar-release";
 pub const SIDEBAR_RELEASE_ACT: &str = "sidebar-release-act";
 pub const SIDEBAR_RELEASE_LINE: &str = "sidebar-release-line";
+pub const NEWS: &str = "news";
+pub const NEWS_DONE: &str = "news-done";
 pub const RELEASE_FRAME: &str = "release-frame";
 pub const RELEASE_NEWS: &str = "release-news";
 pub const QUESTION_TOLD: &str = "question-told";
@@ -78,3 +80,7 @@ pub const SETTINGS_TEXT_LARGER: &str = "settings-text-larger";
 pub const SETTINGS_FONT_SIZE: &str = "settings-font-size";
 pub const SETTINGS_FONT_SMALLER: &str = "settings-font-smaller";
 pub const SETTINGS_FONT_LARGER: &str = "settings-font-larger";
+
+pub fn news_film(name: &'static str) -> ElementId {
+    scoped(NEWS, name.to_owned())
+}
