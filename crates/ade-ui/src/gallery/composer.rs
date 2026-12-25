@@ -274,7 +274,7 @@ pub fn queue(cx: &App) -> AnyElement {
         .child(queue_list(queued_samples("working", cx), None, None, cx))
         .child(queue_list(
             queued_samples("waiting", cx),
-            Some(say::session::goes_with_continue_after()),
+            Some(ade_words::session::goes_with_continue_after()),
             Some(send_now),
             cx,
         ))

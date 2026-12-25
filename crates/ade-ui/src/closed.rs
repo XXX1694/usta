@@ -58,7 +58,8 @@ impl Part {
             Part::Code => !IS_RELEASED.get(),
             Part::Links => true,
             Part::Acp => {
-                !IS_RELEASED.get() && (cfg!(test) || IS_LENT.get() || guests_are_asked_for())
+                let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
+                is_lent && !IS_RELEASED.get() && agents_outlive_the_window()
             }
         }
     }
