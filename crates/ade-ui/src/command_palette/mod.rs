@@ -14,7 +14,7 @@ use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Task, TestSupportExt, Window, div};
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, PanelTab};
 use crate::session::back;
 use crate::text_size::within;
 use crate::theme::layout;
@@ -72,6 +72,7 @@ impl Palette {
         cx: &mut Context<Self>,
     ) -> Self {
         let sections = sections(cockpit.read(cx), cx);
+        cockpit.update(cx, |cockpit, cx| cockpit.look_for_servers(cx));
         let read = cockpit.update(cx, |cockpit, cx| cockpit.earlier_titles(cx));
         let reading = cx.spawn(async move |this, cx| {
             let titles = read.await;
@@ -136,28 +137,42 @@ impl Palette {
         let Some(row) = self.row_at(at) else {
             return;
         };
-        match row.target {
+        match &row.target {
             Target::Run(_) | Target::More => {}
-            Target::Back(session, ref point) => {
-                let (cockpit, point) = (self.cockpit.clone(), Rc::clone(point));
+            Target::Services => self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.show_panel(PanelTab::Preview, cx);
+                cockpit.show_services(cx);
+            }),
+            Target::Connections => self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.show_settings(cx)),
+            Target::Server(name) => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_a_server(name, window, cx));
+            }
+            Target::Back(session, point) => {
+                let (cockpit, session, point) = (self.cockpit.clone(), *session, Rc::clone(point));
                 window.defer(cx, move |window, cx| {
                     back::open(&cockpit, session, &point, window, cx);
                 });
             }
             Target::Place(place) => {
+                let place = *place;
                 let words = self.state.read(cx).query(cx).to_string();
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_place(place, words, cx));
             }
             Target::Session(id) => {
+                let id = *id;
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
             }
             Target::Project(id) => {
+                let id = *id;
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_project(id, cx));
             }
-            Target::Step(action, of) if self.cockpit.read(cx).shown_session() == Some(of) => {
+            Target::Step(action, of) if self.cockpit.read(cx).shown_session() == Some(*of) => {
                 window.dispatch_action(action(), cx);
             }
             Target::Step(..) => shortcuts::say_it_is_too_late(window, cx),
@@ -176,6 +191,9 @@ fn item(row: &Rc<Row>) -> CommandItem {
         | Target::Session(_)
         | Target::Project(_)
         | Target::Place(_)
+        | Target::Server(_)
+        | Target::Services
+        | Target::Connections
         | Target::Back(..)
         | Target::More => item,
     }

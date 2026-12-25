@@ -2,7 +2,7 @@ use super::super::rules;
 use super::*;
 use ade_git::Halfway;
 
-const EVERY: [Snag; 41] = [
+const EVERY: [Snag; 42] = [
     Snag::NoGit,
     Snag::LicenceWaits,
     Snag::Behind,
@@ -24,6 +24,7 @@ const EVERY: [Snag; 41] = [
     Snag::MergeStands,
     Snag::MergePartlyThere,
     Snag::Disturbed,
+    Snag::DisturbedWhileHidden,
     Snag::WentOn,
     Snag::PrivateInTheWay,
     Snag::Unfinished(Halfway::CherryPick),

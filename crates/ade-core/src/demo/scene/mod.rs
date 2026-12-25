@@ -6,8 +6,11 @@ mod crowd;
 mod drawings;
 mod invoices;
 mod long;
+mod minute;
+mod minute_steps;
 mod moves;
 mod offline;
+mod opening;
 mod others;
 mod pair;
 mod phones;
@@ -30,7 +33,8 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 
-pub use beat::Call;
+pub use beat::{Call, Shows, Telling};
+pub use minute::{MINUTE_TASK, minute};
 pub use player::{Called, Played, Player};
 pub use returns::Returns;
 
@@ -53,6 +57,9 @@ pub enum Scene {
     Permission,
     PermissionEdit,
     PermissionDelete,
+    Guard,
+    GuardServer,
+    GuardText,
     Plan,
     Question,
     Preview,
@@ -70,6 +77,11 @@ pub enum Scene {
     TeamCrowd,
     Return,
     ReturnBusy,
+    PrFailed,
+    PrGreen,
+    PrTalk,
+    PrMerged,
+    PrForm,
 }
 
 pub struct Staged {
@@ -83,7 +95,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 27] = [
+    pub const ALL: [Scene; 35] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::Home,
@@ -94,6 +106,9 @@ impl Scene {
         Scene::Permission,
         Scene::PermissionEdit,
         Scene::PermissionDelete,
+        Scene::Guard,
+        Scene::GuardServer,
+        Scene::GuardText,
         Scene::Plan,
         Scene::Question,
         Scene::Preview,
@@ -111,6 +126,11 @@ impl Scene {
         Scene::TeamCrowd,
         Scene::Return,
         Scene::ReturnBusy,
+        Scene::PrFailed,
+        Scene::PrGreen,
+        Scene::PrTalk,
+        Scene::PrMerged,
+        Scene::PrForm,
     ];
 
     pub fn name(self) -> &'static str {
@@ -125,6 +145,9 @@ impl Scene {
             Scene::Permission => "permission",
             Scene::PermissionEdit => "permission-edit",
             Scene::PermissionDelete => "permission-delete",
+            Scene::Guard => "guard",
+            Scene::GuardServer => "guard-server",
+            Scene::GuardText => "guard-text",
             Scene::Plan => "plan",
             Scene::Question => "question",
             Scene::Preview => "preview",
@@ -142,6 +165,11 @@ impl Scene {
             Scene::TeamCrowd => "team-crowd",
             Scene::Return => "return",
             Scene::ReturnBusy => "return-busy",
+            Scene::PrFailed => "pr-failed",
+            Scene::PrGreen => "pr-green",
+            Scene::PrTalk => "pr-talk",
+            Scene::PrMerged => "pr-merged",
+            Scene::PrForm => "pr-form",
         }
     }
 
@@ -179,6 +207,13 @@ impl Scene {
         matches!(self, Scene::Board | Scene::BoardReport)
     }
 
+    pub fn has_a_pr(self) -> bool {
+        matches!(
+            self,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm
+        )
+    }
+
     pub fn held_at() -> DateTime<Utc> {
         DateTime::<Utc>::UNIX_EPOCH + TimeDelta::seconds(HELD_AT)
     }
@@ -193,6 +228,9 @@ impl Scene {
             Scene::Permission => &invoices::ROLE,
             Scene::PermissionEdit => &offline::EDITING,
             Scene::PermissionDelete => &offline::DELETING,
+            Scene::Guard => &offline::MERGING,
+            Scene::GuardServer => &offline::RESTARTING,
+            Scene::GuardText => &offline::SEEDING,
             Scene::Plan => &offline::PLANNING,
             Scene::Question => &sign_in::ASKING,
             Scene::Preview => &sign_in::CHECKING,
@@ -210,6 +248,9 @@ impl Scene {
             Scene::TeamCrowd => &crowd::ROLE,
             Scene::Return => &returns::ROLE,
             Scene::ReturnBusy => &returns::BUSY,
+            Scene::PrFailed | Scene::PrGreen | Scene::PrTalk | Scene::PrMerged | Scene::PrForm => {
+                &rested::SENT
+            }
         }
     }
 
@@ -232,6 +273,7 @@ impl Scene {
             if is_away {
                 teller.rested();
             }
+            teller.proves();
             events.extend(teller.take_events());
             if role.turn > 0 {
                 let turn = Duration::from_secs(u64::from(role.turn));

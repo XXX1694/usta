@@ -26,10 +26,12 @@ pub(super) enum Origin {
     },
     Preset(Preset),
     Line(&'static str),
+    Server(String),
+    Log(String),
 }
 
 impl Origin {
-    pub(super) fn tab_name(&self) -> &'static str {
+    pub(super) fn tab_name(&self) -> &str {
         match self {
             Origin::Agent { kind, .. } => Preset::ALL
                 .into_iter()
@@ -37,11 +39,12 @@ impl Origin {
                 .map_or("Agent", Preset::tab_name),
             Origin::Preset(preset) => preset.tab_name(),
             Origin::Line(name) => name,
+            Origin::Server(name) | Origin::Log(name) => name,
         }
     }
 
     pub(super) fn may_be_repeated(&self) -> bool {
-        !matches!(self, Origin::Line(PUSH_TAB))
+        !matches!(self, Origin::Line(PUSH_TAB) | Origin::Log(_))
     }
 
     pub(super) fn is_told_in_the_chat(&self) -> bool {
@@ -62,7 +65,7 @@ impl Origin {
         match self {
             Origin::Agent { kind, .. } => *kind == AgentKind::Claude,
             Origin::Preset(preset) => preset.agent() == AgentKind::Claude,
-            Origin::Line(_) => false,
+            Origin::Line(_) | Origin::Server(_) | Origin::Log(_) => false,
         }
     }
 }
@@ -122,6 +125,10 @@ impl Terminals {
     pub fn use_claude(&mut self, installed: &Installed) {
         self.claude = installed.version;
         self.claude_program = installed.program();
+    }
+
+    pub fn claude_program(&self) -> &str {
+        &self.claude_program
     }
 
     pub fn lend_the_status_line(&mut self, settings: String) {
@@ -257,7 +264,7 @@ impl Terminals {
                 ..
             } => resume_command(self.host(session), session, conversation, self.offer(cx)),
             Origin::Preset(preset) => Some(preset.command(self.host(session), session)),
-            Origin::Line(_) => None,
+            Origin::Line(_) | Origin::Server(_) | Origin::Log(_) => None,
         }
     }
 

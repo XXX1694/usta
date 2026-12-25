@@ -180,6 +180,7 @@ impl Cockpit {
     fn let_go_of(&mut self, session: &Arc<TaskSession>, cx: &mut Context<Self>) {
         let id = session.id;
         self.forget_shelved(id);
+        self.forget_what_was_given(id, cx);
         self.pinned.retain(|pinned| *pinned != id);
         self.dispatch(BusEvent::SessionDeleted(id), cx);
         self.refresh_earlier(cx);
@@ -236,6 +237,7 @@ impl Cockpit {
     pub(super) fn lets_go_of(&mut self, id: SessionId, cx: &mut Context<Self>) {
         self.backs.forget(id);
         self.links.forget(id);
+        self.forge.forget(id);
         self.repairs.forget(id);
         self.sharing.forget(id);
         self.servers.forget(id);

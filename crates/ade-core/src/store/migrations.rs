@@ -185,6 +185,57 @@ const MIGRATIONS: &[&str] = &[
         cleared_at INTEGER
     );
     INSERT OR IGNORE INTO spending_totals (session_id, total) SELECT id, -1 FROM sessions;",
+    "ALTER TABLE sessions ADD COLUMN strangers TEXT;",
+    "CREATE TABLE forge_prs (
+        session_id TEXT PRIMARY KEY NOT NULL,
+        kind TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        path TEXT NOT NULL,
+        number INTEGER,
+        branch TEXT NOT NULL,
+        head TEXT,
+        stage TEXT NOT NULL,
+        seen TEXT,
+        read_at INTEGER
+    );
+    CREATE TABLE forge_watch (
+        session_id TEXT PRIMARY KEY NOT NULL,
+        pr TEXT NOT NULL,
+        is_on INTEGER NOT NULL,
+        tries INTEGER NOT NULL DEFAULT 0,
+        why_off TEXT,
+        on_at INTEGER NOT NULL
+    );
+    CREATE TABLE forge_repairs (
+        key TEXT PRIMARY KEY NOT NULL,
+        session_id TEXT NOT NULL,
+        checks TEXT NOT NULL,
+        try INTEGER NOT NULL,
+        sent_at INTEGER NOT NULL,
+        ended TEXT
+    );
+    CREATE INDEX forge_repairs_by_session ON forge_repairs (session_id);
+    CREATE TABLE issue_links (
+        session_id TEXT PRIMARY KEY NOT NULL,
+        kind TEXT NOT NULL,
+        domain TEXT NOT NULL,
+        path TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        closed_at INTEGER
+    );
+    CREATE TRIGGER deleted_session_pr BEFORE INSERT ON forge_prs
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    CREATE TRIGGER deleted_session_watch BEFORE INSERT ON forge_watch
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    CREATE TRIGGER deleted_session_repair BEFORE INSERT ON forge_repairs
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;
+    CREATE TRIGGER deleted_session_issue BEFORE INSERT ON issue_links
+        WHEN EXISTS (SELECT 1 FROM deleted_sessions WHERE id = NEW.session_id)
+        BEGIN SELECT RAISE(IGNORE); END;",
     super::queue::TABLES,
 ];
 
