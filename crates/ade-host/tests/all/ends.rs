@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use ade_core::EventBus;
 use ade_host::wire::{Leaves, ToHost, ToWindow, When};
-use ade_host::{Place, Stopped, claim, holder, run, stop};
+use ade_host::{Place, Stopped, claim, claim_or_find, holder, run, stop};
 use tokio::net::UnixStream;
 
 use crate::window::{PATIENCE, Room, Window, program};
@@ -104,5 +104,6 @@ async fn a_host_nobody_needs_leaves_by_itself() {
     let ended = tokio::time::timeout(PATIENCE, running).await;
     ended.unwrap().unwrap().unwrap();
     assert!(!place.socket.exists());
-    assert!(claim(&place).unwrap().is_some(), "its place is free");
+    let next = claim_or_find(&place).unwrap();
+    assert!(next.is_some(), "its place is free");
 }
