@@ -151,7 +151,11 @@ fn a_store_from_the_previous_version_opens_with_its_sessions_unchanged() {
                  DROP TRIGGER deleted_session_event;
                  DROP TRIGGER deleted_session_activity;
                  DROP TRIGGER deleted_session_handoff;
-                 DROP TABLE deleted_sessions;",
+                 DROP TABLE deleted_sessions;
+                 DROP TABLE forge_prs;
+                 DROP TABLE forge_watch;
+                 DROP TABLE forge_repairs;
+                 DROP TABLE issue_links;",
             )
             .unwrap();
         connection.pragma_update(None, "user_version", 5).unwrap();
