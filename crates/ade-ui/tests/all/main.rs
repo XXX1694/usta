@@ -83,6 +83,7 @@ mod first_chat;
 mod first_run;
 mod floating;
 mod fold;
+mod fork;
 mod frame;
 mod git_follows;
 mod git_servers;
