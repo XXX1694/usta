@@ -4,6 +4,10 @@ use crate::run::isolate;
 const THEIRS: &str = "1111111111111111111111111111111111111111";
 const HIS: &str = "2222222222222222222222222222222222222222";
 
+fn no_tree() -> Result<Tree, GitError> {
+    Ok(None)
+}
+
 fn folder() -> tempfile::TempDir {
     isolate();
     let folder = tempfile::tempdir().unwrap();
@@ -20,13 +24,16 @@ fn a_moved_head_waits_until_the_files_are_written() {
     let git = Git::at(folder.path());
     let place = |name: &str| folder.path().join(".git").join(name);
     let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
-    assert!(quiet.lasts(&git, || Ok(true)));
+    assert!(quiet.lasts(&git, || Ok(true), no_tree));
     git.run(&["commit", "--quiet", "--allow-empty", "-m", "his"])
         .unwrap();
     fs::write(place("index.lock"), "").unwrap();
-    assert!(quiet.lasts(&git, || Ok(true)), "half a checkout is worse");
+    assert!(
+        quiet.lasts(&git, || Ok(true), no_tree),
+        "half a checkout is worse"
+    );
     fs::remove_file(place("index.lock")).unwrap();
-    assert!(!quiet.lasts(&git, || Ok(true)));
+    assert!(!quiet.lasts(&git, || Ok(true), no_tree));
 }
 
 #[test]
@@ -38,7 +45,7 @@ fn a_merge_of_somebody_else_is_seen_also_while_he_writes() {
     fs::write(place("index.lock"), "").unwrap();
     fs::write(place("MERGE_HEAD"), HIS).unwrap();
     assert!(
-        !quiet.lasts(&git, || Ok(true)),
+        !quiet.lasts(&git, || Ok(true), no_tree),
         "he could not begin while we write"
     );
     assert!(!quiet.writes(), "the lock is his");
@@ -53,9 +60,12 @@ fn our_own_steps_are_no_disturbance_and_those_of_others_are() {
     let merge_head = folder.path().join(".git/MERGE_HEAD");
     let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
     fs::write(&merge_head, format!("{THEIRS}\n")).unwrap();
-    assert!(quiet.lasts(&git, || Ok(true)));
+    assert!(quiet.lasts(&git, || Ok(true), no_tree));
     fs::remove_file(&merge_head).unwrap();
-    assert!(!quiet.lasts(&git, || Ok(true)), "somebody took it back");
+    assert!(
+        !quiet.lasts(&git, || Ok(true), no_tree),
+        "somebody took it back"
+    );
 
     git.run(&["branch", "side"]).unwrap();
     git.run(&["checkout", "--quiet", "side"]).unwrap();
@@ -66,12 +76,12 @@ fn our_own_steps_are_no_disturbance_and_those_of_others_are() {
     let mut quiet = Quiet::around(folder.path(), &side, "side", None).unwrap();
     git.run(&["merge", "--quiet", "--no-ff", "--no-edit", "side"])
         .unwrap();
-    assert!(quiet.lasts(&git, || Ok(true)), "it has arrived");
+    assert!(quiet.lasts(&git, || Ok(true), no_tree), "it has arrived");
 
     let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
     git.run(&["commit", "--quiet", "--allow-empty", "-m", "his"])
         .unwrap();
-    assert!(!quiet.lasts(&git, || Ok(true)));
+    assert!(!quiet.lasts(&git, || Ok(true), no_tree));
 }
 
 #[test]
@@ -80,13 +90,16 @@ fn a_merge_that_left_the_index_again_was_taken_back() {
     let git = Git::at(folder.path());
     let index = folder.path().join(".git/index");
     let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
-    assert!(quiet.lasts(&git, || Ok(false)), "it has not come yet");
+    assert!(
+        quiet.lasts(&git, || Ok(false), no_tree),
+        "it has not come yet"
+    );
     fs::write(&index, "merged").unwrap();
-    assert!(quiet.lasts(&git, || Ok(true)));
+    assert!(quiet.lasts(&git, || Ok(true), no_tree));
     fs::write(&index, "merged, and a check staged a file").unwrap();
-    assert!(quiet.lasts(&git, || Ok(true)));
+    assert!(quiet.lasts(&git, || Ok(true), no_tree));
     fs::write(&index, "as before").unwrap();
-    assert!(!quiet.lasts(&git, || Ok(false)));
+    assert!(!quiet.lasts(&git, || Ok(false), no_tree));
 }
 
 #[test]
@@ -99,24 +112,24 @@ fn a_merge_taken_back_before_anybody_looked_is_seen_by_its_own_sign() {
     fs::write(place("index"), "merged").unwrap();
     fs::write(place("AUTO_MERGE"), format!("{HIS}\n")).unwrap();
     assert!(
-        !quiet.lasts(&git, || Ok(false)),
+        !quiet.lasts(&git, || Ok(false), no_tree),
         "it came and went between two looks"
     );
     fs::remove_file(place("AUTO_MERGE")).unwrap();
 
     let mut quiet = around();
     fs::write(place("index"), "merged, and taken back").unwrap();
-    assert!(quiet.lasts(&git, || Ok(false)));
+    assert!(quiet.lasts(&git, || Ok(false), no_tree));
     fs::write(place("AUTO_MERGE"), format!("{HIS}\n")).unwrap();
     assert!(
-        !quiet.lasts(&git, || Ok(false)),
+        !quiet.lasts(&git, || Ok(false), no_tree),
         "the sign came after the look"
     );
 
     let mut quiet = around();
     fs::write(place("index"), "refreshed").unwrap();
     assert!(
-        quiet.lasts(&git, || Ok(false)),
+        quiet.lasts(&git, || Ok(false), no_tree),
         "the sign is from an older merge"
     );
 }
@@ -136,10 +149,10 @@ fn a_line_in_the_log_that_leads_nowhere_is_no_arrival() {
         fs::write(&log, told).unwrap();
     };
     says(&head, &head);
-    assert!(quiet.lasts(&git, || Ok(true)));
+    assert!(quiet.lasts(&git, || Ok(true), no_tree));
     assert!(!quiet.is_done, "a reset of the check itself");
     says(HIS, &head);
-    assert!(quiet.lasts(&git, || Ok(true)));
+    assert!(quiet.lasts(&git, || Ok(true), no_tree));
     assert!(quiet.is_done, "told before the branch itself has moved");
 }
 
@@ -158,17 +171,120 @@ fn a_git_that_cannot_be_asked_decides_nothing() {
     ));
     fs::write(&log, told).unwrap();
     assert!(
-        quiet.lasts(&mute, || Ok(true)),
+        quiet.lasts(&mute, || Ok(true), no_tree),
         "a merge that is made goes on"
     );
     assert!(!quiet.is_done, "and is asked about again");
-    assert!(quiet.lasts(&git, || Ok(true)));
+    assert!(quiet.lasts(&git, || Ok(true), no_tree));
     assert!(quiet.is_done);
 
     let mut quiet = Quiet::around(folder.path(), THEIRS, "origin/main", None).unwrap();
     quiet.was_there = true;
     fs::write(folder.path().join(".git/index"), "changed").unwrap();
     let fails = || Err(GitError::Disturbed);
-    assert!(quiet.lasts(&git, fails), "not knowing is no answer");
-    assert!(!quiet.lasts(&git, || Ok(false)), "it looks again");
+    assert!(
+        quiet.lasts(&git, fails, no_tree),
+        "not knowing is no answer"
+    );
+    assert!(!quiet.lasts(&git, || Ok(false), no_tree), "it looks again");
+}
+
+struct Check {
+    folder: tempfile::TempDir,
+    quiet: Quiet,
+}
+
+const MERGED: &str = "3333333333333333333333333333333333333333";
+const OF_HEAD: &str = "4444444444444444444444444444444444444444";
+const MIXED: &str = "5555555555555555555555555555555555555555";
+
+impl Check {
+    fn has_stashed() -> Self {
+        let folder = folder();
+        let gate = folder.path().join("gate");
+        fs::create_dir(&gate).unwrap();
+        let around = Quiet::around(folder.path(), THEIRS, "origin/main", Some(MERGED));
+        let mut quiet = around.unwrap();
+        quiet.is_told_by(gate.join("came"));
+        for told in ["came", RUNS] {
+            fs::write(gate.join(told), "").unwrap();
+        }
+        let stash = folder.path().join(".git/refs/stash");
+        fs::write(stash, format!("{HIS}\n")).unwrap();
+        let mut check = Self { folder, quiet };
+        check.writes(OF_HEAD, true);
+        assert!(check.lasts(OF_HEAD), "the check hides the merge");
+        check
+    }
+
+    fn writes(&self, tree: &str, is_the_check: bool) {
+        let index = self.folder.path().join(".git/index");
+        let new = index.with_extension("new");
+        fs::write(&new, tree).unwrap();
+        fs::rename(&new, &index).unwrap();
+        if is_the_check {
+            let told = format!("{} .git/index\n", fs::metadata(&index).unwrap().ino());
+            fs::write(self.folder.path().join("gate").join(OWN), told).unwrap();
+        }
+    }
+
+    fn a_person_resets(&self) {
+        let log = self.folder.path().join(".git/logs/HEAD");
+        let mut told = fs::read_to_string(&log).unwrap();
+        let who = "U <u@example.invalid> 0 +0000";
+        told.push_str(&format!("{HIS} {HIS} {who}\treset: moving to HEAD\n"));
+        fs::write(log, told).unwrap();
+    }
+
+    fn lasts(&mut self, tree: &str) -> bool {
+        let git = Git::at(self.folder.path());
+        let stands = || Ok(tree == MERGED);
+        self.quiet.lasts(&git, stands, || Ok(Some(tree.to_owned())))
+    }
+}
+
+#[test]
+fn a_person_who_resets_is_heard_also_when_the_check_gives_the_merge_back() {
+    let mut check = Check::has_stashed();
+    check.a_person_resets();
+    check.writes(MERGED, true);
+    assert!(!check.lasts(MERGED), "his word is the last one");
+}
+
+#[test]
+fn what_the_check_writes_itself_is_no_disturbance_and_all_else_is() {
+    let mut check = Check::has_stashed();
+    check.writes(MERGED, true);
+    assert!(check.lasts(MERGED), "given back for the tests");
+    check.writes(MERGED, false);
+    assert!(
+        check.lasts(MERGED),
+        "a look of an editor refreshes the index"
+    );
+    check.writes(MIXED, true);
+    assert!(check.lasts(MIXED), "the check formats a file");
+    check.writes(MIXED, false);
+    assert!(check.lasts(MIXED));
+    check.writes(OF_HEAD, false);
+    assert!(!check.lasts(OF_HEAD), "somebody put the files back");
+    for tree in [MIXED, OF_HEAD] {
+        let mut check = Check::has_stashed();
+        check.writes(MERGED, true);
+        assert!(check.lasts(MERGED));
+        check.writes(tree, false);
+        assert!(!check.lasts(tree), "some of the files are enough: {tree}");
+    }
+}
+
+#[test]
+fn files_put_back_before_anybody_saw_them_given_back_are_no_refresh() {
+    let mut check = Check::has_stashed();
+    check.writes(OF_HEAD, false);
+    assert!(check.lasts(OF_HEAD), "an editor looked while it was hidden");
+    check.writes(MERGED, true);
+    check.writes(OF_HEAD, false);
+    assert!(
+        !check.lasts(OF_HEAD),
+        "the check had given it back meanwhile"
+    );
 }

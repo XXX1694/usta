@@ -4,10 +4,14 @@
 
 ## Progress
 
-- 2026-12-25. **A check may hide the merge while it runs** (`ade-git/src/quiet.rs`, `join/gate.sh`). Many `pre-merge-commit` checks stash everything, test and pop it again; git lets such a merge through, Usta called it disturbed every time. Now Usta judges what stands when the check has ended. She tells the check from a person by the log of HEAD: git gives its hooks `GIT_REFLOG_ACTION`, so a reset made by the check says "merge …", one from a terminal says "reset: …". A person's reset stops the merge at once, as before. When the files are put back without a word in the log (`git restore`, `git read-tree`), Usta waits 5 s for the word of the check and then stops the merge.
-  - Only for `pre-merge-commit`. In `prepare-commit-msg` and `commit-msg` git itself fails after a stash, because it takes `MERGE_HEAD` away; Usta says so too. A check like lint-staged, which keeps the index, passed before and passes now in all three. `checks_that_stash.rs` compares each with what `git merge` does.
-- **A question git could not answer decides nothing** (`quiet.rs`). When `git merge-base` or `git diff-index` could not be started on a loaded Mac, that counted as "the merge has not come", and a finished merge was stopped in its `post-merge` hook. Now Usta asks again at the next look.
+- 2026-12-25. **A check may hide the merge while it runs, a person's hand stops it** (`ade-git/src/quiet.rs`, `join/gate.sh`). Many `pre-merge-commit` checks stash everything, test and pop it again; git lets such a merge through, Usta called it disturbed every time. The danger is the end of such a check: its `git reset --hard` writes over whatever a person did in the folder meanwhile. So the rule is: in doubt the merge is stopped and the files stay as they are.
+  - **While the check has a stash of its own** (`refs/stash` is another one than when the merge began), Usta asks of every new index who wrote it. Git runs our `post-index-change` after each write of the check, and the gate notes the file (`usta/gate/own`, the inode). An index the check wrote is the check's business. Any other stops the merge at once, also when only some of the files were put back (`git checkout HEAD -- .` leaves the new ones). Excepted is an index with the same content: an editor that looks refreshes it.
+  - A git of the check that still runs has 3 s to say that the write was its own; one that stays in the background does not hold the decision up.
+  - **A person's `git reset` is final** (the log of HEAD says "reset: …", a check says "merge …"), also when the check gives the merge back before Usta looks.
+  - Without a stash of its own a check may hide nothing, as before. In `prepare-commit-msg` and `commit-msg` git itself fails after a stash, because it takes `MERGE_HEAD` away. A check like lint-staged passes in all three. `checks_that_stash.rs` compares each with what `git merge` does.
+- **A question git could not answer decides nothing.** When `git merge-base` or `git diff-index` could not be started on a loaded Mac, that counted as "the merge has not come", and a finished merge was stopped in its `post-merge` hook. Now Usta asks again at the next look.
 
 ## Known issues
 
-- A check that resets the project and then hangs is stopped only by the limit of ten minutes, like every check that hangs.
+- Somebody who writes the index in the few milliseconds between a write of the check and its note is taken for the check.
+- An edit a person makes without touching the index while such a check runs is written over by the `git reset --hard` of the check itself, as with `git merge` in a terminal.

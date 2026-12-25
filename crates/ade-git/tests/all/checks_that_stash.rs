@@ -1,5 +1,4 @@
 use std::thread;
-use std::time::Instant;
 
 use ade_git::{Brought, GitError, Limit, bring_in, bring_in_within, under_way};
 
@@ -90,45 +89,76 @@ fn a_check_that_does_not_give_the_changes_back_makes_no_merge() {
     );
 }
 
-#[test]
-fn somebody_who_takes_the_merge_back_does_not_wait_for_the_check() {
-    let repo = behind();
+fn takes_back(repo: &Repo, how: &[&str], tests_for: usize) {
     let here = repo.base.join("here");
-    let runs = format!("touch '{}'\nwhile :; do sleep 0.05; done", here.display());
-    repo.hook("pre-merge-commit", &runs);
-    let begun = Instant::now();
+    let tests = format!(
+        "touch '{}'\nn=0; while [ $n -lt {tests_for} ]; do sleep 0.05; n=$((n + 1)); done",
+        here.display()
+    );
+    let hides = "git stash push --quiet --keep-index --include-untracked";
+    let gives_back = "git reset --hard --quiet && git stash pop --quiet --index";
+    repo.hook(
+        "pre-merge-commit",
+        &format!("{hides}\n{tests}\n{gives_back}"),
+    );
+    repo.write("work.txt", "started before\n");
+    let head = repo.git(&["rev-parse", "HEAD"]);
     let ended = thread::scope(|scope| {
         scope.spawn(|| {
             wait_for(&here);
-            repo.git(&["reset", "--quiet", "--hard"]);
+            repo.git(how);
             repo.write("a.txt", "an hour of work\n");
         });
         bring_in_within(&repo.root, &Limit::of(LONG))
     });
-    assert!(matches!(ended, Err(GitError::Disturbed)), "{ended:?}");
-    assert!(begun.elapsed() < LONG / 2, "{:?}", begun.elapsed());
-    assert_eq!(repo.read("a.txt"), "an hour of work\n");
+    assert!(ended.is_err(), "{how:?}, {tests_for}: {ended:?}");
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), head, "{how:?}");
+    assert_eq!(
+        repo.read("a.txt"),
+        "an hour of work\n",
+        "{how:?}, {tests_for}"
+    );
+    assert_eq!(under_way(&repo.root), None, "{how:?}");
+    let hidden = repo.git(&["stash", "list"]);
+    assert_eq!(
+        hidden.lines().count(),
+        1,
+        "what the check hid is there: {hidden}"
+    );
+}
+
+const SHORT: usize = 40;
+const LONG_ENOUGH: usize = 180;
+const RESTORE: [&str; 5] = ["restore", "--staged", "--worktree", "--source=HEAD", "."];
+const CHECKOUT: [&str; 4] = ["checkout", "HEAD", "--", "."];
+const RESET: [&str; 3] = ["reset", "--quiet", "--hard"];
+
+#[test]
+fn work_written_after_a_restore_in_the_middle_of_a_short_check_stays() {
+    takes_back(&behind(), &RESTORE, SHORT);
 }
 
 #[test]
-fn files_put_back_without_a_word_in_the_log_are_seen_too() {
-    let repo = behind();
-    let here = repo.base.join("here");
-    let runs = format!("touch '{}'\nwhile :; do sleep 0.05; done", here.display());
-    repo.hook("pre-merge-commit", &runs);
-    let head = repo.git(&["rev-parse", "HEAD"]);
-    let begun = Instant::now();
-    let ended = thread::scope(|scope| {
-        scope.spawn(|| {
-            wait_for(&here);
-            repo.git(&["read-tree", "-m", "-u", "HEAD"]);
-            repo.write("a.txt", "an hour of work\n");
-        });
-        bring_in_within(&repo.root, &Limit::of(LONG))
-    });
-    assert!(matches!(ended, Err(GitError::Disturbed)), "{ended:?}");
-    assert!(begun.elapsed() < LONG / 2, "{:?}", begun.elapsed());
-    assert_eq!(repo.git(&["rev-parse", "HEAD"]), head);
-    assert_eq!(repo.read("a.txt"), "an hour of work\n");
-    assert_eq!(under_way(&repo.root), None);
+fn work_written_after_a_restore_in_the_middle_of_a_long_check_stays() {
+    takes_back(&behind(), &RESTORE, LONG_ENOUGH);
+}
+
+#[test]
+fn work_written_after_a_checkout_in_the_middle_of_a_short_check_stays() {
+    takes_back(&behind(), &CHECKOUT, SHORT);
+}
+
+#[test]
+fn work_written_after_a_checkout_in_the_middle_of_a_long_check_stays() {
+    takes_back(&behind(), &CHECKOUT, LONG_ENOUGH);
+}
+
+#[test]
+fn work_written_after_a_reset_in_the_middle_of_a_short_check_stays() {
+    takes_back(&behind(), &RESET, SHORT);
+}
+
+#[test]
+fn work_written_after_a_reset_in_the_middle_of_a_long_check_stays() {
+    takes_back(&behind(), &RESET, LONG_ENOUGH);
 }

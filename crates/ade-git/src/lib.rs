@@ -21,6 +21,8 @@ mod passing;
 mod patch;
 mod pool;
 mod private;
+#[cfg(target_os = "macos")]
+mod processes;
 mod pull;
 mod quiet;
 mod recycle;

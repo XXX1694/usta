@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use super::back::lets_go;
 use crate::error::GitError;
 use crate::foresight::{as_lines, changed, written};
-use crate::quiet::RUNS;
+use crate::quiet::{OWN, RUNS};
 use crate::repo;
 use crate::run::Git;
 use crate::snag::{hooks_folder, is_runnable};
@@ -17,7 +17,7 @@ use crate::undo::Before;
 
 const SCRIPT: &str = include_str!("gate.sh");
 const RUNNERS: &str = "usta-gates";
-const LAST: &str = "reference-transaction";
+const OF_USTA: [&str; 2] = ["reference-transaction", "post-index-change"];
 const HOOKS: &str = "usta/hooks";
 const STATE: &str = "usta/gate";
 const MARK: &str = "mark";
@@ -80,6 +80,7 @@ impl Gate {
         fs::write(self.state.join("theirs"), format!("{}\n", before.theirs()))?;
         gone(fs::remove_file(self.came()))?;
         gone(fs::remove_file(self.state.join(RUNS)))?;
+        gone(fs::remove_file(self.state.join(OWN)))?;
         gone(fs::remove_file(self.state.join(REFUSED)))
     }
 
@@ -87,7 +88,7 @@ impl Gate {
         fs::create_dir_all(&self.hooks)?;
         let runner = known_to_macos()?;
         let mut wanted = self.hooks_of_the_project();
-        wanted.insert(LAST.into());
+        wanted.extend(OF_USTA.map(OsString::from));
         for entry in fs::read_dir(&self.hooks)? {
             let name = entry?.file_name();
             let link = self.hooks.join(&name);

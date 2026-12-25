@@ -272,7 +272,7 @@ fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {
     Ok(Some(found).filter(|found| output.status.success() && !found.is_empty()))
 }
 
-fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
+pub(crate) fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
     let folder = repo::git_dir(&repo::open(git.dir())?)?;
     let own = folder.join(OWN);
     fs::create_dir_all(&own)?;

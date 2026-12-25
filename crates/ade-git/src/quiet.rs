@@ -1,15 +1,23 @@
 use std::fs;
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::error::GitError;
+#[cfg(target_os = "macos")]
+use crate::processes;
 use crate::repo;
 use crate::run::Git;
 
 pub(crate) const RUNS: &str = "runs";
-const UNTIL_ITS_WORD: Duration = Duration::from_secs(5);
+const TO_SAY_SO: Duration = Duration::from_secs(3);
+const RESETS: &str = "\treset: ";
+
+pub(crate) const OWN: &str = "own";
 
 type Place = (Vec<u8>, Option<u64>);
+type Tree = Option<String>;
+type Print = (u64, SystemTime, u64);
 
 pub(crate) struct Quiet {
     lock: PathBuf,
@@ -20,16 +28,21 @@ pub(crate) struct Quiet {
     act: String,
     stood_at: Place,
     index: PathBuf,
-    written: Option<(SystemTime, u64)>,
+    written: Option<Print>,
     sign: PathBuf,
     came: Option<PathBuf>,
+    pub(crate) leader: Option<u32>,
+    stash: PathBuf,
+    stashed_at: Option<Vec<u8>>,
     foretold: Option<String>,
     was_there: bool,
     has_begun: bool,
     stands: bool,
-    gone_since: Option<Instant>,
-    is_reset_by_the_check: bool,
+    merged: Option<String>,
+    known: (Tree, Option<u64>),
     is_reset_by_another: bool,
+    noticed: Option<(Option<Print>, Instant)>,
+    is_hidden: bool,
     is_done: bool,
 }
 
@@ -40,7 +53,9 @@ impl Quiet {
         named: &str,
         foretold: Option<&str>,
     ) -> Result<Self, GitError> {
-        let folder = repo::git_dir(&repo::open(root)?)?;
+        let repo = repo::open(root)?;
+        let folder = repo::git_dir(&repo)?;
+        let stash = repo::common_dir(&repo)?.join("refs/stash");
         let mut quiet = Self {
             lock: folder.join("index.lock"),
             merge_head: folder.join("MERGE_HEAD"),
@@ -53,13 +68,18 @@ impl Quiet {
             written: None,
             sign: folder.join("AUTO_MERGE"),
             came: None,
+            leader: None,
+            stashed_at: fs::read(&stash).ok(),
+            stash,
             foretold: foretold.map(str::to_owned),
             was_there: false,
             has_begun: false,
             stands: true,
-            gone_since: None,
-            is_reset_by_the_check: false,
+            merged: foretold.map(str::to_owned),
+            known: (None, None),
             is_reset_by_another: false,
+            noticed: None,
+            is_hidden: false,
             is_done: false,
         };
         quiet.stood_at = quiet.stands_at();
@@ -74,9 +94,14 @@ impl Quiet {
         self.came = Some(came);
     }
 
-    fn a_check_may_hide_it(&self) -> bool {
-        let runs = self.came.as_ref().map(|came| came.with_file_name(RUNS));
-        runs.is_some_and(|runs| runs.exists())
+    fn beside_the_gate(&self, name: &str) -> Option<PathBuf> {
+        self.came.as_ref().map(|came| came.with_file_name(name))
+    }
+
+    fn a_check_hides_it(&self) -> bool {
+        let runs = self.beside_the_gate(RUNS).is_some_and(|runs| runs.exists());
+        let stashed = fs::read(&self.stash).ok();
+        runs && stashed.is_some() && stashed != self.stashed_at
     }
 
     fn a_check_has_begun(&self) -> bool {
@@ -106,10 +131,7 @@ impl Quiet {
             return true;
         }
         for line in told.iter().flatten() {
-            match line.contains(&self.act) {
-                true => self.is_reset_by_the_check = true,
-                false => self.is_reset_by_another = true,
-            }
+            self.is_reset_by_another |= line.contains(RESETS);
         }
         self.stood_at = stands_at;
         false
@@ -146,9 +168,9 @@ impl Quiet {
         })
     }
 
-    fn print_of_the_index(&self) -> Option<(SystemTime, u64)> {
+    fn print_of_the_index(&self) -> Option<Print> {
         let found = fs::metadata(&self.index).ok()?;
-        Some((found.modified().ok()?, found.len()))
+        Some((found.ino(), found.modified().ok()?, found.len()))
     }
 
     fn is_gone(&mut self, is_there: impl Fn() -> Result<bool, GitError>) -> bool {
@@ -163,12 +185,50 @@ impl Quiet {
         (self.was_there || self.has_begun) && !self.stands
     }
 
-    fn is_hidden_by_the_check(&mut self) -> bool {
-        if !self.a_check_may_hide_it() || self.is_reset_by_another {
+    fn is_touched_by_another(&mut self, tree: impl Fn() -> Result<Tree, GitError>) -> bool {
+        let written = self.print_of_the_index();
+        if written == self.written {
             return false;
         }
-        let since = self.gone_since.get_or_insert_with(Instant::now);
-        self.is_reset_by_the_check || since.elapsed() < UNTIL_ITS_WORD
+        let since = match self.noticed {
+            Some((noticed, since)) if noticed == written => since,
+            _ => self.noticed.insert((written, Instant::now())).1,
+        };
+        let by_the_check = self.last_written_by_the_check();
+        let is_by_the_check = by_the_check.is_some() && by_the_check == written.map(|(at, ..)| at);
+        let may_still_say_so = since.elapsed() < TO_SAY_SO && self.a_git_of_the_check_works();
+        if !is_by_the_check && may_still_say_so {
+            return false;
+        }
+        let Ok(tree) = tree() else {
+            return false;
+        };
+        if written.is_none() || self.print_of_the_index() != written {
+            return false;
+        }
+        let is_as_the_check_left_it = (&tree, by_the_check) == (&self.known.0, self.known.1);
+        let is_known = tree.is_some() && (is_as_the_check_left_it || tree == self.merged);
+        if !is_by_the_check && !is_known {
+            return true;
+        }
+        (self.written, self.known) = (written, (tree, by_the_check));
+        false
+    }
+
+    fn last_written_by_the_check(&self) -> Option<u64> {
+        let told = fs::read_to_string(self.beside_the_gate(OWN)?).ok()?;
+        told.split_whitespace().next()?.parse().ok()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn a_git_of_the_check_works(&self) -> bool {
+        let group = self.leader.map(processes::of_group).unwrap_or_default();
+        group.into_iter().any(processes::is_git)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn a_git_of_the_check_works(&self) -> bool {
+        false
     }
 
     pub(crate) fn writes(&self) -> bool {
@@ -186,6 +246,7 @@ impl Quiet {
         &mut self,
         git: &Git<'_>,
         is_there: impl Fn() -> Result<bool, GitError>,
+        tree: impl Fn() -> Result<Tree, GitError>,
     ) -> bool {
         if self.is_done {
             return true;
@@ -201,6 +262,9 @@ impl Quiet {
             None if self.has_begun && !has_moved => return self.goes_on(git),
             None => {}
         }
+        if self.is_reset_by_another && !has_moved {
+            return false;
+        }
         if is_written {
             return true;
         }
@@ -211,11 +275,14 @@ impl Quiet {
         if has_moved {
             return self.goes_on(git);
         }
-        if self.is_gone(is_there) {
-            return self.is_hidden_by_the_check();
+        if self.a_check_hides_it() {
+            self.is_hidden = true;
+            return !self.is_touched_by_another(tree);
         }
-        self.gone_since = None;
-        true
+        if std::mem::take(&mut self.is_hidden) {
+            self.written = None;
+        }
+        !self.is_gone(is_there)
     }
 }
 
