@@ -33,7 +33,7 @@ impl Yard<'_> {
     fn begins_to_edit(&mut self, name: &str, helper: Option<&str>) {
         let path = self.path(name).to_string_lossy().into_owned();
         let input = serde_json::json!({ "file_path": path, "old_string": "line 9" });
-        let event = trace(&self.session, TraceKind::Tool, "Edits a file").with_payload(
+        let event = trace(&self.session, TraceKind::ToolCall, "Edits a file").with_payload(
             TracePayload::Tool {
                 tool: "Edit".to_owned(),
                 input,
