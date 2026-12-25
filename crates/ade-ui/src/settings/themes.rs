@@ -13,7 +13,7 @@ use crate::look::shelf::{self, Shelf, why};
 use crate::look::{self, ActiveLook as _};
 use crate::page::{self, Aside};
 use crate::toasts::{self, Toast};
-use crate::tokens::space;
+use crate::tokens::{press, space};
 use crate::words::Words as _;
 use crate::{demo, ids, prefs};
 
@@ -176,6 +176,7 @@ fn files(cx: &App) -> impl IntoElement + use<> {
     let bright = cx.theme().foreground;
     let has_room = cx.try_global::<Shelf>().is_some_and(Shelf::has_room);
     h_flex()
+        .mr(-press::PAD)
         .gap(space::S2)
         .child(
             Button::new(ids::SETTINGS_SAVE_THEME)

@@ -112,6 +112,7 @@ pub fn install(loaded: Loaded, cx: &mut App) {
     follow_motion(loaded.prefs.reduce_motion, cx);
     tongue::follow(loaded.prefs.tongue, cx);
     text_size::follow(loaded.prefs.text_size, cx);
+    text_size::follow_density(loaded.prefs.density, cx);
     cx.set_global(AppPrefs {
         current: loaded.prefs,
         file: loaded.file,

@@ -107,6 +107,28 @@ fn rows_take_the_height_of_the_new_text_and_none_lies_on_another(cx: &mut TestAp
 }
 
 #[gpui_kit::test]
+fn the_chosen_density_is_there_after_a_restart(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("settings.json");
+    Prefs {
+        density: Density::Tight,
+        ..Prefs::default()
+    }
+    .save(&file)
+    .unwrap();
+    let (places, cx) = two_messages(cx);
+    let between = |cx: &mut VisualTestContext| {
+        let [first, second] = places(cx);
+        second.top() - first.top()
+    };
+    let usual = between(cx);
+    cx.update(|_, cx| prefs::install(Loaded::read(Some(file)), cx));
+    frame(cx);
+    let tight = between(cx);
+    assert!(tight < usual, "{tight:?} {usual:?}");
+}
+
+#[gpui_kit::test]
 fn the_density_moves_the_rows_and_leaves_the_letters(cx: &mut TestAppContext) {
     let (places, cx) = two_messages(cx);
     let (usual, letters) = (places(cx), text(cx));
