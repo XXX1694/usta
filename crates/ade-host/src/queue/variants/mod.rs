@@ -43,7 +43,7 @@ pub(crate) enum News {
     Kept(VariantGroupId, u8, Result<Option<Keepsake>, String>),
     Retired(VariantGroupId, u8, Result<Retired, String>),
     TakenAway(VariantGroupId, u8, Result<Keepsake, String>),
-    CameBack(VariantGroupId, u8, Result<Back, String>),
+    CameBack(VariantGroupId, u8, Option<Back>),
     Forgotten(VariantGroupId, u8),
     IsFree(VariantGroupId, u8),
 }

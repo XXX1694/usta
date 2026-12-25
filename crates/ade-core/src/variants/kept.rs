@@ -40,5 +40,12 @@ pub enum Folder {
     Here,
     Stays(WhyStays),
     Gone(DateTime<Utc>),
+    NotBack(DateTime<Utc>),
     WithThePerson,
+}
+
+impl Folder {
+    pub fn is_gone(&self) -> bool {
+        matches!(self, Self::Gone(_) | Self::NotBack(_))
+    }
 }

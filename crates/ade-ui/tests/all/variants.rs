@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, Folder, GroupState, NoPicture, Project, QueueDraft, QueueStep,
+    AgentStatus, BusEvent, Folder, GroupState, Kept, NoPicture, Project, QueueDraft, QueueStep,
     QueuedTask, Size, TaskSession, VariantCheck, VariantChecks, VariantDraft, VariantGroup,
     VariantGroupId, VariantPicture, VariantsDraft, time,
 };
@@ -260,6 +260,41 @@ fn take_this_asks_only_while_somebody_works_and_takes_one(cx: &mut TestAppContex
     for lost in [0, 2] {
         assert!(!listed.contains(&tried.group.variants[lost].session));
     }
+}
+
+#[gpui_kit::test]
+fn a_folder_that_did_not_come_back_is_told_and_may_be_tried_again(cx: &mut TestAppContext) {
+    let mut tried = Tried::so_many(2);
+    tried.goes(&[QueueStep::Done; 2]).is_judged();
+    tried.group.takes(Some(1), time::now());
+    tried.group.variants[1].folder = Folder::Gone(time::now());
+    tried.group.variants[1].kept = Some(Kept {
+        point: "1".to_owned(),
+        print: "tree".to_owned(),
+        left_out: Vec::new(),
+        branch: Some("task/two".to_owned()),
+        head: None,
+        leaves_at: time::now(),
+    });
+    let (shell, cx) = tried.opens(cx);
+    tried.compares(&shell, cx);
+    let taking = |cx: &mut VisualTestContext| {
+        shell.read_with(cx, |shell, cx| shell.variants().read(cx).taking())
+    };
+    click(cx, ids::variant_take(2));
+    assert_eq!(taking(cx), Some(2));
+    tried.group.variants[1].folder = Folder::NotBack(time::now());
+    feed(&shell, cx, vec![tried.told()]);
+    frame(cx);
+    assert_eq!(taking(cx), None);
+    let page = cx.update(|window, _| {
+        let drawn = gpui_kit::base::test_support::texts(window);
+        let told: Vec<String> = drawn.iter().map(|it| it.text().to_owned()).collect();
+        told.join("|")
+    });
+    assert!(page.contains("could not be made again"), "{page}");
+    click(cx, ids::variant_take(2));
+    assert_eq!(taking(cx), Some(2), "and may be tried again");
 }
 
 #[gpui_kit::test]

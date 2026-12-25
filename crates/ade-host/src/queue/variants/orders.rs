@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{
     BusEvent, DraftRefused, Folder, GroupState, QueueReason, QueueStep, QueueTaskId, SessionChange,
-    TaskSession, VariantGroup, VariantGroupId, VariantsDo, VariantsDraft, WhyStays, time,
+    TaskSession, VariantGroup, VariantGroupId, VariantsDo, VariantsDraft, time,
 };
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
@@ -135,7 +135,7 @@ impl Drive {
         if !variant.course.step.is_over() || is_busy || is_nothing {
             return Err(DraftRefused::NotToBeTaken);
         }
-        if let Folder::Gone(_) = variant.folder {
+        if variant.folder.is_gone() {
             let kept = variant.kept.clone().ok_or(DraftRefused::NotToBeTaken)?;
             self.brings_back(id, no, kept);
             return Ok(());
@@ -144,17 +144,12 @@ impl Drive {
         Ok(())
     }
 
-    pub(super) async fn came_back(
-        &mut self,
-        id: VariantGroupId,
-        no: u8,
-        back: Result<Back, String>,
-    ) {
+    pub(super) async fn came_back(&mut self, id: VariantGroupId, no: u8, back: Option<Back>) {
         self.variants.busy.remove(&(id, no));
         let session = self.variants.group(id).and_then(|group| group.variant(no));
         let session = session.map(|variant| variant.session);
         match back {
-            Ok(back) => {
+            Some(back) => {
                 if let Some(session) = session.and_then(|id| self.sessions.get(&id).cloned()) {
                     let mut moved = TaskSession::clone(&session);
                     moved.slot = Some(back.slot);
@@ -165,9 +160,9 @@ impl Drive {
                 }
                 self.decides(id, Some(no)).await;
             }
-            Err(why) => self.variants.changes(id, |group| {
+            None => self.variants.changes(id, |group| {
                 if let Some(variant) = group.variant_mut(no) {
-                    variant.folder = Folder::Stays(WhyStays::Failed(why));
+                    variant.folder = Folder::NotBack(time::now());
                 }
             }),
         }

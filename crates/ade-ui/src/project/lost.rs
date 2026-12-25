@@ -30,7 +30,7 @@ pub(super) fn lost_variant(cockpit: &Cockpit, holder: Option<&str>) -> Option<Li
     let stays = match &variant.folder {
         Folder::Stays(why) => Some(why.clone()),
         Folder::Here => None,
-        Folder::Gone(_) | Folder::WithThePerson => return None,
+        Folder::Gone(_) | Folder::NotBack(_) | Folder::WithThePerson => return None,
     };
     Some(Lies {
         group: group.id,

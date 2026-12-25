@@ -1,4 +1,4 @@
-use ade_core::{Folder, QueueStep, Variant, VariantGroup, VariantGroupId, VariantsDo};
+use ade_core::{Folder, QueueDo, QueueStep, Variant, VariantGroup, VariantGroupId, VariantsDo};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -6,9 +6,9 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, SharedString, Window, div};
 
-use super::VariantsPage;
 use super::grid::Grid;
 use super::words::day;
+use super::{Taking, VariantsPage};
 use crate::cockpit::Cockpit;
 use crate::dialogs::{self, Question, Weight};
 use crate::ids;
@@ -22,7 +22,7 @@ fn is_at_work(variant: &Variant) -> bool {
 
 fn may_be_taken(group: &VariantGroup, variant: &Variant) -> bool {
     let is_there = match variant.folder {
-        Folder::Gone(_) => variant.kept.is_some(),
+        Folder::Gone(_) | Folder::NotBack(_) => variant.kept.is_some(),
         Folder::Here | Folder::Stays(_) | Folder::WithThePerson => true,
     };
     let was_begun = variant.course.step != QueueStep::Skipped;
@@ -34,10 +34,24 @@ fn takes(page: &Entity<VariantsPage>, group: VariantGroupId, no: u8, cx: &mut Ap
         if page.taking.is_some() {
             return;
         }
-        page.taking = Some(no);
-        page.cockpit.update(cx, |cockpit, cx| {
-            cockpit.tells_the_variants(VariantsDo::Take { group, no }, cx);
-        });
+        let Some(known) = page.group(cx) else {
+            return;
+        };
+        page.taking = Some(Taking { no, known });
+        let wants = QueueDo::Variants(VariantsDo::Take { group, no });
+        let heard = page
+            .cockpit
+            .update(cx, |cockpit, cx| cockpit.is_heard_by_the_queue(wants, cx));
+        cx.spawn(async move |page, cx| {
+            let is_heard = heard.await;
+            let _ = page.update(cx, |page, cx| {
+                if !is_heard && page.cockpit.read(cx).is_at_a_host() {
+                    page.taking = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
         cx.notify();
     });
 }
@@ -135,12 +149,19 @@ fn foot(
         .child(chat)
 }
 
+fn did_not_come_back(group: &VariantGroup) -> Option<String> {
+    let mut others = group.others();
+    let stuck = others.find(|other| matches!(other.folder, Folder::NotBack(_)))?;
+    Some(say::variants::did_not_come_back(stuck.no))
+}
+
 fn leave(group: &VariantGroup) -> Option<String> {
+    if let Some(told) = did_not_come_back(group) {
+        return Some(told);
+    }
     let last = group.others().filter_map(|other| other.kept.as_ref());
     let last = last.max_by_key(|kept| kept.leaves_at)?;
-    let are_here = group
-        .others()
-        .any(|it| !matches!(it.folder, Folder::Gone(_)));
+    let are_here = group.others().any(|it| !it.folder.is_gone());
     let until = day(last.comes_back_until());
     Some(match are_here {
         true => say::variants::folders_leave(day(last.leaves_at), until),

@@ -414,6 +414,11 @@ with = ["day", "until"]
 en = "Folders leave on {day}. Their changes can be brought back until {until}."
 ru = "Папки уйдут {day}. Правки можно вернуть до {until}."
 
+[did_not_come_back]
+with = ["no"]
+en = "The folder of variant {no} could not be made again. Its changes are still kept."
+ru = "Папку варианта {no} не удалось вернуть. Его правки целы."
+
 [left_already]
 with = ["until"]
 en = "The folder has left. Its changes can be brought back until {until}."

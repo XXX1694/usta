@@ -11,7 +11,7 @@ pub(crate) mod words;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{VariantGroup, VariantGroupId, VariantPicture};
+use ade_core::{Folder, VariantGroup, VariantGroupId, VariantPicture};
 use ade_git::FileDiff;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
@@ -42,10 +42,23 @@ pub(super) struct Pair {
     _reads: Task<()>,
 }
 
+pub(super) struct Taking {
+    pub(super) no: u8,
+    pub(super) known: Arc<VariantGroup>,
+}
+
+impl Taking {
+    fn has_failed(&self, group: &Arc<VariantGroup>) -> bool {
+        let own = group.variant(self.no);
+        let is_stuck = own.is_some_and(|it| matches!(it.folder, Folder::NotBack(_)));
+        is_stuck && !Arc::ptr_eq(&self.known, group)
+    }
+}
+
 pub struct VariantsPage {
     pub(super) cockpit: Entity<Cockpit>,
     pub(super) at: Option<u8>,
-    pub(super) taking: Option<u8>,
+    pub(super) taking: Option<Taking>,
     pub(super) pair: Option<Pair>,
     shown: Option<VariantGroupId>,
     scroll: ScrollHandle,
@@ -72,7 +85,7 @@ impl VariantsPage {
     }
 
     pub fn taking(&self) -> Option<u8> {
-        self.taking
+        self.taking.as_ref().map(|taking| taking.no)
     }
 
     pub(super) fn group(&self, cx: &gpui_kit::App) -> Option<Arc<VariantGroup>> {
@@ -98,7 +111,8 @@ impl VariantsPage {
             self.scroll.set_offset(Default::default());
             self.focus.focus(window, cx);
         }
-        let taken = self.taking.filter(|no| group.chosen == Some(*no));
+        self.taking.take_if(|taking| taking.has_failed(&group));
+        let taken = self.taking().filter(|no| group.chosen == Some(*no));
         let taken = taken.and_then(|no| group.variant(no));
         if let Some(variant) = taken {
             let session = variant.session;

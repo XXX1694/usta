@@ -74,6 +74,9 @@ impl Copy {
             root, home, limit, ..
         } = &self.yard;
         let pool = Pool::new(root, home, *limit)?;
+        if let Some((slot, root)) = pool.copy_of(&self.holder)? {
+            return Ok(Back { slot, root });
+        }
         let branch = kept.branch.as_deref().ok_or(GitError::Detached)?;
         let seed = ade_git::ignored_directories(root)?;
         let slot = pool.acquire(&self.holder, branch, &self.base, &seed)?;
@@ -285,9 +288,8 @@ impl Drive {
 
     fn forgets_the_oldest(&mut self, id: VariantGroupId, now: DateTime<Utc>) {
         let is_due = |variant: &Variant| {
-            let is_gone = matches!(variant.folder, Folder::Gone(_));
             let kept = variant.kept.as_ref();
-            is_gone && kept.is_some_and(|kept| kept.comes_back_until() <= now)
+            variant.folder.is_gone() && kept.is_some_and(|kept| kept.comes_back_until() <= now)
         };
         for (no, kept) in self.others_that(id, is_due) {
             self.does((id, no), move |copy| {
@@ -308,7 +310,7 @@ impl Drive {
             }
         });
         let has_nothing_left = |variant: &Variant| match variant.folder {
-            Folder::Gone(_) => variant.kept.is_none(),
+            Folder::Gone(_) | Folder::NotBack(_) => variant.kept.is_none(),
             Folder::WithThePerson => true,
             Folder::Here | Folder::Stays(_) => false,
         };
@@ -343,8 +345,10 @@ impl Drive {
 
     pub(super) fn brings_back(&mut self, id: VariantGroupId, no: u8, kept: Kept) {
         self.does((id, no), move |copy| {
-            let back = copy.comes_back(&kept).map_err(|error| error.to_string());
-            News::CameBack(id, no, back)
+            let back = copy.comes_back(&kept).inspect_err(|error| {
+                tracing::warn!(kind = %error.in_short(), "the folder of a variant did not come back");
+            });
+            News::CameBack(id, no, back.ok())
         });
     }
 }

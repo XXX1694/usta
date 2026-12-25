@@ -196,7 +196,7 @@ impl VariantGroup {
 
     pub fn holds_the_copy_of(&self, variant: &Variant) -> bool {
         match variant.folder {
-            Folder::Gone(_) | Folder::WithThePerson => false,
+            Folder::Gone(_) | Folder::NotBack(_) | Folder::WithThePerson => false,
             Folder::Here | Folder::Stays(_) => {
                 !self.is_decided() || Some(variant.no) != self.chosen
             }
@@ -234,7 +234,7 @@ impl VariantGroup {
     }
 
     pub fn thinks_again(&mut self) -> bool {
-        let is_open = |variant: &Variant| !matches!(variant.folder, Folder::Gone(_));
+        let is_open = |variant: &Variant| !variant.folder.is_gone();
         let may = matches!(self.state, GroupState::Chosen | GroupState::None)
             && self.variants.iter().filter(|it| is_open(it)).count() > 1;
         if may {

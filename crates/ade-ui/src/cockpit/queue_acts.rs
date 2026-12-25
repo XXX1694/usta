@@ -27,10 +27,14 @@ pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
 
 impl Cockpit {
     pub fn tells_the_queue(&mut self, wants: QueueDo, cx: &mut Context<Self>) {
+        self.is_heard_by_the_queue(wants, cx).detach();
+    }
+
+    pub fn is_heard_by_the_queue(&mut self, wants: QueueDo, cx: &mut Context<Self>) -> Task<bool> {
         let answer = self.asks_the_queue(wants, cx);
         cx.spawn(async move |this, cx| {
             let why = match answer.await {
-                Some(Ok(())) => return,
+                Some(Ok(())) => return true,
                 Some(Err(why)) => why_refused(why),
                 None => say::host::tries_again(),
             };
@@ -38,8 +42,8 @@ impl Cockpit {
                 let trouble = Trouble::new(REFUSED, say::queue::not_done(), why);
                 this.report(trouble, cx);
             });
+            false
         })
-        .detach();
     }
 
     pub(crate) fn has_nobody_to_queue_with(&mut self, cx: &mut Context<Self>) {
