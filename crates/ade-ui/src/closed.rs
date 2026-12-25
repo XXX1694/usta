@@ -19,6 +19,7 @@ pub enum Part {
     Code,
     Links,
     Triage,
+    Fork,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -47,11 +48,11 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_THE_PRS: &[&str] = &["pr-failed", "pr-green", "pr-talk", "pr-merged", "pr-form"];
 
 impl Part {
-    pub const ALL: [Part; 3] = [Part::Code, Part::Links, Part::Triage];
+    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Triage, Part::Fork];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Triage => !IS_RELEASED.get(),
+            Part::Code | Part::Triage | Part::Fork => !IS_RELEASED.get(),
             Part::Links => true,
         }
     }
@@ -65,6 +66,10 @@ impl Part {
             },
             Part::Triage => Behind {
                 marks: &[ids::TRIAGE],
+                ..NOTHING
+            },
+            Part::Fork => Behind {
+                actions: &["usta::ContinueApart"],
                 ..NOTHING
             },
             Part::Code => NOTHING,

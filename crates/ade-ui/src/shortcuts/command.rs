@@ -279,6 +279,7 @@ pub fn every_command() -> Vec<Command> {
         ),
     ];
     let more = ide::commands().into_iter().chain(text::commands());
+    let more = more.chain(talk::commands());
     let more = beside::commands().into_iter().chain(more);
     all.into_iter().chain(more).collect()
 }

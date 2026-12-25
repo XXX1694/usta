@@ -11,6 +11,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::apart::apart;
 use super::back;
 use super::items::body_of;
 use crate::fill;
@@ -172,9 +173,12 @@ pub(super) fn menu(
             .separator()
             .item(changes)
             .item(keeps);
-        match goes_back {
+        let menu = match goes_back {
             Some(goes_back) => menu.item(goes_back),
             None => menu,
-        }
+        };
+        apart(&view, message, cx)
+            .into_iter()
+            .fold(menu, PopupMenu::item)
     }
 }

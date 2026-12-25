@@ -93,6 +93,7 @@ pub const EFFORT_PANEL: &str = "effort-panel";
 pub const SLASH_LIST: &str = "slash-list";
 pub const GOAL_CARD: &str = "goal-card";
 pub const GOAL_SIGN: &str = "goal-sign";
+pub const GOAL_BACK: &str = "goal-back";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const USAGE_COMPACT: &str = "usage-compact";

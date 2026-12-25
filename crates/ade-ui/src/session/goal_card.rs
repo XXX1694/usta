@@ -164,7 +164,9 @@ pub(super) fn card(
             view.run_command(STOP_COMMAND, cx);
         }));
     let (beside, inline) = sheet.placed(sign(cx));
-    let body = face(&goal.condition, &spent, inline, [status, stop], cx)
+    let back = view.way_before_the_goal(goal, cx);
+    let actions = back.into_iter().chain([status, stop]);
+    let body = face(&goal.condition, &spent, inline, actions, cx)
         .id(ids::GOAL_CARD)
         .test_support();
     Some(sheet.row(beside, body).pt(space::S3).into_any_element())
@@ -186,7 +188,7 @@ pub fn face(
     condition: &str,
     spent: &str,
     sign: Option<AnyElement>,
-    actions: [Button; 2],
+    actions: impl IntoIterator<Item = Button>,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();

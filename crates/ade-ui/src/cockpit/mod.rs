@@ -118,7 +118,7 @@ pub use review::{GitAction, GitNote};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
-pub use slots::{Along, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
+pub use slots::{Along, Fork, Forks, LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
 pub use stand_in::ForTheStage;
 pub use start::Link;

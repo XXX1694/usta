@@ -19,6 +19,7 @@ mod menu;
 mod own;
 mod refused;
 mod step;
+mod talk;
 mod text;
 
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
@@ -28,6 +29,7 @@ pub use menu::*;
 pub use own::Layout;
 pub use refused::{Refusal, shown};
 pub use step::*;
+pub use talk::ContinueApart;
 pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(
@@ -177,6 +179,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     ide::bind(shell, handle, cx);
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
+    talk::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
