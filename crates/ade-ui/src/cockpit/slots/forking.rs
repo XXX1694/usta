@@ -53,6 +53,16 @@ struct Copy {
     own: Option<(Yard, Option<CommitId>, Holders)>,
 }
 
+struct Made {
+    equipped: Option<Equipped>,
+    edits: usize,
+}
+
+struct Forked {
+    session: TaskSession,
+    edits: usize,
+}
+
 enum Refused {
     PlaceIsLost,
     NoWorktree(Box<Fault>),
@@ -60,7 +70,7 @@ enum Refused {
 }
 
 impl Copy {
-    fn makes(self, session: SessionId) -> Result<Option<Equipped>, Refused> {
+    fn makes(self, session: SessionId) -> Result<Made, Refused> {
         let until = match &self.next {
             None => None,
             Some(next) => {
@@ -81,7 +91,13 @@ impl Copy {
         let ids = (self.from.as_str(), self.to.as_str());
         let copied = self.copier.copies(ids, until.as_deref(), folder);
         copied.map_err(Refused::NoCopy)?;
-        Ok(equipped)
+        let brought = own.filter(|_| self.next.is_none());
+        let brought = brought.map(|own| ade_git::bring_edits(&self.folder, own));
+        if let Some(Err(error)) = &brought {
+            tracing::warn!(kind = %error.in_short(), "the edits did not go along");
+        }
+        let edits = brought.and_then(Result::ok).unwrap_or_default();
+        Ok(Made { equipped, edits })
     }
 }
 
@@ -189,13 +205,13 @@ impl Cockpit {
                 toasts::dismiss_key(KEY, cx);
                 this.settles_the_fork(id, made, &known, window, cx)
             });
-            let Ok(Some(mut session)) = forked else {
+            let Ok(Some(mut forked)) = forked else {
                 return;
             };
-            session.agent_session = Some(to);
-            Self::brings_the_history((fork.of, until), &session, &this, cx).await;
+            forked.session.agent_session = Some(to);
+            Self::brings_the_history((fork.of, until), &forked.session, &this, cx).await;
             this.update_in(cx, |this, window, cx| {
-                this.opens_the_fork(session, &known, &vantage, window, cx);
+                this.opens_the_fork(forked, &known, &vantage, window, cx);
             })
             .ok();
         })
@@ -206,11 +222,11 @@ impl Cockpit {
     fn settles_the_fork(
         &mut self,
         id: SessionId,
-        made: Result<Option<Equipped>, Refused>,
+        made: Result<Made, Refused>,
         of: &TaskSession,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<TaskSession> {
+    ) -> Option<Forked> {
         self.slots.forking = false;
         let is_own = self.slots.arriving.contains(&id);
         if is_own {
@@ -219,9 +235,11 @@ impl Cockpit {
         let refused = |this: &mut Self, why: String, cx: &mut Context<Self>| {
             this.report(Trouble::new(KEY, say::fork::did_not_go(), why), cx);
         };
-        let slot = match made {
-            Ok(Some(equipped)) => self.settle_slot(Ok(equipped), cx).ok(),
-            Ok(None) => None,
+        let (slot, edits) = match made {
+            Ok(Made { equipped, edits }) => {
+                let slot = equipped.and_then(|made| self.settle_slot(Ok(made), cx).ok());
+                (slot, edits)
+            }
             Err(why) => {
                 self.slots.arriving.remove(&id);
                 match why {
@@ -259,7 +277,7 @@ impl Cockpit {
             session.slot = Some(slot.index);
             session.branch = slot.branch;
         }
-        Some(session)
+        Some(Forked { session, edits })
     }
 
     async fn brings_the_history(
@@ -293,7 +311,7 @@ impl Cockpit {
 
     fn opens_the_fork(
         &mut self,
-        session: TaskSession,
+        Forked { session, edits }: Forked,
         of: &TaskSession,
         vantage: &Vantage,
         window: &mut Window,
@@ -319,8 +337,8 @@ impl Cockpit {
         }
         if let Some(project) = own {
             let left = self.git_of(of).map_or(0, |git| git.files.len());
-            if left > 0 {
-                let stayed = Toast::info(say::fork::edits_stayed(left)).key(KEY);
+            if left > edits {
+                let stayed = Toast::info(say::fork::edits_stayed(left - edits)).key(KEY);
                 toasts::push(stayed.stays(toasts::SESSION_NOTE), window, cx);
             }
             self.review_worktrees(project, false, cx);
