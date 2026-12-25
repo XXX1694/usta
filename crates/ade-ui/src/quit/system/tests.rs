@@ -57,8 +57,9 @@ impl Desk<'_> {
         for _ in 0..time.as_millis() / step.as_millis() {
             self.cx.executor().advance_clock(step);
             self.cx.run_until_parked();
+            self.cx.update(|window, cx| window.render_frame(cx));
         }
-        self.cx.update(|window, cx| window.render_frame(cx));
+        self.cx.run_until_parked();
     }
 
     fn asks(&mut self) -> bool {
