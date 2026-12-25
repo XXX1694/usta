@@ -1,125 +1,104 @@
 [now]
 en = "now"
 ru = "сейчас"
-kk = "қазір"
 
 [minutes_ago]
 with = ["n"]
 en = "{n}m"
 ru = "{n}\u00A0мин"
-kk = "{n}\u00A0мин"
 
 [hours_ago]
 with = ["n"]
 en = "{n}h"
 ru = "{n}\u00A0ч"
-kk = "{n}\u00A0сағ"
 
 [days_ago]
 with = ["n"]
 en = "{n}d"
 ru = "{n}\u00A0д"
-kk = "{n}\u00A0күн"
 
 [seconds]
 with = ["n"]
 en = "{n}s"
 ru = "{n}\u00A0с"
-kk = "{n}\u00A0с"
 
 [minutes]
 with = ["n"]
 en = "{n}m"
 ru = "{n}\u00A0мин"
-kk = "{n}\u00A0мин"
 
 [hours]
 with = ["n"]
 en = "{n}h"
 ru = "{n}\u00A0ч"
-kk = "{n}\u00A0сағ"
 
 [minutes_and_seconds]
 with = ["minutes", "seconds"]
 en = "{minutes}m {seconds}s"
 ru = "{minutes}\u00A0мин {seconds}\u00A0с"
-kk = "{minutes}\u00A0мин {seconds}\u00A0с"
 
 [hours_and_minutes]
 with = ["hours", "minutes"]
 en = "{hours}h {minutes}m"
 ru = "{hours}\u00A0ч {minutes}\u00A0мин"
-kk = "{hours}\u00A0сағ {minutes}\u00A0мин"
 
 [bytes]
 with = ["n"]
 en = "{n} B"
 ru = "{n}\u00A0Б"
-kk = "{n}\u00A0Б"
 
 [kilobytes]
 with = ["n"]
 en = "{n} KB"
 ru = "{n}\u00A0КБ"
-kk = "{n}\u00A0КБ"
 
 [megabytes]
 with = ["n"]
 en = "{n} MB"
 ru = "{n}\u00A0МБ"
-kk = "{n}\u00A0МБ"
 
 [gigabytes]
 with = ["n"]
 en = "{n} GB"
 ru = "{n}\u00A0ГБ"
-kk = "{n}\u00A0ГБ"
 
 [decimal_point]
 en = "."
 ru = ","
-kk = ","
 
 [a_minute]
 en = "a minute"
 ru = "минуту"
-kk = "бір минут"
 
 [whole_minutes]
 with = ["n"]
 en = "{n} min"
 ru = "{n}\u00A0мин"
-kk = "{n}\u00A0мин"
 
 [whole_hours]
 with = ["n"]
 en = "{n} h"
 ru = "{n}\u00A0ч"
-kk = "{n}\u00A0сағ"
 
 [whole_hours_and_minutes]
 with = ["hours", "minutes"]
 en = "{hours} h {minutes} min"
 ru = "{hours}\u00A0ч {minutes}\u00A0мин"
-kk = "{hours}\u00A0сағ {minutes}\u00A0мин"
 
 [whole_days]
 with = ["n: count"]
 en = { one = "{n} day", other = "{n} days" }
 ru = { one = "{n}\u00A0день", few = "{n}\u00A0дня", many = "{n}\u00A0дней" }
-kk = "{n}\u00A0күн"
 
 [a_day_and_hours]
 with = ["hours"]
 en = "1 day {hours} h"
 ru = "1\u00A0день {hours}\u00A0ч"
-kk = "1\u00A0күн {hours}\u00A0сағ"
 
 [month]
 with = ["of: month"]
 en = { january = "Jan", february = "Feb", march = "Mar", april = "Apr", may = "May", june = "Jun", july = "Jul", august = "Aug", september = "Sep", october = "Oct", november = "Nov", december = "Dec" }
 ru = { january = "янв", february = "фев", march = "мар", april = "апр", may = "мая", june = "июн", july = "июл", august = "авг", september = "сен", october = "окт", november = "ноя", december = "дек" }
-kk = { january = "қаң", february = "ақп", march = "нау", april = "сәу", may = "мам", june = "мау", july = "шіл", august = "там", september = "қыр", october = "қаз", november = "қар", december = "жел" }
 
 [day_in_full]
 with = ["of: month", "day"]
@@ -130,22 +109,18 @@ ru = { january = "{day} января", february = "{day} февраля", march 
 with = ["day", "month"]
 en = "{month} {day}"
 ru = "{day}\u00A0{month}"
-kk = "{day}\u00A0{month}"
 
 [at_clock_tomorrow]
 with = ["clock"]
 en = "{clock} tomorrow"
 ru = "{clock} завтра"
-kk = "ертең {clock}"
 
 [at_clock_on_weekday]
 with = ["clock", "day: weekday"]
 en = { monday = "{clock} on Monday", tuesday = "{clock} on Tuesday", wednesday = "{clock} on Wednesday", thursday = "{clock} on Thursday", friday = "{clock} on Friday", saturday = "{clock} on Saturday", sunday = "{clock} on Sunday" }
 ru = { monday = "{clock} в понедельник", tuesday = "{clock} во вторник", wednesday = "{clock} в среду", thursday = "{clock} в четверг", friday = "{clock} в пятницу", saturday = "{clock} в субботу", sunday = "{clock} в воскресенье" }
-kk = { monday = "дүйсенбіде {clock}", tuesday = "сейсенбіде {clock}", wednesday = "сәрсенбіде {clock}", thursday = "бейсенбіде {clock}", friday = "жұмада {clock}", saturday = "сенбіде {clock}", sunday = "жексенбіде {clock}" }
 
 [at_clock_on_day]
 with = ["clock", "day"]
 en = "{clock} on {day}"
 ru = "{clock}, {day}"
-kk = "{day}, {clock}"

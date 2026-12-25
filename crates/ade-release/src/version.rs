@@ -174,7 +174,7 @@ mod tests {
         let (told, _) = rest.split_once("</array>").unwrap();
         for tongue in Tongue::ALL {
             let line = format!("<string>{}</string>", tongue.code());
-            assert_eq!(told.contains(&line), tongue.is_whole(), "{line}");
+            assert_eq!(told.contains(&line), tongue.is_ready(), "{line}");
         }
     }
 
@@ -189,7 +189,7 @@ mod tests {
         let asked: Vec<(&str, &str)> = asked.collect();
         assert!(asked.len() > 5, "{asked:?}");
         let home = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/tongues");
-        for tongue in Tongue::ALL.into_iter().filter(|tongue| tongue.is_whole()) {
+        for tongue in Tongue::ALL {
             let folder = home.join(format!("{}.lproj", tongue.code()));
             let told = std::fs::read_to_string(folder.join("InfoPlist.strings")).unwrap();
             assert_eq!(told.lines().count(), asked.len());

@@ -21,6 +21,7 @@ pub enum Part {
     Code,
     Links,
     Schedule,
+    Kazakh,
     Acp,
 }
 
@@ -60,11 +61,17 @@ const OF_THE_PRS: &[&str] = &[
 const OF_THE_GUESTS: &[&str] = &[ids::NEW_SESSION_AGENTS, ids::NEW_SESSION_OWN];
 
 impl Part {
-    pub const ALL: [Part; 4] = [Part::Code, Part::Links, Part::Schedule, Part::Acp];
+    pub const ALL: [Part; 5] = [
+        Part::Code,
+        Part::Links,
+        Part::Schedule,
+        Part::Kazakh,
+        Part::Acp,
+    ];
 
     pub fn is_open(self) -> bool {
         match self {
-            Part::Code | Part::Schedule => !IS_RELEASED.get(),
+            Part::Code | Part::Schedule | Part::Kazakh => !IS_RELEASED.get(),
             Part::Links => true,
             Part::Acp => {
                 let is_lent = cfg!(test) || IS_LENT.get() || guests_are_asked_for();
@@ -84,7 +91,7 @@ impl Part {
                 marks: OF_THE_SCHEDULE,
                 ..NOTHING
             },
-            Part::Code => NOTHING,
+            Part::Code | Part::Kazakh => NOTHING,
             Part::Acp => Behind {
                 marks: OF_THE_GUESTS,
                 scenes: &["guest", "guest-poor", "guest-asks", "guest-stopped"],

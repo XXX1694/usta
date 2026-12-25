@@ -349,7 +349,7 @@ ru = "Агент продолжит с места остановки."
 [model_not_available]
 with = ["model"]
 en = "{model} is not available to you"
-ru = "Модель {model} вам недоступна"
+ru = "{model}: нет доступа"
 
 [model_limit_used_up]
 with = ["model"]
