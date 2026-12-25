@@ -8,6 +8,7 @@ use crate::{ids, prefs};
 
 const MOST_IN_A_FRAME: f32 = 0.2;
 const NEAR: f32 = 6.;
+const A_ROUNDING: f32 = 1.;
 
 impl Desk<'_> {
     fn head_of(&mut self, session: &TaskSession) -> Pixels {
@@ -39,6 +40,12 @@ fn steps(tops: &[Pixels]) -> f32 {
     steps.fold(0., f32::max)
 }
 
+fn goes_one_way(tops: &[Pixels]) -> bool {
+    let near = px(A_ROUNDING);
+    let up = tops.windows(2).all(|pair| pair[1] <= pair[0] + near);
+    up || tops.windows(2).all(|pair| pair[1] + near >= pair[0])
+}
+
 #[gpui_kit::test]
 fn the_next_question_glides_to_the_place_of_the_answered_one(cx: &mut TestAppContext) {
     let (mut desk, port, install) = two_who_wait(cx);
@@ -58,6 +65,7 @@ fn the_next_question_glides_to_the_place_of_the_answered_one(cx: &mut TestAppCon
     }
     assert!(steps(&next) < MOST_IN_A_FRAME, "{next:?}");
     assert!(steps(&under) < MOST_IN_A_FRAME, "{under:?}");
+    assert!(goes_one_way(&under), "it dips and comes back: {under:?}");
     assert!(next.is_sorted_by(|one, after| one >= after), "{next:?}");
     let rested = desk.head_of(&install);
     assert!((rested - place).abs() < px(NEAR), "{rested} and {place}");
@@ -79,6 +87,7 @@ fn the_last_answer_folds_and_what_is_below_glides_up(cx: &mut TestAppContext) {
         desk.pass(1);
     }
     assert!(steps(&tops) < MOST_IN_A_FRAME, "{tops:?}");
+    assert!(goes_one_way(&tops), "{tops:?}");
 }
 
 #[gpui_kit::test]
