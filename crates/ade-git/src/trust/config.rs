@@ -33,9 +33,15 @@ impl Stamp {
     }
 }
 
+#[derive(Clone, Debug, Default)]
+pub(super) struct Known {
+    pub(super) commands: Vec<FolderCommand>,
+    pub(super) unread_index: Option<PathBuf>,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Found {
-    pub(super) commands: Vec<FolderCommand>,
+    pub(super) told: Known,
     seen: Vec<(PathBuf, Option<Stamp>)>,
 }
 
@@ -58,7 +64,7 @@ pub(super) fn read(place: &Place) -> Result<Found, GitError> {
         let elsewhere = found.takes_in(&module)?;
         let work_dirs: Vec<PathBuf> = module.place.work_dir.iter().cloned().collect();
         let work_dirs = work_dirs.into_iter().chain(elsewhere);
-        let inside = found.modules_in(&module.place.git_dir.join(INDEX))?;
+        let inside = found.modules_in(&module.place.git_dir.join(INDEX));
         for work_dir in work_dirs {
             for path in &inside {
                 ahead.extend(found.module(&module.name, &work_dir, path));
@@ -113,19 +119,23 @@ impl Found {
             name: setting.to_string(),
             runs,
         };
-        if !self.commands.contains(&command) {
-            self.commands.push(command);
+        if !self.told.commands.contains(&command) {
+            self.told.commands.push(command);
         }
     }
 
-    fn modules_in(&mut self, index: &Path) -> Result<Vec<String>, GitError> {
+    fn modules_in(&mut self, index: &Path) -> Vec<String> {
         self.looks_at(index);
         if !index.exists() {
-            return Ok(Vec::new());
+            return Vec::new();
         }
-        let read = gix::index::File::at(index, gix::hash::Kind::Sha1, true, Default::default())?;
+        let sha1 = gix::hash::Kind::Sha1;
+        let Ok(read) = gix::index::File::at(index, sha1, true, Default::default()) else {
+            self.told.unread_index = Some(index.to_path_buf());
+            return Vec::new();
+        };
         let modules = read.entries().iter().filter(|it| it.mode.is_submodule());
-        Ok(modules.map(|it| text(it.path(&read))).collect())
+        modules.map(|it| text(it.path(&read))).collect()
     }
 
     fn module(&mut self, outer: &str, work_dir: &Path, path: &str) -> Option<Module> {

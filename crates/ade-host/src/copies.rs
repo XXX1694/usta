@@ -25,6 +25,10 @@ pub struct Equipped {
     pub without_hooks: Option<String>,
 }
 
+pub(crate) fn knows_the_trusted_folders(data: &Path) {
+    ade_git::keep_trust_in(data);
+}
+
 pub fn base_of(root: &Path) -> Result<String, GitError> {
     if let Some(base) = ade_git::default_branch(root)? {
         return Ok(base);

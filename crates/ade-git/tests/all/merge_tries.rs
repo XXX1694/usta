@@ -249,7 +249,9 @@ fn waits_in(repo: &Repo, at: &str, here: &Path, go: &Path) {
 fn a_merge_is_finished_also_when_usta_is_gone() {
     if let Some(root) = std::env::var_os(RUNS) {
         ade_git::isolate();
-        let _ = bring_in(Path::new(&root));
+        let root = Path::new(&root);
+        ade_git::trust(root, &ade_git::untrusted_commands(root)).unwrap();
+        let _ = bring_in(root);
         return;
     }
     let points = [

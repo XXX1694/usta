@@ -349,6 +349,20 @@ fn a_module_that_comes_later_is_looked_into() {
 }
 
 #[test]
+fn an_index_nobody_can_read_closes_git_and_not_the_history() {
+    let stranger = Stranger::new();
+    fs::write(stranger.repo.path(".git/index"), "no index").unwrap();
+    let listed = files_of(&stranger.opened).unwrap_err();
+    assert!(matches!(listed, GitError::Unreadable(_)), "{listed}");
+    assert!(snapshot(&stranger.opened).is_err());
+    assert_eq!(
+        default_branch(&stranger.opened).unwrap(),
+        Some("main".to_owned())
+    );
+    assert!(read_log(&stranger.opened, |_| ()).is_ok());
+}
+
+#[test]
 fn secrets_stay_covered_while_git_is_closed() {
     let stranger = Stranger::new().set("filter.x.clean", cat);
     stranger

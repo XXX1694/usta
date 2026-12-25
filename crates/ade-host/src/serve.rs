@@ -15,6 +15,7 @@ use tokio::time::{MissedTickBehavior, interval, timeout};
 
 use crate::awake::{MacDoor, Need, keeps_awake, who_needs_more, who_works};
 use crate::clerk::{Clerk, Errand};
+use crate::copies::knows_the_trusted_folders;
 use crate::door::Door;
 use crate::falls::Fell;
 use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
@@ -65,7 +66,7 @@ pub async fn run_feeling(
     is_ready: impl FnOnce(),
     feels: Probe,
 ) -> io::Result<()> {
-    ade_git::keep_trust_in(&place.data);
+    knows_the_trusted_folders(&place.data);
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),

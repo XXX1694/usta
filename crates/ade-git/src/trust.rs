@@ -14,7 +14,7 @@ pub(crate) use place::Place;
 use ade_core::asked::revealed;
 
 use crate::error::GitError;
-use config::Found;
+use config::{Found, Known};
 
 const LONGEST: usize = 4_000;
 const WIDEST_GAP: usize = 4;
@@ -84,11 +84,18 @@ pub fn trust(folder: &Path, commands: &[FolderCommand]) -> Result<(), GitError> 
 }
 
 pub(crate) fn allows_around(folder: &Path) -> Result<(), GitError> {
-    Place::around(folder).map_or(Ok(()), |place| allows(&place))
+    let Some(place) = Place::around(folder) else {
+        return Ok(());
+    };
+    allows(&place)?;
+    match known_of(&place)?.unread_index {
+        Some(index) => Err(GitError::Unreadable(index)),
+        None => Ok(()),
+    }
 }
 
 pub(crate) fn allows(place: &Place) -> Result<(), GitError> {
-    let found = commands_of(place)?;
+    let found = known_of(place)?.commands;
     if found.is_empty() {
         return Ok(());
     }
@@ -98,18 +105,18 @@ pub(crate) fn allows(place: &Place) -> Result<(), GitError> {
     }
 }
 
-fn commands_of(place: &Place) -> Result<Vec<FolderCommand>, GitError> {
+fn known_of(place: &Place) -> Result<Known, GitError> {
     let read = || READ.lock().unwrap_or_else(PoisonError::into_inner);
     let name = [place.git_dir.clone(), place.common.clone()];
     if let Some(known) = read().get(&name)
         && known.still_stands()
     {
-        return Ok(known.commands.clone());
+        return Ok(known.told.clone());
     }
     let found = config::read(place)?;
-    let commands = found.commands.clone();
+    let told = found.told.clone();
     read().insert(name, found);
-    Ok(commands)
+    Ok(told)
 }
 
 #[cfg(test)]
