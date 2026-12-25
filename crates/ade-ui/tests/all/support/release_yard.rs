@@ -117,6 +117,7 @@ impl Yard {
             .arg(self.path("scripts").join(name))
             .args(args)
             .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+            .env_remove("USTA_CRATES")
             .output()
             .unwrap()
     }
