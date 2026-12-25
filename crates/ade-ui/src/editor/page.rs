@@ -41,7 +41,7 @@ use super::document::{Document, Happening};
 use super::find::Finding;
 use super::follow::Following;
 use super::hunt::{Hunt, hunt};
-use super::tongue::{Offering, Renaming, Tongues};
+use super::tongue::{Mending, Offering, Renaming, Tongues};
 use super::trail::Trail;
 use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, nothing};
 use crate::closed::Part;
@@ -70,6 +70,7 @@ pub struct CodePage {
     pub(super) finding: Option<Finding>,
     pub(super) tongues: Tongues,
     pub(super) offering: Option<Offering>,
+    pub(super) mending: Option<Mending>,
     pub(super) asking_for_offers: Option<Task<()>>,
     pub(super) renaming: Option<Renaming>,
     pub(super) hunt: Option<Hunt>,
@@ -141,6 +142,7 @@ impl CodePage {
             finding: None,
             tongues: Tongues::default(),
             offering: None,
+            mending: None,
             asking_for_offers: None,
             renaming: None,
             hunt: None,

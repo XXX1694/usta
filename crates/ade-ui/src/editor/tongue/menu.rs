@@ -2,8 +2,8 @@ use gpui_kit::component::input::EditorState;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, Entity, MouseButton, Pixels, Role, SharedString,
-    TestSupportExt, Window, canvas, div, point, size,
+    AnyElement, App, AvailableSpace, Bounds, Context, Entity, MouseButton, Pixels, Point, Role,
+    SharedString, Size, TestSupportExt, Window, canvas, div, point, size,
 };
 
 use super::Offering;
@@ -15,7 +15,7 @@ use crate::{fill, ids};
 
 const SEEN: usize = 8;
 
-fn window_of(at: usize, all: usize) -> std::ops::Range<usize> {
+pub(super) fn window_of(at: usize, all: usize) -> std::ops::Range<usize> {
     let first = (at + 1).saturating_sub(SEEN).min(all.saturating_sub(SEEN));
     first..(first + SEEN).min(all)
 }
@@ -70,50 +70,47 @@ fn row(offering: &Offering, place: usize, cx: &Context<CodePage>) -> AnyElement 
         .into_any_element()
 }
 
-fn place(
-    field: &EditorState,
-    start: usize,
-    height: Pixels,
-    within: Bounds<Pixels>,
-) -> Option<Bounds<Pixels>> {
-    let word = field.range_to_bounds(&(start..start))?;
-    let width = token::WIDTH.min(within.size.width);
-    let left = word.left().min(within.right() - width).max(within.left());
-    let fits_below = word.bottom() + height <= within.bottom();
+fn place(word: Bounds<Pixels>, wanted: Size<Pixels>, within: Bounds<Pixels>) -> Point<Pixels> {
+    let left = word.left().min(within.right() - wanted.width);
+    let fits_below = word.bottom() + wanted.height <= within.bottom();
     let top = match fits_below {
         true => word.bottom(),
-        false => (word.top() - height).max(within.top()),
+        false => (word.top() - wanted.height).max(within.top()),
     };
-    Some(Bounds::new(point(left, top), size(width, height)))
+    point(left.max(within.left()), top)
 }
 
-pub(in crate::editor) fn menu(
-    offering: &Offering,
-    field: &Entity<EditorState>,
+pub(super) fn popup(
+    id: &'static str,
+    rows: Vec<AnyElement>,
+    (least, widest): (Pixels, Pixels),
+    (field, start): (&Entity<EditorState>, usize),
     cx: &Context<CodePage>,
 ) -> AnyElement {
-    let seen = window_of(offering.at, offering.chosen.len());
-    let height = tree::ROW.px() * seen.len() as f32 + space::S1 * 2.;
-    let rows = seen.map(|place| row(offering, place, cx));
-    let menu = v_flex()
-        .id(ids::CODE_OFFERS)
-        .role(Role::ListBox)
-        .size_full()
-        .p(space::S1)
-        .bg(cx.theme().popover)
-        .border(layout::HAIRLINE)
-        .border_color(cx.theme().border)
-        .rounded(radius::LG)
-        .block_mouse_except_scroll()
-        .children(rows)
-        .test_support()
-        .into_any_element();
-    let (field, start) = (field.clone(), offering.start);
+    let menu = {
+        v_flex()
+            .id(id)
+            .role(Role::ListBox)
+            .min_w(least)
+            .max_w(widest)
+            .p(space::S1)
+            .bg(cx.theme().popover)
+            .border(layout::HAIRLINE)
+            .border_color(cx.theme().border)
+            .rounded(radius::LG)
+            .block_mouse_except_scroll()
+            .children(rows)
+            .test_support()
+            .into_any_element()
+    };
+    let field = field.clone();
     canvas(
         move |bounds, window: &mut Window, cx: &mut App| {
-            let place = place(field.read(cx), start, height, bounds)?;
+            let word = field.read(cx).range_to_bounds(&(start..start))?;
             let mut menu = menu;
-            menu.prepaint_as_root(place.origin, place.size.map(Into::into), window, cx);
+            let room = size(AvailableSpace::MaxContent, AvailableSpace::MinContent);
+            let wanted = menu.layout_as_root(room, window, cx);
+            menu.prepaint_at(place(word, wanted, bounds), window, cx);
             Some(menu)
         },
         |_, menu, window, cx| {
@@ -126,6 +123,22 @@ pub(in crate::editor) fn menu(
     .inset_0()
     .size_full()
     .into_any_element()
+}
+
+pub(in crate::editor) fn menu(
+    offering: &Offering,
+    field: &Entity<EditorState>,
+    cx: &Context<CodePage>,
+) -> AnyElement {
+    let seen = window_of(offering.at, offering.chosen.len());
+    let rows = seen.map(|place| row(offering, place, cx)).collect();
+    popup(
+        ids::CODE_OFFERS,
+        rows,
+        (token::WIDTH, token::WIDTH),
+        (field, offering.start),
+        cx,
+    )
 }
 
 #[cfg(test)]

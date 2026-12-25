@@ -82,8 +82,8 @@ fn sign(does: Does, cx: &App) -> impl IntoElement + use<> {
 fn line(depth: usize, cx: &App) -> Div {
     let inset = space::S3 + token::STEP * depth as f32;
     h_flex()
+        .w_full()
         .h(token::ROW)
-        .mx(space::S2)
         .pl(inset)
         .pr(space::S2)
         .gap(space::S1)
@@ -117,12 +117,14 @@ impl Files {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        match row.kind {
+        let line = match row.kind {
             Kind::Note(note) => self.note(row.depth, note, cx),
             Kind::Naming => self.name_field(row.depth, cx),
             Kind::Problem => self.problem(row.depth, cx),
             Kind::Folder { .. } | Kind::File => self.place(at, row, window, cx),
-        }
+        };
+        let line = div().w_full().px(space::S2).child(line);
+        line.into_any_element()
     }
 
     fn note(&self, depth: usize, note: Note, cx: &App) -> AnyElement {

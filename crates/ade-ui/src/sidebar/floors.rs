@@ -108,10 +108,12 @@ impl Sidebar {
                 true => word.test_support().into_any_element(),
                 false => word
                     .keyboard_stop(cx)
-                    .on_click(cx.listener(move |sidebar, _, _, cx| {
+                    .on_click(cx.listener(move |sidebar, _, window, cx| {
                         cx.stop_propagation();
-                        sidebar.turns_to(floor, cx);
-                        sidebar.show_commits(true, cx);
+                        match floor {
+                            Floor::Files => sidebar.focus_files(window, cx),
+                            Floor::Commits => sidebar.focus_commits(window, cx),
+                        }
                     }))
                     .test_support()
                     .into_any_element(),

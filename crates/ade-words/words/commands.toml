@@ -622,6 +622,14 @@ ru = "Подсказать продолжение"
 en = "completion autocomplete hint"
 ru = "дополнение автодополнение подсказка"
 
+[remedies_here]
+en = "Fix it here"
+ru = "Исправить здесь"
+
+[remedies_here_also]
+en = "quick fix code actions refactor"
+ru = "быстрое исправление действия рефакторинг"
+
 [rename_symbol]
 en = "Rename the symbol"
 ru = "Переименовать символ"

@@ -13,7 +13,7 @@ use crate::editor::beside::{Block, beside};
 use crate::editor::disk::Shut;
 use crate::editor::document::Document;
 use crate::editor::reasons::told;
-use crate::editor::tongue::{menu, naming as naming_of};
+use crate::editor::tongue::{menu, naming as naming_of, remedies};
 use crate::editor::{find, glow, gutter, path, reason, saying};
 use crate::fill;
 use crate::tokens::{Type, size, space};
@@ -48,7 +48,11 @@ impl CodePage {
             None => other.or_else(|| self.who_changed(document, cx)),
         };
         reasons.extend(of_the_merge);
-        reasons.extend(self.reason_of_the_server(read.path(), cx));
+        let of_the_server = |document: &Document| self.reason_of_the_server(document.path(), cx);
+        let of_the_front = self.front().map(|front| of_the_server(front.read(cx)));
+        let of_the_server = of_the_server(read);
+        let is_asked_in_front = !is_front && of_the_front == Some(of_the_server);
+        reasons.extend(of_the_server.filter(|_| !is_asked_in_front));
         reasons.extend(self.reason_of_the_sweep(read.path()));
         let body = self.body(document, blocks, cx);
         let (body, is_in_three) = match self.with_both_sides(document, body, cx) {
@@ -95,6 +99,8 @@ impl CodePage {
         let is_front = self.front() == Some(document);
         let offers = self.offering().filter(|_| is_front);
         let offers = offers.map(|offering| menu(offering, field, cx));
+        let mending = self.mending().filter(|_| is_front);
+        let mending = mending.map(|mending| remedies(mending, field, cx));
         let naming = self.renaming().filter(|_| is_front);
         let naming = naming.map(|renaming| naming_of(renaming, field, cx));
         let blocks = beside(field, blocks);
@@ -116,6 +122,7 @@ impl CodePage {
             .child(saying)
             .child(blocks)
             .children(offers)
+            .children(mending)
             .children(naming)
             .capture_any_mouse_down(cx.listener(move |page, _: &MouseDownEvent, _, cx| {
                 page.is_touched(&pressed, cx);
@@ -149,7 +156,7 @@ impl CodePage {
                 }
             }))
             .capture_action(cx.listener(|page, _: &Escape, _, cx| {
-                let was_open = page.offering().is_some();
+                let was_open = page.offering().is_some() || page.mending().is_some();
                 page.offers_no_more(cx);
                 if was_open || page.leaves_the_stops(cx) {
                     cx.stop_propagation();

@@ -1,14 +1,10 @@
-use std::ops::Range;
 use std::sync::Arc;
 use std::time::Duration;
 
 use ade_lsp::{Applying, LspError, PATIENCE, Remedy, Rewritten};
 use ade_words as say;
-use anyhow::Result;
-use gpui_kit::component::input::{CodeActionProvider, EditorState};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, AsyncWindowContext, Context, Entity, SharedString, Task, WeakEntity, Window};
-use lsp_types::CodeAction;
+use gpui_kit::{AsyncWindowContext, Context, Task, Window};
 
 use super::ask::Asker;
 use super::rename::{Known, swept};
@@ -16,81 +12,6 @@ use crate::editor::page::CodePage;
 use crate::toasts::{self, Toast};
 
 const AFTER_A_COMMAND: Duration = Duration::from_secs(5);
-
-pub(super) struct Remedies {
-    pub(super) asker: Asker,
-    pub(super) page: WeakEntity<CodePage>,
-}
-
-fn drawn(remedy: &Remedy) -> CodeAction {
-    CodeAction {
-        title: remedy.title.clone(),
-        data: Some(remedy.raw().clone()),
-        ..CodeAction::default()
-    }
-}
-
-impl CodeActionProvider for Remedies {
-    fn id(&self) -> SharedString {
-        "server".into()
-    }
-
-    fn code_actions(
-        &self,
-        _: Entity<EditorState>,
-        range: Range<usize>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Task<Result<Vec<CodeAction>>> {
-        let Asker { servers, path } = &self.asker;
-        let page = self.page.upgrade();
-        let document = page.and_then(|page| page.read(cx).document(path).cloned());
-        let asks = self.page.clone();
-        cx.defer(move |cx| {
-            asks.update(cx, |page, cx| {
-                page.tongues.asked_of = Some(Arc::new(Known::now(page.opened_texts(cx))));
-            })
-            .ok();
-        });
-        let mistakes = document.map(|document| {
-            let mistakes = document.read(cx).mistakes().iter();
-            let here = mistakes.filter(|mistake| {
-                mistake.place.start <= range.end && range.start <= mistake.place.end
-            });
-            here.cloned().collect()
-        });
-        let asked = servers.remedies(path, range, mistakes.unwrap_or_default());
-        window.spawn(cx, async move |cx| {
-            let found = asked.await.unwrap_or_default();
-            if found.is_empty() {
-                cx.update(|window, cx| {
-                    let told = Toast::info(say::code::nothing_to_fix());
-                    toasts::push(told, window, cx);
-                })
-                .ok();
-            }
-            Ok(found.iter().map(drawn).collect())
-        })
-    }
-
-    fn perform_code_action(
-        &self,
-        _: Entity<EditorState>,
-        action: CodeAction,
-        _: bool,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Task<Result<()>> {
-        let remedy = action.data.and_then(Remedy::again);
-        if let (Some(remedy), Some(page)) = (remedy, self.page.upgrade()) {
-            let asker = self.asker.clone();
-            page.update(cx, |page, cx| {
-                page.takes_a_remedy(asker, remedy, window, cx)
-            });
-        }
-        Task::ready(Ok(()))
-    }
-}
 
 fn says(words: &'static str, cx: &mut AsyncWindowContext) {
     cx.update(|window, cx| toasts::push(Toast::warning(words), window, cx))
@@ -110,7 +31,7 @@ async fn made_whole(asker: &Asker, remedy: Remedy) -> Result<Remedy, LspError> {
 }
 
 impl CodePage {
-    fn takes_a_remedy(
+    pub(super) fn takes_a_remedy(
         &mut self,
         asker: Asker,
         remedy: Remedy,

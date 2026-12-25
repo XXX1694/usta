@@ -38,6 +38,7 @@ pub const CODE_SAYING: &str = "code-saying";
 pub const CODE_MISTAKES: &str = "code-mistakes";
 
 pub const CODE_OFFERS: &str = "code-offers";
+pub const CODE_REMEDIES: &str = "code-remedies";
 pub const CODE_FOLLOW: &str = "code-follow";
 pub const CODE_NAMING: &str = "code-naming";
 pub const CODE_RENAME: &str = "code-rename";
@@ -56,6 +57,10 @@ pub const MERGE_NEXT_FILE: &str = "merge-next-file";
 pub const MERGE_ASK: &str = "merge-ask";
 pub const MERGE_GIVE_UP: &str = "merge-give-up";
 pub const MERGE_FINISH: &str = "merge-finish";
+
+pub fn code_remedy(at: usize) -> ElementId {
+    scoped("code-remedy", at.to_string())
+}
 
 pub fn code_offer(at: usize) -> ElementId {
     scoped("code-offer", at.to_string())

@@ -17,6 +17,7 @@ use crate::words::Words as _;
 use crate::{fill, ids};
 
 const SEEN: usize = 8;
+const AHEAD: usize = 6;
 
 fn on_a_key(
     page: &mut CodePage,
@@ -99,9 +100,16 @@ pub(in crate::editor) fn naming(
                 .child(words.clone()),
         ),
     };
+    let least = match below {
+        Some(_) => token::NAME,
+        None => token::LEAST,
+    };
+    let letters = renaming.field.read(cx).value().chars().count();
+    let wide = token::CODE_LETTER * (letters + AHEAD) as f32;
+    let is_alone = below.is_none();
     let card = v_flex()
         .id(ids::CODE_NAMING)
-        .w(token::NAME)
+        .w(wide.clamp(least, token::WIDTH))
         .bg(cx.theme().popover)
         .border(layout::HAIRLINE)
         .border_color(cx.theme().border)
@@ -128,8 +136,13 @@ pub(in crate::editor) fn naming(
             let mut card = card;
             let room = size(AvailableSpace::MinContent, AvailableSpace::MinContent);
             let wanted = card.layout_as_root(room, window, cx);
-            let left = (word.left() - space::S3).min(bounds.right() - wanted.width);
-            let top = (word.top() - space::S1).min(bounds.bottom() - wanted.height);
+            let lift = match is_alone {
+                true => (wanted.height - word.size.height) / 2.,
+                false => space::S1 / 2.,
+            };
+            let inset = space::S2 + layout::HAIRLINE;
+            let left = (word.left() - inset).min(bounds.right() - wanted.width);
+            let top = (word.top() - lift).min(bounds.bottom() - wanted.height);
             let origin = point(left.max(bounds.left()), top.max(bounds.top()));
             card.prepaint_at(origin, window, cx);
             Some(card)

@@ -1,7 +1,6 @@
 use ade_lsp::Lead;
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::ToggleCodeActions;
 use gpui_kit::{AnyWindowHandle, App, Entity, KeyBinding, Window, actions};
 
 use super::code::on_the_page;
@@ -31,6 +30,7 @@ actions!(
         FindTheReferences,
         SymbolsHere,
         SymbolsOfTheProject,
+        OfferRemedies,
         OfferWords,
         RenameSymbol,
         FormatFile,
@@ -48,7 +48,7 @@ actions!(
     ]
 );
 
-pub(super) const NEED_A_FILE: [&str; 35] = [
+pub(super) const NEED_A_FILE: [&str; 36] = [
     "usta::SplitCode",
     "usta::JoinCode",
     "usta::CodeToTheLeft",
@@ -66,6 +66,7 @@ pub(super) const NEED_A_FILE: [&str; 35] = [
     "usta::GiveToTheChat",
     "usta::RenameSymbol",
     "usta::FormatFile",
+    "usta::OfferRemedies",
     "usta::OfferWords",
     "usta::FindTheReferences",
     "usta::SymbolsHere",
@@ -167,6 +168,12 @@ pub(super) fn commands() -> Vec<Command> {
             IconName::Search,
             say::commands::symbols_also,
             || Box::new(SymbolsOfTheProject),
+        ),
+        line(
+            say::commands::remedies_here,
+            IconName::Wrench,
+            say::commands::remedies_here_also,
+            || Box::new(OfferRemedies),
         ),
         line(
             say::commands::offer_words,
@@ -277,7 +284,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-t", SymbolsOfTheProject, here),
         KeyBinding::new("ctrl-space", OfferWords, here),
         KeyBinding::new("f2", RenameSymbol, here),
-        KeyBinding::new("cmd-.", ToggleCodeActions, here),
+        KeyBinding::new("cmd-.", OfferRemedies, here),
         KeyBinding::new("cmd-l", GiveToTheChat, here),
         KeyBinding::new("cmd-alt-[", FoldHere, here),
         KeyBinding::new("cmd-alt-]", OpenTheFold, here),
@@ -345,6 +352,7 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     on_the_page::<GoToTheDefinition>(shell, handle, cx, |page, window, cx| {
         page.leads(Lead::Definition, window, cx);
     });
+    on_the_page::<OfferRemedies>(shell, handle, cx, CodePage::asks_for_remedies);
     on_the_page::<OfferWords>(shell, handle, cx, |page, _, cx| {
         page.asks_for_offers_here(cx);
     });
