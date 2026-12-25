@@ -72,7 +72,8 @@ pub struct NewTaskForm {
 }
 
 pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
-    show(cockpit, Purpose::Add, None, window, cx);
+    let put_by = cockpit.update(cx, |cockpit, _| cockpit.takes_the_draft_put_by());
+    show(cockpit, Purpose::Add, put_by, window, cx);
 }
 
 pub fn edit(cockpit: &Entity<Cockpit>, id: QueueTaskId, window: &mut Window, cx: &mut App) {
@@ -116,7 +117,10 @@ fn show(
         Purpose::Reschedule(_) => say::queue::change_schedule(),
     };
     let form = cx.new(|cx| NewTaskForm::new(cockpit.clone(), purpose, draft, window, cx));
-    let text = form.read(cx).text.clone();
+    let (text, project) = (form.read(cx).text.clone(), form.read(cx).project);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.looks_where_claude_was_opened(project, cx);
+    });
     window.open_dialog(cx, move |dialog, window, cx| {
         let confirmed = form.clone();
         let answers = form.update(cx, |form, cx| form.answers(cx));
@@ -242,6 +246,14 @@ impl NewTaskForm {
             problem: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    fn takes_the_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        self.project = Some(project);
+        self.cockpit.update(cx, |cockpit, cx| {
+            cockpit.looks_where_claude_was_opened(Some(project), cx);
+        });
+        cx.notify();
     }
 
     fn written(&self, cx: &App) -> String {

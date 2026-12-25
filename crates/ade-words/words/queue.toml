@@ -477,6 +477,19 @@ ru = "На месте <key> был ключ, Usta его забыла. Впиш�
 en = "It will stop with a plan and wait for you."
 ru = "Остановится на плане и будет ждать вас."
 
+[never_opened]
+en = "Claude was never opened in this project. It will ask whether you trust the folder, and the task will wait."
+ru = "Claude ещё не открывали в этом проекте. Он спросит о доверии к папке, и задача встанет."
+
+[never_opened_in]
+with = ["name"]
+en = "Claude was never opened in {name}. It will ask about trust, and its tasks will wait."
+ru = "В {name} Claude ещё не открывали. Он спросит о доверии, и задачи встанут."
+
+[open_it_now]
+en = "Open it now"
+ru = "Открыть сейчас"
+
 [nothing_is_checked]
 en = "Nothing will be checked, and the result will say so."
 ru = "Проверять нечем, в итоге так и будет сказано."
