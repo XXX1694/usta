@@ -4,6 +4,7 @@ mod outputs;
 mod preview;
 mod run_control;
 mod runtime;
+mod services;
 mod terminal;
 mod verification;
 
@@ -18,6 +19,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EntityId, Subscription, Window, div};
 
 use self::outputs::{FileView, Outputs};
+pub use self::services::ServicesView;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
 use crate::ids;
@@ -36,6 +38,7 @@ pub struct Panel {
     live: Option<live::Live>,
     review: changes::ReviewState,
     team: Entity<TeamView>,
+    services: Entity<ServicesView>,
     _subscriptions: [Subscription; 4],
 }
 
@@ -47,6 +50,7 @@ impl Panel {
         cx: &mut Context<Self>,
     ) -> Self {
         let team = cx.new(|cx| TeamView::new(cockpit.clone(), session, cx));
+        let services = cx.new(|cx| ServicesView::new(cockpit.clone(), cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
@@ -81,6 +85,7 @@ impl Panel {
             live: None,
             review: changes::ReviewState::new(window, cx),
             team,
+            services,
             _subscriptions: [observer, changes, docks, wanted],
         }
     }
@@ -108,6 +113,7 @@ impl Panel {
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
             cockpit.knock_while_shown(page, cx);
+            cockpit.look_for_services(shown, cx);
         });
     }
 
@@ -137,6 +143,10 @@ impl Panel {
 impl Panel {
     pub fn team(&self) -> &Entity<TeamView> {
         &self.team
+    }
+
+    pub fn services(&self) -> &Entity<ServicesView> {
+        &self.services
     }
 
     fn edited_files(&mut self, session: &TaskSession, cx: &App) -> Rc<Vec<Rc<FileView>>> {

@@ -39,6 +39,7 @@ mod repair;
 mod review;
 mod run;
 mod server;
+mod services;
 mod setup;
 mod sharing;
 mod side;
@@ -88,6 +89,7 @@ pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote};
 pub use run::RunState;
+pub use services::FindsDocker;
 pub use setup::{ProjectSetup, Saved};
 pub use slots::{LeftBehind, SlotRow, SlotStart, Standing, Worktrees};
 pub use spoken::{SpokenPlace, Talked};
@@ -153,6 +155,7 @@ pub struct Cockpit {
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
     desk: Entity<Desk>,
@@ -218,6 +221,7 @@ impl Cockpit {
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            services: services::Services::default(),
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),
             desk: cx.new(|_| Desk::default()),

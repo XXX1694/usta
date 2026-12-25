@@ -1,0 +1,150 @@
+use ade_services::{Seen, Service};
+use ade_words as say;
+use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, Div, Role, SharedString, TestSupportExt, Window, div};
+
+use super::{Key, ServicesView, row, told};
+use crate::focus::Keyboard as _;
+use crate::ids;
+use crate::surface::pointed_row;
+use crate::tokens::{Type, size, space};
+use crate::widgets::{empty_state, inline_icon};
+
+fn quiet_line(text: String, cx: &Context<ServicesView>) -> Div {
+    let text = SharedString::from(text);
+    div()
+        .px(space::S3)
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(div().truncate().child(text.clone()).test_text(text))
+}
+
+impl ServicesView {
+    fn file(&self, cx: &Context<Self>) -> String {
+        let project = self.of;
+        let file = project.and_then(|project| self.cockpit.read(cx).compose_file_of(project));
+        file.map(told::file_name).unwrap_or_default()
+    }
+
+    fn in_order<'a>(&self, seen: &'a Seen) -> Vec<&'a Service> {
+        let mut services: Vec<&Service> = seen.services.iter().collect();
+        services.sort_by_key(|service| {
+            let key = Key::of(service);
+            self.order.iter().position(|known| *known == key)
+        });
+        services
+    }
+
+    pub(super) fn list(
+        &mut self,
+        seen: &Seen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if seen.services.is_empty() && seen.others.is_empty() {
+            let title = match &seen.unread {
+                Some(_) => say::services::could_not_be_read(self.file(cx)),
+                None => say::services::no_services_in(self.file(cx)),
+            };
+            return empty_state(title, None, cx).into_any_element();
+        }
+        let held = self.walk.is_focused(window);
+        self.walk.lay(self.order.clone(), None, held);
+        let mut rows = Vec::new();
+        for service in self.in_order(seen) {
+            rows.push(self.row(service, window, cx));
+        }
+        let pointed = cx.listener(|this, is_there: &bool, _, cx| this.points(*is_there, cx));
+        let rows = v_flex()
+            .id(ids::SERVICES_LIST)
+            .w_full()
+            .role(Role::List)
+            .aria_label(say::services::services())
+            .on_hover(pointed)
+            .children(rows)
+            .test_support();
+        v_flex()
+            .id(ids::SERVICES_SCROLL)
+            .size_full()
+            .track_scroll(&self.scroll)
+            .overflow_y_scroll()
+            .px(space::S2)
+            .pt(space::S1)
+            .pb(space::S4)
+            .gap(space::S2)
+            .children(self.unread(seen, cx))
+            .child(rows)
+            .children(self.shared(cx))
+            .children(self.others(seen, window, cx))
+            .into_any_element()
+    }
+
+    fn unread(&self, seen: &Seen, cx: &Context<Self>) -> Option<AnyElement> {
+        let why = seen.unread.clone()?;
+        let line = quiet_line(say::services::could_not_be_read(self.file(cx)), cx);
+        let line = line
+            .text_color(cx.theme().foreground)
+            .child(
+                div()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(SharedString::from(why)),
+            )
+            .id(ids::SERVICES_UNREAD);
+        Some(line.test_support().into_any_element())
+    }
+
+    fn shared(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let told = match self.shared.as_slice() {
+            [] => return None,
+            [name] => say::services::shared_with(name),
+            many => say::services::shared_with_sessions(many.len()),
+        };
+        let line = quiet_line(told, cx).id(ids::SERVICES_SHARED);
+        Some(line.test_support().into_any_element())
+    }
+
+    fn others(
+        &self,
+        seen: &Seen,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if seen.others.is_empty() {
+            return None;
+        }
+        let is_open = self.shows_others;
+        let told = SharedString::from(say::services::others_here(seen.others.len()));
+        let quiet = cx.theme().muted_foreground;
+        let chevron = match is_open {
+            true => IconName::ChevronDown,
+            false => IconName::ChevronRight,
+        };
+        let line = pointed_row(ids::SERVICES_OTHERS, false, |_, _| (), window, cx)
+            .h(size::ROW_SM)
+            .type_meta()
+            .text_color(quiet)
+            .role(Role::Button)
+            .aria_label(told.clone())
+            .aria_expanded(is_open)
+            .keyboard_stop(cx)
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.shows_others = !this.shows_others;
+                cx.notify();
+            }))
+            .child(told.clone())
+            .child(inline_icon(chevron))
+            .test_support();
+        let others = seen.others.iter().filter(|_| is_open);
+        let others: Vec<AnyElement> = others.map(|other| row::other(other, cx)).collect();
+        Some(
+            v_flex()
+                .w_full()
+                .child(h_flex().child(line))
+                .children(others)
+                .into_any_element(),
+        )
+    }
+}

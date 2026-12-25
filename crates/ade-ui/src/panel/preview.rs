@@ -15,6 +15,7 @@ use crate::cockpit::surface_of;
 use crate::fault::{Fault, Notice};
 use crate::format::is_web_address;
 use crate::ids;
+use crate::kept::kept;
 use crate::segmented::{Segment, segmented};
 use crate::shortcuts::ShowBoard;
 use crate::theme::layout;
@@ -127,6 +128,9 @@ pub(super) fn preview(
     if view.state().project_of(session).is_none() {
         return empty_state(say::panel::this_session_has_no(), None, cx).into_any_element();
     }
+    if view.services_shown().is_some() {
+        return services(panel, session, cx);
+    }
     let Some(active) = view.active_surface() else {
         let action = open_settings(panel, session.id, cx);
         return empty_state(say::panel::no_app_page_or(), Some(action), cx).into_any_element();
@@ -141,7 +145,7 @@ pub(super) fn preview(
         },
     };
     let steps = steps_on(active, &view.surfaces_of(session), steps);
-    let surfaces = surfaces(panel, session, active, cx);
+    let surfaces = surfaces(panel, session, Some(active), cx);
     let control = strip_control(&run, stage.runs_here, cx);
     let board = (active != Surface::Runtime).then(|| several_devices(panel, cx));
     let strip = (surfaces.is_some() || control.is_some() || board.is_some()).then(|| {
@@ -169,6 +173,22 @@ pub(super) fn preview(
         .when(!steps.is_empty(), |body| {
             body.child(verification::verification(&steps, cx))
         })
+        .into_any_element()
+}
+
+fn services(panel: &Panel, session: &TaskSession, cx: &Context<Panel>) -> AnyElement {
+    let strip = surfaces(panel, session, None, cx).map(|surfaces| {
+        h_flex()
+            .flex_none()
+            .h(size::SUBBAR)
+            .px(space::S5)
+            .bg(cx.theme().background)
+            .child(surfaces)
+    });
+    v_flex()
+        .size_full()
+        .children(strip)
+        .child(div().flex_1().min_h_0().child(kept(&panel.services)))
         .into_any_element()
 }
 
@@ -202,13 +222,14 @@ fn signs(
     panel: &Panel,
     session: &TaskSession,
     tabs: &[Surface],
-    active: Surface,
+    active: Option<Surface>,
     cx: &App,
 ) -> Vec<Vec<Sign>> {
     let cockpit = panel.cockpit.read(cx);
     let agents = tabs.iter().map(|tab| cockpit.agents_on(session, *tab));
     let agents: Vec<Vec<Option<String>>> = agents.collect();
-    let is_elsewhere = |(tab, there): (&Surface, &Vec<_>)| *tab != active && !there.is_empty();
+    let is_elsewhere =
+        |(tab, there): (&Surface, &Vec<_>)| Some(*tab) != active && !there.is_empty();
     if !tabs.iter().zip(&agents).any(is_elsewhere) {
         return vec![Vec::new(); tabs.len()];
     }
@@ -220,17 +241,23 @@ fn signs(
 fn surfaces(
     panel: &Panel,
     session: &TaskSession,
-    active: Surface,
+    active: Option<Surface>,
     cx: &Context<Panel>,
 ) -> Option<impl IntoElement> {
-    let surfaces = panel.cockpit.read(cx).surfaces_of(session);
-    if surfaces.len() < 2 {
+    let cockpit = panel.cockpit.read(cx);
+    let surfaces = cockpit.surfaces_of(session);
+    let services = cockpit
+        .has_services(session)
+        .then(|| Segment::new(say::services::services()));
+    if surfaces.len() + usize::from(services.is_some()) < 2 {
         return None;
     }
-    let selected = surfaces
-        .iter()
-        .position(|surface| *surface == active)
-        .unwrap_or_default();
+    let selected = active.map_or(surfaces.len(), |active| {
+        let mut known = surfaces.iter();
+        known
+            .position(|surface| *surface == active)
+            .unwrap_or_default()
+    });
     let signs = signs(panel, session, &surfaces, active, cx);
     let pick = panel.cockpit.clone();
     let choices = surfaces.clone();
@@ -239,12 +266,14 @@ fn surfaces(
         surfaces
             .iter()
             .zip(signs)
-            .map(|(surface, signs)| Segment::new(surface.label()).worked_on_by(signs)),
+            .map(|(surface, signs)| Segment::new(surface.label()).worked_on_by(signs))
+            .chain(services),
         selected,
         move |index: &usize, _, cx| {
-            if let Some(surface) = choices.get(*index).copied() {
-                pick.update(cx, |cockpit, cx| cockpit.show_surface(surface, cx));
-            }
+            pick.update(cx, |cockpit, cx| match choices.get(*index) {
+                Some(surface) => cockpit.show_surface(*surface, cx),
+                None => cockpit.show_services(cx),
+            });
         },
         cx,
     ))

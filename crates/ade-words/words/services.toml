@@ -1,0 +1,109 @@
+[services]
+en = "Services"
+ru = "Службы"
+
+[healthy]
+en = "healthy"
+ru = "здорова"
+
+[running]
+en = "running"
+ru = "работает"
+
+[starting]
+en = "starting"
+ru = "запускается"
+
+[unhealthy]
+en = "running, but not healthy"
+ru = "работает, но нездорова"
+
+[restarting]
+en = "keeps restarting"
+ru = "всё время перезапускается"
+
+[stopped]
+en = "stopped"
+ru = "остановлена"
+
+[failed]
+with = ["code"]
+en = "failed, exit {code}"
+ru = "упала, код {code}"
+
+[paused]
+en = "paused"
+ru = "на паузе"
+
+[dead]
+en = "dead"
+ru = "не отвечает"
+
+[open_to_your_network]
+with = ["port"]
+en = "{port}, open to your network"
+ru = "{port}, видна вашей сети"
+
+[spoken_port]
+with = ["port"]
+en = "port {port}"
+ru = "порт {port}"
+
+[of_a_copy]
+with = ["name", "copy"]
+en = "{name} in {copy}"
+ru = "{name} в {copy}"
+
+[of_a_project]
+with = ["name", "project"]
+en = "{name} of {project}"
+ru = "{name} из {project}"
+
+[open_the_page]
+en = "Open"
+ru = "Открыть"
+
+[shared_with]
+with = ["name"]
+en = "Shared with {name}"
+ru = "Общие с {name}"
+
+[shared_with_sessions]
+with = ["n: count"]
+en = { one = "Shared with {n} session", other = "Shared with {n} sessions" }
+ru = { one = "Общие с {n} сессией", few = "Общие с {n} сессиями", many = "Общие с {n} сессиями" }
+
+[others_here]
+with = ["n: count"]
+en = { one = "{n} other on this Mac", other = "{n} others on this Mac" }
+ru = { one = "Ещё {n} чужая на этом Mac", few = "Ещё {n} чужие на этом Mac", many = "Ещё {n} чужих на этом Mac" }
+
+[docker_is_not_running]
+en = "Docker is not running"
+ru = "Docker не запущен"
+
+[docker_is_not_here]
+en = "Docker is not on this Mac"
+ru = "Docker нет на этом Mac"
+
+[docker_does_not_answer]
+en = "Docker does not answer"
+ru = "Docker не отвечает"
+
+[docker_is_starting]
+en = "Docker is starting…"
+ru = "Docker запускается…"
+
+[open_docker]
+en = "Open Docker"
+ru = "Открыть Docker"
+
+[could_not_be_read]
+with = ["file"]
+en = "{file} could not be read"
+ru = "{file} не прочитан"
+
+[no_services_in]
+with = ["file"]
+en = "No services in {file}"
+ru = "В {file} нет служб"

@@ -430,6 +430,7 @@ dependencies = [
  "ade-mcp",
  "ade-project",
  "ade-release",
+ "ade-services",
  "ade-terminal",
  "ade-words",
  "anyhow",

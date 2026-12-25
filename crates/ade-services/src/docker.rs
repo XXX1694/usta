@@ -9,6 +9,7 @@ use crate::place::{Place, compose_file};
 use crate::seen::{Names, Seen};
 
 const NAME: &str = "docker";
+const OPENER: &str = "/usr/bin/open";
 const APP: &str = "/Applications/Docker.app";
 const IN_THE_APP: &str = "Contents/Resources/bin";
 const AT_HOME: &str = ".docker/bin";
@@ -32,6 +33,7 @@ const TAIL: &str = "200";
 pub struct Docker {
     program: Program,
     app: PathBuf,
+    opener: Program,
 }
 
 impl Docker {
@@ -47,6 +49,7 @@ impl Docker {
         Self {
             program: program.unattended(),
             app: PathBuf::from(APP),
+            opener: Program::at(OPENER),
         }
     }
 
@@ -54,6 +57,17 @@ impl Docker {
     pub fn with_the_app(mut self, app: &Path) -> Self {
         app.clone_into(&mut self.app);
         self
+    }
+
+    #[must_use]
+    pub fn opened_by(mut self, opener: Program) -> Self {
+        self.opener = opener;
+        self
+    }
+
+    pub fn open_its_app(&self) -> Result<(), Lack> {
+        let app = self.app.to_string_lossy();
+        self.opener.asked(&["-a", &app], QUICK).map(drop)
     }
 
     pub fn look(&self, place: &Place) -> Result<Seen, Lack> {

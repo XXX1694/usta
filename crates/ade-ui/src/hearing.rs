@@ -82,6 +82,7 @@ pub fn settle(
                 cockpit.use_hooks(installer, cx);
                 cockpit.use_tools(toolbox, server, cx);
                 cockpit.probe_devices(cx);
+                cockpit.may_ask_docker();
             });
         }
         Err(problem) => {
