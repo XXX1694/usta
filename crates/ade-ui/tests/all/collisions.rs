@@ -12,7 +12,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::repo::{Repo, git, write};
-use crate::support::{cockpit, feed, frame, open, session, trace, wait_until};
+use crate::support::{cockpit, feed, frame, later, open, session, trace, wait_until};
 
 const THEME: &str = "lib/theme.dart";
 const SOON: Duration = Duration::from_secs(5);
@@ -101,7 +101,10 @@ impl Desk<'_> {
 
     fn waits(&mut self, what: &str, done: impl Fn(&[Collision]) -> bool) -> Duration {
         let (begun, cockpit) = (Instant::now(), self.cockpit.clone());
-        wait_until(self.cx, what, |cx| done(&found(&cockpit, cx)));
+        wait_until(self.cx, what, |cx| {
+            later(cx);
+            done(&found(&cockpit, cx))
+        });
         begun.elapsed()
     }
 
@@ -180,6 +183,7 @@ fn other_places_of_one_file_stay_off_home_and_are_told_beside_the_file(cx: &mut 
     write(desk.root(1), THEME, &lines(&[(50, "profile")]));
     let (cockpit, id) = (desk.cockpit.clone(), desk.id(0));
     wait_until(desk.cx, "the other to be known", |cx| {
+        later(cx);
         cockpit.read_with(cx, |cockpit, _| cockpit.also_changes(id, THEME).is_some())
     });
     let (who, places) = desk.cockpit.read_with(desk.cx, |cockpit, _| {
@@ -209,7 +213,8 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
     assert!(!desk.sees(ids::collision_warn(both)), "folded at first");
     desk.cx
         .update(|window, cx| window.click(ids::collision(both), cx));
-    crate::support::later(desk.cx);
+    later(desk.cx);
+    frame(desk.cx);
     assert!(desk.sees(ids::collision_file(both, THEME)));
     desk.cx
         .update(|window, cx| window.click(ids::collision_warn(both), cx));
