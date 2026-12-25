@@ -118,6 +118,9 @@ pub fn settle(
                 cockpit.use_tools(toolbox, server, cx);
                 cockpit.probe_devices(cx);
                 cockpit.may_ask_docker();
+                if let Some(home) = std::env::home_dir() {
+                    cockpit.may_read_servers(home, cx);
+                }
             });
         }
         Err(problem) => {

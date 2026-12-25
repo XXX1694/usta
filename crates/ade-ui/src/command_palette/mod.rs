@@ -71,6 +71,7 @@ impl Palette {
         cx: &mut Context<Self>,
     ) -> Self {
         let sections = sections(cockpit.read(cx), cx);
+        cockpit.update(cx, |cockpit, cx| cockpit.look_for_servers(cx));
         let read = cockpit.update(cx, |cockpit, cx| cockpit.earlier_titles(cx));
         let reading = cx.spawn(async move |this, cx| {
             let titles = read.await;
@@ -135,22 +136,29 @@ impl Palette {
         let Some(row) = self.row_at(at) else {
             return;
         };
-        match row.target {
+        match &row.target {
             Target::Run(_) | Target::More => {}
+            Target::Server(name) => {
+                self.cockpit
+                    .update(cx, |cockpit, cx| cockpit.open_a_server(name, window, cx));
+            }
             Target::Place(place) => {
+                let place = *place;
                 let words = self.state.read(cx).query(cx).to_string();
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_place(place, words, cx));
             }
             Target::Session(id) => {
+                let id = *id;
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
             }
             Target::Project(id) => {
+                let id = *id;
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.open_project(id, cx));
             }
-            Target::Step(action, of) if self.cockpit.read(cx).shown_session() == Some(of) => {
+            Target::Step(action, of) if self.cockpit.read(cx).shown_session() == Some(*of) => {
                 window.dispatch_action(action(), cx);
             }
             Target::Step(..) => shortcuts::say_it_is_too_late(window, cx),
@@ -169,6 +177,7 @@ fn item(row: &Rc<Row>) -> CommandItem {
         | Target::Session(_)
         | Target::Project(_)
         | Target::Place(_)
+        | Target::Server(_)
         | Target::More => item,
     }
 }

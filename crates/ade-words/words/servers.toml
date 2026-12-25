@@ -1,0 +1,29 @@
+[servers]
+en = "Servers"
+ru = "Серверы"
+
+[all_servers]
+en = "All servers…"
+ru = "Все серверы…"
+
+[may_change]
+en = "may change by conditions"
+ru = "зависит от условий"
+
+[files_not_read]
+with = ["n: count"]
+en = { one = "{n} file could not be read", other = "{n} files could not be read" }
+ru = { one = "{n} файл не прочитан", few = "{n} файла не прочитаны", many = "{n} файлов не прочитано" }
+
+[terminal_on]
+with = ["name"]
+en = "Terminal on {name}"
+ru = "Терминал на {name}"
+
+[connection_closed]
+en = "Connection closed"
+ru = "Связь закончилась"
+
+[connect_again]
+en = "Connect again"
+ru = "Подключиться снова"

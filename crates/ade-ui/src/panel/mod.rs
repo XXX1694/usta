@@ -1,5 +1,6 @@
 pub(crate) mod changes;
 mod live;
+pub(crate) mod new_tab;
 mod outputs;
 mod preview;
 mod run_control;

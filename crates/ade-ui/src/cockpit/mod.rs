@@ -48,6 +48,7 @@ mod sharing;
 mod side;
 mod slots;
 mod spoken;
+mod ssh;
 mod stand_in;
 mod start;
 mod state;
@@ -162,6 +163,7 @@ pub struct Cockpit {
     slots: slots::Slots,
     sharing: sharing::Sharing,
     servers: server::Servers,
+    ssh: ssh::Ssh,
     ports: ports::Ports,
     services: services::Services,
     lacks: lacks::Lacks,
@@ -230,6 +232,7 @@ impl Cockpit {
             slots: slots::Slots::default(),
             sharing: sharing::Sharing::default(),
             servers: server::Servers::default(),
+            ssh: ssh::Ssh::default(),
             ports: ports::Ports::default(),
             services: services::Services::default(),
             lacks: lacks::Lacks::default(),

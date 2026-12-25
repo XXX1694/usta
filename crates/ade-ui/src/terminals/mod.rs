@@ -4,6 +4,7 @@ mod host;
 mod preset;
 mod relay;
 mod run;
+mod server;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

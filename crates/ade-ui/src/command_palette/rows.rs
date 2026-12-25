@@ -3,6 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time};
+use ade_services::Server;
 use ade_words as say;
 use gpui_kit::{Action, App, SharedString};
 
@@ -10,10 +11,12 @@ use super::face::Face;
 use super::rank::{Hit, Sought, ranked};
 use crate::cockpit::{Cockpit, HomeKey, SpokenPlace, sidebar_groups};
 use crate::format::{age, home_path};
+use crate::panel::new_tab::told_of;
 use crate::shortcuts;
 use crate::signal;
 
 const AT_REST: usize = 3;
+const SSH: &str = "ssh";
 
 type Act = fn() -> Box<dyn Action>;
 
@@ -23,6 +26,7 @@ pub enum Target {
     Session(SessionId),
     Project(ProjectId),
     Place(SpokenPlace),
+    Server(String),
     More,
 }
 
@@ -166,6 +170,26 @@ fn project_row(project: &Project, has_a_namesake: bool) -> Row {
     }
 }
 
+fn server_row(server: &Server) -> Row {
+    let place = SharedString::from(told_of(server));
+    Row {
+        label: say::servers::terminal_on(&server.name).into(),
+        keywords: vec![SSH.into(), place.clone()],
+        target: Target::Server(server.name.clone()),
+        face: Face::Server { place },
+        other_names: vec![server.name.clone().into()],
+        at_rest: AtRest::Never,
+    }
+}
+
+fn server_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
+    if cockpit.shown_session().is_none() {
+        return Vec::new();
+    }
+    let servers = cockpit.servers_known().servers.iter();
+    servers.map(|server| Rc::new(server_row(server))).collect()
+}
+
 fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
     let also = command.keywords().into_iter();
     let names = command.other_names().into_iter();
@@ -206,6 +230,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
                 .map(|project| Rc::new(project_row(project, has_a_namesake(project))))
                 .collect(),
         ),
+        (say::servers::servers(), server_rows(cockpit)),
         (say::commands::commands(), commands.map(Rc::new).collect()),
     ]
     .into_iter()
@@ -222,6 +247,7 @@ impl Row {
             Face::Session { project, .. }
             | Face::Earlier { project, .. }
             | Face::Spoken { project, .. } => project.as_ref(),
+            Face::Server { place } => Some(place),
             Face::More => None,
         }
     }

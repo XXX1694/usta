@@ -23,10 +23,11 @@ pub(super) enum Origin {
     },
     Preset(Preset),
     Line(&'static str),
+    Server(String),
 }
 
 impl Origin {
-    pub(super) fn tab_name(&self) -> &'static str {
+    pub(super) fn tab_name(&self) -> &str {
         match self {
             Origin::Agent { kind, .. } => Preset::ALL
                 .into_iter()
@@ -34,6 +35,7 @@ impl Origin {
                 .map_or("Agent", Preset::tab_name),
             Origin::Preset(preset) => preset.tab_name(),
             Origin::Line(name) => name,
+            Origin::Server(name) => name,
         }
     }
 
@@ -59,7 +61,7 @@ impl Origin {
         match self {
             Origin::Agent { kind, .. } => *kind == AgentKind::Claude,
             Origin::Preset(preset) => preset.agent() == AgentKind::Claude,
-            Origin::Line(_) => false,
+            Origin::Line(_) | Origin::Server(_) => false,
         }
     }
 }
@@ -238,7 +240,7 @@ impl Terminals {
                 ..
             } => resume_command(self.host(session), session, conversation, self.offer(cx)),
             Origin::Preset(preset) => Some(preset.command(self.host(session), session)),
-            Origin::Line(_) => None,
+            Origin::Line(_) | Origin::Server(_) => None,
         }
     }
 
