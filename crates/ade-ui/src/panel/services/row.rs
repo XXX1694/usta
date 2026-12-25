@@ -100,13 +100,17 @@ impl ServicesView {
             window,
             cx,
         );
+        let is_open = self.log.as_ref().is_some_and(|log| log.key == key);
         let row = row
             .relative()
             .flex_none()
             .h(size::ROW_XL)
             .gap(space::S3)
-            .role(Role::ListItem)
+            .when(is_open, |row| row.bg(fill::selected(cx)))
+            .role(Role::Button)
             .aria_label(told::spoken(service))
+            .aria_expanded(is_open)
+            .on_click(cx.listener(move |this, _, _, cx| this.turn_the_log(key, cx)))
             .keyboard_ring(cx)
             .kept_by_keyboard()
             .child(sign)

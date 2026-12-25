@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, ProjectId, TaskSession};
-use ade_services::{Docker, News, Place, compose_file};
+use ade_services::{Docker, News, Page, Place, compose_file};
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::{Cockpit, PanelTab};
@@ -23,6 +23,7 @@ enum Chosen {
 pub(super) struct Services {
     finds: Option<FindsDocker>,
     pretended: HashMap<ProjectId, News>,
+    logs: HashMap<(ProjectId, String), Arc<Page>>,
     files: HashMap<ProjectId, PathBuf>,
     looked_in: Option<ProjectId>,
     chosen: Chosen,
@@ -75,6 +76,16 @@ impl Cockpit {
 
     pub fn pretended_services(&self, project: ProjectId) -> Option<&News> {
         self.services.pretended.get(&project)
+    }
+
+    pub fn pretend_a_log(&mut self, project: ProjectId, service: &str, page: Page) {
+        let place = (project, service.to_owned());
+        self.services.logs.insert(place, Arc::new(page));
+    }
+
+    pub fn pretended_log(&self, project: ProjectId, service: &str) -> Option<Arc<Page>> {
+        let place = (project, service.to_owned());
+        self.services.logs.get(&place).cloned()
     }
 
     pub fn compose_file_of(&self, project: ProjectId) -> Option<&Path> {

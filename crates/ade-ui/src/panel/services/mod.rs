@@ -1,5 +1,7 @@
 mod lacks;
 mod list;
+mod log;
+mod reader;
 mod row;
 mod told;
 
@@ -7,13 +9,17 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use ade_core::ProjectId;
 use ade_services::{News, Pace, Seen, Service, Watch};
+use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, KeyDownEvent, ScrollHandle, Subscription, Task, Window, div};
+use gpui_kit::{
+    Context, Entity, KeyDownEvent, ListState, ScrollHandle, Subscription, Task, Window, div,
+};
 use tokio::sync::mpsc::unbounded_channel;
 
 use crate::cockpit::Cockpit;
 use crate::focus::Walk;
 use crate::ids;
+use log::OpenLog;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Key(u64);
@@ -36,6 +42,9 @@ pub struct ServicesView {
     shared: Vec<String>,
     watch: Option<Watch>,
     starting: Option<Task<()>>,
+    log: Option<OpenLog>,
+    reopens: Option<Key>,
+    rows: ListState,
     walk: Walk<Key>,
     scroll: ScrollHandle,
     _hears: Option<Task<()>>,
@@ -55,6 +64,9 @@ impl ServicesView {
             shared: Vec::new(),
             watch: None,
             starting: None,
+            log: None,
+            reopens: None,
+            rows: Self::rows_of_a_log(cx),
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
             _hears: None,
@@ -70,11 +82,15 @@ impl ServicesView {
         let Some(project) = self.of else {
             return;
         };
-        if matches!(news, News::Seen(_)) {
-            self.starting = None;
-        }
+        let is_there = matches!(news, News::Seen(_));
         self.news = Some((project, news));
         self.lay();
+        if is_there {
+            self.starting = None;
+            self.follow_the_log(cx);
+        } else {
+            self.put_the_log_away();
+        }
         cx.notify();
     }
 
@@ -94,6 +110,7 @@ impl ServicesView {
         self._hears = None;
         self.starting = None;
         self.is_pointed_at = false;
+        self.put_the_log_away();
         if let Some(project) = wanted {
             self.watch_over(project, cx);
         }
@@ -104,6 +121,7 @@ impl ServicesView {
         if self.news.as_ref().is_some_and(|(of, _)| *of != project) {
             self.news = None;
             self.shows_others = false;
+            self.reopens = None;
         }
         let cockpit = self.cockpit.read(cx);
         if let Some(news) = cockpit.pretended_services(project).cloned() {
@@ -128,11 +146,22 @@ impl ServicesView {
         }));
     }
 
+    fn put_the_log_away(&mut self) {
+        if let Some(log) = self.log.take() {
+            self.reopens = Some(log.key);
+        }
+    }
+
     fn seen(&self) -> Option<&Seen> {
         match self.news.as_ref()? {
             (_, News::Seen(seen)) => Some(seen),
             (_, News::Lacks { .. }) => None,
         }
+    }
+
+    fn service(&self, key: Key) -> Option<&Service> {
+        let mut services = self.seen()?.services.iter();
+        services.find(|service| Key::of(service) == key)
     }
 
     fn lay(&mut self) {
@@ -163,7 +192,14 @@ impl ServicesView {
 
     fn walked(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
-        if !event.keystroke.modifiers.modified() && self.walk.step(key) {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        let is_heard = match key {
+            "escape" => self.close_the_log(cx),
+            _ => self.walk.step(key),
+        };
+        if is_heard {
             cx.stop_propagation();
             cx.notify();
         }
@@ -181,10 +217,11 @@ impl Render for ServicesView {
             }) => self.lacks(&lack, opens_its_app, cx),
             Some(News::Seen(seen)) => self.list(&seen, window, cx),
         };
-        div()
+        v_flex()
             .id(ids::SERVICES)
             .size_full()
             .on_key_down(cx.listener(|this, event, _, cx| this.walked(event, cx)))
             .child(body)
+            .children(self.reader(cx))
     }
 }

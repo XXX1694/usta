@@ -4,4 +4,7 @@ use super::scale::{Size, at};
 
 pub const NAME: Size = at(104.);
 pub const STATE: Size = at(72.);
+pub const LIST_SHARE: f32 = 0.4;
+pub const MOST_GIVEN: usize = 300;
+pub const LOG_BEAT: Duration = Duration::from_millis(100);
 pub const DOCKER_STARTS: Duration = Duration::from_secs(90);

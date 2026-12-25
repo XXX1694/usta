@@ -107,3 +107,37 @@ ru = "{file} не прочитан"
 with = ["file"]
 en = "No services in {file}"
 ru = "В {file} нет служб"
+
+[log_of]
+with = ["name"]
+en = "Log of {name}"
+ru = "Лог {name}"
+
+[errors]
+en = "Errors"
+ru = "Ошибки"
+
+[everything]
+en = "All"
+ru = "Всё"
+
+[lines_skipped]
+with = ["n: count"]
+en = { one = "{n} line skipped", other = "{n} lines skipped" }
+ru = { one = "Пропущена {n} строка", few = "Пропущены {n} строки", many = "Пропущено {n} строк" }
+
+[nothing_in_the_log_yet]
+en = "Nothing in the log yet"
+ru = "В логе пока пусто"
+
+[no_errors_so_far]
+en = "No errors so far"
+ru = "Ошибок пока нет"
+
+[the_log_could_not_be_read]
+en = "The log could not be read"
+ru = "Лог не прочитан"
+
+[new_lines]
+en = "New lines"
+ru = "Новые строки"

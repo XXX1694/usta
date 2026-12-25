@@ -4,13 +4,15 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, Context, Div, Role, SharedString, TestSupportExt, Window, div, relative,
+};
 
 use super::{Key, ServicesView, row, told};
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::surface::pointed_row;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, services, size, space};
 use crate::widgets::{empty_state, inline_icon};
 
 fn quiet_line(text: String, cx: &Context<ServicesView>) -> Div {
@@ -68,7 +70,11 @@ impl ServicesView {
             .test_support();
         v_flex()
             .id(ids::SERVICES_SCROLL)
-            .size_full()
+            .w_full()
+            .map(|list| match self.log {
+                Some(_) => list.flex_none().max_h(relative(services::LIST_SHARE)),
+                None => list.flex_1().min_h_0(),
+            })
             .track_scroll(&self.scroll)
             .overflow_y_scroll()
             .px(space::S2)
@@ -97,6 +103,9 @@ impl ServicesView {
     }
 
     fn shared(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if self.log.is_some() {
+            return None;
+        }
         let told = match self.shared.as_slice() {
             [] => return None,
             [name] => say::services::shared_with(name),
@@ -112,7 +121,7 @@ impl ServicesView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        if seen.others.is_empty() {
+        if seen.others.is_empty() || self.log.is_some() {
             return None;
         }
         let is_open = self.shows_others;
