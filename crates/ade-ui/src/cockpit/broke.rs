@@ -189,6 +189,7 @@ impl Cockpit {
             output: output.clone(),
             ended: ended.clone(),
             records: records.collect(),
+            is_shared: self.shares_its_folder(session),
         })
     }
 

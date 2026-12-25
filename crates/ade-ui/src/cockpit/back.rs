@@ -89,6 +89,18 @@ impl Cockpit {
         })
     }
 
+    pub(super) fn shares_its_folder(&self, session: SessionId) -> bool {
+        let Some(own) = self.state.session(session) else {
+            return false;
+        };
+        let mut sessions = self.state.sessions().iter();
+        sessions.any(|other| {
+            other.id != session
+                && other.project_root == own.project_root
+                && other.updated_at > own.created_at
+        })
+    }
+
     pub fn messages_to_go_back_to(&self, session: SessionId) -> Vec<(Checkpoint, String)> {
         let items = self
             .state
