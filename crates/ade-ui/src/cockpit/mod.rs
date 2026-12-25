@@ -1,5 +1,6 @@
 mod agent;
 mod answers;
+mod apart;
 mod arrival;
 mod aside;
 mod at_work;
@@ -66,6 +67,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, EventEmitter, Subscription, Task};
 
 pub use answers::Wait;
+pub use apart::PanelWanted;
 pub use at_work::GitWork;
 pub use away::Absence;
 pub use choices::Choices;

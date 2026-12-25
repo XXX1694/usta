@@ -15,6 +15,7 @@ pub const CHAT_LANDING: &str = "chat-landing";
 pub const SESSION_NAME: &str = "session-name";
 pub const SESSION_STATUS: &str = "session-status";
 pub const PANEL_HEAD: &str = "panel-head";
+pub const PANEL_APART: &str = "panel-apart";
 pub const PAGE_HEAD: &str = "page-head";
 pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";

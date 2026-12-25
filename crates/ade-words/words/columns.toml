@@ -45,3 +45,15 @@ ru = "Сессия 2 из 2"
 [second_active]
 en = "Session 2 of 2, active"
 ru = "Сессия 2 из 2, активная"
+
+[panel_in_a_window]
+en = "Open the panel in a window"
+ru = "Открыть панель в окне"
+
+[panel_in_a_window_also]
+en = "separate detach side changes terminal"
+ru = "отдельное окно вынести правки терминал"
+
+[put_the_panel_back]
+en = "Put the panel back"
+ru = "Вернуть панель"

@@ -124,6 +124,7 @@ pub(super) struct Frame {
     pub(super) panel_waits: bool,
     pub(super) lent: Option<Lent>,
     pub(super) has_no_terminal: bool,
+    pub(super) panel_is_apart: bool,
 }
 
 impl Cockpit {
@@ -139,7 +140,10 @@ impl Cockpit {
         }
         Want {
             sidebar: !self.frame.sidebar_hidden && !self.stands_alone(),
-            panel: in_session && !self.panel_collapsed && !self.terminal_maximized(),
+            panel: in_session
+                && !self.panel_collapsed
+                && !self.frame.panel_is_apart
+                && !self.terminal_maximized(),
             beside: in_session && self.beside().is_some() && !self.terminal_maximized(),
             lead: self.frame.lead,
         }
@@ -203,7 +207,7 @@ impl Cockpit {
     }
 
     pub fn panel_shown(&self) -> bool {
-        self.fit().panel
+        self.fit().panel || self.frame.panel_is_apart
     }
 
     pub fn panel_collapsed(&self) -> bool {
@@ -243,12 +247,18 @@ impl Cockpit {
     }
 
     pub(super) fn hide_panel(&mut self, cx: &mut Context<Self>) {
+        if self.calls_the_panel(cx) {
+            return;
+        }
         self.panel_collapsed = true;
         self.terminal_maximized = false;
         self.panel_was_moved(cx);
     }
 
     pub(super) fn reveal_panel(&mut self, cx: &mut Context<Self>) {
+        if self.calls_the_panel(cx) {
+            return;
+        }
         self.panel_collapsed = false;
         self.frame.lead = Lead::Panel;
         self.panel_was_moved(cx);

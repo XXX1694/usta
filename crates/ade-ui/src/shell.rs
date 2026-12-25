@@ -3,12 +3,14 @@ use gpui_kit::component::{
     ActiveTheme, ResizableState, WindowExt as _, h_resizable, resizable_panel, v_flex,
 };
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, FocusHandle, Pixels, Subscription, Task, Window, div, px};
+use gpui_kit::{
+    AnyWindowHandle, Context, Entity, FocusHandle, Pixels, Subscription, Task, Window, div, px,
+};
 
 use crate::ages;
 use crate::board::{self, BoardPage};
 use crate::carried;
-use crate::cockpit::{CenterView, Change, Cockpit, Trouble};
+use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, Reader};
 use crate::demo;
@@ -29,6 +31,7 @@ use crate::theme::layout;
 use crate::toasts::{self, Side, Toast};
 use crate::tokens::space;
 
+mod apart;
 mod beside;
 mod columns;
 mod drops;
@@ -37,6 +40,7 @@ mod notes;
 mod slide;
 mod way_back;
 
+use apart::Apart;
 use slide::{Halves, Slides};
 
 pub struct Shell {
@@ -47,6 +51,9 @@ pub struct Shell {
     beside_focus: FocusHandle,
     halves: Halves,
     panel: Entity<Panel>,
+    apart: Option<Apart>,
+    window: AnyWindowHandle,
+    _opening: Task<()>,
     project: Entity<ProjectView>,
     board: Entity<BoardPage>,
     chronicle: Entity<Chronicle>,
@@ -58,7 +65,7 @@ pub struct Shell {
     kept_widths: (Pixels, Pixels),
     notifier: Notifier,
     _ages: Task<()>,
-    _subscriptions: [Subscription; 9],
+    _subscriptions: [Subscription; 10],
 }
 
 impl Shell {
@@ -137,6 +144,9 @@ impl Shell {
             Self::lets_go_of_command(window, cx),
             Self::leads_back_to_the_search(&cockpit, window, cx),
             Self::follows_the_keyboard_beside(&beside_focus, window, cx),
+            cx.subscribe(&cockpit, |this, _, _: &PanelWanted, cx| {
+                this.shows_the_panel_window(cx);
+            }),
         ];
         let ages = ages::kept_fresh(&cockpit, &sidebar, cx);
         Self {
@@ -147,6 +157,9 @@ impl Shell {
             beside_focus,
             halves: Halves::default(),
             panel,
+            apart: None,
+            window: window.window_handle(),
+            _opening: Task::ready(()),
             project,
             board,
             chronicle,

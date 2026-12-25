@@ -53,6 +53,8 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub beside: Option<Beside>,
     #[serde(deserialize_with = "readable")]
+    pub panel_window: Option<WindowPlace>,
+    #[serde(deserialize_with = "readable")]
     pub release_asked_at: Option<i64>,
     #[serde(deserialize_with = "readable")]
     pub release: Option<String>,

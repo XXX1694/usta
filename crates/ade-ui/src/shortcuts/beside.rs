@@ -8,7 +8,10 @@ use crate::closed::FOR_EVERYBODY;
 use crate::cockpit::Half;
 use crate::shell::Shell;
 
-actions!(usta, [OpenBeside, CloseColumn, ToTheLeft, ToTheRight]);
+actions!(
+    usta,
+    [OpenBeside, CloseColumn, ToTheLeft, ToTheRight, PanelApart]
+);
 
 pub(super) fn bindings() -> Vec<KeyBinding> {
     vec![
@@ -19,7 +22,7 @@ pub(super) fn bindings() -> Vec<KeyBinding> {
     ]
 }
 
-pub(super) fn commands() -> [Command; 4] {
+pub(super) fn commands() -> [Command; 5] {
     [
         command(
             FOR_EVERYBODY,
@@ -49,6 +52,13 @@ pub(super) fn commands() -> [Command; 4] {
             say::columns::to_the_right_also,
             || Box::new(ToTheRight),
         ),
+        command(
+            FOR_EVERYBODY,
+            say::columns::panel_in_a_window,
+            IconName::AppWindow,
+            say::columns::panel_in_a_window_also,
+            || Box::new(PanelApart),
+        ),
     ]
 }
 
@@ -58,6 +68,9 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
     });
     in_cockpit::<CloseColumn>(shell, handle, cx, |cockpit, _, cx| {
         cockpit.close_this_column(cx);
+    });
+    on::<PanelApart>(shell, handle, cx, |shell, window, cx| {
+        shell.update(cx, |shell, cx| shell.turn_the_panel_apart(window, cx));
     });
     on::<ToTheLeft>(shell, handle, cx, |shell, window, cx| {
         shell.update(cx, |shell, cx| shell.turn_to(Half::Left, window, cx));

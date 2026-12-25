@@ -28,6 +28,7 @@ pub(crate) use self::lines::side_of;
 
 use self::answers::{Act, Answers};
 use self::columns::Columns;
+pub(super) use self::drafts::Written;
 use self::drafts::{Draft, MESSAGE};
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
