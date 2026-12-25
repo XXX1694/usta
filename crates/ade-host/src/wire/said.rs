@@ -1,8 +1,7 @@
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use ade_bridge::{Asked, Caller};
-use ade_core::{ProjectId, SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
+use ade_core::{SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
 use ade_terminal::{
     Command, Contrast, DEFAULT_SCROLLBACK, GridSize, Palette, Rgb, SpawnOptions, environment,
 };
@@ -297,16 +296,4 @@ pub struct ToolAsk {
 pub struct Outfit {
     pub kit: Kit,
     pub worktrees: PathBuf,
-    #[serde(default)]
-    pub with_their_own_line: BTreeSet<ProjectId>,
-}
-
-impl Outfit {
-    pub(crate) fn kit_of(&self, project: Option<ProjectId>) -> Kit {
-        let mut kit = self.kit.clone();
-        if project.is_some_and(|project| self.with_their_own_line.contains(&project)) {
-            kit.status_line = None;
-        }
-        kit
-    }
 }
