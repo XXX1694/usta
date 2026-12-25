@@ -423,3 +423,117 @@ fn a_large_file_that_became_what_it_was_is_told_whole() {
     let met = basis.meets(&path, &mine, &opened(&path), &kept);
     assert_eq!(mine_back(&met, &first), Some((mine, 1, true)));
 }
+
+fn met_after_a_save(name: &str, first: &str, mine: &str, theirs: &str) -> Met {
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file(name, first);
+    let before = Basis::found(&opened(&path));
+    let saved = put(&path, &opened(&path), mine, &kept).unwrap();
+    let basis = before.saved(mine.into(), saved.stamp);
+    fs::write(&path, theirs).unwrap();
+    basis.meets(&path, mine, &opened(&path), &kept)
+}
+
+#[test]
+fn of_a_private_file_every_saved_line_that_is_gone_is_told() {
+    let first = "A=1\nB=2\nC=3\n";
+    for (what, mine, theirs, is_told) in [
+        (
+            "both added at the end",
+            "A=1\nB=2\nC=3\nMY=4\n",
+            "A=1\nB=2\nC=3\nHIS=5\n",
+            true,
+        ),
+        (
+            "both changed a line",
+            "A=1\nMY=2\nC=3\n",
+            "A=1\nHIS=2\nC=3\n",
+            true,
+        ),
+        (
+            "he changed the next line",
+            "A=1\nMY=2\nC=3\n",
+            "A=1\nB=2\nHIS=3\n",
+            true,
+        ),
+        (
+            "he changed the line above",
+            "A=1\nB=2\nMY=4\nC=3\n",
+            "A=1\nHIS=2\nC=3\n",
+            true,
+        ),
+        (
+            "a line I took out is back",
+            "A=1\nC=3\n",
+            "A=1\nB=2\nHIS=3\n",
+            true,
+        ),
+        (
+            "he went on from mine",
+            "A=1\nB=2\nC=3\nMY=4\n",
+            "A=1\nB=2\nC=3\nMY=4\nHIS=5\n",
+            false,
+        ),
+        (
+            "he changed beside mine",
+            "A=1\nMY=2\nC=3\n",
+            "A=1\nMY=2\nHIS=3\n",
+            false,
+        ),
+    ] {
+        let met = met_after_a_save(".env", first, mine, theirs);
+        assert_eq!(met.overwritten.is_some(), is_told, "{what}");
+        if let Some((back, _, is_kept)) = mine_back(&met, theirs) {
+            let lines = new_lines(mine, "MY");
+            assert!(lines.is_subset(&new_lines(&back, "MY")), "{what}: {back:?}");
+            assert!(!is_kept, "{what}");
+        }
+        let usual = met_after_a_save("total.txt", first, mine, theirs);
+        assert!(
+            usual.overwritten.is_none(),
+            "{what}: his own way, it is in the versions"
+        );
+    }
+}
+
+#[test]
+fn a_difference_of_spaces_is_not_told() {
+    let first = "fn a() {\nlet x = 1;\n}\nfn b() {}\n";
+    for (what, mine, theirs) in [
+        (
+            "an empty line",
+            first.replace("}\nfn b", "}\n\nfn b"),
+            first.to_owned(),
+        ),
+        (
+            "an indent",
+            first.replace("let", "    let"),
+            first.to_owned(),
+        ),
+        (
+            "a tab for spaces",
+            first.replace("let", "    let"),
+            first.replace("let", "\tlet"),
+        ),
+        (
+            "a space at the end",
+            first.replace("1;", "1;  "),
+            first.replace("b()", "bee()"),
+        ),
+    ] {
+        for name in ["total.rs", ".env"] {
+            let met = met_after_a_save(name, first, &mine, &theirs);
+            assert!(
+                met.overwritten.is_none(),
+                "{what}, {name}: {:?}",
+                met.overwritten
+            );
+        }
+    }
+    let mine = first
+        .replace("let x = 1;", "    let x = 2;")
+        .replace("fn b", "\nfn b");
+    let met = met_after_a_save("total.rs", first, &mine, first);
+    assert_eq!(met.overwritten.unwrap().places.len(), 1);
+}

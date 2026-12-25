@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::form::{Encoding, Ends, Form};
 use crate::kept::Kept;
-use crate::meet::{Meeting, given_back, meet};
+use crate::meet::{Meeting, given_back, gone, meet};
 use crate::open::Opened;
 use crate::stamp::Stamp;
 
@@ -85,10 +85,14 @@ impl Basis {
     }
 
     fn overwritten(&self, path: &Path, now: &Opened, kept: &Kept) -> Option<Overwritten> {
+        let told = match kept.is_private(path) {
+            true => gone,
+            false => given_back,
+        };
         let earlier = [&self.by_others, &self.before].into_iter().flatten();
         let mut places = earlier
             .filter(|_| self.is_ours)
-            .map(|earlier| given_back(earlier, &self.text, &now.text));
+            .map(|earlier| told(earlier, &self.text, &now.text));
         let places = places.find(|places| !places.is_empty())?;
         let places = places.into_iter().map(|place| WrittenOver {
             now: place.theirs,

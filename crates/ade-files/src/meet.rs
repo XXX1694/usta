@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -103,17 +104,68 @@ pub fn meet(base: &str, ours: &str, theirs: &str) -> Meeting {
 }
 
 pub(crate) fn given_back(earlier: &str, saved: &str, now: &str) -> Vec<Place> {
-    let all = parts(earlier, saved, now);
-    if now == earlier && saved.len().max(now.len()) > MOST_BYTES {
-        return all.into_iter().map(|part| part.place).collect();
+    let mut places = undone(earlier, saved, now);
+    let is_what_it_was = |(place, from): &(Place, Side)| {
+        let is_whole = now == earlier && place.theirs == (0..now.len());
+        *from == Side::OnlyOurs || is_whole
+    };
+    if !places.iter().any(is_what_it_was) {
+        places.clear();
     }
-    if !all.iter().any(|part| part.from == Side::OnlyOurs) {
-        return Vec::new();
-    }
-    all.into_iter()
+    places.into_iter().map(|(place, _)| place).collect()
+}
+
+pub(crate) fn gone(earlier: &str, saved: &str, now: &str) -> Vec<Place> {
+    let is_gone = |(place, _): &(Place, Side)| {
+        let before = Counted::of(&earlier[place.base.clone()]);
+        let mine = Counted::of(&saved[place.ours.clone()]);
+        let there = Counted::of(&now[place.theirs.clone()]);
+        mine.0
+            .iter()
+            .any(|(line, times)| *times > before.times(line) && there.times(line) < *times)
+            || before.0.iter().any(|(line, times)| {
+                *times > mine.times(line) && there.times(line) > mine.times(line)
+            })
+    };
+    let mut places = undone(earlier, saved, now);
+    places.retain(is_gone);
+    places.into_iter().map(|(place, _)| place).collect()
+}
+
+fn undone(earlier: &str, saved: &str, now: &str) -> Vec<(Place, Side)> {
+    let differs = |place: &Place| {
+        !is_the_same_but_for_spaces(&saved[place.ours.clone()], &now[place.theirs.clone()])
+    };
+    parts(earlier, saved, now)
+        .into_iter()
         .filter(|part| matches!(part.from, Side::OnlyOurs | Side::Nobody))
-        .map(|part| part.place)
+        .filter(|part| differs(&part.place))
+        .map(|part| (part.place, part.from))
         .collect()
+}
+
+fn is_the_same_but_for_spaces(one: &str, other: &str) -> bool {
+    let letters = |text: &str| -> String {
+        let letters = text.chars().filter(|letter| !letter.is_whitespace());
+        letters.collect()
+    };
+    letters(one) == letters(other)
+}
+
+struct Counted<'a>(HashMap<&'a str, usize>);
+
+impl<'a> Counted<'a> {
+    fn of(text: &'a str) -> Self {
+        let mut lines = HashMap::new();
+        for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+            *lines.entry(line).or_default() += 1;
+        }
+        Self(lines)
+    }
+
+    fn times(&self, line: &str) -> usize {
+        self.0.get(line).copied().unwrap_or(0)
+    }
 }
 
 fn parts(base: &str, ours: &str, theirs: &str) -> Vec<Part> {

@@ -5,11 +5,13 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ade_files::{Basis, Draft, Drafts};
+use ade_files::{Basis, Draft, Drafts, at_start};
 
 use crate::support::{Room, is_secret, opened};
 
 const PLACE: &str = "USTA_TEST_TYPES_HERE";
+const BESIDE: &str = "USTA_TEST_TYPES_BESIDE";
+const TURNS: usize = 300;
 const HANGS: Duration = Duration::from_secs(120);
 const ROUNDS: u64 = 40;
 
@@ -80,4 +82,57 @@ fn whatever_was_written_last_is_there_after_the_kill() {
         turns.push(turn);
     }
     println!("killed {ROUNDS} times, the draft was number {turns:?}");
+}
+
+#[test]
+fn the_typist_beside_another_start() {
+    let Some(room) = env::var_os(BESIDE).map(PathBuf::from) else {
+        return;
+    };
+    let path = room.join("project").join("total.txt");
+    let drafts = Drafts::new(room.join("data").join("drafts"), is_secret);
+    for turn in 1..=TURNS {
+        let (text, before) = (typed(turn), opened(&path));
+        let basis = Basis::found(&before);
+        let draft = Draft {
+            path: &path,
+            text: &text,
+            basis: &basis,
+            cursors: &[],
+        };
+        drafts.keep(drafts.next(), &draft).unwrap();
+        let left = drafts.of(&path).expect("the draft is gone");
+        assert!(left.text == text, "turn {turn}: another draft");
+        assert!(
+            *left.basis.text == *before.text,
+            "turn {turn}: its base is gone"
+        );
+        fs::write(&path, &text).unwrap();
+    }
+}
+
+#[test]
+fn another_start_beside_a_living_one_leaves_its_drafts_alone() {
+    let room = Room::new();
+    room.file("total.txt", b"one\n");
+    let place = room.project().parent().unwrap().to_owned();
+    let mut typist = Command::new(env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "killed_while_typing::the_typist_beside_another_start",
+        ])
+        .env(BESIDE, &place)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut starts = 0;
+    while typist.try_wait().unwrap().is_none() {
+        at_start(&room.kept(), &room.drafts(), |file| fs::remove_file(file));
+        starts += 1;
+    }
+    let told = typist.wait_with_output().unwrap();
+    let words = String::from_utf8_lossy(&told.stdout).into_owned();
+    println!("{starts} starts beside {TURNS} drafts");
+    assert!(told.status.success(), "after {starts} starts: {words}");
 }

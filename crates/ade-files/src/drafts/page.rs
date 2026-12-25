@@ -86,6 +86,10 @@ fn replace(path: &Path, parts: &[&[u8]]) -> io::Result<()> {
 }
 
 impl Page {
+    pub(super) fn is_the_one(&self, other: &Self) -> bool {
+        self.at == other.at && self.text == other.text
+    }
+
     pub(super) fn read(file: &Path) -> Option<Self> {
         let whole = fs::read_to_string(file).ok()?;
         let (head, text) = whole.split_once('\n')?;

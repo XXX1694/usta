@@ -1,4 +1,4 @@
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, Write as _};
 use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::OpenOptionsExt as _;
@@ -39,7 +39,9 @@ pub(crate) fn new_file(path: &Path, bytes: &[u8]) -> io::Result<File> {
         .create_new(true)
         .mode(ONLY_MINE)
         .open(path)?;
-    file.write_all(bytes)?;
-    to_the_disk(&file)?;
-    Ok(file)
+    let written = file.write_all(bytes).and_then(|()| to_the_disk(&file));
+    if written.is_err() {
+        fs::remove_file(path).ok();
+    }
+    written.map(|()| file)
 }

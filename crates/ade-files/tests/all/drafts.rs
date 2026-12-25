@@ -36,7 +36,8 @@ fn only(room: &Room) -> Left {
 }
 
 fn files(room: &Room) -> Vec<String> {
-    names(&room.data().join("drafts"))
+    let all = names(&room.data().join("drafts")).into_iter();
+    all.filter(|name| name != "lock").collect()
 }
 
 #[test]
@@ -255,7 +256,7 @@ fn the_folder_of_drafts_is_closed_to_others_and_to_the_backup() {
     draft_of(&room, "total.txt", b"one\n", "mine\n");
     let folder = room.data().join("drafts");
     assert_eq!(fs::metadata(&folder).unwrap().mode() & 0o777, 0o700);
-    for name in files(&room) {
+    for name in names(&folder) {
         let known = fs::metadata(folder.join(name)).unwrap();
         assert_eq!(known.mode() & 0o777, 0o600);
     }

@@ -24,6 +24,11 @@ impl Kept {
 }
 
 impl Mine {
+    pub(crate) fn makes_room(&mut self) -> bool {
+        let file = self.file.take();
+        file.is_some_and(|file| fs::remove_file(file).is_ok())
+    }
+
     pub(crate) fn stands(mut self, before: Option<&Sum>) {
         let Some(file) = self.file.take() else {
             return;

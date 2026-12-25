@@ -4,8 +4,8 @@ use std::fs;
 use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use ade_words as say;
@@ -16,8 +16,10 @@ use crate::open::{Found, open, open_after};
 use crate::place::name_for_the_shelf;
 use crate::stamp::{hex, sum};
 
+mod held;
 mod page;
 
+use held::Held;
 use page::{BASE, DRAFT, Page};
 
 const LETTERS_OF_A_NAME: usize = 32;
@@ -81,26 +83,38 @@ impl Drafts {
     pub fn keep(&self, turn: Turn, draft: &Draft<'_>) -> io::Result<bool> {
         let path = name_for_the_shelf(draft.path);
         let name = name_of(&path);
-        let mut latest = self.latest();
-        if !is_newer(&mut latest, &name, turn) {
+        let is_private = (self.is_private)(&path) || (self.is_private)(draft.path);
+        if !is_private {
+            apart::folder(&self.folder)?;
+        }
+        let mut held = self.hold();
+        if !is_newer(&mut held.latest, &name, turn) {
             return Ok(true);
         }
-        if (self.is_private)(&path) || (self.is_private)(draft.path) {
+        if is_private {
             self.remove(&name);
             return Ok(false);
         }
-        apart::folder(&self.folder)?;
         page::write(&self.folder, &name, draft)?;
         Ok(true)
     }
 
     pub fn forget(&self, turn: Turn, path: &Path) {
-        self.forget_named(turn, &name_of(&name_for_the_shelf(path)));
+        let name = name_of(&name_for_the_shelf(path));
+        let mut held = self.hold();
+        if is_newer(&mut held.latest, &name, turn) {
+            self.remove(&name);
+        }
     }
 
-    fn forget_named(&self, turn: Turn, name: &str) {
-        let mut latest = self.latest();
-        if is_newer(&mut latest, name, turn) {
+    fn forget_seen(&self, file: &Path, seen: &Page) {
+        let held = self.hold();
+        if !held.may_clear() {
+            return;
+        }
+        if let Some(name) = file.file_stem().and_then(|name| name.to_str())
+            && Page::read(file).is_some_and(|now| now.is_the_one(seen))
+        {
             self.remove(name);
         }
     }
@@ -119,9 +133,9 @@ impl Drafts {
     }
 
     fn look_at(&self, file: &Path) -> Option<Left> {
-        let (turn, page) = {
-            let _writing = self.latest();
-            (self.next(), Page::read(file)?)
+        let page = {
+            let _held = self.hold();
+            Page::read(file)?
         };
         let found = match page.has_its_base {
             true => open_after(&page.path, &page.basis.stamp),
@@ -133,7 +147,7 @@ impl Drafts {
             _ => false,
         };
         if is_on_the_disk {
-            self.forget_named(turn, file.file_stem()?.to_str()?);
+            self.forget_seen(file, &page);
             return None;
         }
         let now = match found {
@@ -156,7 +170,10 @@ impl Drafts {
     }
 
     pub fn tidy(&self, into_the_bin: impl Fn(&Path) -> io::Result<()>) -> usize {
-        let _writing = self.latest();
+        let held = self.hold();
+        if !held.may_clear() {
+            return 0;
+        }
         let mut all: Vec<(SystemTime, PathBuf)> = page::files(&self.folder, DRAFT)
             .into_iter()
             .filter_map(|file| Some((fs::metadata(&file).ok()?.modified().ok()?, file)))
@@ -209,8 +226,8 @@ impl Drafts {
         }
     }
 
-    fn latest(&self) -> MutexGuard<'_, HashMap<String, Turn>> {
-        self.latest.lock().unwrap_or_else(PoisonError::into_inner)
+    fn hold(&self) -> Held<'_> {
+        held::hold(&self.latest, &self.folder)
     }
 }
 

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use ade_files::{Found, Kept, Version};
 
+use crate::own_process::ran_in_its_own_process;
 use crate::support::{Room, make, names, opened, put, run};
 
 const MINUTE: u64 = 60_000;
@@ -259,6 +260,32 @@ fn a_private_name_that_leads_to_a_plain_one_is_private_too() {
     kept.keep(&path, b"KEY=four\n").unwrap();
     assert_eq!(fs::read(&shared).unwrap(), b"KEY=three\n");
     assert!(versions_of(&room).is_empty());
+}
+
+#[test]
+fn a_copy_that_did_not_fit_leaves_nothing_behind() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let room = Room::new();
+    let kept = room.kept();
+    let path = room.file("total.txt", b"one\n");
+    let most = 64 * 1024;
+    let limit = libc::rlimit {
+        rlim_cur: most,
+        rlim_max: libc::RLIM_INFINITY,
+    };
+    let told = unsafe {
+        libc::signal(libc::SIGXFSZ, libc::SIG_IGN);
+        libc::setrlimit(libc::RLIMIT_FSIZE, &raw const limit)
+    };
+    assert_eq!(told, 0);
+    for _ in 0..2 {
+        let long = vec![b'z'; 4 * most as usize];
+        assert!(kept.keep(&path, &long).is_err());
+    }
+    assert!(kept.versions(&path).is_empty());
+    assert!(versions_of(&room).is_empty(), "{:?}", versions_of(&room));
 }
 
 #[test]

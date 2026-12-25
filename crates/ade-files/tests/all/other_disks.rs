@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use ade_files::Refused;
+use ade_files::{Kept, Refused};
 
 use crate::support::{Room, make, names, opened, put, run};
 
@@ -147,6 +147,47 @@ fn in_place_on_a_full_disk_the_old_text_stays() {
             Ok(_) => assert!(is_new, "{system}"),
             Err(Refused::NoSpace) => assert!(is_old, "{system}"),
             Err(other) => panic!("{system}: {other:?}"),
+        }
+    }
+}
+
+fn leaves_free(disk: &Disk, megabytes: usize) {
+    let told = run("/bin/df", &["-k"], &disk.at);
+    let last = told.lines().last().unwrap();
+    let kilobytes: usize = last.split_whitespace().nth(3).unwrap().parse().unwrap();
+    let ballast = vec![1_u8; kilobytes * 1024 - megabytes * 1024 * 1024];
+    fs::write(disk.at.join("ballast"), ballast).unwrap();
+}
+
+#[test]
+#[ignore = "attaches disk images, run by hand"]
+fn with_little_room_left_the_file_goes_before_the_copy_of_it() {
+    for (free, is_saved) in [(16, true), (7, false)] {
+        let room = Room::new();
+        let disk = Disk::attached(&room, "HFS+", "80m");
+        let kept = Kept::new(disk.at.join("data").join("kept"), |_| false);
+        let path = disk.at.join("big.sql");
+        let line = |letter: &str| format!("{}\n", letter.repeat(10 * 1024 * 1024));
+        fs::write(&path, line("a")).unwrap();
+        let new = disk.at.join("new.sql");
+        leaves_free(&disk, free);
+        let saved = put(&path, &opened(&path), &line("b"), &kept);
+        assert_eq!(saved.is_ok(), is_saved, "{free} MB free: {saved:?}");
+        let there = fs::read_to_string(&path).unwrap();
+        assert!(
+            there == line(if is_saved { "b" } else { "a" }),
+            "{free} MB free"
+        );
+        let empty = kept
+            .versions(&path)
+            .iter()
+            .filter(|kept| kept.size == 0)
+            .count();
+        assert_eq!(empty, 0, "{free} MB free: an empty version");
+        if !is_saved {
+            assert!(matches!(saved, Err(Refused::NoSpace)));
+            assert!(make(&new, &line("c"), None, &kept).is_err());
+            assert!(!new.exists() && kept.versions(&new).is_empty());
         }
     }
 }

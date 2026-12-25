@@ -113,8 +113,11 @@ fn tried(ask: &Save<'_>, kept: &Kept) -> Result<Saved, Refused> {
         sum: sum(&bytes),
         bytes: &bytes,
     };
-    let mine = kept.mine(job.subject, &bytes, &job.sum);
-    let saved = written(&job, ask.in_place, kept)?;
+    let mut mine = kept.mine(job.subject, &bytes, &job.sum);
+    let saved = match written(&job, ask.in_place, kept) {
+        Err(Refused::NoSpace) if mine.makes_room() => written(&job, ask.in_place, kept)?,
+        saved => saved?,
+    };
     mine.stands(Some(before.stamp.sum()));
     Ok(saved)
 }
@@ -144,15 +147,16 @@ pub fn create(ask: &Create<'_>, kept: &Kept) -> Result<Stamp, Refused> {
     let turn = turn::of(&target);
     let _turn = turn.wait();
     let subject = kept.subject(ask.path, &target);
-    let mine = kept.mine(subject, &bytes, &sum(&bytes));
-    match exchange::create(&target, subject, &bytes, ask.like.map(Stamp::mode), kept) {
-        Err(error) if error.kind() == ErrorKind::AlreadyExists => Err(changed(ask.path)),
-        created => {
-            let stamp = created?;
-            mine.stands(None);
-            Ok(stamp)
-        }
-    }
+    let mut mine = kept.mine(subject, &bytes, &sum(&bytes));
+    let mode = ask.like.map(Stamp::mode);
+    let made = || exchange::create(&target, subject, &bytes, mode, kept).map_err(Refused::from);
+    let stamp = match made() {
+        Err(Refused::NoSpace) if mine.makes_room() => made()?,
+        Err(Refused::Changed(_)) => return Err(changed(ask.path)),
+        stamp => stamp?,
+    };
+    mine.stands(None);
+    Ok(stamp)
 }
 
 fn changed(path: &Path) -> Refused {
@@ -188,6 +192,7 @@ impl From<io::Error> for Refused {
             ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => {
                 Refused::OnlyRead(Why::NoPermission)
             }
+            ErrorKind::AlreadyExists => Refused::Changed(Box::new(Found::Missing)),
             _ if is_missing(&error) => Refused::Gone,
             _ => Refused::Failed(error),
         }
