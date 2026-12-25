@@ -1,5 +1,6 @@
 mod said;
 
+use ade_bridge::Falls;
 use ade_core::{StoreAsk, TerminalId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -58,6 +59,7 @@ pub enum ToWindow {
     Written(u64, Option<NotWritten>),
     Ledger(LedgerIs),
     ToolAsk(ToolAsk),
+    Falls(Falls),
 }
 
 mod kind {
@@ -90,6 +92,7 @@ mod kind {
     pub(super) const NOT_TYPED: u8 = 75;
     pub(super) const WRITTEN: u8 = 76;
     pub(super) const LEDGER: u8 = 77;
+    pub(super) const FALLS: u8 = 78;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -234,6 +237,7 @@ impl ToWindow {
             ToWindow::Written(number, error) => json_numbered(kind::WRITTEN, *number, error),
             ToWindow::Ledger(ledger) => json(kind::LEDGER, ledger),
             ToWindow::ToolAsk(ask) => json(kind::TOOL_ASK, ask),
+            ToWindow::Falls(falls) => json(kind::FALLS, falls),
         }
     }
 
@@ -275,6 +279,7 @@ impl ToWindow {
             }
             kind::LEDGER => ToWindow::Ledger(told(&frame.body)?),
             kind::TOOL_ASK => ToWindow::ToolAsk(told(&frame.body)?),
+            kind::FALLS => ToWindow::Falls(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }
