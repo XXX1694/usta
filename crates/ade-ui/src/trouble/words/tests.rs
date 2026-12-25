@@ -53,6 +53,13 @@ fn every() -> Vec<Cause> {
 
 #[test]
 fn no_two_causes_share_their_words_and_none_shows_a_code() {
+    for tongue in say::Tongue::ALL {
+        let _here = say::here(tongue);
+        every_cause_has_words_of_its_own();
+    }
+}
+
+fn every_cause_has_words_of_its_own() {
     let mut seen = std::collections::HashSet::new();
     for cause in every() {
         let named = trouble(cause.clone()).with_code("rate_limit");

@@ -9,7 +9,6 @@ use crate::support::agent::settle;
 use crate::support::pointer::bounds;
 use crate::support::{cockpit, frame, open_on};
 
-const TONGUES: [Tongue; 2] = [Tongue::English, Tongue::Russian];
 const AIR_OF_A_TAB: Pixels = px(10.);
 const WINDOWS: [(f32, f32); 3] = [(880., 640.), (1_000., 700.), (1_440., 900.)];
 
@@ -28,7 +27,7 @@ fn in_every_window(
     });
     cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
     frame(cx);
-    for tongue in TONGUES {
+    for tongue in Tongue::ALL {
         let _here = here(tongue);
         for percent in [100, 110, 120, 130] {
             cx.update(|window, cx| {

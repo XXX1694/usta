@@ -168,7 +168,7 @@ pub(crate) mod rules {
     ];
 
     pub(crate) fn hold_for(faults: &[Fault]) {
-        for tongue in [Tongue::English, Tongue::Russian] {
+        for tongue in Tongue::ALL {
             let _here = here(tongue);
             hold_here_for(faults);
         }
