@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
@@ -74,9 +75,21 @@ impl Sheet {
 #[derive(Default)]
 struct Kept {
     figures: HashMap<(u64, u32), Arc<Figure>>,
+    is_guessed: Cell<bool>,
 }
 
 impl Global for Kept {}
+
+pub(super) fn guesses(cx: &App) {
+    if let Some(kept) = cx.try_global::<Kept>() {
+        kept.is_guessed.set(true);
+    }
+}
+
+pub(crate) fn is_laid(cx: &App) -> bool {
+    let kept = cx.try_global::<Kept>();
+    !kept.is_some_and(|kept| kept.is_guessed.take())
+}
 
 pub(crate) fn room_for(measure: Pixels) -> f32 {
     let steps = (f32::from(measure) / ROOM_STEP).floor();
@@ -113,6 +126,7 @@ pub(super) fn lay(sheet: &Sheet, room: f32, cx: &mut App) -> Laying {
         keep(sheet, room, &figure, cx);
         return Laying::Done(figure);
     }
+    cx.default_global::<Kept>();
     let own = sheet.clone();
     let laid = cx.background_spawn(async move {
         let ruler = Measured::with(system, faces);
