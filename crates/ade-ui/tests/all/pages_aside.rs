@@ -8,6 +8,7 @@ use ade_ui::{Shell, ids};
 use chrono::{DateTime, Utc};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::history_damage::hurt;
 use crate::pages::{launch, spoken};
 use crate::support::keys::{has_focus, press};
 use crate::support::{cockpit, command, feed, frame, open, open_session, project, session, trace};
@@ -23,6 +24,7 @@ struct Two {
     shell: Entity<Shell>,
     cockpit: Entity<Cockpit>,
     second: i64,
+    is_whole: bool,
     held: Vec<Weak<TraceEvent>>,
 }
 
@@ -63,6 +65,10 @@ fn turn(of: &TaskSession, number: usize) -> Vec<TraceEvent> {
 }
 
 fn two(cx: &mut TestAppContext) -> (Two, &mut VisualTestContext) {
+    two_on(Store::open_in_memory().unwrap(), cx)
+}
+
+fn two_on(store: Store, cx: &mut TestAppContext) -> (Two, &mut VisualTestContext) {
     let harbor = project("harbor_app");
     let here = session(&harbor, "Biometric unlock", AgentStatus::Idle);
     let aside = session(&harbor, "Currency picker", AgentStatus::Idle);
@@ -71,7 +77,7 @@ fn two(cx: &mut TestAppContext) -> (Two, &mut VisualTestContext) {
         BusEvent::Session(Arc::new(here.clone())),
         BusEvent::Session(Arc::new(aside.clone())),
     ];
-    let store = Arc::new(Store::open_in_memory().unwrap());
+    let store = Arc::new(store);
     store.record(&known).unwrap();
     let (shell, cx) = open(cx, None);
     let cockpit = cockpit(&shell, cx);
@@ -85,6 +91,7 @@ fn two(cx: &mut TestAppContext) -> (Two, &mut VisualTestContext) {
         shell,
         cockpit,
         second: 0,
+        is_whole: true,
         held: Vec::new(),
     };
     (two, cx)
@@ -110,8 +117,16 @@ impl Two {
             self.held.push(Arc::downgrade(&event));
             told.push(BusEvent::Trace(event));
         }
-        self.store.record(&told).unwrap();
+        if self.is_whole {
+            self.store.record(&told).unwrap();
+        }
         feed(&self.shell, cx, told);
+    }
+
+    fn changed(&self, of: &TaskSession, cx: &mut VisualTestContext) -> usize {
+        self.cockpit.read_with(cx, |cockpit, _| {
+            cockpit.state().timeline(of.id).unwrap().edited_count()
+        })
     }
 
     fn goes_to_the_beginning(&self, cx: &mut VisualTestContext) {
@@ -258,4 +273,32 @@ fn a_task_worked_on_for_long_is_told_and_the_gap_after_it_is_read(cx: &mut TestA
     assert!(two.rows(&aside, cx) < 700);
     two.goes_to_the_beginning(cx);
     assert_eq!(two.rows(&aside, cx), 1_001);
+}
+
+#[gpui_kit::test]
+fn a_damaged_history_takes_nothing_more_from_a_chat_aside(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let (mut two, cx) = two_on(Store::open(&file).unwrap(), cx);
+    let (here, aside) = (two.here.clone(), two.aside.clone());
+    for number in 0..TURNS {
+        two.works(&aside, number, cx);
+    }
+    assert!(two.files(&aside, cx) < TURNS);
+    assert_eq!(two.changed(&aside, cx), TURNS, "the number stays true");
+
+    hurt(&file);
+    two.is_whole = false;
+    open_session(&two.shell, cx, aside.id);
+    frame(cx);
+    let is_told = |cockpit: &Cockpit| cockpit.fault_of_saving().is_some();
+    assert!(two.cockpit.read_with(cx, |cockpit, _| is_told(cockpit)));
+    assert_eq!(two.changed(&aside, cx), TURNS, "also when it is not read");
+
+    open_session(&two.shell, cx, here.id);
+    let before = two.rows(&aside, cx);
+    for number in TURNS..TURNS + 40 {
+        two.works(&aside, number, cx);
+    }
+    assert_eq!(two.rows(&aside, cx), before + 40 * 4, "nothing goes now");
 }

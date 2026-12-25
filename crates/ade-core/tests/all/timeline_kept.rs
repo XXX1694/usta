@@ -258,6 +258,7 @@ fn the_outputs_from_before_can_be_let_go_and_told_again() {
 
     watched.timeline.forget_what_was_before();
     assert_eq!(watched.timeline.file_changes().len(), 10);
+    assert_eq!(watched.timeline.edited_count(), 60, "the number stays true");
     assert_eq!(earlier - watched.held(), 50);
     assert!(watched.timeline.outputs_revision() > revision);
 }

@@ -99,7 +99,7 @@ impl CockpitState {
 
 impl Cockpit {
     pub(super) fn looks_at_the_front(&mut self) {
-        let is_stored = self.store.is_some() && !self.has_an_outage();
+        let is_stored = self.store.is_some() && self.can_be_read_again();
         self.state.looks_at(self.selected, is_stored);
     }
 
