@@ -44,6 +44,11 @@ with = ["port"]
 en = "{port}, open to your network"
 ru = "{port}, видна вашей сети"
 
+[on_your_network]
+with = ["port"]
+en = "{port}, on LAN"
+ru = "{port}, в сети"
+
 [spoken_port]
 with = ["port"]
 en = "port {port}"
