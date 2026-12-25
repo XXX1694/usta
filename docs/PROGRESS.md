@@ -1411,6 +1411,39 @@ What two reviews of the update found, all of it repaired:
 - The answer to the hook is `{"behavior":"allow","updatedPermissions":[{"type":"setMode","mode":"auto","destination":"session"}]}`, tried on Claude Code 2.1.358. It is `PermissionDecision::AllowInAuto`; the verdicts to Claude Code moved into `ade-bridge/src/engine/verdict.rs`.
 - The word is there in the modes Default and Accept edits of Claude Code (`Cockpit::offers_auto`), on the card of a helper too. It is not on a plan, on what cannot be undone, on a card that moved into the terminal, on Home, or once Claude Code has shown that the account has no Auto. Whether it has is not known before the first try: if the mode stays, the chat says so and the word is not offered again.
 
+### 0.6.3: the chat stays in place, 2026-12-25
+
+**merge-steady**
+
+- 2026-12-25. **A check that was stopped went on to its `git reset --hard`** (`ade-git/src/limit.rs`). Somebody put the files back and wrote their own while a check hid the merge; Usta saw it in time and sent the interrupt to everything the check had started. A shell that waits for a program does not end by that interrupt when the program ends in another way than by it: the program had just finished, or it hears the interrupt itself and leaves with a code, as `npm` and `node` do. Then the shell goes on with the next line, and Usta gave it five seconds. The next line of such a check is `git reset --hard`, and the work was gone. Now, when somebody else worked in the folder (`Ended::Disturbed`), nothing the check started runs one more step: everything in the group of git stands still at once (SIGSTOP, again until nobody new is there), then the gits of the check get SIGTERM, so they take their locks away, and all the rest gets SIGKILL. Only then git itself is told to end. Standing still comes first because of a try without it: programs killed one after the other let a shell see its child die and go on, 3 times in 63 under load.
+  - What the check hid stays in `git stash list`, as before.
+  - The limit of ten minutes and a stopped commit are as they were: first the interrupt, so a hook can put back what it moved away, five seconds later a kill. There nobody else has worked in the folder.
+  - `checks_that_stash::a_check_that_is_stopped_does_not_go_on_to_its_reset` makes it certain: its tests hear the interrupt, wait until the work is written and leave with a code.
+- **Two merges that began at once shared one draft of the gate** (`ade-git/src/join/gate.rs`). The script that stands before the hooks is written once for this Mac, beside its place, and then moved there. The draft was named after the process alone. Two merges in two projects, the first after an update of Usta or after macOS had cleared its temporary folder, wrote the same draft: one moved it away, the other ended with "No such file or directory". Worse, the second could empty the script the first already used, and an empty hook lets everything pass. Each draft has its own name now. `join::gate::tests::merges_that_begin_at_once_all_get_a_whole_gate` makes it certain.
+- The tests of `checks_that_stash.rs` count the rounds of a check from the moment the work is written. Before, a slow Mac could write it 2 s late, right before the end of the check, where Usta has no time to look (the known issue of the `git reset --hard` that has begun). At a load of 50 on 3 cores a look took 0.45 to 1.15 s.
+- Under load (`load.yml`, 30 copies beside six `yes` on 3 cores, 9 rounds): the short checks failed 12 of 72 runs before, 3 of 72 when only the tests were changed (twice the check that went on, once the shared draft) and 0 of 72 with the fix, `a_check_that_is_stopped…` 63 of 63 and 0 of 63, `merges_that_begin_at_once…` 63 of 63 and 0 of 63 (three times of these the script was there and empty).
+- Known issue, wider than it was written: work written less than one look of Usta before the check begins its `git reset --hard` is lost, and the merge is made. On a Mac as busy as that a look is two runs of git and took up to 1.2 s.
+- Known issue: when Usta ends in the few milliseconds in which everything a check started stands still, it stays so. `kill -CONT` wakes it. Before, this was so for git alone.
+- `scripts/load.sh` gives every copy a temporary folder of its own, so each starts as on a Mac that has not run Usta yet.
+
+**scroll-steady**
+
+- **Why the chat jumped.** `TextViewState` parses a text over 4 KiB in the background, so its row was 45 pt high for a frame and 1,800 to 4,100 pt a moment later. GPUI's list remembers a row and an offset from its top, so whoever scrolled up into such an answer was thrown to its beginning. The state of a text was dropped as soon as its row was out of sight, so every return began anew. A second cause: the list computes a turn of the wheel from the row it painted last, and between two frames an earlier page or a trimmed row changes the numbers of the rows.
+- **What holds now.** `crate::steady` wraps GPUI's list. It remembers which rows stood where in the last frame and how far the wheel turned since. After the layout it compares the first whole row with its due place, and lays the list out again (`Window::transact`) only when that differs by more than 0.5 pt. Whatever changes its height above is absorbed above; when rows come or go above, the row is held by its foot, since its own head may change. It holds nothing while the tail is followed, while a row folds, after a jump by code or a drag of the scroll bar, and when the width changes.
+- A row whose text is still parsed or whose diagram is only guessed is not measured for good (`set_item_measurement_readiness`), so a short chat of unparsed rows is not taken for its end. The last 48 texts stay parsed. A diagram whose row went out of sight is laid out to its end and kept.
+- Whoever changes the rows of the chat above the reader does it inside `Steady::shifts`; whoever leads the reader elsewhere calls `goes_elsewhere` or `goes_to_the_end`, which let go of the place.
+- **Numbers**, `tests/all/steady.rs`, a chat of 28 turns with answers up to 9 KB (21 turns in the test that stays), wheel steps of 18 to 320 pt, a jump is more than 1 pt off:
+
+| Run | Before | After |
+| - | - | - |
+| The whole chat up and down | 15 jumps, the worst 4,099 pt; 10,547 pt of wheel up, 32,672 pt down | 0 jumps in 770 steps, 52,989 pt both ways |
+| An earlier page or the wheel between two frames | 8 jumps in 78 steps, the worst 4,054 pt, by the wheel alone 416 pt | 0 in 170 |
+| Large diagrams in answers | 12 jumps, the worst 395 pt | 0 in 231 |
+| An answer that is being written | 1 jump of 4,099 pt | 0 in 51 |
+
+- Not touched: a long paste (`prompt.rs`) has plain lines whose height is known at once, the conversation in Team is not virtual and only grows at its end. Both were read, neither moves by itself.
+- Known: within 1 pt of the end GPUI follows the end again, so a turn of the wheel shorter than that does not leave it.
+
 ## Known issues
 
 - When the history on the disk is found broken and a new one is begun, it starts from what the window holds. For a chat aside that is what it held when the damage was found: its last 450 to 600 events, not up to 1500 rows.
