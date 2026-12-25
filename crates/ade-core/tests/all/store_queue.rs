@@ -95,7 +95,8 @@ fn a_step_is_kept_with_its_run_and_its_send_or_not_at_all() {
     store
         .keep_queued(std::slice::from_ref(&ready.task), Some(&run), Some(&send))
         .unwrap();
-    assert_eq!(store.runs_of(task.id).unwrap(), [run.clone()]);
+    let kept = store.runs_of(task.id).unwrap();
+    assert_eq!(kept, std::slice::from_ref(&run));
     assert_eq!(store.send(&send.key).unwrap(), Some(send.clone()));
 
     let heard = ready.task.meets(QueueNews::Heard, at).unwrap().task;
