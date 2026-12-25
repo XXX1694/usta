@@ -10,6 +10,8 @@ use crate::agent::{Agent, Whose};
 use crate::describe::is_subagent;
 use crate::event::ToolCall;
 
+const EXIT_CODE: &str = "Exit code ";
+const FAILED: i32 = 1;
 const REMEMBERED: usize = 64;
 const DEFAULT_KIND: &str = "general-purpose";
 
@@ -147,11 +149,18 @@ impl Tools {
     }
 }
 
+fn code_in(said: &str) -> i32 {
+    let told = said.strip_prefix(EXIT_CODE).unwrap_or_default();
+    let ends = told.find(|sign: char| !sign.is_ascii_digit());
+    let code = told[..ends.unwrap_or(told.len())].parse().unwrap_or(FAILED);
+    if code == 0 { FAILED } else { code }
+}
+
 pub(super) fn settled(row: TraceEvent, outcome: Outcome) -> TraceEvent {
     let (code, done, said) = match outcome {
         Outcome::Done(said) => (Some(0), ToolStatus::Completed, Some(said)),
         Outcome::Launched(said) => (None, ToolStatus::Completed, Some(said)),
-        Outcome::Failed(said) => (Some(1), ToolStatus::Failed, Some(said)),
+        Outcome::Failed(said) => (Some(code_in(&said)), ToolStatus::Failed, Some(said)),
         Outcome::Unheard => (None, ToolStatus::Completed, None),
     };
     let payload = match row.payload.clone() {

@@ -51,6 +51,8 @@ pub struct Wish {
     runs_by_itself: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     brings_scripts: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    is_unread: bool,
 }
 
 impl From<Act> for Wish {
@@ -135,7 +137,7 @@ fn last_part(path: &str) -> &str {
 
 fn read(command: &str, place: Place<'_>) -> Wish {
     let Some(script) = shell::with_groups(command) else {
-        return Wish::default();
+        return Wish::unread();
     };
     let mut ground = Ground::of(place);
     let mut internet = FromTheInternet::default();
@@ -185,6 +187,13 @@ fn read(command: &str, place: Place<'_>) -> Wish {
 }
 
 impl Wish {
+    fn unread() -> Self {
+        Self {
+            is_unread: true,
+            ..Self::default()
+        }
+    }
+
     fn settled(mut self, mut found: Vec<(Act, Things)>, is_unknown: bool) -> Self {
         if found.iter().any(|(act, _)| *act == Act::RunFromInternet) {
             found.retain(|(act, _)| *act != Act::Download);
@@ -216,6 +225,10 @@ impl Wish {
 
     pub fn may_be_allowed_for_good(&self) -> bool {
         self.weight() < Weight::Final
+    }
+
+    pub fn may_be_allowed_beside_the_chat(&self) -> bool {
+        !self.is_unread && self.may_be_allowed_for_good()
     }
 
     pub fn weight(&self) -> Weight {

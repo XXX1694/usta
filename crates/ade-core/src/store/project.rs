@@ -133,6 +133,7 @@ impl Store {
         let transaction = connection.transaction()?;
         remove(&transaction, id)?;
         transaction.commit()?;
+        self.deletions.notify_one();
         Ok(())
     }
 

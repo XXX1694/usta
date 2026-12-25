@@ -1,4 +1,4 @@
-use super::secrets::holds_a_key;
+use super::secrets::{hides_a_key, holds_a_key};
 use super::{HOST, KEY, PATH};
 
 pub(super) const SCHEME: &str = "://";
@@ -6,6 +6,8 @@ const OF_A_FILE: &str = "file";
 const AFTER_AN_ADDRESS: [char; 12] = [',', ';', ')', '.', '"', '\'', '`', '>', ']', '}', ':', '!'];
 const ENDS_A_HOST: [char; 4] = ['/', '"', '\'', '`'];
 const PAGES_OF_CLAUDE: [&str; 3] = ["claude.ai", "claude.com", "anthropic.com"];
+const HOOKS: &str = "hooks.slack.com";
+const BOT: &str = "bot";
 const KNOWN_HOSTS: [&str; 5] = [
     "github.com",
     "gitlab.com",
@@ -53,10 +55,34 @@ pub(super) fn hidden(address: &str) -> String {
 
 pub(super) fn told(address: &str) -> String {
     let bare = address.split(['?', '#']).next().unwrap_or(address);
-    match holds_a_key(bare) {
-        true => KEY.to_owned(),
-        false => without_credentials(bare),
+    if holds_a_key(bare) {
+        return KEY.to_owned();
     }
+    let clean = without_credentials(bare);
+    match clean.split_once(SCHEME) {
+        Some((scheme, place)) => format!("{scheme}{SCHEME}{}", without_keys_between(place)),
+        None => clean,
+    }
+}
+
+fn is_of_a_bot(part: &str) -> bool {
+    let rest = part.strip_prefix(BOT);
+    let number = rest.and_then(|rest| rest.split_once(':'));
+    number.is_some_and(|(number, _)| {
+        !number.is_empty() && number.chars().all(|sign| sign.is_ascii_digit())
+    })
+}
+
+pub(super) fn without_keys_between(place: &str) -> String {
+    let host = place.split(['/', ':']).next().unwrap_or(place);
+    if host.eq_ignore_ascii_case(HOOKS) && place.contains('/') {
+        return format!("{host}/{KEY}");
+    }
+    let parts = place.split('/').map(|part| match part {
+        part if is_of_a_bot(part) || hides_a_key(part) => KEY,
+        part => part,
+    });
+    parts.collect::<Vec<_>>().join("/")
 }
 
 pub fn without_credentials(text: &str) -> String {

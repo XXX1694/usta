@@ -257,11 +257,13 @@ impl Render for Sidebar {
         let ink = theme.sidebar_foreground;
         let middle = self.with_commits(list, window, cx);
         v_flex()
+            .relative()
             .size_full()
             .text_color(ink)
             .child(head)
             .child(navigation)
             .child(middle)
             .child(foot)
+            .children(release::flying(cx))
     }
 }
