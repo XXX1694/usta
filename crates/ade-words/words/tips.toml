@@ -1,7 +1,7 @@
 [answer]
 with = ["keys"]
 en = "Nothing runs until you answer. {keys} puts the keyboard here."
-ru = "Пока не ответите, ничего не выполнится. {keys} переводит клавиатуру сюда."
+ru = "Пока не ответите, ничего не выполнится. Сюда с клавиатуры: {keys}."
 
 [answer_without_keys]
 en = "Nothing runs until you answer."
