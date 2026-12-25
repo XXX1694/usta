@@ -17,7 +17,7 @@ fn wish_of(scene: Scene) -> Wish {
     let own = traces(&staged.events)
         .into_iter()
         .filter(|event| event.session_id == shown);
-    let asked = own.filter_map(|event| match &event.payload {
+    let mut asked = own.filter_map(|event| match &event.payload {
         TracePayload::Permission {
             asked: Some(asked),
             decision: None,
@@ -25,7 +25,7 @@ fn wish_of(scene: Scene) -> Wish {
         } => asked.wish.clone(),
         _ => None,
     });
-    asked.last().unwrap()
+    asked.next_back().unwrap()
 }
 
 #[test]
