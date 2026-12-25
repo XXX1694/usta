@@ -203,6 +203,9 @@ fn a_decision_outlives_its_conversation(cx: &mut TestAppContext) {
     let told: Vec<&str> = lines.iter().map(|line| line.name.as_str()).collect();
     assert!(told.contains(&"The conversation is not on this Mac"));
     assert!(told.contains(&new.what.as_str()));
+    let said: Vec<&Line> = lines.iter().filter(|line| line.is_said).collect();
+    assert_eq!(said.len(), 1);
+    assert_eq!(said[0].name, new.what, "the decision itself is bright");
 
     let rule = lines
         .iter()
