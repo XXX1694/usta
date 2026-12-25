@@ -74,6 +74,7 @@ pub mod layout {
     pub const TERMINAL_CURSOR_STROKE: Pixels = px(2.);
     pub const HAIRLINE: Pixels = px(1.);
     pub const TWO_CODE_AREAS: Pixels = px(881.);
+    pub const THREE_PARTS: Pixels = px(640.);
     pub const DIALOG_WIDTH: Size = at(520.);
     pub const ALERT_WIDTH: Size = at(420.);
     pub const STAGE_WIDTH: Size = at(720.);

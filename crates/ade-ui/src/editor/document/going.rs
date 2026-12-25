@@ -11,7 +11,7 @@ const MOST_SOUGHT: usize = 2 * 1024 * 1024;
 #[derive(Debug, Default)]
 pub(super) struct Going {
     to: Option<Spot>,
-    shows: Option<usize>,
+    pub(super) shows: Option<usize>,
     edited: Option<Where>,
 }
 

@@ -176,7 +176,13 @@ impl Document {
             now: found,
             met,
             after,
+            parting,
         } = came;
+        let was_merged_elsewhere = parting.is_none() && self.is_as_the_merge_left_it(ours);
+        self.parts(parting, window, cx);
+        if was_merged_elsewhere {
+            return self.begins_anew(&found, window, cx);
+        }
         if self.contest.is_with(&found) {
             self.contest.was_asked_to_save();
             return;
@@ -195,6 +201,7 @@ impl Document {
                     page.access = found.access;
                 }
                 self.disputes(found, &clash, ours, cx);
+                self.begins_at_the_first_place(cx);
             }
         }
         if let Some(over) = over {
@@ -238,7 +245,7 @@ impl Document {
             self.lights(places, cx);
         }
         self.changed(cx);
-        if self.contest.was_asked_to_save() {
+        if self.contest.was_asked_to_save() || self.is_of_a_merge() {
             self.save(window, cx);
         }
     }

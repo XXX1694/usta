@@ -49,6 +49,7 @@ impl Other {
             Other::AddServer => say::next::add_a_server().to_owned(),
             Other::Terminal => say::next::open_terminal().to_owned(),
             Other::AskToResolve => say::next::ask_to_resolve().to_owned(),
+            Other::GiveUpMerge => say::code::give_up_dots().to_owned(),
             Other::DiscardAll => say::next::discard_all().to_owned(),
             Other::Pr(PrOther::OpenPage) => say::pr::open_page(server),
             Other::Pr(PrOther::RunAgain) => say::pr::run_again().to_owned(),
@@ -121,6 +122,13 @@ impl Doer {
                     panel.ask_to_resolve(session, window, cx);
                 };
                 self.panel.update(cx, asks).ok();
+            }
+            Other::GiveUpMerge => {
+                let session = self.session;
+                let gives_up = |panel: &mut Panel, cx: &mut Context<Panel>| {
+                    panel.give_up_the_merge(session, window, cx);
+                };
+                self.panel.update(cx, gives_up).ok();
             }
             Other::DiscardAll => {
                 let session = self.session;
@@ -248,6 +256,7 @@ impl Steps<'_> {
         match next {
             Next::Commit => return Some(self.commit(cx)),
             Next::SeeConflicts => return Some(self.see_conflicts(cx)),
+            Next::FinishMerge => return Some(self.finish_the_merge(cx)),
             Next::BeginBranch => return Some(self.begin_branch(cx)),
             Next::Pr(step) => return Some(self.pr_step(step, foot, cx)),
             _ => {}
@@ -304,6 +313,15 @@ impl Steps<'_> {
             .label(say::next::see_conflicts())
             .offered(cx.theme().foreground, cx)
             .on_click(cx.listener(move |this, _, _, cx| this.see_the_conflicts(session, cx)))
+    }
+
+    fn finish_the_merge(&self, cx: &Context<Panel>) -> Button {
+        let session = self.session.id;
+        let button = Button::new(ids::CHANGES_FINISH_MERGE).label(say::code::finish_the_merge());
+        let button = button.first(self.panel.leads_with_a_step(cx), self.busy, cx);
+        button.on_click(cx.listener(move |this, _, _, cx| {
+            this.act(session, GitAction::FinishTheMerge, cx);
+        }))
     }
 
     fn begin_branch(&self, cx: &Context<Panel>) -> Button {

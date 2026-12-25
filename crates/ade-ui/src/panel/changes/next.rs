@@ -1,6 +1,7 @@
 use ade_git::Halfway;
 use ade_words as say;
 
+use crate::closed::Part;
 use crate::cockpit::GitView;
 use crate::forge::{PrLine, PrOther, PrStep};
 
@@ -14,6 +15,7 @@ pub(super) enum Next {
     OpenPr,
     Merge,
     SeeConflicts,
+    FinishMerge,
     BeginBranch,
     Pr(PrStep),
 }
@@ -26,6 +28,7 @@ pub(super) enum Other {
     AddServer,
     Terminal,
     AskToResolve,
+    GiveUpMerge,
     DiscardAll,
     Pr(PrOther),
 }
@@ -54,6 +57,10 @@ fn unfinished(what: Halfway) -> &'static str {
         Halfway::Rebase => say::next::a_rebase(),
         _ => say::next::half_done(),
     }
+}
+
+fn is_open_here(view: &GitView) -> bool {
+    view.merging.is_some() && Part::Code.is_open()
 }
 
 fn known(all: impl IntoIterator<Item = Option<Other>>) -> Vec<Other> {
@@ -146,7 +153,13 @@ impl Foot {
         let clashes = clashes.count();
         if clashes > 0 {
             let line = say::next::conflicts(clashes);
-            return Self::does(line, Next::SeeConflicts, vec![Other::AskToResolve]);
+            let gives_up = is_open_here(view).then_some(Other::GiveUpMerge);
+            let others = known([Some(Other::AskToResolve), gives_up]);
+            return Self::does(line, Next::SeeConflicts, others);
+        }
+        if is_open_here(view) {
+            let others = vec![Other::GiveUpMerge, Other::Terminal];
+            return Self::does(say::next::a_merge(), Next::FinishMerge, others);
         }
         if let Some(what) = view.under_way {
             return Self::offers(unfinished(what), vec![Other::Terminal]);

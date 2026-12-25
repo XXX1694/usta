@@ -4,21 +4,72 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, MouseDownEvent, Pixels, ScrollEvent, SharedString, div, relative,
+    AnyElement, App, Context, Entity, MouseDownEvent, Pixels, ScrollEvent, SharedString, div,
+    relative,
 };
 
 use super::CodePage;
 use crate::editor::beside::{Block, beside};
 use crate::editor::disk::Shut;
 use crate::editor::document::Document;
+use crate::editor::reasons::told;
 use crate::editor::tongue::{menu, naming as naming_of};
-use crate::editor::{glow, gutter, saying};
+use crate::editor::{find, glow, gutter, path, reason, saying};
 use crate::fill;
-use crate::tokens::{Type, size};
+use crate::tokens::{Type, size, space};
 
 const FOUR_DIGITS: usize = 1_000;
 
 impl CodePage {
+    pub(super) fn who_changed(&self, document: &Entity<Document>, cx: &App) -> Option<String> {
+        let read = document.read(cx);
+        let at = read.changed_there_at()?;
+        self.cockpit.read(cx).hand_in(read.path(), at)
+    }
+
+    pub(super) fn shows(
+        &self,
+        document: &Entity<Document>,
+        blocks: Vec<Block>,
+        cx: &Context<Self>,
+    ) -> Vec<AnyElement> {
+        let read = document.read(cx);
+        let mut parts = vec![path::path(self, read, cx).into_any_element()];
+        let is_front = self.front() == Some(document);
+        if let Some(finding) = self.finding.as_ref().filter(|_| is_front) {
+            parts.push(find::bar(finding, cx).into_any_element());
+        }
+        parts.extend(self.bar_of_the_merge(read, cx));
+        let other = read.merges_with().map(str::to_owned);
+        let mut reasons = read.reasons();
+        let of_the_merge = self.reason_of_the_merge(read, cx);
+        let who = match of_the_merge {
+            Some(_) => self.other_side(cx),
+            None => other.or_else(|| self.who_changed(document, cx)),
+        };
+        reasons.extend(of_the_merge);
+        reasons.extend(self.reason_of_the_server(read.path(), cx));
+        reasons.extend(self.reason_of_the_sweep(read.path()));
+        let body = self.body(document, blocks, cx);
+        let (body, is_in_three) = match self.with_both_sides(document, body, cx) {
+            Ok(whole) => (whole, true),
+            Err(body) => (body, false),
+        };
+        if is_in_three {
+            reasons.retain(|reason| !reason.is_of_a_place());
+        }
+        if let Some(told) = told(&reasons, who.as_deref()) {
+            parts.push(reason::reason(told, who.as_deref(), cx).into_any_element());
+        }
+        let body = div()
+            .flex_1()
+            .min_h_0()
+            .when(!is_in_three, |body| body.pt(space::S1))
+            .child(body);
+        parts.push(body.into_any_element());
+        parts
+    }
+
     pub(super) fn body(
         &self,
         document: &Entity<Document>,

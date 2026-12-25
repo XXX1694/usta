@@ -51,6 +51,9 @@ impl CodePage {
                 document.shows_what_was_rewritten(cx);
             }),
             Act::SweepBack | Act::ForgetTheSweep => {}
+            Act::KeepMyFile | Act::TakeTheirFile | Act::DeleteTheFile => {
+                self.takes_a_side(act, &path, cx);
+            }
             Act::StartServer
             | Act::NotHere
             | Act::StartAgain

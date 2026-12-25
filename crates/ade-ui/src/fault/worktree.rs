@@ -10,6 +10,7 @@ use gpui_kit::assets::IconName;
 
 use super::git::{Doing, about_git};
 use super::{Fault, Mend};
+use crate::closed::Part;
 
 const NAMED: usize = 26;
 const TITLED: usize = 20;
@@ -34,9 +35,18 @@ pub(crate) fn about_neighbour(title: &str, path: &str, other: SessionId) -> Faul
 
 pub(crate) const FULL: &str = "worktrees-full";
 
+fn settles_here(theirs: &str, doing: &Doing) -> Option<Mend> {
+    let is_a_name = !theirs.is_empty() && !theirs.contains(' ');
+    let is_offered = is_a_name && Part::Code.is_open();
+    let session = doing.session.filter(|_| is_offered)?;
+    Some(Mend::SettleHere(session, theirs.to_owned()))
+}
+
 pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> Fault {
     let first = files.first().map_or("", String::as_str);
     let (first, others) = (short(first), files.len().saturating_sub(1));
+    let settles = settles_here(theirs, doing);
+    let asks = doing.asks(asks::to_resolve(theirs, files));
     let place = move || match others {
         0 => first.clone(),
         others => say::fault::file_and_more(&first, others),
@@ -47,7 +57,8 @@ pub(crate) fn about_conflict(files: &[String], theirs: &str, doing: &Doing) -> F
         say::fault::both_sides_changed_same,
         move || say::fault::conflict_in(place()),
     )
-    .maybe(doing.asks(asks::to_resolve(theirs, files)))
+    .maybe(settles.clone().or_else(|| asks.clone()))
+    .maybe_also(settles.and(asks))
     .said(files.join("\n"))
     .shows_the_work()
 }

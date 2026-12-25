@@ -23,6 +23,10 @@ pub enum Reason {
     },
     ChooseFirst(usize),
     ClashOfLargeFiles,
+    GoneThere,
+    GoneHere,
+    GoneOnBothSides,
+    NotByLines,
     WrittenOver {
         at: usize,
         places: usize,
@@ -66,6 +70,9 @@ impl Reason {
     fn rank(self) -> u8 {
         match self {
             Reason::Clash { .. } | Reason::ChooseFirst(_) | Reason::ClashOfLargeFiles => 0,
+            Reason::GoneThere | Reason::GoneHere | Reason::GoneOnBothSides | Reason::NotByLines => {
+                0
+            }
             Reason::WrittenOver { .. } => 1,
             Reason::Torn => 2,
             Reason::Gone => 3,
@@ -86,12 +93,20 @@ impl Reason {
         }
     }
 
+    pub(super) fn is_of_a_place(self) -> bool {
+        matches!(self, Reason::Clash { .. } | Reason::ChooseFirst(_))
+    }
+
     fn waits(self) -> bool {
         matches!(
             self,
             Reason::Clash { .. }
                 | Reason::ChooseFirst(_)
                 | Reason::ClashOfLargeFiles
+                | Reason::GoneThere
+                | Reason::GoneHere
+                | Reason::GoneOnBothSides
+                | Reason::NotByLines
                 | Reason::WrittenOver { .. }
                 | Reason::Torn
         )
@@ -117,6 +132,10 @@ impl Reason {
                 Some(who) => say::code::he_changed_a_large_file(who).into(),
                 None => say::code::a_large_file_changed().into(),
             },
+            Reason::GoneThere => say::code::gone_there(who.unwrap_or_default()).into(),
+            Reason::GoneHere => say::code::gone_here(who.unwrap_or_default()).into(),
+            Reason::GoneOnBothSides => say::code::gone_on_both_sides().into(),
+            Reason::NotByLines => say::code::not_by_lines(who.unwrap_or_default()).into(),
             Reason::WrittenOver { places, .. } => match who {
                 Some(who) => say::code::he_wrote_over(places, who).into(),
                 None => say::code::was_written_over(places).into(),
@@ -158,6 +177,10 @@ impl Reason {
             Reason::Clash { .. } => &[Act::KeepAllMine, Act::TakeAllOthers],
             Reason::ChooseFirst(_) => &[Act::NextPlace],
             Reason::ClashOfLargeFiles => &[Act::KeepMine, Act::TakeOther],
+            Reason::GoneThere => &[Act::KeepMyFile, Act::DeleteTheFile],
+            Reason::GoneHere => &[Act::TakeTheirFile, Act::DeleteTheFile],
+            Reason::GoneOnBothSides => &[Act::DeleteTheFile],
+            Reason::NotByLines => &[Act::KeepMyFile, Act::TakeTheirFile],
             Reason::WrittenOver { places: 1, .. } => &[],
             Reason::WrittenOver { .. } => &[Act::PutAllBack, Act::LeaveIt],
             Reason::Rewritten(_) => &[Act::ShowRewritten, Act::LeaveIt],
@@ -214,8 +237,10 @@ mod tests {
 
     use super::*;
 
-    const EVERY: [Reason; 21] = [
+    const EVERY: [Reason; 23] = [
         Reason::Clash { at: 0, places: 2 },
+        Reason::GoneThere,
+        Reason::NotByLines,
         Reason::WrittenOver { at: 0, places: 2 },
         Reason::Torn,
         Reason::Gone,
@@ -316,6 +341,10 @@ mod tests {
         assert_eq!(
             said_of(Some("Claude"), &over, Tongue::English),
             "Claude wrote over your save in 2 places. | Put all mine back, Leave it | "
+        );
+        assert_eq!(
+            said_of(Some("main"), &[Reason::GoneThere], Tongue::Russian),
+            "В main файл удалён, у вас изменён. | Оставить мой, Удалить | "
         );
         let swept = [Reason::Swept {
             places: 12,

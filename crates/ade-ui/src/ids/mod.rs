@@ -108,6 +108,7 @@ pub const CHANGES_PR: &str = "changes-pr";
 pub const CHANGES_PR_OVER: &str = "changes-pr-over";
 pub const CHANGES_PR_UNDER: &str = "changes-pr-under";
 pub const CHANGES_MORE: &str = "changes-more";
+pub const CHANGES_FINISH_MERGE: &str = "changes-finish-merge";
 pub const CHANGES_CONFLICTS: &str = "changes-conflicts";
 pub const CHANGES_BEGIN_BRANCH: &str = "changes-begin-branch";
 pub const CHANGES_MERGE_SLOT: &str = "changes-merge-slot";

@@ -19,7 +19,7 @@ pub(super) fn stands(cx: &mut Context<CodePage>) {
     cx.set_global(Standing(page));
 }
 
-pub(super) fn page(cx: &App) -> Option<Entity<CodePage>> {
+pub(crate) fn page(cx: &App) -> Option<Entity<CodePage>> {
     cx.try_global::<Standing>()?.0.upgrade()
 }
 

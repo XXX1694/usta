@@ -6,6 +6,7 @@ mod git_marks;
 mod going;
 mod keeping;
 mod looking;
+mod merging;
 mod mistakes;
 mod pair;
 mod places;
@@ -34,6 +35,8 @@ use self::going::Going;
 use self::keeping::Keeping;
 pub use self::looking::Lit;
 use self::looking::{Looking, News};
+use self::merging::Merge;
+pub use self::merging::Stage;
 use self::mistakes::Mistakes;
 use self::pair::Pair;
 use self::rooms::Rooms;
@@ -58,6 +61,15 @@ enum Body {
     Shut(Shut),
 }
 
+impl Body {
+    fn field(&self) -> Option<&Entity<EditorState>> {
+        match self {
+            Body::Text(page) => Some(&page.field),
+            _ => None,
+        }
+    }
+}
+
 pub struct Document {
     path: PathBuf,
     real: Option<PathBuf>,
@@ -72,6 +84,7 @@ pub struct Document {
     looking: Looking,
     news: News,
     contest: Contest,
+    merge: Option<Merge>,
     rooms: Rc<Rooms>,
     after_a_crash: AfterACrash,
     going: Going,
@@ -106,6 +119,7 @@ impl Document {
             looking: Looking::default(),
             news: News::default(),
             contest: Contest::default(),
+            merge: None,
             rooms: Rc::default(),
             after_a_crash: AfterACrash::default(),
             going: Going::default(),
@@ -176,7 +190,7 @@ impl Document {
     }
 
     pub fn field(&self) -> Option<&Entity<EditorState>> {
-        Some(&self.page()?.field)
+        self.body.field()
     }
 
     pub fn shut(&self) -> Option<&Shut> {

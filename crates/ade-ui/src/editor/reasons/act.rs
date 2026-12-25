@@ -29,6 +29,9 @@ pub enum Act {
     DoNotShow,
     SweepBack,
     ForgetTheSweep,
+    KeepMyFile,
+    TakeTheirFile,
+    DeleteTheFile,
 }
 
 impl Act {
@@ -74,6 +77,9 @@ impl Act {
             Act::CopyInstall => say::code::copy_install(),
             Act::DoNotShow => say::code::do_not_show(),
             Act::SweepBack => say::code::take_back(),
+            Act::KeepMyFile => say::code::keep_my_file(),
+            Act::TakeTheirFile => say::code::take_their_file(),
+            Act::DeleteTheFile => say::code::delete_the_file(),
         }
         .into()
     }

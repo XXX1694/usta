@@ -798,3 +798,88 @@ ru = "Других версий этого файла пока нет."
 with = ["n: count"]
 en = { one = "{n} line differs", other = "{n} lines differ" }
 ru = { one = "отличается {n} строка", few = "отличаются {n} строки", many = "отличаются {n} строк" }
+
+[merging_with]
+with = ["other"]
+en = "Merging {other}"
+ru = "Слияние с {other}"
+
+[files_settled]
+with = ["done", "all"]
+en = "Files settled: {done} of {all}"
+ru = "Решено файлов: {done} из {all}"
+
+[theirs]
+en = "Theirs"
+ru = "Их"
+
+[the_result]
+en = "Result"
+ru = "Итог"
+
+[take_all]
+en = "Take all"
+ru = "Взять всё"
+
+[nothing_here]
+en = "Nothing here"
+ru = "Здесь пусто"
+
+[next_file]
+en = "Next file"
+ru = "Следующий файл"
+
+[finish_the_merge]
+en = "Finish the merge"
+ru = "Завершить слияние"
+
+[when_the_agent_stops]
+en = "When Claude stops"
+ru = "Когда Claude закончит"
+
+[give_up]
+en = "Give up"
+ru = "Отказаться"
+
+[give_up_dots]
+en = "Give up the merge…"
+ru = "Отказаться от слияния…"
+
+[give_up_question]
+en = "Give up the merge?"
+ru = "Отказаться от слияния?"
+
+[give_up_note]
+en = "Everything goes back to before the merge. What you chose here will be lost."
+ru = "Всё вернётся к виду до слияния. Сделанный здесь выбор пропадёт."
+
+[gone_there]
+with = ["other"]
+en = "Deleted in {other}, changed by you."
+ru = "В {other} файл удалён, у вас изменён."
+
+[gone_here]
+with = ["other"]
+en = "Deleted by you, changed in {other}."
+ru = "У вас файл удалён, в {other} изменён."
+
+[gone_on_both_sides]
+en = "Both sides moved or deleted this file."
+ru = "Обе стороны убрали этот файл."
+
+[not_by_lines]
+with = ["other"]
+en = "Changed by you and in {other}. It cannot be joined line by line."
+ru = "Изменён и у вас, и в {other}. По строкам его не соединить."
+
+[keep_my_file]
+en = "Keep mine"
+ru = "Оставить мой"
+
+[take_their_file]
+en = "Take theirs"
+ru = "Взять их файл"
+
+[delete_the_file]
+en = "Delete"
+ru = "Удалить"

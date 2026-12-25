@@ -11,12 +11,18 @@ impl CodePage {
     pub(super) fn places_in(
         &self,
         document: &Entity<Document>,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<Block> {
+        let is_in_three = self.lays_out_the_merge(document, window, cx);
         let who = self.who_changed(document, cx);
-        let mut blocks = sites::blocks(document, who.as_deref(), window, cx);
-        if blocks.is_empty() {
+        let other = document.read(cx).merges_with().map(str::to_owned);
+        let who = other.or(who);
+        let mut blocks = match is_in_three {
+            true => Vec::new(),
+            false => sites::blocks(document, who.as_deref(), window, cx),
+        };
+        if blocks.is_empty() && !is_in_three {
             blocks.extend(peek::peek(document, window, cx));
         }
         let rooms = sites::rooms(&blocks, cx);
@@ -26,6 +32,9 @@ impl CodePage {
 
     pub(super) fn place_at_the_cursor(&self, cx: &App) -> Option<usize> {
         let front = self.front()?.read(cx);
+        if front.stage().is_some() {
+            return Some(front.stands_at());
+        }
         let cursor = front.field()?.read(cx).cursor();
         let (kind, _) = front.sites()?;
         front

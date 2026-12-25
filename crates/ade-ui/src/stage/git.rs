@@ -36,6 +36,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         server: Some("GitHub"),
         repo: None,
         under_way: None,
+        merging: None,
     }
 }
 

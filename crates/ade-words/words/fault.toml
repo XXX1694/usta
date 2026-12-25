@@ -1246,3 +1246,7 @@ ru = "Агенты работают в прежней версии Usta"
 [history_opens_after_them]
 en = "Your history opens once they finish. A restart now stops them, their chats stay."
 ru = "История откроется, когда они закончат. Перезапуск остановит их, чаты останутся."
+
+[settle_it_here]
+en = "Settle it here"
+ru = "Решить здесь"

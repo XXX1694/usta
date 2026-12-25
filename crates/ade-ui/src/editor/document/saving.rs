@@ -55,7 +55,8 @@ impl Document {
         let Some(page) = self.page() else {
             return;
         };
-        let has_nothing_to_write = !self.is_edited && page.trouble.is_none();
+        let is_as_it_was = !self.is_edited && page.trouble.is_none();
+        let has_nothing_to_write = is_as_it_was && !self.is_of_a_merge();
         if has_nothing_to_write || page.access != Access::Free {
             return;
         }

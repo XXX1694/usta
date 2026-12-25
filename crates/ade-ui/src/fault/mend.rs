@@ -73,6 +73,7 @@ pub(crate) enum Mend {
     Again(SessionId, GitAction),
     GetThem(SessionId, Box<GitAction>),
     JoinThem(SessionId, Box<GitAction>),
+    SettleHere(SessionId, String),
     PushInTerminal(SessionId),
     FetchInTerminal(SessionId),
     Introduce(SessionId, Option<Box<GitAction>>),
@@ -103,6 +104,7 @@ impl Mend {
             Mend::Again(_, _) => say::common::try_again(),
             Mend::GetThem(_, _) => say::fault::get_them_and_push(),
             Mend::JoinThem(_, _) => say::fault::join_them_and_push(),
+            Mend::SettleHere(_, _) => say::fault::settle_it_here(),
             Mend::PushInTerminal(_) => say::fault::push_in_terminal(),
             Mend::FetchInTerminal(_) => say::fault::get_them_in_terminal(),
             Mend::Introduce(_, _) => say::fault::say_who_you_are_dots(),
@@ -167,6 +169,14 @@ impl Mend {
             Mend::JoinThem(session, then) => {
                 let (session, joins) = (*session, GitAction::JoinIn(then.clone()));
                 cockpit.update(cx, |cockpit, cx| cockpit.git_act(session, joins, cx));
+            }
+            Mend::SettleHere(session, other) => {
+                let (session, merges) = (*session, GitAction::MergeHere(other.clone()));
+                cockpit.update(cx, |cockpit, cx| {
+                    cockpit.dismiss_git_note(session, cx);
+                    cockpit.open_session(session, cx);
+                    cockpit.git_act(session, merges, cx);
+                });
             }
             Mend::PushInTerminal(session) | Mend::FetchInTerminal(session) => {
                 let (session, line) = match self {

@@ -42,6 +42,21 @@ pub const CODE_FOLLOW: &str = "code-follow";
 pub const CODE_NAMING: &str = "code-naming";
 pub const CODE_RENAME: &str = "code-rename";
 
+pub const MERGE_BAR: &str = "merge-bar";
+pub const MERGE_THREE: &str = "merge-three";
+pub const MERGE_OURS_SIDE: &str = "merge-ours-side";
+pub const MERGE_THEIR_SIDE: &str = "merge-their-side";
+pub const MERGE_ALL_MINE: &str = "merge-all-mine";
+pub const MERGE_ALL_THEIRS: &str = "merge-all-theirs";
+pub const MERGE_PLACE: &str = "merge-place";
+pub const MERGE_MINE: &str = "merge-mine";
+pub const MERGE_THEIRS: &str = "merge-theirs";
+pub const MERGE_BOTH: &str = "merge-both";
+pub const MERGE_NEXT_FILE: &str = "merge-next-file";
+pub const MERGE_ASK: &str = "merge-ask";
+pub const MERGE_GIVE_UP: &str = "merge-give-up";
+pub const MERGE_FINISH: &str = "merge-finish";
+
 pub fn code_offer(at: usize) -> ElementId {
     scoped("code-offer", at.to_string())
 }

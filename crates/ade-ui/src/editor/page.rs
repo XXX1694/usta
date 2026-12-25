@@ -7,6 +7,7 @@ mod closing;
 mod giving;
 pub(crate) mod known;
 pub(crate) mod leaving;
+mod merging;
 mod moving;
 pub(crate) mod one_line;
 pub(crate) mod outside;
@@ -26,28 +27,26 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ade_core::SessionId;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, AnyWindowHandle, App, Context, Entity, FocusHandle, Focusable as _,
-    PathPromptOptions, Subscription, Task, TestSupportExt, Window, div,
+    AnyWindowHandle, App, Context, Entity, FocusHandle, Focusable as _, PathPromptOptions,
+    Subscription, Task, TestSupportExt, Window,
 };
 
-use super::beside::Block;
 use super::desk::{Desk, How};
 use super::disk::{Disk, Recall};
 use super::document::{Document, Happening};
 use super::find::Finding;
 use super::follow::Following;
 use super::hunt::{Hunt, hunt};
-use super::reasons::told;
 use super::tongue::{Offering, Renaming, Tongues};
 use super::trail::Trail;
-use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, find, nothing, path, reason};
+use super::{KEY_CONTEXT, STANDS_AT_A_PLACE, nothing};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, EditFile, FileMoved, GitView};
 use crate::ids;
-use crate::tokens::space;
 
 const TRIAL_HOME: &str = "usta-code";
 
@@ -81,6 +80,8 @@ pub struct CodePage {
     pub(super) is_hunting: bool,
     pub(super) swept: Option<Swept>,
     pub(super) seen_by_git: Option<Arc<GitView>>,
+    gives_back: Option<(SessionId, Vec<PathBuf>)>,
+    settling: Option<PathBuf>,
     _listens: Task<()>,
     _follows: [Subscription; 6],
 }
@@ -93,6 +94,7 @@ impl CodePage {
                 page.tells_where_agents_work(cx);
                 page.tells_what_changed_on_the_disk(cx);
                 page.goes_after_the_agent(window, cx);
+                page.follows_the_merge(window, cx);
                 cx.notify();
             }),
             cx.subscribe_in(&cockpit, window, |page, _, file: &EditFile, window, cx| {
@@ -149,6 +151,8 @@ impl CodePage {
             is_hunting: false,
             swept: None,
             seen_by_git: None,
+            gives_back: None,
+            settling: None,
             _listens: listens,
             _follows: follows,
         }
@@ -217,7 +221,10 @@ impl CodePage {
                     page.tells_the_servers(document, *happening, cx);
                     match happening {
                         Happening::Typed => page.offers_after_typing(document, window, cx),
-                        Happening::Saved => by_hand::is_saved(document, cx),
+                        Happening::Saved => {
+                            by_hand::is_saved(document, cx);
+                            page.is_saved_in_a_merge(document, cx);
+                        }
                     }
                 },
             ),
@@ -310,40 +317,6 @@ impl CodePage {
             handle.update(cx, |_, window, cx| opens(window, cx)).ok();
         })
         .detach();
-    }
-
-    fn who_changed(&self, document: &Entity<Document>, cx: &App) -> Option<String> {
-        let read = document.read(cx);
-        let at = read.changed_there_at()?;
-        self.cockpit.read(cx).hand_in(read.path(), at)
-    }
-
-    fn shows(
-        &self,
-        document: &Entity<Document>,
-        blocks: Vec<Block>,
-        cx: &Context<Self>,
-    ) -> Vec<AnyElement> {
-        let read = document.read(cx);
-        let mut parts = vec![path::path(self, read, cx).into_any_element()];
-        let is_front = self.front() == Some(document);
-        if let Some(finding) = self.finding.as_ref().filter(|_| is_front) {
-            parts.push(find::bar(finding, cx).into_any_element());
-        }
-        let who = self.who_changed(document, cx);
-        let mut reasons = read.reasons();
-        reasons.extend(self.reason_of_the_server(read.path(), cx));
-        reasons.extend(self.reason_of_the_sweep(read.path()));
-        if let Some(told) = told(&reasons, who.as_deref()) {
-            parts.push(reason::reason(told, who.as_deref(), cx).into_any_element());
-        }
-        let body = div()
-            .flex_1()
-            .min_h_0()
-            .pt(space::S1)
-            .child(self.body(document, blocks, cx));
-        parts.push(body.into_any_element());
-        parts
     }
 }
 

@@ -319,8 +319,13 @@ impl Document {
         if is_picked || is_over {
             self.changed(cx);
         }
-        if is_over && self.is_edited {
-            self.tells_it_is_settled(cx);
+        if is_picked && !is_over && self.is_of_a_merge() {
+            self.goes_to_a_site(0, cx);
+        }
+        match is_over {
+            true if self.is_of_a_merge() => self.save(window, cx),
+            true if self.is_edited => self.tells_it_is_settled(cx),
+            _ => {}
         }
         cx.notify();
     }
