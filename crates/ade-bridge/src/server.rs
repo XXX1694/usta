@@ -118,7 +118,7 @@ pub(crate) struct Shared {
     visits: Arc<AtomicU64>,
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
-    prefs: Arc<Path>,
+    prefs: Arc<std::path::Path>,
 }
 
 impl Shared {
@@ -128,7 +128,7 @@ impl Shared {
         guards: Guards,
         tools: Option<Arc<dyn Tools>>,
         patience: Duration,
-        prefs: &Path,
+        prefs: &std::path::Path,
     ) -> Self {
         Self {
             key,
