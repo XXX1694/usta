@@ -80,14 +80,17 @@ impl Holder {
                 number: String::new(),
             };
             let error = match enter(&self.place, &self.program, hello).await {
-                Ok((stream, welcome)) => match self.talks(stream, welcome).await {
-                    Ok(Left::ByUs) => return,
-                    Ok(Left::ByTheHost) => {
-                        (pause, in_vain) = (FIRST_PAUSE, 0);
-                        "the connection to the host broke".to_owned()
+                Ok((stream, welcome)) => {
+                    in_vain = 0;
+                    match self.talks(stream, welcome).await {
+                        Ok(Left::ByUs) => return,
+                        Ok(Left::ByTheHost) => {
+                            pause = FIRST_PAUSE;
+                            "the connection to the host broke".to_owned()
+                        }
+                        Err(error) => error.to_string(),
                     }
-                    Err(error) => error.to_string(),
-                },
+                }
                 Err(error) => error.to_string(),
             };
             if let Some(stopped) = self.stops.take() {
