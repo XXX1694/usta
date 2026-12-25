@@ -5,6 +5,7 @@ use std::time::Duration;
 use ade_core::{AgentKind, EventBus, Project, SessionId, WindowId};
 use ade_host::{Link, Place};
 use ade_ui::cockpit::{Choices, Cockpit};
+use ade_ui::terminals::SETUP_TAB;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use tokio::runtime::{Builder, Runtime};
 
@@ -72,9 +73,10 @@ fn lives(process: &str) -> bool {
     !told.stdout.is_empty()
 }
 
-#[gpui_kit::test]
-fn a_shell_of_the_window_runs_at_the_host_and_ends_with_its_tab(cx: &mut TestAppContext) {
-    let far = Far::new();
+fn opens<'a>(
+    far: &Far,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Cockpit>, SessionId, &'a mut VisualTestContext) {
     cx.executor().allow_parking();
     let (shell, cx) = open(cx, None);
     use_plain_shell(&shell, cx);
@@ -93,6 +95,20 @@ fn a_shell_of_the_window_runs_at_the_host_and_ends_with_its_tab(cx: &mut TestApp
     wait_until(cx, "the shell to run", |cx| {
         terminals.read_with(cx, |terminals, cx| terminals.running_in(id, cx) == 1)
     });
+    (view, id, cx)
+}
+
+fn process_in(text: &str) -> Option<String> {
+    let mut lines = text.lines();
+    let line = lines.find(|line| line.starts_with("runs as ") && !line.contains('$'))?;
+    line.split(' ').nth(2).map(str::to_owned)
+}
+
+#[gpui_kit::test]
+fn a_shell_of_the_window_runs_at_the_host_and_ends_with_its_tab(cx: &mut TestAppContext) {
+    let far = Far::new();
+    let (view, id, cx) = opens(&far, cx);
+    let terminals = view.read_with(cx, |view, _| view.terminals().clone());
     let tab = terminals.read_with(cx, |terminals, _| terminals.tabs(id)[0].id);
     terminals.update(cx, |terminals, cx| {
         let view = terminals.tab(id, tab).unwrap().view.clone();
@@ -101,15 +117,42 @@ fn a_shell_of_the_window_runs_at_the_host_and_ends_with_its_tab(cx: &mut TestApp
         });
     });
     wait_until(cx, "the shell to answer", |cx| {
-        let text = screen_of(&view, id, cx);
-        text.lines()
-            .any(|line| line.starts_with("runs as ") && !line.contains('$'))
+        process_in(&screen_of(&view, id, cx)).is_some()
     });
-    let text = screen_of(&view, id, cx);
-    let line = text.lines().find(|line| line.starts_with("runs as "));
-    let process = line.unwrap().split(' ').nth(2).unwrap().to_owned();
+    let process = process_in(&screen_of(&view, id, cx)).unwrap();
     assert!(lives(&process));
 
     terminals.update(cx, |terminals, cx| terminals.close(id, tab, cx));
     wait_until(cx, "the shell to be gone", |_| !lives(&process));
+}
+
+#[gpui_kit::test]
+fn a_line_that_is_run_again_ends_the_one_before(cx: &mut TestAppContext) {
+    let far = Far::new();
+    let (view, id, cx) = opens(&far, cx);
+    let terminals = view.read_with(cx, |view, _| view.terminals().clone());
+    let folder = far.folder.path().to_owned();
+    let runs = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            terminals.update(cx, |terminals, cx| {
+                let line = "echo \"runs as $$ .\"; sleep 600";
+                terminals.run_line(id, &folder, SETUP_TAB, line, window, cx);
+            });
+        });
+    };
+    let says = |cx: &mut VisualTestContext| {
+        terminals.read_with(cx, |terminals, cx| {
+            let tab = terminals.named(id, SETUP_TAB)?;
+            process_in(&tab.view.read(cx).screen_text()?)
+        })
+    };
+    runs(cx);
+    wait_until(cx, "the first to run", |cx| says(cx).is_some());
+    let first = says(cx).unwrap();
+    runs(cx);
+    wait_until(cx, "the second to run", |cx| {
+        says(cx).is_some_and(|process| process != first)
+    });
+    wait_until(cx, "the first to be gone", |_| !lives(&first));
+    assert!(lives(&says(cx).unwrap()));
 }

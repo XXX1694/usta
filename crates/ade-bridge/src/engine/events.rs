@@ -244,9 +244,7 @@ impl Live {
         self.gate_tries = 0;
         self.close_message(&Agent::Main, bus);
         self.session.turn_started_at = Some(ade_core::time::now());
-        for task in &mut self.session.tasks {
-            task.is_current = false;
-        }
+        self.leave_the_plan_behind();
         let prompt = without_paste_marks(prompt);
         self.asked = Some(prompt.clone());
         let event = self
@@ -306,6 +304,14 @@ impl Live {
                 task.state = state;
                 self.session.tasks.push(task);
             }
+        }
+    }
+
+    fn leave_the_plan_behind(&mut self) {
+        let tasks = &mut self.session.tasks;
+        tasks.retain(|task| task.state != TaskState::Done);
+        for task in tasks {
+            task.is_current = false;
         }
     }
 

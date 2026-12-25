@@ -11,6 +11,7 @@ use gpui_kit::{AnyElement, App, Div, Role, SharedString, Stateful, TestSupportEx
 use super::body::{body, noted_card};
 use super::rest::not_yet;
 use super::{Held, moved, quiet, slip, title_line, waits};
+use crate::fill;
 use crate::ids;
 use crate::motion::Reveal;
 use crate::tokens::{Type, press, size, space};
@@ -139,7 +140,7 @@ fn warning(text: String, cx: &App) -> Div {
         .items_start()
         .gap(space::S2)
         .type_meta()
-        .text_color(cx.theme().warning)
+        .text_color(fill::waiting_word(cx))
         .child(
             h_flex()
                 .flex_none()

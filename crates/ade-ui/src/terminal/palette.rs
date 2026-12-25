@@ -1,4 +1,4 @@
-use ade_terminal::{Palette, Rgb};
+use ade_terminal::{Contrast, Palette, Rgb};
 use gpui_kit::{App, Hsla, Rgba};
 
 use crate::look::ActiveLook as _;
@@ -18,6 +18,7 @@ pub fn palette(cx: &App) -> Palette {
         foreground: rgb(look.text),
         background: rgb(look.ground),
         cursor: rgb(look.cursor),
+        least_contrast: Contrast::of(look.least_contrast),
     }
 }
 

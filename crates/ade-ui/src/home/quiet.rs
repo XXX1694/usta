@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use ade_core::{AgentStatus, Project, TaskSession};
+use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -17,19 +18,13 @@ use super::line::{beside, last_place, line_frame, logo, named, sign, under_the_p
 use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::fault::sign_in_a_list;
 use crate::fill;
-use crate::format::{age, counted, is_now};
+use crate::format::{age, is_now};
 use crate::motion::{self, Reveal};
-use crate::status::status_label;
 use crate::tokens::{Type, home, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 use crate::{ids, new_session, session_menu};
 
-const NOTHING_YET: &str = "No sessions yet";
-const BEGIN: &str = "New session";
-const RESUME: &str = "Resume";
-const MEND: &str = "Repair";
-const NOT_STARTED: &str = "Not started";
 const PLACE: &str = "home-project";
 
 #[derive(Clone, Copy, Default)]
@@ -135,7 +130,7 @@ impl Quiet {
         window: &mut Window,
         cx: &mut App,
     ) -> impl IntoElement + use<> {
-        let told = SharedString::from(counted(self.projects.len(), "project"));
+        let told = SharedString::from(say::home::projects(self.projects.len()));
         let shelf = self.shelf.clone();
         let press = move |_: &mut Window, cx: &mut App| {
             let at = motion::now(cx);
@@ -179,22 +174,19 @@ impl Quiet {
 fn ended(last: &TaskSession, now: DateTime<Utc>) -> String {
     let age = age(last.updated_at, now);
     let is_new = is_now(last.updated_at, now);
+    let has_failed = last.agent_status == AgentStatus::Failed;
     match &last.trouble {
-        Some(trouble) if last.agent_status == AgentStatus::Failed => {
+        Some(trouble) if has_failed => {
             let brief = trouble.cause.said();
-            return match is_new {
+            match is_new {
                 true => brief,
-                false => format!("{brief}, {age} ago"),
-            };
+                false => say::home::told_ago(brief, age),
+            }
         }
-        _ if nothing_was_said(last) => return NOT_STARTED.to_owned(),
-        _ if last.agent_status == AgentStatus::Done => return age,
-        _ => {}
-    }
-    let how = status_label(last.agent_status);
-    match is_new {
-        true => format!("{how} now"),
-        false => format!("{how} {age} ago"),
+        _ if nothing_was_said(last) => say::signal::not_started().to_owned(),
+        _ if has_failed && is_new => say::home::failed_now().to_owned(),
+        _ if has_failed => say::home::failed_ago(age),
+        _ => age,
     }
 }
 
@@ -219,7 +211,7 @@ fn project_line(
         (Some(fault), _) => fault.headline().to_owned(),
         (None, Some(_)) if columns.leaf == Leaf::Plain => String::new(),
         (None, Some(last)) => last.title.clone(),
-        (None, None) => NOTHING_YET.to_owned(),
+        (None, None) => say::home::no_sessions_yet().to_owned(),
     };
     let ink = cx.theme().foreground;
     let shown = last.map(|last| last.id);
@@ -229,7 +221,7 @@ fn project_line(
     let resume = resumable.map(|last| {
         let resume = cockpit.clone();
         let button = Button::new(ids::home_resume(last))
-            .label(RESUME)
+            .label(say::session_menu::resume())
             .word(ink, cx)
             .tab_stop(here)
             .on_click(move |_, window, cx| {
@@ -241,7 +233,7 @@ fn project_line(
     let mend = fault.is_some().then(|| {
         let mender = cockpit.clone();
         Button::new(ids::home_mend(id))
-            .label(MEND)
+            .label(say::home::repair())
             .word(ink, cx)
             .tab_stop(here)
             .on_click(move |_, _, cx| {
@@ -252,7 +244,7 @@ fn project_line(
     let begin = (last.is_none() && fault.is_none()).then(|| {
         let begin = cockpit.clone();
         let button = Button::new(ids::home_begin(id))
-            .label(BEGIN)
+            .label(say::commands::new_session())
             .word(ink, cx)
             .on_click(move |_, window, cx| {
                 new_session::open(&begin, Some(id), window, cx);
@@ -343,7 +335,7 @@ mod tests {
         let mut last = TaskSession::new("Totals", "fix the total", "/work/shop");
         last.agent_status = AgentStatus::Failed;
         let after = |minutes| last.updated_at + TimeDelta::minutes(minutes);
-        assert_eq!(ended(&last, after(0)), "Failed now");
+        assert_eq!(ended(&last, after(0)), "Failed just now");
         assert_eq!(ended(&last, after(5)), "Failed 5m ago");
     }
 }
