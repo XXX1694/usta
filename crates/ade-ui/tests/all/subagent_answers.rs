@@ -108,11 +108,14 @@ fn an_answered_request_is_found_among_the_steps_of_its_subagent(cx: &mut TestApp
     live_for(ROW_STANDS, cx);
     settle(cx);
     assert!(bounds(cx, ids::subagent_denied(block)).is_none());
+    let row = bounds(cx, ids::allowed_command(card)).expect("words are under it, so it stays");
     let (head, text) = (
         bounds(cx, ids::subagent(block)).unwrap(),
         bounds(cx, ids::timeline_event(below)).unwrap(),
     );
-    assert!(text.top() - head.bottom() < px(24.), "no hole is left");
+    let (over, under) = (row.top() - head.bottom(), text.top() - row.bottom());
+    assert_eq!(over, under, "it stands in the middle");
+    assert!(under > px(0.) && under < px(24.), "no hole is left");
 
     cx.update(|window, cx| window.click(ids::subagent(block), cx));
     settle(cx);
@@ -135,14 +138,17 @@ fn an_answered_card_folds_where_it_stood(cx: &mut TestAppContext) {
         feed(&shell, cx, vec![BusEvent::Trace(Arc::new(answered))]);
         let hole = |cx: &mut VisualTestContext| {
             let head = bounds(cx, ids::subagent(block)).unwrap();
+            let row = bounds(cx, ids::allowed_command(request.id));
             let text = bounds(cx, ids::timeline_event(below)).unwrap();
-            text.top() - head.bottom()
+            let row = row.map_or(px(0.), |row| row.size.height);
+            text.top() - head.bottom() - row
         };
         let at_first = hole(cx);
         assert_eq!(at_first > px(60.), !is_still, "{at_first:?}");
         live_for(ROW_STANDS, cx);
         settle(cx);
-        assert!(hole(cx) < px(24.));
+        let two_gaps = px(26.);
+        assert_eq!(hole(cx), two_gaps, "one over the row and one under it");
     }
 }
 
@@ -158,7 +164,9 @@ fn a_block_says_that_something_was_denied(cx: &mut TestAppContext) {
     let head = bounds(cx, ids::subagent(block)).unwrap();
     let word = bounds(cx, ids::subagent_denied(block)).expect("the block says it");
     assert!(word.left() > head.left() && word.right() < head.right());
-    assert_eq!(rows(&shell, cx), 1);
+    let row = bounds(cx, ids::decided(request.id)).expect("the refusal stays in the feed");
+    assert!(row.top() >= head.bottom());
+    assert_eq!(rows(&shell, cx), 2);
 }
 
 #[gpui_kit::test]

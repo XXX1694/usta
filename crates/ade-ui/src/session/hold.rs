@@ -80,6 +80,20 @@ impl SessionView {
         self.hold.measures_once = true;
     }
 
+    pub(super) fn was_scrolled(&self, cx: &App) -> bool {
+        let seen = self.hold.measured.borrow().seen;
+        let Some((seen, anchor)) = seen.zip(self.hold.anchor) else {
+            return false;
+        };
+        match seen.key == anchor.key {
+            true => (seen.top - anchor.top).abs() > px(1.),
+            false => {
+                let mut told = self.told_items(cx).iter();
+                told.any(|item| item.key() == anchor.key)
+            }
+        }
+    }
+
     pub(super) fn stand_on(&mut self, foot: Foot) {
         if self.hold.stands != foot {
             self.hold_the_text();

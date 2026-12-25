@@ -2,7 +2,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, FollowMode, canvas, div};
+use gpui_kit::{AnyElement, App, Context, Div, canvas, div};
 
 use super::SessionView;
 use crate::ids;
@@ -15,8 +15,7 @@ const LATEST: &str = "Latest";
 
 impl SessionView {
     pub fn jump_to_latest(&mut self, cx: &mut Context<Self>) {
-        self.list.set_follow_mode(FollowMode::Tail);
-        self.list.scroll_to_end();
+        self.goes_to_the_end();
         cx.notify();
     }
 }

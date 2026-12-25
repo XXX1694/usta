@@ -11,7 +11,7 @@ use gpui_kit::{AnyElement, App, Context, Div, Pixels, Window, canvas, div};
 
 use super::SessionView;
 use super::items::{Place, Shape, body_of};
-use super::leaving::answer_shown;
+use super::leaving::{answer_shown, told_aloud};
 use super::sheet::Sheet;
 use crate::ids;
 use crate::motion::{self, Edge};
@@ -98,6 +98,9 @@ impl SessionView {
         self.arrivals
             .fresh
             .retain(|_, since| now.saturating_duration_since(*since) < timing::FRESH);
+        if item.awaits_user() {
+            self.makes_room_for_a_card();
+        }
         let is_plain = !item.awaits_user() && !item.is_subagent();
         if is_plain && !self.arrivals.has_room_for(item.key(), now) {
             return;
@@ -200,6 +203,8 @@ impl SessionView {
                 let tall = closed.tall - self.covered_since(closed.foot, cx);
                 let words = answer_shown(passed);
                 let edge = Edge { words, ..edge };
+                let word = self.decision_on(key, cx).map(|(_, word)| word.to_owned());
+                let body = told_aloud(key, word.unwrap_or_default(), body);
                 let look = self.fading_look(key, closed.since, cx);
                 return closing(edge, tall, place, self.sheet(), body, look, cx);
             }

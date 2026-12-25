@@ -146,7 +146,7 @@ impl SessionView {
             self.seek(Place::Drawing(drawing), cx);
         }
         if let Some(item_ix) = place {
-            self.list.pause_following_tail();
+            self.goes_elsewhere();
             self.list.scroll_to(ListOffset {
                 item_ix,
                 offset_in_item: px(0.),
