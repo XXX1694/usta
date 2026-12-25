@@ -1,0 +1,77 @@
+[[experiment]]
+id = "H-02"
+title = "The team by the size of the task"
+hypothesis = "A lead that makes a small change itself is not slower than Claude Code alone by more than a quarter and not dearer, and loses no case."
+tasks = ["usta-points", "usta-frozen", "usta-proof", "usta-slot"]
+usual = "after"
+tried = "after:size"
+beside = ["bare"]
+repeats = 3
+accept = [
+  { measure = "missed", against = "after", more = 2 },
+  { measure = "seconds", against = "bare", times = 1.25 },
+  { measure = "cost", against = "bare", times = 1.0 },
+]
+
+[[experiment]]
+id = "H-03"
+title = "No reviewer of its own for a small change"
+hypothesis = "One worker's change of up to about 150 lines outside the tests needs no second reader even where data can be lost: the lead reads it itself, every case holds and the lost line costs less than 2 dollars instead of 3.58."
+tasks = ["usta-slot", "rs-ledger"]
+usual = "after"
+tried = "after:small"
+repeats = 3
+shown = [
+  { measure = "reviewers", tasks = ["usta-slot"], of = "after", at_least = 2 },
+  { measure = "reviewers", tasks = ["usta-slot"], at_most = 1 },
+]
+accept = [
+  { measure = "missed", at_most = 0 },
+  { measure = "cost", tasks = ["usta-slot"], at_most = 2.0 },
+]
+
+[[experiment]]
+id = "H-05"
+title = "Medium effort for the workers"
+hypothesis = "A worker on Sonnet with medium effort loses no case and makes the work at least 15 percent cheaper or faster."
+tasks = ["py-six-parsers", "py-refactor", "usta-frozen"]
+usual = "after"
+tried = "after:light"
+repeats = 3
+accept = [{ measure = "missed", against = "after" }]
+either = [
+  { measure = "cost", against = "after", times = 0.85 },
+  { measure = "seconds", against = "after", times = 0.85 },
+]
+
+[[experiment]]
+id = "H-04"
+title = "The promises of the document before done"
+hypothesis = "A lead that goes through the promises one by one never says done when it is not, for at most a tenth more money."
+tasks = ["usta-proof", "usta-points"]
+usual = "after"
+tried = "after:promises"
+repeats = 3
+shown = [{ measure = "false_done", of = "after", at_least = 1 }]
+accept = [
+  { measure = "false_done", at_most = 0 },
+  { measure = "missed", against = "after" },
+  { measure = "cost", against = "after", times = 1.1 },
+]
+
+[[experiment]]
+id = "H-01"
+title = "Compaction at 200,000 tokens"
+hypothesis = "In four hard tasks of one session the last two lose nothing when the context was compacted at 200,000 tokens, and the session is not dearer. How much a long session saves was computed from real ones: 57 percent of what its context costs."
+tasks = ["usta-chain"]
+usual = "after"
+tried = "after:compact"
+repeats = 3
+shown = [
+  { measure = "never_compacted", at_most = 0 },
+  { measure = "never_compacted", of = "after", at_least = 3 },
+]
+accept = [
+  { measure = "missed", parts = ["usta-proof", "usta-slot"], against = "after", more = 2 },
+  { measure = "cost", against = "after", times = 1.15 },
+]

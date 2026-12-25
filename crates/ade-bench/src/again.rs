@@ -53,6 +53,7 @@ fn one(folder: &Path) -> Result<()> {
     );
     outcome.solved = verdict.solved;
     outcome.score = verdict.score;
+    outcome.parts = verdict.parts;
     outcome.wrong = verdict.wrong;
     fs::write(&result, serde_json::to_string_pretty(&outcome)?)?;
     Ok(())

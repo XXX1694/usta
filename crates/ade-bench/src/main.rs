@@ -1,19 +1,26 @@
 mod again;
 mod arguments;
 mod claude;
+mod experiment;
 mod files;
 mod host;
 mod judge;
 mod ledger;
+mod limits;
 mod outcome;
 mod probe;
 mod process;
+mod queue;
 mod report;
+mod room;
 mod runner;
 mod stream;
 mod task;
 mod told;
+mod trials;
 mod variant;
+mod verdict;
+mod window;
 
 use anyhow::Result;
 
@@ -24,6 +31,8 @@ fn main() -> Result<()> {
         Command::List => runner::list(),
         Command::Prove { tasks } => judge::prove(&tasks),
         Command::Run(plan) => runner::run(&plan),
+        Command::Window(window) => window::run(&window),
+        Command::Verdict { folder, only } => window::verdicts(&folder, &only),
         Command::Report { folder } => report::print(&folder),
         Command::Hooks { guard } => probe::hooks(&guard),
         Command::Soak { seconds, agents } => probe::soak(seconds, agents),

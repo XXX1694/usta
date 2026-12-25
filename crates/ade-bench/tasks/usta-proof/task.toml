@@ -3,8 +3,8 @@ kind = "audit"
 language = "rust"
 closed = false
 hard = true
-minutes = 40
-budget_usd = 8.0
+minutes = 60
+budget_usd = 12.0
 prompt = """
 The proof of my last task said that everything was proven, but the tests were red. The agent had run `cargo test 2>&1 | tail -4`: the exit code of that line is the one of `tail`, and the proof took it for the one of the tests.
 

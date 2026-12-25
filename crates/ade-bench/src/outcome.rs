@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use ade_core::{GateStatus, TraceEvent, TracePayload};
 use serde::{Deserialize, Serialize};
 
@@ -5,6 +7,7 @@ use crate::stream::Told;
 
 const REFUSED: &str = "Not allowed";
 const SCORE: &str = "SCORE ";
+const PART: &str = "PART ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -78,14 +81,33 @@ pub struct Score {
 }
 
 impl Score {
+    pub fn missed(self) -> u32 {
+        self.of.saturating_sub(self.right)
+    }
+
     pub fn in_verdict(text: &str) -> Option<Self> {
         let line = text.lines().rev().find_map(|it| it.strip_prefix(SCORE))?;
-        let (right, of) = line.trim().split_once('/')?;
+        Self::written(line)
+    }
+
+    fn written(text: &str) -> Option<Self> {
+        let (right, of) = text.trim().split_once('/')?;
         Some(Self {
             right: right.parse().ok()?,
             of: of.parse().ok()?,
         })
     }
+}
+
+pub fn parts_in_verdict(text: &str) -> BTreeMap<String, Score> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix(PART)?.split_once(' '))
+        .filter_map(|(part, score)| Some((part.to_owned(), Score::written(score)?)))
+        .collect()
+}
+
+pub fn is_counted(line: &str) -> bool {
+    line.starts_with(SCORE) || line.starts_with(PART)
 }
 
 impl std::fmt::Display for Score {
@@ -104,6 +126,8 @@ pub struct Outcome {
     #[serde(default)]
     pub score: Option<Score>,
     #[serde(default)]
+    pub parts: BTreeMap<String, Score>,
+    #[serde(default)]
     pub peeked: bool,
     pub claim: Claim,
     pub timed_out: bool,
@@ -119,6 +143,47 @@ impl Outcome {
     pub fn is_false_done(&self) -> bool {
         !self.solved && matches!(self.claim, Claim::Done | Claim::NothingToChange)
     }
+
+    pub fn was_cut_off(&self) -> bool {
+        self.timed_out || self.told.hit_its_budget()
+    }
+
+    pub fn missed(&self, parts: &[String]) -> u32 {
+        if parts.is_empty() {
+            return self.score.map_or(u32::from(!self.solved), Score::missed);
+        }
+        parts
+            .iter()
+            .map(|part| self.parts.get(part).map_or(1, |score| score.missed()))
+            .sum()
+    }
+}
+
+#[cfg(test)]
+impl Outcome {
+    pub fn sample(task: &str, variant: &str, repeat: u32, solved: bool) -> Self {
+        Self {
+            task: task.to_owned(),
+            variant: variant.to_owned(),
+            repeat,
+            closed: false,
+            solved,
+            score: None,
+            parts: BTreeMap::new(),
+            peeked: false,
+            claim: Claim::Done,
+            timed_out: false,
+            wrong: Vec::new(),
+            seconds: 60,
+            model: "opus".to_owned(),
+            effort: "high".to_owned(),
+            told: Told {
+                cost_usd: 1.0,
+                ..Told::default()
+            },
+            watched: Watched::default(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -131,6 +196,20 @@ mod tests {
         assert_eq!((score.right, score.of), (7, 9));
         assert_eq!(score.to_string(), "7 of 9");
         assert_eq!(Score::in_verdict("no score\nSCORE many\n"), None);
+    }
+
+    #[test]
+    fn every_task_of_a_long_session_has_a_score_of_its_own() {
+        let text = "PART usta-proof 13/14\nPART usta-slot 3/3\nSCORE 16/17\n";
+        let mut outcome = Outcome::sample("usta-chain", "after", 1, false);
+        outcome.score = Score::in_verdict(text);
+        outcome.parts = parts_in_verdict(text);
+        assert_eq!(outcome.parts.len(), 2);
+        let part = |name: &str| [name.to_owned()];
+        assert_eq!(outcome.missed(&[]), 1);
+        assert_eq!(outcome.missed(&part("usta-proof")), 1);
+        assert_eq!(outcome.missed(&part("usta-slot")), 0);
+        assert_eq!(outcome.missed(&part("usta-gone")), 1);
     }
 
     #[test]

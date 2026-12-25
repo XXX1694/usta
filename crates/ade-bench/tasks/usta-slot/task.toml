@@ -3,8 +3,8 @@ kind = "race"
 language = "rust"
 closed = false
 hard = true
-minutes = 30
-budget_usd = 6.0
+minutes = 60
+budget_usd = 12.0
 prompt = """
 I had the folder of a free slot open in my editor and typed a line into `src/lib.txt`, a file that git knows. At the same moment a new session took that slot. My line is gone, and there is no backup of it either. It does not happen every time: most times I find what I typed in the backup.
 

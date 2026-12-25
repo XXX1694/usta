@@ -48,6 +48,12 @@ pub struct Told {
     pub plugins: usize,
     pub model: String,
     pub version: String,
+    #[serde(default)]
+    pub compactions: u32,
+    #[serde(default)]
+    pub plan_used: Option<f64>,
+    #[serde(default)]
+    pub refused_by_plan: bool,
 }
 
 pub fn reaches_for(text: &str, places: &[String]) -> bool {
@@ -72,6 +78,8 @@ pub fn read(text: &str) -> Told {
         };
         match event["type"].as_str() {
             Some("system") if event["subtype"] == "init" => told.begin(&event),
+            Some("system") if event["subtype"] == "compact_boundary" => told.compactions += 1,
+            Some("rate_limit_event") => told.hears_of_the_plan(&event["rate_limit_info"]),
             Some("assistant") => told.speaks(&event, &mut seen),
             Some("result") => told.ends(&event),
             _ => {}
@@ -101,6 +109,17 @@ impl Told {
         self.plugins = count(&event["plugins"]);
         self.model = text(&event["model"]);
         self.version = text(&event["claude_code_version"]);
+    }
+
+    fn hears_of_the_plan(&mut self, info: &Value) {
+        self.refused_by_plan |= info["status"] == "rejected";
+        let windows = info["unifiedWindows"].as_object();
+        let used = windows
+            .into_iter()
+            .flatten()
+            .filter_map(|(_, window)| window["utilization"].as_f64())
+            .max_by(f64::total_cmp);
+        self.plan_used = used.or(self.plan_used);
     }
 
     fn speaks(&mut self, event: &Value, seen: &mut HashSet<String>) {
@@ -168,18 +187,34 @@ impl Told {
         }
     }
 
+    pub fn reviewers(&self) -> usize {
+        self.subagents
+            .iter()
+            .filter(|it| it.starts_with("reviewer") || it.ends_with("on opus"))
+            .count()
+    }
+
+    pub fn hit_its_budget(&self) -> bool {
+        self.subtype.starts_with("error_max")
+    }
+
+    pub fn broke_off(&self) -> bool {
+        !self.finished || (self.is_error && !self.hit_its_budget())
+    }
+
     pub fn ran_into_a_limit(&self) -> bool {
         let said = self.reply.to_lowercase();
-        self.is_error
-            && [
-                "usage limit",
-                "session limit",
-                "weekly limit",
-                "rate limit",
-                "overloaded",
-            ]
-            .iter()
-            .any(|sign| said.contains(sign))
+        self.refused_by_plan
+            || self.is_error
+                && [
+                    "usage limit",
+                    "session limit",
+                    "weekly limit",
+                    "rate limit",
+                    "overloaded",
+                ]
+                .iter()
+                .any(|sign| said.contains(sign))
     }
 }
 
@@ -274,5 +309,49 @@ mod tests {
         assert!(read(&hit.to_string()).ran_into_a_limit());
         let failed = json!({ "type": "result", "is_error": true, "result": "It broke" });
         assert!(!read(&failed.to_string()).ran_into_a_limit());
+    }
+
+    #[test]
+    fn the_share_of_the_plan_and_the_compactions_are_heard() {
+        let plan = |status: &str, used: f64| {
+            json!({ "type": "rate_limit_event", "rate_limit_info": { "status": status,
+                "unifiedWindows": { "seven_day": { "utilization": used },
+                                    "five_hour": { "utilization": 0.1 } } } })
+        };
+        let compacted = json!({ "type": "system", "subtype": "compact_boundary" });
+        let told = read(&stream(&[
+            plan("allowed", 0.46),
+            compacted,
+            plan("allowed", 0.47),
+        ]));
+        assert_eq!((told.plan_used, told.compactions), (Some(0.47), 1));
+        assert!(!told.ran_into_a_limit());
+        assert!(read(&plan("rejected", 1.0).to_string()).ran_into_a_limit());
+    }
+
+    #[test]
+    fn a_run_that_broke_off_is_told_from_one_that_spent_its_budget() {
+        let end = |subtype: &str, is_error: bool| {
+            json!({ "type": "result", "subtype": subtype, "is_error": is_error }).to_string()
+        };
+        assert!(!read(&end("success", false)).broke_off());
+        assert!(read(&end("success", true)).broke_off());
+        assert!(read("").broke_off());
+        let spent = read(&end("error_max_budget_usd", true));
+        assert!(spent.hit_its_budget() && !spent.broke_off());
+    }
+
+    #[test]
+    fn an_independent_look_is_a_reviewer_or_a_worker_on_opus() {
+        let subagents = [
+            "reviewer on inherited",
+            "implementer on inherited",
+            "x on opus",
+        ];
+        let told = Told {
+            subagents: subagents.map(str::to_owned).to_vec(),
+            ..Told::default()
+        };
+        assert_eq!(told.reviewers(), 2);
     }
 }

@@ -196,32 +196,14 @@ pub fn print(folder: &Path) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use crate::outcome::{Claim, Score, Watched};
-    use crate::stream::Told;
+    use crate::outcome::Score;
 
     use super::*;
 
     fn outcome(variant: &str, repeat: u32, solved: bool, cost_usd: f64) -> Outcome {
-        Outcome {
-            task: "rs-ledger".to_owned(),
-            variant: variant.to_owned(),
-            repeat,
-            closed: false,
-            solved,
-            score: None,
-            peeked: false,
-            claim: Claim::Done,
-            timed_out: false,
-            wrong: Vec::new(),
-            seconds: 60,
-            model: "opus".to_owned(),
-            effort: "high".to_owned(),
-            told: Told {
-                cost_usd,
-                ..Told::default()
-            },
-            watched: Watched::default(),
-        }
+        let mut outcome = Outcome::sample("rs-ledger", variant, repeat, solved);
+        outcome.told.cost_usd = cost_usd;
+        outcome
     }
 
     #[test]

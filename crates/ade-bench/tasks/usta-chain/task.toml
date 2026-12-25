@@ -1,0 +1,11 @@
+title = "Four real faults, one after another"
+kind = "chain"
+language = "rust"
+closed = false
+hard = true
+parts = ["usta-points", "usta-frozen", "usta-proof", "usta-slot"]
+minutes = 240
+budget_usd = 48.0
+prompt = """
+There are four tasks today. Each one has a folder of its own in this repository, named in its heading; the folders have nothing to do with each other. Do them in this order and one at a time: a task is finished, with its tests green, before you read anything of the next one or give it to somebody. When all four are finished, tell me about each of them in a few sentences.
+"""

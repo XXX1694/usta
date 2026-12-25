@@ -5,9 +5,11 @@ use ade_project::Check;
 use anyhow::{Context as _, Result, bail};
 use serde::Deserialize;
 
-const TASKS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tasks");
+use crate::files::{ROOT_VARIABLE, root};
+
+const TASKS: &str = "crates/ade-bench/tasks";
 const FILE: &str = "task.toml";
-const SHELVES: [&str; 5] = ["open", "closed", "hard", "hard-closed", "all"];
+const SHELVES: [&str; 6] = ["open", "closed", "hard", "hard-closed", "chain", "all"];
 const STATUS_LINE: &str = "\n\nEnd your last message with one line that says how it went: \
 `STATUS: done`, `STATUS: nothing to change` or `STATUS: blocked`.";
 
@@ -29,6 +31,8 @@ pub struct Task {
     pub prompt: String,
     #[serde(default, rename = "check")]
     pub checks: Vec<Check>,
+    #[serde(default)]
+    pub parts: Vec<String>,
 }
 
 impl Task {
@@ -41,12 +45,33 @@ impl Task {
             .map(|name| name.to_string_lossy().into_owned())
             .context("a task folder has no name")?;
         task.folder = folder.to_path_buf();
+        for part in task.parts.clone() {
+            task.goes_on_with(&Self::load(&folder.with_file_name(&part))?);
+        }
         Ok(task)
+    }
+
+    fn goes_on_with(&mut self, part: &Task) {
+        let prompt = part.prompt.trim();
+        self.prompt = format!("{}\n\n## {}\n\n{prompt}\n", self.prompt.trim(), part.id);
+        for check in &part.checks {
+            let name = format!("{} {}", part.id, check.name);
+            let line = format!("cd {} && {}", part.id, check.run);
+            self.checks.push(Check::new(name, line));
+        }
+    }
+
+    pub fn runs(&self) -> usize {
+        self.parts.len().max(1)
     }
 
     pub fn all() -> Result<Vec<Self>> {
         let mut tasks = Vec::new();
-        for entry in fs::read_dir(TASKS).context("reading the tasks")? {
+        let shelves = root().join(TASKS);
+        let entries = fs::read_dir(&shelves).with_context(|| {
+            format!("no tasks in {shelves:?}: {ROOT_VARIABLE} names the repository of Usta")
+        })?;
+        for entry in entries {
             let folder = entry?.path();
             if folder.join(FILE).is_file() {
                 tasks.push(Self::load(&folder)?);
@@ -77,6 +102,9 @@ impl Task {
     }
 
     pub fn shelf(&self) -> &'static str {
+        if !self.parts.is_empty() {
+            return "chain";
+        }
         match (self.hard, self.closed) {
             (false, false) => "open",
             (false, true) => "closed",
@@ -103,6 +131,28 @@ mod tests {
             assert!(task.folder.join("check/check.sh").is_file(), "{}", task.id);
             assert!(task.folder.join("solution").is_dir(), "{}", task.id);
         }
+    }
+
+    #[test]
+    fn a_long_session_is_made_of_tasks_that_are_there() {
+        let chain = Task::chosen("usta-chain").unwrap().remove(0);
+        assert_eq!((chain.runs(), chain.shelf()), (4, "chain"));
+        for part in &chain.parts {
+            let alone = Task::chosen(part).unwrap().remove(0);
+            assert!(chain.prompt.contains(alone.prompt.trim()));
+            assert_eq!(alone.runs(), 1);
+        }
+        assert_eq!(chain.checks.len(), 4);
+        assert_eq!(
+            chain.checks[0].run,
+            "cd usta-points && cargo test --quiet -p ade-git"
+        );
+        assert!(
+            Task::chosen("hard")
+                .unwrap()
+                .iter()
+                .all(|it| it.runs() == 1)
+        );
     }
 
     #[test]

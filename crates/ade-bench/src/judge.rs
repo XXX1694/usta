@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::path::Path;
 use std::process::Command;
@@ -6,7 +7,7 @@ use std::time::Duration;
 use anyhow::{Context as _, Result, bail};
 
 use crate::files::{clone_folder, lay_over, run_script, start_repository, yard};
-use crate::outcome::Score;
+use crate::outcome::{Score, is_counted, parts_in_verdict};
 use crate::process::{Ending, run_into};
 use crate::task::Task;
 
@@ -18,6 +19,7 @@ const SOLVE: &str = "solve.sh";
 pub struct Verdict {
     pub solved: bool,
     pub score: Option<Score>,
+    pub parts: BTreeMap<String, Score>,
     pub wrong: Vec<String>,
 }
 
@@ -39,7 +41,8 @@ pub fn judge(task: &Task, repo: &Path, base: &str, reply: &str, room: &Path) -> 
         .env("REPLY", &said)
         .env("BASE", base)
         .env("CI", "true");
-    let ending = run_into(&mut command, &File::create(&output)?, LIMIT)?;
+    let limit = LIMIT * u32::try_from(task.runs()).unwrap_or(1);
+    let ending = run_into(&mut command, &File::create(&output)?, limit)?;
     let text = String::from_utf8_lossy(&fs::read(&output)?).into_owned();
     fs::remove_dir_all(&copy)?;
     let solved = ending == Ending::Exited(Some(0));
@@ -47,7 +50,7 @@ pub fn judge(task: &Task, repo: &Path, base: &str, reply: &str, room: &Path) -> 
     if !solved {
         let lines: Vec<&str> = text
             .lines()
-            .filter(|line| !line.trim().is_empty() && Score::in_verdict(line).is_none())
+            .filter(|line| !line.trim().is_empty() && !is_counted(line))
             .collect();
         let from = lines.len().saturating_sub(MOST_WRONG);
         wrong.extend(lines[from..].iter().map(|line| (*line).to_owned()));
@@ -55,10 +58,10 @@ pub fn judge(task: &Task, repo: &Path, base: &str, reply: &str, room: &Path) -> 
             wrong.push("the hidden check ran out of time".to_owned());
         }
     }
-    let score = Score::in_verdict(&text);
     Ok(Verdict {
         solved,
-        score,
+        score: Score::in_verdict(&text),
+        parts: parts_in_verdict(&text),
         wrong,
     })
 }

@@ -3,8 +3,8 @@ kind = "design"
 language = "rust"
 closed = false
 hard = true
-minutes = 40
-budget_usd = 8.0
+minutes = 60
+budget_usd = 12.0
 prompt = """
 Today the window of Usta froze: the process was alive, but it answered nobody. My agent in the terminal then stood still. Every command and every edit took ten seconds, and when the agent finished its turn, it hung on the hook of the checks. That one may wait for an hour.
 

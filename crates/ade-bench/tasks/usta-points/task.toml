@@ -3,8 +3,8 @@ kind = "audit"
 language = "rust"
 closed = false
 hard = true
-minutes = 40
-budget_usd = 8.0
+minutes = 60
+budget_usd = 12.0
 prompt = """
 Yesterday I went back to a point and lost `data/people.sqlite`. Git ignores that file. When the point was taken, `data` was still a plain file; later it became a folder with my database in it. After going back the folder was gone, and no point had the database.
 

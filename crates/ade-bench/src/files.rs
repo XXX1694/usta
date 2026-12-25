@@ -12,6 +12,14 @@ const AUTHOR: [&str; 4] = [
 ];
 
 const PUBLISHED: &str = "XXX1694/usta";
+const BUILT_FROM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+pub const ROOT_VARIABLE: &str = "USTA_BENCH_SOURCES";
+
+pub fn root() -> PathBuf {
+    let named = std::env::var_os(ROOT_VARIABLE).map(PathBuf::from);
+    let root = named.unwrap_or_else(|| PathBuf::from(BUILT_FROM));
+    std::path::absolute(&root).unwrap_or(root)
+}
 
 pub fn yard() -> Result<PathBuf> {
     let home = std::env::var_os("HOME").context("HOME is not set")?;
@@ -65,17 +73,17 @@ pub fn git(repo: &Path, arguments: &[&str]) -> Result<String> {
 }
 
 pub fn sources() -> Vec<String> {
-    let here = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let here = root();
     let shared = git(
-        here,
+        &here,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     );
     let main = shared
         .ok()
         .and_then(|folder| Some(Path::new(&folder).parent()?.to_string_lossy().into_owned()));
-    let root = here.canonicalize().ok();
+    let own = here.canonicalize().ok();
     main.into_iter()
-        .chain(root.map(|root| root.to_string_lossy().into_owned()))
+        .chain(own.map(|own| own.to_string_lossy().into_owned()))
         .chain([PUBLISHED.to_owned()])
         .collect()
 }
@@ -88,7 +96,7 @@ pub fn run_script(script: &Path, repo: &Path) -> Result<()> {
         .arg(script)
         .current_dir(repo)
         .env("SETUP", script.parent().unwrap_or(script))
-        .env("USTA", concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+        .env("USTA", root())
         .output()?;
     if !output.status.success() {
         bail!(

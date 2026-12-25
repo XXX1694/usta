@@ -3,31 +3,42 @@ use std::path::PathBuf;
 use anyhow::{Context as _, Result, bail};
 
 use crate::host::Hosted;
+use crate::queue::Settings;
 use crate::runner::Plan;
+use crate::trials::Trials;
 use crate::variant::Variant;
+use crate::window::Window;
 
 pub const HELP: &str = "\
 ade-bench measures how the harness of Usta helps Claude Code.
 
   ade-bench list
   ade-bench prove [task,...]
-  ade-bench run --out <folder> [--tasks open|closed|hard|hard-closed|all|id,...] [--repeat 2]
+  ade-bench window --out <folder> [--only H-02,H-03] [--repeat <rounds>] [shared options]
+  ade-bench verdict <folder> [H-02,...]   what the runs say about the thresholds of window.toml
+  ade-bench run --out <folder> [--tasks open|closed|hard|hard-closed|chain|all|id,...] [--repeat 2]
                 [--variants bare,before,after,after:<trial>+<trial>]
-                [--before <ade-bench built from the old commit>]
-                [--model opus] [--effort high] [--parallel 3] [--with-plugins]
+                [--before <ade-bench built from the old commit>] [shared options]
   ade-bench report <folder>
   ade-bench again <folder>            judge finished runs again after a check was put right
   ade-bench hooks [guard]           how long a hook holds the agent
   ade-bench told <folder> <check>   what the agent hears of a check that fails
   ade-bench soak [seconds] [agents] whether memory, files or threads grow
 
-`run` skips what the folder already holds, so an interrupted run goes on.
+Shared options: [--model opus] [--effort high] [--parallel 3] [--plan-most 90] [--with-plugins] [--dry]
+Trials: size, small, promises, light, compact, teams, map, lean
+
+`window` and `run` skip what the folder already holds, so an interrupted run goes on.
+A file named stop in the folder lets the runs that are under way finish and begins no other.
+USTA_BENCH_SOURCES names the repository of Usta when the program was built somewhere else.
+USTA_BENCH_MOST_RUNS is how many live runs live-runs.log beside the folder may count.
 ";
 
 const MODEL: &str = "opus";
 const EFFORT: &str = "high";
 const REPEATS: u32 = 2;
 const PARALLEL: usize = 3;
+const PLAN_MOST: u32 = 90;
 const GUARD: &str = "guard";
 const SOAK_SECONDS: u64 = 60;
 const SOAK_AGENTS: u64 = 15;
@@ -38,6 +49,8 @@ pub enum Command {
     List,
     Prove { tasks: Vec<String> },
     Run(Plan),
+    Window(Window),
+    Verdict { folder: PathBuf, only: Vec<String> },
     Report { folder: PathBuf },
     Hooks { guard: String },
     Soak { seconds: u64, agents: usize },
@@ -73,6 +86,11 @@ pub fn parse(words: impl Iterator<Item = String>) -> Result<Command> {
             tasks: words.0.next().map(|text| listed(&text)).unwrap_or_default(),
         }),
         "run" => run(words).map(Command::Run),
+        "window" => window(words).map(Command::Window),
+        "verdict" => Ok(Command::Verdict {
+            folder: words.value("verdict")?.into(),
+            only: words.0.next().map(|text| listed(&text)).unwrap_or_default(),
+        }),
         "report" => Ok(Command::Report {
             folder: words.value("report")?.into(),
         }),
@@ -97,41 +115,87 @@ pub fn parse(words: impl Iterator<Item = String>) -> Result<Command> {
     }
 }
 
-fn run(mut words: Words<impl Iterator<Item = String>>) -> Result<Plan> {
-    let mut out = None;
-    let mut before = None;
-    let mut variants = "bare,before,after".to_owned();
-    let mut plan = Plan {
+fn usual() -> Settings {
+    Settings {
         out: PathBuf::new(),
-        tasks: "open".to_owned(),
-        variants: Vec::new(),
-        repeats: REPEATS,
         model: MODEL.to_owned(),
         effort: EFFORT.to_owned(),
         parallel: PARALLEL,
         with_plugins: false,
-    };
+        plan_most: PLAN_MOST,
+        dry: false,
+    }
+}
+
+fn shared<I>(settings: &mut Settings, flag: &str, words: &mut Words<I>) -> Result<()>
+where
+    I: Iterator<Item = String>,
+{
+    match flag {
+        "--out" => settings.out = words.value(flag)?.into(),
+        "--model" => settings.model = words.value(flag)?,
+        "--effort" => settings.effort = words.value(flag)?,
+        "--parallel" => {
+            settings.parallel = words.value(flag)?.parse::<usize>()?.clamp(1, MOST_AT_ONCE);
+        }
+        "--plan-most" => settings.plan_most = words.value(flag)?.parse()?,
+        "--with-plugins" => settings.with_plugins = true,
+        "--dry" => settings.dry = true,
+        other => bail!("unknown option {other}\n\n{HELP}"),
+    }
+    Ok(())
+}
+
+fn somewhere(settings: Settings) -> Result<Settings> {
+    if settings.out.as_os_str().is_empty() {
+        bail!("--out <folder> is missing");
+    }
+    Ok(settings)
+}
+
+fn run(mut words: Words<impl Iterator<Item = String>>) -> Result<Plan> {
+    let mut before = None;
+    let mut variants = "bare,before,after".to_owned();
+    let mut tasks = "open".to_owned();
+    let mut repeats = REPEATS;
+    let mut settings = usual();
     while let Some(flag) = words.0.next() {
         match flag.as_str() {
-            "--out" => out = Some(PathBuf::from(words.value(&flag)?)),
             "--before" => before = Some(PathBuf::from(words.value(&flag)?)),
             "--variants" => variants = words.value(&flag)?,
-            "--tasks" => plan.tasks = words.value(&flag)?,
-            "--repeat" => plan.repeats = words.value(&flag)?.parse()?,
-            "--model" => plan.model = words.value(&flag)?,
-            "--effort" => plan.effort = words.value(&flag)?,
-            "--parallel" => plan.parallel = words.value(&flag)?.parse()?,
-            "--with-plugins" => plan.with_plugins = true,
-            other => bail!("unknown option {other}\n\n{HELP}"),
+            "--tasks" => tasks = words.value(&flag)?,
+            "--repeat" => repeats = words.value(&flag)?.parse()?,
+            _ => shared(&mut settings, &flag, &mut words)?,
         }
     }
-    plan.out = out.context("run needs --out <folder>")?;
-    plan.parallel = plan.parallel.clamp(1, MOST_AT_ONCE);
-    plan.variants = listed(&variants)
+    let variants = listed(&variants)
         .iter()
         .map(|name| Variant::named(name, before.as_deref()))
         .collect::<Result<_>>()?;
-    Ok(plan)
+    Ok(Plan {
+        tasks,
+        variants,
+        repeats,
+        settings: somewhere(settings)?,
+    })
+}
+
+fn window(mut words: Words<impl Iterator<Item = String>>) -> Result<Window> {
+    let mut only = Vec::new();
+    let mut repeats = None;
+    let mut settings = usual();
+    while let Some(flag) = words.0.next() {
+        match flag.as_str() {
+            "--only" => only = listed(&words.value(&flag)?),
+            "--repeat" => repeats = Some(words.value(&flag)?.parse()?),
+            _ => shared(&mut settings, &flag, &mut words)?,
+        }
+    }
+    Ok(Window {
+        only,
+        repeats,
+        settings: somewhere(settings)?,
+    })
 }
 
 fn host(mut words: Words<impl Iterator<Item = String>>) -> Result<Hosted> {
@@ -143,7 +207,7 @@ fn host(mut words: Words<impl Iterator<Item = String>>) -> Result<Hosted> {
             "--task" => hosted.task = words.value(&flag)?.into(),
             "--model" => hosted.model = words.value(&flag)?,
             "--effort" => hosted.effort = words.value(&flag)?,
-            "--trials" => hosted.trials = listed(&words.value(&flag)?),
+            "--trials" => hosted.trials = Trials::named(listed(&words.value(&flag)?))?,
             other => bail!("unknown option {other}"),
         }
     }
@@ -188,10 +252,24 @@ mod tests {
         let Ok(Command::Run(plan)) = parsed(line) else {
             panic!("not a run");
         };
-        assert_eq!(plan.parallel, 3);
+        assert_eq!(plan.settings.parallel, 3);
         assert_eq!(plan.repeats, 2);
         let names: Vec<_> = plan.variants.iter().map(|it| it.name.as_str()).collect();
         assert_eq!(names, ["bare", "before"]);
+    }
+
+    #[test]
+    fn a_window_takes_its_experiments_and_the_shared_options() {
+        let line = "window --out /tmp/x --only H-02,H-03 --plan-most 70 --dry --repeat 1";
+        let Ok(Command::Window(window)) = parsed(line) else {
+            panic!("not a window");
+        };
+        assert_eq!(window.only, ["H-02", "H-03"]);
+        assert_eq!(window.repeats, Some(1));
+        assert!(window.settings.dry);
+        assert_eq!(window.settings.plan_most, 70);
+        assert!(parsed("window --only H-02").is_err());
+        assert!(parsed("window --out /tmp/x --tasks hard").is_err());
     }
 
     #[test]

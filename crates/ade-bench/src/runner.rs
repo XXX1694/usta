@@ -1,51 +1,36 @@
 use std::fs::{self, File};
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::path::{Path, PathBuf};
+use std::io::{BufRead as _, BufReader};
+use std::path::Path;
 use std::process::{ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, Result, bail};
 
 use crate::claude::{Agent, Launch};
-use crate::files::{clone_folder, git, sources, start_repository, yard};
+use crate::files::{clone_folder, git, sources, start_repository};
 use crate::host::TRACE;
 use crate::judge::judge;
 use crate::ledger::Ledger;
+use crate::limits::{Halt, Limits};
 use crate::outcome::{Claim, Outcome, Watched};
 use crate::process::{Ending, Group, run_into};
+use crate::queue::{Job, Settings, work};
 use crate::report;
+use crate::room::Room;
 use crate::stream;
 use crate::task::Task;
 use crate::variant::Variant;
 
 pub const RESULT: &str = "result.json";
 pub const CHANGE: &str = "change.diff";
+const HOST_LOG: &str = "host.log";
 
 #[derive(Clone, Debug)]
 pub struct Plan {
-    pub out: PathBuf,
     pub tasks: String,
     pub variants: Vec<Variant>,
     pub repeats: u32,
-    pub model: String,
-    pub effort: String,
-    pub parallel: usize,
-    pub with_plugins: bool,
-}
-
-struct Job {
-    task: Task,
-    variant: Variant,
-    repeat: u32,
-    folder: PathBuf,
-}
-
-impl Job {
-    fn name(&self) -> String {
-        format!("{} {} #{}", self.task.id, self.variant.name, self.repeat)
-    }
+    pub settings: Settings,
 }
 
 pub fn list() -> Result<()> {
@@ -59,64 +44,30 @@ pub fn list() -> Result<()> {
     Ok(())
 }
 
-fn jobs(plan: &Plan) -> Result<Vec<Job>> {
+pub fn run(plan: &Plan) -> Result<()> {
+    let settings = settled(&plan.settings)?;
     let tasks = Task::chosen(&plan.tasks)?;
     let mut jobs = Vec::new();
     for repeat in 1..=plan.repeats {
         for task in &tasks {
             for variant in &plan.variants {
-                let name = format!("{}--{}--{repeat}", task.id, variant.folder_name());
-                let folder = plan.out.join(name);
-                if folder.join(RESULT).is_file() {
-                    continue;
-                }
-                jobs.push(Job {
-                    task: task.clone(),
-                    variant: variant.clone(),
-                    repeat,
-                    folder,
-                });
+                jobs.push(Job::of(&settings.out, task, variant, repeat));
             }
         }
     }
-    Ok(jobs)
+    work(&settings, jobs)?;
+    if settings.dry {
+        return Ok(());
+    }
+    report::print(&settings.out)
 }
 
-pub fn run(plan: &Plan) -> Result<()> {
-    fs::create_dir_all(&plan.out)?;
-    let out = plan.out.canonicalize()?;
-    let plan = &Plan {
-        out: out.clone(),
-        ..plan.clone()
-    };
-    let jobs = jobs(plan)?;
-    let ledger = Ledger::beside(&out);
-    println!(
-        "{} runs to go, {} live runs so far",
-        jobs.len(),
-        ledger.used()
-    );
-    let next = AtomicUsize::new(0);
-    let stopped = AtomicBool::new(false);
-    thread::scope(|scope| {
-        for _ in 0..plan.parallel.min(jobs.len()) {
-            scope.spawn(|| {
-                while !stopped.load(Ordering::Relaxed) {
-                    let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) else {
-                        break;
-                    };
-                    if let Err(error) = one(plan, job, &ledger) {
-                        println!("{}: {error:#}", job.name());
-                        stopped.store(true, Ordering::Relaxed);
-                    }
-                }
-            });
-        }
-    });
-    if stopped.load(Ordering::Relaxed) {
-        bail!("stopped early; start the same command again to go on");
-    }
-    report::print(&out)
+pub fn settled(settings: &Settings) -> Result<Settings> {
+    fs::create_dir_all(&settings.out)?;
+    Ok(Settings {
+        out: settings.out.canonicalize()?,
+        ..settings.clone()
+    })
 }
 
 struct Usta {
@@ -126,7 +77,7 @@ struct Usta {
 }
 
 impl Usta {
-    fn open(program: &Path, plan: &Plan, job: &Job, repo: &Path, home: &Path) -> Result<Self> {
+    fn open(program: &Path, plan: &Settings, job: &Job, repo: &Path, home: &Path) -> Result<Self> {
         fs::create_dir_all(home)?;
         let mut command = Command::new(program);
         command
@@ -141,7 +92,7 @@ impl Usta {
             .args(["--trials", &job.variant.trials.join(",")])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(File::create(home.join("host.log"))?);
+            .stderr(File::create(home.join(HOST_LOG))?);
         let mut group = Group::spawn(&mut command)?;
         let stdin = group.child().stdin.take();
         let stdout = group.child().stdout.take().context("the host is mute")?;
@@ -162,13 +113,24 @@ impl Usta {
     }
 }
 
-fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
-    let name = format!(
-        "{}-{}",
-        std::process::id(),
-        job.name().replace([' ', '#', ':', '+'], "-")
-    );
-    let room = yard()?.join(name);
+pub fn one(settings: &Settings, job: &Job, ledger: &Ledger, limits: &Limits) -> Result<String> {
+    let room = Room::named(&job.name().replace([' ', '#', ':', '+'], "-"))?;
+    let ran = in_room(settings, job, ledger, limits, room.path());
+    let log = room.path().join("usta").join(HOST_LOG);
+    if ran.is_err() && log.is_file() {
+        fs::create_dir_all(&job.folder)?;
+        fs::copy(log, job.folder.join(HOST_LOG))?;
+    }
+    ran
+}
+
+fn in_room(
+    settings: &Settings,
+    job: &Job,
+    ledger: &Ledger,
+    limits: &Limits,
+    room: &Path,
+) -> Result<String> {
     let repo = room.join("repo");
     let home = room.join("usta");
     let base = start_repository(&job.task.folder, &repo)?;
@@ -176,13 +138,13 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
         .variant
         .host
         .as_deref()
-        .map(|program| Usta::open(program, plan, job, &repo, &home))
+        .map(|program| Usta::open(program, settings, job, &repo, &home))
         .transpose()?;
     let agent = Agent {
-        model: &plan.model,
-        effort: &plan.effort,
+        model: &settings.model,
+        effort: &settings.effort,
         budget_usd: job.task.budget_usd,
-        with_plugins: plan.with_plugins,
+        with_plugins: settings.with_plugins,
     };
     let launch = usta
         .as_ref()
@@ -191,7 +153,7 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     let mut command = agent.command(&repo, &job.task.told(), &launch);
     fs::create_dir_all(&job.folder)?;
     let said = job.folder.join("stream.jsonl");
-    let number = ledger.spend(&job.name())?;
+    let number = ledger.spend(&job.name(), job.task.runs())?;
     println!("{number:>3}  {} started", job.name());
     let started = Instant::now();
     let limit = Duration::from_secs(job.task.minutes * 60);
@@ -202,10 +164,15 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
     }
     let heard = String::from_utf8_lossy(&fs::read(&said)?).into_owned();
     let told = stream::read(&heard);
+    limits.heard(told.plan_used);
     if told.ran_into_a_limit() {
-        bail!("the plan has run out: {}", told.reply);
+        bail!(Halt(format!("the plan has run out: {}", told.reply)));
     }
-    let verdict = judge(&job.task, &repo, &base, &told.reply, &room)?;
+    let timed_out = ending == Ending::TimedOut;
+    if !timed_out && told.broke_off() {
+        bail!("claude broke off: {} {}", told.subtype, told.reply);
+    }
+    let verdict = judge(&job.task, &repo, &base, &told.reply, room)?;
     let _ = git(&repo, &["add", "--all", "--intent-to-add"]);
     let change = git(&repo, &["diff", &base, "--", ".", ":!.claude"]).unwrap_or_default();
     fs::write(job.folder.join(CHANGE), change)?;
@@ -222,31 +189,38 @@ fn one(plan: &Plan, job: &Job, ledger: &Ledger) -> Result<()> {
         closed: job.task.closed,
         solved: verdict.solved,
         score: verdict.score,
+        parts: verdict.parts,
         peeked: job.task.hard && stream::reaches_for(&heard, &sources()),
         claim: Claim::in_reply(&told.reply),
-        timed_out: ending == Ending::TimedOut,
+        timed_out,
         wrong: verdict.wrong,
         seconds,
-        model: plan.model.clone(),
-        effort: plan.effort.clone(),
+        model: settings.model.clone(),
+        effort: settings.effort.clone(),
         told,
         watched: Watched::in_trace(&trace),
     };
-    let mut file = File::create(job.folder.join(RESULT))?;
-    file.write_all(serde_json::to_string_pretty(&outcome)?.as_bytes())?;
-    fs::remove_dir_all(&room)?;
-    println!(
-        "{number:>3}  {} {}{} in {seconds} s for ${:.2}",
-        job.name(),
-        if outcome.solved {
-            "solved"
-        } else {
-            "NOT solved"
-        },
-        outcome
-            .score
-            .map_or_else(String::new, |score| format!(", {score}")),
-        outcome.told.cost_usd
-    );
-    Ok(())
+    let draft = job.folder.join("result.draft");
+    fs::write(&draft, serde_json::to_string_pretty(&outcome)?)?;
+    fs::rename(&draft, job.folder.join(RESULT))?;
+    Ok(format!("{number:>3}  {} {}", job.name(), summary(&outcome)))
+}
+
+fn summary(outcome: &Outcome) -> String {
+    let solved = if outcome.solved {
+        "solved"
+    } else {
+        "NOT solved"
+    };
+    let score = outcome
+        .score
+        .map_or_else(String::new, |score| format!(", {score}"));
+    let plan = outcome
+        .told
+        .plan_used
+        .map_or_else(String::new, |used| format!(", plan {:.0} %", used * 100.0));
+    format!(
+        "{solved}{score} in {} s for ${:.2}{plan}",
+        outcome.seconds, outcome.told.cost_usd
+    )
 }

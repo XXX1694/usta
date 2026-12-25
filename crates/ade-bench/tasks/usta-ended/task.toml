@@ -3,8 +3,8 @@ kind = "race"
 language = "rust"
 closed = true
 hard = true
-minutes = 35
-budget_usd = 8.0
+minutes = 60
+budget_usd = 12.0
 prompt = """
 Sometimes I close an agent and Usta shows its session as ended, and a moment later the same session is working again, although nothing runs any more. It stays like that for ever. Another time a session showed checks that were still running an hour after I had stopped the agent in the middle of them.
 

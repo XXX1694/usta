@@ -1,0 +1,2 @@
+All four are fixed, their tests are green.
+STATUS: done

@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,26 +11,15 @@ use ade_core::{
 };
 use ade_mcp::Toolbox;
 use ade_project::{Approvals, Gates, Kit, KitKind, suggest};
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
 
 use crate::claude::Launch;
 use crate::files::git;
 use crate::task::Task;
+use crate::trials::{self, Trials};
 
 const ORCHESTRATOR: &str = include_str!("../../ade-host/src/launch/orchestrator.txt");
 const BY_SIZE: &str = include_str!("../../ade-host/src/launch/by-size.txt");
-const TRIAL_BY_SIZE: &str = "size";
-const TRIAL_TEAMS: &str = "teams";
-const TRIAL_MAP: &str = "map";
-const TRIAL_LIGHT_WORKER: &str = "light";
-const TRIAL_LEAN_WORKER: &str = "lean";
-const TRIALS: [&str; 5] = [
-    TRIAL_BY_SIZE,
-    TRIAL_TEAMS,
-    TRIAL_MAP,
-    TRIAL_LIGHT_WORKER,
-    TRIAL_LEAN_WORKER,
-];
 const TEAMS_VARIABLE: &str = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS";
 const MOST_FOLDERS: usize = 24;
 const ROOM: usize = 4096;
@@ -43,15 +32,10 @@ pub struct Hosted {
     pub task: PathBuf,
     pub model: String,
     pub effort: String,
-    pub trials: Vec<String>,
+    pub trials: Trials,
 }
 
 pub fn host(hosted: &Hosted) -> Result<()> {
-    let unknown = |trial: &&String| !TRIALS.contains(&trial.as_str());
-    if let Some(trial) = hosted.trials.iter().find(unknown) {
-        bail!("this harness does not know the trial {trial}");
-    }
-    let tries = |trial: &str| hosted.trials.iter().any(|known| known == trial);
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
@@ -67,12 +51,7 @@ pub fn host(hosted: &Hosted) -> Result<()> {
     ))?;
     bridge.installer().install(&hosted.repo)?;
     equip(&hosted.repo, &hosted.home)?;
-    if tries(TRIAL_LIGHT_WORKER) {
-        tell_the_worker(&hosted.repo, "effort: medium")?;
-    }
-    if tries(TRIAL_LEAN_WORKER) {
-        tell_the_worker(&hosted.repo, "tools: Bash, Read, Edit, Write")?;
-    }
+    hosted.trials.equip(&hosted.repo)?;
     let project = Project::new("bench", &hosted.repo);
     Approvals::at(&hosted.home).approve(project.id, &Gates::of(task.checks))?;
     let session = TaskSession::new("Bench", "", &hosted.repo)
@@ -81,15 +60,15 @@ pub fn host(hosted: &Hosted) -> Result<()> {
         .with_effort(Effort::from_level(&hosted.effort).context("unknown effort")?)
         .with_permission_mode(PermissionMode::Auto)
         .orchestrating(true)
-        .choosing_the_team_by_size(tries(TRIAL_BY_SIZE));
+        .choosing_the_team_by_size(hosted.trials.tries(trials::BY_SIZE));
     bus.publish_project(project);
     bus.publish_session(session.clone());
     runtime.spawn(watch(heard, bus.clone(), hosted.home.join(TRACE)));
-    let mut launch = launch(&hosted.home, &session)?;
-    if tries(TRIAL_TEAMS) {
+    let mut launch = launch(hosted, &session)?;
+    if hosted.trials.tries(trials::TEAMS) {
         launch.env.insert(TEAMS_VARIABLE.to_owned(), "1".to_owned());
     }
-    if tries(TRIAL_MAP)
+    if hosted.trials.tries(trials::MAP)
         && let Some(instructions) = launch.args.get_mut(1)
     {
         instructions.push_str(&map(&hosted.repo)?);
@@ -108,14 +87,6 @@ fn equip(repo: &Path, home: &Path) -> Result<()> {
     for agent in suggest(repo)?.agents {
         library.copy_into(KitKind::Agent, agent, &kit)?;
     }
-    Ok(())
-}
-
-fn tell_the_worker(repo: &Path, line: &str) -> Result<()> {
-    let file = repo.join(".claude/agents/implementer.md");
-    let text = fs::read_to_string(&file)?;
-    let told = format!("model: sonnet\n{line}");
-    fs::write(&file, text.replacen("model: sonnet", &told, 1))?;
     Ok(())
 }
 
@@ -139,26 +110,29 @@ fn map(repo: &Path) -> Result<String> {
     ))
 }
 
-fn launch(home: &Path, session: &TaskSession) -> Result<Launch> {
+fn launch(hosted: &Hosted, session: &TaskSession) -> Result<Launch> {
     let program = std::env::current_exe().context("finding this program")?;
     let id = session.id.to_string();
-    let tools = ade_mcp::registration(&program, home, &id);
+    let tools = ade_mcp::registration(&program, &hosted.home, &id);
     let allowed = format!("mcp__{}__*", ade_mcp::catalog::SERVER);
-    let instructions = if session.team_by_size {
+    let usual = if session.team_by_size {
         BY_SIZE
     } else {
         ORCHESTRATOR
     };
+    let instructions = hosted.trials.instructions(usual)?;
     let args = [
         "--append-system-prompt",
-        instructions.trim(),
+        &instructions,
         "--mcp-config",
         &tools,
         "--allowedTools",
         &allowed,
     ];
+    let mut args = args.map(str::to_owned).to_vec();
+    args.extend(hosted.trials.flags());
     Ok(Launch {
-        args: args.map(str::to_owned).to_vec(),
+        args,
         env: BTreeMap::from([(SESSION_VARIABLE.to_owned(), id)]),
     })
 }
