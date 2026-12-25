@@ -38,6 +38,7 @@ mod subagent;
 mod team;
 mod triage;
 mod usage;
+mod why;
 mod win;
 mod worktrees;
 
@@ -76,6 +77,7 @@ pub use subagent::*;
 pub use team::*;
 pub use triage::*;
 pub use usage::*;
+pub use why::*;
 pub use win::*;
 pub use worktrees::*;
 

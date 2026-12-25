@@ -80,6 +80,7 @@ mod unopened;
 mod unsent;
 mod waits;
 mod whereabouts;
+mod why;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -145,6 +146,7 @@ pub use state::{Change, CockpitState, rests};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
 pub(crate) use waits::{PanelStood, Place};
+pub use why::{Asked, Why};
 
 use crate::board::Desk;
 use crate::bridge;
@@ -220,6 +222,7 @@ pub struct Cockpit {
     ports: ports::Ports,
     backs: back::Backs,
     hunts: broke::Hunts,
+    reasons_need_no_git: bool,
     services: services::Services,
     lacks: lacks::Lacks,
     devices: devices::Devices,
@@ -310,6 +313,7 @@ impl Cockpit {
             ports: ports::Ports::default(),
             backs: back::Backs::default(),
             hunts: broke::Hunts::default(),
+            reasons_need_no_git: false,
             services,
             lacks: lacks::Lacks::default(),
             devices: devices::Devices::default(),

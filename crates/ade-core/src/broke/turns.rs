@@ -36,8 +36,11 @@ fn in_order(states: &[Vec<Checkpoint>]) -> impl Iterator<Item = (usize, &Checkpo
     numbered.flat_map(|(at, points)| points.iter().map(move |point| (at, point)))
 }
 
-fn whose(from: Moment, to: Option<Moment>) -> Hand {
-    match (from, to) {
+pub fn whose(from: &Checkpoint, to: Option<&Checkpoint>) -> Hand {
+    if to.is_some_and(|to| to.late) {
+        return Hand::NotKnown;
+    }
+    match (from.moment, to.map(|to| to.moment)) {
         (Moment::After | Moment::Saved, _) => Hand::Person,
         (Moment::Before | Moment::Again, Some(Moment::After)) => Hand::Agent,
         (Moment::Before | Moment::Again, _) => Hand::NotKnown,
@@ -53,18 +56,12 @@ pub fn turns_between(states: &[Vec<Checkpoint>], good: usize, bad: usize) -> Vec
             message = Some(point);
         }
         let next = points.peek().copied();
-        let (goes_to, moment) = match next {
-            Some((next_at, next)) => (next_at, Some(next.moment)),
-            None => (states.len() - 1, None),
-        };
+        let goes_to = next.map_or(states.len() - 1, |(at, _)| at);
         if goes_to == at || at < good || goes_to > bad {
             continue;
         }
         let late = next.map(|(_, next)| next).filter(|next| next.late);
-        let hand = match late {
-            Some(_) => Hand::NotKnown,
-            None => whose(point.moment, moment),
-        };
+        let hand = whose(point, next.map(|(_, next)| next));
         let Some(message) = late.or(message) else {
             continue;
         };

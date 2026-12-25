@@ -186,6 +186,10 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         if let Some(shown) = shown.filter(|_| scene.seeks_when_it_broke()) {
             broke::set(scene, shown, cockpit, cx);
         }
+        if scene == Scene::Why {
+            cockpit.tells_reasons_without_git();
+            cockpit.show_panel(PanelTab::Changes, cx);
+        }
     });
     if let Some((session, task)) = shown.zip(task) {
         cockpit.update(cx, |cockpit, cx| cockpit.stand_in_starts(session, cx));

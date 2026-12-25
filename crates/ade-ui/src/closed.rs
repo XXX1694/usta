@@ -27,6 +27,7 @@ pub enum Part {
     Rules,
     Point,
     Before,
+    Why,
 }
 
 pub const FOR_EVERYBODY: Option<Part> = None;
@@ -55,6 +56,7 @@ const OF_THE_LINKS: &[&str] = &[
 const OF_WHEN_IT_BROKE: &[&str] = &[ids::BROKE];
 const SCENES_OF_WHEN_IT_BROKE: &[&str] = &["broke", "broke-seeks", "broke-found", "broke-unsteady"];
 const OF_THE_SCHEDULE: &[&str] = &[ids::NEW_TASK_DAYS];
+const OF_WHY: &[&str] = &[ids::WHY, ids::WHY_SWITCH];
 const OF_THE_PRS: &[&str] = &[
     "pr-failed",
     "pr-green",
@@ -65,7 +67,7 @@ const OF_THE_PRS: &[&str] = &[
 ];
 
 impl Part {
-    pub const ALL: [Part; 11] = [
+    pub const ALL: [Part; 12] = [
         Part::Broke,
         Part::Code,
         Part::Links,
@@ -77,6 +79,7 @@ impl Part {
         Part::Rules,
         Part::Point,
         Part::Before,
+        Part::Why,
     ];
 
     pub fn is_open(self) -> bool {
@@ -86,7 +89,8 @@ impl Part {
             | Part::Schedule
             | Part::SideTalk
             | Part::Point
-            | Part::Before => !IS_RELEASED.get(),
+            | Part::Before
+            | Part::Why => !IS_RELEASED.get(),
             Part::Links | Part::Triage | Part::Fork | Part::Collisions | Part::Rules => true,
         }
     }
@@ -96,6 +100,11 @@ impl Part {
             Part::Broke => Behind {
                 marks: OF_WHEN_IT_BROKE,
                 scenes: SCENES_OF_WHEN_IT_BROKE,
+                ..NOTHING
+            },
+            Part::Why => Behind {
+                marks: OF_WHY,
+                scenes: &["why"],
                 ..NOTHING
             },
             Part::Code => Behind {
@@ -281,6 +290,7 @@ mod tests {
         assert!(Part::ALL.into_iter().all(Part::is_open));
         as_in_a_release(|| {
             assert!(!Part::Broke.is_open(), "the search is not ready");
+            assert!(!Part::Why.is_open(), "the reasons are not ready");
             assert!(!Part::Code.is_open(), "the editor is not ready");
             assert!([Part::Links, Part::Triage, Part::Fork].map(Part::is_open) == [true; 3]);
         });

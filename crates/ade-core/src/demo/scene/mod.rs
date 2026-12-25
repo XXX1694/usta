@@ -29,6 +29,7 @@ mod splits;
 mod splits_crew;
 mod squad;
 mod teller;
+mod why;
 
 use std::time::Duration;
 
@@ -85,6 +86,7 @@ pub enum Scene {
     BrokeSeeks,
     BrokeFound,
     BrokeUnsteady,
+    Why,
     PrFailed,
     PrGreen,
     PrTalk,
@@ -108,7 +110,7 @@ pub struct Staged {
 }
 
 impl Scene {
-    pub const ALL: [Scene; 46] = [
+    pub const ALL: [Scene; 47] = [
         Scene::Chat,
         Scene::ChatStart,
         Scene::ChatSent,
@@ -146,6 +148,7 @@ impl Scene {
         Scene::BrokeSeeks,
         Scene::BrokeFound,
         Scene::BrokeUnsteady,
+        Scene::Why,
         Scene::PrFailed,
         Scene::PrGreen,
         Scene::PrTalk,
@@ -196,6 +199,7 @@ impl Scene {
             Scene::BrokeSeeks => "broke-seeks",
             Scene::BrokeFound => "broke-found",
             Scene::BrokeUnsteady => "broke-unsteady",
+            Scene::Why => "why",
             Scene::PrFailed => "pr-failed",
             Scene::PrGreen => "pr-green",
             Scene::PrTalk => "pr-talk",
@@ -306,6 +310,7 @@ impl Scene {
             Scene::Broke | Scene::BrokeSeeks | Scene::BrokeFound | Scene::BrokeUnsteady => {
                 &broke::ROLE
             }
+            Scene::Why => &why::ROLE,
             Scene::PrFailed
             | Scene::PrGreen
             | Scene::PrTalk

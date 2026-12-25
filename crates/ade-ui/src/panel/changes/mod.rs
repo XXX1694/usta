@@ -31,6 +31,7 @@ mod takes;
 mod timeline;
 mod top;
 mod walk;
+mod why;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -66,6 +67,7 @@ use self::road::Road;
 use self::sheet::Sheet;
 pub(super) use self::shelf::{Shelf, Shown};
 use self::walk::Stop;
+use self::why::Reasons;
 use super::Panel;
 use crate::cockpit::{Cockpit, GitAction, GitView, ShowFile};
 use crate::dialogs::{Question, Weight, ask};
@@ -107,6 +109,7 @@ pub(super) struct ReviewState {
     sheet: Sheet,
     asks: Option<Asks>,
     forms: HashMap<SessionId, Form>,
+    reasons: Reasons,
     opening: Option<Opening>,
     road: Passing<Road>,
     unfolds: Fold,
@@ -183,6 +186,7 @@ impl ReviewState {
             parting: None,
             glides: Glides::default(),
             page: ScrollHandle::new(),
+            reasons: Reasons::default(),
         }
     }
 
@@ -198,6 +202,7 @@ impl ReviewState {
         self.forms.remove(&session);
         self.shelf.forget(session);
         self.index.forget(session);
+        self.reasons.forget(session);
         if self
             .target
             .as_ref()
@@ -220,6 +225,7 @@ pub(super) fn changes(panel: &mut Panel, session: &TaskSession, cx: &Context<Pan
             panel.looks_at_pictures(&view, cx);
             panel.glides_on(cx);
             panel.drop_a_stale_question(session.id, cx);
+            panel.keeps_the_groups(session.id, &view, cx);
             let tip = tips::line(Tip::AskAboutALine, &panel.cockpit, cx);
             let review = git::review(panel, session, &view, &stands, cx);
             let Some(tip) = tip else {

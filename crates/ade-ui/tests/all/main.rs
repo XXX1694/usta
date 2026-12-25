@@ -267,6 +267,7 @@ mod two_sessions_hands;
 mod unopened;
 mod unsent;
 mod update;
+mod why;
 mod wide_words;
 mod win;
 mod window;
