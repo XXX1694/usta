@@ -39,11 +39,11 @@ impl<'a> Page<'a> {
 
     fn attributes(&self, node: usize) -> HashMap<&'a str, &'a str> {
         let pairs = self.document["nodes"]["attributes"][node].as_array();
-        let pairs = pairs.map(Vec::as_slice).unwrap_or_default();
-        let pairs = pairs.chunks_exact(2);
-        pairs
-            .map(|pair| (self.word(&pair[0]), self.word(&pair[1])))
-            .collect()
+        let (pairs, _) = pairs.map(Vec::as_slice).unwrap_or_default().as_chunks();
+        let said = pairs
+            .iter()
+            .map(|[name, value]| (self.word(name), self.word(value)));
+        said.collect()
     }
 
     fn scrolled(&self) -> (f64, f64) {

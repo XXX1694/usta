@@ -12,7 +12,8 @@ use gpui_kit::{AnyElement, App, Context, Role, TestSupportExt, Window, div};
 use super::album::Face;
 use super::tile::{developed, name_of, note_of, room_for, short, signed, square, still, told};
 use super::{SessionView, large};
-use crate::carried::{Kind, Seen, is_a_picture};
+use crate::carried::{Kind, Seen, is_a_picture, is_an_element};
+use crate::glass::name_of_an_element;
 use crate::ids;
 use crate::tokens::{radius, shelf as shape, size, space};
 
@@ -28,7 +29,9 @@ pub(in crate::session) fn enclosed_files(
         let face = view.shelf.album.face(path);
         let name = name_of(path);
         let (files, opened) = (all.clone(), path.clone());
+        let is_small = is_an_element(path);
         let (is_large, body) = match face {
+            _ if is_small => (false, plain(path, face, window, cx)),
             Some(Face::Here(seen, since)) if is_seen(seen) => {
                 (true, picture(seen, developed(*since, window, cx), cx))
             }
@@ -94,6 +97,10 @@ fn plain(path: &Path, face: Option<&Face>, window: &Window, cx: &App) -> AnyElem
                 Some(image) => still(image, developed(*since, window, cx), cx),
                 None => signed(seen.kind.icon(), cx).into_any_element(),
             };
+            if let Some(element) = &seen.element {
+                let (name, note) = name_of_an_element(element);
+                return row(inside, (short(&name), note), window, cx);
+            }
             (inside, note_of(path, seen))
         }
         Some(Face::Gone) => {
@@ -114,7 +121,10 @@ fn plain(path: &Path, face: Option<&Face>, window: &Window, cx: &App) -> AnyElem
             )
         }
     };
-    let words = (short(&name_of(path)), note);
+    row(inside, (short(&name_of(path)), note), window, cx)
+}
+
+fn row(inside: AnyElement, words: (String, String), window: &Window, cx: &App) -> AnyElement {
     let room = room_for(&words, window);
     h_flex()
         .h(size::ROW_TWO)

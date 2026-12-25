@@ -12,6 +12,7 @@ use super::tile::{
 };
 use super::{Piece, Stands};
 use crate::carried::{Failed, Kind};
+use crate::glass::name_of_an_element;
 use crate::pulse::in_time;
 use crate::tokens::{motion as timing, share};
 use crate::widgets::row_icon;
@@ -125,6 +126,14 @@ fn here(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
                 Some(image) => still(image, developed(*since, window, cx), cx),
                 None => signed(seen.kind.icon(), cx).into_any_element(),
             };
+            if let Some(element) = &seen.element {
+                let words = name_of_an_element(element);
+                let spoken = format!("{}, {}", words.0, words.1);
+                let words = (short(&words.0), words.1);
+                let mut shown = Shown::new(square, spoken.clone()).saying(words, window);
+                shown.hint = Some(spoken.into());
+                return shown;
+            }
             let mut shown = Shown::new(square, spoken.clone());
             if seen.kind == Kind::Picture && seen.still.is_some() {
                 shown.hint = Some(spoken.into());

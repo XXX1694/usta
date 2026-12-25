@@ -185,7 +185,9 @@ impl SessionView {
                 continue;
             }
             self.put_files(session, &files, window, cx);
-            words.push(said);
+            if !said.is_empty() {
+                words.push(said);
+            }
         }
         let is_shown = self.shown == Some(session);
         if words.is_empty() {

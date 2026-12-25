@@ -55,6 +55,7 @@ ade-core/src/guard/foreign.rs
 ade-core/src/handoff.rs
 ade-core/src/journal
 ade-core/src/lack.rs
+ade-core/src/pointed.rs
 ade-core/src/program/
 ade-core/src/proof.rs
 ade-core/src/proof/
@@ -74,6 +75,8 @@ ade-devices/src/ios/
 ade-devices/src/lack.rs
 ade-devices/src/live/
 ade-devices/src/loans.rs
+ade-devices/src/private.rs
+ade-devices/src/sketch/
 ade-devices/src/setting.rs
 ade-devices/src/tree.rs
 ade-devices/src/web/

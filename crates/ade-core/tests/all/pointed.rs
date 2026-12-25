@@ -101,7 +101,7 @@ fn the_words_go_with_their_picture_and_only_the_picture_is_seen() {
     assert!(message.contains(&enclosed::mention(&words)), "{message}");
     assert_eq!(message.matches("@\"").count(), 5);
     let opened = enclosed::opened(&message);
-    assert_eq!((opened.words, opened.files), ("larger", files.to_vec()));
+    assert_eq!((opened.words, &opened.files), ("larger", &files.to_vec()));
     let again = enclosed::enclose(opened.words, opened.files);
     assert_eq!(again, message, "nothing grows on the way");
     let line = enclosed::in_a_line("/goal larger", [first.as_str()]);
