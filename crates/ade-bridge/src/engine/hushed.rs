@@ -143,7 +143,10 @@ fn texts_in(input: &Value, told: &mut Vec<String>) {
     match input {
         Value::String(text) => told.push(text.clone()),
         Value::Array(all) => all.iter().for_each(|one| texts_in(one, told)),
-        Value::Object(all) => all.values().for_each(|one| texts_in(one, told)),
+        Value::Object(all) => all
+            .iter()
+            .filter(|(name, _)| !PATHS.contains(&name.as_str()))
+            .for_each(|(_, one)| texts_in(one, told)),
         _ => {}
     }
 }
@@ -247,6 +250,14 @@ mod tests {
         ] {
             assert_eq!(hides(command), command);
         }
+    }
+
+    #[test]
+    fn the_place_of_a_private_file_is_no_secret() {
+        let mut told = Vec::new();
+        let input = json!({ "file_path": "/work/shop/.env", "content": "PASS=correct-horse" });
+        texts_in(&input, &mut told);
+        assert_eq!(told, ["PASS=correct-horse"]);
     }
 
     #[test]
