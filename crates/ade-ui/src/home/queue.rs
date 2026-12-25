@@ -1,3 +1,4 @@
+mod add;
 mod head;
 mod task;
 
@@ -13,6 +14,7 @@ use super::sections::{Fold, Item};
 use crate::cockpit::Cockpit;
 use crate::tokens::home;
 
+pub(super) use add::add_task;
 pub(super) use head::Top as QueueTop;
 pub(super) use task::Line as QueueLine;
 
@@ -32,6 +34,10 @@ pub(super) fn tells_of(session: SessionId, cockpit: &Cockpit) -> bool {
     tasks.any(|task| task.session_id == Some(session) && task.step == QueueStep::Limited)
 }
 
+fn may_begin(cockpit: &Cockpit) -> bool {
+    cockpit.is_at_a_host() && !cockpit.state().projects().is_empty()
+}
+
 pub(super) fn listed(cockpit: &Cockpit) -> Vec<Arc<QueuedTask>> {
     let tasks = cockpit.state().queue().tasks().iter();
     tasks
@@ -44,7 +50,7 @@ pub(super) fn items(cockpit: &Entity<Cockpit>, leaf: Leaf, is_open: bool, cx: &A
     let view = cockpit.read(cx);
     let tasks = listed(view);
     let all = tasks.len();
-    if all == 0 {
+    if all == 0 && !may_begin(view) {
         return Vec::new();
     }
     let rest = all.saturating_sub(home::TASKS_AT_ONCE);
@@ -52,9 +58,10 @@ pub(super) fn items(cockpit: &Entity<Cockpit>, leaf: Leaf, is_open: bool, cx: &A
         true => all,
         false => home::TASKS_AT_ONCE,
     };
-    let mut items = vec![Item::QueueTop(Top::of(view))];
+    let mut items = vec![Item::QueueTop(Top::of(view, all > 0))];
     let lines = tasks.into_iter().take(shown).enumerate();
     items.extend(lines.map(|(at, task)| Item::Task(Line::of(&task, (at + 1, all), leaf, view))));
     items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_open).then_some(rest))));
+    items.push(Item::AddTask);
     items
 }

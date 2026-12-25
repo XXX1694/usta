@@ -15,6 +15,7 @@ use crate::tokens::radius;
 pub(super) enum Spot {
     Session(SessionId),
     Task(QueueTaskId),
+    AddTask,
     More(Fold),
     Projects,
     Project(ProjectId),

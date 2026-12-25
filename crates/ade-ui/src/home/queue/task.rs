@@ -21,7 +21,7 @@ use crate::figures::figures;
 use crate::tokens::{Type, home, press, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
-use crate::{fill, ids, queue};
+use crate::{fill, ids, new_task, queue};
 
 #[derive(Clone)]
 pub(in crate::home) struct Line {
@@ -80,10 +80,12 @@ impl Line {
         let spot = Spot::Task(self.id);
         let acts = keys.acts(spot, window, cx);
         let (id, opens) = (self.id, cockpit.clone());
-        let press = move |_: &mut Window, cx: &mut App| {
-            if opens.read(cx).is_leaving_the_queue(id) {
-                opens.update(cx, |cockpit, cx| cockpit.keeps_in_the_queue(id, cx));
-            }
+        let press = move |window: &mut Window, cx: &mut App| match opens
+            .read(cx)
+            .is_leaving_the_queue(id)
+        {
+            true => opens.update(cx, |cockpit, cx| cockpit.keeps_in_the_queue(id, cx)),
+            false => new_task::edit(&opens, id, window, cx),
         };
         let row = h_flex().id(ids::queue_task(id)).size_full();
         let row = keys

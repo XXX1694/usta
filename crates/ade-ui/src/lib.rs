@@ -52,6 +52,7 @@ mod marks;
 mod motion;
 mod names;
 pub mod new_session;
+pub mod new_task;
 pub mod news;
 pub mod notify;
 mod offscreen;

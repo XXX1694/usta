@@ -46,6 +46,7 @@ pub(super) enum Place {
     More(Fold),
     QueueTop,
     Task(QueueTaskId),
+    AddTask,
 }
 
 #[derive(Clone)]
@@ -56,6 +57,7 @@ pub(super) enum Item {
     More(Fold, Option<usize>),
     QueueTop(QueueTop),
     Task(QueueLine),
+    AddTask,
 }
 
 #[derive(Default)]
@@ -81,7 +83,11 @@ impl Item {
         match self {
             Self::Waiting(waiting) => Some(&waiting.entry),
             Self::Row(entry, ..) => Some(entry),
-            Self::Heading(_) | Self::More(..) | Self::QueueTop(_) | Self::Task(_) => None,
+            Self::Heading(_)
+            | Self::More(..)
+            | Self::QueueTop(_)
+            | Self::Task(_)
+            | Self::AddTask => None,
         }
     }
 
@@ -93,6 +99,7 @@ impl Item {
         match self {
             Self::More(key, _) => Some(Spot::More(*key)),
             Self::Task(line) => Some(Spot::Task(line.id)),
+            Self::AddTask => Some(Spot::AddTask),
             _ => self.session().map(Spot::Session),
         }
     }
@@ -110,6 +117,7 @@ impl Placed for Item {
             Self::More(key, _) => Place::More(*key),
             Self::QueueTop(_) => Place::QueueTop,
             Self::Task(line) => Place::Task(line.id),
+            Self::AddTask => Place::AddTask,
         }
     }
 
@@ -120,7 +128,7 @@ impl Placed for Item {
             Self::Heading(_) => {
                 home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
             }
-            Self::More(..) => size::ROW_LG.px(),
+            Self::More(..) | Self::AddTask => size::ROW_LG.px(),
             Self::QueueTop(top) => top.height(),
             Self::Task(line) => line.height(),
         }

@@ -8,7 +8,7 @@ use crate::closed;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::toasts::{self, Toast};
-use crate::{about, command_palette, new_session, projects, quit, release, sounds};
+use crate::{about, command_palette, new_session, new_task, projects, quit, release, sounds};
 
 const SOUNDS: &str = "sounds";
 
@@ -30,6 +30,7 @@ actions!(
         Quit,
         ToggleTerminal,
         NewSession,
+        NewTask,
         OpenPalette,
         OpenSettings,
         LookForUpdate,
@@ -60,6 +61,7 @@ pub fn bind_keys(cx: &mut App) {
     let own = [
         KeyBinding::new("cmd-q", Quit, None),
         KeyBinding::new("cmd-n", NewSession, None),
+        KeyBinding::new("cmd-shift-n", NewTask, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("cmd-k", OpenPalette, None),
         KeyBinding::new("cmd-,", OpenSettings, None),
@@ -172,6 +174,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<NewSession>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         new_session::open(&cockpit, None, window, cx);
+    });
+    on::<NewTask>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        new_task::open(&cockpit, window, cx);
     });
     on::<OpenPalette>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

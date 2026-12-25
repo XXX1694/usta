@@ -13,6 +13,7 @@ use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::leaf::Columns;
 use super::line::line_frame;
+use super::queue;
 use super::row::session_row;
 use super::sections::{Fold, Item, Unfolded};
 use crate::cockpit::{Cockpit, HomeKey};
@@ -82,6 +83,7 @@ impl Flow<'_> {
             Item::More(key, rest) => self.more(*key, *rest, window, cx),
             Item::QueueTop(top) => top.drawn(cockpit, cx),
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
+            Item::AddTask => queue::add_task(cockpit, keys, window, cx),
         }
     }
 

@@ -9,17 +9,16 @@ use super::{Cockpit, Trouble};
 const MAY_BE_UNDONE_FOR: Duration = Duration::from_secs(10);
 const REFUSED: &str = "queue-refused";
 
-fn refused(why: Option<DraftRefused>) -> &'static str {
+pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
     match why {
-        None => say::host::tries_again(),
-        Some(DraftRefused::Begun) => say::queue::refused_begun(),
-        Some(DraftRefused::Awaited) => say::queue::refused_awaited(),
-        Some(DraftRefused::Empty) => say::queue::refused_empty(),
-        Some(DraftRefused::NoCheck) => say::queue::refused_no_check(),
-        Some(DraftRefused::Circle) => say::queue::refused_circle(),
-        Some(
-            DraftRefused::Unknown | DraftRefused::OtherProject | DraftRefused::NotAfterItsCopy,
-        ) => say::queue::refused_unknown(),
+        DraftRefused::Begun => say::queue::refused_begun(),
+        DraftRefused::Awaited => say::queue::refused_awaited(),
+        DraftRefused::Empty => say::queue::refused_empty(),
+        DraftRefused::NoCheck => say::queue::refused_no_check(),
+        DraftRefused::Circle => say::queue::refused_circle(),
+        DraftRefused::Unknown | DraftRefused::OtherProject | DraftRefused::NotAfterItsCopy => {
+            say::queue::refused_unknown()
+        }
     }
 }
 
@@ -29,11 +28,11 @@ impl Cockpit {
         cx.spawn(async move |this, cx| {
             let why = match answer.await {
                 Some(Ok(())) => return,
-                Some(Err(why)) => Some(why),
-                None => None,
+                Some(Err(why)) => why_refused(why),
+                None => say::host::tries_again(),
             };
             let _ = this.update(cx, |this, cx| {
-                let trouble = Trouble::new(REFUSED, say::queue::not_done(), refused(why));
+                let trouble = Trouble::new(REFUSED, say::queue::not_done(), why);
                 this.report(trouble, cx);
             });
         })

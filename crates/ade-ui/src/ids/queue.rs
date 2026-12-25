@@ -7,6 +7,23 @@ pub const QUEUE_ACT: &str = "queue-act";
 pub const QUEUE_PAUSE: &str = "queue-pause";
 pub const QUEUE_SETTINGS: &str = "queue-settings";
 pub const QUEUE_IN_THE_SIDEBAR: &str = "queue-in-the-sidebar";
+pub const QUEUE_ADD: &str = "queue-add";
+pub const QUEUE_ADD_LINE: &str = "queue-add-line";
+pub const NEW_TASK_FORM: &str = "new-task-form";
+pub const NEW_TASK_TEXT: &str = "new-task-text";
+pub const NEW_TASK_PROJECT: &str = "new-task-project";
+pub const NEW_TASK_START: &str = "new-task-start";
+pub const NEW_TASK_CLOCK: &str = "new-task-clock";
+pub const NEW_TASK_PLACE: &str = "new-task-place";
+pub const NEW_TASK_CHECK: &str = "new-task-check";
+pub const NEW_TASK_COMMAND: &str = "new-task-command";
+pub const NEW_TASK_MODEL: &str = "new-task-model";
+pub const NEW_TASK_EFFORT: &str = "new-task-effort";
+pub const NEW_TASK_MODE: &str = "new-task-mode";
+pub const NEW_TASK_TOLD: &str = "new-task-told";
+pub const NEW_TASK_ADD: &str = "new-task-add";
+pub const NEW_TASK_CLOSE: &str = "new-task-close";
+pub const NEW_TASK_UNDO: &str = "new-task-undo";
 
 fn of(what: &'static str, id: QueueTaskId) -> ElementId {
     ElementId::Name(format!("{what}-{id}").into())
@@ -34,4 +51,8 @@ pub fn queue_undo(id: QueueTaskId) -> ElementId {
 
 pub fn queue_start(id: QueueTaskId) -> ElementId {
     of("queue-start", id)
+}
+
+pub fn new_task_added(id: QueueTaskId) -> ElementId {
+    of("new-task-added", id)
 }

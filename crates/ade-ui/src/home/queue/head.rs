@@ -25,7 +25,7 @@ const WHOLE: f32 = 100.;
 
 #[derive(Clone)]
 pub(in crate::home) struct Top {
-    head: Rc<Head>,
+    head: Option<Rc<Head>>,
     is_paused: bool,
     at_once: u8,
     reserve: u8,
@@ -36,12 +36,12 @@ fn heading_height() -> Pixels {
 }
 
 impl Top {
-    pub(super) fn of(cockpit: &Cockpit) -> Self {
+    pub(super) fn of(cockpit: &Cockpit, has_tasks: bool) -> Self {
         let state = cockpit.state();
         let rules = state.queue().rules();
-        let head = Head::of(state.queue(), state.plan(), time::now());
+        let head = has_tasks.then(|| Head::of(state.queue(), state.plan(), time::now()));
         Self {
-            head: Rc::new(head),
+            head: head.map(Rc::new),
             is_paused: rules.paused,
             at_once: rules.at_once,
             reserve: rules.reserve,
@@ -49,19 +49,20 @@ impl Top {
     }
 
     pub(in crate::home) fn height(&self) -> Pixels {
-        heading_height() + size::ROW_XL.px()
+        let line = self.head.as_ref().map(|_| size::ROW_XL.px());
+        heading_height() + line.unwrap_or_default()
     }
 
     pub(in crate::home) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
-        let aside = self.aside(cockpit, cx);
+        let aside = self.head.as_ref().map(|_| self.aside(cockpit, cx));
         let title = (NAME, say::queue::title());
-        let stands = stands(&self.head, cockpit, cx);
+        let stands = self.head.as_ref().map(|head| stands(head, cockpit, cx));
         v_flex()
             .id(ids::QUEUE_HEAD)
             .w_full()
             .flex_none()
-            .child(heading(title, heading_height(), Some(aside), None, cx))
-            .child(stands)
+            .child(heading(title, heading_height(), aside, None, cx))
+            .children(stands)
             .into_any_element()
     }
 
