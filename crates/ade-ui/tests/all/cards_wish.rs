@@ -290,7 +290,7 @@ fn the_text_of_others_is_named_and_can_be_trusted(cx: &mut TestAppContext) {
         request(of, "Bash", INSTALLS, Some(asked))
     });
     let mut own = own.unwrap();
-    let action = |name: &str| ids::permission_action(desk.card, name);
+    let action = |name: &'static str| ids::permission_action(desk.card, name);
     let (trust, always) = (action("trust"), action("always"));
     let is_there = |desk: &mut Desk<'_>, id: &ElementId| {
         let id = id.clone();

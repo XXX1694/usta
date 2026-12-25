@@ -158,7 +158,7 @@ fn trust_lasts_until_somebody_new_writes() {
 #[test]
 fn the_mark_is_kept_with_the_session() {
     let folder = tempfile::tempdir().unwrap();
-    let store = Store::open(folder.path().join("usta.db")).unwrap();
+    let store = Store::open(&folder.path().join("usta.db")).unwrap();
     let mut session = TaskSession::new("Drafts", "", ROOT);
     store.upsert_session(&session).unwrap();
     assert_eq!(store.session(session.id).unwrap().unwrap().strangers, None);
