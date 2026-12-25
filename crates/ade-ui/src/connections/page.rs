@@ -16,7 +16,7 @@ use crate::closed::Part;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::ids;
 use crate::page::{self, Leaf};
-use crate::tokens::{Type, press, space};
+use crate::tokens::{Type, press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
@@ -123,6 +123,8 @@ fn row(
             .when_some(detail, tipped)
     });
     page::entry(ids::connection(&id))
+        .py(space::S2)
+        .min_h(size::ROW_TWO)
         .gap(space::S3)
         .aria_label(spoken)
         .child(

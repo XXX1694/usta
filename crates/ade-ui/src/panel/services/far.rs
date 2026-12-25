@@ -120,7 +120,7 @@ impl ServicesView {
         let word = self.word(&place, flowing, is_here, cx);
         let words = h_flex()
             .flex_1()
-            .min_w(services::STATE)
+            .min_w_0()
             .gap(space::S3)
             .child(
                 div()
