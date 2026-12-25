@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentKind, AgentStatus, Cause, QueueNews, QueueStep, QueueTaskId, RunWhy, SendWhy,
-    SessionChange, SessionId, TaskCheck, TaskSession, TerminalId, Trouble, time,
+    AgentKind, AgentStatus, Cause, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
+    RunWhy, SendWhy, SessionChange, SessionId, TaskCheck, TaskSession, TerminalId, Trouble, time,
 };
 use ade_project::{Check, Gates};
 use ade_terminal::{Command, SpawnOptions};
@@ -315,7 +315,12 @@ impl Drive {
             self.comes_to_rest(session, Told::Resuming);
         }
         let news = QueueNews::GoesOn { agent_lives };
-        let moved = self.moves_with(id, news, Some(RunWhy::Reset)).await;
+        let was_a_fall = |task: &QueuedTask| matches!(task.reason, Some(QueueReason::Fault(_)));
+        let run = match self.task(id).is_some_and(was_a_fall) {
+            true => RunWhy::Mend,
+            false => RunWhy::Reset,
+        };
+        let moved = self.moves_with(id, news, Some(run)).await;
         let Some(moved) = moved else {
             return;
         };

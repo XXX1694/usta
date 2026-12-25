@@ -23,7 +23,7 @@ use crate::greeting::is_met;
 use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::place::Place;
-use crate::queue::Grounds;
+use crate::queue::{Grounds, Probe};
 use crate::seats::Seats;
 use crate::stop::end_all;
 use crate::tools::FarTools;
@@ -54,6 +54,18 @@ pub async fn run(
     idle: Duration,
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
+    let feels = Arc::new(ade_bridge::reaches_claude);
+    run_feeling(place, lock, bus, idle, is_ready, feels).await
+}
+
+pub async fn run_feeling(
+    place: &Place,
+    lock: Option<Lock>,
+    bus: EventBus,
+    idle: Duration,
+    is_ready: impl FnOnce(),
+    feels: Probe,
+) -> io::Result<()> {
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
         Some(_) => Some(stands_at_its_socket(place, &bus, Arc::clone(&tools)).await?),
@@ -75,6 +87,7 @@ pub async fn run(
         windows: windows.subscribe(),
         stands: awake.stands.clone(),
         need: need.clone(),
+        feels,
     });
     let fell = bridge
         .as_ref()

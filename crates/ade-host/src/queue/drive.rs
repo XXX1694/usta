@@ -15,6 +15,7 @@ use tokio::time::{MissedTickBehavior, interval};
 
 use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
+use super::network::Network;
 use super::rise::{Rise, rises, waits_for_the_person};
 use super::{Grounds, Word};
 use crate::outbox::Outbox;
@@ -78,6 +79,7 @@ pub(crate) struct Drive {
     pub(super) live: HashMap<QueueTaskId, Live>,
     pub(super) outfit: Option<Outfit>,
     pub(super) rising: Vec<(QueueTaskId, Rise)>,
+    pub(super) network: Network,
 }
 
 fn is_about_the_queue(event: &BusEvent) -> bool {
@@ -142,8 +144,12 @@ impl Drive {
             live: HashMap::new(),
             outfit,
             rising: Vec::new(),
+            network: Network::default(),
             tasks,
         };
+        for task in drive.tasks.clone() {
+            drive.may_have_lost_the_network(&task);
+        }
         drive.rises(&sends).await;
         drive.catches_up_with_mornings().await;
         Ok(drive)
@@ -202,7 +208,10 @@ impl Drive {
                     None => return,
                 },
                 () = seats.changes.notified() => {}
-                _ = looks.tick() => self.says_what_waits().await,
+                _ = looks.tick() => {
+                    self.feels_the_network();
+                    self.says_what_waits().await;
+                }
                 _ = signs.tick() => self.gives_a_sign().await,
             }
             self.goes_round().await;
@@ -229,6 +238,7 @@ impl Drive {
                 self.was_delivered(id, terminal, why, how).await;
             }
             Word::Ended(id, terminal, cause) => self.has_ended(id, terminal, cause).await,
+            Word::Feels(is_there) => self.network.was_felt(is_there),
             Word::Carried(id, carried) => self.was_carried(id, carried),
         }
     }
@@ -257,6 +267,7 @@ impl Drive {
         run: Option<RunWhy>,
     ) -> Option<Move> {
         let at = time::now();
+        let before = self.task(id)?.step;
         let exit = match &news {
             QueueNews::Fell(cause) => Some(cause.clone()),
             _ => None,
@@ -287,6 +298,9 @@ impl Drive {
             .await;
         said(written);
         let has_ended = task.step.is_over();
+        if task.step != before {
+            self.may_have_lost_the_network(&task);
+        }
         if has_ended && let Some(session) = task.session_id {
             self.grounds.halts.lets_go_on(session);
         }

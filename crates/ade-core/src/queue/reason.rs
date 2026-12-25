@@ -84,6 +84,7 @@ impl QueueReason {
                     | Why::AskedMany
                     | Why::NoSpace
                     | Why::Reserve
+                    | Why::Fault(Cause::Offline)
             ),
             QueueStep::Asked => matches!(
                 self,
@@ -96,7 +97,12 @@ impl QueueReason {
             ),
             QueueStep::Limited => matches!(
                 self,
-                Why::FiveHour | Why::Weekly | Why::Model(_) | Why::Unnamed | Why::Reserve
+                Why::FiveHour
+                    | Why::Weekly
+                    | Why::Model(_)
+                    | Why::Unnamed
+                    | Why::Reserve
+                    | Why::Fault(Cause::Offline | Cause::ServerFault | Cause::Overloaded)
             ),
             QueueStep::Done => matches!(self, Why::AsksInWords),
             QueueStep::Failed => matches!(

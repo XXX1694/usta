@@ -109,6 +109,7 @@ impl Drive {
             copies,
             free_space,
             battery_is_low: self.grounds.stands.borrow().is_low,
+            is_offline: self.network.is_lost(),
             now,
         }
     }
@@ -167,7 +168,10 @@ impl Drive {
             let ground = self.ground(&busy, &copies, free, now);
             if task.step == QueueStep::Limited {
                 let waits_for_the_plan = task.reason == Some(QueueReason::Reserve);
-                let is_due = waits_for_the_plan || task.continue_at.is_none_or(|at| at <= now);
+                let is_offline = task.reason == Some(QueueReason::Fault(Cause::Offline));
+                let is_lost = is_offline && self.network.is_lost();
+                let is_past = task.continue_at.is_none_or(|at| at <= now);
+                let is_due = waits_for_the_plan || is_past && !is_lost;
                 if is_due && !self.rules.paused && ground.may_go_on(&task) {
                     self.goes_on_after_a_limit(id).await;
                 }

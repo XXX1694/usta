@@ -1,7 +1,7 @@
 use std::fs;
 use std::time::Duration;
 
-use ade_core::{QueueReason, QueueStep, time};
+use ade_core::{Cause, QueueReason, QueueStep, QueuedTask, time};
 use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::own_process::ran_in_its_own_process;
@@ -79,4 +79,28 @@ async fn a_command_left_running_is_waited_for() {
     let built = fs::metadata(yard.at("built")).unwrap().modified().unwrap();
     let (ended, built) = (done.ended_at.unwrap(), DateTime::<Utc>::from(built));
     assert!(ended > built, "it was over while its build went on");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_network_is_waited_for_and_nothing_new_begins() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let mut yard = Yard::opens().await;
+    let lost = yard.at("no-network");
+    fs::write(&lost, "").unwrap();
+    let first = yard.adds(yard.draft("ask the network")).await;
+    let offline = Some(QueueReason::Fault(Cause::Offline));
+    assert_eq!(yard.is_in(first, QueueStep::Limited).await.reason, offline);
+    let second = yard.adds(yard.draft("two")).await;
+    let waits = |task: &QueuedTask| task.id == second && task.reason == offline;
+    yard.until("the second to wait for the network", waits)
+        .await;
+    time::goes_ahead_for_all(TimeDelta::hours(2));
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    assert_eq!(yard.read("heard"), "ask the network\n", "it is still away");
+    fs::remove_file(&lost).unwrap();
+    assert!(yard.is_in(first, QueueStep::Done).await.mended);
+    yard.is_in(second, QueueStep::Done).await;
+    assert_eq!(yard.read("heard").matches("continue").count(), 1);
 }

@@ -308,6 +308,11 @@ ru = "Вы остановили."
 en = "Stopped: Claude Code closed twice."
 ru = "Остановлена: Claude Code закрылся дважды."
 
+[happened_twice]
+with = ["what"]
+en = "Stopped, it happened twice: {what}"
+ru = "Остановлена, это случилось дважды: {what}"
+
 [circles]
 with = ["what"]
 en = "Stopped, it went in circles: {what}"

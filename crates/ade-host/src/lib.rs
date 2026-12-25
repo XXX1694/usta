@@ -35,6 +35,7 @@ pub use link::{FarPorts, Link};
 pub use lock::{Lock, Raises, claim, claim_or_find, holder, is_held, raises};
 pub use place::Place;
 pub use processes::program_of_the_host;
-pub use serve::{BUILD, run};
+pub use queue::Probe;
+pub use serve::{BUILD, run, run_feeling};
 pub use start::{READY, StartError, enter, reach};
 pub use stop::{StopError, Stopped, stop};
