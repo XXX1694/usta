@@ -19,6 +19,7 @@ mod questions;
 mod room;
 mod roster;
 mod running;
+mod strangers;
 mod switchboard;
 mod tools;
 mod transcript;

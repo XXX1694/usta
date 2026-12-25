@@ -216,3 +216,100 @@ pub(super) const DELETING: Role = Role {
     }],
     ..EDITING
 };
+
+pub(super) const MERGING: Role = Role {
+    mode: PermissionMode::Auto,
+    attention: Some("Allow Bash: gh pr merge 42 --squash"),
+    beats: &[
+        Beat::Prompt(PROMPT),
+        Beat::Play(OPENING),
+        Beat::Crew(EXPLORED),
+        Beat::Play(WROTE_THE_QUEUE),
+        Beat::Request(Request {
+            tool: "Bash",
+            detail: "gh pr merge 42 --squash",
+            kind: AskedKind::Command,
+            path: None,
+            text: "gh pr merge 42 --squash",
+            always: "allows commands that start with \"gh pr merge\" without asking in this project",
+        }),
+    ],
+    cues: &[Cue {
+        after: 700,
+        moves: &[Move::Does(
+            Who::Main,
+            &Step::Shell {
+                command: "gh pr merge 42 --squash",
+                output: "Squashed and merged pull request #42",
+                exit_code: 0,
+                millis: 1_900,
+            },
+        )],
+    }],
+    ..EDITING
+};
+
+pub(super) const RESTARTING: Role = Role {
+    mode: PermissionMode::Auto,
+    attention: Some("Allow Bash: ssh harbor-web 'sudo systemctl restart harbor'"),
+    beats: &[
+        Beat::Prompt(PROMPT),
+        Beat::Play(OPENING),
+        Beat::Crew(EXPLORED),
+        Beat::Play(WROTE_THE_QUEUE),
+        Beat::Request(Request {
+            tool: "Bash",
+            detail: "ssh harbor-web 'sudo systemctl restart harbor'",
+            kind: AskedKind::Command,
+            path: None,
+            text: "ssh harbor-web 'sudo systemctl restart harbor'",
+            always: "allows commands that start with \"ssh harbor-web\" without asking in this project",
+        }),
+    ],
+    cues: &[Cue {
+        after: 700,
+        moves: &[Move::Does(
+            Who::Main,
+            &Step::Shell {
+                command: "ssh harbor-web 'sudo systemctl restart harbor'",
+                output: "",
+                exit_code: 0,
+                millis: 2_400,
+            },
+        )],
+    }],
+    ..EDITING
+};
+
+pub(super) const SEEDING: Role = Role {
+    mode: PermissionMode::Auto,
+    attention: Some("Allow Bash: npm run seed"),
+    text_by: &["devon"],
+    beats: &[
+        Beat::Prompt(PROMPT),
+        Beat::Play(OPENING),
+        Beat::Crew(EXPLORED),
+        Beat::Play(WROTE_THE_QUEUE),
+        Beat::Request(Request {
+            tool: "Bash",
+            detail: "npm run seed",
+            kind: AskedKind::Command,
+            path: None,
+            text: "npm run seed",
+            always: "allows commands that start with \"npm run seed\" without asking in this project",
+        }),
+    ],
+    cues: &[Cue {
+        after: 700,
+        moves: &[Move::Does(
+            Who::Main,
+            &Step::Shell {
+                command: "npm run seed",
+                output: "Seeded 12 trips",
+                exit_code: 0,
+                millis: 1_600,
+            },
+        )],
+    }],
+    ..EDITING
+};
