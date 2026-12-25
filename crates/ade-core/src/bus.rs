@@ -10,9 +10,10 @@ use tokio::sync::{broadcast, mpsc};
 use crate::activity::ActivityItem;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::handoff::HandoffPacket;
-use crate::ids::{ProjectId, SessionId};
+use crate::ids::{ProjectId, QueueTaskId, SessionId};
 use crate::project::Project;
 use crate::proof::Proof;
+use crate::queue::{QueueRules, QueuedTask};
 use crate::reply::UserReply;
 use crate::session::TaskSession;
 use crate::spent::AgentSpent;
@@ -36,6 +37,9 @@ pub enum BusEvent {
     GoBack(Arc<GoBack>),
     Proof(Arc<Proof>),
     AgentSpent(SessionId, Arc<AgentSpent>),
+    QueueTask(Arc<QueuedTask>),
+    QueueTaskRemoved(QueueTaskId),
+    QueueState(Arc<QueueRules>),
 }
 
 impl BusEvent {
@@ -52,7 +56,10 @@ impl BusEvent {
             | BusEvent::Checkpoint(..)
             | BusEvent::GoBack(_)
             | BusEvent::Proof(_)
-            | BusEvent::AgentSpent(..) => false,
+            | BusEvent::AgentSpent(..)
+            | BusEvent::QueueTask(_)
+            | BusEvent::QueueTaskRemoved(_)
+            | BusEvent::QueueState(_) => false,
         }
     }
 }

@@ -9,6 +9,7 @@ mod manage;
 mod migrations;
 mod pages;
 mod project;
+mod queue;
 mod renew;
 mod requests;
 mod session;
@@ -145,7 +146,10 @@ impl Store {
                 | BusEvent::Checkpoint(..)
                 | BusEvent::GoBack(_)
                 | BusEvent::Proof(_)
-                | BusEvent::AgentSpent(..) => {}
+                | BusEvent::AgentSpent(..)
+                | BusEvent::QueueTask(_)
+                | BusEvent::QueueTaskRemoved(_)
+                | BusEvent::QueueState(_) => {}
             }
         }
         transaction.commit()?;

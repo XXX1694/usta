@@ -140,6 +140,7 @@ const MIGRATIONS: &[&str] = &[
     DROP INDEX trace_events_git;
     CREATE INDEX trace_events_git ON trace_events (session_id, started_at)
         WHERE kind = 'command' AND (runs_git = 1 OR instr(payload, 'git ') > 0);",
+    super::queue::TABLES,
 ];
 
 pub(super) fn supported_version() -> u32 {
