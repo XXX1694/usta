@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use ade_core::{
@@ -10,15 +11,19 @@ use gpui_kit::TestAppContext;
 
 use super::still::{Who, watched};
 
+const ITS_OWN: [&str; 2] = ["id", "updated_at"];
+
 macro_rules! each_word_of {
-    ($session:expr; $($field:ident = $value:expr),* $(,)?) => {{
-        let whole: TaskSession = $session;
-        let TaskSession { id: _, updated_at: _, $($field: _),* } = &whole;
-        [$((stringify!($field), TaskSession { $field: $value, ..whole.clone() })),*]
-    }};
+    ($session:expr; $($field:ident = $value:expr),* $(,)?) => {
+        vec![$({
+            let mut session: TaskSession = $session.clone();
+            session.$field = $value;
+            (stringify!($field), session)
+        }),*]
+    };
 }
 
-fn words(works: TaskSession) -> Vec<(&'static str, TaskSession)> {
+fn words(works: &TaskSession) -> Vec<(&'static str, TaskSession)> {
     let later = Some(time::now() + TimeDelta::minutes(7));
     let earlier = Some(time::now() - TimeDelta::minutes(90));
     let said = |text: &str| Some(text.to_owned());
@@ -84,7 +89,12 @@ fn words(works: TaskSession) -> Vec<(&'static str, TaskSession)> {
         archived = true,
         created_at = time::now() - TimeDelta::minutes(200),
     )
-    .into()
+}
+
+fn written(session: &TaskSession) -> Vec<String> {
+    let written = serde_json::to_value(session).unwrap();
+    let words = written.as_object().unwrap().keys();
+    words.cloned().collect()
 }
 
 #[gpui_kit::test]
@@ -92,7 +102,13 @@ fn a_row_never_lags_behind_any_word_of_its_session(cx: &mut TestAppContext) {
     let mut home = watched(cx);
     home.stops_moving();
     let whole = home.of(Who::Works).clone();
-    for (word, changed) in words(whole.clone()) {
+    let words = words(&whole);
+    let named: BTreeSet<&str> = words.iter().map(|(word, _)| *word).chain(ITS_OWN).collect();
+    let all = words.iter().flat_map(|(_, session)| written(session));
+    let forgotten: BTreeSet<String> = all.filter(|word| !named.contains(&**word)).collect();
+    assert!(forgotten.is_empty(), "nothing changes {forgotten:?}");
+
+    for (word, changed) in words {
         for told in [changed, whole.clone()] {
             home.rests(1);
             home.turns(Who::Works, |session| {
