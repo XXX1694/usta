@@ -8,10 +8,12 @@ use ade_ui::editor::desk::How;
 use ade_ui::editor::reasons::Reason;
 use ade_ui::ids;
 use gpui_kit::TestAppContext;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
 use crate::pretend::{LOG, MODE};
+use crate::support::wakeups::live_for;
 use crate::support::{frame, wait_until};
 
 const CRATE: [&str; 2] = ["Cargo.toml", "src/total.rs"];
