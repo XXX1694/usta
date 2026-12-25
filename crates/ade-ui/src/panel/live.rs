@@ -3,7 +3,7 @@ use ade_mcp::Viewport;
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Entity, Task, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Div, Entity, Task, TestSupportExt, Window, div};
 
 use super::Panel;
 use super::preview::{Stage, in_the_middle};
@@ -47,6 +47,27 @@ fn platform_name(platform: &str) -> &str {
     }
 }
 
+impl Live {
+    fn goes_over_to(&self, surface: Option<Surface>, cx: &mut App) {
+        let was = self.screens.iter();
+        let was = was.filter(|screen| screen.view.read(cx).is_watched());
+        let was: Vec<&LiveScreen> = was.collect();
+        let will = self.screens.iter();
+        let will = will.filter(|screen| shown_on(screen.platform, surface));
+        let will: Vec<&LiveScreen> = will.collect();
+        let ([was], [will]) = (was.as_slice(), will.as_slice()) else {
+            return;
+        };
+        if was.id == will.id {
+            return;
+        }
+        if let Some(before) = was.view.read(cx).leaves_its_place() {
+            will.view
+                .update(cx, |view, cx| view.comes_instead(before, cx));
+        }
+    }
+}
+
 impl Panel {
     pub(super) fn follow_device(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.cockpit.read(cx);
@@ -68,6 +89,7 @@ impl Panel {
         }
         if let Some(live) = &self.live {
             let shown = |screen: &&LiveScreen| shown_on(screen.platform, surface);
+            live.goes_over_to(surface, cx);
             let narrow = live.screens.iter().filter(shown).count() > SIDE_BY_SIDE;
             let mut place = 0;
             for screen in &live.screens {
@@ -155,11 +177,11 @@ impl Panel {
             .collect()
     }
 
-    pub fn has_frame(&self, session: SessionId, cx: &gpui_kit::App) -> bool {
+    pub fn has_frame(&self, session: SessionId, cx: &App) -> bool {
         self.shown_screens(session, cx) > 0
     }
 
-    pub fn shown_screens(&self, session: SessionId, cx: &gpui_kit::App) -> usize {
+    pub fn shown_screens(&self, session: SessionId, cx: &App) -> usize {
         self.live_screens(session)
             .filter(|screen| screen.view.read(cx).is_filled())
             .count()
