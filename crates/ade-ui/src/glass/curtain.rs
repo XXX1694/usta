@@ -26,6 +26,7 @@ pub struct Curtain {
     pub share: f32,
     pub places: Vec<Area>,
     pub words: (&'static str, &'static str),
+    pub is_keyed: bool,
 }
 
 pub type Hung = Rc<Cell<Option<Bounds<Pixels>>>>;
@@ -77,10 +78,14 @@ fn frames(laid: &Laid, area: Area, inks: &Inks, window: &mut Window) {
     window.paint_quad(boxed(bounds, radius::MD, none, (mark::FRAME, inks.place)));
 }
 
-fn grip(at: Point<Pixels>, inks: &Inks, window: &mut Window) {
+fn grip(at: Point<Pixels>, is_keyed: bool, inks: &Inks, window: &mut Window) {
     let half = shape::GRIP / 2.;
     let round = Bounds::from_corners(at - point(half, half), at + point(half, half));
-    window.paint_quad(boxed(round, half, inks.ground, (mark::HAIR, inks.hair)));
+    let edge = match is_keyed {
+        true => (mark::FRAME, inks.place),
+        false => (mark::HAIR, inks.hair),
+    };
+    window.paint_quad(boxed(round, half, inks.ground, edge));
     for side in [-1., 1.] {
         let mut chevron = PathBuilder::stroke(mark::EDGE);
         let (tip, tail) = (shape::CHEVRON.0 * side, shape::CHEVRON.1 * side);
@@ -177,7 +182,7 @@ impl Curtain {
         if self.share < 1. - shape::WORD_ROOM {
             says(after, false, picture, inks, window, cx);
         }
-        grip(point(hem, picture.center().y), inks, window);
+        grip(point(hem, picture.center().y), self.is_keyed, inks, window);
     }
 }
 

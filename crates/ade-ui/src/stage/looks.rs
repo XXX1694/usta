@@ -11,7 +11,7 @@ use image::{Rgb, RgbImage};
 
 use crate::cockpit::{Cockpit, Comparison};
 
-const STEP: &str = "\"Kazakhstani tenge\" is there";
+const STEP: &str = "Check: The last currency comes first";
 const SCENARIO: &str = "Choose a currency";
 const DARK: u8 = 90;
 const PAGE: (u32, u32) = (1280, 800);

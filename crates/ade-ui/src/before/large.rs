@@ -7,6 +7,7 @@ use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window, div};
 
+use super::face::is_a_page;
 use super::{AllJudged, Judging};
 use crate::ids;
 use crate::tokens::{Type, before as shape, radius, shelf, size, space};
@@ -62,9 +63,17 @@ impl Render for Large {
         let (picture, words) = self.judging.update(cx, |judging, cx| {
             (
                 judging.picture(&run, &pair, window, cx),
-                judging.words(&comparison, &pair, true, cx),
+                judging.words(&comparison, &pair, None, cx),
             )
         });
+        let picture = div().h_full().min_w_0().child(picture);
+        let picture = match is_a_page(&run, &pair) {
+            true => picture.flex_1(),
+            false => {
+                let room = window.viewport_size().height - shelf::LARGE_EDGE * 2.;
+                picture.flex_none().w(room * shape::PHONE_SHARE)
+            }
+        };
         let head = h_flex()
             .flex_none()
             .h(size::SUBBAR)
@@ -93,10 +102,11 @@ impl Render for Large {
                     .flex_1()
                     .min_h_0()
                     .items_start()
-                    .gap(space::S6)
+                    .justify_center()
+                    .gap(space::S10)
                     .px(space::S5)
                     .pb(space::S5)
-                    .child(div().flex_1().min_w_0().h_full().child(picture))
+                    .child(picture)
                     .child(words.flex_none().w(shape::LARGE_WORDS).pt(space::S6)),
             )
             .into_any_element()

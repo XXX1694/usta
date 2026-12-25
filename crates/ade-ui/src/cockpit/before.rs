@@ -65,7 +65,7 @@ impl Comparison {
 impl Cockpit {
     fn accepted_looks(&self, session: SessionId) -> Option<PathBuf> {
         let project = self.state.session(session)?.project_id?;
-        Some(self.home()?.join(LOOKS).join(project.to_string()))
+        Some(self.home_or_aside().join(LOOKS).join(project.to_string()))
     }
 
     pub(super) fn compare_what_ended(
@@ -173,7 +173,7 @@ impl Cockpit {
         at: usize,
         cx: &Context<Self>,
     ) -> Option<Task<io::Result<PathBuf>>> {
-        let home = self.home()?;
+        let home = self.home_or_aside();
         let root = self.state.session(session)?.project_root.clone();
         let comparison = Arc::clone(self.before.of.get(&session)?);
         Some(cx.background_spawn(async move {

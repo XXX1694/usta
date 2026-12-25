@@ -13,7 +13,6 @@ use gpui_kit::{
 
 use super::Judging;
 use crate::cockpit::Comparison;
-use crate::focus::Keyboard as _;
 use crate::glass::{Curtain, curtain};
 use crate::ids;
 use crate::segmented::{Segment, segmented};
@@ -22,6 +21,7 @@ use crate::widgets::{inline_icon, quiet};
 use crate::words::Words as _;
 
 const WEB: &str = "web";
+const CHECK: &str = "Check: ";
 
 pub(super) fn is_a_page(run: &RunState, pair: &Pair) -> bool {
     run.lanes[pair.lane].platform == WEB
@@ -79,6 +79,7 @@ impl Judging {
             share,
             places: places.collect(),
             words: (say::before::before(), say::before::after()),
+            is_keyed: self.focus.is_focused(window) && window.last_input_was_keyboard(),
         };
         let can_be_drawn = hangs.before.is_some();
         let platform = run.lanes[pair.lane].platform.as_str();
@@ -90,7 +91,6 @@ impl Judging {
             .role(Role::Slider)
             .aria_label(say::before::curtain())
             .track_focus(&self.focus)
-            .keyboard_stop(cx)
             .on_key_down(cx.listener(Self::key_down))
             .when(can_be_drawn, |picture| {
                 picture
@@ -202,12 +202,12 @@ impl Judging {
         )
     }
 
-    fn answers(&self, comparison: &Comparison, leads: bool, cx: &Context<Self>) -> Div {
+    fn answers(&self, comparison: &Comparison, cx: &Context<Self>) -> Div {
         let ink = cx.theme().foreground;
         let all = comparison.open().count();
         let right = Button::new(ids::LOOK_RIGHT)
             .label(say::before::right())
-            .first(leads, false, cx)
+            .commit(false, cx)
             .on_click(cx.listener(|this, _, window, cx| this.accept(window, cx)));
         let fix = Button::new(ids::LOOK_FIX)
             .label(say::before::fix())
@@ -231,14 +231,25 @@ impl Judging {
         &self,
         comparison: &Arc<Comparison>,
         pair: &Pair,
-        leads: bool,
+        larger: Option<Button>,
         cx: &Context<Self>,
     ) -> Div {
-        let step = say::again(&comparison.run.steps[pair.step]).into_owned();
+        let step = comparison.run.steps[pair.step].as_str();
+        let step = step.strip_prefix(CHECK).unwrap_or(step);
+        let step = say::again(step).into_owned();
+        let head = h_flex()
+            .min_w_0()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(self.lanes(comparison, pair, cx)),
+            )
+            .children(larger);
         v_flex()
             .min_w_0()
             .gap(space::S3)
-            .child(self.lanes(comparison, pair, cx))
+            .child(head)
             .child(
                 v_flex()
                     .id(ids::LOOK_WORDS)
@@ -260,7 +271,7 @@ impl Judging {
                     .test_support(),
             )
             .children(self.walk(comparison, pair, cx))
-            .child(self.answers(comparison, leads, cx))
+            .child(self.answers(comparison, cx))
     }
 
     fn tall(is_a_page: bool, window: &Window) -> Pixels {
@@ -282,19 +293,14 @@ impl Render for Judging {
         let is_a_page = is_a_page(&run, &pair);
         let tall = Self::tall(is_a_page, window);
         let picture = self.picture(&run, &pair, window, cx);
-        let words = self.words(&comparison, &pair, true, cx);
         let view = cx.entity();
         let larger = Button::new(ids::LOOK_LARGE)
             .icon(inline_icon(IconName::Maximize2))
             .word(cx.theme().muted_foreground, cx)
             .tooltip(say::before::larger())
             .on_click(move |_, window, cx| super::open_large(&view, window, cx));
-        let picture = div()
-            .relative()
-            .flex_none()
-            .h(tall)
-            .child(picture)
-            .child(div().absolute().top_0().right_0().child(larger));
+        let words = self.words(&comparison, &pair, Some(larger), cx);
+        let picture = div().flex_none().h(tall).child(picture);
         match is_a_page {
             true => v_flex()
                 .w_full()
