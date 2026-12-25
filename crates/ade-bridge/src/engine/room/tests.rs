@@ -14,11 +14,11 @@ fn desk(bus: &EventBus) -> Arc<Desk> {
     let (own, _) = unbounded_channel();
     Arc::new(Desk {
         bus: bus.clone(),
-        checks: Checks {
-            approvals: Approvals::at(std::path::Path::new("/nowhere")),
-            shell: "/bin/sh".to_owned(),
+        checks: Checks::of(
+            Approvals::at(std::path::Path::new("/nowhere")),
+            "/bin/sh",
             own,
-        },
+        ),
         news: News::default(),
         neighbours: Neighbours::default(),
     })

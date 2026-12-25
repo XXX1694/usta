@@ -50,8 +50,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::EventBus;
-use ade_project::Approvals;
+use ade_core::{EventBus, SessionId};
+use ade_project::{Approvals, Gates};
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
 
 use doorstep::Bound;
@@ -62,6 +62,7 @@ use server::{Door, Incoming, Shared, is_there};
 use supervisor::{Ended, Kept, News, always_beats, keep_up};
 
 pub use address::Address;
+pub use asked::PLAN_TOOL;
 pub use doorstep::Doorstep;
 pub use error::BridgeError;
 pub use event::{BackgroundTask, Common, ContextWindow, HookEvent, HookKind, ToolCall};
@@ -92,6 +93,7 @@ pub struct Bridge {
     address: Address,
     news: News,
     engine: mpsc::UnboundedSender<Incoming>,
+    checks: Checks,
     parts: Vec<Kept>,
 }
 
@@ -158,11 +160,8 @@ impl Bridge {
         }
         let token = new_token()?;
         let (incoming, received) = mpsc::unbounded_channel();
-        let checks = Checks {
-            approvals: Approvals::at(home),
-            shell: shell.to_owned(),
-            own: incoming.clone(),
-        };
+        let checks = Checks::of(Approvals::at(home), shell, incoming.clone());
+        let chosen = checks.clone();
         let proofs = Arc::new(Mutex::new(Proofs::of(home, &bus)));
         let news = News::default();
         let engine = Engine::new(bus.clone(), checks, news.clone(), received);
@@ -217,6 +216,7 @@ impl Bridge {
             news,
             parts,
             engine: engine_door,
+            checks: chosen,
         })
     }
 
@@ -228,6 +228,14 @@ impl Bridge {
         Ending {
             engine: self.engine.clone(),
         }
+    }
+
+    pub fn checks_only_with(&self, session: SessionId, gates: Gates) {
+        self.checks.chosen().insert(session, gates);
+    }
+
+    pub fn checks_as_the_project_does(&self, session: SessionId) {
+        self.checks.chosen().remove(&session);
     }
 
     pub fn address(&self) -> Address {
