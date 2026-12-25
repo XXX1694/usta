@@ -131,6 +131,7 @@ ade-ui/src/carried/native.rs
 ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
+ade-ui/src/demo_ground.rs
 ade-ui/src/fault/git/asks.rs
 ade-ui/src/fault/report.rs
 ade-ui/src/field/rows.rs
