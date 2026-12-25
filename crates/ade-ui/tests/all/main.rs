@@ -1,7 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 #[path = "../../../ade-core/tests/shared/many_files.rs"]
-mod deeds;
 mod many_files;
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
@@ -63,6 +62,7 @@ mod composer_stop;
 mod composer_targets;
 mod connections;
 mod decided;
+mod deeds;
 mod devices;
 mod drawings;
 mod drop;
