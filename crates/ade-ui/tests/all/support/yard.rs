@@ -42,6 +42,7 @@ impl Desk {
                     branch: branch.to_owned(),
                     from,
                     setup: false,
+                    task: None,
                 };
                 cockpit.start_in_slot(wanted, window, cx)
             })

@@ -145,7 +145,6 @@ ade-ui/src/glass/
 ade-ui/src/history.rs
 ade-ui/src/home/
 ade-ui/src/marks.rs
-ade-ui/src/new_session/
 ade-ui/src/panel/
 ade-ui/src/prefs.rs
 ade-ui/src/project/

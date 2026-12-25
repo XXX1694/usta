@@ -25,7 +25,7 @@ use crate::widgets::{ROW_GROUP, inline_icon};
 
 fn fits(head: &Head, room: f32, window: &Window, cx: &App) -> bool {
     let wide = |text: &str, weight| width_of(text, face::BODY.px(), weight, window, cx);
-    let quiet = wide(&head.quiet, FontWeight::NORMAL);
+    let quiet = wide(&format!("{},", head.quiet), FontWeight::NORMAL);
     let failed = head.failed.as_deref().unwrap_or_default();
     let failed = wide(failed, FontWeight::NORMAL);
     let gaps = f32::from(space::S2 * 3. + size::ICON_SM);
@@ -35,10 +35,10 @@ fn fits(head: &Head, room: f32, window: &Window, cx: &App) -> bool {
 fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + Styled + use<> {
     let theme = cx.theme();
     let is_failed = head.failed.is_some();
-    let comma = if is_failed && !head.quiet.is_empty() {
-        ","
-    } else {
-        ""
+    let (after_the_names, after_the_rest) = match (is_failed, head.quiet.is_empty()) {
+        (true, true) => (",", ""),
+        (true, false) => ("", ","),
+        (false, _) => ("", ""),
     };
     let seen = head.in_words();
     h_flex()
@@ -52,7 +52,10 @@ fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + 
             div()
                 .flex_none()
                 .font_medium()
-                .child(SharedString::from(head.bright)),
+                .child(SharedString::from(format!(
+                    "{}{after_the_names}",
+                    head.bright
+                ))),
         )
         .when(!head.quiet.is_empty(), |line| {
             line.child(
@@ -60,7 +63,10 @@ fn words(lead: EventId, head: Head, edge: Edge, cx: &App) -> impl IntoElement + 
                     .min_w_0()
                     .truncate()
                     .text_color(theme.muted_foreground)
-                    .child(SharedString::from(format!("{}{comma}", head.quiet))),
+                    .child(SharedString::from(format!(
+                        "{}{after_the_rest}",
+                        head.quiet
+                    ))),
             )
         })
         .children(head.failed.map(|failed| {

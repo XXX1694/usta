@@ -238,8 +238,15 @@ impl Cockpit {
 
     pub(crate) fn is_unplaced(&self, member: EventId) -> bool {
         let known = self.known_team();
-        let picture = known.as_ref().and_then(|known| known.picture_with(member));
-        picture.is_some_and(|picture| picture.is_unplaced(member))
+        known.is_some_and(|known| known.pictures.iter().any(|it| it.is_unplaced(member)))
+    }
+
+    pub(crate) fn also_heard_as(&self, launch: EventId) -> Vec<EventId> {
+        let known = self.known_team();
+        let pictures = known.iter().flat_map(|known| &known.pictures);
+        pictures
+            .flat_map(|picture| picture.also_heard_as(launch))
+            .collect()
     }
 
     pub(crate) fn counts(&self, member: EventId) -> bool {

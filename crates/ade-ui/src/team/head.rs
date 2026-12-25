@@ -14,6 +14,7 @@ use super::around::Around;
 use super::measure::{as_many_as_fit, at_its_widest, width_of};
 use super::plan::{Place, Plan};
 use super::telling::telling;
+use super::view::words_of_the_choice;
 use super::who::{Cast, mark};
 use super::words::{headline, price, somebody_asks, span};
 use super::{Only, TeamView};
@@ -107,6 +108,7 @@ impl TeamView {
         let spoken = spoken.cloned().collect::<Vec<_>>().join(", ");
         let is_out_of_sight =
             !is_a_film && somebody_asks(picture) && !self.is_seen_elsewhere(around);
+        let medium = gpui_kit::FontWeight::MEDIUM;
         let (bold, regular) = (gpui_kit::FontWeight::SEMIBOLD, face::BODY);
         let first = width_of(
             &at_its_widest(&told.first),
@@ -115,7 +117,10 @@ impl TeamView {
             window,
             cx,
         );
-        let room = around.plan.width - first - team::CONTROLS.points();
+        let words = words_of_the_choice().chain([say::team::replay()]);
+        let words = words.map(|word| width_of(word, face::BODY.px(), medium, window, cx));
+        let controls = team::AROUND_CONTROLS.points() + words.sum::<f32>();
+        let room = around.plan.width - first - controls;
         let rest = as_many_as_fit(&told.rest, room, (regular.px(), window, cx));
         let hint = self.whole_price(picture, cx);
         let has_a_story = picture.words.len() > 1;
@@ -146,11 +151,14 @@ impl TeamView {
             )
             .child(
                 div()
+                    .id(ids::TEAM_BESIDE_THE_FIGURE)
+                    .aria_label(rest.clone())
                     .min_w_0()
                     .truncate()
                     .type_body()
                     .text_color(theme.muted_foreground)
-                    .child(telling(ids::TEAM_REST, rest)),
+                    .child(telling(ids::TEAM_REST, rest))
+                    .test_support(),
             )
             .role(Aria::Heading)
             .aria_label(spoken)
