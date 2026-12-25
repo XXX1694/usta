@@ -98,7 +98,7 @@ async fn a_lost_network_is_waited_for_and_nothing_new_begins() {
     let waits = |task: &QueuedTask| task.id == second && task.reason == offline;
     yard.until("the second to wait for the network", waits)
         .await;
-    time::goes_ahead_for_all(TimeDelta::hours(2));
+    time::goes_ahead_for_all(TimeDelta::minutes(5));
     tokio::time::sleep(A_FEW_ROUNDS).await;
     assert_eq!(yard.read("heard"), "ask the network\n", "it is still away");
     fs::remove_file(&lost).unwrap();
@@ -155,4 +155,34 @@ async fn who_is_spoken_to_after_the_end_is_not_cut_off() {
         time::goes_ahead_for_all(TimeDelta::minutes(2));
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_probe_that_never_answers_does_not_hold_the_night() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let mut yard = Yard::opens().await;
+    fs::write(yard.at("no-network"), "").unwrap();
+    let first = yard.adds(yard.draft("ask the network")).await;
+    yard.is_in(first, QueueStep::Limited).await;
+    let second = yard.adds(yard.draft("two")).await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    time::goes_ahead_for_all(TimeDelta::minutes(11));
+    yard.is_in(first, QueueStep::Done).await;
+    yard.is_in(second, QueueStep::Done).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_turn_that_hangs_beside_its_server_is_stopped() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    let mut yard = Yard::opens().await;
+    let id = yard.adds(yard.draft("one serves")).await;
+    yard.is_in(id, QueueStep::Working).await;
+    tokio::time::sleep(A_FEW_ROUNDS).await;
+    time::goes_ahead_for_all(TimeDelta::minutes(31));
+    let stopped = yard.is_in(id, QueueStep::Stopped).await;
+    assert_eq!(stopped.reason, Some(QueueReason::Silent));
 }
