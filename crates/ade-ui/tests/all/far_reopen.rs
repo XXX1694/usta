@@ -60,7 +60,7 @@ fn status(stand: &Stand, id: SessionId, cx: &mut VisualTestContext) -> Option<Ag
     })
 }
 
-fn begins_a_turn(stand: &Stand, cx: &mut VisualTestContext) -> SessionId {
+pub fn starts_an_agent(stand: &Stand, cx: &mut VisualTestContext) -> SessionId {
     let folder = stand.folder.path().to_owned();
     let id = cx.update(|window, cx| {
         stand.cockpit.update(cx, |cockpit, cx| {
@@ -77,6 +77,11 @@ fn begins_a_turn(stand: &Stand, cx: &mut VisualTestContext) -> SessionId {
     wait_until(cx, "the host to know the session", |_| {
         reads.session(id).unwrap().is_some()
     });
+    id
+}
+
+pub fn begins_a_turn(stand: &Stand, cx: &mut VisualTestContext) -> SessionId {
+    let id = starts_an_agent(stand, cx);
     let prompt = json!({ "prompt": "Count the ships" });
     hook(&stand.data(), id, "UserPromptSubmit", prompt);
     wait_until(cx, "the turn to begin", |cx| {
