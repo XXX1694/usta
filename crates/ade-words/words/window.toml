@@ -81,14 +81,6 @@ with = ["name"]
 en = "{name} failed"
 ru = "{name} не прошла"
 
-[checks_passed]
-en = "Checks passed"
-ru = "Проверки прошли"
-
-[checks_did_not_pass]
-en = "Checks failed"
-ru = "Проверки не прошли"
-
 [not_run]
 en = "not run"
 ru = "не запускалось"
