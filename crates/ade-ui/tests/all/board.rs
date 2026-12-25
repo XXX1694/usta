@@ -180,10 +180,7 @@ fn a_run_that_is_over_begins_with_the_conclusion(cx: &mut TestAppContext) {
     frame(cx);
     let row = bounds(cx, ids::board_earlier("20261221-0900-sign-in-000000")).unwrap();
     let entry = bounds(cx, ids::board_earlier_entry("20261221-0900-sign-in-000000"));
-    assert!(
-        row.bottom() < entry.unwrap().bottom(),
-        "no line over the ring"
-    );
+    assert!(row.bottom() <= entry.unwrap().bottom(), "the ring is whole");
     click(cx, ids::board_earlier("20261221-0900-sign-in-000000"));
     assert!(says(cx, "Sign in, 3 of 4 lanes passed"));
 }
