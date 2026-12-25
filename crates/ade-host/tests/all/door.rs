@@ -16,6 +16,7 @@ const TELLS: &str = "USTA_TEST_TELLS_IN";
 const LATER: &str = "USTA_TEST_KNOCKS_AFTER";
 const KNOCKS: &str = "door::a_program_of_an_agent_does_not_speak_for_the_person";
 const PERL: &str = "/usr/bin/perl";
+const CHANGED: &str = "another program than the one that knocked";
 
 const FAKE: &str = r#"
 use strict; use IO::Socket::UNIX; use Socket;
@@ -39,18 +40,26 @@ while (my $c = $listener->accept) {
 "#;
 
 const TURNS: &str = r#"
-use strict; use IO::Socket::UNIX; use Socket; use Fcntl;
+use strict; use IO::Handle; use IO::Socket::UNIX; use Socket; use Fcntl;
 my ($door, $host, $words, $turns) = @ARGV;
-my $c = IO::Socket::UNIX->new(Type => SOCK_STREAM, Peer => $door) or die;
-fcntl($c, F_SETFD, 0);
+sub fails { kill 'CONT', $host; die "$_[0]\n"; }
+$SIG{PIPE} = 'IGNORE';
+my $c = IO::Socket::UNIX->new(Type => SOCK_STREAM, Peer => $door) or fails('nobody at the door');
 sysread($c, my $head, 5); my ($length) = unpack('NC', $head); sysread($c, my $body, $length);
-my ($number) = $body =~ /"number":"([0-9a-f]+)"/ or die;
-open(my $f, '<', $words); local $/; my $rest = <$f>;
-kill 'STOP', $host;
+my ($number) = $body =~ /"number":"([0-9a-f]+)"/ or fails('no number');
+open(my $f, '<', $words) or fails('no words'); my $rest = do { local $/; <$f> };
 my $hello = '{"protocol":{"major":1,"minor":0},"build":"x","number":"' . $number . '"}';
-syswrite($c, pack('NC', length($hello), 1) . $hello . $rest);
-if (my $child = fork()) { exec('/bin/sleep', '20') if $turns; sleep 20; exit; }
-close $c; select(undef, undef, undef, 0.7); kill 'CONT', $host;
+my $all = pack('NC', length($hello), 1) . $hello . $rest;
+kill 'STOP', $host;
+select(undef, undef, undef, 0.02) until `/bin/ps -o state= -p $host` =~ /^T/;
+$c->blocking(0);
+my $said = syswrite($c, $all) // 0;
+$said == length($all) or fails("a socket took $said of " . length($all));
+fcntl($c, F_SETFD, 0);
+pipe(my $waits, my $became);
+if (fork()) { exec('/bin/sleep', '60') if $turns; close $became; sleep 60; exit; }
+close $c; close $became; sysread($waits, my $nothing, 1);
+kill 'CONT', $host;
 "#;
 
 async fn told_in(file: &Path, words: &str) -> String {
@@ -85,6 +94,14 @@ impl Drop for Runs {
     fn drop(&mut self) {
         self.0.kill().ok();
         self.0.wait().ok();
+    }
+}
+
+struct GoesOn(i32);
+
+impl Drop for GoesOn {
+    fn drop(&mut self) {
+        unsafe { libc::kill(self.0, libc::SIGCONT) };
     }
 }
 
@@ -223,26 +240,30 @@ async fn a_stranger_at_the_socket_does_not_keep_a_new_host_from_standing_up() {
 
 #[tokio::test]
 async fn who_becomes_another_program_while_the_host_reads_is_not_let_in() {
-    let room = Room::new();
+    let mut room = Room::new();
+    let notes = room.folder.path().join("notes");
+    room.place = room.place.clone().noting_in(&notes);
     let host = Window::opens(&room).await.welcome.pid;
     let turns = written(&room, "turns.pl", TURNS);
     for (becomes_another, is_taken) in [("", true), ("1", false)] {
         let mark = room.folder.path().join(format!("mark{becomes_another}"));
         let script = format!("echo taken > '{}'; sleep 60", mark.display());
-        let spawn = Spawn::of(TerminalId::new(), None, &shell(&script));
+        let mut spawn = Spawn::of(TerminalId::new(), None, &shell(&script));
+        spawn.env.clear();
         let words = ToHost::Spawn(spawn).frame().unwrap().bytes().unwrap();
         let file = room.folder.path().join("words");
         std::fs::write(&file, words).unwrap();
+        let _goes_on = GoesOn(i32::try_from(host).unwrap());
         let mut knock = Command::new(PERL);
         knock.arg(&turns).arg(&room.place.socket);
         knock.arg(host.to_string()).arg(&file).arg(becomes_another);
         let _runs = Runs(knock.spawn().unwrap());
-        tokio::time::sleep(Duration::from_millis(1_500)).await;
+        match is_taken {
+            true => told_in(&mark, "taken").await,
+            false => told_in(&notes.join("usta.log"), CHANGED).await,
+        };
         let seen = Window::opens(&room).await.welcome.terminals.len();
         assert_eq!(seen, 1, "only the honest one: {becomes_another:?}");
-        if is_taken {
-            told_in(&mark, "taken").await;
-        }
         assert_eq!(mark.exists(), is_taken);
     }
 }
