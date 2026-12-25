@@ -281,7 +281,9 @@ impl CodePage {
         match key {
             "down" if !is_in_the_list => self.goes_into_the_list(window, cx),
             "z" if is_in_the_list && modifiers.platform && !modifiers.shift => {
-                self.sweeps_back(window, cx);
+                if self.reason_of_the_swap().is_some() {
+                    self.sweeps_back(window, cx);
+                }
             }
             "enter" if is_in_the_list && modifiers.platform => {
                 self.goes_on_to_swap(window, cx);
