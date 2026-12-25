@@ -50,7 +50,7 @@ impl Line {
             let all = unread + bytes.len();
             (all <= MOST_UNREAD).then_some(all)
         };
-        let has_room = self.unread.fetch_update(SeqCst, SeqCst, fits).is_ok();
+        let has_room = self.unread.try_update(SeqCst, SeqCst, fits).is_ok();
         !bytes.is_empty() && has_room && self.orders(Order::Write(bytes))
     }
 

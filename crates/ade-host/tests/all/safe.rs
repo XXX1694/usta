@@ -1,5 +1,5 @@
 use std::io::Read as _;
-use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::net::UnixStream as Knock;
 use std::path::Path;
 use std::process::{Command, Stdio};
