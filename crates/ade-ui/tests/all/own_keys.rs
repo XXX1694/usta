@@ -3,10 +3,16 @@ use std::sync::Arc;
 use ade_core::{AgentStatus, BusEvent, OwnKeys, Prefs};
 use ade_ui::cockpit::CenterView;
 use ade_ui::prefs::{self, Loaded, SAVE_DELAY};
-use ade_ui::shortcuts::{self, Layout, OpenPalette, Refusal, TogglePanel, ToggleSidebar};
+use ade_ui::shortcuts::{
+    self, Layout, NewTerminal, NextSession, OpenPalette, PreviousSession, Refusal, StopAgent,
+    TogglePanel, ToggleSidebar,
+};
 use ade_ui::{Shell, ids, toasts};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Action, ElementId, Entity, Keystroke, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{
+    Action, ElementId, Entity, KeybindingKeystroke, Keystroke, TestAppContext, VisualTestContext,
+    px, size,
+};
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::{cockpit, feed, frame, open, project, session};
@@ -135,13 +141,63 @@ fn a_sign_with_shift_works_the_way_macos_spells_it(cx: &mut TestAppContext) {
     );
     let cockpit = bind(&shell, cx);
     let listed = cockpit.read_with(cx, |cockpit, _| cockpit.listed_sessions());
-    press(cx, "cmd-1");
-    press(cx, "cmd-}");
-    let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
-    assert_eq!(shown, Some(listed[1]));
-    press(cx, "cmd-{");
-    let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
-    assert_eq!(shown, Some(listed[0]));
+    for (next, previous) in [("cmd-shift-]", "cmd-shift-["), ("cmd-}", "cmd-{")] {
+        press(cx, "cmd-1");
+        press(cx, next);
+        let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
+        assert_eq!(shown, Some(listed[1]), "{next}");
+        press(cx, previous);
+        let shown = cockpit.read_with(cx, |cockpit, _| cockpit.shown_session());
+        assert_eq!(shown, Some(listed[0]), "{previous}");
+    }
+}
+
+#[gpui_kit::test]
+fn every_key_with_shift_and_a_sign_is_bound_in_both_spellings(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    bind(&shell, cx);
+    let twins: [(&dyn Action, &str, &str); 4] = [
+        (&NextSession, "cmd-shift-]", "cmd-}"),
+        (&PreviousSession, "cmd-shift-[", "cmd-{"),
+        (&NewTerminal, "ctrl-shift-`", "ctrl-~"),
+        (&StopAgent, "cmd-shift-.", "cmd->"),
+    ];
+    for (action, with_shift, without) in twins {
+        let keys = bound(action, cx);
+        for spelled in [with_shift, without] {
+            assert!(
+                keys.iter().any(|key| key == spelled),
+                "{spelled} in {keys:?}"
+            );
+        }
+    }
+    let missing = cx.update(|_, cx| {
+        let keymap = cx.key_bindings();
+        let keymap = keymap.borrow();
+        let own = keymap
+            .bindings()
+            .filter(|binding| binding.action().name().starts_with("usta::"));
+        let own: Vec<_> = own
+            .filter_map(|binding| Some((binding.action().name(), binding.keystrokes().first()?)))
+            .collect();
+        let with_a_sign = own.iter().filter(|(_, key)| {
+            let sign = key.key().chars().next().unwrap_or('a');
+            key.modifiers().shift && key.key().len() == 1 && !sign.is_ascii_alphabetic()
+        });
+        let missing = with_a_sign.filter(|(name, key)| {
+            let twin = |other: &&(&str, &KeybindingKeystroke)| {
+                let mut plain = *key.modifiers();
+                plain.shift = false;
+                other.0 == *name && *other.1.modifiers() == plain && other.1.key().len() == 1
+            };
+            !own.iter().any(|other| twin(&other))
+        });
+        missing.map(|(name, _)| *name).collect::<Vec<_>>()
+    });
+    assert!(
+        missing.is_empty(),
+        "{missing:?} would be dead on a real keyboard"
+    );
 }
 
 #[gpui_kit::test]
