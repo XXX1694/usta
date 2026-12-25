@@ -30,7 +30,7 @@ fn decided(reply: Option<UserReply>) -> Option<(SessionId, PermissionDecision)> 
 }
 
 impl Desk<'_> {
-    fn holds(&mut self, key: &str) {
+    fn holds(&mut self, key: &'static str) {
         let keystroke = Keystroke::parse(key).unwrap();
         self.cx.simulate_event(KeyDownEvent {
             keystroke,
