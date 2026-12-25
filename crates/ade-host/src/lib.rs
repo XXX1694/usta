@@ -4,6 +4,7 @@ mod clerk;
 pub mod copies;
 mod door;
 pub mod exit;
+mod falls;
 mod files;
 mod frame;
 mod greeting;
