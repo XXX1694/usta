@@ -51,12 +51,11 @@ Usta is open source and needs no paid service of its own. What a model is not ne
 [**Usta.dmg**](https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg), for macOS 13 or newer on Apple Silicon. Rust is not needed.
 
 1. Open the file and drag Usta into Applications.
-2. Open Usta. The first time macOS says that it cannot check the app, because Usta has no paid Apple certificate.
-3. Open System Settings → Privacy & Security, find Usta at the bottom and press Open Anyway.
+2. Open Usta. It is signed with a Developer ID and checked by Apple.
 
 **To remove Usta**, open Settings → Projects in it and press Remove: its lines leave the Claude settings of all your projects. Then drag the app to the Trash. What stays until you delete it yourself: the history and its copies in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta`, the worktrees of agents in `~/.ade/worktrees`, which may hold work nobody merged, and in each project the folder `.git/usta`, where Usta keeps what it can bring back. Lines that were not removed do nothing without Usta.
 
-The file is built from the code of `beta` by `scripts/bundle-macos.sh`, as a rule on GitHub when a version is released; all of them are in [Releases](https://github.com/XXX1694/usta/releases), with what changed in [`CHANGELOG.md`](CHANGELOG.md).
+The file is built from the code of `beta` by `scripts/bundle-macos.sh`, signed and sent to Apple when a version is released; all of them are in [Releases](https://github.com/XXX1694/usta/releases), with what changed in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Requirements
 

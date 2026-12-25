@@ -16,8 +16,10 @@ doctest = false
 [dependencies]
 ade-core.workspace = true
 alacritty_terminal.workspace = true
+polling.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 libc.workspace = true
