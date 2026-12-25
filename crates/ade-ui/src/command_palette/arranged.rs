@@ -80,6 +80,7 @@ pub(super) fn section(kind: Kind, rows: Vec<Rc<Row>>) -> Section {
     Section {
         kind,
         title: title(kind),
+        told: None,
         rows,
     }
 }
@@ -185,6 +186,7 @@ pub(super) fn resting(from: &Sources<'_>) -> Vec<Section> {
         Section {
             kind: Kind::Files,
             title: say::commands::recent_files(),
+            told: None,
             rows: recent,
         },
         section(

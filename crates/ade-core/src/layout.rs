@@ -72,6 +72,8 @@ pub struct Layout {
     pub release_notes: Vec<String>,
     #[serde(deserialize_with = "each_readable")]
     pub release_headlines: Vec<String>,
+    #[serde(deserialize_with = "readable")]
+    pub knows_the_way_up: bool,
     #[serde(deserialize_with = "each_readable")]
     pub in_worktrees: Vec<ProjectId>,
     #[serde(deserialize_with = "each_readable")]

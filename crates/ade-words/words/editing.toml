@@ -1,0 +1,36 @@
+[change]
+en = "Edit message"
+ru = "Изменить сообщение"
+
+[changing_the_one_from]
+with = ["time"]
+en = "Editing your message of {time}"
+ru = "Меняете сообщение от {time}"
+
+[earlier_one_stays]
+en = "Claude remembers the earlier one too"
+ru = "Claude помнит и прежнее"
+
+[leave_as_it_was]
+en = "Don't edit (Esc)"
+ru = "Не менять (Esc)"
+
+[stop_and_send]
+en = "Stop and send"
+ru = "Остановить и отправить"
+
+[stops_first]
+en = "Claude stops first, then your message goes"
+ru = "Сначала Claude остановится, потом уйдёт сообщение"
+
+[copy_message]
+en = "Copy message"
+ru = "Копировать сообщение"
+
+[copy_selected]
+en = "Copy selection"
+ru = "Копировать выделенное"
+
+[up_brings_it_back]
+en = "↑ brings back what you sent"
+ru = "↑ вернёт отправленное"

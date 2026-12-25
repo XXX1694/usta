@@ -43,7 +43,7 @@ fn seen_rows(field: &EditorState) -> Range<usize> {
     let rows = field.visible_row_range().unwrap_or_default();
     let map = field.display_map();
     let line = |row: usize| map.display_row_to_buffer_line(row);
-    line(rows.start)..line(rows.end) + 1
+    line(rows.start)..line(rows.end.saturating_sub(1)) + 1
 }
 
 fn overlap(one: &Range<usize>, other: &Range<usize>) -> Range<usize> {
